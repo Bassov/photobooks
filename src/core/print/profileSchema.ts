@@ -14,7 +14,7 @@ export function printProfileSchema() {
   const pageCount = z
     .object({ min: count, step: count, max: count })
     .refine((p) => p.min <= p.max && (p.max - p.min) % p.step === 0, {
-      message: 'page count max must be min plus whole steps',
+      error: 'page count max must be min plus whole steps',
     })
   /** Spine width = `baseMm + perPageMm × pages`. */
   const spineFormula = z.object({
@@ -34,7 +34,7 @@ export function printProfileSchema() {
             const previous = rows[index - 1]
             return previous === undefined || previous.maxPages < row.maxPages
           }),
-        { message: 'spine table rows must ascend by maxPages' },
+        { error: 'spine table rows must ascend by maxPages' },
       ),
   })
   const spine = z.object({
@@ -45,7 +45,7 @@ export function printProfileSchema() {
   const dpi = z
     .object({ warn: z.number().positive(), min: z.number().positive() })
     .refine((d) => d.min <= d.warn, {
-      message: 'dpi min must not exceed warn',
+      error: 'dpi min must not exceed warn',
       path: ['min'],
     })
   return z
@@ -78,11 +78,11 @@ export function printProfileSchema() {
       minFontPt: z.number().positive(),
     })
     .refine((p) => p.trimMinMm <= p.trimMaxMm, {
-      message: 'trim min must not exceed max',
+      error: 'trim min must not exceed max',
       path: ['trimMaxMm'],
     })
     .refine((p) => p.bleedMinMm <= p.bleedMaxMm, {
-      message: 'bleed min must not exceed max',
+      error: 'bleed min must not exceed max',
       path: ['bleedMaxMm'],
     })
 }
