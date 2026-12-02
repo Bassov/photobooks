@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # Pinned by pnpm patchedDependencies (package.json) to the exact version
+      # the patch was made for; Dependabot cannot bump it and fails the whole
+      # grouped job. Bump by hand together with re-making the patch in patches/.
+      - dependency-name: '@stryker-mutator/vitest-runner'
     groups:
       production-minor-patch:
         dependency-type: production
