@@ -642,6 +642,11 @@ test.describe('the page and the tree', () => {
     await expect(seg.getByRole('radio')).toHaveText([
       'First run',
       'Library chosen',
+      // S2 (rd-start-library) adds A03, A04, A06, A07 as files
+      'Chrome asks again',
+      'Folder not found',
+      '880 wide',
+      '390 wide',
     ])
     await expect(page.getByText('Not built yet')).toHaveCount(0)
     const demo = page.getByRole('region', { name: 'Demo' })
@@ -675,7 +680,7 @@ test.describe('the page and the tree', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/open-save-project"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('2 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('6 scenarios')
     await expect(row.locator('.pk-idx-row-name')).toHaveText(
       'First run and the library folder',
     )

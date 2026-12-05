@@ -46,3 +46,32 @@
   text-align: center;
   text-wrap: balance;
 }
+
+/* Narrow (Studio editor.css 542–568, by Start's own width, spec rd-start 4.3). The two steps need the room
+   of a full page: under 1000 the book goes on top and the words stand under it at the left, with no page
+   indent; the part under the bar scrolls inside. */
+@container start (max-width: 999.98px) {
+  .pk-arrive {
+    justify-items: start;
+    align-content: start;
+    row-gap: 26px;
+    padding: 8px max(20px, 5cqw) 28px;
+    overflow-y: auto;
+  }
+  .pk-arrive > .pk-ebook { grid-area: auto; order: -1; width: min(88%, 620px); justify-self: center; }
+  .pk-arrive-copy { grid-area: auto; aspect-ratio: auto; display: block; width: 100%; }
+  .pk-arrive-say, .pk-arrive-do { padding: 0; }
+  .pk-arrive-do { margin-top: 22px; }
+  .pk-arrive h1 { font-size: clamp(25px, 3.4cqw, 32px); }
+  .pk-arrive-facts { grid-row: auto; text-align: left; }
+}
+/* A phone's page is too small to print on (the bar is 52: StartBar). One print stays: the Studio's
+   `.arrive-book > .print:nth-of-type(3)`, ported as it is (the book's third div, the first print). */
+@container start (max-width: 759.98px) {
+  .pk-arrive { padding: 8px 20px 28px; }
+  .pk-arrive > .pk-ebook { width: 88%; }
+  .pk-arrive h1 { font-size: clamp(25px, 7.2cqw, 32px); }
+  .pk-arrive-sub { font-size: 15px; }
+  .pk-arrive > .pk-ebook > .pk-print { display: none; }
+  .pk-arrive > .pk-ebook > .pk-print:nth-of-type(3) { display: block; left: -1%; top: 58%; width: 33%; }
+}
