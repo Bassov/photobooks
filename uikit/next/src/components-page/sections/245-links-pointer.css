@@ -1,0 +1,5 @@
+/* Specimens only: the kit's crumb (kit/PageParts.css .pk-pg-crumb) answers :hover and the page's
+   :focus-visible ring; a specimen forces them with data-force="hover|focus", same values. */
+.pk-lp-crumbs { margin: 0; white-space: nowrap; }
+.pk-pg-crumb[data-force~="hover"] { color: var(--ink); text-decoration-color: var(--ink); }
+.pk-pg-crumb[data-force~="focus"] { outline: 2px solid var(--ink); outline-offset: 2px; }
