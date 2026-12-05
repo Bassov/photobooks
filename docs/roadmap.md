@@ -391,7 +391,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [cover-back-fill](roadmap/P5/cover-back-fill.md) — Bug: /next-roadmap-item cover-back-fill
 - [ ] [lite] [rd-foundation-tree](roadmap/P5/rd-foundation-tree.md) — Bug: /next-roadmap-item rd-foundation-tree
 - [ ] [lite] [rd-foundation-buttons](roadmap/P5/rd-foundation-buttons.md) — Bug: /next-roadmap-item rd-foundation-buttons
-- [ ] [feature] [rd-foundation-toggles](roadmap/P5/rd-foundation-toggles.md) — Bug: /next-roadmap-item rd-foundation-toggles
+- [ ] [lite] [rd-foundation-toggles](roadmap/P5/rd-foundation-toggles.md) — Bug: /next-roadmap-item rd-foundation-toggles
 
 ## Deferred (not scheduled)
 
