@@ -1,3 +1,5 @@
+import type { ComponentType } from "react"
+
 /* The registry's shapes (spec 6.2). A stage's manifest (`pages/<stage>.ts`) lists its screens with
    their features; `pages/index.ts` joins them in program order. */
 
@@ -13,6 +15,20 @@ export type StageId =
   | "rd-settings"
   | "rd-shelf"
 
+/** A page's notes (hand-off 4.8): What, Where, Why as rows, then Keys, then Edges. A part left out
+ *  (or empty) is not shown. */
+export type KitNotes = {
+  what?: string
+  where?: string
+  why?: string
+  /** One key or chord and what it does: `[["Ctrl", "Z"], "Undo"]`. */
+  keys?: readonly (readonly [readonly string[], string])[]
+  edges?: readonly string[]
+}
+
+/** The live demo: drawn into a 1440 × 900 frame on the page, at the window's size in full view. */
+export type KitDemo = ComponentType<{ scenario: string }>
+
 export type KitFeature = {
   slug: string
   name: string
@@ -24,6 +40,13 @@ export type KitFeature = {
   scenarios: readonly string[]
   /** False until the stage registers the demo (spec 6.3: a not-built row). */
   built: boolean
+  /** Hidden on its own (spec 6.7): reachable by address, never counted or in the pager. */
+  hidden?: boolean
+  notes?: KitNotes
+  /** The demo a built page shows; registered by the stage that builds it. */
+  demo?: KitDemo
+  /** The line under the demo naming the photographs it shows (omitted when it shows none). */
+  credit?: string
 }
 
 export type KitScreen = {
@@ -37,4 +60,11 @@ export type KitScreen = {
   /** Not on the index, not counted, not in the pager; reachable by address (spec 6.7). */
   hidden?: boolean
   features: readonly KitFeature[]
+  /** One line about the screen under its name on the screen page. */
+  lead?: string
+  /** The screen page's notes (closed by default). */
+  notes?: KitNotes
+  /** The whole screen, live; without one the screen page shows its first built feature's demo. */
+  demo?: KitDemo
+  credit?: string
 }

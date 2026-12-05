@@ -24,7 +24,8 @@ export function titleFor(r: Route): string {
       return of(s ? s.title : "No page")
     }
     case "full": {
-      const name = findScreen(r.id)?.title ?? findFeature(r.id)?.name
+      // a feature first: its demo is the one with scenarios (FullPage resolves the same way)
+      const name = findFeature(r.id)?.name ?? findScreen(r.id)?.title
       return of(name ?? "No page")
     }
     case "unknown":

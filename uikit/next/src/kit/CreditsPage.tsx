@@ -1,21 +1,102 @@
-/** `#/credits`. Placeholder until the credits item (F11): the typefaces and their licences. */
+import type { ReactNode } from "react"
+import { Link } from "../ui/Link/Link"
+import "../ui/List/List.css"
+import "./CreditsPage.css"
+import { Crumbs, Foot } from "./PageParts"
+import { href } from "./router"
+
+/* `#/credits` (Studio 23, spec 6.9, rd-foundation-1 1.3): what the kit shows that other people made,
+   and the licence each came with. Typefaces and Code at the left, Photographs at the right; one column
+   under 1100. Photographs: the series whose photographs the new tree ships (the index's shots, the
+   photo tiles, the covers here), as `23-kit-credits.js` lists them. */
+
 const FACES = [
-  { name: "Schibsted Grotesk", licence: "./fonts/OFL-SchibstedGrotesk.txt" },
-  { name: "Newsreader", licence: "./fonts/OFL-Newsreader.txt" },
-  { name: "Geist Mono", licence: "./fonts/OFL-GeistMono.txt" },
+  { name: "Schibsted Grotesk", facts: "The Schibsted Grotesk Project Authors, 2023", licence: "./fonts/OFL-SchibstedGrotesk.txt" },
+  { name: "Newsreader", facts: "The Newsreader Project Authors, 2020", licence: "./fonts/OFL-Newsreader.txt" },
+  { name: "Geist Mono", facts: "The Geist Project Authors, 2024", licence: "./fonts/OFL-GeistMono.txt" },
 ] as const
+
+const CODE = [
+  { name: "React", facts: "Meta Platforms, Inc. and affiliates", tail: "MIT", licence: "./licences/react-LICENSE.txt" },
+  { name: "React Aria Components", facts: "Adobe", tail: "Apache 2.0", licence: "./licences/react-aria-components-LICENSE.txt" },
+] as const
+
+const SERIES = [
+  { slug: "salt-water", title: "Oahu, February 2026", who: "Jeremy Bishop", n: 39, licence: "CC0 1.0" },
+  { slug: "tokyo-in-the-rain", title: "Tokyo in the rain", who: "Redd Angelo", n: 16, licence: "CC0 1.0" },
+  { slug: "ruby-the-spaniel", title: "Ruby the spaniel", who: "Andrew Branch", n: 16, licence: "CC0 1.0" },
+  { slug: "red-rock-road", title: "Red rock road", who: "Evan Kirby", n: 14, licence: "CC0 1.0" },
+  { slug: "tyrol-in-march", title: "Tyrol in March", who: "Paul Gilmore", n: 16, licence: "CC0 1.0" },
+  { slug: "iceland-by-defender", title: "Iceland by Defender", who: "Jon Flobrant", n: 16, licence: "CC0 1.0" },
+  { slug: "the-garden-year", title: "The garden year", who: "Annie Spratt", n: 16, licence: "CC0 1.0" },
+  { slug: "october-by-the-lake", title: "October by the lake", who: "Aaron Burden", n: 16, licence: "CC0 1.0" },
+  { slug: "dublin-black-and-white", title: "Dublin, black and white", who: "Giuseppe Milo", n: 16, licence: "CC BY 2.0 and 3.0, resized" },
+] as const
+
+/** A row of the list (Studio `.k-li`): the name, a line of facts, the licence at the right. */
+function Row({ name, facts, tail, lead }: { name: string; facts: string; tail: ReactNode; lead?: ReactNode }) {
+  return (
+    <div className="pk-li pk-cred-row" role="listitem">
+      {lead}
+      <div className="pk-li-words">
+        <span className="pk-li-name">{name}</span>
+        <span className="pk-li-facts">{facts}</span>
+      </div>
+      <div className="pk-li-end pk-cred-tail">{tail}</div>
+    </div>
+  )
+}
 
 export function CreditsPage() {
   return (
     <div className="pk-col is-text">
+      <Crumbs items={[{ label: "Screens", to: href.index }, { label: "Credits" }]} />
       <h1 className="pk-h1">Credits</h1>
-      <ul className="pk-lead">
-        {FACES.map((f) => (
-          <li key={f.name}>
-            {f.name}, SIL Open Font License 1.1: <a href={f.licence}>licence</a>
-          </li>
-        ))}
-      </ul>
+      <p className="pk-lead">
+        What the kit shows that other people made, and the licence each thing came with. Photographs were resized;
+        nothing else was changed.
+      </p>
+      <div className="pk-cred">
+        <div className="pk-cred-col">
+          <section aria-labelledby="pk-cred-faces">
+            <h2 id="pk-cred-faces">Typefaces</h2>
+            <div className="pk-list" role="list">
+              {FACES.map((f) => (
+                <Row key={f.name} name={f.name} facts={f.facts} tail={<Link quiet href={f.licence}>SIL OFL 1.1</Link>} />
+              ))}
+            </div>
+            <p className="pk-cred-note">The font files are served by the kit itself. The licence texts are kept beside them.</p>
+          </section>
+          <section aria-labelledby="pk-cred-code">
+            <h2 id="pk-cred-code">Code</h2>
+            <div className="pk-list" role="list">
+              {CODE.map((c) => (
+                <Row key={c.name} name={c.name} facts={c.facts} tail={<Link quiet href={c.licence}>{c.tail}</Link>} />
+              ))}
+            </div>
+            <p className="pk-cred-note">The kit is built with them. Their licence texts are kept in the kit's licences folder.</p>
+          </section>
+        </div>
+        <section aria-labelledby="pk-cred-photos">
+          <h2 id="pk-cred-photos">Photographs, from Wikimedia Commons</h2>
+          <div className="pk-list" role="list">
+            {SERIES.map((s) => (
+              <Row
+                key={s.slug}
+                name={s.title}
+                facts={`${s.who}, ${s.n} photographs`}
+                tail={s.licence}
+                lead={
+                  <span className="pk-cred-cover">
+                    <img src={`./covers/${s.slug}.webp`} alt="" />
+                  </span>
+                }
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+      <Foot />
     </div>
   )
 }
