@@ -1,0 +1,146 @@
+import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import { SAMPLE_BOOK } from "../demo/sampleBook"
+import {
+  MAKING_MS,
+  redone,
+  redoStep,
+  SAMPLE_PHOTOS,
+  sampleHistory,
+  SAVING_MS,
+  undone,
+  undoStep,
+  UNSAVED_MS,
+  withStep,
+  type BarStart,
+  type History,
+  type SavingState,
+} from "../demo/state"
+
+/* The top bar's live demo (spec 5: "in every scenario the frame is live"): the saving word and its cycle,
+   Undo and Redo over the sample history, the rename, the making of the book and the toasts they bring.
+   Kit only. The frame's demo passes the bar the book; a scenario of A04–A09 gives its starting state
+   through `BarStartContext`, the others start as A01 (Saved, five steps taken). */
+
+export const BarStartContext = createContext<BarStart | null>(null)
+
+interface Book {
+  title: string
+  size: string
+  pages: number
+}
+
+/** rd-foundation's trouble toast (components page "Toast"), key `library-lost` (spec 4.3). */
+const LIBRARY_LOST = {
+  key: "library-lost",
+  mark: "triangle",
+  text: "Polka lost the library folder",
+  more: "Your changes are kept in this window until you allow access again.",
+} as const
+
+const isField = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select") !== null)
+
+export function useBarDemo(sample: Book) {
+  const start = useContext(BarStartContext)
+  const book = start?.book ?? sample
+  const [title, setTitle] = useState(book.title)
+  const [history, setHistory] = useState<History>(() => start?.history ?? sampleHistory(book.title))
+  const [saving, setSaving] = useState<SavingState>(start?.saving ?? "saved")
+  const [hold, setHold] = useState(start?.hold ?? false)
+  const [making, setMaking] = useState(start?.making ?? false)
+  const toasts = useMemo(() => new ToastQueue(), [])
+
+  // Unsaved changes → 1.5 s → Saving… → 1 s → Saved; a held word waits for the next change
+  useEffect(() => {
+    if (making || hold) return
+    if (saving === "unsaved") {
+      const t = setTimeout(() => setSaving("saving"), UNSAVED_MS)
+      return () => clearTimeout(t)
+    }
+    if (saving === "saving") {
+      const t = setTimeout(() => setSaving("saved"), SAVING_MS)
+      return () => clearTimeout(t)
+    }
+  }, [saving, hold, making])
+
+  // the folder is read and the book made; then the frame is the whole book at rest, and one toast
+  useEffect(() => {
+    if (!making) return
+    const t = setTimeout(() => {
+      setMaking(false)
+      setSaving("saved")
+      toasts.add({ text: `${String(SAMPLE_PHOTOS)} photos from ${SAMPLE_BOOK.folder}` })
+    }, MAKING_MS)
+    return () => clearTimeout(t)
+  }, [making, toasts])
+
+  // a change: the book waits to be saved (a lost library stays Not saved)
+  const changed = () => {
+    setHold(false)
+    setSaving((s) => (s === "failed" ? s : "unsaved"))
+  }
+
+  const undo = () => {
+    const step = undoStep(history)
+    if (making || !step) return
+    if (step.rename) setTitle(step.rename.from)
+    setHistory(undone)
+    changed()
+  }
+  const redo = () => {
+    const step = redoStep(history)
+    if (making || !step) return
+    if (step.rename) setTitle(step.rename.to)
+    setHistory(redone)
+    changed()
+  }
+  const rename = (to: string) => {
+    if (!making) {
+      setHistory((h) => withStep(h, { name: "Rename the book", rename: { from: title, to } }))
+      changed()
+    }
+    setTitle(to)
+  }
+  const showWhy = () => {
+    toasts.add({
+      ...LIBRARY_LOST,
+      action: {
+        label: "Allow access",
+        onAction: () => {
+          setHold(false)
+          setSaving("saving")
+        },
+      },
+    })
+  }
+
+  // Ctrl Z, Ctrl Shift Z (⌘ on macOS), not while a field has focus
+  const keys = { undo, redo }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "z" || isField(e.target)) return
+      e.preventDefault()
+      if (e.shiftKey) keys.redo()
+      else keys.undo()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
+
+  return {
+    title,
+    size: book.size,
+    pages: book.pages,
+    saving: making ? null : saving,
+    making,
+    renaming: start?.renaming ?? false,
+    undoStep: making ? null : (undoStep(history)?.name ?? null),
+    redoStep: making ? null : (redoStep(history)?.name ?? null),
+    undo,
+    redo,
+    rename,
+    showWhy,
+    toasts,
+  }
+}

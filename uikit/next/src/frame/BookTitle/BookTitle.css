@@ -10,3 +10,11 @@
 .pk-title[data-hovered] { background: rgba(18, 19, 17, 0.06); }
 .pk-title[data-pressed] { background: var(--tint-press); }
 .pk-title[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* the title while it is renamed: Studio kit.css .k-titlefld (rd-frame block), the TextField's focused look */
+.pk-titlefld {
+  height: 30px; padding: 0 9px; margin: 0 1px; border: 0; border-radius: var(--r-sm);
+  background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); outline: none;
+  font: 600 15px/1 var(--font-ui); letter-spacing: -0.01em; color: var(--ink);
+  text-overflow: ellipsis;
+}

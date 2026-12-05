@@ -9,6 +9,10 @@
 .pk-topbar-l { flex: 0 1 auto; max-width: calc(50% - 97px); }
 .pk-topbar-l > * { flex: none; }
 .pk-topbar-l > .pk-title { flex: 0 1 auto; }
+/* the rename field: 232 where the left side has the room, else the room the title had (spec 4.3) */
+.pk-topbar-l > .pk-titlefld { flex: 0 1 232px; min-width: 56px; }
+/* Undo and Redo off (spec 4.3): the icon at 28 %, no tint, still focusable */
+.pk-topbar-r > .pk-iconbtn[aria-disabled="true"] { opacity: 0.28; background: none; cursor: default; }
 .pk-topbar-r { margin-left: auto; flex: none; }
 .pk-topbar-r > .pk-iconbtn[aria-label="More"] { margin-right: 6px; }
 .pk-topbar-r > .pk-topbar-preview { margin-right: 2px; }
