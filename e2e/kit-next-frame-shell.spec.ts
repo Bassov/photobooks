@@ -243,7 +243,7 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
   await expect(g.locator('.pk-idx-row')).toHaveCount(2)
   const built = g.locator(`.pk-idx-row[href="#/feature/${SLUG}"]`)
   await expect(built).toHaveAttribute('data-built', 'true')
-  await expect(built.locator('.pk-idx-row-cell')).toHaveText('3 scenarios')
+  await expect(built.locator('.pk-idx-row-cell')).toHaveText('5 scenarios')
   expect(await css(built.locator('.pk-idx-row-name'), 'color')).toBe(
     'rgb(18, 19, 17)',
   )
@@ -254,5 +254,5 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
   await page.goto(`${NEXT}#/feature/${SLUG}`)
   await expect(
     page.locator('.pk-pg-switch [role="radio"]').filter({ visible: true }),
-  ).toHaveText(['Whole book', 'Spread', 'Design'])
+  ).toHaveText(['Whole book', 'Spread', 'Design', 'Zoom menu', 'Status line'])
 })
