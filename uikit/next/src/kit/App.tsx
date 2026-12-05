@@ -1,0 +1,59 @@
+import { useEffect } from "react"
+import { ComponentsPage } from "../components-page/ComponentsPage"
+import { CreditsPage } from "./CreditsPage"
+import { FeaturePage } from "./FeaturePage"
+import { FullPage } from "./FullPage"
+import { IndexPage } from "./IndexPage"
+import { KitBar, type KitNav } from "./KitBar"
+import { useRoute, type Route } from "./router"
+import { ScreenPage } from "./ScreenPage"
+import { titleFor } from "./title"
+import { UnknownPage } from "./UnknownPage"
+import "./page.css"
+
+function Page({ r }: { r: Route }) {
+  switch (r.name) {
+    case "index":
+      return <IndexPage />
+    case "components":
+      return <ComponentsPage section={r.section} />
+    case "credits":
+      return <CreditsPage />
+    case "feature":
+      return <FeaturePage key={r.slug} slug={r.slug} scenario={r.scenario} />
+    case "screen":
+      return <ScreenPage key={r.id} id={r.id} scenario={r.scenario} />
+    case "full":
+      return <FullPage key={r.id} id={r.id} scenario={r.scenario} />
+    // Disabled until a stage registers the demo (spec 6.4).
+    case "demo":
+      return <UnknownPage name="demo" />
+    case "unknown":
+      return <UnknownPage name={r.path} />
+  }
+}
+
+const navOf = (r: Route): KitNav => (r.name === "components" ? "Components" : r.name === "credits" ? null : "Screens")
+const scenarioOf = (r: Route) => ("scenario" in r ? r.scenario : undefined)
+
+export function App() {
+  const r = useRoute()
+  useEffect(() => {
+    document.title = titleFor(r)
+  }, [r])
+  // data-page / data-scenario: what the router handed the page (read by the checks).
+  if (r.name === "full")
+    return (
+      <main className="pk-kit" data-page={r.name} data-scenario={scenarioOf(r)}>
+        <Page r={r} />
+      </main>
+    )
+  return (
+    <div className="pk-kit">
+      <KitBar current={navOf(r)} />
+      <main data-page={r.name} data-scenario={scenarioOf(r)}>
+        <Page r={r} />
+      </main>
+    </div>
+  )
+}

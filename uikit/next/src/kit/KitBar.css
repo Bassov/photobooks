@@ -1,0 +1,23 @@
+/* The kit's bar: Studio kit.css .ks-bar, .ks-brand, .ks-nav, .ks-bar-r (numbers unchanged). */
+.pk-kitbar {
+  position: sticky; top: 0; z-index: 5;
+  height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 16px;
+  background: var(--surface); box-shadow: inset 0 -1px 0 var(--hair);
+}
+.pk-kitbar-brand {
+  display: inline-flex; align-items: center; gap: 9px; margin-right: 16px;
+  font-size: 13.5px; font-weight: 500; color: var(--ink-2); text-decoration: none; white-space: nowrap;
+  border-radius: var(--r-in);
+}
+.pk-kitbar-logo { color: var(--ink); display: block; }
+.pk-kitbar-nav { display: flex; gap: 2px; }
+.pk-kitbar-link {
+  height: 32px; padding: 0 11px; border-radius: var(--r-ctl); display: inline-flex; align-items: center;
+  font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap;
+  transition: background var(--t-state);
+}
+/* in a bar, hover is --tint (spec 6.6) */
+.pk-kitbar-link[data-hovered] { background: var(--tint); }
+.pk-kitbar-link[aria-current="page"] { background: var(--tint-on); color: var(--ink); }
+.pk-kitbar-brand[data-focus-visible], .pk-kitbar-link[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-kitbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; }
