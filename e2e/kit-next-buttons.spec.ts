@@ -146,13 +146,19 @@ test('the kit root is the kit container; the components page frame at 1440', asy
   await expect(row).toHaveAttribute('aria-current', 'true')
 
   // cards: in order, 12-column spans, 14 px apart, the chrome's material, every one scrolls sideways
+  // (later items add their own cards: these four stand in this order among them)
   const cards = page.locator('.pk-cmp-cards > .pk-card')
-  await expect(cards.locator('.pk-card-h > span:first-child')).toHaveText([
+  const actions = [
     'Buttons',
     'Sizes',
     'Icon buttons',
     'Links, keys, rules, labels',
-  ])
+  ]
+  const titles = await cards
+    .locator('.pk-card-h > span:first-child')
+    .allTextContents()
+  expect(titles.filter((t) => actions.includes(t))).toEqual(actions)
+  expect(titles.slice(0, 3)).toEqual(actions.slice(0, 3))
   const grid = await css(page.locator('.pk-cmp-cards'), [
     'column-gap',
     'row-gap',

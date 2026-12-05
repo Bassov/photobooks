@@ -1,0 +1,18 @@
+/* Select: the field (Studio kit.css .k-fld with the 11 px caret, .is-open) and its list (the menu,
+   ../ListBox). The list: 4 px under the field, as wide as it; React Aria sets the popover's
+   max-height to the room left with 8 px clear, the list inherits it and scrolls inside
+   (rd-foundation-1 section 3). Menus, lists: fade over --t-state (spec 3). */
+.pk-select-btn { width: 100%; cursor: pointer; }
+.pk-select-btn[data-disabled] { cursor: default; }
+.pk-select-btn:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-select-value[data-placeholder] { color: var(--ink-3); }
+
+.pk-select-pop { display: flex; flex-direction: column; outline: none; }
+.pk-select-pop .pk-list { width: var(--trigger-width); min-height: 0; flex: 0 1 auto; }
+.pk-select-pop[data-entering] { animation: pk-select-fade var(--t-state); }
+.pk-select-pop[data-exiting] { animation: pk-select-fade var(--t-state) reverse; }
+@keyframes pk-select-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-select-pop[data-entering], .pk-select-pop[data-exiting] { animation: none; }
+}
