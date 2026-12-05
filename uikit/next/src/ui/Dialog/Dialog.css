@@ -1,0 +1,62 @@
+/* Dialog: Studio kit.css .k-dlg, .k-dlg-f on editor.css .scrim (fade) and .sheet.is-in (rise); the
+   scrolling middle part: rd-foundation-1 section 3 (Designer decision, mockup.png 5). */
+
+/* the scrim: the Finish sheet's, 16 px clear on every side, one row the dialog may fill */
+.pk-scrim {
+  position: fixed; inset: 0; z-index: 80; padding: 16px;
+  display: grid; grid-template-rows: minmax(0, 1fr); place-items: center;
+  background: rgba(232, 234, 230, 0.86);
+}
+.pk-scrim[data-entering] { animation: pk-dlg-fade var(--t-move) var(--ease-out); }
+.pk-scrim[data-exiting] { animation: pk-dlg-fade var(--t-state) reverse; }
+.pk-modal { display: flex; flex-direction: column; min-height: 0; max-height: 100%; outline: none; }
+.pk-modal[data-entering] { animation: pk-dlg-rise 420ms var(--ease-spring); }
+@keyframes pk-dlg-fade { from { opacity: 0; } }
+@keyframes pk-dlg-rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+
+/* three rows: the title; the middle part, which gives way first; the button row */
+.pk-dlg {
+  width: 400px; padding: 22px 22px 18px; min-height: 0; max-height: 100%;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface); border-radius: var(--r-float); box-shadow: var(--shadow-dialog);
+  color: var(--ink); text-align: left; outline: none;
+}
+.pk-dlg[data-static] { position: relative; flex: none; }
+.pk-dlg-title { font: 600 17px/1.25 var(--font-ui); letter-spacing: -0.01em; margin: 0; }
+
+/* the middle part: full width of the dialog (its padding moves inside), the thin scroll bar, a hairline
+   at an edge only while content lies beyond it; its first child has no top margin, so a dialog that fits
+   is as drawn (text 6 px under the title, buttons 20 px under the text) */
+.pk-dlg-mid {
+  margin: 6px -22px 0; padding: 0 22px; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+  font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-weight: 400;
+}
+.pk-dlg-mid[data-above] { box-shadow: inset 0 1px 0 var(--hair); }
+.pk-dlg-mid[data-below] { box-shadow: inset 0 -1px 0 var(--hair); }
+.pk-dlg-mid[data-above][data-below] { box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
+.pk-dlg-mid:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.pk-dlg-mid > p { margin: 6px 0 0; }
+.pk-dlg-mid > :first-child { margin-top: 0; }
+
+.pk-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* the dialog's one field (Studio .k-wf above .k-fld.is-lg): 16 px under the title */
+.pk-dlg-mid > .pk-dlg-field { margin-top: 16px; }
+.pk-dlg-mid > .pk-dlg-field:first-child { margin-top: 10px; }
+.pk-dlg-field { display: grid; gap: 5px; min-width: 0; }
+.pk-dlg-label { font-size: 12px; color: var(--ink-2); font-weight: 400; white-space: nowrap; }
+.pk-dlg-input {
+  height: 34px; min-width: 0; padding: 0 12px; border: 0; border-radius: var(--r-ctl);
+  background: none; box-shadow: inset 0 0 0 1px var(--edge);
+  font: 400 13.5px/1 var(--font-ui); color: var(--ink); outline: none;
+  transition: box-shadow var(--t-state);
+}
+.pk-dlg-input[data-hovered] { box-shadow: inset 0 0 0 1px var(--edge-hover); }
+.pk-dlg-input:is([data-focused], [data-force~="typing"]) { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-scrim[data-entering], .pk-scrim[data-exiting], .pk-modal[data-entering] { animation: none; }
+  .pk-dlg-input { transition: none; }
+}

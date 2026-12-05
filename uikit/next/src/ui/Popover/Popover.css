@@ -1,0 +1,27 @@
+/* Popover: Studio kit.css .k-pop, .k-pop.is-info, .k-pop.is-static; the limits of what floats: kit.css
+   .k-menu.is-fit, .k-pop.is-fit (rd-foundation-1 section 3). */
+.pk-pop {
+  background: var(--surface); border-radius: var(--r-float); box-shadow: var(--shadow-float);
+  padding: 2px 16px 6px; font-size: 12.5px; color: var(--ink);
+}
+.pk-pop[data-info] { width: 264px; padding: 14px 16px; }
+.pk-pop-title { display: block; font-size: 13.5px; font-weight: 600; }
+.pk-pop-text { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); font-weight: 400; }
+.pk-pop-dialog { outline: none; }
+/* standing on a card: as wide as drawn, narrower only when the card is (it never scrolls the card) */
+.pk-pop[data-static] { position: relative; flex: none; max-width: 100%; }
+
+/* what floats: the window's height less 8 px above and below (React Aria writes max-height), it scrolls
+   inside with its padding kept; the flatplan's thin scroll bar (thumb ink 20 %, no track); no fade, no arrows */
+.pk-float {
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+  outline: none;
+}
+/* menus, lists, popovers, tooltips, toasts: fade over --t-state (spec 3) */
+.pk-float[data-entering] { animation: pk-float-fade var(--t-state); }
+.pk-float[data-exiting] { animation: pk-float-fade var(--t-state) reverse; }
+@keyframes pk-float-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-float[data-entering], .pk-float[data-exiting] { animation: none; }
+}
