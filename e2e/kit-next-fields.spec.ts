@@ -135,18 +135,27 @@ async function expected(page: Page) {
   }
 }
 
-test('the Fields group: three side rows, three cards, the matrix of 4 × 6', async ({
+test('the Fields group: five side rows, five cards, the matrix of 4 × 6', async ({
   page,
 }) => {
   await open(page)
   const side = page.getByRole('navigation', { name: 'Components' })
+  // spec: Fields (12), Select and list (4), Choices (8), Labels and messages (6), Sliders and stepper (6)
   await expect(
     side.getByRole('group', { name: 'Fields' }).getByRole('link'),
-  ).toHaveText(['Fields', 'Select and list', 'Labels and messages'])
+  ).toHaveText([
+    'Fields',
+    'Select and list',
+    'Choices',
+    'Labels and messages',
+    'Sliders',
+  ])
   for (const [id, title, span] of [
     ['fields', 'Fields', 12],
     ['select-list', 'Select and list', 4],
+    ['choices', 'Choices', 8],
     ['labels', 'Labels and messages', 6],
+    ['sliders', 'Sliders and stepper', 6],
   ] as const) {
     const card = page.locator(`#card-${id}`)
     await expect(card.locator('.pk-card-h')).toContainText(title)

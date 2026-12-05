@@ -396,7 +396,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-buttons](roadmap/P5/rd-foundation-buttons.md) — Bug: /next-roadmap-item rd-foundation-buttons
 - [ ] [lite] [rd-foundation-toggles](roadmap/P5/rd-foundation-toggles.md) — Bug: /next-roadmap-item rd-foundation-toggles
 - [ ] [lite] [rd-foundation-fields](roadmap/P5/rd-foundation-fields.md) — Bug: /next-roadmap-item rd-foundation-fields
-- [ ] [feature] [rd-foundation-main-green](roadmap/P5/rd-foundation-main-green.md) — Bug: /next-roadmap-item rd-foundation-main-green
+- [ ] [lite] [rd-foundation-main-green](roadmap/P5/rd-foundation-main-green.md) — Bug: /next-roadmap-item rd-foundation-main-green
 - [ ] [lite] [rd-foundation-overlays](roadmap/P5/rd-foundation-overlays.md) — Bug: /next-roadmap-item rd-foundation-overlays
 
 ## Deferred (not scheduled)
