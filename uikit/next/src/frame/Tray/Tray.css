@@ -67,4 +67,9 @@
   background: transparent; transition: background var(--t-state);
 }
 .pk-tray-handle:is(:hover, [data-held])::after { background: var(--edge-hover); }
-.pk-tray-handle:focus-visible::after { background: var(--ink); }
+/* focus from the keyboard: 2 px of ink on the line */
+.pk-tray-handle:focus-visible::after { top: 2px; height: 2px; background: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-tray-handle::after { transition: none; }
+}
