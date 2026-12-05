@@ -1,0 +1,7 @@
+/* BackButton: Studio editor.css .back (padding 7 10 7 4, gap 4, 600 13) with kit.css .bar .back (margin-right 4).
+   A bar button underneath: hover --tint, pressed --tint-press, the focus ring. */
+.pk-btn.pk-back[data-size] {
+  height: auto; padding: 7px 10px 7px 4px; gap: 4px; margin-right: 4px;
+  border-radius: var(--r-sm); font: 600 13px/1.4 var(--font-ui);
+}
+.pk-btn.pk-back[data-size] svg { width: 16px; height: 16px; }

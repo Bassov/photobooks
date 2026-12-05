@@ -1,0 +1,26 @@
+/* EditorFrame: Studio editor.css .app (one light, above and a little left), .table; kit.css .screen .app (rows
+   56 / 1fr / auto), .k-body, .k-insp (300, --surface, a hairline at its left), .tray (98) and .k-trayline (40),
+   410 (the tray on --surface). The frame's width rules are container queries on this root (spec 2). */
+.pk-frame {
+  container: editor / inline-size;
+  height: 100%; min-width: 880px;
+  display: grid; grid-template-rows: 56px minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  position: relative; overflow: hidden;
+  color: var(--ink); font: 500 14px/1.4 var(--font-ui);
+  background:
+    radial-gradient(120% 85% at 28% -10%, #fafbf9 0%, rgba(250, 251, 249, 0) 60%),
+    linear-gradient(180deg, var(--paper) 0%, #eceeea 100%);
+}
+.pk-frame-body { display: flex; min-height: 0; position: relative; }
+.pk-frame-table { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+.pk-frame-insp {
+  width: 300px; flex: none; min-height: 0; position: relative; z-index: 7;
+  display: flex; flex-direction: column;
+  background: var(--surface); box-shadow: -1px 0 0 var(--hair); font-size: 12.5px;
+}
+.pk-frame-tray {
+  position: relative; z-index: 4; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+  border-top: 1px solid var(--line); background: var(--surface); white-space: nowrap;
+}
+.pk-frame-tray[data-tray="full"] { height: 98px; }
+.pk-frame-tray[data-tray="line"] { height: 40px; gap: 10px; }
