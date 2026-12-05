@@ -1,0 +1,16 @@
+/* Specimens only (Studio screens/19b-kit-links.js): the way on stands without its hairline and margins;
+   it answers :hover in the kit (kit/PageParts.css .pk-pg-next a), here data-force="hover", same value.
+   The page button is the bar's under-720 look (kit/KitBar.css .pk-kitbar-pick), shown at every width;
+   open is forced with data-force="open", same values as its [aria-expanded="true"]. */
+.pk-pg-next.pk-be-next { margin: 0; padding: 0; border: 0; }
+.pk-pg-next.pk-be-next a { margin: 0; }
+.pk-pg-next a[data-force~="hover"] { background: var(--tint); }
+
+.pk-be-picks { display: flex; align-items: center; gap: 10px; }
+.pk-be-picks .pk-kitbar-pick { display: inline-flex; }
+.pk-kitbar-pick[data-force~="open"] { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+
+/* the strip's switch (kit/PageParts.css .pk-pg-switch) as wide as the select's 240 and its place */
+.pk-be-switch { display: flex; align-items: center; gap: 12px; }
+/* a cell sizes to its content, where the select's 240 basis does not count: give it the width itself */
+.pk-be-switch .pk-pg-select { width: 240px; }
