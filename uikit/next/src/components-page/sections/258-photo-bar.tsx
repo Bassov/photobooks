@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { PHOTOS, PhotoPiece, type PhotoPieceProps } from "../../frame/PhotoBar/PhotoPiece"
 import type { CardMeta } from "../sections"
-import "./255-photo-bar.css"
+import "./258-photo-bar.css"
 
 export const card: CardMeta = {
   id: "photo-bar",

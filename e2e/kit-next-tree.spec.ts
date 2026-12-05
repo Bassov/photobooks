@@ -389,3 +389,32 @@ test('no import crosses uikit/src and uikit/next/src, both ways', () => {
     './sections/*.tsx',
   )
 })
+
+/** Card files whose `<nnn>` prefix another card file also uses, grouped by prefix. */
+function sharedPrefixes(names: string[]): string[] {
+  const byPrefix = new Map<string, string[]>()
+  for (const n of names) {
+    const prefix = /^(\d+)-.+\.tsx$/.exec(n)?.[1]
+    if (prefix !== undefined)
+      byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), n])
+  }
+  return [...byPrefix.values()]
+    .filter((g) => g.length > 1)
+    .map((g) => g.join(' + '))
+}
+
+test('every Components page card file has its own number prefix', () => {
+  const names = readdirSync(join(NEW_SRC, 'components-page', 'sections'))
+  // the check sees the cards, and it catches a collision (rd-card-order-fix: 255 twice)
+  expect(names.filter((n) => /^\d+-.+\.tsx$/.test(n)).length).toBeGreaterThan(
+    20,
+  )
+  expect(
+    sharedPrefixes([
+      '255-index-shot.tsx',
+      '255-photo-bar.tsx',
+      '257-bar-ends.tsx',
+    ]),
+  ).toEqual(['255-index-shot.tsx + 255-photo-bar.tsx'])
+  expect(sharedPrefixes(names)).toEqual([])
+})
