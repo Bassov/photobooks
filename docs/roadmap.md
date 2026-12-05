@@ -340,6 +340,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [deps-prod-twmerge-leading](roadmap/P5/deps-prod-twmerge-leading.md) — Bug: /next-roadmap-item deps-prod-twmerge-leading
 - [ ] [lite] [deps-dev-zod-error-key](roadmap/P5/deps-dev-zod-error-key.md) — Bug: /next-roadmap-item deps-dev-zod-error-key
 - [ ] [lite] [promo-motion-sec-overrides](roadmap/P5/promo-motion-sec-overrides.md) — Bug: /next-roadmap-item promo-motion-sec-overrides
+- [ ] [feature] [e2e-related-kit](roadmap/P5/e2e-related-kit.md) — Bug: /next-roadmap-item e2e-related-kit
 - [ ] [feature] [interface-size-core](roadmap/P5/interface-size-core.md) — Bug: /next-roadmap-item interface-size-core
 - [ ] [feature] [interface-size-pointer](roadmap/P5/interface-size-pointer.md) — Bug: /next-roadmap-item interface-size-pointer
 - [ ] [lite] [prod-qa-walkthrough](roadmap/P5/prod-qa-walkthrough.md) — Bug: /next-roadmap-item prod-qa-walkthrough
