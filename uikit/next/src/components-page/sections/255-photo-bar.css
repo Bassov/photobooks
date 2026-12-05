@@ -1,0 +1,5 @@
+/* The Photo bar card: Studio kit.css .k-pbgrid (the board `32`), cells 440 wide, as many to a row as fit. */
+.pk-pbgrid { display: grid; grid-template-columns: repeat(auto-fill, 440px); gap: 22px 28px; justify-content: start; }
+.pk-pbgrid figure { margin: 0; display: grid; gap: 9px; justify-items: start; }
+.pk-pbgrid figcaption { max-width: 440px; font-size: 12px; line-height: 1.35; font-weight: 400; color: var(--ink-2); }
+.pk-pbgrid figcaption b { font-weight: 600; color: var(--ink); }

@@ -3,8 +3,8 @@ import type { KitFeature, KitNotes, KitScreen } from "./types"
 
 /* Stage rd-frame (spec `rd-frame` 5): screen `frame` "Editor frame", three features. Written once by item R1:
    a feature's scenarios are the files in `src/frame/scenarios/<slug>/`, so the items that follow add files and
-   leave this one alone. A feature with no scenario file yet is not built; the photo bar's page is new to the
-   index and joins the registry once it has one (item R8). */
+   leave this one alone. A feature with no scenario file yet is not built; the photo bar's page, new to the
+   index, joined with its scenarios C01–C06 (item R8). */
 
 const toolbar: KitNotes = {
   what: "The editor's frame: the top bar, the table, the tray. The top bar holds the way back, the book's title and size, the saving word, the Arrange / Design switch in the middle, Undo, Redo, the \"…\" menu, Preview and Finish. One bar under the spread holds what the mode needs.",
@@ -59,11 +59,10 @@ function feature(slug: string, name: string, milestone: string | null, notes: Ki
   return { slug, name, kind: "interactive", milestone, scenarios, built: scenarios.length > 0, notes, demo: demoOf(slug) }
 }
 
-const bar = feature("photo-bar", "Photo bar", null, photoBar)
 const features: readonly KitFeature[] = [
   feature("editor-chrome-toolbar", "Top bar and Preview", "M2.5", toolbar),
   feature("editor-shell-filmstrip", "Photo tray", "M1", tray),
-  ...(bar.built ? [bar] : []),
+  feature("photo-bar", "Photo bar", null, photoBar),
 ]
 
 export const screens: readonly KitScreen[] = [
