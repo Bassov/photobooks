@@ -1,0 +1,45 @@
+/* Menu: Studio kit.css .k-menu, .k-mi, .k-mh, .k-msep, .k-mtick, .k-mi > svg, .k-mi .k-cb (the tick box:
+   .k-cb), .k-menu.is-static, .k-menu.is-fit (rd-foundation-1 section 3). */
+/* position: relative makes the menu its rows' offsetParent: React Aria measures a row against its scroller
+   to bring the row in focus into view */
+.pk-menu {
+  position: relative; width: 248px; padding: 6px; background: var(--surface); border-radius: var(--r-float);
+  box-shadow: var(--shadow-float); color: var(--ink); outline: none;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-menu[data-static] { flex: none; }
+/* floating: the popover only places it and carries React Aria's max-height; the menu scrolls inside it */
+.pk-float.pk-menu-pop { display: flex; flex-direction: column; overflow: visible; }
+.pk-menu-pop > .pk-menu { min-height: 0; }
+
+.pk-msec { display: block; }
+.pk-mi {
+  display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; border-radius: 7px;
+  font-size: 13px; white-space: nowrap; color: var(--ink); text-decoration: none; cursor: default;
+  outline: none; transition: background var(--t-state);
+}
+.pk-mi:is([data-hovered], [data-focused], [data-force~="hover"], [data-force~="focus"]) { background: var(--fill); }
+.pk-mi[data-disabled] { color: var(--ink-3); }
+.pk-mi-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-mi-mark { width: 14px; height: 14px; color: var(--ink-2); }
+.pk-mi[data-disabled] .pk-mi-mark { color: var(--ink-3); }
+.pk-mi-keys { margin-left: auto; font: 500 11.5px/1 var(--font-code); color: var(--ink-2); }
+.pk-mi-tick { margin-left: auto; display: inline-grid; }
+.pk-mi-tick svg { width: 13px; height: 13px; }
+
+/* the tick box of "several at once": .k-cb, 16 px, radius 4, 1 px ink 40 % outline; on = ink, on-ink tick */
+.pk-mi-box {
+  width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; margin-right: -2px;
+  border-radius: 4px; background: var(--surface); box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.4); color: var(--on-ink);
+}
+.pk-mi-box svg { width: 12px; height: 12px; stroke-width: 2; opacity: 0; }
+.pk-mi-box[data-on] { background: var(--ink); box-shadow: none; }
+.pk-mi-box[data-on] svg { opacity: 1; }
+
+.pk-mh { height: 26px; display: flex; align-items: center; padding: 0 10px; font: 500 11.5px/1 var(--font-ui); color: var(--ink-3); }
+.pk-msep { height: 1px; margin: 5px 4px; border: 0; background: var(--hair); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-mi { transition: none; }
+}

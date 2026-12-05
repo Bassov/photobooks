@@ -146,7 +146,10 @@ test('the kit root is the kit container; the components page frame at 1440', asy
   await expect(row).toHaveAttribute('aria-current', 'true')
 
   // cards: in order, 12-column spans, 14 px apart, the chrome's material, every one scrolls sideways
-  const cards = page.locator('.pk-cmp-cards > .pk-card')
+  // this item's cards (later items add theirs: each pins its own)
+  const cards = page.locator(
+    '.pk-cmp-cards > .pk-card:is(#card-buttons, #card-sizes, #card-icon-buttons, #card-links)',
+  )
   await expect(cards.locator('.pk-card-h > span:first-child')).toHaveText([
     'Buttons',
     'Sizes',
@@ -329,7 +332,7 @@ test('every specimen is painted where it stands (nothing covers it)', async ({
   const hits = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        '.pk-card .pk-btn, .pk-card .pk-iconbtn, .pk-card .pk-link, .pk-card .pk-kbd, .pk-card .pk-tip',
+        ':is(#card-buttons, #card-sizes, #card-icon-buttons, #card-links) :is(.pk-btn, .pk-iconbtn, .pk-link, .pk-kbd, .pk-tip)',
       ),
     ].map((el) => {
       el.scrollIntoView({ block: 'center' })
