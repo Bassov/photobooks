@@ -272,9 +272,11 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 **Review cut:** someone else gets their own library and site. **Kit-first:** Designer drafts the P5 kit pages (onboarding / account, own library + site, hosting / connect) before items are sliced (call D6); `printer-presets` and `connect-own-hosting` have a partial kit (Settings → Print presets / Hosting rows). `onboarding-others` is held in `docs/backlog/` until then.
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
+- [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
 - [ ] [feature] [rd-frame-table](roadmap/P5/rd-frame-table.md) — Bug: /next-roadmap-item rd-frame-table
+- [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
 - [ ] [lite] [promo-carousel-stills](roadmap/P5/promo-carousel-stills.md) — Bug: /next-roadmap-item promo-carousel-stills
 - [ ] [lite] [promo-carousel-render](roadmap/P5/promo-carousel-render.md) — Bug: /next-roadmap-item promo-carousel-render
@@ -403,7 +405,9 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-overlays](roadmap/P5/rd-foundation-overlays.md) — Bug: /next-roadmap-item rd-foundation-overlays
 - [ ] [lite] [rd-foundation-index](roadmap/P5/rd-foundation-index.md) — Bug: /next-roadmap-item rd-foundation-index
 - [ ] [lite] [rd-foundation-pages](roadmap/P5/rd-foundation-pages.md) — Bug: /next-roadmap-item rd-foundation-pages
+- [ ] [lite] [rd-foundation-links-cards](roadmap/P5/rd-foundation-links-cards.md) — Bug: /next-roadmap-item rd-foundation-links-cards
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
+- [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 
 ## Deferred (not scheduled)
 

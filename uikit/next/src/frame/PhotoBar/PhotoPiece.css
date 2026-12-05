@@ -1,0 +1,20 @@
+/* The photo bar's demo and card cells: Studio kit.css .k-pbstage, .k-pbcell, .k-pbsel (the board `32`). */
+.pk-pstage { width: 100%; height: 100%; display: grid; place-items: center; background: var(--paper); }
+
+/* a piece of a page, the bar's table; a photo past its edges is out of sight */
+.pk-ppiece {
+  position: relative; flex: none; width: 440px; height: 176px; overflow: clip;
+  background: var(--page); box-shadow: var(--shadow-contact);
+}
+
+/* the photo: --table under it, cropped by its frame; the zoom scales it inside */
+.pk-ppiece-photo { position: absolute; border-radius: var(--r-paper); background: var(--table); cursor: pointer; outline: none; }
+.pk-ppiece-photo:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.pk-ppiece-crop { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.pk-ppiece-crop > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* selected: 2 px of ink, 2 px away */
+.pk-ppiece-sel {
+  position: absolute; inset: 0; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
