@@ -13,28 +13,49 @@ export interface SampleBook {
   pages: number
   /** The cover picture, relative to the kit's index.html. */
   cover: string
+  /** When it was last edited and when it was made (local time, ms). */
+  edited: number
+  created: number
 }
 
-const book = (slug: string, title: string, w: number, h: number, pages: number): SampleBook => ({
+/** A local date as ms: [year, month 1–12, day, hour]. */
+type Day = readonly [number, number, number, number?]
+const at = ([y, m, d, hr = 12]: Day) => new Date(y, m - 1, d, hr).getTime()
+
+/** The sample's clock: "now" for the lines under the titles (spec 4.2), fixed so every scenario reads
+ *  as the Studio's 01-start (`2 days ago`, `3 weeks ago`, `in May`, …, `in 2024`). */
+export const SAMPLE_NOW = at([2026, 12, 5])
+
+const book = (
+  slug: string,
+  title: string,
+  [w, h]: readonly [number, number],
+  pages: number,
+  edited: Day,
+  created: Day,
+): SampleBook => ({
   slug,
   title,
   page: { w, h },
   coverW: Math.round((160 * w) / h),
   pages,
   cover: `./start/covers/${slug}.jpg`,
+  edited: at(edited),
+  created: at(created),
 })
 
-/** The nine books, in the order of `Last edited` (Studio `_start.js` LIST, `covers/sample.json`). */
+/** The nine books, in the order of `Last edited` (Studio `_start.js` LIST, `covers/sample.json`). The
+ *  dates give the Studio's lines under the titles; `created` gives the order of `Created`. */
 export const BOOKS: readonly SampleBook[] = [
-  book("my", "Oahu, February 2026", 28, 21, 26),
-  book("tokyo-in-the-rain", "Japan, in the rain", 21, 28, 16),
-  book("ruby-the-spaniel", "Ruby", 21, 21, 14),
-  book("red-rock-road", "Utah, by Beetle", 28, 21, 12),
-  book("tyrol-in-march", "Tyrol, March", 21, 28, 14),
-  book("iceland-by-defender", "Iceland, ring road", 28, 21, 14),
-  book("the-garden-year", "The garden year", 21, 28, 12),
-  book("october-by-the-lake", "October", 21, 21, 14),
-  book("dublin-black-and-white", "Dublin, on foot", 28, 21, 16),
+  book("my", "Oahu, February 2026", [28, 21], 26, [2026, 12, 3, 10], [2026, 2, 21]),
+  book("tokyo-in-the-rain", "Japan, in the rain", [21, 28], 16, [2026, 11, 12], [2026, 10, 28]),
+  book("ruby-the-spaniel", "Ruby", [21, 21], 14, [2026, 5, 18], [2026, 4, 30]),
+  book("red-rock-road", "Utah, by Beetle", [28, 21], 12, [2026, 3, 22], [2026, 3, 1]),
+  book("tyrol-in-march", "Tyrol, March", [21, 28], 14, [2026, 3, 9], [2026, 3, 4]),
+  book("iceland-by-defender", "Iceland, ring road", [28, 21], 14, [2025, 10, 20], [2025, 8, 30]),
+  book("the-garden-year", "The garden year", [21, 28], 12, [2025, 8, 11], [2025, 1, 6]),
+  book("october-by-the-lake", "October", [21, 21], 14, [2025, 4, 27], [2025, 4, 12]),
+  book("dublin-black-and-white", "Dublin, on foot", [28, 21], 16, [2024, 11, 3], [2024, 10, 19]),
 ]
 
 export interface LibraryFolder {

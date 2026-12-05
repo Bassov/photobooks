@@ -426,19 +426,20 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, 'feature/recents-home')
+    // recents-home is built since rd-start S3: a page of a later stage stands in
+    await open(page, 'feature/site-settings')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Your books',
+      'Settings',
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/recents-home',
+      'uikit#/feature/site-settings',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
     ).toBeVisible()
     await expect(page.getByText('Not built yet')).toBeVisible()
     await expect(
-      page.getByText('Stage rd-start of the redesign brings this page.'),
+      page.getByText('Stage rd-settings of the redesign brings this page.'),
     ).toBeVisible()
     await expect(
       page.getByRole('link', { name: 'All screens' }),
@@ -446,7 +447,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/recents-home')
+    await open(page, 'full/site-settings')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)
@@ -456,14 +457,15 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, 'screen/start')
+    // Start is built since rd-start S3: a screen of a later stage stands in
+    await open(page, 'screen/settings')
     await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(3)
+    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(1)
     await expect(
       page
         .getByRole('navigation', { name: 'Neighbouring screens' })
         .getByRole('link', { name: /Next screen/ }),
-    ).toHaveAttribute('href', '#/screen/frame')
+    ).toHaveAttribute('href', '#/screen/shelf')
   })
 
   test('an unknown slug and an unknown full-view id', async ({ page }) => {
