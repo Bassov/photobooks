@@ -1,0 +1,12 @@
+/* Link: Studio kit.css .k-link and .k-qlink, under the pointer as rd-foundation-1 section 2 (kit.css
+   "Foundation, follow-up 1" 1): the underline goes to full ink; nothing moves, no ground. No visited style. */
+.pk-link {
+  color: var(--ink); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  text-decoration: underline; text-decoration-color: rgba(18, 19, 17, 0.35); text-underline-offset: 3px;
+  border-radius: 3px; cursor: pointer;
+  transition: color var(--t-state), text-decoration-color var(--t-state);
+}
+.pk-link[data-quiet] { color: var(--ink-2); font-size: 11.5px; font-weight: 400; text-decoration-color: rgba(18, 19, 17, 0.3); }
+.pk-link:is([data-hovered], [data-pressed], [data-force~="hover"], [data-force~="pressed"]) { color: var(--ink); text-decoration-color: var(--ink); }
+.pk-link:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-link[data-disabled] { color: var(--ink-3); text-decoration-color: var(--edge); cursor: default; }

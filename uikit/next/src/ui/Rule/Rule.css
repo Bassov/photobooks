@@ -1,0 +1,4 @@
+/* Rules: Studio kit.css .k-hr (a hairline across) and .k-bsep (the rule between groups in a bar). */
+.pk-rule { border: 0; margin: 0; padding: 0; flex: none; }
+.pk-rule[data-orientation="horizontal"] { height: 1px; background: var(--hair); align-self: stretch; }
+.pk-rule[data-orientation="vertical"] { width: 1px; height: 20px; background: rgba(18, 19, 17, 0.12); margin: 0 8px; }

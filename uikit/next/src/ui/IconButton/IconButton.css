@@ -1,0 +1,15 @@
+/* Icon button: Studio editor.css .icon (34, the top bar) and kit.css .k-bicon (32, the bar under the spread),
+   with the Foundation states (kit.css 520–523). */
+.pk-iconbtn {
+  width: 34px; height: 34px; border-radius: var(--r-ctl);
+  display: inline-grid; place-items: center; flex: none;
+  color: var(--ink); background: none; cursor: pointer;
+  transition: background var(--t-state), opacity var(--t-state);
+}
+.pk-iconbtn[data-size="32"] { width: 32px; height: 32px; }
+.pk-iconbtn svg { width: 16px; height: 16px; }
+.pk-iconbtn:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-iconbtn:is([aria-expanded="true"], [data-force~="open"]) { background: var(--tint-on); }
+.pk-iconbtn:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); }
+.pk-iconbtn:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-iconbtn[data-disabled] { opacity: 0.28; background: none; cursor: default; }

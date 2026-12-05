@@ -1,6 +1,8 @@
 /* The kit's page frame: Studio kit.css .ks, .ks-col. Every column is min(<its width>, 100% − 48px),
    so the page never scrolls sideways (spec 6.1). */
-.pk-kit { min-height: 100vh; background: var(--paper); }
+/* The kit root is the `kit` container (rd-foundation-1 1): page CSS queries its width with
+   @container kit (max-width: 1099px) / (max-width: 719px). Nothing inside may be position: fixed. */
+.pk-kit { min-height: 100vh; background: var(--paper); container: kit / inline-size; }
 .pk-col { width: min(1180px, 100% - 48px); margin: 0 auto; padding: 28px 0 40px; }
 .pk-col.is-wide { width: min(1392px, 100% - 48px); padding-top: 18px; }
 .pk-col.is-text { width: min(1040px, 100% - 48px); }

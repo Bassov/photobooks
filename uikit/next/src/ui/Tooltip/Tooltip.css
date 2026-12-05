@@ -1,0 +1,21 @@
+/* Tooltip: Studio kit.css .k-tip (Owner's comments, 4 December). Ink, the word, the key at the right. */
+.pk-tip {
+  height: 28px; padding: 0 5px 0 10px; border-radius: 7px;
+  background: var(--ink); color: var(--on-ink);
+  font: 500 12.5px/1 var(--font-ui);
+  display: inline-flex; align-items: center; gap: 9px; white-space: nowrap;
+  box-shadow: var(--shadow-object); pointer-events: none;
+}
+.pk-tip[data-plain] { padding-right: 10px; }
+.pk-tip-key {
+  font: 500 11px/1 var(--font-code); height: 18px; padding: 0 5px; border-radius: 4px;
+  display: inline-flex; align-items: center;
+  background: rgba(244, 245, 241, 0.16); color: var(--on-ink);
+}
+/* menus, lists, popovers, tooltips, toasts: fade over --t-state (spec 3) */
+.pk-tip[data-entering] { animation: pk-tip-fade var(--t-state); }
+.pk-tip[data-exiting] { animation: pk-tip-fade var(--t-state) reverse; }
+@keyframes pk-tip-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-tip[data-entering], .pk-tip[data-exiting] { animation: none; }
+}

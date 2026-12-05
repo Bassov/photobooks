@@ -57,7 +57,6 @@ export const href = {
   feature: (slug: string) => `#/feature/${slug}`,
   screen: (id: string) => `#/screen/${id}`,
   full: (id: string) => `#/full/${id}`,
-  // Until the switch the walkthrough and the archive live in the old kit, one folder up.
-  walkthrough: "../index.html#/guide",
+  // Until the switch the archive lives in the old kit, one folder up. No walkthrough in phase K (D10).
   archive: "../index.html#/",
 }

@@ -1,0 +1,69 @@
+/* Button: Studio editor.css .btn (.primary, .ink, .quiet, .big), kit.css .k-bbtn, .k-tbtn, .k-lbtn and
+   the Foundation states (kit.css 502–529). Numbers unchanged. Form = colours, size = geometry.
+   A specimen forces a state with data-force="hover|focus|pressed|open". */
+.pk-btn {
+  height: 34px; padding: 0 15px; border-radius: var(--r-ctl);
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  font-weight: 600; font-size: 13.5px; white-space: nowrap;
+  color: var(--ink); background: var(--tint);
+  cursor: pointer;
+  transition: transform var(--t-state) var(--ease-out), box-shadow var(--t-state), background var(--t-state), color var(--t-state);
+}
+
+/* sizes */
+.pk-btn[data-size="48"] { height: 48px; padding: 0 24px; font-size: 16px; }
+.pk-btn[data-size="32"] { height: 32px; padding: 0 11px; font-size: 13px; }
+.pk-btn[data-size="32"] svg { width: 14px; height: 14px; }
+.pk-btn[data-size="28"] { height: 28px; padding: 0 11px; border-radius: var(--r-sm); font-size: 12.5px; gap: 6px; }
+.pk-btn[data-size="28"] svg { width: 13px; height: 13px; }
+.pk-btn[data-size="22"] { height: 22px; padding: 0 7px; border-radius: var(--r-in); font-size: 12px; gap: 5px; }
+.pk-btn[data-size="22"] svg { width: 12px; height: 12px; }
+
+/* command (default) */
+.pk-btn:is([data-hovered], [data-force~="hover"]) { background: var(--tint-hover); }
+.pk-btn:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); transform: scale(0.97); }
+
+/* main */
+.pk-btn[data-form="main"] { background: var(--yellow); }
+.pk-btn[data-form="main"]:is([data-hovered], [data-force~="hover"]) { background: var(--yellow-hover); }
+.pk-btn[data-form="main"]:is([data-pressed], [data-force~="pressed"]) { background: var(--yellow-press); }
+
+/* confirms a loss */
+.pk-btn[data-form="loss"] { background: var(--ink); color: var(--paper); }
+.pk-btn[data-form="loss"]:is([data-hovered], [data-force~="hover"]) { background: #262824; }
+.pk-btn[data-form="loss"]:is([data-pressed], [data-force~="pressed"]) { background: #33352f; }
+
+/* field: a value, a choice */
+.pk-btn[data-form="field"] { background: none; box-shadow: inset 0 0 0 1px var(--edge); font-weight: 500; }
+.pk-btn[data-form="field"]:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-btn[data-form="field"]:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-on); }
+.pk-btn[data-form="field"]:is([aria-expanded="true"], [data-force~="open"]) { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pk-btn-caret { width: 11px; height: 11px; color: var(--ink-2); }
+.pk-btn[data-size] .pk-btn-caret { width: 11px; height: 11px; }
+
+/* in a bar or a menu: no ground, no press scale */
+.pk-btn[data-form="bar"] { background: none; }
+.pk-btn[data-form="bar"]:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-btn[data-form="bar"]:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); transform: none; }
+.pk-btn[data-form="bar"]:is([aria-pressed="true"], [data-force~="on"]) { background: var(--tint-on); }
+
+/* focus from the keyboard: 2 px ink, 2 px away, the control's own radius */
+.pk-btn:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* disabled */
+.pk-btn[data-disabled] { background: var(--off); color: var(--ink-3); cursor: default; transform: none; }
+.pk-btn[data-form="main"][data-disabled] { background: var(--yellow-off); color: rgba(18, 19, 17, 0.42); }
+.pk-btn[data-form="loss"][data-disabled] { background: rgba(18, 19, 17, 0.26); color: var(--on-ink); }
+.pk-btn[data-form="field"][data-disabled] { background: none; box-shadow: inset 0 0 0 1px var(--hair); color: var(--ink-3); }
+.pk-btn[data-form="bar"][data-disabled] { background: none; }
+
+/* busy: the label names the action, the ring turns before it, the form stays */
+.pk-btn[data-pending] { color: var(--ink-2); cursor: progress; transform: none; }
+.pk-btn[data-pending]:not([data-form="main"], [data-form="loss"]) { background: var(--tint); }
+.pk-btn[data-form="main"][data-pending] { background: var(--yellow); color: var(--ink); }
+.pk-btn[data-form="loss"][data-pending] { background: var(--ink); color: rgba(244, 245, 241, 0.82); }
+.pk-btn[data-form="loss"] .pk-spinner { border-color: rgba(244, 245, 241, 0.3); border-top-color: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-btn { transform: none !important; }
+}
