@@ -390,7 +390,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [site-lightbox-zoom-core](roadmap/P5/site-lightbox-zoom-core.md) — Bug: /next-roadmap-item site-lightbox-zoom-core
 - [ ] [feature] [cover-back-fill](roadmap/P5/cover-back-fill.md) — Bug: /next-roadmap-item cover-back-fill
 - [ ] [lite] [rd-foundation-tree](roadmap/P5/rd-foundation-tree.md) — Bug: /next-roadmap-item rd-foundation-tree
-- [ ] [feature] [rd-foundation-buttons](roadmap/P5/rd-foundation-buttons.md) — Bug: /next-roadmap-item rd-foundation-buttons
+- [ ] [lite] [rd-foundation-buttons](roadmap/P5/rd-foundation-buttons.md) — Bug: /next-roadmap-item rd-foundation-buttons
 
 ## Deferred (not scheduled)
 

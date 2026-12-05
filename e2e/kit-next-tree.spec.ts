@@ -250,7 +250,7 @@ test('tab titles, the routes of the old grammar and ?scenario= reach the page', 
   ).toBeVisible()
 })
 
-test('the bar: logo and UI kit, the nav, Walkthrough and Archive open the old kit', async ({
+test('the bar: logo and UI kit, three entries, Archive opens the old kit', async ({
   page,
   request,
 }) => {
@@ -262,7 +262,6 @@ test('the bar: logo and UI kit, the nav, Walkthrough and Archive open the old ki
   await expect(nav.getByRole('link')).toHaveText([
     'Screens',
     'Components',
-    'Walkthrough',
     'Archive',
   ])
   await expect(nav.getByRole('link', { name: 'Components' })).toHaveAttribute(
@@ -272,10 +271,9 @@ test('the bar: logo and UI kit, the nav, Walkthrough and Archive open the old ki
   const box = await bar.boundingBox()
   expect(box?.height).toBe(56)
   const origin = new URL(page.url()).origin
-  const old: [string, string][] = [
-    ['Walkthrough', '/uikit/index.html#/guide'],
-    ['Archive', '/uikit/index.html#/'],
-  ]
+  // No Walkthrough in phase K (Owner D10): no entry, no link to the old kit's #/guide.
+  await expect(page.locator('a[href*="#/guide"]')).toHaveCount(0)
+  const old: [string, string][] = [['Archive', '/uikit/index.html#/']]
   for (const [name, target] of old) {
     const url = await nav
       .getByRole('link', { name })

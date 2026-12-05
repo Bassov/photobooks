@@ -9,7 +9,6 @@ export type KitNav = "Screens" | "Components" | null
 const NAV: readonly { label: string; to: string; key: KitNav }[] = [
   { label: "Screens", to: href.index, key: "Screens" },
   { label: "Components", to: href.components(), key: "Components" },
-  { label: "Walkthrough", to: href.walkthrough, key: null },
   { label: "Archive", to: href.archive, key: null },
 ]
 

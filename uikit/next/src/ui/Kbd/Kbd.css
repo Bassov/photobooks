@@ -1,0 +1,8 @@
+/* A key on a light ground (the tooltip's key, turned over): Studio kit.css .k-kbd, .k-keys. */
+.pk-kbd {
+  height: 18px; min-width: 18px; padding: 0 5px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  font: 500 11px/1 var(--font-code); font-style: normal;
+  color: var(--ink); background: rgba(18, 19, 17, 0.07);
+}
+.pk-keys { display: inline-flex; gap: 3px; }
