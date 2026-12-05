@@ -865,8 +865,8 @@ test('every field specimen is painted where it stands (nothing covers it)', asyn
         : `${el.className} "${el.textContent}" under ${top?.className ?? 'nothing'}`
     }),
   )
-  // 23 matrix fields + 2 in Select and list + 2 in Labels + 2 in Links; 1 text area;
-  // 4 list rows; 1 message
-  expect(hits.length).toBe(23 + 2 + 2 + 2 + 1 + 4 + 1)
+  // 23 matrix fields + 2 in Select and list + 2 in Labels + 2 in Links + 1 scenario
+  // select in "In the bar and at a page's end"; 1 text area; 4 list rows; 1 message
+  expect(hits.length).toBe(23 + 2 + 2 + 2 + 1 + 1 + 4 + 1)
   expect(hits.filter((h) => h !== 'ok')).toEqual([])
 })

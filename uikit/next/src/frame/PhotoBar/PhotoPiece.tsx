@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { PhotoBar, type PhotoBarForce, type PhotoBarToggle } from "./PhotoBar"
+import { placePhotoBar, type Box, type PhotoBarPlace } from "./placePhotoBar"
+import "./PhotoPiece.css"
+
+export interface PiecePhoto {
+  src: string
+  alt: string
+}
+
+/** The sample photographs (`public/photo-bar/CREDITS.md`). */
+export const PHOTOS = {
+  coast: { src: "./photo-bar/salt-water-04.webp", alt: "Coastal view from O'ahu" },
+  wave: { src: "./photo-bar/salt-water-09.webp", alt: "Inside a breaking wave" },
+  bay: { src: "./photo-bar/salt-water-10.webp", alt: "Turquoise wave tube" },
+} as const satisfies Record<string, PiecePhoto>
+
+export interface PhotoPieceProps {
+  photo: PiecePhoto
+  /** The photo's size on the page (Studio `32`: 396 × 148; the narrow photo 190 wide). */
+  width?: number
+  height?: number
+  /** The photo's top inside the piece; centred by default. */
+  top?: number
+  zoom?: number
+  on?: PhotoBarToggle | null
+  force?: PhotoBarForce
+  /** The demo: a click on the photo selects it, Esc or a click beside it lets it go. A card cell stays selected. */
+  live?: boolean
+}
+
+const rect = (el: Element): Box => el.getBoundingClientRect()
+
+/** A piece of a page, 440 × 176 (Studio `.k-pbstage`), with one photo selected and its bar. The piece is the
+ *  bar's table: the bar is placed in it by `placePhotoBar`, and a photo that runs past its lower edge is out of
+ *  sight there. */
+export function PhotoPiece({
+  photo,
+  width = 396,
+  height = 148,
+  top,
+  zoom: zoom0 = 100,
+  on: on0 = null,
+  force,
+  live = false,
+}: PhotoPieceProps) {
+  const [selected, setSelected] = useState(true)
+  const [zoom, setZoom] = useState(zoom0)
+  const [on, setOn] = useState<PhotoBarToggle | null>(on0)
+  const [pos, setPos] = useState<{ x: number; y: number; place: PhotoBarPlace } | null>(null)
+  const pieceRef = useRef<HTMLDivElement>(null)
+  const photoRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+
+  const place = useCallback(() => {
+    const [piece, pic, bar] = [pieceRef.current, photoRef.current, barRef.current]
+    if (piece && pic && bar)
+      setPos(placePhotoBar(rect(pic), rect(piece), { width: bar.offsetWidth, height: bar.offsetHeight }, null))
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!selected) return
+    place()
+    const ro = new ResizeObserver(place)
+    for (const el of [pieceRef.current, photoRef.current, barRef.current]) if (el) ro.observe(el)
+    window.addEventListener("resize", place)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener("resize", place)
+    }
+  }, [selected, place])
+
+  const letGo = useCallback(() => {
+    if (!live) return
+    setSelected(false)
+    setOn(null)
+  }, [live])
+
+  // Esc with the focus anywhere but the bar (the bar answers its own): Caption or Replace off, else let go.
+  useEffect(() => {
+    if (!live || !selected) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      if (on === null) letGo()
+      else setOn(null)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [live, selected, on, letGo])
+
+  return (
+    <div
+      ref={pieceRef}
+      className="pk-ppiece"
+      onPointerDown={live ? (e) => e.target === e.currentTarget && letGo() : undefined}
+    >
+      <div
+        ref={photoRef}
+        className="pk-ppiece-photo"
+        style={{ width, height, left: (440 - width) / 2, top: top ?? (176 - height) / 2 }}
+        role="button"
+        tabIndex={live ? 0 : -1}
+        aria-label={photo.alt}
+        aria-pressed={selected}
+        onClick={live ? () => setSelected(true) : undefined}
+        onKeyDown={live ? (e) => (e.key === "Enter" || e.key === " ") && setSelected(true) : undefined}
+      >
+        <span className="pk-ppiece-crop">
+          <img src={photo.src} alt="" style={{ transform: `scale(${String(zoom / 100)})` }} />
+        </span>
+        {selected ? <i className="pk-ppiece-sel" /> : null}
+      </div>
+      {selected ? (
+        <PhotoBar
+          ref={barRef}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          on={on}
+          onOnChange={setOn}
+          onLetGo={letGo}
+          place={pos?.place ?? "lower"}
+          style={pos ? { left: pos.x, top: pos.y } : { visibility: "hidden" }}
+          force={force}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** The page's demo: the piece centred on a `--paper` stage (spec rd-frame 5, `photo-bar`). */
+export function PhotoStage({ children }: { children: ReactNode }) {
+  return <div className="pk-pstage">{children}</div>
+}

@@ -216,7 +216,8 @@ test.describe('the bar under 720', () => {
       expect(right.x).toBeGreaterThanOrEqual(pickBox.x + pickBox.width - 0.01)
       expect(right.x + right.width).toBeLessThanOrEqual(width - 12 + 0.01)
       expect(Math.abs(right.width - 92)).toBeLessThanOrEqual(0.5)
-      const pick = page.locator('.pk-kitbar-pick')
+      // the bar's own (the components page shows two specimens of it in a card)
+      const pick = page.locator('.pk-kitbar .pk-kitbar-pick')
       expect(await onTop(pick, { x: 4, y: 16 })).toBe(true)
       const word = pick.locator('.pk-kitbar-pick-t')
       const cut = await word.evaluate((el) => ({

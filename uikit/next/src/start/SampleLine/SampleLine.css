@@ -1,0 +1,11 @@
+/* SampleLine: Studio kit.css .k-sample, .is-flush (466, 473): the way to try Polka without folders, under
+   the steps, in line with the steps' words (32 px in; 0 when the steps have no number column). */
+.pk-sample {
+  margin: 22px 0 0 32px;
+  font-size: 13px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.pk-sample[data-flush] { margin-left: 0; }

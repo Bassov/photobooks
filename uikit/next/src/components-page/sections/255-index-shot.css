@@ -1,0 +1,7 @@
+/* Specimens only: the index's shot (kit/IndexPage.css .pk-idx-shot) answers :hover and the page's
+   :focus-visible ring; a specimen forces them with data-force="hover|focus", same values. */
+.pk-idx-shot[data-force~="hover"] { translate: 0 -2px; box-shadow: 0 0 0 1px var(--edge), var(--shadow-object); }
+.pk-idx-shot[data-force~="focus"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-idx-shot[data-force~="hover"] { translate: none; }
+}

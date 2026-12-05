@@ -1,0 +1,48 @@
+/* FirstRun: Studio editor.css .arrive* (135–160) and kit.css .k-start.is-empty (330–333, 464), numbers
+   unchanged; vw / vh are cqw / cqh of the `start` root (spec rd-start 2). The empty book is the screen:
+   what Polka does on its left page, the way in on its right page, one line of facts under it.
+   The narrow rules (under 1000 and 760) come with stage item S2. */
+.pk-arrive {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  row-gap: clamp(22px, 5cqh, 44px);
+  padding: 0 max(16px, 5cqw) clamp(24px, 7cqh, 80px) max(16px, 5cqw);
+}
+.pk-arrive > .pk-ebook, .pk-arrive-copy { grid-area: 1 / 1; width: min(100%, 1120px); }
+.pk-arrive-copy {
+  position: relative;
+  z-index: 2;
+  aspect-ratio: 56 / 21.6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+.pk-arrive-say { padding: 0 9% 0 12%; }
+.pk-arrive-do { padding: 0 8% 0 13%; }
+/* the start heading is 800 (hand-off rd-start 4.7) */
+.pk-arrive h1 {
+  font: 800 clamp(21px, 2.55cqw, 36px)/1.12 var(--font-ui);
+  letter-spacing: -0.022em;
+  margin: 0 0 0.5em;
+  text-wrap: balance;
+}
+.pk-arrive-sub {
+  font-size: clamp(13.5px, 1.15cqw, 16px);
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--ink-2);
+  margin: 0;
+  max-width: 34ch;
+}
+.pk-arrive-facts {
+  grid-row: 2;
+  font: 400 13px/1.5 var(--font-ui);
+  color: var(--ink-2);
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
