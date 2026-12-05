@@ -1,0 +1,42 @@
+/* PhotoBar: Studio editor.css .pbar, kit.css .pbar (152–156), .pbar.is-in (395–399) and the photo bar's states
+   (977–983). Numbers unchanged. Text --on-ink (hand-off 4.7); the tints on ink are literal on-ink rgba (16 %
+   under the pointer, 24 % on, 30 % held). A specimen forces a state with data-force. */
+.pk-pbar {
+  position: absolute; z-index: 30; display: flex; align-items: center; gap: 0;
+  height: 36px; box-sizing: border-box; padding: 4px 4px 4px 10px;
+  background: var(--ink); color: var(--on-ink); border-radius: 10px;
+  box-shadow: 0 10px 24px -10px rgba(18, 19, 17, 0.6);
+  font-size: 12px; font-weight: 500; white-space: nowrap;
+}
+
+/* zoom: the kit Slider as the Studio's label: the word, a 38 × 2 line, the number (mono 11.5). The thumb
+   travels a 28 px box; the line reaches 5 px past each end of it, so at 100 % the thumb stands where the
+   accepted drawing has it (kit.css 155). */
+.pk-pbar .pk-slider { flex: none; gap: 6px; min-height: 0; font-size: inherit; }
+.pk-pbar .pk-slider-label { flex: none; color: inherit; font-weight: 600; }
+.pk-pbar .pk-slider-track { flex: none; width: 28px; margin: 0 5px; }
+.pk-pbar .pk-slider-line { left: -5px; right: -5px; background: rgba(243, 244, 242, 0.4); }
+.pk-pbar .pk-slider .pk-slider-thumb {
+  width: 14px; height: 14px; background: var(--paper); box-shadow: none; outline: none;
+}
+.pk-pbar .pk-slider-value {
+  margin-left: 2px; min-width: 0; font: 400 11.5px/1 var(--font-mono); color: rgba(243, 244, 242, 0.78);
+}
+/* held: a 5 px halo of on-ink 22 % */
+.pk-pbar .pk-slider .pk-slider-thumb[data-dragging],
+.pk-pbar .pk-slider[data-force~="drag"] .pk-slider-thumb { box-shadow: 0 0 0 5px rgba(244, 245, 241, 0.22); }
+.pk-pbar .pk-slider .pk-slider-thumb[data-focus-visible],
+.pk-pbar .pk-slider[data-force~="focus"] .pk-slider-thumb { outline: 2px solid var(--yellow); outline-offset: 1px; }
+
+/* the rule between the zoom and the buttons */
+.pk-pbar-rule { flex: none; width: 1px; height: 16px; margin: 0 3px; background: rgba(243, 244, 242, 0.22); }
+
+/* the four buttons: 28 tall, padding 0 7, radius 6, 600 */
+.pk-pbar-btn {
+  flex: none; height: 28px; padding: 0 7px; border: 0; border-radius: var(--r-in);
+  background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; outline: none;
+}
+.pk-pbar-btn:is([data-hovered], [data-force~="hover"]) { background: rgba(244, 245, 241, 0.16); }
+.pk-pbar-btn[data-selected] { background: rgba(244, 245, 241, 0.24); }
+.pk-pbar-btn:is([data-pressed], [data-force~="pressed"]) { background: rgba(244, 245, 241, 0.3); transform: scale(0.97); }
+.pk-pbar-btn:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--yellow); outline-offset: 1px; }
