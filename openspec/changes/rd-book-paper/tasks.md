@@ -10,3 +10,6 @@
 
 1. `/uikit/next/#/full/pasteboard-workspace?scenario=Spread` at 1440 × 900: pages 7–8 on the table above the bar; four photos, the empty frame reads `Drop a photo`; Back shows the whole book stand-in; Design keeps the spread.
 2. `/uikit/next/#/screen/book`: eight features; only `Spread on the table` built.
+
+- OK 1: PW01 walked in Playwright at 1440 × 900 (screenshot looked at once: paper, fold, four photos, `Drop a photo`, the bar); Design / Arrange / Back by `kit-next-book-paper.spec.ts`. Agent manual-qa cannot drive the kit (it waits for the product's editor shell).
+- OK 2: index and unbuilt feature page by `kit-next-book-paper.spec.ts` "the manifest"; `pnpm uikit:qa:quick` 63 passed.

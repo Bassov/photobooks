@@ -23,5 +23,6 @@
 | `uikit/next/src/pages/rd-book.ts`                                | manifest      |
 | `e2e/kit-next-book-paper.spec.ts`                                | B1 checks     |
 | `e2e/kit-next-index.spec.ts`                                     | count pin     |
+| `e2e/kit-next-pages.spec.ts`                                     | pager pin     |
 
 Reuses rd-frame's `EditorFrame`, `TopBar`, `SpreadBar`, `TableStandIn` and tokens. e2e: happy (paper box, shadow, gutter, frames, slots, paint), empty (an unbuilt feature's page), interact (Back, mode switch), document scroll 0 on both axes; the ten layouts against the Studio's numbers.
