@@ -18,5 +18,8 @@ function outDirArg(argv) {
 
 const outDir = path.resolve(root, outDirArg(process.argv.slice(2)))
 
+// emptyOutDir is always on for the old build (so `--emptyOutDir` changes nothing) and off for the
+// new one: its folder <outDir>/next was just emptied with its parent.
+
 await build({ root, configFile: path.join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true } })
 await build({ configFile: path.join(root, "vite.next.config.ts"), build: { outDir: path.join(outDir, "next"), emptyOutDir: false } })
