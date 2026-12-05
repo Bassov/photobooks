@@ -1,0 +1,47 @@
+/* Toolbar: Studio kit.css .k-bar (as .is-static: it stands where it is put), .k-bsep, .k-bpager, .k-bgroup,
+   .k-bzoom, .k-blays and editor.css .lay with .k-bar .lay. The bar's buttons take the in-a-bar states:
+   hover --tint, pressed --tint-press, disabled opacity .28, the focus ring 2 px away. */
+.pk-bar {
+  display: inline-flex; align-items: center; gap: 2px; height: 48px; padding: 0 8px;
+  background: var(--surface); border-radius: var(--r-bar); white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--hair), 0 12px 30px -14px rgba(18, 19, 17, 0.36), var(--shadow-contact);
+}
+.pk-bar-rule { width: 1px; height: 20px; margin: 0 8px; flex: none; background: rgba(18, 19, 17, 0.12); }
+
+/* the pager: ‹ 7–8 / 26 › */
+.pk-pager { display: flex; align-items: center; }
+.pk-pager-btn, .pk-zoom {
+  height: 32px; border-radius: var(--r-ctl); color: var(--ink-2); background: none; cursor: pointer;
+  transition: background var(--t-state), opacity var(--t-state);
+}
+.pk-pager-btn { width: 26px; display: grid; place-items: center; }
+.pk-pager-btn svg { width: 14px; height: 14px; }
+.pk-pager-label { padding: 0 6px; font: 400 12px/1 var(--font-mono); color: var(--ink); }
+
+/* the zoom: 86 % ⌄ */
+.pk-zoom { padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; }
+.pk-zoom > span { min-width: 5ch; text-align: right; font: 400 12px/1 var(--font-mono); color: var(--ink); }
+.pk-zoom svg { width: 11px; height: 11px; }
+
+.pk-pager-btn:is([data-hovered], [data-force~="hover"]), .pk-zoom:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-pager-btn:is([data-pressed], [data-force~="pressed"]), .pk-zoom:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); }
+.pk-pager-btn:is([data-focus-visible], [data-force~="focus"]), .pk-zoom:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-pager-btn[data-disabled], .pk-zoom[data-disabled] { opacity: 0.28; background: none; cursor: default; }
+
+/* the layouts for this spread, drawn small */
+.pk-lays { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.pk-lay {
+  position: relative; flex: none; width: 85px; height: 32px; border-radius: 3px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-contact); cursor: pointer;
+  transition: transform var(--t-state) var(--ease-out), box-shadow var(--t-state);
+}
+.pk-lay i { position: absolute; background: #b9bdb5; border-radius: 1px; }
+.pk-lay::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line); }
+.pk-lay:is([data-hovered], [data-force~="hover"]) { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.3), var(--shadow-contact); }
+.pk-lay[data-selected] { box-shadow: 0 0 0 2px var(--ink); }
+.pk-lay[data-selected] i { background: var(--ink); }
+.pk-lay:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-lay { transform: none !important; }
+}

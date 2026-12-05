@@ -1,0 +1,16 @@
+/* View switch: Studio kit.css .k-bicon.is-toggle (off --ink-3; on ink 9 %, ink; on under the pointer ink 14 %),
+   with the icon button's Foundation states (hover --tint, pressed --tint-press, disabled opacity .28). */
+.pk-viewgroup { display: flex; align-items: center; gap: 2px; }
+.pk-view {
+  width: 32px; height: 32px; border-radius: var(--r-ctl);
+  display: inline-grid; place-items: center; flex: none;
+  color: var(--ink-3); background: none; cursor: pointer;
+  transition: background var(--t-state), color var(--t-state), opacity var(--t-state);
+}
+.pk-view svg { width: 16px; height: 16px; }
+.pk-view:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-view[data-selected] { background: rgba(18, 19, 17, 0.09); color: var(--ink); }
+.pk-view[data-selected]:is([data-hovered], [data-force~="hover"]) { background: rgba(18, 19, 17, 0.14); }
+.pk-view:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); }
+.pk-view:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-view[data-disabled] { opacity: 0.28; cursor: default; }
