@@ -362,15 +362,18 @@ test('A15 Status line: a drag shows the next sample at once; it leaves over 240 
 }) => {
   await open(page, 'Status line')
   const line = status(page)
-  await expect(line).toBeVisible()
+  // the held line stands (its 120 ms in is over)
+  await expect.poll(async () => Number(await css(line, 'opacity'))).toBe(1)
+  await line.evaluate((el) => { el.setAttribute('data-was-held', ''); })
 
-  // a drag over the table: the standing line takes the next sample at once
+  // a drag over the table: the standing line takes the next sample at once, in place (no fade)
   await page.mouse.move(500, 500)
   await page.mouse.down()
   await page.mouse.move(520, 510, { steps: 2 })
   await expect(line).toHaveText(
     'Drop on another photo to swap them, or on the tray to take it out',
   )
+  await expect(line).toHaveAttribute('data-was-held', '')
   expect(Number(await css(line, 'opacity'))).toBe(1)
 
   // let go: it fades out over 240 ms, then leaves the DOM
@@ -452,7 +455,10 @@ for (const [scenario, bottom, under, gap] of [
     expect(Math.abs(t.y + t.height - (900 - bottom))).toBeLessThanOrEqual(0.5)
     const below = await box(under(page))
     expect(Math.abs(below.y - (t.y + t.height) - gap)).toBeLessThanOrEqual(0.5)
-    // painted where it stands: ink at its left padding
+    // painted where it stands, once it has come in: ink at its left padding
+    await toast.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
     const [p] = await pixelsAt(toast, [{ x: 6, y: t.height / 2 }])
     expect(p).toEqual([18, 19, 17, 255])
   })
