@@ -152,11 +152,18 @@ test('the two cards, their side rows, and no radio or two-ended slider (D10)', a
     mx.locator('.pk-mx-cell[data-row="Switch"] .pk-switch'),
   ).toHaveCount(5)
 
-  // no radio anywhere, one thumb per slider, no "Two ends"
-  await expect(page.getByRole('radio')).toHaveCount(0)
-  await expect(page.getByRole('radiogroup')).toHaveCount(0)
-  await expect(page.locator('.pk-cmp-cards')).not.toContainText(/radio/i)
-  await expect(page.locator('.pk-cmp-cards')).not.toContainText(/two ends/i)
+  // no Radio row in Fields or the card titles; no radio, one thumb per slider
+  // and no "Two ends" on this lane's cards (Segmented / ChipGroup render
+  // role="radio" elsewhere on the page)
+  expect(fields.filter((t) => /radio/i.test(t))).toEqual([])
+  expect(titles.filter((t) => /radio/i.test(t))).toEqual([])
+  const ours = page.locator('#card-choices, #card-sliders')
+  await expect(ours.getByRole('radio')).toHaveCount(0)
+  await expect(ours.getByRole('radiogroup')).toHaveCount(0)
+  for (const id of ['choices', 'sliders']) {
+    await expect(page.locator(`#card-${id}`)).not.toContainText(/radio/i)
+    await expect(page.locator(`#card-${id}`)).not.toContainText(/two ends/i)
+  }
   const sliders = page.locator('.pk-slider')
   await expect(sliders).toHaveCount(5)
   for (const s of await sliders.all()) {
