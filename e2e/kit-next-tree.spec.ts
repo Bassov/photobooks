@@ -113,7 +113,7 @@ test('fonts: the nine files load from ./fonts/, three families, licences beside 
 }) => {
   const urls = watchRequests(page)
   await page.goto(`${NEXT}#/`)
-  await expect(page.getByRole('heading', { name: 'Screens' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'UI kit' })).toBeVisible()
   const faces = await page.evaluate(async () => {
     const all = [...document.fonts]
     await Promise.all(all.map((f) => f.load()))
