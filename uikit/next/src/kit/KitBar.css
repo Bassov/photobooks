@@ -20,4 +20,26 @@
 .pk-kitbar-link[data-hovered] { background: var(--tint); }
 .pk-kitbar-link[aria-current="page"] { background: var(--tint-on); color: var(--ink); }
 .pk-kitbar-brand[data-focus-visible], .pk-kitbar-link[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pk-kitbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.pk-kitbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* under 720 (rd-foundation-1 1.1): the nav is one button (Studio .ks-pick) that opens the three as a menu;
+   hover as a field's (Designer decision); under 360 the button shrinks and its word ends in an ellipsis */
+.pk-kitbar-pick {
+  display: none; align-items: center; gap: 7px; height: 32px; min-width: 0; padding: 0 9px 0 12px;
+  border: 0; border-radius: var(--r-ctl); background: none; box-shadow: inset 0 0 0 1px var(--edge);
+  font: 600 13.5px/1 var(--font-ui); color: var(--ink); white-space: nowrap; cursor: pointer;
+  transition: box-shadow var(--t-state), background var(--t-state);
+}
+.pk-kitbar-pick[data-hovered] { box-shadow: inset 0 0 0 1px var(--edge-hover); }
+.pk-kitbar-pick[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+.pk-kitbar-pick[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-kitbar-pick-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-kitbar-pick-caret { flex: none; width: 11px; height: 11px; color: var(--ink-2); }
+.pk-kitbar-brand { flex: none; }
+
+@container kit (max-width: 719px) {
+  .pk-kitbar { padding: 0 12px; }
+  .pk-kitbar-brand { margin-right: 12px; }
+  .pk-kitbar-nav { display: none; }
+  .pk-kitbar-pick { display: inline-flex; }
+}
