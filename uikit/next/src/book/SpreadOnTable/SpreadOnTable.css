@@ -1,0 +1,16 @@
+/* SpreadOnTable: Studio kit.css `.k-cv`, `.k-area`, `.k-area .st-paper`, `.k-cv .pb-slot.is-empty` and
+   editor.css `.st-paper`, rule by rule, numbers unchanged. */
+.pk-ontable { position: absolute; inset: 0; overflow: hidden; }
+.pk-ontable-paper {
+  position: absolute;
+  border-radius: var(--r-paper); box-shadow: var(--shadow-lifted); background: var(--page);
+}
+/* an empty frame on the table: a ground a little lighter than the table's, and its words */
+.pk-ontable .pk-slot[data-kind="empty"] {
+  display: grid; place-items: center;
+  background: #eef0ec; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.18);
+}
+.pk-ontable .pk-slot[data-kind="empty"]::after {
+  content: "Drop a photo";
+  font: 400 11px/1 var(--font-mono); color: var(--ink-2);
+}
