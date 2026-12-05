@@ -402,6 +402,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-overlays](roadmap/P5/rd-foundation-overlays.md) — Bug: /next-roadmap-item rd-foundation-overlays
 - [ ] [lite] [rd-foundation-index](roadmap/P5/rd-foundation-index.md) — Bug: /next-roadmap-item rd-foundation-index
 - [ ] [lite] [rd-foundation-pages](roadmap/P5/rd-foundation-pages.md) — Bug: /next-roadmap-item rd-foundation-pages
+- [ ] [feature] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 
 ## Deferred (not scheduled)
 
