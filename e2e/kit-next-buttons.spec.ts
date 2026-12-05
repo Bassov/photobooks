@@ -132,7 +132,13 @@ test('the kit root is the kit container; the components page frame at 1440', asy
   await expect(side).toBeVisible()
   await expect(
     side.getByRole('group', { name: 'Actions' }).getByRole('link'),
-  ).toHaveText(['Buttons', 'Icon buttons', 'Links and keys'])
+  ).toHaveText([
+    'Buttons',
+    'Icon buttons',
+    'Toggles and tabs',
+    'Links and keys',
+    'Toolbars',
+  ])
   expect((await box(side)).width).toBeCloseTo(150 + 4, 0)
   const row = side.getByRole('link', { name: 'Buttons', exact: true })
   expect(
@@ -146,13 +152,12 @@ test('the kit root is the kit container; the components page frame at 1440', asy
   await expect(row).toHaveAttribute('aria-current', 'true')
 
   // cards: in order, 12-column spans, 14 px apart, the chrome's material, every one scrolls sideways
-  const cards = page.locator('.pk-cmp-cards > .pk-card')
-  await expect(cards.locator('.pk-card-h > span:first-child')).toHaveText([
-    'Buttons',
-    'Sizes',
-    'Icon buttons',
-    'Links, keys, rules, labels',
-  ])
+  // (this item's four cards, in this order, among the cards later items add)
+  const titles = await page
+    .locator('.pk-cmp-cards > .pk-card .pk-card-h > span:first-child')
+    .allTextContents()
+  const own = ['Buttons', 'Sizes', 'Icon buttons', 'Links, keys, rules, labels']
+  expect(titles.filter((t) => own.includes(t))).toEqual(own)
   const grid = await css(page.locator('.pk-cmp-cards'), [
     'column-gap',
     'row-gap',
@@ -329,7 +334,7 @@ test('every specimen is painted where it stands (nothing covers it)', async ({
   const hits = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        '.pk-card .pk-btn, .pk-card .pk-iconbtn, .pk-card .pk-link, .pk-card .pk-kbd, .pk-card .pk-tip',
+        ':is(#card-buttons, #card-sizes, #card-icon-buttons, #card-links) :is(.pk-btn, .pk-iconbtn, .pk-link, .pk-kbd, .pk-tip)',
       ),
     ].map((el) => {
       el.scrollIntoView({ block: 'center' })

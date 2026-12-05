@@ -1,0 +1,17 @@
+/* Badge: Studio kit.css .k-bdg (the chip of .k-ppi; hand-off 4.5), .k-dot, and the master tag .k-mtag. */
+.pk-bdg {
+  height: 20px; padding: 0 7px; border-radius: 4px;
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 500 11.5px/1 var(--font-ui); color: var(--ink); background: var(--fill); white-space: nowrap;
+}
+.pk-bdg > svg { width: 11px; height: 11px; }
+.pk-bdg[data-outlined] { background: none; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.26); }
+.pk-bdg[data-quiet] { color: var(--ink-2); }
+.pk-bdg-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); display: block; flex: none; }
+
+.pk-mtag {
+  min-width: 20px; height: 18px; padding: 0 5px; border-radius: 4px; display: inline-grid; place-items: center;
+  font: 500 11px/1 var(--font-mono); color: var(--ink); background: var(--surface);
+  box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.26);
+}
+.pk-mtag[data-none] { color: var(--ink-2); background: none; box-shadow: inset 0 0 0 1px var(--hair); }

@@ -1,0 +1,10 @@
+/* StatusLine: Studio kit.css .k-status (the demo's .status, standing still) and its action under the pointer
+   (rd-foundation-1 section 2: underline 1 px to 2 px; focus ring ink, radius 3). */
+.pk-status { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.pk-status b { color: var(--ink); font-weight: 600; }
+.pk-status-act {
+  color: var(--ink); font-weight: 600; margin-left: 6px; border-radius: 3px; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: auto; text-underline-offset: 3px;
+}
+.pk-status-act:is([data-hovered], [data-pressed], [data-force~="hover"], [data-force~="pressed"]) { text-decoration-thickness: 2px; }
+.pk-status-act:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
