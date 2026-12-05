@@ -1,0 +1,5 @@
+/* NumberField: Studio kit.css .k-fld (figures 12 / 400 in --font-mono at 28; 13.5 at 34, as .is-lg).
+   The empty field's words ("Mixed") are the text field's (.is-ph: 12.5, --font-ui). */
+.pk-number-input:not(:placeholder-shown) { font: 400 12px/1 var(--font-mono); }
+.pk-fld[data-size="34"] .pk-number-input:not(:placeholder-shown) { font-size: 13.5px; }
+.pk-numberfield .pk-fld-unit + .pk-fld-wrong { margin-left: 0; }

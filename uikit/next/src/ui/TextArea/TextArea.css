@@ -1,0 +1,13 @@
+/* TextArea: Studio kit.css .k-area-fld and its Foundation states (542–544). Numbers unchanged. */
+.pk-area {
+  display: block; width: 100%; min-height: 52px; box-sizing: border-box; margin: 0; border: 0;
+  border-radius: 6px; padding: 7px 8px; resize: none; outline: none; field-sizing: content;
+  font: 400 13px/1.7 var(--font-ui); color: var(--ink);
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge);
+  transition: box-shadow var(--t-state), background var(--t-state);
+}
+.pk-area::placeholder { color: var(--ink-3); opacity: 1; }
+.pk-area:is([data-hovered], [data-force~="hover"]) { box-shadow: inset 0 0 0 1px var(--edge-hover); }
+.pk-area:is([data-focused], [data-force~="open"]) { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+.pk-area[data-invalid] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pk-area[data-disabled] { box-shadow: inset 0 0 0 1px var(--hair); background: var(--off); color: var(--ink-3); -webkit-text-fill-color: var(--ink-3); }

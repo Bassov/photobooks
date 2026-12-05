@@ -1,0 +1,35 @@
+/* Tick box: Studio kit.css .k-cb and .k-opt (Foundation, "checkbox and radio"), hand-off 4.5. Numbers unchanged.
+   The row is the label; the box carries the looks, the focus ring and the disabled opacity.
+   A specimen forces a state with data-force="hover|focus". */
+.pk-check {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 28px;
+  font-size: 12.5px; font-weight: 400; color: var(--ink); white-space: nowrap; cursor: pointer;
+}
+.pk-check-box {
+  width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; border-radius: 4px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.4); color: var(--on-ink);
+  transition: background var(--t-state), box-shadow var(--t-state), opacity var(--t-state);
+}
+.pk-check-box svg { width: 12px; height: 12px; stroke-width: 2; opacity: 0; }
+
+/* on, mixed */
+.pk-check:is([data-selected], [data-indeterminate]) .pk-check-box { background: var(--ink); box-shadow: none; }
+.pk-check:is([data-selected], [data-indeterminate]) .pk-check-box svg { opacity: 1; }
+
+/* under the pointer: the outline goes to ink */
+.pk-check:is([data-hovered], [data-force~="hover"]) .pk-check-box { box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* wrong: 1.5 px ink */
+.pk-check[data-invalid] .pk-check-box { box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+/* focus from the keyboard: 2 px ink, 2 px away, the box's own radius */
+.pk-check:is([data-focus-visible], [data-force~="focus"]) .pk-check-box { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* disabled */
+.pk-check[data-disabled] { color: var(--ink-3); cursor: default; }
+.pk-check[data-disabled] .pk-check-box { opacity: 0.38; }
+
+/* the wrong line under the box (Studio .k-msg) */
+.pk-check-wrap { display: inline-grid; gap: 4px; justify-items: start; }
+.pk-check-msg { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.3; font-weight: 500; color: var(--ink); }
+.pk-check-msg svg { width: 13px; height: 13px; }

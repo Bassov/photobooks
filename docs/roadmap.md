@@ -274,8 +274,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
+- [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
 - [ ] [lite] [promo-carousel-stills](roadmap/P5/promo-carousel-stills.md) — Bug: /next-roadmap-item promo-carousel-stills
 - [ ] [lite] [promo-carousel-render](roadmap/P5/promo-carousel-render.md) — Bug: /next-roadmap-item promo-carousel-render
+- [ ] [lite] [rd-foundation-foundations](roadmap/P5/rd-foundation-foundations.md) — Bug: /next-roadmap-item rd-foundation-foundations
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
@@ -394,6 +396,8 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-tree](roadmap/P5/rd-foundation-tree.md) — Bug: /next-roadmap-item rd-foundation-tree
 - [ ] [lite] [rd-foundation-buttons](roadmap/P5/rd-foundation-buttons.md) — Bug: /next-roadmap-item rd-foundation-buttons
 - [ ] [lite] [rd-foundation-toggles](roadmap/P5/rd-foundation-toggles.md) — Bug: /next-roadmap-item rd-foundation-toggles
+- [ ] [lite] [rd-foundation-fields](roadmap/P5/rd-foundation-fields.md) — Bug: /next-roadmap-item rd-foundation-fields
+- [ ] [lite] [rd-foundation-overlays](roadmap/P5/rd-foundation-overlays.md) — Bug: /next-roadmap-item rd-foundation-overlays
 
 ## Deferred (not scheduled)
 

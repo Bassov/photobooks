@@ -1,0 +1,38 @@
+/* Slider: Studio kit.css .k-r (the row), .k-sld (line and thumb), .k-sld.is-mid and Foundation "slider: focus,
+   hover, disabled" (kit.css 580–583). Numbers unchanged; one thumb only (D10).
+   A specimen forces a state with data-force="hover|focus" on the root. */
+.pk-slider { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0; font-size: 12.5px; }
+.pk-slider-label { flex: 0 0 76px; color: var(--ink-2); font-weight: 400; white-space: nowrap; }
+.pk-slider-value {
+  margin-left: auto; flex: none; min-width: 40px; text-align: right; white-space: nowrap;
+  font: 400 12px/1 var(--font-mono); color: var(--ink);
+}
+
+/* the box: 16 tall; the line 2 px at 7, ink up to the value, ink 18 % after it */
+.pk-slider-track { flex: 1 1 0; height: 16px; position: relative; min-width: 0; cursor: pointer; transition: opacity var(--t-state); }
+.pk-slider-line {
+  position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 1px;
+  background: linear-gradient(90deg, var(--ink) var(--v, 0%), rgba(18, 19, 17, 0.18) var(--v, 0%));
+}
+.pk-slider-line[data-centered] { background: rgba(18, 19, 17, 0.18); }
+
+/* the thumb: 12, ink, a 2 px surface ring, its top at 2. React Aria sets left and translate(-50%, -50%),
+   so the rule names the thumb's centre (8) */
+.pk-slider-thumb {
+  top: 8px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--surface);
+  transition: box-shadow var(--t-state);
+}
+
+/* under the pointer (the line or the thumb) and while dragged: a 6 px tint ring */
+.pk-slider:is([data-force~="hover"]) .pk-slider-thumb,
+.pk-slider-track[data-hovered] .pk-slider-thumb,
+.pk-slider-thumb:is([data-hovered], [data-dragging]) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px var(--tint-on); }
+
+/* focus from the keyboard: a 2 px ink ring outside the surface ring, no outline */
+.pk-slider-thumb { outline: none; }
+.pk-slider[data-force~="focus"] .pk-slider-thumb,
+.pk-slider .pk-slider-thumb[data-focus-visible] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); outline: none; }
+
+/* disabled */
+.pk-slider[data-disabled] .pk-slider-track { opacity: 0.38; cursor: default; }

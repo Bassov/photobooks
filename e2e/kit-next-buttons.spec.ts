@@ -140,7 +140,8 @@ test('the kit root is the kit container; the components page frame at 1440', asy
     'Toolbars',
   ])
   expect((await box(side)).width).toBeCloseTo(150 + 4, 0)
-  const row = side.getByRole('link', { name: 'Buttons', exact: true })
+  // the current row at the page's top: the first card's (Foundations' Colour since F9)
+  const row = side.getByRole('link').first()
   expect(
     await css(row, ['height', 'font-size', 'background-color', 'font-weight']),
   ).toEqual({

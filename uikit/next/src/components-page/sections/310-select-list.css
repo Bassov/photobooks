@@ -1,0 +1,3 @@
+/* The card is 4 of 12 wide: at a 1280 window its note does not fit beside the title and ends in an
+   ellipsis instead of widening the card (spec rd-foundation 6.1: the page never scrolls sideways). */
+#card-select-list .pk-card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
