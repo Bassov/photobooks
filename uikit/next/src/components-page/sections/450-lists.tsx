@@ -18,32 +18,21 @@ export const card: CardMeta = {
 export default function Lists() {
   return (
     <div style={{ padding: "0 12px" }}>
-    <List aria-label="Paper sizes" defaultSelectedKeys={["saal"]}>
-      <ListRow
-        id="generic"
-        name="Generic"
-        facts="Bleed 3 mm, safe 5 mm, 20–120 pages"
-        action={
-          <Button size={28} onPress={() => {}}>
-            Duplicate
-          </Button>
-        }
-      />
-      <ListRow
-        id="generic-copy"
-        name="Generic copy"
-        facts="Hover"
-        data-force="hover"
-        action={<Icon name="right" />}
-      />
-      <ListRow id="saal" name="Saal 28 × 21" facts="Selected" action={<Icon name="right" />} />
-      <ListRow
-        id="square"
-        name="Square 30"
-        facts="Unavailable: too small for a 28 × 21 cm book"
-        isDisabled
-      />
-    </List>
+      <List aria-label="Paper sizes" defaultSelectedKeys={["saal"]}>
+        <ListRow
+          id="generic"
+          name="Generic"
+          facts="Bleed 3 mm, safe 5 mm, 20–120 pages"
+          action={
+            <Button size={28} onPress={() => {}}>
+              Duplicate
+            </Button>
+          }
+        />
+        <ListRow id="generic-copy" name="Generic copy" facts="Hover" data-force="hover" action={<Icon name="right" />} />
+        <ListRow id="saal" name="Saal 28 × 21" facts="Selected" action={<Icon name="right" />} />
+        <ListRow id="square" name="Square 30" facts="Unavailable: too small for a 28 × 21 cm book" isDisabled />
+      </List>
     </div>
   )
 }
