@@ -1,0 +1,53 @@
+/* EmptyBook: Studio editor.css .arrive-book, .blank*, .print (135–187), numbers unchanged. No arrival
+   animation on the kit's pages (kit.css 333): the demo's print-in comes with rd-demo. `lifted` is the
+   look under a folder carried over the window (.app.is-dragover). */
+.pk-ebook { position: relative; }
+.pk-ebook-blank {
+  position: relative;
+  aspect-ratio: 56 / 21.6;
+  transition: transform 420ms var(--ease-spring);
+}
+.pk-ebook-block {
+  position: absolute; inset: 2.2% -0.5% -3% -0.5%;
+  background: linear-gradient(180deg, #dfe1dc, #cfd2cb);
+  border-radius: 3px;
+  box-shadow: var(--shadow-lifted);
+}
+.pk-ebook-page { position: absolute; top: 0; bottom: 0; width: 50%; background: var(--page); }
+.pk-ebook-page[data-side="l"] {
+  left: 0;
+  border-radius: var(--r-paper) 0 0 var(--r-paper);
+  background: linear-gradient(90deg, #fff 0%, #fff 78%, #eef0ec 97%, #e2e4df 100%);
+}
+.pk-ebook-page[data-side="r"] {
+  left: 50%;
+  border-radius: 0 var(--r-paper) var(--r-paper) 0;
+  background: linear-gradient(90deg, #dcdfd9 0%, #f2f3f0 4%, #fff 20%, #fff 100%);
+}
+.pk-ebook-gutter { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: rgba(18, 19, 17, 0.14); }
+.pk-ebook-shadow {
+  position: absolute; left: 6%; right: 2%; bottom: -16%; height: 26%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(18, 19, 17, 0.2), rgba(18, 19, 17, 0));
+  filter: blur(6px);
+  z-index: -1;
+}
+
+/* a loose print: white border 0.7 % of the book, the paper's two shadows */
+.pk-print {
+  position: absolute;
+  background: var(--page);
+  padding: 0.7%;
+  border-radius: 1px;
+  box-shadow: 0 1px 1px rgba(18, 19, 17, 0.14), 0 10px 22px -12px rgba(18, 19, 17, 0.36);
+  transform: rotate(var(--r));
+  transition: transform 420ms var(--ease-spring);
+}
+.pk-print img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.pk-ebook[data-lifted] .pk-ebook-blank { transform: translateY(-6px) scale(1.012); }
+.pk-ebook[data-lifted] .pk-print { transform: rotate(calc(var(--r) * 0.5)) scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-ebook[data-lifted] .pk-ebook-blank { transform: none; }
+  .pk-ebook[data-lifted] .pk-print { transform: rotate(var(--r)); }
+}
