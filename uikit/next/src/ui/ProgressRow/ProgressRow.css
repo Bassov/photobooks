@@ -1,0 +1,23 @@
+/* ProgressRow: Studio kit.css .k-prog (hand-off 4.5): the slider's line, 3 px, without a thumb. */
+.pk-prog { display: grid; gap: 7px; min-width: 0; }
+.pk-prog-h { display: flex; align-items: center; gap: 8px; min-height: 16px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.pk-prog-h > svg { width: 14px; height: 14px; }
+.pk-prog-h > code { font: 400 11.5px/1 var(--font-code); color: var(--ink-2); }
+.pk-prog-count { margin-left: auto; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-prog-h > .pk-link { margin-left: auto; font-size: 11.5px; }
+
+.pk-prog-t { height: 3px; border-radius: 1.5px; background: rgba(18, 19, 17, 0.12); position: relative; overflow: hidden; }
+.pk-prog-t::after {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v, 0%);
+  background: var(--ink); border-radius: 1.5px;
+}
+/* length unknown: a 28 % piece runs left to right, 1.4 s, linear; under reduced motion it stands at 34 % */
+.pk-prog[data-state="wait"] .pk-prog-t::after { left: 34%; width: 28%; animation: pk-prog-run 1.4s linear infinite; }
+@keyframes pk-prog-run { from { left: -28%; } to { left: 100%; } }
+.pk-prog[data-state="fail"] .pk-prog-t::after { background: rgba(18, 19, 17, 0.38); }
+@media (prefers-reduced-motion: reduce) {
+  .pk-prog[data-state="wait"] .pk-prog-t::after { animation: none; }
+}
+
+/* a wait without a line: the ring and the words */
+.pk-busy { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 400; color: var(--ink-2); }

@@ -1,0 +1,17 @@
+/* Disclosure: Studio kit.css .k-disc (hand-off 4.5): the row of the options and of a fold, open and closed.
+   Under the pointer the caret goes ink (spec 4); disabled, the head is --ink-3. */
+.pk-disc { border-top: 1px solid var(--hair); }
+.pk-disc:last-child { border-bottom: 1px solid var(--hair); }
+.pk-disc-h {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; width: 100%;
+  font-size: 13.5px; font-weight: 500; color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer;
+}
+.pk-disc-h > svg { width: 11px; height: 11px; color: var(--ink-2); transition: color var(--t-state); }
+.pk-disc-h:is([data-hovered], [data-force~="hover"]) > svg { color: var(--ink); }
+.pk-disc-h:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-disc-h[data-disabled] { color: var(--ink-3); cursor: default; }
+.pk-disc-h[data-disabled] > svg { color: var(--ink-3); }
+.pk-disc-sum { margin-left: auto; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-disc-h[data-disabled] .pk-disc-sum { color: var(--ink-3); }
+.pk-disc-b { padding: 2px 0 12px 19px; display: grid; gap: 8px; font-size: 12.5px; }
+.pk-disc-b[data-tight] { gap: 0; }

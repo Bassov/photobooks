@@ -1,0 +1,21 @@
+/* Toast: Studio kit.css .k-toast (hand-off 4.5) and its action under the pointer (rd-foundation-1 section 2:
+   the underline goes from 1 px to 2 px; focus ring yellow, radius 3). */
+.pk-toast {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 16px;
+  border-radius: var(--r-ctl); background: var(--ink); color: var(--on-ink);
+  font: 500 13px/1.2 var(--font-ui); white-space: nowrap; box-shadow: var(--shadow-object);
+}
+.pk-toast > svg { width: 14px; height: 14px; }
+.pk-toast-act {
+  font-weight: 600; color: var(--on-ink); margin-left: 6px; border-radius: 3px; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: auto; text-underline-offset: 3px;
+}
+.pk-toast-act:is([data-hovered], [data-pressed], [data-force~="hover"], [data-force~="pressed"]) { text-decoration-thickness: 2px; }
+.pk-toast-act:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+/* two lines: a mark at the top, the words, the second line on-ink 72 %, the action under them */
+.pk-toast[data-long] { align-items: flex-start; padding: 11px 16px 12px; white-space: normal; max-width: 380px; }
+.pk-toast[data-long] > svg { margin-top: 1px; }
+.pk-toast-words { display: grid; gap: 4px; }
+.pk-toast-words > span { color: rgba(244, 245, 241, 0.72); font-weight: 400; font-size: 12.5px; line-height: 1.4; }
+.pk-toast[data-long] .pk-toast-act { margin: 4px 0 0; justify-self: start; }
