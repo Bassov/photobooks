@@ -120,8 +120,11 @@ test('the registry on the index: nine screens in program order, 22 not-built fea
       n === 1 ? '1 feature' : `${String(n)} features`,
     )
     await expect(g.locator('.pk-idx-row')).toHaveCount(n)
-    // not built (spec 6.3): name and right cell --ink-3, the cell reads the stage; still a link
-    for (const row of await g.locator('.pk-idx-row').all()) {
+    // not built (spec 6.3): name and right cell --ink-3, the cell reads the stage; still a link.
+    // Built pages (the stages' own items) are checked by their specs.
+    for (const row of await g
+      .locator('.pk-idx-row:not([data-built="true"])')
+      .all()) {
       await expect(row.locator('.pk-idx-row-cell')).toHaveText(stage)
       expect(
         (await css(row.locator('.pk-idx-row-name'), ['color'])).color,
