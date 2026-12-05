@@ -60,7 +60,7 @@ export function CreditsPage() {
         <div className="pk-cred-col">
           <section aria-labelledby="pk-cred-faces">
             <h2 id="pk-cred-faces">Typefaces</h2>
-            <div className="pk-list" role="list">
+            <div className="pk-cred-list" role="list">
               {FACES.map((f) => (
                 <Row key={f.name} name={f.name} facts={f.facts} tail={<Link quiet href={f.licence}>SIL OFL 1.1</Link>} />
               ))}
@@ -69,7 +69,7 @@ export function CreditsPage() {
           </section>
           <section aria-labelledby="pk-cred-code">
             <h2 id="pk-cred-code">Code</h2>
-            <div className="pk-list" role="list">
+            <div className="pk-cred-list" role="list">
               {CODE.map((c) => (
                 <Row key={c.name} name={c.name} facts={c.facts} tail={<Link quiet href={c.licence}>{c.tail}</Link>} />
               ))}
@@ -79,7 +79,7 @@ export function CreditsPage() {
         </div>
         <section aria-labelledby="pk-cred-photos">
           <h2 id="pk-cred-photos">Photographs, from Wikimedia Commons</h2>
-          <div className="pk-list" role="list">
+          <div className="pk-cred-list" role="list">
             {SERIES.map((s) => (
               <Row
                 key={s.slug}

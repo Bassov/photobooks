@@ -503,6 +503,13 @@ test.describe('credits', () => {
     expect(c.y).toBeGreaterThan(f.y + f.height)
     expect(p.x - (f.x + f.width)).toBeCloseTo(56, 0)
     expect(f.width).toBeCloseTo(420, 0)
+    expect((await box(faces.getByRole('list'))).width).toBeCloseTo(420, 0)
+    expect((await box(photos.getByRole('list'))).width).toBeCloseTo(564, 0)
+    expect(
+      await photos
+        .getByRole('list')
+        .evaluate((el) => getComputedStyle(el).boxShadow),
+    ).toBe('none')
 
     await expect(code.getByRole('listitem').first()).toContainText(
       'Meta Platforms, Inc. and affiliates',
@@ -545,6 +552,9 @@ test.describe('credits', () => {
       expect(b.x).toBeCloseTo(f.x, 0)
       expect(b.width).toBeCloseTo(976, 0)
     }
+    // the lists fill their column (a list is rows over a hairline, not a floating card)
+    for (const list of await page.getByRole('list').all())
+      expect((await box(list)).width).toBeCloseTo(976, 0)
     expect(c.y - (f.y + f.height)).toBeCloseTo(24, 0)
     expect(p.y - (c.y + c.height)).toBeCloseTo(24, 0)
   })

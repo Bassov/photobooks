@@ -3,6 +3,8 @@
 .pk-cred { display: grid; grid-template-columns: 420px minmax(0, 1fr); column-gap: 56px; row-gap: 24px; margin-top: 8px; align-items: start; }
 .pk-cred-col { display: grid; row-gap: 24px; }
 .pk-cred h2 { display: flex; align-items: center; height: 34px; font: 600 13px/1 var(--font-ui); }
+/* Studio .k-list: a hairline above the rows (not .pk-list, which is also the menu's look) */
+.pk-cred-list { border-top: 1px solid var(--hair); }
 .pk-cred-row { min-height: 52px; }
 .pk-cred-tail { font: 400 11.5px/1 var(--font-mono); white-space: nowrap; }
 .pk-cred-note { margin-top: 10px; font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ink-2); }
