@@ -1,0 +1,28 @@
+/* Steps: Studio kit.css .k-steps, .k-stepi, .is-later, .is-one, .k-stepline (453–473), numbers unchanged.
+   The right page of the first run: a short list of steps; the one to do now carries the button. */
+.pk-steps { display: grid; gap: 20px; }
+.pk-stp {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+.pk-stp-n { font: 600 15px/22px var(--font-ui); font-style: normal; color: var(--ink-3); }
+.pk-stp-n svg { width: 15px; height: 15px; margin-top: 4px; color: var(--ink); }
+.pk-stp-t { margin: 0; font: 600 16px/22px var(--font-ui); letter-spacing: -0.01em; }
+.pk-stp-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); max-width: 40ch; }
+.pk-stp-line { display: flex; align-items: baseline; gap: 12px; }
+/* the step's button: Button form="main" at 40 tall */
+.pk-stp-body > .pk-btn {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 12px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+.pk-stp-body > .pk-btn svg { width: 14px; height: 14px; }
+.pk-stp[data-state="later"] { opacity: 0.42; }
+.pk-steps[data-one] .pk-stp { grid-template-columns: minmax(0, 1fr); }
+.pk-steps[data-one] .pk-stp-n { display: none; }

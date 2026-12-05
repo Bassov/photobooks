@@ -1,0 +1,24 @@
+/* StartBar: Studio editor.css .bar and .wordmark.is-logo, on Start (kit.css 409: no ground, no hairline).
+   56 tall, 52 under 760 (editor.css 552). */
+.pk-startbar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  position: relative;
+  z-index: 5;
+}
+.pk-startbar-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: 8px;
+  font: 800 22px/1 var(--font-ui);
+  letter-spacing: -0.02em;
+}
+.pk-startbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+
+@container start (max-width: 759.98px) {
+  .pk-startbar { height: 52px; }
+}
