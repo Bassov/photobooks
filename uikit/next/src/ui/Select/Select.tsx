@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useMemo, useRef, type ReactNode } from "react"
 import {
   Button as AriaButton,
   Popover,
@@ -9,7 +9,11 @@ import {
 import { Field, rootClass, type FieldLook } from "../Field/Field"
 import { Icon } from "../Icon/Icon"
 import { ListBox } from "../ListBox/ListBox"
+import { listGapRef } from "./snapGap"
 import "./Select.css"
+
+/** The list stands this far from the field (rd-foundation-1 section 3). */
+const GAP = 4
 
 export interface SelectProps<T extends object>
   extends Omit<AriaSelectProps<T>, "children" | "className" | "style">,
@@ -40,6 +44,8 @@ export function Select<T extends object>({
   ...props
 }: SelectProps<T>) {
   const wrong = isInvalid ?? message != null
+  const trigger = useRef<HTMLButtonElement>(null)
+  const popRef = useMemo(() => listGapRef(trigger, GAP), [])
   return (
     <AriaSelect
       validationBehavior="aria"
@@ -49,7 +55,7 @@ export function Select<T extends object>({
       className={rootClass("pk-select", className)}
     >
       <Field label={label} side={side} labelWidth={labelWidth} hint={hint} message={message} size={size}>
-        <AriaButton className="pk-fld pk-select-btn" data-size={size} data-force={force} data-invalid={wrong || undefined}>
+        <AriaButton ref={trigger} className="pk-fld pk-select-btn" data-size={size} data-force={force} data-invalid={wrong || undefined}>
           <SelectValue className="pk-select-value">
             {({ isPlaceholder, selectedText, defaultChildren }) => (isPlaceholder ? defaultChildren : selectedText)}
           </SelectValue>
@@ -57,7 +63,7 @@ export function Select<T extends object>({
           <Icon name="down" className="pk-fld-caret" />
         </AriaButton>
       </Field>
-      <Popover className="pk-select-pop" placement="bottom start" offset={4} containerPadding={8}>
+      <Popover ref={popRef} className="pk-select-pop" placement="bottom start" offset={GAP} containerPadding={8}>
         <ListBox className="pk-select-list">{children}</ListBox>
       </Popover>
     </AriaSelect>
