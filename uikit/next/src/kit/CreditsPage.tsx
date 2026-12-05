@@ -8,7 +8,7 @@ import { href } from "./router"
 /* `#/credits` (Studio 23, spec 6.9, rd-foundation-1 1.3): what the kit shows that other people made,
    and the licence each came with. Typefaces and Code at the left, Photographs at the right; one column
    under 1100. Photographs: the series whose photographs the new tree ships (the index's shots, the
-   photo tiles, the covers here), as `23-kit-credits.js` lists them. */
+   photo tiles, the covers here, Start's sample covers and loose prints), as `23-kit-credits.js` lists them. */
 
 const FACES = [
   { name: "Schibsted Grotesk", facts: "The Schibsted Grotesk Project Authors, 2023", licence: "./fonts/OFL-SchibstedGrotesk.txt" },
@@ -94,6 +94,10 @@ export function CreditsPage() {
               />
             ))}
           </div>
+          <p className="pk-cred-note">
+            On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three
+            loose prints beside the empty book are from Oahu, February 2026.
+          </p>
         </section>
       </div>
       <Foot />
