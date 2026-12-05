@@ -1,0 +1,8 @@
+/* Colour card (Studio kit.css .ks-sws, .ks-sw). */
+.pk-sws { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
+.pk-sw { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; align-items: center; min-width: 0; }
+.pk-sw > i { width: 40px; height: 32px; border-radius: var(--r-in); box-shadow: inset 0 0 0 1px var(--edge); display: block; }
+.pk-sw > div { min-width: 0; }
+.pk-sw b { font: 500 12.5px/1.2 var(--font-ui); display: block; white-space: nowrap; }
+.pk-sw code { font: 400 10.5px/1.3 var(--font-code); color: var(--ink-2); display: block; white-space: nowrap; }
+.pk-sw small { display: block; font: 400 11px/1.25 var(--font-ui); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

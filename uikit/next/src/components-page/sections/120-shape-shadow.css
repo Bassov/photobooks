@@ -1,0 +1,4 @@
+/* Shape and shadow card (Studio kit.css .ks-box, .ks-card). */
+.pk-shape-box { width: 46px; height: 46px; background: var(--tint-on); display: block; }
+.pk-shape-gap { width: 8px; display: block; }
+.pk-shape-card { width: 92px; height: 58px; background: var(--page); border-radius: var(--r-paper); display: block; }
