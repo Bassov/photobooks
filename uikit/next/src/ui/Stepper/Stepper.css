@@ -1,0 +1,31 @@
+/* Stepper: Studio kit.css .k-step and its Foundation states (.k-step.is-open, .is-off, button.is-off).
+   Numbers unchanged. A specimen forces typing with data-force="open". */
+.pk-step-field { display: inline-flex; flex: none; }
+.pk-step {
+  display: inline-flex; align-items: center; flex: none; height: 28px;
+  border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink);
+  transition: box-shadow var(--t-state), background var(--t-state);
+}
+.pk-step-btn {
+  width: 24px; height: 28px; display: grid; place-items: center; flex: none;
+  color: var(--ink-2); font: 400 14px/1 var(--font-mono); border-radius: var(--r-sm);
+  transition: color var(--t-state);
+}
+.pk-step-value {
+  field-sizing: content; min-width: 22px; padding: 0 4px; height: 28px;
+  border: 0; background: none; outline: none; text-align: center;
+  font: 400 12px/1 var(--font-mono); color: inherit;
+}
+
+/* at its least / most: that button ink 22 %, it does nothing */
+.pk-step-btn[data-disabled] { color: rgba(18, 19, 17, 0.22); }
+
+/* typing (the value has the focus): 1.5 px ink on surface */
+.pk-step:is([data-focus-within], [data-force~="open"]) { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--surface); }
+
+/* a button in focus from the keyboard (when it is in the tab order) */
+.pk-step-btn[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* disabled: as a field */
+.pk-step[data-disabled] { box-shadow: inset 0 0 0 1px var(--hair); background: var(--off); color: var(--ink-3); }
+.pk-step[data-disabled] .pk-step-btn { color: var(--ink-3); }

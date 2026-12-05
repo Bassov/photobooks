@@ -1,0 +1,35 @@
+/* Switch: Studio kit.css .k-sw, .k-r (a setting's row), Foundation "checkbox and radio" (.k-sw.is-hover,
+   .is-off) and .k-swl.is-off. Numbers unchanged. A specimen forces a state with data-force="hover|focus". */
+.pk-switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0;
+  font-size: 12.5px; font-weight: 400; color: var(--ink-2); white-space: nowrap; cursor: pointer;
+}
+.pk-switch-track {
+  width: 30px; height: 18px; border-radius: 9px; flex: none; position: relative; margin-left: auto;
+  background: rgba(18, 19, 17, 0.22);
+  transition: background var(--t-state), opacity var(--t-state);
+}
+.pk-switch-thumb {
+  position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--shadow-contact);
+  transition: transform var(--t-state) var(--ease-out);
+}
+
+/* on: ink, the thumb at 14 */
+.pk-switch[data-selected] .pk-switch-track { background: var(--ink); }
+.pk-switch[data-selected] .pk-switch-thumb { transform: translateX(12px); }
+
+/* under the pointer: off ink 32 %, on #262824 */
+.pk-switch:is([data-hovered], [data-force~="hover"]) .pk-switch-track { background: rgba(18, 19, 17, 0.32); }
+.pk-switch[data-selected]:is([data-hovered], [data-force~="hover"]) .pk-switch-track { background: #262824; }
+
+/* focus from the keyboard: 2 px ink, 2 px away, the switch's own radius */
+.pk-switch:is([data-focus-visible], [data-force~="focus"]) .pk-switch-track { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* disabled */
+.pk-switch[data-disabled] { color: var(--ink-3); cursor: default; }
+.pk-switch[data-disabled] .pk-switch-track { opacity: 0.38; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-switch-thumb { transition: none; }
+}
