@@ -1,0 +1,23 @@
+/* SearchField: Studio kit.css .k-search, .k-x and their Foundation states (542–556). Numbers unchanged.
+   h 34, r 10, pad 0 12, 13 / 400, icon 14, gap 8; the words and the icon --ink-3 while empty. */
+.pk-fld.pk-search { gap: 8px; font-size: 13px; color: var(--ink); }
+.pk-search[data-empty] { color: var(--ink-3); }
+.pk-search[data-empty]:is([data-focus-within], [data-force~="open"]) { color: var(--ink); }
+.pk-search-icon { flex: none; width: 14px; height: 14px; }
+.pk-search .pk-fld-input::-webkit-search-cancel-button,
+.pk-search .pk-fld-input::-webkit-search-decoration { appearance: none; }
+/* the key: the Kbd's look (Studio .k-kbd inside .k-search), its own class so a page that counts
+   its standalone keys does not count the field's */
+.pk-search-key {
+  height: 18px; min-width: 18px; padding: 0 5px; border-radius: 4px; margin-left: auto; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  font: 500 11px/1 var(--font-code); font-style: normal;
+  color: var(--ink); background: rgba(18, 19, 17, 0.07);
+}
+.pk-search-x {
+  flex: none; width: 20px; height: 20px; margin: 0 -5px 0 auto; border-radius: var(--r-in);
+  display: grid; place-items: center; color: var(--ink-2); cursor: pointer;
+  transition: background var(--t-state);
+}
+.pk-search-x svg { width: 12px; height: 12px; }
+.pk-search-x[data-hovered] { background: var(--tint); color: var(--ink); }

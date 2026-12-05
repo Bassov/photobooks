@@ -1,0 +1,4 @@
+/* Specimens only (Studio kit.css .ks-mx > .k-fld, .ks-mx > .k-search): a field fills its matrix
+   cell; a product field is as wide as its place gives it. */
+#card-fields .pk-mx-cell { justify-self: stretch; }
+#card-fields .pk-mx-cell > .pk-field-root { flex: 1 1 auto; }
