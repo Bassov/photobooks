@@ -4,7 +4,8 @@
 .pk-field-root { display: block; min-width: 0; }
 
 .pk-field { display: grid; gap: 5px; min-width: 0; }
-.pk-label { font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap; cursor: default; }
+/* scoped: a bare .pk-label would restyle the Label type role (styles/type.css) on every page */
+.pk-field > .pk-label { font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap; cursor: default; }
 .pk-field[data-side="beside"] {
   grid-template-columns: var(--pk-label-w, 76px) minmax(0, 1fr);
   column-gap: 8px; row-gap: 6px; align-items: center;
