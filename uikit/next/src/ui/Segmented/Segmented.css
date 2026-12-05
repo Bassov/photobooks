@@ -1,0 +1,15 @@
+/* Segmented control and tabs: Studio kit.css .k-seg with the Foundation states (kit.css 533–535): hover ink 3.5 %
+   and ink, disabled --ink-3 at .6, the focus ring 0 px away. Tabs share it (role="tablist"). */
+.pk-seg { display: inline-flex; padding: 2px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--edge); }
+.pk-seg-item {
+  flex: 1 1 0; height: 26px; padding: 0 11px; border-radius: var(--r-in);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 12.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap;
+  background: none; cursor: pointer;
+  transition: background var(--t-state), color var(--t-state), opacity var(--t-state);
+}
+.pk-seg-count { font: 400 11px/1 var(--font-mono); color: var(--ink-3); }
+.pk-seg-item:is([data-hovered], [data-force~="hover"]):not([data-selected]) { background: rgba(18, 19, 17, 0.035); color: var(--ink); }
+.pk-seg-item[data-selected] { background: var(--tint-on); color: var(--ink); font-weight: 600; }
+.pk-seg-item:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 0; }
+.pk-seg-item[data-disabled] { color: var(--ink-3); opacity: 0.6; cursor: default; }
