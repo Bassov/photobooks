@@ -7,7 +7,10 @@ import "./ComponentsPage.css"
 /** The side row that is current: the row of the first card whose bottom edge lies below the
  *  bar's bottom edge (the top of what the reader sees). A row asked for by the address stays
  *  current until the reader scrolls by hand (wheel, touch, keys). */
-function useCurrentRow(cards: HTMLElement[], asked: string | undefined): string | undefined {
+function useCurrentRow(
+  cards: HTMLElement[],
+  asked: string | undefined,
+): readonly [string | undefined, (id: string | undefined) => void] {
   const [current, setCurrent] = useState<string | undefined>(() => (CARDS.length ? rowOf(CARDS, 0) : undefined))
   const [pinned, setPinned] = useState(asked)
   useEffect(() => setPinned(asked), [asked])
