@@ -364,7 +364,9 @@ test('A15 Status line: a drag shows the next sample at once; it leaves over 240 
   const line = status(page)
   // the held line stands (its 120 ms in is over)
   await expect.poll(async () => Number(await css(line, 'opacity'))).toBe(1)
-  await line.evaluate((el) => { el.setAttribute('data-was-held', ''); })
+  await line.evaluate((el) => {
+    el.setAttribute('data-was-held', '')
+  })
 
   // a drag over the table: the standing line takes the next sample at once, in place (no fade)
   await page.mouse.move(500, 500)
