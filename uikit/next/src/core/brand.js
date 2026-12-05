@@ -10,10 +10,12 @@ export const logo = (height = "1em", { letters = "currentColor", dot = YELLOW } 
 /** The logo inside running text ("Made with …"): it sits on the text's baseline and is as tall as its capitals ask. */
 export const logoInline = (height = "0.8em") =>
   `<span class="polka-inline" style="display:inline-block;vertical-align:-0.06em;margin-left:0.3em">${logo(height)}</span>`;
-/** Puts the logo into every element marked data-polka (their text "Polka" is the fallback until this runs). */
+/** Puts the logo into every element marked data-polka (their text "Polka" is the fallback until this runs).
+ *  The attribute's height goes in as a style property, never into the markup (CodeQL js/xss-through-dom). */
 export function mountLogo(root = document) {
   root.querySelectorAll("[data-polka]").forEach((e) => {
     const h = e.getAttribute("data-polka") || "1em";
-    e.innerHTML = e.hasAttribute("data-polka-inline") ? logoInline(h) : logo(h);
+    e.innerHTML = e.hasAttribute("data-polka-inline") ? logoInline() : logo();
+    e.querySelector("svg.polka-logo").style.height = h;
   });
 }
