@@ -1,0 +1,5 @@
+/* ModeSwitch: Studio kit.css .k-mode (centred in the bar) and .k-mode.k-seg (box radius 10; items 30 tall,
+   padding 0 15, 13.5, radius 8) over the foundation Segmented. */
+.pk-mode { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; }
+.pk-mode .pk-seg { border-radius: var(--r-ctl); }
+.pk-mode .pk-seg-item { height: 30px; padding: 0 15px; font-size: 13.5px; border-radius: var(--r-sm); }

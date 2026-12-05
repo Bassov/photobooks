@@ -1,0 +1,14 @@
+/* TopBar: Studio editor.css .bar, .bar-l, .bar-r, #more, #preview; kit.css 409 (the chrome's material: --surface,
+   a hairline under it) and 967–969 (.bar-l.is-fit: the left side stops 16 px before the mode switch). */
+.pk-topbar {
+  height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px;
+  position: relative; z-index: 5; min-width: 0;
+  background: var(--surface); box-shadow: inset 0 -1px 0 var(--hair);
+}
+.pk-topbar-l, .pk-topbar-r { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pk-topbar-l { flex: 0 1 auto; max-width: calc(50% - 97px); }
+.pk-topbar-l > * { flex: none; }
+.pk-topbar-l > .pk-title { flex: 0 1 auto; }
+.pk-topbar-r { margin-left: auto; flex: none; }
+.pk-topbar-r > .pk-iconbtn[aria-label="More"] { margin-right: 6px; }
+.pk-topbar-r > .pk-topbar-preview { margin-right: 2px; }
