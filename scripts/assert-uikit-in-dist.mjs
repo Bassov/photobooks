@@ -7,15 +7,28 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export function checkUikitInDist(distDir) {
-  const index = join(distDir, 'uikit', 'index.html')
+function checkKit(kitDir) {
+  const index = join(kitDir, 'index.html')
   if (!existsSync(index)) return `missing ${index}`
   const html = readFileSync(index, 'utf8')
   if (!html.includes('assets/kit.js'))
     return `${index} does not load the kit bundle (assets/kit.js)`
-  if (!existsSync(join(distDir, 'uikit', 'assets', 'kit.js')))
-    return `missing ${join(distDir, 'uikit', 'assets', 'kit.js')}`
+  if (!existsSync(join(kitDir, 'assets', 'kit.js')))
+    return `missing ${join(kitDir, 'assets', 'kit.js')}`
   return null
+}
+
+/** Both kits: the old one at dist/uikit/, the new one (redesign tree uikit/next/) at
+ *  dist/uikit/next/ with its self-hosted fonts and their licence beside them. */
+export function checkUikitInDist(distDir) {
+  const kit = join(distDir, 'uikit')
+  const next = join(kit, 'next')
+  const licence = join(next, 'fonts', 'OFL-SchibstedGrotesk.txt')
+  return (
+    checkKit(kit) ??
+    checkKit(next) ??
+    (existsSync(licence) ? null : `missing ${licence}`)
+  )
 }
 
 export function main(distDir = 'dist') {

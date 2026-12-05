@@ -1,0 +1,8 @@
+/* The kit's page frame: Studio kit.css .ks, .ks-col. Every column is min(<its width>, 100% − 48px),
+   so the page never scrolls sideways (spec 6.1). */
+.pk-kit { min-height: 100vh; background: var(--paper); }
+.pk-col { width: min(1180px, 100% - 48px); margin: 0 auto; padding: 28px 0 40px; }
+.pk-col.is-wide { width: min(1392px, 100% - 48px); padding-top: 18px; }
+.pk-col.is-text { width: min(1040px, 100% - 48px); }
+.pk-h1 { font: 700 26px/1.1 var(--font-ui); letter-spacing: -0.02em; }
+.pk-lead { margin-top: 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); font-weight: 400; max-width: 760px; }

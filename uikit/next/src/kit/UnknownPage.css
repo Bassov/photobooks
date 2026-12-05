@@ -1,0 +1,8 @@
+/* Studio kit.css .k-none and .k-link (numbers unchanged). */
+.pk-unknown { display: grid; gap: 6px; justify-items: start; padding-top: 10px; }
+.pk-unknown-t { font-size: 16px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.pk-unknown-p { font-size: 13.5px; line-height: 1.45; color: var(--ink-2); font-weight: 400; }
+.pk-unknown-link {
+  margin-top: 6px; color: var(--ink); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 3px;
+}

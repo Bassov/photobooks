@@ -1,0 +1,79 @@
+/* Polka tokens: the new kit's one token file. Values copied unchanged (redesign stage rd-foundation):
+   1. studio/photobooks/core/tokens.css, whole;
+   2. --hair and --fill from the :root block at the top of studio/photobooks/editor/full/kit.css;
+   3. the Foundation :root block of kit.css (lines 485–496).
+   No interface-size tokens: the new kit has one size (Owner, 5 Dec 2026, program D8). */
+
+/* 1 · core/tokens.css — Light table: shared tokens for the shelf, the editor and the reel. */
+:root {
+  --paper: #f3f4f2;
+  --table: #e8eae6;
+  --page: #ffffff; /* book paper only: pages, leaves, page miniatures */
+  /* The site's own surfaces and light text never use absolute white or black (Owner's rule, 4 Dec).
+     Panels, bars, buttons, menus and fields sit on --surface; text on ink or on a photo is --on-ink. */
+  --surface: #fafbf8;
+  --on-ink: #f4f5f1;
+  --ink: #121311;
+  --ink-2: #5b5f59;
+  --ink-3: #8e928b;
+  --line: rgba(18, 19, 17, 0.1);
+  --yellow: #ffd400;
+  --c: #00a3e0;
+  --m: #e5007e;
+  --y: #ffd400;
+  --k: #121311;
+  --book: #5b6b73; /* overridden per book */
+
+  --font-ui: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Labels, hints and measurements use the UI face (tabular figures where they line up). The name
+     is kept so the rules that use it need no change. Real monospace is --font-code: file names,
+     keyboard keys and ruler ticks only. */
+  --font-mono: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-book: "Newsreader", Georgia, "Times New Roman", serif;
+
+  --r-paper: 2px;
+  --r-menu: 8px;
+  --r-pill: 999px;
+  /* controls: the radius is about 30 % of the height, so every size looks equally rounded; no shadows on controls */
+  --r-ctl: 10px;   /* 32 px tall and more */
+  --r-sm: 8px;     /* 26 to 30 px tall, and a part inside a large control */
+  --r-in: 6px;     /* a part inside a small control */
+  --edge: rgba(18, 19, 17, 0.16);      /* the outline of a field: a value, a choice, typing */
+  --tint: rgba(18, 19, 17, 0.07);      /* a standalone command */
+  --tint-hover: rgba(18, 19, 17, 0.11);
+  --tint-on: rgba(18, 19, 17, 0.1);    /* selected, switched on, open */
+
+  /* one light, above and slightly left */
+  --shadow-contact: 0 1px 1px rgba(18, 19, 17, 0.18);
+  --shadow-object: 0 1px 1px rgba(18, 19, 17, 0.16), 0 14px 28px -10px rgba(18, 19, 17, 0.28);
+  --shadow-lifted: 0 2px 2px rgba(18, 19, 17, 0.14), 0 30px 50px -16px rgba(18, 19, 17, 0.36);
+
+  --t-state: 120ms;
+  --t-move: 240ms;
+  --t-page: 520ms;
+  --t-open: 700ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* spring, slight overshoot (stiffness ~260, damping ~24) */
+  --ease-spring: linear(0, 0.19 5%, 0.56 12%, 0.86 20%, 1.02 28%, 1.07 35%, 1.06 43%, 1.02 55%, 1 70%, 1);
+}
+
+/* 2 · kit.css top :root — the hairline (= --line) and the fill of a row under the pointer (ink 5.5 %). */
+:root {
+  --hair: rgba(18, 19, 17, 0.1);
+  --fill: rgba(18, 19, 17, 0.055);
+}
+
+/* 3 · kit.css Foundation :root (stage rd-foundation, 5 December). */
+:root {
+  --tint-press: rgba(18, 19, 17, 0.15);   /* a command while it is held down (hover is 0.11) */
+  --edge-hover: rgba(18, 19, 17, 0.3);    /* a field's outline under the pointer (at rest 0.16) */
+  --off: rgba(18, 19, 17, 0.035);         /* the ground of a disabled command or field */
+  --yellow-hover: #ffdb26;                /* was a literal in editor.css */
+  --yellow-press: #f2c900;
+  --yellow-off: color-mix(in srgb, var(--yellow) 36%, var(--surface));
+  --r-float: 12px;                        /* menus, popovers, dialogs, cards: was a literal in .k-menu, .k-pop, .k-out */
+  --r-bar: 14px;                          /* the bar under the spread: was a literal in .k-bar */
+  --shadow-float: 0 0 0 1px var(--hair), 0 18px 40px -14px rgba(18, 19, 17, 0.36), var(--shadow-contact);  /* as .k-menu */
+  --shadow-dialog: 0 0 0 1px var(--hair), 0 40px 80px -30px rgba(18, 19, 17, 0.45);                          /* as .sheet */
+}

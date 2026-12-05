@@ -1,0 +1,393 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures/coverage'
+
+// The new kit's tree (redesign stage rd-foundation, item F1; spec section 7 `kit-next-tree`):
+// `uikit/next/` built by the second Vite build into dist/uikit/next/ beside the old kit.
+// The web server's `pnpm build` runs `uikit:build:deploy`, so dist/uikit/ holds both kits.
+
+const NEXT = '/uikit/next/'
+const DIST = resolve('dist/uikit')
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+/** Every request the page makes, from the first navigation on. */
+function watchRequests(page: Page) {
+  const urls: string[] = []
+  page.on('request', (r) => urls.push(r.url()))
+  return urls
+}
+
+// Spec section 1, the token file's sources, values as written there (core/tokens.css; --hair and
+// --fill from kit.css's top :root; kit.css's Foundation :root).
+const TOKENS: Record<string, string> = {
+  '--paper': '#f3f4f2',
+  '--table': '#e8eae6',
+  '--page': '#ffffff',
+  '--surface': '#fafbf8',
+  '--on-ink': '#f4f5f1',
+  '--ink': '#121311',
+  '--ink-2': '#5b5f59',
+  '--ink-3': '#8e928b',
+  '--line': 'rgba(18, 19, 17, 0.1)',
+  '--yellow': '#ffd400',
+  '--c': '#00a3e0',
+  '--m': '#e5007e',
+  '--y': '#ffd400',
+  '--k': '#121311',
+  '--book': '#5b6b73',
+  '--font-ui':
+    '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif',
+  '--font-mono':
+    '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif',
+  '--font-code': '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace',
+  '--font-book': '"Newsreader", Georgia, "Times New Roman", serif',
+  '--r-paper': '2px',
+  '--r-menu': '8px',
+  '--r-pill': '999px',
+  '--r-ctl': '10px',
+  '--r-sm': '8px',
+  '--r-in': '6px',
+  '--edge': 'rgba(18, 19, 17, 0.16)',
+  '--tint': 'rgba(18, 19, 17, 0.07)',
+  '--tint-hover': 'rgba(18, 19, 17, 0.11)',
+  '--tint-on': 'rgba(18, 19, 17, 0.1)',
+  '--shadow-contact': '0 1px 1px rgba(18, 19, 17, 0.18)',
+  '--shadow-object':
+    '0 1px 1px rgba(18, 19, 17, 0.16), 0 14px 28px -10px rgba(18, 19, 17, 0.28)',
+  '--shadow-lifted':
+    '0 2px 2px rgba(18, 19, 17, 0.14), 0 30px 50px -16px rgba(18, 19, 17, 0.36)',
+  '--t-state': '120ms',
+  '--t-move': '240ms',
+  '--t-page': '520ms',
+  '--t-open': '700ms',
+  '--ease-out': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  '--ease-spring':
+    'linear(0, 0.19 5%, 0.56 12%, 0.86 20%, 1.02 28%, 1.07 35%, 1.06 43%, 1.02 55%, 1 70%, 1)',
+  '--hair': 'rgba(18, 19, 17, 0.1)',
+  '--fill': 'rgba(18, 19, 17, 0.055)',
+  '--tint-press': 'rgba(18, 19, 17, 0.15)',
+  '--edge-hover': 'rgba(18, 19, 17, 0.3)',
+  '--off': 'rgba(18, 19, 17, 0.035)',
+  '--yellow-hover': '#ffdb26',
+  '--yellow-press': '#f2c900',
+  '--yellow-off': 'color-mix(in srgb, var(--yellow) 36%, var(--surface))',
+  '--r-float': '12px',
+  '--r-bar': '14px',
+  '--shadow-float':
+    '0 0 0 1px var(--hair), 0 18px 40px -14px rgba(18, 19, 17, 0.36), var(--shadow-contact)',
+  '--shadow-dialog':
+    '0 0 0 1px var(--hair), 0 40px 80px -30px rgba(18, 19, 17, 0.45)',
+}
+
+/** A computed custom property has its var() references substituted; whitespace is not significant. */
+function expectedToken(name: string): string {
+  return (TOKENS[name] ?? `missing ${name}`)
+    .replace(/var\((--[\w-]+)\)/g, (_, ref: string) => expectedToken(ref))
+    .replace(/\s+/g, ' ')
+}
+
+const FONT_FILES = readdirSync(join('uikit', 'next', 'public', 'fonts'))
+  .filter((f) => f.endsWith('.woff2'))
+  .sort()
+
+test('both kits build: the old index.html is unchanged, the new kit sits in next/', () => {
+  // sha256 of dist/uikit/index.html built on main 245e212c (the old kit stays byte for byte, D2)
+  const old = readFileSync(join(DIST, 'index.html'))
+  expect(createHash('sha256').update(old).digest('hex')).toBe(
+    'bdbc215eb888584a89bafda34932832640e8ffd712c887126cbf7430a4259e0b',
+  )
+  for (const f of ['index.html', 'assets/kit.js', 'fonts/fonts.css'])
+    expect(existsSync(join(DIST, 'next', f)), f).toBe(true)
+  expect(readFileSync(join(DIST, 'next', 'index.html'), 'utf8')).toContain(
+    'src="./assets/kit.js"',
+  )
+})
+
+test('fonts: the nine files load from ./fonts/, three families, licences beside them', async ({
+  page,
+  request,
+}) => {
+  const urls = watchRequests(page)
+  await page.goto(`${NEXT}#/`)
+  await expect(page.getByRole('heading', { name: 'Screens' })).toBeVisible()
+  const faces = await page.evaluate(async () => {
+    const all = [...document.fonts]
+    await Promise.all(all.map((f) => f.load()))
+    return all.map((f) => ({ family: f.family, status: f.status }))
+  })
+  expect(new Set(faces.map((f) => f.family.replace(/"/g, '')))).toEqual(
+    new Set(['Schibsted Grotesk', 'Newsreader', 'Geist Mono']),
+  )
+  expect(faces.filter((f) => f.status !== 'loaded')).toEqual([])
+
+  const fonts = [...new Set(urls.filter((u) => u.endsWith('.woff2')))]
+  const origin = new URL(page.url()).origin
+  expect(fonts.sort()).toEqual(
+    FONT_FILES.map((f) => `${origin}${NEXT}fonts/${f}`),
+  )
+  expect(FONT_FILES).toHaveLength(9)
+  for (const f of [
+    'OFL-SchibstedGrotesk.txt',
+    'OFL-Newsreader.txt',
+    'OFL-GeistMono.txt',
+    'LICENCES.md',
+  ]) {
+    const r = await request.get(`${NEXT}fonts/${f}`)
+    expect(r.status(), f).toBe(200)
+    expect(await r.text(), f).toMatch(/SIL|OFL/)
+  }
+})
+
+test('no request leaves the origin on any kit page', async ({ page }) => {
+  const urls = watchRequests(page)
+  for (const hash of [
+    '#/',
+    '#/components',
+    '#/credits',
+    '#/feature/nope',
+    '#/full/nope',
+  ]) {
+    await page.goto(`${NEXT}${hash}`)
+    await expect(page.locator('main')).toBeVisible()
+  }
+  await page.evaluate(() =>
+    Promise.all([...document.fonts].map((f) => f.load())),
+  )
+  const origin = new URL(page.url()).origin
+  const off = urls.filter(
+    (u) => !/^(data|blob):/.test(u) && new URL(u).origin !== origin,
+  )
+  expect(urls.length).toBeGreaterThan(5)
+  expect(off).toEqual([])
+})
+
+test('favicon links are relative and resolve, with the manifest icons', async ({
+  page,
+  request,
+}) => {
+  await page.goto(`${NEXT}#/`)
+  const links = await page
+    .locator(
+      'link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]',
+    )
+    .evaluateAll((ls) =>
+      ls.map((l) => ({
+        raw: l.getAttribute('href') ?? '',
+        url: (l as HTMLLinkElement).href,
+        rel: l.getAttribute('rel'),
+      })),
+    )
+  expect(links.map((l) => l.rel).sort()).toEqual(
+    ['apple-touch-icon', 'icon', 'icon', 'manifest'].sort(),
+  )
+  for (const l of links) {
+    expect(l.raw, l.raw).toMatch(/^\.\//)
+    expect((await request.get(l.url)).status(), l.url).toBe(200)
+  }
+  const manifest = links.find((l) => l.rel === 'manifest')?.url ?? ''
+  const icons = (
+    (await (await request.get(manifest)).json()) as {
+      icons: { src: string }[]
+    }
+  ).icons
+  expect(icons).toHaveLength(2)
+  for (const i of icons) {
+    const url = new URL(i.src, manifest).href
+    expect((await request.get(url)).status(), url).toBe(200)
+  }
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content',
+    '#121311',
+  )
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+})
+
+test('tab titles, the routes of the old grammar and ?scenario= reach the page', async ({
+  page,
+}) => {
+  const bar = page.locator('header')
+  const main = page.locator('main')
+  const pages: [string, string, string][] = [
+    ['#/', 'Polka UI kit', 'index'],
+    ['#/components', 'Components, Polka UI kit', 'components'],
+    ['#/components/colour', 'Components, Polka UI kit', 'components'],
+    ['#/credits', 'Credits, Polka UI kit', 'credits'],
+    ['#/feature/nope', 'No page, Polka UI kit', 'feature'],
+    ['#/f/nope', 'No page, Polka UI kit', 'feature'],
+    ['#/screen/nope', 'No page, Polka UI kit', 'screen'],
+    ['#/somewhere/else', 'No page, Polka UI kit', 'unknown'],
+  ]
+  for (const [hash, title, name] of pages) {
+    await page.goto(`${NEXT}${hash}`)
+    await expect(page, hash).toHaveTitle(title)
+    await expect(main, hash).toHaveAttribute('data-page', name)
+    await expect(bar, hash).toBeVisible()
+  }
+
+  await page.goto(`${NEXT}#/feature/nope?scenario=Two`)
+  await expect(main).toHaveAttribute('data-scenario', 'Two')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'No page for nope' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('The address names a page the kit does not have.'),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'All screens' }).click()
+  await expect(main).toHaveAttribute('data-page', 'index')
+
+  // full view: no kit chrome, the unknown-page block alone
+  await page.goto(`${NEXT}#/full/nope?scenario=One`)
+  await expect(main).toHaveAttribute('data-page', 'full')
+  await expect(main).toHaveAttribute('data-scenario', 'One')
+  await expect(bar).toHaveCount(0)
+  await expect(page).toHaveTitle('No page, Polka UI kit')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'No page for nope' }),
+  ).toBeVisible()
+})
+
+test('the bar: logo and UI kit, the nav, Walkthrough and Archive open the old kit', async ({
+  page,
+  request,
+}) => {
+  await page.goto(`${NEXT}#/components`)
+  const bar = page.locator('header')
+  await expect(bar.getByRole('img', { name: 'Polka' })).toBeVisible()
+  await expect(bar.getByRole('link', { name: 'Polka UI kit' })).toBeVisible()
+  const nav = bar.getByRole('navigation', { name: 'Kit' })
+  await expect(nav.getByRole('link')).toHaveText([
+    'Screens',
+    'Components',
+    'Walkthrough',
+    'Archive',
+  ])
+  await expect(nav.getByRole('link', { name: 'Components' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  const box = await bar.boundingBox()
+  expect(box?.height).toBe(56)
+  const origin = new URL(page.url()).origin
+  const old: [string, string][] = [
+    ['Walkthrough', '/uikit/index.html#/guide'],
+    ['Archive', '/uikit/index.html#/'],
+  ]
+  for (const [name, target] of old) {
+    const url = await nav
+      .getByRole('link', { name })
+      .evaluate((a) => (a as HTMLAnchorElement).href)
+    expect(url).toBe(`${origin}${target}`)
+  }
+  expect((await request.get('/uikit/index.html')).status()).toBe(200)
+  await page.goto('/uikit/#/')
+  await expect(page).toHaveTitle('Photobooks UI kit')
+})
+
+test('tokens read from :root equal spec section 1', async ({ page }) => {
+  await page.goto(`${NEXT}#/`)
+  const names = Object.keys(TOKENS)
+  const got = await page.evaluate((ns) => {
+    const s = getComputedStyle(document.documentElement)
+    return Object.fromEntries(
+      ns.map((n) => [n, s.getPropertyValue(n).trim().replace(/\s+/g, ' ')]),
+    )
+  }, names)
+  expect(got).toEqual(
+    Object.fromEntries(names.map((n) => [n, expectedToken(n)])),
+  )
+  // the chrome sets in the UI face
+  await expect(page.locator('body')).toHaveCSS(
+    'font-family',
+    expectedToken('--font-ui'),
+  )
+})
+
+test('opens from file:// (dist/uikit/next/index.html)', async ({ page }) => {
+  const urls = watchRequests(page)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(
+    `${pathToFileURL(join(DIST, 'next', 'index.html')).href}#/feature/nope`,
+  )
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'No page for nope' }),
+  ).toBeVisible()
+  await expect(page.locator('header')).toBeVisible()
+  await expect(page).toHaveTitle('No page, Polka UI kit')
+  const faces = await page.evaluate(async () => {
+    const all = [...document.fonts]
+    await Promise.allSettled(all.map((f) => f.load()))
+    return all.map((f) => f.status)
+  })
+  expect(faces).toEqual(Array(9).fill('loaded'))
+  expect(errors).toEqual([])
+  expect(urls.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([])
+})
+
+// ── no import crosses the two trees ──
+const OLD_SRC = resolve('uikit/src')
+const NEW_SRC = resolve('uikit/next/src')
+const BANNED =
+  /^(lucide-react|class-variance-authority|tailwind-merge|tailwindcss|@tailwindcss\/|tw-animate-css)/
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n)
+    if (statSync(p).isDirectory()) return files(p)
+    return /\.(tsx?|jsx?|mjs|css)$/.test(n) ? [p] : []
+  })
+}
+
+function specifiers(file: string): string[] {
+  const text = readFileSync(file, 'utf8')
+  const re =
+    /\bfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']|\bimport\s+["']([^"']+)["']|import\.meta\.glob(?:<[^>]*>)?\(\s*["']([^"']+)["']|@import\s+(?:url\()?["']([^"']+)["']/g
+  return [...text.matchAll(re)].map((m) => m.slice(1).find(Boolean) ?? '')
+}
+
+/** Where a specifier lands on disk (relative paths and the old tree's `@/` alias), or null for a package. */
+function target(file: string, spec: string): string | null {
+  if (spec.startsWith('@/')) return join(OLD_SRC, spec.slice(2))
+  if (spec.startsWith('.')) return resolve(dirname(file), spec)
+  return null
+}
+
+const inside = (p: string, dir: string) => p === dir || p.startsWith(dir + sep)
+
+/** Every import in `from` as "file → specifier", with where it lands on disk (null for a package). */
+function imports(from: string) {
+  return files(from).flatMap((f) =>
+    specifiers(f).map((s) => ({
+      at: `${relative('.', f)} → ${s}`,
+      spec: s,
+      to: target(f, s),
+    })),
+  )
+}
+
+const crossing = (from: string, other: string) =>
+  imports(from)
+    .filter((i) => i.to !== null && inside(i.to, other))
+    .map((i) => i.at)
+
+test('no import crosses uikit/src and uikit/next/src, both ways', () => {
+  expect(imports(NEW_SRC).length).toBeGreaterThan(10)
+  expect(imports(OLD_SRC).length).toBeGreaterThan(10)
+  expect(crossing(NEW_SRC, OLD_SRC)).toEqual([])
+  expect(crossing(OLD_SRC, resolve('uikit/next'))).toEqual([])
+  // no Tailwind, cva, tailwind-merge or lucide in the new tree
+  expect(
+    imports(NEW_SRC)
+      .filter((i) => i.to === null && BANNED.test(i.spec))
+      .map((i) => i.at),
+  ).toEqual([])
+  // the scanner sees a known import of each kind it checks
+  expect(specifiers(join(NEW_SRC, 'kit', 'App.tsx'))).toContain('./router')
+  expect(specifiers(join(NEW_SRC, 'components-page', 'sections.ts'))).toContain(
+    './sections/*.tsx',
+  )
+})
