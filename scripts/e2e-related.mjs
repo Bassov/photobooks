@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Local B companion to the rig's `e2e-changed` gate: runs the existing e2e
- * specs whose test ids appear in the changed `src/` hunks. The rig selects
- * only changed specs and their changed support files, so a `src/` diff that
- * breaks an untouched spec was found by CI alone.
+ * specs whose test ids appear in the changed `src/` and `uikit/src/` hunks.
+ * The rig selects only changed specs and their changed support files, so a
+ * `src/` or kit diff that breaks an untouched spec was found by CI alone.
  *
  * Ids come from hunk lines only (added, removed, context), never whole files.
  * Specs are ranked by matched ids and capped (`E2E_RELATED_MAX`, default 12).
@@ -23,7 +23,8 @@ import { loadFlakySpecPaths } from '@albasov/ts-agent-rig/e2e-flaky-list'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_MAX = 12
-const SRC_FILE = /^src\/.*\.(?:ts|tsx|css)$/
+const SRC_FILE = /^(?:uikit\/)?src\/.*\.(?:ts|tsx|css)$/
+const SRC_PATHS = ['src', 'uikit/src']
 const PRODUCER =
   /\b(?:data-testid|testId|testid|dataTestId)['"]?\s*[:=]\s*\{?\s*(?:(['"])([^'"\n]+)\1|`([^`\n]*)`)/g
 const BY_TEST_ID = /getByTestId\(\s*(?:(['"])([^'"\n]+)\1|`([^`\n]*)`)/g
@@ -32,7 +33,8 @@ const IMPORT = /(?:from|import\()\s*['"](\.{1,2}\/[^'"]+)['"]/g
 
 /**
  * Splits a unified diff into the hunk lines (prefix stripped) of each
- * `src/**\/*.{ts,tsx,css}` file. Headers are never hunk lines.
+ * `src/**\/*.{ts,tsx,css}` or `uikit/src/**\/*.{ts,tsx,css}` file. Headers
+ * are never hunk lines.
  * @param {string} diff
  * @returns {Map<string, string[]>}
  */
@@ -284,20 +286,20 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
   let diff
   const skip = new Set(loadFlaky())
   if (range) {
-    diff = out(['diff', '-U3', range, '--', 'src'])
+    diff = out(['diff', '-U3', range, '--', ...SRC_PATHS])
   } else {
     const base = out([
       'merge-base',
       env.STRYKER_DIFF_BASE ?? 'origin/main',
       'HEAD',
     ]).trim()
-    diff = out(['diff', '-U3', base, '--', 'src'])
+    diff = out(['diff', '-U3', base, '--', ...SRC_PATHS])
     for (const path of lines([
       'ls-files',
       '--others',
       '--exclude-standard',
       '--',
-      'src',
+      ...SRC_PATHS,
     ])) {
       const added = readFile(path)
         .split('\n')

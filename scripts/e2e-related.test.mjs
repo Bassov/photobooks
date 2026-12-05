@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   extractE2eRefs,
@@ -61,6 +63,31 @@ describe('hunkLinesByFile', () => {
       '    <div data-testid="panel-new">',
       '      <Row testId="panel-row" />',
     ])
+  })
+
+  it('reads kit ids from uikit/src hunks and selects the e2e spec that looks them up', () => {
+    const diff = [
+      fileDiff('uikit/src/demo-parts/dialogs.tsx', [
+        '@@ -230,2 +230,3 @@ function PrintDone() {',
+        '         <p className="text-sm">{bookFile}</p>',
+        '+        {single && <p data-testid="print-done-cover">{coverFile}</p>}',
+      ]),
+      fileDiff('uikit/scripts/qa.mjs', [
+        '@@ -1 +1 @@',
+        '+const id = "data-testid=\\"qa-only\\""',
+      ]),
+    ].join('\n')
+    const spec = 'e2e/print-dialog.spec.ts'
+    const e2eFiles = new Map([
+      [spec, readFileSync(join(import.meta.dirname, '..', spec), 'utf8')],
+    ])
+
+    const files = hunkLinesByFile(diff)
+    const srcIds = extractSrcIds([...files.values()].flat())
+    const { selected } = selectRelated({ srcIds, e2eFiles })
+
+    expect([...files.keys()]).toEqual(['uikit/src/demo-parts/dialogs.tsx'])
+    expect(selected).toEqual([{ path: spec, ids: ['print-done-cover'] }])
   })
 
   it('reads no ids from file headers or lines outside the hunks', () => {
@@ -323,7 +350,7 @@ describe('main', () => {
           return ['base-sha\n']
         }
         if (args[0] === 'diff' && args[1] === '-U3') return [PANEL_DIFF]
-        if (key === 'ls-files --others --exclude-standard -- src') {
+        if (key === 'ls-files --others --exclude-standard -- src uikit/src') {
           return ['src/editor/New.tsx\n']
         }
         if (key === 'diff --name-only base-sha -- e2e')
@@ -366,7 +393,14 @@ describe('main', () => {
     const code = main([], { PATH: '/bin' }, io)
 
     expect(code).toBe(0)
-    expect(gitCalls).toContainEqual(['diff', '-U3', 'base-sha', '--', 'src'])
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '-U3',
+      'base-sha',
+      '--',
+      'src',
+      'uikit/src',
+    ])
     expect(spawns).toHaveLength(1)
     const args = spawns[0].args
     expect(args.slice(1, 6)).toEqual([
@@ -406,7 +440,14 @@ describe('main', () => {
     )
 
     expect(code).toBe(0)
-    expect(gitCalls).toContainEqual(['diff', '-U3', 'a..b', '--', 'src'])
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '-U3',
+      'a..b',
+      '--',
+      'src',
+      'uikit/src',
+    ])
     expect(gitCalls.some((args) => args[0] === 'merge-base')).toBe(false)
     expect(spawns).toEqual([])
     const text = out.join('')
