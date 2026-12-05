@@ -164,8 +164,9 @@ test('the two cards, their side rows, and no radio or two-ended slider (D10)', a
     await expect(page.locator(`#card-${id}`)).not.toContainText(/radio/i)
     await expect(page.locator(`#card-${id}`)).not.toContainText(/two ends/i)
   }
+  // five in the card; every slider on the page (the Photo bar card's zoom too) has one thumb
+  await expect(page.locator('#card-sliders .pk-slider')).toHaveCount(5)
   const sliders = page.locator('.pk-slider')
-  await expect(sliders).toHaveCount(5)
   for (const s of await sliders.all()) {
     await expect(s.getByRole('slider')).toHaveCount(1)
     await expect(s.locator('.pk-slider-thumb')).toHaveCount(1)
