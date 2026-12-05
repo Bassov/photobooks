@@ -1,0 +1,15 @@
+/* Tool group: Studio kit.css .k-bgroup, .k-bicon[aria-pressed] (the current tool alone is ink), with the icon
+   button's Foundation states (hover --tint, pressed --tint-press, disabled opacity .28; kit.css 520–523). */
+.pk-toolgroup { display: flex; align-items: center; gap: 2px; }
+.pk-tool {
+  width: 32px; height: 32px; border-radius: var(--r-ctl);
+  display: inline-grid; place-items: center; flex: none;
+  color: var(--ink); background: none; cursor: pointer;
+  transition: background var(--t-state), color var(--t-state), opacity var(--t-state);
+}
+.pk-tool svg { width: 16px; height: 16px; }
+.pk-tool:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
+.pk-tool:is([data-pressed], [data-force~="pressed"]) { background: var(--tint-press); }
+.pk-tool[data-selected] { background: var(--ink); color: var(--on-ink); }
+.pk-tool:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-tool[data-disabled] { opacity: 0.28; cursor: default; }

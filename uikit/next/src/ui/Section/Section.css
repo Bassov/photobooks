@@ -1,0 +1,18 @@
+/* Section: Studio kit.css .k-sec, .k-sec-h, .k-sec-b (a part of a panel or a sheet), spec 4: head 34 tall,
+   13 / 600. Collapsible: the caret at the head's right end goes ink under the pointer; disabled, --ink-3. */
+.pk-sec { border-top: 1px solid var(--hair); padding: 0 16px; }
+.pk-sec-hd { margin: 0; font: inherit; }
+.pk-sec-h {
+  height: 34px; width: 100%; display: flex; align-items: center; gap: 8px; margin: 0;
+  font: 600 13px/1 var(--font-ui); color: var(--ink); text-align: left; white-space: nowrap;
+}
+button.pk-sec-h { cursor: pointer; }
+.pk-sec-aside { margin-left: auto; font: 400 12px/1 var(--font-mono); color: var(--ink-2); }
+.pk-sec-caret { width: 11px; height: 11px; color: var(--ink-2); transition: color var(--t-state); }
+.pk-sec-h > span:first-child + .pk-sec-caret { margin-left: auto; }
+.pk-sec-h:is([data-hovered], [data-force~="hover"]) > .pk-sec-caret { color: var(--ink); }
+.pk-sec-h:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-sec-h[data-disabled] { color: var(--ink-3); cursor: default; }
+.pk-sec-h[data-disabled] > .pk-sec-caret { color: var(--ink-3); }
+.pk-sec-b { padding: 0 0 14px; display: grid; gap: 8px; }
+.pk-sec-b > * { min-width: 0; }

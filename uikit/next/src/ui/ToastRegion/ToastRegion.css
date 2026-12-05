@@ -1,0 +1,21 @@
+/* ToastRegion: Studio kit.css .k-toasts (rd-foundation-1 section 3). Portalled to body: a centred column, the
+   newest lowest, 8 px apart, each toast as wide as its words; the lowest one's bottom edge 26 px above the window's
+   edge. A stage sets --pk-toast-bottom on the region for its screen (above the tray; above the bar: rd-frame). */
+.pk-toasts {
+  --pk-toast-bottom: 26px;
+  position: fixed; left: 50%; bottom: var(--pk-toast-bottom); translate: -50% 0;
+  display: grid; justify-items: center; gap: 8px; z-index: 75; pointer-events: none;
+  width: max-content; max-width: calc(100vw - 32px);
+}
+.pk-toasts > .pk-toast { pointer-events: auto; }
+.pk-toasts[data-static] { position: relative; left: auto; bottom: auto; translate: none; width: auto; max-width: none; }
+
+/* in: fade over --t-state; a replaced Undo toast takes its place without motion; out: fade, then the rest close up */
+.pk-toasts > .pk-toast { animation: pk-toast-fade var(--t-state); }
+.pk-toasts[data-static] > .pk-toast, .pk-toasts > .pk-toast[data-replaced] { animation: none; }
+.pk-toasts > .pk-toast[data-exiting] { animation: pk-toast-out var(--t-state) forwards; pointer-events: none; }
+@keyframes pk-toast-fade { from { opacity: 0; } }
+@keyframes pk-toast-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-toasts > .pk-toast, .pk-toasts > .pk-toast[data-exiting] { animation: none; }
+}
