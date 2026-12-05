@@ -235,12 +235,12 @@ test('the frame in the demo card is painted: the top bar, Finish, the tray', asy
   expect(trayPx?.slice(0, 3)).toEqual([250, 251, 248])
 })
 
-test('the registry: Top bar and Preview built with its three scenarios, the tray not yet, no photo bar row', async ({
+test('the registry: Top bar and Preview built with its three scenarios, the tray not yet, the photo bar row (R8)', async ({
   page,
 }) => {
   await page.goto(`${NEXT}#/`)
   const g = page.locator('.pk-idx-g[data-screen="frame"]')
-  await expect(g.locator('.pk-idx-row')).toHaveCount(2)
+  await expect(g.locator('.pk-idx-row')).toHaveCount(3)
   const built = g.locator(`.pk-idx-row[href="#/feature/${SLUG}"]`)
   await expect(built).toHaveAttribute('data-built', 'true')
   await expect(built.locator('.pk-idx-row-cell')).toHaveText('3 scenarios')
