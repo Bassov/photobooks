@@ -1,9 +1,11 @@
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { Button, Link } from "react-aria-components"
 import { logo } from "../core/brand.js"
 import { Icon } from "../ui/Icon/Icon"
+import { IconButton } from "../ui/IconButton/IconButton"
+import { pagingOf, type Paging } from "./sequence"
 import { Menu, MenuItem, MenuTrigger } from "../ui/Menu/Menu"
-import { href } from "./router"
+import { href, parse } from "./router"
 import "./KitBar.css"
 
 export type KitNav = "Screens" | "Components" | null
@@ -33,6 +35,39 @@ function PagePick({ current }: { current: KitNav }) {
         ))}
       </Menu>
     </MenuTrigger>
+  )
+}
+
+/** `‹ i / n ›` at the bar's right on a feature or a screen page (spec 6.6): icon buttons 32, the
+ *  arrow that leads out disabled at either end; Alt ← and Alt → do the same. */
+export function KitPager({ paging }: { paging: Paging }) {
+  const { prev, next } = paging
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+      // the browser's own Alt ← / → would leave the kit
+      e.preventDefault()
+      // where the address is now, not where it was at the last render: a second key can come
+      // before React has drawn the page the first one opened
+      const now = pagingOf(parse(location.hash))
+      const to = e.key === "ArrowLeft" ? now?.prev : now?.next
+      if (to) location.hash = to
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+  const go = (to?: string) => () => {
+    if (to) location.hash = to
+  }
+  return (
+    <div className="pk-kitbar-pager" role="group" aria-label="Pages">
+      <IconButton icon="left" label="Previous page" keys="Alt ←" size={32} isDisabled={!prev} onPress={go(prev)} />
+      <span className="pk-kitbar-pager-label">
+        {paging.index} / {paging.count}
+      </span>
+      <IconButton icon="right" label="Next page" keys="Alt →" size={32} isDisabled={!next} onPress={go(next)} />
+    </div>
   )
 }
 

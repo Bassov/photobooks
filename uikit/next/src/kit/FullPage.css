@@ -1,0 +1,2 @@
+/* Full view: the demo fills the window. */
+.pk-full { width: 100%; height: 100vh; overflow: hidden; }

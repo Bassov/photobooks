@@ -37,6 +37,10 @@
 .pk-kitbar-pick-caret { flex: none; width: 11px; height: 11px; color: var(--ink-2); }
 .pk-kitbar-brand { flex: none; }
 
+/* the pager ‹ i / n › (Studio .k-bpager with the icon buttons 32; spec 6.6) */
+.pk-kitbar-pager { display: flex; align-items: center; }
+.pk-kitbar-pager-label { padding: 0 6px; font: 400 12px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
+
 @container kit (max-width: 719px) {
   .pk-kitbar { padding: 0 12px; }
   .pk-kitbar-brand { margin-right: 12px; }

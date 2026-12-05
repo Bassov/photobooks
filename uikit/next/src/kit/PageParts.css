@@ -1,0 +1,114 @@
+/* The kit's feature and screen pages: Studio kit.css .ks-crumbs, .ks-h, .ks-ref, .ks-notes*, .ks-nr,
+   .ks-keys, .ks-edge, .ks-demo*, .ks-stage, .ks-credit, .ks-h2, .ks-next, .ks-foot (numbers unchanged),
+   and "Foundation, follow-up 1" 1 and 3 (the crumb under the pointer; the three ranges, rd-foundation-1 1.3). */
+
+/* crumbs: under the pointer --ink-2 to ink and the underline appears (offset 3, ink); the last is text */
+.pk-pg-crumbs { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12.5px; font-weight: 400; color: var(--ink-2); }
+.pk-pg-crumbs svg { width: 10px; height: 10px; color: var(--ink-3); }
+.pk-pg-crumb {
+  color: inherit; border-radius: 3px;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+  transition: color var(--t-state), text-decoration-color var(--t-state);
+}
+.pk-pg-crumb:hover { color: var(--ink); text-decoration-color: var(--ink); }
+
+/* the head: one line; a long name wraps and puts the slug under it */
+.pk-pg-h { display: flex; align-items: center; gap: 12px; }
+.pk-pg-h-t { margin-right: auto; min-width: 0; }
+.pk-pg-h1 {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 6px;
+  font: 700 26px/1.1 var(--font-ui); letter-spacing: -0.02em;
+}
+.pk-pg-slug, .pk-pg-ref { font: 400 12px/1 var(--font-code); color: var(--ink-2); letter-spacing: 0; white-space: nowrap; }
+.pk-pg-on { flex: none; display: flex; }
+.pk-pg-on .pk-btn { text-decoration: none; }
+.pk-pg-on .pk-btn[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* the cards: notes and demo */
+.pk-pg-notes, .pk-pg-demo { background: var(--surface); border-radius: var(--r-float); box-shadow: 0 0 0 1px var(--hair), var(--shadow-contact); }
+.pk-pg-notes { margin-top: 16px; }
+.pk-pg-notes-h {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 16px;
+  font-size: 13.5px; font-weight: 600; white-space: nowrap; text-align: left; border-radius: var(--r-float);
+}
+.pk-pg-notes-h[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pk-pg-notes-h svg { width: 11px; height: 11px; color: var(--ink-2); }
+.pk-pg-notes-sum { margin-left: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--ink-2); }
+.pk-pg-notes-b {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 1.2fr); column-gap: 40px;
+  padding: 0 20px 16px 35px; font-size: 13px; line-height: 1.45; font-weight: 400;
+}
+.pk-pg-nr { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 10px; padding: 4px 0; }
+.pk-pg-nr-l { font-size: 12.5px; color: var(--ink-2); }
+.pk-pg-keys { display: grid; gap: 7px; align-content: start; }
+.pk-pg-keys > div { display: flex; align-items: center; gap: 9px; font-size: 12.5px; white-space: nowrap; }
+.pk-pg-edges { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 12.5px; }
+.pk-pg-edges li { position: relative; padding-left: 13px; }
+.pk-pg-edges li::before { content: "–"; position: absolute; left: 0; color: var(--ink-3); }
+
+/* the demo card: a 44 px strip, then the 1440 × 900 frame scaled to the card's width */
+.pk-pg-demo { margin-top: 12px; overflow: hidden; }
+.pk-pg-strip {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px 0 16px;
+  box-shadow: inset 0 -1px 0 var(--hair); font-size: 12.5px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+}
+.pk-pg-strip-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-pg-switch { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; }
+/* the hidden copy the fit is measured on */
+.pk-pg-probe { position: absolute; left: 0; top: 0; width: max-content; visibility: hidden; pointer-events: none; }
+.pk-pg-select { flex: 0 1 240px; min-width: 0; }
+.pk-pg-place, .pk-pg-size { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-pg-place { flex: none; }
+.pk-pg-size { margin-left: auto; flex: none; }
+.pk-pg-strip > .pk-iconbtn { flex: none; }
+.pk-pg-stage { position: relative; overflow: hidden; aspect-ratio: 1440 / 900; background: var(--paper); }
+.pk-pg-frame { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+
+.pk-pg-credit { display: flex; gap: 14px; margin: 9px 2px 0; font-size: 11.5px; font-weight: 400; color: var(--ink-2); }
+
+.pk-pg-notbuilt { margin-top: 28px; }
+
+/* a screen page's end: the features on it, the way on */
+.pk-pg-h2 { display: flex; align-items: baseline; gap: 10px; margin-top: 30px; font: 600 16px/1.2 var(--font-ui); letter-spacing: -0.01em; }
+.pk-pg-h2-n { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-pg-next { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.pk-pg-next a {
+  display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px; margin: 0 -12px;
+  border-radius: var(--r-ctl); color: var(--ink); text-decoration: none; transition: background var(--t-state);
+}
+/* in a bar's manner: --tint under the pointer (spec 6.6) */
+.pk-pg-next a:hover { background: var(--tint); }
+.pk-pg-next a > span { display: grid; gap: 5px; }
+.pk-pg-next a.is-r { margin-left: auto; text-align: right; }
+.pk-pg-next small { font-size: 11.5px; line-height: 1; font-weight: 400; color: var(--ink-2); }
+.pk-pg-next b { font-size: 14px; line-height: 1; font-weight: 600; }
+.pk-pg-next svg { width: 14px; height: 14px; color: var(--ink-2); }
+
+.pk-pg-foot { margin-top: 30px; max-width: 940px; font-size: 12px; line-height: 1.55; font-weight: 400; color: var(--ink-2); }
+.pk-pg-foot .pk-kbd { vertical-align: 1px; margin: 0 1px; }
+
+/* 720 to 1099: the notes are one column of rows, What, Where, Why, Keys, Edges */
+@container kit (max-width: 1099px) {
+  .pk-pg-notes-b { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+}
+
+/* under 720 (rd-foundation-1 1.3) */
+@container kit (max-width: 719px) {
+  /* crumbs; name (+ slug); the reference at the left and copy at the right; "On screen …" on its own line */
+  .pk-pg-h { flex-wrap: wrap; row-gap: 12px; }
+  .pk-pg-h-t { flex: 1 1 100%; }
+  .pk-pg-ref { margin-right: auto; }
+  .pk-pg-on { flex: 1 1 100%; }
+  .pk-pg-notes-b { padding: 0 16px 14px; }
+  .pk-pg-nr { grid-template-columns: 52px minmax(0, 1fr); }
+  .pk-pg-keys > div { white-space: normal; }
+  /* the strip: the select fills, the size label goes, Full view at the right end */
+  .pk-pg-strip { padding-left: 12px; gap: 10px; }
+  .pk-pg-select { flex: 1 1 0; }
+  .pk-pg-size { display: none; }
+  .pk-pg-strip > .pk-iconbtn { margin-left: auto; }
+  /* a screen page's sentence wraps: 48 tall at 390 */
+  .pk-pg-strip[data-sentence] { height: auto; min-height: 44px; padding-block: 7px; line-height: 1.35; white-space: normal; }
+  .pk-pg-strip[data-sentence] .pk-pg-strip-t { overflow: visible; }
+  .pk-pg-credit { flex-wrap: wrap; row-gap: 4px; }
+}

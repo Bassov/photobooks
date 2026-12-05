@@ -4,9 +4,10 @@ import { CreditsPage } from "./CreditsPage"
 import { FeaturePage } from "./FeaturePage"
 import { FullPage } from "./FullPage"
 import { IndexPage } from "./IndexPage"
-import { KitBar, type KitNav } from "./KitBar"
+import { KitBar, KitPager, type KitNav } from "./KitBar"
 import { useRoute, type Route } from "./router"
 import { ScreenPage } from "./ScreenPage"
+import { pagingOf } from "./sequence"
 import { titleFor } from "./title"
 import { UnknownPage } from "./UnknownPage"
 import "./page.css"
@@ -48,9 +49,10 @@ export function App() {
         <Page r={r} />
       </main>
     )
+  const paging = pagingOf(r)
   return (
     <div className="pk-kit">
-      <KitBar current={navOf(r)} />
+      <KitBar current={navOf(r)} right={paging ? <KitPager paging={paging} /> : null} />
       <main data-page={r.name} data-scenario={scenarioOf(r)}>
         <Page r={r} />
       </main>
