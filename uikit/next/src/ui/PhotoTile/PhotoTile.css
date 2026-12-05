@@ -1,0 +1,45 @@
+/* PhotoTiles, PhotoTile: Studio editor.css .tile (.is-used and its mark) and kit.css .k-thumbs with
+   the Foundation states (.is-hover, .is-sel, .is-load, .is-miss). Numbers unchanged.
+   A specimen forces a state with data-force="hover|focus". */
+.pk-tiles { --tile-h: 64px; display: flex; gap: 12px; align-items: flex-end; outline: none; }
+
+.pk-tile {
+  position: relative; flex: none;
+  height: var(--tile-h);
+  border-radius: var(--r-paper);
+  overflow: hidden;
+  background: var(--table);
+  box-shadow: var(--shadow-contact);
+  cursor: default;
+  outline: none;
+  transition: transform var(--t-state) var(--ease-out), opacity var(--t-move), box-shadow var(--t-state);
+}
+.pk-tile img {
+  display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+  opacity: 0; transition: opacity var(--t-move) var(--ease-out);
+}
+.pk-tile img[data-loaded] { opacity: 1; }
+
+/* hover: up 3 px */
+.pk-tile:is([data-hovered], [data-force~="hover"]) { transform: translateY(-3px); }
+
+/* selected, and focus from the keyboard: 2 px of ink, 2 px away, the tile's own radius */
+.pk-tile[data-selected],
+.pk-tile:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* placed: on a page already */
+.pk-tile[data-placed] { opacity: 0.38; }
+.pk-tile[data-placed]:is([data-hovered], [data-force~="hover"]) { opacity: 0.8; }
+.pk-tile-mark { position: absolute; right: 4px; bottom: 4px; width: 14px; height: 14px; color: var(--ink); stroke: var(--on-ink); stroke-width: 1.6; }
+
+/* arriving: its place in the table's colour, no shadow */
+.pk-tile[data-status="arriving"] { background: var(--table); box-shadow: none; }
+
+/* missing: the fill, an edge inside, the 14 px triangle in the middle */
+.pk-tile[data-status="missing"] { background: var(--fill); box-shadow: inset 0 0 0 1px var(--edge); display: grid; place-items: center; }
+.pk-tile-tri { width: 14px; height: 14px; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-tile, .pk-tile img { transition: none; }
+  .pk-tile:is([data-hovered], [data-force~="hover"]) { transform: none; }
+}

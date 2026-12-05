@@ -1,0 +1,5 @@
+/* EmptyState: Studio kit.css .k-none (Foundation block). Numbers unchanged. */
+.pk-empty { display: grid; gap: 6px; justify-items: start; }
+.pk-empty-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.pk-empty-text { font-size: 13.5px; line-height: 1.45; font-weight: 400; color: var(--ink-2); }
+.pk-empty-action { margin-top: 6px; display: flex; }

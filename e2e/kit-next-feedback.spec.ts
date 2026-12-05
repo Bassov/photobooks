@@ -128,7 +128,15 @@ test('the Feedback cards: side rows, order, spans', async ({ page }) => {
   const side = page.getByRole('navigation', { name: 'Components' })
   await expect(
     side.getByRole('group', { name: 'Feedback' }).getByRole('link'),
-  ).toHaveText(['Progress', 'Toast and status', 'Disclosure', 'Badges'])
+  ).toHaveText([
+    'Progress',
+    'Toast and status',
+    'Disclosure',
+    'Badges',
+    'Loading and empty',
+    'Lists',
+    'Photo tiles',
+  ])
   const titles = await page
     .locator('.pk-cmp-cards > .pk-card .pk-card-h > span:first-child')
     .allTextContents()
