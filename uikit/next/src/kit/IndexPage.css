@@ -1,0 +1,98 @@
+/* The kit's index: Studio kit.css .ks-h, .ks-tools, .ks-groups, .ks-g, .ks-shot, .ks-rows, .ks-row, .k-none,
+   .ks-foot (numbers unchanged) and "Foundation, follow-up 1" 1 and 3 (the shot under the pointer, the three
+   ranges), as rd-foundation-1 1.2 sets them. Search and counts only (D10): the tools line holds the count. */
+
+.pk-idx-h { display: flex; align-items: center; gap: 12px; }
+.pk-idx-h-t { margin-right: auto; min-width: 0; }
+/* 280 wide; it shrinks with the words as the Studio's .k-search does, whose padding (0 12) leaves out of
+   the shrink weight: 256 / 280 (221.78 at 1024, rd-foundation-1 1.2) */
+.pk-idx-search { width: 280px; flex-shrink: 0.9143; }
+.pk-idx-demo { flex: none; }
+
+/* the tools line: the count alone at the right end, over a hairline (24.5 tall) */
+.pk-idx-tools {
+  display: flex; justify-content: flex-end; margin-top: 22px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.pk-idx-count { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+
+/* groups by screen: two columns 40 apart */
+.pk-idx-groups {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 28px;
+  margin-top: 24px; align-items: start;
+}
+.pk-idx-g { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+
+/* the shot answers as a thing does: lifts 2 px and takes the object shadow; pressed, back down */
+.pk-idx-shot {
+  display: block; width: 150px; aspect-ratio: 16 / 10; border-radius: 4px; overflow: hidden;
+  background: var(--table); box-shadow: 0 0 0 1px var(--edge), var(--shadow-contact); cursor: pointer;
+  transition: box-shadow var(--t-state), translate var(--t-state) var(--ease-out);
+}
+.pk-idx-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.pk-idx-shot:hover { translate: 0 -2px; box-shadow: 0 0 0 1px var(--edge), var(--shadow-object); }
+.pk-idx-shot:active { translate: none; box-shadow: 0 0 0 1px var(--edge), var(--shadow-contact); }
+@media (prefers-reduced-motion: reduce) {
+  .pk-idx-shot:hover { translate: none; }
+}
+
+.pk-idx-g-h { display: flex; align-items: baseline; gap: 10px; height: 24px; white-space: nowrap; }
+.pk-idx-g-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.pk-idx-g-count { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-idx-g-h .pk-link { margin-left: auto; font-size: 12px; }
+.pk-idx-arch-p { margin-top: 4px; font-size: 12.5px; line-height: 1.45; font-weight: 400; color: var(--ink-2); }
+
+/* rows: 32 between hairlines; a not-built row reads its stage in --ink-3 (spec 6.3) */
+.pk-idx-rows { margin-top: 6px; border-top: 1px solid var(--hair); }
+.pk-idx-row {
+  display: flex; align-items: center; gap: 12px; height: 32px; border-bottom: 1px solid var(--hair);
+  font-size: 13.5px; white-space: nowrap; color: var(--ink); text-decoration: none;
+  transition: background var(--t-state), box-shadow var(--t-state);
+}
+.pk-idx-row:hover { background: var(--fill); box-shadow: -8px 0 0 var(--fill), 8px 0 0 var(--fill); }
+.pk-idx-row-name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-idx-row-slug { margin-left: auto; font: 400 11.5px/1 var(--font-code); color: var(--ink-3); }
+.pk-idx-row-cell { flex: 0 0 76px; text-align: right; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-idx-row[data-built="false"] :is(.pk-idx-row-name, .pk-idx-row-cell) { color: var(--ink-3); }
+
+/* nothing matches (Studio 15b) */
+.pk-idx-none { display: grid; gap: 6px; justify-items: start; margin-top: 56px; }
+.pk-idx-none b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.pk-idx-none p { font-size: 13.5px; line-height: 1.45; font-weight: 400; color: var(--ink-2); }
+.pk-idx-none .pk-link { margin-top: 6px; }
+
+.pk-idx-foot { margin-top: 30px; max-width: 940px; font-size: 12px; line-height: 1.55; font-weight: 400; color: var(--ink-2); }
+.pk-idx-foot .pk-kbd { vertical-align: 1px; margin: 0 1px; }
+
+/* 720 to 1099: one column; the shot stays 150 and the rows take the rest; the head's words wrap */
+@container kit (max-width: 1099px) {
+  .pk-idx-groups { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* under 720: a phone (rd-foundation-1 1.2, Studio 15e) */
+@container kit (max-width: 719px) {
+  .pk-col.pk-idx { width: calc(100% - 32px); padding-top: 20px; }
+  .pk-idx-h { flex-wrap: wrap; row-gap: 12px; }
+  .pk-idx-h-t { display: contents; }
+  .pk-idx-h .pk-h1 { order: 1; margin-right: auto; }
+  .pk-idx-demo { order: 2; }
+  .pk-idx-h .pk-lead { order: 3; flex-basis: 100%; margin: 0; }
+  .pk-idx-search { order: 4; flex: 1 1 100%; width: auto; }
+  .pk-idx-search .pk-search-key { display: none; }
+  .pk-idx-tools { margin-top: 16px; padding-bottom: 8px; }
+  .pk-idx-groups { row-gap: 24px; margin-top: 18px; }
+  .pk-idx-g { grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: center; }
+  .pk-idx-g-b { display: contents; }
+  .pk-idx-shot { width: 96px; }
+  /* the head is two lines: the name alone, then the count at the left and the link at the right */
+  .pk-idx-g-h { flex-wrap: wrap; height: auto; row-gap: 5px; column-gap: 10px; }
+  .pk-idx-g-name { flex: 1 1 100%; height: 24px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; }
+  .pk-idx-rows, .pk-idx-arch-p { grid-column: 1 / -1; margin-top: 0; }
+  .pk-idx-row-slug { display: none; }
+  .pk-idx-row-cell { margin-left: auto; }
+  /* the Archive: one column, no shot cell; its name and link on one line, the sentence under them */
+  .pk-idx-g.is-arch { grid-template-columns: minmax(0, 1fr); }
+  .pk-idx-g.is-arch > span:first-child { display: none; }
+  .pk-idx-g.is-arch .pk-idx-g-h { flex-wrap: nowrap; }
+  .pk-idx-g.is-arch .pk-idx-g-name { flex: 0 1 auto; }
+}
