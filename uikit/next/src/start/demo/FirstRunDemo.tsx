@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "../../ui/Button/Button"
+import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
 import { FirstRun } from "../FirstRun/FirstRun"
 import { SampleLine } from "../SampleLine/SampleLine"
@@ -8,26 +9,31 @@ import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
 import { Step, StepLine, Steps } from "../Steps/Steps"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "./library"
-import { isStill } from "./state"
+import { isStill, type StartState } from "./state"
 
 const SLUG = "open-save-project"
 
 /** Making a book (spec rd-start 4.2 "Opening"): in the kit, the frame's page in the state of making. */
 const MAKING_BOOK = "#/feature/editor-chrome-toolbar?scenario=Making%20the%20book"
+/** The library is open again (spec 4.1 "→ Books"): in the kit, the page of your books. */
+const BOOKS = "#/feature/recents-home?scenario=Books"
+
+const FIRST_RUN: StartState = { library: null }
 
 /** The page `open-save-project` "First run and the library folder" (spec rd-start 4.1, 5): Start, live.
  *  A scenario sets where it begins; a new scenario starts again from its own state. */
 export function FirstRunDemo({ scenario }: { scenario: string }) {
   const s = scenarioOf(SLUG, scenario)
-  return <Live key={s?.name ?? ""} library={s?.state.library ?? null} />
+  return <Live key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
 }
 
-function Live({ library: first }: { library: LibraryFolder | null }) {
-  const [library, setLibrary] = useState(first)
+function Live({ first }: { first: StartState }) {
+  const [library, setLibrary] = useState(first.library)
+  const [access, setAccess] = useState(first.access)
   const [moved, setMoved] = useState(false)
   const page = useRef<HTMLDivElement>(null)
-  const makeBook = () => {
-    location.hash = MAKING_BOOK
+  const go = (hash: string) => () => {
+    location.hash = hash
   }
   // A choice replaces the step that had the focus: the focus goes on to the next yellow button.
   useEffect(() => {
@@ -35,10 +41,56 @@ function Live({ library: first }: { library: LibraryFolder | null }) {
   }, [moved, library])
   const choose = (f: LibraryFolder) => {
     setLibrary(f)
+    setAccess(undefined)
     setMoved(true)
   }
-  return (
-    <StartScreen bar={<StartBar />} still={isStill()}>
+  // In the product Chrome's folder dialog; in the kit the other sample folder at once.
+  const another = (
+    <SampleLine flush>
+      <Link onPress={() => choose(ALBUMS)}>Use another folder…</Link>
+    </SampleLine>
+  )
+  const screen =
+    library !== null && access === "ask" ? (
+      <FirstRun
+        headline={`Your books are in the folder ${library.name}.`}
+        line="Chrome asks again when you come back to the site."
+        facts="Nothing is moved or deleted when you allow access or choose another folder."
+      >
+        <div ref={page}>
+          <Steps one>
+            <Step
+              n={1}
+              title="Let Chrome open the folder"
+              text="Your books come back as you left them. Choose “Allow on every visit” in Chrome’s question and it will not ask again."
+            >
+              <Button form="main" onPress={go(BOOKS)}>
+                <Icon name="folder" />
+                <span>Allow access to {library.name}</span>
+              </Button>
+            </Step>
+          </Steps>
+          {another}
+        </div>
+      </FirstRun>
+    ) : library !== null && access === "missing" ? (
+      <FirstRun
+        headline={`Polka cannot find the folder ${library.name}.`}
+        line="If it is on a drive that is not plugged in, connect the drive."
+        facts="Nothing is moved or deleted when you choose another folder."
+      >
+        <div ref={page}>
+          <Steps one>
+            <Step n={1} title="Look for it again" text="Your books are where you left them. Nothing was deleted.">
+              <Button form="main" onPress={go(BOOKS)}>
+                Try again
+              </Button>
+            </Step>
+          </Steps>
+          {another}
+        </div>
+      </FirstRun>
+    ) : (
       <FirstRun
         headline="Give it a folder of photos and get back a book, already laid out."
         line="Change the pages you care about and leave the rest as they are."
@@ -67,11 +119,7 @@ function Live({ library: first }: { library: LibraryFolder | null }) {
               </>
             ) : (
               <>
-                <Step
-                  n={1}
-                  state="done"
-                  title={`Books are kept in ${library.name}`}
-                >
+                <Step n={1} state="done" title={`Books are kept in ${library.name}`}>
                   <StepLine>
                     <span>{folderPath(library)}</span>
                     {/* No question: the screen already says that nothing is moved (hand-off 4.3). */}
@@ -83,7 +131,7 @@ function Live({ library: first }: { library: LibraryFolder | null }) {
                   title="Choose the photos for your first book"
                   text="One folder of photos. They are read where they are. You can also drop the folder anywhere in this window."
                 >
-                  <Button form="main" onPress={makeBook}>
+                  <Button form="main" onPress={go(MAKING_BOOK)}>
                     Choose a photo folder…
                   </Button>
                 </Step>
@@ -91,11 +139,15 @@ function Live({ library: first }: { library: LibraryFolder | null }) {
             )}
           </Steps>
           <SampleLine>
-            <Link onPress={makeBook}>Try the sample trip</Link>
+            <Link onPress={go(MAKING_BOOK)}>Try the sample trip</Link>
             <span>38 photos, nothing is saved</span>
           </SampleLine>
         </div>
       </FirstRun>
+    )
+  return (
+    <StartScreen bar={<StartBar />} still={isStill()} size={first.root}>
+      {screen}
     </StartScreen>
   )
 }
