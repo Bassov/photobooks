@@ -278,7 +278,8 @@ test('index at 1440: 15 and rd-foundation-1 1.2', async ({ page }) => {
     height: 34,
   })
   await expectBox(page.locator('.pk-idx-tools'), { y: 180.38, height: 24.5 })
-  await expectBox(count(page), { x: 1310 - 123, width: 123 })
+  // "9 screens, 27 features" in 11.5 px (was 123 wide with 23 features)
+  await expectBox(count(page), { x: 1310 - 122, width: 122 })
   expect(await css(count(page), ['font-size', 'color'])).toEqual({
     'font-size': '11.5px',
     color: 'rgb(91, 95, 89)',
@@ -362,7 +363,7 @@ test('index at 390 (15e): phone head, two-line group head, rows without slug, Ar
   })
   await expect(page.locator('.pk-search-key')).toBeHidden()
   await expectBox(page.locator('.pk-idx-tools'), { y: 240.67, height: 20.5 })
-  await expectBox(count(page), { x: 374 - 123 })
+  await expectBox(count(page), { x: 374 - 122 })
   await expectBox(page.locator('.pk-idx-shot').first(), {
     x: 16,
     y: 279.17,
