@@ -23,5 +23,6 @@
 | `uikit/next/src/book/demo/BookDemo.tsx`                      | pass-through          |
 | `e2e/kit-next-masters-tags.spec.ts`                          | TG01                  |
 | `e2e/kit-next-index.spec.ts`                                 | counts 1 → 4, 33 → 36 |
+| `e2e/kit-next-pages.spec.ts`                                 | pager n 33 → 36       |
 
 Existing kit tokens only (`--surface`, `--ink-2`, `--hair`, `--font-mono`); skill `ui-review` applies. e2e: geometry, colours, paint, Arrange.
