@@ -793,18 +793,21 @@ test.describe('the page', () => {
       page.getByRole('heading', { level: 1, name: 'Your books' }).first(),
     ).toBeVisible()
     // S3's four; S4 (rd-start-search) added Search, Search: no match and One book;
-    // S7 (rd-start-drop) Drop a folder: eight are more than the strip's seven
+    // S5 (rd-start-rename) Rename and Duplicate;
+    // S7 (rd-start-drop) Drop a folder: ten are more than the strip's seven
     // segments, so the switch is the Select with its place
     await expect(page.locator('.pk-pg-switch')).toHaveAttribute(
       'data-mode',
       'select',
     )
-    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 8')
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 10')
     await page.locator('.pk-pg-select .pk-select-btn').click()
     const list = page.getByRole('listbox')
     await expect(list.getByRole('option')).toHaveText([
       'Books',
       'Tile menu',
+      'Rename',
+      'Duplicate',
       'Long title',
       'Search',
       'Search: no match',
@@ -823,7 +826,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('8 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('10 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

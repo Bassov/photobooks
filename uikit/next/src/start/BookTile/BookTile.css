@@ -55,6 +55,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* while renamed: the title's line holds TitleField, which reaches 9 px past its left edge */
+.pk-book-title.is-edit { position: relative; overflow: visible; }
 .pk-book-line {
   display: block;
   margin-top: 5px;

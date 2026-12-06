@@ -1,0 +1,65 @@
+/* ShortcutsSheet: Studio kit.css 1005–1011 (.k-keysheet, .k-keycols, .k-keyrow) on editor.css .scrim and
+   .sheet-x; the scrolling part: rd-foundation-1 section 3; two columns under 1100: spec rd-frame 4.6
+   (Designer decision, mockup.png 2). The scrim covers the frame, not the window (spec 2: nothing fixed). */
+.pk-keyscrim {
+  position: absolute; inset: 0; z-index: 80; padding: 16px;
+  display: grid; grid-template-rows: minmax(0, 1fr); place-items: center;
+  background: rgba(232, 234, 230, 0.86);
+  animation: pk-keys-fade var(--t-move) var(--ease-out);
+}
+@keyframes pk-keys-fade { from { opacity: 0; } }
+@keyframes pk-keys-rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+
+/* two rows: the title; the columns, which give way first */
+.pk-keysheet {
+  position: relative; width: min(936px, 100%); max-height: 100%; min-height: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+  padding: 30px 36px 28px;
+  background: var(--surface); border-radius: var(--r-float); box-shadow: var(--shadow-dialog);
+  color: var(--ink); text-align: left; outline: none;
+  animation: pk-keys-rise 420ms var(--ease-spring);
+}
+.pk-keysheet > .pk-iconbtn { position: absolute; right: 12px; top: 12px; z-index: 2; }
+.pk-keysheet-title { font: 800 26px/1.02 var(--font-ui); letter-spacing: -0.03em; margin: 0 0 14px; }
+
+/* the columns' part: full width of the sheet (its padding moves inside), the thin scroll bar, a hairline at an
+   edge only while content lies beyond it */
+.pk-keymid {
+  margin: 0 -36px; padding: 0 36px; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-keymid[data-above] { box-shadow: inset 0 1px 0 var(--hair); }
+.pk-keymid[data-below] { box-shadow: inset 0 -1px 0 var(--hair); }
+.pk-keymid[data-above][data-below] { box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
+.pk-keymid:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.pk-keycols {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; align-items: start;
+}
+.pk-keycol { min-width: 0; }
+.pk-keyhead { font: 600 13px/1 var(--font-ui); margin: 0; height: 34px; display: flex; align-items: center; }
+.pk-keyhead:not(:first-child) { margin-top: 14px; }
+.pk-keyrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 29px; border-top: 1px solid var(--hair);
+  font-size: 12.5px; font-weight: 400; white-space: nowrap;
+}
+/* rows do not wrap: the words end in an ellipsis before the caps */
+.pk-keyrow-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-keyrow-keys {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 11.5px;
+}
+
+/* under 1100 (the frame's width): 640 wide, two columns; the Studio's first two stack in the first */
+@container editor (max-width: 1099px) {
+  .pk-keysheet { width: min(640px, 100%); }
+  .pk-keycols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-keycol:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .pk-keycol:nth-child(2) { grid-column: 1; grid-row: 2; margin-top: 14px; }
+  .pk-keycol:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-keyscrim, .pk-keysheet { animation: none; }
+}

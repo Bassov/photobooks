@@ -1,0 +1,27 @@
+/* DesignSurface: Studio kit.css `.k-cv.is-fine`, `.k-cv.is-fine .st-paper`, `.k-cv .pb-slot.is-empty` and its
+   words, `.k-btext` (the text frame at rest, until D16's TextFrame), rule by rule, numbers unchanged. What is not
+   the book's (lines, words) is drawn in screen pixels: `--pk-px` is 1 px at the camera's zoom. */
+.pk-design-table {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
+}
+/* the kit's ring (2 px ink, 2 px away), drawn inside: the table clips what stands outside it */
+.pk-design-table:focus-visible { outline-offset: -4px; }
+.pk-design-paper {
+  --pk-px: calc(1px / var(--pk-zoom));
+  box-shadow: 0 1px 1px rgba(18, 19, 17, 0.16), 0 10px 26px -12px rgba(18, 19, 17, 0.3);
+}
+.pk-design-paper .pk-slot[data-kind="empty"] {
+  background: #eef0ec; box-shadow: inset 0 0 0 var(--pk-px) rgba(18, 19, 17, 0.18);
+}
+.pk-design-paper .pk-slot[data-kind="empty"]::after {
+  content: "Drop a photo";
+  font: 400 calc(11px / var(--pk-zoom))/1 var(--font-mono); color: var(--ink-2);
+}
+.pk-design-text {
+  position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  padding: 0.35cqw 0.4cqw;
+  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: #232220;
+}
+/* whole lines only: two fit, the third is not drawn */
+.pk-design-text > div { max-height: 2.4em; overflow: hidden; }
