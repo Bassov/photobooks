@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
+import { PreviewHost } from "../Preview/PreviewHost"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
 import { Table } from "../Table/Table"
 import { STANDIN_INSETS, TableStandIn } from "../TableStandIn/TableStandIn"
@@ -20,6 +21,8 @@ export interface FrameDemoProps {
   rulers?: boolean
   /** The status line: the sentence held from the start and the samples a drag over the table shows in turn (A15). */
   status?: { held: ReactNode; samples: readonly ReactNode[] }
+  /** The Preview starts open over the frame (A16). */
+  previewOpen?: boolean
 }
 
 const VIEWS = ["grid", "guides", "snap"]
@@ -27,7 +30,7 @@ const NO_SAMPLES: readonly ReactNode[] = []
 
 /** The whole frame, live, from a scenario's starting state: the switch changes the mode, Back goes to the
  *  whole book, the camera zooms and pans the stand-in. Content of the slots comes with the later items. */
-export function FrameDemo({ start, zoomMenuOpen, rulers, status }: FrameDemoProps) {
+export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen }: FrameDemoProps) {
   const [s, setS] = useState(start)
   const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
   const [toasts] = useState(() => new ToastQueue())
@@ -39,45 +42,47 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status }: FrameDemoProp
   const book = SAMPLE_BOOK
   return (
     <FrameToasts.Provider value={toasts}>
-      <EditorFrame
-        mode={s.mode}
-        view={s.view}
-        tableRef={table}
-        bar={
-          <TopBar
-            view={s.view}
-            mode={s.mode}
-            title={book.title}
-            size={book.size}
-            pages={book.pages}
-            onBack={() => setS(back)}
-            onMode={(m) => setS((x) => withMode(x, m))}
-          />
-        }
-        table={
-          <Table
-            key={s.view}
-            insets={STANDIN_INSETS}
-            camera={spread}
-            status={line.status}
-            statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
-            onDrag={status ? line.onDrag : undefined}
-            bars={
-              spread ? (
-                <SpreadBar
-                  mode={s.mode}
-                  pager={pagerLabel(book.spread, book.pages)}
-                  zoom={<ZoomItem defaultOpen={zoomMenuOpen} />}
-                  views={views}
-                  onViews={setViews}
-                />
-              ) : null
-            }
-          >
-            <TableStandIn view={s.view} />
-          </Table>
-        }
-      />
+      <PreviewHost title={book.title} defaultOpen={previewOpen}>
+        <EditorFrame
+          mode={s.mode}
+          view={s.view}
+          tableRef={table}
+          bar={
+            <TopBar
+              view={s.view}
+              mode={s.mode}
+              title={book.title}
+              size={book.size}
+              pages={book.pages}
+              onBack={() => setS(back)}
+              onMode={(m) => setS((x) => withMode(x, m))}
+            />
+          }
+          table={
+            <Table
+              key={s.view}
+              insets={STANDIN_INSETS}
+              camera={spread}
+              status={line.status}
+              statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
+              onDrag={status ? line.onDrag : undefined}
+              bars={
+                spread ? (
+                  <SpreadBar
+                    mode={s.mode}
+                    pager={pagerLabel(book.spread, book.pages)}
+                    zoom={<ZoomItem defaultOpen={zoomMenuOpen} />}
+                    views={views}
+                    onViews={setViews}
+                  />
+                ) : null
+              }
+            >
+              <TableStandIn view={s.view} />
+            </Table>
+          }
+        />
+      </PreviewHost>
       <ToastRegion queue={toasts} style={{ "--pk-toast-bottom": `${String(toastBottom)}px` } as CSSProperties} />
     </FrameToasts.Provider>
   )
