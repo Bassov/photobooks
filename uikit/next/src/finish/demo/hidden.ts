@@ -1,66 +1,86 @@
 import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import type { Booklet } from "./options"
-import { nextPct, pdfStep, type Run } from "./run"
-import { type FinishStart, type PdfCard, withPdf } from "./state"
+import { pdfStep, publishStep, type Run, siteStep } from "./run"
+import { type FinishStart, type PdfCard, type PublishCard, type SiteCard, withPdf } from "./state"
 import { WORDS } from "./words"
 
 /* A run hidden (Designer spec rd-finish 4.5; hand-off 4.5): what the top bar's Finish button says while the sheet
-   is closed, and the toasts at a run's end. Publish runs here only as far as the button and its toast need it (its
-   card stays at rest until N6). Kit only. */
+   is closed, and the toasts at a run's end. Every run counts: the PDF's (the demo's) and Publish's and the
+   website's (`UploadsHost`'s), whether a scenario started it or a press on the sheet did. Kit only. */
 
-/** Publishing's whole run (hand-off 4.4). */
-export const PUBLISH_MS = 10_000
 /** A done toast stands this long, its clock stopped while the pointer or focus is in the column. */
 export const DONE_TOAST_MS = 8000
 /** The toasts' keys: one per outcome, so a new end replaces the old. */
-export const TOAST_KEY = { pdf: "finish:pdf", publish: "finish:publish" } as const
+export const TOAST_KEY = { pdf: "finish:pdf", publish: "finish:publish", site: "finish:site" } as const
 export const SHOW = "Show"
+/** The failed button's tooltip after what did not happen (hand-off 4.5). */
+export const SEE_WHY = "Open Finish to see why"
 
-/** Publish's words for the button and its toast (Studio `_finish.js` WORDS.publish). */
-export const PUBLISH = { run: "Publishing", done: "The book is online" } as const
+/** The sheet closed, the PDF card in a state, perhaps a Publish run beside it (FS07–FS10). */
+export const hiddenStart = (pdf: PdfCard, publish?: Run): FinishStart => ({
+  ...withPdf(pdf),
+  open: false,
+  ...(publish ? { publish } : {}),
+})
 
-/** Publish's step at a percent: web images, the upload, finishing. */
-export const publishStep = (pct: number): string =>
-  pct < 20 ? "Preparing web images" : pct < 90 ? "Uploading changed files" : "Finishing"
-
-/** A hidden Publish run: its percent, or done (its toast is due), or none. */
-export type PublishRun = Run | "done" | null
-
-/** Publish's run, one step on. */
-export const publishStepped = (run: PublishRun): PublishRun => {
-  if (run === null || run === "done") return run
-  const pct = nextPct(run.pct)
-  return pct === null ? "done" : { at: "run", pct }
+/** The three cards as the Finish button reads them. */
+export interface HiddenCards {
+  pdf: PdfCard
+  booklet: Booklet
+  publish: PublishCard
+  site: SiteCard
 }
 
-/** A scenario's start with the sheet closed and, perhaps, a Publish run beside the PDF's (FS07–FS10). */
-interface HiddenStart extends FinishStart {
-  publishRun?: Run
-}
-
-/** The sheet closed, the PDF card in a state, perhaps a Publish run. */
-export const hiddenStart = (pdf: PdfCard, publishRun?: Run): FinishStart => {
-  const start: HiddenStart = { ...withPdf(pdf), open: false }
-  if (publishRun) start.publishRun = publishRun
-  return start
-}
-
-/** The Publish run a start carries, if any. */
-export const publishRunOf = (start: FinishStart): Run | null => (start as HiddenStart).publishRun ?? null
+/** A card's end the sheet has not shown: what the toast says (done), or the failure's sentence and reason. */
+export type HiddenEnd = { at: "done"; text: string } | { at: "fail"; text: string; more: string } | null
 
 const small = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
+/** The PDF's end while the sheet is closed. Ends shown on an open sheet go back to rest as it closes (`closed`,
+ *  `afterShown`), so a done or failed card with the sheet closed is one nobody has seen. */
+export function pdfEnd(open: boolean, pdf: PdfCard): HiddenEnd {
+  if (open) return null
+  if (pdf.at === "done") return { at: "done", text: WORDS.pdf.status.done }
+  if (pdf.at === "fail") return { at: "fail", text: WORDS.pdf.failed, more: WORDS.pdf.why[pdf.why] }
+  return null
+}
+
+/** Publish's end while the sheet is closed. */
+export function publishEnd(open: boolean, publish: PublishCard): HiddenEnd {
+  if (open) return null
+  if (publish.at === "done") return { at: "done", text: WORDS.publish.status.done }
+  if (publish.at === "fail") return { at: "fail", text: WORDS.publish.failed, more: WORDS.publish.why[publish.why] }
+  return null
+}
+
+/** The website's end while the sheet is closed. */
+export function siteEnd(open: boolean, site: SiteCard): HiddenEnd {
+  if (open) return null
+  if (site.at === "done") return { at: "done", text: WORDS.site.status.done }
+  if (site.at === "fail") return { at: "fail", text: WORDS.site.failed, more: WORDS.site.why[site.why] }
+  return null
+}
+
 /** The Finish button from the runs: running, the lower number and the sentences joined with a full stop (the
- *  PDF's first); no run left and a failure nobody has seen, the triangle; else at rest. */
-export function finishOf(open: boolean, pdf: PdfCard, booklet: Booklet, publish: PublishRun): Omit<FinishProps, "onPress"> {
+ *  PDF's first, then Publish's, then the website's); no run left and a failure nobody has seen, the triangle with
+ *  what did not happen; else at rest. */
+export function finishOf(open: boolean, c: HiddenCards): Omit<FinishProps, "onPress"> {
   const runs: { pct: number; says: string }[] = []
-  if (pdf.at === "run") runs.push({ pct: pdf.pct, says: `${WORDS.pdf.status.run}, ${small(pdfStep(pdf.pct, booklet))}` })
-  if (publish !== null && publish !== "done") {
-    runs.push({ pct: publish.pct, says: `${PUBLISH.run}, ${small(publishStep(publish.pct))}` })
+  if (c.pdf.at === "run") {
+    runs.push({ pct: c.pdf.pct, says: `${WORDS.pdf.status.run}, ${small(pdfStep(c.pdf.pct, c.booklet))}` })
+  }
+  if (c.publish.at === "run") {
+    runs.push({ pct: c.publish.pct, says: `${WORDS.publish.status.run}, ${small(publishStep(c.publish.pct))}` })
+  }
+  if (c.site.at === "run") {
+    runs.push({ pct: c.site.pct, says: `${WORDS.site.status.run}, ${small(siteStep(c.site.pct))}` })
   }
   if (runs.length > 0) {
     return { state: "run", pct: Math.min(...runs.map((r) => r.pct)), tip: runs.map((r) => r.says).join(". ") }
   }
-  if (!open && pdf.at === "fail") return { state: "warn", tip: `${WORDS.pdf.failed}. Open Finish to see why` }
+  const failed = [pdfEnd(open, c.pdf), publishEnd(open, c.publish), siteEnd(open, c.site)].flatMap((e) =>
+    e?.at === "fail" ? [e.text] : [],
+  )
+  if (failed.length > 0) return { state: "warn", tip: `${failed.join(". ")}. ${SEE_WHY}` }
   return { state: "rest" }
 }
