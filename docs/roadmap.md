@@ -309,6 +309,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-inspector-spread](roadmap/P5/rd-design-inspector-spread.md) — Bug: /next-roadmap-item rd-design-inspector-spread
 - [ ] [lite] [rd-start-menu](roadmap/P5/rd-start-menu.md) — Bug: /next-roadmap-item rd-start-menu
 - [ ] [lite] [rd-start-questions](roadmap/P5/rd-start-questions.md) — Bug: /next-roadmap-item rd-start-questions
+- [ ] [feature] [rd-shelf-play-full](roadmap/P5/rd-shelf-play-full.md) — Bug: /next-roadmap-item rd-shelf-play-full
 - [ ] [lite] [rd-start-reading-narrow](roadmap/P5/rd-start-reading-narrow.md) — Bug: /next-roadmap-item rd-start-reading-narrow
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
 - [ ] [lite] [rd-card-order-fix](roadmap/P5/rd-card-order-fix.md) — Bug: /next-roadmap-item rd-card-order-fix
