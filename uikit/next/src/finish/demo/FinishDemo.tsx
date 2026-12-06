@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { FinishToasts } from "../../frame/FinishButton/finishToasts"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { FrameDemo } from "../../frame/demo/FrameDemo"
@@ -7,24 +7,29 @@ import { BookSide } from "../BookSide/BookSide"
 import { FinishSheet } from "../FinishSheet/FinishSheet"
 import { viewOf, type Shown } from "./check"
 import { FinishCards } from "./FinishCards"
-import {
-  DONE_TOAST_MS,
-  finishOf,
-  PUBLISH,
-  PUBLISH_MS,
-  publishRunOf,
-  publishStepped,
-  type PublishRun,
-  SHOW,
-  TOAST_KEY,
-} from "./hidden"
+import { DONE_TOAST_MS, finishOf, type HiddenEnd, pdfEnd, publishEnd, SHOW, siteEnd, TOAST_KEY } from "./hidden"
 import { PDF_MS, useRunClock } from "./run"
 import { closed, opened, PDF_RUN, pdfStepped, type FinishStart } from "./state"
+import { useUploads } from "./UploadsHost"
 import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
 
 /** The sample book's cover photograph (the Oahu series' cover, see Credits). */
 const COVER = "./covers/salt-water.webp"
+
+/** A card's end reached with the sheet closed, told once by its toast (hand-off 4.5): done with the tick for 8 s,
+ *  failed with the triangle and the reason until the sheet opens; `Show` opens the sheet with the result. */
+function useEndToast(toasts: FinishToasts, key: string, end: HiddenEnd, show: () => void) {
+  const at = end?.at ?? null
+  const text = end?.text ?? ""
+  const more = end?.at === "fail" ? end.more : ""
+  useEffect(() => {
+    if (at === null) return
+    const action = { label: SHOW, onAction: show }
+    if (at === "done") toasts.addFor({ key, text, mark: "tick", action }, DONE_TOAST_MS)
+    else toasts.add({ key, text, more, mark: "triangle", action })
+  }, [at, text, more, key, show, toasts])
+}
 
 /** rd-frame's frame, live (whole book, Arrange), with the Finish sheet over it (Designer spec rd-finish 5). While
  *  the sheet is open the frame is `inert`; closing it gives the focus back to the top bar's Finish button, which
@@ -42,41 +47,29 @@ export function FinishDemo({ start }: { start: FinishStart }) {
   useRunClock(s.pdf.at === "run" ? s.pdf : null, PDF_MS, () => {
     setS((x) => ({ ...x, pdf: pdfStepped(x.pdf) }))
   })
-  // A hidden Publish run (FS08): the button's number and sentence, a toast at its end (its card is N6's).
-  const [publish, setPublish] = useState<PublishRun>(() => publishRunOf(start))
-  useRunClock(publish === "done" ? null : publish, PUBLISH_MS, () => {
-    setPublish(publishStepped)
-  })
+  // Publish's and the website's runs (`UploadsHost`): started on the sheet or by the scenario, they go on hidden.
+  const { uploads, shown: uploadsShown } = useUploads()
   const [toasts] = useState(() => new FinishToasts())
-  const open = () => {
+  const open = useCallback(() => {
     setS(opened)
+  }, [])
+  // Closing after showing the cards puts every result shown back to rest in one commit.
+  const close = () => {
+    setS(closed)
+    uploadsShown()
   }
   // A result reached with the sheet closed (or a scenario that starts there) is told by a toast; with the sheet
-  // open the card tells it. The done toast leaves after 8 s, the failed one stays; opening the sheet takes both.
-  const pdfEnd = s.open ? null : s.pdf.at === "done" ? "done" : s.pdf.at === "fail" ? s.pdf.why : null
-  useEffect(() => {
-    if (pdfEnd === null) return
-    const action = { label: SHOW, onAction: () => setS(opened) }
-    if (pdfEnd === "done") {
-      toasts.addFor({ key: TOAST_KEY.pdf, text: WORDS.pdf.status.done, mark: "tick", action }, DONE_TOAST_MS)
-    } else {
-      toasts.add({ key: TOAST_KEY.pdf, text: WORDS.pdf.failed, more: WORDS.pdf.why[pdfEnd], mark: "triangle", action })
-    }
-  }, [pdfEnd, toasts])
-  useEffect(() => {
-    if (publish !== "done") return
-    if (!s.open) {
-      const action = { label: SHOW, onAction: () => setS(opened) }
-      toasts.addFor({ key: TOAST_KEY.publish, text: PUBLISH.done, mark: "tick", action }, DONE_TOAST_MS)
-    }
-    setPublish(null)
-  }, [publish, s.open, toasts])
+  // open the card tells it, and the sheet's closing puts it back to rest. The done toast leaves after 8 s, the
+  // failed one stays; opening the sheet takes them all. The card keeps its result until the sheet has shown it.
+  useEndToast(toasts, TOAST_KEY.pdf, pdfEnd(s.open, s.pdf), open)
+  useEndToast(toasts, TOAST_KEY.publish, publishEnd(s.open, uploads.publish), open)
+  useEndToast(toasts, TOAST_KEY.site, siteEnd(s.open, uploads.site), open)
   useEffect(() => {
     if (!s.open) return
-    toasts.close(TOAST_KEY.pdf)
-    toasts.close(TOAST_KEY.publish)
+    for (const key of Object.values(TOAST_KEY)) toasts.close(key)
   }, [s.open, toasts])
-  const finish = { ...finishOf(s.open, s.pdf, s.options.booklet, publish), onPress: open }
+  const cards = { pdf: s.pdf, booklet: s.options.booklet, publish: uploads.publish, site: uploads.site }
+  const finish = { ...finishOf(s.open, cards), onPress: open }
   useEffect(() => {
     if (wasOpen.current && !s.open) {
       host.current?.querySelector<HTMLElement>(".pk-topbar [data-form='main']")?.focus({ preventScroll: true })
@@ -92,7 +85,7 @@ export function FinishDemo({ start }: { start: FinishStart }) {
   const onShow = (to: Shown) => {
     setShown(to)
     setView((v) => viewOf(to, v))
-    setS(closed)
+    close()
   }
   return (
     <div className="pk-finish-host" ref={host}>
@@ -104,7 +97,7 @@ export function FinishDemo({ start }: { start: FinishStart }) {
           title={WORDS.sheet.title}
           lede={SAMPLE_BOOK.title}
           closeLabel={WORDS.sheet.close}
-          onClose={() => setS(closed)}
+          onClose={close}
           side={<BookSide title={SAMPLE_BOOK.title} cover={COVER} facts={FACTS} />}
         >
           <FinishCards
