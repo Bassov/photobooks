@@ -1,0 +1,256 @@
+/* The book as a 3D object (CSS transforms only). Port of the Studio's core/book3d.css, every value unchanged; every
+   rule under the site's root `.pk-site`, classes with the site's prefix `ps-` (spec rd-shelf 2). Needs tokens.css
+   and engine.css. Geometry lives in book3d.ts; this file is faces, paper and light. */
+
+/* The stage fills the site's box (absolute in `.pk-site`, which is `position: relative`), so the camera's
+   vanishing point (--b3d-ox / --b3d-oy, set by setCamera in stage pixels) stays where the demo has it. */
+.pk-site .ps-b3d-stage {
+  position: absolute;
+  inset: 0;
+  perspective: var(--b3d-persp, 2400px);
+  perspective-origin: var(--b3d-ox, 50%) var(--b3d-oy, 40%);
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.pk-site .ps-b3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--W);
+  height: var(--H);
+  transform-style: preserve-3d;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  /* raster scale (book3d.ts _raster): the printed faces are laid out --rs times larger and scaled back by --irs = 1/--rs,
+     so their layers hold as many pixels as the screen shows. --rs is the spine's, --rsc the two covers' (1 while the
+     book stands in the row: they are edge-on there), --rsl the leaves' and the pages' under them */
+  --rs: 1;
+  --irs: 1;
+  --rsc: 1;
+  --irsc: 1;
+  --rsl: 1;
+  --irsl: 1;
+}
+.pk-site .ps-b3d-tip,
+.pk-site .ps-b3d-body,
+.pk-site .ps-b3d-front,
+.pk-site .ps-b3d-leaf {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.pk-site .ps-b3d-tip { transform-origin: 50% 100%; }
+.pk-site .ps-b3d-body { transform-origin: 0 100% calc(var(--T) / -2); }
+.pk-site .ps-b3d-front { transform-origin: 0 50%; }
+
+/* every flat piece of the book */
+.pk-site .ps-b3d-face {
+  position: absolute;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  background: var(--b3d-cloth, #333);
+}
+.pk-site .ps-b3d-face > .ps-pb-cover,
+.pk-site .ps-b3d-face > .ps-pb-page,
+.pk-site .ps-b3d-face > .ps-b3d-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  border-radius: 0;
+}
+/* light: one overlay per face, driven by --sh (0 = lit, 1 = black) */
+.pk-site .ps-b3d-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: #0b0c0a;
+  opacity: var(--sh, 0);
+  pointer-events: none;
+}
+
+/* covers */
+.pk-site .ps-b3d-front-out,
+.pk-site .ps-b3d-front-in,
+.pk-site .ps-b3d-back {
+  left: 0;
+  top: 0;
+  width: calc(100% * var(--rsc));
+  height: calc(100% * var(--rsc));
+  border-radius: 0 calc(2px * var(--rsc)) calc(2px * var(--rsc)) 0;
+  transform-origin: 0 0;
+}
+.pk-site .ps-b3d-front-in { width: calc(100% * var(--rsl)); height: calc(100% * var(--rsl)); border-radius: 0 calc(2px * var(--rsl)) calc(2px * var(--rsl)) 0; }
+.pk-site .ps-b3d-back-in { left: 0; top: 0; width: 100%; height: 100%; border-radius: 0 2px 2px 0; }
+.pk-site .ps-b3d-front-out { transform: scale(var(--irsc)); --sh: var(--sh-front); }
+/* the two faces seen from behind are turned about their left edge and moved one cover width across */
+.pk-site .ps-b3d-front-in { transform: translateZ(calc(var(--board) * -1 * var(--sq, 1))) translateX(var(--W)) rotateY(180deg) scale(var(--irsl)); --sh: var(--sh-inner); }
+.pk-site .ps-b3d-back { transform: translateZ(calc(var(--T) * -1)) translateX(var(--W)) rotateY(180deg) scale(var(--irsc)); --sh: var(--sh-back); }
+.pk-site .ps-b3d-back-in { transform: translateZ(calc(var(--board) - var(--T))); --sh: var(--sh-page, 0); }
+.pk-site .ps-b3d-spine {
+  left: 0;
+  top: 0;
+  width: calc(var(--T) * var(--rs));
+  height: calc(100% * var(--rs));
+  transform-origin: 0 0;
+  transform: translateZ(calc(var(--T) * -1)) rotateY(-90deg) scale(var(--irs));
+  --sh: var(--sh-spine);
+}
+.pk-site .ps-b3d-spine > .ps-pb-cover { border-radius: 0; }
+/* every spine in a row carries its year at one size, whatever its width */
+.pk-site .ps-b3d-spine .ps-pb-spine-year { font-size: calc(var(--b3d-year, 9px) * var(--rs)); }
+/* (a year on a paper band must fit the band: on a short spine it is set smaller than the others) */
+.pk-site .ps-b3d-spine .ps-pb-cover-D .ps-pb-spine-year { font-size: calc(min(var(--b3d-year, 9px), var(--H) * 0.062) * var(--rs)); }
+/* a rounded-back hint: the spine's two edges fall away from the light */
+.pk-site .ps-b3d-spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0, rgba(0, 0, 0, 0) 16%, rgba(255, 255, 255, 0.07) 46%, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+/* board edges (the cover has thickness) */
+.pk-site .ps-b3d-edge { background: color-mix(in srgb, var(--b3d-cloth, #333) 82%, #000); }
+.pk-site .ps-b3d-edge-fore { left: 100%; top: 0; width: var(--board); height: 100%; transform-origin: 0 50%; transform: rotateY(90deg); --sh: var(--sh-fore); }
+.pk-site .ps-b3d-edge-top { left: 0; top: 0; width: 100%; height: var(--board); transform-origin: 50% 0; transform: translateZ(calc(var(--board) * -1)) rotateX(90deg); --sh: var(--sh-top); }
+.pk-site .ps-b3d-edge-bot { left: 0; top: 100%; width: 100%; height: var(--board); transform-origin: 50% 0; transform: rotateX(-90deg); --sh: var(--sh-bot); }
+.pk-site .ps-b3d-back-edges { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--board) - var(--T))); }
+
+/* page block: three paper edges and the last page under the leaves */
+.pk-site .ps-b3d-paper-edge {
+  background-color: #f1efe9;
+}
+.pk-site .ps-b3d-block-fore {
+  left: calc(100% - var(--inset));
+  top: var(--inset);
+  width: var(--Tb);
+  height: calc(100% - 2 * var(--inset));
+  transform-origin: 0 50%;
+  transform: translateZ(calc(var(--board) * -1)) rotateY(90deg);
+  background-image: repeating-linear-gradient(90deg, rgba(18, 19, 17, 0.11) 0 1px, rgba(18, 19, 17, 0) 1px var(--leaf-gap, 3px));
+  --sh: var(--sh-fore);
+}
+.pk-site .ps-b3d-block-top {
+  left: 0;
+  top: var(--inset);
+  width: calc(100% - var(--inset));
+  height: var(--Tb);
+  transform-origin: 50% 0;
+  transform: translateZ(calc(var(--board) * -1 - var(--Tb))) rotateX(90deg);
+  background-image: repeating-linear-gradient(0deg, rgba(18, 19, 17, 0.1) 0 1px, rgba(18, 19, 17, 0) 1px var(--leaf-gap, 3px));
+  --sh: var(--sh-top);
+}
+.pk-site .ps-b3d-block-bot {
+  left: 0;
+  top: calc(100% - var(--inset));
+  width: calc(100% - var(--inset));
+  height: var(--Tb);
+  transform-origin: 50% 0;
+  transform: translateZ(calc(var(--board) * -1)) rotateX(-90deg);
+  background-image: repeating-linear-gradient(0deg, rgba(18, 19, 17, 0.1) 0 1px, rgba(18, 19, 17, 0) 1px var(--leaf-gap, 3px));
+  --sh: var(--sh-bot);
+}
+.pk-site .ps-b3d-block-face {
+  left: 0;
+  top: var(--inset);
+  width: calc((100% - var(--inset)) * var(--rsl));
+  height: calc((100% - 2 * var(--inset)) * var(--rsl));
+  transform-origin: 0 0;
+  transform: translateZ(calc(var(--board) - var(--T) + 0.5px)) scale(var(--irsl));
+  background: var(--page);
+  --sh: var(--sh-page, 0);
+}
+
+/* leaves: hinged on the same axis as the cover */
+.pk-site .ps-b3d-leaves { position: absolute; inset: 0; transform-style: preserve-3d; }
+.pk-site .ps-b3d-leaf { transform-origin: 0 50%; inset: var(--inset) var(--inset) var(--inset) 0; }
+.pk-site .ps-b3d-leaf > .ps-b3d-face { left: 0; top: 0; width: calc(100% * var(--rsl)); height: calc(100% * var(--rsl)); transform-origin: 0 0; background: var(--page); }
+.pk-site .ps-b3d-leaf-front { transform: scale(var(--irsl)); }
+.pk-site .ps-b3d-leaf-back { transform: translateX(calc(var(--W) - var(--inset))) rotateY(180deg) scale(var(--irsl)); }
+/* paper is white: a leaf that turns from the light darkens into the gutter, it is never a grey card */
+.pk-site .ps-b3d-leaf-front::before { background: linear-gradient(90deg, rgb(11, 12, 10) 0%, rgba(11, 12, 10, 0.4) 26%, rgba(11, 12, 10, 0.09) 100%); }
+.pk-site .ps-b3d-leaf-back::before { background: linear-gradient(270deg, rgb(11, 12, 10) 0%, rgba(11, 12, 10, 0.4) 26%, rgba(11, 12, 10, 0.09) 100%); }
+/* the shadow a leaf in the air throws on the page under it */
+.pk-site .ps-b3d-cast { position: absolute; inset: 0; z-index: 4; opacity: 0; pointer-events: none; }
+/* dark under the leaf, a soft edge just past where it ends */
+.pk-site .ps-b3d-leaf-front > .ps-b3d-cast,
+.pk-site .ps-b3d-block-face > .ps-b3d-cast { background: linear-gradient(90deg, rgba(8, 9, 7, 0.3), rgba(8, 9, 7, 0.19) var(--reach, 40%), rgba(8, 9, 7, 0.07) calc(var(--reach, 40%) + 8%), rgba(8, 9, 7, 0) calc(var(--reach, 40%) + 20%)); }
+.pk-site .ps-b3d-leaf-back > .ps-b3d-cast,
+.pk-site .ps-b3d-front-in > .ps-b3d-cast { background: linear-gradient(270deg, rgba(8, 9, 7, 0.3), rgba(8, 9, 7, 0.19) var(--reach, 40%), rgba(8, 9, 7, 0.07) calc(var(--reach, 40%) + 8%), rgba(8, 9, 7, 0) calc(var(--reach, 40%) + 20%)); }
+/* the page darkens into the fold */
+.pk-site .ps-b3d-leaf-front::after,
+.pk-site .ps-b3d-block-face::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 9%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(18, 19, 17, 0.2), rgba(18, 19, 17, 0.05) 45%, rgba(18, 19, 17, 0));
+}
+.pk-site .ps-b3d-leaf-back::after,
+.pk-site .ps-b3d-front-in::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 9%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(270deg, rgba(18, 19, 17, 0.14), rgba(18, 19, 17, 0.04) 45%, rgba(18, 19, 17, 0));
+}
+.pk-site .ps-b3d:not(.is-ajar) .ps-b3d-leaves,
+.pk-site .ps-b3d:not(.is-ajar) .ps-b3d-front-in { visibility: hidden; }
+
+/* paper pages that are not photo spreads: endpaper, title page, colophon */
+.pk-site .ps-b3d-paper {
+  container-type: size;
+  background: var(--page);
+  color: var(--ink);
+  overflow: hidden;
+}
+.pk-site .ps-b3d-paper-end {
+  /* endpaper: a flat tint of the book's own colour (fine lines here band on screens) */
+  background: color-mix(in srgb, var(--b3d-end, #444) 86%, #fff);
+}
+.pk-site .ps-b3d-paper-title { display: flex; flex-direction: column; justify-content: center; }
+.pk-site .ps-b3d-paper-title > * { margin-left: 12cqw; margin-right: 10cqw; }
+.pk-site .ps-b3d-paper-title .ps-t {
+  font: 400 9.4cqw/1.02 var(--font-book);
+  font-style: italic;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin-top: -4cqw;
+}
+.pk-site .ps-b3d-paper-title .ps-t.is-long { font-size: 7.4cqw; }
+.pk-site .ps-b3d-paper-title .ps-r { width: 7cqw; height: max(1px, 0.16cqw); background: var(--ink); opacity: 0.5; margin-top: 5cqw; margin-bottom: 3.4cqw; }
+.pk-site .ps-b3d-paper-title .ps-a,
+.pk-site .ps-b3d-paper-title .ps-y { font: 400 2.1cqw/1.5 var(--font-mono); letter-spacing: 0; color: var(--ink-2); }
+.pk-site .ps-b3d-paper-colophon { display: flex; flex-direction: column; justify-content: flex-end; }
+.pk-site .ps-b3d-paper-colophon > * { margin-left: 9cqw; margin-right: 12cqw; }
+.pk-site .ps-b3d-paper-colophon > :last-child { margin-bottom: 9cqw; }
+.pk-site .ps-b3d-paper-colophon p { margin-top: 0; margin-bottom: 0; font: 400 1.9cqw/1.6 var(--font-mono); letter-spacing: 0; color: var(--ink-2); max-width: 52ch; }
+.pk-site .ps-b3d-paper-colophon p + p { margin-top: 1.9cqw; }
+.pk-site .ps-b3d-paper-colophon .ps-b3d-facts { display: flex; flex-wrap: wrap; gap: 0 2.6cqw; }
+.pk-site .ps-b3d-paper-colophon .ps-b3d-made { display: flex; align-items: baseline; }
+.pk-site .ps-b3d-paper-colophon .ps-b3d-made .ps-polka-inline { color: var(--ink); vertical-align: 0 !important; margin-left: 0.45em !important; }
+
+/* ground shadows live in a flat layer under the stage, positioned by book3d.ts */
+.pk-site .ps-b3d-shadows { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pk-site .ps-b3d-shadow { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform, opacity; }
+.pk-site .ps-b3d-shadow-soft {
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(18, 19, 17, 0.34), rgba(18, 19, 17, 0.12) 55%, rgba(18, 19, 17, 0) 100%);
+}
+.pk-site .ps-b3d-shadow-contact {
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(18, 19, 17, 0.5), rgba(18, 19, 17, 0.18) 60%, rgba(18, 19, 17, 0) 100%);
+}
