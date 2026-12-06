@@ -171,12 +171,13 @@ test('WB01: the label row of rd-cover-3 4.10.4: notes, the count`s box with `1 e
   near(k.y - cy, 0, '1 empty line box top')
   near(k.height, 24, '1 empty line box (24 px, its text on the row`s line)')
   await expect(count).toHaveText('1 empty')
-  // the count's box fills the row after the notes; the right end is not there until B3 (it takes no room)
+  // the count's box fills the row after the notes; the right end (B3: Shuffle and "…") is away at rest and takes
+  // no room
   const q = await box(quiet)
   near(q.x, n.x + n.width, 'count box left')
   near(q.x + q.width - cx, 265, 'count box right')
   near(q.height, 24, 'count box height')
-  await expect(label.locator('.pk-fp-end')).toHaveCount(0)
+  await expect(label.locator('.pk-fp-end')).toBeHidden()
   // type: 11 / 400; the page numbers --ink-3, the count ink, the face the interface's
   for (const [el, colour] of [
     [notes, INK_3],
