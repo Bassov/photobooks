@@ -43,6 +43,15 @@ export interface MasterItemData {
   changed?: boolean
 }
 
+/** A guide (Designer spec rd-design 3 `GuideLine`, 4.10): `v` stands upright at `at` of the spread's width, `h` lies
+ *  across at `at` of its height. A master's guide is `locked`: it does not move on the spread. */
+export interface DesignGuide {
+  id: string
+  axis: "v" | "h"
+  at: number
+  locked?: boolean
+}
+
 export interface DesignSpread {
   /** Index in the sample book: 3 is pages 7–8. */
   index: number
@@ -51,6 +60,8 @@ export interface DesignSpread {
   master: "A" | null
   items: readonly MasterItemData[]
   grid: DesignGrid
+  /** The spread's own guides. */
+  guides: readonly DesignGuide[]
 }
 
 /** The running head of master A (kit.js `HEAD`). */
@@ -128,6 +139,11 @@ const spread78: DesignSpread = {
   master: "A",
   items: masterItems(FOCUS, g78.colX(0, 2)),
   grid: GRID_7_8,
+  // kit.js `GUIDES`: the tall photo's left edge, the hero's bottom (every mock-up of pages 7–8 draws them)
+  guides: [
+    { id: "guide-v", axis: "v", at: g78.colX(1, 3) },
+    { id: "guide-h", axis: "h", at: g78.rowY(0) + g78.spanH(2) },
+  ],
 }
 
 const photo = (nn: string, alt: string): Photo => ({
@@ -148,6 +164,7 @@ const spread1112: DesignSpread = {
   master: "A",
   items: masterItems(5, null),
   grid: GRID_A,
+  guides: [],
 }
 
 /** The spreads Design has drawn, by their index in the book. */

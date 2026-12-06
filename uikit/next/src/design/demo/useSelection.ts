@@ -5,7 +5,7 @@ import type { DesignStart } from "./state"
 
 /** Whether a key belongs to the spread: focus on the page itself or on the Design table (its one Tab stop). The
  *  bar's buttons, fields and menus keep their own arrows and Esc. */
-const onSpread = (target: EventTarget | null) =>
+export const onSpread = (target: EventTarget | null) =>
   target === document.body ||
   target === document.documentElement ||
   (target instanceof HTMLElement && target.classList.contains("pk-design-table"))
