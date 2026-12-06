@@ -4,7 +4,8 @@ import { expect, test } from './fixtures/coverage'
 
 // Item R9 rd-frame-preview: the Preview layer of the new kit (spec rd-frame 4.9, 5 A16, 6 R9): the layer covers
 // the frame, the frame under it is inert, the strip's numbers, Esc and Back to editing close it, focus returns to
-// the Preview button, and it does not open while the book is made. The book in the slot is R10's.
+// the Preview button, and it does not open while the book is made. Item R10 rd-frame-preview-book: the book in the
+// slot is rd-shelf's PreviewBook (spec rd-shelf 4.7); Open the book opens the reader, Esc steps back one a press.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'editor-chrome-toolbar'
@@ -14,9 +15,11 @@ const INK_2 = 'rgb(91, 95, 89)'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-async function open(page: Page, scenario: string) {
-  await page.clock.install()
-  await page.clock.pauseAt(Date.now() + 60_000)
+async function open(page: Page, scenario: string, clock = true) {
+  if (clock) {
+    await page.clock.install()
+    await page.clock.pauseAt(Date.now() + 60_000)
+  }
   await page.goto(
     `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent(scenario)}`,
   )
@@ -36,6 +39,8 @@ const barPreview = (page: Page) =>
     .getByRole('button', { name: 'Preview', exact: true })
 const backToEditing = (page: Page) =>
   layer(page).getByRole('button', { name: 'Back to editing' })
+/** rd-shelf's PreviewBook in the slot: its own site root over the layer. */
+const site = (page: Page) => layer(page).locator('.pk-site.ps-pv')
 /** The layer has finished fading in. */
 const settled = (page: Page) =>
   expect
@@ -53,7 +58,7 @@ const layerOnTop = (page: Page, pts: { x: number; y: number }[]) =>
     )
   }, pts)
 
-test('A16 Preview: the layer covers the frame, the frame is inert, the strip and the empty slot', async ({
+test('A16 Preview: the layer covers the frame, the frame is inert, the strip and the book in the slot', async ({
   page,
 }) => {
   await open(page, 'Preview')
@@ -131,21 +136,11 @@ test('A16 Preview: the layer covers the frame, the frame is inert, the strip and
   expect(
     await back.evaluate((el) => el.firstElementChild?.tagName.toLowerCase()),
   ).toBe('svg')
-  // the book is not built yet: Open the book is off, the slot says so, centred in the frame
-  await expect(openBook).toBeDisabled()
-  const empty = layer(page).locator('.pk-preview-slot .pk-empty')
-  await expect(empty.locator('.pk-empty-title')).toHaveText('Not built yet')
-  await expect(empty.locator('.pk-empty-text')).toHaveText(
-    'Stage rd-shelf of the redesign brings the book.',
-  )
-  const e = await box(empty)
-  expect(Math.abs(e.x + e.width / 2 - (f.x + f.width / 2))).toBeLessThanOrEqual(
-    0.5,
-  )
-  expect(
-    Math.abs(e.y + e.height / 2 - (f.y + f.height / 2)),
-  ).toBeLessThanOrEqual(0.5)
-  // focus starts on Back to editing (Open the book is off)
+  // R10: no empty state in the slot and Open the book is on (the book itself: the next test, with a live clock)
+  await expect(openBook).toBeEnabled()
+  await expect(layer(page).locator('.pk-empty')).toHaveCount(0)
+  await expect(page.getByText('Not built yet')).toHaveCount(0)
+  // focus starts on Back to editing
   await expect(back).toBeFocused()
 
   // paint: where the bar's surface, the bar's Preview button and the tray were, the layer's ground shows
@@ -173,6 +168,51 @@ test('A16 Preview: the fade is --t-move; Esc closes it and focus returns to the 
   await settled(page)
   await page.keyboard.press('Escape')
   await expect(layer(page)).toBeHidden()
+  await expect(page.locator('.pk-preview-under')).not.toHaveAttribute(
+    'inert',
+    /.*/,
+  )
+  await expect(barPreview(page)).toBeFocused()
+})
+
+test('A16 R10: the book paints in the slot; Open the book opens the reader (Close the book, no Copy link); Esc steps back reader → Preview → editor', async ({
+  page,
+}) => {
+  await open(page, 'Whole book', false)
+  await barPreview(page).click()
+  await expect(layer(page)).toBeVisible()
+  await expect(site(page)).toHaveAttribute('data-state', 'hand')
+  await settled(page)
+
+  // paint: at the book's middle the slot shows the book (the hero's cover), not the layer's ground
+  // (#f4f5f2 → #d9dcd5) the empty state stood on
+  const book = site(page).locator('.ps-b3d-stage .ps-b3d')
+  await expect(book).toBeVisible()
+  const l = await box(layer(page))
+  const bk = await box(book)
+  const mid = { x: bk.x - l.x + bk.width / 2, y: bk.y - l.y + bk.height / 2 }
+  const px = (await pixelsAt(layer(page), [mid]))[0]?.slice(0, 3) ?? []
+  expect(px).toHaveLength(3)
+  expect(Math.min(...px)).toBeLessThan(0xd9 - 3)
+
+  // Open the book: the reader, flat, with Close the book and no sharing
+  const openBook = layer(page).getByRole('button', { name: 'Open the book' })
+  await expect(openBook).toBeEnabled()
+  await openBook.click()
+  await expect(site(page)).toHaveAttribute('data-state', 'reading')
+  await expect(
+    site(page).getByRole('button', { name: 'Close the book' }).first(),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0)
+  await expect(site(page).locator('.ps-rd-share')).toHaveCount(0)
+
+  // Esc: the reader goes first (the book back in the hand, the Preview stays), then the Preview, focus on the
+  // bar's Preview button
+  await page.keyboard.press('Escape')
+  await expect(site(page)).toHaveAttribute('data-state', 'hand')
+  await expect(layer(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(layer(page)).toHaveCount(0)
   await expect(page.locator('.pk-preview-under')).not.toHaveAttribute(
     'inert',
     /.*/,

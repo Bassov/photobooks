@@ -1,15 +1,13 @@
 import type { ReactNode } from "react"
 import { Button } from "../../ui/Button/Button"
-import { EmptyState } from "../../ui/EmptyState/EmptyState"
 import { Icon } from "../../ui/Icon/Icon"
 import "./Preview.css"
 
 export interface PreviewProps {
   /** The book's title in the strip (ellipsis; it gives way in a narrow frame, the two buttons stay). */
   title: string
-  /** The slot: the book in the hand and the reader (item R10, after stage `rd-shelf`). Absent: `EmptyState`
-   *  "Not built yet" stands in it and `Open the book` is off. */
-  book?: ReactNode
+  /** The slot: the book in the hand and the reader (rd-shelf's `PreviewBook`, wired by item R10). */
+  book: ReactNode
   /** The hint line under the book (`.pvw-hint`); its place follows the book, so it comes with the book (R10). */
   hint?: ReactNode
   /** `Open the book`: opens the book flat in the reader (R10). */
@@ -40,7 +38,7 @@ export function Preview({ title, book, hint, onOpenBook, onClose, leaving, onLef
         <b className="pk-preview-title">{title}</b>
         <span className="pk-preview-word">Preview</span>
         <span className="pk-preview-gap" />
-        <Button form="main" isDisabled={book === undefined} onPress={onOpenBook}>
+        <Button form="main" onPress={onOpenBook}>
           <span>Open the book</span>
           <Icon name="arrow" />
         </Button>
@@ -49,9 +47,7 @@ export function Preview({ title, book, hint, onOpenBook, onClose, leaving, onLef
           <span>Back to editing</span>
         </Button>
       </div>
-      <div className="pk-preview-slot">
-        {book ?? <EmptyState title="Not built yet" text="Stage rd-shelf of the redesign brings the book." />}
-      </div>
+      <div className="pk-preview-slot">{book}</div>
       {hint ? <p className="pk-preview-hint">{hint}</p> : null}
     </div>
   )
