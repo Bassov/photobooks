@@ -1,0 +1,45 @@
+import { useState } from "react"
+import type { Key } from "react-aria-components"
+import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
+import { Table } from "../../frame/Table/Table"
+import { TopBar } from "../../frame/TopBar/TopBar"
+import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
+import { DESIGN_INSETS, DesignSurface, DesignTable } from "../DesignSurface/DesignSurface"
+import { spreadAt } from "./spreads"
+import { type DesignStart, viewsFrom } from "./state"
+
+/** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
+ *  rd-frame's camera, the Design bar over it. The inspector slot stays empty until D9; the tray until D18. */
+export function DesignDemo({ start }: { start: DesignStart }) {
+  const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
+  const spread = spreadAt(start.spread)
+  const book = SAMPLE_BOOK
+  return (
+    <EditorFrame
+      mode="design"
+      view="spread"
+      bar={<TopBar view="spread" mode="design" title={book.title} size={book.size} pages={book.pages} />}
+      table={
+        <DesignTable pages={spread.pages}>
+          <Table
+            insets={DESIGN_INSETS}
+            statusTop={views.has("rulers") ? 34 : 12}
+            bars={
+              <SpreadBar
+                mode="design"
+                pager={pagerLabel(spread.pages, book.pages)}
+                zoom={<ZoomItem />}
+                views={views}
+                onViews={setViews}
+              />
+            }
+          >
+            <DesignSurface spread={spread} view={viewsFrom(views)} />
+          </Table>
+        </DesignTable>
+      }
+    />
+  )
+}
