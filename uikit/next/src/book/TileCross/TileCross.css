@@ -1,0 +1,10 @@
+/* TileCross: Studio editor/full/kit.css 1125–1127 (`.k-tilex`, `.k-tilex svg`, `.k-tilex.is-hover`), rule by rule,
+   numbers unchanged. It stands in the tray tile under the pointer, which lifts 3 px (`ui/PhotoTile`). */
+.pk-tilex {
+  position: absolute; right: 3px; top: 3px; z-index: 1;
+  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px;
+  background: rgba(18, 19, 17, 0.78); color: var(--on-ink);
+  display: grid; place-items: center; cursor: default; outline: none;
+}
+.pk-tilex svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pk-tilex[data-hovered] { background: var(--ink); }
