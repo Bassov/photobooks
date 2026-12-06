@@ -233,12 +233,16 @@ test('D2: each switch hides its layer; off reads --ink-3 with no ground; the sta
   await expect(surface(page).locator('.pk-snap-line')).toHaveCount(0)
   await page.mouse.up()
 
-  // off: --ink-3, no ground
+  // off: --ink-3, no ground. The switch fades its ground and colour over --t-state (120 ms, the Foundation's
+  // state change), and the pointer has just left Snap, so its hover tint is still fading out: wait for the
+  // settled values (exact), never read them once mid-fade.
   for (const name of SWITCHES) {
     await expect(toggle(page, name)).toHaveAttribute('aria-pressed', 'false')
-    expect(
-      await css(toggle(page, name), ['color', 'background-color']),
-    ).toEqual({ color: INK_3, 'background-color': 'rgba(0, 0, 0, 0)' })
+    await expect(toggle(page, name)).toHaveCSS('color', INK_3)
+    await expect(toggle(page, name)).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
   }
 
   // a reload of the scenario starts from the switches as they were left
