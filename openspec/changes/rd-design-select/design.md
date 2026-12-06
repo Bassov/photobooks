@@ -17,6 +17,7 @@
 | `uikit/next/src/design/Handles/Handles.css`                            | new          |
 | `uikit/next/src/design/demo/selection.ts`                              | pure rules   |
 | `uikit/next/src/design/demo/useSelection.ts`                           | state, keys  |
+| `uikit/next/src/design/demo/place.ts`                                  | shared % box |
 | `uikit/next/src/design/demo/state.ts`                                  | start fields |
 | `uikit/next/src/design/demo/DesignDemo.tsx`                            | wiring       |
 | `uikit/next/src/design/DesignSurface/DesignSurface.tsx`                | layer        |
