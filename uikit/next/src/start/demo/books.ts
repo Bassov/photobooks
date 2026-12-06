@@ -20,6 +20,12 @@ export interface BooksState extends StartState {
   renameFor?: string
   /** Books duplicated before the start, in order (their slugs): each copy made `just now`. */
   duplicated?: readonly string[]
+  /** The book asked about in `RemoveBookDialog` at the start (its slug). */
+  removeFor?: string
+  /** `ChangeFolderDialog` asked at the start. */
+  changeFolder?: boolean
+  /** The folder was changed just before the start, from this one: its toast with `Switch back` stands. */
+  changedFrom?: LibraryFolder
 }
 
 /** The library with a copy of `slug` added at the front, made and edited at `at` (spec 4.2 Duplicate):

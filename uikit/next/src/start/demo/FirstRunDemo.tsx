@@ -26,15 +26,25 @@ const FIRST_RUN: StartState = { library: null }
  *  A scenario sets where it begins; a new scenario starts again from its own state. */
 export function FirstRunDemo({ scenario }: { scenario: string }) {
   const s = scenarioOf(SLUG, scenario)
-  return <Live key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
+  return <FirstRunStart key={s?.name ?? ""} first={s?.state ?? FIRST_RUN} />
 }
 
-function Live({ first }: { first: StartState }) {
+export interface FirstRunStartProps {
+  first: StartState
+  /** The toasts of the screen this one replaces (the books screen after its last book was removed). */
+  toasts?: ToastQueue
+  /** The focus on the yellow button at the start (spec 4.2: no book is left). */
+  focusMain?: boolean
+}
+
+/** Start before a book is made, live: the first run, "Library chosen", "Chrome asks again", "Folder not
+ *  found" (spec 4.1). The books screen shows it when its last book is removed (spec 4.2 "Remove"). */
+export function FirstRunStart({ first, toasts: given, focusMain = false }: FirstRunStartProps) {
   const [library, setLibrary] = useState(first.library)
   const [access, setAccess] = useState(first.access)
-  const [moved, setMoved] = useState(false)
+  const [moved, setMoved] = useState(focusMain)
   const page = useRef<HTMLDivElement>(null)
-  const [toasts] = useState(() => new ToastQueue())
+  const [toasts] = useState(() => given ?? new ToastQueue())
   // a drop makes a book only once a library is open; before that it is refused (spec 4.2)
   const drop = useFolderDrop({
     library: library !== null && access === undefined,
