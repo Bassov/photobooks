@@ -1,0 +1,190 @@
+/* Reader: the open book on a dark tint of its own colour. Port of the Studio's shelf/reader.css, every value
+   unchanged; every rule under the site's root `.pk-site` with the prefix `ps-`, and the box rule (spec rd-shelf 2):
+   its window queries are `@container pk-site`. Geometry comes from reader.ts as --pw / --ph (one page), --inset
+   (how far the pages sit inside the cover boards). The message's reader form is toast.css. */
+
+.pk-site .ps-reader, .pk-site .ps-reader-front { position: absolute; inset: 0; }
+.pk-site .ps-reader { z-index: 10; pointer-events: none; }
+.pk-site .ps-reader-front { z-index: 12; color: rgba(244, 245, 241, 0.92); pointer-events: none; font: 400 15px/1.45 var(--font-ui); letter-spacing: normal; -webkit-font-smoothing: antialiased; }
+/* the demo's element rules, kept to the reader at their own weight (:where), as shelf.css does for the shelf */
+.pk-site :where(.ps-reader-front) { box-sizing: border-box; }
+.pk-site :where(.ps-reader-front *) { box-sizing: border-box; }
+.pk-site :where(.ps-reader-front *)::before { box-sizing: border-box; }
+.pk-site :where(.ps-reader-front *)::after { box-sizing: border-box; }
+.pk-site :where(.ps-reader-front button) { font: inherit; color: inherit; }
+.pk-site .ps-reader[hidden], .pk-site .ps-reader-front[hidden], .pk-site .ps-reader-front [hidden] { display: none !important; }
+/* nothing here is text to select or a picture to drag away */
+.pk-site .ps-reader, .pk-site .ps-reader-front { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pk-site .ps-reader-front img { -webkit-user-drag: none; }
+.pk-site .ps-app.is-reading .ps-hits { visibility: hidden; }
+/* in the reader a message takes the title's place in the bar for a moment, clear of the book (toast.css) */
+.pk-site .ps-reader-front.ps-has-toast .ps-rd-title { opacity: 0; }
+
+.pk-site .ps-rd-back {
+  position: absolute; inset: 0;
+  background: #0f100e;
+  opacity: 0;
+  transition: opacity 460ms var(--ease-out);
+}
+/* two layers, so the room changes colour from one book to the next without a cut */
+.pk-site .ps-rd-back i {
+  position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(120% 90% at 50% 42%, var(--bk1, #262624) 0%, var(--bk2, #0f100e) 72%);
+  transition: opacity 520ms var(--ease-out);
+}
+.pk-site .ps-rd-back i.on { opacity: 1; }
+.pk-site .ps-reader.is-on .ps-rd-back { opacity: 1; }
+.pk-site .ps-reader.is-on { pointer-events: auto; }
+
+.pk-site .ps-rd-bar, .pk-site .ps-rd-foot, .pk-site .ps-rd-area, .pk-site .ps-rd-grid { position: absolute; left: 0; right: 0; }
+.pk-site .ps-rd-bar, .pk-site .ps-rd-foot { z-index: 2; opacity: 0; transition: opacity 320ms var(--ease-out) 180ms; }
+.pk-site .ps-rd-bar > *, .pk-site .ps-rd-strip { pointer-events: auto; }
+.pk-site .ps-reader-front.is-on .ps-rd-bar, .pk-site .ps-reader-front.is-on .ps-rd-foot { opacity: 1; }
+
+.pk-site .ps-rd-bar {
+  top: 0; height: var(--bar, 60px);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+}
+.pk-site .ps-rd-title { transition: opacity 160ms var(--ease-out); margin: 0; font: 400 17px/1.2 var(--font-book); font-style: italic; letter-spacing: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; opacity: 0.92; }
+.pk-site .ps-rd-tools { display: flex; justify-content: flex-end; gap: 4px; }
+.pk-site .ps-rd-btn {
+  display: inline-flex; align-items: center; gap: 8px; justify-self: start;
+  height: 38px; padding: 0 14px 0 12px; border: 0; border-radius: var(--r-ctl);
+  background: rgba(255, 255, 255, 0); color: inherit; font: 500 14px/1 var(--font-ui); cursor: pointer;
+  transition: background-color var(--t-state) var(--ease-out);
+}
+.pk-site .ps-rd-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.pk-site .ps-rd-btn:active { background: rgba(255, 255, 255, 0.16); }
+/* the reader takes focus itself when it opens (keys work at once); rings are for buttons reached with the keyboard */
+.pk-site .ps-reader-front:focus, .pk-site .ps-reader-front:focus-visible { outline: none; }
+.pk-site .ps-reader-front :focus-visible { outline: 2px solid var(--on-ink); outline-offset: 2px; border-radius: var(--r-ctl); }
+
+/* the book */
+.pk-site .ps-rd-area { top: 0; bottom: 0; pointer-events: auto; touch-action: pan-y; cursor: default; overflow: hidden; visibility: hidden; }
+.pk-site .ps-reader-front.is-revealed .ps-rd-area { visibility: visible; }
+.pk-site .ps-reader-front.is-leaving .ps-rd-area { opacity: 0; transition: opacity 180ms var(--ease-out); }
+.pk-site .ps-rd-area.is-dragging { cursor: grabbing; }
+.pk-site .ps-rd-cam { position: absolute; left: 0; top: 0; width: 0; height: 100%; will-change: transform; }
+/* a page number that would sit in a caption is left off (reader.ts tidy) */
+.pk-site .ps-rd-book {
+  position: absolute; width: calc(2 * var(--pw)); height: var(--ph);
+  background: var(--cloth, #333);
+  border-radius: 3px;
+  /* one light, above and slightly left: the open book's shadow falls down and to the right, and keeps to its outline */
+  box-shadow: 2px 3px 5px rgba(0, 0, 0, 0), 12px 26px 56px -8px rgba(0, 0, 0, 0);
+  transition: box-shadow 420ms var(--ease-out);
+}
+.pk-site .ps-reader-front.is-revealed .ps-rd-book { box-shadow: 2px 3px 5px rgba(0, 0, 0, 0.3), 12px 26px 56px -8px rgba(0, 0, 0, 0.5); }
+.pk-site .ps-rd-half, .pk-site .ps-rd-leaf {
+  position: absolute; top: var(--inset); height: calc(100% - 2 * var(--inset)); width: calc(var(--pw) - var(--inset));
+}
+.pk-site .ps-rd-l { left: var(--inset); }
+.pk-site .ps-rd-r { left: 50%; }
+.pk-site .ps-rd-half { overflow: hidden; background: var(--page); isolation: isolate; }
+.pk-site .ps-rd-l { border-radius: 1.5px 0 0 1.5px; }
+.pk-site .ps-rd-r { border-radius: 0 1.5px 1.5px 0; }
+.pk-site .ps-rd-pg { position: absolute; inset: 0; }
+.pk-site .ps-rd-pg > * { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 0; }
+/* the fold */
+.pk-site .ps-rd-l::after, .pk-site .ps-rd-fb::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 7%; pointer-events: none; background: linear-gradient(270deg, rgba(18, 19, 17, 0.15), rgba(18, 19, 17, 0.04) 45%, rgba(18, 19, 17, 0)); }
+.pk-site .ps-rd-r::after, .pk-site .ps-rd-ff::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7%; pointer-events: none; background: linear-gradient(90deg, rgba(18, 19, 17, 0.17), rgba(18, 19, 17, 0.045) 45%, rgba(18, 19, 17, 0)); }
+/* shadow cast by the leaf in the air */
+.pk-site .ps-rd-cast { position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+.pk-site .ps-rd-r .ps-rd-cast { transform-origin: 0 50%; }
+.pk-site .ps-rd-l .ps-rd-cast { transform-origin: 100% 50%; }
+.pk-site .ps-rd-r .ps-rd-cast { background: linear-gradient(90deg, rgba(8, 9, 7, 0.5), rgba(8, 9, 7, 0.36) 55%, rgba(8, 9, 7, 0.2) 82%, rgba(8, 9, 7, 0.07) 93%, rgba(8, 9, 7, 0) 100%); }
+.pk-site .ps-rd-l .ps-rd-cast { background: linear-gradient(270deg, rgba(8, 9, 7, 0.46), rgba(8, 9, 7, 0.33) 55%, rgba(8, 9, 7, 0.18) 82%, rgba(8, 9, 7, 0.06) 93%, rgba(8, 9, 7, 0) 100%); }
+
+.pk-site .ps-rd-leaf { left: 50%; transform-origin: 0 50%; transform-style: preserve-3d; z-index: 2; }
+.pk-site .ps-rd-face { position: absolute; inset: 0; overflow: hidden; background: var(--page); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pk-site .ps-rd-ff { border-radius: 0 1.5px 1.5px 0; box-shadow: 1px 0 0 rgba(0, 0, 0, 0.12); }
+.pk-site .ps-rd-fb { transform: rotateY(180deg); border-radius: 1.5px 0 0 1.5px; }
+/* the leaf itself: white paper that darkens into the gutter as it stands up, never a grey fill */
+.pk-site .ps-rd-dim { position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none; }
+.pk-site .ps-rd-ff .ps-rd-dim { background: linear-gradient(90deg, rgba(8, 9, 7, 0.5), rgba(8, 9, 7, 0.2) 22%, rgba(8, 9, 7, 0.045) 100%); }
+.pk-site .ps-rd-fb .ps-rd-dim { background: linear-gradient(270deg, rgba(8, 9, 7, 0.5), rgba(8, 9, 7, 0.2) 22%, rgba(8, 9, 7, 0.045) 100%); }
+
+/* last page: what to do next, printed on the endpaper */
+.pk-site .ps-rd-end {
+  position: absolute; left: 50%; top: var(--inset); width: calc(var(--pw) - var(--inset)); height: calc(100% - 2 * var(--inset));
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 12px;
+  padding: 0 9% 9% 11%; color: var(--stamp, var(--on-ink)); z-index: 1;
+}
+.pk-site .ps-rd-end-k { margin: 0 0 4px; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; opacity: 0.7; }
+.pk-site .ps-rd-pill {
+  height: 42px; padding: 0 20px; border: 0; border-radius: var(--r-ctl);
+  background: var(--stamp, var(--on-ink)); color: var(--stamp-on, #222); font: 600 15px/1 var(--font-ui); cursor: pointer;
+}
+.pk-site .ps-rd-pill:active { transform: scale(0.97); }
+.pk-site .ps-rd-next {
+  display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 3px; align-items: center; justify-content: start; justify-items: start;
+  margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; max-width: 100%;
+}
+/* the next book, as it will be found: its cover */
+.pk-site .ps-rd-next-c {
+  --nc-h: clamp(54px, calc(var(--ph) * 0.19), 96px);
+  grid-column: 1; grid-row: 1 / span 2; position: relative; height: var(--nc-h); width: calc(var(--nc-h) * var(--nc-ar, 1)); margin-right: 6px; border-radius: 1.5px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 22px -10px rgba(0, 0, 0, 0.55);
+  transition: transform var(--t-move) var(--ease-spring);
+}
+.pk-site .ps-rd-next-c > * { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 0; }
+.pk-site .ps-rd-next:hover .ps-rd-next-c { transform: translateY(-3px) rotate(-1.2deg); }
+.pk-site .ps-rd-next-k { grid-column: 2 / -1; grid-row: 1; align-self: end; font: 400 11px/1.4 var(--font-mono); letter-spacing: 0; opacity: 0.7; }
+.pk-site .ps-rd-next-t { grid-column: 2; grid-row: 2; align-self: start; font: 600 20px/1.15 var(--font-ui); letter-spacing: -0.02em; min-width: 0; }
+.pk-site .ps-rd-next svg { grid-column: 3; grid-row: 2; align-self: start; margin-top: 4px; }
+.pk-site .ps-rd-next svg { transition: transform var(--t-move) var(--ease-spring); }
+.pk-site .ps-rd-next:hover svg { transform: translateX(4px); }
+
+/* foot: where you are */
+.pk-site .ps-rd-foot { bottom: 0; height: var(--foot, 92px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pk-site .ps-rd-strip {
+  display: flex; gap: 6px; align-items: center; max-width: min(100% - 32px, 980px);
+  overflow-x: auto; scrollbar-width: none; padding: 7px 14px; scroll-padding: 0 40%;
+}
+.pk-site .ps-rd-strip::-webkit-scrollbar { display: none; }
+.pk-site .ps-rd-tab { flex: none; height: 34px; padding: 0; border: 0; background: none; border-radius: 2px; cursor: pointer; opacity: 0.74; transition: opacity var(--t-state) var(--ease-out), transform var(--t-move) var(--ease-spring); }
+.pk-site .ps-rd-tab:hover { opacity: 1; }
+.pk-site .ps-rd-tab.on { opacity: 1; transform: scale(1.16); box-shadow: 0 0 0 1.5px rgba(244, 245, 241, 0.92); }
+.pk-site .ps-reader-front .ps-rd-tab:focus-visible { border-radius: 2px; }
+.pk-site .ps-rd-th { height: 100%; display: flex; overflow: hidden; border-radius: 1.5px; background: var(--page); pointer-events: none; }
+.pk-site .ps-rd-th > .ps-pb-spread { height: 100%; width: auto; border-radius: 0; }
+.pk-site .ps-rd-th-half { position: relative; flex: 1; height: 100%; }
+.pk-site .ps-rd-th-half > * { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 0; }
+.pk-site .ps-rd-turn { margin: 2px 0 0; font: 400 11px/1.3 var(--font-mono); letter-spacing: 0; opacity: 0.55; }
+.pk-site .ps-rd-num { margin: 0; font: 400 12px/1 var(--font-mono); letter-spacing: 0; opacity: 0.72; }
+
+/* every spread at once */
+.pk-site .ps-rd-grid { z-index: 3; top: var(--bar, 60px); bottom: 0; overflow-y: auto; pointer-events: auto; background: var(--bk2, #0f100e); padding: 12px max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px)); display: flex; }
+/* the block is sized to the box by reader.ts (--gcols, --gw): all the book at once where it fits, centred */
+.pk-site .ps-rd-grid-in { display: grid; grid-template-columns: repeat(var(--gcols, 3), minmax(0, 1fr)); gap: var(--ggap, 26px) 22px; width: min(100%, var(--gw, 1180px)); margin: auto; }
+.pk-site .ps-rd-cell { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left; }
+.pk-site .ps-rd-cell .ps-rd-th { height: auto; width: 100%; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 26px -12px rgba(0, 0, 0, 0.6); transition: transform var(--t-move) var(--ease-spring); }
+.pk-site .ps-rd-cell .ps-rd-th > .ps-pb-spread { width: 100%; height: auto; }
+.pk-site .ps-rd-cell:hover .ps-rd-th { transform: translateY(-3px); }
+.pk-site .ps-rd-cell.on .ps-rd-th { outline: 2px solid var(--on-ink); outline-offset: 3px; }
+.pk-site .ps-rd-cell-n { font: 400 11px/1 var(--font-mono); letter-spacing: 0; opacity: 0.7; }
+.pk-site .ps-reader-front .ps-rd-cell:focus-visible { border-radius: 3px; outline-offset: 5px; }
+.pk-site .ps-reader-front.ps-has-grid .ps-rd-foot { visibility: hidden; }
+
+/* phone */
+.pk-site .ps-reader-front.is-narrow .ps-rd-btn span { display: none; }
+.pk-site .ps-reader-front.is-narrow .ps-rd-btn { padding: 0; width: 40px; justify-content: center; }
+/* the strip and the counter sit right under the page, so page and strip read as one group */
+.pk-site .ps-reader-front.is-narrow .ps-rd-foot { top: var(--foot-top, auto); bottom: auto; height: var(--foot, 74px); justify-content: flex-start; gap: 8px; padding-bottom: 0; }
+.pk-site .ps-reader-front.is-narrow .ps-rd-strip { max-width: 100%; padding: 6px 16px; scroll-padding: 0 40%; }
+.pk-site .ps-reader-front.is-narrow .ps-rd-tab { height: 30px; }
+.pk-site .ps-reader-front.is-narrow .ps-rd-next-c { --nc-h: 68px; }
+/* a phone on its side: the spread takes the height, the strip goes */
+.pk-site .ps-reader-front.is-short .ps-rd-strip { display: none; }
+.pk-site .ps-reader-front.is-short .ps-rd-btn { height: 34px; }
+.pk-site .ps-reader-front.is-short .ps-rd-next-c { --nc-h: 58px; }
+.pk-site .ps-reader-front.is-short .ps-rd-end { gap: 8px; }
+.pk-site .ps-reader-front.is-narrow .ps-rd-title { font-size: 16px; }
+/* the page is laid out --z times larger than it is shown on the last page: the buttons on it keep their size */
+.pk-site .ps-reader-front.is-narrow .ps-rd-end { width: calc((var(--pw) - var(--inset)) / var(--z, 1)); height: calc((var(--ph) - 2 * var(--inset)) / var(--z, 1)); transform: scale(var(--z, 1)); transform-origin: 0 0; padding: 0 calc(var(--pw) * 0.16 / var(--z, 1)) calc(var(--pw) * 0.2 / var(--z, 1)) calc(var(--pw) * 0.2 / var(--z, 1)); }
+.pk-site .ps-reader-front.is-narrow .ps-rd-next-t { font-size: 17px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-site .ps-rd-back, .pk-site .ps-rd-bar, .pk-site .ps-rd-foot, .pk-site .ps-rd-tab, .pk-site .ps-rd-cell .ps-rd-th, .pk-site .ps-rd-book { transition: none; }
+}
