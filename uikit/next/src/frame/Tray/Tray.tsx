@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   DialogTrigger,
   GridListSection,
@@ -121,20 +121,19 @@ export function Tray({
     onLeftOutOpen?.(false)
     root.current?.querySelector<HTMLElement>('.pk-tray-strip [role="row"]')?.focus()
   }
+  // React Aria gives focus back to what had it when the list first rendered: a list opened without its link
+  // (the toast's Show, a scenario's start) would give it back to nothing. So the link takes focus first, and
+  // the list stands one layout pass later (before paint)
   const link = useRef<HTMLButtonElement>(null)
-  const openList = (open: boolean) => {
-    onLeftOutOpen?.(open)
-    if (open) return
-    // a list opened without its link (the toast's Show, a scenario's start) gives focus back to nothing:
-    // the link takes it, after React Aria's own restore (a frame after the popover leaves)
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const el = link.current
-        if (el?.isConnected && (document.activeElement === document.body || document.activeElement === null))
-          el.focus()
-      })
-    })
-  }
+  const [armed, setArmed] = useState(false)
+  useLayoutEffect(() => {
+    if (!leftOutOpen) {
+      setArmed(false)
+      return
+    }
+    if (document.activeElement !== link.current) link.current?.focus()
+    setArmed(true)
+  }, [leftOutOpen])
 
   return (
     <div className="pk-tray" ref={root} style={style} data-fade={fade || undefined}>
@@ -160,7 +159,7 @@ export function Tray({
             </ToggleButton>
           ) : null}
           {leftOut.length > 0 ? (
-            <DialogTrigger isOpen={leftOutOpen} onOpenChange={openList}>
+            <DialogTrigger isOpen={leftOutOpen && armed} onOpenChange={onLeftOutOpen}>
               <LeftOutLink ref={link}>{`${String(leftOut.length)} not added`}</LeftOutLink>
               <LeftOutPopover
                 folder={folder}
