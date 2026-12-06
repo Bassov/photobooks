@@ -1,0 +1,17 @@
+/* TemplateCell: Studio kit.css .k-tcell, .k-tilerow, .k-tilerow .k-lbtn.is-icon, .k-lbtn, .k-tile.is-hover
+   (192, 71–75, 1144–1146), numbers unchanged; the rename field: Designer spec rd-book 4.6. The cell itself is the
+   sheet's .pk-lsheet-cell (grid, gap 4). */
+.pk-tcell-row { display: flex; align-items: center; justify-content: space-between; height: 22px; margin-top: -3px; min-width: 0; }
+.pk-tcell-name { min-width: 0; font-size: 12px; line-height: 1.1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-tcell-row > .pk-iconbtn[data-size] { width: 24px; height: 22px; margin-right: -4px; border-radius: 6px; color: var(--ink-2); }
+.pk-tcell-row > .pk-iconbtn[data-size] svg { width: 14px; height: 14px; }
+/* open: --tint-on (React Aria also marks the open trigger pressed) */
+.pk-tcell-row > .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
+.pk-tcell-row[data-naming] > .pk-iconbtn { display: none; }
+.pk-tcell-fld {
+  flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; padding: 0 6px; border: 0; border-radius: 6px;
+  background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); outline: none;
+  font: inherit; font-size: 12px; color: var(--ink);
+}
+/* the tile whose menu is open is drawn as under the pointer, without the lift (`04b`) */
+.pk-tcell[data-menu] .pk-lsheet-tile:not([data-selected]) { box-shadow: 0 0 0 1px var(--edge-hover), var(--shadow-contact); }

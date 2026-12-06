@@ -9,6 +9,7 @@ import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { Stepper } from "../../ui/Stepper/Stepper"
 import type { Layout } from "../demo/layouts"
+import { TemplateCell } from "../TemplateCell/TemplateCell"
 import {
   BACKGROUNDS,
   CHIPS,
@@ -27,19 +28,26 @@ const chipWord = (c: SheetChip) => (c === "any" ? "Any" : c)
 const mm = (v: number) => `${String(v)} mm`
 
 /** A layout as a small drawing (Studio kit.js `layThumb` with `.k-tile`): its frames on a page-white tile. */
+function TileButton({ layout, onHover }: { layout: Layout; onHover: (id: string, on: boolean) => void }) {
+  return (
+    <ToggleButton
+      id={layout.id}
+      className="pk-lsheet-tile"
+      aria-label={layout.name}
+      onHoverChange={(on) => onHover(layout.id, on)}
+    >
+      {layout.frames.map((f, i) => (
+        <i key={i} style={{ left: pct(f.x), top: pct(f.y), width: pct(f.w), height: pct(f.h) }} />
+      ))}
+    </ToggleButton>
+  )
+}
+
+/** A built-in layout: the tile and its name under it. */
 function Tile({ layout, onHover }: { layout: Layout; onHover: (id: string, on: boolean) => void }) {
   return (
     <div className="pk-lsheet-cell">
-      <ToggleButton
-        id={layout.id}
-        className="pk-lsheet-tile"
-        aria-label={layout.name}
-        onHoverChange={(on) => onHover(layout.id, on)}
-      >
-        {layout.frames.map((f, i) => (
-          <i key={i} style={{ left: pct(f.x), top: pct(f.y), width: pct(f.w), height: pct(f.h) }} />
-        ))}
-      </ToggleButton>
+      <TileButton layout={layout} onHover={onHover} />
       <span className="pk-lsheet-name" aria-hidden="true">
         {layout.name}
       </span>
@@ -47,8 +55,10 @@ function Tile({ layout, onHover }: { layout: Layout; onHover: (id: string, on: b
   )
 }
 
-/** No template holds that many photos (Designer spec rd-book 4.6: the empty state of B12 with these words). */
-function noTemplates(photos: number) {
+/** The empty state's title on My templates (hand-off 4.6; Designer spec rd-book 4.6): none at all, or none that
+ *  holds the chip's number of photos. */
+function noTemplates(photos: number | null) {
+  if (photos === null) return "No templates yet"
   return photos >= 4 ? "No templates for 4 or more photos" : `No templates for ${String(photos)} photo${photos === 1 ? "" : "s"}`
 }
 
@@ -88,10 +98,10 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
         </ChipGroup>
       </div>
       <div className="pk-lsheet-body">
-        {sheet.tiles.length === 0 && sheet.photos !== null ? (
+        {sheet.tiles.length === 0 ? (
           <EmptyState
             className="pk-lsheet-none"
-            title={noTemplates(sheet.photos)}
+            title={noTemplates(sheet.noTemplates ? null : sheet.photos)}
             text="Save as template keeps this spread’s frames for other spreads."
           />
         ) : (
@@ -105,13 +115,28 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
               if (k !== undefined) sheet.keep(String(k))
             }}
           >
-            {sheet.tiles.map((l) => (
-              <Tile key={l.id} layout={l} onHover={sheet.hover} />
-            ))}
+            {sheet.tab === "all"
+              ? sheet.tiles.map((l) => <Tile key={l.id} layout={l} onHover={sheet.hover} />)
+              : sheet.tiles.map((l) => (
+                  <TemplateCell
+                    key={l.id}
+                    tile={<TileButton layout={l} onHover={sheet.hover} />}
+                    name={l.name}
+                    naming={sheet.naming === l.id}
+                    menuOpen={sheet.menuAt === l.id}
+                    onMenuClose={sheet.menuDone}
+                    onRenameStart={() => sheet.startNaming(l.id)}
+                    onRename={(name) => sheet.rename(l.id, name)}
+                    onDuplicate={() => sheet.duplicate(l.id)}
+                    onDelete={() => sheet.remove(l.id)}
+                  />
+                ))}
           </ToggleButtonGroup>
         )}
         <div className="pk-lsheet-acts">
-          <Button size={28}>Save as template</Button>
+          <Button size={28} onPress={sheet.save}>
+            Save as template
+          </Button>
         </div>
         <div className="pk-lsheet-acts">
           <Button size={28} onPress={sheet.applyContact}>

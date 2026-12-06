@@ -28,7 +28,10 @@
 .pk-lsheet-tile[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pk-lsheet-name { font-size: 12px; line-height: 1.1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk-lsheet-tile[data-selected] + .pk-lsheet-name { color: var(--ink); font-weight: 600; }
-.pk-lsheet-none { padding: 0 18px 8px; }
+/* My templates with none (Studio .k-sheet .k-none, 1147–1149): the foundation's empty state, smaller words */
+.pk-lsheet .pk-lsheet-none { padding: 4px 18px 14px; }
+.pk-lsheet .pk-lsheet-none .pk-empty-title { font-size: 13.5px; }
+.pk-lsheet .pk-lsheet-none .pk-empty-text { font-size: 12.5px; }
 
 .pk-lsheet-acts { display: flex; align-items: center; gap: 8px; padding: 0 18px 6px; }
 .pk-lsheet-acts .pk-btn { flex: none; }
