@@ -12,3 +12,10 @@
 1. `/uikit/next/#/full/shelf-book?scenario=Facing` at 1440 × 900: Ruby, red cloth round its photograph, turned 24°.
 2. `?scenario=Spine`: the spine at the row's first place.
 3. `?scenario=Ajar`: the book a little open, leaves showing.
+
+Walk (kit-only: `pnpm agent manual-qa` cannot drive the kit; Playwright screenshots of the built preview, 1440 × 900):
+
+- OK 1: Ruby, red cloth round the spaniel photograph, title and year, turned 24°, shadow below.
+- OK 2: the spine with title and year, left of the middle.
+- OK 3: the cover swung open, the title page (Ruby, Nora Vale, 2026) on the right leaf.
+- Note: the root dev server does not serve `uikit/next/public` (existing `shots/*.webp` too), so photos show only in the build; out of scope.
