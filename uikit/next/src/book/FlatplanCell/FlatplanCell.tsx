@@ -19,7 +19,8 @@ export interface FlatplanCellProps {
   /** The label row's right end: a spread's `Shuffle` and "…" (rd-book B3). Shown under the pointer, with focus
    *  inside and while its menu is open; else away, taking no room (rd-cover-3 B3). */
   end?: ReactNode
-  /** The right end's third place, after the "…" (rd-masters B3: M1's master tag); empty in Arrange. */
+  /** The right end's third place, after the "…" (rd-masters M1: the spread's master tag, in Design only): the right
+   *  end then stands at rest with the tag alone, `Shuffle` and "…" before it as above. Empty in Arrange. */
   tag?: ReactNode
   /** Drawn as under the pointer as a scenario opens (WB02); the first real move hands over. */
   hovered?: boolean
@@ -101,8 +102,15 @@ export function FlatplanCell({
         <span className="pk-fp-quiet" aria-hidden="true">
           {count ? <span>{count}</span> : null}
         </span>
-        {end ? <span className="pk-fp-end">{end}</span> : null}
-        {tag ? <span className="pk-fp-tag">{tag}</span> : null}
+        {tag ? (
+          // Design (rd-masters M1): the tag is the last thing of the right end, which stands at rest with it alone
+          <span className="pk-fp-end" data-tag="">
+            {end}
+            <span className="pk-fp-tag">{tag}</span>
+          </span>
+        ) : end ? (
+          <span className="pk-fp-end">{end}</span>
+        ) : null}
       </div>
     </div>
   )

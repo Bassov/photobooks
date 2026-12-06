@@ -15,7 +15,7 @@ const SCREENS = [
   ['Editor frame', 'rd-frame', 3],
   ['Whole book and spreads', 'rd-book', 8],
   ['Design', 'rd-design', 4],
-  ['Masters', 'rd-masters', 1],
+  ['Masters', 'rd-masters', 4],
   ['Cover and Book settings', 'rd-cover', 3],
   ['Finish', 'rd-finish', 4],
   ['Settings', 'rd-settings', 4],
@@ -111,8 +111,8 @@ test('the registry on the index: nine screens in program order, not-built rows m
 }) => {
   await open(page)
   await expect(groups(page)).toHaveCount(9)
-  await expect(rows(page)).toHaveCount(33)
-  await expect(count(page)).toHaveText('9 screens, 33 features')
+  await expect(rows(page)).toHaveCount(36)
+  await expect(count(page)).toHaveText('9 screens, 36 features')
   // Not built is read from the registry, not pinned: each stage item builds pages, so a hard count
   // moved with every merge. The rows marked not built are exactly the features whose own page shows
   // "Not built yet" (the registry's built flag + demo); some are still to come.
@@ -148,7 +148,7 @@ test('the registry on the index: nine screens in program order, not-built rows m
     const g = groups(page).nth(i)
     await expect(g.locator('.pk-idx-g-name')).toHaveText(title)
     await expect(g.locator('.pk-idx-g-count')).toHaveText(
-      n === 1 ? '1 feature' : `${String(n)} features`,
+      (n as number) === 1 ? '1 feature' : `${String(n)} features`,
     )
     await expect(g.locator('.pk-idx-row')).toHaveCount(n)
     // not built (spec 6.3): name and right cell --ink-3, the cell reads the stage; still a link.
@@ -203,18 +203,18 @@ test('search: titles, names and slugs, case-blind; / focuses, Esc clears; counts
   await expect(search(page)).toBeFocused()
   await expect(search(page)).toHaveValue('')
   await page.keyboard.type('CROP')
-  await expect(count(page)).toHaveText('1 of 33 features')
+  await expect(count(page)).toHaveText('1 of 36 features')
   await expect(groups(page)).toHaveCount(1)
   await expect(rows(page)).toHaveText([/Crop in the frame/])
   await page.keyboard.press('Escape')
   await expect(search(page)).toHaveValue('')
-  await expect(count(page)).toHaveText('9 screens, 33 features')
+  await expect(count(page)).toHaveText('9 screens, 36 features')
   // a slug
   await search(page).fill('pdf-export')
   await expect(rows(page)).toHaveText([/Print-ready PDF/])
   // a screen title keeps all its features
   await search(page).fill('finish')
-  await expect(count(page)).toHaveText('4 of 33 features')
+  await expect(count(page)).toHaveText('4 of 36 features')
   await expect(groups(page).locator('.pk-idx-g-name')).toHaveText(['Finish'])
   // while narrowed the Archive is not a match
   await expect(page.getByRole('region', { name: 'Archive' })).toHaveCount(0)
@@ -225,7 +225,7 @@ test('nothing matches (15b): the query in the line, the link clears it; painted'
 }) => {
   await open(page)
   await search(page).fill('calendar')
-  await expect(count(page)).toHaveText('0 of 33 features')
+  await expect(count(page)).toHaveText('0 of 36 features')
   const none = page.locator('.pk-idx-none')
   await expect(none.locator('b')).toHaveText('Nothing matches “calendar”')
   await expect(none).toContainText(
@@ -236,7 +236,7 @@ test('nothing matches (15b): the query in the line, the link clears it; painted'
   await painted(none.locator('b'), [243, 244, 242])
   await none.getByRole('link', { name: 'Clear the search' }).click()
   await expect(search(page)).toHaveValue('')
-  await expect(count(page)).toHaveText('9 screens, 33 features')
+  await expect(count(page)).toHaveText('9 screens, 36 features')
   await expect(groups(page)).toHaveCount(9)
 })
 
@@ -316,7 +316,7 @@ test('index at 1440: 15 and rd-foundation-1 1.2', async ({ page }) => {
     height: 34,
   })
   await expectBox(page.locator('.pk-idx-tools'), { y: 180.38, height: 24.5 })
-  // "9 screens, 33 features" in 11.5 px (120 wide with 31 features)
+  // "9 screens, 36 features" in 11.5 px (120 wide with 31 features)
   await expectBox(count(page), { x: 1310 - 123, width: 123 })
   expect(await css(count(page), ['font-size', 'color'])).toEqual({
     'font-size': '11.5px',
