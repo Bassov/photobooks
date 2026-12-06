@@ -120,4 +120,10 @@ describe('with-ratchet-base', () => {
     expect(main([process.execPath, '-e', 'process.exit(3)'])).toBe(3)
     expect(main([path.join(root, 'missing-bin')])).toBe(1)
   })
+
+  it('main: a child killed by a signal exits 1', () => {
+    const kill = 'process.kill(process.pid, "SIGKILL")'
+
+    expect(main([process.execPath, '-e', kill])).toBe(1)
+  })
 })

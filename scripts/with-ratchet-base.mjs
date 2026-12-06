@@ -43,6 +43,5 @@ export function main(argv) {
   return run.status ?? 1
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exitCode = main(process.argv.slice(2))
-}
+const isMain = import.meta.url === pathToFileURL(process.argv[1]).href
+if (isMain) process.exitCode = main(process.argv.slice(2))
