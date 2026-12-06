@@ -17,12 +17,11 @@ export const BAR = { title: "Settings" }
 /** The narrow page's section select (spec 4.1, under 720). */
 export const PICK = { label: "Section" }
 
-/** The library folder and what is read from it. */
+/** What is read from the library folder (its name, place and count are rd-start's sample folders,
+ *  `start/demo/library.ts`: Polka at the start, Albums after `Change folder…`). */
 export const LIB = {
-  name: "Polka",
-  place: "Pictures / Polka",
   change: "Change folder…",
-  books: { label: "Books", value: "9", none: "Not counted" },
+  books: { label: "Books", none: "Not counted" },
   access: {
     label: "Folder access",
     fine: "Fine:",
