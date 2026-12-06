@@ -13,8 +13,8 @@ export interface SiteProps {
   /** `site`: the published shelf. `preview`: the editor's Preview (item H10). */
   form?: "site" | "preview"
   start?: ShelfStart
-  /** `loading`: before the shelf is whole, the paper only. */
-  hold?: "loading"
+  /** `loading`: before the shelf is whole, the paper only. `noscript`: the markup and the no-script line. */
+  hold?: "loading" | "noscript"
   /** The site's box; without one it fills its frame (the kit's 1440 × 900, the window in full view). */
   box?: { w: number; h: number }
 }

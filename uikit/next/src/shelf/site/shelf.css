@@ -2,7 +2,8 @@
    shelf/shelf.css, every value unchanged; every rule under the site's root `.pk-site` with the prefix `ps-`, and the
    box rule (spec rd-shelf 2): the demo's body and its `.app` are `.ps-app`, which fills the root; its window queries
    are `@container pk-site`, `vw` is `cqw`. Layout: header / room (books stand here) / label / footer; books are
-   placed by shelf.ts. The strip and the pile of a phone and a tablet (`.ps-rack`, `.is-strip`) are item H3's. */
+   placed by shelf.ts, which also decides the form (the row, the strip of an upright phone, `.is-strip`, or the pile
+   of an upright tablet) from the root's box. */
 
 .pk-site .ps-app {
   position: relative;
@@ -31,6 +32,9 @@
 .pk-site .ps-app [hidden] { display: none !important; }
 /* nothing is shown until the shelf is whole (shelf.ts sets .is-ready): the first frame is the finished one */
 .pk-site .ps-app:not(.is-ready) > * { visibility: hidden; }
+/* the demo's <noscript>: the page's markup as it stands and one line (spec rd-shelf SH19, `hold: "noscript"`) */
+.pk-site .ps-app.is-noscript:not(.is-ready) > * { visibility: visible; }
+.pk-site .ps-nojs { position: absolute; left: 28px; right: 28px; top: 40%; margin: 0; color: var(--ink-2); }
 
 /* the page takes a faint wash of the book in hand */
 .pk-site .ps-wash { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -128,7 +132,7 @@
 .pk-site .ps-icon { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--r-ctl); background: none; cursor: pointer; }
 .pk-site .ps-icon:hover { background: var(--tint); }
 
-/* phone: tighter furniture (how the books stand there is item H3's) */
+/* phone: tighter furniture. (How the books stand is shelf.ts: a strip of spines under the book in hand, or a pile.) */
 @container pk-site (max-width: 719px) {
   .pk-site .ps-top { padding-block: 16px 0; }
   .pk-site .ps-top, .pk-site .ps-label, .pk-site .ps-foot { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
@@ -152,7 +156,31 @@
   .pk-site .ps-btn-yellow { height: 32px; padding: 0 13px; font-size: 12px; }
 }
 
+/* An upright phone (shelf.ts sets .is-strip): the book in hand above, its label, then every book as a spine in a
+   row along the bottom. The row is the control: a thumb run along it changes the book above. */
+.pk-site .ps-rack { display: none; position: relative; z-index: 1; height: var(--rack-h, 240px); }
+.pk-site .ps-app.is-strip { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.pk-site .ps-app.is-strip .ps-rack { display: block; }
+.pk-site .ps-rack-hint {
+  position: absolute; left: 0; right: 0; bottom: 7px; margin: 0; text-align: center;
+  font: 400 11px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap;
+  transition: opacity 400ms var(--ease-out); pointer-events: none;
+}
+.pk-site .ps-rack-hint.is-done { opacity: 0; }
+/* the label keeps one height whatever the book, so the row below never moves when the book changes */
+.pk-site .ps-app.is-strip .ps-label { padding-block: 0 6px; }
+.pk-site .ps-app.is-strip .ps-label-title { line-height: min(7.4cqw, 32px); padding-bottom: 0; }
+.pk-site .ps-app.is-strip .ps-label-note { min-height: 2.7em; }
+/* a sideways drag on the row or on the book is the hand's; an up-and-down one is left to the page */
+.pk-site .ps-app.is-strip .ps-hit { touch-action: pan-y; }
+.pk-site .ps-hit.is-hand { z-index: 1; }
+/* the book that was in hand a moment ago leaves on a layer of its own, under the one that comes forward */
+.pk-site .ps-b3d-stage.is-out.is-leaving { opacity: 0; transition: opacity 170ms cubic-bezier(0.4, 0, 0.7, 1); }
+
 /* a short phone: the books need the room more than the line does */
+@container pk-site (max-width: 719px) and (max-height: 700px) {
+  .pk-site .ps-app:not(.is-strip) .ps-label-note { display: none; }
+}
 @container pk-site (max-width: 719px) and (max-height: 619px) {
   .pk-site .ps-label-note { display: none; }
 }
@@ -176,5 +204,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pk-site .ps-wash i, .pk-site .ps-label-in, .pk-site .ps-btn, .pk-site .ps-btn-ink svg { transition: none; }
+  .pk-site .ps-wash i, .pk-site .ps-label-in, .pk-site .ps-btn, .pk-site .ps-btn-ink svg, .pk-site .ps-rack-hint, .pk-site .ps-b3d-stage.is-out.is-leaving { transition: none; }
 }
