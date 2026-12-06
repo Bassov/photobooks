@@ -12,22 +12,27 @@ export interface FinishProps {
   state: FinishState
   /** The percent shown while `run`. */
   pct?: number
-  /** The tooltip while `run` or `warn`: the run's sentence, or what did not happen. */
+  /** The tooltip while `run` or `warn`: the run's sentence, or what did not happen; while `off`: why it is off
+   *  (rd-book 4.10, the book's photo folder withheld). */
   tip?: string
   onPress?: () => void
 }
 
 /** The top bar's Finish button (Designer spec rd-finish 4.5; Studio kit.js `finishButton`, kit.css `.k-finrun`,
  *  `.k-finwarn`): the main button in every state. Running it keeps its 69 px with the ring and the number; it still
- *  takes presses (a press opens the sheet). Its tooltip stands under it, 12 px away, right edges together. */
+ *  takes presses (a press opens the sheet). Its tooltip stands under it, 12 px away, right edges together. Off with
+ *  a tip (rd-book 4.10): `--yellow-off`, still in the Tab order (`aria-disabled`) so the tooltip can say why, and a
+ *  press does nothing; off without one (the making) is plainly disabled. */
 export function FinishButton({ state, pct = 0, tip, onPress }: FinishProps) {
+  const offWithTip = state === "off" && tip !== undefined
   const button = (
     <Button
       form="main"
       className="pk-topbar-finish"
       data-state={state}
-      isDisabled={state === "off"}
-      onPress={onPress}
+      isDisabled={state === "off" && !offWithTip}
+      aria-disabled={offWithTip ? "true" : undefined}
+      onPress={offWithTip ? undefined : onPress}
       aria-label={tip ? `Finish. ${tip}` : undefined}
     >
       {state === "run" ? (
@@ -43,7 +48,7 @@ export function FinishButton({ state, pct = 0, tip, onPress }: FinishProps) {
       )}
     </Button>
   )
-  if (!tip || (state !== "run" && state !== "warn")) return button
+  if (!tip || state === "rest") return button
   return (
     <TooltipTrigger>
       {button}

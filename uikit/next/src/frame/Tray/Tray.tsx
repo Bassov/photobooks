@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -97,6 +98,9 @@ export interface TrayProps extends TrayStart {
   cross?: TileCrossComponent
   /** Photos leaving the book: their tiles close up in 240 ms; the caller drops them from `photos` after. */
   leaving?: readonly string[]
+  /** The book's photo folder withheld (rd-book hand-off 4.10, `TrayNotice`): `notice` stands in the strip's place,
+   *  `action` in `Fill empty frames`'s; Unplaced and the sort are off, the counts stay. */
+  withheld?: { notice: ReactNode; action: ReactNode }
 }
 
 /** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
@@ -129,6 +133,7 @@ export function Tray({
   onRemove,
   cross: Cross,
   leaving,
+  withheld,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -153,12 +158,14 @@ export function Tray({
     picked === "all" || [...picked].every(inTray) ? picked : new Set([...picked].filter(inTray))
   const pickedN = live === "all" ? strip.unplaced.length + strip.placed.length : live.size
   const nothingLeft = !run && unplacedOnly && counts.unplaced === 0
+  // the strip stands unless a line takes its place
+  const stripOn = !nothingLeft && !withheld
   const root = useRef<HTMLDivElement>(null)
   const fade = useFade(
     root,
     `${sort} ${String(unplacedOnly)} ${String(lowResOnly)} ${String(tileH)} ${String(run?.done)}`,
   )
-  const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], !nothingLeft)
+  const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], stripOn)
   const style = tileH === null ? undefined : ({ "--pk-tile-h": `${String(tileH)}px` } as CSSProperties)
   const setList = (files: readonly LeftOutFile[]) => {
     onLeftOut?.(files)
@@ -178,7 +185,7 @@ export function Tray({
   // removing (rd-book hand-off 4.9): the cross on the tile under the pointer, Del on the strip; never while Replace
   // is on, the folder is read or a photo is in the pointer's hand
   const removing = onRemove && !onChoose && !reading && !sources?.length ? onRemove : undefined
-  const hover = useHoverTile(root, shown, !nothingLeft, start.hovered)
+  const hover = useHoverTile(root, shown, stripOn, start.hovered)
   const gone = (id: string) => leaving?.includes(id) ?? false
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!removing || (e.key !== "Delete" && e.key !== "Backspace") || !(e.target instanceof Element)) return
@@ -280,11 +287,18 @@ export function Tray({
           ) : (
             // the filter and the sort are not in the DOM while the row stands
             <>
-              <Switch className="pk-tray-switch" isSelected={unplacedOnly} onChange={setUnplacedOnly}>
+              <Switch
+                className="pk-tray-switch"
+                isSelected={unplacedOnly}
+                onChange={setUnplacedOnly}
+                isDisabled={withheld !== undefined}
+              >
                 Unplaced
               </Switch>
               <MenuTrigger defaultOpen={start.sortOpen}>
-                <ChipTrigger aria-label={`Sort: ${sortLabel(sort)}`}>{sortLabel(sort)}</ChipTrigger>
+                <ChipTrigger aria-label={`Sort: ${sortLabel(sort)}`} isDisabled={withheld !== undefined}>
+                  {sortLabel(sort)}
+                </ChipTrigger>
                 <Menu
                   placement="top start"
                   selectionMode="single"
@@ -306,7 +320,9 @@ export function Tray({
           )}
         </div>
       </div>
-      {nothingLeft ? (
+      {withheld ? (
+        withheld.notice
+      ) : nothingLeft ? (
         <p className="pk-tray-none">
           <b>Every photo is in the book.</b>
           <span>Switch Unplaced off to see all {counts.all}.</span>
@@ -368,7 +384,9 @@ export function Tray({
             ))}
         </PhotoTiles>
       )}
-      {cover ? null : (
+      {withheld ? (
+        withheld.action
+      ) : cover ? null : (
         <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0 || run !== null}>
           Fill empty frames
         </Button>
