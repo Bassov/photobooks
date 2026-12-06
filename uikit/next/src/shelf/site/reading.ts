@@ -16,6 +16,13 @@ export interface ReaderStart {
   grid?: boolean
   /** The reader's message stands (`Link copied`), held for the still. */
   message?: string
+  /** Play is on, the wait's line held at this part (0..1) until the pointer first moves over the site. */
+  play?: number
+  /** Full screen shown without asking the browser (spec rd-shelf 4.4): the bar up until the pointer first moves
+   *  (`on`), or at rest (`rest`). */
+  full?: "on" | "rest"
+  /** `false`: a browser without full screen (`document.fullscreenEnabled` false), the command absent. */
+  fullscreen?: false
 }
 
 export interface ReadingOptions {
@@ -52,6 +59,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
     onNext: () => void next(),
     nextOf: (book) => books[(books.indexOf(book) + 1) % books.length],
     toast: (text) => toast.say(text),
+    ...(opts.start?.fullscreen === false ? { fullscreen: false } : null),
   })
 
   async function open(book: Book, view: number, then?: () => void) {
@@ -102,6 +110,8 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
       void open(book, start.view === "end" ? book.spreads.length + 1 : start.view, () => {
         if (start.grid) reader.showGrid(true)
         if (start.message) toast.say(start.message, { held: true })
+        if (start.full) reader.showFull(start.full)
+        if (start.play != null) reader.play(start.play)
       })
     }
     requestAnimationFrame(look)

@@ -1,13 +1,20 @@
 // Reader: the open book, filling the box. Port of the Studio's shelf/reader.js, every number unchanged, as accepted
-// (two commands: All pages and Copy link). One spring drives everything: a position q along the sequence of views
+// (All pages and Copy link) with this stage's Play and Full screen (item H8: `play.ts`, `fullscreen.ts`; Play first,
+// Full screen last, spec rd-shelf 3). One spring drives everything: a position q along the sequence of views
 // (or of pages on a narrow box). Between two positions a stiff leaf turns about the gutter and, on a narrow box,
 // the view pans across the spread. The box rule (spec rd-shelf 2): the reader is drawn in the site's root and reads
-// its box, never the window's; keys are heard on the root. Slots for later items: Play and Full screen (H8, the
-// bar's `.ps-rd-tools` and the phone's counter), zoom (H9), the Preview's form (H10).
+// its box, never the window's; keys are heard on the root. Slots for later items: zoom (H9: it stops Play, and its
+// Esc comes before full screen's), the Preview's form (H10).
 import "./reader.css"
 import { renderViewSide, viewLabel, viewsOf, type View } from "./book3d"
 import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
+import { createFullscreen, moved } from "./fullscreen"
+import { createPlay } from "./play"
 import { siteRoot } from "./root"
+
+/** Under this box width the bar's middle column cannot hold a title beside four worded commands: they take the
+ *  narrow form, icon only (spec rd-shelf 4.4, Designer decision). */
+const WORDS_FROM = 1180
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const h = (tag: string, cls?: string | null, html?: string | null): HTMLElement => {
@@ -105,6 +112,8 @@ export interface ReaderOptions {
   nextOf?: (book: Book) => Book | undefined
   /** The site's message (`toast.ts`). */
   toast?: (text: string) => void
+  /** The page allows full screen (`document.fullscreenEnabled`; a scenario of a browser without it says false). */
+  fullscreen?: boolean
 }
 
 export interface Reader {
@@ -117,13 +126,20 @@ export interface Reader {
   leave: () => Promise<void>
   /** Every spread at once (`G`), or back to the book. */
   showGrid: (on: boolean) => void
+  /** Play from here; `hold`: the wait's line stands at that part until the pointer first moves over the site. */
+  play: (hold?: number) => void
+  /** A scenario's full screen, shown without asking the browser: the bar up (held until a move), or at rest. */
+  showFull: (state: "on" | "rest") => void
   readonly isOpen: boolean
   readonly view: number
   destroy: () => void
 }
 
 /** Build the reader into the site's root `host` (`.pk-site`): its dark room `.ps-reader` and its front. */
-export function createReader(host: HTMLElement, { photosById, author, creditOf, onClose, onNext, nextOf, toast }: ReaderOptions): Reader {
+export function createReader(
+  host: HTMLElement,
+  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled }: ReaderOptions,
+): Reader {
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const COARSE = matchMedia("(pointer: coarse)").matches
   const box = siteRoot(host)
@@ -215,6 +231,59 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     gridIn = $(".ps-rd-grid-in")
   const cur = () => book as Book
   const geo = () => g as Geom
+
+  /* ── Play and Full screen (item H8) ── */
+  // built before the reader's own key listener: a key that wakes the bar at rest goes no further
+  const full = createFullscreen({ root: host, front, active: () => isOpen, enabled: fullscreen })
+  const play = createPlay({
+    atRest: () => revealed && gridEl.hidden && !hop && !q.held && q.x === q.t && !drag?.moved,
+    atEnd: () => seq.length > 0 && seq[Math.round(q.t)].v === views.length - 1,
+    next: () => step(1),
+    restart: () => jump(0),
+    tab: () => strip.querySelector<HTMLElement>(".ps-rd-tab.on"),
+  })
+  const tools = $(".ps-rd-tools"),
+    foot = $(".ps-rd-foot")
+  // a phone: Play stands at the counter under the strip, 2 px from it (spec rd-shelf 3, the Studio's `.sk-count`;
+  // `ps-rd-count`, since the shelf's own count, the Studio's `.count`, is `ps-count` already)
+  const count = h("div", "ps-rd-count")
+  const commands = () => [...tools.querySelectorAll<HTMLButtonElement>(".ps-rd-btn"), play.button]
+  /** Where the commands stand and in which form, for the box's width (called by `layout`). */
+  function placeCommands(narrow: boolean, W: number) {
+    if (narrow) {
+      count.append(play.button, num)
+      if (!count.isConnected) foot.insertBefore(count, turnEl)
+    } else {
+      if (count.isConnected) {
+        foot.insertBefore(num, turnEl)
+        count.remove()
+      }
+      tools.prepend(play.button)
+    }
+    if (full.enabled && !narrow) tools.append(full.button)
+    else full.button.remove()
+    const icons = !narrow && W < WORDS_FROM
+    front.classList.toggle("is-icons", icons)
+    // icon only: the word is the button's name and its tooltip
+    for (const b of commands()) {
+      if (narrow || icons) b.title = b.getAttribute("aria-label") ?? ""
+      else b.removeAttribute("title")
+    }
+  }
+  listen(host, "pointermove", (e) => {
+    if (!moved(e)) return
+    play.release()
+    full.release()
+  })
+  // a press or a drag anywhere but on Pause stops Play
+  listen(
+    host,
+    "pointerdown",
+    (e) => {
+      if (isOpen && play.on && !play.button.contains(e.target as Node)) play.stop()
+    },
+    { capture: true },
+  )
 
   // a pointer's place in the root's own pixels (a kit page may draw the site scaled down)
   function local(e: { clientX: number; clientY: number }) {
@@ -406,6 +475,7 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     q.v = 0
     front.classList.toggle("is-narrow", single)
     front.classList.toggle("is-short", gg.short)
+    placeCommands(single, gg.W)
     front.style.setProperty("--foot-top", gg.footTop == null ? "auto" : gg.footTop.toFixed(1) + "px")
     // on an upright phone a wide book shows one page at a time; say once that turning the phone shows two
     const tell = single && COARSE && b.page.w > b.page.h * 1.15 && !turnTold
@@ -684,7 +754,10 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     gridIn.style.setProperty("--ggap", gapY + "px")
   }
   function showGrid(on: boolean) {
-    if (on) cancelHop()
+    if (on) {
+      cancelHop()
+      play.stop()
+    }
     if (on && !gridBuilt) buildGrid()
     if (on) sizeGrid()
     // keys are heard on the root, not on the document: a cell that goes with the grid hands its focus to the reader
@@ -869,6 +942,9 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     (e) => {
       if (!isOpen) return
       e.stopPropagation()
+      // any key stops Play, but the press of Pause itself (Enter or Space on it)
+      const onPlay = e.target === play.button && (e.key === "Enter" || e.key === " ")
+      if (!onPlay) play.stop()
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (!gridEl.hidden) {
         if (e.key === "Escape" || e.key.toLowerCase() === "g") {
@@ -887,7 +963,11 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
       } else if (k === "Home") jump(0)
       else if (k === "End") jump(seq.length - 1)
       else if (k.toLowerCase() === "g") showGrid(true)
-      else if (k === "Escape") requestClose()
+      // one layer a press: full screen first (in real full screen the browser takes this Esc itself), then the book
+      else if (k === "Escape") {
+        if (full.on) full.exit()
+        else requestClose()
+      }
     },
     { capture: true },
   )
@@ -987,7 +1067,8 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     drag = null
     q.held = false
     clearTimeout(turnTimer)
-    front.classList.remove("is-revealed", "is-on", "is-leaving")
+    play.stop()
+    front.classList.remove("is-revealed", "is-on", "is-leaving", "is-rest")
     root.classList.remove("is-on")
     showGrid(false)
     closeTimer = setTimeout(
@@ -1015,6 +1096,8 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
     close,
     leave,
     showGrid,
+    play: (hold) => play.start(hold),
+    showFull: (state) => full.show(state),
     get isOpen() {
       return isOpen
     },
@@ -1028,6 +1111,8 @@ export function createReader(host: HTMLElement, { photosById, author, creditOf, 
       clearTimeout(turnTimer)
       clearTimeout(closeTimer)
       for (const f of off) f()
+      play.destroy()
+      full.destroy()
       box.destroy()
       root.remove()
       front.remove()
