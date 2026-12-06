@@ -12,10 +12,5 @@
   grid-template-columns: repeat(auto-fill, minmax(max(232px, calc((100% - 72px) / 5)), 1fr));
   column-gap: 18px; row-gap: 20px;
 }
-/* the cover's face (stand-in until rd-cover: the cover's photo alone) and the back cover's colour */
-.pk-fp-face {
-  display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none;
-}
-.pk-fp-back { position: absolute; inset: 0; }
 /* an endpaper: two leaves of the book's tint, the fold between them */
 .pk-fp-endpaper { position: absolute; inset: 0; background: var(--pk-fp-tint); container-type: inline-size; }

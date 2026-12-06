@@ -11,9 +11,10 @@
 .pk-fp-cell[data-kind="cover"] .pk-fp-half { justify-content: flex-end; }
 .pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-paper { width: 50%; aspect-ratio: 280 / 210; overflow: hidden; }
 .pk-fp-cell[data-kind="endpaper"] .pk-fp-paper { overflow: hidden; }
-/* a spread opens with a click; under the pointer it lifts 4 px on the hover shadow (kit.css `.fp-cell.is-hover`) */
+/* a spread opens with a click; under the pointer it lifts 4 px on the hover shadow (kit.css `.fp-cell.is-hover`).
+   The cover, the endpapers and the back cover lift the same way (rd-cover hand-off 4.6), with no Shuffle and no "…" */
 .pk-fp-cell[data-kind="spread"] .pk-fp-paper { cursor: pointer; }
-.pk-fp-cell[data-kind="spread"]:hover .pk-fp-paper {
+.pk-fp-cell:hover .pk-fp-paper {
   box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
   transform: translateY(-4px);
 }
