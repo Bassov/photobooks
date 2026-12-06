@@ -286,6 +286,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-arrange-photo](roadmap/P5/rd-book-arrange-photo.md) — Bug: /next-roadmap-item rd-book-arrange-photo
 - [ ] [feature] [rd-book-replace-caption](roadmap/P5/rd-book-replace-caption.md) — Bug: /next-roadmap-item rd-book-replace-caption
 - [ ] [feature] [rd-book-flatplan](roadmap/P5/rd-book-flatplan.md) — Bug: /next-roadmap-item rd-book-flatplan
+- [ ] [feature] [rd-book-carry](roadmap/P5/rd-book-carry.md) — Bug: /next-roadmap-item rd-book-carry
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-design-move-size](roadmap/P5/rd-design-move-size.md) — Bug: /next-roadmap-item rd-design-move-size
