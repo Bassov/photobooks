@@ -151,7 +151,6 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
     },
   }
   return (
-    <>
     <EditorFrame
       mode="arrange"
       view="cover"
@@ -202,12 +201,12 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               }}
             />
           </BookFontsContext.Provider>
+          {/* the toasts' column is portalled to the window's body */}
+          <ToastRegion queue={queue} style={region} />
         </>
       }
       tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
     />
-    <ToastRegion queue={queue} style={region} />
-    </>
   )
 }
 
