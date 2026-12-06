@@ -4,6 +4,7 @@ import { Pager, ToolbarRule } from "../../ui/Toolbar/Toolbar"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { CoverFace } from "../CoverFace/CoverFace"
 import { COLOURS, type Cover, type CoverDesign, DESIGNS, fontOf } from "../demo/cover"
+import { type AddedFont, type FontAnswer, type FontFoot, useFontReader } from "../demo/fonts"
 import { FontButton } from "../FontButton/FontButton"
 import { FONT_LIST_CLEAR, FONT_LIST_W, FontList } from "../FontList/FontList"
 import "../../ui/Toolbar/Toolbar.css"
@@ -20,7 +21,16 @@ export interface CoverBarProps {
   defaultFontsOpen?: boolean
   /** The pager's forward arrow: the front endpaper (spec 4.5). The back arrow is off: the Cover comes first. */
   onNext?: () => void
+  /** Where a font read from a file lands (C17); without it the list's last row reads nothing. */
+  onAddFont?: FontAnswer
+  /** A scenario's read that does not end (CV22, CV23). */
+  adding?: string
+  /** What the list says at its foot (CV26). */
+  foot?: FontFoot
 }
+
+const NO_ANSWER: FontAnswer = () => undefined
+const NO_FONTS: readonly AddedFont[] = []
 
 interface PickProps<T extends string> {
   label: string
@@ -95,7 +105,18 @@ const designName = (id: CoverDesign) => DESIGNS.find((d) => d.id === id)?.name ?
  *  designs drawn small in the cover's colour) and `Colour` (six swatches), parted by rules. It stands where the bar
  *  under a spread stands (bottom centre, 16 px up). `SpreadBar` has no slot for these groups, so the bar is built of
  *  the same foundation parts. */
-export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFontsOpen = false, onNext }: CoverBarProps) {
+export function CoverBar({
+  cover,
+  onDesign,
+  onColour,
+  onFont,
+  note,
+  defaultFontsOpen = false,
+  onNext,
+  onAddFont = NO_ANSWER,
+  adding,
+  foot,
+}: CoverBarProps) {
   const bar = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(defaultFontsOpen)
@@ -121,6 +142,8 @@ export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFonts
     }
   }, [open, note])
   const font = fontOf(cover)
+  // a font file's read lives here, not in the list: it goes on while the list is closed (rd-cover-1 4.9.4)
+  const reader = useFontReader(font, cover.fonts ?? NO_FONTS, onAddFont, adding)
   return (
     <div className="pk-coverbar">
       <div ref={bar} className="pk-bar" role="toolbar" aria-label="Cover">
@@ -132,7 +155,14 @@ export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFonts
           </span>
           <DialogTrigger isOpen={open} onOpenChange={setOpen}>
             <FontButton ref={button} font={font} />
-            <FontList font={font} onFont={onFont} triggerRef={bar} crossOffset={cross} />
+            <FontList
+              font={font}
+              onFont={onFont}
+              triggerRef={bar}
+              crossOffset={cross}
+              reader={reader}
+              foot={foot}
+            />
           </DialogTrigger>
         </div>
         <ToolbarRule />

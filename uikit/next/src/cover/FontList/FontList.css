@@ -7,7 +7,18 @@
   background: var(--surface); border-radius: var(--r-float); box-shadow: var(--shadow-float);
   font-size: 13px; color: var(--ink);
 }
+/* the layer as tall as its room at most (FontList sets max-height: 8 px under the table's top to 10 px above the
+   bar, rd-cover-1 4.9.2); the search and the foot stay, the rows between them are the one part that scrolls */
 .pk-fontlist-layer { outline: none; }
+.pk-fontlist-body { display: flex; flex-direction: column; position: relative; }
+.pk-fontlist-search, .pk-fontlist-foot { flex: none; }
+.pk-fontlist-rows {
+  flex: 1 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-fontlist-rows[data-above] { box-shadow: inset 0 1px 0 var(--hair); }
+.pk-fontlist-rows[data-below] { box-shadow: inset 0 -1px 0 var(--hair); }
+.pk-fontlist-rows[data-above][data-below] { box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
 .pk-fontlist .pk-fontlist-search { display: block; height: 32px; margin: 0 2px 6px; }
 .pk-fontlist .pk-fontlist-search .pk-search { height: 32px; }
 /* the fonts: the ListBox without its own material (it stands in the layer's), nor `List`'s hairline on `.pk-list` */
@@ -17,6 +28,8 @@
 }
 .pk-fontlist .pk-fontlist-row { height: 32px; font-size: 17px; line-height: 1; }
 .pk-fontlist .pk-fontlist-row[data-selected] { background: var(--fill); }
+/* a long name: one line, cut at its end, as tall as the row so no letter is clipped (4.9.3) */
+.pk-fontlist .pk-fontlist-row .pk-list-text { line-height: 32px; }
 .pk-fontlist-none { height: 32px; display: flex; align-items: center; padding: 0 10px; font: 400 13px/1 var(--font-ui); color: var(--ink-3); }
 .pk-fontlist-rule { height: 1px; margin: 6px 4px; border: 0; background: var(--hair); }
 /* the last row: + Add a font file…   .ttf, .otf */
@@ -28,3 +41,17 @@
 .pk-fontlist-add svg { flex: none; width: 13px; height: 13px; }
 .pk-fontlist-add span + span { margin-left: auto; font: 400 11.5px/1 var(--font-code); color: var(--ink-3); }
 .pk-fontlist-add[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* the row while a file is read (Studio .k-fontadd.is-busy): the ring in the plus's place, `Adding…` never cut, the
+   file's name at the right end in --ink-2, cut at its end; no hover, no click */
+.pk-fontlist-add[data-pending] .pk-spinner { flex: none; margin: 0 0.5px; }
+.pk-fontlist-add[data-pending] span:first-of-type { flex: none; }
+.pk-fontlist-add .pk-fontlist-file {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; padding-left: 0; color: var(--ink-2);
+}
+/* what the list says at its foot: the warning block of Book settings, 2 px in, 4 px under the row */
+.pk-fontlist-warn { margin: 4px 2px 2px; }
+/* the status line, for a screen reader only */
+.pk-fontlist-said {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

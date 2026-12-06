@@ -120,6 +120,10 @@ export function useCoverText(
   const restore = () => {
     setTyping(null)
   }
+  /** A step made elsewhere on the screen (C17: the title set in a font that came in from a file). */
+  const record = (step: TextStep) => {
+    setBar((b) => ({ history: withStep(b.history, step), version: b.version + 1 }))
+  }
 
   // the top bar's Undo and Redo: the bar moves its own history; this one moves with it and puts the text back
   useEffect(() => {
@@ -165,5 +169,5 @@ export function useCoverText(
     }
   }, [bar.history, cover, onCover])
 
-  return { shown, typing, hover: start?.hover ?? null, begin, draft, keep, restore, bar }
+  return { shown, typing, hover: start?.hover ?? null, begin, draft, keep, restore, record, bar }
 }

@@ -2,9 +2,13 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type RefObject,
   useContext,
+  useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
 } from "react"
 import { Button, Dialog, ListBoxItem } from "react-aria-components"
@@ -12,8 +16,10 @@ import { Icon } from "../../ui/Icon/Icon"
 import { ListBox, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { SearchField } from "../../ui/SearchField/SearchField"
+import { Spinner } from "../../ui/Spinner/Spinner"
+import { WarnBlock } from "../BookSettings/WarnBlock"
 import { type CoverFont, FONTS } from "../demo/cover"
-import { type AddedFont, addedStyle, BookFontsContext } from "../demo/fonts"
+import { type AddedFont, addedStyle, BookFontsContext, type FontFoot, type FontReader } from "../demo/fonts"
 import "./FontList.css"
 
 /** The list's width (Studio kit.css `.k-fonts`). */
@@ -21,6 +27,10 @@ export const FONT_LIST_W = 240
 /** Room between the list and what it keeps clear of: the bar under it, the spine's note at its right. */
 export const FONT_LIST_GAP = 10
 export const FONT_LIST_CLEAR = 12
+/** The list's top stays this far under the table's top edge (rd-cover-1 4.9.2). */
+export const FONT_LIST_TOP = 8
+/** The list's own padding, top and bottom (8 6 6). */
+const PAD_Y = 14
 
 export interface FontListProps {
   /** The title's font. */
@@ -30,6 +40,10 @@ export interface FontListProps {
   triggerRef: RefObject<HTMLElement | null>
   /** Its left edge from the bar's, in px (the left-edge rule, worked out by `CoverBar`). */
   crossOffset: number
+  /** The reader of font files (C17, held by `CoverBar`); without it the last row reads nothing. */
+  reader?: FontReader
+  /** What the list says at its foot, under the last row. */
+  foot?: FontFoot
 }
 
 /** A row's font: a built-in one in its family (and italic), or a font added from a file in its own face. */
@@ -40,7 +54,14 @@ const rowStyle = (row: RowFont): CSSProperties =>
     ? addedStyle(row.font)
     : { fontFamily: row.font.family, fontStyle: row.font.italic ? "italic" : undefined }
 
-/** A font's row: its name in its own face, 17 px; the tick on the title's font. */
+/** A name cut at its end has the whole name as its tooltip (rd-cover-1 4.9.3), worked out as the pointer comes. */
+export const tipWhenCut = (e: PointerEvent<HTMLElement>) => {
+  const el = e.currentTarget
+  const text = el.textContent ?? ""
+  el.title = el.scrollWidth > el.clientWidth ? text : ""
+}
+
+/** A font's row: its name in its own face, 17 px, cut at its end when long; the tick on the title's font. */
 function FontRow({ row }: { row: RowFont }) {
   const { name } = row.font
   return (
@@ -52,7 +73,9 @@ function FontRow({ row }: { row: RowFont }) {
     >
       {({ isSelected }) => (
         <>
-          <span className="pk-list-text">{name}</span>
+          <span className="pk-list-text" onPointerEnter={tipWhenCut}>
+            {name}
+          </span>
           {isSelected ? <Icon name="tick" className="pk-list-tick" /> : null}
         </>
       )}
@@ -64,16 +87,71 @@ function FontRow({ row }: { row: RowFont }) {
 const onCurrent = (target: EventTarget) =>
   target instanceof Element && target.closest('[role="option"][aria-selected="true"]') !== null
 
+/** The room the list has: from 8 px under the table's top to 10 px above the bar, less its padding. */
+function useRoom(triggerRef: RefObject<HTMLElement | null>) {
+  const [room, setRoom] = useState<number | undefined>(undefined)
+  // after the bar's own ref is set (a list open at the start mounts before it)
+  useEffect(() => {
+    const bar = triggerRef.current
+    const table = bar?.closest(".pk-frame-table")
+    if (!bar || !table) return
+    const measure = () => {
+      const top = table.getBoundingClientRect().top + FONT_LIST_TOP
+      setRoom(bar.getBoundingClientRect().top - FONT_LIST_GAP - top - PAD_Y)
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(table)
+    return () => {
+      watch.disconnect()
+    }
+  }, [triggerRef])
+  return room
+}
+
+/** The rows' scrollport: a hairline at an edge only while rows lie beyond it. */
+function useEdges(rows: RefObject<HTMLDivElement | null>) {
+  const [edges, setEdges] = useState({ above: false, below: false })
+  useEffect(() => {
+    const el = rows.current
+    if (!el) return
+    const look = () => {
+      const above = el.scrollTop > 0.5
+      const below = el.scrollTop + el.clientHeight < el.scrollHeight - 0.5
+      setEdges((e) => (e.above === above && e.below === below ? e : { above, below }))
+    }
+    look()
+    el.addEventListener("scroll", look, { passive: true })
+    const watch = new ResizeObserver(look)
+    watch.observe(el)
+    for (const child of el.children) watch.observe(child)
+    return () => {
+      el.removeEventListener("scroll", look)
+      watch.disconnect()
+    }
+  }, [rows])
+  return edges
+}
+
 /** The Title font list (Studio kit.css `.k-fonts`, `.k-font`, `.k-fontadd`; kit.js `fontList`): a layer 240 wide
  *  standing on the Cover bar with the search, the fonts this book uses and the others, each in its own face, the
  *  title's with the tick, then `Add a font file…`. The fonts take focus on the title's; ↑ ↓ move, Enter or a click
  *  picks and closes; Esc closes; focus goes back to `FontButton`. The book's added fonts (C16, `BookFontsContext`)
- *  stand last under `In this book`, each in its own face. Slots for later items: the way in and the busy add row
- *  (C17), the foot's warning (C18), an unloaded row (C19). */
-export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProps) {
+ *  stand last under `In this book`, each in its own face. C17: the last row opens a file input for one `.ttf` /
+ *  `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
+ *  as tall as its room and the rows between the search and the foot scroll. Slots for later items: the foot's
+ *  refusals (C18), an unloaded row (C19). */
+export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }: FontListProps) {
   const [query, setQuery] = useState("")
   const exts = useId()
   const added = useContext(BookFontsContext)
+  const rows = useRef<HTMLDivElement>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const add = useRef<HTMLButtonElement>(null)
+  const room = useRoom(triggerRef)
+  const edges = useEdges(rows)
+  const landed = reader?.landed
+  const seen = useRef(landed?.n ?? 0)
   const q = query.trim().toLowerCase()
   const has = (f: { name: string }) => f.name.toLowerCase().includes(q)
   const shown = FONTS.filter(has)
@@ -82,6 +160,49 @@ export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProp
     ...added.filter(has).map((f): RowFont => ({ kind: "added", font: f })),
   ]
   const more = shown.filter((f) => !f.inBook).map((f): RowFont => ({ kind: "built", font: f }))
+  const busy = reader?.reading?.shown === true ? reader.reading.file : null
+
+  // the title's row in view: when the list opens, when the title's font changes, when a font comes in
+  useLayoutEffect(() => {
+    rows.current?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" })
+  }, [font, added.length])
+
+  // a font that came in while the list is open takes the focus
+  useEffect(() => {
+    if (!landed || landed.n === seen.current) return
+    seen.current = landed.n
+    const el = rows.current
+    if (!el) return
+    // the collection may draw a new row a render later: watch for it until it stands
+    const look = () => {
+      const row = el.querySelector<HTMLElement>(`[role="option"][data-key="${CSS.escape(landed.name)}"]`)
+      if (!row) return false
+      row.scrollIntoView({ block: "nearest" })
+      row.focus()
+      return true
+    }
+    if (look()) return
+    const watch = new MutationObserver(() => {
+      if (look()) watch.disconnect()
+    })
+    watch.observe(el, { childList: true, subtree: true })
+    return () => {
+      watch.disconnect()
+    }
+  }, [landed])
+  // the file dialog's Cancel: nothing changes, focus back on the row
+  useEffect(() => {
+    const input = file.current
+    if (!input) return
+    const back = () => {
+      add.current?.focus()
+    }
+    input.addEventListener("cancel", back)
+    return () => {
+      input.removeEventListener("cancel", back)
+    }
+  }, [])
+
   return (
     <FloatingPopover
       className="pk-fontlist"
@@ -93,7 +214,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProp
     >
       <Dialog className="pk-fontlist-layer" aria-label="Title font">
         {({ close }) => (
-          <>
+          <div className="pk-fontlist-body" style={room === undefined ? undefined : { maxHeight: room }}>
             <SearchField
               aria-label="Search fonts"
               placeholder="Search fonts"
@@ -102,11 +223,24 @@ export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProp
               className="pk-fontlist-search"
             />
             <div
+              ref={rows}
+              className="pk-fontlist-rows"
+              data-above={edges.above || undefined}
+              data-below={edges.below || undefined}
               onClickCapture={(e: MouseEvent) => {
                 if (onCurrent(e.target)) close()
               }}
               onKeyDownCapture={(e: KeyboardEvent) => {
                 if ((e.key === "Enter" || e.key === " ") && onCurrent(e.target)) close()
+                // ↓ on the last font goes to `Add a font file…`
+                if (e.key === "ArrowDown" && e.target instanceof Element) {
+                  const options = rows.current?.querySelectorAll('[role="option"]')
+                  if (options && options[options.length - 1] === e.target) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    add.current?.focus()
+                  }
+                }
               }}
             >
               <ListBox
@@ -141,14 +275,65 @@ export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProp
                 ) : null}
               </ListBox>
             </div>
-            <hr className="pk-fontlist-rule" />
-            {/* drawn and inert until C17 reads the chosen file (rd-cover-1 4.9.1) */}
-            <Button className="pk-fontlist-add" aria-label="Add a font file" aria-describedby={exts}>
-              <Icon name="plus" />
-              <span>Add a font file…</span>
-              <span id={exts}>.ttf, .otf</span>
-            </Button>
-          </>
+            <div className="pk-fontlist-foot">
+              <hr className="pk-fontlist-rule" />
+              <Button
+                ref={(el) => {
+                  add.current = el
+                  // `aria-busy` while busy: React Aria's Button does not pass it on
+                  if (busy === null) el?.removeAttribute("aria-busy")
+                  else el?.setAttribute("aria-busy", "true")
+                }}
+                className="pk-fontlist-add"
+                aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
+                aria-describedby={busy === null ? exts : undefined}
+                isPending={busy !== null}
+                onPress={() => {
+                  if (reader && !reader.reading) file.current?.click()
+                }}
+                onKeyDown={(e) => {
+                  // ↑ on the button goes back to the last font
+                  if (e.key !== "ArrowUp") return
+                  const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
+                  options?.[options.length - 1]?.focus()
+                }}
+              >
+                {busy === null ? (
+                  <>
+                    <Icon name="plus" />
+                    <span>Add a font file…</span>
+                    <span id={exts}>.ttf, .otf</span>
+                  </>
+                ) : (
+                  <>
+                    <Spinner />
+                    <span>Adding…</span>
+                    <span className="pk-fontlist-file">{busy}</span>
+                  </>
+                )}
+              </Button>
+              {foot ? (
+                <div className="pk-fontlist-warn">
+                  <WarnBlock lead={foot.lead} rest={foot.rest} />
+                </div>
+              ) : null}
+            </div>
+            <input
+              ref={file}
+              type="file"
+              accept=".ttf,.otf"
+              hidden
+              tabIndex={-1}
+              onChange={(e) => {
+                const chosen = e.currentTarget.files?.[0]
+                e.currentTarget.value = ""
+                if (chosen) reader?.read(chosen)
+              }}
+            />
+            <p className="pk-fontlist-said" role="status">
+              {reader?.said}
+            </p>
+          </div>
         )}
       </Dialog>
     </FloatingPopover>

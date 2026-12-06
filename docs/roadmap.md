@@ -360,6 +360,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-text](roadmap/P5/rd-cover-text.md) — Bug: /next-roadmap-item rd-cover-text
 - [ ] [feature] [rd-cover-spine-text](roadmap/P5/rd-cover-spine-text.md) — Bug: /next-roadmap-item rd-cover-spine-text
 - [ ] [feature] [rd-cover-font-file](roadmap/P5/rd-cover-font-file.md) — Bug: /next-roadmap-item rd-cover-font-file
+- [ ] [feature] [rd-cover-font-adding](roadmap/P5/rd-cover-font-adding.md) — Bug: /next-roadmap-item rd-cover-font-adding
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [feature] [rd-cover-settings](roadmap/P5/rd-cover-settings.md) — Bug: /next-roadmap-item rd-cover-settings
