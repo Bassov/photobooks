@@ -18,6 +18,9 @@
   letter-spacing: -0.02em;
 }
 .pk-startbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+/* the "…" while its menu is open (rd-frame 4.5, frame/TopBar.css): --tint-on, also over React Aria's pressed
+   state that its menu trigger holds while open */
+.pk-startbar-r > .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
 
 @container start (max-width: 759.98px) {
   .pk-startbar { height: 52px; }
