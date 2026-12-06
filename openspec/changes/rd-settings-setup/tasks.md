@@ -10,3 +10,6 @@
 
 1. `/uikit/next/#/full/settings-hosting-setup?scenario=Not connected`: paste a 40-letter token, Continue, step 2 opens; Change brings step 1 back empty.
 2. `?scenario=No domain`: Check again, the address form opens.
+
+- Harness: `pnpm agent manual-qa` cannot drive the kit (it waits for the prod editor shell); both walks are covered by `e2e/kit-next-settings-setup.spec.ts` (HS01, HS04, HS08: 9/9 green) and `pnpm uikit:qa:quick` (63 passed).
+- ui-review: pass; [low] `Set up hosting` stands without a run until T9.
