@@ -64,6 +64,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               hover={drag.dragging || guides.hand ? null : sel.hover}
               onHover={sel.setHover}
               snap={drag.caught}
+              handles={drag.held}
               guides={guides.guides}
             />
           </Table>

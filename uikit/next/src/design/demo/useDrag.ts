@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
 import type { Frame } from "../../book/demo/layouts"
 import { boundsOf, DRAG_START_PX, keepOnSpread, moveFrames, sizeBox } from "./drag"
-import { HANDLES, type HandleId, pressFrame, type Selection } from "./selection"
+import { HANDLES, type HandleId, type HandleMode, handleSet, pressFrame, type Selection } from "./selection"
 import { type Caught, caughtAt, catchX, lineOf, movedEdges, SNAP_PX, snapTargets } from "./snap"
 import type { DesignFrame, DesignSpread } from "./spreads"
 import type { DesignStart, DesignView } from "./state"
@@ -31,6 +31,8 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     start.caught ? caughtAt(spread, frames, start.caught.id, start.caught.edge, new Set(start.views)) : null,
   )
   const [dragging, setDragging] = useState(false)
+  /** The handle set a sizing press began with, held until it is let go (addendum rd-masters-1 4.1). */
+  const [held, setHeld] = useState<HandleMode | null>(null)
   const running = useRef<AbortController | null>(null)
 
   useEffect(
@@ -60,6 +62,8 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     const targets = snapTargets(spread, frames, ids, views)
     const reach = SNAP_PX / paper.width
     const one = ids.length === 1 ? ids[0] : undefined
+    const sized = handle && one ? from.get(one) : undefined
+    setHeld(sized ? handleSet(sized.w * paper.width, sized.h * paper.height).mode : null)
     const ac = new AbortController()
     running.current = ac
     let started = false
@@ -69,6 +73,7 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
       if (running.current === ac) running.current = null
       setDragging(false)
       setCaught(null)
+      setHeld(null)
     }
     const giveBack = () => {
       setFrames((fs) => fs.map((f) => ({ ...f, ...from.get(f.id) })))
@@ -129,5 +134,5 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     window.addEventListener("keydown", key, { ...opts, capture: true })
   }
 
-  return { grab, caught, dragging }
+  return { grab, caught, dragging, held }
 }

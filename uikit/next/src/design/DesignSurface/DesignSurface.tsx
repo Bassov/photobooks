@@ -2,7 +2,7 @@ import type { CSSProperties, PointerEvent, ReactNode } from "react"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { place } from "../demo/place"
-import { HANDLES, type HandleId, type Selection } from "../demo/selection"
+import { HANDLES, type HandleId, type HandleMode, type Selection } from "../demo/selection"
 import type { Caught } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
 import type { DesignView } from "../demo/state"
@@ -44,6 +44,8 @@ export interface DesignSurfaceProps {
   snap?: Caught | null
   /** The spread's guides as they stand now (D2); drawn with the `guides` switch on. */
   guides?: readonly DesignGuide[]
+  /** The handle set held by a sizing drag (D4, addendum rd-masters-1 4.1); the box's own set when null. */
+  handles?: HandleMode | null
 }
 
 /** A spread in Design (Studio kit.css `.k-cv.is-fine`, `.k-area .st-paper`, `.k-cv .pb-slot.is-empty`): the paper
@@ -61,6 +63,7 @@ export function DesignSurface({
   onHover,
   snap = null,
   guides = spread.guides,
+  handles = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -117,7 +120,13 @@ export function DesignSurface({
             open={snap?.frame === f.id && snap.edge !== "m" ? [snap.edge] : undefined}
           />
         ))}
-        {one ? <Handles frame={one} screen={{ w: one.w * DESIGN_SIZE.w * zoom, h: one.h * DESIGN_SIZE.h * zoom }} /> : null}
+        {one ? (
+          <Handles
+            frame={one}
+            screen={{ w: one.w * DESIGN_SIZE.w * zoom, h: one.h * DESIGN_SIZE.h * zoom }}
+            set={handles ?? undefined}
+          />
+        ) : null}
         {snap ? <SnapLine x={snap.x} y0={snap.y0} y1={snap.y1} /> : null}
         {snap ? <SnapLabel text={snap.label} x={snap.x} y={snap.y1} /> : null}
       </div>
