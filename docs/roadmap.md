@@ -495,6 +495,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-links-cards](roadmap/P5/rd-foundation-links-cards.md) — Bug: /next-roadmap-item rd-foundation-links-cards
 - [ ] [lite] [rd-foundation-widths](roadmap/P5/rd-foundation-widths.md) — Bug: /next-roadmap-item rd-foundation-widths
 - [ ] [lite] [rd-finish-widths](roadmap/P5/rd-finish-widths.md) — Bug: /next-roadmap-item rd-finish-widths
+- [ ] [lite] [rd-settings-widths](roadmap/P5/rd-settings-widths.md) — Bug: /next-roadmap-item rd-settings-widths
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library

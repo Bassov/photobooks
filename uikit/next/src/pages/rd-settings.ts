@@ -169,7 +169,7 @@ export const screens: readonly KitScreen[] = [
     title: "Settings",
     stage: "rd-settings",
     shot: "./shots/settings.webp",
-    built: false,
+    built: true,
     features,
   },
 ]

@@ -458,15 +458,15 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // Start is built since rd-start S3: a screen of a later stage stands in
-    await open(page, 'screen/settings')
+    // Start is built since rd-start S3, Settings since rd-settings T10: a screen of a stage not yet made stands in
+    await open(page, 'screen/masters')
     await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(4)
+    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(1)
     await expect(
       page
         .getByRole('navigation', { name: 'Neighbouring screens' })
         .getByRole('link', { name: /Next screen/ }),
-    ).toHaveAttribute('href', '#/screen/shelf')
+    ).toHaveAttribute('href', '#/screen/cover')
   })
 
   test('an unknown slug and an unknown full-view id', async ({ page }) => {
