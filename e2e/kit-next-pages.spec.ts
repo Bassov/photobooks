@@ -373,7 +373,7 @@ test.describe('pager', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, 'feature/open-save-project')
     const p = pager(page)
-    await expect(p).toContainText('1 / 28')
+    await expect(p).toContainText('1 / 31')
     const prev = p.getByRole('button', { name: 'Previous page' })
     const next = p.getByRole('button', { name: 'Next page' })
     await expect(prev).toBeDisabled()
@@ -382,7 +382,7 @@ test.describe('pager', () => {
     expect((await box(next)).height).toBeCloseTo(32, 0)
     await next.click()
     await expect(page).toHaveURL(/#\/feature\/recents-home$/)
-    await expect(p).toContainText('2 / 28')
+    await expect(p).toContainText('2 / 31')
     await page.keyboard.press('Alt+ArrowLeft')
     await expect(page).toHaveURL(/#\/feature\/open-save-project$/)
     await page.keyboard.press('Alt+ArrowRight')
@@ -391,10 +391,10 @@ test.describe('pager', () => {
     await page.keyboard.press('Alt+ArrowRight')
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/editor-chrome-toolbar$/)
-    await expect(p).toContainText('4 / 28')
+    await expect(p).toContainText('4 / 31')
 
     await open(page, 'feature/site-preview-mode')
-    await expect(p).toContainText('28 / 28')
+    await expect(p).toContainText('31 / 31')
     await expect(p.getByRole('button', { name: 'Next page' })).toBeDisabled()
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/site-preview-mode$/)
@@ -426,13 +426,13 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // recents-home is built since rd-start S3: a page of a later stage stands in
-    await open(page, 'feature/site-settings')
+    // recents-home is built since rd-start S3, site-settings since rd-settings T1: a page of a later stage stands in
+    await open(page, 'feature/settings-hosting')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Settings',
+      'Hosting key',
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/site-settings',
+      'uikit#/feature/settings-hosting',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
@@ -447,7 +447,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/site-settings')
+    await open(page, 'full/settings-hosting')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)
@@ -460,7 +460,7 @@ test.describe('not built, unknown', () => {
     // Start is built since rd-start S3: a screen of a later stage stands in
     await open(page, 'screen/settings')
     await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(1)
+    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(4)
     await expect(
       page
         .getByRole('navigation', { name: 'Neighbouring screens' })
