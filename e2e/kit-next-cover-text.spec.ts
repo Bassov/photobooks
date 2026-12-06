@@ -284,8 +284,9 @@ test.describe('kit-next cover text (C5)', () => {
     // the keyboard's ring: yellow on the near-black, ink on the green, 2 px, 2 px away
     await page.keyboard.press('Escape')
     await swatch(page, '#1d1d1f').click()
-    // the ring is the keyboard's: a key, then the focus (Shift + Tab from the title)
-    await place(page, 'title').focus()
+    // the ring is the keyboard's: a key, then the focus (Shift + Tab from the spine, which stands between the back
+    // and the title since C6, spec 4.8)
+    await page.locator('.pk-coverset .pk-spine').focus()
     await page.keyboard.press('Shift+Tab')
     await expect(back).toBeFocused()
     expect(await ring(back)).toEqual({
@@ -296,7 +297,7 @@ test.describe('kit-next cover text (C5)', () => {
     expect(await css(back, 'outline-offset')).toBe('2px')
     expect(await css(back, 'border-radius')).toBe('2px')
     await swatch(page, COLOURS[0]).click()
-    await place(page, 'title').focus()
+    await page.locator('.pk-coverset .pk-spine').focus()
     await page.keyboard.press('Shift+Tab')
     await expect(back).toBeFocused()
     expect(await ring(back)).toEqual({

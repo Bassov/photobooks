@@ -1,30 +1,47 @@
 import { useEffect, useState } from "react"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { type History, redoStep, redone, sampleHistory, type Step, undoStep, undone, withStep } from "../../frame/demo/state"
-import { type Cover, titleColour } from "./cover"
+import { type Cover, spineText, titleColour } from "./cover"
 import { type FontChange, withFont } from "./fonts"
 import { lightOn } from "./tone"
 
 /* The text places of the cover (Designer spec rd-cover 3 `CoverText`, 4.4, 4.8; rd-cover-2 4.10.1, 4.10.2; Studio
    hand-off rd-cover 4.4): the front's title and the back's text, typed in place. The text being typed is a draft
    the faces draw at once; Enter or a click elsewhere keeps it, Esc brings the old one back; a kept change is one
-   step of the top bar's Undo. The spine's text is C6's. */
+   step of the top bar's Undo. The spine (C6) is typed in its field beside the cover, the same way. */
 
 /** A text place the Cover screen types in place. */
 export type TextPlace = "title" | "back"
 
-/** Per place: its name (`Back text: For Mum…`, spec 4.8), the words of an empty place, the step a change makes. */
-export const PLACES: Record<TextPlace, { name: string; empty: string; step: string }> = {
+/** A place whose text is typed: the two in place and the spine's (C6, in its field). */
+export type TypedPlace = TextPlace | "spine"
+
+/** Per place: its name (`Back text: For Mum…`, spec 4.8), the words of an empty place, the step a change makes. An
+ *  empty spine draws nothing (hand-off rd-cover 4.4): its words are its name's only. */
+export const PLACES: Record<TypedPlace, { name: string; empty: string; step: string }> = {
   title: { name: "Front title", empty: "Add a title", step: "Change the title" },
   back: { name: "Back text", empty: "Add text on the back", step: "Change the back text" },
+  spine: { name: "Spine text", empty: "Add text on the spine", step: "Change the spine text" },
 }
 
 /** A scenario's start: a place being typed (with a draft), a place under the pointer, the places empty. */
 export interface TextStart {
-  typing?: TextPlace
+  typing?: TypedPlace
   draft?: string
-  hover?: TextPlace
+  hover?: TypedPlace
   empty?: boolean
+}
+
+/** The text a place holds: the spine's follows the title until edited (`spineText`). */
+export const textOf = (cover: Cover, place: TypedPlace): string =>
+  place === "spine" ? spineText(cover) : cover[place]
+
+/** The cover with a place's text set; the spine's `undefined` makes it follow the title again (an Undo). */
+export function withText(cover: Cover, place: TypedPlace, text: string | undefined): Cover {
+  if (place !== "spine") return { ...cover, [place]: text ?? "" }
+  if (text !== undefined) return { ...cover, spine: text }
+  const { spine: _edited, ...follows } = cover
+  return follows
 }
 
 /** The text a place holds: no line breaks (Enter keeps; a pasted break is a space). */
@@ -37,19 +54,22 @@ export const withTextStart = (cover: Cover, start?: TextStart): Cover =>
 /** Whether a place's typing box and focus ring are light (rd-cover-2 4.10.1): the back and the title on the cloth
  *  (*Cloth with a photo*, *Type only*) by the cover's colour; never on the band; on *Photo all over* by the title's
  *  tone (a white title). */
-export function lightText(cover: Cover, place: TextPlace): boolean {
-  if (place === "back" || cover.design === "B" || cover.design === "C") return lightOn(cover.colour)
+export function lightText(cover: Cover, place: TypedPlace): boolean {
+  if (place !== "title" || cover.design === "B" || cover.design === "C") return lightOn(cover.colour)
   return cover.design === "A" && titleColour(cover) === "#ffffff"
 }
 
 interface Typing {
-  place: TextPlace
+  place: TypedPlace
   draft: string
 }
 
-/** A step of the history that changed a place: its text before and after; or the title's font (C16, `fonts.ts`).
- *  The sample's own steps carry none. */
-type TextStep = Step & { text?: { place: TextPlace; before: string; after: string }; font?: FontChange }
+/** A step of the history that changed a place: its text before and after (the spine's before is `undefined` while
+ *  it followed the title); or the title's font (C16, `fonts.ts`). The sample's own steps carry none. */
+type TextStep = Step & {
+  text?: { place: TypedPlace; before: string | undefined; after: string }
+  font?: FontChange
+}
 
 const HISTORY_BUTTONS = '.pk-topbar button[aria-label="Undo"], .pk-topbar button[aria-label="Redo"]'
 
@@ -67,7 +87,7 @@ export function useCoverText(
   steps?: readonly TextStep[],
 ) {
   const [typing, setTyping] = useState<Typing | null>(() =>
-    start?.typing ? { place: start.typing, draft: start.draft ?? cover[start.typing] } : null,
+    start?.typing ? { place: start.typing, draft: start.draft ?? textOf(cover, start.typing) } : null,
   )
   const [bar, setBar] = useState(() => {
     let history: History = sampleHistory(SAMPLE_BOOK.title)
@@ -76,24 +96,25 @@ export function useCoverText(
   })
 
   /** The cover the faces draw: the draft in its place. */
-  const shown: Cover = typing ? { ...cover, [typing.place]: oneLine(typing.draft) } : cover
+  const shown: Cover = typing ? withText(cover, typing.place, oneLine(typing.draft)) : cover
 
-  const begin = (place: TextPlace) => {
-    setTyping({ place, draft: cover[place] })
+  const begin = (place: TypedPlace) => {
+    setTyping({ place, draft: textOf(cover, place) })
   }
   const draft = (text: string) => {
     setTyping((t) => (t ? { ...t, draft: text } : t))
   }
-  /** Enter or a click elsewhere: the text kept; one step when it changed. */
-  const keep = () => {
+  /** Enter or a click elsewhere: the text kept (the field's own, or the draft); one step when it changed. */
+  const keep = (text?: string) => {
     if (!typing) return
     setTyping(null)
-    const before = cover[typing.place]
-    const after = oneLine(typing.draft).trim()
-    if (after === before) return
-    const step: TextStep = { name: PLACES[typing.place].step, text: { place: typing.place, before, after } }
+    const { place } = typing
+    const after = oneLine(text ?? typing.draft).trim()
+    if (after === textOf(cover, place)) return
+    const before = place === "spine" ? cover.spine : cover[place]
+    const step: TextStep = { name: PLACES[place].step, text: { place, before, after } }
     setBar((b) => ({ history: withStep(b.history, step), version: b.version + 1 }))
-    onCover({ ...cover, [typing.place]: after })
+    onCover(withText(cover, place, after))
   }
   /** Esc: the old text stays. */
   const restore = () => {
@@ -108,7 +129,7 @@ export function useCoverText(
       if (!step) return
       setBar((b) => ({ ...b, history: kind === "undo" ? undone(b.history) : redone(b.history) }))
       const t = step.text
-      if (t) onCover({ ...cover, [t.place]: kind === "undo" ? t.before : t.after })
+      if (t) onCover(withText(cover, t.place, kind === "undo" ? t.before : t.after))
       const f = step.font
       if (f) onCover(withFont(cover, kind === "undo" ? f.before : f.after))
     }

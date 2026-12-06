@@ -14,6 +14,7 @@ import { CoverSet } from "../CoverSet/CoverSet"
 import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
+import type { SpinePlace } from "../SpineField/Spine"
 import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
@@ -29,7 +30,7 @@ export interface CoverStart {
   pages?: number
   fontList?: boolean
   window?: { width: number; height: number }
-  /** The text places' start (C5: CV13–CV16, CV36). */
+  /** The text places' start (C5: CV13–CV16, CV36; C6: the spine, CV17, CV44, CV45). */
   text?: TextStart
   /** The cover's colour picked in the bar before the scenario's still (rd-cover-2 2: a dark book). */
   colour?: string
@@ -83,9 +84,15 @@ interface CoverFrameProps {
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
 function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
-  // a pick keeps the texts typed (C5), the title font and the book's added fonts (C16)
+  // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
-    const texts = { ...next, title: cover.title, back: cover.back, ...(cover.fonts ? { fonts: cover.fonts } : {}) }
+    const texts = {
+      ...next,
+      title: cover.title,
+      back: cover.back,
+      ...(cover.spine !== undefined ? { spine: cover.spine } : {}),
+      ...(cover.fonts ? { fonts: cover.fonts } : {}),
+    }
     return cover.font ? { ...texts, font: cover.font } : texts
   }
   // the text places (C5): the draft drawn on the faces, its keep / Esc, one step of the top bar's Undo; the
@@ -103,10 +110,26 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
         t.begin(p)
       }}
       onDraft={t.draft}
-      onKeep={t.keep}
+      onKeep={() => {
+        t.keep()
+      }}
       onRestore={t.restore}
     />
   )
+  // the spine typed in its field (C6): the same draft, keep, Esc and Undo
+  const spine: SpinePlace = {
+    typing: t.typing?.place === "spine",
+    light: lightText(t.shown, "spine"),
+    defaultHover: t.hover === "spine",
+    onBegin: () => {
+      t.begin("spine")
+    },
+    onDraft: t.draft,
+    onDone: (text) => {
+      if (text === null) t.restore()
+      else t.keep(text)
+    },
+  }
   return (
     <EditorFrame
       mode="arrange"
@@ -126,7 +149,7 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       }
       table={
         <>
-          <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} />
+          <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
           <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
             <CoverBar
               cover={cover}
