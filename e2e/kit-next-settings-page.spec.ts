@@ -71,11 +71,10 @@ test('screen settings lists four pages; Settings and Print shops are built, the 
     /Setting hosting up/,
     /Print shops/,
   ])
-  // Print shops is built since rd-settings T4 (its scenario files)
-  for (const i of [0, 3])
+  // Print shops is built since rd-settings T4, Hosting key since T6 (their scenario files)
+  for (const i of [0, 1, 3])
     await expect(rows.nth(i)).toHaveAttribute('data-built', 'true')
-  for (const i of [1, 2])
-    await expect(rows.nth(i)).not.toHaveAttribute('data-built', 'true')
+  await expect(rows.nth(2)).not.toHaveAttribute('data-built', 'true')
 })
 
 test('ST01 Library: the list, the title, the lead, the folder row, three read rows', async ({
