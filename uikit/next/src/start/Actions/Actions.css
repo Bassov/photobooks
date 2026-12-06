@@ -1,0 +1,22 @@
+/* Actions: Studio kit.css .k-acts and .k-stepi .k-acts .btn (1056–1058), numbers unchanged; the buttons are
+   the first run's 40 tall (Steps: padding 0 18, 14.5 / 600), their icons 13. */
+.pk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pk-acts > .pk-btn { height: 40px; padding: 0 18px; font-size: 14.5px; }
+.pk-acts > .pk-btn svg { width: 13px; height: 13px; }
+/* a link with the button's look */
+.pk-acts > a.pk-btn { text-decoration: none; }
+
+/* Copy link: both words in one cell, the hidden one keeps the width */
+.pk-acts > .pk-copy { display: inline-grid; justify-items: center; align-items: center; }
+.pk-copy-word { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 7px; visibility: hidden; }
+.pk-copy-word[data-shown] { visibility: visible; }
+
+/* said, not shown */
+.pk-acts-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
