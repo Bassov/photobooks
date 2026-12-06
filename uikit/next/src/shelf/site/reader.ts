@@ -1,16 +1,17 @@
 // Reader: the open book, filling the box. Port of the Studio's shelf/reader.js, every number unchanged, as accepted
 // (All pages and Copy link) with this stage's Play and Full screen (item H8: `play.ts`, `fullscreen.ts`; Play first,
-// Full screen last, spec rd-shelf 3). One spring drives everything: a position q along the sequence of views
-// (or of pages on a narrow box). Between two positions a stiff leaf turns about the gutter and, on a narrow box,
-// the view pans across the spread. The box rule (spec rd-shelf 2): the reader is drawn in the site's root and reads
-// its box, never the window's; keys are heard on the root. Slots for later items: zoom (H9: it stops Play, and its
-// Esc comes before full screen's), the Preview's form (H10).
+// Full screen last, spec rd-shelf 3) and zoom (item H9: `zoom.ts`). One spring drives everything: a position q along
+// the sequence of views (or of pages on a narrow box). Between two positions a stiff leaf turns about the gutter and,
+// on a narrow box, the view pans across the spread. The box rule (spec rd-shelf 2): the reader is drawn in the site's
+// root and reads its box, never the window's; keys are heard on the root. Slot for a later item: the Preview's form
+// (H10).
 import "./reader.css"
 import { renderViewSide, viewLabel, viewsOf, type View } from "./book3d"
 import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
 import { createPlay } from "./play"
 import { siteRoot } from "./root"
+import { createZoom, STEP, type Rect } from "./zoom"
 
 /** Under this box width the bar's middle column cannot hold a title beside four worded commands: they take the
  *  narrow form, icon only (spec rd-shelf 4.4, Designer decision). */
@@ -130,6 +131,8 @@ export interface Reader {
   play: (hold?: number) => void
   /** A scenario's full screen, shown without asking the browser: the bar up (held until a move), or at rest. */
   showFull: (state: "on" | "rest") => void
+  /** A scenario's zoom: `z` with the point `at` of the spread (0..1 across, down) in the box's middle. */
+  zoom: (z: number, at?: readonly [number, number]) => void
   readonly isOpen: boolean
   readonly view: number
   destroy: () => void
@@ -284,6 +287,43 @@ export function createReader(
     },
     { capture: true },
   )
+
+  /* ── Zoom (item H9) ── */
+  // built before the reader's own pointer listeners on the area: a press on the zoomed book is the zoom's
+  const zoom = createZoom({
+    front,
+    area,
+    cam,
+    away: [$(".ps-rd-bar"), foot],
+    box: () => box.box,
+    shown,
+    local,
+    allowed: () => isOpen && revealed && gridEl.hidden && seq.length > 0 && seq[Math.round(q.t)].v !== views.length - 1,
+    onStart() {
+      play.stop()
+      // a second finger on the book: the page in the hand goes back where it was
+      const d = drag
+      drag = null
+      area.classList.remove("is-dragging")
+      if (d?.moved && !d.dead) {
+        q.held = false
+        go(d.home ?? Math.round(q.x))
+      }
+    },
+    reduced: REDUCED,
+  })
+  /** What is shown at fit, in the root's pixels: the spread, or on a narrow box the page (computed, as `geom`). */
+  function shown(): Rect {
+    const gg = geo()
+    const e = seq[clamp(Math.round(q.t), 0, seq.length - 1)]
+    const { hingeX, s } = camOf(e)
+    const w = gg.pageW * s,
+      ht = gg.pageH * s,
+      y = gg.cy - ht / 2
+    if (e.side === "R") return { x: hingeX, y, w, h: ht }
+    if (e.side === "L") return { x: hingeX - w, y, w, h: ht }
+    return { x: hingeX - w, y, w: 2 * w, h: ht }
+  }
 
   // a pointer's place in the root's own pixels (a kit page may draw the site scaled down)
   function local(e: { clientX: number; clientY: number }) {
@@ -465,6 +505,8 @@ export function createReader(
 
   function layout() {
     cancelHop()
+    // a new layout is a new fit: a zoom does not outlive it
+    zoom.fit(false)
     const b = cur()
     const gg = (g = geom(b))
     single = gg.narrow
@@ -954,6 +996,24 @@ export function createReader(
         return
       }
       const k = e.key
+      // zoom: `+` and `−` step about the middle, `0` fits
+      if (k === "+" || k === "=" || k === "-" || k === "−" || k === "0") {
+        if (k === "0") zoom.fit()
+        else zoom.by(k === "+" || k === "=" ? STEP : 1 / STEP)
+        e.preventDefault()
+        return
+      }
+      // one layer a press: full screen first (in real full screen the browser takes this Esc itself), then zoom,
+      // then the book
+      if (k === "Escape") {
+        if (full.on) full.exit()
+        else if (zoom.on) zoom.fit()
+        else requestClose()
+        return
+      }
+      // every other key of the reader first returns to fit, then does its work
+      const turn = k === "ArrowRight" || k === "ArrowLeft" || k === "PageDown" || k === "PageUp" || k === " " || k === "Home" || k === "End"
+      if (zoom.on && (turn || k.toLowerCase() === "g")) zoom.fit()
       if (k === "ArrowRight" || k === "PageDown" || (k === " " && !(e.target as Element).closest?.("button"))) {
         step(1)
         e.preventDefault()
@@ -963,11 +1023,6 @@ export function createReader(
       } else if (k === "Home") jump(0)
       else if (k === "End") jump(seq.length - 1)
       else if (k.toLowerCase() === "g") showGrid(true)
-      // one layer a press: full screen first (in real full screen the browser takes this Esc itself), then the book
-      else if (k === "Escape") {
-        if (full.on) full.exit()
-        else requestClose()
-      }
     },
     { capture: true },
   )
@@ -1068,6 +1123,7 @@ export function createReader(
     q.held = false
     clearTimeout(turnTimer)
     play.stop()
+    zoom.fit(false)
     front.classList.remove("is-revealed", "is-on", "is-leaving", "is-rest")
     root.classList.remove("is-on")
     showGrid(false)
@@ -1098,6 +1154,7 @@ export function createReader(
     showGrid,
     play: (hold) => play.start(hold),
     showFull: (state) => full.show(state),
+    zoom: (z, at) => zoom.to(z, at),
     get isOpen() {
       return isOpen
     },
@@ -1112,6 +1169,7 @@ export function createReader(
       clearTimeout(closeTimer)
       for (const f of off) f()
       play.destroy()
+      zoom.destroy()
       full.destroy()
       box.destroy()
       root.remove()
