@@ -1,0 +1,12 @@
+/* LockMark: Studio kit.css `.k-lockmark` (20 × 20, radius 6, ink, the lock 12 px in `--on-ink`, stroke 1.6) and
+   `.k-lockmark.is-in`, `.is-out` (the place, set by LockMark), rule by rule, numbers unchanged. `--pk-px` is 1 px at
+   the camera's zoom (DesignSurface), so the mark stays screen pixels. */
+.pk-lockmark {
+  position: absolute;
+  width: calc(20 * var(--pk-px)); height: calc(20 * var(--pk-px));
+  border-radius: calc(6 * var(--pk-px));
+  background: var(--ink); color: var(--on-ink);
+  display: grid; place-items: center;
+  pointer-events: none;
+}
+.pk-lockmark svg { width: calc(12 * var(--pk-px)); height: calc(12 * var(--pk-px)); stroke-width: 1.6; }
