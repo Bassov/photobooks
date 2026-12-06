@@ -1,14 +1,14 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { Focusable } from "react-aria-components"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 
 /** A value that stays on one line (spec 4.1, long values): cut with an ellipsis by its own CSS, the whole text in
- *  a tooltip once it is cut. Only a cut text takes focus, so the tooltip is reached from the keyboard too. */
+ *  a tooltip once it is cut. Only a cut text takes focus, so the tooltip is reached from the keyboard too; a whole
+ *  one is plain text, out of the Tab order. */
 export function CutText({ text, className }: { text: string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
+  const [el, setEl] = useState<HTMLSpanElement | null>(null)
   const [cut, setCut] = useState(false)
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el) return
     const measure = () => {
       setCut(el.scrollWidth > el.clientWidth)
@@ -19,11 +19,17 @@ export function CutText({ text, className }: { text: string; className?: string 
     return () => {
       ro.disconnect()
     }
-  }, [text])
+  }, [el, text])
+  if (!cut)
+    return (
+      <span ref={setEl} className={className}>
+        {text}
+      </span>
+    )
   return (
-    <TooltipTrigger isDisabled={!cut}>
+    <TooltipTrigger>
       <Focusable>
-        <span ref={ref} className={className} tabIndex={cut ? 0 : undefined}>
+        <span ref={setEl} className={className}>
           {text}
         </span>
       </Focusable>

@@ -275,3 +275,26 @@ test('No Save: kept on leave and on Enter, Esc puts back what was kept and keeps
   await expect(intro).toHaveValue('A new intro')
   await expect(intro).toBeFocused()
 })
+
+test('a folder place too long for its row is cut with an ellipsis, the whole text in a tooltip; a whole one is not', async ({
+  page,
+}) => {
+  await open(page, 'Library')
+  const name = page.locator('.pk-set-folder-word')
+  const place = page.locator('.pk-set-folder-place')
+  await expect(place).not.toHaveAttribute('tabindex')
+  await expect(name).not.toHaveAttribute('tabindex')
+  // one column at 16 (spec 4.1 `one`): the place has 220 − 32 − 114 − 12 = 62 px
+  await page.setViewportSize({ width: 220, height: 600 })
+  await expect(place).toHaveAttribute('tabindex', '0')
+  await expect(name).not.toHaveAttribute('tabindex')
+  expect(
+    await place.evaluate((el) => [
+      el.scrollWidth > el.clientWidth,
+      getComputedStyle(el).textOverflow,
+    ]),
+  ).toEqual([true, 'ellipsis'])
+  await page.mouse.move(0, 0)
+  await place.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Pictures / Polka')
+})
