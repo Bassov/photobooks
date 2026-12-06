@@ -72,6 +72,7 @@ export interface TrayProps extends TrayStart {
 }
 
 const NO_FILES: readonly LeftOutFile[] = []
+const NONE: Selection = new Set<Key>()
 
 const TIP_DELAY = 300
 
@@ -233,17 +234,19 @@ export function Tray({
         <PhotoTiles
           aria-label="Photo strip"
           className="pk-tray-strip"
-          selectionMode={onChoose ? "none" : "multiple"}
+          // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
+          // a tile half in view into view (an action, taken on release, would be lost to that scroll)
+          selectionMode={onChoose ? "single" : "multiple"}
           selectionBehavior="replace"
-          selectedKeys={picked}
-          onSelectionChange={setPicked}
-          onAction={
-            onChoose
-              ? (key) => {
-                  onChoose(String(key))
-                }
-              : undefined
-          }
+          selectedKeys={onChoose ? NONE : picked}
+          onSelectionChange={(keys) => {
+            if (!onChoose) {
+              setPicked(keys)
+              return
+            }
+            const key = keys === "all" ? undefined : keys.values().next().value
+            if (key !== undefined) onChoose(String(key))
+          }}
           disabledKeys={places}
         >
           {[strip.unplaced, strip.placed]

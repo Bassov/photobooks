@@ -84,8 +84,12 @@ const resting = (page: Page) => spread(page).locator('.pk-caption')
 const toast = (page: Page, text: string) =>
   page.locator('.pk-toast', { hasText: text })
 
-const srcOf = (page: Page, i: number) =>
-  slot(page, i).locator('img').getAttribute('src')
+/** Frame `i` shows photo `nn` of the series (waits for the spread to follow). */
+const expectPhoto = (page: Page, i: number, nn: keyof typeof TILE) =>
+  expect(slot(page, i).locator('img')).toHaveAttribute(
+    'src',
+    `./tiles/salt-water-${nn}.webp`,
+  )
 
 /** A colour over another at an alpha, as the screen paints it. */
 const over = (top: number[], alpha: number, under: number[]) =>
@@ -138,12 +142,12 @@ test.describe('drag-place-replace', () => {
     page,
   }) => {
     await open(page, 'drag-place-replace', 'Replace')
-    expect(await srcOf(page, 0)).toContain('salt-water-07')
+    await expectPhoto(page, 0, '07')
     await expect(tile(page, '08')).not.toHaveAttribute('data-placed', '')
     await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
 
     await tile(page, '08').click()
-    expect(await srcOf(page, 0)).toContain('salt-water-08')
+    await expectPhoto(page, 0, '08')
     await expect(toggle(page, 'Replace')).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -157,11 +161,11 @@ test.describe('drag-place-replace', () => {
 
     // Replace off: a click on a tile picks it and the frame keeps its photo
     await tile(page, '07').click()
-    expect(await srcOf(page, 0)).toContain('salt-water-08')
+    await expectPhoto(page, 0, '08')
 
     // one step of Undo
     await page.keyboard.press('Control+z')
-    expect(await srcOf(page, 0)).toContain('salt-water-07')
+    await expectPhoto(page, 0, '07')
     await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
 
     // a placed tile: the two photos swap frames
@@ -171,8 +175,8 @@ test.describe('drag-place-replace', () => {
       'true',
     )
     await tile(page, '10').click()
-    expect(await srcOf(page, 0)).toContain('salt-water-10')
-    expect(await srcOf(page, 2)).toContain('salt-water-07')
+    await expectPhoto(page, 0, '10')
+    await expectPhoto(page, 2, '07')
     await expect(toggle(page, 'Replace')).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -186,7 +190,7 @@ test.describe('drag-place-replace', () => {
       'aria-pressed',
       'false',
     )
-    expect(await srcOf(page, 0)).toContain('salt-water-10')
+    await expectPhoto(page, 0, '10')
     await expect(ring(page)).toHaveCount(1)
   })
 })
