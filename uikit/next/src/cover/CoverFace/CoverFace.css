@@ -1,0 +1,74 @@
+/* CoverFace: Studio engine.css `.pb-cover`, `.pb-cloth`, `.pb-face-front::after`, `.pb-cover-A`–`D`, `.pb-face-back`,
+   `.pb-cover-mark`, `.pb-dot`; kit.css `.k-backtext`. Rule by rule, numbers unchanged; sizes in units of the face. */
+.pk-cover {
+  position: relative; width: 100%; height: 100%;
+  container-type: size; overflow: hidden; isolation: isolate;
+  border-radius: var(--r-paper); background: var(--cloth); color: var(--stamp);
+}
+.pk-cover, .pk-cover * { box-sizing: border-box; }
+.pk-cover img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
+.pk-cover-photo { position: absolute; inset: 0; }
+.pk-cover-cloth {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, rgba(255, 255, 255, 0) 1px 2px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, var(--weave, 0.035)) 0 1px, rgba(0, 0, 0, 0) 1px 2px);
+}
+/* the hinge groove on the front board */
+.pk-face-front::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 3.4cqw; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0, rgba(0, 0, 0, 0) 1.5cqw, rgba(0, 0, 0, 0.13) 2.3cqw, rgba(255, 255, 255, 0.05) 2.8cqw, rgba(255, 255, 255, 0) 3.4cqw);
+}
+
+/* A: the photo all over, a small title set low */
+.pk-cover-A.pk-face-front { background: #222; }
+.pk-cover-A .pk-cover-low { position: absolute; left: 8.5cqw; right: 8.5cqw; bottom: 7.5cqw; }
+.pk-cover-A .pk-cover-title {
+  font: 600 max(3.5cqw, 3.3cqh) / 1.25 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; text-wrap: balance;
+}
+
+/* B: cloth with a tipped-in photo */
+.pk-cover-in { position: absolute; inset: 0; }
+.pk-cover-B .pk-cover-in {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 9cqw 2cqh;
+}
+.pk-cover-B .pk-cover-plate {
+  flex: none; position: relative;
+  box-shadow: 0 0 0 0.55cqw color-mix(in srgb, var(--cloth) 84%, #000), 0 0.3cqw 0.2cqw 0.55cqw rgba(255, 255, 255, 0.07);
+}
+.pk-cover-B .pk-cover-plate::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0.15cqw 0.3cqw rgba(0, 0, 0, 0.28); }
+.pk-cover-B .pk-cover-title {
+  font-family: var(--font-book); font-weight: 400; font-style: italic; line-height: 1.08; letter-spacing: -0.01em;
+  margin-top: 7cqh; text-align: center; text-wrap: balance; font-optical-sizing: auto;
+}
+
+/* C: type only */
+.pk-cover-C .pk-cover-title {
+  position: absolute; left: 8.5cqw; bottom: 7cqw;
+  font-family: var(--font-ui); font-weight: 800; line-height: 0.9; letter-spacing: -0.04em; word-spacing: 0.08em;
+}
+.pk-cover-C .pk-cover-title span { display: block; white-space: nowrap; }
+
+/* D: the photo with a white title band */
+.pk-cover-D { background: var(--page); color: var(--ink); }
+.pk-cover-D .pk-cover-top { position: absolute; left: 0; right: 0; top: 0; height: 78%; }
+.pk-cover-D .pk-cover-band {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+  display: flex; align-items: center; justify-content: space-between; gap: 4cqw; padding: 0 7cqw 0 8.5cqw;
+}
+.pk-cover-D .pk-cover-title {
+  font-family: var(--font-ui); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; word-spacing: 0.06em;
+}
+
+/* the back: the cloth, the maker's dot, the back's text (4.2 px on the whole book's 133 px face; the Cover screen
+   sets its own size through --pk-cover-back-size) */
+.pk-cover-A.pk-face-back, .pk-cover-D.pk-face-back { background: var(--cloth); color: var(--stamp); }
+.pk-cover-mark { position: absolute; left: 50%; bottom: 6cqw; transform: translateX(-50%); display: flex; }
+.pk-cover-dot { display: block; width: 2cqw; height: 2cqw; border-radius: 50%; background: currentColor; opacity: 0.7; }
+.pk-cover-D.pk-face-back .pk-cover-mark { bottom: calc(11cqh - 1cqw); }
+.pk-cover-D.pk-face-back .pk-cover-dot { opacity: 1; background: var(--yellow); }
+.pk-cover-backtext {
+  position: absolute; left: 16%; right: 16%; top: 42%;
+  font: italic 400 var(--pk-cover-back-size, calc(100cqw * 4.2 / 133)) / 1.45 var(--font-book);
+  text-align: center;
+}

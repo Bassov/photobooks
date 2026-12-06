@@ -242,12 +242,14 @@ test('WB01: a spread lifts 4 px under the pointer on the hover shadow', async ({
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await expect.poll(() => css(p, 'transform')).toBe('matrix(1, 0, 0, 1, 0, -4)')
   await expect.poll(() => css(p, 'box-shadow')).toBe(HOVER)
-  // the cover does not lift (it opens with rd-cover)
+  // the cover lifts as a spread does (rd-cover C1, hand-off 4.6); the spread settles
   const cover = paperOf(cell(page, 'Cover'))
   const cb = await box(cover)
   await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2)
   await expect.poll(() => css(p, 'transform')).toBe('none')
-  expect(await css(cover, 'transform')).toBe('none')
+  await expect
+    .poll(() => css(cover, 'transform'))
+    .toBe('matrix(1, 0, 0, 1, 0, -4)')
 })
 
 test('WB01: a click opens the spread, Whole book returns; another spread opens on its own pages', async ({
