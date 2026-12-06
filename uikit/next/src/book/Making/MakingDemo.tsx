@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, type FrameStart, withMode } from "../../frame/demo/state"
@@ -11,9 +11,16 @@ import { Flatplan } from "../Flatplan/Flatplan"
 import type { BookStart } from "../demo/BookDemo"
 import { BOOK } from "../demo/book"
 import {
+  cellsOf,
   dateOrder,
+  FLY,
+  flightPlan,
+  flyStep,
+  flyTotal,
   isHeld,
   LAND,
+  landedBy,
+  layingOut,
   type MakingPhase,
   nextPhase,
   READ_MS,
@@ -23,26 +30,51 @@ import {
   sortTotal,
   STILL_MS,
 } from "../demo/making"
-import { Making } from "./Making"
+import { Making, type MakingFly } from "./Making"
 
-/** Where a scenario of the making opens (spec 4.1): reading with `read` of the 38 on the table (BM01: 23), or
- *  sorting with each photo half-way to its new cell (BM02). */
-export type MakingStart = { phase: "read"; read: number } | { phase: "sort" }
+/** Where a scenario of the making opens (spec 4.1): reading with `read` of the 38 on the table (BM01: 23), sorting
+ *  with each photo half-way to its new cell (BM02), or in the flight into the book (BM03: 900 ms in; BM04: reduced
+ *  motion whatever the system says, on the sorted sheet before it fades). */
+export type MakingStart = { phase: "read"; read: number } | { phase: "sort" } | { phase: "fly"; reduced?: boolean }
 
 const PHOTOS = SAMPLE_PHOTOS.map((p) => ({ id: p.id, src: p.src, ratio: p.ratio }))
 const ALL = PHOTOS.length
 /** The sort: into the order the photos were taken (the tray's "Date taken"). */
 const BY_DATE = dateOrder(SAMPLE_PHOTOS.map((p) => p.taken))
 const SORT_STATUS = { text: SORTED_BY_DATE, id: 1 }
+const LAYING_OUT = { text: layingOut(BOOK.pages), id: 2 }
+
+/** The flights: the book's frames hold the sheet's photos (the sample book's ids carry the series' folder). */
+const FLIGHTS = flightPlan(
+  BOOK.spreads.map((s) => s.layout.frames.map((_, i) => s.photos[i]?.id.replace(/^salt-water\//, "") ?? null)),
+  SAMPLE_PHOTOS.filter((p) => p.placed).map((p) => p.id),
+)
+const FLOWN = new Set(FLIGHTS.map((f) => f.photo))
+const UNUSED = PHOTOS.filter((p) => !FLOWN.has(p.id)).map((p) => p.id)
+const CELLS = cellsOf(BOOK.spreads.length)
+/** The unused photos are in the tray: 480 ms after the last cell. */
+const UNUSED_IN = CELLS * flyStep(CELLS) + FLY.toTray
+/** Each moment the tray changes while the photos fly. */
+const TRAY_TIMES = [...new Set([...FLIGHTS.map((f) => f.lands), UNUSED_IN])].sort((a, b) => a - b)
+
+const trayTile = (id: string) =>
+  document.querySelector(`.pk-frame-tray .pk-tray-strip [data-photo="${CSS.escape(id)}"]`)
+
+const systemReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** The making's timeline: the still held 1.2 s (for ever under `?hold=1`), then one photo read every 160 ms, the
- *  last landed, the sort, the book. `skip` ends it at once. */
+ *  last landed, the sort, the flight into the book, the book. `skip` ends it at once. */
 function useMaking(at: MakingStart) {
   const [phase, setPhase] = useState<MakingPhase>(at.phase)
   const [read, setRead] = useState(at.phase === "read" ? at.read : ALL)
   const [still, setStill] = useState(true)
   const [held] = useState(isHeld)
   const [fromStill] = useState(at.phase === "sort")
+  const [reduced] = useState(() => (at.phase === "fly" && at.reduced === true) || systemReduced())
+  // how far into the flight it opens: BM03's still, else its start
+  const [flyAt] = useState(at.phase === "fly" && !reduced ? FLY.still : 0)
+  // how far into the flight the tray stands
+  const [flyT, setFlyT] = useState(flyAt)
 
   useEffect(() => {
     if (held) return
@@ -54,11 +86,12 @@ function useMaking(at: MakingStart) {
     }
   }, [held])
 
+  const next = useCallback(() => {
+    setPhase(nextPhase)
+  }, [])
+
   useEffect(() => {
-    if (still || phase === "book") return
-    const next = () => {
-      setPhase(nextPhase)
-    }
+    if (still || phase === "book" || phase === "fly") return
     const t =
       phase === "read"
         ? read < ALL
@@ -71,7 +104,24 @@ function useMaking(at: MakingStart) {
     return () => {
       window.clearTimeout(t)
     }
-  }, [still, phase, read, fromStill])
+  }, [still, phase, read, fromStill, next])
+
+  // the flight: the tray follows the photos as they land, then the book; timed from the flight's commit, as its
+  // animations are
+  useLayoutEffect(() => {
+    if (still || phase !== "fly") return
+    const end = reduced ? FLY.fade : flyTotal(CELLS)
+    const times = reduced ? [FLY.fade] : TRAY_TIMES.filter((t) => t > flyAt)
+    const timers = times.map((t) =>
+      window.setTimeout(() => {
+        setFlyT(t)
+      }, t - flyAt),
+    )
+    timers.push(window.setTimeout(next, end - flyAt))
+    return () => {
+      for (const t of timers) window.clearTimeout(t)
+    }
+  }, [still, phase, reduced, flyAt, next])
 
   const skip = useCallback(() => {
     setRead(ALL)
@@ -90,17 +140,31 @@ function useMaking(at: MakingStart) {
     }
   }, [making, skip])
 
-  return { phase, read, still: at.phase === "read" ? at.read : ALL, sortHeld: still, making, skip }
+  const fly = useMemo<MakingFly | null>(
+    () => (phase === "fly" ? { plan: FLIGHTS, unused: UNUSED, tile: trayTile, at: flyAt, reduced } : null),
+    [phase, flyAt, reduced],
+  )
+  const done = reduced ? flyT >= FLY.fade : false
+  const placing =
+    phase === "fly"
+      ? {
+          landed: done ? [...FLOWN] : landedBy(FLIGHTS, flyT),
+          unplacedIn: done || (!reduced && flyT >= UNUSED_IN),
+        }
+      : null
+
+  return { phase, read, still: at.phase === "read" ? at.read : ALL, held: still, making, skip, fly, placing }
 }
 
-/** The demo of a making scenario (rd-book B17): rd-frame's frame with the bar in its making state and `Skip`, the
- *  tray's reading row, the contact sheet on the table, `Sorted by date taken` on the status line while it sorts;
- *  then the whole book, the bar awake and rd-frame's toast. B18 puts the flight between the sort and the book. */
+/** The demo of a making scenario (rd-book B17, B18): rd-frame's frame with the bar in its making state and `Skip`,
+ *  the tray's reading row, the contact sheet on the table, `Sorted by date taken` on the status line while it sorts;
+ *  then the photos fly into the whole book under the sheet with `Laying out 26 pages`, the tray counting them; then
+ *  the whole book, the bar awake and rd-frame's toast. */
 export function makingDemo(at: MakingStart) {
   return function MakingDemo({ start }: { start: BookStart }) {
     const [s, setS] = useState<FrameStart>(start)
     const m = useMaking(at)
-    const run = m.making ? { kind: "read" as const, done: m.read, all: ALL, step: READ_MS } : null
+    const run = m.making && m.phase !== "fly" ? { kind: "read" as const, done: m.read, all: ALL, step: READ_MS } : null
     return (
       <EditorFrame
         mode={s.mode}
@@ -119,13 +183,19 @@ export function makingDemo(at: MakingStart) {
         }
         table={
           m.making ? (
-            <Table insets={STANDIN_INSETS} camera={false} status={m.phase === "sort" ? SORT_STATUS : null}>
+            <Table
+              insets={STANDIN_INSETS}
+              camera={false}
+              status={m.phase === "sort" ? SORT_STATUS : m.phase === "fly" ? LAYING_OUT : null}
+            >
+              {m.fly ? <Flatplan book={BOOK} onOpen={() => undefined} /> : null}
               <Making
                 photos={PHOTOS}
                 read={m.read}
                 still={m.still}
-                sorted={m.phase === "sort" ? BY_DATE : null}
-                held={m.sortHeld}
+                sorted={m.phase === "read" ? null : BY_DATE}
+                held={m.held}
+                fly={m.fly}
               />
             </Table>
           ) : s.view === "book" ? (
@@ -136,7 +206,7 @@ export function makingDemo(at: MakingStart) {
         }
         tray={
           s.mode === "arrange" ? (
-            <Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} run={run} />
+            <Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} run={run} placing={m.placing} />
           ) : (
             <TrayLine photos={SAMPLE_PHOTOS} run={run} onShow={() => setS((x) => withMode(x, "arrange"))} />
           )

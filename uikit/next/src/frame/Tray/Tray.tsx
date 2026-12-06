@@ -101,6 +101,10 @@ export interface TrayProps extends TrayStart {
   /** The book's photo folder withheld (rd-book hand-off 4.10, `TrayNotice`): `notice` stands in the strip's place,
    *  `action` in `Fill empty frames`'s; Unplaced and the sort are off, the counts stay. */
   withheld?: { notice: ReactNode; action: ReactNode }
+  /** The book being laid out (rd-book hand-off 4.1, `02f`): the count runs with the photos `landed` in their frames;
+   *  a placed tile stands at 22 % until its photo lands, then at 70 % with the tick; the unplaced tiles are places of
+   *  the table's colour until `unplacedIn`. `Fill empty frames` is off meanwhile. */
+  placing?: { landed: readonly string[]; unplacedIn: boolean } | null
 }
 
 /** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
@@ -134,6 +138,7 @@ export function Tray({
   cross: Cross,
   leaving,
   withheld,
+  placing = null,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -233,6 +238,7 @@ export function Tray({
       style={style}
       data-fade={fade || undefined}
       data-choose={onChoose ? "" : undefined}
+      data-placing={placing ? "" : undefined}
       onPointerDownCapture={onPress}
       onKeyDown={onKey}
     >
@@ -241,8 +247,12 @@ export function Tray({
         <div className="pk-tray-l1">
           <b>Photos</b>
           {reading ? null : (
-            <span className="pk-tray-mono">
-              {counts.placed} of {counts.all} placed
+            <span
+              className="pk-tray-mono"
+              // while the count runs it keeps the width of its widest words, so the strip stands still
+              data-widest={placing ? `${String(counts.all)} of ${String(counts.all)} placed` : undefined}
+            >
+              {placing ? placing.landed.length : counts.placed} of {counts.all} placed
             </span>
           )}
           {/* two or more picked: the count stands where the link was (Studio `31` row 5) */}
@@ -362,9 +372,12 @@ export function Tray({
                     src={p.src}
                     ratio={p.ratio}
                     alt={p.alt}
-                    status={p.missing ? "missing" : "ready"}
+                    status={
+                      p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"
+                    }
                     // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
                     placed={p.placed && !p.missing}
+                    data-photo={p.id}
                     className={
                       reading && !initial.has(p.id)
                         ? "pk-tray-arrive"
@@ -372,7 +385,9 @@ export function Tray({
                           ? "pk-tray-source"
                           : gone(p.id)
                             ? "pk-tray-leave"
-                            : undefined
+                            : placing?.landed.includes(p.id)
+                              ? "pk-tray-landed"
+                              : undefined
                     }
                     data-force={hover.forced && hover.id === p.id ? "hover" : undefined}
                   />
@@ -387,7 +402,7 @@ export function Tray({
       {withheld ? (
         withheld.action
       ) : cover ? null : (
-        <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0 || run !== null}>
+        <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0 || run !== null || placing !== null}>
           Fill empty frames
         </Button>
       )}
