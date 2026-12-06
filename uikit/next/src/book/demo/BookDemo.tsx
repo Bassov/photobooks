@@ -50,7 +50,10 @@ export function BookDemo({ start }: { start: BookStart }) {
         : a.state.photos.flatMap((p, i) => (p ? [i] : [])),
     [shown, spread.layout.id, a.state.photos],
   )
-  const crops = useMemo(() => shown.frames.map((_, k) => a.state.crops[order[k] ?? -1] ?? NO_CROP), [shown, order, a.state.crops])
+  const crops = useMemo(
+    () => shown.frames.map((_, k) => a.state.crops[order[k] ?? -1] ?? NO_CROP),
+    [shown, order, a.state.crops],
+  )
   const book = useMemo<SampleBook>(() => {
     const photos = shown.frames.map((_, k) => a.state.photos[order[k] ?? -1] ?? null)
     return { ...base, spreads: base.spreads.map((x, i) => (i === start.spread ? { ...x, layout: shown, photos } : x)) }
@@ -58,6 +61,17 @@ export function BookDemo({ start }: { start: BookStart }) {
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const selFrame = sel === null ? undefined : shown.frames[order.indexOf(sel)]
+  const layouts = (
+    <LayoutPicker
+      aria-label="Layouts for this spread"
+      selectedKey={lay.kept}
+      onSelectionChange={(k) => lay.keep(String(k))}
+    >
+      {lay.fitting.map((l) => (
+        <LayoutThumb key={l.id} layout={l} forced={lay.forced === l.id} onHover={lay.hover} />
+      ))}
+    </LayoutPicker>
+  )
 
   // a click on a photo selects it; anywhere else on the table lets the selected one go
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -96,36 +110,30 @@ export function BookDemo({ start }: { start: BookStart }) {
                 pager={pagerLabel(spread.pages, base.pages)}
                 onShuffle={lay.shuffle}
                 shuffleOff={lay.fitting.length < 2}
-                layouts={
-                  <LayoutPicker aria-label="Layouts for this spread" selectedKey={lay.kept} onSelectionChange={(k) => lay.keep(String(k))}>
-                    {lay.fitting.map((l) => (
-                      <LayoutThumb key={l.id} layout={l} forced={lay.forced === l.id} onHover={lay.hover} />
-                    ))}
-                  </LayoutPicker>
-                }
+                layouts={layouts}
               />
             }
           >
             <div className="pk-lays-move" data-moving={lay.moving ? "" : undefined}>
-            <SpreadOnTable book={book} index={start.spread} crops={crops} onClick={onClick}>
-              {sel !== null && photo && selFrame ? (
-                <PhotoInFrame
-                  key={sel}
-                  frame={selFrame}
-                  crop={a.state.crops[sel]}
-                  label={photo.alt}
-                  on={a.on}
-                  onOnChange={a.setOn}
-                  onZoom={a.zoom}
-                  onMove={a.move}
-                  onMoved={a.moved}
-                  onGesture={line.onDrag}
-                  onRotate={a.rotate}
-                  onRemove={a.remove}
-                  onLetGo={a.letGo}
-                />
-              ) : null}
-            </SpreadOnTable>
+              <SpreadOnTable book={book} index={start.spread} crops={crops} onClick={onClick}>
+                {sel !== null && photo && selFrame ? (
+                  <PhotoInFrame
+                    key={sel}
+                    frame={selFrame}
+                    crop={a.state.crops[sel]}
+                    label={photo.alt}
+                    on={a.on}
+                    onOnChange={a.setOn}
+                    onZoom={a.zoom}
+                    onMove={a.move}
+                    onMoved={a.moved}
+                    onGesture={line.onDrag}
+                    onRotate={a.rotate}
+                    onRemove={a.remove}
+                    onLetGo={a.letGo}
+                  />
+                ) : null}
+              </SpreadOnTable>
             </div>
           </Table>
         ) : (
