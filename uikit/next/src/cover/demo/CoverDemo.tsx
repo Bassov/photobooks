@@ -4,17 +4,21 @@ import { BOOK, FOCUS } from "../../book/demo/book"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
+import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import "../../frame/TopBar/WindowScenario.css"
 import { Tray } from "../../frame/Tray/Tray"
 import { CoverBar } from "../CoverBar/CoverBar"
+import type { CoverTextSlot } from "../CoverFace/CoverFace"
 import { CoverSet } from "../CoverSet/CoverSet"
+import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
 import { GENERIC } from "./shops"
+import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
 /** A scenario that starts on the Cover screen: the book's page count (26 by default), the Title font list open
  *  (CV02) and, for CV20 and CV21, the frame in a window of that size on the stage. Later items add the text and the
@@ -24,6 +28,10 @@ export interface CoverStart {
   pages?: number
   fontList?: boolean
   window?: { width: number; height: number }
+  /** The text places' start (C5: CV13–CV16, CV36). */
+  text?: TextStart
+  /** The cover's colour picked in the bar before the scenario's still (rd-cover-2 2: a dark book). */
+  colour?: string
 }
 
 /** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
@@ -53,32 +61,58 @@ interface CoverFrameProps {
   onCover: (cover: Cover) => void
   fontList: boolean
   onBack: () => void
+  text?: TextStart
   onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext }: CoverFrameProps) {
+function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
-  const keep = (next: Cover): Cover => (cover.font ? { ...next, font: cover.font } : next)
+  // a pick keeps the texts typed (C5) and the title font
+  const keep = (next: Cover): Cover => {
+    const texts = { ...next, title: cover.title, back: cover.back }
+    return cover.font ? { ...texts, font: cover.font } : texts
+  }
+  // the text places (C5): the draft drawn on the faces, its keep / Esc, one step of the top bar's Undo
+  const t = useCoverText(cover, onCover, text)
+  const place: CoverTextSlot = (p, value, lines) => (
+    <CoverText
+      place={p}
+      text={value}
+      lines={lines}
+      typing={t.typing?.place === p}
+      light={lightText(t.shown, p)}
+      defaultHover={t.hover === p}
+      onBegin={() => {
+        t.begin(p)
+      }}
+      onDraft={t.draft}
+      onKeep={t.keep}
+      onRestore={t.restore}
+    />
+  )
   return (
     <EditorFrame
       mode="arrange"
       view="cover"
       bar={
-        <TopBar
-          view="spread"
-          mode="arrange"
-          title={SAMPLE_BOOK.title}
-          size={SAMPLE_BOOK.size}
-          pages={pages}
-          onBack={onBack}
-        />
+        <BarStartContext.Provider value={{ saving: t.bar.version ? "unsaved" : "saved", history: t.bar.history }}>
+          <TopBar
+            key={t.bar.version}
+            view="spread"
+            mode="arrange"
+            title={SAMPLE_BOOK.title}
+            size={SAMPLE_BOOK.size}
+            pages={pages}
+            onBack={onBack}
+          />
+        </BarStartContext.Provider>
       }
       table={
         <>
-          <CoverSet cover={cover} pages={pages} shop={GENERIC} noteRef={setNote} />
+          <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} />
           <CoverBar
             cover={cover}
             note={note}
@@ -155,9 +189,10 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         : { view: "endpaper", side: start.side }
       : { view: "book", start: book, n: 0 },
   )
-  const [cover, setCover] = useState<Cover>(() =>
-    coverOf("A", start.view === "cover" ? COLOURS[0] : (start.colour ?? COLOURS[0])),
-  )
+  const [cover, setCover] = useState<Cover>(() => {
+    const picked = coverOf("A", start.colour ?? COLOURS[0])
+    return start.view === "cover" ? withTextStart(picked, start.text) : picked
+  })
   const [same, setSame] = useState(start.view === "endpaper" ? (start.same ?? true) : true)
   const pages = start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages
   const spreads = (book.book ?? BOOK).spreads.length
@@ -178,6 +213,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         cover={cover}
         onCover={setCover}
         fontList={start.view === "cover" && start.fontList === true}
+        text={start.view === "cover" ? start.text : undefined}
         onBack={() => {
           toBook()
         }}
