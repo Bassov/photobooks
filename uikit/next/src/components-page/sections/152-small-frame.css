@@ -1,0 +1,24 @@
+/* Small frame card (Studio kit.css `.k-tboard`, `.k-tstage`, `.k-sizes`, `.k-sel`; Designer spec rd-masters-1 3.4):
+   four figures in a row that wraps, 18 px apart, stages 230 tall as the Turn cursor card's (rd-design-1 3.3). */
+.pk-sfboard { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.pk-sfboard figure { margin: 0; display: grid; gap: 7px; flex: none; }
+.pk-sfboard figcaption { font: 400 12px/1.35 var(--font-ui); color: var(--ink-2); }
+.pk-sfboard figcaption b { color: var(--ink); font-weight: 600; }
+.pk-sfstage {
+  position: relative; height: 230px; border-radius: 2px; box-shadow: 0 0 0 1px var(--hair); overflow: hidden;
+  background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
+}
+.pk-sfdia { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* a label of a diagram set as running text (`text.is-plain`) */
+.pk-sfstage text { font: 500 11px/1 var(--font-ui); fill: var(--ink-2); font-variant-numeric: normal; }
+/* frames at their real size on the table, a label under each; the real Handles at 1 px a pixel */
+.pk-sfsizes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; }
+.pk-sfsizes > div { display: grid; grid-template-rows: 1fr 36px; justify-items: center; align-items: center; }
+.pk-sfsizes > div > i {
+  display: block; position: relative; --pk-px: 1px;
+  background: #eef0ec; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.18);
+}
+.pk-sfsizes > div > span { font: 500 11px/1.35 var(--font-ui); color: var(--ink-2); white-space: nowrap; align-self: start; text-align: center; }
+.pk-sfsizes > div > span b { display: block; color: var(--ink); font-weight: 600; }
+/* the selected frame's 2 px line, outside its box (`.k-sel`) */
+.pk-sfsel { position: absolute; inset: 0; box-shadow: 0 0 0 2px var(--ink); }
