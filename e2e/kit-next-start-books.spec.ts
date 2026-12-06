@@ -798,6 +798,7 @@ test.describe('the page', () => {
       'Tile menu',
       'Long title',
       'Sort',
+      'Drop a folder',
     ])
     await expect(page.getByText('Not built yet')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Notes' })).toBeVisible()
@@ -808,7 +809,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('4 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('5 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

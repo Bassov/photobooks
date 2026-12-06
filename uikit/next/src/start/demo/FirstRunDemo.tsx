@@ -8,8 +8,10 @@ import { scenarioOf } from "../scenarios"
 import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
 import { Step, StepLine, Steps } from "../Steps/Steps"
+import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import { useFolderDrop } from "../useFolderDrop"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "./library"
-import { isStill, type StartState } from "./state"
+import { isStill, makeBook, type StartState } from "./state"
 
 const SLUG = "open-save-project"
 
@@ -32,7 +34,15 @@ function Live({ first }: { first: StartState }) {
   const [access, setAccess] = useState(first.access)
   const [moved, setMoved] = useState(false)
   const page = useRef<HTMLDivElement>(null)
-  const go = (hash: string) => () => {
+  const [toasts] = useState(() => new ToastQueue())
+  // a drop makes a book only once a library is open; before that it is refused (spec 4.2)
+  const drop = useFolderDrop({
+    library: library !== null && access === undefined,
+    onMakeBook: makeBook,
+    toasts,
+    shown: first.drop,
+  })
+  const go =(hash: string) => () => {
     location.hash = hash
   }
   // A choice replaces the step that had the focus: the focus goes on to the next yellow button.
@@ -95,6 +105,7 @@ function Live({ first }: { first: StartState }) {
         headline="Give it a folder of photos and get back a book, already laid out."
         line="Change the pages you care about and leave the rest as they are."
         facts="Your photos and books stay on this computer, and there is no account to make. Works in Chrome and Edge."
+        lifted={drop.over}
       >
         <div ref={page}>
           <Steps>
@@ -146,7 +157,7 @@ function Live({ first }: { first: StartState }) {
       </FirstRun>
     )
   return (
-    <StartScreen bar={<StartBar />} still={isStill()} size={first.root}>
+    <StartScreen bar={<StartBar />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
       {screen}
     </StartScreen>
   )
