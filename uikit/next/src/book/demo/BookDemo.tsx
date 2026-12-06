@@ -61,6 +61,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   missing?: readonly string[]
   /** The spreads' master tags of the whole book in Design (rd-masters M1, `masters/demo/state.ts`). */
   tags?: FlatplanProps["tag"]
+  /** Above the whole book's grid in Design (rd-masters M2: the Masters row, `masters/demo/state.ts`). */
+  above?: FlatplanProps["above"]
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -336,6 +338,7 @@ function BookFrame({
               focusAt={start.focusAt}
               mode={s.mode}
               tag={start.tags}
+              above={start.above}
               actions={{
                 onShuffle: (i) => {
                   if (i === live) lay.shuffle()

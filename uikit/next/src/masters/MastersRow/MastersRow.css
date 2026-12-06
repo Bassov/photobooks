@@ -1,0 +1,43 @@
+/* MastersRow, MasterCell, NewMasterCell: Studio kit.css `.k-mrow`, `.k-mrow-h`, `.k-mgrid`, `.k-mcell`, `.k-mname`,
+   `.k-newmaster` (76–91, 415–416) and the rd-masters states (1514–1551: `.k-mcell.is-hover`, `.k-newmaster.is-hover`,
+   `.is-focus`, `.k-mrow.is-folded`, `.k-mrow-h button.is-hover`), rule by rule, numbers unchanged (rd-masters Spec 3:
+   1402 × 210 open, 35 folded). */
+.pk-mrow { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--hair); }
+.pk-mrow-head { display: flex; align-items: center; height: 30px; margin-bottom: 6px; }
+.pk-mrow-head > button { display: inline-flex; align-items: center; gap: 7px; font: 400 13.5px/1.4 var(--font-ui); color: var(--ink); }
+.pk-mrow-head > button > b { font-weight: 600; }
+.pk-mrow-head > button > svg { flex: none; width: 11px; height: 11px; color: var(--ink-2); }
+/* the word under the pointer */
+.pk-mrow-head > button:hover > b { text-decoration: underline; text-underline-offset: 3px; }
+.pk-mrow-head > button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
+.pk-mrow-hint { margin-left: auto; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+/* folded: its head alone, the rule under it, the whole book straight after; no transition (hand-off draws none) */
+.pk-mrow[data-folded] { padding-bottom: 4px; margin-bottom: 14px; }
+.pk-mrow[data-folded] .pk-mrow-head { margin-bottom: 0; }
+
+/* the cells keep 360 and 180 and wrap, 16 px between the lines (rd-masters Spec 4.1, D10.11) */
+.pk-mrow-cells { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 18px; }
+.pk-mrow-cells[hidden] { display: none; }
+
+.pk-mcell { width: 360px; }
+/* under the pointer a master lifts as a spread of the whole book does (kit.css `.fp-cell.is-hover`) */
+.pk-mcell:is(:hover, [data-hovered]) > .pk-master-paper {
+  box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
+  transform: translateY(-4px);
+}
+/* the label row (`.fp-label`): 24 tall, 1 px at each end; letter and name 600 12.5 ink 8 px apart, 8 px, the count */
+.pk-mcell-label { height: 24px; padding: 0 1px; display: flex; align-items: center; white-space: nowrap; }
+.pk-mcell-name { display: inline-flex; align-items: baseline; gap: 8px; font: 600 12.5px/1 var(--font-ui); color: var(--ink); }
+.pk-mcell-name > i { font-style: normal; }
+.pk-mcell-count { margin-left: 8px; font: 400 11px/1 var(--font-mono); color: var(--ink-3); }
+
+.pk-newmaster {
+  width: 180px; height: 135px; display: grid; place-items: center;
+  border-radius: var(--r-paper); box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.2);
+  font: 600 13px/1 var(--font-ui); color: var(--ink);
+}
+.pk-newmaster > span { display: inline-flex; align-items: center; gap: 7px; }
+.pk-newmaster svg { width: 13px; height: 13px; }
+.pk-newmaster:hover { background: rgba(18, 19, 17, 0.035); box-shadow: inset 0 0 0 1px var(--edge-hover); }
+/* focus: the kit's ring, 2 px off */
+.pk-newmaster:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

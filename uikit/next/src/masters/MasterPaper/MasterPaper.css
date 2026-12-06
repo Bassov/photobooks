@@ -1,0 +1,26 @@
+/* MasterPaper: Studio kit.css `.k-masterspread`, `.k-mhead`, `.k-mchip`, `.k-mtitle`, `.is-mini .k-mchip`, rule by
+   rule, numbers unchanged (rd-masters Spec 3). The paper is `.fp-paper`'s: --page, radius 2, --shadow-object; what
+   it holds is book content in cqw of the paper. */
+.pk-master-paper {
+  position: relative; flex: none; aspect-ratio: 560 / 210;
+  border-radius: var(--r-paper); background: var(--page); box-shadow: var(--shadow-object);
+  container-type: inline-size; overflow: hidden;
+  transition: box-shadow var(--t-move) var(--ease-out), transform var(--t-move) var(--ease-out);
+}
+.pk-master-paper > span { position: absolute; white-space: nowrap; pointer-events: none; }
+/* the running heads: 500 1.04cqw, 0.1em, upper case, #4a4d48 (MasterItem's ink) */
+.pk-mp-head {
+  font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: #4a4d48;
+  padding: 0.25cqw 0.3cqw; translate: 0 -50%;
+}
+/* the page numbers' place: `#` on --surface, its ring 0.5 px ink 50 % when small */
+.pk-mp-chip {
+  font: 500 1.1cqw/1 var(--font-mono); color: var(--ink); background: var(--surface);
+  box-shadow: 0 0 0 0.5px rgba(18, 19, 17, 0.5);
+  padding: 0.3cqw 0.55cqw; translate: 0 -50%;
+}
+.pk-master-paper > [data-side="r"] { translate: -100% -50%; }
+/* B's chapter title: Newsreader italic 4.4cqw --ink-2, standing on the top margin */
+.pk-mp-title {
+  font: italic 400 4.4cqw/1 var(--font-book); color: var(--ink-2); translate: 0 -100%;
+}
