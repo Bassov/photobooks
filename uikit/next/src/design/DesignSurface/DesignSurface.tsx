@@ -4,11 +4,13 @@ import { useTableCamera } from "../../frame/Table/Table"
 import { place } from "../demo/place"
 import { HANDLES, type HandleId, type Selection } from "../demo/selection"
 import type { Caught } from "../demo/snap"
-import type { DesignFrame, DesignSpread } from "../demo/spreads"
+import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
 import type { DesignView } from "../demo/state"
 import type { Grab } from "../demo/useDrag"
+import type { GuideGrab } from "../demo/useGuides"
 import { FrameOutline } from "../FrameOutline/FrameOutline"
 import { GridUnder } from "../GridUnder/GridUnder"
+import { GuideLine } from "../GuideLine/GuideLine"
 import { Handles } from "../Handles/Handles"
 import { MasterItem } from "../MasterItem/MasterItem"
 import { SnapLabel } from "../SnapLabel/SnapLabel"
@@ -21,6 +23,10 @@ export const DESIGN_SIZE = { w: 1224, h: 459 } as const
 /** Room the Fit keeps clear (Studio kit.js `place`, `BAR_ZONE`): at 1440 × 900 the spread is 1056 × 396 at
  *  42, 223 of the window, the mock-up's place. */
 export const DESIGN_INSETS = { top: 20, right: 42, bottom: 94, left: 42 } as const
+/** The same room with the rulers on (Studio kit.css `.k-area.has-rulers`, kit.js `place`): the spread is centred in
+ *  the table less the 22 px rulers, then set a pixel over so the two guides fall on even pixels; at 1440 × 900 it is
+ *  1056 × 396 at 54, 233 of the window (Designer spec rd-design 3, 6 D2). The zoom stays 86 %. */
+export const RULER_INSETS = { top: 40, right: 30, bottom: 94, left: 54 } as const
 
 export interface DesignSurfaceProps {
   spread: DesignSpread
@@ -36,6 +42,8 @@ export interface DesignSurfaceProps {
   onHover?: (id: string | null) => void
   /** The snap line a moved or sized frame's edge holds to (D4); the frame's line is left open on that edge. */
   snap?: Caught | null
+  /** The spread's guides as they stand now (D2); drawn with the `guides` switch on. */
+  guides?: readonly DesignGuide[]
 }
 
 /** A spread in Design (Studio kit.css `.k-cv.is-fine`, `.k-area .st-paper`, `.k-cv .pb-slot.is-empty`): the paper
@@ -52,6 +60,7 @@ export function DesignSurface({
   hover = null,
   onHover,
   snap = null,
+  guides = spread.guides,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -96,6 +105,9 @@ export function DesignSurface({
             onPointerLeave={() => onHover?.(null)}
           />
         ))}
+        {view.has("guides")
+          ? guides.map((g) => <GuideLine key={g.id} id={g.id} axis={g.axis} at={g.at} locked={g.locked} />)
+          : null}
         {under ? <FrameOutline frame={under} state="hover" /> : null}
         {chosen.map((f) => (
           <FrameOutline
@@ -117,7 +129,7 @@ export function DesignSurface({
  *  for what keeps its own press (a handle, the bar, the hand while it pans). */
 export function pressedFrame(target: EventTarget): string | null | undefined {
   if (!(target instanceof Element)) return undefined
-  if (target.closest("[data-hit], .pk-table-view[data-hand]")) return undefined
+  if (target.closest("[data-hit], [data-guide], .pk-table-view[data-hand]")) return undefined
   const frame = target.closest<HTMLElement>("[data-frame]")
   if (frame) return frame.dataset.frame ?? null
   return target.closest(".pk-table-view") ? null : undefined
@@ -138,13 +150,31 @@ export interface DesignTableProps {
   /** A press that may become a drag (D4): on a frame (after `onPress`) or a handle, where (client px), and the
    *  paper's box on the screen. */
   onGrab?: (what: Grab, x: number, y: number, paper: DOMRect) => void
+  /** A press on a guide or a ruler (D2), where (client px), the paper's box on the screen and the table itself. */
+  onGuide?: (what: GuideGrab, x: number, y: number, paper: DOMRect, root: HTMLElement) => void
+  /** A guide in hand: its axis gives the table the resize cursor everywhere until it is let go. */
+  hand?: "v" | "h" | null
+}
+
+/** What a press on a guide's strip or a ruler took; none while the hand pans. */
+export function pressedGuide(target: EventTarget): GuideGrab | null {
+  if (!(target instanceof Element) || target.closest(".pk-table-view[data-hand]")) return null
+  const guide = target.closest<HTMLElement>("[data-guide]")?.dataset.guide
+  if (guide !== undefined) return { guide }
+  const ruler = target.closest<HTMLElement>("[data-ruler]")?.dataset.ruler
+  return ruler === "v" || ruler === "h" ? { ruler } : null
 }
 
 /** The Design table (Studio kit.css `.k-cv.is-fine`): its lighter ground, one Tab stop for the spread on it. */
-export function DesignTable({ pages, children, onPress, onGrab }: DesignTableProps) {
+export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = null }: DesignTableProps) {
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const paper = e.currentTarget.querySelector(".pk-design-paper")?.getBoundingClientRect()
+    const guide = pressedGuide(e.target)
+    if (guide) {
+      if (paper) onGuide?.(guide, e.clientX, e.clientY, paper, e.currentTarget)
+      return
+    }
     const handle = pressedHandle(e.target)
     if (handle) {
       if (paper) onGrab?.({ handle }, e.clientX, e.clientY, paper)
@@ -161,6 +191,7 @@ export function DesignTable({ pages, children, onPress, onGrab }: DesignTablePro
       role="application"
       aria-label={`Spread, pages ${pages}`}
       tabIndex={0}
+      data-guide-hand={hand ?? undefined}
       onPointerDown={down}
     >
       {children}

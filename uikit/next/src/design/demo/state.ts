@@ -1,5 +1,5 @@
 import type { SnapEdge } from "./snap"
-import type { DesignFrame } from "./spreads"
+import type { DesignFrame, DesignGuide } from "./spreads"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
    selection (D3). Kit only: the product keeps its own. Later items add the tool and the frames' other changes. */
@@ -21,10 +21,15 @@ export interface DesignStart {
   moved?: { id: string; by: readonly [number, number] }
   /** A frame's edge caught by the snap line, a still of a drag (FH03, FH04, GR03): it goes at the first press. */
   caught?: { id: string; edge: SnapEdge }
+  /** Guides the scenario adds to the spread's own (a master's guide, GR08). */
+  guides?: readonly DesignGuide[]
 }
 
 /** The switches as the bar starts them: everything but `Rulers` (rd-frame's default). */
 export const DEFAULT_VIEWS: readonly DesignView[] = ["grid", "guides", "snap"]
+
+/** Everything on, rulers too (`05`: GR01, GR07, GR08). */
+export const ALL_VIEWS: readonly DesignView[] = [...DEFAULT_VIEWS, "rulers"]
 
 const KEYS: readonly string[] = ["grid", "guides", "snap", "rulers"]
 

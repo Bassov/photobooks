@@ -3,13 +3,14 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
 // The spread in Design in the new kit (redesign stage rd-design, item D1): Designer spec `rd-design` 3 (rows
-// DesignSurface, GridUnder, MasterItem), 5 (GR01 without rulers) and 6 D1; `rd-masters` 7 (the tag 11.1 px from
+// DesignSurface, GridUnder, MasterItem), 5 (GR01, with rulers since D2) and 6 D1; `rd-masters` 7 (the tag 11.1 px from
 // its item, its `changed` look). Numbers are the Studio's `05` and `06c` at 1440 × 900, ≤ 0.5 px; colours exact.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'layout-grids-render-snap'
-/** The spread at Fit: 1056 × 396 at 42, 223 of the window; 1 mm of the 560 × 210 mm spread is 1056 / 560 px. */
-const FIT = { x: 42, y: 223, width: 1056, height: 396 }
+/** The spread at Fit: 1056 × 396 at 42, 223 of the window, at 54, 233 with the rulers on (GR01 has them since D2,
+ *  `kit-next-design-view.spec.ts`); 1 mm of the 560 × 210 mm spread is 1056 / 560 px. */
+const FIT = { x: 54, y: 233, width: 1056, height: 396 }
 const MM = FIT.width / 560
 const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = 'rgb(250, 251, 248)'
