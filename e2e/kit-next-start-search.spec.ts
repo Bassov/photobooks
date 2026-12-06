@@ -124,10 +124,10 @@ test('B07: `in` typed shows the three books with it, in the sort’s order, from
     'Dublin, on foot',
   ])
   // they close up from the first place: the first match stands where B01's first book stands
-  const first = page.locator('.pk-book').first()
+  const first = page.locator('.pk-booktile').first()
   const at = await box(first)
   await open(page, B01)
-  await expectBox(page.locator('.pk-book').first(), { x: at.x, y: at.y })
+  await expectBox(page.locator('.pk-booktile').first(), { x: at.x, y: at.y })
   // nothing is highlighted: a title is plain text
   await open(page, B07)
   await expect(page.locator('.pk-book-title mark')).toHaveCount(0)
@@ -237,7 +237,7 @@ test('B08: NoMatch stands where the first book stood, 6 px lower, with the words
   const live = page.locator('[aria-live="polite"]')
   await expect(live).toHaveCount(1)
   await expect(live).toContainText('No book is called “norway”')
-  await expect(live.locator('.pk-book')).toHaveCount(0)
+  await expect(live.locator('.pk-booktile')).toHaveCount(0)
   // the heading row stays live: the field keeps the typing look, the sort and `New book…` are enabled
   await expect(search(page)).toBeFocused()
   await expect(page.getByRole('button', { name: /^Sort:/ })).toBeEnabled()

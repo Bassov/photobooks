@@ -67,7 +67,6 @@ export const screens: readonly KitScreen[] = [
             "A title longer than its column is one line with an ellipsis; the whole title comes in a tooltip, and only then.",
             "The sort: Last edited and Created newest first, Title A to Z with numbers by value. The choice holds while the screen lives.",
             "Opening a book (the cover, Enter, Open) leads in the kit to the frame's page, Whole book; New book… to Making the book.",
-            "Still to come on this page: Rename, Remove, Duplicate, Search, Search: no match, Change folder, Folder changed, Drop a folder, Reading, One book, Many books, 1024 wide, 600 wide, The “…” menu.",
             "Changed: Published on a tile and the count beside the heading do not come over.",
           ],
         },
