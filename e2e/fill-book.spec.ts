@@ -80,6 +80,64 @@ test('the chip is disabled without photos and in Masters mode', async ({
   )
 })
 
+// fill-book-chip-covered: the count reads 12 while "Importing 11 / 12" still
+// shows; the status row used to grow the dock and lift its head, so the chips
+// dropped ~30 px when it went away. Throttled so the import window is wide.
+test('the dock head stays put while the import status shows', async ({
+  page,
+}) => {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  // Measure chip + status in the same task the status row first lays out.
+  const seen = page.evaluate(
+    () =>
+      new Promise<{ chip: DOMRect; status: DOMRect }>((resolve) => {
+        const rect = (id: string) =>
+          document
+            .querySelector(`[data-testid="${id}"]`)
+            ?.getBoundingClientRect()
+        const observer = new MutationObserver(() => {
+          const status = rect('import-progress') && rect('filmstrip-status')
+          const chipRect = rect('film-fill-book')
+          if (status && chipRect) {
+            observer.disconnect()
+            resolve({ chip: chipRect.toJSON(), status: status.toJSON() })
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      }),
+  )
+  await choosePhotoFolder(page, twelvePhotos())
+  const { chip: during, status } = await seen
+  await expect(page.getByTestId('filmstrip-status')).toHaveCount(0, {
+    timeout: 60_000,
+  })
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  const after = await boxOf(chip(page))
+  expect(after).toEqual({
+    x: during.x,
+    y: during.y,
+    width: during.width,
+    height: during.height,
+  })
+  // The status sits in the head row, not over any chip.
+  const unplaced = await boxOf(page.getByTestId('film-unplaced-only'))
+  expect(status.y).toBeGreaterThanOrEqual(after.y - 6)
+  expect(status.y + status.height).toBeLessThanOrEqual(
+    after.y + after.height + 6,
+  )
+  expect(status.x + status.width).toBeLessThanOrEqual(after.x)
+  expect(unplaced.x).toBeGreaterThan(after.x)
+  const hit = await page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('[data-testid="film-fill-book"]') !== null,
+    { x: after.x + after.width / 2, y: after.y + after.height / 2 },
+  )
+  expect(hit).toBe(true)
+})
+
 test('Fill book fills a new book in photo order, one Ctrl+Z restores it', async ({
   page,
 }) => {
