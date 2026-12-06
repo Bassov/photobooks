@@ -14,7 +14,7 @@ const FILL = 'rgba(18, 19, 17, 0.055)'
 const WRONG = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'
 const READ = 'rgba(18, 19, 17, 0.1) 0px 0px 0px 1px inset'
 const SECRET =
-  '3b8e4f0a9d2c71e6b5a40f8c9e3d2b1a7f6e5d4c3b2a19087f6e5d4c3b2a1908'
+  'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 const CORS = `[{
   "AllowedOrigins": ["https://polka.example"],
   "AllowedMethods": ["GET", "HEAD", "PUT", "DELETE"],
@@ -210,7 +210,7 @@ test.describe('kit-next settings keys (T6)', () => {
       '0f3a9c51e2b74d0a8c66f1e9d3b241c2',
     )
     await field(page, 'Bucket').fill('oahu-books')
-    await field(page, 'Access key ID').fill('7c1e90b2a45d4f3e8a6b2d9c0e1f9f2c')
+    await field(page, 'Access key ID').fill('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
     await field(page, 'Secret access key').fill(SECRET)
     await expect(connect(page)).toBeDisabled()
     await field(page, 'Site address').fill('photos.example.com')
@@ -397,7 +397,7 @@ test.describe('kit-next settings keys (T6)', () => {
     await expect(copy).toHaveAccessibleName('Copy')
     expect(await box(copy)).toEqual(before)
     // an outline goes when its field changes
-    await field(page, 'Access key ID').fill('7c1e90b2a45d4f3e8a6b2d9c0e1f9f2d')
+    await field(page, 'Access key ID').fill('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab')
     expect(await outlined(page)).toEqual(['Secret access key'])
     // it failed once: the next Connect succeeds
     await connect(page).click()

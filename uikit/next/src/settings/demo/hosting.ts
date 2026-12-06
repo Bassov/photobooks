@@ -184,10 +184,10 @@ export const EMPTY_KEYS: KeyValues = { account: "", bucket: "", key: "", site: "
 export const SAMPLE_KEYS: KeyValues = {
   account: "0f3a9c51e2b74d0a8c66f1e9d3b241c2",
   bucket: BUCKET,
-  key: "7c1e90b2a45d4f3e8a6b2d9c0e1f9f2c",
+  key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   site: "https://photos.example.com",
 }
-export const SAMPLE_SECRET = "3b8e4f0a9d2c71e6b5a40f8c9e3d2b1a7f6e5d4c3b2a19087f6e5d4c3b2a1908"
+export const SAMPLE_SECRET = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 /** `50` fig 5: three values of the wrong shape. */
 export const WRONG_KEYS: KeyValues = {
   account: "0f3a9c51e2b74d0a8c66f1e9d3b",
