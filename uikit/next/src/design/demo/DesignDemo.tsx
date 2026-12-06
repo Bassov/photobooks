@@ -9,12 +9,14 @@ import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { DESIGN_INSETS, DesignSurface, DesignTable } from "../DesignSurface/DesignSurface"
 import { spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
+import { useSelection } from "./useSelection"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
- *  rd-frame's camera, the Design bar over it. The inspector slot stays empty until D9; the tray until D18. */
+ *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows. The inspector slot stays empty until D9; the tray until D18. */
 export function DesignDemo({ start }: { start: DesignStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
   const spread = spreadAt(start.spread)
+  const sel = useSelection(start, spread)
   const book = SAMPLE_BOOK
   return (
     <EditorFrame
@@ -22,7 +24,7 @@ export function DesignDemo({ start }: { start: DesignStart }) {
       view="spread"
       bar={<TopBar view="spread" mode="design" title={book.title} size={book.size} pages={book.pages} />}
       table={
-        <DesignTable pages={spread.pages}>
+        <DesignTable pages={spread.pages} onPress={sel.press}>
           <Table
             insets={DESIGN_INSETS}
             statusTop={views.has("rulers") ? 34 : 12}
@@ -36,7 +38,14 @@ export function DesignDemo({ start }: { start: DesignStart }) {
               />
             }
           >
-            <DesignSurface spread={spread} view={viewsFrom(views)} />
+            <DesignSurface
+              spread={spread}
+              view={viewsFrom(views)}
+              frames={sel.frames}
+              selected={sel.selected}
+              hover={sel.hover}
+              onHover={sel.setHover}
+            />
           </Table>
         </DesignTable>
       }

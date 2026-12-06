@@ -1,0 +1,12 @@
+/* Handles: Studio kit.css `.k-h` (9 × 9, `--surface`, ring 1.5 px ink, centred on the point), rule by rule, numbers
+   unchanged; the hit squares are the spec's (rd-design 3: 15 × 15; addendum rd-design-1 4.1 on small frames).
+   `--pk-px` is 1 px at the camera's zoom (DesignSurface). */
+.pk-handles { position: absolute; pointer-events: none; }
+.pk-handle {
+  position: absolute;
+  width: calc(9 * var(--pk-px)); height: calc(9 * var(--pk-px));
+  translate: -50% -50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 calc(1.5 * var(--pk-px)) var(--ink);
+}
+.pk-handle-hit { position: absolute; pointer-events: auto; }

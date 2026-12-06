@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Button } from "../../ui/Button/Button"
 import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { BackButton } from "../BackButton/BackButton"
@@ -5,8 +6,9 @@ import { BookTitle } from "../BookTitle/BookTitle"
 import { pagesWord } from "../demo/sampleBook"
 import type { FrameMode, FrameView } from "../demo/state"
 import { ModeSwitch } from "../ModeSwitch/ModeSwitch"
-import { MoreMenu } from "../MoreMenu/MoreMenu"
+import { MoreMenu, type MoreAction } from "../MoreMenu/MoreMenu"
 import { SavingWord } from "../SavingWord/SavingWord"
+import { ShortcutsSheet } from "../ShortcutsSheet/ShortcutsSheet"
 import { SizeButton } from "../SizeButton/SizeButton"
 import { useBarDemo } from "./barDemo"
 import { HistoryButton } from "./HistoryButton"
@@ -29,11 +31,30 @@ export interface TopBarProps {
  *  Preview and Finish at the right. While the book is made: no saving word; the switch, Undo, Redo, Preview and
  *  Finish off; More, the title and the size live. Its states are the demo's (`useBarDemo`). Narrow (spec 4.4, the
  *  frame's own width): under 1100 the size alone and no `Saved`; under 900 the way back is its arrow and Preview
- *  is the "…" menu's first row. The menu's Shortcuts and Settings rows wait for R4 and `rd-settings`. */
+ *  is the "…" menu's first row. The menu's Shortcuts row and `?` open the Shortcuts sheet over the frame
+ *  (spec 4.6); Settings waits for `rd-settings`. */
 export function TopBar({ view, mode, title, size, pages, onBack, onMode }: TopBarProps) {
   const d = useBarDemo({ title, size, pages })
   const { ref, narrow } = useFrameNarrow<HTMLElement>()
   const pagesText = pagesWord(d.pages)
+  // the Shortcuts sheet covers the frame: it stands in the frame's root, found from the bar
+  const [holder, setHolder] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setHolder(ref.current?.closest<HTMLElement>(".pk-frame") ?? null)
+  }, [ref])
+  const moreButton = () => ref.current?.querySelector<HTMLElement>('.pk-topbar-r > [aria-label="More"]') ?? null
+  // closed: the focus goes back to the opener (the "…" button when it came from the menu or stood open)
+  const wasOpen = useRef(d.shortcuts)
+  useEffect(() => {
+    if (wasOpen.current && !d.shortcuts) {
+      const to = d.opener.current?.isConnected ? d.opener.current : moreButton()
+      to?.focus()
+    }
+    wasOpen.current = d.shortcuts
+  })
+  const onMore = (action: MoreAction) => {
+    if (action === "shortcuts") d.openShortcuts(moreButton())
+  }
   return (
     <header className="pk-topbar" ref={ref}>
       <div className="pk-topbar-l">
@@ -50,7 +71,12 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode }: TopBa
       <div className="pk-topbar-r">
         <HistoryButton kind="undo" step={d.undoStep} onPress={d.undo} />
         <HistoryButton kind="redo" step={d.redoStep} onPress={d.redo} />
-        <MoreMenu withPreview={narrow.under900} previewOff={d.making} defaultOpen={d.menuOpen} />
+        <MoreMenu
+          withPreview={narrow.under900}
+          previewOff={d.making}
+          defaultOpen={d.menuOpen}
+          onAction={onMore}
+        />
         <Button className="pk-topbar-preview" isDisabled={d.making}>
           Preview
         </Button>
@@ -59,6 +85,7 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode }: TopBa
         </Button>
       </div>
       <ToastRegion queue={d.toasts} />
+      {d.shortcuts && holder ? <ShortcutsSheet holder={holder} onClose={d.closeShortcuts} /> : null}
     </header>
   )
 }

@@ -1,0 +1,21 @@
+/* ReadRows: Studio kit.css `.k-facts`, `.k-factv`, `.k-facts .k-fcol` (spec 3). Numbers unchanged. */
+.pk-set-facts { display: grid; gap: 2px; margin: 6px 0 16px; }
+.pk-set-fact { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0; }
+.pk-set-fact > dt { flex: 0 0 150px; font: 400 13px/1.4 var(--font-ui); color: var(--ink-2); white-space: nowrap; }
+.pk-set-fact > dd { flex: 1 1 0; min-width: 0; margin: 0; }
+.pk-set-fact[data-under] { align-items: flex-start; }
+.pk-set-fact[data-under] > dt { line-height: 28px; }
+.pk-set-fact[data-under] > dd { display: grid; gap: 2px; padding-top: 5px; }
+.pk-set-fact-line { margin: 0; font: 400 12px/1.4 var(--font-ui); color: var(--ink-2); }
+.pk-set-value {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font: 400 13px/1.4 var(--font-ui); color: var(--ink); overflow-wrap: anywhere;
+}
+.pk-set-value[data-quiet] { color: var(--ink-2); }
+.pk-set-value > svg { width: 14px; height: 14px; }
+.pk-set-value code { font: 400 12px/1 var(--font-code); }
+/* the icon's words, for a screen reader only */
+.pk-set-said {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
