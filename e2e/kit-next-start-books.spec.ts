@@ -792,11 +792,15 @@ test.describe('the page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Your books' }).first(),
     ).toBeVisible()
-    const seg = page.locator('.pk-pg-switch > [role="radiogroup"]')
-    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book
-    await expect(seg.getByRole('radio')).toHaveText([
+    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book; S5
+    // (rd-start-rename) Rename and Duplicate. Nine fold the switch into a select; its measuring probe
+    // keeps the list
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 9')
+    await expect(page.locator('.pk-pg-probe [role="radio"]')).toHaveText([
       'Books',
       'Tile menu',
+      'Rename',
+      'Duplicate',
       'Long title',
       'Search',
       'Search: no match',
@@ -812,7 +816,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('7 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('9 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect
