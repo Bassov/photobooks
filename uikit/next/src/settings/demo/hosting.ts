@@ -23,13 +23,13 @@ export type HostPhase = "none" | "checking" | "connected" | "failed"
 
 /** Where focus goes after a step of the machine (spec 4.4 Focus): the form's account or key field, `Check again`,
  *  `Replace key…`; in steps the setup token, the address's first part, a stop's first command, `Continue`. */
-export type HostFocus = "account" | "key" | "check" | "replace" | "token" | "address" | "stop" | "continue"
+export type HostFocus = "account" | "key" | "check" | "replace" | "token" | "address" | "stop" | "continue" | "retry"
 
-/** The setup's step in hand (T8: 1 and 2; step 3 is T9). */
-export type SetupStepNo = 1 | 2
+/** The setup's step in hand: 1 the account, 2 the address, 3 the run. */
+export type SetupStepNo = 1 | 2 | 3
 /** Why the setup stopped: the token is refused (the fail block over the foot), R2 is off (step 1's stop), the
- *  account has no domain (step 2's stop). */
-export const SETUP_STOPS = ["refused", "r2off", "nozone"] as const
+ *  account has no domain (step 2's stop), the address points somewhere else already (step 3's row 3 fails). */
+export const SETUP_STOPS = ["refused", "r2off", "nozone", "taken"] as const
 export type SetupStop = (typeof SETUP_STOPS)[number]
 
 export interface HostState {
@@ -38,6 +38,12 @@ export interface HostState {
   /** In steps: the step in hand (default 1) and why it stopped (`failed`; kept while its `Check again` runs). */
   step: SetupStepNo
   stop?: SetupStop
+  /** Step 3: the run's row in hand (0–5), the one that failed with `failed`. */
+  row: number
+  /** The address step 2 came to (the run's rows name it). */
+  site: string
+  /** Just set up in steps: the fresh connected page, and whether the setup token could not be deleted. */
+  fresh?: { tokenLeft: boolean }
   /** Why the last check failed (`failed` only). */
   why?: Why
   /** The key that is kept, its values but the secret (never kept in the kit). While a key is kept and not being
@@ -78,6 +84,13 @@ export interface HostingStart {
   token?: string
   first?: string
   domain?: string
+  /** Step 3: the run's row in hand at the start (with `checking`), or the one that failed (with `failed`,
+   *  `stop: "taken"`) (HS09, HS10). */
+  row?: number
+  /** Just set up (with `kept`): the fresh connected page, with the setup token left in Cloudflare or not (HS11,
+   *  HS12). */
+  fresh?: boolean
+  tokenLeft?: boolean
 }
 
 /** The bucket of the samples (rd-finish's). */
@@ -101,12 +114,17 @@ export const HOST = {
   checking: "Checking…",
   swap: "Set up automatically instead",
   /** The hidden status line of the form (spec 4.4 ARIA). */
-  said: { checking: "Checking the key", connected: "Connected" },
+  said: { checking: "Checking the key", connected: "Connected", setUp: "Hosting is set up" },
   /** The connected page (hand-off 4.4 `14e`, `14f`, `50` figs 2, 4, 6; Studio `connected`, `forgetDialog`). */
   kept: {
     list: "The hosting key",
     connected: "Connected",
     checked: "Checked today at 14:02",
+    /** The fresh page (hand-off 4.5 `51` fig 6): when it was set up, the note under the row, the second line
+     *  only when the setup token could not be deleted. */
+    setUp: "Set up a minute ago",
+    isNew: "The address is new: it can take a few minutes to start working.",
+    tokenLeft: "The setup token could not be deleted. Delete “Polka setup” in Cloudflare, under API Tokens.",
     failedAt: "Checked a minute ago.",
     secret: "Kept on this computer, never shown",
     checkAgain: "Check again",
@@ -127,7 +145,7 @@ export const HOST = {
   },
 } as const
 
-/** Every sentence of setting up in steps (hand-off 4.5 `14c`, `51`; Studio `setup`). Step 3 is T9. */
+/** Every sentence of setting up in steps (hand-off 4.5 `14c`, `51`; Studio `setup`, `RUN`). */
 export const SETUP = {
   list: "Set up hosting",
   change: "Change",
@@ -167,8 +185,21 @@ export const SETUP = {
     buyDomainHref: "https://dash.cloudflare.com/?to=/:account/domains/register",
     said: "Checking the account’s domains",
   },
-  three: { title: "Set up" },
-  /** What did not happen, then what to do (a second paragraph for the domain). */
+  three: {
+    title: "Set up",
+    list: "Setting up",
+    /** The hidden word before each row (spec 4.4 ARIA). */
+    word: { done: "Done:", now: "Now:", todo: "To come:", failed: "Failed:" },
+    running: "Keep this page open. It takes about a minute.",
+    failed: "The steps that are done are kept. Trying again goes on from this one.",
+    cancel: "Cancel",
+    retry: "Try again",
+    said: "Setting up hosting",
+  },
+  /** The link from the steps to the keys typed by hand (hand-off 4.5). */
+  swap: "Already have a bucket? Enter its keys yourself",
+  /** What did not happen, then what to do (a second paragraph for the domain). `taken` is the reason under the
+   *  run's row 3, after the address. */
   stops: {
     refused: ["The token cannot do what setting up needs", "It is missing the permission API Tokens, edit. Create it again from the link above."],
     r2off: ["R2 is off in this account", "Turn it on in Cloudflare. It asks for a card; the free tier holds about 25 books (10 GB)."],
@@ -177,8 +208,27 @@ export const SETUP = {
       "Your site needs a domain on Cloudflare. Add one you own, or buy one there. When Cloudflare shows it as Active, check again.",
       "Waiting for nameservers: mybooks.org. It can take up to 24 hours.",
     ],
+    taken: ["already points somewhere else in your DNS. Choose another address, or delete that record in Cloudflare."],
   } satisfies Record<SetupStop, readonly string[]>,
 } as const
+
+/** The run's six rows (Studio `RUN`): the bucket is set in the code face. */
+export interface RunRow {
+  text: string
+  code?: string
+}
+export function runRows(site: string): readonly RunRow[] {
+  return [
+    { text: "Create the bucket ", code: bucketOf(site) },
+    { text: "Allow uploads from Polka" },
+    { text: `Connect ${site}` },
+    { text: "Create a key for this bucket only" },
+    { text: "Test an upload" },
+    { text: "Delete the setup token" },
+  ]
+}
+/** The row that fails when the address points somewhere else (`Connect <site>`). */
+export const TAKEN_ROW = 2
 
 /** The account's domains (spec 4.4, the kit's). */
 export const DOMAINS = ["example.com", "mybooks.org"] as const
@@ -332,6 +382,9 @@ export const WRONG_KEYS: KeyValues = {
 export const CHECK_MS = 1500
 /** A scenario named for a moment stands this long, then runs on. */
 export const MOMENT_MS = 3000
+/** Each of the run's six rows takes this long (spec 4.4). */
+export const RUN_MS = 1200
+const RUN_ROWS = 6
 
 declare global {
   interface Window {
@@ -368,12 +421,26 @@ export function formValues(s: HostState, start: HostingStart | undefined): KeyVa
   return s.round === 0 ? (start?.values ?? EMPTY_KEYS) : EMPTY_KEYS
 }
 
+/** The key a finished setup keeps: its bucket and address from step 2, its access key ID ending `…7d1e` (Studio
+ *  `connected({ state: "new" })`). */
+export const freshKeys = (site: string): KeyValues => ({
+  ...SAMPLE_KEYS,
+  bucket: bucketOf(site),
+  key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaa7d1e",
+  site: `https://${site}`,
+})
+
 function startState(start: HostingStart | undefined): HostState {
-  const kept = start?.kept ? (start.values ?? KEPT_KEYS) : undefined
+  const site = siteOf(start?.first ?? "photos", start?.domain ?? DOMAINS[0])
+  const fresh = start?.kept === true && start.fresh === true
+  const kept = start?.kept ? (start.values ?? (fresh ? freshKeys(site) : KEPT_KEYS)) : undefined
   return {
     phase: start?.phase ?? "none",
     way: start?.way ?? "keys",
     step: start?.step ?? 1,
+    row: start?.row ?? 0,
+    site,
+    fresh: fresh ? { tokenLeft: start.tokenLeft === true } : undefined,
     stop: start?.stop,
     why: start?.why,
     kept,
@@ -405,6 +472,8 @@ export function useHosting(start: HostingStart | undefined) {
           phase: "connected",
           why: undefined,
           kept: values ?? s.kept,
+          // a key typed over the fresh one is not new any more; Check again keeps the notes
+          fresh: values ? undefined : s.fresh,
           replacing: undefined,
           focus: "check",
           focusAt: s.focusAt + 1,
@@ -434,9 +503,41 @@ export function useHosting(start: HostingStart | undefined) {
       })
     }, ms)
   }
+  /** Step 3, the run (hand-off 4.5 `51` figs 3, 5): from row `from`, each row `RUN_MS` (the first `ms`). The row
+   *  `Connect <site>` fails when the checks asked for `taken`; after the last row the key is kept and the fresh
+   *  connected page stands, focus on `Check again`. */
+  const runRows = (from: number, ms: number) => {
+    window.clearTimeout(timer.current)
+    let row = from
+    setState((s) => ({ ...s, phase: "checking", step: 3, row, stop: undefined }))
+    const tick = () => {
+      if (row === TAKEN_ROW && setupAnswer() === "taken") {
+        setState((s) => ({ ...s, phase: "failed", stop: "taken", row: TAKEN_ROW, focus: "retry", focusAt: s.focusAt + 1 }))
+        return
+      }
+      row += 1
+      if (row < RUN_ROWS) {
+        const at = row
+        setState((s) => ({ ...s, row: at }))
+        timer.current = window.setTimeout(tick, RUN_MS)
+        return
+      }
+      setState((s) => ({
+        ...s,
+        phase: "connected",
+        stop: undefined,
+        kept: freshKeys(s.site),
+        fresh: { tokenLeft: false },
+        focus: "check",
+        focusAt: s.focusAt + 1,
+      }))
+    }
+    timer.current = window.setTimeout(tick, ms)
+  }
   const opensChecking = start?.phase === "checking"
   useEffect(() => {
-    if (opensChecking && start?.way === "steps") runSetup(MOMENT_MS)
+    if (opensChecking && start?.way === "steps" && start.step === 3) runRows(start.row ?? 0, MOMENT_MS)
+    else if (opensChecking && start?.way === "steps") runSetup(MOMENT_MS)
     else if (opensChecking) run(MOMENT_MS, start?.kept ? undefined : start?.values)
     return () => {
       window.clearTimeout(timer.current)
@@ -474,10 +575,54 @@ export function useHosting(start: HostingStart | undefined) {
       window.clearTimeout(timer.current)
       step((s) => ({ phase: "none", stop: undefined, step: 1, focus: "token", focusAt: s.focusAt + 1 }))
     },
+    /** `Set up hosting` on step 2: the run starts at its first row, for the address typed. */
+    setUp: (site: string) => {
+      setState((s) => ({ ...s, site }))
+      runRows(0, RUN_MS)
+    },
+    /** `Try again` on a failed run: it goes on from the row that failed. */
+    retry: () => {
+      runRows(state.row, RUN_MS)
+    },
+    /** `Cancel` on a failed run, and step 2's `Change` then: step 2 opens with what was typed. */
+    changeAddress: () => {
+      window.clearTimeout(timer.current)
+      step((s) => ({ phase: "none", stop: undefined, step: 2, row: 0, focus: "address", focusAt: s.focusAt + 1 }))
+    },
+    /** The link to the other way (`Set up automatically instead`, `Already have a bucket? Enter its keys
+     *  yourself`): it opens at its start, focus on its first field. */
+    swap: () => {
+      window.clearTimeout(timer.current)
+      step((s) => {
+        const way: HostWay = s.way === "keys" ? "steps" : "keys"
+        return {
+          way,
+          phase: "none",
+          step: 1,
+          row: 0,
+          stop: undefined,
+          why: undefined,
+          round: s.round + 1,
+          focus: way === "steps" ? "token" : "account",
+          focusAt: s.focusAt + 1,
+        }
+      })
+    },
     /** `Forget key`: not connected, in the way the key was made; focus on the first field shown. */
     forget: () => {
       window.clearTimeout(timer.current)
-      step((s) => ({ phase: "none", why: undefined, kept: undefined, replacing: undefined, round: s.round + 1, focus: "account", focusAt: s.focusAt + 1 }))
+      step((s) => ({
+        phase: "none",
+        why: undefined,
+        kept: undefined,
+        replacing: undefined,
+        fresh: undefined,
+        step: 1,
+        row: 0,
+        round: s.round + 1,
+        focus: s.way === "steps" ? "token" : "account",
+        focusAt: s.focusAt + 1,
+      }))
     },
   }
 }

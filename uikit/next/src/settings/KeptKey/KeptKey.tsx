@@ -6,6 +6,7 @@ import { KeyState } from "../KeyState/KeyState"
 import { OutLink } from "../OutLink/OutLink"
 import { ReadRow, ReadRows, ReadValue } from "../ReadRows/ReadRows"
 import { HOST, type HostPhase, type KeyValues, type Why, WHY } from "../demo/hosting"
+import "./KeptKey.css"
 
 export interface KeptKeyProps {
   /** The kept key's values (the secret is never kept in the kit). */
@@ -13,6 +14,9 @@ export interface KeptKeyProps {
   /** `connected`, `checking` (Check again runs) or `failed` (the re-check). */
   phase: HostPhase
   why?: Why
+  /** Just set up in steps (hand-off 4.5 `51` fig 6): `Set up a minute ago` in the row, the note under it 24 in;
+   *  its second line only when the setup token could not be deleted. */
+  fresh?: { tokenLeft: boolean }
   /** Ids of `Check again` and `Replace key…` (focus after a check, spec 4.4). */
   checkId: string
   replaceId: string
@@ -60,6 +64,7 @@ export function KeptKey({
   kept,
   phase,
   why,
+  fresh,
   checkId,
   replaceId,
   forgetting = false,
@@ -76,7 +81,23 @@ export function KeptKey({
   const r = HOST.rows
   return (
     <>
-      <KeyState label={HOST.kept.list} state={HOST.kept.connected} facts={HOST.kept.checked} failed={failed} />
+      <KeyState
+        label={HOST.kept.list}
+        state={HOST.kept.connected}
+        facts={fresh ? HOST.kept.setUp : HOST.kept.checked}
+        failed={failed}
+      />
+      {fresh && !failed ? (
+        <p className="pk-set-state-note">
+          {HOST.kept.isNew}
+          {fresh.tokenLeft ? (
+            <>
+              <br />
+              {HOST.kept.tokenLeft}
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <ReadRows>
         <ReadRow label={r.site.label}>
           <ReadValue>

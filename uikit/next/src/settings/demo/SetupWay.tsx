@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from "react"
 import { FailBlock } from "../../finish/FailBlock/FailBlock"
 import { Button } from "../../ui/Button/Button"
+import { Link } from "../../ui/Link/Link"
 import { TextField } from "../../ui/TextField/TextField"
 import { AddressField } from "../AddressField/AddressField"
 import { FormFoot } from "../FormFoot/FormFoot"
 import { OutCommand, OutLink } from "../OutLink/OutLink"
+import { SetupRun } from "../SetupRun/SetupRun"
 import { SetupStep, SetupSteps } from "../SetupSteps/SetupSteps"
 import "../KeyForm/KeyForm.css"
 import {
@@ -13,15 +15,17 @@ import {
   firstRight,
   type Hosting,
   type HostingStart,
+  runRows,
   SETUP,
+  siteOf,
   tokenRight,
 } from "./hosting"
 
 interface WayProps {
   hosting: Hosting
   start: HostingStart | undefined
-  /** The ids focus goes to (`token`, `address`, `stop`, `continue`), from the section's. */
-  idOf: (name: "token" | "address" | "stop" | "continue") => string
+  /** The ids focus goes to (`token`, `address`, `stop`, `continue`, `retry`), from the section's. */
+  idOf: (name: "token" | "address" | "stop" | "continue" | "retry") => string
 }
 
 /** Step 1 at rest (hand-off 4.5 `14c`, `50` fig 1): the sentence, the two ways to Cloudflare, the setup token
@@ -122,10 +126,42 @@ function Stop({
   )
 }
 
+/** Step 3 (hand-off 4.5 `51` figs 3, 5): the run's six rows, then the foot. Running: `Keep this page open…`, no
+ *  button. Failed: the reason under its row; `Cancel` (back to step 2) and `Try again` (on from that row). */
+function RunStep({ hosting, idOf }: Pick<WayProps, "hosting" | "idOf">) {
+  const { phase, row, site } = hosting.state
+  const failed = phase === "failed"
+  const t = SETUP.three
+  return (
+    <>
+      <SetupRun
+        label={t.list}
+        rows={runRows(site)}
+        at={row}
+        reason={failed ? `${site} ${SETUP.stops.taken[0]}` : undefined}
+        words={t.word}
+      />
+      <FormFoot note={failed ? t.failed : t.running}>
+        {failed ? (
+          <>
+            <Button size={28} onPress={hosting.changeAddress}>
+              {t.cancel}
+            </Button>
+            <Button id={idOf("retry")} form="main" size={28} onPress={hosting.retry}>
+              {t.retry}
+            </Button>
+          </>
+        ) : null}
+      </FormFoot>
+    </>
+  )
+}
+
 /** Setting up in steps (Designer spec rd-settings 4.4; hand-off 4.5 `14c`, `51`): three steps, the one in hand
  *  open. Step 1 takes the setup token (or stops: refused, R2 off); step 2 the site's address (or stops: no
- *  domain). `Change` on step 1 opens it again with the token field empty; what step 2 holds stays (it lives
- *  here, not in the step). Step 3 and the link to the keys are T9: `Set up hosting` does not run yet. */
+ *  domain); step 3 runs. `Change` on step 1 opens it again with the token field empty; what step 2 holds stays (it
+ *  lives here, not in the step). `Set up hosting` starts the run; a failed run lets step 2 change again. Under the
+ *  steps, 16 px, the link to the keys typed by hand, gone while the run goes. */
 export function SetupWay({ hosting, start, idOf }: WayProps) {
   const { phase, stop, step, round } = hosting.state
   const checking = phase === "checking"
@@ -134,7 +170,8 @@ export function SetupWay({ hosting, start, idOf }: WayProps) {
   const [wrong, setWrong] = useState(() => start?.shapes === true && !firstRight(start.first ?? ""))
   const lines = addressLines(first, domain)
   const stopped = phase === "failed" || checking ? stop : undefined
-  const said = checking ? (step === 1 ? SETUP.one.said : SETUP.two.said) : ""
+  const running = step === 3 && checking
+  const said = checking ? (step === 1 ? SETUP.one.said : step === 2 ? SETUP.two.said : SETUP.three.said) : ""
   return (
     <>
       <SetupSteps label={SETUP.list}>
@@ -143,7 +180,7 @@ export function SetupWay({ hosting, start, idOf }: WayProps) {
           title={step === 1 ? SETUP.one.title : SETUP.one.done}
           state={step === 1 ? "now" : "done"}
           result={SETUP.one.result}
-          onChange={hosting.changeAccount}
+          onChange={step === 2 ? hosting.changeAccount : undefined}
           changeOff={checking}
           changeLabel={SETUP.change}
         >
@@ -159,7 +196,14 @@ export function SetupWay({ hosting, start, idOf }: WayProps) {
             <TokenForm key={round} hosting={hosting} start={start} idOf={idOf} />
           )}
         </SetupStep>
-        <SetupStep n={2} title={SETUP.two.title} state={step === 2 ? "now" : "later"}>
+        <SetupStep
+          n={2}
+          title={step === 3 ? SETUP.two.done : SETUP.two.title}
+          state={step === 2 ? "now" : step === 3 ? "done" : "later"}
+          result={hosting.state.site}
+          onChange={step === 3 && phase === "failed" ? hosting.changeAddress : undefined}
+          changeLabel={SETUP.change}
+        >
           {stopped === "nozone" ? (
             <Stop
               hosting={hosting}
@@ -214,15 +258,31 @@ export function SetupWay({ hosting, start, idOf }: WayProps) {
                 onDomain={setDomain}
               />
               <FormFoot note={SETUP.two.foot}>
-                <Button form="main" size={28} isDisabled={!firstRight(first)}>
+                <Button
+                  form="main"
+                  size={28}
+                  isDisabled={!firstRight(first)}
+                  onPress={() => {
+                    hosting.setUp(siteOf(first, domain))
+                  }}
+                >
                   {SETUP.two.next}
                 </Button>
               </FormFoot>
             </>
           )}
         </SetupStep>
-        <SetupStep n={3} title={SETUP.three.title} state="later" />
+        <SetupStep n={3} title={SETUP.three.title} state={step === 3 ? "now" : "later"}>
+          <RunStep hosting={hosting} idOf={idOf} />
+        </SetupStep>
       </SetupSteps>
+      {running ? null : (
+        <p className="pk-set-swap">
+          <Link isDisabled={checking} onPress={hosting.swap}>
+            {SETUP.swap}
+          </Link>
+        </p>
+      )}
       <span className="pk-set-said" role="status">
         {said}
       </span>
