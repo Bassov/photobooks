@@ -7,6 +7,9 @@
   container-type: inline-size; overflow: hidden;
   transition: box-shadow var(--t-move) var(--ease-out), transform var(--t-move) var(--ease-out);
 }
+@media (prefers-reduced-motion: reduce) {
+  .pk-master-paper { transition: none; }
+}
 .pk-master-paper > span { position: absolute; white-space: nowrap; pointer-events: none; }
 /* the running heads: 500 1.04cqw, 0.1em, upper case, #4a4d48 (MasterItem's ink) */
 .pk-mp-head {
