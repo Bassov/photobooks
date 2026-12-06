@@ -110,6 +110,25 @@ test('SH01 8 books: header, count, label, Open, footer and Ruby where the demo h
     '14 pages',
   ])
   await expect(site(page).locator('.ps-open')).toHaveAccessibleName('Open Ruby')
+  // the demo's Open: paper on ink (measure.json `#open` color, backgroundColor), and its word is painted
+  await expect(site(page).locator('.ps-open')).toHaveCSS(
+    'color',
+    'rgb(243, 244, 242)',
+  )
+  await expect(site(page).locator('.ps-open')).toHaveCSS(
+    'background-color',
+    'rgb(18, 19, 17)',
+  )
+  const openBox = { x: 538.09, y: 706.86, h: 44 } // SH01 `.ps-open`
+  const row = Array.from({ length: 40 }, (_, k) => ({
+    x: openBox.x + 20 + k,
+    y: openBox.y + openBox.h / 2,
+  }))
+  const word = await pixelsAt(site(page), row)
+  expect(
+    Math.max(...word.map((p) => far(p, [18, 19, 17]))),
+    'the word Open is painted on the ink',
+  ).toBeGreaterThan(300)
   await expect(title(page)).toHaveCSS('font-size', '40px')
   await expect(site(page).locator('.ps-make')).toHaveCSS('font-size', '13px')
   // the long row and its map are later items: eight books fit the box

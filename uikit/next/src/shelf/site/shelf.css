@@ -23,10 +23,11 @@
   -webkit-font-smoothing: antialiased;
   outline: none;
 }
-.pk-site .ps-app *,
-.pk-site .ps-app *::before,
-.pk-site .ps-app *::after { box-sizing: border-box; }
-.pk-site .ps-app button { font: inherit; color: inherit; }
+/* the demo's element rules keep their own weight (:where), so a class (.ps-btn-ink's paper on ink) still wins */
+.pk-site :where(.ps-app *) { box-sizing: border-box; }
+.pk-site :where(.ps-app *)::before { box-sizing: border-box; }
+.pk-site :where(.ps-app *)::after { box-sizing: border-box; }
+.pk-site :where(.ps-app button) { font: inherit; color: inherit; }
 .pk-site .ps-app [hidden] { display: none !important; }
 /* nothing is shown until the shelf is whole (shelf.ts sets .is-ready): the first frame is the finished one */
 .pk-site .ps-app:not(.is-ready) > * { visibility: hidden; }

@@ -11,3 +11,10 @@
 2. `#/feature/personal-site`: the card shows the shelf scaled in its frame; the scenario switch lists the eight scenarios.
 3. `Keyboard`: the ring on Dublin's spine; → moves the book in hand.
 4. `Photo credits`: the sheet over the shelf; Escape closes it.
+
+Walk (kit-only: agent manual-qa cannot drive the kit; Playwright walk at 1440 × 900 plus `uikit:qa:quick` 63/63):
+
+- OK 1: eight books, Ruby in hand, label and `Open`; moving across Ruby opens it ajar and thumbs through; a click on October's spine brings it to hand.
+- problem → fixed: `Open` was ink on ink (the prefixed `button { color: inherit }` outweighed `.ps-btn-ink`); demo's element rules now under `:where()`, e2e checks its colour and paint.
+- OK 2: `#/feature/personal-site` card draws the shelf scaled in its frame; a click on a spine in the card works (pointer scaled to the root).
+- OK 3, 4: covered by `e2e/kit-next-shelf-row.spec.ts` SH15, SH21.
