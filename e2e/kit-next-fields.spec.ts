@@ -606,7 +606,7 @@ test('the list: the menu look, headings, a rule, the tick, a disabled row (spec 
     'margin-left': '4px',
     'background-color': await resolved(page, 'background-color', 'var(--hair)'),
   })
-  // a mark at the left: 14 px --ink-2
+  // a mark at the left: 16 px --ink-2 (M168)
   expect(
     await css(
       list
@@ -614,7 +614,7 @@ test('the list: the menu look, headings, a rule, the tick, a disabled row (spec 
         .locator('.pk-list-mark'),
       ['width', 'color'],
     ),
-  ).toEqual({ width: '14px', color: v.ink2 })
+  ).toEqual({ width: '16px', color: v.ink2 })
   // the open field above it: 1.5 px ink on surface
   const field = card.locator('.pk-select-btn').first()
   expect(await settled(field)).toMatchObject({

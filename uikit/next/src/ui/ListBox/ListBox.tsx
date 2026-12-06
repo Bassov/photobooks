@@ -34,7 +34,7 @@ export function ListBox<T extends object>({ className, width, ...props }: ListBo
 export interface ListBoxItemProps extends Omit<AriaListBoxItemProps, "children" | "className" | "style"> {
   /** The row's words. */
   children: string
-  /** A 14 px mark at the left (`--ink-2`). */
+  /** A 16 px mark at the left (`--ink-2`). */
   mark?: IconName
   /** A specimen's forced state: `hover` (the row in focus looks the same). */
   "data-force"?: string

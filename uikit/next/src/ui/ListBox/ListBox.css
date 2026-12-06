@@ -16,7 +16,7 @@
 .pk-list-row:is([data-hovered], [data-focused], [data-force~="hover"]) { background: var(--fill); }
 .pk-list-row[data-disabled] { color: var(--ink-3); }
 .pk-list-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pk-list-mark { flex: none; width: 14px; height: 14px; color: var(--ink-2); }
+.pk-list-mark { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
 .pk-list-row[data-disabled] .pk-list-mark { color: var(--ink-3); }
 .pk-list-tick { flex: none; width: 13px; height: 13px; margin-left: auto; }
 .pk-list-head { height: 26px; display: flex; align-items: center; padding: 0 10px; font: 500 11.5px/1 var(--font-ui); color: var(--ink-3); }
