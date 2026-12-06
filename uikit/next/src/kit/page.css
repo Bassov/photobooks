@@ -11,7 +11,8 @@
   .pk-col, .pk-col.is-wide, .pk-col.is-text { width: calc(100% - 32px); padding-top: 20px; }
   .pk-col.is-wide { padding-top: 14px; }
 }
-/* a page or scenario opens in its state: no transition while it mounts (kit/still.ts) */
-:root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { transition: none !important; }
+/* a page or scenario opens in its state: no state transition (the controls' `--t-state` ring, fill, colour)
+   while it mounts (kit/still.ts); a screen's own motion (`--t-move`, fixed durations) keeps its transitions */
+:root[data-still] { --t-state: 0s; }
 .pk-h1 { font: 700 26px/1.1 var(--font-ui); letter-spacing: -0.02em; }
 .pk-lead { margin-top: 8px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); font-weight: 400; max-width: 760px; }

@@ -2,8 +2,8 @@ import { useLayoutEffect } from "react"
 
 /* A page or scenario opens in its state: nothing transitions while it mounts (rd-settings-shop-edit-flake).
    A scenario may reach its state a commit or two after mount (PS03 types its wrong values in an effect), so
-   `<html data-still>` stays until the DOM has been quiet for QUIET frames (at most CAP frames); page.css turns
-   every transition off under it. A state change after that animates as before.
+   `<html data-still>` stays until the DOM has been quiet for QUIET frames (at most CAP frames); page.css zeroes
+   `--t-state` under it (the controls' state transitions only; screens keep their own motion). A state change after that animates as before.
    Frames are counted by the browser's own rendering loop, not requestAnimationFrame / performance.now: a test's
    `page.clock` fakes those, and under a paused clock `data-still` would outlive mount for the whole test. */
 const QUIET = 2
