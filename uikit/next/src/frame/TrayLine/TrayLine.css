@@ -1,0 +1,17 @@
+/* TrayLine: Studio kit.css 48–52 (.k-trayline b, .mono, .k-tlbtn), 413 (.k-gap: 12 apart on the baseline),
+   520 (.k-tlbtn under the pointer: --tint), editor.css .mono. Numbers unchanged. */
+.pk-trayline-word { font-weight: 600; font-size: 13.5px; }
+.pk-trayline-counts {
+  display: inline-flex; align-items: baseline; gap: 12px;
+  font: 400 11.5px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
+}
+.pk-trayline-show {
+  margin-left: auto; height: 28px; padding: 0 10px; border-radius: var(--r-sm); flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+  transition: background var(--t-state);
+}
+.pk-trayline-show svg { width: 12px; height: 12px; }
+.pk-trayline-show[data-hovered] { background: var(--tint); }
+.pk-trayline-show[data-pressed] { background: var(--tint-press); }
+.pk-trayline-show[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
