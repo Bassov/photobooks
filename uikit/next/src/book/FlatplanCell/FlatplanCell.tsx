@@ -21,24 +21,39 @@ export interface FlatplanCellProps {
   hovered?: boolean
   /** The paper: a spread, an endpaper or a cover's face. */
   children: ReactNode
-  /** A click on the paper opens the spread. */
+  /** A click on the paper, or Enter on the focused cell, opens the spread. */
   onOpen?: () => void
+  /** The book's one Tab stop is the cell with 0, every other cell has -1 (rd-book Spec 4.7: roving focus). The
+   *  focus is the cell's own `:focus-visible` (the ring 2 px ink, 4 px away, radius 3). Without it the cell takes
+   *  no focus. */
+  tabIndex?: 0 | -1
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
  *  `.fp-cell.is-hover`): the paper on `--shadow-object`, the label row 24 tall under it. The row is rd-cover-3
  *  4.10.4: the notes group (the page numbers; the warning comes with B13), the count's box, the right end. The
  *  cell's name holds the label and the count, so a count out of sight is still read. */
-export function FlatplanCell({ kind, label, count, end, tag, hovered, children, onOpen }: FlatplanCellProps) {
+export function FlatplanCell({
+  kind,
+  label,
+  count,
+  end,
+  tag,
+  hovered,
+  children,
+  onOpen,
+  tabIndex,
+}: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
-  // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the paper
+  // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
+  // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
   const toCover = !onOpen && (kind === "cover" || kind === "back") ? openCover : null
   const open = onOpen ?? toCover ?? undefined
   const keys = toCover
     ? {
         role: "link",
-        tabIndex: 0,
+        tabIndex: -1,
         "aria-label": label,
         "data-opens": "",
         onKeyDown: (e: KeyboardEvent) => {
@@ -55,6 +70,13 @@ export function FlatplanCell({ kind, label, count, end, tag, hovered, children, 
       aria-label={count ? `${name}, ${count}` : name}
       data-kind={kind}
       data-hovered={hovered || undefined}
+      tabIndex={tabIndex}
+      onKeyDown={(e) => {
+        // Enter on the cell itself opens what it opens; on the cover and the endpapers nothing until a stage does
+        if (e.key !== "Enter" || e.target !== e.currentTarget || !open) return
+        e.preventDefault()
+        open()
+      }}
     >
       <div className="pk-fp-half">
         <div className="pk-fp-paper" onClick={open} {...keys}>

@@ -31,7 +31,13 @@ export function SpreadMenu({ name, menuOpen = false, onMenuClose, onAdd, onDupli
         if (!o) onMenuClose?.()
       }}
     >
-      <IconButton icon="more" size={28} label={`${name}: Add spread after, Duplicate, Delete`} />
+      {/* out of the Tab order: the cell is the book's one Tab stop, Shift F10 on it opens this menu (rd-book B4) */}
+      <IconButton
+        icon="more"
+        size={28}
+        label={`${name}: Add spread after, Duplicate, Delete`}
+        excludeFromTabOrder
+      />
       <FloatingPopover className="pk-menu-pop" placement="bottom end" offset={UNDER}>
         {/* named by its button (React Aria) */}
         <Menu

@@ -13,11 +13,8 @@ const SURFACE = 'rgb(250, 251, 248)'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 const SCRIM = 'rgba(232, 234, 230, 0.86)'
-const DROPPED = [
-  'Open the spread',
-  'Previous, next spread',
-  'Shuffle the spread',
-]
+// the three rows rd-frame took out, back with rd-book B4 (its keys of the whole book)
+const BACK = ['Open the spread', 'Previous, next spread', 'Shuffle the spread']
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -123,7 +120,7 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
   )
   await expectBox(
     cols(page).nth(1),
-    { x: 589.33, y: 251.25, width: 261.33, height: 227 },
+    { x: 589.33, y: 251.25, width: 261.33, height: 314 },
     f,
   )
   await expectBox(
@@ -139,15 +136,11 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
     'Design',
   ])
   await expectBox(heads(page).nth(1), { x: 288, y: 444.25, height: 34 }, f)
-  await expectBox(
-    heads(page).nth(3),
-    { x: 589.33, y: 473.25 - 3 * 29, height: 34 },
-    f,
-  )
+  await expectBox(heads(page).nth(3), { x: 589.33, y: 473.25, height: 34 }, f)
   expect(await css(heads(page).nth(0), 'font-weight')).toBe('600')
   expect(await css(heads(page).nth(0), 'font-size')).toBe('13px')
-  // 28 rows, 29 tall with a hairline above; none of the three the product has no key for
-  await expect(rows(page)).toHaveCount(28)
+  // 31 rows (rd-book B4 brought back Enter, ← → and S), 29 tall with a hairline above
+  await expect(rows(page)).toHaveCount(31)
   await expectBox(
     rows(page).nth(0),
     { x: 288, y: 285.25, width: 261.33, height: 29 },
@@ -158,7 +151,7 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
   ))
     expect(Math.abs(h - 29)).toBeLessThanOrEqual(0.5)
   const words = await sheet(page).locator('.pk-keyrow-what').allTextContents()
-  for (const gone of DROPPED) expect(words).not.toContain(gone)
+  for (const back of BACK) expect(words).toContain(back)
   expect(words.slice(0, 5)).toEqual([
     'Undo',
     'Redo',
@@ -281,16 +274,18 @@ test('platform=mac: the caps read ⌘ ⇧ ⌥ ⌫, modifiers in the order ⌥ �
 test.describe('a window 1024 wide', () => {
   test.use({ viewport: { width: 1024, height: 768 } })
 
-  test('two columns: 640 × 682.52, the first four groups in the first, Design in the second', async ({
+  test('two columns: 640 wide, the first four groups in the first, Design in the second; 31 rows scroll inside', async ({
     page,
   }) => {
     await open(page, 'Shortcuts')
     await settled(page)
     const f = await box(frame(page))
     expect(f.width).toBe(1024)
+    // rd-book B4's three rows make the first column 87 taller: 769.52 would not fit 768 − 32, so the sheet
+    // stands 16 from the frame's edges and scrolls inside (rd-frame Spec 4.6, rd-foundation-1 4.4)
     await expectBox(
       sheet(page),
-      { x: 192, y: (f.height - 682.52) / 2, width: 640, height: 682.52 },
+      { x: 192, y: 16, width: 640, height: f.height - 32 },
       f,
     )
     const s = await box(sheet(page))
@@ -308,9 +303,9 @@ test.describe('a window 1024 wide', () => {
     const c0 = await box(cols(page).nth(0))
     const c1 = await box(cols(page).nth(1))
     expect(Math.abs(c1.y - (c0.y + c0.height + 14))).toBeLessThanOrEqual(0.5)
-    await expect(rows(page)).toHaveCount(28)
-    // no scrolling in a window this tall
-    await expect(mid(page)).not.toHaveAttribute('tabindex', '0')
+    await expect(rows(page)).toHaveCount(31)
+    // the columns scroll inside in a window this tall now
+    await expect(mid(page)).toHaveAttribute('tabindex', '0')
   })
 })
 

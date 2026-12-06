@@ -41,6 +41,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   window?: 1024
   under?: number
   menuAt?: number
+  /** The spread with the keyboard's focus as the scenario opens (WB04). */
+  focusAt?: number
   op?: BookOpStart
   /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
    *  rd-frame's stand-in. */
@@ -306,12 +308,14 @@ function BookFrame({
               keys={ops.keys}
               hovered={start.under}
               menuAt={start.menuAt}
+              focusAt={start.focusAt}
               actions={{
                 onShuffle: (i) => {
                   if (i === live) lay.shuffle()
                   else ops.shuffle(i)
                 },
                 onAdd: ops.add,
+                onMove: ops.move,
                 onDuplicate: (i) => {
                   const x = book.spreads[i]
                   if (x) ops.duplicate(i, x)

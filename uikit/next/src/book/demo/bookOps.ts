@@ -75,6 +75,21 @@ export const restoreAt = (state: BookCells, index: number, cell: BookCell): Book
   cells: [...state.cells.slice(0, index), cell, ...state.cells.slice(index)],
 })
 
+/** One place earlier (-1) or later (1): Alt ↑, Alt ↓ (Designer spec rd-book 4.7). The status line's sentence comes
+ *  with it, the pages as they were (`Pages 7–8 moved before 5–6`); null at the book's ends (the cover and the back
+ *  cover do not move). */
+export function moveBy(state: BookCells, index: number, by: -1 | 1): { state: BookCells; said: string } | null {
+  const to = index + by
+  const cell = state.cells[index]
+  const other = state.cells[to]
+  if (!cell || !other) return null
+  const cells = [...state.cells]
+  cells[to] = cell
+  cells[index] = other
+  const where = by < 0 ? "before" : "after"
+  return { state: { ...state, cells }, said: `Pages ${pagesOf(index)} moved ${where} ${pagesOf(to)}` }
+}
+
 /** The next layout that suits the spread's photos (Shuffle, hand-off 4.6); the photos fill its frames in order. */
 export function shuffled(spread: Spread): Spread {
   const fitting = fittingFor(spread.layout)
@@ -146,6 +161,13 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     latest.current = next
     setState(next)
   }, [])
+  const move = useCallback((index: number, by: -1 | 1) => {
+    const moved = moveBy(latest.current, index, by)
+    if (!moved) return null
+    latest.current = moved.state
+    setState(moved.state)
+    return moved.said
+  }, [])
   // a scenario's operation, once, as the user would have done it
   const started = useRef(false)
   useEffect(() => {
@@ -155,5 +177,5 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     if (op.kind === "add") add(op.at)
     else if (spread) remove(op.at, spread)
   }, [op, add, remove])
-  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle }
+  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move }
 }

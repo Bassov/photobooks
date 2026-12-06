@@ -16,3 +16,15 @@
 .pk-fp-endpaper { position: absolute; inset: 0; background: var(--pk-fp-tint); container-type: inline-size; }
 /* where a stage has the Endpaper screen, a click on the cell opens it */
 .pk-fp-endpaper[data-opens] { cursor: pointer; }
+/* the status line after Alt ↑ ↓ (rd-book Spec 4.7): rd-frame's place on the table (frame/Table: top centre, 12 px
+   down, z-index 9, at most the table's width less 32 px, no pointer), in over 120 ms; it stays above the scrolling
+   book */
+.pk-status.pk-fp-status {
+  position: absolute; left: 50%; top: 12px; translate: -50% 0; z-index: 9;
+  max-width: calc(100% - 32px); pointer-events: none;
+  animation: pk-fp-status-in var(--t-state) linear;
+}
+@keyframes pk-fp-status-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-status.pk-fp-status { animation: none; }
+}
