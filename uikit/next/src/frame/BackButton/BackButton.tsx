@@ -1,19 +1,30 @@
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import "./BackButton.css"
 
 export interface BackButtonProps {
   /** Where it leads: `books` from the whole book, `book` (the whole book) from a spread. */
   to: "books" | "book"
   onPress?: () => void
+  /** Under 900 the button is its arrow alone (CSS) and the word is its tooltip (spec 4.3, 4.4). */
+  short?: boolean
 }
 
 /** The way back at the top bar's start (Studio editor.css `.back`, kit.css `.bar .back`): ‹ and the word. */
-export function BackButton({ to, onPress }: BackButtonProps) {
-  return (
-    <Button form="bar" className="pk-back" onPress={onPress}>
+export function BackButton({ to, onPress, short = false }: BackButtonProps) {
+  const word = to === "books" ? "Books" : "Whole book"
+  const button = (
+    <Button form="bar" className="pk-back" onPress={onPress} aria-label={short ? word : undefined}>
       <Icon name="left" />
-      <span>{to === "books" ? "Books" : "Whole book"}</span>
+      <span>{word}</span>
     </Button>
+  )
+  if (!short) return button
+  return (
+    <TooltipTrigger>
+      {button}
+      <Tooltip label={word} placement="bottom" offset={12} />
+    </TooltipTrigger>
   )
 }

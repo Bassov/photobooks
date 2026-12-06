@@ -1,37 +1,84 @@
-import { useState } from "react"
+import { type CSSProperties, type ReactNode, useRef, useState } from "react"
+import type { Key } from "react-aria-components"
+import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
-import { TableStandIn } from "../TableStandIn/TableStandIn"
+import { Table } from "../Table/Table"
+import { STANDIN_INSETS, TableStandIn } from "../TableStandIn/TableStandIn"
 import { TopBar } from "../TopBar/TopBar"
+import { ZoomItem } from "../ZoomItem/ZoomItem"
 import { pagerLabel, SAMPLE_BOOK } from "./sampleBook"
 import { back, withMode, type FrameStart } from "./state"
+import { FrameToasts, useToastBottom, useToastDoor } from "./toasts"
+import { useStatus } from "./useStatus"
+
+export interface FrameDemoProps {
+  start: FrameStart
+  /** The zoom item's menu starts open (A14). */
+  zoomMenuOpen?: boolean
+  /** Rulers start on (A15): the status line stands under them. */
+  rulers?: boolean
+  /** The status line: the sentence held from the start and the samples a drag over the table shows in turn (A15). */
+  status?: { held: ReactNode; samples: readonly ReactNode[] }
+}
+
+const VIEWS = ["grid", "guides", "snap"]
+const NO_SAMPLES: readonly ReactNode[] = []
 
 /** The whole frame, live, from a scenario's starting state: the switch changes the mode, Back goes to the
- *  whole book. Content of the slots comes with the later items and stages. */
-export function FrameDemo({ start }: { start: FrameStart }) {
+ *  whole book, the camera zooms and pans the stand-in. Content of the slots comes with the later items. */
+export function FrameDemo({ start, zoomMenuOpen, rulers, status }: FrameDemoProps) {
   const [s, setS] = useState(start)
+  const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
+  const [toasts] = useState(() => new ToastQueue())
+  const table = useRef<HTMLElement>(null)
+  const spread = s.view === "spread"
+  const toastBottom = useToastBottom(table, spread)
+  const line = useStatus(status?.held ?? null, status?.samples ?? NO_SAMPLES)
+  useToastDoor(toasts)
   const book = SAMPLE_BOOK
   return (
-    <EditorFrame
-      mode={s.mode}
-      view={s.view}
-      bar={
-        <TopBar
-          view={s.view}
-          mode={s.mode}
-          title={book.title}
-          size={book.size}
-          pages={book.pages}
-          onBack={() => setS(back)}
-          onMode={(m) => setS((x) => withMode(x, m))}
-        />
-      }
-      table={
-        <>
-          <TableStandIn view={s.view} />
-          {s.view === "spread" ? <SpreadBar mode={s.mode} pager={pagerLabel(book.spread, book.pages)} /> : null}
-        </>
-      }
-    />
+    <FrameToasts.Provider value={toasts}>
+      <EditorFrame
+        mode={s.mode}
+        view={s.view}
+        tableRef={table}
+        bar={
+          <TopBar
+            view={s.view}
+            mode={s.mode}
+            title={book.title}
+            size={book.size}
+            pages={book.pages}
+            onBack={() => setS(back)}
+            onMode={(m) => setS((x) => withMode(x, m))}
+          />
+        }
+        table={
+          <Table
+            key={s.view}
+            insets={STANDIN_INSETS}
+            camera={spread}
+            status={line.status}
+            statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
+            onDrag={status ? line.onDrag : undefined}
+            bars={
+              spread ? (
+                <SpreadBar
+                  mode={s.mode}
+                  pager={pagerLabel(book.spread, book.pages)}
+                  zoom={<ZoomItem defaultOpen={zoomMenuOpen} />}
+                  views={views}
+                  onViews={setViews}
+                />
+              ) : null
+            }
+          >
+            <TableStandIn view={s.view} />
+          </Table>
+        }
+      />
+      <ToastRegion queue={toasts} style={{ "--pk-toast-bottom": `${String(toastBottom)}px` } as CSSProperties} />
+    </FrameToasts.Provider>
   )
 }

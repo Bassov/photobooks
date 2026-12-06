@@ -13,11 +13,11 @@ const INK_3 = 'rgb(142, 146, 139)'
 const SCREENS = [
   ['Start', 'rd-start', 3],
   ['Editor frame', 'rd-frame', 3],
-  ['Whole book and spreads', 'rd-book', 4],
+  ['Whole book and spreads', 'rd-book', 8],
   ['Design', 'rd-design', 4],
   ['Masters', 'rd-masters', 1],
   ['Cover', 'rd-cover', 1],
-  ['Finish', 'rd-finish', 3],
+  ['Finish', 'rd-finish', 4],
   ['Settings', 'rd-settings', 1],
   ['Shelf', 'rd-shelf', 3],
 ] as const
@@ -111,8 +111,8 @@ test('the registry on the index: nine screens in program order, 22 not-built fea
 }) => {
   await open(page)
   await expect(groups(page)).toHaveCount(9)
-  await expect(rows(page)).toHaveCount(23)
-  await expect(count(page)).toHaveText('9 screens, 23 features')
+  await expect(rows(page)).toHaveCount(28)
+  await expect(count(page)).toHaveText('9 screens, 28 features')
   for (const [i, [title, stage, n]] of SCREENS.entries()) {
     const g = groups(page).nth(i)
     await expect(g.locator('.pk-idx-g-name')).toHaveText(title)
@@ -172,18 +172,18 @@ test('search: titles, names and slugs, case-blind; / focuses, Esc clears; counts
   await expect(search(page)).toBeFocused()
   await expect(search(page)).toHaveValue('')
   await page.keyboard.type('CROP')
-  await expect(count(page)).toHaveText('1 of 23 features')
+  await expect(count(page)).toHaveText('1 of 28 features')
   await expect(groups(page)).toHaveCount(1)
   await expect(rows(page)).toHaveText([/Crop in the frame/])
   await page.keyboard.press('Escape')
   await expect(search(page)).toHaveValue('')
-  await expect(count(page)).toHaveText('9 screens, 23 features')
+  await expect(count(page)).toHaveText('9 screens, 28 features')
   // a slug
   await search(page).fill('pdf-export')
-  await expect(rows(page)).toHaveText([/Save PDF/])
+  await expect(rows(page)).toHaveText([/Print-ready PDF/])
   // a screen title keeps all its features
   await search(page).fill('finish')
-  await expect(count(page)).toHaveText('3 of 23 features')
+  await expect(count(page)).toHaveText('4 of 28 features')
   await expect(groups(page).locator('.pk-idx-g-name')).toHaveText(['Finish'])
   // while narrowed the Archive is not a match
   await expect(page.getByRole('region', { name: 'Archive' })).toHaveCount(0)
@@ -194,7 +194,7 @@ test('nothing matches (15b): the query in the line, the link clears it; painted'
 }) => {
   await open(page)
   await search(page).fill('calendar')
-  await expect(count(page)).toHaveText('0 of 23 features')
+  await expect(count(page)).toHaveText('0 of 28 features')
   const none = page.locator('.pk-idx-none')
   await expect(none.locator('b')).toHaveText('Nothing matches “calendar”')
   await expect(none).toContainText(
@@ -205,7 +205,7 @@ test('nothing matches (15b): the query in the line, the link clears it; painted'
   await painted(none.locator('b'), [243, 244, 242])
   await none.getByRole('link', { name: 'Clear the search' }).click()
   await expect(search(page)).toHaveValue('')
-  await expect(count(page)).toHaveText('9 screens, 23 features')
+  await expect(count(page)).toHaveText('9 screens, 28 features')
   await expect(groups(page)).toHaveCount(9)
 })
 
@@ -224,9 +224,16 @@ test('Back restores the search and the scroll position', async ({ page }) => {
   const y = await page.evaluate(() => window.scrollY)
   expect(y).toBeGreaterThan(300)
   await row.click()
-  await expect(page.locator('main')).toHaveAttribute('data-page', 'feature')
+  // the page's own main (a built page's demo holds the frame's main, the table)
+  await expect(page.locator('main[data-page]')).toHaveAttribute(
+    'data-page',
+    'feature',
+  )
   await page.goBack()
-  await expect(page.locator('main')).toHaveAttribute('data-page', 'index')
+  await expect(page.locator('main[data-page]')).toHaveAttribute(
+    'data-page',
+    'index',
+  )
   await expect(search(page)).toHaveValue('e')
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(y, 0)
 })
@@ -278,6 +285,7 @@ test('index at 1440: 15 and rd-foundation-1 1.2', async ({ page }) => {
     height: 34,
   })
   await expectBox(page.locator('.pk-idx-tools'), { y: 180.38, height: 24.5 })
+  // "9 screens, 28 features" in 11.5 px (122 wide with 27 features)
   await expectBox(count(page), { x: 1310 - 123, width: 123 })
   expect(await css(count(page), ['font-size', 'color'])).toEqual({
     'font-size': '11.5px',

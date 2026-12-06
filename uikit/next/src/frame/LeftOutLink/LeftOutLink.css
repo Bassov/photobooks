@@ -1,0 +1,9 @@
+/* LeftOutLink: Studio kit.css .k-qlink (mono 11.5) and .k-qlink.is-ink (the rd-frame block): ink, 500, the
+   underline ink 35 %, a 12 px triangle 5 px before the words, centred on the line; ink underline while open. */
+.pk-link.pk-leftout-link {
+  font: 500 11.5px/1 var(--font-mono); letter-spacing: 0; color: var(--ink);
+  text-decoration-color: rgba(18, 19, 17, 0.35);
+  display: inline-flex; align-items: center; gap: 5px; align-self: center;
+}
+.pk-leftout-link svg { width: 12px; height: 12px; flex: none; }
+.pk-link.pk-leftout-link[aria-expanded="true"] { text-decoration-color: var(--ink); }

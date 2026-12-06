@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+import type { Key } from "react-aria-components"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Tool, ToolGroup } from "../../ui/ToolGroup/ToolGroup"
@@ -11,12 +13,18 @@ export interface SpreadBarProps {
   mode: FrameMode
   /** Where the spread is ("7–8 / 26"). */
   pager: string
+  /** Design's last item: the zoom item (R7). Without it, the foundation's zoom button at 86 %. */
+  zoom?: ReactNode
+  /** Design's view switches that are on (`grid`, `guides`, `snap`, `rulers`); default the first three. */
+  views?: Iterable<Key>
+  onViews?: (on: Set<Key>) => void
 }
 
+const DEFAULT_VIEWS = ["grid", "guides", "snap"]
+
 /** The one bar under the spread (Studio kit.js `underBar`, `arrangeGroups`, `fineGroups`): the pager first,
- *  then what the mode needs. Bottom centre of the table, 16 px above its lower edge. The zoom item and its
- *  menu come with R7; until then Design ends with the foundation's zoom button. */
-export function SpreadBar({ mode, pager }: SpreadBarProps) {
+ *  then what the mode needs. Bottom centre of the table, 16 px above its lower edge. Design ends with the zoom. */
+export function SpreadBar({ mode, pager, zoom, views, onViews }: SpreadBarProps) {
   return (
     <div className="pk-spreadbar" data-mode={mode}>
       <Toolbar aria-label="Spread">
@@ -45,14 +53,19 @@ export function SpreadBar({ mode, pager }: SpreadBarProps) {
               <Tool id="text" icon="text" label="Text" keys="T" />
             </ToolGroup>
             <ToolbarRule />
-            <ViewToggleGroup aria-label="View" defaultSelectedKeys={["grid", "guides", "snap"]}>
+            <ViewToggleGroup
+              aria-label="View"
+              defaultSelectedKeys={views === undefined ? DEFAULT_VIEWS : undefined}
+              selectedKeys={views}
+              onSelectionChange={onViews}
+            >
               <ViewToggle id="grid" icon="grid" label="Grid" keys="Ctrl '" />
               <ViewToggle id="guides" icon="guides" label="Guides" keys="Ctrl ;" />
               <ViewToggle id="snap" icon="magnet" label="Snap" keys="Shift S" />
               <ViewToggle id="rulers" icon="ruler" label="Rulers" keys="Shift R" />
             </ViewToggleGroup>
             <ToolbarRule />
-            <ZoomButton value="86 %" />
+            {zoom ?? <ZoomButton value="86 %" />}
           </>
         )}
       </Toolbar>

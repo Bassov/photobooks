@@ -792,11 +792,18 @@ test.describe('the page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Your books' }).first(),
     ).toBeVisible()
-    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book; S5
-    // (rd-start-rename) Rename and Duplicate. Nine fold the switch into a select; its measuring probe
-    // keeps the list
-    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 9')
-    await expect(page.locator('.pk-pg-probe [role="radio"]')).toHaveText([
+    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book;
+    // S5 (rd-start-rename) Rename and Duplicate;
+    // S7 (rd-start-drop) Drop a folder: ten are more than the strip's seven
+    // segments, so the switch is the Select with its place
+    await expect(page.locator('.pk-pg-switch')).toHaveAttribute(
+      'data-mode',
+      'select',
+    )
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 10')
+    await page.locator('.pk-pg-select .pk-select-btn').click()
+    const list = page.getByRole('listbox')
+    await expect(list.getByRole('option')).toHaveText([
       'Books',
       'Tile menu',
       'Rename',
@@ -805,8 +812,11 @@ test.describe('the page', () => {
       'Search',
       'Search: no match',
       'Sort',
+      'Drop a folder',
       'One book',
     ])
+    await page.keyboard.press('Escape')
+    await expect(list).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Notes' })).toBeVisible()
     const demo = page.getByRole('region', { name: 'Demo' })
@@ -816,7 +826,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('9 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('10 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

@@ -5,6 +5,10 @@
   display: inline-flex; align-items: baseline; gap: 12px;
   font: 400 11.5px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
 }
+/* while the folder is checked (Studio `31` row 7, kit.css .k-trayline .k-prog-t): 14 px on, the words and the
+   count, then the 3 px line, 120 wide */
+.pk-trayline-run { margin-left: 14px; }
+.pk-prog-t.pk-trayline-run-t { width: 120px; flex: none; }
 .pk-trayline-show {
   margin-left: auto; height: 28px; padding: 0 10px; border-radius: var(--r-sm); flex: none;
   display: inline-flex; align-items: center; gap: 6px;

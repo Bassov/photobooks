@@ -89,5 +89,16 @@ export const SAMPLE_PHOTOS: readonly SamplePhoto[] = SERIES.map(([id, ratio, pla
   src: `./tiles/salt-water-${id}.webp`,
 }))
 
+/** The folder's files that were not added (Studio `02b`; sample copy): two HEIC photos and one that could not
+ *  be read. */
+export const SAMPLE_LEFT_OUT: readonly { file: string; reason: "format" | "heic" | "unread" }[] = [
+  { file: "IMG_4861.HEIC", reason: "heic" },
+  { file: "IMG_4862.HEIC", reason: "heic" },
+  { file: "IMG_4874.jpg", reason: "unread" },
+]
+
+/** The two photographs gone from the folder (Studio `31` row 6: the second and the fifth placed). */
+export const SAMPLE_MISSING: readonly string[] = ["02", "05"]
+
 export const pagesWord =(n: number) => (n === 1 ? "1 page" : `${String(n)} pages`)
 export const pagerLabel = (spread: string, pages: number) => `${spread} / ${String(pages)}`
