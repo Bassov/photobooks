@@ -291,6 +291,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-keys](roadmap/P5/rd-book-keys.md) — Bug: /next-roadmap-item rd-book-keys
 - [ ] [feature] [rd-book-missing-frames](roadmap/P5/rd-book-missing-frames.md) — Bug: /next-roadmap-item rd-book-missing-frames
 - [ ] [feature] [rd-masters-tags](roadmap/P5/rd-masters-tags.md) — Bug: /next-roadmap-item rd-masters-tags
+- [ ] [feature] [rd-masters-row](roadmap/P5/rd-masters-row.md) — Bug: /next-roadmap-item rd-masters-row
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-book-layouts-sheet](roadmap/P5/rd-book-layouts-sheet.md) — Bug: /next-roadmap-item rd-book-layouts-sheet
