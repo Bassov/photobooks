@@ -128,26 +128,26 @@ export function TemplateCell({
             if (!o) onMenuClose?.()
           }}
         >
-              <IconButton icon="more" size={28} label={`${name}: Rename…, Duplicate, Delete`} />
-              <FloatingPopover className="pk-menu-pop" placement="bottom end" offset={UNDER}>
-                <Gone onGone={renameIfAsked} />
-                {/* named by its button (React Aria) */}
-                <Menu
-                  standing
-                  width={176}
-                  onAction={(key) => {
-                    if (key === "rename") renameAsked.current = true
-                    else if (key === "duplicate") onDuplicate()
-                    else if (key === "delete") onDelete()
-                  }}
-                >
-                  <MenuItem id="rename">Rename…</MenuItem>
-                  <MenuItem id="duplicate">Duplicate</MenuItem>
-                  <MenuRule />
-                  <MenuItem id="delete">Delete</MenuItem>
-                </Menu>
-              </FloatingPopover>
-            </MenuTrigger>
+          <IconButton icon="more" size={28} label={`${name}: Rename…, Duplicate, Delete`} />
+          <FloatingPopover className="pk-menu-pop" placement="bottom end" offset={UNDER}>
+            <Gone onGone={renameIfAsked} />
+            {/* named by its button (React Aria) */}
+            <Menu
+              standing
+              width={176}
+              onAction={(key) => {
+                if (key === "rename") renameAsked.current = true
+                else if (key === "duplicate") onDuplicate()
+                else if (key === "delete") onDelete()
+              }}
+            >
+              <MenuItem id="rename">Rename…</MenuItem>
+              <MenuItem id="duplicate">Duplicate</MenuItem>
+              <MenuRule />
+              <MenuItem id="delete">Delete</MenuItem>
+            </Menu>
+          </FloatingPopover>
+        </MenuTrigger>
       </div>
     </div>
   )
