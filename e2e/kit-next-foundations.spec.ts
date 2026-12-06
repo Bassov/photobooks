@@ -8,7 +8,8 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Swatches, type specimens, radii and shadows are compared with the real tokens read from the page.
 
 const NEXT = '/uikit/next/'
-// `turn-cursor`: rd-design-1 3.3 (D23) adds the Turn cursor card to Foundations
+// `turn-cursor`: rd-design-1 3.3 (D23) adds the Turn cursor card to Foundations;
+// `small-frame`: rd-masters-1 3.4 (D25) adds the Small frame card after it
 const IDS = [
   'colour',
   'type',
@@ -16,6 +17,7 @@ const IDS = [
   'mark',
   'typefaces',
   'turn-cursor',
+  'small-frame',
 ] as const
 const ROWS = [
   'Colour',
@@ -24,6 +26,7 @@ const ROWS = [
   'Mark',
   'Typefaces',
   'Turn cursor',
+  'Small frame',
 ]
 
 test.use({ viewport: { width: 1440, height: 900 } })
