@@ -129,19 +129,19 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
           <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} />
           <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
             <CoverBar
-            cover={cover}
-            note={note}
-            defaultFontsOpen={fontList}
-            onNext={onNext}
-            onDesign={(design) => {
-              onCover(keep(coverOf(design, cover.colour)))
-            }}
-            onColour={(colour) => {
-              onCover(keep(coverOf(cover.design, colour)))
-            }}
-            onFont={(font) => {
-              onCover({ ...cover, font })
-            }}
+              cover={cover}
+              note={note}
+              defaultFontsOpen={fontList}
+              onNext={onNext}
+              onDesign={(design) => {
+                onCover(keep(coverOf(design, cover.colour)))
+              }}
+              onColour={(colour) => {
+                onCover(keep(coverOf(cover.design, colour)))
+              }}
+              onFont={(font) => {
+                onCover({ ...cover, font })
+              }}
             />
           </BookFontsContext.Provider>
         </>
