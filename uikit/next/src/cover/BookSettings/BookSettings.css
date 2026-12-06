@@ -22,6 +22,9 @@
 .pk-bs-g2 { flex: 1 1 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
 .pk-bs-note { font-size: 11.5px; line-height: 1; font-weight: 400; color: var(--ink-2); white-space: nowrap; }
 
+/* a wrong number's line under its row, in the control column (Studio kit.css .k-pop .k-msg, 1219) */
+.pk-bs-msg { padding-left: 112px; }
+
 /* a switch's row: its word in the label column, the switch at the row's right end */
 .pk-bs-switch { display: flex; width: 100%; }
 
