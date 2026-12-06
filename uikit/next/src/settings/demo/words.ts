@@ -22,9 +22,20 @@ export const LIB = {
   name: "Polka",
   place: "Pictures / Polka",
   change: "Change folder…",
-  books: { label: "Books", value: "9" },
-  access: { label: "Folder access", fine: "Fine:", value: "Allowed, to read and to write" },
+  books: { label: "Books", value: "9", none: "Not counted" },
+  access: {
+    label: "Folder access",
+    fine: "Fine:",
+    value: "Allowed, to read and to write",
+    look: "To look at:",
+    ask: "Chrome asks again after a restart",
+    allow: "Allow access",
+    lost: "The folder is not found",
+    lostHint: "A drive may be disconnected. Connect it, or use another folder.",
+  },
   cache: { label: "Preview cache", value: "212 MB", hint: "Built again by itself if it is cleared." },
+  /** The hidden words of a value not yet known (its skeleton is hidden from assistive tech). */
+  reading: "Being read",
 }
 
 /** The shelf owner's sample (Studio core/books.js `OWNER`). */
@@ -43,7 +54,28 @@ export const SITE = {
     label: "Intro",
     hint: "The first lines of your home page.",
     value: OWNER.line,
-    empty: `Books by ${OWNER.name}.`,
+    /** The placeholder follows Author as it is kept (hand-off 4.6). */
+    empty: (author: string) => (author ? `Books by ${author}.` : "A line or two about your books"),
     max: 160,
+    /** From here the count is ink 600 and the status line speaks. */
+    near: 150,
+    count: (n: number) => `${String(n)} / 160`,
+    left: (n: number) => `${String(n)} characters left`,
   },
+}
+
+/** Site's values at a scenario's start (Studio `_settings.js` `SITE`, `52` figs 2, 3). */
+export interface SiteValues {
+  title: string
+  author: string
+  intro: string
+}
+
+export const SITE_VALUES: SiteValues = { title: SITE.title.value, author: SITE.author.value, intro: SITE.intro.value }
+export const SITE_EMPTY: SiteValues = { title: "", author: "", intro: "" }
+/** `52` fig 3: the Intro at 151 of 160. */
+export const SITE_NEAR: SiteValues = {
+  ...SITE_VALUES,
+  intro:
+    "Trips, a dog and the odd city, printed so they get looked at. Most are from the last three years; the oldest is the garden book, made the winter we mov",
 }
