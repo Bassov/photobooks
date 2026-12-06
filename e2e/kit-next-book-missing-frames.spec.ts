@@ -196,6 +196,7 @@ test('MF06: a missing photo selected on a spread: the ring and a bar of Replace 
 
   const ring = page.locator('.pk-pif')
   expect(await css(ring, 'box-shadow')).toBe(RING)
+  await expect(ring).toHaveAccessibleName(/, file missing, selected$/)
   const s = await box(slot)
   const r = await box(ring)
   for (const k of ['x', 'y', 'width', 'height'] as const)

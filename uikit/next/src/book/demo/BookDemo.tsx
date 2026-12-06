@@ -300,7 +300,7 @@ function BookFrame({
                       key={sel}
                       frame={selFrame}
                       crop={a.state.crops[sel]}
-                      label={photo.alt}
+                      label={photo.missing ? `${photo.alt}, file missing` : photo.alt}
                       on={on}
                     onOnChange={a.setOn}
                     onZoom={a.zoom}
