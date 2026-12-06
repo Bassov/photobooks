@@ -1,0 +1,33 @@
+/* BookSettings: Studio kit.css .k-pop (288), .k-grp (289–290), .k-pop .k-r (291–294), .k-sec-h (216), .k-r (218),
+   .k-g2 (231), .k-warn.is-lines (1215–1217). Numbers unchanged. The popover's material, padding and scrolling are
+   the kit's Popover (.pk-pop, .pk-float). */
+.pk-bs { width: 348px; box-sizing: border-box; }
+.pk-bs-dialog { display: block; }
+
+.pk-bs-grp { display: grid; gap: 6px; padding: 0 0 12px; margin: 0; }
+.pk-bs-grp + .pk-bs-grp { border-top: 1px solid var(--hair); }
+.pk-bs-h {
+  height: 34px; margin: 0; display: flex; align-items: center;
+  font: 600 13px/1 var(--font-ui); color: var(--ink); white-space: nowrap;
+}
+
+/* a row: the label column 104, 8 px, the control column (204 in a 348 popover); 28 tall, 30 with a segmented */
+.pk-bs-row {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 8px; align-items: center;
+  min-height: 28px; min-width: 0;
+}
+.pk-bs-label { font-size: 12.5px; font-weight: 400; line-height: 17.5px; color: var(--ink-2); white-space: nowrap; }
+.pk-bs-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pk-bs-ctl > .pk-seg { flex: 1 1 0; display: flex; }
+.pk-bs-g2 { flex: 1 1 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.pk-bs-note { font-size: 11.5px; line-height: 1; font-weight: 400; color: var(--ink-2); white-space: nowrap; }
+
+/* a switch's row: its word in the label column, the switch at the row's right end */
+.pk-bs-switch { display: flex; width: 100%; }
+
+.pk-bs-warn {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 6px;
+  background: var(--fill); font-size: 12.5px; line-height: 1.4; font-weight: 400; color: var(--ink);
+}
+.pk-bs-warn svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--ink); }
+.pk-bs-warn b { font-weight: 600; }
