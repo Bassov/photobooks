@@ -35,6 +35,9 @@
 /* a loose print: white border 0.7 % of the book, the paper's two shadows */
 .pk-print {
   position: absolute;
+  width: var(--w);
+  left: var(--x);
+  top: var(--y);
   background: var(--page);
   padding: 0.7%;
   border-radius: 1px;

@@ -4,6 +4,12 @@ import type { LibraryFolder } from "./library"
 export interface StartState {
   /** The library folder; `null` before one is chosen (the first run). */
   library: LibraryFolder | null
+  /** The chosen library cannot be read yet (spec 4.1): Chrome asks again for its permission (`ask`), or the
+   *  folder is not found (`missing`, a drive not connected). Absent: the library is open. */
+  access?: "ask" | "missing"
+  /** The root's size in px when a scenario shows Start in a narrower window (spec 5: A06, A07). Absent:
+   *  Start fills its place. */
+  root?: { w: number; h: number }
 }
 
 /** One scenario file, `scenarios/<feature>/<nn>-<name>.tsx`: its name on the page and its starting state. */
