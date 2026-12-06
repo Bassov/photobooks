@@ -9,12 +9,8 @@ export const scenarios: readonly CoverScenario[] = [
     name: "Short window",
     settings: {
       open: true,
-      value: { orientation: "portrait", w: 150, h: 230, pages: 20, shop: "lulu-photo-book" },
-      warnings: [
-        { lead: "Lulu Photo book takes pages from 15.2 cm.", rest: "This page is 15 cm wide." },
-        { lead: "Lulu Photo book prints 24 pages or more.", rest: "This book has 20 and will print as 24." },
-        { lead: "Lulu Photo book takes a bleed of 3.175 mm.", rest: "This book has 5 mm." },
-      ],
+      // the warnings follow (C14): page width, bleed, fewest pages
+      value: { orientation: "portrait", w: 150, h: 230, pages: 20, shop: "lulu-photo-book", bleed: 5 },
     },
   },
 ]

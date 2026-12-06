@@ -15,7 +15,7 @@ import {
   sidesOf,
 } from "../demo/settings"
 import { SizeList } from "../SizeList/SizeList"
-import { Group, keyOf, LABEL_W, Row } from "./parts"
+import { Group, keyOf, LABEL_W, Row, useOpenWhenStill } from "./parts"
 
 type Side = "w" | "h"
 
@@ -60,23 +60,7 @@ export function SizeGroup({ value: v, onChange, listOpen, wrong: startWrong }: S
   const pair = useRef<HTMLDivElement>(null)
   const msgId = useId()
   const square = v.w === v.h
-  const [open, setOpen] = useState(false)
-
-  // a scenario's list opens once the popover stands still: React Aria places a list when it opens, and the
-  // popover still moves while it fades in
-  useEffect(() => {
-    if (!listOpen) return
-    let live = true
-    const pop = pair.current?.closest<HTMLElement>(".pk-pop")
-    void Promise.allSettled((pop?.getAnimations() ?? []).map((a) => a.finished)).then(() => {
-      requestAnimationFrame(() => {
-        if (live) setOpen(true)
-      })
-    })
-    return () => {
-      live = false
-    }
-  }, [listOpen])
+  const [open, setOpen] = useOpenWhenStill(listOpen, pair)
 
   useEffect(() => {
     const side = refocus.current

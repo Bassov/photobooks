@@ -1,25 +1,14 @@
 import { Dialog as AriaDialog } from "react-aria-components"
-import { ListBoxItem } from "../../ui/ListBox/ListBox"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { Segmented } from "../../ui/Segmented/Segmented"
-import { Select } from "../../ui/Select/Select"
 import { Stepper } from "../../ui/Stepper/Stepper"
 import { Switch } from "../../ui/Switch/Switch"
-import {
-  type BookSettingsValue,
-  FORMATS,
-  LAMINATIONS,
-  MATERIALS,
-  mm,
-  PAGES,
-  POSITIONS,
-  type ShopWarning,
-} from "../demo/settings"
-import { GENERIC, SHOPS } from "../demo/shops"
+import { type BookSettingsValue, FORMATS, PAGES, POSITIONS } from "../demo/settings"
+import { GENERIC, shopOf } from "../demo/shops"
 import { Group, keyOf, LABEL_W, Row } from "./parts"
+import { PrintGroup } from "./PrintGroup"
 import { SizeGroup, type WrongSides } from "./SizeGroup"
-import { WarnBlock } from "./WarnBlock"
 import "./BookSettings.css"
 
 /** The popover stands this far under the size button (Studio `12`: the button's bottom + 8). */
@@ -29,10 +18,10 @@ export interface BookSettingsProps {
   value: BookSettingsValue
   /** Every change applies at once (spec 4.7: no Save). */
   onChange: (next: BookSettingsValue) => void
-  /** The shop's warnings, in their order, under its line (C14 makes them from the book and the shop). */
-  warnings?: readonly ShopWarning[]
   /** A scenario: `Page size`'s list starts open (BS03). */
   sizeListOpen?: boolean
+  /** A scenario: `Print shop`'s list starts open (BS09). */
+  shopListOpen?: boolean
   /** A scenario: W or H starts holding a wrong number (BS04). */
   wrong?: WrongSides
 }
@@ -44,14 +33,14 @@ export interface BookSettingsProps {
  *  its line, its warnings, Cover material, Lamination). On opening the focus is on `Page size`; Tab runs top to
  *  bottom; Esc or a click outside closes it. In a short window it is the window's height less its top and 8 px,
  *  and scrolls inside. Render it as the size button's popover (`SizePopoverContext`). */
-export function BookSettings({ value: v, onChange, warnings = [], sizeListOpen, wrong }: BookSettingsProps) {
+export function BookSettings({ value: v, onChange, sizeListOpen, shopListOpen, wrong }: BookSettingsProps) {
   const set = (patch: Partial<BookSettingsValue>) => {
     onChange({ ...v, ...patch })
   }
   const setNumbers = (patch: Partial<BookSettingsValue["numbers"]>) => {
     onChange({ ...v, numbers: { ...v.numbers, ...patch } })
   }
-  const shop = SHOPS.find((s) => s.id === v.shop) ?? GENERIC
+  const shop = shopOf(v.shop) ?? GENERIC
   const off = !v.numbers.show
   return (
     <FloatingPopover className="pk-pop pk-bs" placement="bottom start" offset={GAP}>
@@ -135,62 +124,7 @@ export function BookSettings({ value: v, onChange, warnings = [], sizeListOpen, 
             Skip first page
           </Switch>
         </Group>
-        <Group title="Print">
-          <Select
-            label="Print shop"
-            side="beside"
-            labelWidth={LABEL_W}
-            selectedKey={v.shop}
-            onSelectionChange={(k) => {
-              const id = keyOf<string>(k)
-              if (id) set({ shop: id })
-            }}
-          >
-            {SHOPS.map((s) => (
-              <ListBoxItem key={s.id} id={s.id}>
-                {s.name}
-              </ListBoxItem>
-            ))}
-          </Select>
-          <Row label="">
-            <span className="pk-bs-note">{`Bleed ${mm(shop.bleed)}, safe ${mm(shop.safe)}`}</span>
-          </Row>
-          {warnings.map((w) => (
-            <WarnBlock key={w.lead} lead={w.lead} rest={w.rest} />
-          ))}
-          <Select
-            label="Cover material"
-            side="beside"
-            labelWidth={LABEL_W}
-            selectedKey={v.material}
-            onSelectionChange={(k) => {
-              const material = keyOf<BookSettingsValue["material"]>(k)
-              if (material) set({ material })
-            }}
-          >
-            {MATERIALS.map((m) => (
-              <ListBoxItem key={m.id} id={m.id}>
-                {m.name}
-              </ListBoxItem>
-            ))}
-          </Select>
-          <Select
-            label="Lamination"
-            side="beside"
-            labelWidth={LABEL_W}
-            selectedKey={v.lamination}
-            onSelectionChange={(k) => {
-              const lamination = keyOf<BookSettingsValue["lamination"]>(k)
-              if (lamination) set({ lamination })
-            }}
-          >
-            {LAMINATIONS.map((l) => (
-              <ListBoxItem key={l.id} id={l.id}>
-                {l.name}
-              </ListBoxItem>
-            ))}
-          </Select>
-        </Group>
+        <PrintGroup value={v} onChange={onChange} listOpen={shopListOpen} />
       </AriaDialog>
     </FloatingPopover>
   )

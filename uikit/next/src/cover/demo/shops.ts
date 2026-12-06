@@ -1,7 +1,6 @@
 /* The kit's print shops for the cover (Designer spec rd-cover 4.7; numbers copied from the old kit's sample data,
    `uikit/src/demo-parts/printProfiles.tsx`, nothing imported from the old tree or another stage). Lulu's bleed, safe
-   margin and ppi are the verified ones; the rest are sample numbers. Later items add here: the shop's line and its
-   warnings (C14), Cover material and Lamination (C14). */
+   margin and ppi are the verified ones; the rest are sample numbers. The shop's line and its warnings (C14). */
 
 /** How a shop sets the spine's width: a rule in mm (`base` + `perPage` a printed page) or a table of page counts. */
 export type SpineRule =
@@ -69,3 +68,63 @@ export const GENERIC_COPY: Shop = { ...GENERIC, id: "generic-copy", name: "Gener
 
 /** In the list's order: `Built in`, then `Your own`. */
 export const SHOPS: readonly Shop[] = [GENERIC, LULU, SAAL, GENERIC_COPY]
+
+/** The library's shop of this id; none when the book names a shop this library does not hold. */
+export const shopOf = (id: string): Shop | undefined => SHOPS.find((s) => s.id === id)
+
+/** A number in mm as the shop's line writes it: no trailing zeros (3, 3.175, 12.7). */
+export const mm = (n: number) => `${String(Number(n.toFixed(3)))} mm`
+
+/** mm written in cm: one decimal, no trailing zero (152 → 15.2, 150 → 15). */
+const cm = (n: number) => String(Number((n / 10).toFixed(1)))
+
+/** The line under the shop's name (hand-off 4.7): `Bleed 3.175 mm, safe 12.7 mm`. */
+export const shopLine = (shop: Shop) => `Bleed ${mm(shop.bleed)}, safe ${mm(shop.safe)}`
+
+/** One thing the book does not fit in its shop (hand-off 4.7): the first sentence in 600, the rest in 400. */
+export interface ShopWarning {
+  lead: string
+  rest: string
+}
+
+/** What the warnings read from the book: the page's W × H in mm (as turned), its pages, its bleed in mm, its shop. */
+export interface ShopBook {
+  w: number
+  h: number
+  pages: number
+  bleed: number
+  shop: string
+}
+
+/** The shop's warnings for the book (hand-off 4.7, Designer spec rd-cover 4.7): one for each thing that does not fit,
+ *  in this order: page width, page height, bleed, fewest pages, most pages. A shop this library does not hold has
+ *  its one warning alone (the book prints as Generic). Nothing is blocked; the book keeps its numbers. */
+export function shopWarnings(book: ShopBook): ShopWarning[] {
+  const shop = shopOf(book.shop)
+  if (!shop) return [{ lead: "This book’s print shop is not in this library.", rest: "Polka uses Generic." }]
+  const name = shop.name
+  const side = (v: number, word: "wide" | "high"): ShopWarning | null => {
+    const rest = `This page is ${cm(v)} cm ${word}.`
+    if (v < shop.side.least) return { lead: `${name} takes pages from ${cm(shop.side.least)} cm.`, rest }
+    if (v > shop.side.most) return { lead: `${name} takes pages up to ${cm(shop.side.most)} cm.`, rest }
+    return null
+  }
+  const { least, most } = shop.pages
+  const all: (ShopWarning | null)[] = [
+    side(book.w, "wide"),
+    side(book.h, "high"),
+    book.bleed === shop.bleed
+      ? null
+      : { lead: `${name} takes a bleed of ${mm(shop.bleed)}.`, rest: `This book has ${mm(book.bleed)}.` },
+    book.pages < least
+      ? {
+          lead: `${name} prints ${String(least)} pages or more.`,
+          rest: `This book has ${String(book.pages)} and will print as ${String(least)}.`,
+        }
+      : null,
+    book.pages > most
+      ? { lead: `${name} prints up to ${String(most)} pages.`, rest: `This book has ${String(book.pages)}.` }
+      : null,
+  ]
+  return all.filter((w) => w !== null)
+}
