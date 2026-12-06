@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ToastContent } from "../../ui/ToastRegion/ToastRegion"
 import { BookGrid } from "../BookGrid/BookGrid"
+import { BookPlace } from "../BookPlace/BookPlace"
 import { BooksHead } from "../BooksHead/BooksHead"
 import { matchBooks } from "../BooksHead/search"
 import { type SortKey, sortBooks } from "../BooksHead/sort"
@@ -12,7 +13,7 @@ import { RemoveBookDialog } from "../RemoveBookDialog/RemoveBookDialog"
 import { scenarioOf } from "../scenarios"
 import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
-import { type BooksState, MAKING_BOOK, OPEN_BOOK, withCopy } from "./books"
+import { type BooksState, MAKING_BOOK, manyBooks, OPEN_BOOK, READING_MS, withCopy } from "./books"
 import { FirstRunStart } from "./FirstRunDemo"
 import { ALBUMS, BOOKS, folderPath, type LibraryFolder, POLKA, SAMPLE_NOW, type SampleBook } from "./library"
 import { isStill, useBooksDrop } from "./state"
@@ -37,13 +38,37 @@ const go = (hash: string) => () => {
   location.hash = hash
 }
 
-/** The scenario's books: the library's, retitled, then the copies made before the start. */
+/** The scenario's books: the library's, retitled, repeated up to `many`, then the copies made before the
+ *  start. */
 function firstBooks(start: BooksState): SampleBook[] {
-  const own = BOOKS.filter((b) => start.library.books.includes(b.slug)).map((b) => {
+  const kept = BOOKS.filter((b) => start.library.books.includes(b.slug)).map((b) => {
     const re = start.retitle?.[b.slug]
     return re ? { ...b, title: re.title, pages: re.pages ?? b.pages } : b
   })
+  const own = start.many ? manyBooks(kept, start.many) : kept
   return (start.duplicated ?? []).reduce((all, slug) => withCopy(all, slug, SAMPLE_NOW), own)
+}
+
+/** How many columns the grid has now (its `grid-template-columns` as computed). */
+const columnsOf = (root: HTMLElement | null) => {
+  const grid = root?.querySelector(".pk-bookgrid")
+  return grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").length : 0
+}
+
+/** While the folder is read (spec 4.2, Designer decision): one place per book of the last listing, at its
+ *  width, at most two rows of the grid's columns. The columns follow Start's width. */
+function useTwoRows(root: RefObject<HTMLElement | null>, reading: boolean): number {
+  const [cols, setCols] = useState(5)
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!reading || !el) return
+    const measure = () => setCols(columnsOf(el) || 1)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [root, reading])
+  return cols * 2
 }
 
 /** Where each tile stands (by its book), to move the others over `--t-move` after a Duplicate or a Remove
@@ -112,6 +137,19 @@ function Live({ start }: { start: BooksState }) {
   const sorted = useMemo(() => sortBooks(own, sort), [own, sort])
   const books = matchBooks(sorted, query)
   const slugs = books.map((b) => b.slug)
+
+  // the library folder being read (spec 4.2): the places, then the books fade in together; `&still=1` keeps it
+  const [reading, setReading] = useState(start.reading ?? false)
+  const [arriving, setArriving] = useState(false)
+  useEffect(() => {
+    if (!reading || still) return
+    const t = window.setTimeout(() => {
+      setReading(false)
+      setArriving(true)
+    }, READING_MS)
+    return () => window.clearTimeout(t)
+  }, [reading, still])
+  const placesMax = useTwoRows(list, reading)
 
   const rename = (slug: string) => (title: string) => {
     setOwn((all) => all.map((b) => (b.slug === slug ? { ...b, title } : b)))
@@ -218,9 +256,11 @@ function Live({ start }: { start: BooksState }) {
     return <FirstRunStart first={{ library: { ...library, books: [] } }} toasts={toasts} focusMain />
   }
   return (
-    <StartScreen bar={<StartBar />} still={still} drop={drop} toasts={toasts}>
+    <StartScreen bar={<StartBar />} still={still} drop={drop} toasts={toasts} size={start.root}>
+      <div className="pk-books-scroll">
       <div className="pk-books" ref={list}>
         <BooksHead
+          reading={reading}
           folder={{ name: library.name, path: folderPath(library) }}
           onChangeFolder={() => setChanging(true)}
           sort={sort}
@@ -231,8 +271,14 @@ function Live({ start }: { start: BooksState }) {
           onNewBook={go(MAKING_BOOK)}
           ref={head}
         />
-        {books.length > 0 ? (
-          <BookGrid>
+        {reading ? (
+          <BookGrid busy>
+            {books.slice(0, placesMax).map((b) => (
+              <BookPlace key={b.slug} width={b.coverW} />
+            ))}
+          </BookGrid>
+        ) : books.length > 0 ? (
+          <BookGrid arriving={arriving} onArrived={() => setArriving(false)}>
             {books.map((b) => (
               <BookTile
                 key={b.slug}
@@ -262,6 +308,7 @@ function Live({ start }: { start: BooksState }) {
           onChoose={choose}
           onClose={closeChange}
         />
+      </div>
       </div>
     </StartScreen>
   )
