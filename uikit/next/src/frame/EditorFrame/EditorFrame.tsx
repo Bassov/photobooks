@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import type { FrameMode, FrameView } from "../demo/state"
 import "./EditorFrame.css"
 
@@ -13,17 +13,19 @@ export interface EditorFrameProps {
   inspector?: ReactNode
   /** The photo tray: full (98) in Arrange, one line (40) in Design. */
   tray?: ReactNode
+  /** The table's landmark (`main`): what is placed by its box (the toasts) reads it. */
+  tableRef?: Ref<HTMLElement>
 }
 
 /** The editor's frame (Studio editor.css `.app`, kit.css `.screen .app`, `.k-body`, `.k-insp`, `.tray`,
  *  `.k-trayline`): the top bar, the table with the inspector in Design, the tray. It fills its holder; its
  *  width rules are container queries on its own root (`editor`). Later stages fill the slots. */
-export function EditorFrame({ mode, view, bar, table, inspector, tray }: EditorFrameProps) {
+export function EditorFrame({ mode, view, bar, table, inspector, tray, tableRef }: EditorFrameProps) {
   return (
     <div className="pk-frame" data-mode={mode} data-view={view}>
       {bar}
       <div className="pk-frame-body">
-        <main className="pk-frame-table" aria-label="Table">
+        <main ref={tableRef} className="pk-frame-table" aria-label="Table">
           {table}
         </main>
         {mode === "design" ? (

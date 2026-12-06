@@ -380,52 +380,28 @@ test('Toast and StatusLine: values, the action under the pointer and in focus', 
   await expect(act).toBeFocused()
   expect((await settled(act))['outline-style']).toBe('none')
 
-  // the status line: 13 / 500 ink-2, the thing done ink 600, the action ink 600 underlined; ring ink
-  const status = card.getByRole('status').filter({ hasText: 'pages 7–8' })
+  // the status line (rd-frame 4.1): 12.5 / 500 ink-2, the live value ink 600, one line; it has no button
+  const status = card.getByRole('status').filter({ hasText: '62.6 mm' })
   expect(
-    await css(status, ['font-size', 'font-weight', 'color', 'white-space']),
+    await css(status, [
+      'font-size',
+      'font-weight',
+      'color',
+      'white-space',
+      'height',
+    ]),
   ).toEqual({
-    'font-size': '13px',
+    'font-size': '12.5px',
     'font-weight': '500',
     color: INK_2,
     'white-space': 'nowrap',
+    height: '28px',
   })
   expect(await css(status.locator('b'), ['color', 'font-weight'])).toEqual({
     color: INK,
     'font-weight': '600',
   })
-  const sAct = cell(
-    page,
-    'toast',
-    'Action in the status line',
-    'Default',
-  ).getByRole('button', { name: 'Undo' })
-  expect(
-    await css(sAct, [
-      'color',
-      'font-weight',
-      'text-decoration-thickness',
-      'text-underline-offset',
-    ]),
-  ).toEqual({
-    color: INK,
-    'font-weight': '600',
-    'text-decoration-thickness': 'auto',
-    'text-underline-offset': '3px',
-  })
-  const statusStates = await realEqualsForced(page, sAct, (s) =>
-    cell(
-      page,
-      'toast',
-      'Action in the status line',
-      s === 'hover' ? 'Hover' : 'Focus from the keyboard',
-    ).getByRole('button'),
-  )
-  expect(statusStates.hover['text-decoration-thickness']).toBe('2px')
-  expect(statusStates.focus).toMatchObject({
-    'outline-color': INK,
-    'outline-width': '2px',
-  })
+  await expect(status.getByRole('button')).toHaveCount(0)
 })
 
 test('Disclosure and Section: values, hover, Enter and Space', async ({
