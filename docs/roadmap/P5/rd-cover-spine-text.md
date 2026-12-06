@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-cover-spine-text
+Status: done
 
 ## Scope
 
