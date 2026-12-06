@@ -1,0 +1,9 @@
+/* CarriedCopy: Studio kit.css `.k-copy`, `.k-copy img`, rule by rule (the photo is the Slot's cover; the 2 px line
+   is FrameOutline's `.k-sel`). An empty frame's copy is the empty frame of Design (DesignSurface). */
+.pk-carried-copy { position: absolute; pointer-events: none; }
+.pk-carried-copy .pk-slot[data-kind="empty"] {
+  background: #eef0ec; box-shadow: inset 0 0 0 var(--pk-px) rgba(18, 19, 17, 0.18);
+}
+.pk-carried-copy .pk-slot[data-kind="empty"]::after {
+  font: 400 calc(11px / var(--pk-zoom))/1 var(--font-mono); color: var(--ink-2);
+}

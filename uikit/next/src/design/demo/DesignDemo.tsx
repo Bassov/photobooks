@@ -10,12 +10,16 @@ import { Rulers } from "../Rulers/Rulers"
 import { FramePanel } from "./FramePanel"
 import { withMm } from "./inspector"
 import { spreadAt } from "./spreads"
-import { angleOf, type DesignStart, viewsFrom } from "./state"
+import { useEffect, useRef, useState } from "react"
+import { ToggleButtonGroupContext } from "react-aria-components"
+import type { DesignFrame } from "./spreads"
+import { angleOf, type DesignStart, type DesignTool, isTool, TOOL_KEYS, viewsFrom } from "./state"
 import { useDrag } from "./useDrag"
+import { NEW_FRAME_ID, useDraw } from "./useDraw"
+import { onSpread, useSelection } from "./useSelection"
 import { useGuides } from "./useGuides"
 import { useHistory } from "./useHistory"
 import { useLock } from "./useLock"
-import { useSelection } from "./useSelection"
 import { useTurn } from "./useTurn"
 import { useViews } from "./useViews"
 
@@ -24,14 +28,36 @@ import { useViews } from "./useViews"
  *  switches (kept for the scenario under `memo`), the rulers and the guides (D2), the locked and the turned frames
  *  (D6: `Ctrl L`, the angles the scenario gives), turning from the page with its step of Undo (D23). With one photo
  *  frame selected the inspector shows its panel, whose X, Y, W, H and Angle run with the page; otherwise its slot
- *  stays empty. The tray's slot stays empty until D18. */
+ *  stays empty. The tray's slot stays empty until D18. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
+ *  back to `Select` (`V`); `Text` (`T`) shows its cursor (D16 adds its frames); Alt-drag carries copies. */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   const [views, setViews] = useViews(start, memo)
+  const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
   const spread = spreadAt(start.spread)
   const sel = useSelection(start, spread)
   const view = viewsFrom(views)
   const guides = useGuides(start, spread)
   const lock = useLock(start, sel.selected, sel.setFrames)
+  const book = SAMPLE_BOOK
+  const history = useHistory(book.title)
+  const made = useRef(0)
+  /** New frames join the spread on top, selected, as one step of Undo (`name`); its undo takes them away and lets
+   *  go of the selection. */
+  const add = (name: string, added: readonly DesignFrame[]) => {
+    const ids = added.map((f) => f.id)
+    const put = () => {
+      sel.setFrames((fs) => [...fs.filter((f) => !ids.includes(f.id)), ...added])
+    }
+    const take = () => {
+      sel.setFrames((fs) => fs.filter((f) => !ids.includes(f.id)))
+      sel.press(null, false)
+    }
+    put()
+    ids.forEach((id, i) => {
+      sel.press(id, i > 0)
+    })
+    history.push(name, { undo: take, redo: put })
+  }
   const drag = useDrag({
     start,
     spread,
@@ -42,9 +68,47 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     guides: guides.guides,
     locked: lock.locked,
     onLocked: lock.stopped,
+    onCopied: (copies) => {
+      // a copy keeps its frame's turn (the hook of the turn comes after this one: it reads the handle set held here)
+      turn.setAngles((a) => {
+        const next = { ...a }
+        for (const c of copies) {
+          const deg = a[c.from]
+          if (deg !== undefined) next[c.copy.id] = deg
+        }
+        return next
+      })
+      add(
+        "Copy frame",
+        copies.map((c) => c.copy),
+      )
+    },
   })
-  const book = SAMPLE_BOOK
-  const history = useHistory(book.title)
+  const draw = useDraw({
+    start,
+    spread,
+    views: view,
+    frames: sel.frames,
+    guides: guides.guides,
+    onDrawn: (box) => {
+      made.current += 1
+      add("New frame", [{ id: `frame-${String(made.current)}`, kind: "empty", ...box }])
+      setTool("select")
+    },
+  })
+
+  // V, F, T pick the tool when the spread has the keys (the bar's tooltips)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onSpread(e.target)) return
+      const t = TOOL_KEYS[e.key.toLowerCase()]
+      if (t) setTool(t)
+    }
+    window.addEventListener("keydown", key)
+    return () => {
+      window.removeEventListener("keydown", key)
+    }
+  }, [])
   const turn = useTurn({
     start,
     frames: sel.frames,
@@ -81,22 +145,36 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           onGrab={drag.grab}
           onGuide={view.has("guides") ? guides.grab : undefined}
           hand={guides.hand}
-          turn={turn}
+          turn={tool === "select" ? turn : undefined}
+          tool={tool}
+          onDraw={draw.press}
         >
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={turn.status ?? lock.status ?? guides.status}
+            status={draw.status ?? turn.status ?? lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
-                <SpreadBar
-                  mode="design"
-                  pager={pagerLabel(spread.pages, book.pages)}
-                  zoom={<ZoomItem />}
-                  views={views}
-                  onViews={setViews}
-                />
+                {/* the bar's Tools group follows the tool here (the bar keeps no tool of its own); its view switches
+                    keep their own keys, which win over these */}
+                <ToggleButtonGroupContext.Provider
+                  value={{
+                    selectedKeys: [tool],
+                    onSelectionChange: (keys) => {
+                      const [k] = keys
+                      if (keys.size === 1 && isTool(k)) setTool(k)
+                    },
+                  }}
+                >
+                  <SpreadBar
+                    mode="design"
+                    pager={pagerLabel(spread.pages, book.pages)}
+                    zoom={<ZoomItem />}
+                    views={views}
+                    onViews={setViews}
+                  />
+                </ToggleButtonGroupContext.Provider>
               </>
             }
           >
@@ -105,14 +183,18 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               view={view}
               frames={sel.frames}
               selected={sel.selected}
-              hover={drag.dragging || guides.hand || turn.place || turn.turning ? null : sel.hover}
+              hover={
+                tool !== "select" || drag.dragging || guides.hand || turn.place || turn.turning ? null : sel.hover
+              }
               onHover={sel.setHover}
-              snap={drag.snap}
+              snap={draw.drawn ? { lines: draw.drawn.lines, gaps: null } : drag.snap}
               handles={drag.held}
               guides={guides.guides}
               locked={lock.locked}
               angles={turn.angles}
               pointers={turn.pointers}
+              drawn={draw.drawn ? { box: draw.drawn.box, id: NEW_FRAME_ID } : null}
+              carried={drag.carried}
             />
           </Table>
         </DesignTable>

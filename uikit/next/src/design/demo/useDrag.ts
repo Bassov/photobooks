@@ -19,11 +19,18 @@ import {
   snapTargets,
   snapTargetsY,
 } from "./snap"
-import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
+import { type DesignFrame, type DesignGuide, type DesignSpread, SPREAD_MM } from "./spreads"
 import { type DesignStart, type DesignView, movable } from "./state"
 
-/** What a press on the table took: a frame (Shift held or not) or one of the selected frame's handles. */
-export type Grab = { frame: string; shift: boolean } | { handle: HandleId }
+/** What a press on the table took: a frame (Shift held or not; Alt carries a copy, D7) or one of the selected
+ *  frame's handles. */
+export type Grab = { frame: string; shift: boolean; alt?: boolean } | { handle: HandleId }
+
+/** A copy carried with Alt let go: each new frame and the id of the frame it copies. */
+export interface Copied {
+  from: string
+  copy: DesignFrame
+}
 
 export interface DragDeps {
   start: DesignStart
@@ -38,9 +45,22 @@ export interface DragDeps {
   locked?: ReadonlySet<string>
   /** A drag past 3 px met a locked frame of the selection (its ids): the status line says so (D6). */
   onLocked?: (sel: Selection) => void
+  /** Copies carried with Alt were let go (D7): they join the spread and are selected. */
+  onCopied?: (copies: readonly Copied[]) => void
 }
 
 const NONE: ReadonlySet<string> = new Set()
+
+/** The copy of a frame, its id taken from the frame's and a count. */
+const copyOf = (f: DesignFrame, n: number): DesignFrame => ({ ...f, id: `${f.id}-copy-${String(n)}` })
+
+/** The scenario's still (FH07): the frame's copy moved by millimetres. */
+function carriedStill(start: DesignStart, frames: readonly DesignFrame[]): readonly DesignFrame[] | null {
+  const c = start.carrying
+  const f = c ? frames.find((x) => x.id === c.id) : undefined
+  if (!c || !f) return null
+  return [{ ...copyOf(f, 0), x: f.x + c.by[0] / SPREAD_MM.w, y: f.y + c.by[1] / SPREAD_MM.h }]
+}
 
 /** Floating-point slack: did the frame end on the line it caught. */
 const ON = 1e-9
@@ -59,7 +79,10 @@ function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly Desi
  *  equal gaps across when nothing else caught there, and the lines, the measures and their labels show while they
  *  hold. Let go ends it; Esc, a lost pointer and the window's blur give the frames back. The scenario's caught
  *  picture is a still until the first press. A locked frame stays (D6): a drag of it alone moves nothing, a drag of
- *  a selection moves its other frames; past 3 px either says so once (`onLocked`). */
+ *  a selection moves its other frames; past 3 px either says so once (`onLocked`). With Alt (D7, hand-off 4.1) the
+ *  frames stay and their copies are carried instead, in the 2 px line without handles, snapping as any frame; let go
+ *  they join the spread, selected (`onCopied`); Esc drops them. The scenario's carried copy is a still until the
+ *  first press or key. */
 export function useDrag({
   start,
   spread,
@@ -70,12 +93,16 @@ export function useDrag({
   guides,
   locked = NONE,
   onLocked,
+  onCopied,
 }: DragDeps) {
   const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
   /** The handle set a sizing press began with, held until it is let go (addendum rd-masters-1 4.1). */
   const [held, setHeld] = useState<HandleMode | null>(null)
+  /** The copies carried with Alt (D7), or null. */
+  const [carried, setCarried] = useState<readonly DesignFrame[] | null>(() => carriedStill(start, frames))
   const running = useRef<AbortController | null>(null)
+  const copies = useRef(0)
 
   useEffect(
     () => () => {
@@ -83,6 +110,21 @@ export function useDrag({
     },
     [],
   )
+
+  // The carried copy of a still goes at the first press or key.
+  useEffect(() => {
+    if (!start.carrying) return
+    const ac = new AbortController()
+    const end = () => {
+      ac.abort()
+      setCarried(null)
+    }
+    window.addEventListener("pointerdown", end, { capture: true, signal: ac.signal })
+    window.addEventListener("keydown", end, { capture: true, signal: ac.signal })
+    return () => {
+      ac.abort()
+    }
+  }, [start.carrying])
 
   /** A press on locked frames only: nothing moves; past 3 px the status line says so, once. */
   const lockedDrag = (sel: Selection, x0: number, y0: number) => {
@@ -119,12 +161,18 @@ export function useDrag({
       lockedDrag(sel, x0, y0)
       return
     }
+    // Alt carries copies: the frames stay, so they are targets of the snap and the copies are what moves
+    const carry = "frame" in what && what.alt === true
     const from = new Map<string, Frame>(
       frames.filter((f) => ids.includes(f.id)).map((f) => [f.id, { x: f.x, y: f.y, w: f.w, h: f.h }]),
     )
-    const targets = snapTargets(spread, frames, ids, views, guides)
+    const made = carry
+      ? frames.filter((f) => ids.includes(f.id)).map((f) => ({ from: f.id, copy: copyOf(f, ++copies.current) }))
+      : []
+    const copyId = (id: string) => made.find((c) => c.from === id)?.copy.id ?? id
+    const targets = snapTargets(spread, frames, carry ? [] : ids, views, guides)
     const targetsY = snapTargetsY(views, guides)
-    const others = views.has("snap") ? frames.filter((f) => !ids.includes(f.id)) : []
+    const others = views.has("snap") ? frames.filter((f) => carry || !ids.includes(f.id)) : []
     const reach = SNAP_PX / paper.width
     const reachY = SNAP_PX / paper.height
     const one = ids.length === 1 ? ids[0] : undefined
@@ -133,6 +181,7 @@ export function useDrag({
     const ac = new AbortController()
     running.current = ac
     let started = false
+    let moved: Copied[] = made
 
     const end = () => {
       ac.abort()
@@ -140,10 +189,15 @@ export function useDrag({
       setDragging(false)
       setSnap(NO_SNAP)
       setHeld(null)
+      setCarried(null)
     }
     const giveBack = () => {
-      setFrames((fs) => fs.map((f) => ({ ...f, ...from.get(f.id) })))
+      if (!carry) setFrames((fs) => fs.map((f) => ({ ...f, ...from.get(f.id) })))
       end()
+    }
+    const letGo = () => {
+      end()
+      if (carry && started) onCopied?.(moved)
     }
     const moveTo = (dx: number, dy: number) => {
       const box = boundsOf([...from.values()])
@@ -164,9 +218,16 @@ export function useDrag({
       }
       const at = { ...box, x: box.x + mx, y: box.y + my }
       const lines: Caught[] = []
-      if (caughtX) lines.push(lineOf(spread, hit.target, hit.edge, one))
-      if (caughtY) lines.push(lyingLineOf(hitY.target, at, hitY.edge, one))
-      setFrames((fs) => moveFrames(fs, from, ids, mx, my))
+      const who = one === undefined ? undefined : copyId(one)
+      if (caughtX) lines.push(lineOf(spread, hit.target, hit.edge, who))
+      if (caughtY) lines.push(lyingLineOf(hitY.target, at, hitY.edge, who))
+      if (carry) {
+        moved = made.map((c) => {
+          const was = from.get(c.from)
+          return was ? { ...c, copy: { ...c.copy, x: was.x + mx, y: was.y + my } } : c
+        })
+        setCarried(moved.map((c) => c.copy))
+      } else setFrames((fs) => moveFrames(fs, from, ids, mx, my))
       setSnap(lines.length > 0 || gaps ? { lines, gaps } : NO_SNAP)
     }
     const sizeTo = (id: string, h: HandleId, dx: number, dy: number, shift: boolean) => {
@@ -210,11 +271,11 @@ export function useDrag({
     }
     const opts = { signal: ac.signal }
     window.addEventListener("pointermove", move, opts)
-    window.addEventListener("pointerup", end, opts)
+    window.addEventListener("pointerup", letGo, opts)
     window.addEventListener("pointercancel", giveBack, opts)
     window.addEventListener("blur", giveBack, opts)
     window.addEventListener("keydown", key, { ...opts, capture: true })
   }
 
-  return { grab, snap, dragging, held }
+  return { grab, snap, dragging, held, carried }
 }
