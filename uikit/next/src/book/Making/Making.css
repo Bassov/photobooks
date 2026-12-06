@@ -8,3 +8,8 @@
   will-change: transform, opacity;
 }
 .pk-mk-tile > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* into the book (hand-off 4.1, Studio kit.css 1139 `.mk-tile.is-fly`): a photo in flight over the whole frame (the
+   table clips), on the lifted shadow; it shows from the moment it leaves the sheet (its animation's fill) */
+.pk-mk-air { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+.pk-mk-tile.pk-mk-fly { visibility: hidden; box-shadow: var(--shadow-lifted); will-change: left, top, width, height; }

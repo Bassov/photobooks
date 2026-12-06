@@ -1,0 +1,11 @@
+/* MasterTagButton: Studio kit.css `.k-mtag`, `.k-mtag.is-none` (rd-masters Spec 3) at rest: 18 tall, at least 20
+   wide (`None` 38), padding 0 5, radius 4, mono 500 11. A letter: ink on --surface, 1 px ink 26 % inside; `None`:
+   --ink-2, no ground, 1 px --hair inside. Hover, focus and open are M6's. */
+.pk-mtag {
+  box-sizing: border-box; min-width: 20px; height: 18px; margin: 0; padding: 0 5px; border: 0; border-radius: 4px;
+  display: inline-grid; place-items: center;
+  font: 500 11px/1 var(--font-mono); letter-spacing: 0; color: var(--ink);
+  background: var(--surface); box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.26);
+  cursor: default;
+}
+.pk-mtag[data-none] { color: var(--ink-2); background: none; box-shadow: inset 0 0 0 1px var(--hair); }

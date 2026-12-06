@@ -290,6 +290,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-cell-actions](roadmap/P5/rd-book-cell-actions.md) — Bug: /next-roadmap-item rd-book-cell-actions
 - [ ] [feature] [rd-book-keys](roadmap/P5/rd-book-keys.md) — Bug: /next-roadmap-item rd-book-keys
 - [ ] [feature] [rd-book-missing-frames](roadmap/P5/rd-book-missing-frames.md) — Bug: /next-roadmap-item rd-book-missing-frames
+- [ ] [feature] [rd-masters-tags](roadmap/P5/rd-masters-tags.md) — Bug: /next-roadmap-item rd-masters-tags
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-book-layouts-sheet](roadmap/P5/rd-book-layouts-sheet.md) — Bug: /next-roadmap-item rd-book-layouts-sheet
@@ -301,6 +302,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-lock-turn](roadmap/P5/rd-design-lock-turn.md) — Bug: /next-roadmap-item rd-design-lock-turn
 - [ ] [feature] [rd-design-turn-page](roadmap/P5/rd-design-turn-page.md) — Bug: /next-roadmap-item rd-design-turn-page
 - [ ] [feature] [rd-design-draw-copy](roadmap/P5/rd-design-draw-copy.md) — Bug: /next-roadmap-item rd-design-draw-copy
+- [ ] [lite] [rd-design-view-flake](roadmap/P5/rd-design-view-flake.md) — Bug: /next-roadmap-item rd-design-view-flake
 - [ ] [feature] [rd-design-small-handles](roadmap/P5/rd-design-small-handles.md) — Bug: /next-roadmap-item rd-design-small-handles
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [lite] [rd-design-small-card](roadmap/P5/rd-design-small-card.md) — Bug: /next-roadmap-item rd-design-small-card
@@ -309,6 +311,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-photo-states](roadmap/P5/rd-design-photo-states.md) — Bug: /next-roadmap-item rd-design-photo-states
 - [ ] [feature] [rd-book-folder-access](roadmap/P5/rd-book-folder-access.md) — Bug: /next-roadmap-item rd-book-folder-access
 - [ ] [feature] [rd-book-making](roadmap/P5/rd-book-making.md) — Bug: /next-roadmap-item rd-book-making
+- [ ] [feature] [rd-book-making-fly](roadmap/P5/rd-book-making-fly.md) — Bug: /next-roadmap-item rd-book-making-fly
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
 - [ ] [feature] [rd-shelf-book](roadmap/P5/rd-shelf-book.md) — Bug: /next-roadmap-item rd-shelf-book
 - [ ] [feature] [rd-shelf-row](roadmap/P5/rd-shelf-row.md) — Bug: /next-roadmap-item rd-shelf-row
@@ -364,6 +367,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-spine-text](roadmap/P5/rd-cover-spine-text.md) — Bug: /next-roadmap-item rd-cover-spine-text
 - [ ] [feature] [rd-cover-font-file](roadmap/P5/rd-cover-font-file.md) — Bug: /next-roadmap-item rd-cover-font-file
 - [ ] [feature] [rd-cover-font-adding](roadmap/P5/rd-cover-font-adding.md) — Bug: /next-roadmap-item rd-cover-font-adding
+- [ ] [feature] [rd-cover-font-refused](roadmap/P5/rd-cover-font-refused.md) — Bug: /next-roadmap-item rd-cover-font-refused
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [feature] [rd-cover-settings](roadmap/P5/rd-cover-settings.md) — Bug: /next-roadmap-item rd-cover-settings
@@ -492,9 +496,11 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-links-cards](roadmap/P5/rd-foundation-links-cards.md) — Bug: /next-roadmap-item rd-foundation-links-cards
 - [ ] [lite] [rd-foundation-widths](roadmap/P5/rd-foundation-widths.md) — Bug: /next-roadmap-item rd-foundation-widths
 - [ ] [lite] [rd-finish-widths](roadmap/P5/rd-finish-widths.md) — Bug: /next-roadmap-item rd-finish-widths
+- [ ] [lite] [rd-settings-widths](roadmap/P5/rd-settings-widths.md) — Bug: /next-roadmap-item rd-settings-widths
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [feature] [rd-finish-book-cover](roadmap/P5/rd-finish-book-cover.md) — Bug: /next-roadmap-item rd-finish-book-cover
+- [ ] [lite] [rd-finish-hidden-runs](roadmap/P5/rd-finish-hidden-runs.md) — Bug: /next-roadmap-item rd-finish-hidden-runs
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
 - [ ] [lite] [rd-start-drop](roadmap/P5/rd-start-drop.md) — Bug: /next-roadmap-item rd-start-drop
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books

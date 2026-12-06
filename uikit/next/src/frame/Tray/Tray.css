@@ -56,6 +56,16 @@
 /* a tile whose photo is in the pointer's hand keeps its place at 20 % (rd-book: kit.css `.tray-strip .tile.is-source`) */
 .pk-tray-strip .pk-tile.pk-tray-source { opacity: 0.2; outline: 0; }
 
+/* the book being laid out (rd-book hand-off 4.1, Studio editor.css 402–405 `.tray.is-making .tile.is-used`): a placed
+   tile at 22 % without its tick until its photo lands, then at 70 % with the tick */
+.pk-tray[data-placing] .pk-tile[data-placed] { opacity: 0.22; }
+.pk-tray[data-placing] .pk-tile[data-placed] .pk-tile-mark { opacity: 0; }
+.pk-tray[data-placing] .pk-tile[data-placed].pk-tray-landed { opacity: 0.7; }
+.pk-tray[data-placing] .pk-tile[data-placed].pk-tray-landed .pk-tile-mark { opacity: 1; }
+/* the running count keeps the width of its widest words (a line of no height under it), so the strip stands still */
+.pk-tray-l1 .pk-tray-mono[data-widest] { display: inline-flex; flex-direction: column; }
+.pk-tray-l1 .pk-tray-mono[data-widest]::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; }
+
 /* a photo leaving the book: the tiles close up in 240 ms (rd-book hand-off 4.9): the tile narrows to nothing and
    takes its 8 px gap with it */
 .pk-tray-strip .pk-tile.pk-tray-leave {
