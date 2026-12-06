@@ -1,0 +1,25 @@
+/* Turn cursor card (Studio kit.css `.k-tboard`, `.k-tstage`, `.k-tdia`, `.k-tgrounds`, `.k-tlabels`; Designer spec
+   rd-design-1 3.3): three figures in a row that wraps, 18 px apart, stages 230 tall on the Design table's ground. */
+.pk-tboard { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.pk-tboard figure { margin: 0; display: grid; gap: 7px; flex: none; }
+.pk-tboard figcaption { font: 400 12px/1.35 var(--font-ui); color: var(--ink-2); }
+.pk-tboard figcaption b { color: var(--ink); font-weight: 600; }
+.pk-tstage {
+  position: relative; height: 230px; border-radius: 2px; box-shadow: 0 0 0 1px var(--hair); overflow: hidden;
+  background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
+}
+.pk-tdia { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.pk-tstage text { font: 500 11px/1 var(--font-ui); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pk-tunder { position: absolute; left: 0; overflow: hidden; }
+.pk-tunder img { position: absolute; right: 0; top: 0; width: 520px; max-width: none; }
+/* the grounds a cursor meets: the table, the paper, a light and a dark part of a photograph */
+.pk-tgrounds { position: absolute; inset: 0 0 30px 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.pk-tgrounds > div { position: relative; overflow: hidden; display: grid; place-items: center; }
+.pk-tgrounds > [data-ground="page"] { background: var(--page); }
+.pk-tgrounds > div > img { position: absolute; max-width: none; }
+.pk-tgrounds .pk-turncur { position: relative; margin: 0; }
+.pk-tlabels {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 30px;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; text-align: center;
+  font: 500 11px/1 var(--font-ui); color: var(--ink-2); background: var(--paper); box-shadow: 0 -1px 0 var(--hair);
+}

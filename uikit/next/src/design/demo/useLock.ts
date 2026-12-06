@@ -12,7 +12,7 @@ import {
 import type { TableStatus } from "../../frame/Table/Table"
 import { ARROWS, nudge, type Selection, SHIFT_STEP } from "./selection"
 import type { DesignFrame } from "./spreads"
-import { type Angles, type DesignStart, lockToggled, movable } from "./state"
+import { type DesignStart, lockToggled, movable } from "./state"
 import { onSpread } from "./useSelection"
 
 /** How long the sentence stands; how long the line takes to leave (spec rd-frame 4.1, `--t-move`). */
@@ -32,14 +32,13 @@ export function lockedWords(count: number, someMove: boolean): ReactNode {
 
 type Status = TableStatus & { id: number }
 
-/** Locked and turned frames in the kit (Designer spec rd-design 4.1, D6): the locked ids and the angles as the
- *  scenario starts them; `Ctrl L` locks the selection, or unlocks it when all of it is locked. An arrow or Del on
+/** Locked frames in the kit (Designer spec rd-design 4.1, D6): the locked ids as the scenario starts them (the
+ *  angles are `useTurn`'s, D23); `Ctrl L` locks the selection, or unlocks it when all of it is locked. An arrow or Del on
  *  a locked frame leaves it and says so on the status line for 2.5 s; an arrow still moves the selection's other
  *  frames. `stopped` is the same sentence for a drag (`useDrag`). The scenario's sentence is a still until the
  *  first press or key. */
 export function useLock(start: DesignStart, selected: Selection, setFrames: Dispatch<SetStateAction<DesignFrame[]>>) {
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked ?? []))
-  const [angles] = useState<Angles>(() => ({ ...start.angles }))
   const [status, setStatus] = useState<Status | null>(() =>
     start.lockNote ? { text: lockedWords(1, false), id: FIRST_ID } : null,
   )
@@ -106,5 +105,5 @@ export function useLock(start: DesignStart, selected: Selection, setFrames: Disp
     }
   }, [selected, locked, setFrames, stopped, dropStill])
 
-  return { locked, angles, status, stopped }
+  return { locked, setLocked, status, stopped }
 }
