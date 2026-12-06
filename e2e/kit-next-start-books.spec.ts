@@ -793,12 +793,16 @@ test.describe('the page', () => {
       page.getByRole('heading', { level: 1, name: 'Your books' }).first(),
     ).toBeVisible()
     const seg = page.locator('.pk-pg-switch > [role="radiogroup"]')
+    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book
     await expect(seg.getByRole('radio')).toHaveText([
       'Books',
       'Tile menu',
       'Long title',
+      'Search',
+      'Search: no match',
       'Sort',
       'Drop a folder',
+      'One book',
     ])
     await expect(page.getByText('Not built yet')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Notes' })).toBeVisible()
@@ -809,7 +813,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('5 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('8 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

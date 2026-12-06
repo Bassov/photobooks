@@ -1,3 +1,4 @@
+import type { Ref } from "react"
 import type { Selection } from "react-aria-components"
 import { Button } from "../../ui/Button/Button"
 import { ChipTrigger } from "../../ui/Chip/Chip"
@@ -19,22 +20,36 @@ export interface BooksHeadProps {
   sortOpen?: boolean
   /** A click on the folder's name (the question of stage item S6). */
   onChangeFolder?: () => void
-  /** What is typed in the search (its behaviour: stage item S4). */
+  /** What is typed in the search (spec 4.2): the field is controlled when given. */
+  query?: string
+  /** Every keystroke in the search, × and Esc (`""`). */
   onSearch?: (text: string) => void
   /** `New book…`: makes a book from a folder. */
   onNewBook: () => void
+  /** The row's root (the owner finds the search's input in it to give it the focus). */
+  ref?: Ref<HTMLDivElement>
 }
 
 /** Start's heading row (spec rd-start 3 `BooksHead`, Studio `.k-books-h`): `Your books` and the line
  *  `Kept in` the folder's name; the search, the sort and `New book…` at the right. */
-export function BooksHead({ folder, sort, onSort, sortOpen, onChangeFolder, onSearch, onNewBook }: BooksHeadProps) {
+export function BooksHead({
+  folder,
+  sort,
+  onSort,
+  sortOpen,
+  onChangeFolder,
+  query,
+  onSearch,
+  onNewBook,
+  ref,
+}: BooksHeadProps) {
   const pick = (keys: Selection) => {
     if (keys === "all") return
     const [key] = keys
     if (key === "edited" || key === "title" || key === "created") onSort(key)
   }
   return (
-    <div className="pk-bookshead">
+    <div ref={ref} className="pk-bookshead">
       <div className="pk-bookshead-t">
         <h1>Your books</h1>
         <p>
@@ -47,7 +62,10 @@ export function BooksHead({ folder, sort, onSort, sortOpen, onChangeFolder, onSe
         className="pk-bookshead-search"
         aria-label="Search books"
         placeholder="Search books"
+        value={query}
         onChange={onSearch}
+        // a scenario that starts typed (B07, B08) starts with the caret in the field, as `01d` draws it
+        autoFocus={Boolean(query)}
       />
       <MenuTrigger defaultOpen={sortOpen}>
         <ChipTrigger aria-label={`Sort: ${sortWord(sort)}`}>

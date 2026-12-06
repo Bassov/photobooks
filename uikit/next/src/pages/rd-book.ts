@@ -1,47 +1,231 @@
-import type { KitScreen } from "./types"
+import { bookDemo, hasScenarios, scenariosOf } from "../book/scenarios"
+import type { KitFeature, KitNotes, KitScreen } from "./types"
 
-/* Stage rd-book. Seeded by rd-foundation from the Studio's _ks.js SCREENS; names and scenarios are
-   sample copy until the stage's own hand-off. The stage sets `built: true` when it registers the demo. */
+/* Stage rd-book (Designer spec rd-book 2 and 5; Studio hand-off rd-book 4). Written once, by B1: the stage's
+   items bring scenario files under `src/book/scenarios/<slug>/` and leave this manifest alone. A feature is built
+   when it has a scenario file; until then it lists the scenarios spec 5 names. */
+
+const wholeBook: KitNotes = {
+  what: "The whole book: the cover, the endpapers and every spread as paper in rows of five, each with its pages and what it still needs.",
+  where: "The editor's whole book, in Arrange.",
+  why: "The book's order and gaps read at a glance; a spread opens with a click.",
+  keys: [
+    [["←", "→"], "Walk the cells in reading order"],
+    [["↑", "↓"], "Walk the column"],
+    [["Home", "End"], "The first and last spread"],
+    [["Enter"], "Open the spread"],
+    [["S"], "Shuffle the spread"],
+    [["Del"], "Delete the spread"],
+    [["Alt", "↑"], "Move the spread one place earlier"],
+    [["Alt", "↓"], "Move the spread one place later"],
+  ],
+  edges: [
+    "A narrow window: fewer columns, the cells share the width; a long book scrolls inside the table.",
+    "The cover, the endpapers and the back cover do not move.",
+    "The last spread cannot be deleted.",
+  ],
+}
+
+const making: KitNotes = {
+  what: "The book is made from the folder: photos land on the table as they are read, sort into date order and fly into the whole book.",
+  where: "The editor, right after a folder is chosen.",
+  why: "The first book is made without a question; what happens is shown, not described.",
+  keys: [[["Esc"], "Skip to the finished book"]],
+  edges: [
+    "Reduced motion: nothing flies; the sheet cross-fades to the whole book.",
+    "A folder with no photos makes no book: Start says so and offers another folder.",
+  ],
+}
+
+const place: KitNotes = {
+  what: "Photos carried from the tray or a frame to a frame, the white of a page or between two spreads.",
+  where: "A spread on the table and the whole book, in Arrange.",
+  why: "Places that take a photo light only under the pointer, with one yellow word.",
+  keys: [[["Esc"], "Put back what is carried"]],
+  edges: [
+    "A spread holds 6 photos; a full one takes no more and a toast says so.",
+    "A drop on nothing puts everything back.",
+  ],
+}
+
+const crop: KitNotes = {
+  what: "A selected photo is zoomed in its bar and moved inside its frame.",
+  where: "A spread on the table, in Arrange.",
+  why: "One way to crop: the frame stays, the photo moves under it.",
+  keys: [[["Esc"], "Let the photo go"]],
+  edges: ["Nothing of the photo shows outside the frame, and no paper shows inside it."],
+}
+
+const paper: KitNotes = {
+  what: "One spread on the table: the paper, lifted, its frames and photos, the bar under it.",
+  where: "The editor's spread view, in Arrange.",
+  why: "The spread is as large as the table allows, so photos are judged at their size.",
+  keys: [[["←", "→"], "Previous and next spread"]],
+  edges: [
+    "An empty frame says Drop a photo.",
+    "The Layouts sheet open: the spread narrows beside it.",
+  ],
+}
+
+const layouts: KitNotes = {
+  what: "Layouts for the spread in the bar and in the Layouts sheet, Shuffle, and the book's own templates.",
+  where: "The bar under a spread and the Layouts sheet, in Arrange.",
+  why: "A layout is tried by pointing at it and kept by a click.",
+  keys: [
+    [["S"], "Shuffle"],
+    [["Shift", "["], "The layout before"],
+    [["Shift", "]"], "The layout after"],
+  ],
+  edges: ["One fitting layout: Shuffle is off and the bar holds that layout."],
+}
+
+const missing: KitNotes = {
+  what: "Photos whose files left the folder: their frames, their count, and the review that finds them again.",
+  where: "The whole book, a spread and the tray's link.",
+  why: "Nothing blocks the book; the frames wait until the files are found.",
+  keys: [[["Esc"], "Close the review"]],
+  edges: ["More files than fit: the list scrolls inside."],
+}
+
+const trayPhotos: KitNotes = {
+  what: "Removing photos from the book in the tray, and the tray when Chrome asks again for the folder.",
+  where: "The tray, in Arrange.",
+  why: "Removing a photo in a frame asks first; without the folder the pages show their saved previews.",
+  keys: [[["Del"], "Remove the picked photos"]],
+  edges: ["The line too long for the tray: the second sentence leaves first."],
+}
+
+function feature(
+  slug: string,
+  name: string,
+  milestone: string | null,
+  planned: readonly string[],
+  notes: KitNotes,
+): KitFeature {
+  const built = hasScenarios(slug)
+  return {
+    slug,
+    name,
+    kind: "interactive",
+    milestone,
+    scenarios: built ? scenariosOf(slug).map((s) => s.name) : planned,
+    built,
+    notes,
+    ...(built ? { demo: bookDemo(slug) } : {}),
+  }
+}
+
+const features: readonly KitFeature[] = [
+  feature(
+    "spread-list-panel",
+    "Whole book",
+    "M3",
+    [
+      "Book",
+      "Spread under the pointer",
+      "Spread menu",
+      "Keyboard focus",
+      "Spread added",
+      "Spread carried",
+      "Spread deleted",
+      "Window 1024",
+      "Book of 78 pages",
+    ],
+    wholeBook,
+  ),
+  feature(
+    "book-making",
+    "The book is made",
+    null,
+    [
+      "Reading",
+      "Sorting",
+      "Into the book",
+      "Reduced motion",
+      "No photos",
+      "No photos: empty folder",
+      "Empty folder for a book with photos",
+    ],
+    making,
+  ),
+  feature(
+    "drag-place-replace",
+    "Place and replace photos",
+    "M1",
+    [
+      "Empty frames",
+      "Photos placed",
+      "Photo carried to a frame",
+      "Photo over a white page",
+      "Three photos carried",
+      "Photo taken from a frame",
+      "Full spread",
+      "Replace",
+    ],
+    place,
+  ),
+  feature("crop-in-frame", "Crop in the frame", "M3", ["Photo selected", "Photo moved"], crop),
+  feature(
+    "pasteboard-workspace",
+    "Spread on the table",
+    "M1",
+    ["Spread", "Caption typed", "Caption at rest", "Layouts open"],
+    paper,
+  ),
+  feature(
+    "layouts-shuffle",
+    "Layouts and Shuffle",
+    null,
+    [
+      "Layout under the pointer",
+      "One fitting layout",
+      "All layouts",
+      "Chip 2",
+      "Contact sheet 3 × 2 applied",
+      "My templates",
+      "Template renamed",
+      "No templates",
+    ],
+    layouts,
+  ),
+  feature(
+    "missing-files",
+    "Missing files",
+    null,
+    [
+      "Book opens, two files gone",
+      "Review",
+      "Looking in another folder",
+      "One found",
+      "Relinked",
+      "Missing photo on a spread, selected",
+    ],
+    missing,
+  ),
+  feature(
+    "tray-photos",
+    "Remove photos and folder access",
+    null,
+    [
+      "Tile under the pointer",
+      "Unplaced photos removed",
+      "Three photos, two in frames",
+      "One photo in a frame",
+      "Chrome asks again",
+      "Folder not found",
+      "After Allow",
+    ],
+    trayPhotos,
+  ),
+]
+
 export const screens: readonly KitScreen[] = [
   {
     id: "book",
     title: "Whole book and spreads",
     stage: "rd-book",
     shot: "./shots/book.webp",
-    built: false,
-    features: [
-      {
-        slug: "spread-list-panel",
-        name: "Whole book",
-        kind: "interactive",
-        milestone: "M3",
-        scenarios: ["Cover", "Spread 1", "Masters"],
-        built: false,
-      },
-      {
-        slug: "pasteboard-workspace",
-        name: "Spread on the table",
-        kind: "interactive",
-        milestone: "M1",
-        scenarios: ["Spread", "Cover", "Spread selected"],
-        built: false,
-      },
-      {
-        slug: "drag-place-replace",
-        name: "Place and replace photos",
-        kind: "interactive",
-        milestone: "M1",
-        scenarios: ["Empty frames", "Photos placed"],
-        built: false,
-      },
-      {
-        slug: "crop-in-frame",
-        name: "Crop in the frame",
-        kind: "interactive",
-        milestone: "M3",
-        scenarios: ["Crop mode", "Before crop"],
-        built: false,
-      },
-    ],
+    built: features.some((f) => f.built),
+    features,
   },
 ]
