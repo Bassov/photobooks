@@ -1,0 +1,23 @@
+/* TrayNotice: Studio kit.css `.k-traynone` and the rd-book block (`.k-traynone.is-warn`, `.tray .btn.primary svg`).
+   Numbers unchanged. The line wraps instead of overflowing and shows one line only: the second sentence goes to
+   the hidden second line first; the first alone then shrinks to an ellipsis (spec 4.10). */
+.pk-traynotice {
+  flex: 1 1 0; min-width: 0; margin: 0; padding-left: 2px;
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px;
+  height: 1lh; overflow: hidden;
+  font-size: 13px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+}
+.pk-traynotice .pk-traynotice-tri { width: 14px; height: 14px; flex: none; color: var(--ink); margin-right: -1px; }
+/* never wider than the line less the triangle (13) and the gap (8), so it never wraps to the hidden line itself */
+.pk-traynotice b {
+  flex: 0 1 auto; min-width: 0; max-width: calc(100% - 21px); overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600; color: var(--ink);
+}
+.pk-traynotice span { flex: none; }
+
+/* the yellow button: the folder mark 13, the folder's name cut past 320 px */
+.pk-traynotice-go { flex: none; max-width: 320px; }
+.pk-traynotice-go .pk-traynotice-mark { width: 13px; height: 13px; flex: none; }
+.pk-traynotice-words { display: flex; min-width: 0; }
+.pk-traynotice-words > span { flex: none; }
+.pk-traynotice-words > .pk-traynotice-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

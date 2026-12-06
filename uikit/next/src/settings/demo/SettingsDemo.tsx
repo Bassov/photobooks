@@ -8,6 +8,8 @@ import { SettingsBar } from "../SettingsBar/SettingsBar"
 import { SettingsPage } from "../SettingsPage/SettingsPage"
 import { ShopCard } from "../ShopCard/ShopCard"
 import { ShopList } from "../ShopList/ShopList"
+import { type Hosting, type HostingStart, useHosting } from "./hosting"
+import { hostingCard, HostingSection } from "./HostingSection"
 import { LibrarySection } from "./LibrarySection"
 import { useShops, type ShopsStart } from "./shops"
 import { SiteSection } from "./SiteSection"
@@ -16,6 +18,8 @@ import { BAR, LEAD, PICK, SECTIONS, SITE_VALUES, type Section, type SiteValues }
 import "./SettingsDemo.css"
 
 interface Kept {
+  hosting: Hosting
+  hostingStart: HostingStart | undefined
   folder: LibraryFolder
   access: Access
   site: SiteValues
@@ -25,8 +29,9 @@ interface Kept {
   typing?: "intro"
 }
 
-/** A section's column. Hosting (T6–T9) and Print shops (T4, T5) bring theirs; until then the title stands alone. */
+/** A section's column (Print shops brings its list in the page's children). */
 function Column({ section, kept }: { section: Section; kept: Kept }) {
+  if (section === "Hosting") return <HostingSection hosting={kept.hosting} start={kept.hostingStart} />
   if (section === "Library")
     return (
       <LibrarySection
@@ -129,6 +134,9 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
         }}
       />
     ) : undefined
+  // Hosting (T6): the key's machine lives here, so it stays when another section is picked
+  const hosting = useHosting(start.hosting)
+  const card = section === "Hosting" ? hostingCard(hosting) : shopCard
   return (
     <div className="pk-set-host" data-shown={shown ?? undefined} ref={folderChange.host}>
       <SettingsBar
@@ -143,7 +151,7 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
         pick={<SectionSelect {...sections} label={PICK.label} />}
         title={section}
         lead={LEAD[section]}
-        card={shopCard}
+        card={card}
       >
         {section === "Print shops" ? (
           <ShopList
@@ -161,6 +169,8 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
           <Column
             section={section}
             kept={{
+              hosting,
+              hostingStart: start.hosting,
               folder: folderChange.folder,
               access,
               site,

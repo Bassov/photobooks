@@ -1,14 +1,13 @@
 import { createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { CoverDemo, type CoverDemoStart } from "./demo/CoverDemo"
+import { SettingsDemo, type SettingsStart } from "./demo/SettingsDemo"
 
 /** A scenario of the stage (Designer spec rd-cover 2): its number in the feature, its name, the frame's start: rd-book's
- *  whole book, or the Cover screen (C2); later items widen it. */
-export interface CoverScenario {
-  nn: number
-  name: string
-  start: CoverDemoStart
-}
+ *  whole book, or the Cover screen (C2); or, for Book settings (C11), the whole book with the popover's start. */
+export type CoverScenario =
+  | { nn: number; name: string; start: CoverDemoStart }
+  | { nn: number; name: string; settings: SettingsStart }
 
 /* One file per item, `scenarios/<feature slug>/<nn>-<item>.ts`, each exporting `scenarios`: an item adds a file and
    edits no shared list. The kit is one IIFE bundle (no lazy chunks), so the files are read eagerly; they are data. */
@@ -31,6 +30,9 @@ export function coverDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function CoverScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(CoverDemo, { key: s.name, start: s.start }) : null
+    if (!s) return null
+    return "settings" in s
+      ? createElement(SettingsDemo, { key: s.name, start: s.settings })
+      : createElement(CoverDemo, { key: s.name, start: s.start })
   }
 }

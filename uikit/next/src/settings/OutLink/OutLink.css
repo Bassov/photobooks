@@ -1,0 +1,5 @@
+/* OutLink: Studio kit.css `.k-link.is-out` (spec 3). Numbers unchanged. */
+.pk-set-out { display: inline-flex; align-items: center; gap: 4px; width: fit-content; line-height: 1.4; }
+/* a command that leaves: the button's look (Button.css, off included) on a link, no underline */
+.pk-set-outcmd { text-decoration: none; }
+.pk-set-out > svg { width: 11px; height: 11px; flex: none; color: var(--ink-2); }

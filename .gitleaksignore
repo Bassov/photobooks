@@ -5,3 +5,10 @@ e9a987bc6f9345d8edfe0ac0767f80a8157d9d88:e2e/kit-hosting-settings.spec.ts:generi
 e2792324c82d37f8a7b9e621dbb277dac350ed3e:e2e/hosting-settings.spec.ts:generic-api-key:17
 # Fake token-like redaction fixtures from connect-own-hosting-core (replaced by low-entropy fakes in the next commit).
 560b74b8b26e059eecc21ff6b9b13d1cd77dd662:src/publish/credentials.test.ts:generic-api-key:141
+# Fake kit sample key and secret from rd-settings-keys (replaced by low-entropy fakes in the next commit).
+09b5e56934837b89eb43d3e8eeb034d40f9c3ec0:e2e/kit-next-settings-keys.spec.ts:generic-api-key:16
+09b5e56934837b89eb43d3e8eeb034d40f9c3ec0:uikit/next/src/settings/demo/hosting.ts:generic-api-key:187
+09b5e56934837b89eb43d3e8eeb034d40f9c3ec0:uikit/next/src/settings/demo/hosting.ts:generic-api-key:190
+# Fake kit sample token from rd-settings-setup (replaced by low-entropy fakes in the next commit).
+5f58961d6d5acdfc6e4fa99dc4fa2e6f6e455711:e2e/kit-next-settings-setup.spec.ts:generic-api-key:17
+5f58961d6d5acdfc6e4fa99dc4fa2e6f6e455711:uikit/next/src/settings/demo/hosting.ts:generic-api-key:203

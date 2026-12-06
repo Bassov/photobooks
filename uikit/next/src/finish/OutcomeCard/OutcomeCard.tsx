@@ -14,14 +14,17 @@ export interface OutcomeCardProps {
   action?: ReactNode
   /** The card's hidden status line (spec 4.4): what its state says once (`Saving the PDF`, `The PDF is ready`). */
   status?: string
+  /** A row card running, done or failed: its block and button align to the top (the button 1 px down). */
+  inState?: boolean
   ref?: Ref<HTMLElement>
 }
 
 /** One outcome of the Finish sheet (Studio kit.css `.k-out`, `.k-out.is-row`; Designer spec rd-finish 3): 568
  *  wide in the sheet, padding 16 18, radius 12, a 1 px `--edge` ring, cards 10 apart; the title 15 / 600 / 21.
- *  A row card centres its button at rest. Each card has one hidden `role="status"` line, there from the start so
- *  a state is said when it comes. */
-export function OutcomeCard({ title, titleId, layout, children, action, status = "", ref }: OutcomeCardProps) {
+ *  A row card centres its button at rest; in a state it aligns to the top, the button 1 px down. A button off while
+ *  the other upload runs keeps the disabled command's look (it stays in the Tab order for its tooltip). Each card
+ *  has one hidden `role="status"` line, there from the start so a state is said when it comes. */
+export function OutcomeCard({ title, titleId, layout, children, action, status = "", inState, ref }: OutcomeCardProps) {
   const ownId = useId()
   const id = titleId ?? ownId
   const head = (
@@ -30,7 +33,13 @@ export function OutcomeCard({ title, titleId, layout, children, action, status =
     </h3>
   )
   return (
-    <section ref={ref} className="pk-out" data-layout={layout} aria-labelledby={id}>
+    <section
+      ref={ref}
+      className="pk-out"
+      data-layout={layout}
+      data-in-state={inState === true ? "" : undefined}
+      aria-labelledby={id}
+    >
       {layout === "row" ? (
         <>
           <div className="pk-out-main">

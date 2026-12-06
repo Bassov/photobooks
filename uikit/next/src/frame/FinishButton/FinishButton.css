@@ -1,0 +1,12 @@
+/* FinishButton: Studio kit.css 1491–1493 (.btn.k-finrun, .btn.k-finwarn). Running: as wide as at rest (69), no
+   padding, the ring and the number centred 6 px apart, tabular figures. Failed unseen: the 13 px triangle before
+   the word, the button's own gap (89 wide). Hover, pressed and focus are the main button's own. */
+.pk-topbar-finish[data-state="run"] {
+  width: 69px; padding: 0; gap: 6px; justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.pk-topbar-finish .pk-topbar-finish-tri { width: 13px; height: 13px; }
+/* off with its tooltip (rd-book 4.10): the main button's off look while it keeps the pointer and the Tab stop */
+.pk-btn.pk-topbar-finish[data-state="off"][aria-disabled="true"] {
+  background: var(--yellow-off); color: rgba(18, 19, 17, 0.42); cursor: default; transform: none;
+}

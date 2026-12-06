@@ -2,6 +2,7 @@ import { createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { FinishDemo } from "./demo/FinishDemo"
 import { FinishWindow } from "./demo/FinishWindow"
+import { UploadsHost } from "./demo/UploadsHost"
 import type { FinishStart } from "./demo/state"
 
 /** A scenario of the stage (Designer spec rd-finish 5): its number in the page, its name, the demo's start. */
@@ -33,7 +34,12 @@ export function finishDemo(slug: string): KitDemo {
   return function FinishScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
     if (!s) return null
-    const demo = createElement(FinishDemo, { key: s.name, start: s.start })
-    return s.window ? createElement(FinishWindow, { key: s.name, ...s.window, children: demo }) : demo
+    const { window } = s
+    // The row cards' states live above the demo (`UploadsHost`), so they outlast the sheet.
+    const render = (start: FinishStart) => {
+      const demo = createElement(FinishDemo, { start })
+      return window ? createElement(FinishWindow, { ...window, children: demo }) : demo
+    }
+    return createElement(UploadsHost, { key: s.name, start: s.start, render })
   }
 }

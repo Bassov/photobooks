@@ -8,6 +8,7 @@ import { KitBar, KitPager, type KitNav } from "./KitBar"
 import { useRoute, type Route } from "./router"
 import { ScreenPage } from "./ScreenPage"
 import { pagingOf } from "./sequence"
+import { useStillWhileMounting } from "./still"
 import { titleFor } from "./title"
 import { UnknownPage } from "./UnknownPage"
 import "./page.css"
@@ -39,6 +40,7 @@ const scenarioOf = (r: Route) => ("scenario" in r ? r.scenario : undefined)
 
 export function App() {
   const r = useRoute()
+  useStillWhileMounting(location.hash)
   useEffect(() => {
     document.title = titleFor(r)
   }, [r])
