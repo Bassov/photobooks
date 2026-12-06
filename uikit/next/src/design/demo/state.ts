@@ -1,3 +1,4 @@
+import type { SnapEdge } from "./snap"
 import type { DesignFrame } from "./spreads"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
@@ -16,6 +17,10 @@ export interface DesignStart {
   hover?: string
   /** Frames the scenario adds to the spread (the smallest frame of addendum rd-design-1 4.1). */
   extra?: readonly DesignFrame[]
+  /** A frame the scenario shows moved from its place, by millimetres (FH04's travelling frame). */
+  moved?: { id: string; by: readonly [number, number] }
+  /** A frame's edge caught by the snap line, a still of a drag (FH03, FH04, GR03): it goes at the first press. */
+  caught?: { id: string; edge: SnapEdge }
 }
 
 /** The switches as the bar starts them: everything but `Rulers` (rd-frame's default). */

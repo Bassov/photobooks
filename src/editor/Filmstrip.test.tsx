@@ -37,6 +37,7 @@ import {
   setSelectedAssetId,
 } from './gallerySelection'
 import { Filmstrip } from './Filmstrip'
+import { FilmstripDock } from './FilmstripDock'
 import {
   resetImportProgressForTests,
   setImportProgress,
@@ -408,7 +409,11 @@ describe('Filmstrip aspect cards', () => {
       errors: [],
       running: true,
     })
-    render(<Filmstrip />)
+    // The status strip lives in the dock head, not in the strip itself.
+    const { unmount } = render(<Filmstrip />)
+    expect(screen.queryByTestId('import-progress')).toBeNull()
+    unmount()
+    render(<FilmstripDock />)
     expect(screen.getByTestId('import-progress').textContent).toMatch(
       /Importing 3 \/ 10/,
     )

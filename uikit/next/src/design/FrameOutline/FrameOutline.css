@@ -1,5 +1,5 @@
-/* FrameOutline: Studio kit.css `.k-hov` (1 px ink), `.k-sel` (2 px ink) and `.k-sel.is-open-l` (the line as
-   borders without the open edge), rule by rule, numbers unchanged. `--pk-px` is 1 px at the camera's zoom
+/* FrameOutline: Studio kit.css `.k-hov` (1 px ink), `.k-sel` (2 px ink) and `.k-sel.is-open-l` (no line on
+   the open edge), rule by rule, numbers unchanged. `--pk-px` is 1 px at the camera's zoom
    (DesignSurface), so the line stays screen pixels. */
 .pk-frame-outline {
   --pk-line: calc(2 * var(--pk-px));
@@ -7,12 +7,17 @@
   box-shadow: 0 0 0 var(--pk-line) var(--ink);
 }
 .pk-frame-outline[data-state="hover"] { --pk-line: var(--pk-px); }
-.pk-frame-outline[data-open] { box-shadow: none; }
-.pk-frame-outline[data-open]::before {
-  content: ""; position: absolute; inset: calc(-1 * var(--pk-line));
-  border: var(--pk-line) solid var(--ink);
+/* an open edge: the same line clipped at the frame's edge on that side (kit.css draws it as borders without that
+   side; a border under 2 px would be snapped to whole pixels before the camera scales it, so the line stays the
+   shadow and the clip cuts it) */
+.pk-frame-outline[data-open] {
+  --pk-out: calc(-1 * var(--pk-line));
+  clip-path: inset(
+    var(--pk-open-t, var(--pk-out)) var(--pk-open-r, var(--pk-out)) var(--pk-open-b, var(--pk-out))
+      var(--pk-open-l, var(--pk-out))
+  );
 }
-.pk-frame-outline[data-open~="l"]::before { left: 0; border-left-width: 0; }
-.pk-frame-outline[data-open~="r"]::before { right: 0; border-right-width: 0; }
-.pk-frame-outline[data-open~="t"]::before { top: 0; border-top-width: 0; }
-.pk-frame-outline[data-open~="b"]::before { bottom: 0; border-bottom-width: 0; }
+.pk-frame-outline[data-open~="l"] { --pk-open-l: 0px; }
+.pk-frame-outline[data-open~="r"] { --pk-open-r: 0px; }
+.pk-frame-outline[data-open~="t"] { --pk-open-t: 0px; }
+.pk-frame-outline[data-open~="b"] { --pk-open-b: 0px; }

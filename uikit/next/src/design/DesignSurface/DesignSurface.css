@@ -3,6 +3,8 @@
    the book's (lines, words) is drawn in screen pixels: `--pk-px` is 1 px at the camera's zoom. */
 .pk-design-table {
   position: absolute; inset: 0;
+  /* a drag moves frames, never selects the words on the page */
+  user-select: none;
   background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
 }
 /* the kit's ring (2 px ink, 2 px away), drawn inside: the table clips what stands outside it */

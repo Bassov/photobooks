@@ -1,0 +1,10 @@
+/* LayoutThumb's move (hand-off 4.6): after Shuffle the photos go to their new frames in 240 ms on the spring.
+   Pointing at a layout or a click shows it at once, so the frames move only inside this window. */
+.pk-lays-move { display: contents; }
+.pk-lays-move[data-moving] .pk-slot {
+  transition: left 240ms var(--ease-spring), top 240ms var(--ease-spring), width 240ms var(--ease-spring),
+    height 240ms var(--ease-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-lays-move[data-moving] .pk-slot { transition: none; }
+}
