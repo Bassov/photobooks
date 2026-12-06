@@ -47,30 +47,42 @@ async function ready(page: Page) {
   await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-ready\b/)
   await settled(page)
 }
-/** Every book's box in the site's box, once two frames in a row agree. */
+/** Every book's box in the site's box, once it has not moved for 600 ms and 12 frames: the arrival lowers each
+ * book from a timer (90 ms + 38 ms per book), so two reads in one frame, or one quiet gap, are not still. */
 async function settled(page: Page) {
-  const read = () =>
-    site(page).evaluate((root) => {
-      const r = root.getBoundingClientRect()
-      return [...root.querySelectorAll('.ps-b3d')].map((el) => {
-        const b = el.getBoundingClientRect()
-        return [b.x - r.x, b.y - r.y, b.width, b.height].map((v) =>
-          Math.round(v * 100),
-        )
-      })
-    })
-  let prev = await read()
-  await expect
-    .poll(
-      async () => {
-        const now = await read()
-        const same = JSON.stringify(now) === JSON.stringify(prev)
-        prev = now
-        return same
-      },
-      { intervals: [100] },
-    )
-    .toBe(true)
+  const still = await site(page).evaluate(
+    (root) =>
+      new Promise<boolean>((done) => {
+        const read = () => {
+          const r = root.getBoundingClientRect()
+          return JSON.stringify(
+            [...root.querySelectorAll('.ps-b3d')].map((el) => {
+              const b = el.getBoundingClientRect()
+              return [b.x - r.x, b.y - r.y, b.width, b.height].map((v) =>
+                Math.round(v * 100),
+              )
+            }),
+          )
+        }
+        const t0 = performance.now()
+        let prev = read()
+        let since = t0
+        let frames = 0
+        const tick = (now: number) => {
+          const cur = read()
+          if (cur !== prev) {
+            prev = cur
+            since = now
+            frames = 0
+          } else frames++
+          if (now - since >= 600 && frames >= 12) done(true)
+          else if (now - t0 > 8000) done(false)
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+  expect(still, 'the books came to rest').toBe(true)
 }
 async function boxIn(page: Page, loc: Locator) {
   const s = await site(page).boundingBox()
