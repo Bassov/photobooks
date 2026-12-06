@@ -21,6 +21,7 @@ import { PhotoInFrame } from "../PhotoInFrame/PhotoInFrame"
 import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
+import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
@@ -29,13 +30,18 @@ import { type LayoutsStart, useLayouts } from "./useLayouts"
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
  *  in its frame (CR02); `hovered` a layout drawn under the pointer (LS01); `book` another sample book (LS02, WB09);
- *  `window` the frame in a narrow window on the stage (WB08); `carry` something held over a frame (DP03, DP06). */
+ *  `window` the frame in a narrow window on the stage (WB08); `carry` something held over a frame (DP03, DP06);
+ *  in the whole book `under` the spread drawn under the pointer (WB02), `menuAt` the spread whose menu is open
+ *  (WB03), `op` an operation done as the scenario opens (WB05 a spread added, WB07 one deleted). */
 export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   spread: number
   moving?: boolean
   carry?: CarryStart
   book?: SampleBook
   window?: 1024
+  under?: number
+  menuAt?: number
+  op?: BookOpStart
   /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
    *  rd-frame's stand-in. */
   wholeBook?: boolean
@@ -80,7 +86,7 @@ function BookFrame({
 }: {
   start: BookStart
   wholeBook: boolean
-  onOpen: (index: number) => void
+  onOpen: (index: number, book: SampleBook) => void
 }) {
   const [s, setS] = useState<FrameStart>(start)
   const base = start.book ?? BOOK
@@ -88,11 +94,12 @@ function BookFrame({
   const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => new ToastQueue())
+  // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
+  // state follows it to its new place (and is away while it is deleted)
+  const ops = useBookOps(base, queue, start.op)
+  const opsBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  const live = ops.keys.indexOf(start.spread)
   const trayH = useTrayHeight(s.mode)
-  const tray = useMemo(
-    () => SAMPLE_PHOTOS.map((p) => ({ ...p, placed: a.state.placed[bookId(p.id)] ?? p.placed })),
-    [a.state.placed],
-  )
   const arrange = s.mode === "arrange"
   const lay = useLayouts(spread, arrange && s.view === "spread", start, a.letGo)
   // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order
@@ -110,8 +117,18 @@ function BookFrame({
   )
   const book = useMemo<SampleBook>(() => {
     const photos = shown.frames.map((_, k) => a.state.photos[order[k] ?? -1] ?? null)
-    return { ...base, spreads: base.spreads.map((x, i) => (i === start.spread ? { ...x, layout: shown, photos } : x)) }
-  }, [base, shown, order, a.state.photos, start.spread])
+    return { ...opsBook, spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)) }
+  }, [opsBook, shown, order, a.state.photos, live])
+  // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
+  const tray = useMemo(() => {
+    const ids = (b: SampleBook) => new Set(b.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
+    const was = ids(base)
+    const now = ids(book)
+    return SAMPLE_PHOTOS.map((p) => {
+      const id = bookId(p.id)
+      return { ...p, placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? p.placed) }
+    })
+  }, [base, book, a.state.placed])
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
@@ -230,14 +247,14 @@ function BookFrame({
               mode={s.mode}
               title={base.title}
               size={base.size}
-              pages={base.pages}
+              pages={book.pages}
               onBack={() => setS(back)}
               onMode={(m) => setS((x) => withMode(x, m))}
             />
           </BarStartContext.Provider>
         }
         table={
-          s.view === "spread" && spread ? (
+          s.view === "spread" && spread && live >= 0 ? (
             <Table
               insets={STANDIN_INSETS}
               camera={false}
@@ -245,7 +262,7 @@ function BookFrame({
               bars={
                 <SpreadBar
                   mode={s.mode}
-                  pager={pagerLabel(spread.pages, base.pages)}
+                  pager={pagerLabel(book.spreads[live]?.pages ?? spread.pages, book.pages)}
                   onShuffle={lay.shuffle}
                   shuffleOff={lay.fitting.length < 2}
                   layouts={layouts}
@@ -253,7 +270,7 @@ function BookFrame({
               }
             >
               <div className="pk-lays-move" data-moving={lay.moving ? "" : undefined} onPointerDown={onPressFrame}>
-                <SpreadOnTable book={book} index={start.spread} crops={crops} captions={captions} onClick={onClick}>
+                <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
                   {sel !== null && photo && selFrame ? (
                     <PhotoInFrame
                       key={sel}
@@ -286,9 +303,27 @@ function BookFrame({
           ) : wholeBook && s.view === "book" ? (
             <Flatplan
               book={book}
+              keys={ops.keys}
+              hovered={start.under}
+              menuAt={start.menuAt}
+              actions={{
+                onShuffle: (i) => {
+                  if (i === live) lay.shuffle()
+                  else ops.shuffle(i)
+                },
+                onAdd: ops.add,
+                onDuplicate: (i) => {
+                  const x = book.spreads[i]
+                  if (x) ops.duplicate(i, x)
+                },
+                onDelete: (i) => {
+                  const x = book.spreads[i]
+                  if (x) ops.remove(i, x)
+                },
+              }}
               onOpen={(i) => {
-                if (i === start.spread) setS({ mode: "arrange", view: "spread" })
-                else onOpen(i)
+                if (i === live) setS({ mode: "arrange", view: "spread" })
+                else onOpen(i, book)
               }}
             />
           ) : (
@@ -332,18 +367,16 @@ function BookFrame({
  *  again on that spread in Arrange, with the scenario's book. `window` puts the frame in a window of that width
  *  × 768 on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
 export function BookDemo({ start }: { start: BookStart }) {
-  const [opened, setOpened] = useState<{ spread: number; n: number } | null>(null)
+  const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook } | null>(null)
   const wholeBook = start.view === "book" || start.wholeBook === true
-  const at: BookStart = opened
-    ? { mode: "arrange", view: "spread", spread: opened.spread, ...(start.book ? { book: start.book } : {}) }
-    : start
+  const at: BookStart = opened ? { mode: "arrange", view: "spread", spread: opened.spread, book: opened.book } : start
   const frame = (
     <BookFrame
       key={opened?.n ?? 0}
       start={at}
       wholeBook={wholeBook}
-      onOpen={(spread) => {
-        setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1 }))
+      onOpen={(spread, book) => {
+        setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1, book }))
       }}
     />
   )

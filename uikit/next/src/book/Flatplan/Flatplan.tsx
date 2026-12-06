@@ -1,9 +1,21 @@
-import { type CSSProperties, useContext, useLayoutEffect, useRef, useState } from "react"
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
 import { CoverContext } from "../../cover/demo/coverContext"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
+import { Button } from "../../ui/Button/Button"
+import { Icon } from "../../ui/Icon/Icon"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
+import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import "./Flatplan.css"
 
@@ -22,10 +34,71 @@ export function emptyCount(book: SampleBook, index: number): string | undefined 
   return empty > 0 ? `${String(empty)} empty` : undefined
 }
 
+/** What a spread's label row does (rd-book B3): `Shuffle`, and the menu's `Add spread after`, `Duplicate`,
+ *  `Delete`; each gets the spread's index. */
+export interface SpreadActions {
+  onShuffle: (index: number) => void
+  onAdd: (index: number) => void
+  onDuplicate: (index: number) => void
+  onDelete: (index: number) => void
+}
+
 export interface FlatplanProps {
   book: SampleBook
+  /** The key each spread keeps while others come and go (`bookOps`); default its index. */
+  keys?: readonly number[]
   /** A click on a spread's paper: its index. */
   onOpen: (index: number) => void
+  /** The spreads' hover row; without it a spread's label row has no right end. */
+  actions?: SpreadActions
+  /** The spread drawn under the pointer as a scenario opens (WB02), by index; the first real move hands over. */
+  hovered?: number
+  /** The spread whose menu is open as a scenario opens (WB03), by index. */
+  menuAt?: number
+}
+
+/** How long the other cells take to close up after a delete, or open up for a new spread (hand-off 4.7). */
+const CLOSE_UP_MS = 240
+const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)"
+
+/** Each spread cell's place in the grid, by key. */
+function placesOf(grid: HTMLElement, keys: readonly number[]) {
+  const g = grid.getBoundingClientRect()
+  const places = new Map<number, { x: number; y: number }>()
+  keys.forEach((k, i) => {
+    const el = grid.children[i + 2]
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    places.set(k, { x: r.x - g.x, y: r.y - g.y })
+  })
+  return places
+}
+
+/** The cells that moved since the book last changed glide from their old places (FLIP), unless motion is reduced. */
+function useCloseUp(grid: RefObject<HTMLDivElement | null>, keys: readonly number[]) {
+  const was = useRef<{ sig: string; places: Map<number, { x: number; y: number }> } | null>(null)
+  const sig = keys.join(",")
+  useLayoutEffect(() => {
+    const g = grid.current
+    if (!g) return
+    const places = placesOf(g, keys)
+    const before = was.current
+    was.current = { sig, places }
+    if (!before || before.sig === sig || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    keys.forEach((k, i) => {
+      const from = before.places.get(k)
+      const to = places.get(k)
+      const el = g.children[i + 2]
+      if (!from || !to || !el) return
+      const dx = from.x - to.x
+      const dy = from.y - to.y
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return
+      el.animate([{ transform: `translate(${String(dx)}px, ${String(dy)}px)` }, { transform: "none" }], {
+        duration: CLOSE_UP_MS,
+        easing: EASE_OUT,
+      })
+    })
+  }, [grid, keys, sig])
 }
 
 /** An endpaper as the whole book shows it (kit.js `flatplan`'s `endpaper`): two leaves of the book's tint, the fold. */
@@ -43,10 +116,21 @@ const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
  *  spreads, the back endpaper and the back cover in reading order, five columns at 1440 × 900 and fewer when a
  *  cell would be narrower than 232 (rd-book Spec 4.11). The grid stands 0.44 down the table's free height; a book
  *  taller than the table scrolls inside it. The cover and the back cover are rd-cover's `CoverFace`. */
-export function Flatplan({ book, onOpen }: FlatplanProps) {
+export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }: FlatplanProps) {
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
+  const keys = useMemo(() => given ?? book.spreads.map((_, i) => i), [given, book.spreads])
+  useCloseUp(grid, keys)
+  // a scenario's cell under the pointer and its open menu, by key: both spent once the pointer moves elsewhere or
+  // the menu closes
+  const [forced, setForced] = useState<number | null>(() => keys[hovered ?? menuAt ?? -1] ?? null)
+  const [menu, setMenu] = useState<number | null>(() => keys[menuAt ?? -1] ?? null)
+  const onPointerMove = (e: PointerEvent) => {
+    if (forced === null) return
+    const at = grid.current?.children[keys.indexOf(forced) + 2]
+    if (!at || !(e.target instanceof Node) || !at.contains(e.target)) setForced(null)
+  }
   const cover = useContext(CoverContext)
   // the Cover stage's endpapers: the book's colour as its bar set it, a click opens the Endpaper screen
   const ends = useContext(EndpaperOpenContext)
@@ -67,7 +151,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
     }
   }, [])
   return (
-    <section ref={root} className="pk-flatplan" aria-label="Whole book">
+    <section ref={root} className="pk-flatplan" aria-label="Whole book" onPointerMove={onPointerMove}>
       <div className="pk-fp-wrap" style={{ paddingTop: top }}>
         <div ref={grid} className="pk-fp-grid" role="list">
           <FlatplanCell kind="cover" label="Cover">
@@ -78,10 +162,45 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
           </FlatplanCell>
           {book.spreads.map((s, i) => (
             <FlatplanCell
-              key={i}
+              key={keys[i] ?? `at-${String(i)}`}
               kind="spread"
               label={s.pages}
               count={emptyCount(book, i)}
+              hovered={forced !== null && forced === keys[i]}
+              end={
+                actions ? (
+                  <>
+                    <Button
+                      form="bar"
+                      size={22}
+                      aria-label={`Shuffle pages ${s.pages}`}
+                      onPress={() => {
+                        actions.onShuffle(i)
+                      }}
+                    >
+                      <Icon name="shuffle" />
+                      Shuffle
+                    </Button>
+                    <SpreadMenu
+                      name={`Pages ${s.pages}`}
+                      menuOpen={menu !== null && menu === keys[i]}
+                      onMenuClose={() => {
+                        setMenu(null)
+                        setForced(null)
+                      }}
+                      onAdd={() => {
+                        actions.onAdd(i)
+                      }}
+                      onDuplicate={() => {
+                        actions.onDuplicate(i)
+                      }}
+                      onDelete={() => {
+                        actions.onDelete(i)
+                      }}
+                    />
+                  </>
+                ) : undefined
+              }
               onOpen={() => {
                 onOpen(i)
               }}

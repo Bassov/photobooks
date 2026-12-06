@@ -16,7 +16,8 @@
 .pk-fp-cell[data-kind="spread"] .pk-fp-paper, .pk-fp-paper[data-opens] { cursor: pointer; }
 /* the cover and the back cover open the Cover screen with Enter too: the kit's focus ring on the paper */
 .pk-fp-paper[data-opens]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pk-fp-cell:hover .pk-fp-paper {
+/* a scenario's cell drawn under the pointer (WB02), and a spread whose menu is open (`02`), look the same */
+.pk-fp-cell:is(:hover, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-paper {
   box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
   transform: translateY(-4px);
 }
@@ -35,4 +36,17 @@
 /* so a count that does not fit wraps under the row, out of sight */
 .pk-fp-quiet::before { content: ""; width: 0; height: 24px; }
 .pk-fp-quiet > span { margin-left: 12px; }
-.pk-fp-end { flex: none; margin-left: 12px; }
+/* the right end (kit.css `.fp-label .k-tags`, `.k-lbtn`): `Shuffle` 72 × 22 and the "…" 24 × 22, 2 px apart,
+   radius 6, 600 12, the "…" `--tint-on` while open. Away at rest, taking no room (rd-cover-3 B3); there under the
+   pointer, with focus inside and while the menu is open */
+.pk-fp-end {
+  flex: none; margin-left: 12px; display: none; align-items: center; gap: 2px;
+  font: 600 12px/1.4 var(--font-ui);
+}
+.pk-fp-cell:is(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end { display: flex; }
+.pk-fp-end > .pk-iconbtn[data-size] { width: 24px; height: 22px; border-radius: var(--r-in); }
+.pk-fp-end > .pk-iconbtn[data-size] svg { width: 14px; height: 14px; }
+/* open: --tint-on (React Aria also marks the open trigger pressed) */
+.pk-fp-end > .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
+/* the third place, after the "…" (rd-masters B3): empty in Arrange */
+.pk-fp-tag { flex: none; margin-left: 2px; display: flex; align-items: center; }
