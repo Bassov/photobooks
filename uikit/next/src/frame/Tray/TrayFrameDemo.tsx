@@ -30,7 +30,7 @@ export interface TrayScenarioStart {
 /** In the kit `Check for new photos` runs for 2 s and finds nothing new (spec 4.2). */
 const CHECK_MS = 2000
 /** The toasts stand above the tray: its height + 26 px on the whole book, + 76 on a spread (spec 4.1). */
-export const ABOVE_TRAY ={ book: 26, spread: 76 } as const
+export const ABOVE_TRAY = { book: 26, spread: 76 } as const
 
 /** The whole frame, live, with the tray in its slot: full in Arrange, one line in Design (`Show photos` goes back
  *  to Arrange). The folder's run, the list of files left out and the toasts live here, so both trays show them.
