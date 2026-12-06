@@ -395,6 +395,10 @@ test.describe('IN01 Frame', () => {
     await page.locator('[data-frame="hero"]').click()
     await expect(field(page, 'Angle')).toHaveValue('4°')
     await page.keyboard.press('Escape')
-    await expect(panel(page).locator('.pk-insp')).toHaveCount(0)
+    // nothing selected: the Spread panel (D12) takes the Photo panel's place
+    await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(
+      'Spread',
+    )
+    await expect(panel(page).locator('.pk-insp-file-name')).toHaveCount(0)
   })
 })
