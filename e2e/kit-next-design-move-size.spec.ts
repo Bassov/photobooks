@@ -267,7 +267,7 @@ test.describe('FH04 Moving a frame', () => {
 
 test.describe('A 5 × 5 mm frame while dragging', () => {
   test('its middle moves it, its corner sizes it', async ({ page }) => {
-    await open(page, 'frame-selection-handles', 'The smallest frame, 5 × 5 mm')
+    await open(page, 'frame-selection-handles', 'Small frame, four corners')
     const small = page.locator('[data-frame="small"]')
     const b = await box(small)
     await drag(

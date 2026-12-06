@@ -10,7 +10,7 @@ import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
    `photos-in-design`, `design-cover-narrow`) come when the index's own item lists them. */
 
 const frames: KitNotes = {
-  what: "A frame on the spread: under the pointer, selected with its eight handles, moved, sized, turned, locked, drawn.",
+  what: "A frame on the spread: under the pointer, selected with its handles, moved, sized, turned, locked, drawn.",
   where: "The spread in Design.",
   why: "The layout is fine-tuned by hand where Arrange's layouts are not enough.",
   keys: [
@@ -22,7 +22,11 @@ const frames: KitNotes = {
     [["Ctrl", "L"], "Lock or unlock"],
     [["Esc"], "Let go; while dragging, give the frame back"],
   ],
-  edges: ["A locked frame does not move; the status line says how to unlock it.", "The smallest frame is 5 × 5 mm."],
+  edges: [
+    "A locked frame does not move; the status line says how to unlock it.",
+    "The smallest frame is 5 × 5 mm.",
+    "A side under 48 px on the screen is short: the frame shows four handles, outside its line. Zoom in for all eight.",
+  ],
 }
 
 const gridSettings: KitNotes = {
