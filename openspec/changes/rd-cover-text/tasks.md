@@ -11,3 +11,6 @@
 1. `#/full/cover-editor?scenario=Cover`: hover the back's text, click, type, Esc; click, type, Enter; Undo in the top bar.
 2. `Empty text places`: `Add a title`, `Add text on the back` at 55 %; `Whole book` cells show no placeholder.
 3. `Dark colour: text typed`: the light box and the caret on the near-black.
+
+OK 1–3: walked by real pointer, keys and Tab in `e2e/kit-next-cover-text.spec.ts` (5 passed, paint probes on the box line and the caret); `pnpm uikit:qa:quick` 63 passed. `pnpm agent manual-qa` drives the product editor, not the kit (kit-only item): not run.
+OK ui-review: tokens only, keyboard path and labels, rest / hover / focus / typed / empty states; low: the caret does not blink (Studio still).
