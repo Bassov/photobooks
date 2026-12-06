@@ -243,8 +243,8 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
   await expect(g.locator('.pk-idx-row')).toHaveCount(3)
   const built = g.locator(`.pk-idx-row[href="#/feature/${SLUG}"]`)
   await expect(built).toHaveAttribute('data-built', 'true')
-  // R2 adds A04–A09, R3 A10–A12
-  await expect(built.locator('.pk-idx-row-cell')).toHaveText('12 scenarios')
+  // R2 adds A04–A09, R3 A10–A12, R4 A13
+  await expect(built.locator('.pk-idx-row-cell')).toHaveText('13 scenarios')
   expect(await css(built.locator('.pk-idx-row-name'), 'color')).toBe(
     'rgb(18, 19, 17)',
   )
@@ -255,7 +255,7 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
   // the feature page's scenario switch: the files, in their order (nine fold the switch into a select; its
   // measuring probe keeps the list)
   await page.goto(`${NEXT}#/feature/${SLUG}`)
-  await expect(page.locator('.pk-pg-place')).toHaveText('1 of 12')
+  await expect(page.locator('.pk-pg-place')).toHaveText('1 of 13')
   await expect(page.locator('.pk-pg-probe [role="radio"]')).toHaveText([
     'Whole book',
     'Spread',
@@ -269,5 +269,6 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
     'Window 1024',
     'Window 880',
     'More menu',
+    'Shortcuts',
   ])
 })

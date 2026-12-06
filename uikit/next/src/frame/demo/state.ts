@@ -84,6 +84,8 @@ export interface BarStart {
   book?: { title: string; size: string; pages: number }
   /** The "…" menu stands open (A12). */
   menuOpen?: boolean
+  /** The Shortcuts sheet stands open (A13). */
+  shortcutsOpen?: boolean
 }
 
 /** The saving cycle (A05): `Unsaved changes`, 1.5 s later `Saving…`, then `Saved`. */
