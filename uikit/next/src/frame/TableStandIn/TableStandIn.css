@@ -1,14 +1,10 @@
-/* TableStandIn (spec 4.8, scaffolding gone with rd-book). The sheet is fitted in its box by container units. */
+/* TableStandIn (spec 4.8, scaffolding gone with rd-book). The sheet stands at its own size; the camera fits it. */
 .pk-standin-line {
-  position: absolute; inset: 0; display: grid; place-items: center;
+  position: absolute; inset: 0; margin: 0; display: grid; place-items: center;
   font-size: 12.5px; font-weight: 500; color: var(--ink-3);
 }
-.pk-standin-fit {
-  position: absolute; inset: 56px 56px 120px 56px;
-  container-type: size; display: grid; place-items: center;
-}
 .pk-standin-sheet {
-  position: relative; width: min(100cqw, 100cqh * 560 / 210); aspect-ratio: 560 / 210;
+  position: relative; width: 1200px; height: 450px;
   background: var(--page); box-shadow: var(--shadow-object);
 }
 /* the fold between the two pages */

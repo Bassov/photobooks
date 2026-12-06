@@ -645,6 +645,8 @@ test.describe('the page and the tree', () => {
       // S2 (rd-start-library) adds A03, A04, A06, A07 as files
       'Chrome asks again',
       'Folder not found',
+      // S7 (rd-start-drop) adds A05
+      'Drop a folder',
       '880 wide',
       '390 wide',
     ])
@@ -680,7 +682,7 @@ test.describe('the page and the tree', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/open-save-project"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('6 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('7 scenarios')
     await expect(row.locator('.pk-idx-row-name')).toHaveText(
       'First run and the library folder',
     )

@@ -1,0 +1,23 @@
+/* Table: Studio editor.css .table (it clips), kit.css .k-stat's place (top centre of the table, z-index 9,
+   at most the table's width less 32 px, no pointer), spec rd-frame 4.1 (in 120 ms, out 240 ms; reduced motion: no
+   fade) and 4.8 (the open hand, the closed hand while dragging). */
+.pk-table { position: absolute; inset: 0; }
+.pk-table-view { position: absolute; inset: 0; overflow: hidden; }
+.pk-table-view[data-hand="grab"] { cursor: grab; }
+.pk-table-view[data-hand="grabbing"] { cursor: grabbing; }
+.pk-table-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pk-table-view:not([data-camera]) > .pk-table-content { inset: 0; }
+.pk-table-view[data-camera] > .pk-table-content { width: max-content; }
+
+.pk-status.pk-table-status {
+  position: absolute; left: 50%; top: var(--pk-status-top); translate: -50% 0; z-index: 9;
+  max-width: calc(100% - 32px); pointer-events: none;
+  animation: pk-status-in var(--t-state) linear;
+  transition: opacity var(--t-move) linear;
+}
+.pk-table-status.is-out { opacity: 0; }
+@keyframes pk-status-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-status.pk-table-status { animation: none; transition: none; }
+}

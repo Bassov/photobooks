@@ -26,6 +26,21 @@
 /* the part under the bar */
 .pk-start-body { position: relative; min-height: 0; overflow: hidden; }
 
+/* the toasts (rd-foundation-1 section 3): a centred column, the lowest one's bottom edge 26 px above the root's,
+   above the drop frame. The region stands in place here (not portalled), so the fade of a toast coming and
+   going is given back to it. */
+.pk-start-toasts {
+  position: absolute; left: 16px; right: 16px; bottom: 26px; z-index: 45;
+  display: grid; justify-items: center; pointer-events: none;
+}
+.pk-start > .pk-start-toasts > .pk-toasts > .pk-toast { animation: pk-toast-fade var(--t-state); }
+.pk-start > .pk-start-toasts > .pk-toasts > .pk-toast[data-exiting] {
+  animation: pk-toast-out var(--t-state) forwards; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-start > .pk-start-toasts > .pk-toasts > .pk-toast { animation: none; }
+}
+
 /* `&still=1`: the scenario's starting state for the checks: nothing moves */
 .pk-start[data-still] *, .pk-start[data-still] *::before, .pk-start[data-still] *::after {
   transition: none !important;

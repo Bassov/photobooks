@@ -277,6 +277,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
 - [ ] [feature] [rd-frame-topbar-states](roadmap/P5/rd-frame-topbar-states.md) — Bug: /next-roadmap-item rd-frame-topbar-states
+- [ ] [feature] [rd-frame-table](roadmap/P5/rd-frame-table.md) — Bug: /next-roadmap-item rd-frame-table
 - [ ] [feature] [rd-book-paper](roadmap/P5/rd-book-paper.md) — Bug: /next-roadmap-item rd-book-paper
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
@@ -285,11 +286,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
 - [ ] [lite] [rd-card-order-fix](roadmap/P5/rd-card-order-fix.md) — Bug: /next-roadmap-item rd-card-order-fix
 - [ ] [lite] [pr-policy-startup-fix](roadmap/P5/pr-policy-startup-fix.md) — Bug: /next-roadmap-item pr-policy-startup-fix
+- [ ] [feature] [local-ratchet-merge-base](roadmap/P5/local-ratchet-merge-base.md) — Bug: /next-roadmap-item local-ratchet-merge-base
 - [ ] [lite] [promo-carousel-stills](roadmap/P5/promo-carousel-stills.md) — Bug: /next-roadmap-item promo-carousel-stills
 - [ ] [lite] [promo-carousel-render](roadmap/P5/promo-carousel-render.md) — Bug: /next-roadmap-item promo-carousel-render
 - [ ] [feature] [rd-frame-tray-reading](roadmap/P5/rd-frame-tray-reading.md) — Bug: /next-roadmap-item rd-frame-tray-reading
 - [ ] [lite] [rd-foundation-foundations](roadmap/P5/rd-foundation-foundations.md) — Bug: /next-roadmap-item rd-foundation-foundations
 - [ ] [lite] [rd-foundation-selects](roadmap/P5/rd-foundation-selects.md) — Bug: /next-roadmap-item rd-foundation-selects
+- [ ] [feature] [rd-finish-sheet](roadmap/P5/rd-finish-sheet.md) — Bug: /next-roadmap-item rd-finish-sheet
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
@@ -417,6 +420,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
+- [ ] [lite] [rd-start-drop](roadmap/P5/rd-start-drop.md) — Bug: /next-roadmap-item rd-start-drop
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 
 ## Deferred (not scheduled)
