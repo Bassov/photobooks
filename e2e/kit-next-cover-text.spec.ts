@@ -50,6 +50,13 @@ async function box(loc: Locator) {
 const css = (loc: Locator, prop: string) =>
   loc.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
 
+/** The outline as its longhands (the shorthand's serialised order varies). */
+const ring = async (loc: Locator) => ({
+  color: await css(loc, 'outline-color'),
+  style: await css(loc, 'outline-style'),
+  width: await css(loc, 'outline-width'),
+})
+
 const near = (got: number, want: number, what: string) => {
   expect(
     Math.abs(got - want),
@@ -281,13 +288,21 @@ test.describe('kit-next cover text (C5)', () => {
     await place(page, 'title').focus()
     await page.keyboard.press('Shift+Tab')
     await expect(back).toBeFocused()
-    expect(await css(back, 'outline')).toBe(`${YELLOW} solid 2px`)
+    expect(await ring(back)).toEqual({
+      color: YELLOW,
+      style: 'solid',
+      width: '2px',
+    })
     expect(await css(back, 'outline-offset')).toBe('2px')
     expect(await css(back, 'border-radius')).toBe('2px')
     await swatch(page, COLOURS[0]).click()
     await place(page, 'title').focus()
     await page.keyboard.press('Shift+Tab')
     await expect(back).toBeFocused()
-    expect(await css(back, 'outline')).toBe(`${INK} solid 2px`)
+    expect(await ring(back)).toEqual({
+      color: INK,
+      style: 'solid',
+      width: '2px',
+    })
   })
 })
