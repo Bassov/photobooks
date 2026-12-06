@@ -1,0 +1,3 @@
+/* A narrow window on the stage (A10, A11): the frame at its own size, centred on the table's ground. */
+.pk-frame-stage { width: 100%; height: 100%; display: grid; place-items: center; background: var(--table); }
+.pk-frame-win { height: 768px; position: relative; overflow: hidden; box-shadow: var(--shadow-dialog); }
