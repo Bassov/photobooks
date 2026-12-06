@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item local-ratchet-merge-base
+Status: done
 
 Process item P-20261206-0313-2: local `pnpm check:fast` and `pnpm agent finish` diff the pr-policy ratchet against the origin/main tip, so a branch forked before main added a test file fails `test-file-deleted` (11 of 35 worker runs in 7 d). `docs/roadmap/P5/ratchet-merge-base.md` fixed only `lefthook.yml:21` pre-push.
 
