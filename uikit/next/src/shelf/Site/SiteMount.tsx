@@ -16,8 +16,8 @@ export interface SiteProps {
   start?: ShelfStart
   /** The book of `start.link` is open in the reader (spec rd-shelf 5, `site-lightbox`). */
   read?: ReaderStart
-  /** `loading`: before the shelf is whole, the paper only. */
-  hold?: "loading"
+  /** `loading`: before the shelf is whole, the paper only. `noscript`: the markup and the no-script line. */
+  hold?: "loading" | "noscript"
   /** The site's box; without one it fills its frame (the kit's 1440 × 900, the window in full view). */
   box?: { w: number; h: number }
 }

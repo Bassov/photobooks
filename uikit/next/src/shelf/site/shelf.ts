@@ -1,10 +1,12 @@
 // The shelf: a row of books you can run your hand along, pull out and thumb through. Port of the Studio's
-// shelf/app.js (the markup of shelf/index.html), every number unchanged, in its wide form: the row, where the book in
-// hand stands in the row and every book is made smaller until all fit (spec rd-shelf 4.2, "while byW ≥ 0.75 × byH
-// the demo's layout is untouched"). The box rule (spec rd-shelf 2): the shelf is drawn in its root, never in the
-// window; it reads the root's box, hears keys on the root and writes no address.
-// Slots for later items: the strip and the pile of a phone and an upright tablet (H3, `decideMode`), the reader
-// (H4, `onOpen`), the long row and its map (H6, H7), the sentences of one book, no books and a lost link (H5).
+// shelf/app.js (the markup of shelf/index.html), every number unchanged, in its three forms: the row of a wide box,
+// where the book in hand stands in the row and every book is made smaller until all fit (spec rd-shelf 4.2, "while
+// byW ≥ 0.75 × byH the demo's layout is untouched"); the strip of an upright phone, where the row is a strip of
+// spines under the thumb and the chosen book faces you above it; the pile of an upright tablet, where the book in
+// hand stands on the others lying flat. The box rule (spec rd-shelf 2): the shelf is drawn in its root, never in the
+// window; it reads the root's box (the form too), hears keys on the root and writes no address.
+// Slots for later items: the reader (H4, `onOpen`), the long row and its map (H6, H7), the sentences of one book, no
+// books and a lost link (H5).
 import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
@@ -42,8 +44,9 @@ export interface ShelfOptions {
   seriesBySlug: Record<string, ShelfSeries | undefined>
   creditOf: (book: Book) => string
   start?: ShelfStart
-  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). */
-  hold?: "loading"
+  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript`: the
+   *  page as a browser without scripts has it, the markup and the no-script line, the scene not started (SH19). */
+  hold?: "loading" | "noscript"
   /** Where "Make your own" leads. */
   makeHref?: string
   /** The book is opened at a view (the reader is item H4's; until then the shelf only says it was asked). */
@@ -56,7 +59,8 @@ export interface Shelf {
   destroy: () => void
 }
 
-type Slot = { x: number; w: number }
+// a place in the row or the strip (x, w); in the pile a lying book's place is up and down (y, h)
+type Slot = { x: number; w: number; y?: number; h?: number }
 type Item = Book3D & {
   slot?: Slot
   spineRy?: number
@@ -83,12 +87,15 @@ const MARKUP = `
       <div class="ps-label-act"><button class="ps-btn ps-btn-ink ps-open" type="button">Open${SVG_OPEN}</button><p class="ps-hint"></p></div>
     </div>
   </section>
+  <div class="ps-rack"><p class="ps-rack-hint">Run your thumb along the spines</p></div>
   <footer class="ps-foot">
     <p class="ps-made"><span class="ps-made-t"><span class="ps-w-xs-hide">Made with</span><span class="ps-made-logo">${logo("15px")}</span></span><button class="ps-link ps-credits-btn" type="button" aria-label="Photo credits"><span class="ps-w-wide">Photo credits</span><span class="ps-w-narrow">Credits</span></button></p>
     <a class="ps-btn ps-btn-yellow ps-make">Make your own</a>
   </footer>
   <div class="ps-b3d-shadows" aria-hidden="true"></div>
   <div class="ps-b3d-stage" aria-hidden="true"></div>
+  <div class="ps-b3d-stage ps-hand-out is-out" aria-hidden="true"></div>
+  <div class="ps-b3d-stage ps-hand" aria-hidden="true"></div>
   <div class="ps-sheet" hidden>
     <div class="ps-sheet-in" role="dialog" aria-labelledby="ps-credits-h">
       <div class="ps-sheet-head"><h2 id="ps-credits-h">Photo credits</h2><button class="ps-icon ps-credits-x" type="button" aria-label="Close">${SVG_X}</button></div>
@@ -125,8 +132,28 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   app.innerHTML = MARKUP
   host.append(app)
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
+  if (opts.hold === "noscript") {
+    // the demo's <noscript>: the page's markup is shown as it stands, with the line, and no book is made
+    app.classList.add("is-noscript")
+    if (opts.makeHref) q<HTMLAnchorElement>(".ps-make").href = opts.makeHref // (the demo's markup has the link)
+    app.append(Object.assign(document.createElement("p"), { className: "ps-nojs", textContent: "The books on this shelf are stood up by a script, and scripts are turned off in this browser." }))
+    return {
+      sel: -1,
+      select: () => {},
+      destroy() {
+        app.remove()
+        root.destroy()
+      },
+    }
+  }
   const room = q(".ps-room"),
-    stage = q(".ps-b3d-stage"),
+    stage = q(".ps-b3d-stage:not(.ps-hand):not(.ps-hand-out)"),
+    handStage = q(".ps-hand"),
+    outStage = q(".ps-hand-out"),
+    rack = q(".ps-rack"),
+    rackHint = q(".ps-rack-hint"),
+    top = q(".ps-top"),
+    foot = q(".ps-foot"),
     hits = q(".ps-hits"),
     shadows = q(".ps-b3d-shadows"),
     labelEl = q(".ps-label"),
@@ -164,6 +191,30 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     (book) => new Book3D({ book, photosById, author: owner.name, credit: creditOf(book), shadowLayer: shadows, minSpineCm: displaySpineCm(book), pagesToShow: 12 }),
   )
   for (const it of items) stage.append(it.el)
+
+  // strip: the book that faces you is an object of its own (its spine stays in the row), made when first wanted
+  const hands = new Map<number, Item>()
+  type Tuned = "x" | "y" | "z" | "ry" | "sc"
+  const HAND_FAST: Record<Tuned, [number, number]> = { x: [760, 50], y: [760, 50], z: [720, 48], ry: [680, 47], sc: [720, 48] } // a swap is done in under 200 ms
+  const tune0 = new Map<Item, Record<Tuned, [number, number]>>()
+  function handOf(i: number) {
+    let h = hands.get(i)
+    if (!h) {
+      const book = books[i]
+      const made: Item = new Book3D({ book, photosById, author: owner.name, credit: creditOf(book), shadowLayer: shadows, minSpineCm: displaySpineCm(book), pagesToShow: 12 })
+      tune0.set(made, Object.fromEntries((Object.keys(HAND_FAST) as Tuned[]).map((k) => [k, [made.p[k].k, made.p[k].c]])) as Record<Tuned, [number, number]>)
+      made.setShadow(0)
+      hands.set(i, made)
+      h = made
+    }
+    return h
+  }
+  // quick for a swap under the thumb, at a book's own pace for everything else (opening, the way to the reader)
+  function fast(h: Item, on: boolean) {
+    const t0 = tune0.get(h)
+    if (!t0) return
+    for (const k of Object.keys(HAND_FAST) as Tuned[]) [h.p[k].k, h.p[k].c] = on ? HAND_FAST[k] : t0[k]
+  }
 
   /* ───────────────────────── page furniture ───────────────────────── */
 
@@ -224,20 +275,92 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   /* ───────────────────────── layout ───────────────────────── */
 
   let sel = -1 // index of the book in hand
-  // The form is the row of a wide box ("row"); the strip of an upright phone and the pile of an upright tablet are
-  // item H3's, and the book being read (the demo's `reading`, which stills the shelf) is item H4's.
+  // "row" in a wide box, "strip" in an upright phone's, "pile" in an upright tablet's. (The book being read, the
+  // demo's `reading`, which stills the shelf, is item H4's.)
+  let mode: "row" | "strip" | "pile" = "row"
   let ajar = false
-  let geo: { W: number; H: number; top: number; bottom: number; h: number; ground?: number; cm?: number; label?: { left: number; width: number } | null } | null = null
-  const FACE = () => POSES.facing.ry
-  const inHand = () => (sel < 0 ? null : items[sel])
+  type Rack = { top: number; bottom: number; h: number }
+  type Geo = {
+    W: number
+    H: number
+    top: number
+    bottom: number
+    h: number
+    rack: Rack
+    ground?: number
+    cm?: number
+    label?: { left: number; width: number } | null
+    strip?: { x0: number; slot: number; top: number; h: number; ground: number }
+    hand?: { x: number; y: number; ry: number }
+  }
+  let geo: Geo | null = null
+  const FACE = () => (mode === "row" ? POSES.facing.ry : mode === "strip" ? 13 : 16)
+  const RAISE = 18 // strip: how far the chosen spine stands above the others
+  const RACK_TOP = RAISE + 8 // room above the tallest spine for it to rise into
+  // the object that is the book in hand: in the strip it is not the one standing in the row
+  const inHand = () => (sel < 0 ? null : mode === "strip" ? handOf(sel) : items[sel])
+  // strip: the row scrolls (in whole spines) when the books do not fit across the box
+  const strip = { scroll: 0, max: 0, slot: 44, side: 4, t: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined, hintH: 34 }
+  // The demo keeps the hint's "seen" for the browser's session; the kit writes nothing (spec rd-shelf 2), so the
+  // hint is seen once per shelf, and every scenario opens as a first visit does.
+  let hintSeen = false
+  function hintDone() {
+    if (hintSeen) return
+    hintSeen = true
+    rackHint.classList.add("is-done")
+  }
+  // on a phone the open book is held as a steeper V, so both pages stay on the screen
+  const PILE_OPEN = { ry: -36, cover: 108, fan: 0.8 }
 
   function facingWidth(it: Item, ry: number) {
     return it.W * Math.cos(rad(ry)) + it.T * Math.sin(rad(ry))
   }
 
   // the root's box, not the window's (and not the screen's: a kit page draws the site scaled down)
+  // (in fractions of a pixel, as the demo's getBoundingClientRect reads them: a room 247.73 tall is not 248, and a
+  // book's width is rounded from its size in cm, so the half pixel can be a whole one)
   function measure() {
-    return { W: app.clientWidth, H: app.clientHeight, top: room.offsetTop, bottom: room.offsetTop + room.offsetHeight, h: room.offsetHeight }
+    const a = app.getBoundingClientRect()
+    const s = a.width / (app.clientWidth || 1) || 1
+    const within = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return { top: (r.top - a.top) / s, bottom: (r.bottom - a.top) / s, h: r.height / s }
+    }
+    const r = within(room)
+    return { W: app.clientWidth, H: app.clientHeight, top: r.top, bottom: r.bottom, h: r.h, rack: within(rack) }
+  }
+
+  // A row needs a wide room. An upright phone has the book in hand above a strip of spines for the thumb; a
+  // tablet held upright has the book in hand on a pile of the others. (The demo's `?phone=pile` is not a state a
+  // scenario gives.) The box decides, not the window.
+  function decideMode() {
+    const W = app.clientWidth,
+      H = app.clientHeight
+    const was = mode
+    mode = W < 720 ? "strip" : W < 1000 && H > W * 1.15 ? "pile" : "row"
+    if (mode === was) return
+    app.classList.toggle("is-strip", mode === "strip")
+    // (the demo hides it; here it is on the page only in the strip, so the row's and the pile's buttons are the books')
+    if (mode === "strip") hits.prepend(handHit)
+    else handHit.remove()
+    if (was === "strip") {
+      clearTimeout(outTimer)
+      clearTimeout(strip.timer)
+      outgoing = null
+      for (const h of hands.values()) dropHand(h)
+      for (const it of items) {
+        it.cam = null
+        it.to({ lift: 0, out: 0, tip: 0 }, { immediate: true })
+      }
+    }
+    if (sel >= 0) syncHits()
+  }
+  // strip: the row takes a share of what the header, the label and the footer leave; the book in hand has the rest
+  function sizeRack() {
+    const used = top.offsetHeight + labelEl.offsetHeight + foot.offsetHeight
+    const rest = app.clientHeight - used
+    const spineH = clamp(Math.round((rest - strip.hintH - RACK_TOP) * 0.36), 90, 236)
+    app.style.setProperty("--rack-h", spineH + RACK_TOP + strip.hintH + "px")
   }
   // a pointer's place in the root's own pixels
   function local(e: { clientX: number; clientY: number }) {
@@ -247,7 +370,11 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   }
 
   function layout({ immediate = false } = {}) {
+    decideMode()
+    if (mode === "strip") sizeRack()
     const m = (geo = measure())
+    if (mode === "strip") return layoutStrip(m, immediate)
+    if (mode === "pile") return layoutPile(m, immediate)
     const selIt = items[sel] || null
     const maxHcm = Math.max(...books.map((b) => b.page.h))
     const Tcm = (it: Item) => it.spineCm
@@ -362,13 +489,171 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (immediate) placeLabel()
   }
 
-  function applyPoses({ immediate = false } = {}) {
+  function layoutStrip(m: Geo, immediate: boolean) {
+    const maxHcm = Math.max(...books.map((b) => b.page.h))
+    // the row: every book a spine in a slot a thumb can find, as tall as its format, all of one thickness
+    const n = items.length,
+      k = m.rack
+    const ground = k.bottom - strip.hintH
+    const spineH = k.h - strip.hintH - RACK_TOP
+    const cm = spineH / maxHcm
+    const gapPx = 3
+    const slot = (strip.slot = clamp(Math.floor((m.W - 2 * strip.side) / n), 44, 58))
+    const total = slot * n
+    strip.max = Math.max(0, total + 2 * strip.side - m.W)
+    strip.scroll = clamp(strip.scroll, 0, strip.max)
+    const x0 = strip.max ? strip.side - strip.scroll : (m.W - total) / 2
+    for (const it of items) {
+      const pad = slot - gapPx - Math.round(it.spineCm * cm)
+      if (Math.abs(it.cm - cm) > 0.01 || it.pad !== pad) it.setSize(cm, pad)
+    }
+    app.style.setProperty("--b3d-year", spineH < 170 ? "9px" : "10px")
+    app.style.setProperty("--b3d-spine-cap", "38cqw") // spines this thick would carry very large titles
+    const rackCam = { P: ROW_P, ox: m.W / 2, oy: ground - spineH * 0.56 }
+    setCamera(stage, rackCam)
+    const spineRy = (cx: number) => 90 - 0.88 * ((Math.atan((cx - rackCam.ox) / rackCam.P) * 180) / Math.PI)
     items.forEach((it, i) => {
-      const pose = i === sel ? (ajar ? "ajar" : "facing") : "spine"
+      const sx = x0 + i * slot + gapPx / 2
+      it.cam = rackCam
+      it.slot = { x: sx, w: it.T }
+      it.spineRy = spineRy(sx + it.T / 2)
+      it.shadowK = 1
+      if (!it.busy) it.to({ x: sx + it.T / 2, y: ground, sc: 1, z: 0, ...(it.pose === "spine" ? { ry: it.spineRy } : null) }, { immediate })
+    })
+    m.strip = { x0, slot, top: k.top, h: ground - k.top + 8, ground }
+
+    // the book in hand: about three quarters of the box's width, or as tall as its room
+    const fy = FACE()
+    const heroCam = { P: 2000, ox: m.W / 2, oy: m.top + m.h * 0.5 }
+    setCamera(handStage, heroCam)
+    setCamera(outStage, heroCam)
+    if (outgoing) outgoing.cam = heroCam
+    const h = inHand()
+    if (h) {
+      const b = h.book,
+        padT = 16,
+        padB = 20
+      const fwCm = b.page.w * Math.cos(rad(fy)) + h.spineCm * Math.sin(rad(fy))
+      const hcm = clamp(Math.min((m.W * 0.74) / fwCm, (m.h - padT - padB) / b.page.h), 3, 26)
+      if (Math.abs(h.cm - hcm) > 0.01 || h.pad) h.setSize(hcm)
+      h.cam = heroCam
+      // (a box turned to this form finds the book not yet on the page)
+      if (!h.el.isConnected && !h.busy) {
+        handStage.append(h.el)
+        h.setPose("facing", { immediate: true })
+        immediate = true
+      }
+      h.setShadow(1)
+      const free = Math.max(0, m.h - padT - padB - h.H)
+      const hy = m.bottom - padB - free * 0.3
+      const wf = facingWidth(h, fy)
+      m.hand = { x: (m.W - wf) / 2 + (h.T / 2) * Math.sin(rad(fy)), y: hy, ry: fy }
+      if (ajar) {
+        const half = h.W * Math.cos(rad(PILE_OPEN.ry))
+        const lean = h.W * Math.sin(rad(-PILE_OPEN.ry))
+        let kk = 1
+        for (let r = 0; r < 3; r++) kk = clamp(((m.W - 56) * (2000 - lean * kk)) / (2 * half * 2000), 0.3, 1.3)
+        kk = Math.min(kk, (m.h - padT) / (h.H * 1.1))
+        h.slot = { x: 10, w: m.W - 20 }
+        if (!h.busy) h.to({ x: m.W / 2, y: hy, sc: kk }, { immediate })
+      } else {
+        h.slot = { x: (m.W - wf) / 2, w: wf }
+        if (!h.busy) h.to({ x: m.hand.x, y: hy, sc: 1 }, { immediate })
+      }
+      m.ground = hy
+      m.cm = hcm
+    }
+    m.label = null
+    placeLabel()
+  }
+
+  function layoutPile(m: Geo, immediate: boolean) {
+    const selIt = items[sel] || null
+    const maxHcm = Math.max(...books.map((b) => b.page.h))
+    // pile: the book in hand stands on top; the others lie flat below it, spines to the front
+    const fy = FACE()
+    // lying books run the width of the box, and each is thick enough to be a target for a finger
+    // where the box has the height for it
+    const cm = clamp((m.W - 30) / (maxHcm * 1.05), 4, 19)
+    const lying = Math.max(1, items.length - (selIt ? 1 : 0))
+    // (a finger needs 44 px; only a box too short to also show the book in hand gets less).
+    // A short box gives its margins to the books: the eye sits lower, so the pile's top needs less clearance.
+    const tight = m.h < 560
+    const camUp = tight ? 36 : maxHcm * cm * 0.55 // how far above the pile's top the eye is
+    const edge = tight ? 8 : 16,
+      gap = tight ? 6 : 14
+    const clearOf = (it: Item | undefined) => (it ? (it.W * (camUp + 30)) / (2000 - it.W) : 16)
+    const thick = clamp((m.h - 2 * edge - gap - (tight ? 10 : 30) - 150) / lying, 24, 44)
+    const pad = Math.max(0, Math.round(thick - Math.min(...items.map((it) => it.spineCm)) * cm))
+    for (const it of items) if (Math.abs(it.cm - cm) > 0.01 || it.pad !== pad) it.setSize(cm, pad)
+    app.style.setProperty("--b3d-year", "10px")
+    app.style.setProperty("--b3d-spine-cap", "35cqw")
+    const sumT = items.reduce((s, it, i) => s + (i === sel ? 0 : it.T), 0)
+    const pileBottom = m.bottom - edge
+    // the book in hand stands just above the pile and takes the room that is left
+    const pileTop = pileBottom - sumT
+    // (the top book of the pile shows its cover from above; the gap clears it)
+    const topIt = items.find((_, i) => i !== sel)
+    const handGround = pileTop - gap - clearOf(topIt)
+    const handRoom = handGround - (m.top + edge)
+    const K = selIt ? clamp(Math.min(handRoom / (selIt.H * 1.03), (m.W - 40) / facingWidth(selIt, fy)), 0.4, 1.3) : 1
+    setCamera(stage, { P: 2000, ox: m.W / 2, oy: handGround - camUp })
+    let y = pileBottom
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i]
+      if (i === sel) {
+        it.shadowK = 1
+        if (ajar) {
+          const half = it.W * Math.cos(rad(PILE_OPEN.ry))
+          // both edges lean towards the viewer and grow in perspective; fit the grown width to the box
+          const lean = it.W * Math.sin(rad(-PILE_OPEN.ry))
+          let k = 1
+          for (let r = 0; r < 3; r++) k = clamp(((m.W - 56) * (2000 - lean * k)) / (2 * half * 2000), 0.3, 1.3)
+          k = Math.min(k, handRoom / (it.H * 1.1))
+          it.slot = { x: 10, w: m.W - 20 }
+          if (!it.busy) it.to({ x: m.W / 2, y: handGround, sc: k }, { immediate })
+          continue
+        }
+        const wf = facingWidth(it, fy) * K
+        const left = (m.W - wf) / 2
+        it.slot = { x: left, w: wf }
+        if (!it.busy) it.to({ x: left + ((it.T * K) / 2) * Math.sin(rad(fy)), y: handGround, sc: K }, { immediate })
+        continue
+      }
+      const jitter = ((((i * 37) % 11) - 5) * cm * 0.09)
+      it.slot = { x: 0, w: 0, y: y - it.T, h: it.T }
+      if (!it.busy) it.to({ x: m.W / 2 + it.H / 2 + jitter, y: y - it.T / 2, sc: 1 }, { immediate })
+      it.shadowK = y === pileBottom ? 1 : 0
+      y -= it.T
+    }
+    m.ground = handGround
+    m.cm = cm
+    m.label = null
+    placeLabel()
+  }
+
+  function applyPoses({ immediate = false } = {}) {
+    if (mode === "strip") {
+      items.forEach((it, i) => {
+        it.setPose("spine", { immediate })
+        it.to({ ry: it.spineRy ?? 90, z: 0, lift: i === sel ? RAISE : 0 }, { immediate })
+      })
+      const h = inHand()
+      if (h && !h.busy) {
+        h.setPose(ajar ? "ajar" : "facing", { immediate })
+        h.to(ajar ? PILE_OPEN : { ry: FACE() }, { immediate })
+        h.to({ z: 0 }, { immediate })
+      }
+      return
+    }
+    items.forEach((it, i) => {
+      const pose = i === sel ? (ajar ? "ajar" : "facing") : mode === "row" ? "spine" : "pile"
       it.setPose(pose, { immediate })
       if (pose === "spine") it.to({ ry: it.spineRy ?? 90 }, { immediate })
-      if (i === sel && pose === "ajar" && it.open) it.to({ ry: OPEN.ry, cover: it.open.cover, fan: OPEN.fan }, { immediate })
-      it.to({ z: i === sel ? 34 : 0 }, { immediate })
+      if (i === sel && mode === "row" && pose === "ajar" && it.open) it.to({ ry: OPEN.ry, cover: it.open.cover, fan: OPEN.fan }, { immediate })
+      if (i === sel && mode === "pile" && pose === "facing") it.to({ ry: FACE() }, { immediate })
+      if (i === sel && mode === "pile" && pose === "ajar") it.to(PILE_OPEN, { immediate })
+      it.to({ z: i === sel && mode === "row" ? 34 : 0 }, { immediate })
     })
   }
 
@@ -380,9 +665,111 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   }
   const later = (it: Item, ms: number, fn: () => void) => (it.timers ||= []).push(setTimeout(fn, REDUCED ? 0 : ms))
 
-  function select(i: number, { instant = false } = {}) {
+  // strip: the book in hand is changed for another. The old one drops back and turns away on a layer under the
+  // new one, which comes forward; a thumb that moves on before they are done takes over from where they are, and
+  // there are never more than these two on the page.
+  let outgoing: Item | null = null,
+    outTimer: ReturnType<typeof setTimeout> | undefined
+  function dropHand(h: Item) {
+    clearTimers(h)
+    h.setShadow(0)
+    h.el.remove()
+    h.el.style.visibility = ""
+    h.busy = false
+    h.unmountLeaves()
+    h.setPose("facing", { immediate: true })
+  }
+  function swapHand(was: number, i: number, { instant, dir }: { instant: boolean; dir: number }) {
+    const h = handOf(i),
+      old = was >= 0 ? hands.get(was) : undefined
+    clearTimeout(outTimer)
+    if (outgoing && outgoing !== h) dropHand(outgoing)
+    outgoing = null
+    if (old && old !== h && old.el.isConnected) {
+      if (instant || REDUCED) dropHand(old)
+      else {
+        outgoing = old
+        clearTimers(old)
+        old.setShadow(0)
+        fast(old, true)
+        outStage.append(old.el)
+        old.setPose("facing")
+        old.to({ x: old.p.x.t - dir * 30, y: old.p.y.t + 10, z: -280, ry: FACE() + 24 * dir, sc: 1 })
+        outStage.classList.remove("is-leaving")
+        void outStage.offsetWidth
+        outStage.classList.add("is-leaving")
+        outTimer = after(() => {
+          if (outgoing === old) outgoing = null
+          dropHand(old)
+        }, 230)
+      }
+    }
+    const fresh = !h.el.isConnected // (one that was on its way out turns round where it is)
+    clearTimers(h)
+    if (h.el.parentNode !== handStage) handStage.append(h.el)
+    return fresh
+  }
+  function arrive(h: Item, { instant, fresh, dir }: { instant: boolean; fresh: boolean; dir: number }) {
+    const r = geo?.hand
+    if (!r) return
+    h.setShadow(1)
+    if (instant || REDUCED) {
+      h.setPose("facing", { immediate: true })
+      h.to({ x: r.x, y: r.y, z: 0, ry: r.ry, sc: 1, lift: 0, tip: 0, out: 0 }, { immediate: true })
+      return
+    }
+    fast(h, true)
+    if (fresh) {
+      h.setPose("facing", { immediate: true })
+      h.to({ x: r.x + dir * 24, y: r.y + 8, z: -150, ry: r.ry - 12 * dir, sc: 1, lift: 0, tip: 0, out: 0 }, { immediate: true })
+    } else h.setPose("facing")
+    h.to({ x: r.x, y: r.y, z: 0, ry: r.ry, sc: 1 })
+  }
+  // strip: where the row must stand for the chosen spine, and a little of its neighbours, to be in the box
+  function scrollFor(i: number) {
+    if (!strip.max) return 0
+    const { slot, side, max } = strip,
+      W = geo ? geo.W : app.clientWidth
+    const stops = [...Array(Math.ceil(max / slot)).keys()].map((j) => j * slot).concat(max)
+    const hi = Math.max(0, side + i * slot - slot * 0.6),
+      lo = side + (i + 1) * slot + slot * 0.6 - W
+    let v = strip.scroll
+    if (v > hi) v = Math.max(...stops.filter((p) => p <= hi), 0)
+    if (v < lo) v = Math.min(...stops.filter((p) => p >= lo), max)
+    return clamp(v, 0, max)
+  }
+  // While a thumb is on the row it moves one spine at a time, however far the thumb has run; a thumb held at the
+  // end of the box keeps the row coming. Says whether the row moved.
+  function keepInView(): boolean {
+    clearTimeout(strip.timer)
+    const want = scrollFor(sel)
+    if (want === strip.scroll) return false
+    if (!slide) {
+      strip.scroll = want
+      return true
+    }
+    const wait = 260 - (performance.now() - strip.t)
+    if (wait <= 0) {
+      strip.scroll = clamp(want, strip.scroll - strip.slot, strip.scroll + strip.slot)
+      strip.t = performance.now()
+    }
+    strip.timer = after(
+      () => {
+        if (!slide) return
+        const before = sel
+        slideTo(slide.lx, slide.ly) // the row has moved under a thumb that has not: another spine may be under it now
+        if (sel === before && keepInView()) layout()
+      },
+      wait > 0 ? wait : 260,
+    )
+    return wait <= 0
+  }
+
+  function select(i: number, { instant = false, dir = 0 } = {}) {
     i = clamp(i, 0, items.length - 1)
     if (i === sel) return
+    decideMode()
+    const was = sel
     const prev = items[sel],
       next = items[i]
     sel = i
@@ -390,6 +777,27 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     hush(instant ? 300 : 900)
     clearTimeout(ajarTimer)
     clearTimeout(closeTimer)
+    if (mode === "strip") {
+      const h = handOf(i)
+      const d = dir || Math.sign(i - was) || 1
+      const fresh = swapHand(was, i, { instant, dir: d })
+      keepInView()
+      layout({ immediate: instant })
+      arrive(h, { instant, fresh, dir: d })
+      if (instant) applyPoses({ immediate: true })
+      else if (!slide) calm()
+      // its pages and its large cover are fetched once the thumb has stopped on it
+      later(h, 320, () => {
+        if (hands.get(sel) !== h) return
+        h.mountLeaves()
+        h.sharpen()
+      })
+      warmFirst(next.book)
+      wash(next.book.cover.wash || next.book.color)
+      label(next.book, instant || !!slide)
+      syncHits()
+      return
+    }
     layout({ immediate: instant })
     if (instant) {
       applyPoses({ immediate: true })
@@ -397,17 +805,20 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       if (prev) {
         // the book in hand goes back: turn, then slide in
         clearTimers(prev)
-        prev.setPose("spine")
+        prev.setPose(mode === "row" ? "spine" : "pile")
         later(prev, 700, () => prev.unmountLeaves())
-        prev.to({ ry: prev.spineRy ?? 90 })
-        prev.to({ z: prev.W * 0.34, tip: 0, out: 0 })
+        if (mode === "row") prev.to({ ry: prev.spineRy ?? 90 })
+        prev.to({ z: mode === "row" ? prev.W * 0.34 : prev.W * 0.5, tip: 0, out: 0 })
         later(prev, 230, () => prev.to({ z: 0 }))
       }
       // the chosen one comes out towards you, then turns to face you
       clearTimers(next)
-      next.to({ z: next.W * 0.62, tip: 0, out: 0 })
-      later(next, 110, () => next.setPose("facing"))
-      later(next, 380, () => next.to({ z: 34 }))
+      next.to({ z: next.W * (mode === "row" ? 0.62 : 0.7), tip: 0, out: 0 })
+      later(next, 110, () => {
+        next.setPose("facing")
+        if (mode === "pile") next.to({ ry: FACE() })
+      })
+      later(next, 380, () => next.to({ z: mode === "row" ? 34 : 0 }))
     }
     next.mountLeaves()
     next.sharpen()
@@ -438,15 +849,23 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     hits.append(b)
     return b
   })
-  const handHitEl = () => hitEls[sel]
+  // strip: the book that faces you has a button of its own, first in the tab order; its spine keeps one in the row
+  const handHit = document.createElement("button")
+  handHit.className = "ps-hit is-hand"
+  handHit.type = "button"
+  handHit.dataset.i = "hand"
+  const handHitEl = () => (mode === "strip" ? handHit : hitEls[sel])
   const isHand = (b: Element | null) => !!b && b === handHitEl()
   function syncHits() {
+    const inStrip = mode === "strip"
     items.forEach((it, i) => {
       const b = hitEls[i]
-      b.classList.toggle("is-facing", i === sel)
-      b.removeAttribute("aria-current")
-      b.setAttribute("aria-label", i === sel ? `Open ${it.book.title}` : `Pull out ${it.book.title}, ${it.book.year}`)
+      b.classList.toggle("is-facing", !inStrip && i === sel)
+      if (inStrip && i === sel) b.setAttribute("aria-current", "true")
+      else b.removeAttribute("aria-current")
+      b.setAttribute("aria-label", inStrip ? `${it.book.title}, ${it.book.year}` : i === sel ? `Open ${it.book.title}` : `Pull out ${it.book.title}, ${it.book.year}`)
     })
+    if (sel >= 0) handHit.setAttribute("aria-label", `Open ${books[sel].title}`)
   }
   const hitKey = new WeakMap<HTMLElement, string>()
   function putHit(b: HTMLElement, r: { left: number; top: number; width: number; height: number }) {
@@ -459,9 +878,19 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   }
   function placeHits() {
     if (dead) return
+    if (mode === "strip") {
+      // a spine's target is its whole slot, from above the tallest book down to the ground
+      const s = geo?.strip
+      if (!s) return
+      items.forEach((_, i) => putHit(hitEls[i], { left: s.x0 + i * s.slot, top: s.top, width: s.slot, height: s.h }))
+      const h = hands.get(sel)
+      if (h && h.el.isConnected) putHit(handHit, h.rect())
+      return
+    }
     items.forEach((it, i) => {
       let r = it.rect()
-      if (it.slot && i !== sel) r = { ...r, left: it.slot.x, width: it.slot.w }
+      if (it.slot && i !== sel)
+        r = mode === "row" ? { ...r, left: it.slot.x, width: it.slot.w } : { ...r, top: it.slot.y ?? r.top, height: it.slot.h ?? r.height }
       putHit(hitEls[i], r)
     })
   }
@@ -471,17 +900,35 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   // the wave: every book near the pointer tips out a little, as if a finger ran along the spines
   function wave(px: number, py: number) {
     const { x: X, y: Y } = local({ clientX: px, clientY: py })
+    const s = geo?.strip
+    if (mode === "strip" && s) {
+      // the spine under the thumb is the chosen one and stands highest; its neighbours rise less
+      items.forEach((it, i) => {
+        const d = X - (s.x0 + (i + 0.5) * s.slot)
+        const k = Y < s.top - 40 ? 0 : Math.exp(-(d * d) / (s.slot * s.slot * 1.3))
+        it.to({ lift: i === sel ? RAISE : RAISE * 0.72 * k, out: 12 * k })
+      })
+      return
+    }
     items.forEach((it, i) => {
       if (i === sel || it.busy || !it.slot) return
-      let d = X - (it.slot.x + it.slot.w / 2)
-      const sigma = Math.max(34, it.T * 1.25)
-      const r = it.rect()
-      if (Y < r.top - 60 || Y > r.bottom + 40) d = 1e6
+      let d: number, sigma: number
+      if (mode === "row") {
+        d = X - (it.slot.x + it.slot.w / 2)
+        sigma = Math.max(34, it.T * 1.25)
+        const r = it.rect()
+        if (Y < r.top - 60 || Y > r.bottom + 40) d = 1e6
+      } else {
+        d = Y - ((it.slot.y ?? 0) + (it.slot.h ?? 0) / 2)
+        sigma = Math.max(20, it.T * 1.2)
+      }
       const k = Math.exp(-(d * d) / (sigma * sigma))
-      it.to({ tip: 7.5 * k, out: 22 * k })
+      if (mode === "row") it.to({ tip: 7.5 * k, out: 22 * k })
+      else it.to({ out: 30 * k })
     })
   }
   function calm() {
+    if (mode === "strip") return items.forEach((it, i) => it.to({ lift: i === sel ? RAISE : 0, tip: 0, out: 0 }))
     items.forEach((it, i) => i !== sel && !it.busy && it.to({ tip: 0, out: 0 }))
   }
 
@@ -492,10 +939,12 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (on) hintEl.classList.add("is-done")
     const it = inHand()
     if (!it) return
+    fast(it, false)
     it.mountLeaves()
     layout()
     it.setPose(on ? "ajar" : "facing")
-    if (on && it.open) it.to({ ry: OPEN.ry, cover: it.open.cover, fan: OPEN.fan })
+    if (mode !== "row") it.to(on ? PILE_OPEN : { ry: FACE() })
+    else if (on && it.open) it.to({ ry: OPEN.ry, cover: it.open.cover, fan: OPEN.fan })
   }
   function thumb(px: number) {
     const it = inHand()
@@ -516,8 +965,17 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     idleTimer = after(() => ajar && it.riffle(clamp(Math.round(it.rp * it.N), lo, hi) / it.N), 240)
   }
 
-  let drag: { x: number; y: number; lx: number; ly: number; t: number; scrub: boolean; id: number } | null = null
+  let drag: { x: number; y: number; lx: number; ly: number; t: number; scrub: boolean; id: number; timer?: ReturnType<typeof setTimeout> } | null = null
   let press: { id: number; x: number; y: number; far: boolean } | null = null
+  let slide: { id: number; lx: number; ly: number } | null = null
+  // strip: a thumb on the row. The spine under it is the chosen one, at once and all the way along.
+  function slideTo(px: number, py: number) {
+    const s = geo?.strip
+    if (!s) return
+    const i = clamp(Math.floor((local({ clientX: px, clientY: py }).x - s.x0) / s.slot), 0, items.length - 1)
+    if (i !== sel) select(i)
+    wave(px, py)
+  }
   // After a book is chosen or closed the pointer is usually still on it. The cover holds: while the book is
   // still turning nothing opens it, and after that only a pointer that has left the book and come back, or
   // has moved a clear way across it. (A book that moves under a resting pointer raises the same events as a
@@ -577,11 +1035,18 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (drag) {
       drag.lx = e.clientX
       drag.ly = e.clientY
-      if (Math.abs(e.clientX - drag.x) > 8 && !drag.scrub) {
+      // (in the strip a quick sideways flick is the next book, so the cover waits a moment before it lifts)
+      if (Math.abs(e.clientX - drag.x) > 8 && !drag.scrub && (mode !== "strip" || performance.now() - drag.t > 150)) {
         drag.scrub = true
         setAjar(true)
       }
       if (drag.scrub) thumb(e.clientX)
+      return
+    }
+    if (slide && e.pointerId === slide.id) {
+      slide.lx = e.clientX
+      slide.ly = e.clientY
+      slideTo(e.clientX, e.clientY)
       return
     }
     if (press && e.pointerId === press.id) {
@@ -610,21 +1075,62 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       } catch {
         /* the pointer is gone already */
       }
+      // a finger that has moved and then rests is thumbing through, not flicking
+      if (mode === "strip")
+        drag.timer = after(() => {
+          if (!drag || drag.scrub || Math.abs(drag.lx - drag.x) <= 8) return
+          drag.scrub = true
+          setAjar(true)
+          thumb(drag.lx)
+        }, 170)
+    } else if (!hand && mode === "strip") {
+      if (e.pointerType === "mouse" && e.button !== 0) return
+      slide = { id: e.pointerId, lx: e.clientX, ly: e.clientY }
+      hintDone()
+      try {
+        b.setPointerCapture(e.pointerId)
+      } catch {
+        /* the pointer is gone already */
+      }
+      slideTo(e.clientX, e.clientY)
     } else if (!hand && e.pointerType !== "mouse") {
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false }
       wave(e.clientX, e.clientY)
     }
   })
   let suppressClick = 0
-  const endDrag = () => {
+  const endDrag = (e: PointerEvent) => {
     if (press) {
       if (press.far) suppressClick = performance.now()
       press = null
       after(calm, 140)
     }
+    if (slide) {
+      // the choice was made under the thumb; the tap that follows has nothing left to do
+      slide = null
+      suppressClick = performance.now()
+      clearTimeout(strip.timer)
+      if (keepInView()) layout()
+      after(calm, 140)
+    }
     if (!drag) return
     const was = drag
     drag = null
+    clearTimeout(was.timer)
+    if (mode === "strip" && e.type === "pointerup") {
+      // a quick sideways flick across the book in hand: the next one, or the one before
+      const dx = e.clientX - was.x,
+        dy = e.clientY - was.y,
+        ms = performance.now() - was.t
+      if (Math.abs(dx) > 10) suppressClick = performance.now()
+      if (ms < 340 && Math.abs(dx) >= 32 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        clearTimeout(closeTimer)
+        const to = sel + (dx < 0 ? 1 : -1)
+        if (to >= 0 && to < items.length) select(to, { dir: dx < 0 ? 1 : -1 })
+        else setAjar(false)
+        return
+      }
+    }
     if (was.scrub) {
       suppressClick = performance.now()
       clearTimeout(closeTimer)
@@ -639,7 +1145,12 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (performance.now() - suppressClick < 250) return
     calm()
     if (isHand(b)) openBook(ajar ? (inHand()?.thumbView ?? 0) : 0)
-    else select(+(b.dataset.i ?? 0))
+    else if (mode === "strip") {
+      // (a tap has already chosen under the thumb: this is the keyboard)
+      const i = +(b.dataset.i ?? 0)
+      if (i !== sel) select(i)
+      else if (e.detail === 0) openBook(0)
+    } else select(+(b.dataset.i ?? 0))
   })
   listen(openBtn, "click", () => openBook(ajar && inHand() ? (inHand()?.thumbView ?? 0) : 0))
 
@@ -655,17 +1166,20 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       return
     }
     const on = document.activeElement
-    const onHit = !!on && on.classList.contains("ps-hit")
+    const onHit = !!on && on.classList.contains("ps-hit") && on !== handHit
     const follow = () => onHit && hitEls[sel].focus({ preventScroll: true })
-    if (e.key === "ArrowRight") {
+    // the pile stands up and down: ↓ is the next book, ↑ the one before (← → as everywhere)
+    const fwd = mode === "pile" ? "ArrowDown" : "ArrowRight",
+      back = mode === "pile" ? "ArrowUp" : "ArrowLeft"
+    if (e.key === fwd || e.key === "ArrowRight") {
       select(sel + 1)
       follow()
       e.preventDefault()
-    } else if (e.key === "ArrowLeft") {
+    } else if (e.key === back || e.key === "ArrowLeft") {
       select(sel - 1)
       follow()
       e.preventDefault()
-    } else if (e.key === "Enter" && (on === app || onHit)) {
+    } else if (e.key === "Enter" && (on === app || onHit || on === handHit)) {
       const f = onHit ? +((on as HTMLElement).dataset.i ?? sel) : sel
       e.preventDefault()
       if (f === sel) openBook(0)
@@ -784,10 +1298,11 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (first < 0) first = books.findIndex((b) => b.slug === want)
     if (first < 0) first = 0 // (a link to a book not on the shelf, and its message, are item H5's)
 
+    decideMode()
     syncHits()
     labelText(books[first]) // gives the label its height before the room is measured
     select(first, { instant: true })
-    const seenFirst = [items[first].frontOut, ...items.filter((_, i) => i !== first).map((it) => it.el.querySelector(".ps-b3d-spine"))].filter(
+    const seenFirst = [inHand()?.frontOut, ...items.filter((_, i) => mode === "strip" || i !== first).map((it) => it.el.querySelector(".ps-b3d-spine"))].filter(
       (el): el is HTMLElement => !!el,
     )
     await Promise.race([Promise.all(seenFirst.map((el) => decoded(el, 1400))), new Promise((r) => setTimeout(r, 1400))])
@@ -801,11 +1316,19 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       return
     }
     if (!REDUCED) {
+      const rest = (i: number) => (mode === "strip" && i === sel ? RAISE : 0)
       items.forEach((it, i) => {
-        it.to({ lift: 10 + ((i * 7) % 4) * 5 }, { immediate: true })
-        after(() => it.to({ lift: 0 }), 90 + i * 38)
+        it.to({ lift: rest(i) + 10 + ((i * 7) % 4) * 5 }, { immediate: true })
+        after(() => it.to({ lift: rest(i) }), 90 + i * 38)
       })
+      const h = inHand()
+      if (mode === "strip" && h) {
+        h.to({ lift: 14 }, { immediate: true })
+        after(() => h.to({ lift: 0 }), 60)
+      }
     }
+    // strip: the other books are made ready to face you before the thumb asks for them
+    books.forEach((_, i) => after(() => mode === "strip" && !dead && handOf(i), 200 + i * 40))
     app.classList.add("is-ready")
     const s = opts.start
     if (s?.focus != null && hitEls[s.focus]) {
@@ -848,7 +1371,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       ro.disconnect()
       for (const fn of off) fn()
       for (const t of timers) clearTimeout(t)
-      for (const it of items) {
+      for (const it of [...items, ...hands.values()]) {
         clearTimers(it)
         it.destroy()
       }
