@@ -1,14 +1,24 @@
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { ASPECT, type Cover, FONTS, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
+import { PLACES, type TextPlace } from "../demo/text"
 import "./CoverFace.css"
 
 export type CoverFaceSide = "front" | "back"
+
+/** The Cover screen's text places (C5): draws a place's text (and *Type only*'s lines) in the face's type. */
+export type CoverTextSlot = (place: TextPlace, text: string, lines?: readonly string[]) => ReactNode
 
 export interface CoverFaceProps {
   cover: Cover
   /** Which face: the front or the back (the spine is the Cover screen's, C2). */
   face: CoverFaceSide
+  /** The text places of the Cover screen; elsewhere (the whole book's cells, the bar's designs) the type alone. */
+  text?: CoverTextSlot
 }
+
+/** The type alone: an empty place draws nothing (its words are the Cover screen's). */
+const plain: CoverTextSlot = (_place, text, lines) =>
+  text === "" ? null : lines ? lines.map((line, i) => <span key={i}>{line}</span>) : text
 
 const focusOf = (cover: Cover) =>
   `${String(cover.photo.focus.x * 100)}% ${String(cover.photo.focus.y * 100)}%`
@@ -27,10 +37,12 @@ function Photo({ cover, className }: { cover: Cover; className?: string }) {
   )
 }
 
-function Front({ cover }: { cover: Cover }) {
+function Front({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
   const color = titleColour(cover)
+  // an empty title is sized as the words that say what goes there (seen on the Cover screen only)
+  const sized = cover.title || PLACES.title.empty
   // B, C and D size their title by the engine's rule in cqw; A's rule is in the CSS (`max(3.5cqw, 3.3cqh)`)
-  const size = titleCq(cover.design, cover.title, ASPECT)
+  const size = titleCq(cover.design, sized, ASPECT)
   const picked = FONTS.find((f) => f.name === cover.font)
   const title: CSSProperties = {
     color,
@@ -44,7 +56,7 @@ function Front({ cover }: { cover: Cover }) {
           <Photo cover={cover} className="pk-cover-photo" />
           <div className="pk-cover-low">
             <div className="pk-cover-title" style={title}>
-              {cover.title}
+              {text("title", cover.title)}
             </div>
           </div>
         </>
@@ -62,18 +74,16 @@ function Front({ cover }: { cover: Cover }) {
             <Photo cover={cover} />
           </div>
           <div className="pk-cover-title" style={title}>
-            {cover.title}
+            {text("title", cover.title)}
           </div>
         </div>
       )
     case "C": {
-      const { lines } = setTitle(cover.title, 81, 62 / ASPECT)
+      const { lines } = setTitle(sized, 81, 62 / ASPECT)
       return (
         <div className="pk-cover-in">
           <div className="pk-cover-title" style={title}>
-            {lines.map((line, i) => (
-              <span key={i}>{line}</span>
-            ))}
+            {text("title", cover.title, lines)}
           </div>
         </div>
       )
@@ -86,7 +96,7 @@ function Front({ cover }: { cover: Cover }) {
           </div>
           <div className="pk-cover-band">
             <div className="pk-cover-title" style={title}>
-              {cover.title}
+              {text("title", cover.title)}
             </div>
           </div>
         </>
@@ -94,14 +104,14 @@ function Front({ cover }: { cover: Cover }) {
   }
 }
 
-function Back({ cover }: { cover: Cover }) {
+function Back({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
   return (
     <>
       {cover.design === "D" ? <div className="pk-cover-band" /> : null}
       <div className="pk-cover-mark">
         <i className="pk-cover-dot" />
       </div>
-      <div className="pk-cover-backtext">{cover.back}</div>
+      <div className="pk-cover-backtext">{text("back", cover.back)}</div>
     </>
   )
 }
@@ -110,8 +120,8 @@ function Back({ cover }: { cover: Cover }) {
  *  `.pb-cloth`; kit.css `.k-backtext`), rule by rule: the cloth in the cover's colour, the photo where the design puts
  *  it, the title in the design's type and colour, the back's text in the book face. It fills its box; every size is
  *  in units of the face (cqw, cqh), so it draws the same at any size. Later items add the bare and missing photo
- *  (C4), the text places' states (C5) and the spine (C2). */
-export function CoverFace({ cover, face }: CoverFaceProps) {
+ *  (C4) and the spine (C2). The Cover screen draws the title and the back's text as text places (`text`, C5). */
+export function CoverFace({ cover, face, text = plain }: CoverFaceProps) {
   const wrap = cover.design === "A" || cover.design === "D"
   const vars = {
     "--cloth": cover.colour,
@@ -126,7 +136,7 @@ export function CoverFace({ cover, face }: CoverFaceProps) {
       style={vars}
     >
       {wrap ? null : <div className="pk-cover-cloth" />}
-      {face === "front" ? <Front cover={cover} /> : <Back cover={cover} />}
+      {face === "front" ? <Front cover={cover} text={text} /> : <Back cover={cover} text={text} />}
     </div>
   )
 }
