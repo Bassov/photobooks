@@ -1,5 +1,7 @@
-/* Design's demo state (Designer spec rd-design 2): the spread on the table and the bar's view switches. Kit only:
-   the product keeps its own. Later items add the selection, the tool and the frames' changes. */
+import type { DesignFrame } from "./spreads"
+
+/* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
+   selection (D3). Kit only: the product keeps its own. Later items add the tool and the frames' other changes. */
 
 /** The bar's view switches (`SpreadBar` keys). */
 export type DesignView = "grid" | "guides" | "snap" | "rulers"
@@ -8,6 +10,12 @@ export type DesignView = "grid" | "guides" | "snap" | "rulers"
 export interface DesignStart {
   spread: number
   views: readonly DesignView[]
+  /** The frames selected at the start (ids of `demo/spreads.ts`). */
+  selected?: readonly string[]
+  /** The frame under the pointer at the start (a still: it goes at the first pointer move). */
+  hover?: string
+  /** Frames the scenario adds to the spread (the smallest frame of addendum rd-design-1 4.1). */
+  extra?: readonly DesignFrame[]
 }
 
 /** The switches as the bar starts them: everything but `Rulers` (rd-frame's default). */
