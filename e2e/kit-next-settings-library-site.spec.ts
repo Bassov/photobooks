@@ -67,14 +67,18 @@ test('ST02 Library, Chrome asks again: Not counted, the triangle, Allow access u
   await expectBox(facts(page).nth(1), { y: 262.56, height: 53.19 })
   await expectBox(facts(page).nth(2), { y: 317.75, height: 41.98 })
   await expect(value(page, 0)).toHaveText('Not counted')
-  expect(await css(value(page, 0), ['color', 'font-size'])).toEqual({
-    color: INK_2,
-    'font-size': '13px',
-  })
+  await expect
+    .poll(() => css(value(page, 0), ['color', 'font-size']))
+    .toEqual({
+      color: INK_2,
+      'font-size': '13px',
+    })
   await expect(value(page, 1)).toHaveText(
     'To look at: Chrome asks again after a restart',
   )
-  expect(await css(value(page, 1), ['color'])).toEqual({ color: INK })
+  await expect
+    .poll(() => css(value(page, 1), ['color']))
+    .toEqual({ color: INK })
   await expectBox(value(page, 1).locator('svg'), {
     x: CONTROL,
     y: 262.56 + 7.09,
@@ -90,7 +94,9 @@ test('ST02 Library, Chrome asks again: Not counted, the triangle, Allow access u
 
   await allow.click()
   await expect(value(page, 0)).toHaveText('9')
-  expect(await css(value(page, 0), ['color'])).toEqual({ color: INK })
+  await expect
+    .poll(() => css(value(page, 0), ['color']))
+    .toEqual({ color: INK })
   await expect(value(page, 1)).toHaveText('Fine: Allowed, to read and to write')
   await expect(allow).toHaveCount(0)
   await expectBox(facts(page).nth(1), { y: 262.56, height: 28 })
@@ -109,10 +115,12 @@ test('ST03 Library, folder not found: the triangle, the line under it, Change fo
   // the line takes two lines in 262 (the Studio drew these words nowhere): 5 + 18.2 + 2 + 2 × 16.8
   await expectBox(facts(page).nth(1), { y: 262.56, height: 58.78 })
   await expectBox(line, { x: CONTROL, y: 262.56 + 25.18, height: 33.6 })
-  expect(await css(line, ['color', 'font-size'])).toEqual({
-    color: INK_2,
-    'font-size': '12px',
-  })
+  await expect
+    .poll(() => css(line, ['color', 'font-size']))
+    .toEqual({
+      color: INK_2,
+      'font-size': '12px',
+    })
   await expectBox(facts(page).nth(2), { y: 323.34 })
   await expect(
     page.getByRole('button', { name: 'Change folder…' }),
@@ -164,19 +172,23 @@ test('ST07 Site, no values: three placeholders, what the site says instead; Intr
     'placeholder',
     'A line or two about your books',
   )
-  expect(await css(title, ['color'], '::placeholder')).toEqual({
-    color: INK_3,
-  })
+  await expect
+    .poll(() => css(title, ['color'], '::placeholder'))
+    .toEqual({
+      color: INK_3,
+    })
   await expect(count(page)).toHaveText('0 / 160')
   await expectBox(count(page), {
     x: CONTROL + 262 - 43,
     y: 302.72 + 73,
     height: 16.8,
   })
-  expect(await css(count(page), ['color', 'font-weight'])).toEqual({
-    color: INK_2,
-    'font-weight': '400',
-  })
+  await expect
+    .poll(() => css(count(page), ['color', 'font-weight']))
+    .toEqual({
+      color: INK_2,
+      'font-weight': '400',
+    })
   // the count is part of the Intro's description
   await expect(intro).toHaveAccessibleDescription(
     'The first lines of your home page. 0 / 160',
@@ -201,14 +213,18 @@ test('ST08 Site, near the end: the Intro in hand at 151, the count ink 600; 160 
   await expectBox(rows(page).nth(2), { height: 107.8 })
   await expect(count(page)).toHaveText('151 / 160')
   await expectBox(count(page), { x: CONTROL + 262 - 60, y: 302.72 + 91 })
-  expect(await css(count(page), ['color', 'font-weight'])).toEqual({
-    color: INK,
-    'font-weight': '600',
-  })
-  expect(await css(intro, ['background-color', 'box-shadow'])).toEqual({
-    'background-color': 'rgb(250, 251, 248)',
-    'box-shadow': `${INK} 0px 0px 0px 1.5px inset`,
-  })
+  await expect
+    .poll(() => css(count(page), ['color', 'font-weight']))
+    .toEqual({
+      color: INK,
+      'font-weight': '600',
+    })
+  await expect
+    .poll(() => css(intro, ['background-color', 'box-shadow']))
+    .toEqual({
+      'background-color': 'rgb(250, 251, 248)',
+      'box-shadow': `${INK} 0px 0px 0px 1.5px inset`,
+    })
 
   // the caret stands after the last word
   await page.keyboard.type('abcdefghijkl')
@@ -224,19 +240,23 @@ test('the count turns ink 600 at 150 and says what is left once; a pasted line b
   const intro = field(page, 'Intro')
   await intro.fill('x'.repeat(149))
   await expect(count(page)).toHaveText('149 / 160')
-  expect(await css(count(page), ['color', 'font-weight'])).toEqual({
-    color: INK_2,
-    'font-weight': '400',
-  })
+  await expect
+    .poll(() => css(count(page), ['color', 'font-weight']))
+    .toEqual({
+      color: INK_2,
+      'font-weight': '400',
+    })
   const left = page.locator('.pk-set-rows [role=status]')
   await expect(left).toHaveText('')
   await page.keyboard.press('End')
   await page.keyboard.type('y')
   await expect(count(page)).toHaveText('150 / 160')
-  expect(await css(count(page), ['color', 'font-weight'])).toEqual({
-    color: INK,
-    'font-weight': '600',
-  })
+  await expect
+    .poll(() => css(count(page), ['color', 'font-weight']))
+    .toEqual({
+      color: INK,
+      'font-weight': '600',
+    })
   await expect(left).toHaveText('10 characters left')
 
   await intro.fill('')
