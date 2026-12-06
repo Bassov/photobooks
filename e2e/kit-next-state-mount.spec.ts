@@ -46,6 +46,15 @@ test('PS03 opens with the wrong rings final in its first frame', async ({
   expect(first).toEqual({ set: true, shadows: [RING, RING], running: 0 })
 })
 
+test('mount ends under a paused page clock too', async ({ page }) => {
+  // specs that stand the demo's timers still (frame-menu-narrow A01) must get their transitions back after mount
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await page.goto(PS03)
+  await expect(page.locator('.pk-set')).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-still')
+})
+
 test('a state change after mount still transitions', async ({ page }) => {
   await page.goto(PS03)
   await expect(page.locator('.pk-set')).toBeVisible()
