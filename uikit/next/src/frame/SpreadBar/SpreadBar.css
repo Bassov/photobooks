@@ -1,3 +1,5 @@
 /* SpreadBar: Studio kit.css .k-bar's place (left 50%, bottom 16, translate -50% 0, z-index 6); the bar itself is
    the foundation Toolbar. */
 .pk-spreadbar { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 6; display: flex; }
+/* Shuffle with one fitting layout (Studio kit.css `.k-bbtn.is-off`, rd-book B10): --ink-3, no ground, still focusable */
+.pk-spreadbar .pk-btn.pk-shuffle[aria-disabled="true"] { color: var(--ink-3); background: none; cursor: default; }
