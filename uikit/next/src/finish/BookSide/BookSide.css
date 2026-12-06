@@ -5,6 +5,9 @@
   background: var(--paper); border-radius: 8px 0 0 8px;
 }
 .pk-finish-book-box { height: min(620px, 100%); display: grid; place-items: center; position: relative; }
+/* a narrow sheet (.k-finish.is-narrow): the book follows its side, never wider than 300, 50 clear at each side */
+.pk-finish[data-form="narrow"] .pk-finish-book-box > div { width: 100%; display: grid; justify-items: center; }
+.pk-finish[data-form="narrow"] .pk-finish-book-cover { width: min(300px, calc(100% - 100px)); }
 .pk-finish-book-cover {
   position: relative; width: 300px; aspect-ratio: 4 / 3;
   box-shadow: var(--shadow-lifted); background: var(--ink);

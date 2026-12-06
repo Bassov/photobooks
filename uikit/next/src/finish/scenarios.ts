@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { FinishDemo } from "./demo/FinishDemo"
+import { FinishWindow } from "./demo/FinishWindow"
 import type { FinishStart } from "./demo/state"
 
 /** A scenario of the stage (Designer spec rd-finish 5): its number in the page, its name, the demo's start. */
@@ -8,6 +9,8 @@ export interface FinishScenario {
   nn: number
   name: string
   start: FinishStart
+  /** The frame's window, when it is not the kit's page (FS03–FS05). */
+  window?: { width: number; height: number }
 }
 
 /* One file per item, `scenarios/<page slug>/<nn>-<name>.tsx`, each exporting `scenarios` (spec 2). Items add
@@ -29,6 +32,8 @@ export function finishDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function FinishScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(FinishDemo, { key: s.name, start: s.start }) : null
+    if (!s) return null
+    const demo = createElement(FinishDemo, { key: s.name, start: s.start })
+    return s.window ? createElement(FinishWindow, { key: s.name, ...s.window, children: demo }) : demo
   }
 }
