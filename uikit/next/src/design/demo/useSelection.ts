@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
+import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "./selection"
 import type { DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
 
@@ -23,7 +23,7 @@ export function useSelection(start: DesignStart, spread: DesignSpread) {
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
 
   const press = useCallback((id: string | null, shift: boolean) => {
-    setSelected((sel) => pressFrame(sel, id, shift))
+    setSelected((sel) => pressGroup(sel, id, shift))
   }, [])
 
   useEffect(() => {
@@ -45,5 +45,5 @@ export function useSelection(start: DesignStart, spread: DesignSpread) {
     }
   }, [selected])
 
-  return { frames, setFrames, selected, hover, press, setHover }
+  return { frames, setFrames, selected, setSelected, hover, press, setHover }
 }

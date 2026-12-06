@@ -7,7 +7,9 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { DESIGN_INSETS, DESIGN_SIZE, DesignSurface, DesignTable, RULER_INSETS } from "../DesignSurface/DesignSurface"
 import { Rulers } from "../Rulers/Rulers"
+import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { FramePanel } from "./FramePanel"
+import { severalWords } from "./selection"
 import { withMm } from "./inspector"
 import { spreadAt } from "./spreads"
 import { useEffect, useRef, useState } from "react"
@@ -68,6 +70,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     guides: guides.guides,
     locked: lock.locked,
     onLocked: lock.stopped,
+    onSelect: sel.setSelected,
     onCopied: (copies) => {
       // a copy keeps its frame's turn (the hook of the turn comes after this one: it reads the handle set held here)
       turn.setAngles((a) => {
@@ -120,6 +123,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
   })
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
+  const several = sel.selected.length > 1 ? sel.frames.filter((f) => sel.selected.includes(f.id)) : []
   return (
     <EditorFrame
       mode="design"
@@ -195,6 +199,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               pointers={turn.pointers}
               drawn={draw.drawn ? { box: draw.drawn.box, id: NEW_FRAME_ID } : null}
               carried={drag.carried}
+              marquee={drag.marquee}
             />
           </Table>
         </DesignTable>
@@ -222,8 +227,17 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               })
             }}
           />
+        ) : several.length > 1 ? (
+          <SeveralPanel frames={several} />
         ) : null
       }
     />
   )
+}
+
+/** The inspector for several frames (hand-off rd-design 4.3, `08`, `08b`): the header counts them, also while the
+ *  marquee runs (`2 frames`, `2 photos`). Align, Distribute and Order under it are D13's. */
+function SeveralPanel({ frames }: { frames: readonly DesignFrame[] }) {
+  const { title, sub } = severalWords(frames)
+  return <Inspector header={<InspectorHeader icon="multi" title={title} sub={sub} />} />
 }
