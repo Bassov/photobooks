@@ -27,9 +27,12 @@ import {
   type OrderMove,
   pageWord,
   photoFile,
+  type PhotoStart,
+  photoState,
   ppiOf,
   rangeOf,
   reorder,
+  SMALL_FILE,
   withMm,
 } from "./inspector"
 import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
@@ -64,8 +67,17 @@ import {
   withLook,
 } from "./styles"
 
-/** A scenario's start for the inspector: the Spread panel's (D12) and the frame styles' (D11). */
-type InspectorDemoStart = InspectorStart & { styles?: StylesStart }
+/** A scenario's start for the inspector: the Spread panel's (D12), the frame styles' (D11) and the selected frame's
+ *  photo (D10). */
+type InspectorDemoStart = InspectorStart & { styles?: StylesStart; photo?: PhotoStart }
+
+/** The spread's frames at the start: the selected frame's file gone from the folder when the scenario says so. */
+function framesAtStart(start: InspectorDemoStart, spread: DesignSpread): DesignFrame[] {
+  const frames = [...spread.frames, ...(start.extra ?? [])]
+  const id = start.selected?.[0]
+  if (start.photo?.missing !== true || id === undefined) return frames
+  return frames.map((f) => (f.id === id && f.photo ? { ...f, photo: { ...f.photo, missing: true } } : f))
+}
 
 /** Whether a frame is drawn with its style (a photo frame with any style but None). */
 const styled = (f: DesignFrame, style: FrameStyle | undefined): style is FrameStyle =>
@@ -85,8 +97,8 @@ const onSpread = (target: EventTarget | null) =>
 
 /** The demo's state: the frames as the panel and the arrows leave them, the selection, the stack, what is locked,
  *  the angles, styles and captions the panel holds. */
-function useInspectorDemo(start: DesignStart & { styles?: StylesStart }, spread: DesignSpread) {
-  const [frames, setFrames] = useState<DesignFrame[]>(() => [...spread.frames, ...(start.extra ?? [])])
+function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
+  const [frames, setFrames] = useState<DesignFrame[]>(() => framesAtStart(start, spread))
   const [selected, setSelected] = useState<Selection>(start.selected ?? [])
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
   const [layers, setLayers] = useState<readonly string[]>(() =>
@@ -179,6 +191,10 @@ function useInspectorDemo(start: DesignStart & { styles?: StylesStart }, spread:
     setCaption: (id: string, v: string) => {
       setCaptions((c) => ({ ...c, [id]: v }))
     },
+    /** `Remove from frame`: the frame stays, empty (the photo goes back to the tray). */
+    removePhoto: (id: string) => {
+      setFrames((fs) => fs.map((f) => (f.id === id ? { ...f, kind: "empty" as const, photo: undefined } : f)))
+    },
   }
 }
 
@@ -240,13 +256,16 @@ function SpreadPanel({
 }
 
 /** The panel for the selection: nothing selected shows the Spread panel; a photo frame alone shows Photo, Frame and
- *  Caption. Empty frame, Text and several frames are D10, D13, D17; until then the slot stays empty for them. */
+ *  Caption; an empty frame `Empty frame` with Photo (empty) and Frame (D10). Text and several frames are D13, D17;
+ *  until then the slot stays empty for them. */
 function PanelFor({
   spread,
   s,
   panel,
   setPanel,
   listOpen,
+  photoStart,
+  startId,
 }: {
   spread: DesignSpread
   s: ReturnType<typeof useInspectorDemo>
@@ -254,21 +273,46 @@ function PanelFor({
   setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
   /** The Style list stands open at the start (IN07). */
   listOpen: boolean
+  /** The scenario's photo of the frame it selected (IN04–IN06). */
+  photoStart: PhotoStart | undefined
+  startId: string | undefined
 }) {
   if (s.selected.length === 0) return <SpreadPanel spread={spread} panel={panel} setPanel={setPanel} />
   const [id] = s.selected
   const frame = s.selected.length === 1 ? s.frames.find((f) => f.id === id) : undefined
-  if (!frame || frame.kind !== "photo" || !frame.photo) return null
+  if (!frame || frame.kind === "text") return null
   const mm = frameMm(frame)
-  const file = photoFile(frame.photo)
+  const photo = frame.kind === "photo" ? frame.photo : undefined
+  const named = photo ? photoFile(photo) : undefined
+  // the scenario's small file stands in the frame it selected (IN04, IN06: `38`'s 760 × 507)
+  const file = named && photoStart?.small === true && frame.id === startId ? { ...named, ...SMALL_FILE } : named
+  const ppi = file ? ppiOf(file, mm.w) : 0
   const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
     FrameKey,
     { min: number; max: number }
   >
   const at = s.layers.indexOf(frame.id)
+  const header = photo ? (
+    <InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />
+  ) : (
+    <InspectorHeader icon="frame" title="Empty frame" sub={pageWord(spread.pages, frame)} />
+  )
+  const adjust = frame.id === startId ? photoStart?.adjust : undefined
   return (
-    <Inspector header={<InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />}>
-      <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
+    <Inspector header={header}>
+      <PhotoSection
+        key={frame.id}
+        state={photoState(photo, ppi)}
+        photo={photo}
+        file={file}
+        ppi={ppi}
+        folder={SAMPLE_BOOK.folder}
+        defaultAdjustOpen={adjust !== undefined}
+        defaultAdjust={adjust}
+        onRemove={() => {
+          s.removePhoto(frame.id)
+        }}
+      />
       <FrameSection
         mm={mm}
         ranges={ranges}
@@ -303,12 +347,15 @@ function PanelFor({
           s.lock(frame.id, on)
         }}
       />
-      <CaptionSection
-        value={s.captions[frame.id] ?? ""}
-        onChange={(v) => {
-          s.setCaption(frame.id, v)
-        }}
-      />
+      {/* an empty frame has no Caption section (hand-off 4.7) */}
+      {photo ? (
+        <CaptionSection
+          value={s.captions[frame.id] ?? ""}
+          onChange={(v) => {
+            s.setCaption(frame.id, v)
+          }}
+        />
+      ) : null}
     </Inspector>
   )
 }
@@ -389,6 +436,8 @@ export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
             panel={panel}
             setPanel={setPanel}
             listOpen={start.styles?.open === "list"}
+            photoStart={start.photo}
+            startId={start.selected?.[0]}
           />
           <SaveStyleDialog
             key={s.saving?.id ?? "closed"}

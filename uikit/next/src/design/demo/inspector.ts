@@ -92,6 +92,36 @@ export function photoFile(photo: Photo): PhotoFile {
 /** Pixels per inch at the frame's printed width (`photoSec`): 2200 px across 159 mm is 351 ppi. */
 export const ppiOf = (file: PhotoFile, widthMm: number) => Math.round(file.w / (widthMm / 25.4))
 
+/** The print shop's "Warn under" (rd-settings `settings/demo/shops.ts`, the Generic shop's 150 ppi):
+ *  a photo printed under it is a small file (hand-off 4.7, `38`). */
+export const WARN_UNDER = 150
+
+/** The Photo section's state (spec 3 row PhotoSection). */
+export type PhotoState = "photo" | "low" | "missing" | "empty"
+
+/** What the Photo section shows for a frame's photo at its printed ppi: none, missing, low or plain. */
+export function photoState(photo: Photo | undefined, ppi: number): PhotoState {
+  if (!photo) return "empty"
+  if (photo.missing) return "missing"
+  return ppi < WARN_UNDER ? "low" : "photo"
+}
+
+/** The small file of `38`: the hero's picture at 760 × 507 px, 121 ppi across its 159 mm. */
+export const SMALL_FILE = { w: 760, h: 507 } as const
+
+/** Adjust's three sliders (hand-off 4.7), −100 to +100, 0 in the middle. */
+export const ADJUST = ["Brightness", "Contrast", "Saturation"] as const
+export type Adjust = Record<(typeof ADJUST)[number], number>
+export const NO_ADJUST: Adjust = { Brightness: 0, Contrast: 0, Saturation: 0 }
+
+/** A scenario's start for the selected frame's photo (IN04–IN06): a small file, the file gone from the folder,
+ *  Adjust opened with its three numbers. */
+export interface PhotoStart {
+  small?: boolean
+  missing?: boolean
+  adjust?: Adjust
+}
+
 /** The frames from the back to the front (Studio: the hero `layer 2 of 6`, the empty frame 5, the text 6). */
 export const LAYERS_7_8: readonly string[] = ["tall", "hero", "s1", "s2", "hand-1", "text"]
 

@@ -1,27 +1,44 @@
 import { useState } from "react"
-import { Button, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
+import { Button as AriaButton, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
 import type { Photo } from "../../book/demo/book"
+import { Slot } from "../../book/SpreadPaper/SpreadPaper"
+import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
 import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
-import { type PhotoFile, signed } from "../demo/inspector"
+import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "../demo/inspector"
 import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "../demo/limits"
 import { IconGroup } from "./Inspector"
 
-/* The Photo section of a photo frame (Designer spec rd-design 3 row PhotoSection, 4.7; Studio `_insp.js` `photo`,
-   `_design.js` `photoSec`; `05`): 326.5 tall. The file (its place 64 × 48, name, pixels, ppi), Fill / Fit, Zoom,
-   Straighten, the turn and flip row, Adjust folded with its summary, Reset crop and Remove from frame. The low,
-   missing and empty states and Adjust's rows are D10's. Kit only: the settings live in the section. */
+/* The Photo section of a frame (Designer spec rd-design 3 row PhotoSection, 4.7; Studio `_insp.js` `photo`,
+   `_design.js` `photoSec`, `photoSecEmpty`, `photoSecMissing`; `05`, `05e`, `38`). Four states:
+   - photo (326.5 tall in `05`): the file (its place 64 × 48, name, pixels, ppi), Fill / Fit, Zoom, Straighten, the
+     turn and flip row, Adjust folded with its summary (opened: three sliders −100 to +100 and `Reset adjustments`),
+     Reset crop and Remove from frame;
+   - low: the same, the ppi chip carries the 11 px triangle and says `121 ppi, low at this size` (row 53);
+   - missing (126 tall, 127 with the section's hairline): rd-book's missing frame as the place, the name,
+     `Not in <folder>`, `Review missing files` and `Remove from frame`;
+   - empty (133 tall): the empty frame's ground, `No photo`, `Drag one here from Photos`, `Place photo…`.
+   Kit only: the settings live in the section. */
 
 export interface PhotoSectionProps {
-  photo: Photo
-  file: PhotoFile
+  /** Default `photo`. */
+  state?: PhotoState
+  /** The photo in the frame (not read when `empty`). */
+  photo?: Photo
+  file?: PhotoFile
   /** Pixels per inch at the frame's printed width. */
-  ppi: number
+  ppi?: number
+  /** The book's folder (`missing`: `Not in 2026-02 Oahu`). */
+  folder?: string
   /** Adjust starts opened. */
   defaultAdjustOpen?: boolean
+  /** The three adjustments at the start (`38`: +12, 0, −8). */
+  defaultAdjust?: Adjust
+  /** `Remove from frame`: the frame is left empty. */
+  onRemove?: () => void
 }
 
 const FILL_FIT = [
@@ -36,31 +53,86 @@ const TURNS = [
   { id: "flipV", icon: "flipV", label: "Flip vertical" },
 ] as const
 
-const ADJUST = ["Brightness", "Contrast", "Saturation"] as const
-type Adjust = Record<(typeof ADJUST)[number], number>
-const NO_ADJUST: Adjust = { Brightness: 0, Contrast: 0, Saturation: 0 }
+/** The whole place: rd-book's frame drawn into the 64 × 48 box. */
+const WHOLE = { x: 0, y: 0, w: 1, h: 1 }
 
 const degrees = (v: number) => `${v < 0 ? "−" : ""}${String(Math.abs(v))}°`
 
-export function PhotoSection({ photo, file, ppi, defaultAdjustOpen }: PhotoSectionProps) {
+/** The place, the name and what is said under it (`.k-r` with `.k-thumb`, `.k-file`). */
+function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
+  if (state === "empty")
+    return (
+      <div className="pk-insp-file-row">
+        <span className="pk-insp-thumb" data-kind="empty" />
+        <div className="pk-insp-file">
+          <b className="pk-insp-file-name" data-ui="">
+            No photo
+          </b>
+          <span className="pk-insp-file-px">Drag one here from Photos</span>
+        </div>
+      </div>
+    )
+  const name = file?.name ?? ""
+  if (state === "missing")
+    return (
+      <div className="pk-insp-file-row">
+        <span className="pk-insp-thumb" data-kind="missing">
+          {photo ? <Slot frame={WHOLE} photo={{ ...photo, missing: true }} /> : null}
+        </span>
+        <div className="pk-insp-file">
+          <b className="pk-insp-file-name">{name}</b>
+          <span className="pk-insp-file-px">{`Not in ${folder ?? ""}`}</span>
+        </div>
+      </div>
+    )
+  const low = state === "low"
+  return (
+    <div className="pk-insp-file-row">
+      <span className="pk-insp-thumb">{photo ? <img src={photo.src} alt="" /> : null}</span>
+      <div className="pk-insp-file">
+        <b className="pk-insp-file-name">{name}</b>
+        <span className="pk-insp-file-px">{`${String(file?.w ?? 0)} × ${String(file?.h ?? 0)} px`}</span>
+        <span className="pk-insp-file-ppi" data-low={low ? "" : undefined}>
+          <span className="pk-insp-ppi" data-low={low ? "" : undefined}>
+            {low ? <Icon name="tri" /> : null}
+            <span>{low ? `${String(ppi ?? 0)} ppi, low at this size` : `${String(ppi ?? 0)} ppi`}</span>
+          </span>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export function PhotoSection(props: PhotoSectionProps) {
+  const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove } = props
   const [fit, setFit] = useState<Key>("fill")
   const [zoom, setZoom] = useState(ZOOM_MIN)
   const [straighten, setStraighten] = useState(0)
-  const [adjust, setAdjust] = useState<Adjust>(NO_ADJUST)
+  const [adjust, setAdjust] = useState<Adjust>(defaultAdjust ?? NO_ADJUST)
+  if (state === "empty")
+    return (
+      <Section title="Photo">
+        <FileRow {...props} />
+        <div className="pk-insp-cmd">
+          <Button form="command" size={28}>
+            Place photo…
+          </Button>
+        </div>
+      </Section>
+    )
+  if (state === "missing")
+    return (
+      <Section title="Photo">
+        <FileRow {...props} />
+        <div className="pk-insp-links">
+          <Link>Review missing files</Link>
+          <Link onPress={onRemove}>Remove from frame</Link>
+        </div>
+      </Section>
+    )
   return (
     <Section title="Photo">
-      <div className="pk-insp-file-row">
-        <span className="pk-insp-thumb">
-          <img src={photo.src} alt="" />
-        </span>
-        <div className="pk-insp-file">
-          <b className="pk-insp-file-name">{file.name}</b>
-          <span className="pk-insp-file-px">{`${String(file.w)} × ${String(file.h)} px`}</span>
-          <span className="pk-insp-file-ppi">
-            <span className="pk-insp-ppi">{`${String(ppi)} ppi`}</span>
-          </span>
-        </div>
-      </div>
+      <FileRow {...props} />
       <div className="pk-insp-wide">
         <Segmented aria-label="Fill or fit" items={FILL_FIT} selectedKey={fit} onSelectionChange={setFit} />
       </div>
@@ -87,7 +159,7 @@ export function PhotoSection({ photo, file, ppi, defaultAdjustOpen }: PhotoSecti
       <Disclosure className="pk-insp-fold" defaultExpanded={defaultAdjustOpen}>
         {({ isExpanded }) => (
           <>
-            <Button slot="trigger" className="pk-insp-fold-h">
+            <AriaButton slot="trigger" className="pk-insp-fold-h">
               <span className="pk-insp-fold-word">
                 <Icon name={isExpanded ? "down" : "right"} />
                 <span>Adjust</span>
@@ -99,21 +171,29 @@ export function PhotoSection({ photo, file, ppi, defaultAdjustOpen }: PhotoSecti
                   ))}
                 </span>
               )}
-            </Button>
+            </AriaButton>
             <DisclosurePanel className="pk-insp-fold-b">
               {ADJUST.map((k) => (
-                <Slider
+                // a double click on the slider puts it back to 0 (spec 4.7)
+                <div
                   key={k}
-                  label={k}
-                  isCentered
-                  minValue={-100}
-                  maxValue={100}
-                  value={adjust[k]}
-                  onChange={(v) => {
-                    setAdjust((a) => ({ ...a, [k]: v }))
+                  className="pk-insp-adj"
+                  onDoubleClick={() => {
+                    setAdjust((a) => ({ ...a, [k]: 0 }))
                   }}
-                  format={signed}
-                />
+                >
+                  <Slider
+                    label={k}
+                    isCentered
+                    minValue={-100}
+                    maxValue={100}
+                    value={adjust[k]}
+                    onChange={(v) => {
+                      setAdjust((a) => ({ ...a, [k]: v }))
+                    }}
+                    format={signed}
+                  />
+                </div>
               ))}
               <div className="pk-insp-links">
                 <Link
@@ -137,7 +217,7 @@ export function PhotoSection({ photo, file, ppi, defaultAdjustOpen }: PhotoSecti
         >
           Reset crop
         </Link>
-        <Link>Remove from frame</Link>
+        <Link onPress={onRemove}>Remove from frame</Link>
       </div>
     </Section>
   )
