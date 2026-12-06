@@ -6,3 +6,5 @@
   cursor: grab; touch-action: none;
 }
 .pk-pif[data-moving] { cursor: grabbing; }
+/* a missing file's frame: nothing to move */
+.pk-pif[data-missing] { cursor: default; }

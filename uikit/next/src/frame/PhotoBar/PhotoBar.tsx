@@ -32,6 +32,8 @@ export interface PhotoBarProps {
   place: PhotoBarPlace
   style?: CSSProperties
   force?: PhotoBarForce
+  /** The photo's file is missing (rd-book Spec 4.8): Replace and Remove only. */
+  missing?: boolean
 }
 
 export const ZOOM_MIN = 100
@@ -45,7 +47,7 @@ const PERCENT: Intl.NumberFormatOptions = { style: "unit", unit: "percent" }
  *  977–983): zoom, a rule, Rotate, Caption, Replace, Remove. Tab walks the slider and the four buttons; Esc
  *  switches Caption or Replace off, else lets the photo go. */
 export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function PhotoBar(
-  { zoom, onZoomChange, on, onOnChange, onLetGo, onRotate, onRemove, place, style, force = {} },
+  { zoom, onZoomChange, on, onOnChange, onLetGo, onRotate, onRemove, place, style, force = {}, missing },
   ref,
 ) {
   // Shift + arrows step 25 (RAC's page step for 100–400 is 30).
@@ -85,6 +87,7 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
       onKeyDownCapture={onKeyDownCapture}
       onKeyDown={onKeyDown}
     >
+      {missing ? null : <>
       <Slider
         className="pk-pbar-zoom"
         label="Zoom"
@@ -102,6 +105,7 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
         Rotate
       </AriaButton>
       {toggle("caption", "Caption")}
+      </>}
       {toggle("replace", "Replace")}
       <AriaButton className="pk-pbar-btn" onPress={onRemove} data-force={force.remove}>
         Remove

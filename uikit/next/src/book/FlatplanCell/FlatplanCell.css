@@ -32,6 +32,9 @@
 }
 .pk-fp-cell[data-kind="cover"] .pk-fp-label { padding-left: calc(50% + 1px); }
 .pk-fp-notes { flex: none; display: inline-flex; align-items: center; gap: 12px; }
+/* the warning (kit.css 1112–1113 `.fp-label .k-empty.is-warn`): ink, the 11 px triangle 4 px before its word */
+.pk-fp-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
+.pk-fp-warn > svg { flex: none; width: 11px; height: 11px; }
 .pk-fp-quiet {
   flex: 1 1 0; min-width: 0; height: 24px;
   display: flex; flex-wrap: wrap; overflow: hidden; line-height: 24px; color: var(--ink);

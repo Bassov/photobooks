@@ -12,6 +12,8 @@ export interface Photo {
   alt: string
   /** Where the photo is anchored in its frame, as fractions (the engine's `focus`). */
   focus: { x: number; y: number }
+  /** The file is no longer in the book's folder (hand-off 4.8): its frame keeps its place with the triangle. */
+  missing?: boolean
 }
 
 export interface Spread {

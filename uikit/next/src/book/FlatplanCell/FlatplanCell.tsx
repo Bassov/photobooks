@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useContext } from "react"
+import { Icon } from "../../ui/Icon/Icon"
 import { CoverOpenContext } from "./coverOpen"
 import "./FlatplanCell.css"
 
@@ -10,6 +11,9 @@ export interface FlatplanCellProps {
   kind: FlatplanCellKind
   /** The label's first words: `Cover`, `Endpaper`, `7–8`, `Back cover`. */
   label: string
+  /** The warning in the notes group, right after the page numbers, with the 11 px triangle (`1 missing`; rd-book
+   *  hand-off 4.8, rd-cover-3 B13): before the quiet count. */
+  warning?: string
   /** The quiet count after the notes (`1 empty`); its box stands empty without it. */
   count?: string
   /** The label row's right end: a spread's `Shuffle` and "…" (rd-book B3). Shown under the pointer, with focus
@@ -31,11 +35,12 @@ export interface FlatplanCellProps {
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
  *  `.fp-cell.is-hover`): the paper on `--shadow-object`, the label row 24 tall under it. The row is rd-cover-3
- *  4.10.4: the notes group (the page numbers; the warning comes with B13), the count's box, the right end. The
- *  cell's name holds the label and the count, so a count out of sight is still read. */
+ *  4.10.4: the notes group (the page numbers, then the warning), the count's box, the right end. The cell's name
+ *  holds the label, the warning and the count, so a count out of sight is still read. */
 export function FlatplanCell({
   kind,
   label,
+  warning,
   count,
   end,
   tag,
@@ -67,7 +72,7 @@ export function FlatplanCell({
     <div
       className="pk-fp-cell"
       role="listitem"
-      aria-label={count ? `${name}, ${count}` : name}
+      aria-label={[name, warning, count].filter(Boolean).join(", ")}
       data-kind={kind}
       data-hovered={hovered || undefined}
       tabIndex={tabIndex}
@@ -86,6 +91,12 @@ export function FlatplanCell({
       <div className="pk-fp-label">
         <span className="pk-fp-notes" aria-hidden="true">
           <span>{label}</span>
+          {warning ? (
+            <span className="pk-fp-warn">
+              <Icon name="tri" />
+              <span>{warning}</span>
+            </span>
+          ) : null}
         </span>
         <span className="pk-fp-quiet" aria-hidden="true">
           {count ? <span>{count}</span> : null}
