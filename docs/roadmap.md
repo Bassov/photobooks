@@ -310,6 +310,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-shelf-row](roadmap/P5/rd-shelf-row.md) — Bug: /next-roadmap-item rd-shelf-row
 - [ ] [feature] [rd-shelf-phone](roadmap/P5/rd-shelf-phone.md) — Bug: /next-roadmap-item rd-shelf-phone
 - [ ] [feature] [rd-shelf-long-row](roadmap/P5/rd-shelf-long-row.md) — Bug: /next-roadmap-item rd-shelf-long-row
+- [ ] [feature] [rd-shelf-map](roadmap/P5/rd-shelf-map.md) — Bug: /next-roadmap-item rd-shelf-map
 - [ ] [feature] [rd-shelf-reader](roadmap/P5/rd-shelf-reader.md) — Bug: /next-roadmap-item rd-shelf-reader
 - [ ] [feature] [rd-finish-grow](roadmap/P5/rd-finish-grow.md) — Bug: /next-roadmap-item rd-finish-grow
 - [ ] [feature] [rd-frame-menu-narrow](roadmap/P5/rd-frame-menu-narrow.md) — Bug: /next-roadmap-item rd-frame-menu-narrow

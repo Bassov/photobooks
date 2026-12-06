@@ -1,7 +1,8 @@
 // The new kit's shelf when its row is too long for the box (redesign stage rd-shelf, item H6; spec rd-shelf 4.2,
 // 5 SH06 / SH07, 6): the 75 % rule, the long row at the size the room's height gives, cut by the box's edge with no
 // fade, the books made only in sight, and the row's motion (picks, ← → Home End, the wheel). Numbers from the
-// Designer's `out/measure.json` (`55-shelf-hundred`) and `out/limit.json`. The map is item H7's: none is drawn here.
+// Designer's `out/measure.json` (`55-shelf-hundred`) and `out/limit.json`. The map is item H7's, checked in
+// kit-next-shelf-map.spec.ts; here only that it stands in its place.
 import type { Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
@@ -191,9 +192,10 @@ test('SH07 100 books: the long row at the size the room gives, Ruby in hand from
     '2009–2026',
   ])
   await sh07(page)
-  // the map is item H7's: its slot is there, empty
-  await expect(site(page).locator('.ps-map')).toHaveCount(0)
-  await expect(site(page).locator('.ps-map-slot')).toBeEmpty()
+  // the map (item H7, kit-next-shelf-map.spec.ts) stands in the place H6 kept for it under the count, 22 tall
+  const map = site(page).locator('.ps-top-r .ps-map')
+  await expect(map).toBeVisible()
+  near((await boxOf(page, '.ps-top-r .ps-map')).h, 22, 'the map in its place')
   // the books made are those in sight, not the hundred
   const made = await shelfBooks(page).count()
   expect(made, 'books made').toBeLessThan(100)
@@ -244,7 +246,8 @@ test('SH06 30 books: long, arriving with the newest in hand at x 150', async ({
   near((await boxOf(page, '.ps-label-in')).x, SH07.labelX, 'label x')
   near((await boxOf(page, '.ps-top')).h, SH07.top, 'header')
   expect(await shelfBooks(page).count()).toBeLessThan(30)
-  await expect(site(page).locator('.ps-map')).toHaveCount(0)
+  // (the map, item H7, is under the count: kit-next-shelf-map.spec.ts)
+  await expect(site(page).locator('.ps-top-r .ps-map')).toBeVisible()
 })
 
 // out/limit.json: with the hundred newest first the row is long from 20 books at 1440 × 900, 31 at 1280 × 720, 17 at
