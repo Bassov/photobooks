@@ -12,6 +12,8 @@
   display: block; width: 100%; height: 100%; max-width: none;
   object-fit: cover; user-select: none;
 }
+/* a cropped photo (hand-off 4.4): zoomed and moved under its frame, which clips it */
+.pk-slot-crop { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .pk-slot[data-kind="empty"] {
   background: var(--table); box-shadow: inset 0 0 0 1px var(--line);
   display: grid; place-items: center;

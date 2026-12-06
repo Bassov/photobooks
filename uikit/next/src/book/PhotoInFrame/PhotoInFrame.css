@@ -1,0 +1,8 @@
+/* PhotoInFrame: Studio kit.css `.k-sel` (137): 2 px of ink around the frame; hand-off 4.4: the open hand over a
+   selected photo, the closed hand while it moves. Over the spread's frames, under the photo bar (z-index 30). */
+.pk-pif {
+  position: absolute; z-index: 2;
+  box-shadow: 0 0 0 2px var(--ink);
+  cursor: grab; touch-action: none;
+}
+.pk-pif[data-moving] { cursor: grabbing; }
