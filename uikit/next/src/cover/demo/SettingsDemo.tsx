@@ -4,16 +4,16 @@ import { bookOf, FOCUS } from "../../book/demo/book"
 import { SizePopoverContext } from "../../frame/SizeButton/sizePopover"
 import { BookSettings } from "../BookSettings/BookSettings"
 import type { WrongSides } from "../BookSettings/SizeGroup"
-import { type BookSettingsValue, REST, type ShopWarning, sizeWords } from "./settings"
+import { type BookSettingsValue, REST, sizeWords } from "./settings"
 
 /** A Book settings scenario (feature `book-settings`): the values the popover starts with (the sample book's at
- *  rest when not given), the shop's warnings, whether it starts open, with `Page size`'s list open, or with a
- *  wrong number in W or H. */
+ *  rest when not given; the shop's warnings follow from them), whether it starts open, with `Page size`'s or
+ *  `Print shop`'s list open, or with a wrong number in W or H. */
 export interface SettingsStart {
   value?: Partial<BookSettingsValue>
-  warnings?: readonly ShopWarning[]
   open?: boolean
   sizeListOpen?: boolean
+  shopListOpen?: boolean
   wrong?: WrongSides
 }
 
@@ -29,14 +29,14 @@ export function SettingsDemo({ start }: { start: SettingsStart }) {
         <BookSettings
           value={value}
           onChange={setValue}
-          warnings={start.warnings}
           sizeListOpen={start.sizeListOpen}
+          shopListOpen={start.shopListOpen}
           wrong={start.wrong}
         />
       ),
       defaultOpen: start.open,
     }),
-    [value, start.warnings, start.open, start.sizeListOpen, start.wrong],
+    [value, start.open, start.sizeListOpen, start.shopListOpen, start.wrong],
   )
   return (
     <SizePopoverContext.Provider value={pop}>

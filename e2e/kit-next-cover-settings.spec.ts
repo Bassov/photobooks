@@ -303,9 +303,10 @@ test.describe('BS11: a short window', () => {
     const warns = pop(page).locator('.pk-bs-warn')
     await expect(warns).toHaveCount(3)
     await expect(warns.locator('b')).toHaveText([
+      // spec 4.7's order (C14): page width, page height, bleed, fewest pages, most pages
       'Lulu Photo book takes pages from 15.2 cm.',
-      'Lulu Photo book prints 24 pages or more.',
       'Lulu Photo book takes a bleed of 3.175 mm.',
+      'Lulu Photo book prints 24 pages or more.',
     ])
     const w0 = await box(warns.nth(0))
     const w1 = await box(warns.nth(1))

@@ -1,0 +1,3 @@
+/* ShopList: Studio kit.css .k-menu.is-measures (1234), .k-mh (641), .k-mtick (644). The list is 232 wide (Designer
+   spec rd-cover 3), not the field's width the Select gives its list; no hairline on top (see SizeList.css). */
+.pk-select-pop:has(.pk-shoplist-row) .pk-list { width: 232px; border-top: 0; }

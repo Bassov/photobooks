@@ -1,6 +1,6 @@
 /* Book settings' values in the kit (Designer spec rd-cover 4.7, Studio `12-book-settings.js`): the sample book at
    rest, the lists' words, the named sizes and their measures (C12). Later items add the pages' and numbers' rules
-   (C13), the shop's warnings and their sentences (C14). */
+   (C13). The shop's line and warnings are `shops.ts`'s (C14). */
 
 export type PageSizeId = "a6" | "a5" | "a4" | "a3" | "letter" | "square-20" | "square-30" | "custom"
 export type Orientation = "portrait" | "landscape"
@@ -28,16 +28,12 @@ export interface BookSettingsValue {
   shop: string
   material: CoverMaterial
   lamination: Lamination
-}
-
-/** One warning under the shop (hand-off 4.7): its first sentence in 600, the rest in 400. */
-export interface ShopWarning {
-  lead: string
-  rest: string
+  /** The book's bleed in mm: the shop's when it was picked (C14); a book can hold another (its warning). */
+  bleed: number
 }
 
 /** The sample book at rest (`12`): Custom 280 × 210 mm landscape, 26 pages, endpapers, page numbers outer from 1,
- *  Generic, printed, matte. */
+ *  Generic (its 3 mm bleed), printed, matte. */
 export const REST: BookSettingsValue = {
   size: "custom",
   orientation: "landscape",
@@ -47,6 +43,7 @@ export const REST: BookSettingsValue = {
   endpapers: true,
   numbers: { show: true, position: "outer", start: 1, format: "arabic", skipFirst: true },
   shop: "generic",
+  bleed: 3,
   material: "printed",
   lamination: "matte",
 }
@@ -127,6 +124,3 @@ export const LAMINATIONS: readonly { id: Lamination; name: string }[] = [
 
 /** The stepper's ends whatever the shop (spec 4.7, map K). */
 export const PAGES = { least: 20, most: 120, step: 2 } as const
-
-/** A number in mm as the shop's line writes it: no trailing zeros (3, 3.175, 12.7). */
-export const mm = (n: number) => `${String(Number(n.toFixed(3)))} mm`
