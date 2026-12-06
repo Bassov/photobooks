@@ -19,7 +19,14 @@ export const scenarios: readonly DesignScenario[] = [
   {
     nn: 16,
     name: "Small frame, four corners",
-    start: { spread: 3, views: DEFAULT_VIEWS, selected: ["small"], extra: [{ ...at("small", 5, 5), kind: "empty" }] },
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      selected: ["small"],
+      extra: [{ ...at("small", 5, 5), kind: "empty" }],
+      // D23 (addendum rd-masters-1 5): the pointer's picture 11 px out of the upper right handle
+      pointers: [{ id: "small", corner: "ne" }],
+    },
   },
   {
     nn: 17,

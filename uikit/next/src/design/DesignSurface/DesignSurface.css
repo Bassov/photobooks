@@ -16,6 +16,14 @@
 .pk-design-stage { position: relative; --pk-px: calc(1px / var(--pk-zoom)); }
 .pk-design-over { position: absolute; inset: 0; pointer-events: none; }
 .pk-design-frame { position: absolute; pointer-events: auto; }
+/* turning from the page (D23, addendum rd-design-1 4.1, 4.2): beside a corner the image of the place; while the
+   frame turns the image holds over everything, the bar, the rulers and the inspector too */
+.pk-design-table[data-turn], .pk-design-table[data-turn] * { cursor: var(--pk-turn-cursor); }
+.pk-turning, .pk-turning * { cursor: var(--pk-turn-cursor) !important; }
+/* the pointer's picture in a still and on the card (Studio kit.css `.k-turncur`): 24 screen px at any zoom */
+.pk-turncur { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; z-index: 6; pointer-events: none; }
+.pk-turncur svg { display: block; width: 100%; height: 100%; }
+.pk-design-over .pk-turncur { scale: calc(1 / var(--pk-zoom)); }
 /* a turned frame's photo, line, handles and lock (D6): a box of the frame's place, turned about its middle */
 .pk-design-turned { position: absolute; pointer-events: none; }
 .pk-design-paper {

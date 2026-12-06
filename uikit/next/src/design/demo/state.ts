@@ -1,5 +1,6 @@
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide } from "./spreads"
+import type { TurnCorner } from "./turn"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
    selection (D3). Kit only: the product keeps its own. Later items add the tool and the frames' other changes. */
@@ -31,6 +32,19 @@ export interface DesignStart {
   angles?: Readonly<Record<string, number>>
   /** The locked frame's sentence on the status line, a still (FH05, `05d`): it goes at the first press or key. */
   lockNote?: boolean
+  /** Pictures of the pointer beside a frame's corner, a still (D23: FH12, FH15, FH16): they go at the first pointer
+   *  move over the table. */
+  pointers?: readonly TurnPointer[]
+  /** A turn held, a still (D23: FH13, FH14): the frame stands at its angle of `angles`, the status line tells it and
+   *  the pointer's picture stands beside `corner`. It ends at the first press or key: the frame keeps the angle and
+   *  the line leaves; Esc gives back `from`. */
+  turning?: TurnPointer & { from: number }
+}
+
+/** The pointer's picture beside a corner of a frame (its id). */
+export interface TurnPointer {
+  id: string
+  corner: TurnCorner
 }
 
 /** Frames turned, by id: degrees clockwise about the frame's middle. */

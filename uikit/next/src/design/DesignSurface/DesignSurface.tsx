@@ -8,7 +8,10 @@ import type { Frame } from "../../book/demo/layouts"
 import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import { type Angles, angleOf, type DesignView } from "../demo/state"
+import { type Angles, angleOf, type DesignView, type TurnPointer } from "../demo/state"
+import { handleOut, turnImage, turnPoint } from "../demo/turn"
+import type { TurnPlace } from "../demo/useTurn"
+import { TurnCursor } from "../TurnCursor/TurnCursor"
 import type { Grab } from "../demo/useDrag"
 import type { GuideGrab } from "../demo/useGuides"
 import { type FrameEdge, FrameOutline } from "../FrameOutline/FrameOutline"
@@ -55,10 +58,15 @@ export interface DesignSurfaceProps {
   locked?: ReadonlySet<string>
   /** The turned frames' angles (D6): photo, line, handles and lock turn about the frame's middle. */
   angles?: Angles
+  /** Pictures of the pointer beside a frame's corner, a still (D23): each 11 px out of the corner's handle. */
+  pointers?: readonly TurnPointer[]
 }
 
 const NONE: ReadonlySet<string> = new Set()
 const UPRIGHT: Angles = {}
+const NO_POINTERS: readonly TurnPointer[] = []
+/** How far out of a corner's handle a still shows the pointer (rd-design-1 5, addendum rd-masters-1 5 FH16). */
+const POINTER_OUT = 11
 /** The whole of a turned box: what stands in it is placed on it as on the frame. */
 const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
 
@@ -96,6 +104,7 @@ export function DesignSurface({
   handles = null,
   locked = NONE,
   angles = UPRIGHT,
+  pointers = NO_POINTERS,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -194,6 +203,17 @@ export function DesignSurface({
           ),
         )}
         {snap?.gaps ? <GapMeasure gaps={snap.gaps} /> : null}
+        {pointers.map((p) => {
+          const f = frames.find((x) => x.id === p.id)
+          if (!f) return null
+          // screen px about the frame's middle, then back to the layer's own px (it stands under the camera)
+          const s = screen(f)
+          const a = angleOf(angles, f.id)
+          const at = turnPoint({ cx: 0, cy: 0, w: s.w, h: s.h }, a, p.corner, POINTER_OUT + handleOut(handleSet(s.w, s.h).mode))
+          const x = (f.x + f.w / 2) * DESIGN_SIZE.w + at.x / zoom
+          const y = (f.y + f.h / 2) * DESIGN_SIZE.h + at.y / zoom
+          return <TurnCursor key={`${p.id}-${p.corner}`} deg={turnImage(p.corner, a)} x={x} y={y} />
+        })}
       </div>
     </div>
   )
@@ -234,6 +254,18 @@ export interface DesignTableProps {
   onGuide?: (what: GuideGrab, x: number, y: number, paper: DOMRect, root: HTMLElement) => void
   /** A guide in hand: its axis gives the table the resize cursor everywhere until it is let go. */
   hand?: "v" | "h" | null
+  /** Turning from the page (D23, `useTurn`): the place under the pointer and its cursor, the pointer's moves
+   *  without a button, and a press, which a place takes before everything but a handle's hit. */
+  turn?: TableTurn
+}
+
+/** What the table hands to the turn and shows for it. */
+export interface TableTurn {
+  place: TurnPlace | null
+  cursor: string | null
+  hover: (x: number, y: number, target: EventTarget | null, paper: DOMRect) => void
+  leave: () => void
+  press: (x: number, y: number, target: EventTarget | null, paper: DOMRect, shift: boolean) => boolean
 }
 
 /** What a press on a guide's strip or a ruler took; none while the hand pans. */
@@ -246,10 +278,16 @@ export function pressedGuide(target: EventTarget): GuideGrab | null {
 }
 
 /** The Design table (Studio kit.css `.k-cv.is-fine`): its lighter ground, one Tab stop for the spread on it. */
-export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = null }: DesignTableProps) {
+export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = null, turn }: DesignTableProps) {
+  const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
-    const paper = e.currentTarget.querySelector(".pk-design-paper")?.getBoundingClientRect()
+    const paper = paperOf(e.currentTarget)
+    if (paper && turn?.press(e.clientX, e.clientY, e.target, paper, e.shiftKey)) {
+      // the surface takes the pointer for the time of the turn
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
     const guide = pressedGuide(e.target)
     if (guide) {
       if (paper) onGuide?.(guide, e.clientX, e.clientY, paper, e.currentTarget)
@@ -272,7 +310,20 @@ export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = 
       aria-label={`Spread, pages ${pages}`}
       tabIndex={0}
       data-guide-hand={hand ?? undefined}
+      data-turn={turn?.place?.corner}
+      data-turn-image={turn?.place?.image}
+      style={turn?.cursor ? ({ "--pk-turn-cursor": turn.cursor } as CSSProperties) : undefined}
       onPointerDown={down}
+      onPointerMove={
+        turn
+          ? (e) => {
+              if (e.buttons !== 0) return
+              const paper = paperOf(e.currentTarget)
+              if (paper) turn.hover(e.clientX, e.clientY, e.target, paper)
+            }
+          : undefined
+      }
+      onPointerLeave={turn?.leave}
     >
       {children}
     </div>
