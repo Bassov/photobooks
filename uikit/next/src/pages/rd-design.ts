@@ -1,5 +1,6 @@
+import { inspectorDemo } from "../design/demo/InspectorDemo"
 import { designDemo, hasScenarios, scenariosOf } from "../design/scenarios"
-import type { KitFeature, KitNotes, KitScreen } from "./types"
+import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
 
 /* Stage rd-design (Designer spec rd-design 2 and 5, addendum rd-design-1 5; Studio hand-off rd-design 4). Written
    once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
@@ -51,7 +52,13 @@ const inspector: KitNotes = {
   edges: ["Its sections scroll inside when they are taller than the window; the header stays."],
 }
 
-function feature(slug: string, name: string, planned: readonly string[], notes: KitNotes): KitFeature {
+function feature(
+  slug: string,
+  name: string,
+  planned: readonly string[],
+  notes: KitNotes,
+  demoOf: (slug: string) => KitDemo = designDemo,
+): KitFeature {
   const built = hasScenarios(slug)
   return {
     slug,
@@ -61,7 +68,7 @@ function feature(slug: string, name: string, planned: readonly string[], notes: 
     scenarios: built ? scenariosOf(slug).map((s) => s.name) : planned,
     built,
     notes,
-    ...(built ? { demo: designDemo(slug) } : {}),
+    ...(built ? { demo: demoOf(slug) } : {}),
   }
 }
 
@@ -128,6 +135,7 @@ const features: readonly KitFeature[] = [
       "A short window",
     ],
     inspector,
+    inspectorDemo,
   ),
 ]
 
