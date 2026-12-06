@@ -3,8 +3,8 @@
 // Full screen last, spec rd-shelf 3) and zoom (item H9: `zoom.ts`). One spring drives everything: a position q along
 // the sequence of views (or of pages on a narrow box). Between two positions a stiff leaf turns about the gutter and,
 // on a narrow box, the view pans across the spread. The box rule (spec rd-shelf 2): the reader is drawn in the site's
-// root and reads its box, never the window's; keys are heard on the root. Slot for a later item: the Preview's form
-// (H10).
+// root and reads its box, never the window's; keys are heard on the root. The Preview's form (item H10, `form:
+// "preview"`, spec rd-shelf 4.7): the way back reads `Close the book` and there is no `Copy link`.
 import "./reader.css"
 import { renderViewSide, viewLabel, viewsOf, type View } from "./book3d"
 import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
@@ -115,6 +115,9 @@ export interface ReaderOptions {
   toast?: (text: string) => void
   /** The page allows full screen (`document.fullscreenEnabled`; a scenario of a browser without it says false). */
   fullscreen?: boolean
+  /** `site`: the published shelf's reader. `preview`: the editor's Preview (spec rd-shelf 4.7): there is no shelf
+   *  to go back to and nothing to share yet, so the way back reads `Close the book` and `Copy link` is absent. */
+  form?: "site" | "preview"
 }
 
 export interface Reader {
@@ -133,6 +136,9 @@ export interface Reader {
   showFull: (state: "on" | "rest") => void
   /** A scenario's zoom: `z` with the point `at` of the spread (0..1 across, down) in the box's middle. */
   zoom: (z: number, at?: readonly [number, number]) => void
+  /** What Esc does in the reader, one layer a press: All pages, full screen, zoom, then the book. For a host that
+   *  hears Esc before the reader's root does (the Preview's layer, spec rd-shelf 4.7). */
+  escape: () => void
   readonly isOpen: boolean
   readonly view: number
   destroy: () => void
@@ -141,7 +147,7 @@ export interface Reader {
 /** Build the reader into the site's root `host` (`.pk-site`): its dark room `.ps-reader` and its front. */
 export function createReader(
   host: HTMLElement,
-  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled }: ReaderOptions,
+  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, form = "site" }: ReaderOptions,
 ): Reader {
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const COARSE = matchMedia("(pointer: coarse)").matches
@@ -212,6 +218,12 @@ export function createReader(
     </div>
     <div class="ps-rd-grid" hidden><div class="ps-rd-grid-in"></div></div>`
   front.tabIndex = -1
+  if (form === "preview") {
+    // the Studio's editor/preview.js `ensureReader`: the way back's word, and no Copy link
+    const back = front.querySelector(".ps-rd-close span")
+    if (back) back.textContent = "Close the book"
+    front.querySelector(".ps-rd-share")?.remove()
+  }
   host.append(root, front)
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => front.querySelector<T>(s) as T
   const backs = [...root.querySelectorAll<HTMLElement>(".ps-rd-back i")]
@@ -948,8 +960,9 @@ export function createReader(
   listen($(".ps-rd-end-close"), "click", () => requestClose())
   listen(nextBtn, "click", () => onNext?.())
   listen($(".ps-rd-grid-btn"), "click", () => showGrid(gridEl.hidden !== false))
-  // spec rd-shelf 2: the kit writes no address, so Copy link copies the kit page's own
-  listen($(".ps-rd-share"), "click", () => {
+  // spec rd-shelf 2: the kit writes no address, so Copy link copies the kit page's own (the Preview has none)
+  const share = front.querySelector<HTMLElement>(".ps-rd-share")
+  if (share) listen(share, "click", () => {
     const url = location.href
     const fallback = () => {
       // no clipboard permission (an embedded frame, an old browser): the old way still works in most
@@ -1005,12 +1018,7 @@ export function createReader(
       }
       // one layer a press: full screen first (in real full screen the browser takes this Esc itself), then zoom,
       // then the book
-      if (k === "Escape") {
-        if (full.on) full.exit()
-        else if (zoom.on) zoom.fit()
-        else requestClose()
-        return
-      }
+      if (k === "Escape") return escape()
       // every other key of the reader first returns to fit, then does its work
       const turn = k === "ArrowRight" || k === "ArrowLeft" || k === "PageDown" || k === "PageUp" || k === " " || k === "Home" || k === "End"
       if (zoom.on && (turn || k.toLowerCase() === "g")) zoom.fit()
@@ -1027,6 +1035,14 @@ export function createReader(
     { capture: true },
   )
 
+  function escape() {
+    if (!isOpen) return
+    play.stop()
+    if (!gridEl.hidden) showGrid(false)
+    else if (full.on) full.exit()
+    else if (zoom.on) zoom.fit()
+    else requestClose()
+  }
   function requestClose() {
     if (!isOpen) return
     cancelHop()
@@ -1155,6 +1171,7 @@ export function createReader(
     play: (hold) => play.start(hold),
     showFull: (state) => full.show(state),
     zoom: (z, at) => zoom.to(z, at),
+    escape,
     get isOpen() {
       return isOpen
     },

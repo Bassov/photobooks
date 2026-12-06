@@ -1,0 +1,23 @@
+/* Preview's book (spec rd-shelf 4.7): the Studio's editor.css `.pvw > .b3d-*`, `.pvw-hit`, `.pvw-hint`,
+   `.pvw.is-reading` (lines 527–536), every value unchanged, under the site's root with the prefix `ps-`. The root
+   itself covers the Preview's layer (preview.ts: under its 60 px strip while the book is in the hand, over it while
+   the reader is open); `is-off` is the Studio's `.pvw.is-reading` on the hit area and the hint. */
+.pk-site .ps-pv-shadows { z-index: 1; }
+.pk-site .ps-pv-stage { z-index: 2; }
+.pk-site .ps-pv-hit {
+  position: absolute; z-index: 4; margin: 0; padding: 0; border: 0; background: none;
+  cursor: pointer; border-radius: 6px;
+}
+.pk-site .ps-pv-hit:focus-visible { outline: none; }
+/* the ring goes round the book, not round the larger area that listens for the pointer */
+.pk-site .ps-pv-hit:focus-visible::after {
+  content: ""; position: absolute; left: 22.5%; width: 55%; top: 5.5%; height: 88.5%;
+  outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px;
+}
+.pk-site .ps-pv-hint {
+  position: absolute; left: 0; right: 0; margin: 0; z-index: 3; padding: 0 16px;
+  text-align: center; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
+  transition: opacity 200ms var(--ease-out);
+}
+.pk-site .ps-pv-hint.is-off { opacity: 0; pointer-events: none; }
+.pk-site .ps-pv-hit.is-off { visibility: hidden; }
