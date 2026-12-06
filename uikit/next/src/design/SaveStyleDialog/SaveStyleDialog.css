@@ -1,0 +1,5 @@
+/* SaveStyleDialog: mockup.html `.k-dlg .k-wf` (rd-design 4.10): the label 16 px under the title (the middle part's
+   6 plus 10), the field the dialog's width less its padding (356); the message under it in the field's own look. */
+.pk-savestyle-mid > .pk-savestyle-field { margin-top: 10px; }
+/* mockup.html `.mk-msg`: the message 6 px under the field (the dialog 207.6 tall with it) */
+.pk-savestyle-field .pk-field > .pk-msg { margin-top: 6px; }
