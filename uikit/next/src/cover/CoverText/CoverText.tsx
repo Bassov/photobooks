@@ -2,8 +2,8 @@ import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useEffect, use
 import { oneLine, PLACES, type TextPlace } from "../demo/text"
 import "./CoverText.css"
 
-/** The Cover bar's designs and colours: a pick there does not end the typing. */
-const BAR_PICKS = ".pk-coverbar-design, .pk-coverbar-swatch"
+/** The Cover bar's designs and colours: a pick there does not end the typing (here and in the spine's field). */
+export const BAR_PICKS = ".pk-coverbar-design, .pk-coverbar-swatch"
 
 export interface CoverTextProps {
   place: TextPlace

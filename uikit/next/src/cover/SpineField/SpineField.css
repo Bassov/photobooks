@@ -1,0 +1,20 @@
+/* The spine as a text place: Studio kit.css `.k-spinesel`, `.k-spinesel.is-light` (rd-cover, rd-cover-2), rule by
+   rule, numbers unchanged; the line under the pointer is the Designer's (spec rd-cover 4.4). The marks are a child
+   (`.pk-spine-mark`) so they can be measured. */
+.pk-spine { position: absolute; inset: 0; border-radius: var(--r-paper); cursor: text; }
+.pk-spine:focus { outline: none; }
+/* the keyboard's ring stands on the table: ink on a book of any colour (rd-cover-2 4.10.2) */
+.pk-spine:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* under the pointer: 1 px just inside the spine's edge, the cover's ink at 60 % */
+.pk-spine-mark {
+  position: absolute; inset: 0; border-radius: var(--r-paper); pointer-events: none;
+  box-shadow: inset 0 0 0 1px currentColor; opacity: 0.6;
+}
+/* typed: 2 px of ink around the spine; on a dark spine 2 px of --on-ink just inside it too */
+.pk-spine[data-state="typed"] .pk-spine-mark { box-shadow: 0 0 0 2px var(--ink); opacity: 1; }
+.pk-spine[data-state="typed"][data-tone="light"] .pk-spine-mark {
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--on-ink);
+}
+/* the field's box over the front: only the field takes the pointer */
+.pk-spinefield { position: absolute; pointer-events: none; }
+.pk-spinefield .pk-capfield { pointer-events: auto; }

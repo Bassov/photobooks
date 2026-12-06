@@ -38,6 +38,8 @@ export interface Cover {
   /** The back's text (`Add text on the back` when empty is the Cover screen's, C5). */
   back: string
   photo: CoverPhoto
+  /** The spine's own text once edited (C6; `""` when cleared by hand); none: the spine says the title. */
+  spine?: string
   /** The title font picked in the Cover bar (a `FONTS` name or an added font's); none: the design's own face
    *  (`designFont`). */
   font?: string
@@ -194,6 +196,9 @@ export function titleColour(cover: Cover): string {
   if (cover.design === "D") return INK
   return cover.ink
 }
+
+/** The spine's text (hand-off rd-cover 4.4): a new book's spine says the title; once edited it is its own. */
+export const spineText = (cover: Cover): string => cover.spine ?? cover.title
 
 /** The weave over a cloth: lighter on a light cloth (engine `--weave`). */
 export const weaveOf = (cloth: string) => (luminanceOf(cloth) > 0.3 ? 0.012 : 0.035)
