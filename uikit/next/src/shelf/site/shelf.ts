@@ -8,15 +8,17 @@
 // A row too long for the box (H6, spec rd-shelf 4.2) runs out of it at the size the room's height gives; its sums are
 // row.ts's, and only the books in sight are made. The map of a long row (H7, spec rd-shelf 4.3, map.ts) stands under
 // the count; on a phone whose strip runs sideways it lies in a band under the strip. An upright tablet keeps the pile
-// up to eight books and takes the phone's strip from nine (spec rd-shelf 4.2). Slots for later items: the reader
-// (H4, `onOpen`), the sentences of one book, no books and a lost link (H5).
+// up to eight books and takes the phone's strip from nine (spec rd-shelf 4.2). The reader is `onOpen`'s (H4).
+// One book, no books and a lost link (H5, spec rd-shelf 4.1, 4.6): one book on an upright phone stands alone in the
+// pile's form, nothing under it (`.is-one`); a shelf with no books is its header, its footer and one line; a link to a
+// book not on the shelf brings the newest to hand and says so.
 import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
 import { Book3D, onFrame, POSES, renderViewSide, setCamera } from "./book3d"
 import { logo } from "./brand"
 import { displaySpineCm, spineWidthCm, type Book, type PhotosById } from "./engine"
-import { siteRoot } from "./root"
+import { siteRoot, type SiteRoot } from "./root"
 import { makeMap, PHONE_MAP, WIDE_MAP, type ShelfMap } from "./map"
 import { arriveAt, clampStart, GAP, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
 
@@ -44,7 +46,14 @@ export interface ShelfStart {
   place?: number
   /** A long row: the book (its title) the pointer rests on in the map, named (SH08: `Patagonia`). */
   over?: string
+  /** The shelf's message (a lost link's) stands until the next one, held for the still. */
+  held?: boolean
 }
+
+/** A link to a book that is not on the shelf (spec rd-shelf 4.6): the newest is in hand, and the shelf says this. */
+export const LOST_LINK = "That book is not on this shelf any more"
+/** A shelf with no books (spec rd-shelf 4.6): the line where the no-script line stands. */
+export const NO_BOOKS = "No books on this shelf yet."
 
 export interface ShelfOptions {
   books: Book[]
@@ -60,6 +69,8 @@ export interface ShelfOptions {
   makeHref?: string
   /** The book is opened at a view (the reader is item H4's; until then the shelf only says it was asked). */
   onOpen?: (book: Book, view: number) => void
+  /** The site's message (the reader's toast, `reading.ts`): the shelf says a lost link through it. */
+  say?: (text: string, o?: { held?: boolean }) => void
 }
 
 export interface Shelf {
@@ -125,6 +136,36 @@ export const linkOf = (book: Book) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || book.slug
 
+/** A shelf with no books (spec rd-shelf 4.6): the header without a count (the line says it), the footer, and
+ *  `No books on this shelf yet.` where the no-script line stands; no row, label or map. With no photographs on the
+ *  shelf there is nothing to credit, so the footer has no `Photo credits`. Shown once the fonts are in, as a shelf
+ *  is shown whole (`loading` holds it at the paper). */
+function emptyShelf(app: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
+  const q = (sel: string) => app.querySelector<HTMLElement>(sel) as HTMLElement
+  app.classList.add("is-empty")
+  q(".ps-who-name").textContent = opts.owner.name
+  q(".ps-who-line").textContent = opts.owner.line
+  for (const sel of [".ps-count", ".ps-label", ".ps-credits-btn"]) q(sel).hidden = true
+  if (opts.makeHref) q(".ps-make").setAttribute("href", opts.makeHref)
+  app.append(Object.assign(document.createElement("p"), { className: "ps-empty", textContent: NO_BOOKS }))
+  let dead = false
+  void (document.fonts?.ready || Promise.resolve()).then(() =>
+    requestAnimationFrame(() => {
+      if (dead) return
+      app.classList.add(opts.hold === "loading" ? "is-held" : "is-ready")
+    }),
+  )
+  return {
+    sel: -1,
+    select: () => {},
+    destroy() {
+      dead = true
+      app.remove()
+      root.destroy()
+    },
+  }
+}
+
 const HAND = 1.12 // scale of the book in hand, in the row
 const ROW_P = 5600 // camera distance for the row
 // open in the hand: the block turns a little towards you, the cover leans out between these two angles
@@ -155,6 +196,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       },
     }
   }
+  if (!books.length) return emptyShelf(app, root, opts)
   const room = q(".ps-room"),
     stage = q(".ps-b3d-stage:not(.ps-hand):not(.ps-hand-out)"),
     handStage = q(".ps-hand"),
@@ -409,7 +451,11 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       H = app.clientHeight
     const was = mode
     // (an upright tablet: the pile holds up to eight books; from nine it is the phone's strip, spec rd-shelf 4.2)
-    mode = W < 720 ? "strip" : W < 1000 && H > W * 1.15 ? (books.length <= 8 ? "pile" : "strip") : "row"
+    // (one book on a phone: no row of spines to run a thumb along, so the pile's form with nothing under the book,
+    // the Studio's `?phone=pile`; the book and its label stand together, 100 px above the footer, spec rd-shelf 4.1)
+    const one = books.length === 1
+    mode = W < 720 ? (one ? "pile" : "strip") : W < 1000 && H > W * 1.15 ? (books.length <= 8 ? "pile" : "strip") : "row"
+    app.classList.toggle("is-one", one && W < 720)
     if (mode === was) return
     app.classList.toggle("is-strip", mode === "strip")
     // (the demo hides it; here it is on the page only in the strip, so the row's and the pile's buttons are the books')
@@ -1657,11 +1703,12 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   // frame already has every book standing and the label under the one in hand; the arrival is only the
   // books settling onto the surface.
   async function start() {
-    if (dead || !books.length) return
+    if (dead) return
     const want = opts.start?.link ?? ""
     let first = books.findIndex((b) => linkOf(b) === want)
     if (first < 0) first = books.findIndex((b) => b.slug === want)
-    if (first < 0) first = 0 // (a link to a book not on the shelf, and its message, are item H5's)
+    const lost = !!want && first < 0 // a link to a book not on the shelf: the newest in hand, and the message
+    if (first < 0) first = 0
 
     decideMode()
     syncHits()
@@ -1700,6 +1747,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     // (those whose spines are made: a long strip makes only the spines in sight)
     books.forEach((_, i) => after(() => mode === "strip" && !dead && items[i] && handOf(i), 200 + i * 40))
     app.classList.add("is-ready")
+    if (lost) opts.say?.(LOST_LINK, { held: opts.start?.held })
     const s = opts.start
     if (s?.focus != null && hitEls[s.focus]) {
       app.classList.add("is-kbd")

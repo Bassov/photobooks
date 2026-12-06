@@ -43,6 +43,8 @@ export interface ReadingOptions {
 export interface Reading {
   /** The shelf's `onOpen`. */
   open: (book: Book, view: number) => void
+  /** The site's message (the shelf's `say`: a lost link). */
+  say: (text: string, o?: { held?: boolean }) => void
   destroy: () => void
 }
 
@@ -123,6 +125,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
 
   return {
     open: (book, view) => void open(book, view),
+    say: (text, o) => toast.say(text, o),
     destroy() {
       dead = true
       reader.destroy()

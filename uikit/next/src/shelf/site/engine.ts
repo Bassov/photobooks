@@ -1075,7 +1075,19 @@ export function renderSpread(book: Book, spreadIndex: number, { photosById, res 
       const photo = photosById[s.photoId]
       d.dataset.photo = s.photoId
       d.style.backgroundColor = photo.dominant
-      d.append(slotImg(s, photo, res))
+      const img = slotImg(s, photo, res)
+      // a photo that fails to load: its frame takes the empty-frame look and the image goes; nothing is said and
+      // nothing is asked again (spec rd-shelf 4.6)
+      img.addEventListener(
+        "error",
+        () => {
+          img.remove()
+          d.style.backgroundColor = ""
+          d.classList.add("is-empty")
+        },
+        { once: true },
+      )
+      d.append(img)
     }
     root.append(d)
   }
@@ -1179,6 +1191,9 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
     i.draggable = false
     i.decoding = "async"
     if (pos) i.style.objectPosition = pos
+    // a cover whose photo fails to load is drawn in the book's colour (the cover's own `--cloth` ground): the image
+    // goes, and with it design B's plate, which would stand empty (spec rd-shelf 4.6)
+    i.addEventListener("error", () => (i.parentElement?.classList.contains("ps-pb-cover-plate") ? i.parentElement : i).remove(), { once: true })
     return i
   }
   const titleLen = c.title.length
