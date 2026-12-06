@@ -41,14 +41,17 @@ const LIBRARY_LOST = {
 const isField = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select") !== null)
 
-export function useBarDemo(sample: Book) {
+/** `driven`: the making is the caller's (rd-book's `Making`: it ends with the timeline or `Skip`), not 6 s of
+ *  the start's. */
+export function useBarDemo(sample: Book, driven?: boolean) {
   const start = useContext(BarStartContext)
   const book = start?.book ?? sample
   const [title, setTitle] = useState(book.title)
   const [history, setHistory] = useState<History>(() => start?.history ?? sampleHistory(book.title))
   const [saving, setSaving] = useState<SavingState>(start?.saving ?? "saved")
   const [hold, setHold] = useState(start?.hold ?? false)
-  const [making, setMaking] = useState(start?.making ?? false)
+  const [own, setMaking] = useState(driven === undefined && (start?.making ?? false))
+  const making = driven ?? own
   const toasts = useMemo(() => new ToastQueue(), [])
 
   // Unsaved changes → 1.5 s → Saving… → 1 s → Saved; a held word waits for the next change
@@ -64,15 +67,22 @@ export function useBarDemo(sample: Book) {
     }
   }, [saving, hold, making])
 
-  // the folder is read and the book made; then the frame is the whole book at rest, and one toast
+  // the folder is read and the book made (after 6 s, or when the caller says); then the frame is the whole book
+  // at rest, and one toast
   useEffect(() => {
-    if (!making) return
+    if (!own) return
     const t = setTimeout(() => {
       setMaking(false)
-      setSaving("saved")
-      toasts.add({ text: `${String(SAMPLE_PHOTOS)} photos from ${SAMPLE_BOOK.folder}` })
     }, MAKING_MS)
     return () => clearTimeout(t)
+  }, [own])
+  const wasMaking = useRef(making)
+  useEffect(() => {
+    if (wasMaking.current && !making) {
+      setSaving("saved")
+      toasts.add({ text: `${String(SAMPLE_PHOTOS)} photos from ${SAMPLE_BOOK.folder}` })
+    }
+    wasMaking.current = making
   }, [making, toasts])
 
   // a change: the book waits to be saved (a lost library stays Not saved)
