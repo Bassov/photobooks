@@ -14,6 +14,8 @@ export interface BooksState extends StartState {
   menuFor?: string
   /** Books shown with another title or page count (by slug). */
   retitle?: Readonly<Record<string, { title: string; pages?: number }>>
+  /** What is typed in the search at the start. */
+  query?: string
 }
 
 /** The frame's page a book opens to (spec 4.2 "Opening"; rd-frame's scenario). */
