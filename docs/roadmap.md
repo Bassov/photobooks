@@ -318,6 +318,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-settings-library-site](roadmap/P5/rd-settings-library-site.md) — Bug: /next-roadmap-item rd-settings-library-site
 - [ ] [feature] [rd-settings-shops](roadmap/P5/rd-settings-shops.md) — Bug: /next-roadmap-item rd-settings-shops
 - [ ] [feature] [rd-settings-shop-edit](roadmap/P5/rd-settings-shop-edit.md) — Bug: /next-roadmap-item rd-settings-shop-edit
+- [ ] [feature] [rd-settings-keys](roadmap/P5/rd-settings-keys.md) — Bug: /next-roadmap-item rd-settings-keys
 - [ ] [feature] [rd-settings-change-folder](roadmap/P5/rd-settings-change-folder.md) — Bug: /next-roadmap-item rd-settings-change-folder
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion
