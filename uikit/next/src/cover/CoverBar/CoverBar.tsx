@@ -18,6 +18,8 @@ export interface CoverBarProps {
   note: HTMLElement | null
   /** The font list open at the start (scenario CV02). */
   defaultFontsOpen?: boolean
+  /** The pager's forward arrow: the front endpaper (spec 4.5). The back arrow is off: the Cover comes first. */
+  onNext?: () => void
 }
 
 interface PickProps<T extends string> {
@@ -92,8 +94,8 @@ const designName = (id: CoverDesign) => DESIGNS.find((d) => d.id === id)?.name ?
  *  `.cv-design`, `.cv-swatch`): the pager `Cover`, then `Title font` (the button and its list), `Design` (the four
  *  designs drawn small in the cover's colour) and `Colour` (six swatches), parted by rules. It stands where the bar
  *  under a spread stands (bottom centre, 16 px up). `SpreadBar` has no slot for these groups, so the bar is built of
- *  the same foundation parts. Later: the endpaper's place in the pager order (C9). */
-export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFontsOpen = false }: CoverBarProps) {
+ *  the same foundation parts. */
+export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFontsOpen = false, onNext }: CoverBarProps) {
   const bar = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(defaultFontsOpen)
@@ -122,7 +124,7 @@ export function CoverBar({ cover, onDesign, onColour, onFont, note, defaultFonts
   return (
     <div className="pk-coverbar">
       <div ref={bar} className="pk-bar" role="toolbar" aria-label="Cover">
-        <Pager label="Cover" isFirst />
+        <Pager label="Cover" isFirst onNext={onNext} />
         <ToolbarRule />
         <div className="pk-coverbar-group" role="group" aria-label="Title font">
           <span className="pk-coverbar-label" aria-hidden="true">
