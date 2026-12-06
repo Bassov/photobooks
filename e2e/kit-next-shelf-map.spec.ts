@@ -334,6 +334,27 @@ test.describe('wide, 1440 × 900', () => {
       'after the map, the row',
     ).toBe(true)
   })
+
+  test('a move at once (the wheel to the row’s end) makes only the books in sight there, not every book it passes', async ({
+    page,
+  }) => {
+    await open(page, '100 books')
+    // counted in the same task as the move: no book has had time to go (spec rd-shelf 2, the books in sight)
+    const made = await site(page).evaluate((root) => {
+      root.querySelector('.ps-room')?.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: 1e6,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      return root.querySelectorAll(
+        '.ps-b3d-stage:not(.ps-hand):not(.ps-hand-out) > .ps-b3d',
+      ).length
+    })
+    expect(made).toBeGreaterThan(0)
+    expect(made).toBeLessThan(50)
+  })
 })
 
 /** A thumb run with the browser's own touch events (one touchMove a frame). */

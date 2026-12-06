@@ -561,8 +561,9 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       from = rowX == null ? 0 : rowX - x0
       rowX = x = x0
       geo.row = { ...row, x: x0 }
-      // the books in sight, and those the move brings past, are made; the others go
-      const [a, b] = seenRange(row, W, x0 + from, x0)
+      // the books in sight, and those the move brings past, are made; the others go (a move at once, as the
+      // wheel's, brings nothing past: only the books in sight where the row lands are made)
+      const [a, b] = seenRange(row, W, immediate ? x0 : x0 + from, x0)
       for (let i = a; i <= b; i++) {
         bookAt(i)
         clearTimeout(goneTimers.get(i))
