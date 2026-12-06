@@ -10,7 +10,6 @@
 | Path                                                                      |
 | ------------------------------------------------------------------------- |
 | `uikit/next/src/frame/MoreMenu/MoreMenu.tsx`                              |
-| `uikit/next/src/frame/MoreMenu/MoreMenu.css`                              |
 | `uikit/next/src/frame/TopBar/TopBar.tsx`                                  |
 | `uikit/next/src/frame/TopBar/TopBar.css`                                  |
 | `uikit/next/src/frame/TopBar/useFrameNarrow.ts`                           |
