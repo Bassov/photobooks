@@ -8,10 +8,12 @@ import type { Frame } from "../../book/demo/layouts"
 import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import { type Angles, angleOf, type DesignView, type TurnPointer } from "../demo/state"
+import { type Angles, angleOf, type DesignTool, type DesignView, type TurnPointer } from "../demo/state"
 import { handleOut, turnImage, turnPoint } from "../demo/turn"
 import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
+import { CarriedCopy } from "../CarriedCopy/CarriedCopy"
+import { NewFrame } from "../NewFrame/NewFrame"
 import type { Grab } from "../demo/useDrag"
 import type { GuideGrab } from "../demo/useGuides"
 import { type FrameEdge, FrameOutline } from "../FrameOutline/FrameOutline"
@@ -60,6 +62,10 @@ export interface DesignSurfaceProps {
   angles?: Angles
   /** Pictures of the pointer beside a frame's corner, a still (D23): each 11 px out of the corner's handle. */
   pointers?: readonly TurnPointer[]
+  /** A frame being drawn with the Frame tool (D7): its box and the snap lines its edges stand on. */
+  drawn?: { box: Frame; id: string } | null
+  /** Copies carried with Alt (D7): drawn in the 2 px line; the frames they copy show no line or handles meanwhile. */
+  carried?: readonly DesignFrame[] | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -105,11 +111,14 @@ export function DesignSurface({
   locked = NONE,
   angles = UPRIGHT,
   pointers = NO_POINTERS,
+  drawn = null,
+  carried = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
   const style = { width: DESIGN_SIZE.w, "--pk-zoom": String(zoom) } as CSSProperties
-  const chosen = frames.filter((f) => selected.includes(f.id))
+  // while copies are carried the selection's line travels with them (hand-off 4.1)
+  const chosen = carried && carried.length > 0 ? [] : frames.filter((f) => selected.includes(f.id))
   const one = chosen.length === 1 ? chosen[0] : undefined
   const under = cam?.hand ? undefined : frames.find((f) => f.id === hover && !selected.includes(f.id))
   const screen = (f: Frame) => ({ w: f.w * DESIGN_SIZE.w * zoom, h: f.h * DESIGN_SIZE.h * zoom })
@@ -177,6 +186,10 @@ export function DesignSurface({
             {(box) => <Handles frame={box} screen={screen(one)} set={handles ?? undefined} />}
           </Turned>
         ) : null}
+        {carried?.map((f) => (
+          <CarriedCopy key={f.id} frame={f} angle={angleOf(angles, sourceOf(f.id))} open={openEdges(lines, f.id)} />
+        ))}
+        {drawn ? <NewFrame frame={drawn.box} open={openEdges(lines, drawn.id)} /> : null}
         {locks.map((f) => (
           <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
             {(box) => {
@@ -219,6 +232,9 @@ export function DesignSurface({
   )
 }
 
+/** The frame a carried copy was taken from (`useDrag`'s ids: `<id>-copy-<n>`). */
+const sourceOf = (copyId: string) => copyId.replace(/-copy-\d+$/, "")
+
 /** The edges of a frame its snap lines stand on (a middle leaves no edge open). */
 function openEdges(lines: SnapState["lines"], id: string): FrameEdge[] | undefined {
   const open = lines.flatMap((l) => (l.frame === id && l.edge !== "m" && l.edge !== "c" ? [l.edge] : []))
@@ -257,6 +273,10 @@ export interface DesignTableProps {
   /** Turning from the page (D23, `useTurn`): the place under the pointer and its cursor, the pointer's moves
    *  without a button, and a press, which a place takes before everything but a handle's hit. */
   turn?: TableTurn
+  /** The bar's tool (D7): with `frame` or `text` the table's cursor is `crosshair` and a press selects nothing. */
+  tool?: DesignTool
+  /** A press of the Frame tool on the paper (client px, the paper's box on the screen): a frame is drawn. */
+  onDraw?: (x: number, y: number, paper: DOMRect) => void
 }
 
 /** What the table hands to the turn and shows for it. */
@@ -278,11 +298,33 @@ export function pressedGuide(target: EventTarget): GuideGrab | null {
 }
 
 /** The Design table (Studio kit.css `.k-cv.is-fine`): its lighter ground, one Tab stop for the spread on it. */
-export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = null, turn }: DesignTableProps) {
+export function DesignTable({
+  pages,
+  children,
+  onPress,
+  onGrab,
+  onGuide,
+  hand = null,
+  turn,
+  tool = "select",
+  onDraw,
+}: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const paper = paperOf(e.currentTarget)
+    if (tool !== "select") {
+      // the Frame tool draws on a page, never from the table; the bars and the hand keep their own press
+      const onView = e.target instanceof Element && e.target.closest(".pk-table-view:not([data-hand])")
+      const onPaper =
+        paper &&
+        e.clientX >= paper.left &&
+        e.clientX <= paper.right &&
+        e.clientY >= paper.top &&
+        e.clientY <= paper.bottom
+      if (tool === "frame" && onView && onPaper) onDraw?.(e.clientX, e.clientY, paper)
+      return
+    }
     if (paper && turn?.press(e.clientX, e.clientY, e.target, paper, e.shiftKey)) {
       // the surface takes the pointer for the time of the turn
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -301,7 +343,7 @@ export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = 
     const id = pressedFrame(e.target)
     if (id === undefined) return
     onPress?.(id, e.shiftKey)
-    if (id !== null && paper) onGrab?.({ frame: id, shift: e.shiftKey }, e.clientX, e.clientY, paper)
+    if (id !== null && paper) onGrab?.({ frame: id, shift: e.shiftKey, alt: e.altKey }, e.clientX, e.clientY, paper)
   }
   return (
     <div
@@ -310,6 +352,7 @@ export function DesignTable({ pages, children, onPress, onGrab, onGuide, hand = 
       aria-label={`Spread, pages ${pages}`}
       tabIndex={0}
       data-guide-hand={hand ?? undefined}
+      data-tool={tool === "select" ? undefined : tool}
       data-turn={turn?.place?.corner}
       data-turn-image={turn?.place?.image}
       style={turn?.cursor ? ({ "--pk-turn-cursor": turn.cursor } as CSSProperties) : undefined}

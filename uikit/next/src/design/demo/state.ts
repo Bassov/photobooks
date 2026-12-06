@@ -1,9 +1,10 @@
+import type { Frame } from "../../book/demo/layouts"
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide } from "./spreads"
 import type { TurnCorner } from "./turn"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
-   selection (D3). Kit only: the product keeps its own. Later items add the tool and the frames' other changes. */
+   selection (D3), the tool (D7). Kit only: the product keeps its own. */
 
 /** The bar's view switches (`SpreadBar` keys). */
 export type DesignView = "grid" | "guides" | "snap" | "rulers"
@@ -39,7 +40,24 @@ export interface DesignStart {
    *  the pointer's picture stands beside `corner`. It ends at the first press or key: the frame keeps the angle and
    *  the line leaves; Esc gives back `from`. */
   turning?: TurnPointer & { from: number }
+  /** The bar's tool at the start (D7); `select` when not named. */
+  tool?: DesignTool
+  /** A frame being drawn, a still (D7: FH08, `05f`): its box (fractions of the spread), the edge that caught a snap
+   *  line, and `New frame …` on the status line. It goes at the first press or key. */
+  drawing?: { box: Frame; edge?: SnapEdge }
+  /** A copy carried with Alt, a still (D7: FH07, `37` 1.5): the frame (its id) stays, its copy stands moved by
+   *  millimetres. It goes at the first press or key. */
+  carrying?: { id: string; by: readonly [number, number] }
 }
+
+/** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */
+export type DesignTool = "select" | "frame" | "text"
+
+/** A tool's key, lower case (the bar's tooltips). */
+export const TOOL_KEYS: Readonly<Record<string, DesignTool>> = { v: "select", f: "frame", t: "text" }
+
+/** Whether a key of the bar is a tool (`SpreadBar`'s `Tools` group). */
+export const isTool = (k: unknown): k is DesignTool => k === "select" || k === "frame" || k === "text"
 
 /** The pointer's picture beside a corner of a frame (its id). */
 export interface TurnPointer {
