@@ -16,6 +16,3 @@ export const WORDS = {
   publish: { title: "Publish online", go: "Publish", line: `“${TITLE}” goes to ${SITE}` },
   site: { title: "Save website to a folder", pick: "Choose folder…", line: "Nothing is uploaded." },
 } as const
-
-/** The Options row closed: the accepted setting's summary (`summary()` of `_finish.js`). */
-export const OPTIONS = { title: "Options", summary: "Pages and cover, crop marks, no booklet" } as const

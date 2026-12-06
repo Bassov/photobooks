@@ -58,7 +58,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
 const bar = (page: Page) => page.locator('.pk-set-bar')
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 
-test('screen settings lists four pages; Settings is built, the other three not yet', async ({
+test('screen settings lists four pages; Settings and Print shops are built, the hosting two not yet', async ({
   page,
 }) => {
   await page.goto(`${NEXT}#/screen/settings`)
@@ -71,8 +71,10 @@ test('screen settings lists four pages; Settings is built, the other three not y
     /Setting hosting up/,
     /Print shops/,
   ])
-  await expect(rows.nth(0)).toHaveAttribute('data-built', 'true')
-  for (const i of [1, 2, 3])
+  // Print shops is built since rd-settings T4 (its scenario files)
+  for (const i of [0, 3])
+    await expect(rows.nth(i)).toHaveAttribute('data-built', 'true')
+  for (const i of [1, 2])
     await expect(rows.nth(i)).not.toHaveAttribute('data-built', 'true')
 })
 

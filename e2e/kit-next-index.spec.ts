@@ -106,17 +106,17 @@ async function painted(loc: Locator, ground: readonly number[]) {
   expect(new Set(px.map((c) => c.join())).size).toBeGreaterThan(3)
 }
 
-test('the registry on the index: nine screens in program order, 15 not-built features, shots painted', async ({
+test('the registry on the index: nine screens in program order, 13 not-built features, shots painted', async ({
   page,
 }) => {
   await open(page)
   await expect(groups(page)).toHaveCount(9)
   await expect(rows(page)).toHaveCount(31)
   await expect(count(page)).toHaveText('9 screens, 31 features')
-  // rd-start S9 built unsupported-browser: 16 → 15 (the title's old "22" was stale)
+  // rd-start S9 built unsupported-browser: 14 → 13 (the title's old "22" was stale)
   await expect(
     page.locator('.pk-idx-row:not([data-built="true"])'),
-  ).toHaveCount(15)
+  ).toHaveCount(13)
   for (const [i, [title, stage, n]] of SCREENS.entries()) {
     const g = groups(page).nth(i)
     await expect(g.locator('.pk-idx-g-name')).toHaveText(title)

@@ -18,13 +18,20 @@ export interface SpreadBarProps {
   /** Design's view switches that are on (`grid`, `guides`, `snap`, `rulers`); default the first three. */
   views?: Iterable<Key>
   onViews?: (on: Set<Key>) => void
+  /** Arrange's layouts, live (rd-book B10): the thumbs of the layouts that suit the spread, in their picker.
+   *  Without it, the foundation's three sample layouts. */
+  layouts?: ReactNode
+  /** Arrange's Shuffle: the next layout that suits. */
+  onShuffle?: () => void
+  /** Only one layout suits: Shuffle is off (`--ink-3`, `aria-disabled`), still in the Tab order. */
+  shuffleOff?: boolean
 }
 
 const DEFAULT_VIEWS = ["grid", "guides", "snap"]
 
 /** The one bar under the spread (Studio kit.js `underBar`, `arrangeGroups`, `fineGroups`): the pager first,
  *  then what the mode needs. Bottom centre of the table, 16 px above its lower edge. Design ends with the zoom. */
-export function SpreadBar({ mode, pager, zoom, views, onViews }: SpreadBarProps) {
+export function SpreadBar({ mode, pager, zoom, views, onViews, layouts, onShuffle, shuffleOff }: SpreadBarProps) {
   return (
     <div className="pk-spreadbar" data-mode={mode}>
       <Toolbar aria-label="Spread">
@@ -32,16 +39,23 @@ export function SpreadBar({ mode, pager, zoom, views, onViews }: SpreadBarProps)
         <ToolbarRule />
         {mode === "arrange" ? (
           <>
-            <Button form="bar">
+            <Button
+              form="bar"
+              className="pk-shuffle"
+              aria-disabled={shuffleOff ? "true" : undefined}
+              onPress={shuffleOff ? undefined : onShuffle}
+            >
               <Icon name="shuffle" />
               <span>Shuffle</span>
             </Button>
             <ToolbarRule />
-            <LayoutPicker aria-label="Layouts for this spread" defaultSelectedKey={LAYOUTS[0].id}>
-              {LAYOUTS.map((l) => (
-                <LayoutThumb key={l.id} id={l.id} label={l.label} slots={l.slots} />
-              ))}
-            </LayoutPicker>
+            {layouts ?? (
+              <LayoutPicker aria-label="Layouts for this spread" defaultSelectedKey={LAYOUTS[0].id}>
+                {LAYOUTS.map((l) => (
+                  <LayoutThumb key={l.id} id={l.id} label={l.label} slots={l.slots} />
+                ))}
+              </LayoutPicker>
+            )}
             <ToolbarRule />
             <Button form="bar">All layouts</Button>
           </>

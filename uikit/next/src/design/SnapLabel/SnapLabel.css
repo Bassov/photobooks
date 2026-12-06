@@ -1,0 +1,10 @@
+/* SnapLabel: Studio kit.css `.k-snaplabel` (mono 500 11 / 1, `--on-ink` on magenta, padding 4 6, radius 3,
+   `translate(-50%, 0)`, its `margin-left` the line's -1 px), rule by rule, numbers unchanged. Drawn at the screen's
+   size and scaled back by the camera's zoom (`--pk-zoom`, DesignSurface), as `MasterTag` is. */
+.pk-snap-label {
+  position: absolute; pointer-events: none;
+  transform-origin: 0 0; transform: scale(calc(1 / var(--pk-zoom))) translate(calc(-50% - 0.5px), 0);
+  font: 500 11px/1 var(--font-mono); white-space: nowrap;
+  color: var(--on-ink); background: var(--m);
+  padding: 4px 6px; border-radius: 3px;
+}

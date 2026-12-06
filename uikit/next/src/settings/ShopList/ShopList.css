@@ -1,0 +1,21 @@
+/* ShopList: Studio kit.css `.k-set h2`, `.k-list`, `.k-li` (List), `.k-linone` (spec 3). Numbers unchanged: heads
+   34 (13 / 600), `Built in` 10 under the select's row, each list 14 over what follows, the none line 44 over a
+   hairline (13 / 18.2 `--ink-2`). */
+.pk-shops-head {
+  display: flex; align-items: center; height: 34px; margin: 0;
+  font: 600 13px/1 var(--font-ui); color: var(--ink);
+}
+.pk-shops-head-first { margin-top: 10px; }
+.pk-shops-list { margin-bottom: 14px; }
+/* `ListBox.css` (the Select's list) styles every `.pk-list` as a menu; a `List` beside a `Select` drops that look
+   (follow-up for `ui/`: one class per component) */
+.pk-shops-list.pk-list {
+  width: auto; max-height: none; padding: 0; overflow: visible;
+  background: none; border-radius: 0; box-shadow: none; font: inherit;
+}
+.pk-shops-list .pk-li-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-shops-none { border-top: 1px solid var(--hair); }
+.pk-shops-none > p {
+  display: flex; align-items: center; min-height: 44px; margin: 0; border-bottom: 1px solid var(--hair);
+  font: 400 13px/1.4 var(--font-ui); color: var(--ink-2);
+}
