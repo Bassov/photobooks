@@ -48,6 +48,11 @@
 .pk-site .ps-who-line { margin: 3px 0 0; color: var(--ink-2); max-width: 64ch; text-wrap: balance; }
 .pk-site .ps-count, .pk-site .ps-label-meta { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .pk-site .ps-count { margin: 2px 0 0; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
+/* the count, and under it the place of the long row's map (shelf-kit.css `.sk-top-r`; the map is item H7's): while the
+   row is long (shelf.ts sets .is-long) the header already has the map's height, 22 under a gap of 9 */
+.pk-site .ps-top-r { display: flex; flex-direction: column; align-items: flex-end; gap: 9px; }
+.pk-site .ps-map-slot { display: none; flex: none; height: 22px; }
+.pk-site .ps-app.is-long .ps-map-slot { display: block; }
 
 .pk-site .ps-room { position: relative; min-height: 0; }
 
