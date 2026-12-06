@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import type { SampleBook, Spread } from "./book"
+import { layoutById } from "./layouts"
+import { fittingFor } from "./useLayouts"
+
+/* The whole book's operations on its spreads (Designer spec rd-book 7 B3; hand-off 4.7): add a spread after one,
+   duplicate one, delete one with Undo, Shuffle one; a book takes 2 to 120 pages. Pure functions over the book's
+   cells (each spread with a key that stays with it while the pages are numbered again), and the demo's hook. */
+
+/** A book takes up to 120 pages (hand-off 4.7). */
+export const MAX_PAGES = 120
+export const TOO_MANY = "A book takes up to 120 pages."
+export const LAST_SPREAD = "A book needs at least one spread."
+
+/** A spread of the book with the key it keeps from the first render on (the start's spreads are keyed 0, 1, …). */
+export interface BookCell {
+  key: number
+  spread: Spread
+}
+
+export interface BookCells {
+  cells: readonly BookCell[]
+  /** The next key a new spread takes. */
+  next: number
+}
+
+export const cellsOf = (book: SampleBook): BookCells => ({
+  cells: book.spreads.map((spread, key) => ({ key, spread })),
+  next: book.spreads.length,
+})
+
+const pagesOf = (i: number) => `${String(i * 2 + 1)}–${String(i * 2 + 2)}`
+
+/** The book with its spreads in the cells' order, the pages numbered again from 1–2. */
+export function bookFrom(base: SampleBook, state: BookCells): SampleBook {
+  return {
+    ...base,
+    pages: state.cells.length * 2,
+    spreads: state.cells.map((c, i) => ({ ...c.spread, pages: pagesOf(i) })),
+  }
+}
+
+/** What an operation gives: the cells after it, or the toast that says why nothing changed. */
+export type OpResult = { ok: true; state: BookCells } | { ok: false; refusal: string }
+
+const insert = (state: BookCells, at: number, spread: Spread): OpResult =>
+  (state.cells.length + 1) * 2 > MAX_PAGES
+    ? { ok: false, refusal: TOO_MANY }
+    : {
+        ok: true,
+        state: {
+          cells: [...state.cells.slice(0, at), { key: state.next, spread }, ...state.cells.slice(at)],
+          next: state.next + 1,
+        },
+      }
+
+/** A new spread after `index`: one empty frame a page (the engine's `addSpread`, `fit|fit`), so `2 empty`. */
+export const addAfter = (state: BookCells, index: number): OpResult =>
+  insert(state, index + 1, { pages: "", layout: layoutById("one-per-page"), photos: [null, null] })
+
+/** A copy of `spread` (as shown, its layout and photos) after `index` (Designer spec rd-book 4.7). */
+export const duplicateAt = (state: BookCells, index: number, spread: Spread): OpResult =>
+  insert(state, index + 1, spread)
+
+/** The spread at `index` leaves; the last one cannot (hand-off 4.7). */
+export function removeAt(state: BookCells, index: number): OpResult {
+  if (state.cells.length <= 1) return { ok: false, refusal: LAST_SPREAD }
+  return { ok: true, state: { ...state, cells: state.cells.filter((_, i) => i !== index) } }
+}
+
+/** `cell` back at `index` (Undo of a delete). */
+export const restoreAt = (state: BookCells, index: number, cell: BookCell): BookCells => ({
+  ...state,
+  cells: [...state.cells.slice(0, index), cell, ...state.cells.slice(index)],
+})
+
+/** The next layout that suits the spread's photos (Shuffle, hand-off 4.6); the photos fill its frames in order. */
+export function shuffled(spread: Spread): Spread {
+  const fitting = fittingFor(spread.layout)
+  const at = fitting.findIndex((l) => l.id === spread.layout.id)
+  const layout = fitting[(at + 1) % fitting.length] ?? spread.layout
+  const photos = spread.photos.filter((p) => p !== null)
+  return { ...spread, layout, photos: layout.frames.map((_, k) => photos[k] ?? null) }
+}
+
+/** The toast after a delete: the photos of the spread go back to the tray. */
+export function deletedText(spread: Spread): string {
+  const n = spread.photos.filter((p) => p !== null).length
+  if (n === 0) return "Spread deleted."
+  if (n === 1) return "Spread deleted. Its photo is back in the tray."
+  return `Spread deleted. Its ${String(n)} photos are back in the tray.`
+}
+
+/** An operation a scenario starts with (WB05 a spread added, WB07 one deleted). */
+export interface BookOpStart {
+  kind: "add" | "delete"
+  at: number
+}
+
+/** The demo's book under the operations: the cells, the book they make, and the operations, each refusal and each
+ *  delete told by a toast in `queue` (the delete's with `Undo`, which puts the spread back in its place). */
+export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart | undefined) {
+  const [state, setState] = useState(() => cellsOf(base))
+  // the cells as of the last operation: a toast's Undo runs after later operations
+  const latest = useRef(state)
+  const apply = useCallback(
+    (result: OpResult) => {
+      if (!result.ok) {
+        queue.add({ text: result.refusal })
+        return false
+      }
+      latest.current = result.state
+      setState(result.state)
+      return true
+    },
+    [queue],
+  )
+  const add = useCallback((index: number) => apply(addAfter(latest.current, index)), [apply])
+  const duplicate = useCallback(
+    (index: number, spread: Spread) => apply(duplicateAt(latest.current, index, spread)),
+    [apply],
+  )
+  const remove = useCallback(
+    (index: number, shown: Spread) => {
+      const cell = latest.current.cells[index]
+      if (!cell || !apply(removeAt(latest.current, index))) return
+      queue.add({
+        text: deletedText(shown),
+        action: {
+          label: "Undo",
+          onAction: () => {
+            const now = latest.current
+            const back = restoreAt(now, Math.min(index, now.cells.length), cell)
+            latest.current = back
+            setState(back)
+          },
+        },
+      })
+    },
+    [apply, queue],
+  )
+  const shuffle = useCallback((index: number) => {
+    const now = latest.current
+    const next = { ...now, cells: now.cells.map((c, i) => (i === index ? { ...c, spread: shuffled(c.spread) } : c)) }
+    latest.current = next
+    setState(next)
+  }, [])
+  // a scenario's operation, once, as the user would have done it
+  const started = useRef(false)
+  useEffect(() => {
+    if (!op || started.current) return
+    started.current = true
+    const spread = latest.current.cells[op.at]?.spread
+    if (op.kind === "add") add(op.at)
+    else if (spread) remove(op.at, spread)
+  }, [op, add, remove])
+  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle }
+}
