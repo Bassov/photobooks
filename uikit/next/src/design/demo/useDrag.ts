@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
 import type { Frame } from "../../book/demo/layouts"
 import { boundsOf, DRAG_START_PX, keepOnSpread, moveFrames, sizeBox } from "./drag"
-import { HANDLES, type HandleId, pressFrame, type Selection } from "./selection"
+import { HANDLES, type HandleId, type HandleMode, handleSet, pressFrame, type Selection } from "./selection"
 import {
   type Caught,
   catchAt,
@@ -56,6 +56,8 @@ function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly Desi
 export function useDrag({ start, spread, views, frames, setFrames, selected, guides }: DragDeps) {
   const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
+  /** The handle set a sizing press began with, held until it is let go (addendum rd-masters-1 4.1). */
+  const [held, setHeld] = useState<HandleMode | null>(null)
   const running = useRef<AbortController | null>(null)
 
   useEffect(
@@ -88,6 +90,8 @@ export function useDrag({ start, spread, views, frames, setFrames, selected, gui
     const reach = SNAP_PX / paper.width
     const reachY = SNAP_PX / paper.height
     const one = ids.length === 1 ? ids[0] : undefined
+    const sized = handle && one ? from.get(one) : undefined
+    setHeld(sized ? handleSet(sized.w * paper.width, sized.h * paper.height).mode : null)
     const ac = new AbortController()
     running.current = ac
     let started = false
@@ -97,6 +101,7 @@ export function useDrag({ start, spread, views, frames, setFrames, selected, gui
       if (running.current === ac) running.current = null
       setDragging(false)
       setSnap(NO_SNAP)
+      setHeld(null)
     }
     const giveBack = () => {
       setFrames((fs) => fs.map((f) => ({ ...f, ...from.get(f.id) })))
@@ -172,5 +177,5 @@ export function useDrag({ start, spread, views, frames, setFrames, selected, gui
     window.addEventListener("keydown", key, { ...opts, capture: true })
   }
 
-  return { grab, snap, dragging }
+  return { grab, snap, dragging, held }
 }

@@ -1,4 +1,4 @@
-import { createElement } from "react"
+import { type ComponentType, createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { BookDemo, type BookStart } from "./demo/BookDemo"
 
@@ -7,6 +7,8 @@ export interface BookScenario {
   nn: number
   name: string
   start: BookStart
+  /** The demo around the frame when it is not the plain one (B11: the Layouts sheet open beside the spread). */
+  demo?: ComponentType<{ start: BookStart }>
 }
 
 /* One file per item, `scenarios/<feature slug>/<nn>-<item>.ts`, each exporting `scenarios`: an item adds a file and
@@ -30,6 +32,6 @@ export function bookDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function BookScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(BookDemo, { key: s.name, start: s.start }) : null
+    return s ? createElement(s.demo ?? BookDemo, { key: s.name, start: s.start }) : null
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { folderPath, type LibraryFolder } from "../../start/demo/library"
 import { Button } from "../../ui/Button/Button"
 import { CutText } from "../CutText/CutText"
 import { ReadPending, ReadRow, ReadRows, ReadValue } from "../ReadRows/ReadRows"
@@ -45,8 +46,19 @@ function AccessRow({ access, onAllow }: { access: Access; onAllow: () => void })
 /** Library (hand-off 4.2, `14b`, `52` fig 1; spec 4.3): the folder as one row of 14's list (54 tall between
  *  hairlines) with `Change folder…` at the right, then three read rows. `Allow access` turns the access fine and
  *  counts the books at once. Being read, `Books` and `Preview cache` are skeleton lines until their values come
- *  (`READING_MS`), fading in. Change folder's question is T3. */
-export function LibrarySection({ access, onAccess }: { access: Access; onAccess: (access: Access) => void }) {
+ *  (`READING_MS`), fading in. `Change folder…` asks rd-start's question (`onChange`); the folder shown, its place
+ *  and its count are the one kept by the page (spec 4.3). */
+export function LibrarySection({
+  folder,
+  access,
+  onAccess,
+  onChange,
+}: {
+  folder: LibraryFolder
+  access: Access
+  onAccess: (access: Access) => void
+  onChange: () => void
+}) {
   const [arrived, setArrived] = useState(false)
   useEffect(() => {
     if (access !== "reading") return
@@ -66,10 +78,12 @@ export function LibrarySection({ access, onAccess }: { access: Access; onAccess:
       <div className="pk-set-folder">
         <div className="pk-set-folder-row">
           <div className="pk-set-folder-name">
-            <CutText className="pk-set-folder-word" text={LIB.name} />
-            <CutText className="pk-set-folder-place" text={LIB.place} />
+            <CutText className="pk-set-folder-word" text={folder.name} />
+            <CutText className="pk-set-folder-place" text={folderPath(folder)} />
           </div>
-          <Button size={28}>{LIB.change}</Button>
+          <Button size={28} onPress={onChange}>
+            {LIB.change}
+          </Button>
         </div>
       </div>
       <ReadRows>
@@ -78,7 +92,7 @@ export function LibrarySection({ access, onAccess }: { access: Access; onAccess:
             <ReadPending width={28} said={LIB.reading} />
           ) : (
             <ReadValue quiet={!counted} arrived={arrived}>
-              {counted ? LIB.books.value : LIB.books.none}
+              {counted ? String(folder.books.length) : LIB.books.none}
             </ReadValue>
           )}
         </ReadRow>

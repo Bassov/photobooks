@@ -3,8 +3,8 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
 // Selecting a frame in Design in the new kit (redesign stage rd-design, item D3): Designer spec `rd-design` 3 (rows
-// FrameOutline, Handles), 4.1, 5 (FH01, FH02) and 6 D3; addendum `rd-design-1` 4.1 and 6 D3 (the hit squares of a
-// 9.43 px frame). Numbers are the Studio's `05c` and `37` at 1440 × 900, ≤ 0.5 px; colours exact.
+// FrameOutline, Handles), 4.1, 5 (FH01, FH02) and 6 D3. A small frame's handles: `kit-next-design-small-frames.spec.ts`
+// (addendum `rd-masters-1`). Numbers are the Studio's `05c` and `37` at 1440 × 900, ≤ 0.5 px; colours exact.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-selection-handles'
@@ -281,70 +281,5 @@ test.describe('FH02 Under the pointer', () => {
     await frame(page, 'hero').click()
     await expect(hov).toHaveCount(0)
     await expect(outline(page, 'selected')).toHaveCount(1)
-  })
-})
-
-test.describe('rd-design-1 D3: the smallest frame', () => {
-  test('a frame 9.43 px square: its eight hits do not overlap, a press on its middle lands on it', async ({
-    page,
-  }) => {
-    await open(page, 'The smallest frame, 5 × 5 mm')
-    const small = frame(page, 'small')
-    const f = await box(small)
-    expect(Math.abs(f.width - 5 * MM)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(f.height - 5 * MM)).toBeLessThanOrEqual(0.5)
-    await expectHandlesOn(page, f)
-
-    const hits = await Promise.all(
-      [...Array(8).keys()].map((i) => box(page.locator('[data-hit]').nth(i))),
-    )
-    const q = f.width / 4
-    // corners reach 7.5 px out and a quarter of the side in; a middle handle a quarter each way along its side
-    await expectBox(page.locator('[data-hit="nw"]'), {
-      x: f.x - 7.5,
-      y: f.y - 7.5,
-      width: 7.5 + q,
-      height: 7.5 + q,
-    })
-    await expectBox(page.locator('[data-hit="n"]'), {
-      x: f.x + 2 * q - q,
-      y: f.y - 7.5,
-      width: 2 * q,
-      height: 7.5 + q,
-    })
-    // they meet edge to edge; Chromium lays boxes out in 1/64 px, so a shared edge may read up to that much
-    for (const [i, a] of hits.entries())
-      for (const b of hits.slice(i + 1)) {
-        const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
-        const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
-        expect(Math.min(w, h), 'two hit squares overlap').toBeLessThanOrEqual(
-          1 / 64,
-        )
-      }
-
-    // the middle, 4.71 × 4.71, is the frame's own: nothing else is on top there
-    const cx = f.x + f.width / 2
-    const cy = f.y + f.height / 2
-    const top = await page.evaluate(
-      ([x, y]) =>
-        [
-          [x, y],
-          // hit testing snaps the scaled hit squares out to whole pixels: ±1 stays inside the ±2.36 half
-          [x - 1, y - 1],
-          [x + 1, y + 1],
-        ].map(
-          ([px = 0, py = 0]) =>
-            document.elementFromPoint(px, py)?.getAttribute('data-frame') ??
-            null,
-        ),
-      [cx, cy] as const,
-    )
-    expect(top).toEqual(['small', 'small', 'small'])
-
-    // let go, then a press on its middle picks it again
-    await page.keyboard.press('Escape')
-    await expect(selected(page)).toHaveCount(0)
-    await page.mouse.click(cx, cy)
-    await expect(small).toHaveAttribute('data-selected', '')
   })
 })

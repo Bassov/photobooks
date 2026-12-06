@@ -6,7 +6,8 @@ import { BookSide } from "../BookSide/BookSide"
 import { FinishSheet } from "../FinishSheet/FinishSheet"
 import { viewOf, type Shown } from "./check"
 import { FinishCards } from "./FinishCards"
-import { closed, type FinishStart } from "./state"
+import { PDF_MS, useRunClock } from "./run"
+import { closed, PDF_RUN, pdfStepped, type FinishStart } from "./state"
 import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
 
@@ -25,6 +26,10 @@ export function FinishDemo({ start }: { start: FinishStart }) {
   const [shown, setShown] = useState<Shown | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(start.open)
+  // The PDF's run goes on with the sheet open or closed (a hidden run, N7's button).
+  useRunClock(s.pdf.at === "run" ? s.pdf : null, PDF_MS, () => {
+    setS((x) => ({ ...x, pdf: pdfStepped(x.pdf) }))
+  })
   useEffect(() => {
     if (wasOpen.current && !s.open) {
       host.current?.querySelector<HTMLElement>(".pk-topbar [data-form='main']")?.focus({ preventScroll: true })
@@ -61,6 +66,10 @@ export function FinishDemo({ start }: { start: FinishStart }) {
             options={s.options}
             onOptions={(options) => {
               setS((x) => ({ ...x, options }))
+            }}
+            pdf={s.pdf}
+            onSavePdf={() => {
+              setS((x) => ({ ...x, pdf: PDF_RUN }))
             }}
           />
         </FinishSheet>

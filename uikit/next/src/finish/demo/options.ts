@@ -23,6 +23,9 @@ const SHEETS: Record<Exclude<Booklet, "None">, number> = {
   "2 pages a side": Math.ceil(SAMPLE_BOOK.pages / 4),
   "4 pages a side": Math.ceil(SAMPLE_BOOK.pages / 8),
 }
+/** A booklet's sheets (7 with 2 pages a side, 4 with 4). */
+export const sheetsOf = (booklet: Exclude<Booklet, "None">): number => SHEETS[booklet]
+
 /** The cover file: two 28 × 21 cm boards, the 8.4 mm spine of screen 11, 1.5 cm of wrap on every side. */
 const COVER = "59.8 × 24 cm"
 

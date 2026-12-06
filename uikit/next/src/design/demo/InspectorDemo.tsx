@@ -8,9 +8,12 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import type { KitDemo } from "../../pages/types"
 import { DESIGN_INSETS, DesignSurface, DesignTable } from "../DesignSurface/DesignSurface"
+import { BackgroundSection } from "../Inspector/BackgroundSection"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
+import { GridSection } from "../Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
+import { MasterSection } from "../Inspector/MasterSection"
 import { PhotoSection } from "../Inspector/PhotoSection"
 import { scenariosOf } from "../scenarios"
 import {
@@ -27,6 +30,22 @@ import {
   withMm,
 } from "./inspector"
 import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
+import {
+  BACKGROUNDS,
+  differs,
+  type GridKey,
+  gridShown,
+  gridValue,
+  type InspectorStart,
+  MASTERS,
+  panelStart,
+  type SpreadPanelState,
+  spreadSub,
+  withGrid,
+  withMaster,
+  withSame,
+  withSource,
+} from "./spreadPanel"
 import { type DesignFrame, type DesignSpread, spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
 
@@ -115,9 +134,77 @@ function useInspectorDemo(start: DesignStart, spread: DesignSpread) {
   }
 }
 
-/** The panel for the selection: a photo frame alone shows Photo, Frame and Caption. Spread, Empty frame, Text and
- *  several frames are D10, D12, D13, D17; until then the slot stays empty for them. */
-function PanelFor({ spread, s }: { spread: DesignSpread; s: ReturnType<typeof useInspectorDemo> }) {
+const GRID_KEYS: readonly GridKey[] = ["cols", "rows", "gutter", "rowGap", "top", "bottom", "inside", "outside"]
+
+/** Nothing selected: the Spread panel, Master, Grid and Background (D12). */
+function SpreadPanel({
+  spread,
+  panel,
+  setPanel,
+}: {
+  spread: DesignSpread
+  panel: SpreadPanelState
+  setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
+}) {
+  const shown = gridShown(panel)
+  const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
+  return (
+    <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
+      <MasterSection
+        masters={MASTERS}
+        master={panel.master}
+        onMaster={(m) => {
+          setPanel((p) => withMaster(p, m))
+        }}
+        changes={panel.changes}
+        onReset={(id) => {
+          setPanel((p) => ({ ...p, changes: p.changes.filter((c) => c.id !== id) }))
+        }}
+        onResetAll={() => {
+          setPanel((p) => ({ ...p, changes: [] }))
+        }}
+      />
+      <GridSection
+        master={panel.master}
+        source={panel.source}
+        onSource={(src) => {
+          setPanel((p) => withSource(p, src))
+        }}
+        values={values}
+        onValue={(k, v) => {
+          setPanel((p) => withGrid(p, k, v))
+        }}
+        differs={(k) => differs(panel, k)}
+        same={panel.same}
+        onSame={(on) => {
+          setPanel((p) => withSame(p, on))
+        }}
+      />
+      <BackgroundSection
+        swatches={BACKGROUNDS}
+        value={panel.background}
+        onChange={(i) => {
+          setPanel((p) => ({ ...p, background: i }))
+        }}
+      />
+    </Inspector>
+  )
+}
+
+/** The panel for the selection: nothing selected shows the Spread panel; a photo frame alone shows Photo, Frame and
+ *  Caption. Empty frame, Text and several frames are D10, D13, D17; until then the slot stays empty for them. */
+function PanelFor({
+  spread,
+  s,
+  panel,
+  setPanel,
+}: {
+  spread: DesignSpread
+  s: ReturnType<typeof useInspectorDemo>
+  panel: SpreadPanelState
+  setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
+}) {
+  if (s.selected.length === 0) return <SpreadPanel spread={spread} panel={panel} setPanel={setPanel} />
   const [id] = s.selected
   const frame = s.selected.length === 1 ? s.frames.find((f) => f.id === id) : undefined
   if (!frame || frame.kind !== "photo" || !frame.photo) return null
@@ -166,11 +253,20 @@ function PanelFor({ spread, s }: { spread: DesignSpread; s: ReturnType<typeof us
   )
 }
 
-/** Design with the inspector, from a scenario's start (as `DesignDemo`, plus the panel). */
-export function InspectorDemo({ start }: { start: DesignStart }) {
+/** Design with the inspector, from a scenario's start (as `DesignDemo`, plus the panel). The Spread panel's grid and
+ *  master are what the surface draws: a typed number moves the grid under the spread, `None` takes the master's
+ *  items away. */
+export function InspectorDemo({ start }: { start: InspectorStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
-  const spread = spreadAt(start.spread)
-  const s = useInspectorDemo(start, spread)
+  const base = spreadAt(start.spread)
+  const [panel, setPanel] = useState<SpreadPanelState>(() => panelStart(base, start.panel))
+  const spread: DesignSpread = {
+    ...base,
+    master: panel.master === null ? null : "A",
+    items: panel.master === null ? [] : base.items,
+    grid: gridShown(panel),
+  }
+  const s = useInspectorDemo(start, base)
   const book = SAMPLE_BOOK
   return (
     <EditorFrame
@@ -203,7 +299,7 @@ export function InspectorDemo({ start }: { start: DesignStart }) {
           </Table>
         </DesignTable>
       }
-      inspector={<PanelFor spread={spread} s={s} />}
+      inspector={<PanelFor spread={spread} s={s} panel={panel} setPanel={setPanel} />}
     />
   )
 }

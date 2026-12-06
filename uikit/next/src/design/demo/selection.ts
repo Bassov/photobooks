@@ -1,7 +1,7 @@
 import { type DesignFrame, SPREAD_MM } from "./spreads"
 
-/* Selecting frames in Design (Designer spec rd-design 4.1, addendum rd-design-1 4.1; hand-off rd-design 4.1).
-   Pure: the demo's hook keeps the state, these say what a press, a key and a small frame do. */
+/* Selecting frames in Design (Designer spec rd-design 4.1, addendum rd-masters-1 3.1; hand-offs rd-design 4.1,
+   rd-masters-1 4). Pure: the demo's hook keeps the state, these say what a press, a key and a small frame do. */
 
 /** The ids of the selected frames, in the order they were picked. */
 export type Selection = readonly string[]
@@ -47,35 +47,49 @@ export const HANDLES = [
 
 export type HandleId = (typeof HANDLES)[number]["id"]
 
-/** A handle's hit square, in screen pixels from the handle's centre: how far it reaches left, right, up, down. */
-export interface HandleHit {
+/** A small frame's numbers, screen px at every zoom (Designer spec rd-masters-1 3.1; Studio kit.js `SMALL`). `side`:
+ *  a side shorter than this is short (three 12 px handles with a handle's width of line between them). `out`: a
+ *  handle of a small frame stands this far outside the frame's edge, so its surface begins where the 2 px line
+ *  ends. `hit`: a handle's hit square, always whole. `lock`: from a small locked frame's edge to its lock (D6). */
+export const SMALL = { side: 48, out: 6.5, hit: 15, lock: 8 } as const
+
+/** Which handles a selected frame shows: `line` both sides long, the eight on the line; `sides` one side short,
+ *  four in the middles of the sides, outside the line; `corners` both short, four at the corners, outside it. */
+export type HandleMode = "line" | "sides" | "corners"
+
+/** A handle of a set: its place on the frame's box (fractions), how many screen px its centre stands off that
+ *  place, in the box's own axes, and its sizing cursor. */
+export interface HandleAt {
   id: HandleId
   fx: number
   fy: number
+  dx: number
+  dy: number
   cursor: string
-  left: number
-  right: number
-  up: number
-  down: number
 }
 
-/** Half the hit square (15 × 15) and the side under which it shrinks (addendum rd-design-1 4.1). */
-export const HIT_HALF = 7.5
-export const SMALL_SIDE = 30
+const cursorOf = (id: HandleId) => HANDLES.find((h) => h.id === id)?.cursor ?? "default"
+const off = (id: HandleId, fx: number, fy: number, dx: number, dy: number): HandleAt => ({
+  id,
+  fx,
+  fy,
+  dx,
+  dy,
+  cursor: cursorOf(id),
+})
+const O = SMALL.out
 
-/** The hit squares of a frame `w` × `h` screen pixels. 15 × 15 centred on each handle; on a side shorter than
- *  30 px a square reaches along that side and into the frame no further than a quarter of the side; outwards it
- *  keeps 7.5 px. So the eight never overlap and the frame's middle half still takes the press (a 9.43 px frame:
- *  corners 2.36 px in, a middle handle 4.71 px of its side, 4.71 × 4.71 in the middle moves it). */
-export function handleHits(w: number, h: number): HandleHit[] {
-  const inX = w < SMALL_SIDE ? w / 4 : HIT_HALF
-  const inY = h < SMALL_SIDE ? h / 4 : HIT_HALF
-  return HANDLES.map(({ id, fx, fy, cursor }) => {
-    // a corner reaches out on its own side and in towards the middle; a side's middle reaches both ways along it
-    const left = fx === 0 ? HIT_HALF : inX
-    const right = fx === 1 ? HIT_HALF : inX
-    const up = fy === 0 ? HIT_HALF : inY
-    const down = fy === 1 ? HIT_HALF : inY
-    return { id, fx, fy, cursor, left, right, up, down }
-  })
+/** The three sets (rd-masters-1 3.1): `line` is `HANDLES` in their order; `sides` `n e s w`; `corners` `nw ne se sw`. */
+export const HANDLE_SETS: Readonly<Record<HandleMode, readonly HandleAt[]>> = {
+  line: HANDLES.map(({ id, fx, fy }) => off(id, fx, fy, 0, 0)),
+  sides: [off("n", 0.5, 0, 0, -O), off("e", 1, 0.5, O, 0), off("s", 0.5, 1, 0, O), off("w", 0, 0.5, -O, 0)],
+  corners: [off("nw", 0, 0, -O, -O), off("ne", 1, 0, O, -O), off("se", 1, 1, O, O), off("sw", 0, 1, -O, O)],
+}
+
+/** The set of a box `w` × `h` px on the screen (a turned frame's own width and height). A side is long at 48 px or
+ *  more, compared as it is: 47.99 is short. */
+export function handleSet(w: number, h: number): { mode: HandleMode; at: readonly HandleAt[] } {
+  const long = (v: number) => v >= SMALL.side
+  const mode: HandleMode = long(w) && long(h) ? "line" : long(w) || long(h) ? "sides" : "corners"
+  return { mode, at: HANDLE_SETS[mode] }
 }

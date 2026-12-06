@@ -75,3 +75,30 @@ export function CheckList({ list, onShow }: CheckListProps) {
     </>
   )
 }
+
+/** A result row: a file made (`fine`, its name in the code face) or what the result lacks (`look`). */
+export interface ResultRow {
+  kind: "fine" | "look"
+  text: string
+  /** The text is a file's name. */
+  file?: boolean
+  /** At the right, 11.5 `--ink-2`: `26 pages, 49.9 MB`, `pages 3, 12`. */
+  facts?: string
+}
+
+/** What a run made (Studio `.k-check.is-res`; hand-off rd-finish 4.4 Done): the check list's rows with the tick or
+ *  the triangle, a file's name in Geist Mono 12.5, its facts at the right; a hairline under the last row. */
+export function ResultList({ rows, label }: { rows: readonly ResultRow[]; label: string }) {
+  return (
+    <ul className="pk-finish-check" data-result="" aria-label={label}>
+      {rows.map((r) => (
+        <li key={r.text} data-kind={r.kind}>
+          <Mark kind={r.kind} />
+          <span className="pk-finish-check-word">{`${KIND_WORD[r.kind]} `}</span>
+          <span className="pk-finish-check-t">{r.file === true ? <code>{r.text}</code> : r.text}</span>
+          {r.facts ? <span className="pk-finish-check-pages">{r.facts}</span> : null}
+        </li>
+      ))}
+    </ul>
+  )
+}

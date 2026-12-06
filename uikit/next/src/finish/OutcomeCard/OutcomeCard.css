@@ -1,7 +1,11 @@
 /* OutcomeCard: Studio kit.css .k-out, .k-out + .k-out, .k-out.is-row, .k-out b, .k-osub. */
-.pk-out { border-radius: var(--r-float); box-shadow: 0 0 0 1px var(--edge); padding: 16px 18px; }
+.pk-out { position: relative; border-radius: var(--r-float); box-shadow: 0 0 0 1px var(--edge); padding: 16px 18px; }
 .pk-out + .pk-out { margin-top: 10px; }
 .pk-out[data-layout="row"] { display: flex; align-items: center; gap: 14px; }
 .pk-out-main { flex: 1 1 auto; min-width: 0; }
 .pk-out-title { margin: 0; font: 600 15px/21px var(--font-ui); color: var(--ink); }
 .pk-out-line { margin: 3px 0 0; font: 400 12.5px/1.4 var(--font-ui); color: var(--ink-2); overflow-wrap: anywhere; }
+/* the card's state for a screen reader: out of the card's flow (no flex gap, no height), not painted */
+.pk-out-status {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}

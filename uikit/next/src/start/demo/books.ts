@@ -26,6 +26,41 @@ export interface BooksState extends StartState {
   changeFolder?: boolean
   /** The folder was changed just before the start, from this one: its toast with `Switch back` stands. */
   changedFrom?: LibraryFolder
+  /** The library folder is being read at the start (spec 4.2 "Reading the folder"): the places, then
+   *  the books after `READING_MS` (never with `&still=1`). */
+  reading?: boolean
+  /** More books than fit (spec 5 B15): the library's books repeated, `2`, `3` … after the title, up to
+   *  this many. */
+  many?: number
+}
+
+/** How long the kit's folder is read (spec 4.2 "Reading the folder"). */
+export const READING_MS = 2400
+
+/** A year in ms: each round of repeated books is older than the round before, so `Last edited` lists the
+ *  books first, then the books `2`, then `3`. */
+const YEAR = 365 * 24 * 3600 * 1000
+
+/** The books repeated up to `count` (spec 5 B15: 23 = the nine, the nine with `2`, five with `3`). */
+export function manyBooks(books: readonly SampleBook[], count: number): SampleBook[] {
+  const all: SampleBook[] = []
+  for (let round = 0; all.length < count && books.length > 0; round++) {
+    for (const b of books.slice(0, count - all.length)) {
+      if (round === 0) all.push(b)
+      else {
+        const n = String(round + 1)
+        const ago = round * 3 * YEAR
+        all.push({
+          ...b,
+          slug: `${b.slug}-${n}`,
+          title: `${b.title} ${n}`,
+          edited: b.edited - ago,
+          created: b.created - ago,
+        })
+      }
+    }
+  }
+  return all
 }
 
 /** The library with a copy of `slug` added at the front, made and edited at `at` (spec 4.2 Duplicate):

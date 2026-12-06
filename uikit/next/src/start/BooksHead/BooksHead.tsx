@@ -28,6 +28,9 @@ export interface BooksHeadProps {
   onNewBook: () => void
   /** The row's root (the owner finds the search's input in it to give it the focus). */
   ref?: Ref<HTMLDivElement>
+  /** The library folder is being read (spec 4.2): the search, the sort and `New book…` are off; the
+   *  folder's name stays live. */
+  reading?: boolean
 }
 
 /** Start's heading row (spec rd-start 3 `BooksHead`, Studio `.k-books-h`): `Your books` and the line
@@ -42,6 +45,7 @@ export function BooksHead({
   onSearch,
   onNewBook,
   ref,
+  reading = false,
 }: BooksHeadProps) {
   const pick = (keys: Selection) => {
     if (keys === "all") return
@@ -64,11 +68,12 @@ export function BooksHead({
         placeholder="Search books"
         value={query}
         onChange={onSearch}
+        isDisabled={reading}
         // a scenario that starts typed (B07, B08) starts with the caret in the field, as `01d` draws it
         autoFocus={Boolean(query)}
       />
       <MenuTrigger defaultOpen={sortOpen}>
-        <ChipTrigger aria-label={`Sort: ${sortWord(sort)}`}>
+        <ChipTrigger aria-label={`Sort: ${sortWord(sort)}`} isDisabled={reading}>
           <Icon name="sort" />
           <span>{sortWord(sort)}</span>
         </ChipTrigger>
@@ -90,7 +95,7 @@ export function BooksHead({
           </Menu>
         </FloatingPopover>
       </MenuTrigger>
-      <Button form="main" className="pk-bookshead-new" onPress={onNewBook}>
+      <Button form="main" className="pk-bookshead-new" onPress={onNewBook} isDisabled={reading}>
         <Icon name="plus" />
         New book…
       </Button>

@@ -7,3 +7,18 @@
   row-gap: 46px;
   align-items: end;
 }
+
+/* the folder has been read: the books fade in together (spec 4.2 "Reading the folder", rd-foundation 4.5) */
+.pk-bookgrid[data-arriving] > * { animation: pk-books-in var(--t-move) both; }
+@keyframes pk-books-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-bookgrid[data-arriving] > * { animation: none; }
+}
+
+/* under 720 of Start's width (spec 4.3) */
+@container start (max-width: 719.98px) {
+  .pk-bookgrid { column-gap: 16px; row-gap: 36px; }
+}
