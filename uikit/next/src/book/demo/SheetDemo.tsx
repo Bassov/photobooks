@@ -1,5 +1,16 @@
-import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { createPortal } from "react-dom"
+import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
+import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { BOOK, type SampleBook, type Spread } from "./book"
@@ -49,7 +60,16 @@ export function sheetDemo(sheetStart: SheetStart) {
   return function LayoutsSheetDemo({ start }: { start: BookStart }) {
     const base = start.book ?? BOOK
     const spread = spreadAt(base, start.spread)
-    const sheet = useSheet(spread.layout, sheetStart)
+    // the sheet's toasts (`Delete`'s, with `Undo`) where BookDemo's stand: above the tray
+    const [queue] = useState(() => new ToastQueue())
+    const trayH = useTrayHeight(start.mode)
+    const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[start.view])}px` } as CSSProperties
+    const sheet = useSheet(spread.layout, sheetStart, (toast) => {
+      queue.add({
+        text: toast.text,
+        action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined,
+      })
+    })
     const root = useRef<HTMLDivElement>(null)
     const [t, setT] = useState<Targets>(NONE)
 
@@ -109,6 +129,7 @@ export function sheetDemo(sheetStart: SheetStart) {
       >
         <BookDemo start={start} />
         {t.body && sheet.open ? createPortal(<LayoutsSheet sheet={sheet} />, t.body) : null}
+        <ToastRegion queue={queue} style={region} />
         {t.paper && over
           ? createPortal(
               <div className="pk-lsheet-over" data-layout={shown.id} aria-hidden="true">
