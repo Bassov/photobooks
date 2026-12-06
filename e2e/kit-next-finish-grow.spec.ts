@@ -69,8 +69,7 @@ interface Row {
 }
 
 // Spec 4.1's table, the rows the merged cards draw. `Options open` is FS02 (`13b`: a booklet, one line of words,
-// the same 676.94). Not here: the rows with Published, website Saved, two runs and three failures (N6), and the
-// folder chosen of `13g` (N6's SE02: FS04 stands at rest, 620 not 625.31).
+// the same 676.94). Not here: the rows with Published, website Saved, two runs and three failures (N6).
 const ROWS: readonly Row[] = [
   {
     name: '1440 × 900, 13',
@@ -176,8 +175,9 @@ const ROWS: readonly Row[] = [
     name: '1024 × 768 (13g, FS04)',
     slug: 'finish-sheet',
     scenario: 'Window 1024',
-    sheet: { x: 16, y: 74, width: 992, height: 620 },
-    seen: [620, 620],
+    // the folder chosen (N8): the website card 130, the sheet 625.31 (measure.json `folder-1024x768`)
+    sheet: { x: 16, y: 74, width: 992, height: 625.31 },
+    seen: [625, 625],
     form: 'narrow',
     side: 352,
     book: { x: 66, y: 266.75, width: 252, height: 189 },
