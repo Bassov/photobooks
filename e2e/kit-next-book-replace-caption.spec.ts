@@ -43,6 +43,7 @@ async function open(page: Page, slug: string, scenario: string) {
   )
   await expect(page.locator('main[data-page]')).toBeVisible()
   await expect(page.locator('.pk-ontable-paper')).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-still')
   await page.evaluate(() => document.fonts.ready)
 }
 

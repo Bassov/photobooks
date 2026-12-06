@@ -34,6 +34,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 async function open(page: Page, path: string) {
   await page.goto(`${NEXT}#/${path}`)
   await expect(page.locator('main[data-page]')).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-still')
   await page.evaluate(() => document.fonts.ready)
 }
 
