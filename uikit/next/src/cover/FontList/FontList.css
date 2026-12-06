@@ -1,0 +1,30 @@
+/* FontList: Studio kit.css .k-fonts, .k-fonts .k-search, .k-fonts-h, .k-font, .k-font.is-on, .k-fonts .k-msep,
+   .k-fontadd rule by rule (240 wide, padding 8 6 6, r 12, the menu's shadow; search 32 tall, 2 px in, 6 under;
+   rows 32, r 7, padding 0 10, 17 px; rule 6 px above and below; the add row 34). The list stands 10 px above the
+   bar; it scrolls inside only when the window is too short for it (.pk-float). */
+.pk-fontlist {
+  width: 240px; box-sizing: border-box; padding: 8px 6px 6px;
+  background: var(--surface); border-radius: var(--r-float); box-shadow: var(--shadow-float);
+  font-size: 13px; color: var(--ink);
+}
+.pk-fontlist-layer { outline: none; }
+.pk-fontlist .pk-fontlist-search { display: block; height: 32px; margin: 0 2px 6px; }
+.pk-fontlist .pk-fontlist-search .pk-search { height: 32px; }
+/* the fonts: the ListBox without its own material (it stands in the layer's), nor `List`'s hairline on `.pk-list` */
+.pk-fontlist .pk-fontlist-fonts {
+  width: auto; padding: 0; background: none; box-shadow: none; border: 0; border-radius: 0;
+  overflow: visible; max-height: none;
+}
+.pk-fontlist .pk-fontlist-row { height: 32px; font-size: 17px; line-height: 1; }
+.pk-fontlist .pk-fontlist-row[data-selected] { background: var(--fill); }
+.pk-fontlist-none { height: 32px; display: flex; align-items: center; padding: 0 10px; font: 400 13px/1 var(--font-ui); color: var(--ink-3); }
+.pk-fontlist-rule { height: 1px; margin: 6px 4px; border: 0; background: var(--hair); }
+/* the last row: + Add a font file…   .ttf, .otf */
+.pk-fontlist-add {
+  width: 100%; height: 34px; box-sizing: border-box; padding: 0 10px; border-radius: 7px;
+  display: flex; align-items: center; gap: 9px; background: none; cursor: default; outline: none;
+  font: 600 13px/1 var(--font-ui); color: var(--ink); white-space: nowrap; text-align: left;
+}
+.pk-fontlist-add svg { flex: none; width: 13px; height: 13px; }
+.pk-fontlist-add span + span { margin-left: auto; font: 400 11.5px/1 var(--font-code); color: var(--ink-3); }
+.pk-fontlist-add[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: -2px; }
