@@ -4,16 +4,18 @@ import { useTableCamera } from "../../frame/Table/Table"
 import { GapMeasure } from "../GapMeasure/GapMeasure"
 import { RULER_PX } from "../demo/guides"
 import { place } from "../demo/place"
-import { HANDLES, type HandleId, type HandleMode, type Selection } from "../demo/selection"
+import type { Frame } from "../../book/demo/layouts"
+import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import type { DesignView } from "../demo/state"
+import { type Angles, angleOf, type DesignView } from "../demo/state"
 import type { Grab } from "../demo/useDrag"
 import type { GuideGrab } from "../demo/useGuides"
 import { type FrameEdge, FrameOutline } from "../FrameOutline/FrameOutline"
 import { GridUnder } from "../GridUnder/GridUnder"
 import { GuideLine } from "../GuideLine/GuideLine"
 import { Handles } from "../Handles/Handles"
+import { LockMark } from "../LockMark/LockMark"
 import { MasterItem } from "../MasterItem/MasterItem"
 import { SnapLabel } from "../SnapLabel/SnapLabel"
 import { SnapLine } from "../SnapLine/SnapLine"
@@ -49,6 +51,31 @@ export interface DesignSurfaceProps {
   guides?: readonly DesignGuide[]
   /** The handle set held by a sizing drag (D4, addendum rd-masters-1 4.1); the box's own set when null. */
   handles?: HandleMode | null
+  /** The locked frames (D6): their lock while selected or under the pointer, no handles. */
+  locked?: ReadonlySet<string>
+  /** The turned frames' angles (D6): photo, line, handles and lock turn about the frame's middle. */
+  angles?: Angles
+}
+
+const NONE: ReadonlySet<string> = new Set()
+const UPRIGHT: Angles = {}
+/** The whole of a turned box: what stands in it is placed on it as on the frame. */
+const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
+
+/** The turn of a box about its middle (D6; addendum rd-design-1 7: the state's angle at every change, never a
+ *  transition, so photo, line and handles turn in the same frame). */
+const turn = (angle: number): CSSProperties | undefined =>
+  angle === 0 ? undefined : { transform: `rotate(${String(angle)}deg)` }
+
+/** What stands on a frame, turned with it: upright it stands on the frame itself; turned, in a box of the frame's
+ *  place turned about its middle, on the whole box. */
+function Turned({ frame, id, angle, children }: { frame: Frame; id: string; angle: number; children: (box: Frame) => ReactNode }) {
+  if (angle === 0) return children(frame)
+  return (
+    <div className="pk-design-turned" data-turned={id} style={{ ...place(frame), ...turn(angle) }}>
+      {children(WHOLE)}
+    </div>
+  )
 }
 
 /** A spread in Design (Studio kit.css `.k-cv.is-fine`, `.k-area .st-paper`, `.k-cv .pb-slot.is-empty`): the paper
@@ -67,6 +94,8 @@ export function DesignSurface({
   snap = null,
   guides = spread.guides,
   handles = null,
+  locked = NONE,
+  angles = UPRIGHT,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -74,6 +103,8 @@ export function DesignSurface({
   const chosen = frames.filter((f) => selected.includes(f.id))
   const one = chosen.length === 1 ? chosen[0] : undefined
   const under = cam?.hand ? undefined : frames.find((f) => f.id === hover && !selected.includes(f.id))
+  const screen = (f: Frame) => ({ w: f.w * DESIGN_SIZE.w * zoom, h: f.h * DESIGN_SIZE.h * zoom })
+  const locks = frames.filter((f) => locked.has(f.id) && (f === under || selected.includes(f.id)))
   const lines = snap?.lines ?? []
   /** Table px left of a point of the spread: a lying line's label goes to its left end when 60 px stand there. */
   const room = (x: number) => (cam?.x ?? 0) + x * DESIGN_SIZE.w * zoom - (view.has("rulers") ? RULER_PX : 0)
@@ -98,7 +129,11 @@ export function DesignSurface({
                 </div>
               </div>
             )
-          return <Slot key={f.id} frame={f} photo={f.photo ?? null} />
+          return (
+            <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
+              {(box) => <Slot frame={box} photo={f.photo ?? null} />}
+            </Turned>
+          )
         })}
         <div className="pk-spread-gutter" />
       </div>
@@ -109,7 +144,8 @@ export function DesignSurface({
             className="pk-design-frame"
             data-frame={f.id}
             data-selected={selected.includes(f.id) ? "" : undefined}
-            style={place(f)}
+            data-locked={locked.has(f.id) ? "" : undefined}
+            style={{ ...place(f), ...turn(angleOf(angles, f.id)) }}
             onPointerEnter={() => onHover?.(f.id)}
             onPointerLeave={() => onHover?.(null)}
           />
@@ -117,22 +153,29 @@ export function DesignSurface({
         {view.has("guides")
           ? guides.map((g) => <GuideLine key={g.id} id={g.id} axis={g.axis} at={g.at} locked={g.locked} />)
           : null}
-        {under ? <FrameOutline frame={under} state="hover" /> : null}
-        {chosen.map((f) => (
-          <FrameOutline
-            key={f.id}
-            frame={f}
-            state="selected"
-            open={openEdges(lines, f.id)}
-          />
-        ))}
-        {one ? (
-          <Handles
-            frame={one}
-            screen={{ w: one.w * DESIGN_SIZE.w * zoom, h: one.h * DESIGN_SIZE.h * zoom }}
-            set={handles ?? undefined}
-          />
+        {under ? (
+          <Turned frame={under} id={under.id} angle={angleOf(angles, under.id)}>
+            {(box) => <FrameOutline frame={box} state="hover" />}
+          </Turned>
         ) : null}
+        {chosen.map((f) => (
+          <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
+            {(box) => <FrameOutline frame={box} state="selected" open={openEdges(lines, f.id)} />}
+          </Turned>
+        ))}
+        {one && !locked.has(one.id) ? (
+          <Turned frame={one} id={one.id} angle={angleOf(angles, one.id)}>
+            {(box) => <Handles frame={box} screen={screen(one)} set={handles ?? undefined} />}
+          </Turned>
+        ) : null}
+        {locks.map((f) => (
+          <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
+            {(box) => {
+              const s = screen(f)
+              return <LockMark frame={box} out={handleSet(s.w, s.h).mode !== "line"} />
+            }}
+          </Turned>
+        ))}
         {lines.map((l) =>
           l.axis === "v" ? (
             <Fragment key="v">

@@ -1,3 +1,4 @@
+import type { HostingStart } from "./hosting"
 import { SITE_EMPTY, SITE_NEAR, SITE_VALUES, type Section, type SiteValues } from "./words"
 
 /** Where Settings was opened from: the back button leads there (hand-off 4.1). */
@@ -20,6 +21,8 @@ export interface SettingsStart {
   typing?: "intro"
   /** Change folder's question asked at the start (ST05). */
   changeFolder?: boolean
+  /** The hosting key at the start (spec 4.4). Default: not connected, the keys way, empty. */
+  hosting?: HostingStart
 }
 
 export const LIBRARY: SettingsStart = { section: "Library", back: "book" }

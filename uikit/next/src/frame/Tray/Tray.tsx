@@ -69,7 +69,15 @@ export interface TrayProps extends TrayStart {
   /** Replace is on (rd-book hand-off 4.5): a click on a tile, placed or not, chooses it instead of picking it;
    *  the tiles show no cross meanwhile (`data-choose`). */
   onChoose?: (id: string) => void
+  /** A press on a tile that may become a carry (rd-book hand-off 4.3): the tile's photo, or all the photos picked
+   *  when it is one of two or more picked (the pressed one first). Not while Replace is on or the folder is read. */
+  onCarry?: (e: PointerEvent<HTMLElement>, ids: readonly string[], tile: HTMLElement) => void
+  /** The photos in the pointer's hand: their tiles keep their places at 20 % (`pk-tray-source`). */
+  sources?: readonly string[]
 }
+
+/** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
+const CLICK_SLOP = 4
 
 const NO_FILES: readonly LeftOutFile[] = []
 const NONE: Selection = new Set<Key>()
@@ -93,6 +101,8 @@ export function Tray({
   onLeftOut,
   onCheck,
   onChoose,
+  onCarry,
+  sources,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -131,6 +141,28 @@ export function Tray({
   // the list stands one layout pass later (before paint)
   const link = useRef<HTMLButtonElement>(null)
   const [armed, setArmed] = useState(false)
+  // a press on a tile may carry it; on one of several picked the press is the carry's, and a click without
+  // movement picks that tile alone (what React Aria would have done on the press)
+  const shown = [...strip.unplaced, ...strip.placed]
+  const onPress = (e: PointerEvent<HTMLDivElement>) => {
+    const row = e.target instanceof Element ? e.target.closest<HTMLElement>('.pk-tray-strip [role="row"]') : null
+    if (!onCarry || onChoose || reading || !row || e.button !== 0) return
+    const p = shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)]
+    if (!p || p.missing) return
+    const all = picked === "all" ? new Set<Key>(shown.map((x) => x.id)) : picked
+    const several = all.has(p.id) && all.size >= 2 && !e.shiftKey && !e.ctrlKey && !e.metaKey
+    const ids = several ? [p.id, ...shown.filter((x) => x.id !== p.id && all.has(x.id)).map((x) => x.id)] : [p.id]
+    onCarry(e, ids, row)
+    if (!several) return
+    e.stopPropagation()
+    e.preventDefault()
+    const up = (u: globalThis.PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return
+      window.removeEventListener("pointerup", up, true)
+      if (Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < CLICK_SLOP) setPicked(new Set<Key>([p.id]))
+    }
+    window.addEventListener("pointerup", up, true)
+  }
   useLayoutEffect(() => {
     if (!leftOutOpen) {
       setArmed(false)
@@ -147,6 +179,7 @@ export function Tray({
       style={style}
       data-fade={fade || undefined}
       data-choose={onChoose ? "" : undefined}
+      onPointerDownCapture={onPress}
     >
       <TrayHandle value={tileH} onChange={setTileH} />
       <div className="pk-tray-head">
@@ -268,7 +301,13 @@ export function Tray({
                     status={p.missing ? "missing" : "ready"}
                     // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
                     placed={p.placed && !p.missing}
-                    className={reading && !initial.has(p.id) ? "pk-tray-arrive" : undefined}
+                    className={
+                      reading && !initial.has(p.id)
+                        ? "pk-tray-arrive"
+                        : sources?.includes(p.id)
+                          ? "pk-tray-source"
+                          : undefined
+                    }
                   />
                 ))}
                 {part === strip.unplaced

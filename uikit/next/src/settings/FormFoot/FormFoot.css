@@ -1,0 +1,9 @@
+/* FormFoot: Studio kit.css `.k-sfoot` and its spacing (spec 3). Numbers unchanged. */
+.pk-set-foot { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.pk-set-foot > p { flex: 1 1 auto; min-width: 0; margin: 0; font: 400 12px/1.4 var(--font-ui); color: var(--ink-2); }
+.pk-set-rows + .pk-set-foot { margin-top: 14px; }
+.pk-fail + .pk-set-foot { margin-top: 12px; }
+/* the fail block between the rows and the foot (rd-finish's, 16 under the rows) */
+.pk-set-rows + .pk-fail { margin-top: 16px; }
+/* the link to the other way, 16 under the foot */
+.pk-set-swap { margin: 16px 0 0; font: 400 13.5px/1.45 var(--font-ui); }

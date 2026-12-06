@@ -16,6 +16,8 @@
 .pk-design-stage { position: relative; --pk-px: calc(1px / var(--pk-zoom)); }
 .pk-design-over { position: absolute; inset: 0; pointer-events: none; }
 .pk-design-frame { position: absolute; pointer-events: auto; }
+/* a turned frame's photo, line, handles and lock (D6): a box of the frame's place, turned about its middle */
+.pk-design-turned { position: absolute; pointer-events: none; }
 .pk-design-paper {
   box-shadow: 0 1px 1px rgba(18, 19, 17, 0.16), 0 10px 26px -12px rgba(18, 19, 17, 0.3);
 }

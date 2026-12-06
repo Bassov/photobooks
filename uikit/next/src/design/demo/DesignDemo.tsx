@@ -10,12 +10,14 @@ import { spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
 import { useDrag } from "./useDrag"
 import { useGuides } from "./useGuides"
+import { useLock } from "./useLock"
 import { useSelection } from "./useSelection"
 import { useViews } from "./useViews"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
- *  switches (kept for the scenario under `memo`), the rulers and the guides (D2). The inspector slot stays empty
+ *  switches (kept for the scenario under `memo`), the rulers and the guides (D2), the locked and the turned frames
+ *  (D6: `Ctrl L`, the angles the scenario gives). The inspector slot stays empty
  *  until D9; the tray until D18. */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   const [views, setViews] = useViews(start, memo)
@@ -23,6 +25,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
   const sel = useSelection(start, spread)
   const view = viewsFrom(views)
   const guides = useGuides(start, spread)
+  const lock = useLock(start, sel.selected, sel.setFrames)
   const drag = useDrag({
     start,
     spread,
@@ -31,6 +34,8 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     setFrames: sel.setFrames,
     selected: sel.selected,
     guides: guides.guides,
+    locked: lock.locked,
+    onLocked: lock.stopped,
   })
   const rulers = view.has("rulers")
   const book = SAMPLE_BOOK
@@ -50,7 +55,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={guides.status}
+            status={lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -74,6 +79,8 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               snap={drag.snap}
               handles={drag.held}
               guides={guides.guides}
+              locked={lock.locked}
+              angles={lock.angles}
             />
           </Table>
         </DesignTable>

@@ -1,0 +1,17 @@
+/* Carried: Studio editor/full/kit.css 1085–1089 (`.k-carry`, `.k-carry img`, `.is-1`, `.is-2`, `.k-carry-n`), rule
+   by rule, numbers unchanged. It hangs in the window, centred on the pointer (the demo's `.ghost` in `#layer`). */
+.pk-carried {
+  position: fixed; z-index: 60; transform: rotate(-2deg); pointer-events: none;
+}
+.pk-carried-stack { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.pk-carried img {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none;
+  object-fit: cover; display: block; border-radius: var(--r-paper); box-shadow: var(--shadow-lifted);
+}
+.pk-carried img[data-n="1"] { transform: translate(8px, 7px) rotate(5deg); }
+.pk-carried img[data-n="2"] { transform: translate(16px, 14px) rotate(10deg); }
+.pk-carried-n {
+  position: absolute; right: -10px; top: -10px; min-width: 22px; height: 22px; padding: 0 6px;
+  box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--on-ink);
+  font: 600 12px/22px var(--font-ui); text-align: center; box-shadow: var(--shadow-contact);
+}

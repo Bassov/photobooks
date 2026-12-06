@@ -1,5 +1,13 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { contactSheet, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
+import {
+  deletedWords,
+  duplicateTemplate,
+  nextTemplateName,
+  removeTemplate,
+  renameTemplate,
+  restoreTemplate,
+} from "./templates"
 
 /* The Layouts sheet's state (hand-off 4.6, Designer spec rd-book 3 `LayoutsSheet`, 4.6; rd-book B11): open or
    closed, the tab, the chip, the layout kept and the one under the pointer, `Contact sheet` with its columns and
@@ -20,21 +28,40 @@ export const GRID_MAX = 6
 export const MARGIN_MAX = 30
 export const GAP_MAX = 20
 
-/** Where a scenario opens the sheet. `contact`: `Contact sheet` applied with these columns × rows. */
+/** Where a scenario opens the sheet. `contact`: `Contact sheet` applied with these columns × rows. `templates`: the
+ *  book's templates (the Studio's two when not given); `menu`: the template whose menu is open; `naming`: the
+ *  template whose name is open for typing (rd-book B12). */
 export interface SheetStart {
   open?: boolean
   tab?: SheetTab
   chip?: SheetChip
   contact?: { cols: number; rows: number }
+  templates?: readonly Layout[]
+  menu?: string
+  naming?: string
+}
+
+/** A toast the sheet asks for: its words and, for `Delete`, what `Undo` does. */
+export interface SheetToast {
+  text: string
+  undo?: () => void
 }
 
 const photosOf = (chip: SheetChip) => (chip === "any" ? null : chip === "4+" ? 4 : Number(chip))
 
-/** `own`: the layout the spread has. */
-export function useSheet(own: Layout, start: SheetStart) {
+/** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). */
+export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetToast) => void = () => undefined) {
   const [open, setOpen] = useState(start.open ?? true)
   const [tab, setTab] = useState<SheetTab>(start.tab ?? "all")
   const [chip, setChip] = useState<SheetChip>(start.chip ?? "any")
+  const [templates, setTemplates] = useState<readonly Layout[]>(start.templates ?? TEMPLATES)
+  const [naming, setNaming] = useState<string | null>(start.naming ?? null)
+  const [menuAt, setMenuAt] = useState<string | null>(start.menu ?? null)
+  const made = useRef(0)
+  const newId = () => {
+    made.current += 1
+    return `template-new-${String(made.current)}`
+  }
   const [kept, setKept] = useState(own.id)
   const [hovered, setHovered] = useState<string | null>(null)
   const [contactOn, setContactOn] = useState(start.contact !== undefined)
@@ -44,11 +71,30 @@ export function useSheet(own: Layout, start: SheetStart) {
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
 
-  const all = [...LAYOUTS, ...TEMPLATES]
+  const all = [...LAYOUTS, ...templates]
   const byId = (id: string) => all.find((l) => l.id === id) ?? own
   const photos = photosOf(chip)
   const contact = contactSheet(cols, rows, margin, gap)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
+
+  const remove = (id: string) => {
+    const { list, removed } = removeTemplate(templates, id)
+    if (!removed) return
+    setTemplates(list)
+    setHovered((h) => (h === id ? null : h))
+    notify({
+      text: deletedWords(removed.template.name),
+      undo: () => setTemplates((now) => restoreTemplate(now, removed.template, removed.at)),
+    })
+  }
+  /** `Save as template`: what the spread shows, as `Template N` on My templates, its name open for typing. */
+  const save = () => {
+    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: shown.frames }
+    setTemplates((now) => [...now, t])
+    setTab("mine")
+    if (layoutsFor(photos, [t]).length === 0) setChip("any")
+    setNaming(t.id)
+  }
 
   return {
     open,
@@ -59,9 +105,25 @@ export function useSheet(own: Layout, start: SheetStart) {
     chip,
     setChip,
     /** The tiles of the tab, narrowed by the chip; the tabs' counts do not narrow. */
-    tiles: layoutsFor(photos, tab === "all" ? LAYOUTS : TEMPLATES),
-    counts: { all: LAYOUTS.length, mine: TEMPLATES.length },
+    tiles: layoutsFor(photos, tab === "all" ? LAYOUTS : templates),
+    counts: { all: LAYOUTS.length, mine: templates.length },
     photos,
+    /** The book has no templates at all (not only none for the chip). */
+    noTemplates: templates.length === 0,
+    /** The template whose menu a scenario opens with, until that menu closes. */
+    menuAt,
+    menuDone: () => setMenuAt(null),
+    /** The template whose name is open for typing. */
+    naming,
+    startNaming: setNaming,
+    /** The name typed: kept (an empty one keeps the old), and the field goes. */
+    rename: (id: string, name: string | null) => {
+      if (name !== null) setTemplates((now) => renameTemplate(now, id, name))
+      setNaming(null)
+    },
+    duplicate: (id: string) => setTemplates((now) => duplicateTemplate(now, id, newId())),
+    remove,
+    save,
     /** The pressed tile: none while `Contact sheet` lays the spread out. */
     pressed: contactOn ? null : kept,
     keep: (id: string) => {

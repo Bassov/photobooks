@@ -53,6 +53,9 @@
 .pk-tile.pk-tray-arrive { animation: pk-tray-pop 320ms var(--ease-spring); }
 @keyframes pk-tray-pop { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
 
+/* a tile whose photo is in the pointer's hand keeps its place at 20 % (rd-book: kit.css `.tray-strip .tile.is-source`) */
+.pk-tray-strip .pk-tile.pk-tray-source { opacity: 0.2; outline: 0; }
+
 /* Unplaced on and nothing left: one line in the strip's place */
 .pk-tray-none {
   flex: 1 1 0; min-width: 0; margin: 0; padding-left: 2px;

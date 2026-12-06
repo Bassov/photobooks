@@ -1,0 +1,16 @@
+/* The site's message (the Studio's shelf.css `.toast`), under the site's root. In the reader it takes the title's
+   place in the bar, clear of the book (the Studio's reader.css `.app.is-reading .toast`); the box rule (spec rd-shelf
+   2): its window queries are `@container pk-site`. */
+.pk-site .ps-toast {
+  position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  margin: 0;
+  background: var(--ink); color: var(--paper); border-radius: var(--r-ctl);
+  padding: 10px 16px; font: 500 13px/1 var(--font-ui); white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+}
+.pk-site .ps-toast[hidden] { display: none; }
+.pk-site .ps-toast.is-reading { bottom: auto; top: calc(13px + env(safe-area-inset-top, 0px)); background: rgba(250, 251, 248, 0.95); color: var(--ink); }
+@container pk-site (max-width: 719px) { .pk-site .ps-toast.is-reading { top: calc(9px + env(safe-area-inset-top, 0px)); } }
+@container pk-site (max-height: 499px) { .pk-site .ps-toast.is-reading { top: calc(6px + env(safe-area-inset-top, 0px)); } }

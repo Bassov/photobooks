@@ -1,6 +1,6 @@
-import { type CSSProperties, useLayoutEffect, useRef, useState } from "react"
+import { type CSSProperties, useContext, useLayoutEffect, useRef, useState } from "react"
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
-import { COVER } from "../../cover/demo/cover"
+import { CoverContext } from "../../cover/demo/coverContext"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
@@ -44,6 +44,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
+  const cover = useContext(CoverContext)
   useLayoutEffect(() => {
     const r = root.current
     const g = grid.current
@@ -64,7 +65,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
       <div className="pk-fp-wrap" style={{ paddingTop: top }}>
         <div ref={grid} className="pk-fp-grid" role="list">
           <FlatplanCell kind="cover" label="Cover">
-            <CoverFace cover={COVER} face="front" />
+            <CoverFace cover={cover} face="front" />
           </FlatplanCell>
           <FlatplanCell kind="endpaper" label="Endpaper">
             <Endpaper />
@@ -86,7 +87,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
             <Endpaper />
           </FlatplanCell>
           <FlatplanCell kind="back" label="Back cover">
-            <CoverFace cover={COVER} face="back" />
+            <CoverFace cover={cover} face="back" />
           </FlatplanCell>
         </div>
       </div>

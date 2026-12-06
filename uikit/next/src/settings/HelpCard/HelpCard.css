@@ -1,0 +1,16 @@
+/* HelpCard: Studio kit.css `.k-set-side.is-help`, `.k-help` (spec 3). Numbers unchanged. */
+.pk-set-help { padding-bottom: 16px; }
+.pk-set-help > h3 { margin: 12px 0 8px; font: 600 16px/1.2 var(--font-ui); letter-spacing: -0.01em; color: var(--ink); }
+.pk-set-help > ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.pk-set-help li {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px;
+  font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2);
+}
+.pk-set-help li > i { font-style: normal; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pk-set-help li b { font-weight: 600; color: var(--ink); }
+.pk-set-help li[data-marked] {
+  background: var(--fill); border-radius: 2px;
+  box-shadow: -8px 0 0 var(--fill), 8px 0 0 var(--fill), 0 -4px 0 var(--fill), 0 4px 0 var(--fill);
+}
+.pk-set-help li .pk-set-copy { margin-left: -24px; }
+.pk-set-help > .pk-set-out { margin: 12px 0 0 24px; display: flex; }
