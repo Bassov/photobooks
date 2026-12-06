@@ -14,6 +14,7 @@ const FACES = [
   { name: "Schibsted Grotesk", facts: "The Schibsted Grotesk Project Authors, 2023", licence: "./fonts/OFL-SchibstedGrotesk.txt" },
   { name: "Newsreader", facts: "The Newsreader Project Authors, 2020", licence: "./fonts/OFL-Newsreader.txt" },
   { name: "Geist Mono", facts: "The Geist Project Authors, 2024", licence: "./fonts/OFL-GeistMono.txt" },
+  { name: "Lato", facts: "Łukasz Dziedzic, 2010–2015; the sample of an added font", licence: "./fonts/sample/OFL-Lato.txt" },
 ] as const
 
 const CODE = [

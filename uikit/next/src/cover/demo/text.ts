@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { type History, redoStep, redone, sampleHistory, type Step, undoStep, undone, withStep } from "../../frame/demo/state"
 import { type Cover, titleColour } from "./cover"
+import { type FontChange, withFont } from "./fonts"
 import { lightOn } from "./tone"
 
 /* The text places of the cover (Designer spec rd-cover 3 `CoverText`, 4.4, 4.8; rd-cover-2 4.10.1, 4.10.2; Studio
@@ -46,8 +47,9 @@ interface Typing {
   draft: string
 }
 
-/** A step of the history that changed a place: its text before and after. The sample's own steps carry none. */
-type TextStep = Step & { text?: { place: TextPlace; before: string; after: string } }
+/** A step of the history that changed a place: its text before and after; or the title's font (C16, `fonts.ts`).
+ *  The sample's own steps carry none. */
+type TextStep = Step & { text?: { place: TextPlace; before: string; after: string }; font?: FontChange }
 
 const HISTORY_BUTTONS = '.pk-topbar button[aria-label="Undo"], .pk-topbar button[aria-label="Redo"]'
 
@@ -56,12 +58,22 @@ const isField = (t: EventTarget | null) =>
 
 /** The Cover screen's text state: the place being typed and its draft, the places' hover at start, the history the
  *  top bar is mounted with (`bar.version` remounts it with a new step, as rd-book's `useArrange`). The top bar's
- *  Undo and Redo (buttons, Ctrl Z, Ctrl Shift Z outside a field) move this history with the bar's own. */
-export function useCoverText(cover: Cover, onCover: (cover: Cover) => void, start?: TextStart) {
+ *  Undo and Redo (buttons, Ctrl Z, Ctrl Shift Z outside a field) move this history with the bar's own. `steps`: the
+ *  scenario's own steps after the sample's (C16: the title set in an added font). */
+export function useCoverText(
+  cover: Cover,
+  onCover: (cover: Cover) => void,
+  start?: TextStart,
+  steps?: readonly TextStep[],
+) {
   const [typing, setTyping] = useState<Typing | null>(() =>
     start?.typing ? { place: start.typing, draft: start.draft ?? cover[start.typing] } : null,
   )
-  const [bar, setBar] = useState(() => ({ history: sampleHistory(SAMPLE_BOOK.title) as History, version: 0 }))
+  const [bar, setBar] = useState(() => {
+    let history: History = sampleHistory(SAMPLE_BOOK.title)
+    for (const step of steps ?? []) history = withStep(history, step)
+    return { history, version: 0 }
+  })
 
   /** The cover the faces draw: the draft in its place. */
   const shown: Cover = typing ? { ...cover, [typing.place]: oneLine(typing.draft) } : cover
@@ -97,6 +109,8 @@ export function useCoverText(cover: Cover, onCover: (cover: Cover) => void, star
       setBar((b) => ({ ...b, history: kind === "undo" ? undone(b.history) : redone(b.history) }))
       const t = step.text
       if (t) onCover({ ...cover, [t.place]: kind === "undo" ? t.before : t.after })
+      const f = step.font
+      if (f) onCover(withFont(cover, kind === "undo" ? f.before : f.after))
     }
     const live = (t: EventTarget | null) => {
       const b = t instanceof Element ? t.closest(HISTORY_BUTTONS) : null

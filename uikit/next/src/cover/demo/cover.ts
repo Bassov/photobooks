@@ -1,10 +1,11 @@
 import { COVER_PHOTO, type Photo } from "../../book/demo/book"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import type { AddedFont } from "./fonts"
 
 /* The cover of the kit's sample book (Designer spec rd-cover 2, 3; Studio engine.js `coverFrom`, `renderCover`,
    `setTitle`, `emWidth`, `stampOn`; _cover.js `coverBar`, `BACK_TEXT`). Values copied, nothing imported from the
    Studio, the product or another stage's demo. Later items add here: the photo's state (C4 bare and missing, C7
-   crop), the title font (C16), the spine's own text (C6). */
+   crop), the spine's own text (C6). The book's added fonts are `fonts.ts`'s (C16). */
 
 /** The four designs, in the bar's order (Studio `coverBar`: A, B, C, D). */
 export type CoverDesign = "A" | "B" | "C" | "D"
@@ -37,13 +38,16 @@ export interface Cover {
   /** The back's text (`Add text on the back` when empty is the Cover screen's, C5). */
   back: string
   photo: CoverPhoto
-  /** The title font picked in the Cover bar (a `FONTS` name); none: the design's own face (`designFont`). */
+  /** The title font picked in the Cover bar (a `FONTS` name or an added font's); none: the design's own face
+   *  (`designFont`). */
   font?: string
+  /** The fonts added to the book from files (C16, `fonts.ts`): under `In this book` after the built-in ones. */
+  fonts?: readonly AddedFont[]
 }
 
 /** A face the Title font list offers (Studio kit.js `FONT_FACES`): its name, its CSS family, whether the book uses
  *  it (`In this book`) or it is one of the others (`More fonts`). Lora, Fraunces and Inter have no font files in the
- *  kit: they fall back to their generic family. C16 adds a font from a file. */
+ *  kit: they fall back to their generic family. A font added from a file is the book's (`Cover.fonts`). */
 export interface CoverFont {
   name: string
   family: string

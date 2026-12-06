@@ -17,6 +17,7 @@ import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet
 import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
+import { type AddedFont, BookFontsContext, fontStep, useBookFaces, withFont } from "./fonts"
 import { GENERIC } from "./shops"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
@@ -32,6 +33,15 @@ export interface CoverStart {
   text?: TextStart
   /** The cover's colour picked in the bar before the scenario's still (rd-cover-2 2: a dark book). */
   colour?: string
+  /** The book's added fonts (C16: CV24, CV25). */
+  fonts?: FontStart
+}
+
+/** Fonts added to the book from files before the scenario's still, and the one the title was then set in (one step
+ *  of the top bar's history). */
+export interface FontStart {
+  added: readonly AddedFont[]
+  title?: string
 }
 
 /** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
@@ -48,6 +58,8 @@ export type BookAt = BookStart & { colour?: string }
 
 export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
 
+const NO_FONTS: readonly AddedFont[] = []
+
 /** The whole book a Back from the Cover or an Endpaper screen returns to. */
 const WHOLE_BOOK: BookStart = { mode: "arrange", view: "book", spread: FOCUS }
 
@@ -62,21 +74,23 @@ interface CoverFrameProps {
   fontList: boolean
   onBack: () => void
   text?: TextStart
+  fonts?: FontStart
   onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text }: CoverFrameProps) {
+function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
-  // a pick keeps the texts typed (C5) and the title font
+  // a pick keeps the texts typed (C5), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
-    const texts = { ...next, title: cover.title, back: cover.back }
+    const texts = { ...next, title: cover.title, back: cover.back, ...(cover.fonts ? { fonts: cover.fonts } : {}) }
     return cover.font ? { ...texts, font: cover.font } : texts
   }
-  // the text places (C5): the draft drawn on the faces, its keep / Esc, one step of the top bar's Undo
-  const t = useCoverText(cover, onCover, text)
+  // the text places (C5): the draft drawn on the faces, its keep / Esc, one step of the top bar's Undo; the
+  // scenario's title set in an added font is a step of the same history (C16)
+  const t = useCoverText(cover, onCover, text, fonts?.title ? [fontStep(undefined, fonts.title)] : [])
   const place: CoverTextSlot = (p, value, lines) => (
     <CoverText
       place={p}
@@ -113,7 +127,8 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text }: C
       table={
         <>
           <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} />
-          <CoverBar
+          <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
+            <CoverBar
             cover={cover}
             note={note}
             defaultFontsOpen={fontList}
@@ -127,7 +142,8 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text }: C
             onFont={(font) => {
               onCover({ ...cover, font })
             }}
-          />
+            />
+          </BookFontsContext.Provider>
         </>
       }
       tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
@@ -191,8 +207,13 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
   )
   const [cover, setCover] = useState<Cover>(() => {
     const picked = coverOf("A", start.colour ?? COLOURS[0])
-    return start.view === "cover" ? withTextStart(picked, start.text) : picked
+    if (start.view !== "cover") return picked
+    const fonts = start.fonts
+    const texts = withTextStart(picked, start.text)
+    return fonts ? withFont({ ...texts, fonts: fonts.added }, fonts.title) : texts
   })
+  // the faces of the book's added fonts, for every screen that draws the cover (C16)
+  useBookFaces(cover.fonts)
   const [same, setSame] = useState(start.view === "endpaper" ? (start.same ?? true) : true)
   const pages = start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages
   const spreads = (book.book ?? BOOK).spreads.length
@@ -214,6 +235,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         onCover={setCover}
         fontList={start.view === "cover" && start.fontList === true}
         text={start.view === "cover" ? start.text : undefined}
+        fonts={start.view === "cover" ? start.fonts : undefined}
         onBack={() => {
           toBook()
         }}

@@ -1,10 +1,19 @@
-import { type KeyboardEvent, type MouseEvent, type RefObject, useId, useState } from "react"
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+  useContext,
+  useId,
+  useState,
+} from "react"
 import { Button, Dialog, ListBoxItem } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
 import { ListBox, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { SearchField } from "../../ui/SearchField/SearchField"
 import { type CoverFont, FONTS } from "../demo/cover"
+import { type AddedFont, addedStyle, BookFontsContext } from "../demo/fonts"
 import "./FontList.css"
 
 /** The list's width (Studio kit.css `.k-fonts`). */
@@ -23,18 +32,27 @@ export interface FontListProps {
   crossOffset: number
 }
 
+/** A row's font: a built-in one in its family (and italic), or a font added from a file in its own face. */
+type RowFont = { kind: "built"; font: CoverFont } | { kind: "added"; font: AddedFont }
+
+const rowStyle = (row: RowFont): CSSProperties =>
+  row.kind === "added"
+    ? addedStyle(row.font)
+    : { fontFamily: row.font.family, fontStyle: row.font.italic ? "italic" : undefined }
+
 /** A font's row: its name in its own face, 17 px; the tick on the title's font. */
-function FontRow({ font }: { font: CoverFont }) {
+function FontRow({ row }: { row: RowFont }) {
+  const { name } = row.font
   return (
     <ListBoxItem
-      id={font.name}
-      textValue={font.name}
+      id={name}
+      textValue={name}
       className="pk-list-row pk-fontlist-row"
-      style={{ fontFamily: font.family, fontStyle: font.italic ? "italic" : undefined }}
+      style={rowStyle(row)}
     >
       {({ isSelected }) => (
         <>
-          <span className="pk-list-text">{font.name}</span>
+          <span className="pk-list-text">{name}</span>
           {isSelected ? <Icon name="tick" className="pk-list-tick" /> : null}
         </>
       )}
@@ -49,15 +67,21 @@ const onCurrent = (target: EventTarget) =>
 /** The Title font list (Studio kit.css `.k-fonts`, `.k-font`, `.k-fontadd`; kit.js `fontList`): a layer 240 wide
  *  standing on the Cover bar with the search, the fonts this book uses and the others, each in its own face, the
  *  title's with the tick, then `Add a font file…`. The fonts take focus on the title's; ↑ ↓ move, Enter or a click
- *  picks and closes; Esc closes; focus goes back to `FontButton`. Slots for later items: the busy add row (C16), an
- *  added font's row (C17), the foot's warning (C18), an unloaded row (C19). */
+ *  picks and closes; Esc closes; focus goes back to `FontButton`. The book's added fonts (C16, `BookFontsContext`)
+ *  stand last under `In this book`, each in its own face. Slots for later items: the way in and the busy add row
+ *  (C17), the foot's warning (C18), an unloaded row (C19). */
 export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProps) {
   const [query, setQuery] = useState("")
   const exts = useId()
+  const added = useContext(BookFontsContext)
   const q = query.trim().toLowerCase()
-  const shown = FONTS.filter((f) => f.name.toLowerCase().includes(q))
-  const inBook = shown.filter((f) => f.inBook)
-  const more = shown.filter((f) => !f.inBook)
+  const has = (f: { name: string }) => f.name.toLowerCase().includes(q)
+  const shown = FONTS.filter(has)
+  const inBook: RowFont[] = [
+    ...shown.filter((f) => f.inBook).map((f): RowFont => ({ kind: "built", font: f })),
+    ...added.filter(has).map((f): RowFont => ({ kind: "added", font: f })),
+  ]
+  const more = shown.filter((f) => !f.inBook).map((f): RowFont => ({ kind: "built", font: f }))
   return (
     <FloatingPopover
       className="pk-fontlist"
@@ -103,22 +127,22 @@ export function FontList({ font, onFont, triggerRef, crossOffset }: FontListProp
               >
                 {inBook.length > 0 ? (
                   <ListBoxSection title="In this book">
-                    {inBook.map((f) => (
-                      <FontRow key={f.name} font={f} />
+                    {inBook.map((r) => (
+                      <FontRow key={r.font.name} row={r} />
                     ))}
                   </ListBoxSection>
                 ) : null}
                 {more.length > 0 ? (
                   <ListBoxSection title="More fonts">
-                    {more.map((f) => (
-                      <FontRow key={f.name} font={f} />
+                    {more.map((r) => (
+                      <FontRow key={r.font.name} row={r} />
                     ))}
                   </ListBoxSection>
                 ) : null}
               </ListBox>
             </div>
             <hr className="pk-fontlist-rule" />
-            {/* drawn and inert in the kit (spec rd-cover 9): C16 reads the file */}
+            {/* drawn and inert until C17 reads the chosen file (rd-cover-1 4.9.1) */}
             <Button className="pk-fontlist-add" aria-label="Add a font file" aria-describedby={exts}>
               <Icon name="plus" />
               <span>Add a font file…</span>

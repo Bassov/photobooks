@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react"
-import { ASPECT, type Cover, FONTS, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
+import { ASPECT, type Cover, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
+import { titleFace } from "../demo/fonts"
 import { PLACES, type TextPlace } from "../demo/text"
 import "./CoverFace.css"
 
@@ -43,11 +44,11 @@ function Front({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
   const sized = cover.title || PLACES.title.empty
   // B, C and D size their title by the engine's rule in cqw; A's rule is in the CSS (`max(3.5cqw, 3.3cqh)`)
   const size = titleCq(cover.design, sized, ASPECT)
-  const picked = FONTS.find((f) => f.name === cover.font)
   const title: CSSProperties = {
     color,
     ...(size > 0 ? { fontSize: `${size.toFixed(2)}cqw` } : {}),
-    ...(picked ? { fontFamily: picked.family, fontStyle: picked.italic ? "italic" : "normal" } : {}),
+    // the picked font: a built-in one or the book's added face (C16)
+    ...titleFace(cover),
   }
   switch (cover.design) {
     case "A":
