@@ -110,19 +110,23 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
       setState(s)
       setSelected((i) => (i !== null && s.photos[i] ? i : null))
     }
-    const press = (t: EventTarget | null) => {
+    const live = (t: EventTarget | null) => {
       const b = t instanceof Element ? t.closest(HISTORY_BUTTONS) : null
-      if (!b || b.getAttribute("aria-disabled") === "true") return
-      go(b.getAttribute("aria-label") === "Undo" ? "undo" : "redo")
+      return b && b.getAttribute("aria-disabled") !== "true" ? b : null
     }
-    // a pointer's click (a key's press is followed on keyup, as the button answers it)
+    const press = (b: Element) => go(b.getAttribute("aria-label") === "Undo" ? "undo" : "redo")
+    // a pointer's click; a key's press is taken as the key goes down (the button may be off by its keyup)
     const onClick = (e: MouseEvent) => {
-      if (e.detail > 0) press(e.target)
+      const b = live(e.target)
+      if (b && e.detail > 0) press(b)
     }
+    let pressed: Element | null = null
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") press(e.target)
+      if ((e.key === "Enter" || e.key === " ") && pressed !== null && e.target === pressed) press(pressed)
+      pressed = null
     }
     const onKey = (e: KeyboardEvent) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.repeat) pressed = live(e.target)
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "z" || isField(e.target)) return
       go(e.shiftKey ? "redo" : "undo")
     }

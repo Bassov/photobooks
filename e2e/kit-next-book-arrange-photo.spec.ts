@@ -237,7 +237,7 @@ test.describe('crop-in-frame', () => {
       'Undo Move the photo on pages 7–8',
     )
     await undo.click()
-    let m = await cropMatrix(page)
+    const m = await cropMatrix(page)
     expect(Math.abs(m[1] - 40)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(m[2] - 30)).toBeLessThanOrEqual(0.5)
     await page.keyboard.press('Control+z')
@@ -248,8 +248,13 @@ test.describe('crop-in-frame', () => {
     await expect(zoom(page)).toHaveValue('100')
     await page.keyboard.press('Control+Shift+z')
     expect(await cropMatrix(page)).toEqual([1.6, 0, 0])
-    m = await cropMatrix(page)
-    expect(m[0]).toBe(1.6)
+    // Undo from the keyboard: Enter on the focused button, then Redo the same way
+    await undo.focus()
+    await page.keyboard.press('Enter')
+    expect(await cropMatrix(page)).toEqual([1, 0, 0])
+    await page.getByRole('button', { name: 'Redo', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    expect(await cropMatrix(page)).toEqual([1.6, 0, 0])
   })
 
   test('CR01 Rotate and Remove are steps of Undo; Esc lets the photo go, first Replace off', async ({
