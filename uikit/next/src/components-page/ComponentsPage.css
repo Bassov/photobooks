@@ -11,10 +11,16 @@
 }
 
 /* side list: Settings' nav (.k-set-nav) with 27 px rows; it stays in view while the cards scroll */
-.pk-cmp-side { display: grid; align-content: start; gap: 1px; margin: 0 0 0 -4px; position: sticky; top: 76px; }
-.pk-cmp-side > div { display: grid; gap: 1px; }
+.pk-cmp-side { margin: 0 0 0 -4px; position: sticky; top: 76px; }
+/* a list taller than the window under the sticky top scrolls by itself (its last rows stay reachable and
+   focusing one does not scroll the page); 4 px around keep a row's focus ring unclipped */
+.pk-cmp-side-in {
+  display: grid; align-content: start; gap: 1px; margin: -4px; padding: 4px;
+  max-height: calc(100vh - 76px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.pk-cmp-side-in > div { display: grid; gap: 1px; }
 .pk-cmp-group { display: block; font: 500 11.5px/1 var(--font-ui); color: var(--ink-3); margin: 12px 0 5px 10px; }
-.pk-cmp-side > div:first-child > .pk-cmp-group { margin-top: 4px; }
+.pk-cmp-side-in > div:first-child > .pk-cmp-group { margin-top: 4px; }
 .pk-cmp-row {
   height: 27px; display: flex; align-items: center; padding: 0 10px; border-radius: var(--r-sm);
   font-size: 13px; color: var(--ink-2); text-decoration: none; white-space: nowrap; cursor: pointer;

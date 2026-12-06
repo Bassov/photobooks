@@ -117,28 +117,30 @@ export function ComponentsPage({ section }: { section?: string }) {
       <h1 className="pk-sr">Components</h1>
       {CARDS.length ? <SectionRow side={side} current={current} choose={choose} rowRef={pickRow} /> : null}
       <nav className="pk-cmp-side" aria-label="Components">
-        {side.map(({ group, rows }) => (
-          <div key={group} role="group" aria-labelledby={`side-${group}`}>
-            <span className="pk-cmp-group" id={`side-${group}`}>
-              {group}
-            </span>
-            {rows.map((r) => (
-              <Link
-                key={r.id}
-                className="pk-cmp-row"
-                href={href.components(r.id)}
-                // The same row again (the address does not change): scroll and mark it all the same.
-                onPress={() => {
-                  pin(r.id)
-                  scrollToCard(r.id)
-                }}
-                aria-current={r.id === current ? "true" : undefined}
-              >
-                {r.label}
-              </Link>
-            ))}
-          </div>
-        ))}
+        <div className="pk-cmp-side-in">
+          {side.map(({ group, rows }) => (
+            <div key={group} role="group" aria-labelledby={`side-${group}`}>
+              <span className="pk-cmp-group" id={`side-${group}`}>
+                {group}
+              </span>
+              {rows.map((r) => (
+                <Link
+                  key={r.id}
+                  className="pk-cmp-row"
+                  href={href.components(r.id)}
+                  // The same row again (the address does not change): scroll and mark it all the same.
+                  onPress={() => {
+                    pin(r.id)
+                    scrollToCard(r.id)
+                  }}
+                  aria-current={r.id === current ? "true" : undefined}
+                >
+                  {r.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
       </nav>
       <div className="pk-cmp-cards" ref={grid}>
         {CARDS.length === 0 ? <p className="pk-lead">No component is on the page yet.</p> : null}
