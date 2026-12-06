@@ -66,6 +66,8 @@ export const ICONS16 = {
   tr: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
   tri: '<path d="M8 2.2 14.6 13.6H1.4z" style="fill:currentColor;stroke:none"/><path d="M8 6.6v3.3M8 11.7v.1" style="stroke:var(--surface);stroke-width:1.5"/>',
   tick: '<path d="m3 8.4 3.2 3.2L13 4.6"/>',
+  // I3 (rd-start): leaves the site, after the word
+  out: '<path d="M6 3.5h6.5V10M12.5 3.5 4.5 11.5"/>',
   up: '<path d="m3 10 5-5 5 5"/>',
   // I2 (foundation)
   expand: '<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',

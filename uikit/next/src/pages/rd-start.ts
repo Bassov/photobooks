@@ -1,6 +1,7 @@
 import { BooksDemo } from "../start/demo/BooksDemo"
 import { FirstRunDemo } from "../start/demo/FirstRunDemo"
 import { scenariosOf } from "../start/scenarios"
+import { UnsupportedDemo } from "../start/UnsupportedScreen/UnsupportedDemo"
 import type { KitScreen } from "./types"
 
 /* Stage rd-start (spec rd-start 5): screen `start` "Start", three features. A built feature's scenarios
@@ -76,16 +77,27 @@ export const screens: readonly KitScreen[] = [
         name: "The browser cannot run Polka",
         kind: "interactive",
         milestone: null,
-        scenarios: [
-          "Another browser",
-          "Folder access off",
-          "Phone",
-          "Browser not known",
-          "Phone, 390 wide",
-          "Another browser, 390 wide",
-          "Folder access off, 880 wide",
-        ],
-        built: false,
+        scenarios: scenariosOf("unsupported-browser").map((s) => s.name),
+        built: true,
+        demo: UnsupportedDemo,
+        credit: "The loose prints: Oahu, February 2026, Jeremy Bishop, CC0 1.0.",
+        notes: {
+          what: "The browser cannot run Polka. The first run's empty book with one message: the left page says what is in the way, the right page what to do, one line under the book. Three cases: another browser, folder access switched off, a phone or a tablet.",
+          where: "Start, in place of everything else, when the browser has no folder dialog or the screen is a phone's or a tablet's.",
+          why: "Polka saves into a folder on the computer and reads photos where they are: without a folder dialog it can do nothing, so the screen says why and the way out, in the browser's own words.",
+          keys: [
+            [["Tab"], "Down the right page: the links in the text, then the buttons; the bar has no “…”"],
+            [["Enter"], "Follows the link or presses the button in focus"],
+          ],
+          edges: [
+            "Another browser: its name is in the line (Firefox); when it is not known the line says This browser.",
+            "The browsers' names and Get Chrome open their pages in a new tab; Get Chrome carries the arrow of a link that leaves the site.",
+            "Copy link copies the address of Polka and reads Link copied with the tick for 1.8 s; the button keeps its width, so nothing beside it moves.",
+            "Reload reloads the page in the product; in the kit it does nothing.",
+            "An address is set in the code face and never breaks. Under 1000 wide the book stands on top and the lines run to 60ch; under 760 the buttons are 44 tall, as wide as the column, one under another.",
+            "Changed: the words are rewritten for the new name; the facts, the actions and the yellow button of each case are today's.",
+          ],
+        },
       },
     ],
   },

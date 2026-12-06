@@ -106,13 +106,44 @@ async function painted(loc: Locator, ground: readonly number[]) {
   expect(new Set(px.map((c) => c.join())).size).toBeGreaterThan(3)
 }
 
-test('the registry on the index: nine screens in program order, 22 not-built features, shots painted', async ({
+test('the registry on the index: nine screens in program order, not-built rows match the feature pages, shots painted', async ({
   page,
 }) => {
   await open(page)
   await expect(groups(page)).toHaveCount(9)
   await expect(rows(page)).toHaveCount(31)
   await expect(count(page)).toHaveText('9 screens, 31 features')
+  // Not built is read from the registry, not pinned: each stage item builds pages, so a hard count
+  // moved with every merge. The rows marked not built are exactly the features whose own page shows
+  // "Not built yet" (the registry's built flag + demo); some are still to come.
+  const flags = await rows(page).evaluateAll((els) =>
+    els.map((el) => ({
+      slug: el.querySelector('.pk-idx-row-slug')?.textContent ?? '',
+      built: el.getAttribute('data-built'),
+    })),
+  )
+  const notBuilt = flags.filter((f) => f.built !== 'true')
+  expect(notBuilt.length).toBeGreaterThan(0)
+  expect(notBuilt.length).toBeLessThan(flags.length)
+  for (const { slug, built } of flags) {
+    expect(built, slug).toMatch(/^(true|false)$/)
+    await page.evaluate((s) => {
+      location.hash = `#/feature/${s}`
+    }, slug)
+    // the kit's own main (a built page's demo can hold a main of its own)
+    await expect(page.locator('main[data-page]')).toHaveAttribute(
+      'data-page',
+      'feature',
+    )
+    await expect(page.locator('.pk-pg-slug').first()).toHaveText(slug)
+    await expect(page.locator('.pk-pg-notbuilt'), slug).toHaveCount(
+      built === 'true' ? 0 : 1,
+    )
+  }
+  await open(page)
+  await expect(
+    page.locator('.pk-idx-row:not([data-built="true"])'),
+  ).toHaveCount(notBuilt.length)
   for (const [i, [title, stage, n]] of SCREENS.entries()) {
     const g = groups(page).nth(i)
     await expect(g.locator('.pk-idx-g-name')).toHaveText(title)
