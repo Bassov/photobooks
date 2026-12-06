@@ -381,9 +381,11 @@ test.describe('the pages', () => {
     await expect(
       seg.getByRole('radio', { name: 'Drop a folder' }),
     ).toBeVisible()
+    // recents-home has eight scenarios: more than seven segments, so the Select
     await open(page, 'feature/recents-home')
+    await page.locator('.pk-pg-select .pk-select-btn').click()
     await expect(
-      seg.getByRole('radio', { name: 'Drop a folder' }),
+      page.getByRole('listbox').getByRole('option', { name: 'Drop a folder' }),
     ).toBeVisible()
   })
 })

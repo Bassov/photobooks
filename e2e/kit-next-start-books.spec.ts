@@ -792,9 +792,17 @@ test.describe('the page', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Your books' }).first(),
     ).toBeVisible()
-    const seg = page.locator('.pk-pg-switch > [role="radiogroup"]')
-    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book
-    await expect(seg.getByRole('radio')).toHaveText([
+    // S3's four; S4 (rd-start-search) added Search, Search: no match and One book;
+    // S7 (rd-start-drop) Drop a folder: eight are more than the strip's seven
+    // segments, so the switch is the Select with its place
+    await expect(page.locator('.pk-pg-switch')).toHaveAttribute(
+      'data-mode',
+      'select',
+    )
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 8')
+    await page.locator('.pk-pg-select .pk-select-btn').click()
+    const list = page.getByRole('listbox')
+    await expect(list.getByRole('option')).toHaveText([
       'Books',
       'Tile menu',
       'Long title',
@@ -804,6 +812,8 @@ test.describe('the page', () => {
       'Drop a folder',
       'One book',
     ])
+    await page.keyboard.press('Escape')
+    await expect(list).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Notes' })).toBeVisible()
     const demo = page.getByRole('region', { name: 'Demo' })
