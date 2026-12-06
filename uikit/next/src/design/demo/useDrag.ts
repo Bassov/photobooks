@@ -20,7 +20,7 @@ import {
   snapTargetsY,
 } from "./snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
-import type { DesignStart, DesignView } from "./state"
+import { type DesignStart, type DesignView, movable } from "./state"
 
 /** What a press on the table took: a frame (Shift held or not) or one of the selected frame's handles. */
 export type Grab = { frame: string; shift: boolean } | { handle: HandleId }
@@ -34,7 +34,13 @@ export interface DragDeps {
   selected: Selection
   /** The spread's guides as they stand now (D2): an edge catches them (D5). */
   guides: readonly DesignGuide[]
+  /** The locked frames (D6): they stay where they are. */
+  locked?: ReadonlySet<string>
+  /** A drag past 3 px met a locked frame of the selection (its ids): the status line says so (D6). */
+  onLocked?: (sel: Selection) => void
 }
+
+const NONE: ReadonlySet<string> = new Set()
 
 /** Floating-point slack: did the frame end on the line it caught. */
 const ON = 1e-9
@@ -52,8 +58,19 @@ function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly Desi
  *  proportion), an edge catches the nearest line within 6 px on each axis (a guide first), a moved frame catches
  *  equal gaps across when nothing else caught there, and the lines, the measures and their labels show while they
  *  hold. Let go ends it; Esc, a lost pointer and the window's blur give the frames back. The scenario's caught
- *  picture is a still until the first press. */
-export function useDrag({ start, spread, views, frames, setFrames, selected, guides }: DragDeps) {
+ *  picture is a still until the first press. A locked frame stays (D6): a drag of it alone moves nothing, a drag of
+ *  a selection moves its other frames; past 3 px either says so once (`onLocked`). */
+export function useDrag({
+  start,
+  spread,
+  views,
+  frames,
+  setFrames,
+  selected,
+  guides,
+  locked = NONE,
+  onLocked,
+}: DragDeps) {
   const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
   /** The handle set a sizing press began with, held until it is let go (addendum rd-masters-1 4.1). */
@@ -67,19 +84,40 @@ export function useDrag({ start, spread, views, frames, setFrames, selected, gui
     [],
   )
 
+  /** A press on locked frames only: nothing moves; past 3 px the status line says so, once. */
+  const lockedDrag = (sel: Selection, x0: number, y0: number) => {
+    const ac = new AbortController()
+    running.current = ac
+    const move = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) < DRAG_START_PX) return
+      ac.abort()
+      onLocked?.(sel)
+    }
+    const opts = { signal: ac.signal }
+    window.addEventListener("pointermove", move, opts)
+    window.addEventListener("pointerup", () => ac.abort(), opts)
+    window.addEventListener("pointercancel", () => ac.abort(), opts)
+  }
+
   /** A press: what it took, where (client px) and the paper's box on the screen (its size gives the zoom). */
   const grab = (what: Grab, x0: number, y0: number, paper: DOMRect) => {
     setSnap(NO_SNAP)
     running.current?.abort()
-    let ids: Selection
+    let sel: Selection
     let handle: HandleId | null = null
     if ("handle" in what) {
       if (selected.length !== 1) return
-      ids = selected
+      sel = selected
       handle = what.handle
     } else {
-      ids = pressFrame(selected, what.frame, what.shift)
-      if (!ids.includes(what.frame)) return
+      sel = pressFrame(selected, what.frame, what.shift)
+      if (!sel.includes(what.frame)) return
+    }
+    const ids = movable(sel, locked)
+    const meets = ids.length < sel.length
+    if (ids.length === 0) {
+      lockedDrag(sel, x0, y0)
+      return
     }
     const from = new Map<string, Frame>(
       frames.filter((f) => ids.includes(f.id)).map((f) => [f.id, { x: f.x, y: f.y, w: f.w, h: f.h }]),
@@ -157,6 +195,7 @@ export function useDrag({ start, spread, views, frames, setFrames, selected, gui
         if (Math.hypot(dxp, dyp) < DRAG_START_PX) return
         started = true
         setDragging(true)
+        if (meets) onLocked?.(sel)
       }
       const dx = dxp / paper.width
       const dy = dyp / paper.height

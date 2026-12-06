@@ -25,7 +25,34 @@ export interface DesignStart {
   gaps?: string
   /** Guides the scenario adds to the spread's own (a master's guide, GR08). */
   guides?: readonly DesignGuide[]
+  /** The frames locked at the start (D6). */
+  locked?: readonly string[]
+  /** The frames turned at the start, in degrees clockwise by id (D6; 0 when not named). */
+  angles?: Readonly<Record<string, number>>
+  /** The locked frame's sentence on the status line, a still (FH05, `05d`): it goes at the first press or key. */
+  lockNote?: boolean
 }
+
+/** Frames turned, by id: degrees clockwise about the frame's middle. */
+export type Angles = Readonly<Record<string, number>>
+
+/** A frame's angle; 0 when it is not turned. */
+export const angleOf = (angles: Angles, id: string) => angles[id] ?? 0
+
+/** `Ctrl L` (Designer spec rd-design 4.1): the selection locked, or unlocked when every frame of it is locked. */
+export function lockToggled(locked: ReadonlySet<string>, selected: readonly string[]): ReadonlySet<string> {
+  const all = selected.length > 0 && selected.every((id) => locked.has(id))
+  const next = new Set(locked)
+  for (const id of selected) {
+    if (all) next.delete(id)
+    else next.add(id)
+  }
+  return next
+}
+
+/** The selection a move takes: its frames that are not locked. */
+export const movable = (selected: readonly string[], locked: ReadonlySet<string>) =>
+  selected.filter((id) => !locked.has(id))
 
 /** The switches as the bar starts them: everything but `Rulers` (rd-frame's default). */
 export const DEFAULT_VIEWS: readonly DesignView[] = ["grid", "guides", "snap"]
