@@ -12,3 +12,5 @@
 1. `#/full/tray-photos?scenario=Tile%20under%20the%20pointer`: hover a tile, then its cross: lift, cross, tooltip `Remove from the book` `Del`; click: the tile closes up, toast `1 photo removed from the book`.
 2. `?scenario=Three%20photos%2C%20two%20in%20frames`: the dialog's words; Cancel: three still picked, nothing gone; Del, `Remove photos`: two frames empty in the whole book, toast.
 3. `?scenario=One%20photo%20in%20a%20frame`: the one-photo words and `Remove photo`.
+
+OK 1–3: walked by the real-pointer e2e `e2e/kit-next-book-tray-remove.spec.ts` (7/7, paint probe on the cross in TP01); `pnpm agent manual-qa` cannot drive the kit, so the kit's `uikit:qa:quick` (63/63) stands beside it.
