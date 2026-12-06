@@ -185,6 +185,49 @@
 .pk-site .ps-reader-front.is-narrow .ps-rd-end { width: calc((var(--pw) - var(--inset)) / var(--z, 1)); height: calc((var(--ph) - 2 * var(--inset)) / var(--z, 1)); transform: scale(var(--z, 1)); transform-origin: 0 0; padding: 0 calc(var(--pw) * 0.16 / var(--z, 1)) calc(var(--pw) * 0.2 / var(--z, 1)) calc(var(--pw) * 0.2 / var(--z, 1)); }
 .pk-site .ps-reader-front.is-narrow .ps-rd-next-t { font-size: 17px; }
 
+/* ── Play and Full screen (item H8; the Studio's editor/full/shelf-kit.css, `sk-` dropped, spec rd-shelf 2) ── */
+/* Play is on: the word is Pause and the button holds white 16 % */
+.pk-site .ps-rd-btn.is-on, .pk-site .ps-rd-btn.is-on:hover { background: rgba(255, 255, 255, 0.16); }
+/* Play is on: under the spread's picture in the strip a line fills while the spread waits (--ps-part, play.ts); the
+   two pseudo-elements are inside the picture, so they scale with it */
+.pk-site .ps-rd-tab.ps-dwell { position: relative; }
+.pk-site .ps-rd-tab.ps-dwell::before, .pk-site .ps-rd-tab.ps-dwell::after { content: ""; position: absolute; left: 0; bottom: -5px; height: 2px; border-radius: 1px; }
+.pk-site .ps-rd-tab.ps-dwell::before { width: 100%; background: rgba(244, 245, 241, 0.22); }
+.pk-site .ps-rd-tab.ps-dwell::after { width: calc(100% * var(--ps-part, 0)); background: rgba(244, 245, 241, 0.92); }
+/* full screen, 2 s without a move or a key: the bar and the strip step away over the bar's own 320 ms */
+.pk-site .ps-reader-front.is-rest .ps-rd-bar, .pk-site .ps-reader-front.is-rest .ps-rd-foot { opacity: 0 !important; }
+.pk-site .ps-reader-front.is-rest .ps-rd-bar > *, .pk-site .ps-reader-front.is-rest .ps-rd-strip, .pk-site .ps-reader-front.is-rest .ps-rd-count .ps-rd-btn { pointer-events: none; }
+/* under 1180 px of box width the four commands take the narrow form, icon only (Shelf keeps its word) */
+.pk-site .ps-reader-front.is-icons .ps-rd-tools .ps-rd-btn span { display: none; }
+.pk-site .ps-reader-front.is-icons .ps-rd-tools .ps-rd-btn { padding: 0; width: 40px; justify-content: center; }
+/* a phone: Play stands at the counter under the strip, 40 × 36 (the width of the bar's icon buttons). The Studio's
+   `.sk-count`; `ps-rd-count` because `ps-count` is the shelf's own count (the Studio's `.count`) */
+.pk-site .ps-rd-count { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.pk-site .ps-rd-foot:has(.ps-rd-count) .ps-rd-strip { flex: none; }
+.pk-site .ps-rd-count .ps-rd-btn { width: 40px; height: 36px; padding: 0; justify-content: center; justify-self: auto; pointer-events: auto; }
+.pk-site .ps-rd-count .ps-rd-btn span { display: none; }
+.pk-site .ps-rd-count .ps-rd-num { min-width: 44px; }
+
+/* ── Zoom (item H9; the Studio's `.sk-zoomed`, `.sk-zoombar`, `sk-` dropped, spec rd-shelf 3, 4.5) ── */
+/* the camera inside one layer that takes the zoom's transform (zoom.ts); keys and Fit ease over --t-move */
+.pk-site .ps-zoomed { position: absolute; inset: 0; transform-origin: 0 0; }
+.pk-site .ps-zoomed.is-easing { transition: transform var(--t-move) var(--ease-out); }
+/* zoomed: the bar and the strip step away (and are inert), the book is held with an open hand */
+.pk-site .ps-reader-front.is-zoomed .ps-rd-bar, .pk-site .ps-reader-front.is-zoomed .ps-rd-foot { opacity: 0 !important; pointer-events: none; }
+.pk-site .ps-reader-front.is-zoomed .ps-rd-area { cursor: grab; touch-action: none; }
+.pk-site .ps-reader-front.is-zoomed .ps-rd-area.is-panning { cursor: grabbing; }
+/* one bar at the foot says the size and takes the reader back: the editor's photo bar on the dark room */
+.pk-site .ps-zoombar {
+  position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 4; transform: translateX(-50%);
+  display: flex; align-items: center; height: 36px; padding: 4px 4px 4px 12px; border-radius: 10px;
+  background: var(--ink); color: var(--on-ink); pointer-events: auto; box-shadow: 0 0 0 1px rgba(244, 245, 241, 0.16);
+}
+.pk-site .ps-zoom-n { font: 600 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; min-width: 40px; white-space: nowrap; }
+.pk-site .ps-zoombar i { width: 1px; height: 14px; margin: 0 4px 0 8px; background: rgba(244, 245, 241, 0.2); }
+.pk-site .ps-zoom-fit { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: 600 12px/1 var(--font-ui); cursor: pointer; transition: background-color var(--t-state) var(--ease-out); }
+.pk-site .ps-zoom-fit:hover { background: rgba(244, 245, 241, 0.16); }
+.pk-site .ps-reader-front .ps-zoom-fit:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; border-radius: 6px; }
+
 @media (prefers-reduced-motion: reduce) {
   .pk-site .ps-rd-back, .pk-site .ps-rd-bar, .pk-site .ps-rd-foot, .pk-site .ps-rd-tab, .pk-site .ps-rd-cell .ps-rd-th, .pk-site .ps-rd-book { transition: none; }
 }

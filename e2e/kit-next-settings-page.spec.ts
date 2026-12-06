@@ -58,9 +58,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
 const bar = (page: Page) => page.locator('.pk-set-bar')
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 
-test('screen settings lists four pages; Settings and Print shops are built, the hosting two not yet', async ({
-  page,
-}) => {
+test('screen settings lists four pages, each built', async ({ page }) => {
   await page.goto(`${NEXT}#/screen/settings`)
   await expect(page.locator('main[data-page]')).toBeVisible()
   const rows = page.locator('.pk-idx-rows .pk-idx-row')
@@ -71,10 +69,10 @@ test('screen settings lists four pages; Settings and Print shops are built, the 
     /Setting hosting up/,
     /Print shops/,
   ])
-  // Print shops is built since rd-settings T4, Hosting key since T6 (their scenario files)
-  for (const i of [0, 1, 3])
+  // Print shops is built since rd-settings T4, Hosting key since T6, Setting hosting up since T8 (their scenario
+  // files)
+  for (const i of [0, 1, 2, 3])
     await expect(rows.nth(i)).toHaveAttribute('data-built', 'true')
-  await expect(rows.nth(2)).not.toHaveAttribute('data-built', 'true')
 })
 
 test('ST01 Library: the list, the title, the lead, the folder row, three read rows', async ({

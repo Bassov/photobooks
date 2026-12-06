@@ -1,18 +1,22 @@
 import { type KeyboardEvent, useId } from "react"
 import type { Key } from "react-aria-components"
-import { ListBoxItem } from "../../ui/ListBox/ListBox"
+import { ListBoxItem, ListBoxRule, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Select } from "../../ui/Select/Select"
 import { Switch } from "../../ui/Switch/Switch"
 import type { FrameKey, OrderMove } from "../demo/inspector"
+import { BUILT_IN_STYLES, STYLE_RANGES, type StyleLook } from "../demo/limits"
+import { type OwnStyle, SAVE_ROW } from "../demo/styles"
 import { IconGroup, InspRow } from "./Inspector"
 
 /* The Frame section (Designer spec rd-design 3 row FrameSection, 4.7; addendum rd-design-1: the Angle field reads
-   the state as X and Y do; Studio `_design.js` `frameSec`, kit.css `.k-xy`, `.k-capline`; `05`): 274 tall. X, Y,
-   W, H in mm (X on the frame's own page), Angle, Style, Order with `layer n of m`, Lock. A field commits on Enter
-   or on leaving, clamped to its range; ↑ ↓ step 1, with Shift 10. Locked: the five fields off. The Style list and
-   its three rows are D11's. */
+   the state as X and Y do; Studio `_design.js` `frameSec`, `styleMenu`, kit.css `.k-xy`, `.k-capline`; `05`,
+   `38`): 274 tall, 382 with a style. X, Y, W, H in mm (X on the frame's own page), Angle, Style, Order with
+   `layer n of m`, Lock. A field commits on Enter or on leaving, clamped to its range; ↑ ↓ step 1, with Shift 10
+   (Line 0.1 and 1). Locked: the five fields off. The Style list (hand-off 4.7, D11): `None`, the three built-in
+   styles, a rule, `Your own` with the user's styles, a rule, `Save as a style…`, which opens the dialog and keeps
+   the choice; any style but None adds `Mat`, `Line`, `Corners` in mm; a number changed by hand keeps the name. */
 
 export interface FrameSectionProps {
   /** The frame in mm, X on its own page. */
@@ -23,8 +27,18 @@ export interface FrameSectionProps {
   /** Degrees, as the state holds them. */
   angle: number
   onAngle: (value: number) => void
-  style: Key
-  onStyle: (key: Key) => void
+  /** The frame's style: `none`, a built-in id or an own id. */
+  style: string
+  onStyle: (key: string) => void
+  /** The user's styles (`Your own`). */
+  own: readonly OwnStyle[]
+  /** The style's three numbers in mm, as the frame has them. */
+  look: StyleLook
+  onLook: (key: keyof StyleLook, value: number) => void
+  /** `Save as a style…` was chosen. */
+  onSaveAs: () => void
+  /** The list stands open at the start (a scenario's still, IN07). */
+  listOpen?: boolean
   /** `layer 2 of 6`; the frame at the back or the front turns its two commands off. */
   layer: string
   atBack: boolean
@@ -41,13 +55,12 @@ const XYWH: readonly { key: FrameKey; label: string }[] = [
   { key: "h", label: "H" },
 ]
 
-/** The built-in styles (spec 4.10, `src/core/ops/frameLook.ts`); `Your own` and `Save as a style…` are D11's. */
-const STYLES = [
-  { id: "none", label: "None" },
-  { id: "white-mat", label: "White mat" },
-  { id: "hairline", label: "Hairline" },
-  { id: "soft-corners", label: "Soft corners" },
-] as const
+/** The style's rows (hand-off 4.7): Line steps 0.1, with Shift 1 (spec 4.7). */
+const LOOK: readonly { key: keyof StyleLook; label: string; step: number }[] = [
+  { key: "mat", label: "Mat", step: 1 },
+  { key: "line", label: "Line", step: 0.1 },
+  { key: "corners", label: "Corners", step: 1 },
+]
 
 const ANGLE = { min: -180, max: 180 }
 const MM = { maximumFractionDigits: 1 } as const
@@ -57,12 +70,18 @@ const DEG = { style: "unit", unit: "degree", unitDisplay: "narrow", maximumFract
  *  (18 + 1 = 18.5 when Y's minimum is −79.5), and the spec steps whole millimetres. */
 const clamp = (v: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, v))
 
-/** Shift ↑ ↓ change a number by 10 (spec 4.7); the field's own arrows step 1. */
-function bigStep(e: KeyboardEvent, value: number, range: { min: number; max: number }, set: (v: number) => void) {
+/** Shift ↑ ↓ change a number by ten steps (spec 4.7: 10, Line 1); the field's own arrows step one. */
+function bigStep(
+  e: KeyboardEvent,
+  value: number,
+  range: { min: number; max: number },
+  set: (v: number) => void,
+  big = 10,
+) {
   if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return
   e.preventDefault()
   e.stopPropagation()
-  set(clamp(Math.round((value + (e.key === "ArrowUp" ? 10 : -10)) * 10) / 10, range))
+  set(clamp(Math.round((value + (e.key === "ArrowUp" ? big : -big)) * 10) / 10, range))
 }
 
 export function FrameSection(props: FrameSectionProps) {
@@ -112,13 +131,55 @@ export function FrameSection(props: FrameSectionProps) {
           }}
         />
       </div>
-      <Select label="Style" side="beside" selectedKey={props.style} onSelectionChange={(k) => { if (k !== null) props.onStyle(k) }}>
-        {STYLES.map((s) => (
-          <ListBoxItem key={s.id} id={s.id} textValue={s.label}>
-            {s.label}
+      <Select
+        label="Style"
+        side="beside"
+        selectedKey={props.style}
+        defaultOpen={props.listOpen}
+        onSelectionChange={(k: Key | null) => {
+          if (k === SAVE_ROW) props.onSaveAs()
+          else if (k !== null) props.onStyle(String(k))
+        }}
+      >
+        <ListBoxItem id="none">None</ListBoxItem>
+        {BUILT_IN_STYLES.map((s) => (
+          <ListBoxItem key={s.id} id={s.id}>
+            {s.name}
           </ListBoxItem>
         ))}
+        <ListBoxRule />
+        <ListBoxSection title="Your own">
+          {props.own.map((s) => (
+            <ListBoxItem key={s.id} id={s.id}>
+              {s.name}
+            </ListBoxItem>
+          ))}
+        </ListBoxSection>
+        <ListBoxRule />
+        <ListBoxItem id={SAVE_ROW}>Save as a style…</ListBoxItem>
       </Select>
+      {props.style === "none"
+        ? null
+        : LOOK.map(({ key, label, step }) => (
+            <div
+              key={key}
+              onKeyDownCapture={(e) => {
+                bigStep(e, props.look[key], STYLE_RANGES[key], (v) => { props.onLook(key, v) }, step * 10)
+              }}
+            >
+              <NumberField
+                label={label}
+                side="beside"
+                unit="mm"
+                value={props.look[key]}
+                step={step}
+                formatOptions={MM}
+                onChange={(v) => {
+                  if (!Number.isNaN(v)) props.onLook(key, clamp(v, STYLE_RANGES[key]))
+                }}
+              />
+            </div>
+          ))}
       <InspRow label="Order" labelId={orderId}>
         <IconGroup
           aria-labelledby={orderId}

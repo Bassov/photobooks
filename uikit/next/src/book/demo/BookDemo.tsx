@@ -42,6 +42,9 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   under?: number
   menuAt?: number
   op?: BookOpStart
+  /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
+   *  rd-frame's stand-in. */
+  wholeBook?: boolean
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -365,7 +368,7 @@ function BookFrame({
  *  × 768 on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
 export function BookDemo({ start }: { start: BookStart }) {
   const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook } | null>(null)
-  const wholeBook = start.view === "book"
+  const wholeBook = start.view === "book" || start.wholeBook === true
   const at: BookStart = opened ? { mode: "arrange", view: "spread", spread: opened.spread, book: opened.book } : start
   const frame = (
     <BookFrame

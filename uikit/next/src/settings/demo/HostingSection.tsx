@@ -4,10 +4,13 @@ import { Button } from "../../ui/Button/Button"
 import { Link } from "../../ui/Link/Link"
 import { FormFoot } from "../FormFoot/FormFoot"
 import { HelpCard } from "../HelpCard/HelpCard"
+import { KeptKey } from "../KeptKey/KeptKey"
+import { SetupWay } from "./SetupWay"
 import { KeyForm } from "../KeyForm/KeyForm"
 import {
   allRight,
   EMPTY_KEYS,
+  formValues,
   HOST,
   type Hosting,
   type HostingStart,
@@ -19,6 +22,7 @@ import {
   normalise,
   outlinedBy,
   shapeOf,
+  showsKept,
   WHY,
 } from "./hosting"
 
@@ -36,26 +40,33 @@ function messagesAt(start: HostingStart | undefined): Messages {
   return out
 }
 
-/** The page's card while the keys are typed (none once connected, none in steps). */
+/** The page's card while the keys are typed (none on the connected page, none in steps). */
 export function hostingCard({ state }: Hosting) {
-  if (state.way !== "keys" || state.phase === "connected") return undefined
+  if (state.way !== "keys" || showsKept(state)) return undefined
   return <HelpCard marked={state.phase === "failed" ? markedBy(state.why) : 0} />
 }
 
-/** Hosting, the keys typed by hand and not connected (Designer spec rd-settings 4.4; hand-off 4.3, 4.4; `14d`,
- *  `50` figs 3, 5). The shapes are checked when a field is left; `Connect` follows them on every change. While
- *  checking the fields are read only and `Connect` is busy. A failure stands as rd-finish's fail block over the
- *  foot, its reason's fields outlined, focus on the first of them (or on `Connect`). The secret is read from its
- *  field on `Connect` and emptied; only whether it is right reaches state. The connected page is T7, the steps T8. */
-export function HostingSection({ hosting, start }: { hosting: Hosting; start: HostingStart | undefined }) {
-  const { phase, why } = hosting.state
-  const base = useId()
-  const idOf = (field: KeyField) => `${base}-${field}`
-  const connectId = `${base}-connect`
-  const [values, setValues] = useState<KeyValues>(start?.values ?? EMPTY_KEYS)
-  const [messages, setMessages] = useState<Messages>(() => messagesAt(start))
+interface KeyWayProps {
+  hosting: Hosting
+  start: HostingStart | undefined
+  idOf: (field: KeyField) => string
+  connectId: string
+}
+
+/** The keys typed by hand, not connected or replacing a kept key (Designer spec rd-settings 4.4; hand-off 4.3,
+ *  4.4; `14d`, `50` figs 3, 5, 6). The shapes are checked when a field is left; `Connect` follows them on every
+ *  change. While checking the fields are read only and `Connect` is busy. A failure stands as rd-finish's fail
+ *  block over the foot, its reason's fields outlined, focus on the first of them (or on `Connect`). The secret is
+ *  read from its field on `Connect` and emptied; only whether it is right reaches state. Over a kept key
+ *  (`Replace key…`) the account, bucket and address are filled in, the two key fields empty, `Cancel` stands
+ *  before `Connect` and the link to the other way is not shown. */
+function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
+  const { phase, why, replacing, round } = hosting.state
+  const first = round === 0 && replacing !== true
+  const [values, setValues] = useState<KeyValues>(() => formValues(hosting.state, start))
+  const [messages, setMessages] = useState<Messages>(() => (first ? messagesAt(start) : {}))
   const [outlined, setOutlined] = useState<readonly KeyField[]>(phase === "failed" && why ? outlinedBy(why) : [])
-  const [secretRight, setSecretRight] = useState(() => isRight("secret", start?.secret ?? ""))
+  const [secretRight, setSecretRight] = useState(() => first && isRight("secret", start?.secret ?? ""))
   const checking = phase === "checking"
 
   // a check that failed: its fields outlined, focus on the first of them, or on `Connect` (spec 4.4)
@@ -67,7 +78,7 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
     const fields = outlinedBy(why)
     setOutlined(fields)
     document.getElementById(fields[0] ? idOf(fields[0]) : connectId)?.focus()
-    // idOf and connectId follow `base`, which does not change
+    // idOf and connectId follow the section's id, which does not change
   }, [phase, why])
 
   const secretInput = () => document.getElementById(idOf("secret")) as HTMLInputElement | null
@@ -94,15 +105,9 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
     // it, is gone (spec 4.4)
     void secretInput()?.value
     setOutlined([])
-    hosting.check()
+    hosting.check(values)
   }
 
-  if (phase === "connected")
-    return (
-      <span className="pk-set-said" role="status">
-        {HOST.said.connected}
-      </span>
-    )
   const right = allRight(values, secretRight)
   return (
     <>
@@ -112,12 +117,17 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
         outlined={outlined}
         readOnly={checking}
         idOf={idOf}
-        secretAtStart={start?.secret}
+        secretAtStart={first ? start?.secret : undefined}
         onChange={change}
         onLeave={leave}
       />
       {phase === "failed" && why ? <FailBlock head={WHY[why][0]} reason={WHY[why][1]} /> : null}
       <FormFoot note={phase === "failed" ? undefined : HOST.foot}>
+        {replacing ? (
+          <Button size={28} isDisabled={checking} onPress={hosting.cancel}>
+            {HOST.kept.cancel}
+          </Button>
+        ) : null}
         <Button
           id={connectId}
           form="main"
@@ -129,12 +139,78 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
           {checking ? HOST.checking : HOST.connect}
         </Button>
       </FormFoot>
-      <p className="pk-set-swap">
-        <Link isDisabled={checking}>{HOST.swap}</Link>
-      </p>
+      {replacing ? null : (
+        <p className="pk-set-swap">
+          <Link isDisabled={checking} onPress={hosting.swap}>
+            {HOST.swap}
+          </Link>
+        </p>
+      )}
       <span className="pk-set-said" role="status">
         {checking ? HOST.said.checking : ""}
       </span>
     </>
   )
+}
+
+/** Hosting, the keys way (Designer spec rd-settings 4.4): the form while no key is kept or one is being replaced,
+ *  else the connected page with Check again, Replace key… and Forget key…. Focus after a step of the machine:
+ *  connected → `Check again`; a kept key that failed → `Replace key…`; Replace → `Access key ID`; Forget → the
+ *  first field shown, once the question's scrim has gone. The steps way (not connected): `SetupWay`; a finished
+ *  setup stands as the fresh connected page. The link under each way's form opens the other. */
+export function HostingSection({ hosting, start }: { hosting: Hosting; start: HostingStart | undefined }) {
+  const { state } = hosting
+  const base = useId()
+  const idOf = (field: KeyField) => `${base}-${field}`
+  const connectId = `${base}-connect`
+  const checkId = `${base}-check`
+  const replaceId = `${base}-replace`
+
+  useEffect(() => {
+    const to = state.focus
+    if (to === undefined) return
+    const id = to === "check" ? checkId : to === "replace" ? replaceId : `${base}-${to}`
+    let frame = 0
+    const wait = () => {
+      frame = requestAnimationFrame(
+        document.querySelector(".pk-scrim") ? wait : () => document.getElementById(id)?.focus(),
+      )
+    }
+    wait()
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+    // the ids follow the section's id, which does not change
+  }, [state.focusAt])
+
+  if (showsKept(state))
+    return (
+      <>
+        <KeptKey
+          key={state.round}
+          kept={state.kept}
+          phase={state.phase}
+          why={state.why}
+          fresh={state.fresh}
+          checkId={checkId}
+          replaceId={replaceId}
+          forgetting={state.round === 0 && start?.forgetting === true}
+          onCheck={hosting.checkAgain}
+          onReplace={hosting.replace}
+          onForget={hosting.forget}
+        />
+        <span className="pk-set-said" role="status">
+          {state.phase === "checking"
+            ? HOST.said.checking
+            : state.phase !== "connected"
+              ? ""
+              : state.fresh
+                ? HOST.said.setUp
+                : HOST.said.connected}
+        </span>
+      </>
+    )
+  if (state.way === "steps")
+    return <SetupWay key={state.round} hosting={hosting} start={start} idOf={(name) => `${base}-${name}`} />
+  return <KeyWay key={state.round} hosting={hosting} start={start} idOf={idOf} connectId={connectId} />
 }

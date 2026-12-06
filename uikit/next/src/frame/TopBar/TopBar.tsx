@@ -3,6 +3,7 @@ import { Button } from "../../ui/Button/Button"
 import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { BackButton } from "../BackButton/BackButton"
 import { BookTitle } from "../BookTitle/BookTitle"
+import { FinishButton, type FinishProps } from "../FinishButton/FinishButton"
 import { pagesWord } from "../demo/sampleBook"
 import type { FrameMode, FrameView } from "../demo/state"
 import { ModeSwitch } from "../ModeSwitch/ModeSwitch"
@@ -24,6 +25,8 @@ export interface TopBarProps {
   pages: number
   onBack?: () => void
   onMode?: (mode: FrameMode) => void
+  /** The Finish button's state (rd-finish 4.5): at rest when not given; off while the book is made. */
+  finish?: FinishProps
 }
 
 /** The editor's top bar (Studio editor.css `.bar`, kit.css `.bar-l.is-fit`, `.bar-r`, `#more`, `#preview`; board
@@ -33,7 +36,7 @@ export interface TopBarProps {
  *  frame's own width): under 1100 the size alone and no `Saved`; under 900 the way back is its arrow and Preview
  *  is the "…" menu's first row. The menu's Shortcuts row and `?` open the Shortcuts sheet over the frame
  *  (spec 4.6); Settings waits for `rd-settings`. */
-export function TopBar({ view, mode, title, size, pages, onBack, onMode }: TopBarProps) {
+export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish }: TopBarProps) {
   const d = useBarDemo({ title, size, pages })
   const { ref, narrow } = useFrameNarrow<HTMLElement>()
   const pagesText = pagesWord(d.pages)
@@ -80,9 +83,7 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode }: TopBa
         <Button className="pk-topbar-preview" isDisabled={d.making}>
           Preview
         </Button>
-        <Button form="main" isDisabled={d.making}>
-          Finish
-        </Button>
+        <FinishButton {...finish} state={d.making ? "off" : (finish?.state ?? "rest")} />
       </div>
       <ToastRegion queue={d.toasts} />
       {d.shortcuts && holder ? <ShortcutsSheet holder={holder} onClose={d.closeShortcuts} /> : null}

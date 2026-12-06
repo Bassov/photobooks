@@ -156,11 +156,16 @@ test('RD09 Link copied: the bar, the spread, the strip and the message where the
   )
   await expect(front(page).locator('.ps-rd-num')).toHaveText('7–8 / 16')
   await expect(front(page).locator('.ps-rd-tab')).toHaveCount(10)
-  // the accepted two commands at the bar's right edge, 4 apart; Play and Full screen are item H8's
+  // the accepted two commands between this stage's Play and Full screen (item H8), at the bar's right edge, 4 apart
   const tools = front(page).locator('.ps-rd-tools > button')
-  await expect(tools).toHaveCount(2)
+  await expect(tools).toHaveCount(4)
+  const four = [
+    { name: 'Play', w: 79 },
+    ...COMMANDS,
+    { name: 'Full screen', w: 122 },
+  ]
   let right = 1424
-  for (const [i, c] of [...COMMANDS.entries()].reverse()) {
+  for (const [i, c] of [...four.entries()].reverse()) {
     const b = await boxIn(page, tools.nth(i))
     await expect(tools.nth(i)).toHaveAccessibleName(c.name)
     near(b, { x: right - c.w, y: 11, w: c.w, h: 38 }, c.name)
@@ -303,10 +308,10 @@ test('RD12 Phone: one page at a time, two icon commands, the strip and the count
       c.name,
     )
   }
-  // the counter alone (Play at its left is item H8's): centred, 8 under the strip
+  // the counter with Play at its left (item H8): the group centred, 8 under the strip (`56e`: 194, 752.69)
   const n = await boxIn(page, front(page).locator('.ps-rd-num'))
-  expect(Math.abs(n.x + n.w / 2 - 195)).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(n.y - 748.69)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(n.x - 194)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(n.y - 752.69)).toBeLessThanOrEqual(0.5)
   // a click on the right of the page turns to page 8
   await page.mouse.click(300, 400)
   await expect(front(page).locator('.ps-rd-num')).toHaveText('8 / 16')
