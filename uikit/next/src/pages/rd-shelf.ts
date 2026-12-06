@@ -6,7 +6,19 @@ import type { KitFeature, KitScreen } from "./types"
    items that build it (H2–H10) add, and each flips its feature's `built` once the feature's demo stands. */
 
 function feature(slug: string, name: string, scenarios: readonly string[]): KitFeature {
-  return { slug, name, kind: "interactive", milestone: "M5", scenarios, built: false, demo: demoOf(slug) }
+  // a scenario stands once its file does: the page lists those, in the spec's order, and is built from the first
+  const made = new Set(scenariosOf(slug).map((s) => s.name))
+  const built = scenarios.filter((s) => made.has(s))
+  return {
+    slug,
+    name,
+    kind: "interactive",
+    milestone: "M5",
+    scenarios: built.length ? built : scenarios,
+    built: built.length > 0,
+    demo: demoOf(slug),
+    ...(built.length ? { credit: "Sample photographs, used under their licences: Photo credits in the site's footer." } : null),
+  }
 }
 
 const site = feature("personal-site", "The shelf", [

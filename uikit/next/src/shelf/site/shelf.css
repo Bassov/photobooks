@@ -1,0 +1,180 @@
+/* The shelf: a shelf with no furniture. One screen, one row of books, one label under it. Port of the Studio's
+   shelf/shelf.css, every value unchanged; every rule under the site's root `.pk-site` with the prefix `ps-`, and the
+   box rule (spec rd-shelf 2): the demo's body and its `.app` are `.ps-app`, which fills the root; its window queries
+   are `@container pk-site`, `vw` is `cqw`. Layout: header / room (books stand here) / label / footer; books are
+   placed by shelf.ts. The strip and the pile of a phone and a tablet (`.ps-rack`, `.is-strip`) are item H3's. */
+
+.pk-site .ps-app {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  min-height: 300px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--font-ui);
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+  outline: none;
+}
+/* the demo's element rules keep their own weight (:where), so a class (.ps-btn-ink's paper on ink) still wins */
+.pk-site :where(.ps-app *) { box-sizing: border-box; }
+.pk-site :where(.ps-app *)::before { box-sizing: border-box; }
+.pk-site :where(.ps-app *)::after { box-sizing: border-box; }
+.pk-site :where(.ps-app button) { font: inherit; color: inherit; }
+.pk-site .ps-app [hidden] { display: none !important; }
+/* nothing is shown until the shelf is whole (shelf.ts sets .is-ready): the first frame is the finished one */
+.pk-site .ps-app:not(.is-ready) > * { visibility: hidden; }
+
+/* the page takes a faint wash of the book in hand */
+.pk-site .ps-wash { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.pk-site .ps-wash i { position: absolute; inset: 0; opacity: 0; transition: opacity 520ms var(--ease-out); background: linear-gradient(180deg, color-mix(in srgb, var(--w, #888) 5.5%, var(--paper)) 0%, color-mix(in srgb, var(--w, #888) 2.5%, var(--paper)) 58%, color-mix(in srgb, var(--w, #888) 6.5%, var(--paper)) 100%); }
+.pk-site .ps-wash i.on { opacity: 1; }
+
+.pk-site .ps-top, .pk-site .ps-label, .pk-site .ps-foot { position: relative; z-index: 1; padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)); }
+
+.pk-site .ps-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-block: 26px 0; }
+.pk-site .ps-who-name { margin: 0; font: 600 17px/1.2 var(--font-ui); letter-spacing: -0.01em; }
+.pk-site .ps-who-line { margin: 3px 0 0; color: var(--ink-2); max-width: 64ch; text-wrap: balance; }
+.pk-site .ps-count, .pk-site .ps-label-meta { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.pk-site .ps-count { margin: 2px 0 0; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
+
+.pk-site .ps-room { position: relative; min-height: 0; }
+
+/* label under the shelf, like the caption under a work */
+.pk-site .ps-label { padding-block: 0 22px; }
+.pk-site .ps-label-in {
+  display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr); column-gap: 28px; align-items: end;
+  max-width: 1120px; margin: 0 auto;
+  transition: opacity 160ms var(--ease-out), transform 240ms var(--ease-out);
+}
+.pk-site .ps-label-in.is-out { opacity: 0; transform: translateY(6px); transition-duration: 90ms; }
+.pk-site .ps-label-text, .pk-site .ps-label-act { display: contents; }
+.pk-site .ps-label-title { grid-column: 1; grid-row: 1; margin: 0; font: 800 clamp(26px, 2.9cqw, 40px)/1 var(--font-ui); letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.08em; }
+.pk-site .ps-label-meta { grid-column: 1; grid-row: 2; margin: 10px 0 0; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-2); }
+.pk-site .ps-label-note { grid-column: 1 / -1; grid-row: 3; margin: 6px 0 0; color: var(--ink-2); min-height: 1.45em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-site .ps-open { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.pk-site .ps-hint { grid-column: 1 / -1; grid-row: 4; margin: 8px 0 0; font: 400 11px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap; transition: opacity 400ms var(--ease-out); }
+.pk-site .ps-hint.is-done { opacity: 0; }
+
+.pk-site .ps-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 20px 0 22px;
+  border: 0; border-radius: var(--r-ctl);
+  font: 600 15px/1 var(--font-ui); letter-spacing: -0.005em; text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--t-state) var(--ease-out), background-color var(--t-state) var(--ease-out);
+}
+.pk-site .ps-btn:active { transform: scale(0.97); }
+.pk-site .ps-btn-ink { background: var(--ink); color: var(--paper); }
+.pk-site .ps-btn-ink:hover { background: #2a2c28; }
+.pk-site .ps-btn-ink svg { transition: transform var(--t-move) var(--ease-spring); }
+.pk-site .ps-btn-ink:hover svg { transform: translateX(3px); }
+.pk-site .ps-btn-yellow { background: var(--yellow); color: var(--ink); height: 36px; padding: 0 16px; font-size: 13px; }
+.pk-site .ps-btn-yellow:hover { background: #ffdd33; }
+.pk-site :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.pk-site .ps-btn:focus-visible { border-radius: var(--r-ctl); }
+
+.pk-site .ps-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 12px max(14px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.pk-site .ps-made { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); min-width: 0; white-space: nowrap; }
+.pk-site .ps-btn { white-space: nowrap; flex: none; }
+.pk-site .ps-w-narrow { display: none; }
+/* "Made with" and the logo: the word Polka with a dot for the o (brand.ts fills .ps-made-logo) */
+.pk-site .ps-made-t { display: inline-flex; align-items: baseline; gap: 7px; }
+.pk-site .ps-made-logo { display: inline-flex; align-items: center; color: var(--ink); font-weight: 800; letter-spacing: -0.02em; font-size: 19px; line-height: 1; }
+.pk-site .ps-link { border: 0; background: none; padding: 6px 0; margin-left: 10px; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; cursor: pointer; font-size: 13px; }
+.pk-site .ps-link:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+/* books: shadows under, stage above, flat hit areas on top */
+.pk-site .ps-b3d-shadows { z-index: 1; }
+.pk-site .ps-b3d-stage { z-index: 2; }
+.pk-site .ps-hits { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pk-site .ps-hit {
+  position: absolute; left: 0; top: 0; width: 10px; height: 10px;
+  padding: 0; border: 0; background: none; border-radius: 3px;
+  pointer-events: auto; cursor: pointer; touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pk-site .ps-hit.is-facing { z-index: 1; }
+/* a ring only while the keyboard is moving between the books (shelf.ts sets .is-kbd), square like the book it is on */
+.pk-site .ps-hit:focus-visible { outline: none; }
+.pk-site .ps-app.is-kbd .ps-hit:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 0; }
+
+/* small sheet: photo credits */
+.pk-site .ps-sheet { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(18, 19, 17, 0.28); }
+.pk-site .ps-sheet-in { width: min(700px, 100%); max-height: 100%; overflow: auto; background: var(--surface); border-radius: 14px; padding: 22px 24px 0; box-shadow: var(--shadow-lifted); -webkit-user-select: text; user-select: text; }
+/* when the list is longer than the sheet it fades out at the foot instead of being cut mid-line */
+.pk-site .ps-sheet-in::after { content: ""; display: block; position: sticky; bottom: 0; height: 26px; margin-top: -2px; background: linear-gradient(180deg, rgba(250, 251, 248, 0), var(--surface) 78%); pointer-events: none; }
+.pk-site .ps-sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.pk-site .ps-sheet-head h2 { margin: 0; font: 600 17px/1.2 var(--font-ui); }
+.pk-site .ps-sheet-lead { margin: 10px 0 14px; color: var(--ink-2); }
+.pk-site .ps-sheet-list { list-style: none; margin: 0; padding: 0; }
+.pk-site .ps-sheet-list li { padding: 9px 0; border-top: 1px solid var(--line); display: grid; gap: 1px; }
+.pk-site .ps-sheet-list b { font-weight: 600; }
+.pk-site .ps-sheet-list span { font: 400 12px/1.5 var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.pk-site .ps-sheet-list a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong, rgba(18, 19, 17, 0.35)); text-underline-offset: 2px; border-radius: 3px; }
+.pk-site .ps-sheet-list a:hover { text-decoration-color: currentColor; }
+.pk-site .ps-sheet-list .ps-cr-who { font: 400 14px/1.45 var(--font-ui); color: var(--ink); }
+.pk-site .ps-cr-each { margin-top: 4px; font: 400 12px/1.5 var(--font-mono); color: var(--ink-2); }
+.pk-site .ps-cr-each summary { cursor: pointer; width: fit-content; border-radius: 3px; }
+.pk-site .ps-cr-each ol { margin: 6px 0 0; padding-left: 26px; display: grid; gap: 1px; }
+.pk-site .ps-cr-each ol li { padding: 0; border: 0; display: list-item; }
+.pk-site .ps-icon { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--r-ctl); background: none; cursor: pointer; }
+.pk-site .ps-icon:hover { background: var(--tint); }
+
+/* phone: tighter furniture (how the books stand there is item H3's) */
+@container pk-site (max-width: 719px) {
+  .pk-site .ps-top { padding-block: 16px 0; }
+  .pk-site .ps-top, .pk-site .ps-label, .pk-site .ps-foot { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+  .pk-site .ps-who-line { display: none; }
+  .pk-site .ps-who-name { font-size: 15px; }
+  .pk-site .ps-count { font-size: 11px; }
+  .pk-site .ps-label { padding-block: 0 12px; }
+  .pk-site .ps-label-in { column-gap: 14px; grid-template-columns: minmax(0, 1fr) auto; }
+  /* beside the Open button a long title is set smaller rather than cut (--chars: its length, from shelf.ts) */
+  .pk-site .ps-label-title { font-size: clamp(17px, calc((100cqw - 172px) / (var(--chars, 12) * 0.48)), min(7.4cqw, 32px)); }
+  .pk-site .ps-label-meta { margin-top: 7px; font-size: 11px; }
+  /* the book's own line stays under its title, on two lines at most */
+  .pk-site .ps-label-note { margin-top: 5px; font-size: 13px; line-height: 1.35; white-space: normal; min-height: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: pretty; }
+  .pk-site .ps-hint { display: none; }
+  .pk-site .ps-btn-ink { height: 42px; padding: 0 16px 0 18px; }
+  .pk-site .ps-foot { padding-block: 8px max(10px, env(safe-area-inset-bottom, 0px)); }
+  .pk-site .ps-made { font-size: 12px; gap: 8px; }
+  .pk-site .ps-link { font-size: 12px; margin-left: 4px; }
+  .pk-site .ps-w-wide { display: none; }
+  .pk-site .ps-w-narrow { display: inline; }
+  .pk-site .ps-btn-yellow { height: 32px; padding: 0 13px; font-size: 12px; }
+}
+
+/* a short phone: the books need the room more than the line does */
+@container pk-site (max-width: 719px) and (max-height: 619px) {
+  .pk-site .ps-label-note { display: none; }
+}
+
+/* the narrowest phones: the foot says less so that nothing is cut */
+@container pk-site (max-width: 384px) {
+  .pk-site .ps-w-xs-hide { display: none; }
+  .pk-site .ps-label-meta { font-size: 10.5px; white-space: nowrap; letter-spacing: 0; }
+  .pk-site .ps-count { font-size: 10.5px; }
+}
+
+/* short windows (a phone on its side): the label shrinks, the books keep the room */
+@container pk-site (max-height: 540px) {
+  .pk-site .ps-top { padding-block: 12px 0; }
+  .pk-site .ps-who-line, .pk-site .ps-label-note, .pk-site .ps-hint { display: none; }
+  .pk-site .ps-label { padding-block: 0 8px; }
+  .pk-site .ps-label-title { font-size: 26px; }
+  .pk-site .ps-label-meta { margin-top: 6px; }
+  .pk-site .ps-btn-ink { height: 40px; }
+  .pk-site .ps-foot { padding-block: 6px max(8px, env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-site .ps-wash i, .pk-site .ps-label-in, .pk-site .ps-btn, .pk-site .ps-btn-ink svg { transition: none; }
+}
