@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { SAMPLE_BOOK } from "../demo/sampleBook"
 import {
@@ -115,11 +115,29 @@ export function useBarDemo(sample: Book) {
     })
   }
 
-  // Ctrl Z, Ctrl Shift Z (⌘ on macOS), not while a field has focus
-  const keys = { undo, redo }
+  // the Shortcuts sheet (spec 4.6): `?` opens it, not while a field has focus; the opener gets the focus back
+  const [shortcuts, setShortcuts] = useState(start?.shortcutsOpen ?? false)
+  const opener = useRef<HTMLElement | null>(null)
+  const openShortcuts = (from: HTMLElement | null) => {
+    opener.current = from
+    setShortcuts(true)
+  }
+  const closeShortcuts = () => {
+    setShortcuts(false)
+  }
+
+  // Ctrl Z, Ctrl Shift Z (⌘ on macOS), not while a field has focus; `?` alone
+  const keys = { undo, redo, shortcuts, openShortcuts }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "z" || isField(e.target)) return
+      if (e.key === "?" && !(e.ctrlKey || e.metaKey || e.altKey) && !isField(e.target)) {
+        if (keys.shortcuts) return
+        e.preventDefault()
+        keys.openShortcuts(document.activeElement instanceof HTMLElement ? document.activeElement : null)
+        return
+      }
+      if (keys.shortcuts || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "z" || isField(e.target))
+        return
       e.preventDefault()
       if (e.shiftKey) keys.redo()
       else keys.undo()
@@ -136,6 +154,10 @@ export function useBarDemo(sample: Book) {
     making,
     renaming: start?.renaming ?? false,
     menuOpen: start?.menuOpen ?? false,
+    shortcuts,
+    opener,
+    openShortcuts,
+    closeShortcuts,
     undoStep: making ? null : (undoStep(history)?.name ?? null),
     redoStep: making ? null : (redoStep(history)?.name ?? null),
     undo,
