@@ -22,6 +22,10 @@
 }
 .pk-finish-check-show { flex: none; margin-left: auto; white-space: nowrap; }
 .pk-finish-check-pages + .pk-finish-check-show { margin-left: 12px; }
+/* result rows (.k-check.is-res, .k-check li code): a hairline under the last; lines of words 10 under */
+.pk-finish-check[data-result] { border-bottom: 1px solid var(--hair); }
+.pk-finish-check-t > code { font: 400 12.5px/1 var(--font-code); }
+.pk-finish-check[data-result] + .pk-run-note { margin-top: 10px; }
 .pk-finish-checknote {
   margin: 0; padding: 2px 0 10px 24px; font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2);
 }
