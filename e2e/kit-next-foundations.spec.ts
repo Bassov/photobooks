@@ -8,8 +8,23 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Swatches, type specimens, radii and shadows are compared with the real tokens read from the page.
 
 const NEXT = '/uikit/next/'
-const IDS = ['colour', 'type', 'shape', 'mark', 'typefaces'] as const
-const ROWS = ['Colour', 'Type', 'Shape and shadow', 'Mark', 'Typefaces']
+// `turn-cursor`: rd-design-1 3.3 (D23) adds the Turn cursor card to Foundations
+const IDS = [
+  'colour',
+  'type',
+  'shape',
+  'mark',
+  'typefaces',
+  'turn-cursor',
+] as const
+const ROWS = [
+  'Colour',
+  'Type',
+  'Shape and shadow',
+  'Mark',
+  'Typefaces',
+  'Turn cursor',
+]
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -145,6 +160,47 @@ test('the side list has the Foundations rows; a row and an address scroll to the
     expect(b[id]?.width, id).toBeCloseTo(span(n), 0)
   expect(b.type?.y).toBeCloseTo(b.colour?.y ?? -1, 0)
   expect(b.mark?.y).toBeCloseTo(b.shape?.y ?? -1, 0)
+})
+
+test('the side list taller than 900 scrolls by itself: its last row is reached without moving the page', async ({
+  page,
+}) => {
+  // The Turn cursor row (D23) made the sticky list (top 76) end under a 900 tall window: focusing its last
+  // row scrolled the page instead, and a mouse down Buttons' test had aimed missed the button.
+  await open(page)
+  const nav = page.getByRole('navigation', { name: 'Components' })
+  const rows = nav.getByRole('link')
+  const last = rows.last()
+  await page.locator('#card-buttons').scrollIntoViewIfNeeded()
+  const y = await page.evaluate(() => scrollY)
+  const nb = await box(nav)
+  expect(nb).toMatchObject({ x: 20, y: 76, width: 154 })
+  expect(nb.y + nb.height).toBeLessThanOrEqual(900)
+  // the rows keep their place in the list: at its left, its full width
+  const r0 = await box(rows.first())
+  expect([r0.x, r0.width]).toEqual([nb.x, nb.width])
+
+  // Shift+Tab from the first focusable of the cards lands on the last row
+  await page
+    .locator(
+      '#card-buttons .pk-mx-cell[data-row="Main action"][data-state="Default"] .pk-btn',
+    )
+    .focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(last).toBeFocused()
+  expect(await page.evaluate(() => scrollY)).toBe(y)
+  const lb = await box(last)
+  expect(lb.y).toBeGreaterThanOrEqual(nb.y)
+  expect(lb.y + lb.height).toBeLessThanOrEqual(nb.y + nb.height)
+  // painted where it stands: the row is the top hit at its middle
+  expect(
+    await last.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return el.contains(
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      )
+    }),
+  ).toBe(true)
 })
 
 test('Colour: every swatch names its token and value and paints the token (spec 7)', async ({

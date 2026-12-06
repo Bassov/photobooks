@@ -19,13 +19,15 @@ const frames: KitNotes = {
     [["←", "→", "↑", "↓"], "Move the frame 1 mm"],
     [["Shift", "←"], "Move it 10 mm"],
     [["Shift"], "With a handle: keep the proportion"],
+    [["Shift"], "Beside a corner: turn in steps of 15°"],
     [["Ctrl", "L"], "Lock or unlock"],
-    [["Esc"], "Let go; while dragging, give the frame back"],
+    [["Esc"], "Let go; while dragging, give the frame back; while turning, give the angle back"],
   ],
   edges: [
     "A locked frame does not move; the status line says how to unlock it.",
     "The smallest frame is 5 × 5 mm.",
     "A side under 48 px on the screen is short: the frame shows four handles, outside its line. Zoom in for all eight.",
+    "Beside a corner of one selected frame the pointer becomes the turn cursor; a click there acts on what lies under. The stills draw the pointer; a screen has one.",
   ],
 }
 
