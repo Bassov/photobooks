@@ -8,13 +8,19 @@
   overflow: hidden;
 }
 
+/* One line in the fixed-height dock head, between the count and the chips:
+   it never grows the dock and shrinks (bar first, then the text) before the
+   right-anchored chips would move. */
 .filmstrip-status {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  min-width: 0;
+  overflow: hidden;
   margin: 0;
-  padding: 0 calc(var(--spacing) * 1);
+  padding: 0;
 }
 
 .filmstrip-count,
@@ -23,6 +29,13 @@
   font-family: var(--font-ui);
   font-size: var(--text-xs);
   color: var(--muted-foreground);
+}
+
+.filmstrip-status .import-progress {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Out of flow: sits in the free middle of the dock header, not above the row. */

@@ -1,0 +1,2 @@
+/* The bar stands; the page under it scrolls (spec 4.1). */
+.pk-set-host { height: 100%; display: flex; flex-direction: column; overflow: hidden; }

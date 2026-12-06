@@ -5,6 +5,10 @@ import { resetBookStore } from './bookStore'
 import { seedGallery } from './gallery.test-helpers'
 import { FilmstripDock } from './FilmstripDock'
 import {
+  resetImportProgressForTests,
+  setImportProgress,
+} from './importProgressStore'
+import {
   resetFilmstripThumb,
   setFilmstripThumb,
   THUMB_STORAGE_KEY,
@@ -193,6 +197,27 @@ describe('FilmstripDock', () => {
       'Photos · 3 · 0 used',
     )
     expect(screen.getByTestId('filmstrip')).toBeTruthy()
+  })
+
+  it('shows import progress in the head, between the count and the chips', () => {
+    seedGallery(3)
+    setImportProgress({ total: 12, completed: 11, errors: [], running: true })
+    try {
+      render(<FilmstripDock />)
+      const status = screen.getByTestId('filmstrip-status')
+      const head = document.querySelector('.editor-dock-head')
+      expect(status.parentElement).toBe(head)
+      expect(status.previousElementSibling).toBe(
+        screen.getByTestId('film-head'),
+      )
+      expect(status.nextElementSibling?.className).toContain('ml-auto')
+      expect(screen.getByTestId('import-progress').textContent).toBe(
+        'Importing 11 / 12…',
+      )
+      expect(screen.getByTestId('filmstrip').contains(status)).toBe(false)
+    } finally {
+      resetImportProgressForTests()
+    }
   })
 
   it('uses quiet ghost chips and no outline toggle', () => {

@@ -16,8 +16,8 @@ const px = (n: number) => `calc(${n.toFixed(4)} * var(--pk-px))`
 
 /** The eight handles of one selected frame (Studio kit.css `.k-h`; spec rd-design 3, addendum rd-design-1 4.1):
  *  9 × 9 `--surface` squares in a 1.5 px ink ring on the corners and the middles of the sides, each with its hit
- *  square and its sizing cursor. Screen pixels at any zoom. Sizing by drag is D4's; a press here selects nothing
- *  else and lets nothing go. */
+ *  square and its sizing cursor. Screen pixels at any zoom. A press on a hit square sizes the frame by drag
+ *  (`DesignTable` `onGrab`, D4); it selects nothing else and lets nothing go. */
 export function Handles({ frame, screen }: HandlesProps) {
   const hits = handleHits(screen.w, screen.h)
   return (

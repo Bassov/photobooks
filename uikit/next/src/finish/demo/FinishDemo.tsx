@@ -55,7 +55,14 @@ export function FinishDemo({ start }: { start: FinishStart }) {
           onClose={() => setS(closed)}
           side={<BookSide title={SAMPLE_BOOK.title} cover={COVER} facts={FACTS} />}
         >
-          <FinishCards check={s.check} onShow={onShow} />
+          <FinishCards
+            check={s.check}
+            onShow={onShow}
+            options={s.options}
+            onOptions={(options) => {
+              setS((x) => ({ ...x, options }))
+            }}
+          />
         </FinishSheet>
       ) : null}
     </div>

@@ -67,7 +67,6 @@ import {
   projectOntoView,
   type GallerySortKey,
 } from './galleryView'
-import { FilmstripStatus } from './FilmstripStatus'
 import {
   getPhotoPick,
   isPhotoPicking,
@@ -679,7 +678,6 @@ export const Filmstrip = memo(function Filmstrip({
         }
       }}
     >
-      <FilmstripStatus />
       <button
         type="button"
         className="filmstrip-unplace"

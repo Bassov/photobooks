@@ -9,6 +9,7 @@ import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { DESIGN_INSETS, DesignSurface, DesignTable } from "../DesignSurface/DesignSurface"
 import { spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
+import { useDrag } from "./useDrag"
 import { useSelection } from "./useSelection"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
@@ -17,6 +18,8 @@ export function DesignDemo({ start }: { start: DesignStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
   const spread = spreadAt(start.spread)
   const sel = useSelection(start, spread)
+  const view = viewsFrom(views)
+  const drag = useDrag({ start, spread, views: view, frames: sel.frames, setFrames: sel.setFrames, selected: sel.selected })
   const book = SAMPLE_BOOK
   return (
     <EditorFrame
@@ -24,7 +27,7 @@ export function DesignDemo({ start }: { start: DesignStart }) {
       view="spread"
       bar={<TopBar view="spread" mode="design" title={book.title} size={book.size} pages={book.pages} />}
       table={
-        <DesignTable pages={spread.pages} onPress={sel.press}>
+        <DesignTable pages={spread.pages} onPress={sel.press} onGrab={drag.grab}>
           <Table
             insets={DESIGN_INSETS}
             statusTop={views.has("rulers") ? 34 : 12}
@@ -40,11 +43,12 @@ export function DesignDemo({ start }: { start: DesignStart }) {
           >
             <DesignSurface
               spread={spread}
-              view={viewsFrom(views)}
+              view={view}
               frames={sel.frames}
               selected={sel.selected}
-              hover={sel.hover}
+              hover={drag.dragging ? null : sel.hover}
               onHover={sel.setHover}
+              snap={drag.caught}
             />
           </Table>
         </DesignTable>

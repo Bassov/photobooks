@@ -14,7 +14,11 @@ const onSpread = (target: EventTarget | null) =>
  *  selected ids, the frame under the pointer. A press picks (Shift adds or takes out), a press on the paper or the
  *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm. */
 export function useSelection(start: DesignStart, spread: DesignSpread) {
-  const [frames, setFrames] = useState(() => [...spread.frames, ...(start.extra ?? [])])
+  const [frames, setFrames] = useState(() => {
+    const all = [...spread.frames, ...(start.extra ?? [])]
+    const m = start.moved
+    return m ? nudge(all, [m.id], m.by[0], m.by[1]) : all
+  })
   const [selected, setSelected] = useState<Selection>(start.selected ?? [])
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
 
@@ -41,5 +45,5 @@ export function useSelection(start: DesignStart, spread: DesignSpread) {
     }
   }, [selected])
 
-  return { frames, selected, hover, press, setHover }
+  return { frames, setFrames, selected, hover, press, setHover }
 }
