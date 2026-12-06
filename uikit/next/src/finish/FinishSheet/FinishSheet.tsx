@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
 import { IconButton } from "../../ui/IconButton/IconButton"
+import { useGrow } from "./useGrow"
 import "./FinishSheet.css"
 
 export interface FinishSheetProps {
@@ -18,11 +19,17 @@ export interface FinishSheetProps {
 }
 
 /** The Finish sheet on its scrim (Studio editor.css `.scrim`, `.sheet`, `.sheet-x`, `.sheet-body`; kit.css
- *  `.k-finish`, `.scrim.is-top`, `.k-finish.is-grow`; Designer spec rd-finish 3, 4.1): 1040 wide, 620 tall at
- *  least, its top edge at `max(16, H / 2 − 310)` of its holder. The holder is the frame's (a positioned box):
- *  nothing here is `position: fixed`. On opening the focus goes to the element marked `data-autofocus`. */
+ *  `.k-finish`, `.scrim.is-top`, `.k-finish.is-grow`, `.is-narrow`, `.is-alone`; Designer spec rd-finish 3, 4.1):
+ *  1040 wide, 620 tall at least, its top edge at `max(16, H / 2 − 310)` of its holder; it grows down with its
+ *  content to 16 px over the holder's bottom, then the right side scrolls (`useGrow`). The holder is the frame's
+ *  (a positioned box): nothing here is `position: fixed`. On opening the focus goes to the element marked
+ *  `data-autofocus`. */
 export function FinishSheet({ title, lede, closeLabel, onClose, side, children }: FinishSheetProps) {
+  const scrim = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const flow = useRef<HTMLDivElement>(null)
+  useGrow(scrim, sheet, body, flow)
   const titleId = useId()
   const ledeId = useId()
   useEffect(() => {
@@ -38,7 +45,7 @@ export function FinishSheet({ title, lede, closeLabel, onClose, side, children }
     if (e.target === e.currentTarget) onClose()
   }
   return (
-    <div className="pk-finish-scrim" onClick={onScrim} onKeyDown={onKeyDown}>
+    <div ref={scrim} className="pk-finish-scrim" onClick={onScrim} onKeyDown={onKeyDown}>
       <div
         ref={sheet}
         className="pk-finish"
@@ -52,14 +59,16 @@ export function FinishSheet({ title, lede, closeLabel, onClose, side, children }
           <IconButton icon="x" label={closeLabel} keys="Esc" onPress={onClose} />
         </div>
         {side}
-        <div className="pk-finish-body">
-          <h2 id={titleId} className="pk-finish-title">
-            {title}
-          </h2>
-          <p id={ledeId} className="pk-finish-lede">
-            {lede}
-          </p>
-          {children}
+        <div ref={body} className="pk-finish-body">
+          <div ref={flow} className="pk-finish-flow">
+            <h2 id={titleId} className="pk-finish-title">
+              {title}
+            </h2>
+            <p id={ledeId} className="pk-finish-lede">
+              {lede}
+            </p>
+            {children}
+          </div>
         </div>
       </div>
     </div>

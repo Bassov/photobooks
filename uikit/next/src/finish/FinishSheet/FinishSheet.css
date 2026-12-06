@@ -1,8 +1,9 @@
 /* FinishSheet: Studio editor.css 447–463 (.scrim, .sheet, .sheet.is-in, .sheet-x, .sheet-body, h2, .lede), kit.css
-   308–323 (.k-finish) and 1428–1430 (.scrim.is-top, .k-finish.is-grow; Designer spec rd-finish 4.1). The scrim fills
-   its holder (the frame's box), 16 px clear on every side; its first row puts the sheet's top edge at
-   max(16, H / 2 − 310): the row is max(0, 50 % − 310 px) of the box less its padding. The sheet is 620 tall at least
-   and grows to the room left (its growth in code, the forms and the scrolling right side are N4). */
+   308–323 (.k-finish) and 1428–1438 (.scrim.is-top, .k-finish.is-grow, .is-narrow, .is-alone; Designer spec rd-finish
+   4.1). The scrim fills its holder (the frame's box), 16 px clear on every side; its first row puts the sheet's top
+   edge at max(16, H / 2 − 310): the row is max(0, 50 % − 310 px) of the box less its padding. The sheet is 620 tall at
+   least and grows to the room left: this CSS stands until the first measure, then `useGrow` sets the height in px and
+   the form (`data-form`). */
 .pk-finish-scrim {
   position: absolute; inset: 0; z-index: 80; padding: 16px;
   display: grid; grid-template-rows: max(0px, calc(50% - 310px)) minmax(0, 1fr); justify-items: center;
@@ -16,14 +17,34 @@
   background: var(--surface); border-radius: 8px; box-shadow: var(--shadow-dialog);
   color: var(--ink); font: 500 14px/1.4 var(--font-ui); text-align: left; outline: none;
   animation: pk-finish-rise 420ms var(--ease-spring);
+  transition: height var(--t-move) var(--ease-out);
 }
+/* under 1072 px: the right side keeps 640, the book's side takes the rest */
+.pk-finish[data-form="narrow"] { width: 100%; grid-template-columns: minmax(0, 1fr) 640px; }
+/* under 912 px wide or 400 tall: the right side alone */
+.pk-finish[data-form="alone"] { width: min(640px, 100%); grid-template-columns: minmax(0, 1fr); }
+.pk-finish[data-form="alone"] > .pk-finish-book { display: none; }
 @keyframes pk-finish-fade { from { opacity: 0; } }
 @keyframes pk-finish-rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) {
-  .pk-finish-scrim, .pk-finish { animation: none; }
+  .pk-finish-scrim, .pk-finish { animation: none; transition: none; }
 }
-.pk-finish-x { position: absolute; right: 12px; top: 12px; z-index: 2; display: flex; }
-.pk-finish-body { padding: 36px 36px 28px; min-width: 0; min-height: 0; overflow: hidden; }
+/* the cross stays; the sheet's ground under it, so a card's edge passes under it (hover: the tint over it) */
+.pk-finish-x {
+  position: absolute; right: 12px; top: 12px; z-index: 2; display: flex;
+  background: var(--surface); border-radius: var(--r-ctl);
+}
+/* the right side scrolls as one, title included (the thin bar of the flatplan), and takes Tab only while it
+   scrolls (useGrow); while the height moves it is still */
+.pk-finish-body {
+  padding: 36px 36px 28px; min-width: 0; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; border-radius: 0 8px 8px 0;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-finish[data-form="alone"] > .pk-finish-body { border-radius: 8px; }
+.pk-finish[data-moving] > .pk-finish-body { overflow: hidden; }
+.pk-finish-body:focus-visible { outline-offset: -2px; }
+.pk-finish-flow { display: flow-root; }
 .pk-finish-title {
   margin: 0 0 6px; font: 800 26px/1.02 var(--font-ui); letter-spacing: -0.03em; text-wrap: balance;
 }
