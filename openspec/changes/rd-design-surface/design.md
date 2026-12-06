@@ -1,6 +1,6 @@
 ## Decisions
 
-1. The surface is rd-frame's `Table` content at 100 %: 1228 × 460.5 (Studio `FINE_W` 1056 reads 86 %); insets 20 / 42 / 94 / 42 give Fit 1056 × 396 at 42, 223. `frame/Table/**` untouched.
+1. The surface is rd-frame's `Table` content at 100 %: 1224 × 459, whole pixels (Studio `FINE_W` 1056 reads 86 %); insets 20 / 42 / 94 / 42 give Fit 1056 × 396 at 42, 223. `frame/Table/**` untouched.
 2. Screen-pixel chrome: `DesignSurface` sets `--pk-zoom` from `useTableCamera()`; grid lines, dashed outline, empty-frame words and tags divide by it. Book content scales in `cqw`.
 3. Paper: rd-book's exported `Slot` and `.pk-spread` look, composed with `GridUnder` and master items under the frames; `uikit/next/src/book/**` untouched (existing exports suffice).
 4. Tag 11.1 px from its item, centred on its middle line; `changed`: ink, ring ink 60 % (rd-masters §7 D1).

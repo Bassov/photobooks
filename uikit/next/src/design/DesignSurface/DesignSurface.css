@@ -5,6 +5,8 @@
   position: absolute; inset: 0;
   background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
 }
+/* the kit's ring (2 px ink, 2 px away), drawn inside: the table clips what stands outside it */
+.pk-design-table:focus-visible { outline-offset: -4px; }
 .pk-design-paper {
   --pk-px: calc(1px / var(--pk-zoom));
   box-shadow: 0 1px 1px rgba(18, 19, 17, 0.16), 0 10px 26px -12px rgba(18, 19, 17, 0.3);
