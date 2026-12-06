@@ -1,0 +1,35 @@
+/* FlatplanCell: Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`, `.fp-label .mono`; kit.css `.fp-label`
+   (24 tall), `.k-single`, `.fp-cell.is-hover .fp-paper`; the label row of rd-cover-3 4.10.4, rule by rule. */
+.pk-fp-cell { position: relative; min-width: 0; }
+.pk-fp-paper {
+  position: relative; aspect-ratio: 560 / 210;
+  border-radius: var(--r-paper); background: var(--page); box-shadow: var(--shadow-object);
+  transition: box-shadow var(--t-move) var(--ease-out), transform var(--t-move) var(--ease-out);
+}
+/* the cover and the back cover: one page in the right or the left half of the cell */
+.pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-half { display: flex; aspect-ratio: 560 / 210; }
+.pk-fp-cell[data-kind="cover"] .pk-fp-half { justify-content: flex-end; }
+.pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-paper { width: 50%; aspect-ratio: 280 / 210; overflow: hidden; }
+.pk-fp-cell[data-kind="endpaper"] .pk-fp-paper { overflow: hidden; }
+/* a spread opens with a click; under the pointer it lifts 4 px on the hover shadow (kit.css `.fp-cell.is-hover`) */
+.pk-fp-cell[data-kind="spread"] .pk-fp-paper { cursor: pointer; }
+.pk-fp-cell[data-kind="spread"]:hover .pk-fp-paper {
+  box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
+  transform: translateY(-4px);
+}
+
+/* the label row: the notes group, the count's box, the right end */
+.pk-fp-label {
+  height: 24px; padding: 0 1px; display: flex; align-items: center;
+  font: 400 11px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap;
+}
+.pk-fp-cell[data-kind="cover"] .pk-fp-label { padding-left: calc(50% + 1px); }
+.pk-fp-notes { flex: none; display: inline-flex; align-items: center; gap: 12px; }
+.pk-fp-quiet {
+  flex: 1 1 0; min-width: 0; height: 24px;
+  display: flex; flex-wrap: wrap; overflow: hidden; line-height: 24px; color: var(--ink);
+}
+/* so a count that does not fit wraps under the row, out of sight */
+.pk-fp-quiet::before { content: ""; width: 0; height: 24px; }
+.pk-fp-quiet > span { margin-left: 12px; }
+.pk-fp-end { flex: none; margin-left: 12px; }
