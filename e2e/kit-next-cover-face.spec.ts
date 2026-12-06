@@ -216,5 +216,6 @@ test('the manifest: Cover and Book settings with three features, cover-editor bu
   ])
   await expect(rows.first()).toHaveAttribute('data-built', 'true')
   await expect(rows.nth(1)).not.toHaveAttribute('data-built', 'true')
-  await expect(rows.nth(2)).not.toHaveAttribute('data-built', 'true')
+  // book-settings is built from C11's BS01 (rd-cover-settings)
+  await expect(rows.nth(2)).toHaveAttribute('data-built', 'true')
 })
