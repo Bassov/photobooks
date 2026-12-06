@@ -6,8 +6,10 @@
 // hand stands on the others lying flat. The box rule (spec rd-shelf 2): the shelf is drawn in its root, never in the
 // window; it reads the root's box (the form too), hears keys on the root and writes no address.
 // A row too long for the box (H6, spec rd-shelf 4.2) runs out of it at the size the room's height gives; its sums are
-// row.ts's, and only the books in sight are made. Slots for later items: the reader (H4, `onOpen`), the long row's
-// map (H7, `.ps-map-slot`), the sentences of one book, no books and a lost link (H5).
+// row.ts's, and only the books in sight are made. The map of a long row (H7, spec rd-shelf 4.3, map.ts) stands under
+// the count; on a phone whose strip runs sideways it lies in a band under the strip. An upright tablet keeps the pile
+// up to eight books and takes the phone's strip from nine (spec rd-shelf 4.2). Slots for later items: the reader
+// (H4, `onOpen`), the sentences of one book, no books and a lost link (H5).
 import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
@@ -15,7 +17,8 @@ import { Book3D, onFrame, POSES, renderViewSide, setCamera } from "./book3d"
 import { logo } from "./brand"
 import { displaySpineCm, spineWidthCm, type Book, type PhotosById } from "./engine"
 import { siteRoot } from "./root"
-import { arriveAt, clampStart, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
+import { makeMap, PHONE_MAP, WIDE_MAP, type ShelfMap } from "./map"
+import { arriveAt, clampStart, GAP, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
 
 export interface ShelfOwner {
   name: string
@@ -37,6 +40,10 @@ export interface ShelfStart {
   focus?: number
   /** The photo credits sheet is open. */
   credits?: boolean
+  /** A long row: where the place of the book in hand begins, in px from the box's left (SH08: 372). */
+  place?: number
+  /** A long row: the book (its title) the pointer rests on in the map, named (SH08: `Patagonia`). */
+  over?: string
 }
 
 export interface ShelfOptions {
@@ -79,7 +86,7 @@ const MARKUP = `
   <div class="ps-wash" aria-hidden="true"><i></i><i></i></div>
   <header class="ps-top">
     <div class="ps-who"><h1 class="ps-who-name"></h1><p class="ps-who-line"></p></div>
-    <div class="ps-top-r"><p class="ps-count"></p><div class="ps-map-slot" aria-hidden="true"></div></div>
+    <div class="ps-top-r"><p class="ps-count"></p></div>
   </header>
   <main class="ps-room" aria-label="Shelf"></main>
   <div class="ps-hits"></div>
@@ -263,6 +270,31 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   }
   hintEl.textContent = coarse ? "Drag across the book to thumb through it" : "Move across the book to thumb through it"
 
+  // the map of a long row (spec rd-shelf 4.3): under the count while the row is long (`.is-long`); on a phone, in a
+  // band under the strip while the strip runs sideways (`.is-mapped`). Each is made the first time it is wanted.
+  let wideMap: ShelfMap | null = null,
+    phoneMap: ShelfMap | null = null
+  const band = document.createElement("div")
+  band.className = "ps-map-band"
+  function wide(): ShelfMap {
+    if (wideMap) return wideMap
+    const map = (wideMap = makeMap(books, WIDE_MAP))
+    q(".ps-top-r").append(map.el)
+    hearMap(map)
+    hearWide(map)
+    return map
+  }
+  function phone(): ShelfMap {
+    if (phoneMap) return phoneMap
+    const map = (phoneMap = makeMap(books, PHONE_MAP))
+    band.style.width = map.width + 16 + "px"
+    band.append(map.el)
+    rack.append(band)
+    hearMap(map)
+    hearBand(map)
+    return map
+  }
+
   const washEls = [...app.querySelectorAll<HTMLElement>(".ps-wash i")]
   let washOn = 0
   function wash(color: string) {
@@ -376,7 +408,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const W = app.clientWidth,
       H = app.clientHeight
     const was = mode
-    mode = W < 720 ? "strip" : W < 1000 && H > W * 1.15 ? "pile" : "row"
+    // (an upright tablet: the pile holds up to eight books; from nine it is the phone's strip, spec rd-shelf 4.2)
+    mode = W < 720 ? "strip" : W < 1000 && H > W * 1.15 ? (books.length <= 8 ? "pile" : "strip") : "row"
     if (mode === was) return
     app.classList.toggle("is-strip", mode === "strip")
     // (the demo hides it; here it is on the page only in the strip, so the row's and the pile's buttons are the books')
@@ -422,18 +455,27 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     }
     return true
   }
-  // a long row: a book that has left the box goes some time after, once it is out of sight where it is drawn now
+  // whether a book's place reaches within `SEEN` of the box now (a long row's place, a strip's slot); else every book is
+  function inSight(i: number) {
+    const g = geo
+    if (!g) return true
+    if (mode === "strip" && g.strip) {
+      const l = g.strip.x0 + i * g.strip.slot
+      return l + g.strip.slot > -SEEN && l < g.W + SEEN
+    }
+    if (mode !== "row" || !g.row) return true
+    const [a, b] = seenRange(g.row, g.W, g.row.x)
+    return i >= a && i <= b
+  }
+  // a long row or a strip: a book that has left the box goes some time after, once it is out of sight where it is drawn
   function gone(i: number) {
     if (goneTimers.has(i)) return
     goneTimers.set(
       i,
       after(() => {
         goneTimers.delete(i)
-        const it = items[i],
-          r = geo?.row
-        if (!it || !r || i === sel) return
-        const [a, b] = seenRange(r, geo?.W ?? 0, r.x)
-        if (i >= a && i <= b) return
+        const it = items[i]
+        if (!it || i === sel || inSight(i)) return
         const x = it.p.x.x
         if (x + it.T > -SEEN && x - it.T < (geo?.W ?? 0) + SEEN) gone(i)
         else unmake(i)
@@ -443,10 +485,12 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
 
   function layout({ immediate = false } = {}) {
     decideMode()
-    if (mode !== "row") {
-      setLong(false)
-      fresh.clear() // (the strip and the pile place every book themselves)
-    }
+    if (mode !== "row") setLong(false)
+    if (mode === "pile") fresh.clear() // (the pile places every book itself; the strip reads `fresh`)
+    // a strip that runs sideways has the map in a band under it (the band takes its height from the room)
+    const mapped = mode === "strip" && stripRuns()
+    if (mapped) phone()
+    app.classList.toggle("is-mapped", mapped)
     if (mode === "strip") sizeRack()
     let m = (geo = measure())
     if (mode === "strip") return layoutStrip(m, immediate)
@@ -477,6 +521,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     }
     // under 75 % of that the row is long: every book at the size the room gives, now with the map's slot taken
     const long = isLong(byW, byH)
+    if (long) wide() // (made before the header is measured with it)
     if (setLong(long)) m = geo = measure()
     if (long) {
       cm = clamp((m.h - 82) / maxHcm, 5, 32)
@@ -526,6 +571,12 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       const [sa, sb] = seenRange(row, W, x0)
       each((_, i) => (i < sa || i > sb) && i !== sel && gone(i))
       room.dataset.place = (x0 + row.at[Math.max(0, sel)]).toFixed(2)
+      // the map: the frame holds the books whole in the box (`_shelf-row.js` `whole`)
+      const whole = row.at.map((at, i) => x0 + at >= 0 && x0 + at + row.w[i] <= W)
+      const map = wide()
+      map.frame(whole.indexOf(true), whole.lastIndexOf(true))
+      map.hand(sel)
+      map.years()
     } else delete room.dataset.place
     pin = null
     // open in the hand: the cover lifts to the left. The books on that side step aside, and when the
@@ -622,39 +673,63 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (immediate) placeLabel()
   }
 
+  // strip: a slot a thumb can find for every book, and whether the strip is wider than the box (it runs sideways)
+  const stripSlot = (W: number) => clamp(Math.floor((W - 2 * strip.side) / books.length), 44, 58)
+  const stripRuns = () => stripSlot(app.clientWidth) * books.length + 2 * strip.side > app.clientWidth
+
   function layoutStrip(m: Geo, immediate: boolean) {
-    const items = makeAll() // (the strip's spines are all made; a phone's hundred is item H7's)
     const maxHcm = Math.max(...books.map((b) => b.page.h))
     // the row: every book a spine in a slot a thumb can find, as tall as its format, all of one thickness
-    const n = items.length,
+    const n = books.length,
       k = m.rack
     const ground = k.bottom - strip.hintH
     const spineH = k.h - strip.hintH - RACK_TOP
     const cm = spineH / maxHcm
     const gapPx = 3
-    const slot = (strip.slot = clamp(Math.floor((m.W - 2 * strip.side) / n), 44, 58))
+    const slot = (strip.slot = stripSlot(m.W))
     const total = slot * n
     strip.max = Math.max(0, total + 2 * strip.side - m.W)
     strip.scroll = clamp(strip.scroll, 0, strip.max)
     const x0 = strip.max ? strip.side - strip.scroll : (m.W - total) / 2
-    for (const it of items) {
+    m.strip = { x0, slot, top: k.top, h: ground - k.top + 8, ground }
+    // only the spines whose slots reach within `SEEN` of the box are made (spec rd-shelf 2); the others go
+    const a = clamp(Math.floor((-SEEN - x0) / slot), 0, n - 1),
+      b = clamp(Math.floor((m.W + SEEN - x0) / slot), 0, n - 1)
+    for (let i = a; i <= b; i++) {
+      bookAt(i)
+      clearTimeout(goneTimers.get(i))
+      goneTimers.delete(i)
+    }
+    each((_, i) => (i < a || i > b) && gone(i))
+    const made = new Set(fresh) // (made since the last layout, here or by a pick)
+    fresh.clear()
+    each((it) => {
       const pad = slot - gapPx - Math.round(it.spineCm * cm)
       if (Math.abs(it.cm - cm) > 0.01 || it.pad !== pad) it.setSize(cm, pad)
-    }
+    })
     app.style.setProperty("--b3d-year", spineH < 170 ? "9px" : "10px")
     app.style.setProperty("--b3d-spine-cap", "38cqw") // spines this thick would carry very large titles
     const rackCam = { P: ROW_P, ox: m.W / 2, oy: ground - spineH * 0.56 }
     setCamera(stage, rackCam)
     const spineRy = (cx: number) => 90 - 0.88 * ((Math.atan((cx - rackCam.ox) / rackCam.P) * 180) / Math.PI)
-    items.forEach((it, i) => {
+    each((it, i) => {
       const sx = x0 + i * slot + gapPx / 2
       it.cam = rackCam
       it.slot = { x: sx, w: it.T }
       it.spineRy = spineRy(sx + it.T / 2)
       it.shadowK = 1
-      if (!it.busy) it.to({ x: sx + it.T / 2, y: ground, sc: 1, z: 0, ...(it.pose === "spine" ? { ry: it.spineRy } : null) }, { immediate })
+      if (made.has(i) && sel >= 0) {
+        // made now: it stands in its slot at once, a spine like the others
+        it.setPose("spine", { immediate: true })
+        it.to({ x: sx + it.T / 2, y: ground, sc: 1, z: 0, ry: it.spineRy }, { immediate: true })
+      } else if (!it.busy) it.to({ x: sx + it.T / 2, y: ground, sc: 1, z: 0, ...(it.pose === "spine" ? { ry: it.spineRy } : null) }, { immediate })
     })
-    m.strip = { x0, slot, top: k.top, h: ground - k.top + 8, ground }
+    // the map in the band: the frame holds the spines whole in the strip
+    if (strip.max) {
+      const map = phone()
+      map.frame(clamp(Math.ceil(-x0 / slot), 0, n - 1), clamp(Math.floor((m.W - x0) / slot) - 1, 0, n - 1))
+      map.hand(sel)
+    }
 
     // the book in hand: about three quarters of the box's width, or as tall as its room
     const fy = FACE()
@@ -1353,6 +1428,129 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     { passive: false },
   )
 
+  /* ───────────────────────── the map (spec rd-shelf 4.3) ───────────────────────── */
+
+  // the column under a pointer, in a map's own px
+  const mapX = (map: { el: HTMLElement }, e: { clientX: number; clientY: number }) => local(e).x - local({ clientX: map.el.getBoundingClientRect().left, clientY: 0 }).x
+  // the books the frame holds now
+  const framed = () => {
+    const r = geo?.row,
+      s = geo?.strip,
+      W = geo?.W ?? app.clientWidth
+    if (mode === "row" && r) return r.at.filter((at, i) => r.x + at >= 0 && r.x + at + r.w[i] <= W).length
+    if (mode === "strip" && s) return Math.max(1, Math.floor((W - Math.max(0, s.x0)) / s.slot))
+    return 1
+  }
+  // keys on the map (one stop, before the row): ← → the next book, Home / End the ends, Page Up / Down by the books
+  // in the frame, Enter opens
+  function hearMap(map: ShelfMap) {
+    listen(map.el, "keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const k = e.key
+      if (k === "ArrowRight" || k === "ArrowLeft") select(sel + (k === "ArrowRight" ? 1 : -1))
+      else if (k === "Home" || k === "End") select(k === "End" ? books.length - 1 : 0, { edge: k === "End" ? "end" : "start" })
+      else if (k === "PageDown" || k === "PageUp") select(sel + (k === "PageDown" ? 1 : -1) * framed())
+      else if (k === "Enter") openBook(0)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    })
+  }
+
+  // A wide map: the pointer on a column lifts its tick and names the book at once; a press and release within 3 px
+  // brings it to hand; a press that moves further drags the frame, the row moving with it at once, the book in hand
+  // kept (spec rd-shelf 4.3, Designer decisions).
+  // the row's start that puts the place at fractional index `f` (between two places, in proportion) at the box's left
+  const placeAt = (r: RowPlaces, f: number) => {
+    const n = r.at.length
+    if (f <= 0) return f * ((r.w[0] ?? 0) + GAP)
+    if (f >= n - 1) return r.at[n - 1] + (f - n + 1) * (r.w[n - 1] + GAP)
+    const i = Math.floor(f)
+    return r.at[i] + (f - i) * (r.at[i + 1] - r.at[i])
+  }
+  const indexOfPlace = (r: RowPlaces, v: number) => {
+    const n = r.at.length
+    if (v <= 0) return v / ((r.w[0] ?? 0) + GAP)
+    let i = 0
+    while (i < n - 1 && r.at[i + 1] <= v) i++
+    if (i >= n - 1) return n - 1 + (v - r.at[n - 1]) / (r.w[n - 1] + GAP)
+    return i + (v - r.at[i]) / (r.at[i + 1] - r.at[i])
+  }
+  function hearWide(map: ShelfMap) {
+    let press: { id: number; x: number; far: boolean; grab: number } | null = null
+    listen(map.el, "pointerdown", (e) => {
+      const r = geo?.row
+      if (!r || mode !== "row" || (e.pointerType === "mouse" && e.button !== 0)) return
+      e.preventDefault()
+      try {
+        map.el.setPointerCapture(e.pointerId)
+      } catch {
+        /* the pointer is gone already */
+      }
+      // where the frame was caught, in columns from the row's start at the box's left (outside the frame: its middle)
+      const x = mapX(map, e) / map.step
+      const first = r.at.findIndex((at, i) => r.x + at >= 0 && r.x + at + r.w[i] <= (geo?.W ?? 0))
+      const n = framed()
+      const inside = first >= 0 && x >= first && x <= first + n
+      press = { id: e.pointerId, x: e.clientX, far: false, grab: inside ? x - indexOfPlace(r, -r.x) : n / 2 }
+    })
+    listen(map.el, "pointermove", (e) => {
+      if (!press || e.pointerId !== press.id) {
+        if (mode === "row" && e.pointerType !== "touch") map.over(map.indexAt(mapX(map, e)))
+        return
+      }
+      const r = geo?.row
+      if (!r || (!press.far && Math.abs(e.clientX - press.x) <= 3)) return
+      if (!press.far) {
+        press.far = true
+        map.el.classList.add("is-drag")
+        map.over(-1)
+      }
+      pin = { x: -placeAt(r, mapX(map, e) / map.step - press.grab) }
+      layout({ immediate: true })
+    })
+    const end = (e: PointerEvent) => {
+      const p = press
+      if (!p || e.pointerId !== p.id) return
+      press = null
+      map.el.classList.remove("is-drag")
+      if (p.far || e.type !== "pointerup") return
+      const i = map.indexAt(mapX(map, e))
+      select(i)
+      if (e.pointerType !== "touch") map.over(i)
+    }
+    listen(map.el, "pointerup", end)
+    listen(map.el, "pointercancel", end)
+    listen(map.el, "pointerleave", () => !press && map.over(-1))
+  }
+
+  // A phone's band: a thumb put on it and run along it brings the book under it to hand with the strip's own swap,
+  // its spine kept in the strip's view (spec rd-shelf 4.3).
+  function hearBand(map: ShelfMap) {
+    let id: number | null = null
+    const pick = (e: PointerEvent) => {
+      const i = map.indexAt(mapX(map, e))
+      if (i !== sel) select(i)
+    }
+    listen(band, "pointerdown", (e) => {
+      if (mode !== "strip" || (e.pointerType === "mouse" && e.button !== 0)) return
+      e.preventDefault()
+      id = e.pointerId
+      try {
+        band.setPointerCapture(e.pointerId)
+      } catch {
+        /* the pointer is gone already */
+      }
+      pick(e)
+    })
+    listen(band, "pointermove", (e) => e.pointerId === id && pick(e))
+    const end = (e: PointerEvent) => {
+      if (e.pointerId === id) id = null
+    }
+    listen(band, "pointerup", end)
+    listen(band, "pointercancel", end)
+  }
+
   /* ───────────────────────── opening (the reader is item H4's) ───────────────────────── */
 
   function openBook(view = 0) {
@@ -1473,7 +1671,11 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     )
     await Promise.race([Promise.all(seenFirst.map((el) => decoded(el, 1400))), new Promise((r) => setTimeout(r, 1400))])
     if (dead) return
+    // a scenario's start along a long row: the place of the book in hand, the book the pointer rests on in the map
+    const s0 = opts.start
+    if (s0?.place != null && mode === "row" && geo?.row) pin = { i: sel, left: s0.place }
     layout({ immediate: true })
+    if (s0?.over != null && mode === "row" && geo?.row) wide().over(books.findIndex((b) => b.title === s0.over))
     applyPoses({ immediate: true })
     placeHits()
     hush(700)
@@ -1494,7 +1696,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       }
     }
     // strip: the other books are made ready to face you before the thumb asks for them
-    books.forEach((_, i) => after(() => mode === "strip" && !dead && handOf(i), 200 + i * 40))
+    // (those whose spines are made: a long strip makes only the spines in sight)
+    books.forEach((_, i) => after(() => mode === "strip" && !dead && items[i] && handOf(i), 200 + i * 40))
     app.classList.add("is-ready")
     const s = opts.start
     if (s?.focus != null && hitEls[s.focus]) {

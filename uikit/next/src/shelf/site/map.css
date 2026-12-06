@@ -1,0 +1,36 @@
+/* The map of a long shelf (spec rd-shelf 3 and 4.3): port of the Studio's editor/full/shelf-kit.css `.sk-map*`, every
+   value unchanged, under the site's root with the prefix `ps-` (`.sk-map` → `.ps-map`). map.ts draws it; shelf.ts puts
+   it under the count (a wide row, in `.ps-top-r`) or in a band under the strip (a phone, `.ps-map-band`). */
+
+.pk-site .ps-map { position: relative; flex: none; display: none; cursor: pointer; outline: none; }
+.pk-site .ps-app.is-long .ps-top-r .ps-map, .pk-site .ps-app.is-mapped .ps-map-band .ps-map { display: block; }
+/* the pointer's column is the map's whole height with the frame (spec 4.3, Designer decision) */
+.pk-site .ps-map::after { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+.pk-site .ps-map-row { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-end; gap: 1px; }
+.pk-site .ps-map-row i { display: block; flex: none; width: var(--ps-tick, 3px); border-radius: 0.5px; transition: transform var(--t-state) var(--ease-out); }
+.pk-site .ps-map-row i.is-over { transform: translateY(-2px); }
+.pk-site .ps-map-row i.is-hand { transform: translateY(-4px); }
+.pk-site .ps-map-win { position: absolute; top: -3px; bottom: -3px; border: 1.5px solid var(--ink); border-radius: 3px; pointer-events: none; }
+/* the ring is the frame's (spec 4.3, Designer decision) */
+.pk-site .ps-map:focus-visible { outline: none; }
+.pk-site .ps-map:focus-visible .ps-map-win { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pk-site .ps-map-years { position: absolute; left: 0; right: 0; top: calc(100% + 5px); height: 14px; font: 400 11px/14px var(--font-mono); letter-spacing: 0; color: var(--ink-3); pointer-events: none; }
+.pk-site .ps-map-years span { position: absolute; top: 0; }
+/* the book under the pointer, named: the shelf's toast, small */
+.pk-site .ps-map-tip { position: absolute; top: calc(100% + 9px); z-index: 2; display: flex; gap: 10px; align-items: baseline; white-space: nowrap; padding: 7px 11px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 12.5px/1.2 var(--font-ui); letter-spacing: normal; pointer-events: none; }
+.pk-site .ps-map-tip[hidden] { display: none; }
+.pk-site .ps-map-tip b { font-weight: 600; }
+.pk-site .ps-map-tip span { font: 400 11px/1 var(--font-mono); letter-spacing: 0; opacity: 0.72; }
+.pk-site .ps-map-tip::before { content: ""; position: absolute; left: var(--ps-stem, 50%); top: -8px; width: 1.5px; height: 8px; margin-left: -0.75px; background: var(--ink); }
+.pk-site .ps-map.is-drag .ps-map-tip { display: none; }
+
+/* a phone: the map lies under the row of spines, in a band of its own (36 tall, the map's width and 8 px each side) */
+.pk-site .ps-map-band { display: none; position: absolute; left: 50%; top: 100%; height: 36px; padding: 0 8px; transform: translateX(-50%); touch-action: none; }
+.pk-site .ps-app.is-mapped .ps-map-band { display: block; }
+.pk-site .ps-app.is-mapped .ps-rack { margin-bottom: 36px; }
+.pk-site .ps-map.is-phone { position: absolute; left: 8px; bottom: 10px; }
+.pk-site .ps-map.is-phone .ps-map-row i.is-hand { transform: translateY(-3px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-site .ps-map-row i { transition: none; }
+}
