@@ -66,6 +66,9 @@ export interface TrayProps extends TrayStart {
   onLeftOut?: (files: readonly LeftOutFile[]) => void
   /** The folder menu's `Check for new photos`. */
   onCheck?: () => void
+  /** Replace is on (rd-book hand-off 4.5): a click on a tile, placed or not, chooses it instead of picking it;
+   *  the tiles show no cross meanwhile (`data-choose`). */
+  onChoose?: (id: string) => void
 }
 
 const NO_FILES: readonly LeftOutFile[] = []
@@ -88,6 +91,7 @@ export function Tray({
   onLeftOutOpen,
   onLeftOut,
   onCheck,
+  onChoose,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -136,7 +140,13 @@ export function Tray({
   }, [leftOutOpen])
 
   return (
-    <div className="pk-tray" ref={root} style={style} data-fade={fade || undefined}>
+    <div
+      className="pk-tray"
+      ref={root}
+      style={style}
+      data-fade={fade || undefined}
+      data-choose={onChoose ? "" : undefined}
+    >
       <TrayHandle value={tileH} onChange={setTileH} />
       <div className="pk-tray-head">
         <div className="pk-tray-l1">
@@ -223,10 +233,17 @@ export function Tray({
         <PhotoTiles
           aria-label="Photo strip"
           className="pk-tray-strip"
-          selectionMode="multiple"
+          selectionMode={onChoose ? "none" : "multiple"}
           selectionBehavior="replace"
           selectedKeys={picked}
           onSelectionChange={setPicked}
+          onAction={
+            onChoose
+              ? (key) => {
+                  onChoose(String(key))
+                }
+              : undefined
+          }
           disabledKeys={places}
         >
           {[strip.unplaced, strip.placed]

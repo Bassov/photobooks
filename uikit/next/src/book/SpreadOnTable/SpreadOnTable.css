@@ -5,6 +5,12 @@
   position: absolute;
   border-radius: var(--r-paper); box-shadow: var(--shadow-lifted); background: var(--page);
 }
+/* a caption on the table: editor.css `.st-paper .pb-caption` (287–288); a double click edits it */
+.pk-ontable .pk-caption {
+  cursor: text;
+  padding: 0.3cqw 0.4cqw; margin: -0.3cqw -0.4cqw; border-radius: 3px; min-width: 6cqw;
+}
+.pk-ontable .pk-caption:hover { background: color-mix(in srgb, var(--yellow) 28%, transparent); }
 /* an empty frame on the table: a ground a little lighter than the table's, and its words */
 .pk-ontable .pk-slot[data-kind="empty"] {
   display: grid; place-items: center;

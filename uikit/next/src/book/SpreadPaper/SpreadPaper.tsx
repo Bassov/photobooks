@@ -81,11 +81,15 @@ export interface SpreadPaperProps {
   width?: number
   /** The crop of each frame, in order (none: each photo as it was placed). */
   crops?: readonly Crop[]
+  /** The caption under each frame's photo, in order (`""` or none: no caption). */
+  captions?: readonly string[]
 }
 
 /** A spread of the book as paper (Studio engine.css `.pb-spread`): two pages of `--page`, the frames of its
- *  layout with their photos, the fold's shade over them. The height follows from the page (28 × 21 cm). */
-export function SpreadPaper({ book, index, width, crops }: SpreadPaperProps) {
+ *  layout with their photos and captions, the fold's shade over them. The height follows from the page
+ *  (28 × 21 cm). A caption at rest is the book's own type (`.pb-caption`), its first letter under the photo's
+ *  left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). */
+export function SpreadPaper({ book, index, width, crops, captions }: SpreadPaperProps) {
   const spread = book.spreads[index]
   if (!spread) return null
   return (
@@ -99,6 +103,18 @@ export function SpreadPaper({ book, index, width, crops }: SpreadPaperProps) {
       {spread.layout.frames.map((frame, i) => (
         <Slot key={i} index={i} frame={frame} photo={spread.photos[i] ?? null} crop={crops?.[i]} />
       ))}
+      {spread.layout.frames.map((frame, i) =>
+        captions?.[i] && spread.photos[i] ? (
+          <p
+            key={`caption-${String(i)}`}
+            className="pk-caption"
+            data-slot={i}
+            style={{ left: pct(frame.x), top: `calc(${pct(frame.y + frame.h)} + 0.65cqw)` }}
+          >
+            {captions[i]}
+          </p>
+        ) : null,
+      )}
       <div className="pk-spread-gutter" />
     </div>
   )

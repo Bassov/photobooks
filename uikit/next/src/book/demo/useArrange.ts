@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import { redone, redoStep, sampleHistory, undone, undoStep, withStep, type History, type Step } from "../../frame/demo/state"
 import { clampCrop } from "../PhotoInFrame/PhotoInFrame"
@@ -10,16 +10,23 @@ import type { Photo, Spread } from "./book"
    (`useBarDemo`, read once as it mounts), so a new step mounts it afresh with the history and the step; its
    Undo and Redo (the buttons, Ctrl Z, Ctrl Shift Z) are followed here and take the spread back or on. Kit only. */
 
-/** The spread as Undo keeps it. */
+/** The spread as Undo keeps it: each frame's photo, crop and caption (`""`: none), and the tray's placed state
+ *  where Replace changed it (by photo id). */
 export interface ArrangeState {
   photos: readonly (Photo | null)[]
   crops: readonly Crop[]
+  captions: readonly string[]
+  placed: Readonly<Record<string, boolean>>
 }
 
-/** Where Arrange starts: the photo selected, the crops of the frames, the status line held. */
+/** Where Arrange starts: the photo selected, the crops of the frames, the captions, Caption or Replace on and,
+ *  with Caption on, what the field holds as it opens. */
 export interface ArrangeStart {
   selected?: number
   crops?: readonly (Crop | undefined)[]
+  captions?: readonly (string | undefined)[]
+  on?: PhotoBarToggle
+  draft?: string
 }
 
 const isField = (t: EventTarget | null) =>
@@ -31,9 +38,11 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
   const [state, setState] = useState<ArrangeState>(() => ({
     photos: spread.photos,
     crops: spread.photos.map((_, i) => start.crops?.[i] ?? NO_CROP),
+    captions: spread.photos.map((_, i) => start.captions?.[i] ?? ""),
+    placed: {},
   }))
   const [selected, setSelected] = useState<number | null>(start.selected ?? null)
-  const [on, setOn] = useState<PhotoBarToggle | null>(null)
+  const [on, setOn] = useState<PhotoBarToggle | null>(start.on ?? null)
   const [bar, setBar] = useState(() => ({ history: sampleHistory(title), version: 0 }))
   const history = useRef<History>(bar.history)
   const kept = useRef(new WeakMap<Step, { before: ArrangeState; after: ArrangeState }>())
@@ -88,6 +97,7 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
   const remove = () => {
     if (selected === null) return
     const after = {
+      ...state,
       photos: state.photos.map((p, j) => (j === selected ? null : p)),
       crops: state.crops.map((c, j) => (j === selected ? NO_CROP : c)),
     }
@@ -96,20 +106,62 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     select(null)
   }
 
-  // the top bar's Undo and Redo: the same step leaves its history and, when it is the spread's, the spread
-  useEffect(() => {
-    const go = (kind: "undo" | "redo") => {
-      const h = history.current
-      const step = kind === "undo" ? undoStep(h) : redoStep(h)
-      if (!step) return
-      history.current = kind === "undo" ? undone(h) : redone(h)
-      zooming.current = null
-      const k = kept.current.get(step)
-      if (!k) return
-      const s = kind === "undo" ? k.before : k.after
-      setState(s)
-      setSelected((i) => (i !== null && s.photos[i] ? i : null))
+  /** Replace (hand-off 4.5): the photo chosen in the tray takes the selected frame. One already on this spread
+   *  swaps with it; one placed elsewhere sends this one to its place (it stays placed); an unplaced one sends
+   *  this one back to the tray. Replace goes off, the frame stays selected. */
+  const replace = (photo: Photo, placedElsewhere: boolean) => {
+    setOn(null)
+    if (selected === null) return
+    zooming.current = null
+    const old = state.photos[selected]
+    const j = state.photos.findIndex((p) => p?.id === photo.id)
+    if (j === selected) return
+    const placed = { ...state.placed, [photo.id]: true }
+    if (old && j < 0 && !placedElsewhere) placed[old.id] = false
+    const after: ArrangeState = {
+      ...state,
+      photos: state.photos.map((p, k) => (k === selected ? photo : k === j ? old : p)),
+      crops: state.crops.map((c, k) => (k === selected || k === j ? NO_CROP : c)),
+      placed,
     }
+    push("Replace the photo", state, after)
+    setState(after)
+  }
+
+  /** The caption of frame `i` kept (Enter or a click elsewhere): one step of Undo when it changed. Returns
+   *  `true` when an empty field removed a caption (its toast). */
+  const caption = (i: number, text: string) => {
+    zooming.current = null
+    const t = text.trim()
+    if (t === state.captions[i]) return false
+    const after = { ...state, captions: state.captions.map((c, k) => (k === i ? t : c)) }
+    push(t ? "Caption the photo" : "Remove the caption", state, after)
+    setState(after)
+    return t === ""
+  }
+
+  // Undo and Redo over the same history: the step leaves it and, when it is the spread's, the spread goes back
+  const go = useCallback((kind: "undo" | "redo") => {
+    const h = history.current
+    const step = kind === "undo" ? undoStep(h) : redoStep(h)
+    if (!step) return
+    history.current = kind === "undo" ? undone(h) : redone(h)
+    zooming.current = null
+    const k = kept.current.get(step)
+    if (!k) return
+    const s = kind === "undo" ? k.before : k.after
+    setState(s)
+    setSelected((i) => (i !== null && s.photos[i] ? i : null))
+  }, [])
+
+  /** Undo from outside the top bar (a toast's `Undo`): the bar mounts afresh with the history one step back. */
+  const undo = () => {
+    go("undo")
+    setBar((b) => ({ history: history.current, version: b.version + 1 }))
+  }
+
+  // the top bar's Undo and Redo (the buttons, Ctrl Z, Ctrl Shift Z)
+  useEffect(() => {
     const live = (t: EventTarget | null) => {
       const b = t instanceof Element ? t.closest(HISTORY_BUTTONS) : null
       return b && b.getAttribute("aria-disabled") !== "true" ? b : null
@@ -138,7 +190,7 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
       window.removeEventListener("keyup", onKeyUp, true)
       window.removeEventListener("keydown", onKey, true)
     }
-  }, [])
+  }, [go])
 
-  return { state, selected, on, setOn, bar, select, letGo, zoom, move, moved, rotate, remove }
+  return { state, selected, on, setOn, bar, select, letGo, zoom, move, moved, rotate, remove, replace, caption, undo }
 }
