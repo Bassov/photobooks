@@ -38,6 +38,7 @@ import {
 } from './bookStore'
 import { FillBookButton } from './FillBookButton'
 import { Filmstrip } from './Filmstrip'
+import { FilmstripStatus } from './FilmstripStatus'
 import {
   cancelGalleryRemove,
   confirmGalleryRemove,
@@ -273,6 +274,9 @@ export function FilmstripDock({
             >{` · ${String(lowRes)} low-res`}</span>
           ) : null}
         </span>
+        {/* In the fixed-height head: the transient status never resizes the
+            dock, so the chips stay put when an import ends. */}
+        <FilmstripStatus />
         <div className="ml-auto flex items-center gap-2">
           <FillBookButton sort={sort} />
           <ToggleButton

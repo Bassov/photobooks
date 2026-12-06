@@ -12,18 +12,23 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
+import { LayoutPicker } from "../../ui/Toolbar/Toolbar"
 import { CaptionField } from "../CaptionField/CaptionField"
+import { LayoutThumb } from "../LayoutThumb/LayoutThumb"
 import { PhotoInFrame } from "../PhotoInFrame/PhotoInFrame"
+import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type ArrangeStart, useArrange } from "./useArrange"
+import { type LayoutsStart, useLayouts } from "./useLayouts"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
- *  in its frame (CR02). */
-export interface BookStart extends FrameStart, ArrangeStart {
+ *  in its frame (CR02); `hovered` a layout drawn under the pointer (LS01); `book` another sample book (LS02). */
+export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   spread: number
   moving?: boolean
+  book?: SampleBook
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -53,31 +58,64 @@ const bookId = (trayId: string) => `salt-water/${trayId}`
  *  stand-in until B2). */
 export function BookDemo({ start }: { start: BookStart }) {
   const [s, setS] = useState<FrameStart>(start)
-  const spread = BOOK.spreads[start.spread]
-  const a = useArrange(spread, BOOK.title, start)
+  const base = start.book ?? BOOK
+  const spread = base.spreads[start.spread]
+  const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => new ToastQueue())
   const trayH = useTrayHeight(s.mode)
-  const book = useMemo<SampleBook>(
-    () => ({ ...BOOK, spreads: BOOK.spreads.map((x, i) => (i === start.spread ? { ...x, photos: a.state.photos } : x)) }),
-    [a.state.photos, start.spread],
-  )
   const tray = useMemo(
     () => SAMPLE_PHOTOS.map((p) => ({ ...p, placed: a.state.placed[bookId(p.id)] ?? p.placed })),
     [a.state.placed],
   )
   const arrange = s.mode === "arrange"
+  const lay = useLayouts(spread, arrange && s.view === "spread", start, a.letGo)
+  // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order
+  const shown = lay.shown
+  const order = useMemo(
+    () =>
+      shown.id === spread.layout.id
+        ? a.state.photos.map((_, i) => i)
+        : a.state.photos.flatMap((p, i) => (p ? [i] : [])),
+    [shown, spread.layout.id, a.state.photos],
+  )
+  const crops = useMemo(
+    () => shown.frames.map((_, k) => a.state.crops[order[k] ?? -1] ?? NO_CROP),
+    [shown, order, a.state.crops],
+  )
+  const book = useMemo<SampleBook>(() => {
+    const photos = shown.frames.map((_, k) => a.state.photos[order[k] ?? -1] ?? null)
+    return { ...base, spreads: base.spreads.map((x, i) => (i === start.spread ? { ...x, layout: shown, photos } : x)) }
+  }, [base, shown, order, a.state.photos, start.spread])
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
-  // the caption being typed is the field's, not the paper's
-  const captions = on === "caption" ? a.state.captions.map((c, i) => (i === sel ? "" : c)) : a.state.captions
+  const selFrame = sel === null ? undefined : shown.frames[order.indexOf(sel)]
+  // the caption being typed is the field's, not the paper's; the paper's captions go by frame
+  const captions = useMemo(
+    () => shown.frames.map((_, k) => {
+      const i = order[k] ?? -1
+      return on === "caption" && i === sel ? "" : (a.state.captions[i] ?? "")
+    }),
+    [shown, order, a.state.captions, on, sel],
+  )
+  const layouts = (
+    <LayoutPicker
+      aria-label="Layouts for this spread"
+      selectedKey={lay.kept}
+      onSelectionChange={(k) => lay.keep(String(k))}
+    >
+      {lay.fitting.map((l) => (
+        <LayoutThumb key={l.id} layout={l} forced={lay.forced === l.id} onHover={lay.hover} />
+      ))}
+    </LayoutPicker>
+  )
 
   // a click on a photo selects it; a double click on a caption edits it; anywhere else lets the selected one go
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if (!arrange || !(e.target instanceof Element) || e.target.closest(".pk-pif, .pk-pbar, .pk-capfield")) return
     const slot = e.target.closest<HTMLElement>('.pk-slot[data-kind="photo"], .pk-caption')
-    const i = slot ? Number(slot.dataset.slot) : null
+    const i = slot ? (order[Number(slot.dataset.slot)] ?? null) : null
     a.select(i)
     if (i !== null && e.detail >= 2 && slot?.classList.contains("pk-caption")) a.setOn("caption")
   }
@@ -117,9 +155,9 @@ export function BookDemo({ start }: { start: BookStart }) {
               key={a.bar.version}
               view={s.view}
               mode={s.mode}
-              title={BOOK.title}
-              size={BOOK.size}
-              pages={BOOK.pages}
+              title={base.title}
+              size={base.size}
+              pages={base.pages}
               onBack={() => setS(back)}
               onMode={(m) => setS((x) => withMode(x, m))}
             />
@@ -131,22 +169,25 @@ export function BookDemo({ start }: { start: BookStart }) {
               insets={STANDIN_INSETS}
               camera={false}
               status={on === "replace" ? REPLACING : line.status}
-              bars={<SpreadBar mode={s.mode} pager={pagerLabel(spread.pages, BOOK.pages)} />}
+              bars={
+                <SpreadBar
+                  mode={s.mode}
+                  pager={pagerLabel(spread.pages, base.pages)}
+                  onShuffle={lay.shuffle}
+                  shuffleOff={lay.fitting.length < 2}
+                  layouts={layouts}
+                />
+              }
             >
-              <SpreadOnTable
-                book={book}
-                index={start.spread}
-                crops={a.state.crops}
-                captions={captions}
-                onClick={onClick}
-              >
-                {sel !== null && photo ? (
-                  <PhotoInFrame
-                    key={sel}
-                    frame={spread.layout.frames[sel]}
-                    crop={a.state.crops[sel]}
-                    label={photo.alt}
-                    on={on}
+              <div className="pk-lays-move" data-moving={lay.moving ? "" : undefined}>
+                <SpreadOnTable book={book} index={start.spread} crops={crops} captions={captions} onClick={onClick}>
+                  {sel !== null && photo && selFrame ? (
+                    <PhotoInFrame
+                      key={sel}
+                      frame={selFrame}
+                      crop={a.state.crops[sel]}
+                      label={photo.alt}
+                      on={on}
                     onOnChange={a.setOn}
                     onZoom={a.zoom}
                     onMove={a.move}
@@ -157,16 +198,17 @@ export function BookDemo({ start }: { start: BookStart }) {
                     onLetGo={a.letGo}
                   />
                 ) : null}
-                {sel !== null && photo && on === "caption" ? (
-                  <CaptionField
-                    key={`caption-${String(sel)}`}
-                    frame={spread.layout.frames[sel]}
-                    value={draft ?? a.state.captions[sel] ?? ""}
-                    onDone={onCaption}
-                    onNoRoom={onNoRoom}
-                  />
-                ) : null}
-              </SpreadOnTable>
+                  {sel !== null && photo && selFrame && on === "caption" ? (
+                    <CaptionField
+                      key={`caption-${String(sel)}`}
+                      frame={selFrame}
+                      value={draft ?? a.state.captions[sel] ?? ""}
+                      onDone={onCaption}
+                      onNoRoom={onNoRoom}
+                    />
+                  ) : null}
+                </SpreadOnTable>
+              </div>
             </Table>
           ) : (
             <TableStandIn view={s.view} />

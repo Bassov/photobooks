@@ -1,0 +1,18 @@
+/* PdfOptions: Studio kit.css .k-opts (closed: 32 between the hairlines, the head 30 between them) and "Finish, the
+   states" .k-out .k-disc, .k-out .k-disc-b, .k-r > label, .k-seg, .k-sw, .k-r > .mono, .k-optnote (open: the head
+   32, the body 4 0 12 19 with rows 6 apart; 106.13 with one line of words, 124.25 with two). Over the ui parts by
+   context; the parts themselves are not changed. */
+.pk-finish-opts .pk-disc { border-bottom: 1px solid var(--hair); }
+.pk-finish-opts .pk-disc:not([data-expanded]) .pk-disc-h { min-height: 30px; }
+.pk-finish-opts .pk-disc-b { padding: 4px 0 12px 19px; gap: 6px; }
+.pk-finish-opts-r { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0; }
+/* the label in a 136 px column, as in Book settings */
+.pk-finish-opts-l, .pk-finish-opts-sw > .pk-switch-label {
+  flex: 0 0 136px; font: 400 12.5px/17.5px var(--font-ui); color: var(--ink-2); white-space: nowrap;
+}
+/* the segmented control fills the row: 369 × 30 */
+.pk-finish-opts-r > .pk-seg { flex: 1 1 0; display: flex; min-width: 0; }
+/* the switch right after its label, the shop's bleed 4 px past the row's gap */
+.pk-finish-opts-sw > .pk-switch-track { margin-left: 0; }
+.pk-finish-opts-v { margin-left: 4px; font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); white-space: nowrap; }
+.pk-finish-optnote { margin: 2px 0 0; font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2); }

@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import type { Spread } from "./book"
+import { type Frame, type Layout, LAYOUTS } from "./layouts"
+
+/* The layouts in the bar under the spread, live (hand-off 4.6, `33` row 3; Designer spec rd-book §6 B10): the
+   layouts that suit the spread's photos, the one kept and the one under the pointer. The spread shows the one
+   under the pointer at once and goes back when the pointer leaves; a click keeps it. Shuffle takes the next that
+   suits and the photos move to their new frames in 240 ms on the spring; `S` and `Shift ]` step on, `Shift [`
+   back. Kit only: which layouts suit is the Studio engine's answer for the sample's photos, as sample data. */
+
+const L = (x: number, y: number, w: number, h: number): Frame => ({ x: x / 2, y, w: w / 2, h })
+const R = (x: number, y: number, w: number, h: number): Frame => ({ x: 0.5 + x / 2, y, w: w / 2, h })
+const S = (x: number, y: number, w: number, h: number): Frame => ({ x, y, w, h })
+
+/** The engine's layouts the sheet's ten do not hold (Studio `33` row 3: their names; frames drawn here). */
+export const MORE_LAYOUTS: readonly Layout[] = [
+  {
+    id: "three-and-one",
+    name: "Three and one",
+    frames: [L(0.12, 0.1, 0.76, 0.24), L(0.12, 0.38, 0.76, 0.24), L(0.12, 0.66, 0.76, 0.24), R(0.1, 0.1, 0.8, 0.8)],
+  },
+  {
+    id: "four-on-a-line",
+    name: "Four on a line",
+    frames: [S(0.04, 0.3, 0.205, 0.4), S(0.275, 0.3, 0.205, 0.4), S(0.52, 0.3, 0.205, 0.4), S(0.755, 0.3, 0.205, 0.4)],
+  },
+  { id: "full-page-one", name: "Full page + one", frames: [L(0, 0, 1, 1), R(0.2, 0.12, 0.6, 0.76)] },
+]
+
+const ALL = [...LAYOUTS, ...MORE_LAYOUTS]
+function byId(id: string): Layout {
+  const found = ALL.find((l) => l.id === id)
+  if (!found) throw new Error(`no layout ${id}`)
+  return found
+}
+
+/** The sample's photos and what suits them (the engine's `layoutsFor`, best first): pages 7–8's four photos
+ *  three ways; a full page and one photo only one way. */
+const FAMILIES: readonly (readonly string[])[] = [["hero-grid", "three-and-one", "four-on-a-line"], ["full-page-one"]]
+
+/** The layouts that suit a spread on `layout`: its family, else up to three of the ten with as many frames. */
+export function fittingFor(layout: Layout): readonly Layout[] {
+  const family = FAMILIES.find((f) => f.includes(layout.id))
+  if (family) return family.map(byId)
+  const same = LAYOUTS.filter((l) => l.id !== layout.id && l.frames.length === layout.frames.length)
+  return [layout, ...same].slice(0, 3)
+}
+
+/** How long the photos take to their new frames after Shuffle (hand-off 4.6). */
+export const MOVE_MS = 240
+
+const isField = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select") !== null)
+
+export interface LayoutsStart {
+  /** A layout drawn under the pointer as the scenario opens (LS01); the first real move hands over. */
+  hovered?: string
+}
+
+/** `live`: the keys work (Arrange, the spread on the table). `onChange`: a layout was kept or shuffled to. */
+export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, onChange: () => void) {
+  const fitting = useMemo(() => fittingFor(spread.layout), [spread.layout])
+  const [kept, setKept] = useState(spread.layout.id)
+  const [preview, setPreview] = useState<string | null>(start.hovered ?? null)
+  const [forced, setForced] = useState(start.hovered ?? null)
+  const [moving, setMoving] = useState(false)
+  const timer = useRef(0)
+  const changed = useRef(onChange)
+  useEffect(() => {
+    changed.current = onChange
+  })
+
+  const keep = (id: string) => {
+    if (id === kept) return
+    setKept(id)
+    changed.current()
+  }
+  const step = (by: 1 | -1) => {
+    const n = fitting.length
+    if (n < 2) return
+    setKept((k) => {
+      const i = fitting.findIndex((l) => l.id === k)
+      return fitting[(i + by + n) % n]?.id ?? k
+    })
+    setPreview(null)
+    setMoving(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setMoving(false), MOVE_MS)
+    changed.current()
+  }
+  const hover = (id: string, on: boolean) => setPreview((p) => (on ? id : p === id ? null : p))
+
+  // the drawn hover stays while the pointer is on that thumb; anywhere else it goes
+  useEffect(() => {
+    if (forced === null) return
+    const onMove = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest(`[data-layout-thumb="${forced}"]`)) return
+      setForced(null)
+      setPreview((p) => (p === forced ? null : p))
+    }
+    window.addEventListener("pointermove", onMove)
+    return () => window.removeEventListener("pointermove", onMove)
+  }, [forced])
+
+  const stepRef = useRef(step)
+  useEffect(() => {
+    stepRef.current = step
+  })
+  useEffect(() => {
+    if (!live) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isField(e.target)) return
+      if (e.code === "KeyS" && !e.shiftKey) stepRef.current(1)
+      else if (e.code === "BracketRight" && e.shiftKey) stepRef.current(1)
+      else if (e.code === "BracketLeft" && e.shiftKey) stepRef.current(-1)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [live])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const shown = byId(preview ?? kept)
+  return { fitting, kept, shown, forced, moving, keep, hover, shuffle: () => step(1) }
+}
