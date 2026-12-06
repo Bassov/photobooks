@@ -1,0 +1,26 @@
+/* DropFrame: Studio editor.css .dropframe (180–187), numbers unchanged. Absolute in Start's root (spec
+   rd-start 2), above everything of Start, never in the pointer's way. */
+.pk-dropframe {
+  position: absolute;
+  inset: 10px;
+  z-index: 40;
+  border-radius: 14px;
+  border: 2px dashed var(--yellow);
+  background: rgba(255, 212, 0, 0.07);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-state);
+  display: grid;
+  place-items: end center;
+  padding-bottom: 22px;
+}
+.pk-dropframe[data-over] { opacity: 1; }
+.pk-dropframe > span {
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 8px 14px;
+  border-radius: var(--r-ctl);
+  font-weight: 600;
+  font-size: 13.5px;
+  box-shadow: var(--shadow-contact);
+}
