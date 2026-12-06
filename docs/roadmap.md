@@ -285,6 +285,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [pr-policy-startup-fix](roadmap/P5/pr-policy-startup-fix.md) — Bug: /next-roadmap-item pr-policy-startup-fix
 - [ ] [lite] [promo-carousel-stills](roadmap/P5/promo-carousel-stills.md) — Bug: /next-roadmap-item promo-carousel-stills
 - [ ] [lite] [promo-carousel-render](roadmap/P5/promo-carousel-render.md) — Bug: /next-roadmap-item promo-carousel-render
+- [ ] [feature] [rd-frame-tray-reading](roadmap/P5/rd-frame-tray-reading.md) — Bug: /next-roadmap-item rd-frame-tray-reading
 - [ ] [lite] [rd-foundation-foundations](roadmap/P5/rd-foundation-foundations.md) — Bug: /next-roadmap-item rd-foundation-foundations
 - [ ] [lite] [rd-foundation-selects](roadmap/P5/rd-foundation-selects.md) — Bug: /next-roadmap-item rd-foundation-selects
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
