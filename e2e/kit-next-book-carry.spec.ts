@@ -236,17 +236,40 @@ test.describe('drag-place-replace: carrying', () => {
     await expect(carried(page)).toBeVisible()
     const tall = await photoOf(page, 3)
     const t = await box(tile(page, '08'))
-    // the key's time, the way back's animation and the moment the photo is gone, read in the page
+    // the 240 ms is pinned on the way back's animation itself (document timeline), and the
+    // frames between the key and its start, and between its end and the photo gone, are counted:
+    // wall-clock key → removal stretches on a loaded runner, the animation's own time does not
     const run = page.evaluate(
       () =>
-        new Promise<{ ms: number; duration: number; to: string }>((resolve) => {
+        new Promise<{
+          duration: number
+          to: string
+          lead: number
+          ms: number
+          startFrames: number
+          goneFrames: number
+        }>((resolve) => {
+          let frame = 0
+          let ticking = true
+          const tick = () => {
+            frame += 1
+            if (ticking) requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
           let t0 = -1
+          let keyFrame = -1
           let duration = -1
           let to = ''
+          let start = -1
+          let startFrame = -1
+          let end = -1
+          let endFrame = -1
           window.addEventListener(
             'keydown',
             (e) => {
-              if (e.key === 'Escape') t0 = e.timeStamp
+              if (e.key !== 'Escape') return
+              t0 = e.timeStamp
+              keyFrame = frame
             },
             { capture: true, once: true },
           )
@@ -259,10 +282,26 @@ test.describe('drag-place-replace: carrying', () => {
                 ?.getKeyframes()
                 .at(-1)
               to = `${String(kf?.left)} ${String(kf?.top)} ${String(kf?.width)}`
+              void a?.ready.then((r) => {
+                start = Number(r.startTime ?? -1)
+                startFrame = frame
+              })
+              void a?.finished.then(() => {
+                end = performance.now()
+                endFrame = frame
+              })
             }
             if (!now) {
               mo.disconnect()
-              resolve({ ms: performance.now() - t0, duration, to })
+              ticking = false
+              resolve({
+                duration,
+                to,
+                lead: start - t0,
+                ms: end - start,
+                startFrames: startFrame - keyFrame,
+                goneFrames: frame - endFrame,
+              })
             }
           }).observe(document.body, {
             childList: true,
@@ -274,8 +313,14 @@ test.describe('drag-place-replace: carrying', () => {
     await page.keyboard.press('Escape')
     const timing = await run
     expect(timing.duration).toBe(240)
+    // it ran its 240 ms on the timeline: from its start to its end
     expect(timing.ms).toBeGreaterThanOrEqual(235)
-    expect(timing.ms).toBeLessThan(240 + 160)
+    // it starts after the key, within a frame or two of it
+    expect(timing.lead).toBeGreaterThanOrEqual(0)
+    expect(timing.startFrames).toBeLessThanOrEqual(2)
+    // and the photo is gone within two frames of its end
+    expect(timing.goneFrames).toBeGreaterThanOrEqual(0)
+    expect(timing.goneFrames).toBeLessThanOrEqual(2)
     // it flew onto the tile's box
     const [l = 0, tp = 0, w = 0] = timing.to
       .split(' ')
