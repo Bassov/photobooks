@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react"
 
 /* The hosting key (Designer spec rd-settings 4.4; hand-off 4.3, 4.4; Studio editor/full/screens/_settings.js `HOST`,
    `WHY`, `FORMAT`, `CORS`). One machine: `none (way: "steps" | "keys") → checking → connected | failed`. Nothing is
-   sent anywhere: the kit's check waits and answers. T6 brings the keys way not connected; the connected page is T7,
-   the steps T8, T9. */
+   sent anywhere: the kit's check waits and answers. T6 brings the keys way not connected, T7 the connected page
+   (Check again, Replace, Forget); the steps are T8, T9. */
 
 /** How the key is made: set up in steps, or typed by hand. */
 export type HostWay = "steps" | "keys"
@@ -21,18 +21,32 @@ export type KeyValues = Record<Exclude<KeyField, "secret">, string>
 
 export type HostPhase = "none" | "checking" | "connected" | "failed"
 
+/** Where focus goes after a step of the machine (spec 4.4 Focus): the form's account or key field, `Check again`,
+ *  `Replace key…`. */
+export type HostFocus = "account" | "key" | "check" | "replace"
+
 export interface HostState {
   phase: HostPhase
   way: HostWay
   /** Why the last check failed (`failed` only). */
   why?: Why
+  /** The key that is kept, its values but the secret (never kept in the kit). While a key is kept and not being
+   *  replaced the connected page stands: `connected`, `checking` (Check again), `failed` (the re-check). */
+  kept?: KeyValues
+  /** Replace key…: the form over the kept key; `Cancel` goes back to it unchanged. */
+  replacing?: boolean
+  /** A new form each time one opens (Replace, Cancel, Forget): the scenario's values only in round 0. */
+  round: number
+  /** Where focus goes after the last step, once `focusAt` changes. */
+  focus?: HostFocus
+  focusAt: number
 }
 
 /** A scenario's start for Hosting. */
 export interface HostingStart {
-  phase: Exclude<HostPhase, "connected">
+  phase: HostPhase
   way: HostWay
-  /** The four values typed (default: empty). */
+  /** The four values typed (default: empty); with `kept`, the kept key's. */
   values?: KeyValues
   /** The secret typed (never kept: it fills the field once). */
   secret?: string
@@ -40,6 +54,12 @@ export interface HostingStart {
   why?: Why
   /** The shapes checked at the start, as if each field had been left (HK03). */
   shapes?: boolean
+  /** A key is kept: the connected page (HK08–HK12). */
+  kept?: boolean
+  /** Replace key…'s form open at the start (HK11). */
+  replacing?: boolean
+  /** Forget key…'s question open at the start (HK12). */
+  forgetting?: boolean
 }
 
 /** The bucket of the samples (rd-finish's). */
@@ -64,6 +84,22 @@ export const HOST = {
   swap: "Set up automatically instead",
   /** The hidden status line of the form (spec 4.4 ARIA). */
   said: { checking: "Checking the key", connected: "Connected" },
+  /** The connected page (hand-off 4.4 `14e`, `14f`, `50` figs 2, 4, 6; Studio `connected`, `forgetDialog`). */
+  kept: {
+    list: "The hosting key",
+    connected: "Connected",
+    checked: "Checked today at 14:02",
+    failedAt: "Checked a minute ago.",
+    secret: "Kept on this computer, never shown",
+    checkAgain: "Check again",
+    replace: "Replace key…",
+    forget: "Forget key…",
+    cancel: "Cancel",
+    ask: "Forget the hosting key?",
+    askWhy:
+      "Polka deletes the key from this computer. The site you published stays online. To publish again, connect hosting again. The key still works in Cloudflare: delete it there if you no longer need it.",
+    confirm: "Forget key",
+  },
   help: {
     title: "How to get the keys",
     link: "Cloudflare’s page about R2 tokens",
@@ -187,6 +223,8 @@ export const SAMPLE_KEYS: KeyValues = {
   key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   site: "https://photos.example.com",
 }
+/** The kept key of the connected page: its access key ID ends `…9f2c` (Studio `HOST.tail`). */
+export const KEPT_KEYS: KeyValues = { ...SAMPLE_KEYS, key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaa9f2c" }
 export const SAMPLE_SECRET = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 /** `50` fig 5: three values of the wrong shape. */
 export const WRONG_KEYS: KeyValues = {
@@ -216,36 +254,93 @@ function answer(): Why | undefined {
   return why
 }
 
-/** The machine (spec 4.4). A scenario named for a moment (`checking`) stands 3 s, then runs on; one named for a
- *  failure has failed once, so the next check succeeds. */
-export function useHosting(start: HostingStart | undefined) {
-  const [state, setState] = useState<HostState>({
+/** Whether the connected page stands: a key is kept and not being replaced. */
+export const showsKept = (s: HostState): s is HostState & { kept: KeyValues } =>
+  s.kept !== undefined && s.replacing !== true
+
+/** The values the form opens with: the kept key's account, bucket and address over Replace (the two key fields
+ *  empty), the scenario's in the first round, else empty. */
+export function formValues(s: HostState, start: HostingStart | undefined): KeyValues {
+  if (s.replacing && s.kept) return { ...s.kept, key: "" }
+  return s.round === 0 ? (start?.values ?? EMPTY_KEYS) : EMPTY_KEYS
+}
+
+function startState(start: HostingStart | undefined): HostState {
+  const kept = start?.kept ? (start.values ?? KEPT_KEYS) : undefined
+  return {
     phase: start?.phase ?? "none",
     way: start?.way ?? "keys",
     why: start?.why,
-  })
+    kept,
+    replacing: kept ? start?.replacing : undefined,
+    round: 0,
+    focus: kept && start?.replacing ? "key" : undefined,
+    focusAt: 0,
+  }
+}
+
+/** The machine (spec 4.4): `none → checking → connected | failed`; `connected → checking → connected | failed`;
+ *  `connected → replace → checking`; `Forget key` → `none` in the way the key was made. A scenario named for a
+ *  moment (`checking`) stands 3 s, then runs on; one named for a failure has failed once, so the next check
+ *  succeeds. */
+export function useHosting(start: HostingStart | undefined) {
+  const [state, setState] = useState<HostState>(() => startState(start))
   const timer = useRef(0)
-  const run = (ms: number) => {
+  /** A check: of the form's `values` (they are kept when it succeeds), or of the kept key. */
+  const run = (ms: number, values?: KeyValues) => {
     window.clearTimeout(timer.current)
-    setState((s) => ({ phase: "checking", way: s.way }))
+    setState((s) => ({ ...s, phase: "checking", why: undefined }))
     timer.current = window.setTimeout(() => {
       const why = answer()
-      setState((s) => (why ? { phase: "failed", way: s.way, why } : { phase: "connected", way: s.way }))
+      setState((s) => {
+        const onPage = showsKept(s)
+        if (why) return { ...s, phase: "failed", why, ...(onPage ? { focus: "replace", focusAt: s.focusAt + 1 } : {}) }
+        return {
+          ...s,
+          phase: "connected",
+          why: undefined,
+          kept: values ?? s.kept,
+          replacing: undefined,
+          focus: "check",
+          focusAt: s.focusAt + 1,
+        }
+      })
     }, ms)
   }
   const opensChecking = start?.phase === "checking"
   useEffect(() => {
-    if (opensChecking) run(MOMENT_MS)
+    if (opensChecking) run(MOMENT_MS, start?.kept ? undefined : start?.values)
     return () => {
       window.clearTimeout(timer.current)
     }
     // the scenario's moment runs once, at the start
   }, [])
+  const step = (next: (s: HostState) => Partial<HostState>) => {
+    setState((s) => ({ ...s, ...next(s) }))
+  }
   return {
     state,
-    /** `Connect`: the check starts; the kit answers after `CHECK_MS`. */
-    check: () => {
+    /** `Connect`: the check of the form's values starts; the kit answers after `CHECK_MS`. */
+    check: (values: KeyValues) => {
+      run(CHECK_MS, values)
+    },
+    /** `Check again`: the kept key is checked. */
+    checkAgain: () => {
       run(CHECK_MS)
+    },
+    /** `Replace key…`: the form over the kept key, the caret in `Access key ID`. */
+    replace: () => {
+      step((s) => ({ phase: "connected", why: undefined, replacing: true, round: s.round + 1, focus: "key", focusAt: s.focusAt + 1 }))
+    },
+    /** `Cancel` on Replace's form: the kept key, unchanged. */
+    cancel: () => {
+      window.clearTimeout(timer.current)
+      step((s) => ({ phase: "connected", why: undefined, replacing: undefined, round: s.round + 1, focus: "check", focusAt: s.focusAt + 1 }))
+    },
+    /** `Forget key`: not connected, in the way the key was made; focus on the first field shown. */
+    forget: () => {
+      window.clearTimeout(timer.current)
+      step((s) => ({ phase: "none", why: undefined, kept: undefined, replacing: undefined, round: s.round + 1, focus: "account", focusAt: s.focusAt + 1 }))
     },
   }
 }
