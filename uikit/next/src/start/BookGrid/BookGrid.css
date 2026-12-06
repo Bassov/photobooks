@@ -1,0 +1,9 @@
+/* BookGrid: Studio kit.css .k-shelf with the Designer's columns (spec rd-start 4.3): the same tiles,
+   fewer columns as Start narrows; align-items: end, so the covers stand on one line. */
+.pk-bookgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(213px, 100%), 1fr));
+  column-gap: 32px;
+  row-gap: 46px;
+  align-items: end;
+}

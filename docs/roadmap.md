@@ -275,7 +275,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
+- [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
+- [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
+- [ ] [lite] [rd-card-order-fix](roadmap/P5/rd-card-order-fix.md) — Bug: /next-roadmap-item rd-card-order-fix
 - [ ] [lite] [promo-carousel-stills](roadmap/P5/promo-carousel-stills.md) — Bug: /next-roadmap-item promo-carousel-stills
 - [ ] [lite] [promo-carousel-render](roadmap/P5/promo-carousel-render.md) — Bug: /next-roadmap-item promo-carousel-render
 - [ ] [lite] [rd-foundation-foundations](roadmap/P5/rd-foundation-foundations.md) — Bug: /next-roadmap-item rd-foundation-foundations
@@ -407,6 +410,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
+- [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 
 ## Deferred (not scheduled)
 
