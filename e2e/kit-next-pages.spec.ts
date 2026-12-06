@@ -498,7 +498,8 @@ test.describe('credits', () => {
     const photos = page.getByRole('region', {
       name: 'Photographs, from Wikimedia Commons',
     })
-    await expect(faces.getByRole('listitem')).toHaveCount(3)
+    // Schibsted Grotesk, Newsreader, Geist Mono; Lato, the sample of an added font (rd-cover-1 2)
+    await expect(faces.getByRole('listitem')).toHaveCount(4)
     await expect(code.getByRole('listitem')).toHaveCount(2)
     await expect(photos.getByRole('listitem')).toHaveCount(9)
     const [f, c, p] = [await box(faces), await box(code), await box(photos)]

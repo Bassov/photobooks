@@ -1,6 +1,7 @@
 import { type CSSProperties, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { CoverFace, type CoverTextSlot } from "../CoverFace/CoverFace"
 import { type Cover, titleSize } from "../demo/cover"
+import { titleFace } from "../demo/fonts"
 import type { Shop } from "../demo/shops"
 import { spineMm, spineNote } from "../demo/spine"
 import { TableNote } from "../TableNote/TableNote"
@@ -75,6 +76,8 @@ export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text }: 
                 style={{
                   color: cover.ink,
                   fontSize: `${String(spineType(at.spine, titleSize(cover.design, cover.title, at.face, at.height)))}px`,
+                  // the spine's text follows the Title font (hand-off rd-cover-1 7)
+                  ...titleFace(cover),
                 }}
               >
                 {cover.title}
