@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import { type KeyboardEvent, type ReactNode, useContext } from "react"
+import { CoverOpenContext } from "./coverOpen"
 import "./FlatplanCell.css"
 
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
@@ -25,10 +26,27 @@ export interface FlatplanCellProps {
  *  cell's name holds the label and the count, so a count out of sight is still read. */
 export function FlatplanCell({ kind, label, count, end, children, onOpen }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
+  // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the paper
+  const openCover = useContext(CoverOpenContext)
+  const toCover = !onOpen && (kind === "cover" || kind === "back") ? openCover : null
+  const open = onOpen ?? toCover ?? undefined
+  const keys = toCover
+    ? {
+        role: "link",
+        tabIndex: 0,
+        "aria-label": label,
+        "data-opens": "",
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key !== "Enter") return
+          e.preventDefault()
+          toCover()
+        },
+      }
+    : {}
   return (
     <div className="pk-fp-cell" role="listitem" aria-label={count ? `${name}, ${count}` : name} data-kind={kind}>
       <div className="pk-fp-half">
-        <div className="pk-fp-paper" onClick={onOpen}>
+        <div className="pk-fp-paper" onClick={open} {...keys}>
           {children}
         </div>
       </div>

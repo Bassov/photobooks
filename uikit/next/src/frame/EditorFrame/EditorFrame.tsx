@@ -4,7 +4,7 @@ import "./EditorFrame.css"
 
 export interface EditorFrameProps {
   mode: FrameMode
-  view: FrameView
+  view: FrameView | "cover"
   /** The top bar (56 tall). */
   bar: ReactNode
   /** What stands on the table, and the bars that float over it. */
