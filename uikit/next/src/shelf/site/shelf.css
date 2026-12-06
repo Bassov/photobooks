@@ -34,7 +34,9 @@
 .pk-site .ps-app:not(.is-ready) > * { visibility: hidden; }
 /* the demo's <noscript>: the page's markup as it stands and one line (spec rd-shelf SH19, `hold: "noscript"`) */
 .pk-site .ps-app.is-noscript:not(.is-ready) > * { visibility: visible; }
-.pk-site .ps-nojs { position: absolute; left: 28px; right: 28px; top: 40%; margin: 0; color: var(--ink-2); }
+.pk-site .ps-nojs, .pk-site .ps-empty { position: absolute; left: 28px; right: 28px; top: 40%; margin: 0; color: var(--ink-2); }
+/* a shelf with no books (shelf.ts sets .is-empty, spec rd-shelf 4.6): its line stands where the no-script line does */
+.pk-site .ps-empty { font: 400 15px/1.45 var(--font-ui); }
 
 /* the page takes a faint wash of the book in hand */
 .pk-site .ps-wash { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -179,6 +181,10 @@
 .pk-site .ps-hit.is-hand { z-index: 1; }
 /* the book that was in hand a moment ago leaves on a layer of its own, under the one that comes forward */
 .pk-site .ps-b3d-stage.is-out.is-leaving { opacity: 0; transition: opacity 170ms cubic-bezier(0.4, 0, 0.7, 1); }
+
+/* one book on a phone (shelf.ts sets .is-one; shelf-kit.css `.app.sk-one .label`): no row of spines; the book and its
+   label stand together, the room left over shared about 3 : 2 above and below them */
+.pk-site .ps-app.is-one .ps-label { margin-bottom: 100px; }
 
 /* a short phone: the books need the room more than the line does */
 @container pk-site (max-width: 719px) and (max-height: 700px) {
