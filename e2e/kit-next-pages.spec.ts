@@ -426,13 +426,14 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // recents-home is built since rd-start S3, site-settings since rd-settings T1: a page of a later stage stands in
-    await open(page, 'feature/settings-hosting')
+    // recents-home is built since rd-start S3, site-settings since rd-settings T1, settings-hosting since T6: a
+    // page of a later item stands in
+    await open(page, 'feature/settings-hosting-setup')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Hosting key',
+      'Setting hosting up',
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/settings-hosting',
+      'uikit#/feature/settings-hosting-setup',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
@@ -447,7 +448,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/settings-hosting')
+    await open(page, 'full/settings-hosting-setup')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)

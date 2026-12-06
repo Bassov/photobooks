@@ -1,0 +1,3 @@
+/* OutLink: Studio kit.css `.k-link.is-out` (spec 3). Numbers unchanged. */
+.pk-set-out { display: inline-flex; align-items: center; gap: 4px; width: fit-content; line-height: 1.4; }
+.pk-set-out > svg { width: 11px; height: 11px; flex: none; color: var(--ink-2); }
