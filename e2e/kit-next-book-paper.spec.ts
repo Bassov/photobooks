@@ -314,7 +314,8 @@ test('the manifest: eight features on the index, Spread on the table built; an u
     'Missing files',
     'Remove photos and folder access',
   ])
-  // later items of the stage build more features (B8: Place and replace photos, Crop in the frame)
+  // later items of the stage build more features (B8: Place and replace photos, Crop in the frame; B19: The
+  // book is made); Missing files stays unbuilt until B13
   await expect(
     group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name', {
       hasText: 'Spread on the table',
@@ -322,10 +323,10 @@ test('the manifest: eight features on the index, Spread on the table built; an u
   ).toHaveCount(1)
   await expect(
     group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name', {
-      hasText: 'The book is made',
+      hasText: 'Missing files',
     }),
   ).toHaveCount(0)
-  await page.goto(`${NEXT}#/feature/book-making`)
+  await page.goto(`${NEXT}#/feature/missing-files`)
   await expect(page.getByText('Not built yet')).toBeVisible()
   await expect(
     page.getByText('Stage rd-book of the redesign brings this page.'),
