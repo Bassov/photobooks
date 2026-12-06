@@ -1,0 +1,9 @@
+/* The site's root (spec rd-shelf 2, "the site lives in a box, not in a window"): a kit page draws it in a frame,
+   a phone scenario is a 390 × 844 box. Every rule of the site is nested under `.pk-site`; its sheets ask the box
+   (`@container pk-site (…)`, `cqw` / `cqh`) where the demo asked the window, and what the demo fixed to the window
+   is absolute in it. */
+.pk-site {
+  position: relative;
+  container: pk-site / size;
+  overflow: hidden;
+}
