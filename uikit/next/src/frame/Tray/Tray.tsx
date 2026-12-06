@@ -1,4 +1,14 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  type ComponentType,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
+import { createPortal } from "react-dom"
 import {
   DialogTrigger,
   GridListSection,
@@ -47,7 +57,13 @@ export interface TrayStart {
   picked?: readonly string[]
   /** The sort's menu open. */
   sortOpen?: boolean
+  /** A tile drawn under the pointer, its cross and the cross's tooltip shown (rd-book `33` row 2), until the
+   *  pointer comes onto the strip. */
+  hovered?: string
 }
+
+/** The cross of the tile under the pointer (rd-book `TileCross`): the tray places it, the book's stage draws it. */
+export type TileCrossComponent = ComponentType<{ onRemove: () => void; tipOpen?: boolean }>
 
 export interface TrayProps extends TrayStart {
   photos: readonly TrayPhoto[]
@@ -74,6 +90,13 @@ export interface TrayProps extends TrayStart {
   onCarry?: (e: PointerEvent<HTMLElement>, ids: readonly string[], tile: HTMLElement) => void
   /** The photos in the pointer's hand: their tiles keep their places at 20 % (`pk-tray-source`). */
   sources?: readonly string[]
+  /** Removing photos from the book (rd-book hand-off 4.9): the cross of the tile under the pointer removes it, Del
+   *  removes the tiles picked (or the focused one). The tray reports the ids; what happens is the caller's. */
+  onRemove?: (ids: readonly string[]) => void
+  /** The cross drawn on the tile under the pointer while `onRemove` is set. */
+  cross?: TileCrossComponent
+  /** Photos leaving the book: their tiles close up in 240 ms; the caller drops them from `photos` after. */
+  leaving?: readonly string[]
 }
 
 /** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
@@ -103,6 +126,9 @@ export function Tray({
   onChoose,
   onCarry,
   sources,
+  onRemove,
+  cross: Cross,
+  leaving,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -120,7 +146,12 @@ export function Tray({
   const places = Array.from({ length: reading?.places ?? 0 }, (_, i) => `place-${String(i)}`)
   // the photos there when the tray opened come in still; those read later pop in (spec 4.2)
   const [initial] = useState(() => new Set(strip.unplaced.map((p) => p.id)))
-  const pickedN = picked === "all" ? strip.unplaced.length + strip.placed.length : picked.size
+  // a photo that left the book is no longer picked; else the selection stays React Aria's own object, which keeps
+  // the anchor of a Shift run
+  const inTray = (k: Key) => photos.some((p) => p.id === k)
+  const live: Selection =
+    picked === "all" || [...picked].every(inTray) ? picked : new Set([...picked].filter(inTray))
+  const pickedN = live === "all" ? strip.unplaced.length + strip.placed.length : live.size
   const nothingLeft = !run && unplacedOnly && counts.unplaced === 0
   const root = useRef<HTMLDivElement>(null)
   const fade = useFade(
@@ -144,12 +175,28 @@ export function Tray({
   // a press on a tile may carry it; on one of several picked the press is the carry's, and a click without
   // movement picks that tile alone (what React Aria would have done on the press)
   const shown = [...strip.unplaced, ...strip.placed]
+  // removing (rd-book hand-off 4.9): the cross on the tile under the pointer, Del on the strip; never while Replace
+  // is on, the folder is read or a photo is in the pointer's hand
+  const removing = onRemove && !onChoose && !reading && !sources?.length ? onRemove : undefined
+  const hover = useHoverTile(root, shown, !nothingLeft, start.hovered)
+  const gone = (id: string) => leaving?.includes(id) ?? false
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!removing || (e.key !== "Delete" && e.key !== "Backspace") || !(e.target instanceof Element)) return
+    const row = e.target.closest('.pk-tray-strip [role="row"]')
+    const p = row ? shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)] : null
+    if (!p || gone(p.id)) return
+    e.preventDefault()
+    const isPicked = (id: string) => live === "all" || live.has(id)
+    removing(isPicked(p.id) ? shown.filter((x) => isPicked(x.id) && !gone(x.id)).map((x) => x.id) : [p.id])
+  }
   const onPress = (e: PointerEvent<HTMLDivElement>) => {
     const row = e.target instanceof Element ? e.target.closest<HTMLElement>('.pk-tray-strip [role="row"]') : null
+    // the cross's press is its own (it sits inside the tile)
+    if (e.target instanceof Element && e.target.closest(".pk-tilex")) return
     if (!onCarry || onChoose || reading || !row || e.button !== 0) return
     const p = shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)]
     if (!p || p.missing) return
-    const all = picked === "all" ? new Set<Key>(shown.map((x) => x.id)) : picked
+    const all = live === "all" ? new Set<Key>(shown.map((x) => x.id)) : live
     const several = all.has(p.id) && all.size >= 2 && !e.shiftKey && !e.ctrlKey && !e.metaKey
     const ids = several ? [p.id, ...shown.filter((x) => x.id !== p.id && all.has(x.id)).map((x) => x.id)] : [p.id]
     onCarry(e, ids, row)
@@ -180,6 +227,7 @@ export function Tray({
       data-fade={fade || undefined}
       data-choose={onChoose ? "" : undefined}
       onPointerDownCapture={onPress}
+      onKeyDown={onKey}
     >
       <TrayHandle value={tileH} onChange={setTileH} />
       <div className="pk-tray-head">
@@ -271,7 +319,7 @@ export function Tray({
           // a tile half in view into view (an action, taken on release, would be lost to that scroll)
           selectionMode={onChoose ? "single" : "multiple"}
           selectionBehavior="replace"
-          selectedKeys={onChoose ? NONE : picked}
+          selectedKeys={onChoose ? NONE : live}
           onSelectionChange={(keys) => {
             if (!onChoose) {
               setPicked(keys)
@@ -306,8 +354,11 @@ export function Tray({
                         ? "pk-tray-arrive"
                         : sources?.includes(p.id)
                           ? "pk-tray-source"
-                          : undefined
+                          : gone(p.id)
+                            ? "pk-tray-leave"
+                            : undefined
                     }
+                    data-force={hover.forced && hover.id === p.id ? "hover" : undefined}
                   />
                 ))}
                 {part === strip.unplaced
@@ -342,6 +393,18 @@ export function Tray({
           </MenuItem>
         </Menu>
       </MenuTrigger>
+      {removing && Cross && hover.cell && hover.id !== null && !gone(hover.id)
+        ? createPortal(
+            <Cross
+              key={hover.id}
+              tipOpen={hover.forced}
+              onRemove={() => {
+                if (hover.id !== null) removing([hover.id])
+              }}
+            />,
+            hover.cell,
+          )
+        : null}
       {tip.open ? (
         // React Aria's tooltip reads its trigger's state from context even when opened by hand
         <TooltipTriggerStateContext.Provider value={tip.state}>
@@ -392,7 +455,9 @@ function useTileTip(root: React.RefObject<HTMLDivElement | null>, shown: readonl
     let timer: number | undefined
     let over: Element | null = null
     const onOver = (e: Event) => {
-      const row = e.target instanceof Element ? e.target.closest('[role="row"]') : null
+      // on a tile's cross its own tooltip stands instead
+      const row =
+        e.target instanceof Element && !e.target.closest(".pk-tilex") ? e.target.closest('[role="row"]') : null
       if (row === over) return
       over = row
       window.clearTimeout(timer)
@@ -426,6 +491,51 @@ function useTileTip(root: React.RefObject<HTMLDivElement | null>, shown: readonl
     },
   }
   return { open, state }
+}
+
+/** The tile under the pointer and its cell, where the cross stands (rd-book hand-off 4.9). `initial` draws one
+ *  there from the start (`forced`) until the pointer comes onto the strip. The strip's rows stand in the order of
+ *  `shown`. */
+function useHoverTile(
+  root: React.RefObject<HTMLDivElement | null>,
+  shown: readonly TrayPhoto[],
+  mounted: boolean,
+  initial: string | undefined,
+) {
+  const [id, setId] = useState<string | null>(initial ?? null)
+  const [forced, setForced] = useState(initial !== undefined)
+  const [cell, setCell] = useState<Element | null>(null)
+  const ids = useRef(shown)
+  useLayoutEffect(() => {
+    ids.current = shown
+  })
+  // React Aria's rows stand one render after the list's, so the cell is looked up after every render (a cell
+  // that did not change leaves the state as it was)
+  useLayoutEffect(() => {
+    const rows = root.current?.querySelectorAll('.pk-tray-strip [role="row"]')
+    const i = id === null ? -1 : ids.current.findIndex((p) => p.id === id)
+    setCell(rows?.[i]?.querySelector('[role="gridcell"]') ?? null)
+  })
+  useEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
+    if (!el) return
+    const onOver = (e: Event) => {
+      const row = e.target instanceof Element ? e.target.closest('[role="row"]') : null
+      setForced(false)
+      setId(row ? (ids.current[[...el.querySelectorAll('[role="row"]')].indexOf(row)]?.id ?? null) : null)
+    }
+    const onLeave = () => {
+      setForced(false)
+      setId(null)
+    }
+    el.addEventListener("pointerover", onOver)
+    el.addEventListener("pointerleave", onLeave)
+    return () => {
+      el.removeEventListener("pointerover", onOver)
+      el.removeEventListener("pointerleave", onLeave)
+    }
+  }, [root, mounted])
+  return { id, forced, cell }
 }
 
 /** The tray's top hairline as the handle for its height (spec 4.2): a 6 px strip on the line, `ns-resize`;
