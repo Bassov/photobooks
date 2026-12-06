@@ -1,0 +1,17 @@
+/* CoverSet: Studio kit.css `.k-coverset`, `.k-coverset > div`, `.k-coverset .pb-cover`, `.k-safe`, `.k-spinetext`,
+   rule by rule; the set's place and sizes come from the rule of spec 4.1 (inline). */
+.pk-coverset-table { position: absolute; inset: 0; }
+.pk-coverset { position: absolute; }
+.pk-coverset-faces { display: flex; align-items: stretch; gap: 10px; height: 100%; }
+.pk-coverset-face {
+  flex: none; position: relative; height: 100%;
+  box-shadow: var(--shadow-lifted); border-radius: var(--r-paper);
+}
+/* the safe frames: the shop's safe margin on four sides, in the print guides' cyan */
+.pk-coverset-safe { position: absolute; outline: 1px dashed rgb(0, 163, 224); pointer-events: none; }
+/* the spine's text: the cover's ink, capitals, reading down from 5 % under the top, centred across */
+.pk-coverset-spinetext {
+  position: absolute; left: 50%; top: 5%; transform: translateX(-50%);
+  writing-mode: vertical-rl; white-space: nowrap;
+  font: 600 11px/1 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase;
+}

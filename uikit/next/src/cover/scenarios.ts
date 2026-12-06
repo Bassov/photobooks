@@ -1,13 +1,13 @@
 import { createElement } from "react"
-import { BookDemo, type BookStart } from "../book/demo/BookDemo"
 import type { KitDemo } from "../pages/types"
+import { CoverDemo, type CoverDemoStart } from "./demo/CoverDemo"
 
-/** A scenario of the stage (Designer spec rd-cover 2): its number in the feature, its name, the frame's start. Until
- *  the Cover screen (C2) the start is rd-book's; later items widen it. */
+/** A scenario of the stage (Designer spec rd-cover 2): its number in the feature, its name, the frame's start: rd-book's
+ *  whole book, or the Cover screen (C2); later items widen it. */
 export interface CoverScenario {
   nn: number
   name: string
-  start: BookStart
+  start: CoverDemoStart
 }
 
 /* One file per item, `scenarios/<feature slug>/<nn>-<item>.ts`, each exporting `scenarios`: an item adds a file and
@@ -31,6 +31,6 @@ export function coverDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function CoverScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(BookDemo, { key: s.name, start: s.start }) : null
+    return s ? createElement(CoverDemo, { key: s.name, start: s.start }) : null
   }
 }

@@ -1,0 +1,8 @@
+/* TableNote: Studio kit.css `.k-spine-note`, `.k-spine-note::before`; `.mono` is the interface face here (spec 1). */
+.pk-tnote {
+  position: absolute; top: calc(100% + 14px); translate: -50% 0; white-space: nowrap;
+  font: 400 12px/1 var(--font-ui); letter-spacing: 0; color: var(--ink-2);
+}
+.pk-tnote::before {
+  content: ""; position: absolute; left: 50%; top: -10px; width: 1px; height: 7px; background: var(--ink-2);
+}
