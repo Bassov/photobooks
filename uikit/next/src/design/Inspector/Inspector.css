@@ -67,7 +67,24 @@
   display: flex; gap: 14px; min-width: 0; white-space: nowrap;
   font: 400 11.5px/1 var(--font-mono); color: var(--ink-2);
 }
-.pk-insp-fold-b:not([hidden]) { display: grid; }
+.pk-insp-fold-b:not([hidden]) { display: grid; gap: 8px; }
+/* Adjust opened (`38`, kit.css 1292 `.k-fold.is-open`): the word's row 20.5, then the three sliders 28 and the link,
+   8 apart; a slider's wrapper only catches the double click */
+.pk-insp-fold[data-expanded] { display: grid; gap: 8px; }
+.pk-insp-fold[data-expanded] > .pk-insp-fold-h { padding-bottom: 0; }
+.pk-insp-adj { display: contents; }
+
+/* The Photo section's states (D10; Studio kit.css 1281–1286): an empty frame's place in its ground; a missing
+   file's place is rd-book's missing frame with the 14 px triangle; `No photo` in the UI face; the ppi chip that
+   warns carries the 11 px triangle, 500, 5 apart */
+.pk-insp-thumb[data-kind] { position: relative; box-shadow: none; }
+.pk-insp-thumb[data-kind="empty"] { background: #eef0ec; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.18); }
+.pk-insp-thumb > .pk-slot[data-kind="missing"] > svg { width: 14px; height: 14px; }
+.pk-insp-file-name[data-ui] { font: 600 12.5px/1 var(--font-ui); }
+.pk-insp-file-ppi[data-low] { display: block; }
+.pk-insp-ppi[data-low] { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.pk-insp-ppi[data-low] > svg { width: 11px; height: 11px; flex: none; }
+.pk-insp-cmd { display: flex; }
 
 .pk-insp-links { display: flex; align-items: center; gap: 16px; min-height: 22px; color: var(--ink-3); }
 
