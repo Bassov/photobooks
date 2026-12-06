@@ -1,29 +1,36 @@
-import { useId, type ReactNode } from "react"
+import { useId, type ReactNode, type Ref } from "react"
 import "./OutcomeCard.css"
 
 export interface OutcomeCardProps {
   /** `Print-ready PDF`, `Publish online`, `Save website to a folder`. */
   title: string
+  /** The title's id, when a block inside is named by it (a run's progress bar); else its own. */
+  titleId?: string
   /** `stack`: the block, then the buttons under it (the PDF card). `row`: the block beside its button. */
   layout: "stack" | "row"
-  /** The block between the title and the button: the check list, a line, later a run, a result, a failure. */
+  /** The block between the title and the button: the check list, a line, a run, a result, a failure. */
   children?: ReactNode
   /** The row card's button, at the right. A stack card puts its buttons in `ResultFoot` inside `children`. */
   action?: ReactNode
+  /** The card's hidden status line (spec 4.4): what its state says once (`Saving the PDF`, `The PDF is ready`). */
+  status?: string
+  ref?: Ref<HTMLElement>
 }
 
 /** One outcome of the Finish sheet (Studio kit.css `.k-out`, `.k-out.is-row`; Designer spec rd-finish 3): 568
  *  wide in the sheet, padding 16 18, radius 12, a 1 px `--edge` ring, cards 10 apart; the title 15 / 600 / 21.
- *  A row card centres its button at rest. */
-export function OutcomeCard({ title, layout, children, action }: OutcomeCardProps) {
-  const id = useId()
+ *  A row card centres its button at rest. Each card has one hidden `role="status"` line, there from the start so
+ *  a state is said when it comes. */
+export function OutcomeCard({ title, titleId, layout, children, action, status = "", ref }: OutcomeCardProps) {
+  const ownId = useId()
+  const id = titleId ?? ownId
   const head = (
     <h3 id={id} className="pk-out-title">
       {title}
     </h3>
   )
   return (
-    <section className="pk-out" data-layout={layout} aria-labelledby={id}>
+    <section ref={ref} className="pk-out" data-layout={layout} aria-labelledby={id}>
       {layout === "row" ? (
         <>
           <div className="pk-out-main">
@@ -38,6 +45,9 @@ export function OutcomeCard({ title, layout, children, action }: OutcomeCardProp
           {children}
         </>
       )}
+      <p className="pk-out-status" role="status">
+        {status}
+      </p>
     </section>
   )
 }
