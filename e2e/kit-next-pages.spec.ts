@@ -427,20 +427,20 @@ test.describe('not built, unknown', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     // recents-home is built since rd-start S3, site-settings since rd-settings T1, settings-hosting since T6,
-    // settings-hosting-setup since T8: a page of a later item stands in
-    await open(page, 'feature/missing-files')
+    // settings-hosting-setup since T8, missing-files since rd-book B13: a page of a later stage stands in
+    await open(page, 'feature/parent-spreads')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Missing files',
+      'Masters',
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/missing-files',
+      'uikit#/feature/parent-spreads',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
     ).toBeVisible()
     await expect(page.getByText('Not built yet')).toBeVisible()
     await expect(
-      page.getByText('Stage rd-book of the redesign brings this page.'),
+      page.getByText('Stage rd-masters of the redesign brings this page.'),
     ).toBeVisible()
     await expect(
       page.getByRole('link', { name: 'All screens' }),
@@ -448,7 +448,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/missing-files')
+    await open(page, 'full/parent-spreads')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)

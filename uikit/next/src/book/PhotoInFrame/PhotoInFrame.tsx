@@ -33,6 +33,9 @@ export interface PhotoInFrameProps {
   onRotate: () => void
   onRemove: () => void
   onLetGo: () => void
+  /** The photo's file is missing (rd-book Spec 4.8): the ring, and a bar of `Replace` and `Remove` only; nothing
+   *  to move. */
+  missing?: boolean
 }
 
 interface Drag {
@@ -61,6 +64,7 @@ export function PhotoInFrame({
   onRotate,
   onRemove,
   onLetGo,
+  missing,
 }: PhotoInFrameProps) {
   const ring = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -104,7 +108,7 @@ export function PhotoInFrame({
   }, [on, onLetGo, onOnChange])
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || missing) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, moved: false }
   }
@@ -140,6 +144,7 @@ export function PhotoInFrame({
         role="img"
         aria-label={`${label}, selected`}
         data-moving={moving ? "" : undefined}
+        data-missing={missing ? "" : undefined}
         style={{ left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }}
         onPointerDown={down}
         onPointerMove={move}
@@ -155,6 +160,7 @@ export function PhotoInFrame({
         onLetGo={onLetGo}
         onRotate={onRotate}
         onRemove={onRemove}
+        missing={missing}
         place={pos?.place ?? "lower"}
         style={pos ? { left: pos.x, top: pos.y } : { visibility: "hidden" }}
       />

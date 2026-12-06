@@ -1,4 +1,12 @@
-import { type CSSProperties, useCallback, useMemo, useState, type MouseEvent, type PointerEvent } from "react"
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
@@ -22,6 +30,7 @@ import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
+import { bookId, missingIds, missingToast, withMissing } from "./missing"
 import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
@@ -47,6 +56,9 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
    *  rd-frame's stand-in. */
   wholeBook?: boolean
+  /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
+   *  a book that opens on the whole book with them shows the toast with `Review`. */
+  missing?: readonly string[]
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -66,9 +78,6 @@ const REPLACING = {
 /** The toasts of a caption (hand-off 4.5). */
 const CAPTION_REMOVED = "Caption removed"
 const NO_ROOM = "No room for a caption in this layout. Try Shuffle."
-
-/** The book's id of a tray photo: the sample tray numbers the series `salt-water`. */
-const bookId = (trayId: string) => `salt-water/${trayId}`
 
 /** The toast after several photos are dropped on a frame (spec 4.3: it counts what was added). */
 const addedToast = (added: number, carried: number) =>
@@ -91,11 +100,20 @@ function BookFrame({
   onOpen: (index: number, book: SampleBook) => void
 }) {
   const [s, setS] = useState<FrameStart>(start)
-  const base = start.book ?? BOOK
+  const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
+  const gone = useMemo(() => missingIds(base), [base])
   const spread = base.spreads[start.spread]
   const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => new ToastQueue())
+  // a book that opens with files gone says so (hand-off 4.8); `Review` closes the toast and opens nothing yet (the
+  // review, `MissingReview`, is B14's)
+  const opensMissing = start.view === "book" && gone.size > 0 && start.missing !== undefined
+  useEffect(() => {
+    if (!opensMissing) return
+    const key = queue.add(missingToast(gone.size, SAMPLE_BOOK.folder, () => undefined))
+    return () => queue.close(key)
+  }, [queue, opensMissing, gone])
   // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
   // state follows it to its new place (and is away while it is deleted)
   const ops = useBookOps(base, queue, start.op)
@@ -128,9 +146,13 @@ function BookFrame({
     const now = ids(book)
     return SAMPLE_PHOTOS.map((p) => {
       const id = bookId(p.id)
-      return { ...p, placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? p.placed) }
+      return {
+        ...p,
+        placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? p.placed),
+        missing: gone.has(id),
+      }
     })
-  }, [base, book, a.state.placed])
+  }, [base, book, a.state.placed, gone])
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
@@ -158,7 +180,7 @@ function BookFrame({
   // a click on a photo selects it; a double click on a caption edits it; anywhere else lets the selected one go
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     if (!arrange || !(e.target instanceof Element) || e.target.closest(".pk-pif, .pk-pbar, .pk-capfield")) return
-    const slot = e.target.closest<HTMLElement>('.pk-slot[data-kind="photo"], .pk-caption')
+    const slot = e.target.closest<HTMLElement>('.pk-slot:is([data-kind="photo"], [data-kind="missing"]), .pk-caption')
     const i = slot ? (order[Number(slot.dataset.slot)] ?? null) : null
     a.select(i)
     if (i !== null && e.detail >= 2 && slot?.classList.contains("pk-caption")) a.setOn("caption")
@@ -278,7 +300,7 @@ function BookFrame({
                       key={sel}
                       frame={selFrame}
                       crop={a.state.crops[sel]}
-                      label={photo.alt}
+                      label={photo.missing ? `${photo.alt}, file missing` : photo.alt}
                       on={on}
                     onOnChange={a.setOn}
                     onZoom={a.zoom}
@@ -288,6 +310,7 @@ function BookFrame({
                     onRotate={a.rotate}
                     onRemove={a.remove}
                     onLetGo={a.letGo}
+                    missing={photo.missing}
                   />
                 ) : null}
                   {sel !== null && photo && selFrame && on === "caption" ? (

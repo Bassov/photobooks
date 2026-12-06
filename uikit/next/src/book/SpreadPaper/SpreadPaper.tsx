@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react"
+import { Icon } from "../../ui/Icon/Icon"
 import type { Photo, SampleBook } from "../demo/book"
 import type { Frame } from "../demo/layouts"
 import "./SpreadPaper.css"
@@ -21,7 +22,7 @@ export const NO_CROP: Crop = { zoom: 100, x: 0, y: 0, turn: 0 }
 
 export interface SlotProps {
   frame: Frame
-  /** The photo in the frame; `null` leaves it empty. The missing kind comes with B13. */
+  /** The photo in the frame; `null` leaves it empty; a photo whose file is `missing` leaves the triangle. */
   photo: Photo | null
   /** Its place in the layout (`data-slot`). */
   index?: number
@@ -49,6 +50,13 @@ function turned(frame: Frame, turn: number): CSSProperties | undefined {
 export function Slot({ frame, photo, index, crop }: SlotProps) {
   const place: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
   if (!photo) return <div className="pk-slot" data-kind="empty" data-slot={index} style={place} />
+  // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
+  if (photo.missing)
+    return (
+      <div className="pk-slot" data-kind="missing" data-slot={index} style={place}>
+        <Icon name="tri" />
+      </div>
+    )
   const img = (
     <img
       src={photo.src}

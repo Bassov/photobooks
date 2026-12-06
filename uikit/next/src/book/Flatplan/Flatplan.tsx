@@ -36,6 +36,14 @@ export function emptyCount(book: SampleBook, index: number): string | undefined 
   return empty > 0 ? `${String(empty)} empty` : undefined
 }
 
+/** The warning of a spread: its frames whose files are missing (`1 missing`; hand-off 4.8), or none. */
+export function missingCount(book: SampleBook, index: number): string | undefined {
+  const spread = book.spreads[index]
+  if (!spread) return undefined
+  const gone = spread.layout.frames.filter((_, k) => spread.photos[k]?.missing).length
+  return gone > 0 ? `${String(gone)} missing` : undefined
+}
+
 /** What a spread's label row does (rd-book B3): `Shuffle`, and the menu's `Add spread after`, `Duplicate`,
  *  `Delete`; each gets the spread's index. */
 export interface SpreadActions {
@@ -194,6 +202,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt, 
               key={keys[i] ?? `at-${String(i)}`}
               kind="spread"
               label={s.pages}
+              warning={missingCount(book, i)}
               count={emptyCount(book, i)}
               hovered={forced !== null && forced === keys[i]}
               tabIndex={kb.tabIndexAt(i + 2)}
