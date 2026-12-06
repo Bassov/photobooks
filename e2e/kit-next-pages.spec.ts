@@ -458,15 +458,19 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // Start is built since rd-start S3, Settings since rd-settings T10: a screen of a stage not yet made stands in
-    await open(page, 'screen/masters')
+    // Start is built since rd-start S3, Settings since rd-settings T10, Masters since rd-masters M1: Shelf
+    // (stage rd-shelf, the last listed screen) stands in, so the way on is the index, with no next screen
+    await open(page, 'screen/shelf')
     await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(1)
     await expect(
-      page
-        .getByRole('navigation', { name: 'Neighbouring screens' })
-        .getByRole('link', { name: /Next screen/ }),
-    ).toHaveAttribute('href', '#/screen/cover')
+      page.getByText('Stage rd-shelf of the redesign brings this page.'),
+    ).toBeVisible()
+    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(3)
+    const way = page.getByRole('navigation', { name: 'Neighbouring screens' })
+    await expect(
+      way.getByRole('link', { name: /All screens/ }),
+    ).toHaveAttribute('href', '#/')
+    await expect(way.getByRole('link', { name: /Next screen/ })).toHaveCount(0)
   })
 
   test('an unknown slug and an unknown full-view id', async ({ page }) => {
