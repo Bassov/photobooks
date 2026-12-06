@@ -8,14 +8,15 @@
 
 ## Touch-set & Test Plan
 
-| File                                                                   | Why                                  |
-| ---------------------------------------------------------------------- | ------------------------------------ |
-| `uikit/next/src/settings/demo/SettingsDemo.tsx`                        | folder, question, toasts             |
-| `uikit/next/src/settings/demo/SettingsDemo.css`                        | host relative, holder contents       |
-| `uikit/next/src/settings/demo/LibrarySection.tsx`                      | row from the folder                  |
-| `uikit/next/src/settings/demo/state.ts`                                | `changeFolder`, preset, `CHANGED_MS` |
-| `uikit/next/src/settings/scenarios/site-settings/05-change-folder.tsx` | ST05                                 |
-| `e2e/kit-next-settings-change-folder.spec.ts`                          | T3 checks                            |
-| `docs/roadmap/P5/rd-settings-change-folder.md`                         | item scope                           |
+| File                                                                   | Why                                   |
+| ---------------------------------------------------------------------- | ------------------------------------- |
+| `uikit/next/src/settings/demo/SettingsDemo.tsx`                        | folder, question, toasts              |
+| `uikit/next/src/settings/demo/SettingsDemo.css`                        | host relative, holder contents        |
+| `uikit/next/src/settings/demo/LibrarySection.tsx`                      | row from the folder                   |
+| `uikit/next/src/settings/demo/words.ts`                                | Polka's words go (rd-start's folders) |
+| `uikit/next/src/settings/demo/state.ts`                                | `changeFolder`, preset, `CHANGED_MS`  |
+| `uikit/next/src/settings/scenarios/site-settings/05-change-folder.tsx` | ST05                                  |
+| `e2e/kit-next-settings-change-folder.spec.ts`                          | T3 checks                             |
+| `docs/roadmap/P5/rd-settings-change-folder.md`                         | item scope                            |
 
 - e2e (empty / happy / interact): question as rd-start B10; Cancel / Esc keep Polka, focus back; choice → `Albums`, `3`, toast painted; `Switch back`; 10 s clock. No unit tests (kit demo).
