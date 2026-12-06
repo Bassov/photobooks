@@ -4,11 +4,19 @@ import { nextPct, type Run } from "./run"
 
 /* The Finish demo's state (Designer spec rd-finish 4.4): whether the sheet is open, the check list, the PDF
    card's Options, and each card's state: `rest → run → done | fail`, and from `done` / `fail` back to `rest` when
-   the sheet closes after having shown it. N5 runs the PDF card; Publish and the website (N6) stand at rest. Kit
+   the sheet closes after having shown it. The PDF card's state lives in the demo (N5); Publish's and the website's
+   (N6) in `uploads.ts`, above the sheet, so their runs go on and a result waits while the sheet is closed. Kit
    only: the product keeps its own. */
 
-/** A row card's state. N6 adds its runs, results and failures. */
-export type CardState = "rest"
+/** Why publishing did not finish (hand-off 4.6): the first four with `Try again`, the rest fixed in Settings. */
+export type PublishWhy = "timeout" | "offline" | "other" | "build" | "key" | "denied" | "bucket" | "cors"
+/** Why the website was not saved: `foreign` asks for another folder, the rest `Try again`. */
+export type SiteWhy = "access" | "full" | "other" | "foreign"
+
+/** A row card (Publish, the website): at rest, running, done, or failed. */
+export type RowCard<Why> = { at: "rest" } | Run | { at: "done" } | { at: "fail"; why: Why }
+export type PublishCard = RowCard<PublishWhy>
+export type SiteCard = RowCard<SiteWhy>
 
 /** Why the PDF was not saved: each reason says what to do, and `Try again` follows (hand-off 4.6). */
 export type PdfWhy = "access" | "full" | "other"
@@ -24,8 +32,14 @@ export interface FinishStart {
   /** The PDF card's Options (spec 4.3): kept for the scenario's life, through closing and opening the sheet. */
   options: PdfOptionsValue
   pdf: PdfCard
-  publish: CardState
-  site: CardState
+  publish: PublishCard
+  site: SiteCard
+  /** Hosting is connected (else Publish says `Connect hosting`, hand-off 4.7). */
+  hosting: boolean
+  /** The book has been published: Publish at rest says where it is (hand-off 4.7). */
+  online: boolean
+  /** A website folder is chosen (`Sites/dist`): kept through closing and opening the sheet. */
+  folder: boolean
 }
 
 export const PDF_AT_REST: PdfCard = { at: "rest" }
@@ -36,9 +50,17 @@ export const AT_REST: FinishStart = {
   check: ROWS_13,
   options: OPTIONS_AT_REST,
   pdf: PDF_AT_REST,
-  publish: "rest",
-  site: "rest",
+  publish: { at: "rest" },
+  site: { at: "rest" },
+  hosting: true,
+  online: false,
+  folder: false,
 }
+
+/** FS01 with the row cards in a state (IP01–IP08, SE02–SE07, FS06). */
+export const withUploads = (
+  uploads: Partial<Pick<FinishStart, "pdf" | "publish" | "site" | "hosting" | "online" | "folder">>,
+): FinishStart => ({ ...AT_REST, ...uploads })
 
 /** FS01 with another check list (the pdf-export page's scenarios). */
 export const withCheck = (check: CheckList): FinishStart => ({ ...AT_REST, check })

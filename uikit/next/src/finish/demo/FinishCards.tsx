@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 import { Button } from "../../ui/Button/Button"
+import { Link } from "../../ui/Link/Link"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { CheckList, ResultList, type ResultRow } from "../CheckList/CheckList"
+import { CopyLine } from "../CopyLine/CopyLine"
 import { FailBlock } from "../FailBlock/FailBlock"
 import { OutcomeCard, OutcomeLine } from "../OutcomeCard/OutcomeCard"
 import { PdfOptions } from "../PdfOptions/PdfOptions"
@@ -8,8 +11,10 @@ import { ResultFoot } from "../ResultFoot/ResultFoot"
 import { RunBlock } from "../RunBlock/RunBlock"
 import type { CheckList as CheckListData, Shown } from "./check"
 import { checkFor, sheetsOf, type PdfOptionsValue } from "./options"
-import { pdfStep } from "./run"
+import { pdfStep, publishStep, siteStep } from "./run"
 import type { PdfCard as PdfCardState } from "./state"
+import { FIXED_IN_SETTINGS, publishWaits, siteWaits } from "./uploads"
+import { useUploads } from "./UploadsHost"
 import { FILE, WORDS } from "./words"
 
 export interface FinishCardsProps {
@@ -29,6 +34,20 @@ export interface FinishCardsProps {
 const W = WORDS.pdf
 /** The `Open …` commands take the press and do nothing in the kit (spec 4.4). */
 const nothing = () => undefined
+
+/** When a card changes state, the focus goes to its button, or to its first link where it has none (spec 4.1). */
+function useFocusOnState(at: string) {
+  const card = useRef<HTMLElement>(null)
+  const was = useRef(at)
+  useEffect(() => {
+    if (was.current === at) return
+    was.current = at
+    const root = card.current
+    const to = root?.querySelector<HTMLElement>("[data-autofocus]") ?? root?.querySelector<HTMLElement>(".pk-link")
+    to?.focus({ preventScroll: true })
+  }, [at])
+  return card
+}
 
 /** The PDF's files, and what they lack (hand-off 4.6; Studio `_finish.js` pdfCard). */
 function pdfFiles(booklet: PdfOptionsValue["booklet"], skipped: number): readonly ResultRow[] {
@@ -58,13 +77,7 @@ function pdfFiles(booklet: PdfOptionsValue["booklet"], skipped: number): readonl
  *  card changes state, the focus goes to its first button. */
 function PdfCard({ check, onShow, options, onOptions, pdf, onSavePdf }: FinishCardsProps) {
   const titleId = useId()
-  const card = useRef<HTMLElement>(null)
-  const was = useRef(pdf.at)
-  useEffect(() => {
-    if (was.current === pdf.at) return
-    was.current = pdf.at
-    card.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: true })
-  }, [pdf.at])
+  const card = useFocusOnState(pdf.at)
   const block =
     pdf.at === "rest" ? (
       <>
@@ -111,18 +124,189 @@ function PdfCard({ check, onShow, options, onOptions, pdf, onSavePdf }: FinishCa
   )
 }
 
+/** A button that starts a run while the other upload runs (hand-off 4.4): rd-foundation's disabled command,
+ *  `aria-disabled` and still in the Tab order, its tooltip says what it waits for. */
+function Waiting({ tip, children }: { tip: string; children: string }) {
+  return (
+    <TooltipTrigger>
+      <Button aria-disabled="true" data-autofocus="">
+        {children}
+      </Button>
+      <Tooltip label={tip} />
+    </TooltipTrigger>
+  )
+}
+
+/** The card's button that starts its run: off while the other upload runs. */
+function Starts({ waits, tip, onPress, children }: { waits: boolean; tip: string; onPress: () => void; children: string }) {
+  if (waits) return <Waiting tip={tip}>{children}</Waiting>
+  return (
+    <Button data-autofocus="" onPress={onPress}>
+      {children}
+    </Button>
+  )
+}
+
+/** Publish online (Studio `_finish.js` publishCard; hand-off 4.4, 4.6, 4.7). At rest: where the book goes (or where
+ *  it already is), `Publish`; no hosting: what publishing needs, `Connect hosting`. Running: the step and the
+ *  percent, `Publishing…` busy. Done: the tick row, the address to copy, the counts, `Open site`. Failed: what did
+ *  not happen and why, `Try again` or `Open Hosting settings`. The two that lead to Settings close the sheet. */
+function PublishCard({ onShow }: { onShow: (shown: Shown) => void }) {
+  const { uploads: u, publish } = useUploads()
+  const c = u.publish
+  const W = WORDS.publish
+  const titleId = useId()
+  const card = useFocusOnState(c.at)
+  const settings = (label: string) => (
+    <Button data-autofocus="" onPress={() => onShow("settings:hosting")}>
+      {label}
+    </Button>
+  )
+  const waits = publishWaits(u)
+  let block: ReactNode
+  let action: ReactNode
+  if (c.at === "run") {
+    block = <RunBlock step={publishStep(c.pct)} pct={c.pct} note={W.note} labelledBy={titleId} />
+    action = (
+      <Button data-autofocus="" isPending>
+        {W.busy}
+      </Button>
+    )
+  } else if (c.at === "done") {
+    block = (
+      <>
+        <ResultList rows={[{ kind: "fine", text: W.done }]} label={W.result} />
+        <CopyLine text={W.address} action={W.copy} done={WORDS.copied} />
+        <p className="pk-run-note">{W.counts}</p>
+      </>
+    )
+    action = (
+      <Button data-autofocus="" onPress={nothing}>
+        {W.open}
+      </Button>
+    )
+  } else if (c.at === "fail") {
+    block = <FailBlock head={W.failed} reason={W.why[c.why]} />
+    action = FIXED_IN_SETTINGS.includes(c.why) ? (
+      settings(W.settings)
+    ) : (
+      <Starts waits={waits} tip={W.waits} onPress={publish}>
+        {W.again}
+      </Starts>
+    )
+  } else if (!u.hosting) {
+    block = <OutcomeLine>{W.none}</OutcomeLine>
+    action = settings(W.connect)
+  } else {
+    block = <OutcomeLine>{u.online ? W.online : W.line}</OutcomeLine>
+    action = (
+      <Starts waits={waits} tip={W.waits} onPress={publish}>
+        {W.go}
+      </Starts>
+    )
+  }
+  const status = c.at === "run" ? W.status.run : c.at === "done" ? W.status.done : ""
+  return (
+    <OutcomeCard
+      ref={card}
+      title={W.title}
+      titleId={titleId}
+      layout="row"
+      inState={c.at !== "rest"}
+      status={status}
+      action={action}
+    >
+      {block}
+    </OutcomeCard>
+  )
+}
+
+/** Save website to a folder (Studio `_finish.js` siteCard; hand-off 4.4, 4.6, 4.7). At rest: `Nothing is
+ *  uploaded.`, `Choose folder…`; a folder chosen: where it goes and which books it holds, `Change folder…`,
+ *  `Save website`. Running: `Saving website…` busy. Done: the tick row, how to look at it, the command to copy, no
+ *  button (the focus goes to `Copy`). Failed: `Try again`, or `Choose folder…` for another program's folder. */
+function SiteCard() {
+  const { uploads: u, saveSite, chooseFolder } = useUploads()
+  const c = u.site
+  const W = WORDS.site
+  const titleId = useId()
+  const card = useFocusOnState(c.at)
+  const waits = siteWaits(u)
+  let block: ReactNode
+  let action: ReactNode = null
+  if (c.at === "run") {
+    block = <RunBlock step={siteStep(c.pct)} pct={c.pct} note={W.note} labelledBy={titleId} />
+    action = (
+      <Button data-autofocus="" isPending>
+        {W.busy}
+      </Button>
+    )
+  } else if (c.at === "done") {
+    block = (
+      <>
+        <ResultList rows={[{ kind: "fine", text: W.done }]} label={W.result} />
+        <p className="pk-run-note">{W.serve}</p>
+        <CopyLine text={W.command} code action={W.copy} done={WORDS.copied} />
+      </>
+    )
+  } else if (c.at === "fail") {
+    block = <FailBlock head={W.failed} reason={W.why[c.why]} />
+    const foreign = c.why === "foreign"
+    action = (
+      <Starts waits={waits} tip={W.waits} onPress={foreign ? chooseFolder : saveSite}>
+        {foreign ? W.pick : W.again}
+      </Starts>
+    )
+  } else if (u.folder) {
+    block = (
+      <>
+        <OutcomeLine>{W.into}</OutcomeLine>
+        <OutcomeLine>{W.books}</OutcomeLine>
+        <OutcomeLine>
+          <Link onPress={chooseFolder}>{W.change}</Link>
+        </OutcomeLine>
+      </>
+    )
+    action = (
+      <Starts waits={waits} tip={W.waits} onPress={saveSite}>
+        {W.go}
+      </Starts>
+    )
+  } else {
+    block = <OutcomeLine>{W.line}</OutcomeLine>
+    action = (
+      <Starts waits={waits} tip={W.waits} onPress={chooseFolder}>
+        {W.pick}
+      </Starts>
+    )
+  }
+  const status = c.at === "run" ? W.status.run : c.at === "done" ? W.status.done : ""
+  return (
+    <OutcomeCard
+      ref={card}
+      title={W.title}
+      titleId={titleId}
+      layout="row"
+      inState={c.at !== "rest"}
+      status={status}
+      action={action}
+    >
+      {block}
+    </OutcomeCard>
+  )
+}
+
 /** The three cards of the sheet (Studio `screens/_finish.js` pdfCard, publishCard, siteCard; screen 13). The PDF
- *  card runs (N5); Publish's and the website's buttons start nothing yet (N6). */
+ *  card's state is the demo's; Publish's and the website's are `UploadsHost`'s, told here that the sheet shows
+ *  them (a result shown goes back to rest when the sheet closes). */
 export function FinishCards(props: FinishCardsProps) {
+  const { showing } = useUploads()
+  useEffect(showing, [showing])
   return (
     <>
       <PdfCard {...props} />
-      <OutcomeCard title={WORDS.publish.title} layout="row" action={<Button>{WORDS.publish.go}</Button>}>
-        <OutcomeLine>{WORDS.publish.line}</OutcomeLine>
-      </OutcomeCard>
-      <OutcomeCard title={WORDS.site.title} layout="row" action={<Button>{WORDS.site.pick}</Button>}>
-        <OutcomeLine>{WORDS.site.line}</OutcomeLine>
-      </OutcomeCard>
+      <PublishCard onShow={props.onShow} />
+      <SiteCard />
     </>
   )
 }
