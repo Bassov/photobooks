@@ -1,0 +1,10 @@
+/* CheckList: Studio kit.css .k-check, .k-check li, .k-check li .k-link (screen 13's rows). `pk-check` is the
+   kit's Checkbox, so the list is `pk-finish-check`. */
+.pk-finish-check { list-style: none; margin: 12px 0 0; padding: 0; }
+.pk-finish-check > li {
+  display: flex; align-items: center; gap: 10px; min-height: 30px;
+  border-top: 1px solid var(--hair); font: 500 13.5px/1.4 var(--font-ui); color: var(--ink);
+}
+.pk-finish-check > li > svg { width: 14px; height: 14px; flex: none; }
+.pk-finish-check-t { min-width: 0; }
+.pk-finish-check-show { margin-left: auto; }
