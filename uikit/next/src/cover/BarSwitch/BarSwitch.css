@@ -1,0 +1,6 @@
+/* BarSwitch: Studio kit.css `.k-bsw`, `.k-bsw .k-sw`, rule by rule, over the foundation's switch row. */
+.pk-switch.pk-bsw {
+  gap: 10px; height: 32px; min-height: 32px; padding: 0 8px 0 6px;
+  font-size: 13px; font-weight: 500; color: var(--ink);
+}
+.pk-switch.pk-bsw .pk-switch-track { margin: 0; }

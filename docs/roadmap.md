@@ -287,6 +287,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-replace-caption](roadmap/P5/rd-book-replace-caption.md) — Bug: /next-roadmap-item rd-book-replace-caption
 - [ ] [feature] [rd-book-flatplan](roadmap/P5/rd-book-flatplan.md) — Bug: /next-roadmap-item rd-book-flatplan
 - [ ] [feature] [rd-book-carry](roadmap/P5/rd-book-carry.md) — Bug: /next-roadmap-item rd-book-carry
+- [ ] [feature] [rd-book-cell-actions](roadmap/P5/rd-book-cell-actions.md) — Bug: /next-roadmap-item rd-book-cell-actions
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-book-layouts-sheet](roadmap/P5/rd-book-layouts-sheet.md) — Bug: /next-roadmap-item rd-book-layouts-sheet
@@ -304,6 +305,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-shelf-book](roadmap/P5/rd-shelf-book.md) — Bug: /next-roadmap-item rd-shelf-book
 - [ ] [feature] [rd-shelf-row](roadmap/P5/rd-shelf-row.md) — Bug: /next-roadmap-item rd-shelf-row
 - [ ] [feature] [rd-shelf-phone](roadmap/P5/rd-shelf-phone.md) — Bug: /next-roadmap-item rd-shelf-phone
+- [ ] [feature] [rd-shelf-long-row](roadmap/P5/rd-shelf-long-row.md) — Bug: /next-roadmap-item rd-shelf-long-row
 - [ ] [feature] [rd-shelf-reader](roadmap/P5/rd-shelf-reader.md) — Bug: /next-roadmap-item rd-shelf-reader
 - [ ] [feature] [rd-finish-grow](roadmap/P5/rd-finish-grow.md) — Bug: /next-roadmap-item rd-finish-grow
 - [ ] [feature] [rd-frame-menu-narrow](roadmap/P5/rd-frame-menu-narrow.md) — Bug: /next-roadmap-item rd-frame-menu-narrow
@@ -345,6 +347,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-face](roadmap/P5/rd-cover-face.md) — Bug: /next-roadmap-item rd-cover-face
 - [ ] [feature] [rd-cover-screen](roadmap/P5/rd-cover-screen.md) — Bug: /next-roadmap-item rd-cover-screen
 - [ ] [feature] [rd-cover-bar](roadmap/P5/rd-cover-bar.md) — Bug: /next-roadmap-item rd-cover-bar
+- [ ] [feature] [rd-cover-endpaper](roadmap/P5/rd-cover-endpaper.md) — Bug: /next-roadmap-item rd-cover-endpaper
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [feature] [rd-cover-settings](roadmap/P5/rd-cover-settings.md) — Bug: /next-roadmap-item rd-cover-settings

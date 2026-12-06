@@ -14,3 +14,5 @@
 }
 /* an endpaper: two leaves of the book's tint, the fold between them */
 .pk-fp-endpaper { position: absolute; inset: 0; background: var(--pk-fp-tint); container-type: inline-size; }
+/* where a stage has the Endpaper screen, a click on the cell opens it */
+.pk-fp-endpaper[data-opens] { cursor: pointer; }
