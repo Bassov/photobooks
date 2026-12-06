@@ -3,7 +3,7 @@
 1. `Cover.spine?: string`: absent = the spine follows the title (`spineText`); a kept edit (also `""`) sets it. Picks keep it.
 2. `text.ts` types the spine as a third place (`TypedPlace`) in the same draft / keep / Esc / Undo state; its step stores the old `spine` (maybe absent), so Undo restores following.
 3. `cover/SpineField/Spine.tsx`: a button filling the spine face with the text and one mark child (values: Designer specs rd-cover 3, rd-cover-2 3). Ring ink on any colour (rd-cover-2 4.10.2).
-4. `SpineField.tsx` wraps `CaptionField` unchanged in a positioned box so its own `x − 8`, `+ 9` rule lands at the Spec's place; `onInput` on the box drafts letters; capture `mousedown` `preventDefault` on the bar's picks keeps the field focused (4.10.3). Tokens `--ink`, `--on-ink`, `--r-paper`; none new.
+4. `SpineField.tsx` wraps `CaptionField` unchanged in a positioned box so its own `x − 8`, `+ 9` rule lands at the Spec's place; `onInput` on the box drafts letters; a capture `focusout` towards the bar's picks is stopped and the field refocused on `pointerup`, so it stays open (4.10.3). Tokens `--ink`, `--on-ink`, `--r-paper`; none new.
 
 ## Touch-set & Test Plan
 
