@@ -1,0 +1,27 @@
+/* CheckList: Studio kit.css .k-check, .k-check li, .k-check li .k-link, and "Finish, the states": li.is-stop (600),
+   li.is-note (--ink-2, the 4 px --ink-3 dot), li.is-wait (the ring, --ink-2), .k-fact, .k-fact + .k-link,
+   .k-checknote. `pk-check` is the kit's Checkbox, so the list is `pk-finish-check`. */
+.pk-finish-check { list-style: none; margin: 12px 0 0; padding: 0; }
+.pk-finish-check > li {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 30px;
+  border-top: 1px solid var(--hair); font: 500 13.5px/1.4 var(--font-ui); color: var(--ink);
+}
+.pk-finish-check > li > svg { width: 14px; height: 14px; flex: none; }
+.pk-finish-check > li[data-kind="told"], .pk-finish-check > li[data-kind="checking"] { color: var(--ink-2); }
+.pk-finish-check > li[data-kind="refuse"] > .pk-finish-check-t { font-weight: 600; }
+.pk-finish-check-dot, .pk-finish-check-ring { width: 14px; height: 14px; flex: none; display: grid; place-items: center; }
+.pk-finish-check-dot::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
+.pk-finish-check-ring > .pk-spinner { display: block; }
+.pk-finish-check-t { min-width: 0; }
+/* the mark's word for a screen reader: out of the row's flow, not painted */
+.pk-finish-check-word {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.pk-finish-check-pages {
+  flex: none; margin-left: auto; font: 400 11.5px/1.4 var(--font-ui); color: var(--ink-2); white-space: nowrap;
+}
+.pk-finish-check-show { flex: none; margin-left: auto; white-space: nowrap; }
+.pk-finish-check-pages + .pk-finish-check-show { margin-left: 12px; }
+.pk-finish-checknote {
+  margin: 0; padding: 2px 0 10px 24px; font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2);
+}

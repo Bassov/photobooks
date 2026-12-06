@@ -5,25 +5,70 @@ import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
 
+/** A spread's width over its height (two 28 × 21 cm pages). */
+export const SPREAD_ASPECT = 560 / 210
+
+/** How a photo sits in its frame (hand-off 4.4): `zoom` 100–400 %; `x`, `y` how far it is moved, as fractions of
+ *  the frame (at most half of what the zoom adds, so no paper shows); `turn` quarter turns clockwise. */
+export interface Crop {
+  zoom: number
+  x: number
+  y: number
+  turn: number
+}
+
+export const NO_CROP: Crop = { zoom: 100, x: 0, y: 0, turn: 0 }
+
 export interface SlotProps {
   frame: Frame
   /** The photo in the frame; `null` leaves it empty. The missing kind comes with B13. */
   photo: Photo | null
+  /** Its place in the layout (`data-slot`). */
+  index?: number
+  crop?: Crop
+}
+
+/** The photo turned a quarter: its box is the frame's turned, so the turned photo covers the frame again. */
+function turned(frame: Frame, turn: number): CSSProperties | undefined {
+  if (turn % 4 === 0) return undefined
+  const rotate = `${String((turn % 4) * 90)}deg`
+  if (turn % 2 === 0) return { rotate }
+  const aspect = (frame.w * SPREAD_ASPECT) / frame.h
+  return {
+    position: "absolute",
+    width: pct(1 / aspect),
+    height: pct(aspect),
+    left: pct((1 - 1 / aspect) / 2),
+    top: pct((1 - aspect) / 2),
+    rotate,
+  }
 }
 
 /** One frame of a spread (Studio engine.js `renderSpread`'s `.pb-slot`, `slotImg`): the photo covers it from its
- *  focus point, or the frame stands empty. */
-export function Slot({ frame, photo }: SlotProps) {
+ *  focus point, or the frame stands empty. A crop zooms, moves and turns the photo under the frame. */
+export function Slot({ frame, photo, index, crop }: SlotProps) {
   const place: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
-  if (!photo) return <div className="pk-slot" data-kind="empty" style={place} />
+  if (!photo) return <div className="pk-slot" data-kind="empty" data-slot={index} style={place} />
+  const img = (
+    <img
+      src={photo.src}
+      alt={photo.alt}
+      draggable={false}
+      style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`, ...turned(frame, crop?.turn ?? 0) }}
+    />
+  )
   return (
-    <div className="pk-slot" data-kind="photo" style={place}>
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        draggable={false}
-        style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}` }}
-      />
+    <div className="pk-slot" data-kind="photo" data-slot={index} style={place}>
+      {crop ? (
+        <span
+          className="pk-slot-crop"
+          style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
+        >
+          {img}
+        </span>
+      ) : (
+        img
+      )}
     </div>
   )
 }
@@ -34,11 +79,13 @@ export interface SpreadPaperProps {
   index: number
   /** Its width in px; the whole width of its box when left out. */
   width?: number
+  /** The crop of each frame, in order (none: each photo as it was placed). */
+  crops?: readonly Crop[]
 }
 
 /** A spread of the book as paper (Studio engine.css `.pb-spread`): two pages of `--page`, the frames of its
  *  layout with their photos, the fold's shade over them. The height follows from the page (28 × 21 cm). */
-export function SpreadPaper({ book, index, width }: SpreadPaperProps) {
+export function SpreadPaper({ book, index, width, crops }: SpreadPaperProps) {
   const spread = book.spreads[index]
   if (!spread) return null
   return (
@@ -50,7 +97,7 @@ export function SpreadPaper({ book, index, width }: SpreadPaperProps) {
       style={width === undefined ? undefined : { width }}
     >
       {spread.layout.frames.map((frame, i) => (
-        <Slot key={i} frame={frame} photo={spread.photos[i] ?? null} />
+        <Slot key={i} index={i} frame={frame} photo={spread.photos[i] ?? null} crop={crops?.[i]} />
       ))}
       <div className="pk-spread-gutter" />
     </div>

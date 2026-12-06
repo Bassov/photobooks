@@ -1,48 +1,143 @@
-import type { KitScreen } from "./types"
+import { designDemo, hasScenarios, scenariosOf } from "../design/scenarios"
+import type { KitFeature, KitNotes, KitScreen } from "./types"
 
-/* Stage rd-design. Seeded by rd-foundation from the Studio's _ks.js SCREENS; names and scenarios are
-   sample copy until the stage's own hand-off. The stage sets `built: true` when it registers the demo.
-   The inspector's last three scenarios are rd-cover's (PROGRAM.md); the feature stands on this screen. */
+/* Stage rd-design (Designer spec rd-design 2 and 5, addendum rd-design-1 5; Studio hand-off rd-design 4). Written
+   once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
+   alone. A feature is built when it has a scenario file; until then it lists the scenarios spec 5 names. The
+   seeded `Book settings`, `Lulu picked`, `Endpaper` are rd-cover's and `Master grid` is rd-masters'. The index
+   lists four Design features today; spec 5's other four pages (`frame-context-menu`, `text-frames`,
+   `photos-in-design`, `design-cover-narrow`) come when the index's own item lists them. */
+
+const frames: KitNotes = {
+  what: "A frame on the spread: under the pointer, selected with its eight handles, moved, sized, turned, locked, drawn.",
+  where: "The spread in Design.",
+  why: "The layout is fine-tuned by hand where Arrange's layouts are not enough.",
+  keys: [
+    [["V"], "Select"],
+    [["F"], "Draw a frame"],
+    [["←", "→", "↑", "↓"], "Move the frame 1 mm"],
+    [["Shift", "←"], "Move it 10 mm"],
+    [["Ctrl", "L"], "Lock or unlock"],
+    [["Esc"], "Let go"],
+  ],
+  edges: ["A locked frame does not move; the status line says how to unlock it.", "The smallest frame is 5 × 5 mm."],
+}
+
+const gridSettings: KitNotes = {
+  what: "The spread's grid in the inspector: from its master, read only, or its own numbers.",
+  where: "The inspector's Spread panel, nothing selected.",
+  why: "Frames snap to the grid; a spread can leave its master's grid.",
+  edges: ["A number outside its range becomes the nearest allowed one when the field is left."],
+}
+
+const gridRender: KitNotes = {
+  what: "What lies behind the photographs: the grid's columns, row lines and margin boxes, and what the master adds, dashed with its tag.",
+  where: "The spread in Design; the bar's Grid, Guides, Snap and Rulers switches.",
+  why: "Frames line up with the grid and with each other; the switches change the view only, never the book.",
+  keys: [
+    [["Ctrl", "'"], "Grid"],
+    [["Ctrl", ";"], "Guides"],
+    [["Shift", "S"], "Snap"],
+    [["Shift", "R"], "Rulers"],
+  ],
+  edges: ["With every switch off the page is the page; the master's items keep their dashed line and tag."],
+}
+
+const inspector: KitNotes = {
+  what: "The panel at the right in Design: one panel at a time by the selection, Spread, Photo, Empty frame, Text or several frames.",
+  where: "The editor's right side, 300 wide, in Design only.",
+  why: "Exact numbers for what the page shows.",
+  keys: [[["I"], "Hide or show the inspector"]],
+  edges: ["Its sections scroll inside when they are taller than the window; the header stays."],
+}
+
+function feature(slug: string, name: string, planned: readonly string[], notes: KitNotes): KitFeature {
+  const built = hasScenarios(slug)
+  return {
+    slug,
+    name,
+    kind: "interactive",
+    milestone: "M4",
+    scenarios: built ? scenariosOf(slug).map((s) => s.name) : planned,
+    built,
+    notes,
+    ...(built ? { demo: designDemo(slug) } : {}),
+  }
+}
+
+const features: readonly KitFeature[] = [
+  feature(
+    "frame-selection-handles",
+    "Frames and handles",
+    [
+      "Frame selected",
+      "Under the pointer",
+      "Sizing, caught by a column",
+      "Moving a frame",
+      "Locked",
+      "Turned 4°",
+      "A copy carried with Alt",
+      "Drawing a frame",
+      "Marquee",
+      "Three frames",
+      "Three frames, one locked",
+      "Beside a corner",
+      "Turning, 6°",
+      "Turning with Shift, 15°",
+      "The cursor at each corner",
+    ],
+    frames,
+  ),
+  feature(
+    "layout-grids-settings",
+    "Grid settings",
+    ["Spread grid, Custom", "From master", "A spread with no master", "A number outside its range"],
+    gridSettings,
+  ),
+  feature(
+    "layout-grids-render-snap",
+    "Grid, guides and snap",
+    [
+      "Grid on",
+      "All switches off",
+      "Snap to a column",
+      "Snap on a guide",
+      "Equal gaps",
+      "Snap off",
+      "A guide moved and taken away",
+      "A master's guide",
+    ],
+    gridRender,
+  ),
+  feature(
+    "inspector",
+    "Inspector",
+    [
+      "Frame",
+      "Spread",
+      "Empty frame",
+      "A small file",
+      "A missing file",
+      "Adjust opened",
+      "A frame style, the list open",
+      "The built-in styles on the page",
+      "Save as a style",
+      "Locked",
+      "Several, one locked",
+      "Hidden with I",
+      "A short window",
+    ],
+    inspector,
+  ),
+]
+
 export const screens: readonly KitScreen[] = [
   {
     id: "design",
     title: "Design",
     stage: "rd-design",
     shot: "./shots/design.webp",
-    built: false,
-    features: [
-      {
-        slug: "frame-selection-handles",
-        name: "Frames and handles",
-        kind: "interactive",
-        milestone: "M4",
-        scenarios: ["Frame selected", "Two frames", "Three frames one locked"],
-        built: false,
-      },
-      {
-        slug: "layout-grids-settings",
-        name: "Grid settings",
-        kind: "interactive",
-        milestone: "M4",
-        scenarios: ["Master grid", "Spread grid"],
-        built: false,
-      },
-      {
-        slug: "layout-grids-render-snap",
-        name: "Grid and snap",
-        kind: "interactive",
-        milestone: "M4",
-        scenarios: ["Grid on", "Grid off"],
-        built: false,
-      },
-      {
-        slug: "inspector",
-        name: "Inspector",
-        kind: "interactive",
-        milestone: "M4",
-        scenarios: ["Frame", "Spread", "Book settings", "Lulu picked", "Endpaper"],
-        built: false,
-      },
-    ],
+    built: features.some((f) => f.built),
+    features,
   },
 ]

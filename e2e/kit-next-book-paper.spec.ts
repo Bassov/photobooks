@@ -314,10 +314,17 @@ test('the manifest: eight features on the index, Spread on the table built; an u
     'Missing files',
     'Remove photos and folder access',
   ])
-  await expect(group.locator('.pk-idx-row[data-built="true"]')).toHaveCount(1)
+  // later items of the stage build more features (B8: Place and replace photos, Crop in the frame)
   await expect(
-    group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name'),
-  ).toHaveText('Spread on the table')
+    group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name', {
+      hasText: 'Spread on the table',
+    }),
+  ).toHaveCount(1)
+  await expect(
+    group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name', {
+      hasText: 'The book is made',
+    }),
+  ).toHaveCount(0)
   await page.goto(`${NEXT}#/feature/book-making`)
   await expect(page.getByText('Not built yet')).toBeVisible()
   await expect(

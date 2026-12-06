@@ -1,10 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { SampleBook } from "../demo/book"
-import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
+import { type Crop, SPREAD_ASPECT, SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import "./SpreadOnTable.css"
 
-/** The spread's width over its height (two 28 × 21 cm pages). */
-const ASPECT = 560 / 210
 /** The bar under the spread (48) and its margins: the spread is centred in what is left above it. */
 const BAR_ZONE = 76
 /* The Studio sets the spread one pixel over, when needed, so the guides of pages 7–8 fall on even pixels
@@ -23,8 +21,8 @@ function placeIn(area: HTMLElement): Place {
   const o = area.getBoundingClientRect()
   const W = area.clientWidth
   const H = area.clientHeight - BAR_ZONE
-  const width = Math.floor(Math.min(W - 56, (H - 40) * ASPECT))
-  const height = width / ASPECT
+  const width = Math.floor(Math.min(W - 56, (H - 40) * SPREAD_ASPECT))
+  const height = width / SPREAD_ASPECT
   let left = Math.round((W - width) / 2)
   let top = Math.round((H - height) / 2)
   if (Math.round(o.left + left + EVEN.x * width) % 2) left += 1
@@ -35,10 +33,16 @@ function placeIn(area: HTMLElement): Place {
 export interface SpreadOnTableProps {
   book: SampleBook
   index: number
+  /** The crop of each frame (`SpreadPaper`). */
+  crops?: readonly Crop[]
+  /** What stands over the paper in its own box (the selected photo's ring and bar). */
+  children?: ReactNode
+  /** A click anywhere on the table's area. */
+  onClick?: (e: MouseEvent<HTMLDivElement>) => void
 }
 
 /** A spread on the table in Arrange (Studio `03`, editor.css `.st-paper`): the paper, lifted, above the bar. */
-export function SpreadOnTable({ book, index }: SpreadOnTableProps) {
+export function SpreadOnTable({ book, index, crops, children, onClick }: SpreadOnTableProps) {
   const area = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Place | null>(null)
   useLayoutEffect(() => {
@@ -51,10 +55,11 @@ export function SpreadOnTable({ book, index }: SpreadOnTableProps) {
     return () => ro.disconnect()
   }, [])
   return (
-    <div ref={area} className="pk-ontable">
+    <div ref={area} className="pk-ontable" onClick={onClick}>
       {place ? (
         <div className="pk-ontable-paper" style={{ left: place.left, top: place.top, width: place.width }}>
-          <SpreadPaper book={book} index={index} />
+          <SpreadPaper book={book} index={index} crops={crops} />
+          {children}
         </div>
       ) : null}
     </div>
