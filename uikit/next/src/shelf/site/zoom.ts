@@ -170,6 +170,8 @@ export function createZoom({ front, area, cam, away, box, shown, local, allowed,
     "pointerdown",
     (e) => {
       if (e.button > 0 || (e.target as Element).closest("button")) return
+      // a mouse never pinches: at fit its press is the reader's alone
+      if (e.pointerType === "mouse" && !on) return
       pts.set(e.pointerId, local(e))
       if (pts.size === 2 && allowed()) {
         const m = middle()

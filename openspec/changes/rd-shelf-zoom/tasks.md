@@ -11,3 +11,6 @@
 1. `#/full/site-lightbox?scenario=Zoomed%202%C3%97`: the book at 200 %, the zoom bar at the foot, bar and strip gone; drag pans to the limit; Fit returns.
 2. `Spread`: Ctrl + wheel over a photo zooms about it; `+` `−` `0`; Esc leaves zoom, a second Esc closes the book.
 3. `Phone, zoomed`: the same bar on the page; Fit returns to the page.
+
+- OK (1–3): walked by `e2e/kit-next-shelf-zoom.spec.ts` on the kit page (RD05 boxes + paint, Fit, keys, Ctrl wheel, pan limit, pinch, Esc layers, RD14). `pnpm agent manual-qa` drives the prod editor only and cannot open `/uikit/next/` (kit-only PR); kit `uikit:qa:quick` 63 passed.
+- ui-review: tokens `--ink` / `--on-ink` / `--yellow` / `--t-move` from the kit, Fit hover + `--yellow` focus ring, group `Zoom` labelled, keys `+ − 0 Esc`, no easing under reduced motion; no findings.
