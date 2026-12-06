@@ -1,0 +1,8 @@
+/* KeyState: Studio kit.css `.k-set .k-check.is-state`, `.k-statefail` (spec 3). Numbers unchanged. */
+.pk-set-state > .pk-finish-check { margin: 0 0 4px; }
+.pk-set-state > .pk-finish-check > li { min-height: 40px; }
+.pk-set-state .pk-finish-check-t { font-weight: 600; }
+.pk-set-state[data-failed] {
+  padding: 11px 0 12px; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); margin-bottom: 4px;
+}
+.pk-set-state[data-failed] > .pk-fail { margin-top: 0; }
