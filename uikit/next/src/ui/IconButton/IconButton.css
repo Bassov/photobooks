@@ -7,6 +7,8 @@
   transition: background var(--t-state), opacity var(--t-state);
 }
 .pk-iconbtn[data-size="32"] { width: 32px; height: 32px; }
+/* 28: a card's head (Studio kit.css `.k-shead .icon`; Designer spec rd-settings 2) */
+.pk-iconbtn[data-size="28"] { width: 28px; height: 28px; border-radius: var(--r-sm); }
 .pk-iconbtn svg { width: 16px; height: 16px; }
 .pk-iconbtn:is([data-hovered], [data-force~="hover"]) { background: var(--tint); }
 .pk-iconbtn:is([aria-expanded="true"], [data-force~="open"]) { background: var(--tint-on); }

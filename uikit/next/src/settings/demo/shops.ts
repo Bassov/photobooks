@@ -41,6 +41,16 @@ export const SHOPS = {
   newShop: "New print shop",
   none: "None yet. Duplicate a built-in shop, or start a new one.",
   copy: "copy",
+  /** The card's "…" (spec 4.6), named by what it holds. */
+  more: "Rename, Duplicate, Delete…",
+  rename: "Rename",
+  delete: "Delete…",
+  name: "Name",
+  /** Delete…'s question (hand-off 4.7, `52` fig 6). */
+  ask: (name: string) => `Delete “${name}”?`,
+  keeps: "Books that use it keep its numbers.",
+  fallsBack: (name: string) => `New books will start with ${name}.`,
+  confirmDelete: "Delete print shop",
 } as const
 
 /** The card's groups: a head, then its rows (label, number, unit). */
@@ -141,6 +151,18 @@ function freeName(base: string, taken: readonly string[]): string {
 /** A copy's name: `<name> copy`, then `<name> copy 2`, … */
 export const copyName = (name: string, taken: readonly string[]) => freeName(`${name} ${SHOPS.copy}`, taken)
 
+/** How the picked shop's card opens in a scenario (PS03–PS07); once anything is done it opens at rest. */
+export interface ShopOpening {
+  /** Typed values not kept, each checked as if its field had been left (PS03). */
+  wrong?: Partial<ShopNumbers>
+  /** The "…" menu stands open (PS04). */
+  menu?: boolean
+  /** The name in its field: the caret at the end (Rename, PS05) or all of it selected (a new shop, PS06). */
+  name?: "end" | "all"
+  /** Delete…'s question is asked (PS07). */
+  asking?: boolean
+}
+
 /** A scenario's start of the section. */
 export interface ShopsStart {
   /** The shops of one's own, in their order. */
@@ -151,7 +173,26 @@ export interface ShopsStart {
   forNew: string
   /** `For new books` opens at once (PS09). */
   forNewOpen?: boolean
+  /** How the picked shop's card opens. */
+  opening?: ShopOpening
 }
+
+/** What the picked shop's card can do (the "…": Rename, Duplicate, Delete…; spec 4.6). It travels on the picked
+ *  shop, so the page passes the card nothing but the shop. */
+export interface ShopEdit {
+  /** The name typed is kept (trimmed; an empty name is not kept). */
+  rename: (name: string) => void
+  duplicate: () => void
+  /** After `Delete print shop`: the next of one's own is picked (the one before when it was last), and new
+   *  books fall back to Generic when they started with it. */
+  remove: () => void
+  /** New books start with this shop (the question's second sentence). */
+  isForNew: boolean
+  opening: ShopOpening
+}
+
+/** The picked shop with its card's commands. */
+export type PickedShop = Shop & { edit?: ShopEdit }
 
 export const SHOPS_AT_REST: ShopsStart = { own: [GENERIC_COPY], picked: GENERIC_COPY.id, forNew: GENERIC_SHOP.id }
 
@@ -160,46 +201,72 @@ export function printShops(shops: ShopsStart): SettingsStart & { shops: ShopsSta
   return { section: "Print shops", back: "book", shops }
 }
 
-/** The section's state: the list, the picked shop, its numbers as kept. */
+/** The shop picked after `gone` is deleted: the next of one's own, the one before when it was last, or none. */
+export function nextAfter(own: readonly Shop[], gone: string): string | null {
+  const at = own.findIndex((s) => s.id === gone)
+  return (own[at + 1] ?? own[at - 1] ?? null)?.id ?? null
+}
+
+/** The section's state: the list, the picked shop, its numbers as kept, the card's commands. */
 export function useShops(start: ShopsStart = SHOPS_AT_REST) {
   const [own, setOwn] = useState<readonly Shop[]>(start.own)
   const [picked, setPicked] = useState<string | null>(start.picked)
   const [forNew, setForNew] = useState(start.forNew)
   const [made, setMade] = useState(0)
+  // how the picked card opens: the scenario's, then a new shop's name in its field; gone once another is picked
+  const [opening, setOpening] = useState<{ id: string | null; how: ShopOpening }>({
+    id: start.picked,
+    how: start.opening ?? {},
+  })
+  const names = own.map((s) => s.name)
+
+  const pick = (id: string | null) => {
+    setPicked(id)
+    setOpening({ id: null, how: {} })
+  }
 
   /** Adds a shop last under `Your own` and picks it. */
-  const add = (name: string, numbers: ShopNumbers) => {
+  const add = (name: string, numbers: ShopNumbers, how: ShopOpening = {}) => {
     const id = `own-${String(made + 1)}`
     setMade(made + 1)
     setOwn([...own, { id, name, numbers }])
     setPicked(id)
+    setOpening({ id, how })
   }
+
+  const duplicate = (shop: Shop) => {
+    add(copyName(shop.name, names), shop.numbers)
+  }
+
+  const shop = own.find((s) => s.id === picked) ?? null
+  const edit = (s: Shop): ShopEdit => ({
+    rename: (name) => {
+      setOwn(own.map((o) => (o.id === s.id ? { ...o, name } : o)))
+    },
+    duplicate: () => {
+      duplicate(s)
+    },
+    remove: () => {
+      setOwn(own.filter((o) => o.id !== s.id))
+      pick(nextAfter(own, s.id))
+      if (forNew === s.id) setForNew(GENERIC_SHOP.id)
+    },
+    isForNew: forNew === s.id,
+    opening: opening.id === s.id ? opening.how : {},
+  })
 
   return {
     builtIn: BUILT_IN,
     own,
-    picked: own.find((s) => s.id === picked) ?? null,
+    picked: shop ? ({ ...shop, edit: edit(shop) } satisfies PickedShop) : null,
     forNew,
     forNewOpen: start.forNewOpen ?? false,
-    pick: setPicked,
+    pick,
     pickForNew: setForNew,
-    duplicate: (shop: Shop) => {
-      add(
-        copyName(
-          shop.name,
-          own.map((s) => s.name),
-        ),
-        shop.numbers,
-      )
-    },
+    duplicate,
+    /** `New print shop`: Generic's numbers, the name in its field, all of it selected. */
     create: () => {
-      add(
-        freeName(
-          SHOPS.newShop,
-          own.map((s) => s.name),
-        ),
-        GENERIC,
-      )
+      add(freeName(SHOPS.newShop, names), GENERIC, { name: "all" })
     },
     keep: (id: string, key: ShopNumber, value: number) => {
       setOwn(own.map((s) => (s.id === id ? { ...s, numbers: { ...s.numbers, [key]: value } } : s)))
