@@ -48,4 +48,4 @@ export function useOpenWhenStill(start: boolean | undefined, inside: RefObject<H
   return [open, setOpen] as const
 }
 
-export const keyOf =<T extends string>(key: Key | null): T | null => (key === null ? null : (String(key) as T))
+export const keyOf = <T extends string>(key: Key | null): T | null => (key === null ? null : (String(key) as T))
