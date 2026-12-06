@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-several
+Status: done
 
 ## Scope
 
@@ -21,9 +22,9 @@ frame menu (D14), the page's notes (`pages/rd-design.ts`).
       the box's own width and height (the set held during a sizing drag); sizing the group scales place and size of each
       frame that can move; each picked frame keeps its 2 px line without handles
 - [ ] A locked frame of the selection keeps its place in a group drag and the status line says `The locked frame stays
-  where it is`; no turn place (`data-turn`) out of the group box's corner
+where it is`; no turn place (`data-turn`) out of the group box's corner
 - [ ] Scenarios FH09 `Marquee`, FH10 `Three frames`, FH11 `Three frames, one locked` (`09-several.ts`) and FH20 `Small
-  group` (`20-small-group.ts`)
+group` (`20-small-group.ts`)
 - **Browser check:** `/uikit/next/#/full/frame-selection-handles?scenario=Three frames` at 1440 × 900: the group's box
   524.2 × 159.3 at 230.6, 425.7 with eight handles; drag from the table across two photos: the wash, both take the 2 px
   line and the inspector reads `2 frames`; Esc gives back the three. `Small group`: 54.69 × 22.63, four handles.
