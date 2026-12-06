@@ -2,13 +2,17 @@ import type { CSSProperties, PointerEvent, ReactNode } from "react"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { place } from "../demo/place"
-import type { Selection } from "../demo/selection"
+import { HANDLES, type HandleId, type Selection } from "../demo/selection"
+import type { Caught } from "../demo/snap"
 import type { DesignFrame, DesignSpread } from "../demo/spreads"
 import type { DesignView } from "../demo/state"
+import type { Grab } from "../demo/useDrag"
 import { FrameOutline } from "../FrameOutline/FrameOutline"
 import { GridUnder } from "../GridUnder/GridUnder"
 import { Handles } from "../Handles/Handles"
 import { MasterItem } from "../MasterItem/MasterItem"
+import { SnapLabel } from "../SnapLabel/SnapLabel"
+import { SnapLine } from "../SnapLine/SnapLine"
 import "./DesignSurface.css"
 
 /** The spread's size at 100 %: Studio kit.js `FINE_W` (1056) is Fit and reads 86 % (1056 / 1224 = 0.8627); the
@@ -30,15 +34,25 @@ export interface DesignSurfaceProps {
   hover?: string | null
   /** The pointer came onto a frame (its id) or left it (null). */
   onHover?: (id: string | null) => void
+  /** The snap line a moved or sized frame's edge holds to (D4); the frame's line is left open on that edge. */
+  snap?: Caught | null
 }
 
 /** A spread in Design (Studio kit.css `.k-cv.is-fine`, `.k-area .st-paper`, `.k-cv .pb-slot.is-empty`): the paper
  *  under the table's camera, with the grid and what the master adds behind the photographs, and over it the
  *  selection's layer (D3): a box a frame for the press and the pointer, the line of the frame under the pointer,
- *  the 2 px line of each selected frame and the handles of one. The layer stands outside the paper, which clips:
- *  a line or a handle on the paper's edge shows whole. Lines and words that are not the book's stay screen pixels
- *  at any zoom: `--pk-zoom` is the camera's. */
-export function DesignSurface({ spread, view, frames = spread.frames, selected = [], hover = null, onHover }: DesignSurfaceProps) {
+ *  the 2 px line of each selected frame and the handles of one, the snap line and its label (D4). The layer stands
+ *  outside the paper, which clips: a line or a handle on the paper's edge shows whole. Lines and words that are not
+ *  the book's stay screen pixels at any zoom: `--pk-zoom` is the camera's. */
+export function DesignSurface({
+  spread,
+  view,
+  frames = spread.frames,
+  selected = [],
+  hover = null,
+  onHover,
+  snap = null,
+}: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
   const style = { width: DESIGN_SIZE.w, "--pk-zoom": String(zoom) } as CSSProperties
@@ -84,9 +98,16 @@ export function DesignSurface({ spread, view, frames = spread.frames, selected =
         ))}
         {under ? <FrameOutline frame={under} state="hover" /> : null}
         {chosen.map((f) => (
-          <FrameOutline key={f.id} frame={f} state="selected" />
+          <FrameOutline
+            key={f.id}
+            frame={f}
+            state="selected"
+            open={snap?.frame === f.id && snap.edge !== "m" ? [snap.edge] : undefined}
+          />
         ))}
         {one ? <Handles frame={one} screen={{ w: one.w * DESIGN_SIZE.w * zoom, h: one.h * DESIGN_SIZE.h * zoom }} /> : null}
+        {snap ? <SnapLine x={snap.x} y0={snap.y0} y1={snap.y1} /> : null}
+        {snap ? <SnapLabel text={snap.label} x={snap.x} y={snap.y1} /> : null}
       </div>
     </div>
   )
@@ -102,19 +123,37 @@ export function pressedFrame(target: EventTarget): string | null | undefined {
   return target.closest(".pk-table-view") ? null : undefined
 }
 
+/** The handle a press on the Design table took (its hit square), or null; none while the hand pans. */
+export function pressedHandle(target: EventTarget): HandleId | null {
+  if (!(target instanceof Element) || target.closest(".pk-table-view[data-hand]")) return null
+  const hit = target.closest<HTMLElement>("[data-hit]")?.dataset.hit
+  return HANDLES.find((h) => h.id === hit)?.id ?? null
+}
+
 export interface DesignTableProps {
   pages: string
   children: ReactNode
   /** A press with the first button: on a frame (its id, Shift held or not) or on the paper or the table (null). */
   onPress?: (id: string | null, shift: boolean) => void
+  /** A press that may become a drag (D4): on a frame (after `onPress`) or a handle, where (client px), and the
+   *  paper's box on the screen. */
+  onGrab?: (what: Grab, x: number, y: number, paper: DOMRect) => void
 }
 
 /** The Design table (Studio kit.css `.k-cv.is-fine`): its lighter ground, one Tab stop for the spread on it. */
-export function DesignTable({ pages, children, onPress }: DesignTableProps) {
+export function DesignTable({ pages, children, onPress, onGrab }: DesignTableProps) {
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !onPress) return
+    if (e.button !== 0) return
+    const paper = e.currentTarget.querySelector(".pk-design-paper")?.getBoundingClientRect()
+    const handle = pressedHandle(e.target)
+    if (handle) {
+      if (paper) onGrab?.({ handle }, e.clientX, e.clientY, paper)
+      return
+    }
     const id = pressedFrame(e.target)
-    if (id !== undefined) onPress(id, e.shiftKey)
+    if (id === undefined) return
+    onPress?.(id, e.shiftKey)
+    if (id !== null && paper) onGrab?.({ frame: id, shift: e.shiftKey }, e.clientX, e.clientY, paper)
   }
   return (
     <div

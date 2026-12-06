@@ -17,8 +17,9 @@ const frames: KitNotes = {
     [["F"], "Draw a frame"],
     [["←", "→", "↑", "↓"], "Move the frame 1 mm"],
     [["Shift", "←"], "Move it 10 mm"],
+    [["Shift"], "With a handle: keep the proportion"],
     [["Ctrl", "L"], "Lock or unlock"],
-    [["Esc"], "Let go"],
+    [["Esc"], "Let go; while dragging, give the frame back"],
   ],
   edges: ["A locked frame does not move; the status line says how to unlock it.", "The smallest frame is 5 × 5 mm."],
 }
@@ -40,7 +41,10 @@ const gridRender: KitNotes = {
     [["Shift", "S"], "Snap"],
     [["Shift", "R"], "Rulers"],
   ],
-  edges: ["With every switch off the page is the page; the master's items keep their dashed line and tag."],
+  edges: [
+    "With every switch off the page is the page; the master's items keep their dashed line and tag.",
+    "An edge catches a margin, column, frame or page middle within 6 px; with Snap off nothing does.",
+  ],
 }
 
 const inspector: KitNotes = {
