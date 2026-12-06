@@ -257,58 +257,59 @@ function Live({ start }: { start: BooksState }) {
   }
   return (
     <StartScreen bar={<StartBar />} still={still} drop={drop} toasts={toasts} size={start.root}>
+      {/* the part under the bar scrolls as a whole (spec 4.3); the bar stays */}
       <div className="pk-books-scroll">
-      <div className="pk-books" ref={list}>
-        <BooksHead
-          reading={reading}
-          folder={{ name: library.name, path: folderPath(library) }}
-          onChangeFolder={() => setChanging(true)}
-          sort={sort}
-          onSort={setSort}
-          sortOpen={start.sortOpen}
-          query={query}
-          onSearch={setQuery}
-          onNewBook={go(MAKING_BOOK)}
-          ref={head}
-        />
-        {reading ? (
-          <BookGrid busy>
-            {books.slice(0, placesMax).map((b) => (
-              <BookPlace key={b.slug} width={b.coverW} />
-            ))}
-          </BookGrid>
-        ) : books.length > 0 ? (
-          <BookGrid arriving={arriving} onArrived={() => setArriving(false)}>
-            {books.map((b) => (
-              <BookTile
-                key={b.slug}
-                book={b}
-                line={bookLine(b.pages, b.edited, SAMPLE_NOW)}
-                onOpen={go(OPEN_BOOK)}
-                onRename={rename(b.slug)}
-                onDuplicate={duplicate(b.slug)}
-                onRemove={() => setRemoving(b.slug)}
-                menuOpen={start.menuFor === b.slug}
-                defaultEditing={start.renameFor === b.slug}
-              />
-            ))}
-          </BookGrid>
-        ) : null}
-        {/* the grid's place is a live region only for the no-match words (spec 4.2) */}
-        <div className="pk-books-found" aria-live="polite">
-          {books.length === 0 && sorted.length > 0 ? (
-            <NoMatch query={query} count={sorted.length} onClear={clear} />
+        <div className="pk-books" ref={list}>
+          <BooksHead
+            reading={reading}
+            folder={{ name: library.name, path: folderPath(library) }}
+            onChangeFolder={() => setChanging(true)}
+            sort={sort}
+            onSort={setSort}
+            sortOpen={start.sortOpen}
+            query={query}
+            onSearch={setQuery}
+            onNewBook={go(MAKING_BOOK)}
+            ref={head}
+          />
+          {reading ? (
+            <BookGrid busy>
+              {books.slice(0, placesMax).map((b) => (
+                <BookPlace key={b.slug} width={b.coverW} />
+              ))}
+            </BookGrid>
+          ) : books.length > 0 ? (
+            <BookGrid arriving={arriving} onArrived={() => setArriving(false)}>
+              {books.map((b) => (
+                <BookTile
+                  key={b.slug}
+                  book={b}
+                  line={bookLine(b.pages, b.edited, SAMPLE_NOW)}
+                  onOpen={go(OPEN_BOOK)}
+                  onRename={rename(b.slug)}
+                  onDuplicate={duplicate(b.slug)}
+                  onRemove={() => setRemoving(b.slug)}
+                  menuOpen={start.menuFor === b.slug}
+                  defaultEditing={start.renameFor === b.slug}
+                />
+              ))}
+            </BookGrid>
           ) : null}
+          {/* the grid's place is a live region only for the no-match words (spec 4.2) */}
+          <div className="pk-books-found" aria-live="polite">
+            {books.length === 0 && sorted.length > 0 ? (
+              <NoMatch query={query} count={sorted.length} onClear={clear} />
+            ) : null}
+          </div>
+          <RemoveBookDialog title={removingBook?.title ?? null} onRemove={remove} onClose={closeRemove} />
+          <ChangeFolderDialog
+            open={changing}
+            count={own.length}
+            path={folderPath(library)}
+            onChoose={choose}
+            onClose={closeChange}
+          />
         </div>
-        <RemoveBookDialog title={removingBook?.title ?? null} onRemove={remove} onClose={closeRemove} />
-        <ChangeFolderDialog
-          open={changing}
-          count={own.length}
-          path={folderPath(library)}
-          onChoose={choose}
-          onClose={closeChange}
-        />
-      </div>
       </div>
     </StartScreen>
   )
