@@ -13,10 +13,12 @@ import { CoverContext } from "../../cover/demo/coverContext"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
+import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
+import { useBookKeys } from "./useBookKeys"
 import "./Flatplan.css"
 
 /** Room above the grid (rd-book Spec 4.11): 0.44 of what the table leaves free, at least 24, when the grid fits
@@ -41,6 +43,8 @@ export interface SpreadActions {
   onAdd: (index: number) => void
   onDuplicate: (index: number) => void
   onDelete: (index: number) => void
+  /** Alt ↑ (-1) and Alt ↓ (1) (rd-book B4): the status line's sentence, or null when it cannot move. */
+  onMove?: (index: number, by: -1 | 1) => string | null
 }
 
 export interface FlatplanProps {
@@ -55,6 +59,8 @@ export interface FlatplanProps {
   hovered?: number
   /** The spread whose menu is open as a scenario opens (WB03), by index. */
   menuAt?: number
+  /** The spread that has the keyboard's focus as a scenario opens (WB04), by index. */
+  focusAt?: number
 }
 
 /** How long the other cells take to close up after a delete, or open up for a new spread (hand-off 4.7). */
@@ -115,13 +121,17 @@ const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
 /** The whole book (Studio editor.css `.fp`, `.fp-grid`; kit.js `flatplan`): the cover, the front endpaper, the
  *  spreads, the back endpaper and the back cover in reading order, five columns at 1440 × 900 and fewer when a
  *  cell would be narrower than 232 (rd-book Spec 4.11). The grid stands 0.44 down the table's free height; a book
- *  taller than the table scrolls inside it. The cover and the back cover are rd-cover's `CoverFace`. */
-export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }: FlatplanProps) {
+ *  taller than the table scrolls inside it. The cover and the back cover are rd-cover's `CoverFace`. The book is one
+ *  Tab stop and answers the keys of rd-book Spec 4.7 (`useBookKeys`); a spread moved by Alt ↑ ↓ is told in the
+ *  status line at the table's top. */
+export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt, focusAt }: FlatplanProps) {
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
   const keys = useMemo(() => given ?? book.spreads.map((_, i) => i), [given, book.spreads])
   useCloseUp(grid, keys)
+  const kb = useBookKeys(grid, keys, actions, focusAt)
+  const last = keys.length + 3
   // a scenario's cell under the pointer and its open menu, by key: both spent once the pointer moves elsewhere or
   // the menu closes
   const [forced, setForced] = useState<number | null>(() => keys[hovered ?? menuAt ?? -1] ?? null)
@@ -151,13 +161,32 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
     }
   }, [])
   return (
-    <section ref={root} className="pk-flatplan" aria-label="Whole book" onPointerMove={onPointerMove}>
+    <>
+    <section
+      ref={root}
+      className="pk-flatplan"
+      aria-label="Whole book"
+      onPointerMove={onPointerMove}
+      onPointerDown={kb.hush}
+    >
       <div className="pk-fp-wrap" style={{ paddingTop: top }}>
-        <div ref={grid} className="pk-fp-grid" role="list">
-          <FlatplanCell kind="cover" label="Cover">
+        <div
+          ref={grid}
+          className="pk-fp-grid"
+          role="list"
+          onKeyDown={kb.onKeyDown}
+          onFocus={kb.onFocus}
+          onBlur={kb.onBlur}
+        >
+          <FlatplanCell kind="cover" label="Cover" tabIndex={kb.tabIndexAt(0)}>
             <CoverFace cover={cover} face="front" />
           </FlatplanCell>
-          <FlatplanCell kind="endpaper" label="Endpaper" onOpen={ends ? () => ends.open("front") : undefined}>
+          <FlatplanCell
+            kind="endpaper"
+            label="Endpaper"
+            tabIndex={kb.tabIndexAt(1)}
+            onOpen={ends ? () => ends.open("front") : undefined}
+          >
             <Endpaper colour={colour} opens={ends !== null} />
           </FlatplanCell>
           {book.spreads.map((s, i) => (
@@ -167,12 +196,15 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
               label={s.pages}
               count={emptyCount(book, i)}
               hovered={forced !== null && forced === keys[i]}
+              tabIndex={kb.tabIndexAt(i + 2)}
               end={
                 actions ? (
                   <>
+                    {/* out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it */}
                     <Button
                       form="bar"
                       size={22}
+                      excludeFromTabOrder
                       aria-label={`Shuffle pages ${s.pages}`}
                       onPress={() => {
                         actions.onShuffle(i)
@@ -187,6 +219,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
                       onMenuClose={() => {
                         setMenu(null)
                         setForced(null)
+                        kb.onMenuClose()
                       }}
                       onAdd={() => {
                         actions.onAdd(i)
@@ -208,14 +241,25 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
               <SpreadPaper book={book} index={i} />
             </FlatplanCell>
           ))}
-          <FlatplanCell kind="endpaper" label="Endpaper" onOpen={ends ? () => ends.open("back") : undefined}>
+          <FlatplanCell
+            kind="endpaper"
+            label="Endpaper"
+            tabIndex={kb.tabIndexAt(last - 1)}
+            onOpen={ends ? () => ends.open("back") : undefined}
+          >
             <Endpaper colour={colour} opens={ends !== null} />
           </FlatplanCell>
-          <FlatplanCell kind="back" label="Back cover">
+          <FlatplanCell kind="back" label="Back cover" tabIndex={kb.tabIndexAt(last)}>
             <CoverFace cover={cover} face="back" />
           </FlatplanCell>
         </div>
       </div>
     </section>
+    {kb.said ? (
+      <StatusLine key={kb.said.id} className="pk-fp-status">
+        {kb.said.text}
+      </StatusLine>
+    ) : null}
+    </>
   )
 }

@@ -14,7 +14,10 @@
 /* a spread opens with a click; under the pointer it lifts 4 px on the hover shadow (kit.css `.fp-cell.is-hover`).
    The cover, the endpapers and the back cover lift the same way (rd-cover hand-off 4.6), with no Shuffle and no "…" */
 .pk-fp-cell[data-kind="spread"] .pk-fp-paper, .pk-fp-paper[data-opens] { cursor: pointer; }
-/* the cover and the back cover open the Cover screen with Enter too: the kit's focus ring on the paper */
+/* focus from the keyboard (Studio editor.css `.fp-cell:focus-visible`, kit.css `.fp-cell.is-focus`; rd-book Spec 4.7):
+   2 px ink, 4 px away, radius 3, around the paper and its label row; the row shows its right end (below) */
+.pk-fp-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 3px; }
+/* the cover's paper link, focused by a script only (it is out of the Tab order): the kit's focus ring on the paper */
 .pk-fp-paper[data-opens]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* a scenario's cell drawn under the pointer (WB02), and a spread whose menu is open (`02`), look the same */
 .pk-fp-cell:is(:hover, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-paper {

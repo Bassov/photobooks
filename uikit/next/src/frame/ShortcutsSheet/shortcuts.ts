@@ -1,7 +1,7 @@
 /* The Shortcuts sheet's rows (Studio board `02d`, hand-off 4.6; spec rd-frame 4.6): what the product answers to,
-   in the board's order and groups. Three rows of the board leave (the product has no such key): `Open the spread`
-   (Enter), `Previous, next spread` (← →), `Shuffle the spread` (S). A later stage whose feature brings a key adds
-   its row here. */
+   in the board's order and groups. The three rows rd-frame took out (`Open the spread` Enter, `Previous, next
+   spread` ← →, `Shuffle the spread` S) are back with rd-book B4, which brings the keys of the whole book (rd-book
+   Spec 4.7): 31 rows. A later stage whose feature brings a key adds its row here. */
 
 /** Words between the caps (11.5 `--ink-3`); every other token is a key cap. */
 export const KEY_WORDS: ReadonlySet<string> = new Set(["or", "drag", "wheel", "pinch", "click"])
@@ -45,7 +45,10 @@ export const SHORTCUT_COLUMNS: readonly (readonly ShortcutGroup[])[] = [
     {
       head: "Whole book and spreads",
       rows: [
+        row("Open the spread", "Enter"),
+        row("Previous, next spread", "←", "→"),
         row("Move the spread", "Alt", "↑", "Alt", "↓"),
+        row("Shuffle the spread", "S"),
         row("Cycle the layouts", "Shift", "[", "Shift", "]"),
         row("Remove the photo or the spread", "Del"),
       ],
