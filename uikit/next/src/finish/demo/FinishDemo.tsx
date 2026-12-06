@@ -24,7 +24,7 @@ import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
 
 /** The sample book's cover photograph (the Oahu series' cover, see Credits). */
-const COVER = "./covers/salt-water.webp"
+const COVER = "./shelf/salt-water/07-640.webp"
 
 /** rd-frame's frame, live (whole book, Arrange), with the Finish sheet over it (Designer spec rd-finish 5). While
  *  the sheet is open the frame is `inert`; closing it gives the focus back to the top bar's Finish button, which

@@ -1,5 +1,6 @@
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Spinner } from "../../ui/Spinner/Spinner"
 import {
   CHECK_WORDS,
@@ -55,8 +56,14 @@ export function CheckList({ list, onShow }: CheckListProps) {
             <li key={r.text} data-kind={r.kind}>
               <Mark kind={r.kind} />
               <span className="pk-finish-check-word">{`${KIND_WORD[r.kind]} `}</span>
-              <span className="pk-finish-check-t">{r.text}</span>
-              {r.pages ? <span className="pk-finish-check-pages">{pagesWords(r.pages)}</span> : null}
+              <span className="pk-finish-check-t">
+                <NumRange>{r.text}</NumRange>
+              </span>
+              {r.pages ? (
+                <span className="pk-finish-check-pages">
+                  <NumRange>{pagesWords(r.pages)}</NumRange>
+                </span>
+              ) : null}
               {shown ? (
                 <Link
                   className="pk-finish-check-show"
@@ -95,8 +102,12 @@ export function ResultList({ rows, label }: { rows: readonly ResultRow[]; label:
         <li key={r.text} data-kind={r.kind}>
           <Mark kind={r.kind} />
           <span className="pk-finish-check-word">{`${KIND_WORD[r.kind]} `}</span>
-          <span className="pk-finish-check-t">{r.file === true ? <code>{r.text}</code> : r.text}</span>
-          {r.facts ? <span className="pk-finish-check-pages">{r.facts}</span> : null}
+          <span className="pk-finish-check-t">{r.file === true ? <code>{r.text}</code> : <NumRange>{r.text}</NumRange>}</span>
+          {r.facts ? (
+            <span className="pk-finish-check-pages">
+              <NumRange>{r.facts}</NumRange>
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>
