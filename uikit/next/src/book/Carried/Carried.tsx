@@ -1,0 +1,94 @@
+import { useLayoutEffect, useRef } from "react"
+import { createPortal } from "react-dom"
+import "./Carried.css"
+
+/** Where a carried photo springs from and goes back to, in window px. */
+export interface CarriedBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface CarriedProps {
+  /** What is carried, first on top; three are drawn, however many. */
+  photos: readonly { src: string }[]
+  /** The pointer, in window px: the first photo hangs centred on it. */
+  x: number
+  y: number
+  /** The first photo's box: its own proportions, 110 to 168 wide (the source's width inside those limits). */
+  width: number
+  height: number
+  /** The source's width over `width`: the photo springs from that size in 300 ms as it lifts. */
+  grow?: number
+  /** Dropped on nothing, or Esc: the place it goes back to in 240 ms, then `onBack`. */
+  back?: CarriedBox | null
+  onBack?: () => void
+}
+
+const SPRING_MS = 300
+const BACK_MS = 240
+
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+const token = (name: string, or: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || or
+
+/** What the pointer carries (rd-book hand-off 4.3, Studio kit.css `.k-carry`, `.k-carry-n`): the photograph itself,
+ *  radius 2 on the lifted shadow, turned −2°, centred on the pointer; several are fanned out behind the first
+ *  (8 / 7 px and 5°, 16 / 14 px and 10°) with their count 10 px out at the top right. It hangs in the window over
+ *  everything and takes no pointer. */
+export function Carried({ photos, x, y, width, height, grow = 1, back = null, onBack }: CarriedProps) {
+  const root = useRef<HTMLDivElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
+  // it lifts from its source's size on the spring, once, as it mounts
+  const lift = useRef(grow)
+  useLayoutEffect(() => {
+    const k = lift.current
+    if (k === 1 || still()) return
+    stack.current?.animate([{ transform: `scale(${String(k)})` }, { transform: "none" }], {
+      duration: SPRING_MS,
+      easing: token("--ease-spring", "ease-out"),
+    })
+  }, [])
+  // back to its source: the box flies onto the source's and straightens
+  const done = useRef(onBack)
+  done.current = onBack
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!back || !el) return
+    const a = el.animate(
+      // one keyframe: it starts from where it hangs
+      [
+        {
+          left: `${String(back.x)}px`,
+          top: `${String(back.y)}px`,
+          width: `${String(back.width)}px`,
+          height: `${String(back.height)}px`,
+          transform: "none",
+        },
+      ],
+      { duration: still() ? 0 : BACK_MS, easing: token("--ease-out", "ease-out"), fill: "forwards" },
+    )
+    const end = () => done.current?.()
+    a.finished.then(end, end)
+    return () => a.cancel()
+  }, [back])
+  const drawn = photos.slice(0, 3)
+  return createPortal(
+    <div
+      ref={root}
+      className="pk-carried"
+      aria-hidden="true"
+      data-back={back ? "" : undefined}
+      style={{ left: x - width / 2, top: y - height / 2, width, height }}
+    >
+      <div ref={stack} className="pk-carried-stack">
+        {drawn
+          .map((p, n) => <img key={n} src={p.src} alt="" draggable={false} data-n={n} />)
+          .reverse()}
+      </div>
+      {photos.length > 1 ? <b className="pk-carried-n">{photos.length}</b> : null}
+    </div>,
+    document.body,
+  )
+}
