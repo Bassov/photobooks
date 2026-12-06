@@ -200,7 +200,7 @@ export function addressLines(first: string, domain: string): { site: string; buc
   return { site, bucket, there: BUCKETS_THERE.has(bucket) }
 }
 /** The sample's setup token (40 of the right letters) and one of the wrong shape. */
-export const SAMPLE_TOKEN = "cfut_8Qm2Lr7Vx4Kp9Tz3Nw6Hb1Jd5Gs0Fa-Ye_2Ci"
+export const SAMPLE_TOKEN = "cfut_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 export const WRONG_TOKEN = "my token from cloudflare"
 
 /** The CORS policy of the card's step 3 (the origin is the sample's; the product writes its own). */

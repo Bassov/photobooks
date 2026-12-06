@@ -14,7 +14,7 @@ const INK_3 = 'rgb(142, 146, 139)'
 const YELLOW = 'rgb(255, 212, 0)'
 const OFF_WORDS = 'rgba(18, 19, 17, 0.42)'
 const WRONG = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'
-const TOKEN = 'cfut_8Qm2Lr7Vx4Kp9Tz3Nw6Hb1Jd5Gs0Fa-Ye_2Ci'
+const TOKEN = 'cfut_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 /** The steps' top and the column's left; the open step's body is 32 further in. */
 const TOP = 183.13
 const COL = 388
