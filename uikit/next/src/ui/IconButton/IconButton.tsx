@@ -9,8 +9,8 @@ export interface IconButtonProps extends Omit<AriaButtonProps, "children" | "cla
   label: string
   /** The key shown in the tooltip ("Shift S"). */
   keys?: string
-  /** 34 in the top bar, 32 in the bar under the spread. */
-  size?: 34 | 32
+  /** 34 in the top bar, 32 in the bar under the spread, 28 in a card's head (radius `--r-sm`). */
+  size?: 34 | 32 | 28
   /** A specimen's forced state: `hover`, `focus`, `pressed`, `open`. */
   "data-force"?: string
 }

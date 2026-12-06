@@ -1,5 +1,7 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react"
-import { BOOK_COLOR, COVER_COLOR, COVER_PHOTO, type SampleBook } from "../demo/book"
+import { CoverFace } from "../../cover/CoverFace/CoverFace"
+import { COVER } from "../../cover/demo/cover"
+import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import "./Flatplan.css"
@@ -37,7 +39,7 @@ const Endpaper = () => (
 /** The whole book (Studio editor.css `.fp`, `.fp-grid`; kit.js `flatplan`): the cover, the front endpaper, the
  *  spreads, the back endpaper and the back cover in reading order, five columns at 1440 × 900 and fewer when a
  *  cell would be narrower than 232 (rd-book Spec 4.11). The grid stands 0.44 down the table's free height; a book
- *  taller than the table scrolls inside it. The cover's face is a stand-in until stage rd-cover. */
+ *  taller than the table scrolls inside it. The cover and the back cover are rd-cover's `CoverFace`. */
 export function Flatplan({ book, onOpen }: FlatplanProps) {
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -62,13 +64,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
       <div className="pk-fp-wrap" style={{ paddingTop: top }}>
         <div ref={grid} className="pk-fp-grid" role="list">
           <FlatplanCell kind="cover" label="Cover">
-            <img
-              className="pk-fp-face"
-              src={COVER_PHOTO.src}
-              alt=""
-              draggable={false}
-              style={{ objectPosition: `${String(COVER_PHOTO.focus.x * 100)}% ${String(COVER_PHOTO.focus.y * 100)}%` }}
-            />
+            <CoverFace cover={COVER} face="front" />
           </FlatplanCell>
           <FlatplanCell kind="endpaper" label="Endpaper">
             <Endpaper />
@@ -90,7 +86,7 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
             <Endpaper />
           </FlatplanCell>
           <FlatplanCell kind="back" label="Back cover">
-            <div className="pk-fp-back" style={{ background: COVER_COLOR }} />
+            <CoverFace cover={COVER} face="back" />
           </FlatplanCell>
         </div>
       </div>

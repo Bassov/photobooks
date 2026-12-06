@@ -18,12 +18,15 @@ export interface SettingsStart {
   site?: SiteValues
   /** The field in hand when the scenario opens (`52` fig 3). */
   typing?: "intro"
+  /** Change folder's question asked at the start (ST05). */
+  changeFolder?: boolean
 }
 
 export const LIBRARY: SettingsStart = { section: "Library", back: "book" }
 export const LIBRARY_ASK: SettingsStart = { ...LIBRARY, access: "ask" }
 export const LIBRARY_LOST: SettingsStart = { ...LIBRARY, access: "lost" }
 export const LIBRARY_READING: SettingsStart = { ...LIBRARY, access: "reading" }
+export const CHANGE_FOLDER: SettingsStart = { ...LIBRARY, changeFolder: true }
 export const SITE: SettingsStart = { section: "Site", back: "book", site: SITE_VALUES }
 export const SITE_NO_VALUES: SettingsStart = { ...SITE, site: SITE_EMPTY }
 export const SITE_NEAR_END: SettingsStart = { ...SITE, site: SITE_NEAR, typing: "intro" }
@@ -31,3 +34,6 @@ export const FROM_START: SettingsStart = { section: "Library", back: "books" }
 
 /** A value being read stands this long before it arrives (spec 4.4: a scenario named for a moment stands 3 s). */
 export const READING_MS = 3000
+
+/** `Books are now kept in …` with `Switch back` stands this long, as on Start (spec rd-start 4.2). */
+export const CHANGED_MS = 10_000

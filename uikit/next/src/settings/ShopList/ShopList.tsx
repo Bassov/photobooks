@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { List, ListRow } from "../../ui/List/List"
@@ -36,8 +37,29 @@ export function ShopList({
   onDuplicate,
   onCreate,
 }: ShopListProps) {
+  const root = useRef<HTMLDivElement>(null)
+  const before = useRef(own)
+  const next = picked?.id ?? null
+  // a shop deleted (spec 4.6): focus on the row picked after it, or on `New print shop` when none is left. The
+  // question's dialog gives the focus back to the card's "…", which went with the shop: so once more a frame on
+  useEffect(() => {
+    const gone = before.current.some((s) => !own.some((o) => o.id === s.id))
+    before.current = own
+    if (!gone) return
+    const land = () => {
+      const to = next
+        ? root.current?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(next)}"]`)
+        : root.current?.querySelector<HTMLElement>(":scope > button:last-child")
+      to?.focus()
+    }
+    land()
+    const frame = requestAnimationFrame(land)
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [own, next])
   return (
-    <div className="pk-shops">
+    <div ref={root} className="pk-shops">
       <Select
         {...settingsRow}
         label={SHOPS.forNew}
