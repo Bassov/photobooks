@@ -1,0 +1,20 @@
+/* GuideLine: Studio kit.css `.k-guide.is-v` / `.is-h` (1 px cyan, from x 3 spreads before to 4 after: `y: -3, h: 7`),
+   numbers unchanged; the 7 px hit strip of the Designer spec rd-design 3. The strip starts 3 px before the guide so
+   the 1 px line (the Studio's border on the guide's own pixel) stands at its place. The line is a ground, not a
+   border: a border under 2 px is snapped to whole pixels before the camera scales it. */
+.pk-guide { position: absolute; pointer-events: auto; }
+.pk-guide::before { content: ""; position: absolute; background: rgb(0, 163, 224); }
+.pk-guide[data-axis="v"] {
+  top: -300%; height: 700%;
+  width: calc(7 * var(--pk-px)); margin-left: calc(-3 * var(--pk-px));
+  cursor: col-resize;
+}
+.pk-guide[data-axis="v"]::before { top: 0; bottom: 0; left: calc(3 * var(--pk-px)); width: var(--pk-px); }
+.pk-guide[data-axis="h"] {
+  left: -300%; width: 700%;
+  height: calc(7 * var(--pk-px)); margin-top: calc(-3 * var(--pk-px));
+  cursor: row-resize;
+}
+.pk-guide[data-axis="h"]::before { left: 0; right: 0; top: calc(3 * var(--pk-px)); height: var(--pk-px); }
+/* a master's guide does not move: the cursor stays */
+.pk-guide[data-locked] { cursor: inherit; }

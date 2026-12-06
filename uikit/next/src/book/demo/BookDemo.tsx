@@ -11,7 +11,9 @@ import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
+import "../../frame/TopBar/WindowScenario.css"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
+import { Flatplan } from "../Flatplan/Flatplan"
 import { LayoutPicker } from "../../ui/Toolbar/Toolbar"
 import { CaptionField } from "../CaptionField/CaptionField"
 import { LayoutThumb } from "../LayoutThumb/LayoutThumb"
@@ -24,11 +26,13 @@ import { type LayoutsStart, useLayouts } from "./useLayouts"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
- *  in its frame (CR02); `hovered` a layout drawn under the pointer (LS01); `book` another sample book (LS02). */
+ *  in its frame (CR02); `hovered` a layout drawn under the pointer (LS01); `book` another sample book (LS02, WB09);
+ *  `window` the frame in a narrow window on the stage (WB08). */
 export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   spread: number
   moving?: boolean
   book?: SampleBook
+  window?: 1024
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -52,11 +56,20 @@ const NO_ROOM = "No room for a caption in this layout. Try Shuffle."
 /** The book's id of a tray photo: the sample tray numbers the series `salt-water`. */
 const bookId = (trayId: string) => `salt-water/${trayId}`
 
-/** rd-frame's frame, live, with the book in its table slot: the spread on the table above the bar under it, its
- *  photos selected, cropped, turned, removed, replaced through the tray and captioned in Arrange, each step in the
- *  top bar's Undo; the tray in its slot. The switch changes the mode, Back goes to the whole book (rd-frame's
- *  stand-in until B2). */
-export function BookDemo({ start }: { start: BookStart }) {
+/** rd-frame's frame, live, with the book in its table slot: the whole book, or the spread on the table above the
+ *  bar under it, its photos selected, cropped, turned, removed, replaced through the tray and captioned in Arrange,
+ *  each step in the top bar's Undo; the tray in its slot. A click on a spread of the whole book opens it, the
+ *  switch changes the mode, Back goes to the whole book. A scenario that starts on a spread keeps rd-frame's
+ *  stand-in for the whole book (B1's check of PW01 pins it). Another spread opens in a fresh frame (`BookDemo`). */
+function BookFrame({
+  start,
+  wholeBook,
+  onOpen,
+}: {
+  start: BookStart
+  wholeBook: boolean
+  onOpen: (index: number) => void
+}) {
   const [s, setS] = useState<FrameStart>(start)
   const base = start.book ?? BOOK
   const spread = base.spreads[start.spread]
@@ -210,6 +223,14 @@ export function BookDemo({ start }: { start: BookStart }) {
                 </SpreadOnTable>
               </div>
             </Table>
+          ) : wholeBook && s.view === "book" ? (
+            <Flatplan
+              book={book}
+              onOpen={(i) => {
+                if (i === start.spread) setS({ mode: "arrange", view: "spread" })
+                else onOpen(i)
+              }}
+            />
           ) : (
             <TableStandIn view={s.view} />
           )
@@ -228,5 +249,34 @@ export function BookDemo({ start }: { start: BookStart }) {
       />
       <ToastRegion queue={queue} style={region} />
     </>
+  )
+}
+
+/** The stage's demo from a scenario's start. On the whole book a click on a spread opens it: the frame starts
+ *  again on that spread in Arrange, with the scenario's book. `window` puts the frame in a window of that width
+ *  × 768 on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
+export function BookDemo({ start }: { start: BookStart }) {
+  const [opened, setOpened] = useState<{ spread: number; n: number } | null>(null)
+  const wholeBook = start.view === "book"
+  const at: BookStart = opened
+    ? { mode: "arrange", view: "spread", spread: opened.spread, ...(start.book ? { book: start.book } : {}) }
+    : start
+  const frame = (
+    <BookFrame
+      key={opened?.n ?? 0}
+      start={at}
+      wholeBook={wholeBook}
+      onOpen={(spread) => {
+        setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1 }))
+      }}
+    />
+  )
+  if (!start.window) return frame
+  return (
+    <div className="pk-frame-stage">
+      <div className="pk-frame-win" style={{ width: start.window }} data-width={start.window}>
+        {frame}
+      </div>
+    </div>
   )
 }

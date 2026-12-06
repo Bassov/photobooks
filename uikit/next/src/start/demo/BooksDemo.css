@@ -1,4 +1,22 @@
-/* Start with books: Studio kit.css .k-books, the column under the bar (padding 20 104 0). */
+/* The part under the bar scrolls as a whole, the heading row and the books together; the bar stays
+   (spec rd-start 4.3): the thin scroll bar of rd-foundation-1 (ink 20 %, no track), no sideways scroll;
+   48 px under the last row (the scroller's own padding, inside what scrolls). */
+.pk-books-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  padding-bottom: 48px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+/* Start with books: Studio kit.css .k-books, the column under the bar (padding 20 104 0) */
 .pk-books { position: relative; padding: 20px 104px 0; }
 /* a removed tile fading out where it stood (spec rd-start 4.2 "Remove"), out of the grid */
 .pk-books > .pk-book.is-leaving { position: absolute; margin: 0; pointer-events: none; }
+
+/* by Start's own width (spec 4.3): side padding 32 under 1200, 20 under 720 */
+@container start (max-width: 1199.98px) {
+  .pk-books { padding-inline: 32px; }
+}
+@container start (max-width: 719.98px) {
+  .pk-books { padding-inline: 20px; }
+}

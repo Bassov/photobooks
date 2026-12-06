@@ -801,7 +801,7 @@ test.describe('the page', () => {
       'data-mode',
       'select',
     )
-    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 14')
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 18')
     await page.locator('.pk-pg-select .pk-select-btn').click()
     const list = page.getByRole('listbox')
     await expect(list.getByRole('option')).toHaveText([
@@ -817,7 +817,11 @@ test.describe('the page', () => {
       'Change folder',
       'Folder changed',
       'Drop a folder',
+      'Reading',
       'One book',
+      'Many books',
+      '1024 wide',
+      '600 wide',
       'The “…” menu',
     ])
     await page.keyboard.press('Escape')
@@ -831,7 +835,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('14 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('18 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

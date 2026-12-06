@@ -1,0 +1,21 @@
+/* Flatplan: Studio editor.css `.fp`, `.fp-grid`, kit.css `.k-fpwrap`, `.k-endpaper`, `.k-leaf`, with the rule of
+   rd-book Spec 4.11 (D10.11): 19 px at the sides, five columns of 266 at 1440 and fewer under 232, gaps 18 / 20,
+   24 under the grid; the room above is set by the component (`roomAbove`). */
+.pk-flatplan {
+  position: absolute; inset: 0; padding: 0 19px;
+  overflow-x: hidden; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-fp-wrap { padding-bottom: 24px; }
+.pk-fp-grid {
+  display: grid; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(max(232px, calc((100% - 72px) / 5)), 1fr));
+  column-gap: 18px; row-gap: 20px;
+}
+/* the cover's face (stand-in until rd-cover: the cover's photo alone) and the back cover's colour */
+.pk-fp-face {
+  display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none;
+}
+.pk-fp-back { position: absolute; inset: 0; }
+/* an endpaper: two leaves of the book's tint, the fold between them */
+.pk-fp-endpaper { position: absolute; inset: 0; background: var(--pk-fp-tint); container-type: inline-size; }

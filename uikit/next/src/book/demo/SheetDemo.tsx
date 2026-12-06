@@ -1,0 +1,123 @@
+import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
+import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
+import { BOOK, type SampleBook, type Spread } from "./book"
+import { BookDemo, type BookStart } from "./BookDemo"
+import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
+
+/* rd-book B11: the stage's demo with the Layouts sheet (hand-off 4.6, `04`). The sheet stands in the frame's body
+   at the table's right, so the table narrows to 1084 and the spread to 1028 beside it; `All layouts` in the bar
+   opens and closes it and is pressed while it is open; Close closes it. The spread shows the sheet's layout: the
+   tile under the pointer, the tile kept, or `Contact sheet`; Background is the pages' ground.
+   BookDemo (open beside this item) has no slot for the sheet yet, so this demo finds the frame's body, the paper
+   and `All layouts` in what BookDemo drew and stands the sheet and the sheet's layout there. A follow-up moves
+   the sheet's state into BookDemo (its `table` and `SpreadBar`) and drops this. */
+
+interface Targets {
+  body: Element | null
+  paper: HTMLElement | null
+  all: HTMLElement | null
+}
+
+const NONE: Targets = { body: null, paper: null, all: null }
+
+/** The frame's parts the sheet works with, while the frame shows a spread in Arrange. */
+function find(root: Element): Targets {
+  const frame = root.querySelector<HTMLElement>(".pk-frame")
+  if (frame?.dataset.mode !== "arrange" || frame.dataset.view !== "spread") return NONE
+  const all = [...frame.querySelectorAll<HTMLElement>(".pk-spreadbar .pk-btn")].find(
+    (b) => b.textContent.trim() === "All layouts",
+  )
+  return {
+    body: frame.querySelector(".pk-frame-body"),
+    paper: frame.querySelector<HTMLElement>(".pk-ontable-paper"),
+    all: all ?? null,
+  }
+}
+
+function spreadAt(book: SampleBook, i: number): Spread {
+  const s = book.spreads[i]
+  if (!s) throw new Error(`no spread ${String(i)}`)
+  return s
+}
+
+const same = (a: Targets, b: Targets) => a.body === b.body && a.paper === b.paper && a.all === b.all
+
+/** The demo of a scenario that opens with the sheet as `sheetStart` says. */
+export function sheetDemo(sheetStart: SheetStart) {
+  return function LayoutsSheetDemo({ start }: { start: BookStart }) {
+    const base = start.book ?? BOOK
+    const spread = spreadAt(base, start.spread)
+    const sheet = useSheet(spread.layout, sheetStart)
+    const root = useRef<HTMLDivElement>(null)
+    const [t, setT] = useState<Targets>(NONE)
+
+    useLayoutEffect(() => {
+      const el = root.current
+      if (!el) return
+      const look = () => {
+        const next = find(el)
+        setT((cur) => (same(cur, next) ? cur : next))
+      }
+      look()
+      const mo = new MutationObserver(look)
+      mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-mode", "data-view"] })
+      return () => mo.disconnect()
+    }, [])
+
+    useEffect(() => {
+      t.all?.setAttribute("aria-pressed", String(sheet.open))
+    }, [t.all, sheet.open])
+
+    useEffect(() => {
+      const p = t.paper
+      if (!p) return
+      if (sheet.background === BACKGROUNDS[0]) p.style.removeProperty("--page")
+      else p.style.setProperty("--page", sheet.background)
+    }, [t.paper, sheet.background])
+
+    // the sheet's layout on the spread: the photos fill its frames in order, as Shuffle fills them
+    const shown = sheet.shown
+    const over = useMemo<SampleBook | null>(() => {
+      if (shown.id === spread.layout.id) return null
+      const photos = spread.photos.filter((p) => p !== null)
+      return {
+        ...base,
+        spreads: base.spreads.map((x, i) =>
+          i === start.spread ? { ...x, layout: shown, photos: shown.frames.map((_, k) => photos[k] ?? null) } : x,
+        ),
+      }
+    }, [base, spread, shown, start.spread])
+
+    // `All layouts` is pressed by a click, or by Enter or Space (React Aria fires no click for a key)
+    const onAll = (target: EventTarget) => t.all !== null && target instanceof Node && t.all.contains(target)
+    const onClick = (e: MouseEvent) => {
+      if (onAll(e.target)) sheet.toggle()
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if ((e.key === "Enter" || e.key === " ") && onAll(e.target)) sheet.toggle()
+    }
+
+    return (
+      <div
+        ref={root}
+        className="pk-lsheet-demo"
+        style={{ display: "contents" }}
+        onClickCapture={onClick}
+        onKeyUpCapture={onKeyUp}
+      >
+        <BookDemo start={start} />
+        {t.body && sheet.open ? createPortal(<LayoutsSheet sheet={sheet} />, t.body) : null}
+        {t.paper && over
+          ? createPortal(
+              <div className="pk-lsheet-over" data-layout={shown.id} aria-hidden="true">
+                <SpreadPaper book={over} index={start.spread} />
+              </div>,
+              t.paper,
+            )
+          : null}
+      </div>
+    )
+  }
+}

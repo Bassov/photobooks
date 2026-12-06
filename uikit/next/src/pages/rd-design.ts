@@ -45,6 +45,7 @@ const gridRender: KitNotes = {
   edges: [
     "With every switch off the page is the page; the master's items keep their dashed line and tag.",
     "An edge catches a margin, column, frame or page middle within 6 px; with Snap off nothing does.",
+    "A guide comes out of a ruler; let go over its ruler or off the table, it is gone. A master's guide stays.",
   ],
 }
 

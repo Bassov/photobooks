@@ -1,0 +1,8 @@
+/* FailBlock: Studio kit.css .k-fail, .k-fail svg, .k-fail-h, .k-fail p. */
+.pk-fail {
+  margin-top: 10px; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; row-gap: 3px;
+  align-items: start;
+}
+.pk-fail > svg { width: 14px; height: 14px; margin-top: 2px; color: var(--ink); }
+.pk-fail-h { margin: 0; font: 600 13.5px/18px var(--font-ui); color: var(--ink); }
+.pk-fail-r { grid-column: 2; margin: 0; font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2); overflow-wrap: anywhere; }

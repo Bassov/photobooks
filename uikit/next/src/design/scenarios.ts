@@ -26,11 +26,12 @@ export function scenariosOf(slug: string): readonly DesignScenario[] {
     .sort((a, b) => a.nn - b.nn)
 }
 
-/** The feature's demo: Design from the scenario's start (the first when the name is unknown). */
+/** The feature's demo: Design from the scenario's start (the first when the name is unknown); the view switches are
+ *  remembered for the scenario (`<slug>/<name>`), so a reload of it keeps them. */
 export function designDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function DesignScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(DesignDemo, { key: s.name, start: s.start }) : null
+    return s ? createElement(DesignDemo, { key: s.name, start: s.start, memo: `${slug}/${s.name}` }) : null
   }
 }

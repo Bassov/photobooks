@@ -121,6 +121,8 @@ export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, o
   }, [live])
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const shown = byId(preview ?? kept)
+  // a spread as the engine planned it has a layout of its own, not one of the sheet's
+  const shownId = preview ?? kept
+  const shown = shownId === spread.layout.id ? spread.layout : byId(shownId)
   return { fitting, kept, shown, forced, moving, keep, hover, shuffle: () => step(1) }
 }

@@ -1,0 +1,18 @@
+/* UnsupportedScreen: Studio kit.css .k-unsup (1053–1075), numbers unchanged. The first run's book with one
+   message; `.pk-unsup` draws no box of its own (the first run stays absolute in the part under the bar). */
+.pk-unsup { display: contents; }
+.pk-unsup .pk-stp-text { max-width: 44ch; }
+.pk-unsup .pk-stp-text .pk-link { font-size: inherit; font-weight: 500; }
+.pk-unsup .pk-arrive-sub { text-wrap: pretty; }
+
+/* Narrow (spec rd-start 4.3, by Start's own width): the first run's rules put the book on top and the words
+   under it with no page indent; the lines may run to 60ch. Under 760 the buttons are 44 tall, as wide as the
+   column, one under another. */
+@container start (max-width: 999.98px) {
+  .pk-unsup .pk-arrive-sub, .pk-unsup .pk-stp-text, .pk-unsup .pk-also, .pk-unsup .pk-tips { max-width: 60ch; }
+}
+@container start (max-width: 759.98px) {
+  .pk-unsup .pk-acts { display: grid; }
+  .pk-unsup .pk-acts > .pk-btn { height: 44px; justify-content: center; }
+  .pk-unsup .pk-arrive-facts { text-wrap: pretty; }
+}

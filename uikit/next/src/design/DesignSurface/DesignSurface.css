@@ -7,6 +7,9 @@
   user-select: none;
   background: linear-gradient(180deg, #e9ebe7, #e3e6e0);
 }
+/* a guide in hand (D2): its resize cursor over everything on the table, the rulers and the bar too */
+.pk-design-table[data-guide-hand="v"], .pk-design-table[data-guide-hand="v"] * { cursor: col-resize !important; }
+.pk-design-table[data-guide-hand="h"], .pk-design-table[data-guide-hand="h"] * { cursor: row-resize !important; }
 /* the kit's ring (2 px ink, 2 px away), drawn inside: the table clips what stands outside it */
 .pk-design-table:focus-visible { outline-offset: -4px; }
 /* the stage: the paper and, over it, the selection's layer (frame boxes, lines, handles), which is not clipped */
