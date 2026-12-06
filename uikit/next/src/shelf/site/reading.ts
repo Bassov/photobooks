@@ -23,6 +23,9 @@ export interface ReaderStart {
   full?: "on" | "rest"
   /** `false`: a browser without full screen (`document.fullscreenEnabled` false), the command absent. */
   fullscreen?: false
+  /** Zoomed (spec rd-shelf 4.5): `z`, with the point `at` of the spread (0..1 across, down) in the box's middle;
+   *  without `at`, about the middle. */
+  zoom?: { z: number; at?: [number, number] }
 }
 
 export interface ReadingOptions {
@@ -112,6 +115,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
         if (start.message) toast.say(start.message, { held: true })
         if (start.full) reader.showFull(start.full)
         if (start.play != null) reader.play(start.play)
+        if (start.zoom) reader.zoom(start.zoom.z, start.zoom.at)
       })
     }
     requestAnimationFrame(look)

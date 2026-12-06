@@ -208,6 +208,26 @@
 .pk-site .ps-rd-count .ps-rd-btn span { display: none; }
 .pk-site .ps-rd-count .ps-rd-num { min-width: 44px; }
 
+/* ── Zoom (item H9; the Studio's `.sk-zoomed`, `.sk-zoombar`, `sk-` dropped, spec rd-shelf 3, 4.5) ── */
+/* the camera inside one layer that takes the zoom's transform (zoom.ts); keys and Fit ease over --t-move */
+.pk-site .ps-zoomed { position: absolute; inset: 0; transform-origin: 0 0; }
+.pk-site .ps-zoomed.is-easing { transition: transform var(--t-move) var(--ease-out); }
+/* zoomed: the bar and the strip step away (and are inert), the book is held with an open hand */
+.pk-site .ps-reader-front.is-zoomed .ps-rd-bar, .pk-site .ps-reader-front.is-zoomed .ps-rd-foot { opacity: 0 !important; pointer-events: none; }
+.pk-site .ps-reader-front.is-zoomed .ps-rd-area { cursor: grab; touch-action: none; }
+.pk-site .ps-reader-front.is-zoomed .ps-rd-area.is-panning { cursor: grabbing; }
+/* one bar at the foot says the size and takes the reader back: the editor's photo bar on the dark room */
+.pk-site .ps-zoombar {
+  position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 4; transform: translateX(-50%);
+  display: flex; align-items: center; height: 36px; padding: 4px 4px 4px 12px; border-radius: 10px;
+  background: var(--ink); color: var(--on-ink); pointer-events: auto; box-shadow: 0 0 0 1px rgba(244, 245, 241, 0.16);
+}
+.pk-site .ps-zoom-n { font: 600 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; min-width: 40px; white-space: nowrap; }
+.pk-site .ps-zoombar i { width: 1px; height: 14px; margin: 0 4px 0 8px; background: rgba(244, 245, 241, 0.2); }
+.pk-site .ps-zoom-fit { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: 600 12px/1 var(--font-ui); cursor: pointer; transition: background-color var(--t-state) var(--ease-out); }
+.pk-site .ps-zoom-fit:hover { background: rgba(244, 245, 241, 0.16); }
+.pk-site .ps-reader-front .ps-zoom-fit:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; border-radius: 6px; }
+
 @media (prefers-reduced-motion: reduce) {
   .pk-site .ps-rd-back, .pk-site .ps-rd-bar, .pk-site .ps-rd-foot, .pk-site .ps-rd-tab, .pk-site .ps-rd-cell .ps-rd-th, .pk-site .ps-rd-book { transition: none; }
 }
