@@ -1,0 +1,12 @@
+/* SettingsRows: Studio kit.css `.k-setrows`, `.k-r.is-top`, `.k-fcol`, `.k-hint` and the page's `.k-area-fld`
+   (spec 3). Where `Field` at 28 differs, these rules set the page's numbers. */
+.pk-set-rows { display: grid; gap: 10px; }
+.pk-set-row .pk-field[data-side] { row-gap: 5px; align-items: start; }
+.pk-set-row .pk-field[data-side] > .pk-label { font-size: 13px; line-height: 28px; font-weight: 400; color: var(--ink-2); }
+.pk-set-row .pk-field > :is(.pk-hint, .pk-msg) { margin-top: 0; }
+/* several lines: the field's radius and the page's size, at least 68 tall, growing by lines */
+.pk-set-row .pk-area {
+  min-height: 68px; padding: 5px 8px 6px; border-radius: var(--r-sm);
+  font: 400 12.5px/1.5 var(--font-ui); background: none;
+}
+.pk-set-row .pk-area:is([data-focused], [data-force~="open"]) { background: var(--surface); }

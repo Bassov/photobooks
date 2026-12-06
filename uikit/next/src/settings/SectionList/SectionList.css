@@ -1,0 +1,16 @@
+/* SectionList: Studio kit.css `.k-set-nav` (spec 3); under the pointer and in focus as the components page's side
+   list (components-page/ComponentsPage.css `.pk-cmp-row`, spec 4.1). */
+.pk-set-nav { display: grid; align-content: start; gap: 2px; margin: 0 0 0 -12px; }
+.pk-set-nav-row {
+  height: 34px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--r-ctl);
+  font: 500 13.5px/1.4 var(--font-ui); color: var(--ink-2); text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background var(--t-state), color var(--t-state);
+}
+.pk-set-nav-row[data-hovered] { background: var(--fill); color: var(--ink); }
+.pk-set-nav-row[aria-current="page"] { background: var(--fill); color: var(--ink); font-weight: 600; }
+.pk-set-nav-row[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* under 720: the select in the list's place, 16 over the title */
+.pk-set-pick { margin-bottom: 16px; }
+.pk-set-pick .pk-field { justify-items: start; }
+.pk-set-pick .pk-select-btn { width: 240px; }

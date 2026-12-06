@@ -1,0 +1,32 @@
+/* Preview: Studio editor.css .pvw, .pvw-top, .pvw-title, .pvw-hint (lines 518–538). Numbers unchanged; the fade is
+   the spec's --t-move (4.9). The slot and its EmptyState stand where the book will (item R10). */
+.pk-preview-host { position: relative; height: 100%; }
+.pk-preview-under { height: 100%; }
+.pk-preview {
+  position: absolute; inset: 0; z-index: 85; overflow: hidden;
+  color: var(--ink); font: 500 14px/1.4 var(--font-ui);
+  background: radial-gradient(90% 70% at 50% 46%, #f4f5f2 0%, #e4e7e1 70%, #d9dcd5 100%);
+  animation: pk-preview-in var(--t-move) var(--ease-out);
+}
+/* the fade out is an animation too: it replaces the fade in even when the layer closes before that ends */
+.pk-preview[data-leaving] { pointer-events: none; animation: pk-preview-out var(--t-move) var(--ease-out) forwards; }
+@keyframes pk-preview-in { from { opacity: 0; } }
+@keyframes pk-preview-out { to { opacity: 0; } }
+.pk-preview-top {
+  position: absolute; left: 0; right: 0; top: 0; height: 60px; z-index: 5;
+  display: flex; align-items: center; gap: 12px; padding: 0 16px;
+}
+.pk-preview-title {
+  font-weight: 600; font-size: 15px; letter-spacing: -0.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.pk-preview-word { flex: none; font: 400 12px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
+.pk-preview-gap { flex: 1 1 0; }
+.pk-preview-slot { position: absolute; inset: 60px 0 0; display: grid; place-items: center; padding: 0 16px 60px; }
+.pk-preview-hint {
+  position: absolute; left: 0; right: 0; margin: 0; z-index: 3; padding: 0 16px;
+  text-align: center; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-preview, .pk-preview[data-leaving] { animation: none; }
+}

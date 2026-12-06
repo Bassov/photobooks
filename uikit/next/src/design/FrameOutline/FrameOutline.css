@@ -1,0 +1,18 @@
+/* FrameOutline: Studio kit.css `.k-hov` (1 px ink), `.k-sel` (2 px ink) and `.k-sel.is-open-l` (the line as
+   borders without the open edge), rule by rule, numbers unchanged. `--pk-px` is 1 px at the camera's zoom
+   (DesignSurface), so the line stays screen pixels. */
+.pk-frame-outline {
+  --pk-line: calc(2 * var(--pk-px));
+  position: absolute; pointer-events: none;
+  box-shadow: 0 0 0 var(--pk-line) var(--ink);
+}
+.pk-frame-outline[data-state="hover"] { --pk-line: var(--pk-px); }
+.pk-frame-outline[data-open] { box-shadow: none; }
+.pk-frame-outline[data-open]::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--pk-line));
+  border: var(--pk-line) solid var(--ink);
+}
+.pk-frame-outline[data-open~="l"]::before { left: 0; border-left-width: 0; }
+.pk-frame-outline[data-open~="r"]::before { right: 0; border-right-width: 0; }
+.pk-frame-outline[data-open~="t"]::before { top: 0; border-top-width: 0; }
+.pk-frame-outline[data-open~="b"]::before { bottom: 0; border-bottom-width: 0; }
