@@ -1,0 +1,31 @@
+/* LeftOutPopover: Studio kit.css .k-pop.is-list, .k-frow, .k-frow .k-x, .k-pop-f (the rd-frame block) and
+   02b's width (344). Numbers unchanged. Block flow on purpose: the help's 6 px under and the first heading's 4 px
+   above are one margin, as drawn (261.64 tall with three files). */
+.pk-pop.pk-leftout-pop { width: 344px; box-sizing: border-box; padding: 14px 8px 8px; }
+.pk-leftout-title { display: block; padding: 0 8px; font-size: 13.5px; font-weight: 600; }
+.pk-leftout-help { margin: 4px 0 6px; padding: 0 8px; font-size: 12.5px; line-height: 1.45; font-weight: 400; color: var(--ink-2); }
+.pk-leftout-pop .pk-mh { padding: 0 8px; margin-top: 4px; }
+
+/* a file: 26 tall, mono 11.5, --fill under the pointer; a long name ends before the × (whole in its tooltip) */
+.pk-leftout-row {
+  display: flex; align-items: center; height: 26px; padding: 0 2px 0 8px; border-radius: 7px;
+  font: 400 11.5px/1 var(--font-code); color: var(--ink);
+}
+.pk-leftout-row:hover { background: var(--fill); }
+.pk-leftout-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-leftout-xwrap { margin-left: auto; flex: none; display: flex; }
+.pk-leftout-x {
+  flex: none; width: 22px; height: 22px; border-radius: 6px;
+  display: grid; place-items: center; color: var(--ink-2); cursor: pointer;
+  transition: background var(--t-state);
+}
+.pk-leftout-x svg { width: 11px; height: 11px; }
+.pk-leftout-x[data-hovered] { background: var(--tint); }
+.pk-leftout-x[data-pressed] { background: var(--tint-press); }
+.pk-leftout-x[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 0; }
+
+/* the foot: a hairline, `Clear the list` */
+.pk-leftout-foot {
+  display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 10px 8px 4px;
+  border-top: 1px solid var(--hair);
+}

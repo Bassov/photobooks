@@ -1,5 +1,6 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
+  DialogTrigger,
   GridListSection,
   type Key,
   type Selection,
@@ -13,17 +14,24 @@ import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
+import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
 import { Switch } from "../../ui/Switch/Switch"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
+import { LeftOutLink } from "../LeftOutLink/LeftOutLink"
+import { LeftOutPopover } from "../LeftOutPopover/LeftOutPopover"
 import {
   clampTile,
   defaultTile,
+  type LeftOutFile,
+  readingStrip,
+  runLabel,
   sortLabel,
   TILE_MAX,
   TILE_MIN,
   TILE_STEP,
   TRAY_SORTS,
   trayCounts,
+  type TrayRun,
   trayStrip,
   type TrayPhoto,
   type TraySort,
@@ -47,7 +55,20 @@ export interface TrayProps extends TrayStart {
   folder: string
   /** On the cover the tray has no `Fill empty frames` (accepted, Studio `11`). */
   cover?: boolean
+  /** The folder being read or checked: the progress row stands in line 2 (spec 4.2). */
+  run?: TrayRun | null
+  /** The folder's files that were not added: the link `<k> not added` and its list. */
+  leftOut?: readonly LeftOutFile[]
+  /** The list open (the link's popover). */
+  leftOutOpen?: boolean
+  onLeftOutOpen?: (open: boolean) => void
+  /** The list changed: a file taken off, or cleared (`[]`). */
+  onLeftOut?: (files: readonly LeftOutFile[]) => void
+  /** The folder menu's `Check for new photos`. */
+  onCheck?: () => void
 }
+
+const NO_FILES: readonly LeftOutFile[] = []
 
 const TIP_DELAY = 300
 
@@ -57,20 +78,62 @@ const TIP_DELAY = 300
  *  folder button and its menu. Picking is React Aria's `replace` behaviour (the product's filmstrip): a click
  *  picks one, Shift a run, Ctrl one more, Esc lets go; the strip is one Tab stop. The top hairline is the
  *  handle for the tray's height. Goes into `EditorFrame`'s `tray` slot. */
-export function Tray({ photos, folder, cover, ...start }: TrayProps) {
+export function Tray({
+  photos,
+  folder,
+  cover,
+  run = null,
+  leftOut = NO_FILES,
+  leftOutOpen = false,
+  onLeftOutOpen,
+  onLeftOut,
+  onCheck,
+  ...start
+}: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
   const [lowResOnly, setLowResOnly] = useState(start.lowResOnly ?? false)
   const [sort, setSort] = useState<TraySort>(start.sort ?? "added")
   const [picked, setPicked] = useState<Selection>(new Set<Key>(start.picked ?? []))
   const [tileH, setTileH] = useState<number | null>(null)
   const counts = trayCounts(photos)
-  const strip = trayStrip(photos, { unplacedOnly, lowResOnly, sort })
+  const missing = photos.filter((p) => p.missing).length
+  // the first read: the photos read so far and the places still to come, in one part; else the parts at rest
+  const reading = run?.kind === "read" ? readingStrip(photos, run) : null
+  const strip = reading
+    ? { unplaced: reading.read, placed: [] }
+    : trayStrip(photos, { unplacedOnly, lowResOnly, sort })
+  const places = Array.from({ length: reading?.places ?? 0 }, (_, i) => `place-${String(i)}`)
+  // the photos there when the tray opened come in still; those read later pop in (spec 4.2)
+  const [initial] = useState(() => new Set(strip.unplaced.map((p) => p.id)))
   const pickedN = picked === "all" ? strip.unplaced.length + strip.placed.length : picked.size
-  const nothingLeft = unplacedOnly && counts.unplaced === 0
+  const nothingLeft = !run && unplacedOnly && counts.unplaced === 0
   const root = useRef<HTMLDivElement>(null)
-  const fade = useFade(root, `${sort} ${String(unplacedOnly)} ${String(lowResOnly)} ${String(tileH)}`)
+  const fade = useFade(
+    root,
+    `${sort} ${String(unplacedOnly)} ${String(lowResOnly)} ${String(tileH)} ${String(run?.done)}`,
+  )
   const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], !nothingLeft)
   const style = tileH === null ? undefined : ({ "--pk-tile-h": `${String(tileH)}px` } as CSSProperties)
+  const setList = (files: readonly LeftOutFile[]) => {
+    onLeftOut?.(files)
+    if (files.length > 0) return
+    // the last file is off, or the list cleared: the list and its link leave; focus goes to the strip
+    onLeftOutOpen?.(false)
+    root.current?.querySelector<HTMLElement>('.pk-tray-strip [role="row"]')?.focus()
+  }
+  // React Aria gives focus back to what had it when the list first rendered: a list opened without its link
+  // (the toast's Show, a scenario's start) would give it back to nothing. So the link takes focus first, and
+  // the list stands one layout pass later (before paint)
+  const link = useRef<HTMLButtonElement>(null)
+  const [armed, setArmed] = useState(false)
+  useLayoutEffect(() => {
+    if (!leftOutOpen) {
+      setArmed(false)
+      return
+    }
+    if (document.activeElement !== link.current) link.current?.focus()
+    setArmed(true)
+  }, [leftOutOpen])
 
   return (
     <div className="pk-tray" ref={root} style={style} data-fade={fade || undefined}>
@@ -78,12 +141,14 @@ export function Tray({ photos, folder, cover, ...start }: TrayProps) {
       <div className="pk-tray-head">
         <div className="pk-tray-l1">
           <b>Photos</b>
-          <span className="pk-tray-mono">
-            {counts.placed} of {counts.all} placed
-          </span>
+          {reading ? null : (
+            <span className="pk-tray-mono">
+              {counts.placed} of {counts.all} placed
+            </span>
+          )}
           {/* two or more picked: the count stands where the link was (Studio `31` row 5) */}
           {pickedN >= 2 ? <span className="pk-tray-picked">{pickedN} selected</span> : null}
-          {counts.lowRes > 0 && (pickedN < 2 || lowResOnly) ? (
+          {!reading && counts.lowRes > 0 && (pickedN < 2 || lowResOnly) ? (
             <ToggleButton
               className="pk-link pk-tray-mono pk-tray-qlink"
               data-quiet=""
@@ -93,30 +158,60 @@ export function Tray({ photos, folder, cover, ...start }: TrayProps) {
               {counts.lowRes} low-res
             </ToggleButton>
           ) : null}
+          {leftOut.length > 0 ? (
+            <DialogTrigger isOpen={leftOutOpen && armed} onOpenChange={onLeftOutOpen}>
+              <LeftOutLink ref={link}>{`${String(leftOut.length)} not added`}</LeftOutLink>
+              <LeftOutPopover
+                folder={folder}
+                files={leftOut}
+                inTray={counts.all}
+                onTakeOff={(file) => {
+                  setList(leftOut.filter((f) => f.file !== file))
+                }}
+                onClear={() => {
+                  setList(NO_FILES)
+                }}
+              />
+            </DialogTrigger>
+          ) : null}
+          {/* what it opens, the review of missing files, is stage rd-book's (hand-off 9) */}
+          {missing > 0 ? <LeftOutLink aria-haspopup="dialog">{`${String(missing)} missing`}</LeftOutLink> : null}
         </div>
         <div className="pk-tray-l2">
-          <Switch className="pk-tray-switch" isSelected={unplacedOnly} onChange={setUnplacedOnly}>
-            Unplaced
-          </Switch>
-          <MenuTrigger defaultOpen={start.sortOpen}>
-            <ChipTrigger aria-label={`Sort: ${sortLabel(sort)}`}>{sortLabel(sort)}</ChipTrigger>
-            <Menu
-              placement="top start"
-              selectionMode="single"
-              disallowEmptySelection
-              selectedKeys={[sort]}
-              onSelectionChange={(keys) => {
-                const next = keys === "all" ? undefined : keys.values().next().value
-                if (next !== undefined) setSort(next as TraySort)
-              }}
-            >
-              {TRAY_SORTS.map((s) => (
-                <MenuItem key={s.id} id={s.id}>
-                  {s.label}
-                </MenuItem>
-              ))}
-            </Menu>
-          </MenuTrigger>
+          {run ? (
+            <ProgressRow
+              label={runLabel(run.kind)}
+              value={Math.round((run.done / run.all) * 100)}
+              count={`${String(run.done)} of ${String(run.all)}`}
+              file={photos[run.done]?.file}
+            />
+          ) : (
+            // the filter and the sort are not in the DOM while the row stands
+            <>
+              <Switch className="pk-tray-switch" isSelected={unplacedOnly} onChange={setUnplacedOnly}>
+                Unplaced
+              </Switch>
+              <MenuTrigger defaultOpen={start.sortOpen}>
+                <ChipTrigger aria-label={`Sort: ${sortLabel(sort)}`}>{sortLabel(sort)}</ChipTrigger>
+                <Menu
+                  placement="top start"
+                  selectionMode="single"
+                  disallowEmptySelection
+                  selectedKeys={[sort]}
+                  onSelectionChange={(keys) => {
+                    const next = keys === "all" ? undefined : keys.values().next().value
+                    if (next !== undefined) setSort(next as TraySort)
+                  }}
+                >
+                  {TRAY_SORTS.map((s) => (
+                    <MenuItem key={s.id} id={s.id}>
+                      {s.label}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </MenuTrigger>
+            </>
+          )}
         </div>
       </div>
       {nothingLeft ? (
@@ -132,14 +227,15 @@ export function Tray({ photos, folder, cover, ...start }: TrayProps) {
           selectionBehavior="replace"
           selectedKeys={picked}
           onSelectionChange={setPicked}
+          disabledKeys={places}
         >
           {[strip.unplaced, strip.placed]
-            .filter((part) => part.length > 0)
+            .filter((part) => part.length > 0 || (part === strip.unplaced && places.length > 0))
             .map((part) => (
               <GridListSection
                 key={part === strip.placed ? "placed" : "unplaced"}
                 id={part === strip.placed ? "placed" : "unplaced"}
-                aria-label={part === strip.placed ? "Placed" : "Unplaced"}
+                aria-label={reading ? "Read" : part === strip.placed ? "Placed" : "Unplaced"}
                 className="pk-tray-sec"
               >
                 {part.map((p) => (
@@ -149,15 +245,21 @@ export function Tray({ photos, folder, cover, ...start }: TrayProps) {
                     src={p.src}
                     ratio={p.ratio}
                     alt={p.alt}
-                    placed={p.placed}
+                    status={p.missing ? "missing" : "ready"}
+                    // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
+                    placed={p.placed && !p.missing}
+                    className={reading && !initial.has(p.id) ? "pk-tray-arrive" : undefined}
                   />
                 ))}
+                {part === strip.unplaced
+                  ? places.map((id) => <PhotoTile key={id} id={id} ratio={1.5} alt="Still to come" status="arriving" />)
+                  : null}
               </GridListSection>
             ))}
         </PhotoTiles>
       )}
       {cover ? null : (
-        <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0}>
+        <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0 || run !== null}>
           Fill empty frames
         </Button>
       )}
@@ -166,7 +268,13 @@ export function Tray({ photos, folder, cover, ...start }: TrayProps) {
           <Icon name="folder" className="pk-tray-folder-icon" />
           <span>{folder}</span>
         </Button>
-        <Menu placement="top end" width={216}>
+        <Menu
+          placement="top end"
+          width={216}
+          onAction={(key) => {
+            if (key === "check" && !run) onCheck?.()
+          }}
+        >
           <MenuItem id="check" mark="reset">
             Check for new photos
           </MenuItem>

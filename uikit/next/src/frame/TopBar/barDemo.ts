@@ -135,6 +135,7 @@ export function useBarDemo(sample: Book) {
     saving: making ? null : saving,
     making,
     renaming: start?.renaming ?? false,
+    menuOpen: start?.menuOpen ?? false,
     undoStep: making ? null : (undoStep(history)?.name ?? null),
     redoStep: making ? null : (redoStep(history)?.name ?? null),
     undo,

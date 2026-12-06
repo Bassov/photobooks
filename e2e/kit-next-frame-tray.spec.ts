@@ -526,11 +526,21 @@ test('the registry: Photo tray built with its seven scenarios, in their order', 
     `.pk-idx-g[data-screen="frame"] .pk-idx-row[href="#/feature/${SLUG}"]`,
   )
   await expect(row).toHaveAttribute('data-built', 'true')
-  await expect(row.locator('.pk-idx-row-cell')).toHaveText('7 scenarios')
+  // R5's seven and R6's four (B02, B03, B07, B08: kit-next-frame-tray-reading)
+  await expect(row.locator('.pk-idx-row-cell')).toHaveText('11 scenarios')
   await page.goto(`${NEXT}#/feature/${SLUG}`)
-  await expect(
-    page.locator('.pk-pg-switch [role="radio"]').filter({ visible: true }),
-  ).toHaveText([
+  // eleven do not fit the segmented switch: the page shows a select; its probe still lists them all
+  await expect(page.locator('.pk-pg-place')).toHaveText('1 of 11')
+  const names = await page
+    .locator('.pk-pg-probe [role="radio"]')
+    .allTextContents()
+  const r6 = [
+    'Reading photos',
+    'Files not added',
+    'Two missing',
+    'Checking, one line',
+  ]
+  expect(names.filter((n) => !r6.includes(n))).toEqual([
     'Photos placed',
     'Unplaced',
     'Every photo placed',

@@ -24,7 +24,7 @@ export function SavingWord({ state, onShowWhy }: SavingWordProps) {
       </AriaButton>
     )
   return (
-    <span className="pk-saved" role="status">
+    <span className="pk-saved" role="status" data-state={state}>
       {WORDS[state]}
     </span>
   )
