@@ -1,0 +1,22 @@
+/* EndpaperSheet: Studio kit.css `.k-endpaper`, `.k-endsheet`, `.k-coverdrop`, `.k-endsheet .k-coverdrop`, its
+   `.is-full` and `.is-light` (rd-cover-2), engine.css `.pb-gutter` (the kit's `.pk-spread-gutter`), rule by rule;
+   the sheet's place comes from `sheetPlace` (inline). */
+.pk-endtable { position: absolute; inset: 0; }
+.pk-endsheet { position: absolute; }
+.pk-endsheet-paper {
+  position: absolute; inset: 0; overflow: hidden;
+  border-radius: var(--r-paper); box-shadow: var(--shadow-lifted);
+  background: color-mix(in srgb, var(--pk-book) 72%, #fff);
+}
+/* the rings that stand on the table stay ink on a book of any colour (rd-cover-2 4.10.2) */
+.pk-endsheet-paper:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* the fold lies above the photo */
+.pk-endsheet-fold { z-index: 1; }
+/* a plain sheet's words: centred in the right half, ink at 62 %, or at full strength in ink or light by the tint */
+.pk-endsheet-words {
+  position: absolute; left: 50%; right: 0; top: 50%; translate: 0 -50%; z-index: 2;
+  text-align: center; pointer-events: none;
+  font: 400 11px/1 var(--font-ui); letter-spacing: 0; color: var(--ink); opacity: 0.62;
+}
+.pk-endsheet-words[data-full] { opacity: 1; }
+.pk-endsheet-words[data-tone="on-ink"] { color: var(--on-ink); }
