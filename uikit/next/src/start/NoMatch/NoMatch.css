@@ -1,0 +1,5 @@
+/* NoMatch: Studio kit.css .k-nomatch (1041–1043) over the foundation's .k-none. Numbers unchanged. */
+.pk-nomatch { padding-top: 6px; }
+.pk-nomatch .pk-empty-title { margin: 0; line-height: 1.4; }
+.pk-nomatch .pk-empty-text { margin: 0; }
+.pk-nomatch .pk-link { font-size: 13.5px; }
