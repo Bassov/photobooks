@@ -37,7 +37,35 @@ export interface Cover {
   /** The back's text (`Add text on the back` when empty is the Cover screen's, C5). */
   back: string
   photo: CoverPhoto
+  /** The title font picked in the Cover bar (a `FONTS` name); none: the design's own face (`designFont`). */
+  font?: string
 }
+
+/** A face the Title font list offers (Studio kit.js `FONT_FACES`): its name, its CSS family, whether the book uses
+ *  it (`In this book`) or it is one of the others (`More fonts`). Lora, Fraunces and Inter have no font files in the
+ *  kit: they fall back to their generic family. C16 adds a font from a file. */
+export interface CoverFont {
+  name: string
+  family: string
+  italic?: boolean
+  inBook?: boolean
+}
+
+export const FONTS: readonly CoverFont[] = [
+  { name: "Schibsted Grotesk", family: "'Schibsted Grotesk', sans-serif", inBook: true },
+  { name: "Newsreader", family: "'Newsreader', serif", inBook: true },
+  { name: "Newsreader Italic", family: "'Newsreader', serif", italic: true },
+  { name: "Lora", family: "'Lora', serif" },
+  { name: "Fraunces", family: "'Fraunces', serif" },
+  { name: "Inter", family: "'Inter', sans-serif" },
+]
+
+/** The face a design sets its title in (CoverFace.css): *Cloth with a photo* the book face's italic, the others the
+ *  interface face. */
+export const designFont = (design: CoverDesign) => (design === "B" ? "Newsreader Italic" : "Schibsted Grotesk")
+
+/** The title's font: the one picked, else the design's own. */
+export const fontOf = (cover: Cover) => cover.font ?? designFont(cover.design)
 
 /** The sample book's page, 28 × 21 cm: a face's width over its height. */
 export const ASPECT = 280 / 210

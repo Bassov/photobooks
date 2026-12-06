@@ -1,0 +1,33 @@
+/* CoverBar: Studio kit.css .k-bar's place (left 50%, bottom 16, translate -50% 0, z-index 6, as SpreadBar), the bar
+   itself the foundation Toolbar's .pk-bar; .k-bgroup.is-pick, .k-blabel, .k-bar .cv-design, .k-bar .cv-swatch and
+   editor.css .cv-design, .cv-swatch rule by rule (designs 43 × 32 r 2, swatches 22 round, 9 px apart, the double
+   ring on the current one). */
+.pk-coverbar { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 6; display: flex; }
+.pk-coverbar-group { display: flex; align-items: center; gap: 9px; padding: 0 6px 0 0; }
+.pk-coverbar-label { padding: 0 8px 0 4px; font: 400 12px/1 var(--font-ui); color: var(--ink-2); }
+
+.pk-coverbar-design, .pk-coverbar-swatch {
+  position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer;
+  transition: transform var(--t-state) var(--ease-out);
+}
+.pk-coverbar-design {
+  width: 43px; height: 32px; border-radius: 2px; overflow: hidden;
+  box-shadow: var(--shadow-contact), 0 0 0 1px var(--line);
+}
+.pk-coverbar-design .pk-cover { pointer-events: none; }
+.pk-coverbar-swatch { width: 22px; height: 22px; border-radius: 50%; }
+.pk-coverbar-swatch > i {
+  position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.14);
+}
+.pk-coverbar-design[data-hovered] { transform: translateY(-2px); }
+.pk-coverbar-swatch[data-hovered] { transform: scale(1.14); }
+.pk-coverbar-design[data-selected], .pk-coverbar-swatch[data-selected] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
+/* the double ring takes the swatch's own edge's place (editor.css .cv-swatch[aria-pressed]) */
+.pk-coverbar-swatch[data-selected] > i { box-shadow: none; }
+.pk-coverbar-design[data-focus-visible], .pk-coverbar-swatch[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-coverbar-design, .pk-coverbar-swatch { transform: none !important; }
+}

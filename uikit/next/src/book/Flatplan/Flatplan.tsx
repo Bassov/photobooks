@@ -2,13 +2,14 @@ import {
   type CSSProperties,
   type PointerEvent,
   type RefObject,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react"
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
-import { COVER } from "../../cover/demo/cover"
+import { CoverContext } from "../../cover/demo/coverContext"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
@@ -127,6 +128,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
     const at = grid.current?.children[keys.indexOf(forced) + 2]
     if (!at || !(e.target instanceof Node) || !at.contains(e.target)) setForced(null)
   }
+  const cover = useContext(CoverContext)
   useLayoutEffect(() => {
     const r = root.current
     const g = grid.current
@@ -147,7 +149,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
       <div className="pk-fp-wrap" style={{ paddingTop: top }}>
         <div ref={grid} className="pk-fp-grid" role="list">
           <FlatplanCell kind="cover" label="Cover">
-            <CoverFace cover={COVER} face="front" />
+            <CoverFace cover={cover} face="front" />
           </FlatplanCell>
           <FlatplanCell kind="endpaper" label="Endpaper">
             <Endpaper />
@@ -204,7 +206,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt }
             <Endpaper />
           </FlatplanCell>
           <FlatplanCell kind="back" label="Back cover">
-            <CoverFace cover={COVER} face="back" />
+            <CoverFace cover={cover} face="back" />
           </FlatplanCell>
         </div>
       </div>
