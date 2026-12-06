@@ -56,6 +56,14 @@
 /* a tile whose photo is in the pointer's hand keeps its place at 20 % (rd-book: kit.css `.tray-strip .tile.is-source`) */
 .pk-tray-strip .pk-tile.pk-tray-source { opacity: 0.2; outline: 0; }
 
+/* a photo leaving the book: the tiles close up in 240 ms (rd-book hand-off 4.9): the tile narrows to nothing and
+   takes its 8 px gap with it */
+.pk-tray-strip .pk-tile.pk-tray-leave {
+  interpolate-size: allow-keywords; pointer-events: none;
+  animation: pk-tray-leave var(--t-move) var(--ease-out) forwards;
+}
+@keyframes pk-tray-leave { to { width: 0; margin-right: -8px; opacity: 0; } }
+
 /* Unplaced on and nothing left: one line in the strip's place */
 .pk-tray-none {
   flex: 1 1 0; min-width: 0; margin: 0; padding-left: 2px;
@@ -85,4 +93,5 @@
 @media (prefers-reduced-motion: reduce) {
   .pk-tray-handle::after { transition: none; }
   .pk-tile.pk-tray-arrive { animation: none; }
+  .pk-tray-strip .pk-tile.pk-tray-leave { animation: none; }
 }

@@ -1,0 +1,35 @@
+/* SetupSteps: Studio kit.css `.k-ssteps`, `.k-sstep`, `.k-sstep-h`, `.k-sstep-b` and the step's own parts (spec 3).
+   Numbers unchanged. */
+.pk-set-steps { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--hair); }
+.pk-set-step {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 10px;
+  padding: 12px 0 13px; border-top: 1px solid var(--hair);
+}
+.pk-set-step-n { font: 600 13.5px/20px var(--font-ui); font-style: normal; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pk-set-step-n > svg { display: block; width: 14px; height: 14px; margin-top: 3px; color: var(--ink); }
+.pk-set-step-h { display: flex; align-items: baseline; gap: 12px; min-height: 20px; min-width: 0; }
+.pk-set-step-t { font: 600 14px/20px var(--font-ui); color: var(--ink); white-space: nowrap; }
+.pk-set-step-r {
+  margin-left: auto; min-width: 0; font: 400 12.5px/1.4 var(--font-ui); color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pk-set-step-h > .pk-set-step-change { flex: none; }
+/* `Change` alone (no result) stands at the right too */
+.pk-set-step-t + .pk-set-step-change { margin-left: auto; }
+/* to come: --ink-3, 500 */
+.pk-set-step[data-state="later"] :is(.pk-set-step-n, .pk-set-step-t) { color: var(--ink-3); font-weight: 500; }
+
+/* the open step's body: a column at +32, 6 under the title, parts 12 apart */
+.pk-set-step-b { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 6px; }
+.pk-set-step-b > p { margin: 0; font: 400 13px/1.45 var(--font-ui); color: var(--ink-2); }
+/* a label over a field: 12.5 / 500 `--ink-2`; the line under it 5 down */
+.pk-set-step-b .pk-field > .pk-label { font: 500 12.5px/1.4 var(--font-ui); color: var(--ink-2); }
+.pk-set-step-b .pk-field > :is(.pk-hint, .pk-msg) { margin-top: 0; }
+/* read only while checking: the words in --ink-2, a hairline (KeyForm's `.is-read`) */
+.pk-set-step-b .pk-textfield[data-readonly] .pk-fld { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hair); background: none; }
+/* the parts keep the body's gap: no margins of their own (fail block, foot) */
+.pk-set-step > .pk-set-step-b > :is(.pk-fail, .pk-set-foot) { margin-top: 0; }
+/* a row of commands (Studio `.k-cmds`): a link in it 6 further on; under a stop 10 down and 24 in */
+.pk-set-step-cmds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pk-set-step-cmds > .pk-link { margin-left: 6px; }
+.pk-set-step-b > .pk-fail + .pk-set-step-cmds { margin: 10px 0 0 24px; }

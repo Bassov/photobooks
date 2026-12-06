@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
-import { FOCUS } from "../../book/demo/book"
+import { BOOK, FOCUS } from "../../book/demo/book"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
@@ -12,8 +12,11 @@ import { CoverBar } from "../CoverBar/CoverBar"
 import type { CoverTextSlot } from "../CoverFace/CoverFace"
 import { CoverSet } from "../CoverSet/CoverSet"
 import { CoverText } from "../CoverText/CoverText"
-import { COVER, type Cover, coverOf } from "./cover"
+import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
+import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
+import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
+import { EndpaperOpenContext } from "./endpaperOpen"
 import { GENERIC } from "./shops"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
@@ -31,10 +34,26 @@ export interface CoverStart {
   colour?: string
 }
 
-export type CoverDemoStart = BookStart | CoverStart
+/** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
+ *  book's green by default) and the switch `Same on back endpaper` (on by default). */
+export interface EndpaperStart {
+  view: "endpaper"
+  side: EndpaperSide
+  colour?: string
+  same?: boolean
+}
 
-/** The whole book a Back from the Cover screen returns to. */
+/** rd-book's whole book or spread, for a book of another colour (EP11: the bar's colour picked). */
+export type BookAt = BookStart & { colour?: string }
+
+export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
+
+/** The whole book a Back from the Cover or an Endpaper screen returns to. */
 const WHOLE_BOOK: BookStart = { mode: "arrange", view: "book", spread: FOCUS }
+
+/** What the demo shows: the whole book (or a spread in it), the Cover screen, an Endpaper screen. A new `n` starts
+ *  rd-book's frame afresh. */
+type Screen = { view: "book"; start: BookStart; n: number } | { view: "cover" } | { view: "endpaper"; side: EndpaperSide }
 
 interface CoverFrameProps {
   pages: number
@@ -43,12 +62,13 @@ interface CoverFrameProps {
   fontList: boolean
   onBack: () => void
   text?: TextStart
+  onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, text }: CoverFrameProps) {
+function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // a pick keeps the texts typed (C5) and the title font
   const keep = (next: Cover): Cover => {
@@ -97,6 +117,7 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, text }: CoverFram
             cover={cover}
             note={note}
             defaultFontsOpen={fontList}
+            onNext={onNext}
             onDesign={(design) => {
               onCover(keep(coverOf(design, cover.colour)))
             }}
@@ -114,18 +135,79 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, text }: CoverFram
   )
 }
 
-/** The stage's demo: rd-book's whole book whose Cover and Back cover cells open the Cover screen (a click or Enter),
- *  and the Cover screen whose `Whole book` returns to it. The cover (design, colour, title font) is the demo's: the
- *  whole book's cells show what the Cover screen set. The whole book starts again each time. */
-export function CoverDemo({ start }: { start: CoverDemoStart }) {
-  const [view, setView] = useState<"book" | "cover">(start.view === "cover" ? "cover" : "book")
-  const [cover, setCover] = useState<Cover>(() =>
-    start.view === "cover" ? withTextStart(start.colour ? coverOf("A", start.colour) : COVER, start.text) : COVER,
+interface EndpaperFrameProps {
+  side: EndpaperSide
+  pages: number
+  colour: string
+  same: boolean
+  onSame: (same: boolean) => void
+  onBack: () => void
+  onPrevious: () => void
+  onNext?: () => void
+}
+
+/** An Endpaper screen in rd-frame's frame (Studio `34`; hand-off rd-cover 4.5): a spread-level screen with
+ *  `Whole book`, the sheet on the table, its one bar, the Cover's tray. The back endpaper is the same screen with
+ *  its own notes and the switch's words; while the switch is on it shows the front's sheet (both plain until C10
+ *  brings the photo). */
+function EndpaperFrame({ side, pages, colour, same, onSame, onBack, onPrevious, onNext }: EndpaperFrameProps) {
+  return (
+    <EditorFrame
+      mode="arrange"
+      view="spread"
+      bar={
+        <TopBar
+          view="spread"
+          mode="arrange"
+          title={SAMPLE_BOOK.title}
+          size={SAMPLE_BOOK.size}
+          pages={pages}
+          onBack={onBack}
+        />
+      }
+      table={
+        <>
+          <EndpaperSheet side={side} colour={colour} />
+          <EndpaperBar side={side} same={same} onSame={onSame} onPrevious={onPrevious} onNext={onNext} />
+        </>
+      }
+      tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
+    />
   )
+}
+
+/** The stage's demo: rd-book's whole book whose Cover and Back cover cells open the Cover screen (a click or Enter)
+ *  and whose Endpaper cells open the Endpaper screens (a click), and those screens, whose `Whole book` returns to it.
+ *  The pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (spec 4.5). The cover (design, colour,
+ *  title font) is the demo's; its colour is the book's, so the endpapers' tint follows it (rd-cover-2 2). */
+export function CoverDemo({ start }: { start: CoverDemoStart }) {
+  const book: BookStart = start.view === "cover" || start.view === "endpaper" ? WHOLE_BOOK : start
+  const [screen, setScreen] = useState<Screen>(
+    start.view === "cover" || start.view === "endpaper"
+      ? start.view === "cover"
+        ? { view: "cover" }
+        : { view: "endpaper", side: start.side }
+      : { view: "book", start: book, n: 0 },
+  )
+  const [cover, setCover] = useState<Cover>(() => {
+    const picked = coverOf("A", start.colour ?? COLOURS[0])
+    return start.view === "cover" ? withTextStart(picked, start.text) : picked
+  })
+  const [same, setSame] = useState(start.view === "endpaper" ? (start.same ?? true) : true)
   const pages = start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages
-  const book = start.view === "cover" ? WHOLE_BOOK : start
-  const frame =
-    view === "cover" ? (
+  const spreads = (book.book ?? BOOK).spreads.length
+  const toBook = (at: BookStart = book) => {
+    setScreen((s) => ({ view: "book", start: at, n: s.view === "book" ? s.n + 1 : 0 }))
+  }
+  const toSpread = (spread: number) => {
+    toBook({ mode: "arrange", view: "spread", spread, wholeBook: true, ...(book.book ? { book: book.book } : {}) })
+  }
+  const toEndpaper = (side: EndpaperSide) => {
+    setScreen({ view: "endpaper", side })
+  }
+  let frame: ReactNode
+  if (screen.view === "cover") {
+    frame = (
       <CoverFrame
         pages={pages}
         cover={cover}
@@ -133,20 +215,54 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         fontList={start.view === "cover" && start.fontList === true}
         text={start.view === "cover" ? start.text : undefined}
         onBack={() => {
-          setView("book")
+          toBook()
+        }}
+        onNext={() => {
+          toEndpaper("front")
         }}
       />
-    ) : (
+    )
+  } else if (screen.view === "endpaper") {
+    const front = screen.side === "front"
+    frame = (
+      <EndpaperFrame
+        key={screen.side}
+        side={screen.side}
+        pages={pages}
+        colour={cover.colour}
+        same={same}
+        onSame={setSame}
+        onBack={() => {
+          toBook()
+        }}
+        onPrevious={() => {
+          if (front) setScreen({ view: "cover" })
+          else toSpread(spreads - 1)
+        }}
+        onNext={
+          front
+            ? () => {
+                toSpread(0)
+              }
+            : undefined
+        }
+      />
+    )
+  } else {
+    frame = (
       <CoverContext.Provider value={cover}>
         <CoverOpenContext.Provider
           value={() => {
-            setView("cover")
+            setScreen({ view: "cover" })
           }}
         >
-          <BookDemo start={book} />
+          <EndpaperOpenContext.Provider value={{ colour: cover.colour, open: toEndpaper }}>
+            <BookDemo key={screen.n} start={screen.start} />
+          </EndpaperOpenContext.Provider>
         </CoverOpenContext.Provider>
       </CoverContext.Provider>
     )
+  }
   const win = start.view === "cover" ? start.window : undefined
   if (!win) return frame
   return (

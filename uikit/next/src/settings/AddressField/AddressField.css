@@ -1,0 +1,11 @@
+/* AddressField: Studio kit.css `.k-wf` in a step, `.k-addr`, `.k-hints` (spec 3). Numbers unchanged. */
+.pk-set-addr-wf { display: grid; gap: 5px; min-width: 0; }
+.pk-set-addr-label { font: 500 12.5px/1.4 var(--font-ui); color: var(--ink-2); white-space: nowrap; }
+.pk-set-addr { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pk-set-addr > .pk-set-addr-first { flex: 0 0 132px; }
+.pk-set-addr > .pk-set-addr-domain { flex: 1 1 auto; min-width: 0; }
+.pk-set-addr-dot { flex: none; font: 400 13px/1 var(--font-code); color: var(--ink-2); }
+.pk-set-hints { display: grid; gap: 4px; }
+.pk-set-hints > .pk-msg { margin-top: 0; }
+/* a name copied letter for letter (the bucket): Studio `.k-hint code` */
+.pk-set-hints code { font: 400 11.5px/1 var(--font-code); color: var(--ink); }

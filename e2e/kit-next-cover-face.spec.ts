@@ -215,6 +215,7 @@ test('the manifest: Cover and Book settings with three features, cover-editor bu
     'book-settings',
   ])
   await expect(rows.first()).toHaveAttribute('data-built', 'true')
-  await expect(rows.nth(1)).not.toHaveAttribute('data-built', 'true')
+  // endpapers: built by C9 rd-cover-endpaper (its scenario file)
+  await expect(rows.nth(1)).toHaveAttribute('data-built', 'true')
   await expect(rows.nth(2)).not.toHaveAttribute('data-built', 'true')
 })

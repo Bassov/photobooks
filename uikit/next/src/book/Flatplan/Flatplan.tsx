@@ -1,6 +1,7 @@
 import { type CSSProperties, useContext, useLayoutEffect, useRef, useState } from "react"
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
 import { CoverContext } from "../../cover/demo/coverContext"
+import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
@@ -27,11 +28,13 @@ export interface FlatplanProps {
   onOpen: (index: number) => void
 }
 
-const tint = { "--pk-fp-tint": `color-mix(in srgb, ${BOOK_COLOR} 72%, #fff)` } as CSSProperties
-
 /** An endpaper as the whole book shows it (kit.js `flatplan`'s `endpaper`): two leaves of the book's tint, the fold. */
-const Endpaper = () => (
-  <div className="pk-fp-endpaper" style={tint}>
+const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
+  <div
+    className="pk-fp-endpaper"
+    data-opens={opens ? "" : undefined}
+    style={{ "--pk-fp-tint": `color-mix(in srgb, ${colour} 72%, #fff)` } as CSSProperties}
+  >
     <div className="pk-spread-gutter" />
   </div>
 )
@@ -45,6 +48,9 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
   const cover = useContext(CoverContext)
+  // the Cover stage's endpapers: the book's colour as its bar set it, a click opens the Endpaper screen
+  const ends = useContext(EndpaperOpenContext)
+  const colour = ends?.colour ?? BOOK_COLOR
   useLayoutEffect(() => {
     const r = root.current
     const g = grid.current
@@ -67,8 +73,8 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
           <FlatplanCell kind="cover" label="Cover">
             <CoverFace cover={cover} face="front" />
           </FlatplanCell>
-          <FlatplanCell kind="endpaper" label="Endpaper">
-            <Endpaper />
+          <FlatplanCell kind="endpaper" label="Endpaper" onOpen={ends ? () => ends.open("front") : undefined}>
+            <Endpaper colour={colour} opens={ends !== null} />
           </FlatplanCell>
           {book.spreads.map((s, i) => (
             <FlatplanCell
@@ -83,8 +89,8 @@ export function Flatplan({ book, onOpen }: FlatplanProps) {
               <SpreadPaper book={book} index={i} />
             </FlatplanCell>
           ))}
-          <FlatplanCell kind="endpaper" label="Endpaper">
-            <Endpaper />
+          <FlatplanCell kind="endpaper" label="Endpaper" onOpen={ends ? () => ends.open("back") : undefined}>
+            <Endpaper colour={colour} opens={ends !== null} />
           </FlatplanCell>
           <FlatplanCell kind="back" label="Back cover">
             <CoverFace cover={cover} face="back" />

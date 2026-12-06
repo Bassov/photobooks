@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
+import type { FinishProps } from "../FinishButton/FinishButton"
 import { PreviewHost } from "../Preview/PreviewHost"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
 import { Table } from "../Table/Table"
@@ -23,6 +24,10 @@ export interface FrameDemoProps {
   status?: { held: ReactNode; samples: readonly ReactNode[] }
   /** The Preview starts open over the frame (A16). */
   previewOpen?: boolean
+  /** The top bar's Finish button (rd-finish 4.5); at rest when not given. */
+  finish?: FinishProps
+  /** The frame's toast queue, when a caller outside the frame writes on its region (rd-finish's toasts). */
+  toasts?: ToastQueue
 }
 
 const VIEWS = ["grid", "guides", "snap"]
@@ -30,10 +35,10 @@ const NO_SAMPLES: readonly ReactNode[] = []
 
 /** The whole frame, live, from a scenario's starting state: the switch changes the mode, Back goes to the
  *  whole book, the camera zooms and pans the stand-in. Content of the slots comes with the later items. */
-export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen }: FrameDemoProps) {
+export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, finish, toasts: given }: FrameDemoProps) {
   const [s, setS] = useState(start)
   const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
-  const [toasts] = useState(() => new ToastQueue())
+  const [toasts] = useState(() => given ?? new ToastQueue())
   const table = useRef<HTMLElement>(null)
   const spread = s.view === "spread"
   const toastBottom = useToastBottom(table, spread)
@@ -56,6 +61,7 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen }: 
               pages={book.pages}
               onBack={() => setS(back)}
               onMode={(m) => setS((x) => withMode(x, m))}
+              finish={finish}
             />
           }
           table={

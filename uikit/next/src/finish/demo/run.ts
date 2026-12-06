@@ -15,8 +15,12 @@ export interface Run {
 
 /** How long a scenario's drawn moment stands before the run goes on. */
 export const STAND_MS = 3000
-/** The PDF's whole run (publish 10 s and the website 8 s are N6's). */
+/** The PDF's whole run. */
 export const PDF_MS = 12_000
+/** Publishing's whole run. */
+export const PUBLISH_MS = 10_000
+/** Saving the website's whole run. */
+export const SITE_MS = 8000
 
 /** A run's next percent; null when the run is done. */
 export const nextPct = (pct: number): number | null => (pct + 1 >= 100 ? null : pct + 1)
@@ -66,6 +70,16 @@ export function pdfStep(pct: number, booklet: Booklet): string {
   if (pct < 95) return `Sheet ${String(Math.min(sheets, Math.floor(((pct - 60) / 35) * sheets) + 1))} of ${String(sheets)}`
   return "Saving the file"
 }
+
+/** Publishing's step at a percent (spec 4.4): `Preparing web images` to 30 %, `Uploading changed files` to 90 %,
+ *  `Finishing`. */
+export const publishStep = (pct: number): string =>
+  pct < 30 ? "Preparing web images" : pct < 90 ? "Uploading changed files" : "Finishing"
+
+/** Saving the website's step at a percent (spec 4.4): `Preparing photos` to 30 %, `Rendering pages` to 80 %,
+ *  `Writing files`. */
+export const siteStep = (pct: number): string =>
+  pct < 30 ? "Preparing photos" : pct < 80 ? "Rendering pages" : "Writing files"
 
 /** The percent as shown at the step's right: `46 %`. */
 export const pctWords = (pct: number): string => `${String(pct)} %`
