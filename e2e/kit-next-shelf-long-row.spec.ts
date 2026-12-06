@@ -31,9 +31,9 @@ const shelfBooks = (page: Page) =>
   site(page).locator('.ps-b3d-stage:not(.ps-hand):not(.ps-hand-out) > .ps-b3d')
 const title = (page: Page) => site(page).locator('.ps-label-title')
 
-async function open(page: Page, scenario: string) {
+async function open(page: Page, scenario: string, slug = SLUG) {
   await page.goto(
-    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent(scenario)}`,
+    `${NEXT}#/full/${slug}?scenario=${encodeURIComponent(scenario)}`,
   )
   await expect(page.locator('main[data-page]')).toBeVisible()
   await expect(app(page)).toHaveClass(/\bis-ready\b/)
@@ -248,9 +248,24 @@ test('SH06 30 books: long, arriving with the newest in hand at x 150', async ({
 })
 
 // out/limit.json: with the hundred newest first the row is long from 20 books at 1440 × 900, 31 at 1280 × 720, 17 at
-// 1024 × 768. The pages hold 12 and 30 (SH05, SH06), so the rule's sum is checked where those sets meet a limit:
-// 12 fit and 30 is long at 1440 × 900 (SH05 in kit-next-shelf-row, SH06 above), 30 still fits at 1280 × 720 (one
-// under its limit), 30 is long at 1024 × 768.
+// 1024 × 768. At 1440 × 900 the hidden page `shelf-limit` holds 19 and 20 books, the two sides of the limit; the
+// other windows are checked where the 30 of SH06 meet theirs: 30 still fits at 1280 × 720 (one under its limit), 30
+// is long at 1024 × 768.
+test('the 75 % limit (limit.json): at 1440 × 900, 19 books fit and 20 are long', async ({
+  page,
+}) => {
+  await open(page, '19 books', 'shelf-limit')
+  await expect(app(page)).not.toHaveClass(/\bis-long\b/)
+  await expect(shelfBooks(page)).toHaveCount(19)
+  const fit = await hits(page)
+  expect(Math.min(...fit.map((h) => h.l))).toBeGreaterThanOrEqual(40)
+  expect(Math.max(...fit.map((h) => h.r))).toBeLessThanOrEqual(W - 40)
+  await open(page, '20 books', 'shelf-limit')
+  await expect(app(page)).toHaveClass(/\bis-long\b/)
+  near(await place(page), SH07.place, "the hand's place")
+  await expect(title(page)).toHaveText('Ruby')
+})
+
 test('the 75 % limit (limit.json): 30 books fit at 1280 × 720 (long from 31), are long at 1024 × 768 (from 17)', async ({
   page,
 }) => {
