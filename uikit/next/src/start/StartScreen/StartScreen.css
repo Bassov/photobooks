@@ -41,6 +41,10 @@
   .pk-start > .pk-start-toasts > .pk-toasts > .pk-toast { animation: none; }
 }
 
+/* a question (`StartQuestion`, spec rd-start 3): the foundation's scrim portalled into the root, absolute
+   over the whole screen (the bar too) instead of fixed over the page */
+.pk-start > .pk-scrim { position: absolute; }
+
 /* `&still=1`: the scenario's starting state for the checks: nothing moves */
 .pk-start[data-still] *, .pk-start[data-still] *::before, .pk-start[data-still] *::after {
   transition: none !important;

@@ -1,2 +1,4 @@
 /* Start with books: Studio kit.css .k-books, the column under the bar (padding 20 104 0). */
-.pk-books { padding: 20px 104px 0; }
+.pk-books { position: relative; padding: 20px 104px 0; }
+/* a removed tile fading out where it stood (spec rd-start 4.2 "Remove"), out of the grid */
+.pk-books > .pk-book.is-leaving { position: absolute; margin: 0; pointer-events: none; }

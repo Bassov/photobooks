@@ -1,0 +1,15 @@
+/* CaptionField: Studio editor.css `.st-paper .pb-caption.is-editing` (289), rule by rule, numbers unchanged:
+   13 / 1.35, ink on the page, padding 4 8, radius 4, 1 px of ink with the object's shadow. The box starts 8 px
+   left of the photo (the Studio's margin −8) and 9 px under it; over the photo bar's neighbours (z-index 6). */
+.pk-capfield, .pk-capfield-twin { font: 400 13px/1.35 var(--font-ui); letter-spacing: 0; white-space: pre; }
+.pk-capfield {
+  position: absolute; z-index: 6; box-sizing: border-box;
+  min-width: 0; height: calc(13px * 1.35 + 8px);
+  margin: 0; border: 0; outline: none;
+  padding: 4px 8px; border-radius: 4px;
+  color: var(--ink); background: var(--page);
+  box-shadow: 0 0 0 1px var(--ink), var(--shadow-object);
+}
+.pk-capfield::placeholder { color: var(--ink-3); }
+/* the field's text measured: as wide as the text alone, never seen */
+.pk-capfield-twin { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }

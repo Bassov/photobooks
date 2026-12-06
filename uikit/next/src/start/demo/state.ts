@@ -1,6 +1,5 @@
 import { useState } from "react"
-import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
-import { scenarioOf } from "../scenarios"
+import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { type FolderDrop, useFolderDrop } from "../useFolderDrop"
 import { MAKING_BOOK } from "./books"
 import type { LibraryFolder } from "./library"
@@ -37,19 +36,72 @@ export function makeBook(): void {
   location.hash = MAKING_BOOK
 }
 
-/** Whether the scenario in the address starts with the drop frame shown (`drop` in its state), read from the
- *  hash as `isStill` is: `#/full/<slug>?scenario=…` or `#/feature/<slug>?scenario=…`. */
-export function dropAtStart(hash: string = location.hash): boolean {
-  const m = /^#\/(?:full|feature)\/([^?]+)\?(.*)$/.exec(hash)
-  if (!m) return false
-  const name = new URLSearchParams(m[2]).get("scenario") ?? ""
-  return scenarioOf(m[1]!, name)?.state.drop === true
+interface Held {
+  left: number
+  startedAt: number
+  timer?: ReturnType<typeof setTimeout>
 }
 
-/** Start's drop for a demo that does not pass its own (today `BooksDemo`, the books screen: a library is
- *  open). Stand-in until that demo passes `drop` and `toasts` to `StartScreen` itself. */
-export function useStandInDrop(): { drop: FolderDrop; toasts: ToastQueue } {
-  const [toasts] = useState(() => new ToastQueue())
-  const drop = useFolderDrop({ library: true, onMakeBook: makeBook, toasts, shown: dropAtStart() })
+/** Start's toasts: the foundation's queue, plus a toast with an action that still leaves by itself
+ *  (spec rd-start 4.2: `Books are now kept in …` `Switch back`, 10 s). Its clock stops with the queue's
+ *  (`pause` while the pointer or the focus is on a toast) and goes on with what was left. */
+export class StartToasts extends ToastQueue {
+  private held = new Map<string, Held>()
+  private stopped = false
+
+  /** Shows `content` (an action toast: the queue keeps it) and takes it away after `ms`; `Infinity`:
+   *  no clock (`&still=1`). The same key again starts its clock again. */
+  addFor(content: ToastContent, ms: number): string {
+    const key = this.add(content)
+    this.stopHeld(key)
+    if (Number.isFinite(ms)) {
+      const h: Held = { left: ms, startedAt: Date.now() }
+      this.held.set(key, h)
+      if (!this.stopped) this.runHeld(key, h)
+    }
+    return key
+  }
+
+  override close(key: string): void {
+    this.stopHeld(key)
+    super.close(key)
+  }
+
+  override pause(): void {
+    super.pause()
+    if (this.stopped) return
+    this.stopped = true
+    const now = Date.now()
+    for (const h of this.held.values()) {
+      if (h.timer === undefined) continue
+      clearTimeout(h.timer)
+      h.timer = undefined
+      h.left = Math.max(0, h.left - (now - h.startedAt))
+    }
+  }
+
+  override resume(): void {
+    super.resume()
+    if (!this.stopped) return
+    this.stopped = false
+    for (const [key, h] of this.held) this.runHeld(key, h)
+  }
+
+  private runHeld(key: string, h: Held): void {
+    h.startedAt = Date.now()
+    h.timer = setTimeout(() => this.close(key), h.left)
+  }
+
+  private stopHeld(key: string): void {
+    const h = this.held.get(key)
+    if (h?.timer !== undefined) clearTimeout(h.timer)
+    this.held.delete(key)
+  }
+}
+
+/** Start's drop on the books screen (a library is open) and the toasts of that screen. */
+export function useBooksDrop(shown: boolean | undefined): { drop: FolderDrop; toasts: StartToasts } {
+  const [toasts] = useState(() => new StartToasts())
+  const drop = useFolderDrop({ library: true, onMakeBook: makeBook, toasts, shown })
   return { drop, toasts }
 }

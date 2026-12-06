@@ -14,6 +14,15 @@
 .pk-set-value[data-quiet] { color: var(--ink-2); }
 .pk-set-value > svg { width: 14px; height: 14px; }
 .pk-set-value code { font: 400 12px/1 var(--font-code); }
+/* a value that came after its skeleton (spec 4.3) */
+.pk-set-value[data-arrived] { animation: pk-set-arrive var(--t-move); }
+@keyframes pk-set-arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-set-value[data-arrived] { animation: none; }
+}
+/* commands under a value (Studio kit.css `.k-cmds`): gap 8, wrapping, the last at the right */
+.pk-set-cmds { display: flex; flex-wrap: wrap; gap: 8px; }
+.pk-set-cmds > :last-child:not(:first-child) { margin-left: auto; }
 /* the icon's words, for a screen reader only */
 .pk-set-said {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;

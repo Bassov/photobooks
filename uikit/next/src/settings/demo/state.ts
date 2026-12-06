@@ -1,15 +1,33 @@
-import type { Section } from "./words"
+import { SITE_EMPTY, SITE_NEAR, SITE_VALUES, type Section, type SiteValues } from "./words"
 
 /** Where Settings was opened from: the back button leads there (hand-off 4.1). */
 export type Back = "book" | "books"
 
-/** A scenario's start (spec 4.1). Items T2–T9 add the states of their sections here (the library's access,
- *  the site's values, the hosting key, the print shops). */
+/** The library folder's access (spec 4.3): `ask` Chrome withholds it, `lost` it is not found, `reading` its
+ *  values are not yet known. */
+export type Access = "ok" | "ask" | "lost" | "reading"
+
+/** A scenario's start (spec 4.1). Items T3–T9 add the states of their sections here (the hosting key, the print
+ *  shops). */
 export interface SettingsStart {
   section: Section
   back: Back
+  /** Default `ok`. */
+  access?: Access
+  /** Default the owner's three values. */
+  site?: SiteValues
+  /** The field in hand when the scenario opens (`52` fig 3). */
+  typing?: "intro"
 }
 
 export const LIBRARY: SettingsStart = { section: "Library", back: "book" }
-export const SITE: SettingsStart = { section: "Site", back: "book" }
+export const LIBRARY_ASK: SettingsStart = { ...LIBRARY, access: "ask" }
+export const LIBRARY_LOST: SettingsStart = { ...LIBRARY, access: "lost" }
+export const LIBRARY_READING: SettingsStart = { ...LIBRARY, access: "reading" }
+export const SITE: SettingsStart = { section: "Site", back: "book", site: SITE_VALUES }
+export const SITE_NO_VALUES: SettingsStart = { ...SITE, site: SITE_EMPTY }
+export const SITE_NEAR_END: SettingsStart = { ...SITE, site: SITE_NEAR, typing: "intro" }
 export const FROM_START: SettingsStart = { section: "Library", back: "books" }
+
+/** A value being read stands this long before it arrives (spec 4.4: a scenario named for a moment stands 3 s). */
+export const READING_MS = 3000

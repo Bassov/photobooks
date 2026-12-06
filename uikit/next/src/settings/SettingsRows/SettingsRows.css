@@ -10,3 +10,8 @@
   font: 400 12.5px/1.5 var(--font-ui); background: none;
 }
 .pk-set-row .pk-area:is([data-focused], [data-force~="open"]) { background: var(--surface); }
+/* a count at the hint line's right end, 12 px after its words (Studio kit.css `.k-hint .k-count`, spec 4.5) */
+.pk-set-row .pk-hint:has(> .pk-set-count) { display: flex; gap: 12px; }
+.pk-set-hint-words { flex: 1 1 auto; min-width: 0; }
+.pk-set-count { flex: none; font-variant-numeric: tabular-nums; }
+.pk-set-count[data-near] { color: var(--ink); font-weight: 600; }

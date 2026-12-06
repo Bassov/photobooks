@@ -284,14 +284,17 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-frame-preview](roadmap/P5/rd-frame-preview.md) — Bug: /next-roadmap-item rd-frame-preview
 - [ ] [feature] [rd-book-paper](roadmap/P5/rd-book-paper.md) — Bug: /next-roadmap-item rd-book-paper
 - [ ] [feature] [rd-book-arrange-photo](roadmap/P5/rd-book-arrange-photo.md) — Bug: /next-roadmap-item rd-book-arrange-photo
+- [ ] [feature] [rd-book-replace-caption](roadmap/P5/rd-book-replace-caption.md) — Bug: /next-roadmap-item rd-book-replace-caption
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-design-move-size](roadmap/P5/rd-design-move-size.md) — Bug: /next-roadmap-item rd-design-move-size
+- [ ] [feature] [rd-design-inspector-frame](roadmap/P5/rd-design-inspector-frame.md) — Bug: /next-roadmap-item rd-design-inspector-frame
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
 - [ ] [feature] [rd-frame-menu-narrow](roadmap/P5/rd-frame-menu-narrow.md) — Bug: /next-roadmap-item rd-frame-menu-narrow
 - [ ] [feature] [rd-frame-shortcuts](roadmap/P5/rd-frame-shortcuts.md) — Bug: /next-roadmap-item rd-frame-shortcuts
 - [ ] [lite] [rd-start-menu](roadmap/P5/rd-start-menu.md) — Bug: /next-roadmap-item rd-start-menu
+- [ ] [lite] [rd-start-questions](roadmap/P5/rd-start-questions.md) — Bug: /next-roadmap-item rd-start-questions
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
 - [ ] [lite] [rd-card-order-fix](roadmap/P5/rd-card-order-fix.md) — Bug: /next-roadmap-item rd-card-order-fix
 - [ ] [lite] [pr-policy-startup-fix](roadmap/P5/pr-policy-startup-fix.md) — Bug: /next-roadmap-item pr-policy-startup-fix
@@ -305,6 +308,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-finish-check](roadmap/P5/rd-finish-check.md) — Bug: /next-roadmap-item rd-finish-check
 - [ ] [feature] [rd-settings-page](roadmap/P5/rd-settings-page.md) — Bug: /next-roadmap-item rd-settings-page
 - [ ] [feature] [rd-start-unsupported](roadmap/P5/rd-start-unsupported.md) — Bug: /next-roadmap-item rd-start-unsupported
+- [ ] [feature] [rd-settings-library-site](roadmap/P5/rd-settings-library-site.md) — Bug: /next-roadmap-item rd-settings-library-site
 - [ ] [feature] [rd-settings-shops](roadmap/P5/rd-settings-shops.md) — Bug: /next-roadmap-item rd-settings-shops
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion

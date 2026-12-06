@@ -2,13 +2,15 @@
    .tray-gap, .mono; kit.css 36–47 (.tray 98, .tray-head gap 9, .k-l1, .k-l2, .k-qlink, .k-swl, .tray-strip 76),
    469–471 (.k-folderbtn), the rd-frame block (.k-picked, .k-traynone). Numbers unchanged. The tray stands in
    EditorFrame's footer (border-top 1 px, padding 0 16) and fills it; its height follows the tile:
-   tile + 12 (strip) + 22 (padding) + the hairline = 98 at the default tile, 7.1vh of 900. */
+   tile + 12 (strip) + 22 (padding) + the hairline = 98 at the default tile, 7.1vh of 900. The box is rounded up to
+   a whole px (63.89 tile, 98 tray): the table above it, and the bars on the table, then stand on whole pixels, which
+   the tooltips' placement needs (react-aria floors their offset, so a bar at y .11 lost 0.89 of the 14 px gap). */
 .pk-frame-tray[data-tray="full"]:has(> .pk-tray) { height: auto; }
 
 .pk-tray {
   --pk-tile-h: clamp(56px, 7.1vh, 104px);
   flex: 1 1 0; min-width: 0;
-  height: calc(var(--pk-tile-h) + 33px); padding: 10px 0 12px;
+  height: round(up, calc(var(--pk-tile-h) + 33px), 1px); padding: 10px 0 12px;
   display: flex; align-items: center; gap: 16px;
 }
 
