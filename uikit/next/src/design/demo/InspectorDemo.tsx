@@ -1,4 +1,5 @@
-import { createElement, useEffect, useState } from "react"
+import { createElement, useEffect, useLayoutEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import type { Key } from "react-aria-components"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
@@ -15,7 +16,9 @@ import { GridSection } from "../Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { MasterSection } from "../Inspector/MasterSection"
 import { PhotoSection } from "../Inspector/PhotoSection"
+import { SaveStyleDialog } from "../SaveStyleDialog/SaveStyleDialog"
 import { scenariosOf } from "../scenarios"
+import { StyledFrame } from "../StyledFrame/StyledFrame"
 import {
   type FrameKey,
   frameMm,
@@ -48,6 +51,25 @@ import {
 } from "./spreadPanel"
 import { type DesignFrame, type DesignSpread, spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
+import {
+  chosenStyle,
+  type FrameStyle,
+  nameInUse,
+  NONE,
+  type OwnStyle,
+  proposedName,
+  SAMPLE_OWN,
+  saveStyle,
+  type StylesStart,
+  withLook,
+} from "./styles"
+
+/** A scenario's start for the inspector: the Spread panel's (D12) and the frame styles' (D11). */
+type InspectorDemoStart = InspectorStart & { styles?: StylesStart }
+
+/** Whether a frame is drawn with its style (a photo frame with any style but None). */
+const styled = (f: DesignFrame, style: FrameStyle | undefined): style is FrameStyle =>
+  f.kind === "photo" && style !== undefined && style.key !== "none"
 
 /* Design with its inspector (Designer spec rd-design 4.7, scenario IN01): D3's Design demo composed again with the
    inspector in rd-frame's slot, because the panel writes the frame back (X, Y, W, H) and D3's selection hook keeps
@@ -63,7 +85,7 @@ const onSpread = (target: EventTarget | null) =>
 
 /** The demo's state: the frames as the panel and the arrows leave them, the selection, the stack, what is locked,
  *  the angles, styles and captions the panel holds. */
-function useInspectorDemo(start: DesignStart, spread: DesignSpread) {
+function useInspectorDemo(start: DesignStart & { styles?: StylesStart }, spread: DesignSpread) {
   const [frames, setFrames] = useState<DesignFrame[]>(() => [...spread.frames, ...(start.extra ?? [])])
   const [selected, setSelected] = useState<Selection>(start.selected ?? [])
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
@@ -72,7 +94,15 @@ function useInspectorDemo(start: DesignStart, spread: DesignSpread) {
   )
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set())
   const [angles, setAngles] = useState<Readonly<Record<string, number>>>({})
-  const [styles, setStyles] = useState<Readonly<Record<string, Key>>>({})
+  const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>(() => ({ ...start.styles?.frames }))
+  const [own, setOwn] = useState<readonly OwnStyle[]>(SAMPLE_OWN)
+  /** The frame `Save as a style…` was opened for, and the name it proposed. */
+  const [saving, setSaving] = useState<{ id: string; name: string } | null>(() => {
+    const id = start.selected?.[0]
+    return start.styles?.open === "dialog" && id !== undefined
+      ? { id, name: proposedName(start.styles.frames?.[id]?.key ?? "none", SAMPLE_OWN) }
+      : null
+  })
   const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
 
   useEffect(() => {
@@ -103,6 +133,8 @@ function useInspectorDemo(start: DesignStart, spread: DesignSpread) {
     locked,
     angles,
     styles,
+    own,
+    saving,
     captions,
     setHover,
     press: (id: string | null, shift: boolean) => {
@@ -125,8 +157,24 @@ function useInspectorDemo(start: DesignStart, spread: DesignSpread) {
     setAngle: (id: string, v: number) => {
       setAngles((a) => ({ ...a, [id]: v }))
     },
-    setStyle: (id: string, k: Key) => {
-      setStyles((s) => ({ ...s, [id]: k }))
+    setStyle: (id: string, k: string) => {
+      setStyles((s) => ({ ...s, [id]: chosenStyle(k, own) }))
+    },
+    setLook: (id: string, k: keyof FrameStyle["look"], v: number) => {
+      setStyles((s) => ({ ...s, [id]: withLook(s[id] ?? NONE, k, v) }))
+    },
+    openSave: (id: string) => {
+      setSaving({ id, name: proposedName(styles[id]?.key ?? "none", own) })
+    },
+    closeSave: () => {
+      setSaving(null)
+    },
+    save: (name: string) => {
+      if (!saving) return
+      const next = saveStyle(own, name, (styles[saving.id] ?? NONE).look)
+      setOwn(next.own)
+      setStyles((s) => ({ ...s, [saving.id]: next.style }))
+      setSaving(null)
     },
     setCaption: (id: string, v: string) => {
       setCaptions((c) => ({ ...c, [id]: v }))
@@ -198,11 +246,14 @@ function PanelFor({
   s,
   panel,
   setPanel,
+  listOpen,
 }: {
   spread: DesignSpread
   s: ReturnType<typeof useInspectorDemo>
   panel: SpreadPanelState
   setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
+  /** The Style list stands open at the start (IN07). */
+  listOpen: boolean
 }) {
   if (s.selected.length === 0) return <SpreadPanel spread={spread} panel={panel} setPanel={setPanel} />
   const [id] = s.selected
@@ -228,10 +279,19 @@ function PanelFor({
         onAngle={(v) => {
           s.setAngle(frame.id, v)
         }}
-        style={s.styles[frame.id] ?? "none"}
+        style={s.styles[frame.id]?.key ?? "none"}
         onStyle={(k) => {
           s.setStyle(frame.id, k)
         }}
+        own={s.own}
+        look={(s.styles[frame.id] ?? NONE).look}
+        onLook={(k, v) => {
+          s.setLook(frame.id, k, v)
+        }}
+        onSaveAs={() => {
+          s.openSave(frame.id)
+        }}
+        listOpen={listOpen}
         layer={layerWord(s.layers, frame.id)}
         atBack={at === 0}
         atFront={at === s.layers.length - 1}
@@ -253,10 +313,30 @@ function PanelFor({
   )
 }
 
+/** The styled frames on the paper (D11). The surface draws each frame as rd-book's `Slot` and is not this item's to
+ *  edit: a styled frame goes to it as an empty text frame (its box, line and handles stay, nothing is painted) and
+ *  its `StyledFrame` is put into the paper here, under the selection's layer. */
+function StyledFrames({ frames, styles }: { frames: readonly DesignFrame[]; styles: Record<string, FrameStyle> }) {
+  const [paper, setPaper] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setPaper(document.querySelector<HTMLElement>(".pk-design-paper"))
+  }, [])
+  if (!paper) return null
+  return createPortal(
+    frames.map((f) => {
+      const style = styles[f.id]
+      return styled(f, style) ? (
+        <StyledFrame key={f.id} id={f.id} frame={f} photo={f.photo ?? null} look={style.look} styleKey={style.key} />
+      ) : null
+    }),
+    paper,
+  )
+}
+
 /** Design with the inspector, from a scenario's start (as `DesignDemo`, plus the panel). The Spread panel's grid and
  *  master are what the surface draws: a typed number moves the grid under the spread, `None` takes the master's
- *  items away. */
-export function InspectorDemo({ start }: { start: InspectorStart }) {
+ *  items away. A frame's style shows on the page (D11). */
+export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
   const base = spreadAt(start.spread)
   const [panel, setPanel] = useState<SpreadPanelState>(() => panelStart(base, start.panel))
@@ -267,6 +347,7 @@ export function InspectorDemo({ start }: { start: InspectorStart }) {
     grid: gridShown(panel),
   }
   const s = useInspectorDemo(start, base)
+  const onSurface = s.frames.map((f) => (styled(f, s.styles[f.id]) ? { ...f, kind: "text" as const, lines: [] } : f))
   const book = SAMPLE_BOOK
   return (
     <EditorFrame
@@ -291,15 +372,34 @@ export function InspectorDemo({ start }: { start: InspectorStart }) {
             <DesignSurface
               spread={spread}
               view={viewsFrom(views)}
-              frames={s.frames}
+              frames={onSurface}
               selected={s.selected}
               hover={s.hover}
               onHover={s.setHover}
             />
+            <StyledFrames frames={s.frames} styles={s.styles} />
           </Table>
         </DesignTable>
       }
-      inspector={<PanelFor spread={spread} s={s} panel={panel} setPanel={setPanel} />}
+      inspector={
+        <>
+          <PanelFor
+            spread={spread}
+            s={s}
+            panel={panel}
+            setPanel={setPanel}
+            listOpen={start.styles?.open === "list"}
+          />
+          <SaveStyleDialog
+            key={s.saving?.id ?? "closed"}
+            isOpen={s.saving !== null}
+            initialName={s.saving?.name ?? ""}
+            inUse={(name) => nameInUse(name, s.own)}
+            onSave={s.save}
+            onCancel={s.closeSave}
+          />
+        </>
+      }
     />
   )
 }
