@@ -24,10 +24,12 @@
 .pk-cmp-row[aria-current="true"] { background: var(--fill); color: var(--ink); font-weight: 600; }
 .pk-cmp-row[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* cards: the chrome's material on a 12-column grid; a card wider than its content scrolls sideways inside */
+/* cards: the chrome's material on a 12-column grid; a card wider than its content scrolls sideways inside.
+   position: relative makes the card the containing block of what is absolutely placed in it (the visually
+   hidden inputs of checkboxes and radios), so its overflow clips them too and they cannot widen the page (F15) */
 .pk-cmp-cards { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .pk-card {
-  grid-column: span var(--span, 6); min-width: 0; padding: 2px 18px 16px;
+  position: relative; grid-column: span var(--span, 6); min-width: 0; padding: 2px 18px 16px;
   background: var(--surface); border-radius: var(--r-float); box-shadow: 0 0 0 1px var(--hair), var(--shadow-contact);
   overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
   scroll-margin-top: 76px;
