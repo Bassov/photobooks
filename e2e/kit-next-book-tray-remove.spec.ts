@@ -74,8 +74,16 @@ const slots = (page: Page, pages: string, kind: 'photo' | 'empty') =>
 async function expectCrossOn(page: Page, id: keyof typeof TILE) {
   await expect(cross(page)).toHaveCount(1)
   await expect(tile(page, id).locator('.pk-tilex')).toHaveCount(1)
-  const t = await box(tile(page, id))
-  const c = await box(cross(page))
+  // one read of both boxes in the same frame: the tile may still be lifting (its 120 ms transition runs on the
+  // compositor, not on `page.clock`), and the cross rides inside it, so only their offsets at one moment compare
+  const { t, c } = await tile(page, id).evaluate((row) => {
+    const x = row.querySelector('.pk-tilex')
+    if (x === null) throw new Error('no cross in the tile')
+    return {
+      t: row.getBoundingClientRect().toJSON() as DOMRect,
+      c: x.getBoundingClientRect().toJSON() as DOMRect,
+    }
+  })
   near(c.width, 18, 'cross width')
   near(c.height, 18, 'cross height')
   near(t.x + t.width - (c.x + c.width), 3, 'cross from the right')
