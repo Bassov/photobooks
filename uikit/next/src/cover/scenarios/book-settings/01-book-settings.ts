@@ -9,7 +9,6 @@ export const scenarios: readonly CoverScenario[] = [
     name: "Short window",
     settings: {
       open: true,
-      size: "15 × 23 cm",
       value: { orientation: "portrait", w: 150, h: 230, pages: 20, shop: "lulu-photo-book" },
       warnings: [
         { lead: "Lulu Photo book takes pages from 15.2 cm.", rest: "This page is 15 cm wide." },

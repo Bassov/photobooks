@@ -1,5 +1,4 @@
-import { useId, type ReactNode } from "react"
-import { Dialog as AriaDialog, type Key } from "react-aria-components"
+import { Dialog as AriaDialog } from "react-aria-components"
 import { ListBoxItem } from "../../ui/ListBox/ListBox"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { FloatingPopover } from "../../ui/Popover/Popover"
@@ -13,18 +12,16 @@ import {
   LAMINATIONS,
   MATERIALS,
   mm,
-  ORIENTATIONS,
-  PAGE_SIZES,
   PAGES,
   POSITIONS,
   type ShopWarning,
 } from "../demo/settings"
 import { GENERIC, SHOPS } from "../demo/shops"
+import { Group, keyOf, LABEL_W, Row } from "./parts"
+import { SizeGroup, type WrongSides } from "./SizeGroup"
 import { WarnBlock } from "./WarnBlock"
 import "./BookSettings.css"
 
-/** The label column (Studio kit.css `.k-pop .k-r > label`). */
-const LABEL_W = 104
 /** The popover stands this far under the size button (Studio `12`: the button's bottom + 8). */
 const GAP = 8
 
@@ -34,32 +31,11 @@ export interface BookSettingsProps {
   onChange: (next: BookSettingsValue) => void
   /** The shop's warnings, in their order, under its line (C14 makes them from the book and the shop). */
   warnings?: readonly ShopWarning[]
+  /** A scenario: `Page size`'s list starts open (BS03). */
+  sizeListOpen?: boolean
+  /** A scenario: W or H starts holding a wrong number (BS04). */
+  wrong?: WrongSides
 }
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="pk-bs-grp" aria-labelledby={id}>
-      <h3 className="pk-bs-h" id={id}>
-        {title}
-      </h3>
-      {children}
-    </section>
-  )
-}
-
-/** A row whose control carries its own name (a segmented control, a stepper, the shop's line): the label column
- *  holds the word, the control column the rest. */
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="pk-bs-row">
-      <span className="pk-bs-label">{label}</span>
-      <div className="pk-bs-ctl">{children}</div>
-    </div>
-  )
-}
-
-const keyOf = <T extends string>(key: Key | null): T | null => (key === null ? null : (String(key) as T))
 
 /** Book settings (Studio kit.css `.k-pop`, `.k-grp`, `.k-sec-h`, `.k-r`; `12-book-settings.js`; Designer spec
  *  rd-cover 3, 4.7): a popover 348 wide from the top bar's size button, 8 px under it, left edges in line. Four
@@ -68,7 +44,7 @@ const keyOf = <T extends string>(key: Key | null): T | null => (key === null ? n
  *  its line, its warnings, Cover material, Lamination). On opening the focus is on `Page size`; Tab runs top to
  *  bottom; Esc or a click outside closes it. In a short window it is the window's height less its top and 8 px,
  *  and scrolls inside. Render it as the size button's popover (`SizePopoverContext`). */
-export function BookSettings({ value: v, onChange, warnings = [] }: BookSettingsProps) {
+export function BookSettings({ value: v, onChange, warnings = [], sizeListOpen, wrong }: BookSettingsProps) {
   const set = (patch: Partial<BookSettingsValue>) => {
     onChange({ ...v, ...patch })
   }
@@ -80,58 +56,7 @@ export function BookSettings({ value: v, onChange, warnings = [] }: BookSettings
   return (
     <FloatingPopover className="pk-pop pk-bs" placement="bottom start" offset={GAP}>
       <AriaDialog className="pk-pop-dialog pk-bs-dialog" aria-label="Book settings">
-        <Group title="Size">
-          <Select
-            label="Page size"
-            side="beside"
-            labelWidth={LABEL_W}
-            autoFocus
-            selectedKey={v.size}
-            onSelectionChange={(k) => {
-              const size = keyOf<BookSettingsValue["size"]>(k)
-              if (size) set({ size })
-            }}
-          >
-            {PAGE_SIZES.map((s) => (
-              <ListBoxItem key={s.id} id={s.id}>
-                {s.name}
-              </ListBoxItem>
-            ))}
-          </Select>
-          <Row label="Orientation">
-            <Segmented
-              aria-label="Orientation"
-              items={ORIENTATIONS}
-              selectedKey={v.orientation}
-              onSelectionChange={(k) => {
-                const orientation = keyOf<BookSettingsValue["orientation"]>(k)
-                if (orientation) set({ orientation })
-              }}
-            />
-          </Row>
-          <Row label="W × H">
-            <div className="pk-bs-g2">
-              <NumberField
-                aria-label="Width"
-                unit="mm"
-                formatOptions={{ useGrouping: false, maximumFractionDigits: 0 }}
-                value={v.w}
-                onChange={(w) => {
-                  if (!Number.isNaN(w)) set({ w, size: "custom" })
-                }}
-              />
-              <NumberField
-                aria-label="Height"
-                unit="mm"
-                formatOptions={{ useGrouping: false, maximumFractionDigits: 0 }}
-                value={v.h}
-                onChange={(h) => {
-                  if (!Number.isNaN(h)) set({ h, size: "custom" })
-                }}
-              />
-            </div>
-          </Row>
-        </Group>
+        <SizeGroup value={v} onChange={onChange} listOpen={sizeListOpen} wrong={wrong} />
         <Group title="Pages">
           <Row label="Pages">
             <Stepper

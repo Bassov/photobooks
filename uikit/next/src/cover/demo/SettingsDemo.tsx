@@ -3,32 +3,40 @@ import { BookDemo } from "../../book/demo/BookDemo"
 import { bookOf, FOCUS } from "../../book/demo/book"
 import { SizePopoverContext } from "../../frame/SizeButton/sizePopover"
 import { BookSettings } from "../BookSettings/BookSettings"
-import { type BookSettingsValue, REST, type ShopWarning } from "./settings"
+import type { WrongSides } from "../BookSettings/SizeGroup"
+import { type BookSettingsValue, REST, type ShopWarning, sizeWords } from "./settings"
 
 /** A Book settings scenario (feature `book-settings`): the values the popover starts with (the sample book's at
- *  rest when not given), the shop's warnings, the top bar's size words, and whether it starts open. */
+ *  rest when not given), the shop's warnings, whether it starts open, with `Page size`'s list open, or with a
+ *  wrong number in W or H. */
 export interface SettingsStart {
   value?: Partial<BookSettingsValue>
   warnings?: readonly ShopWarning[]
-  /** The top bar's size ("15 × 23 cm"); the sample book's when not given. */
-  size?: string
   open?: boolean
+  sizeListOpen?: boolean
+  wrong?: WrongSides
 }
 
 /** rd-book's whole book in Arrange (Studio `12`) with Book settings as the size button's popover; the values are
- *  the demo's and stay while the popover closes and opens again. */
+ *  the demo's and stay while the popover closes and opens again. The top bar's size follows W × H (in cm). */
 export function SettingsDemo({ start }: { start: SettingsStart }) {
   const [value, setValue] = useState<BookSettingsValue>(() => ({ ...REST, ...start.value }))
-  const book = useMemo(() => {
-    const b = bookOf(start.value?.pages ?? REST.pages)
-    return start.size ? { ...b, size: start.size } : b
-  }, [start.value?.pages, start.size])
+  const size = sizeWords(value.w, value.h)
+  const book = useMemo(() => ({ ...bookOf(start.value?.pages ?? REST.pages), size }), [start.value?.pages, size])
   const pop = useMemo(
     () => ({
-      popover: <BookSettings value={value} onChange={setValue} warnings={start.warnings} />,
+      popover: (
+        <BookSettings
+          value={value}
+          onChange={setValue}
+          warnings={start.warnings}
+          sizeListOpen={start.sizeListOpen}
+          wrong={start.wrong}
+        />
+      ),
       defaultOpen: start.open,
     }),
-    [value, start.warnings, start.open],
+    [value, start.warnings, start.open, start.sizeListOpen, start.wrong],
   )
   return (
     <SizePopoverContext.Provider value={pop}>

@@ -355,6 +355,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [feature] [rd-cover-settings](roadmap/P5/rd-cover-settings.md) — Bug: /next-roadmap-item rd-cover-settings
+- [ ] [feature] [rd-cover-settings-size](roadmap/P5/rd-cover-settings-size.md) — Bug: /next-roadmap-item rd-cover-settings-size
 - [ ] [feature] [rd-finish-button](roadmap/P5/rd-finish-button.md) — Bug: /next-roadmap-item rd-finish-button
 - [ ] [lite] [qa-preview-cover](roadmap/P5/qa-preview-cover.md) — Bug: /next-roadmap-item qa-preview-cover
 - [ ] [lite] [design-r42-fill-popover-prod](roadmap/P5/design-r42-fill-popover-prod.md) — Bug: /next-roadmap-item design-r42-fill-popover-prod

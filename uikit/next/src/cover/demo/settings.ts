@@ -1,6 +1,6 @@
 /* Book settings' values in the kit (Designer spec rd-cover 4.7, Studio `12-book-settings.js`): the sample book at
-   rest, the lists' words. Later items add the size list's measures (C12), the pages' and numbers' rules (C13), the
-   shop's warnings and their sentences (C14). */
+   rest, the lists' words, the named sizes and their measures (C12). Later items add the pages' and numbers' rules
+   (C13), the shop's warnings and their sentences (C14). */
 
 export type PageSizeId = "a6" | "a5" | "a4" | "a3" | "letter" | "square-20" | "square-30" | "custom"
 export type Orientation = "portrait" | "landscape"
@@ -51,16 +51,50 @@ export const REST: BookSettingsValue = {
   lamination: "matte",
 }
 
-export const PAGE_SIZES: readonly { id: PageSizeId; name: string }[] = [
-  { id: "a6", name: "A6" },
-  { id: "a5", name: "A5" },
-  { id: "a4", name: "A4" },
-  { id: "a3", name: "A3" },
-  { id: "letter", name: "Letter" },
-  { id: "square-20", name: "Square 20" },
-  { id: "square-30", name: "Square 30" },
+/** A named size: its short and long sides in mm (whole mm, the way the book's W and H take them). `Custom` has
+ *  none: it is whatever W × H hold. */
+export interface PageSize {
+  id: PageSizeId
+  name: string
+  mm?: readonly [short: number, long: number]
+}
+
+export const PAGE_SIZES: readonly PageSize[] = [
+  { id: "a6", name: "A6", mm: [105, 148] },
+  { id: "a5", name: "A5", mm: [148, 210] },
+  { id: "a4", name: "A4", mm: [210, 297] },
+  { id: "a3", name: "A3", mm: [297, 420] },
+  { id: "letter", name: "Letter", mm: [216, 279] },
+  { id: "square-20", name: "Square 20", mm: [200, 200] },
+  { id: "square-30", name: "Square 30", mm: [300, 300] },
   { id: "custom", name: "Custom" },
 ]
+
+/** W and H take whole mm in this range (spec 4.7); the line under a wrong number says so. */
+export const SIDE = { least: 50, most: 500 } as const
+export const SIDE_WRONG = `A page side is ${String(SIDE.least)} to ${String(SIDE.most)} mm`
+
+export const sideIsGood = (n: number) => Number.isInteger(n) && n >= SIDE.least && n <= SIDE.most
+
+/** mm as the top bar and the list write cm: one decimal, no trailing zero (297 → 29.7, 210 → 21). */
+export const cm = (n: number) => String(Number((n / 10).toFixed(1)))
+
+/** W and H of a named size in the book's turn: landscape long side first, portrait short side first. */
+export function sidesOf(mm: readonly [number, number], orientation: Orientation): { w: number; h: number } {
+  const [short, long] = mm
+  return orientation === "landscape" ? { w: long, h: short } : { w: short, h: long }
+}
+
+/** A named size's measure in the list, written the way the book is turned (`29.7 × 21 cm` when landscape). */
+export function measure(mm: readonly [number, number], orientation: Orientation) {
+  const { w, h } = sidesOf(mm, orientation)
+  return sizeWords(w, h)
+}
+
+/** The top bar's size words from the book's W × H (`28 × 21 cm`). */
+export function sizeWords(w: number, h: number) {
+  return `${cm(w)} × ${cm(h)} cm`
+}
 
 export const ORIENTATIONS: readonly { id: Orientation; label: string }[] = [
   { id: "portrait", label: "Portrait" },
