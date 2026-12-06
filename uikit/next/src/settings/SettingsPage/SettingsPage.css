@@ -1,0 +1,26 @@
+/* SettingsPage: Studio kit.css `.k-set`, `.k-set h1`, `.k-setp` (spec 3), the scroll and the narrow forms (spec 4.1).
+   Numbers unchanged. */
+.pk-set-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
+}
+.pk-set {
+  display: grid; grid-template-columns: 148px 420px minmax(0, 1fr); column-gap: 40px; align-items: start;
+  width: 1040px; margin: 0 auto; padding: 28px 0 40px;
+}
+.pk-set-col { min-width: 0; }
+.pk-set-title { font: 800 26px/34px var(--font-ui); letter-spacing: -0.03em; color: var(--ink); margin: 0 0 14px; }
+.pk-set-lead { margin: -4px 0 16px; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
+/* the card's place: 48 under the column's top beside it */
+.pk-set-card { min-width: 0; margin-top: 48px; }
+
+/* 980–1071: 16 px from each side; the card takes what is left (W − 680) */
+.pk-set[data-form="fluid"] { width: auto; margin: 0 16px; }
+/* 720–979: the card under the section's column, 24 under its content */
+.pk-set[data-form="under"] { width: auto; margin: 0 16px; grid-template-columns: 148px minmax(0, 1fr); }
+.pk-set[data-form="under"] > :is(.pk-set-col, .pk-set-card) { grid-column: 2; width: min(420px, 100%); }
+.pk-set[data-form="under"] > .pk-set-card { margin-top: 24px; }
+/* under 720: one column at 16, the section select above the title */
+.pk-set[data-form="one"] { width: auto; margin: 0 16px; grid-template-columns: minmax(0, 1fr); }
+.pk-set[data-form="one"] > :is(.pk-set-col, .pk-set-card) { width: min(420px, 100%); }
+.pk-set[data-form="one"] > .pk-set-card { margin-top: 24px; }

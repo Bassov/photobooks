@@ -299,6 +299,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-selects](roadmap/P5/rd-foundation-selects.md) — Bug: /next-roadmap-item rd-foundation-selects
 - [ ] [feature] [rd-finish-sheet](roadmap/P5/rd-finish-sheet.md) — Bug: /next-roadmap-item rd-finish-sheet
 - [ ] [feature] [rd-finish-check](roadmap/P5/rd-finish-check.md) — Bug: /next-roadmap-item rd-finish-check
+- [ ] [feature] [rd-settings-page](roadmap/P5/rd-settings-page.md) — Bug: /next-roadmap-item rd-settings-page
 - [ ] [lite] [promo-carousel-4x5](roadmap/P5/promo-carousel-4x5.md) — Bug: /next-roadmap-item promo-carousel-4x5
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
