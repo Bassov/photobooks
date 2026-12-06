@@ -1,0 +1,13 @@
+/* SavingWord: Studio kit.css .k-saved (24), .k-notsaved (rd-frame block). */
+.pk-saved { margin-left: 8px; font: 400 12px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap; }
+.pk-notsaved {
+  margin-left: 4px; height: 26px; padding: 0 8px 0 6px; border-radius: var(--r-sm);
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font: 600 12.5px/1 var(--font-ui); color: var(--ink); white-space: nowrap;
+  background: none; cursor: pointer;
+  transition: background var(--t-state);
+}
+.pk-notsaved svg { width: 13px; height: 13px; }
+.pk-notsaved[data-hovered] { background: var(--tint); }
+.pk-notsaved[data-pressed] { background: var(--tint-press); }
+.pk-notsaved[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }

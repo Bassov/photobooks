@@ -30,9 +30,10 @@ export function EmptyBook({ lifted, className }: EmptyBookProps) {
           className="pk-print"
           style={
             {
-              width: `${String(p.w)}%`,
-              left: `${String(p.x)}%`,
-              top: `${String(p.y)}%`,
+              // as properties, so a narrow rule (FirstRun.css) can place a print again
+              "--w": `${String(p.w)}%`,
+              "--x": `${String(p.x)}%`,
+              "--y": `${String(p.y)}%`,
               aspectRatio: String(p.ratio),
               "--r": `${String(p.r)}deg`,
             } as CSSProperties

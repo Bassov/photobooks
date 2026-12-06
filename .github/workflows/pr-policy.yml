@@ -1,9 +1,16 @@
-# Gate ratchet: workflow + script execute from the PR *base* ref only.
-# Head is fetched as git objects and parsed as data — never installed or executed.
+# Gate ratchet: the rig job checks out the PR *base* sha and runs the base
+# script; head is fetched as git objects and parsed as data — never installed
+# or executed.
+#
+# Trigger is `pull_request`, not `pull_request_target`: GitHub now restricts
+# `pull_request_target` on public repositories by default, and every run ended
+# in `startup_failure` with no check run (run 47581463127, 2026-12-05).
+# `pull_request` gets a read-only token and no secrets on fork PRs; the job
+# needs neither.
 name: pr-policy
 
 on:
-  pull_request_target:
+  pull_request:
     # `edited` stays: the waiver token is read from the event's PR body.
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
@@ -17,6 +24,4 @@ permissions:
 
 jobs:
   pr-policy:
-    # Rig PR #12 head (merge-base ratchet); swap to the release tag once tagged.
     uses: Bassov/ts-agent-rig/.github/workflows/pr-policy.yml@v0.2.24
-    secrets: inherit

@@ -19,6 +19,8 @@
     radial-gradient(120% 85% at 28% -10%, #fafbf9 0%, rgba(250, 251, 249, 0) 60%),
     linear-gradient(180deg, var(--paper) 0%, #eceeea 100%);
 }
+/* a narrower window in a scenario (A06, A07): the root's own size, centred at the top, its edge a hairline */
+.pk-start[data-sized] { margin-inline: auto; box-shadow: 0 0 0 1px var(--edge); }
 .pk-start *, .pk-start *::before, .pk-start *::after { box-sizing: border-box; }
 
 /* the part under the bar */
