@@ -35,6 +35,8 @@ export interface SpreadOnTableProps {
   index: number
   /** The crop of each frame (`SpreadPaper`). */
   crops?: readonly Crop[]
+  /** The caption of each frame (`SpreadPaper`). */
+  captions?: readonly string[]
   /** What stands over the paper in its own box (the selected photo's ring and bar). */
   children?: ReactNode
   /** A click anywhere on the table's area. */
@@ -42,7 +44,7 @@ export interface SpreadOnTableProps {
 }
 
 /** A spread on the table in Arrange (Studio `03`, editor.css `.st-paper`): the paper, lifted, above the bar. */
-export function SpreadOnTable({ book, index, crops, children, onClick }: SpreadOnTableProps) {
+export function SpreadOnTable({ book, index, crops, captions, children, onClick }: SpreadOnTableProps) {
   const area = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Place | null>(null)
   useLayoutEffect(() => {
@@ -58,7 +60,7 @@ export function SpreadOnTable({ book, index, crops, children, onClick }: SpreadO
     <div ref={area} className="pk-ontable" onClick={onClick}>
       {place ? (
         <div className="pk-ontable-paper" style={{ left: place.left, top: place.top, width: place.width }}>
-          <SpreadPaper book={book} index={index} crops={crops} />
+          <SpreadPaper book={book} index={index} crops={crops} captions={captions} />
           {children}
         </div>
       ) : null}

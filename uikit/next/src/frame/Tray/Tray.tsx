@@ -66,9 +66,13 @@ export interface TrayProps extends TrayStart {
   onLeftOut?: (files: readonly LeftOutFile[]) => void
   /** The folder menu's `Check for new photos`. */
   onCheck?: () => void
+  /** Replace is on (rd-book hand-off 4.5): a click on a tile, placed or not, chooses it instead of picking it;
+   *  the tiles show no cross meanwhile (`data-choose`). */
+  onChoose?: (id: string) => void
 }
 
 const NO_FILES: readonly LeftOutFile[] = []
+const NONE: Selection = new Set<Key>()
 
 const TIP_DELAY = 300
 
@@ -88,6 +92,7 @@ export function Tray({
   onLeftOutOpen,
   onLeftOut,
   onCheck,
+  onChoose,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -136,7 +141,13 @@ export function Tray({
   }, [leftOutOpen])
 
   return (
-    <div className="pk-tray" ref={root} style={style} data-fade={fade || undefined}>
+    <div
+      className="pk-tray"
+      ref={root}
+      style={style}
+      data-fade={fade || undefined}
+      data-choose={onChoose ? "" : undefined}
+    >
       <TrayHandle value={tileH} onChange={setTileH} />
       <div className="pk-tray-head">
         <div className="pk-tray-l1">
@@ -223,10 +234,19 @@ export function Tray({
         <PhotoTiles
           aria-label="Photo strip"
           className="pk-tray-strip"
-          selectionMode="multiple"
+          // choosing is a selection that never stands: it is taken as the press starts, before the strip scrolls
+          // a tile half in view into view (an action, taken on release, would be lost to that scroll)
+          selectionMode={onChoose ? "single" : "multiple"}
           selectionBehavior="replace"
-          selectedKeys={picked}
-          onSelectionChange={setPicked}
+          selectedKeys={onChoose ? NONE : picked}
+          onSelectionChange={(keys) => {
+            if (!onChoose) {
+              setPicked(keys)
+              return
+            }
+            const key = keys === "all" ? undefined : keys.values().next().value
+            if (key !== undefined) onChoose(String(key))
+          }}
           disabledKeys={places}
         >
           {[strip.unplaced, strip.placed]
