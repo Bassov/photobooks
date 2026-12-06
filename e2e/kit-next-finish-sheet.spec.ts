@@ -208,11 +208,12 @@ test('FS01 At rest: three cards with the rows of 13; IP02 and SE01 copy', async 
   // the PDF card: the four rows of 13, 30 each under a hairline; Show at the right
   const pdf = cards(page).nth(0)
   const rows = pdf.getByRole('list', { name: 'Check' }).locator('li')
+  // each row starts with its hidden word (N2 rd-finish-check)
   await expect(rows).toHaveText([
-    "26 pages, within Generic's 20–120",
-    /^3 photos under 150 ppi\s*Show$/,
-    /^1 empty frame on page 8\s*Show$/,
-    /^Text overflows on page 8\s*Show$/,
+    "Fine: 26 pages, within Generic's 20–120",
+    /^To look at: 3 photos under 150 ppi\s*Show$/,
+    /^To look at: 1 empty frame on page 8\s*Show$/,
+    /^To look at: Text overflows on page 8\s*Show$/,
   ])
   for (let i = 0; i < 4; i++) {
     const row = rows.nth(i)
