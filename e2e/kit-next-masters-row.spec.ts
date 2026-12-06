@@ -219,7 +219,9 @@ test('New master: the kit focus ring; Arrange shows no row', async ({
   await newMaster(page).focus()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
-  expect(await css(newMaster(page), 'outline')).toBe(`${INK} solid 2px`)
+  expect(await css(newMaster(page), 'outline-color')).toBe(INK)
+  expect(await css(newMaster(page), 'outline-style')).toBe('solid')
+  expect(await css(newMaster(page), 'outline-width')).toBe('2px')
   expect(await css(newMaster(page), 'outline-offset')).toBe('2px')
   await page
     .getByRole('radiogroup', { name: 'Mode' })
