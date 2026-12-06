@@ -43,45 +43,45 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen }: 
   return (
     <FrameToasts.Provider value={toasts}>
       <PreviewHost title={book.title} defaultOpen={previewOpen}>
-      <EditorFrame
-        mode={s.mode}
-        view={s.view}
-        tableRef={table}
-        bar={
-          <TopBar
-            view={s.view}
-            mode={s.mode}
-            title={book.title}
-            size={book.size}
-            pages={book.pages}
-            onBack={() => setS(back)}
-            onMode={(m) => setS((x) => withMode(x, m))}
-          />
-        }
-        table={
-          <Table
-            key={s.view}
-            insets={STANDIN_INSETS}
-            camera={spread}
-            status={line.status}
-            statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
-            onDrag={status ? line.onDrag : undefined}
-            bars={
-              spread ? (
-                <SpreadBar
-                  mode={s.mode}
-                  pager={pagerLabel(book.spread, book.pages)}
-                  zoom={<ZoomItem defaultOpen={zoomMenuOpen} />}
-                  views={views}
-                  onViews={setViews}
-                />
-              ) : null
-            }
-          >
-            <TableStandIn view={s.view} />
-          </Table>
-        }
-      />
+        <EditorFrame
+          mode={s.mode}
+          view={s.view}
+          tableRef={table}
+          bar={
+            <TopBar
+              view={s.view}
+              mode={s.mode}
+              title={book.title}
+              size={book.size}
+              pages={book.pages}
+              onBack={() => setS(back)}
+              onMode={(m) => setS((x) => withMode(x, m))}
+            />
+          }
+          table={
+            <Table
+              key={s.view}
+              insets={STANDIN_INSETS}
+              camera={spread}
+              status={line.status}
+              statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
+              onDrag={status ? line.onDrag : undefined}
+              bars={
+                spread ? (
+                  <SpreadBar
+                    mode={s.mode}
+                    pager={pagerLabel(book.spread, book.pages)}
+                    zoom={<ZoomItem defaultOpen={zoomMenuOpen} />}
+                    views={views}
+                    onViews={setViews}
+                  />
+                ) : null
+              }
+            >
+              <TableStandIn view={s.view} />
+            </Table>
+          }
+        />
       </PreviewHost>
       <ToastRegion queue={toasts} style={{ "--pk-toast-bottom": `${String(toastBottom)}px` } as CSSProperties} />
     </FrameToasts.Provider>
