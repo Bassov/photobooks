@@ -272,11 +272,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 **Review cut:** someone else gets their own library and site. **Kit-first:** Designer drafts the P5 kit pages (onboarding / account, own library + site, hosting / connect) before items are sliced (call D6); `printer-presets` and `connect-own-hosting` have a partial kit (Settings → Print presets / Hosting rows). `onboarding-others` is held in `docs/backlog/` until then.
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
+- [ ] [feature] [rd-start-search](roadmap/P5/rd-start-search.md) — Bug: /next-roadmap-item rd-start-search
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
 - [ ] [feature] [rd-frame-topbar-states](roadmap/P5/rd-frame-topbar-states.md) — Bug: /next-roadmap-item rd-frame-topbar-states
 - [ ] [feature] [rd-frame-table](roadmap/P5/rd-frame-table.md) — Bug: /next-roadmap-item rd-frame-table
+- [ ] [feature] [rd-book-paper](roadmap/P5/rd-book-paper.md) — Bug: /next-roadmap-item rd-book-paper
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
 - [ ] [lite] [rd-foundation-choices](roadmap/P5/rd-foundation-choices.md) — Bug: /next-roadmap-item rd-foundation-choices
