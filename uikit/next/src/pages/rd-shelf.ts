@@ -86,6 +86,21 @@ const book: KitFeature = {
   demo: demoOf("shelf-book"),
 }
 
+/* Hidden (item H6, spec rd-shelf 4.2): the 75 % rule's limit at 1440 × 900 from `out/limit.json`, 19 books fit and
+   20 are long. Reachable by address only, `#/full/shelf-limit?scenario=20%20books`. */
+const limitScenarios = scenariosOf("shelf-limit").map((s) => s.name)
+const limit: KitFeature = {
+  slug: "shelf-limit",
+  name: "The long row's limit",
+  kind: "interactive",
+  milestone: null,
+  scenarios: limitScenarios,
+  built: limitScenarios.length > 0,
+  hidden: true,
+  notes: { what: "The first 19 and 20 of the hundred: at 1440 × 900 the row is long from 20 books." },
+  demo: demoOf("shelf-limit"),
+}
+
 export const screens: readonly KitScreen[] = [
   {
     id: "shelf",
@@ -103,6 +118,6 @@ export const screens: readonly KitScreen[] = [
     built: true,
     hidden: true,
     lead: "The site's parts the stage's pages are made of, reachable by address only.",
-    features: [book],
+    features: [book, limit],
   },
 ]
