@@ -1,0 +1,4 @@
+/* NoPhotosScreen: Studio `01g` is rd-start's allow screen (`01-start-allow`) without the loose prints around
+   the blank book. The wrapper adds no box: the first run's layout stands as it is. */
+.pk-nophotos { display: contents; }
+.pk-nophotos .pk-print { display: none; }
