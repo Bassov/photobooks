@@ -21,7 +21,7 @@ import { Tray } from "../../frame/Tray/Tray"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import "../../frame/TopBar/WindowScenario.css"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
-import { Flatplan } from "../Flatplan/Flatplan"
+import { Flatplan, type FlatplanProps } from "../Flatplan/Flatplan"
 import { LayoutPicker } from "../../ui/Toolbar/Toolbar"
 import { CaptionField } from "../CaptionField/CaptionField"
 import { LayoutThumb } from "../LayoutThumb/LayoutThumb"
@@ -59,6 +59,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
+  /** The spreads' master tags of the whole book in Design (rd-masters M1, `masters/demo/state.ts`). */
+  tags?: FlatplanProps["tag"]
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
@@ -332,6 +334,8 @@ function BookFrame({
               hovered={start.under}
               menuAt={start.menuAt}
               focusAt={start.focusAt}
+              mode={s.mode}
+              tag={start.tags}
               actions={{
                 onShuffle: (i) => {
                   if (i === live) lay.shuffle()
