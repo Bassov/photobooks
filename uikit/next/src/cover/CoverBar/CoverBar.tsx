@@ -27,10 +27,15 @@ export interface CoverBarProps {
   adding?: string
   /** What the list says at its foot (CV26). */
   foot?: FontFoot
+  /** A refused file's words standing in the open list at the start (C18: CV27–CV29). */
+  refused?: FontFoot
+  /** Where a file refused after the list closed is said: a plain toast with the triangle (C18: CV30). */
+  onToast?: (text: string) => void
 }
 
 const NO_ANSWER: FontAnswer = () => undefined
 const NO_FONTS: readonly AddedFont[] = []
+const NO_TOAST = () => undefined
 
 interface PickProps<T extends string> {
   label: string
@@ -116,6 +121,8 @@ export function CoverBar({
   onAddFont = NO_ANSWER,
   adding,
   foot,
+  refused,
+  onToast = NO_TOAST,
 }: CoverBarProps) {
   const bar = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -143,7 +150,7 @@ export function CoverBar({
   }, [open, note])
   const font = fontOf(cover)
   // a font file's read lives here, not in the list: it goes on while the list is closed (rd-cover-1 4.9.4)
-  const reader = useFontReader(font, cover.fonts ?? NO_FONTS, onAddFont, adding)
+  const reader = useFontReader(font, cover.fonts ?? NO_FONTS, onAddFont, adding, { open, onToast, refused })
   return (
     <div className="pk-coverbar">
       <div ref={bar} className="pk-bar" role="toolbar" aria-label="Cover">

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react"
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
@@ -8,6 +8,9 @@ import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import "../../frame/TopBar/WindowScenario.css"
 import { Tray } from "../../frame/Tray/Tray"
+import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
+import { isStill } from "../../start/demo/state"
+import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverBar } from "../CoverBar/CoverBar"
 import type { CoverTextSlot } from "../CoverFace/CoverFace"
 import { CoverSet } from "../CoverSet/CoverSet"
@@ -47,6 +50,10 @@ export interface FontStart {
   adding?: string
   /** What the list says at its foot (C17: CV26). */
   foot?: FontFoot
+  /** A chosen file refused in the open list (C18: CV27–CV29). */
+  refused?: FontFoot
+  /** The toast of a file refused after the list closed, standing at the start (C18: CV30). */
+  toast?: string
 }
 
 /** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
@@ -102,6 +109,15 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
   // the text places (C5): the draft drawn on the faces, its keep / Esc, one step of the top bar's Undo; the
   // scenario's title set in an added font is a step of the same history (C16)
   const t = useCoverText(cover, onCover, text, fonts?.title ? [fontStep(undefined, fonts.title)] : [])
+  // a font file refused after the list closed: a plain toast with the triangle, above the bar (C18); a still keeps
+  // the scenario's toast standing
+  const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+  const toast = useCallback((text: string) => queue.add({ text, mark: "triangle" }), [queue])
+  useEffect(() => {
+    if (fonts?.toast) toast(fonts.toast)
+  }, [fonts?.toast, toast])
+  const trayH = useTrayHeight("arrange")
+  const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
   const place: CoverTextSlot = (p, value, lines) => (
     <CoverText
       place={p}
@@ -171,6 +187,8 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               }}
               adding={fonts?.adding}
               foot={fonts?.foot}
+              refused={fonts?.refused}
+              onToast={toast}
               onAddFont={(font, name, setTitle) => {
                 // a font from a file joins the book; the title set in it is one step of Undo (C17)
                 const next = font ? { ...cover, fonts: [...(cover.fonts ?? []), font] } : cover
@@ -183,6 +201,8 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               }}
             />
           </BookFontsContext.Provider>
+          {/* the toasts' column is portalled to the window's body */}
+          <ToastRegion queue={queue} style={region} />
         </>
       }
       tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}

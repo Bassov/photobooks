@@ -139,8 +139,9 @@ function useEdges(rows: RefObject<HTMLDivElement | null>) {
  *  picks and closes; Esc closes; focus goes back to `FontButton`. The book's added fonts (C16, `BookFontsContext`)
  *  stand last under `In this book`, each in its own face. C17: the last row opens a file input for one `.ttf` /
  *  `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
- *  as tall as its room and the rows between the search and the foot scroll. Slots for later items: the foot's
- *  refusals (C18), an unloaded row (C19). */
+ *  as tall as its room and the rows between the search and the foot scroll. C18: a file that adds no font says why
+ *  in a warning at the foot (`role="alert"`, the row's description; focus on the row) until the list closes or
+ *  another file is chosen. Slot for a later item: an unloaded row (C19). */
 export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }: FontListProps) {
   const [query, setQuery] = useState("")
   const exts = useId()
@@ -161,6 +162,12 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
   ]
   const more = shown.filter((f) => !f.inBook).map((f): RowFont => ({ kind: "built", font: f }))
   const busy = reader?.reading?.shown === true ? reader.reading.file : null
+  // a file refused while the list is open (C18): the foot's alert, the row described by it and focused
+  const refused = reader?.refused ?? null
+  const warn = useId()
+  useEffect(() => {
+    if (refused) add.current?.focus()
+  }, [refused])
 
   // the title's row in view: when the list opens, when the title's font changes, when a font comes in
   useLayoutEffect(() => {
@@ -286,14 +293,18 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
                 }}
                 className="pk-fontlist-add"
                 aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
-                aria-describedby={busy === null ? exts : undefined}
+                aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
                 isPending={busy !== null}
                 onPress={() => {
                   if (reader && !reader.reading) file.current?.click()
                 }}
                 onKeyDown={(e) => {
-                  // ↑ on the button goes back to the last font
-                  if (e.key !== "ArrowUp") return
+                  // ↑ on the button goes back to the last font; every other key goes on to the layer (Esc closes
+                  // it: React Aria stops a handled key here otherwise)
+                  if (e.key !== "ArrowUp") {
+                    e.continuePropagation()
+                    return
+                  }
                   const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
                   options?.[options.length - 1]?.focus()
                 }}
@@ -312,7 +323,11 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
                   </>
                 )}
               </Button>
-              {foot ? (
+              {refused ? (
+                <div className="pk-fontlist-warn">
+                  <WarnBlock id={warn} role="alert" lead={refused.lead} rest={refused.rest} />
+                </div>
+              ) : foot ? (
                 <div className="pk-fontlist-warn">
                   <WarnBlock lead={foot.lead} rest={foot.rest} />
                 </div>
