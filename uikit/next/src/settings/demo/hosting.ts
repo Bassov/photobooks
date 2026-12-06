@@ -22,12 +22,22 @@ export type KeyValues = Record<Exclude<KeyField, "secret">, string>
 export type HostPhase = "none" | "checking" | "connected" | "failed"
 
 /** Where focus goes after a step of the machine (spec 4.4 Focus): the form's account or key field, `Check again`,
- *  `Replace key…`. */
-export type HostFocus = "account" | "key" | "check" | "replace"
+ *  `Replace key…`; in steps the setup token, the address's first part, a stop's first command, `Continue`. */
+export type HostFocus = "account" | "key" | "check" | "replace" | "token" | "address" | "stop" | "continue"
+
+/** The setup's step in hand (T8: 1 and 2; step 3 is T9). */
+export type SetupStepNo = 1 | 2
+/** Why the setup stopped: the token is refused (the fail block over the foot), R2 is off (step 1's stop), the
+ *  account has no domain (step 2's stop). */
+export const SETUP_STOPS = ["refused", "r2off", "nozone"] as const
+export type SetupStop = (typeof SETUP_STOPS)[number]
 
 export interface HostState {
   phase: HostPhase
   way: HostWay
+  /** In steps: the step in hand (default 1) and why it stopped (`failed`; kept while its `Check again` runs). */
+  step: SetupStepNo
+  stop?: SetupStop
   /** Why the last check failed (`failed` only). */
   why?: Why
   /** The key that is kept, its values but the secret (never kept in the kit). While a key is kept and not being
@@ -60,6 +70,14 @@ export interface HostingStart {
   replacing?: boolean
   /** Forget key…'s question open at the start (HK12). */
   forgetting?: boolean
+  /** In steps: the step in hand, why it stopped (with `phase: "failed"`), the setup token typed (never kept: it
+   *  fills the field once), the address's first part and domain (HS01–HS08). `shapes` checks the token or the
+   *  first part at the start. */
+  step?: SetupStepNo
+  stop?: SetupStop
+  token?: string
+  first?: string
+  domain?: string
 }
 
 /** The bucket of the samples (rd-finish's). */
@@ -108,6 +126,82 @@ export const HOST = {
     copied: "Copied",
   },
 } as const
+
+/** Every sentence of setting up in steps (hand-off 4.5 `14c`, `51`; Studio `setup`). Step 3 is T9. */
+export const SETUP = {
+  list: "Set up hosting",
+  change: "Change",
+  checkAgain: "Check again",
+  checking: "Checking…",
+  one: {
+    title: "Connect your Cloudflare account",
+    done: "Cloudflare account",
+    result: "Nora Vale’s account",
+    lead: "Create a setup token in Cloudflare. The link fills in the three permissions Polka needs, and setting up deletes the token when it ends.",
+    create: "Create a setup token",
+    createHref: "https://dash.cloudflare.com/profile/api-tokens",
+    signUp: "No Cloudflare account? Sign up",
+    signUpHref: "https://dash.cloudflare.com/sign-up",
+    token: "Setup token",
+    placeholder: "Paste the token",
+    hint: "It may edit R2 storage and API tokens, and read your domains.",
+    wrong: "This does not look like a Cloudflare API token.",
+    foot: "Sent to Cloudflare through Polka. Never kept.",
+    next: "Continue",
+    turnOn: "Turn on R2",
+    turnOnHref: "https://dash.cloudflare.com/?to=/:account/r2",
+    said: "Checking the token",
+  },
+  two: {
+    title: "Choose the site address",
+    done: "Site address",
+    label: "Site address",
+    first: "First part of the address",
+    domain: "Domain",
+    wrong: "Use a–z, 0–9 and hyphens, like books.",
+    foot: "Nothing changes in Cloudflare until you press Set up hosting.",
+    next: "Set up hosting",
+    addDomain: "Add a domain",
+    addDomainHref: "https://dash.cloudflare.com/?to=/:account/add-site",
+    buyDomain: "Buy a domain",
+    buyDomainHref: "https://dash.cloudflare.com/?to=/:account/domains/register",
+    said: "Checking the account’s domains",
+  },
+  three: { title: "Set up" },
+  /** What did not happen, then what to do (a second paragraph for the domain). */
+  stops: {
+    refused: ["The token cannot do what setting up needs", "It is missing the permission API Tokens, edit. Create it again from the link above."],
+    r2off: ["R2 is off in this account", "Turn it on in Cloudflare. It asks for a card; the free tier holds about 25 books (10 GB)."],
+    nozone: [
+      "This account has no active domain yet",
+      "Your site needs a domain on Cloudflare. Add one you own, or buy one there. When Cloudflare shows it as Active, check again.",
+      "Waiting for nameservers: mybooks.org. It can take up to 24 hours.",
+    ],
+  } satisfies Record<SetupStop, readonly string[]>,
+} as const
+
+/** The account's domains (spec 4.4, the kit's). */
+export const DOMAINS = ["example.com", "mybooks.org"] as const
+/** A bucket the sample account has already (spec 4.4: the first part `books`). */
+const BUCKETS_THERE = new Set(["pb-books-example-com"])
+
+/** Designer decision (spec 4.4, kit only): a setup token is right with 40 or more of `A–Z a–z 0–9 _ -`. */
+export const tokenRight = (token: string) => /^[A-Za-z0-9_-]{40,}$/.test(token.trim())
+/** A first part of the address is right with `a–z 0–9 -`, or empty (the domain itself). */
+export const firstRight = (first: string) => /^[a-z0-9-]*$/.test(first.trim())
+/** The site's address: the first part, a full stop, the domain; the domain alone when the first part is empty. */
+export const siteOf = (first: string, domain: string) => (first.trim() === "" ? domain : `${first.trim()}.${domain}`)
+/** The bucket setting up makes (Studio `SETUP_BUCKET`): `pb-` and the address, its dots hyphens. */
+export const bucketOf = (site: string) => `pb-${site.replace(/\./g, "-")}`
+/** The lines under the address: the site, then its bucket, new or there already. */
+export function addressLines(first: string, domain: string): { site: string; bucket: string; there: boolean } {
+  const site = siteOf(first, domain)
+  const bucket = bucketOf(site)
+  return { site, bucket, there: BUCKETS_THERE.has(bucket) }
+}
+/** The sample's setup token (40 of the right letters) and one of the wrong shape. */
+export const SAMPLE_TOKEN = "cfut_8Qm2Lr7Vx4Kp9Tz3Nw6Hb1Jd5Gs0Fa-Ye_2Ci"
+export const WRONG_TOKEN = "my token from cloudflare"
 
 /** The CORS policy of the card's step 3 (the origin is the sample's; the product writes its own). */
 export const CORS = `[{
@@ -244,7 +338,16 @@ declare global {
     /** The kit's stand-in for Cloudflare's answer to the next check, set by the checks (e2e) to try a reason
      *  no scenario opens on. Read once, then cleared. */
     pkHostingAnswer?: Why
+    /** The same for the setup's next check in steps (`Continue`, a stop's `Check again`): where it stops. */
+    pkSetupAnswer?: SetupStop
   }
+}
+
+/** The answer of the setup's check: the stop the checks asked for, else right. */
+function setupAnswer(): SetupStop | undefined {
+  const stop = window.pkSetupAnswer
+  window.pkSetupAnswer = undefined
+  return stop
 }
 
 /** The answer of the kit's check: the reason the checks asked for, else right. */
@@ -270,6 +373,8 @@ function startState(start: HostingStart | undefined): HostState {
   return {
     phase: start?.phase ?? "none",
     way: start?.way ?? "keys",
+    step: start?.step ?? 1,
+    stop: start?.stop,
     why: start?.why,
     kept,
     replacing: kept ? start?.replacing : undefined,
@@ -307,9 +412,32 @@ export function useHosting(start: HostingStart | undefined) {
       })
     }, ms)
   }
+  /** The setup's check in steps (`Continue` on step 1, a stop's `Check again`): right opens step 2 (focus on the
+   *  address's first part); a stop stands in its step, focus on its first command, or on `Continue` for a refused
+   *  token. A stop stays shown while its `Check again` runs; a refused token's fail block goes. */
+  const runSetup = (ms: number) => {
+    window.clearTimeout(timer.current)
+    setState((s) => ({ ...s, phase: "checking", stop: s.stop === "refused" ? undefined : s.stop }))
+    timer.current = window.setTimeout(() => {
+      const stop = setupAnswer()
+      setState((s) => {
+        if (stop)
+          return {
+            ...s,
+            phase: "failed",
+            stop,
+            step: stop === "nozone" ? 2 : 1,
+            focus: stop === "refused" ? "continue" : "stop",
+            focusAt: s.focusAt + 1,
+          }
+        return { ...s, phase: "none", stop: undefined, step: 2, focus: "address", focusAt: s.focusAt + 1 }
+      })
+    }, ms)
+  }
   const opensChecking = start?.phase === "checking"
   useEffect(() => {
-    if (opensChecking) run(MOMENT_MS, start?.kept ? undefined : start?.values)
+    if (opensChecking && start?.way === "steps") runSetup(MOMENT_MS)
+    else if (opensChecking) run(MOMENT_MS, start?.kept ? undefined : start?.values)
     return () => {
       window.clearTimeout(timer.current)
     }
@@ -336,6 +464,15 @@ export function useHosting(start: HostingStart | undefined) {
     cancel: () => {
       window.clearTimeout(timer.current)
       step((s) => ({ phase: "connected", why: undefined, replacing: undefined, round: s.round + 1, focus: "check", focusAt: s.focusAt + 1 }))
+    },
+    /** In steps, `Continue` and a stop's `Check again`: the setup's check; the kit answers after `CHECK_MS`. */
+    checkSetup: () => {
+      runSetup(CHECK_MS)
+    },
+    /** `Change` on step 1 that is done: step 1 opens again, its token field empty; what step 2 holds stays. */
+    changeAccount: () => {
+      window.clearTimeout(timer.current)
+      step((s) => ({ phase: "none", stop: undefined, step: 1, focus: "token", focusAt: s.focusAt + 1 }))
     },
     /** `Forget key`: not connected, in the way the key was made; focus on the first field shown. */
     forget: () => {
