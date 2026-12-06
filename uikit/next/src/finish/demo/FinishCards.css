@@ -1,0 +1,4 @@
+/* The Options row of screen 13 inside the PDF card (Studio kit.css .k-opts): 32 tall with the hairlines above and
+   under it, so the head is 30 between them. N3's PdfOptions takes this slot. */
+.pk-finish-opts .pk-disc { border-bottom: 1px solid var(--hair); }
+.pk-finish-opts .pk-disc-h { min-height: 30px; }

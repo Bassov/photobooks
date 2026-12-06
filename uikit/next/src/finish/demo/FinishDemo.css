@@ -1,0 +1,3 @@
+/* The demo's holder: the frame fills it, the sheet's scrim covers it (the window in the product). */
+.pk-finish-host { position: relative; height: 100%; }
+.pk-finish-under { height: 100%; }

@@ -26,7 +26,7 @@ const WELL = {
 const nothing = () => {}
 
 /* Studio screens/21-kit-feedback.js, "Toast and status line"; the action under the pointer as rd-foundation-1
-   section 2 (underline 1 px to 2 px; focus ring yellow on ink, ink in the status line). */
+   section 2 (underline 1 px to 2 px; focus ring yellow on ink). The status line has no action (rd-frame 4.1). */
 export default function ToastCard() {
   return (
     <>
@@ -40,9 +40,9 @@ export default function ToastCard() {
           more="Your changes are kept in this window until you allow access again."
           action={{ label: "Allow access", onAction: nothing }}
         />
-        <Cell label="Status line, in the top bar">
-          <StatusLine action={{ label: "Undo", onAction: nothing }}>
-            <b>Shuffled</b> pages 7–8
+        <Cell label="Status line, on the table">
+          <StatusLine>
+            Vertical guide at <b>62.6 mm</b> on the left page
           </StatusLine>
         </Cell>
       </div>
@@ -55,14 +55,6 @@ export default function ToastCard() {
               "Action in a toast",
               ...[undefined, "hover", "focus"].map((force) => (
                 <Toast key={force ?? "rest"} text="Removed" action={{ label: "Undo", onAction: nothing, force }} />
-              )),
-            ],
-            [
-              "Action in the status line",
-              ...[undefined, "hover", "focus"].map((force) => (
-                <StatusLine key={force ?? "rest"} action={{ label: "Undo", onAction: nothing, force }}>
-                  <b>Shuffled</b> 7–8
-                </StatusLine>
               )),
             ],
           ]}

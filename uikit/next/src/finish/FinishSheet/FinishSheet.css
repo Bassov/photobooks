@@ -1,0 +1,30 @@
+/* FinishSheet: Studio editor.css 447–463 (.scrim, .sheet, .sheet.is-in, .sheet-x, .sheet-body, h2, .lede), kit.css
+   308–323 (.k-finish) and 1428–1430 (.scrim.is-top, .k-finish.is-grow; Designer spec rd-finish 4.1). The scrim fills
+   its holder (the frame's box), 16 px clear on every side; its first row puts the sheet's top edge at
+   max(16, H / 2 − 310): the row is max(0, 50 % − 310 px) of the box less its padding. The sheet is 620 tall at least
+   and grows to the room left (its growth in code, the forms and the scrolling right side are N4). */
+.pk-finish-scrim {
+  position: absolute; inset: 0; z-index: 80; padding: 16px;
+  display: grid; grid-template-rows: max(0px, calc(50% - 310px)) minmax(0, 1fr); justify-items: center;
+  background: rgba(232, 234, 230, 0.86);
+  animation: pk-finish-fade var(--t-move) var(--ease-out);
+}
+.pk-finish {
+  grid-row: 2; align-self: start; position: relative; z-index: 0;
+  width: 1040px; min-height: min(620px, 100%); max-height: 100%;
+  display: grid; grid-template-columns: 400px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  background: var(--surface); border-radius: 8px; box-shadow: var(--shadow-dialog);
+  color: var(--ink); font: 500 14px/1.4 var(--font-ui); text-align: left; outline: none;
+  animation: pk-finish-rise 420ms var(--ease-spring);
+}
+@keyframes pk-finish-fade { from { opacity: 0; } }
+@keyframes pk-finish-rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-finish-scrim, .pk-finish { animation: none; }
+}
+.pk-finish-x { position: absolute; right: 12px; top: 12px; z-index: 2; display: flex; }
+.pk-finish-body { padding: 36px 36px 28px; min-width: 0; min-height: 0; overflow: hidden; }
+.pk-finish-title {
+  margin: 0 0 6px; font: 800 26px/1.02 var(--font-ui); letter-spacing: -0.03em; text-wrap: balance;
+}
+.pk-finish-lede { margin: 0 0 20px; font: 400 14.5px/1.4 var(--font-ui); color: var(--ink-2); }

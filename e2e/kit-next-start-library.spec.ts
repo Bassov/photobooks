@@ -469,6 +469,7 @@ test.describe('the page', () => {
       'Library chosen',
       'Chrome asks again',
       'Folder not found',
+      'Drop a folder',
       '880 wide',
       '390 wide',
     ])

@@ -1,0 +1,3 @@
+/* ZoomItem: Studio kit.css `.k-bzoom[aria-expanded="true"]` (stage rd-frame): the item is --tint-on while its menu
+   is open. */
+.pk-spreadbar .pk-zoom[aria-expanded="true"] { background: var(--tint-on); }
