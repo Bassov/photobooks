@@ -17,7 +17,7 @@ import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet
 import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
-import { type AddedFont, BookFontsContext, fontStep, useBookFaces, withFont } from "./fonts"
+import { type AddedFont, BookFontsContext, type FontFoot, fontStep, useBookFaces, withFont } from "./fonts"
 import { GENERIC } from "./shops"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
@@ -42,6 +42,10 @@ export interface CoverStart {
 export interface FontStart {
   added: readonly AddedFont[]
   title?: string
+  /** A file being read that does not end (C17: CV22, CV23). */
+  adding?: string
+  /** What the list says at its foot (C17: CV26). */
+  foot?: FontFoot
 }
 
 /** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
@@ -141,6 +145,18 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               }}
               onFont={(font) => {
                 onCover({ ...cover, font })
+              }}
+              adding={fonts?.adding}
+              foot={fonts?.foot}
+              onAddFont={(font, name, setTitle) => {
+                // a font from a file joins the book; the title set in it is one step of Undo (C17)
+                const next = font ? { ...cover, fonts: [...(cover.fonts ?? []), font] } : cover
+                if (!setTitle || name === cover.font) {
+                  onCover(next)
+                  return
+                }
+                t.record(fontStep(cover.font, name))
+                onCover({ ...next, font: name })
               }}
             />
           </BookFontsContext.Provider>

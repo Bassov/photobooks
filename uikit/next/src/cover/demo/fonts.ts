@@ -1,6 +1,7 @@
-import { createContext, type CSSProperties, useEffect } from "react"
+import { createContext, type CSSProperties, useCallback, useEffect, useRef, useState } from "react"
 import type { Step } from "../../frame/demo/state"
 import { type Cover, FONTS } from "./cover"
+import { fontNameOf } from "./fontName"
 
 /* The book's added fonts (Designer spec rd-cover-1 2, 4.9.1, 4.9.5; Studio hand-off rd-cover-1 4.3): a font file
    added to the book is one face under a private family name (`pk-added-<n>`), declared weight 400, upright,
@@ -74,6 +75,126 @@ export async function addFace(family: string, bytes: ArrayBuffer): Promise<void>
   const face = new FontFace(family, bytes, { weight: "400", style: "normal" })
   await face.load()
   document.fonts.add(face)
+}
+
+/* Adding a file (rd-cover-1 4.9.1, 4.9.4, 4.9.6; hand-off 4.1–4.3): the file is read for real in the browser; the
+   last row turns busy only when the read takes longer than 120 ms (the time of a state change). The kit's read is
+   quicker than that, so the page's query `&read=<ms>` makes the reader wait that long before it answers. */
+
+/** How long a read runs before the last row shows busy. */
+export const BUSY_AFTER_MS = 120
+
+/** The kit reader's wait before it answers: the page's `&read=<ms>` (in the hash's query), 0 by default. */
+export function readDelay(hash = location.hash): number {
+  const q = hash.indexOf("?")
+  const ms = Number(q < 0 ? NaN : new URLSearchParams(hash.slice(q + 1)).get("read"))
+  return Number.isFinite(ms) && ms > 0 ? ms : 0
+}
+
+/** What the list says at its foot (the warning block of Book settings): its first sentence (600) and the rest. */
+export interface FontFoot {
+  lead: string
+  rest: string
+}
+
+/** A file being read: its name, and whether the row shows busy yet (after 120 ms). */
+export interface FontReading {
+  file: string
+  shown: boolean
+}
+
+/** What the reader answers: a font to add (none when its name is already in the list), the row's name, whether the
+ *  title is set in it (not when another font was picked during the read). */
+export type FontAnswer = (font: AddedFont | null, name: string, setTitle: boolean) => void
+
+/** The reader as the list draws it: the read under way, the status line's words, a count of the fonts that came in
+ *  with the name of the last (the list moves focus to it), and the way in. */
+export interface FontReader {
+  reading: FontReading | null
+  said: string
+  landed: { n: number; name: string }
+  read: (file: File) => void
+}
+
+// private families of the files read in this page: the sample's scenarios hold `pk-added-1`
+let nextFamily = 2
+
+/** The row a name already has in the list, any case: a built-in font's or an added one's. */
+export const rowNamed = (name: string, added: readonly AddedFont[]) => {
+  const n = name.toLowerCase()
+  return [...FONTS, ...added].find((f) => f.name.toLowerCase() === n)?.name
+}
+
+const wait = (ms: number) =>
+  new Promise<void>((done) => {
+    setTimeout(done, ms)
+  })
+
+/** The Cover screen's reader of font files (held by the Cover bar, so a read goes on while the list is closed).
+ *  `title`: the title's font now; `added`: the book's added fonts; `onAnswer`: where an answer lands; `start`: a
+ *  scenario's read that does not end (CV22, CV23). One file at a time; a face that cannot be loaded ends the read
+ *  with nothing added (the refusals' words are C18's). */
+export function useFontReader(
+  title: string,
+  added: readonly AddedFont[],
+  onAnswer: FontAnswer,
+  start?: string,
+): FontReader {
+  const [reading, setReading] = useState<FontReading | null>(start ? { file: start, shown: true } : null)
+  const [said, setSaid] = useState(start ? `Adding ${start}` : "")
+  const [landed, setLanded] = useState({ n: 0, name: "" })
+  const live = useRef({ title, added, onAnswer, busy: start !== undefined, on: true })
+  useEffect(() => {
+    live.current = { ...live.current, title, added, onAnswer }
+  })
+  useEffect(() => {
+    live.current.on = true
+    return () => {
+      live.current.on = false
+    }
+  }, [])
+  const read = useCallback((file: File) => {
+    const now = live.current
+    if (now.busy) return
+    now.busy = true
+    const before = now.title
+    setReading({ file: file.name, shown: false })
+    setSaid("")
+    const show = setTimeout(() => {
+      setReading((r) => (r ? { ...r, shown: true } : r))
+      setSaid(`Adding ${file.name}`)
+    }, BUSY_AFTER_MS)
+    const end = () => {
+      clearTimeout(show)
+      live.current.busy = false
+      if (live.current.on) setReading(null)
+    }
+    void (async () => {
+      await wait(readDelay())
+      const bytes = await file.arrayBuffer()
+      const name = fontNameOf(bytes, file.name)
+      const { added: has } = live.current
+      const row = rowNamed(name, has)
+      let font: AddedFont | null = null
+      if (row === undefined) {
+        const family = addedFamily(nextFamily++)
+        await addFace(family, bytes)
+        faces.set(family, Promise.resolve())
+        font = { name, family, file: file.name }
+      }
+      const shown = row ?? name
+      const setTitle = live.current.title === before
+      end()
+      if (!live.current.on) return
+      live.current.onAnswer(font, shown, setTitle)
+      setSaid(setTitle ? `${shown} added. The title is set in ${shown}` : `${shown} added`)
+      setLanded((l) => ({ n: l.n + 1, name: shown }))
+    })().catch(() => {
+      end()
+      if (live.current.on) setSaid("")
+    })
+  }, [])
+  return { reading, said, landed, read }
 }
 
 const faces = new Map<string, Promise<void>>()
