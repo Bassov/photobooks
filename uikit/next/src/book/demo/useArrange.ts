@@ -106,26 +106,55 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     select(null)
   }
 
-  /** Replace (hand-off 4.5): the photo chosen in the tray takes the selected frame. One already on this spread
-   *  swaps with it; one placed elsewhere sends this one to its place (it stays placed); an unplaced one sends
-   *  this one back to the tray. Replace goes off, the frame stays selected. */
+  const commit = (name: string, after: ArrangeState) => {
+    zooming.current = null
+    push(name, state, after)
+    setState(after)
+  }
+
+  /** Replace (hand-off 4.5): the photo chosen in the tray takes the selected frame (`withPhoto`). Replace goes
+   *  off, the frame stays selected. */
   const replace = (photo: Photo, placedElsewhere: boolean) => {
     setOn(null)
     if (selected === null) return
-    zooming.current = null
-    const old = state.photos[selected]
-    const j = state.photos.findIndex((p) => p?.id === photo.id)
-    if (j === selected) return
-    const placed = { ...state.placed, [photo.id]: true }
-    if (old && j < 0 && !placedElsewhere) placed[old.id] = false
-    const after: ArrangeState = {
+    const after = withPhoto(state, selected, photo, placedElsewhere)
+    if (after !== state) commit("Replace the photo", after)
+  }
+
+  /** Photos from the tray dropped on frame `i` (hand-off 4.3, spec 4.3): the first takes the frame, the others
+   *  the spread's empty frames in order; what finds no frame stays in the tray. Returns how many were added. */
+  const place = (i: number, photos: readonly { photo: Photo; placedElsewhere: boolean }[]) => {
+    let after = state
+    let added = 0
+    photos.forEach(({ photo, placedElsewhere }, n) => {
+      const here = after.photos.some((p) => p?.id === photo.id)
+      const at = n === 0 ? i : here ? -1 : after.photos.indexOf(null)
+      if (at < 0) return
+      const next = withPhoto(after, at, photo, placedElsewhere)
+      if (next !== after) added += 1
+      after = next
+    })
+    if (after !== state) commit(photos.length > 1 ? `Place ${String(photos.length)} photos` : "Place the photo", after)
+    return added
+  }
+
+  /** A frame's photo dropped on frame `j`: the two swap (an empty frame takes it and `i` is left empty). */
+  const swap = (i: number, j: number) => {
+    const photo = state.photos[i]
+    if (!photo || i === j) return
+    commit(state.photos[j] ? "Swap the photos" : "Move the photo", withPhoto(state, j, photo, true))
+  }
+
+  /** A frame's photo dropped on the tray: the frame is left empty, the photo is unplaced. */
+  const takeOut = (i: number) => {
+    const photo = state.photos[i]
+    if (!photo) return
+    commit("Take the photo out", {
       ...state,
-      photos: state.photos.map((p, k) => (k === selected ? photo : k === j ? old : p)),
-      crops: state.crops.map((c, k) => (k === selected || k === j ? NO_CROP : c)),
-      placed,
-    }
-    push("Replace the photo", state, after)
-    setState(after)
+      photos: state.photos.map((p, k) => (k === i ? null : p)),
+      crops: state.crops.map((c, k) => (k === i ? NO_CROP : c)),
+      placed: { ...state.placed, [photo.id]: false },
+    })
   }
 
   /** The caption of frame `i` kept (Enter or a click elsewhere): one step of Undo when it changed. Returns
@@ -192,5 +221,41 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     }
   }, [go])
 
-  return { state, selected, on, setOn, bar, select, letGo, zoom, move, moved, rotate, remove, replace, caption, undo }
+  return {
+    state,
+    selected,
+    on,
+    setOn,
+    bar,
+    select,
+    letGo,
+    zoom,
+    move,
+    moved,
+    rotate,
+    remove,
+    replace,
+    place,
+    swap,
+    takeOut,
+    caption,
+    undo,
+  }
+}
+
+/** `photo` in frame `i`. One already on this spread swaps with what is there; one placed elsewhere sends what is
+ *  there to its place (it stays placed); an unplaced one sends it back to the tray. Both frames lose their crop.
+ *  The same state when the photo is in frame `i` already. */
+export function withPhoto(state: ArrangeState, i: number, photo: Photo, placedElsewhere: boolean): ArrangeState {
+  const old = state.photos[i] ?? null
+  const j = state.photos.findIndex((p) => p?.id === photo.id)
+  if (j === i) return state
+  const placed = { ...state.placed, [photo.id]: true }
+  if (old && j < 0 && !placedElsewhere) placed[old.id] = false
+  return {
+    ...state,
+    photos: state.photos.map((p, k) => (k === i ? photo : k === j ? old : p)),
+    crops: state.crops.map((c, k) => (k === i || k === j ? NO_CROP : c)),
+    placed,
+  }
 }

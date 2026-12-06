@@ -22,6 +22,15 @@
   content: "Drop a photo";
   font: 400 max(8px, 0.72cqw)/1 var(--font-mono); color: var(--ink-3);
 }
+/* a carry (rd-book hand-off 4.3, Studio editor.css 270–272 `.pb-slot.is-source`, `.is-target`): the frame whose photo
+   is in the hand keeps its place at 32 %; the frame under the pointer takes 3 px of yellow 2 px away and its photo
+   grows to 1.04 in 240 ms on the spring (the CSS `scale`, so a crop's or a turn's transform stays its own) */
+.pk-slot[data-source] { opacity: 0.32; }
+.pk-slot[data-target] { outline: 3px solid var(--yellow); outline-offset: 2px; z-index: 2; }
+.pk-slot[data-target] > * { scale: 1.04; transition: scale var(--t-move) var(--ease-spring); }
+@media (prefers-reduced-motion: reduce) {
+  .pk-slot[data-target] > * { transition: none; }
+}
 /* a caption at rest: engine.css `.pb-caption` (the book's own type, scaled with the paper) */
 .pk-caption {
   position: absolute; margin: 0;
