@@ -1,2 +1,7 @@
 /* The bar stands; the page under it scrolls (spec 4.1). */
-.pk-set-host { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.pk-set-host { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+/* rd-start's question (`ChangeFolderDialog`) stands in the closest `.pk-start`: here a holder with no box, the
+   type of Start's root inherited; its scrim absolute over the whole Settings frame, as over Start (spec 4.3). */
+.pk-set-ask.pk-start { display: contents; color: var(--ink); font: 500 14px/1.4 var(--font-ui); }
+.pk-set-ask > .pk-scrim { position: absolute; }
+.pk-set-ask *, .pk-set-ask *::before, .pk-set-ask *::after { box-sizing: border-box; }
