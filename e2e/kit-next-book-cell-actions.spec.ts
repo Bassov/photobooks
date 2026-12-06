@@ -77,6 +77,13 @@ async function act(
   c: Locator,
   row: 'Add spread after' | 'Duplicate' | 'Delete',
 ) {
+  // the cells of the last change have glided to their places (240 ms), so the pointer lands on the paper
+  await grid(page).evaluate((el) =>
+    // a transition cut short rejects `finished`: settled is enough
+    Promise.allSettled(
+      el.getAnimations({ subtree: true }).map((a) => a.finished),
+    ),
+  )
   const p = await box(paperOf(c))
   await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2)
   await moreOf(c).click()
