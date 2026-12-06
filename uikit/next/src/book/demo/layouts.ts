@@ -62,10 +62,46 @@ export const LAYOUTS: readonly Layout[] = [
   },
 ]
 
-/** The layouts that hold `photos` photos (the sheet's chips: `4` stands for 4 or more); all ten for `null`. */
-export function layoutsFor(photos: number | null): readonly Layout[] {
-  if (photos === null) return LAYOUTS
-  return LAYOUTS.filter((l) => (photos >= 4 ? l.frames.length >= 4 : l.frames.length === photos))
+/** The book's own templates on the sheet's second tab (Studio `screens/_book.js` `templatesSheet` `MINE`). */
+export const TEMPLATES: readonly Layout[] = [
+  {
+    id: "wave-and-two",
+    name: "Wave and two",
+    frames: [L(0.1, 0.1, 0.8, 0.5), L(0.1, 0.66, 0.38, 0.24), L(0.52, 0.66, 0.38, 0.24), R(0.14, 0.1, 0.72, 0.8)],
+  },
+  {
+    id: "three-tall",
+    name: "Three tall",
+    frames: [S(0.07, 0.14, 0.26, 0.72), S(0.37, 0.14, 0.26, 0.72), S(0.67, 0.14, 0.26, 0.72)],
+  },
+]
+
+/** The layouts of `list` that hold `photos` photos (the sheet's chips: `4` stands for 4 or more); all for `null`. */
+export function layoutsFor(photos: number | null, list: readonly Layout[] = LAYOUTS): readonly Layout[] {
+  if (photos === null) return list
+  return list.filter((l) => (photos >= 4 ? l.frames.length >= 4 : l.frames.length === photos))
+}
+
+/** The spread in millimetres (560 × 210: two 28 × 21 cm pages). */
+export const SPREAD_MM = { w: 560, h: 210 }
+
+/** `Contact sheet` (hand-off 4.6, Designer spec rd-book 4.6): `cols` × `rows` equal frames across the spread,
+ *  inside the Spacing margin (mm) and `gap` (mm) apart, in reading order. */
+export function contactSheet(cols: number, rows: number, margin: number, gap: number): Layout {
+  const w = (SPREAD_MM.w - 2 * margin - (cols - 1) * gap) / cols
+  const h = (SPREAD_MM.h - 2 * margin - (rows - 1) * gap) / rows
+  const frames: Frame[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      frames.push({
+        x: (margin + c * (w + gap)) / SPREAD_MM.w,
+        y: (margin + r * (h + gap)) / SPREAD_MM.h,
+        w: w / SPREAD_MM.w,
+        h: h / SPREAD_MM.h,
+      })
+    }
+  }
+  return { id: `contact-${String(cols)}x${String(rows)}`, name: "Contact sheet", frames }
 }
 
 /** A layout by its id. */
