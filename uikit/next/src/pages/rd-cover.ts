@@ -38,6 +38,7 @@ const endpaperNotes: KitNotes = {
   edges: [
     "Same on back endpaper: on, a photo dropped on either lands on both; off, the back keeps its own.",
     "Endpapers off in Book settings: the two cells leave, their photos are kept.",
+    "A dark book: the plain sheet's words go to full strength, in ink or in light, whichever reads on the tint.",
   ],
 }
 
