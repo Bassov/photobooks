@@ -60,6 +60,16 @@ const styled = (page: Page, id: string) =>
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: 'Save as a style' })
 
+/** The dialog's fade and rise (scale 0.985 → 1) have run: sizes are read as the user sees them settled. */
+async function settled(page: Page) {
+  await expect(dialog(page)).toBeVisible()
+  await page
+    .locator('.pk-scrim')
+    .evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    )
+}
+
 /** The radius as the screen shows it: the computed one times the camera's scale. */
 const screenRadius = (loc: Locator) =>
   loc.evaluate((el) => {
@@ -182,6 +192,7 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     page,
   }) => {
     await open(page, 'Save as a style')
+    await settled(page)
     const d = dialog(page)
     await expectBox(d, { width: 400, height: 181 })
     const name = d.getByRole('textbox', { name: 'Name' })
