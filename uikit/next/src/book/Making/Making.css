@@ -1,0 +1,10 @@
+/* Making: Studio editor.css 189–192 (`.making`, `.mk-tile`), hand-off 4.1: a photo in its own proportions,
+   radius 2, the contact shadow plus 0 6 14 −8 ink 30 %. The photo's place is its transform (the Studio's). */
+.pk-making { position: absolute; inset: 0; cursor: default; }
+.pk-mk-tile {
+  position: absolute; left: 0; top: 0; overflow: hidden;
+  border-radius: var(--r-paper); background: var(--table);
+  box-shadow: var(--shadow-contact), 0 6px 14px -8px rgba(18, 19, 17, 0.3);
+  will-change: transform, opacity;
+}
+.pk-mk-tile > img { display: block; width: 100%; height: 100%; object-fit: cover; }

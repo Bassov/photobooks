@@ -27,6 +27,9 @@ export interface TopBarProps {
   onMode?: (mode: FrameMode) => void
   /** The Finish button's state (rd-finish 4.5): at rest when not given; off while the book is made. */
   finish?: FinishProps
+  /** The making driven by its caller (rd-book 4.1): while `on`, `Skip` stands first on the right; when it goes
+   *  off the bar wakes with the toast. Without it the bar's demo makes the book in 6 s (A04), with no `Skip`. */
+  making?: { on: boolean; onSkip: () => void }
 }
 
 /** The editor's top bar (Studio editor.css `.bar`, kit.css `.bar-l.is-fit`, `.bar-r`, `#more`, `#preview`; board
@@ -36,8 +39,8 @@ export interface TopBarProps {
  *  frame's own width): under 1100 the size alone and no `Saved`; under 900 the way back is its arrow and Preview
  *  is the "…" menu's first row. The menu's Shortcuts row and `?` open the Shortcuts sheet over the frame
  *  (spec 4.6); Settings waits for `rd-settings`. */
-export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish }: TopBarProps) {
-  const d = useBarDemo({ title, size, pages })
+export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish, making }: TopBarProps) {
+  const d = useBarDemo({ title, size, pages }, making?.on)
   const { ref, narrow } = useFrameNarrow<HTMLElement>()
   const pagesText = pagesWord(d.pages)
   // the Shortcuts sheet covers the frame: it stands in the frame's root, found from the bar
@@ -72,6 +75,12 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish 
       </div>
       <ModeSwitch mode={mode} onChange={onMode} isDisabled={d.making} />
       <div className="pk-topbar-r">
+        {/* Skip (hand-off 4.1, spec 4.0): a standalone command as Preview, 6 px before Undo */}
+        {d.making && making ? (
+          <Button className="pk-topbar-skip" onPress={making.onSkip}>
+            Skip
+          </Button>
+        ) : null}
         <HistoryButton kind="undo" step={d.undoStep} onPress={d.undo} />
         <HistoryButton kind="redo" step={d.redoStep} onPress={d.redo} />
         <MoreMenu
