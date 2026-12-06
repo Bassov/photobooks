@@ -1,0 +1,15 @@
+/* GapMeasure: Studio kit.css `.k-gapmark` (1 px magenta, `margin-top: -1px`) and `.k-gapmark::before`, `::after`
+   (the 1 × 9 ticks at both ends, centred on the line), rule by rule, numbers unchanged. A ground, not a border, in
+   screen pixels at any zoom (`--pk-px`), as `SnapLine` is. */
+.pk-gap-mark {
+  position: absolute; pointer-events: none;
+  height: var(--pk-px); translate: 0 -100%;
+  background: var(--m);
+}
+.pk-gap-mark::before, .pk-gap-mark::after {
+  content: ""; position: absolute; top: calc(-4 * var(--pk-px));
+  width: var(--pk-px); height: calc(9 * var(--pk-px));
+  background: var(--m);
+}
+.pk-gap-mark::before { left: 0; }
+.pk-gap-mark::after { right: 0; }

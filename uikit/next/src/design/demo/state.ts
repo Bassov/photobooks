@@ -21,6 +21,8 @@ export interface DesignStart {
   moved?: { id: string; by: readonly [number, number] }
   /** A frame's edge caught by the snap line, a still of a drag (FH03, FH04, GR03): it goes at the first press. */
   caught?: { id: string; edge: SnapEdge }
+  /** A frame held at equal gaps across, a still of a drag (GR05): it goes at the first press. */
+  gaps?: string
   /** Guides the scenario adds to the spread's own (a master's guide, GR08). */
   guides?: readonly DesignGuide[]
 }

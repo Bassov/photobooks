@@ -1,14 +1,16 @@
-import type { CSSProperties, PointerEvent, ReactNode } from "react"
+import { type CSSProperties, Fragment, type PointerEvent, type ReactNode } from "react"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
+import { GapMeasure } from "../GapMeasure/GapMeasure"
+import { RULER_PX } from "../demo/guides"
 import { place } from "../demo/place"
 import { HANDLES, type HandleId, type Selection } from "../demo/selection"
-import type { Caught } from "../demo/snap"
+import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
 import type { DesignView } from "../demo/state"
 import type { Grab } from "../demo/useDrag"
 import type { GuideGrab } from "../demo/useGuides"
-import { FrameOutline } from "../FrameOutline/FrameOutline"
+import { type FrameEdge, FrameOutline } from "../FrameOutline/FrameOutline"
 import { GridUnder } from "../GridUnder/GridUnder"
 import { GuideLine } from "../GuideLine/GuideLine"
 import { Handles } from "../Handles/Handles"
@@ -40,8 +42,9 @@ export interface DesignSurfaceProps {
   hover?: string | null
   /** The pointer came onto a frame (its id) or left it (null). */
   onHover?: (id: string | null) => void
-  /** The snap line a moved or sized frame's edge holds to (D4); the frame's line is left open on that edge. */
-  snap?: Caught | null
+  /** The snap lines a moved or sized frame's edges hold to (D4, D5), the frame's line left open on those edges,
+   *  and the equal gaps a moved frame holds to (D5). */
+  snap?: SnapState | null
   /** The spread's guides as they stand now (D2); drawn with the `guides` switch on. */
   guides?: readonly DesignGuide[]
 }
@@ -68,6 +71,9 @@ export function DesignSurface({
   const chosen = frames.filter((f) => selected.includes(f.id))
   const one = chosen.length === 1 ? chosen[0] : undefined
   const under = cam?.hand ? undefined : frames.find((f) => f.id === hover && !selected.includes(f.id))
+  const lines = snap?.lines ?? []
+  /** Table px left of a point of the spread: a lying line's label goes to its left end when 60 px stand there. */
+  const room = (x: number) => (cam?.x ?? 0) + x * DESIGN_SIZE.w * zoom - (view.has("rulers") ? RULER_PX : 0)
   return (
     <div className="pk-design-stage" style={style}>
       <div className="pk-spread pk-design-paper" role="group" aria-label={`Pages ${spread.pages}`}>
@@ -114,15 +120,37 @@ export function DesignSurface({
             key={f.id}
             frame={f}
             state="selected"
-            open={snap?.frame === f.id && snap.edge !== "m" ? [snap.edge] : undefined}
+            open={openEdges(lines, f.id)}
           />
         ))}
         {one ? <Handles frame={one} screen={{ w: one.w * DESIGN_SIZE.w * zoom, h: one.h * DESIGN_SIZE.h * zoom }} /> : null}
-        {snap ? <SnapLine x={snap.x} y0={snap.y0} y1={snap.y1} /> : null}
-        {snap ? <SnapLabel text={snap.label} x={snap.x} y={snap.y1} /> : null}
+        {lines.map((l) =>
+          l.axis === "v" ? (
+            <Fragment key="v">
+              <SnapLine axis="v" x={l.x} y0={l.y0} y1={l.y1} />
+              <SnapLabel text={l.label} x={l.x} y={l.y1} />
+            </Fragment>
+          ) : (
+            <Fragment key="h">
+              <SnapLine axis="h" y={l.y} x0={l.x0} x1={l.x1} />
+              {room(l.x0) >= LABEL_ROOM_PX ? (
+                <SnapLabel text={l.label} x={l.x0} y={l.y} side="left" />
+              ) : (
+                <SnapLabel text={l.label} x={l.x1} y={l.y} side="right" />
+              )}
+            </Fragment>
+          ),
+        )}
+        {snap?.gaps ? <GapMeasure gaps={snap.gaps} /> : null}
       </div>
     </div>
   )
+}
+
+/** The edges of a frame its snap lines stand on (a middle leaves no edge open). */
+function openEdges(lines: SnapState["lines"], id: string): FrameEdge[] | undefined {
+  const open = lines.flatMap((l) => (l.frame === id && l.edge !== "m" && l.edge !== "c" ? [l.edge] : []))
+  return open.length > 0 ? open : undefined
 }
 
 /** What a press on the Design table means: a frame's id, `null` for the paper or the table (let go), `undefined`
