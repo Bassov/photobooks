@@ -11,7 +11,15 @@ export type CheckKind = "fine" | "look" | "refuse" | "told"
 
 /** Where `Show` goes (spec 4.2), written on the frame's root as `data-shown`: one place (`spread:<page>`), several
  *  (`book:<first page>`), the Cover, the tray's missing photos, Book settings, the Cover's title font list. */
-export type Shown = `spread:${number}` | `book:${number}` | "cover" | "missing" | "settings" | "font"
+export type Shown =
+  | `spread:${number}`
+  | `book:${number}`
+  | "cover"
+  | "missing"
+  | "settings"
+  | "font"
+  /** Publish's `Connect hosting` and `Open Hosting settings` (spec 4.4). */
+  | "settings:hosting"
 
 export interface CheckRow {
   kind: CheckKind

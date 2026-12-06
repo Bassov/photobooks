@@ -337,6 +337,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [promo-reels-motion](roadmap/P5/promo-reels-motion.md) — Bug: /next-roadmap-item promo-reels-motion
 - [ ] [feature] [rd-finish-options](roadmap/P5/rd-finish-options.md) — Bug: /next-roadmap-item rd-finish-options
 - [ ] [feature] [rd-finish-pdf-run](roadmap/P5/rd-finish-pdf-run.md) — Bug: /next-roadmap-item rd-finish-pdf-run
+- [ ] [feature] [rd-finish-uploads](roadmap/P5/rd-finish-uploads.md) — Bug: /next-roadmap-item rd-finish-uploads
 - [ ] [feature] [rd-cover-face](roadmap/P5/rd-cover-face.md) — Bug: /next-roadmap-item rd-cover-face
 - [ ] [feature] [rd-cover-screen](roadmap/P5/rd-cover-screen.md) — Bug: /next-roadmap-item rd-cover-screen
 - [ ] [feature] [rd-cover-bar](roadmap/P5/rd-cover-bar.md) — Bug: /next-roadmap-item rd-cover-bar
