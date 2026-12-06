@@ -11,7 +11,6 @@
 | File                                                             |
 | ---------------------------------------------------------------- |
 | `uikit/next/src/design/Inspector/FrameSection.tsx`               |
-| `uikit/next/src/design/Inspector/Inspector.css`                  |
 | `uikit/next/src/design/StyledFrame/StyledFrame.tsx`              |
 | `uikit/next/src/design/StyledFrame/StyledFrame.css`              |
 | `uikit/next/src/design/SaveStyleDialog/SaveStyleDialog.tsx`      |
