@@ -5,6 +5,7 @@ import { Link } from "../../ui/Link/Link"
 import { FormFoot } from "../FormFoot/FormFoot"
 import { HelpCard } from "../HelpCard/HelpCard"
 import { KeptKey } from "../KeptKey/KeptKey"
+import { SetupWay } from "./SetupWay"
 import { KeyForm } from "../KeyForm/KeyForm"
 import {
   allRight,
@@ -153,7 +154,8 @@ function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
 /** Hosting, the keys way (Designer spec rd-settings 4.4): the form while no key is kept or one is being replaced,
  *  else the connected page with Check again, Replace key… and Forget key…. Focus after a step of the machine:
  *  connected → `Check again`; a kept key that failed → `Replace key…`; Replace → `Access key ID`; Forget → the
- *  first field shown, once the question's scrim has gone. The steps way is T8. */
+ *  first field shown, once the question's scrim has gone. The steps way (not connected): `SetupWay` (T8; step 3
+ *  is T9). */
 export function HostingSection({ hosting, start }: { hosting: Hosting; start: HostingStart | undefined }) {
   const { state } = hosting
   const base = useId()
@@ -165,7 +167,7 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
   useEffect(() => {
     const to = state.focus
     if (to === undefined) return
-    const id = to === "check" ? checkId : to === "replace" ? replaceId : idOf(to)
+    const id = to === "check" ? checkId : to === "replace" ? replaceId : `${base}-${to}`
     let frame = 0
     const wait = () => {
       frame = requestAnimationFrame(
@@ -199,5 +201,7 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
         </span>
       </>
     )
+  if (state.way === "steps")
+    return <SetupWay key={state.round} hosting={hosting} start={start} idOf={(name) => `${base}-${name}`} />
   return <KeyWay key={state.round} hosting={hosting} start={start} idOf={idOf} connectId={connectId} />
 }
