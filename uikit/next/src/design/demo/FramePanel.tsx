@@ -1,5 +1,4 @@
 import { useState } from "react"
-import type { Key } from "react-aria-components"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
@@ -16,6 +15,7 @@ import {
   reorder,
 } from "./inspector"
 import type { DesignFrame, DesignSpread } from "./spreads"
+import { chosenStyle, type FrameStyle, NONE, SAMPLE_OWN, withLook } from "./styles"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
 
@@ -40,7 +40,7 @@ export function FramePanel({ spread, frames, frame, angle, onAngle, onMm, locked
   const [layers, setLayers] = useState<readonly string[]>(() =>
     spread.index === 3 ? [...LAYERS_7_8, ...frames.filter((f) => !LAYERS_7_8.includes(f.id)).map((f) => f.id)] : frames.map((f) => f.id),
   )
-  const [styles, setStyles] = useState<Readonly<Record<string, Key>>>({})
+  const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>({})
   const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
   if (!frame.photo) return null
   const mm = frameMm(frame)
@@ -50,6 +50,7 @@ export function FramePanel({ spread, frames, frame, angle, onAngle, onMm, locked
     { min: number; max: number }
   >
   const at = layers.indexOf(frame.id)
+  const style = styles[frame.id] ?? NONE
   return (
     <Inspector header={<InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />}>
       <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
@@ -59,9 +60,17 @@ export function FramePanel({ spread, frames, frame, angle, onAngle, onMm, locked
         onMm={onMm}
         angle={angle}
         onAngle={onAngle}
-        style={styles[frame.id] ?? "none"}
+        style={style.key}
         onStyle={(k) => {
-          setStyles((s) => ({ ...s, [frame.id]: k }))
+          setStyles((s) => ({ ...s, [frame.id]: chosenStyle(k, SAMPLE_OWN) }))
+        }}
+        own={SAMPLE_OWN}
+        look={style.look}
+        onLook={(k, v) => {
+          setStyles((s) => ({ ...s, [frame.id]: withLook(s[frame.id] ?? NONE, k, v) }))
+        }}
+        onSaveAs={() => {
+          /* The dialog is D11's (its inspector demo); here the choice stays as it was. */
         }}
         layer={layerWord(layers, frame.id)}
         atBack={at === 0}
