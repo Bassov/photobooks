@@ -304,6 +304,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [feature] [rd-book-templates](roadmap/P5/rd-book-templates.md) — Bug: /next-roadmap-item rd-book-templates
 - [ ] [feature] [rd-book-tray-remove](roadmap/P5/rd-book-tray-remove.md) — Bug: /next-roadmap-item rd-book-tray-remove
+- [ ] [feature] [rd-design-photo-states](roadmap/P5/rd-design-photo-states.md) — Bug: /next-roadmap-item rd-design-photo-states
 - [ ] [feature] [rd-book-folder-access](roadmap/P5/rd-book-folder-access.md) — Bug: /next-roadmap-item rd-book-folder-access
 - [ ] [feature] [rd-book-making](roadmap/P5/rd-book-making.md) — Bug: /next-roadmap-item rd-book-making
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar
