@@ -1,6 +1,8 @@
 /* SnapLine: Studio kit.css `.k-snap` (1 px magenta, `margin-left: -1px`) and `.k-snap::before` (the 9 × 1 tick at
-   its top, centred on the line), rule by rule, numbers unchanged. The line is a ground, not a border: a border under
-   2 px is snapped to whole pixels before the camera scales it. `--pk-px` is 1 px at the camera's zoom. */
+   its top, centred on the line); `.k-snap.is-h` (lying: `margin-top: -1px`) and `.k-snap.is-h::before` (the 1 × 9
+   tick at its left end, centred on the line), rule by rule, numbers unchanged. The line is a ground, not a border:
+   a border under 2 px is snapped to whole pixels before the camera scales it. `--pk-px` is 1 px at the camera's
+   zoom. */
 .pk-snap-line {
   position: absolute; pointer-events: none;
   width: var(--pk-px); translate: -100% 0;
@@ -10,4 +12,9 @@
   content: ""; position: absolute; top: 0; left: calc(-4 * var(--pk-px));
   width: calc(9 * var(--pk-px)); height: var(--pk-px);
   background: var(--m);
+}
+.pk-snap-line[data-axis="h"] { width: auto; height: var(--pk-px); translate: 0 -100%; }
+.pk-snap-line[data-axis="h"]::before {
+  top: calc(-4 * var(--pk-px)); left: 0;
+  width: var(--pk-px); height: calc(9 * var(--pk-px));
 }

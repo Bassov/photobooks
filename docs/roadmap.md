@@ -293,6 +293,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-move-size](roadmap/P5/rd-design-move-size.md) — Bug: /next-roadmap-item rd-design-move-size
 - [ ] [feature] [rd-design-inspector-frame](roadmap/P5/rd-design-inspector-frame.md) — Bug: /next-roadmap-item rd-design-inspector-frame
 - [ ] [feature] [rd-design-view](roadmap/P5/rd-design-view.md) — Bug: /next-roadmap-item rd-design-view
+- [ ] [feature] [rd-design-snap-more](roadmap/P5/rd-design-snap-more.md) — Bug: /next-roadmap-item rd-design-snap-more
 - [ ] [feature] [rd-design-small-handles](roadmap/P5/rd-design-small-handles.md) — Bug: /next-roadmap-item rd-design-small-handles
 - [ ] [feature] [rd-frame-tray](roadmap/P5/rd-frame-tray.md) — Bug: /next-roadmap-item rd-frame-tray
 - [ ] [feature] [rd-frame-photobar](roadmap/P5/rd-frame-photobar.md) — Bug: /next-roadmap-item rd-frame-photobar

@@ -22,8 +22,16 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
   const spread = spreadAt(start.spread)
   const sel = useSelection(start, spread)
   const view = viewsFrom(views)
-  const drag = useDrag({ start, spread, views: view, frames: sel.frames, setFrames: sel.setFrames, selected: sel.selected })
   const guides = useGuides(start, spread)
+  const drag = useDrag({
+    start,
+    spread,
+    views: view,
+    frames: sel.frames,
+    setFrames: sel.setFrames,
+    selected: sel.selected,
+    guides: guides.guides,
+  })
   const rulers = view.has("rulers")
   const book = SAMPLE_BOOK
   return (
@@ -63,7 +71,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               selected={sel.selected}
               hover={drag.dragging || guides.hand ? null : sel.hover}
               onHover={sel.setHover}
-              snap={drag.caught}
+              snap={drag.snap}
               handles={drag.held}
               guides={guides.guides}
             />

@@ -1,10 +1,21 @@
 /* SnapLabel: Studio kit.css `.k-snaplabel` (mono 500 11 / 1, `--on-ink` on magenta, padding 4 6, radius 3,
-   `translate(-50%, 0)`, its `margin-left` the line's -1 px), rule by rule, numbers unchanged. Drawn at the screen's
-   size and scaled back by the camera's zoom (`--pk-zoom`, DesignSurface), as `MasterTag` is. */
+   `translate(-50%, 0)`, its `margin-left` the line's -1 px), `.k-snaplabel.is-left` (`translate(calc(-100% - 8px),
+   -50%)`), `.is-side` (`translate(8px, -50%)`), `.is-under` (`translate(-50%, 8px)`), rule by rule, numbers
+   unchanged; beside a lying line it is centred on the line's pixel, just above its point. Drawn at the screen's size
+   and scaled back by the camera's zoom (`--pk-zoom`, DesignSurface), as `MasterTag` is. */
 .pk-snap-label {
   position: absolute; pointer-events: none;
   transform-origin: 0 0; transform: scale(calc(1 / var(--pk-zoom))) translate(calc(-50% - 0.5px), 0);
   font: 500 11px/1 var(--font-mono); white-space: nowrap;
   color: var(--on-ink); background: var(--m);
   padding: 4px 6px; border-radius: 3px;
+}
+.pk-snap-label[data-side="left"] {
+  transform: scale(calc(1 / var(--pk-zoom))) translate(calc(-100% - 8px), calc(-50% - 0.5px));
+}
+.pk-snap-label[data-side="right"] {
+  transform: scale(calc(1 / var(--pk-zoom))) translate(8px, calc(-50% - 0.5px));
+}
+.pk-snap-label[data-side="under"] {
+  transform: scale(calc(1 / var(--pk-zoom))) translate(-50%, 8px);
 }

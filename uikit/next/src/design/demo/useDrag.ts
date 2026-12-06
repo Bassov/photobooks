@@ -2,8 +2,24 @@ import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 
 import type { Frame } from "../../book/demo/layouts"
 import { boundsOf, DRAG_START_PX, keepOnSpread, moveFrames, sizeBox } from "./drag"
 import { HANDLES, type HandleId, type HandleMode, handleSet, pressFrame, type Selection } from "./selection"
-import { type Caught, caughtAt, catchX, lineOf, movedEdges, SNAP_PX, snapTargets } from "./snap"
-import type { DesignFrame, DesignSpread } from "./spreads"
+import {
+  type Caught,
+  catchAt,
+  catchGaps,
+  caughtAt,
+  type EqualGaps,
+  gapsAt,
+  lineOf,
+  lyingLineOf,
+  movedEdges,
+  movedEdgesY,
+  NO_SNAP,
+  SNAP_PX,
+  type SnapState,
+  snapTargets,
+  snapTargetsY,
+} from "./snap"
+import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
 import type { DesignStart, DesignView } from "./state"
 
 /** What a press on the table took: a frame (Shift held or not) or one of the selected frame's handles. */
@@ -16,20 +32,29 @@ export interface DragDeps {
   frames: readonly DesignFrame[]
   setFrames: Dispatch<SetStateAction<DesignFrame[]>>
   selected: Selection
+  /** The spread's guides as they stand now (D2): an edge catches them (D5). */
+  guides: readonly DesignGuide[]
 }
 
 /** Floating-point slack: did the frame end on the line it caught. */
 const ON = 1e-9
 
+/** The scenario's still: the line a frame's edge stands on and the equal gaps a frame stands at. */
+function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly DesignFrame[], guides: readonly DesignGuide[]) {
+  const views = new Set(start.views)
+  const line = start.caught ? caughtAt(spread, frames, start.caught.id, start.caught.edge, views, guides) : null
+  const gaps = start.gaps ? gapsAt(frames, start.gaps, views) : null
+  return line || gaps ? { lines: line ? [line] : [], gaps } : NO_SNAP
+}
+
 /** Moving and sizing in the kit (Designer spec rd-design 4.1, 4.5, 4.10): a press on a frame or a handle arms a
  *  drag, which starts after 3 px; a frame moves with the selection, a handle sizes its edges (Shift keeps the
- *  proportion), an edge catches the nearest line within 6 px and the line and its label show while it holds. Let go
- *  ends it; Esc, a lost pointer and the window's blur give the frames back. The scenario's caught picture is a still
- *  until the first press. */
-export function useDrag({ start, spread, views, frames, setFrames, selected }: DragDeps) {
-  const [caught, setCaught] = useState<Caught | null>(() =>
-    start.caught ? caughtAt(spread, frames, start.caught.id, start.caught.edge, new Set(start.views)) : null,
-  )
+ *  proportion), an edge catches the nearest line within 6 px on each axis (a guide first), a moved frame catches
+ *  equal gaps across when nothing else caught there, and the lines, the measures and their labels show while they
+ *  hold. Let go ends it; Esc, a lost pointer and the window's blur give the frames back. The scenario's caught
+ *  picture is a still until the first press. */
+export function useDrag({ start, spread, views, frames, setFrames, selected, guides }: DragDeps) {
+  const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
   /** The handle set a sizing press began with, held until it is let go (addendum rd-masters-1 4.1). */
   const [held, setHeld] = useState<HandleMode | null>(null)
@@ -44,7 +69,7 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
 
   /** A press: what it took, where (client px) and the paper's box on the screen (its size gives the zoom). */
   const grab = (what: Grab, x0: number, y0: number, paper: DOMRect) => {
-    setCaught(null)
+    setSnap(NO_SNAP)
     running.current?.abort()
     let ids: Selection
     let handle: HandleId | null = null
@@ -59,8 +84,11 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     const from = new Map<string, Frame>(
       frames.filter((f) => ids.includes(f.id)).map((f) => [f.id, { x: f.x, y: f.y, w: f.w, h: f.h }]),
     )
-    const targets = snapTargets(spread, frames, ids, views)
+    const targets = snapTargets(spread, frames, ids, views, guides)
+    const targetsY = snapTargetsY(views, guides)
+    const others = views.has("snap") ? frames.filter((f) => !ids.includes(f.id)) : []
     const reach = SNAP_PX / paper.width
+    const reachY = SNAP_PX / paper.height
     const one = ids.length === 1 ? ids[0] : undefined
     const sized = handle && one ? from.get(one) : undefined
     setHeld(sized ? handleSet(sized.w * paper.width, sized.h * paper.height).mode : null)
@@ -72,7 +100,7 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
       ac.abort()
       if (running.current === ac) running.current = null
       setDragging(false)
-      setCaught(null)
+      setSnap(NO_SNAP)
       setHeld(null)
     }
     const giveBack = () => {
@@ -81,31 +109,46 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     }
     const moveTo = (dx: number, dy: number) => {
       const box = boundsOf([...from.values()])
-      const [kx, my] = keepOnSpread(box, dx, dy)
-      let mx = kx
-      const hit = catchX(movedEdges({ ...box, x: box.x + mx }), targets, reach)
-      let line: Caught | null = null
-      if (hit) {
-        const [sx] = keepOnSpread(box, mx + hit.shift, my)
-        if (Math.abs(sx - mx - hit.shift) < ON) {
-          mx = sx
-          line = lineOf(spread, hit.target, hit.edge, one)
+      let [mx, my] = keepOnSpread(box, dx, dy)
+      const hitY = catchAt(movedEdgesY({ ...box, y: box.y + my }), targetsY, reachY)
+      const caughtY = hitY !== null && Math.abs(keepOnSpread(box, mx, my + hitY.shift)[1] - my - hitY.shift) < ON
+      if (caughtY) my += hitY.shift
+      const hit = catchAt(movedEdges({ ...box, x: box.x + mx }), targets, reach)
+      const caughtX = hit !== null && Math.abs(keepOnSpread(box, mx + hit.shift, my)[0] - mx - hit.shift) < ON
+      if (caughtX) mx += hit.shift
+      let gaps: EqualGaps | null = null
+      if (!caughtX) {
+        const g = catchGaps({ ...box, x: box.x + mx, y: box.y + my }, others, reach)
+        if (g && Math.abs(keepOnSpread(box, mx + g.shift, my)[0] - mx - g.shift) < ON) {
+          mx += g.shift
+          gaps = g.gaps
         }
       }
+      const at = { ...box, x: box.x + mx, y: box.y + my }
+      const lines: Caught[] = []
+      if (caughtX) lines.push(lineOf(spread, hit.target, hit.edge, one))
+      if (caughtY) lines.push(lyingLineOf(hitY.target, at, hitY.edge, one))
       setFrames((fs) => moveFrames(fs, from, ids, mx, my))
-      setCaught(line)
+      setSnap(lines.length > 0 || gaps ? { lines, gaps } : NO_SNAP)
     }
     const sizeTo = (id: string, h: HandleId, dx: number, dy: number, shift: boolean) => {
       const f0 = from.get(id)
-      const fx = HANDLES.find((s) => s.id === h)?.fx
-      if (!f0 || fx === undefined) return
+      const spec = HANDLES.find((s) => s.id === h)
+      if (!f0 || !spec) return
+      const { fx, fy } = spec
       const edge = fx === 0 ? "l" : "r"
-      const hit = fx === 0.5 ? null : catchX([{ edge, x: (fx === 0 ? f0.x : f0.x + f0.w) + dx }], targets, reach)
-      const box = sizeBox(f0, h, dx + (hit?.shift ?? 0), dy, shift)
+      const edgeY = fy === 0 ? "t" : "b"
+      const hit = fx === 0.5 ? null : catchAt([{ edge, at: (fx === 0 ? f0.x : f0.x + f0.w) + dx }], targets, reach)
+      const hitY =
+        fy === 0.5 ? null : catchAt([{ edge: edgeY, at: (fy === 0 ? f0.y : f0.y + f0.h) + dy }], targetsY, reachY)
+      const box = sizeBox(f0, h, dx + (hit?.shift ?? 0), dy + (hitY?.shift ?? 0), shift)
       const ends = fx === 0 ? box.x : box.x + box.w
-      const line = hit && Math.abs(ends - hit.target.x) < ON ? lineOf(spread, hit.target, edge, id) : null
+      const endsY = fy === 0 ? box.y : box.y + box.h
+      const lines: Caught[] = []
+      if (hit && Math.abs(ends - hit.target.at) < ON) lines.push(lineOf(spread, hit.target, edge, id))
+      if (hitY && Math.abs(endsY - hitY.target.at) < ON) lines.push(lyingLineOf(hitY.target, box, edgeY, id))
       setFrames((fs) => fs.map((f) => (f.id === id ? { ...f, ...box } : f)))
-      setCaught(line)
+      setSnap(lines.length > 0 ? { lines, gaps: null } : NO_SNAP)
     }
     const move = (e: PointerEvent) => {
       const dxp = e.clientX - x0
@@ -134,5 +177,5 @@ export function useDrag({ start, spread, views, frames, setFrames, selected }: D
     window.addEventListener("keydown", key, { ...opts, capture: true })
   }
 
-  return { grab, caught, dragging, held }
+  return { grab, snap, dragging, held }
 }
