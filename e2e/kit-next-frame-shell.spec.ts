@@ -235,7 +235,7 @@ test('the frame in the demo card is painted: the top bar, Finish, the tray', asy
   expect(trayPx?.slice(0, 3)).toEqual([250, 251, 248])
 })
 
-test('the registry: Top bar and Preview built with its three scenarios, the tray not yet, the photo bar row (R8)', async ({
+test('the registry: Top bar and Preview built with its three scenarios, the tray built, the photo bar row (R8)', async ({
   page,
 }) => {
   await page.goto(`${NEXT}#/`)
@@ -248,9 +248,10 @@ test('the registry: Top bar and Preview built with its three scenarios, the tray
   expect(await css(built.locator('.pk-idx-row-name'), 'color')).toBe(
     'rgb(18, 19, 17)',
   )
+  // the tray's row: built by item R5 (its scenarios are checked by kit-next-frame-tray)
   await expect(
     g.locator('.pk-idx-row[href="#/feature/editor-shell-filmstrip"]'),
-  ).toHaveAttribute('data-built', 'false')
+  ).toHaveAttribute('data-built', 'true')
   // the feature page's scenario switch: the files, in their order (nine fold the switch into a select; its
   // measuring probe keeps the list)
   await page.goto(`${NEXT}#/feature/${SLUG}`)
