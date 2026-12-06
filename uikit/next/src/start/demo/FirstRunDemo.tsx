@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
+import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { FirstRun } from "../FirstRun/FirstRun"
 import { SampleLine } from "../SampleLine/SampleLine"
 import { scenarioOf } from "../scenarios"
 import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
 import { Step, StepLine, Steps } from "../Steps/Steps"
-import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { useFolderDrop } from "../useFolderDrop"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "./library"
 import { isStill, makeBook, type StartState } from "./state"
@@ -42,7 +42,7 @@ function Live({ first }: { first: StartState }) {
     toasts,
     shown: first.drop,
   })
-  const go =(hash: string) => () => {
+  const go = (hash: string) => () => {
     location.hash = hash
   }
   // A choice replaces the step that had the focus: the focus goes on to the next yellow button.
