@@ -16,3 +16,19 @@
 .pk-topbar-r { margin-left: auto; flex: none; }
 .pk-topbar-r > .pk-iconbtn[aria-label="More"] { margin-right: 6px; }
 .pk-topbar-r > .pk-topbar-preview { margin-right: 2px; }
+/* the "…" button while its menu is open (hand-off 4.5): --tint-on, also over React Aria's pressed state that its
+   menu trigger holds while open */
+.pk-topbar-r > .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
+
+/* Narrow (spec 2, 4.4; Studio board 30 rows 7, 8): by the frame's own width. Under 1100 the size button says the
+   size alone (98 wide; the pages are in its tooltip) and `Saved` is not shown; the other three words are. */
+@container editor (max-width: 1099px) {
+  .pk-topbar .pk-size-parts > :last-child { display: none; }
+  .pk-topbar .pk-saved[data-state="saved"] { display: none; }
+}
+/* Under 900 the way back is its arrow alone (30 × 30; the word in its tooltip) and Preview leaves the bar for the
+   "…" menu's first row. */
+@container editor (max-width: 899px) {
+  .pk-topbar .pk-back > span { display: none; }
+  .pk-topbar-r > .pk-topbar-preview { display: none; }
+}

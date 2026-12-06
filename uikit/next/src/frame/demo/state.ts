@@ -82,6 +82,8 @@ export interface BarStart {
   renaming?: boolean
   /** The book's words, when the scenario's book is not the sample one (A09). */
   book?: { title: string; size: string; pages: number }
+  /** The "…" menu stands open (A12). */
+  menuOpen?: boolean
 }
 
 /** The saving cycle (A05): `Unsaved changes`, 1.5 s later `Saving…`, then `Saved`. */
