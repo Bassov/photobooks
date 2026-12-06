@@ -1,0 +1,8 @@
+/* BookPlace: Studio kit.css 1032–1036 (.k-bookskel, .k-book.is-load .k-book-t, .k-skel.is-line). The text
+   part stands 12 px under the block and is 34 tall; the lines 4 and 12 px apart: 16 and 37 px under it. */
+.pk-bookplace { min-width: 0; }
+.pk-bookplace-block { max-width: 100%; }
+/* its own formatting context: the first line's 4 px does not fold into the 12 above */
+.pk-bookplace-t { display: flow-root; margin-top: 12px; height: 34px; }
+.pk-bookplace-t > .pk-skel { max-width: 100%; margin-top: 4px; }
+.pk-bookplace-t > .pk-skel + .pk-skel { margin-top: 12px; }

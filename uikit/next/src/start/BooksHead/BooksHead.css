@@ -18,3 +18,17 @@
 
 .pk-bookshead-new { margin-left: 8px; }
 .pk-bookshead-new svg { width: 13px; height: 13px; }
+
+/* a narrower Start (spec 4.3, the Designer's mockup rules), by Start's own width. Under 1200 the sentence
+   about a drop goes first (a drop still works). */
+@container start (max-width: 1199.98px) {
+  .pk-bookshead-drop { display: none; }
+}
+/* under 720 the heading is two lines 14 apart, 28 above the grid: `Your books` with `New book…` at the
+   right of its line and `Kept in` under it; then the search (taking the rest) and the sort */
+@container start (max-width: 719.98px) {
+  .pk-bookshead { position: relative; flex-wrap: wrap; row-gap: 14px; margin-bottom: 28px; }
+  .pk-bookshead-t { flex: 1 1 100%; margin-right: 0; }
+  .pk-bookshead-new { position: absolute; top: 0; right: 0; margin: 0; }
+  .pk-bookshead-search { flex: 1 1 0; width: auto; min-width: 0; }
+}
