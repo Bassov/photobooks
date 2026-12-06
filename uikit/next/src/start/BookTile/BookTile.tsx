@@ -10,6 +10,7 @@ import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
 import { UNDER } from "../float"
+import { TitleField } from "../TitleField/TitleField"
 import "./BookTile.css"
 
 export interface TileBook {
@@ -27,25 +28,47 @@ export interface BookTileProps {
   /** The line under the title: `26 pages, edited 2 days ago`. */
   line: string
   onOpen: () => void
-  /** Stage item S5 puts the title field over the title. */
-  onRename?: () => void
-  /** Stage item S5. */
+  /** A new title typed in the field over the title (trimmed, never empty, never the same). */
+  onRename?: (title: string) => void
+  /** `<title> (copy)` is added (spec 4.2 Duplicate); the focus stays on the "…". */
   onDuplicate?: () => void
   /** Stage item S6 asks first (`RemoveBookDialog`). */
   onRemove?: () => void
   /** Its menu open at the start (a scenario). */
   menuOpen?: boolean
+  /** The title in its field at the start, selected (scenario B03). */
+  defaultEditing?: boolean
 }
 
 /** The foundation's tooltip delay (`ui/Tooltip`). */
 const TIP_DELAY = 300
+/** A zero-width space: the renamed title's line keeps its height under the field. */
+const ZWSP = String.fromCharCode(0x200b)
 
 /** A book on Start (spec rd-start 3 `BookTile`, 4.2; Studio `.k-book`): the cover is the button that
  *  opens it, the title is text (cut with an ellipsis, whole in a tooltip only when cut), the line under
- *  it, and the "…" with Open, Rename, Duplicate and Remove…. */
-export function BookTile({ book, line, onOpen, onRename, onDuplicate, onRemove, menuOpen }: BookTileProps) {
+ *  it, and the "…" with Open, Rename, Duplicate and Remove…. Rename puts `TitleField` over the title;
+ *  afterwards (Enter, Esc) the focus is on the "…". */
+export function BookTile({
+  book,
+  line,
+  onOpen,
+  onRename,
+  onDuplicate,
+  onRemove,
+  menuOpen,
+  defaultEditing = false,
+}: BookTileProps) {
   const titleId = useId()
+  const root = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLElement>(null)
+  const [editing, setEditing] = useState(defaultEditing)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (editing || !refocus.current) return
+    refocus.current = false
+    root.current?.querySelector<HTMLElement>(".pk-book-t .pk-iconbtn")?.focus()
+  }, [editing])
   const [tip, setTip] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -65,12 +88,19 @@ export function BookTile({ book, line, onOpen, onRename, onDuplicate, onRemove, 
   )
   const act = (key: Key) => {
     if (key === "open") onOpen()
-    else if (key === "rename") onRename?.()
-    else if (key === "duplicate") onDuplicate?.()
+    else if (key === "rename") {
+      leave()
+      setEditing(true)
+    } else if (key === "duplicate") onDuplicate?.()
     else if (key === "remove") onRemove?.()
   }
+  const done = (next: string | null, back: boolean) => {
+    if (next !== null) onRename?.(next)
+    refocus.current = back
+    setEditing(false)
+  }
   return (
-    <div className="pk-book" role="listitem">
+    <div ref={root} className="pk-book" role="listitem">
       <AriaButton
         className="pk-book-cover"
         aria-label={`Open ${book.title}`}
@@ -81,9 +111,17 @@ export function BookTile({ book, line, onOpen, onRename, onDuplicate, onRemove, 
       </AriaButton>
       <div className="pk-book-t">
         <div className="pk-book-words">
-          <b ref={title} id={titleId} className="pk-book-title" onPointerEnter={enter} onPointerLeave={leave}>
-            {book.title}
-          </b>
+          {editing ? (
+            // the field lies over the title's own line: the line keeps its height (a zero-width space)
+            <b id={titleId} className="pk-book-title is-edit">
+              {ZWSP}
+              <TitleField value={book.title} onDone={done} />
+            </b>
+          ) : (
+            <b ref={title} id={titleId} className="pk-book-title" onPointerEnter={enter} onPointerLeave={leave}>
+              {book.title}
+            </b>
+          )}
           <span className="pk-book-line">{line}</span>
           {/* React Aria's Tooltip reads its state from the trigger's context: given here, so the title
               (text, not a tab stop) needs no trigger of its own */}
