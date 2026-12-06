@@ -290,7 +290,8 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-cell-actions](roadmap/P5/rd-book-cell-actions.md) — Bug: /next-roadmap-item rd-book-cell-actions
 - [ ] [feature] [rd-book-keys](roadmap/P5/rd-book-keys.md) — Bug: /next-roadmap-item rd-book-keys
 - [ ] [feature] [rd-book-missing-frames](roadmap/P5/rd-book-missing-frames.md) — Bug: /next-roadmap-item rd-book-missing-frames
-- [ ] [feature] [rd-book-carry-flake](roadmap/P5/rd-book-carry-flake.md) — Bug: /next-roadmap-item rd-book-carry-flake
+- [ ] [lite] [rd-book-carry-flake](roadmap/P5/rd-book-carry-flake.md) — Bug: /next-roadmap-item rd-book-carry-flake
+- [ ] [lite] [rd-book-making-landing-flake](roadmap/P5/rd-book-making-landing-flake.md) — Bug: kit-next book making BM01 landing timing flakes
 - [ ] [feature] [rd-masters-tags](roadmap/P5/rd-masters-tags.md) — Bug: /next-roadmap-item rd-masters-tags
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
