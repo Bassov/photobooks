@@ -335,6 +335,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-face](roadmap/P5/rd-cover-face.md) — Bug: /next-roadmap-item rd-cover-face
 - [ ] [feature] [rd-cover-screen](roadmap/P5/rd-cover-screen.md) — Bug: /next-roadmap-item rd-cover-screen
 - [ ] [feature] [rd-cover-bar](roadmap/P5/rd-cover-bar.md) — Bug: /next-roadmap-item rd-cover-bar
+- [ ] [feature] [rd-cover-endpaper](roadmap/P5/rd-cover-endpaper.md) — Bug: /next-roadmap-item rd-cover-endpaper
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [lite] [qa-preview-cover](roadmap/P5/qa-preview-cover.md) — Bug: /next-roadmap-item qa-preview-cover
