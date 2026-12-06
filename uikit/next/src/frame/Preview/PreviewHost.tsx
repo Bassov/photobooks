@@ -33,15 +33,17 @@ function shown(el: Element | null | undefined): el is HTMLElement {
 
 /** Holds the frame and its Preview layer (spec 4.9): while the layer is open the frame under it is `inert`; Esc and
  *  `Back to editing` close it and focus returns to the Preview button. A disabled button (while the book is made)
- *  opens nothing. `book` is the slot item R10 fills. */
+ *  opens nothing. `book` fills the slot and `onOpenBook` is the strip's `Open the book` (item R10). */
 export function PreviewHost({
   title,
   book,
+  onOpenBook,
   defaultOpen = false,
   children,
 }: {
   title: string
-  book?: ReactNode
+  book: ReactNode
+  onOpenBook?: () => void
   defaultOpen?: boolean
   children: ReactNode
 }) {
@@ -113,6 +115,7 @@ export function PreviewHost({
             <Preview
               title={shownTitle}
               book={book}
+              onOpenBook={onOpenBook}
               onClose={close}
               leaving={phase === "leaving"}
               onLeft={() => setPhase("closed")}

@@ -3,6 +3,7 @@ import type { Key } from "react-aria-components"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
 import type { FinishProps } from "../FinishButton/FinishButton"
+import { PreviewBook, type PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { PreviewHost } from "../Preview/PreviewHost"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
 import { Table } from "../Table/Table"
@@ -44,10 +45,18 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
   const toastBottom = useToastBottom(table, spread)
   const line = useStatus(status?.held ?? null, status?.samples ?? NO_SAMPLES)
   useToastDoor(toasts)
+  const preview = useRef<PreviewBookHandle>(null)
   const book = SAMPLE_BOOK
   return (
     <FrameToasts.Provider value={toasts}>
-      <PreviewHost title={book.title} defaultOpen={previewOpen}>
+      {/* rd-shelf 4.7: the slot holds the shelf's book (the sample hero, the same title); it draws its own hint
+          under the book, so the strip's `hint` stays empty */}
+      <PreviewHost
+        title={book.title}
+        defaultOpen={previewOpen}
+        book={<PreviewBook ref={preview} />}
+        onOpenBook={() => preview.current?.open()}
+      >
         <EditorFrame
           mode={s.mode}
           view={s.view}
