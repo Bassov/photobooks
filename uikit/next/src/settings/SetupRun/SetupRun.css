@@ -1,0 +1,21 @@
+/* SetupRun: Studio kit.css `.k-check`, `.k-check li`, `.k-dotm`, `.k-ringm`, `.k-checknote` and the step's own
+   `.k-sstep-b .k-check` (spec 3, the run's rows). Numbers unchanged. */
+.pk-set-run { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--hair); }
+/* a row is 29 with its hairline: the line 28 under the 1 px border (the reason, if any, under it) */
+.pk-set-run > li { border-top: 1px solid var(--hair); }
+.pk-set-run-row {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 28px;
+  font: 500 13px/1.4 var(--font-ui); color: var(--ink);
+}
+.pk-set-run-row > svg { width: 14px; height: 14px; flex: none; color: var(--ink); }
+.pk-set-run-mark { width: 14px; height: 14px; flex: none; display: grid; place-items: center; }
+.pk-set-run-mark > .pk-spinner { display: block; }
+.pk-set-run-dot::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
+.pk-set-run-t { min-width: 0; }
+.pk-set-run-t > code { font: 400 12.5px/1 var(--font-code); }
+.pk-set-run > li[data-state="todo"] .pk-set-run-row { color: var(--ink-3); }
+.pk-set-run > li[data-state="failed"] .pk-set-run-t { font-weight: 600; }
+/* the reason under the failed row: 24 in, 3 up */
+.pk-set-run-why {
+  margin: -3px 0 0; padding: 0 0 9px 24px; font: 400 12.5px/1.45 var(--font-ui); color: var(--ink-2);
+}

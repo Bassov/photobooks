@@ -141,7 +141,9 @@ function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
       </FormFoot>
       {replacing ? null : (
         <p className="pk-set-swap">
-          <Link isDisabled={checking}>{HOST.swap}</Link>
+          <Link isDisabled={checking} onPress={hosting.swap}>
+            {HOST.swap}
+          </Link>
         </p>
       )}
       <span className="pk-set-said" role="status">
@@ -154,8 +156,8 @@ function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
 /** Hosting, the keys way (Designer spec rd-settings 4.4): the form while no key is kept or one is being replaced,
  *  else the connected page with Check again, Replace key… and Forget key…. Focus after a step of the machine:
  *  connected → `Check again`; a kept key that failed → `Replace key…`; Replace → `Access key ID`; Forget → the
- *  first field shown, once the question's scrim has gone. The steps way (not connected): `SetupWay` (T8; step 3
- *  is T9). */
+ *  first field shown, once the question's scrim has gone. The steps way (not connected): `SetupWay`; a finished
+ *  setup stands as the fresh connected page. The link under each way's form opens the other. */
 export function HostingSection({ hosting, start }: { hosting: Hosting; start: HostingStart | undefined }) {
   const { state } = hosting
   const base = useId()
@@ -189,6 +191,7 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
           kept={state.kept}
           phase={state.phase}
           why={state.why}
+          fresh={state.fresh}
           checkId={checkId}
           replaceId={replaceId}
           forgetting={state.round === 0 && start?.forgetting === true}
@@ -197,7 +200,13 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
           onForget={hosting.forget}
         />
         <span className="pk-set-said" role="status">
-          {state.phase === "checking" ? HOST.said.checking : state.phase === "connected" ? HOST.said.connected : ""}
+          {state.phase === "checking"
+            ? HOST.said.checking
+            : state.phase !== "connected"
+              ? ""
+              : state.fresh
+                ? HOST.said.setUp
+                : HOST.said.connected}
         </span>
       </>
     )
