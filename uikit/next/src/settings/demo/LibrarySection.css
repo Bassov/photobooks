@@ -1,6 +1,8 @@
-/* The library folder as a row of 14's list (Studio kit.css `.k-list`, `.k-li`, `.k-li b`, `.k-li .mono`). */
+/* The library folder as a row of 14's list (Studio kit.css `.k-list`, `.k-li`, `.k-li b`, `.k-li .mono`). Name and
+   place stay on one line, cut with an ellipsis (spec 4.1). */
 .pk-set-folder { border-top: 1px solid var(--hair); margin-bottom: 14px; }
 .pk-set-folder-row { display: flex; align-items: center; gap: 12px; min-height: 54px; border-bottom: 1px solid var(--hair); }
 .pk-set-folder-name { flex: 1 1 auto; min-width: 0; }
-.pk-set-folder-name > b { display: block; font: 600 14px/1.4 var(--font-ui); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pk-set-folder-name > span { display: block; margin-top: 5px; font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-set-folder-word { display: block; font: 600 14px/1.4 var(--font-ui); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-set-folder-place { display: block; margin-top: 5px; font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-set-folder-name > [tabindex]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
