@@ -1,7 +1,9 @@
 import { createContext, type CSSProperties, useCallback, useEffect, useRef, useState } from "react"
 import type { Step } from "../../frame/demo/state"
 import { type Cover, FONTS } from "./cover"
+import { fileKind, type Refusal } from "./fileKind"
 import { fontNameOf } from "./fontName"
+import { type FontWords, fontWords, refusedToast } from "./fontWords"
 
 /* The book's added fonts (Designer spec rd-cover-1 2, 4.9.1, 4.9.5; Studio hand-off rd-cover-1 4.3): a font file
    added to the book is one face under a private family name (`pk-added-<n>`), declared weight 400, upright,
@@ -92,10 +94,7 @@ export function readDelay(hash = location.hash): number {
 }
 
 /** What the list says at its foot (the warning block of Book settings): its first sentence (600) and the rest. */
-export interface FontFoot {
-  lead: string
-  rest: string
-}
+export type FontFoot = FontWords
 
 /** A file being read: its name, and whether the row shows busy yet (after 120 ms). */
 export interface FontReading {
@@ -108,13 +107,25 @@ export interface FontReading {
 export type FontAnswer = (font: AddedFont | null, name: string, setTitle: boolean) => void
 
 /** The reader as the list draws it: the read under way, the status line's words, a count of the fonts that came in
- *  with the name of the last (the list moves focus to it), and the way in. */
+ *  with the name of the last (the list moves focus to it), the words of a file refused while the list was open
+ *  (C18: the foot's alert, until the list closes or another file is chosen), and the way in. */
 export interface FontReader {
   reading: FontReading | null
   said: string
   landed: { n: number; name: string }
+  refused: FontWords | null
   read: (file: File) => void
 }
+
+/** Where a refusal goes (C18, rd-cover-1 4.9.4): the list open → its foot; closed → a plain toast with the triangle.
+ *  `refused`: a scenario's refusal standing at the start (CV27–CV29). */
+export interface RefusalWay {
+  open: boolean
+  onToast: (text: string) => void
+  refused?: FontWords
+}
+
+const NO_WAY: RefusalWay = { open: true, onToast: () => undefined }
 
 // private families of the files read in this page: the sample's scenarios hold `pk-added-1`
 let nextFamily = 2
@@ -132,21 +143,28 @@ const wait = (ms: number) =>
 
 /** The Cover screen's reader of font files (held by the Cover bar, so a read goes on while the list is closed).
  *  `title`: the title's font now; `added`: the book's added fonts; `onAnswer`: where an answer lands; `start`: a
- *  scenario's read that does not end (CV22, CV23). One file at a time; a face that cannot be loaded ends the read
- *  with nothing added (the refusals' words are C18's). */
+ *  scenario's read that does not end (CV22, CV23); `way`: where a refused file is said (C18). One file at a time;
+ *  a file that is not a font (`fileKind`) ends the read with nothing added and its words (`fontWords`). */
 export function useFontReader(
   title: string,
   added: readonly AddedFont[],
   onAnswer: FontAnswer,
   start?: string,
+  way: RefusalWay = NO_WAY,
 ): FontReader {
   const [reading, setReading] = useState<FontReading | null>(start ? { file: start, shown: true } : null)
   const [said, setSaid] = useState(start ? `Adding ${start}` : "")
   const [landed, setLanded] = useState({ n: 0, name: "" })
-  const live = useRef({ title, added, onAnswer, busy: start !== undefined, on: true })
+  const [refused, setRefused] = useState<FontWords | null>(way.refused ?? null)
+  const { open, onToast } = way
+  const live = useRef({ title, added, onAnswer, open, onToast, busy: start !== undefined, on: true })
   useEffect(() => {
-    live.current = { ...live.current, title, added, onAnswer }
+    live.current = { ...live.current, title, added, onAnswer, open, onToast }
   })
+  // the foot's warning goes when the list closes
+  useEffect(() => {
+    if (!open) setRefused(null)
+  }, [open])
   useEffect(() => {
     live.current.on = true
     return () => {
@@ -160,6 +178,8 @@ export function useFontReader(
     const before = now.title
     setReading({ file: file.name, shown: false })
     setSaid("")
+    // a warning of an earlier file goes when the next file is chosen
+    setRefused(null)
     const show = setTimeout(() => {
       setReading((r) => (r ? { ...r, shown: true } : r))
       setSaid(`Adding ${file.name}`)
@@ -169,9 +189,23 @@ export function useFontReader(
       live.current.busy = false
       if (live.current.on) setReading(null)
     }
+    // the answer that adds no font: in the open list's foot (focus on the row), else a toast
+    const refuse = (kind: Refusal) => {
+      end()
+      const now = live.current
+      if (!now.on) return
+      setSaid("")
+      if (now.open) setRefused(fontWords(kind, file.name))
+      else now.onToast(refusedToast(kind, file.name))
+    }
     void (async () => {
       await wait(readDelay())
       const bytes = await file.arrayBuffer()
+      const kind = await fileKind(file.name, bytes)
+      if (kind !== "font") {
+        refuse(kind)
+        return
+      }
       const name = fontNameOf(bytes, file.name)
       const { added: has } = live.current
       const row = rowNamed(name, has)
@@ -190,11 +224,11 @@ export function useFontReader(
       setSaid(setTitle ? `${shown} added. The title is set in ${shown}` : `${shown} added`)
       setLanded((l) => ({ n: l.n + 1, name: shown }))
     })().catch(() => {
-      end()
-      if (live.current.on) setSaid("")
+      // bytes the browser would not give or make a face of: the file cannot be read as a font
+      refuse("broken")
     })
   }, [])
-  return { reading, said, landed, read }
+  return { reading, said, landed, refused, read }
 }
 
 const faces = new Map<string, Promise<void>>()
