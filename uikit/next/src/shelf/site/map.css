@@ -15,7 +15,9 @@
 .pk-site .ps-map:focus-visible { outline: none; }
 .pk-site .ps-map:focus-visible .ps-map-win { outline: 2px solid var(--ink); outline-offset: 1px; }
 .pk-site .ps-map-years { position: absolute; left: 0; right: 0; top: calc(100% + 5px); height: 14px; font: 400 11px/14px var(--font-mono); letter-spacing: 0; color: var(--ink-3); pointer-events: none; }
-.pk-site .ps-map-years span { position: absolute; top: 0; }
+.pk-site .ps-map-years span { position: absolute; top: 0; transition: opacity var(--t-state) var(--ease-out); }
+/* a year the name covers is not shown while the name is there (hand-off rd-shelf-1 4.2) */
+.pk-site .ps-map-years span.is-under { opacity: 0; }
 /* the book under the pointer, named: the shelf's toast, small */
 .pk-site .ps-map-tip { position: absolute; top: calc(100% + 9px); z-index: 2; display: flex; gap: 10px; align-items: baseline; white-space: nowrap; padding: 7px 11px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 12.5px/1.2 var(--font-ui); letter-spacing: normal; pointer-events: none; }
 .pk-site .ps-map-tip[hidden] { display: none; }
@@ -32,5 +34,5 @@
 .pk-site .ps-map.is-phone .ps-map-row i.is-hand { transform: translateY(-3px); }
 
 @media (prefers-reduced-motion: reduce) {
-  .pk-site .ps-map-row i { transition: none; }
+  .pk-site .ps-map-row i, .pk-site .ps-map-years span { transition: none; }
 }

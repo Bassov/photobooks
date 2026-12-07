@@ -18,7 +18,7 @@ const siteNotes: KitNotes = {
     [["Esc"], "Close the photo credits"],
   ],
   edges: [
-    "Every book is made smaller until the row fits, down to 75 % of the room's size; past that the row runs off the window and a map under the count shows where the window stands.",
+    "Every book is made smaller until the row fits, down to 75 % of the room's size; past that the row runs off the window and a map under the count shows where the window stands. A year label the name of a book would cover is not shown while the name is there.",
     "The page no longer scrolls down a case: the row runs sideways, under the wheel, a swipe or the keys; no scrollbar, no arrow buttons.",
     "An upright phone: a strip of spines under the thumb; an upright tablet: a pile; one book stands alone.",
     "No books: the line No books on this shelf yet. A link to a book taken off: the newest in hand and a message.",
