@@ -180,7 +180,7 @@ export function CoverBar({
           onPick={onDesign}
           name={designName}
           className="pk-coverbar-design"
-          draw={(id) => <CoverFace cover={{ ...cover, design: id }} face="front" />}
+          draw={(id) => <CoverFace cover={{ ...cover, design: id }} face="front" mark={false} />}
         />
         <ToolbarRule />
         <Pick
