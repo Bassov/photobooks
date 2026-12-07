@@ -1,5 +1,6 @@
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tool, ToolGroup } from "../../ui/ToolGroup/ToolGroup"
 import { LayoutPicker, LayoutThumb, Pager, Toolbar, ToolbarRule, ZoomButton, type LayoutSlot } from "../../ui/Toolbar/Toolbar"
 import { ViewToggle, ViewToggleGroup } from "../../ui/ViewToggle/ViewToggle"
@@ -45,7 +46,8 @@ const LAYOUTS: readonly { id: string; label: string; slots: readonly LayoutSlot[
   },
 ]
 
-const PAGER = "7–8 / 26"
+/** The pager's label as the frame sets it (`frame/SpreadBar`): its digit dash is the wide one. */
+const PAGER = <NumRange>7–8 / 26</NumRange>
 
 export default function Toolbars() {
   return (

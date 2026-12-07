@@ -550,6 +550,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu
 - [ ] [feature] [rd-design-clipboard](roadmap/P5/rd-design-clipboard.md) — Bug: /next-roadmap-item rd-design-clipboard
+- [ ] [feature] [rd-foundation-r61-digit-dash](roadmap/P5/rd-foundation-r61-digit-dash.md) — Bug: /next-roadmap-item rd-foundation-r61-digit-dash
 - [ ] [feature] [rd-design-text-inspector](roadmap/P5/rd-design-text-inspector.md) — Bug: /next-roadmap-item rd-design-text-inspector
 - [ ] [feature] [rd-design-crop](roadmap/P5/rd-design-crop.md) — Bug: /next-roadmap-item rd-design-crop
 

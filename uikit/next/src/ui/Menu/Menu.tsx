@@ -13,8 +13,12 @@ import {
   type PopoverProps,
 } from "react-aria-components"
 import { Icon, type IconName } from "../Icon/Icon"
+import { NumRange } from "../NumRange/NumRange"
 import { FloatingPopover } from "../Popover/Popover"
 import "./Menu.css"
+
+/** A label `NumRange` draws a wide dash in (an en dash between two digits). */
+const HAS_RANGE = /\d–\d/
 
 /** The trigger and its menu: arrows, Home / End, type-ahead; Esc closes and focus goes back to
  *  the trigger (spec 3). Children: a pressable (a `Button`) and a `Menu`. */
@@ -124,6 +128,8 @@ export function MenuItem<T extends object>({ children, mark, keys, checked, tick
     <AriaMenuItem
       {...props}
       textValue={props.textValue ?? (typeof children === "string" ? children : undefined)}
+      // the wide dash is an inline-block, which splits the name from content ("Pages 60 – 61"): name it by the string
+      aria-label={props["aria-label"] ?? (typeof children === "string" && HAS_RANGE.test(children) ? children : undefined)}
       className="pk-mi"
     >
       {({ isSelected }) => {
@@ -136,7 +142,9 @@ export function MenuItem<T extends object>({ children, mark, keys, checked, tick
                 <Icon name="tick" />
               </span>
             ) : null}
-            <span className="pk-mi-label">{children}</span>
+            <span className="pk-mi-label">
+              {typeof children === "string" ? <NumRange>{children}</NumRange> : children}
+            </span>
             {keys ? <kbd className="pk-mi-keys">{keys}</kbd> : null}
             {!tickBox && on ? (
               <span className="pk-mi-tick" data-checked="">
@@ -160,7 +168,7 @@ export function MenuHeading({ children }: { children: ReactNode }) {
   // a <div>, not React Aria's <header>: the page's one header is the kit's bar
   return (
     <AriaHeader className="pk-mh" render={({ ref, ...props }) => <div {...props} ref={ref as Ref<HTMLDivElement>} />}>
-      {children}
+      {typeof children === "string" ? <NumRange>{children}</NumRange> : children}
     </AriaHeader>
   )
 }

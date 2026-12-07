@@ -1,6 +1,7 @@
 import type { HTMLAttributes, Ref } from "react"
 import { Button } from "react-aria-components"
 import { Icon } from "../Icon/Icon"
+import { NumRange } from "../NumRange/NumRange"
 import type { ToastAction, ToastMark } from "../ToastRegion/toastQueue"
 import "./Toast.css"
 
@@ -38,13 +39,19 @@ export function Toast({ text, more, mark, action, className, ...rest }: ToastPro
       {mark ? <Icon name={mark === "tick" ? "tick" : "triInk"} /> : null}
       {more ? (
         <div className="pk-toast-words">
-          <b>{text}</b>
-          <span>{more}</span>
+          <b>
+            <NumRange>{text}</NumRange>
+          </b>
+          <span>
+            <NumRange>{more}</NumRange>
+          </span>
           {act}
         </div>
       ) : (
         <>
-          <span>{text}</span>
+          <span>
+            <NumRange>{text}</NumRange>
+          </span>
           {act}
         </>
       )}
