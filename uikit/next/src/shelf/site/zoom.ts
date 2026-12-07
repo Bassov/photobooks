@@ -117,6 +117,8 @@ export function createZoom({ front, area, cam, away, box, shown, local, allowed,
       if (away.some((el) => el.contains(document.activeElement))) front.focus({ preventScroll: true })
       onStart()
     }
+    // the zoom bar goes away with zoom: Fit pressed with the pointer hands its focus to the reader, or keys stop
+    if (!on && bar.contains(document.activeElement)) front.focus({ preventScroll: true })
     front.classList.toggle("is-zoomed", on)
     for (const el of away) el.inert = on
     bar.hidden = !on
@@ -181,7 +183,11 @@ export function createZoom({ front, area, cam, away, box, shown, local, allowed,
         onStart()
       } else if (!on || pts.size > 2) return
       else startPan(e.pointerId)
-      if (e.pointerType === "mouse") e.preventDefault()
+      if (e.pointerType === "mouse") {
+        // no native focus on a prevented press: the reader takes it, so its keys keep working
+        e.preventDefault()
+        if (!front.contains(document.activeElement)) front.focus({ preventScroll: true })
+      }
       e.stopImmediatePropagation()
       try {
         area.setPointerCapture(e.pointerId)

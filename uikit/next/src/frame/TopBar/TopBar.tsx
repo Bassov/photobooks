@@ -94,7 +94,7 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
         </Button>
         <FinishButton {...finish} state={d.making ? "off" : (finish?.state ?? "rest")} />
       </div>
-      <ToastRegion queue={d.toasts} />
+      {d.ownToasts ? <ToastRegion queue={d.toasts} /> : null}
       {d.shortcuts && holder ? <ShortcutsSheet holder={holder} onClose={d.closeShortcuts} /> : null}
     </header>
   )

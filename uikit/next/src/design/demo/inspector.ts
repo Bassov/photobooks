@@ -143,5 +143,120 @@ export function layerWord(layers: readonly string[], id: string): string {
   return `layer ${String(layers.indexOf(id) + 1)} of ${String(layers.length)}`
 }
 
+/* Several frames (D13; hand-off 4.3, `08`, `08c`). The order commands move the selection as one, Align and
+   Distribute move the frames that are not locked; a locked frame stays where it is (ordinary behaviour, PROGRAM
+   D10.11: the selection's own box is the reference, the outermost frames hold their places when distributed). */
+
+/** The stack after an order command on several frames: to the front or the back as one block in their own order;
+ *  forward and backward each past the next frame that is not selected. */
+export function reorderMany(layers: readonly string[], ids: readonly string[], move: OrderMove): string[] {
+  const picked = layers.filter((l) => ids.includes(l))
+  const rest = layers.filter((l) => !ids.includes(l))
+  if (move === "front") return [...rest, ...picked]
+  if (move === "back") return [...picked, ...rest]
+  // backward is forward on the stack read from the front
+  const up = move === "forward"
+  const next = up ? [...layers] : [...layers].reverse()
+  for (let i = next.length - 2; i >= 0; i--) {
+    const a = next[i]
+    const b = next[i + 1]
+    if (a !== undefined && b !== undefined && ids.includes(a) && !ids.includes(b)) {
+      next[i] = b
+      next[i + 1] = a
+    }
+  }
+  return up ? next : next.reverse()
+}
+
+/** Whether the selection already stands at the front (`top`) or the back of the stack. */
+export function atEnd(layers: readonly string[], ids: readonly string[], top: boolean): boolean {
+  const n = ids.filter((id) => layers.includes(id)).length
+  const end = top ? layers.slice(layers.length - n) : layers.slice(0, n)
+  return n > 0 && end.every((l) => ids.includes(l))
+}
+
+/** `layers 3–5 of 6` for frames side by side in the stack, `layers 2, 4 of 6` otherwise (counted from the back). */
+export function layersWord(layers: readonly string[], ids: readonly string[]): string {
+  const at = ids
+    .map((id) => layers.indexOf(id) + 1)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b)
+  const first = at[0] ?? 0
+  const last = at.at(-1) ?? 0
+  const run = last - first + 1 === at.length && at.length > 1
+  const which = run ? `${String(first)}–${String(last)}` : at.map(String).join(", ")
+  return `layers ${which} of ${String(layers.length)}`
+}
+
+/** `1 of 3 locked`: shown beside the switch when some but not all of the selection is locked. */
+export function lockedWord(ids: readonly string[], locked: ReadonlySet<string>): string | null {
+  const n = ids.filter((id) => locked.has(id)).length
+  return n > 0 && n < ids.length ? `${String(n)} of ${String(ids.length)} locked` : null
+}
+
+/** The six Align commands (Studio `severalSecs`). */
+export type AlignMove = "left" | "centre" | "right" | "top" | "middle" | "bottom"
+
+/** The frames after Align: each frame of the selection that is not locked goes to the selection's edge or middle. */
+export function aligned(
+  frames: readonly DesignFrame[],
+  ids: readonly string[],
+  locked: ReadonlySet<string>,
+  move: AlignMove,
+): DesignFrame[] {
+  const sel = frames.filter((f) => ids.includes(f.id))
+  if (sel.length < 2) return [...frames]
+  const x0 = Math.min(...sel.map((f) => f.x))
+  const x1 = Math.max(...sel.map((f) => f.x + f.w))
+  const y0 = Math.min(...sel.map((f) => f.y))
+  const y1 = Math.max(...sel.map((f) => f.y + f.h))
+  const place = (f: DesignFrame): DesignFrame => {
+    switch (move) {
+      case "left":
+        return { ...f, x: x0 }
+      case "centre":
+        return { ...f, x: (x0 + x1 - f.w) / 2 }
+      case "right":
+        return { ...f, x: x1 - f.w }
+      case "top":
+        return { ...f, y: y0 }
+      case "middle":
+        return { ...f, y: (y0 + y1 - f.h) / 2 }
+      case "bottom":
+        return { ...f, y: y1 - f.h }
+    }
+  }
+  return frames.map((f) => (ids.includes(f.id) && !locked.has(f.id) ? place(f) : f))
+}
+
+/** The frames after Distribute (`across` horizontally): the outermost frames of the selection hold their places,
+ *  the ones between take equal gaps; a locked frame between them stays where it is. Three frames at least. */
+export function distributed(
+  frames: readonly DesignFrame[],
+  ids: readonly string[],
+  locked: ReadonlySet<string>,
+  across: boolean,
+): DesignFrame[] {
+  const at = (f: DesignFrame) => (across ? f.x : f.y)
+  const size = (f: DesignFrame) => (across ? f.w : f.h)
+  const sel = frames.filter((f) => ids.includes(f.id)).sort((a, b) => at(a) - at(b))
+  const first = sel[0]
+  const last = sel.at(-1)
+  if (sel.length < 3 || !first || !last) return [...frames]
+  const span = at(last) + size(last) - at(first)
+  const gap = (span - sel.reduce((s, f) => s + size(f), 0)) / (sel.length - 1)
+  const to = new Map<string, number>()
+  let edge = at(first)
+  for (const f of sel) {
+    to.set(f.id, edge)
+    edge += size(f) + gap
+  }
+  return frames.map((f) => {
+    const v = to.get(f.id)
+    if (v === undefined || locked.has(f.id) || f === first || f === last) return f
+    return across ? { ...f, x: v } : { ...f, y: v }
+  })
+}
+
 /** An adjustment's number with its sign: `+12`, `0`, `−8` (U+2212). */
 export const signed = (v: number) => (v > 0 ? `+${String(v)}` : v < 0 ? `−${String(-v)}` : "0")
