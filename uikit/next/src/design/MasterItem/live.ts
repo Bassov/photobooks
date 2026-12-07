@@ -24,6 +24,12 @@ export interface MasterItemLive {
   onSelect?: (item: MasterItemData) => void
   /** A double click on a changed item: typed in (M13; the panel's field). */
   onEdit?: (item: MasterItemData) => void
+  /** The item whose row of `Changed on this spread` is under the pointer or has focus (M14): its 1 px line. */
+  lined?: string | null
+  /** Items drawn otherwise than the spread's sample has them (M14): a reset item as its master has it. */
+  drawn?: Readonly<Record<string, MasterItemData>>
+  /** The tag an item shows at rest (M14: the spread's master's letter; `null` for none, a spread's own frame). */
+  tagOf?: (item: MasterItemData) => string | null
 }
 
 export const MasterItemContext = createContext<MasterItemLive | null>(null)

@@ -123,8 +123,18 @@
 /* `Changed on this spread`, `Margins`: 12 --ink-2, 20 tall */
 .pk-insp-subhead { font-size: 12px; color: var(--ink-2); min-height: 20px; display: flex; align-items: center; }
 
+/* the section's own box takes no place: its parts are the section body's grid items, 8 apart */
+.pk-insp-master-sec { display: contents; }
+/* the list (rd-masters M14): rows 8 apart */
+.pk-insp-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+
 /* a change: the thing, then how in --ink-2, 10 apart; its reset 22 × 22 at the right end; 24 tall */
-.pk-insp-change { display: flex; align-items: center; gap: 8px; min-height: 24px; min-width: 0; }
+.pk-insp-change { position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px; min-width: 0; }
+/* under the pointer: the --fill ground 8 px past the row at both ends, radius 2, under the row's words and button */
+.pk-insp-change[data-hover]::before {
+  content: ""; position: absolute; inset: 0 -8px; border-radius: 2px; background: var(--fill); pointer-events: none;
+}
+.pk-insp-change > * { position: relative; }
 .pk-insp-change-text { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 .pk-insp-change-text > em { font-style: normal; color: var(--ink-2); }
 .pk-insp-reset {
