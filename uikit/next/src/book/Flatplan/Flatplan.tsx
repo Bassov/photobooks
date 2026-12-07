@@ -85,6 +85,14 @@ export interface FlatplanProps {
   /** The gap under the pointer while photos are carried (rd-book B6): its line with `New spread`, the cells beside
    *  it 5 px aside. */
   gap?: Gap | null
+  /** The line's word: `New spread` for photos; none for a spread carried (rd-book B7, hand-off 4.7). */
+  gapWord?: string | null
+  /** A press on a spread's label row, by index: a spread is carried by it (rd-book B7). */
+  onCarry?: (e: PointerEvent, index: number) => void
+  /** The spread in the hand, by index: its own place at 32 % (rd-book B7). */
+  source?: number
+  /** The paper in the hand (`CarriedSpread`): in the grid's wrap, over the cells, under the line. */
+  inHand?: ReactNode
 }
 
 /** The room above the grid in Design (rd-masters Spec 3: the row at y 68 on a table at 56). */
@@ -164,6 +172,10 @@ export function Flatplan({
   above,
   carrying,
   gap,
+  gapWord = "New spread",
+  onCarry,
+  source,
+  inHand,
 }: FlatplanProps) {
   const design = mode === "design"
   // the cells beside the line, by their place in the grid (the cover 0, the front endpaper 1, spread i at i + 2)
@@ -246,6 +258,14 @@ export function Flatplan({
               hovered={forced !== null && forced === keys[i]}
               tabIndex={kb.tabIndexAt(i + 2)}
               aside={aside(i + 2)}
+              source={source === i}
+              onCarry={
+                onCarry
+                  ? (e) => {
+                      onCarry(e, i)
+                    }
+                  : undefined
+              }
               tag={design && tag ? tag(i, s.pages) : undefined}
               end={
                 actions ? (
@@ -304,7 +324,8 @@ export function Flatplan({
             <CoverFace cover={cover} face="back" />
           </FlatplanCell>
         </div>
-        {gap ? <InsertLine left={gap.left} top={gap.top} height={gap.height} word="New spread" /> : null}
+        {inHand}
+        {gap ? <InsertLine left={gap.left} top={gap.top} height={gap.height} word={gapWord ?? undefined} /> : null}
       </div>
     </section>
     {kb.said ? (

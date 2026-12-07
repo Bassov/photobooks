@@ -1,0 +1,13 @@
+/* CarriedSpread: Studio editor.css 238–239 `.fp-cell.is-lifted`, `.fp-cell.is-lifted .fp-paper` (rd-book hand-off 4.7
+   *Carried*): the paper of a whole book's cell in the hand, on the lifted shadow, 1.03 of its size, turned −0.6°, no
+   pointer. In the whole book's wrap: over the cells, under the line (`.pk-insline`, z-index 5). */
+.pk-spreadhand {
+  position: absolute; z-index: 4; pointer-events: none;
+  border-radius: var(--r-paper); background: var(--page); box-shadow: var(--shadow-lifted);
+  transform: scale(1.03) rotate(-0.6deg);
+}
+/* the missing photo's triangle at the whole book's size (SpreadPaper.css `.pk-fp-paper` rule) */
+.pk-spreadhand .pk-slot[data-kind="missing"] > svg { width: 11px; height: 11px; }
+/* the hand holds it: the pointer is closed over the whole book meanwhile */
+.pk-flatplan:has(.pk-spreadhand:not([data-back])),
+.pk-flatplan:has(.pk-spreadhand:not([data-back])) * { cursor: grabbing; }
