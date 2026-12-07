@@ -11,15 +11,15 @@ import {
 import { TooltipTriggerStateContext } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
+import type { Master } from "../demo/masters"
 import { MasterMenu } from "../MasterMenu/MasterMenu"
 import { MasterPaper } from "../MasterPaper/MasterPaper"
 import { NameInPlace } from "../NameInPlace/NameInPlace"
 import "./MastersRow.css"
 
-/** A master as the row shows it: its letter, its name, how many spreads use it. */
-export interface RowMaster {
-  letter: string
-  name: string
+/** A master as the row shows it: its letter, its name, its grid and page numbers (the picture), how many spreads
+ *  use it. */
+export interface RowMaster extends Master {
   used: number
 }
 
@@ -142,7 +142,7 @@ export function MasterCell({
       }}
       onBlur={hide}
     >
-      <MasterPaper master={master.letter} width={CELL} />
+      <MasterPaper master={master} width={CELL} />
       <div className="pk-mcell-label">
         <span className="pk-mcell-name">
           <i>{master.letter}</i>
