@@ -52,12 +52,25 @@ async function openNewBook(page: Page) {
   await page.evaluate(() => {
     ;(window as unknown as Win).__demo.reset()
   })
-  await demo(page).getByTestId('create-library').click()
-  await page.getByTestId('picker-select').click()
-  await demo(page).getByTestId('new-book').click()
+  await clickAtRest(demo(page).getByTestId('create-library'))
+  await clickAtRest(page.getByTestId('picker-select'))
+  await clickAtRest(demo(page).getByTestId('new-book'))
   await page.locator('[role=dialog] input').first().fill('Lake trip')
-  await page.getByTestId('create-book').click()
+  await clickAtRest(page.getByTestId('create-book'))
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
+}
+
+/**
+ * Click `loc` where it comes to rest. The welcome / library buttons rise in (lib-rise) and the
+ * folder picker / Create book buttons ride the AppModal entry (zoom-in-95 + slide-in-from-left-1/2
+ * / top-[48%], ~286 px left and ~156 px up at frame 0). A loaded runner can hold frame 0 long
+ * enough for Playwright's stable check to pass there; the press then starts on the frame-0 spot,
+ * the button slides out from under it before pointerup, React Aria cancels the press and the
+ * picker stays open (kit-pdf-export-open-flake: "waiting for new-book" until the test timeout).
+ */
+async function clickAtRest(loc: Locator) {
+  await animationsSettled(loc)
+  await loc.click()
 }
 
 const img = (
