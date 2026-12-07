@@ -18,7 +18,12 @@ export interface DesignFrame extends Frame {
   /** A text frame's lines as the frame breaks them; only whole lines are drawn. */
   lines?: readonly string[]
   /** A text frame's style (D16): `title` when not named, `body` for the frames the Text tool makes. */
-  textStyle?: "title" | "body"
+  textStyle?: "title" | "body" | "caption"
+  /** A text frame's alignment (D17): left when not named. */
+  align?: "left" | "center" | "right"
+  /** The photo frame its live parts speak of (D17, `From photo`) and what they say (`demo/typing.ts` `liveValues`). */
+  from?: string
+  values?: Readonly<Partial<Record<string, string>>>
 }
 
 /** The layout grid of a page pair, in millimetres. */

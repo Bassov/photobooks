@@ -286,9 +286,12 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-start-rename](roadmap/P5/rd-start-rename.md) — Bug: /next-roadmap-item rd-start-rename
 - [ ] [feature] [rd-cover-photo](roadmap/P5/rd-cover-photo.md) — Bug: /next-roadmap-item rd-cover-photo
 - [ ] [feature] [rd-cover-endpaper-photo](roadmap/P5/rd-cover-endpaper-photo.md) — Bug: /next-roadmap-item rd-cover-endpaper-photo
+- [ ] [feature] [rd-book-drop-places](roadmap/P5/rd-book-drop-places.md) — Bug: /next-roadmap-item rd-book-drop-places
+- [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-settings-r58-cut-tooltip](roadmap/P5/rd-settings-r58-cut-tooltip.md) — Bug: /next-roadmap-item rd-settings-r58-cut-tooltip
+- [ ] [lite] [rd-settings-r62-head-focus](roadmap/P5/rd-settings-r62-head-focus.md) — Bug: /next-roadmap-item rd-settings-r62-head-focus
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
 - [ ] [lite] [rd-foundation-lists](roadmap/P5/rd-foundation-lists.md) — Bug: /next-roadmap-item rd-foundation-lists
 - [ ] [feature] [rd-frame-topbar-states](roadmap/P5/rd-frame-topbar-states.md) — Bug: /next-roadmap-item rd-frame-topbar-states
@@ -545,6 +548,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu
 - [ ] [feature] [rd-design-clipboard](roadmap/P5/rd-design-clipboard.md) — Bug: /next-roadmap-item rd-design-clipboard
+- [ ] [feature] [rd-design-text-inspector](roadmap/P5/rd-design-text-inspector.md) — Bug: /next-roadmap-item rd-design-text-inspector
 - [ ] [feature] [rd-design-crop](roadmap/P5/rd-design-crop.md) — Bug: /next-roadmap-item rd-design-crop
 
 ## Deferred (not scheduled)

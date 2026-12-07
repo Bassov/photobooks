@@ -38,6 +38,8 @@ export interface FlatplanCellProps {
    *  focus is the cell's own `:focus-visible` (the ring 2 px ink, 4 px away, radius 3). Without it the cell takes
    *  no focus. */
   tabIndex?: 0 | -1
+  /** Beside the line between spreads while photos are carried (rd-book B6): it steps 5 px to the left or right. */
+  aside?: "l" | "r"
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
@@ -55,6 +57,7 @@ export function FlatplanCell({
   children,
   onOpen,
   tabIndex,
+  aside,
 }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
@@ -108,6 +111,7 @@ export function FlatplanCell({
       aria-describedby={lost ? lostId : undefined}
       data-kind={kind}
       data-hovered={hovered || undefined}
+      data-aside={aside}
       tabIndex={tabIndex}
       onKeyDown={(e) => {
         // Enter on the cell itself opens what it opens; on the cover and the endpapers nothing until a stage does

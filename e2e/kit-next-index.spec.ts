@@ -115,7 +115,8 @@ test('the registry on the index: nine screens in program order, not-built rows m
   await expect(count(page)).toHaveText('9 screens, 39 features')
   // Not built is read from the registry, not pinned: each stage item builds pages, so a hard count
   // moved with every merge. The rows marked not built are exactly the features whose own page shows
-  // "Not built yet" (the registry's built flag + demo); some are still to come.
+  // "Not built yet" (the registry's built flag + demo); there may be none left (the not-built page
+  // itself is checked on the hidden kit-sample-unbuilt in kit-next-pages).
   const flags = await rows(page).evaluateAll((els) =>
     els.map((el) => ({
       slug: el.querySelector('.pk-idx-row-slug')?.textContent ?? '',
@@ -123,7 +124,6 @@ test('the registry on the index: nine screens in program order, not-built rows m
     })),
   )
   const notBuilt = flags.filter((f) => f.built !== 'true')
-  expect(notBuilt.length).toBeGreaterThan(0)
   expect(notBuilt.length).toBeLessThan(flags.length)
   for (const { slug, built } of flags) {
     expect(built, slug).toMatch(/^(true|false)$/)
@@ -169,6 +169,7 @@ test('the registry on the index: nine screens in program order, not-built rows m
   }
   // the hidden sample (spec 6.7): not listed, reachable by address
   await expect(page.locator('main')).not.toContainText('kit-sample')
+  await expect(page.locator('main')).not.toContainText('Kit sample')
   // shots: 300 px wide copies, shown cover from the top, painted
   const table = [232, 234, 230]
   for (const shot of await page.locator('.pk-idx-shot').all()) {

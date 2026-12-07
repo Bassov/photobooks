@@ -1,0 +1,21 @@
+/* PageDrop: Studio editor/editor.css 255–266 `.page-drop`, `[data-page]`, `.is-target`, `span`, numbers unchanged;
+   the word is the kit's DropWord (kit.css 1092–1093). Drawn only while tray photos are carried (`.is-hint`). */
+.pk-pagedrop {
+  position: absolute; top: 3%; bottom: 3%; width: 47%; z-index: 4; border-radius: 3px;
+  display: grid; place-items: center;
+  outline: 1.5px dashed rgba(18, 19, 17, 0.3); outline-offset: -1.5px;
+  transition: background var(--t-state);
+}
+.pk-pagedrop[data-page="L"] { left: 1.5%; }
+.pk-pagedrop[data-page="R"] { right: 1.5%; }
+.pk-pagedrop[data-target] {
+  outline: 2px solid var(--yellow); outline-offset: -2px; background: rgba(255, 212, 0, 0.16);
+}
+.pk-pagedrop > .pk-dropword {
+  opacity: 0; transform: scale(0.9);
+  transition: opacity var(--t-state), transform var(--t-move) var(--ease-spring);
+}
+.pk-pagedrop[data-target] > .pk-dropword { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-pagedrop, .pk-pagedrop > .pk-dropword { transition: none; }
+}

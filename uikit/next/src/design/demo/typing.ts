@@ -37,6 +37,86 @@ export function typed(text: string, caret: number, key: string): { text: string;
   return null
 }
 
+/* Live parts (hand-off rd-design 4.6, Designer spec 4.6; D17). A part is one character of the frame's text, from
+   Unicode's private use area, so the caret, Backspace and the arrows take it whole; the inspector's field shows it as
+   a chip, the page as what it says. */
+
+/** The parts `Insert` offers, in its order. */
+export const PARTS = ["Date", "Title", "Caption", "Camera", "Spread"] as const
+export type Part = (typeof PARTS)[number]
+
+const FIRST = 0xe000
+
+/** The character that stands for a part in the text. */
+export const partChar = (p: Part) => String.fromCharCode(FIRST + PARTS.indexOf(p))
+
+/** The part a character stands for; null for an ordinary character. */
+export function partOf(ch: string): Part | null {
+  const i = ch.charCodeAt(0) - FIRST
+  return ch.length === 1 && i >= 0 && i < PARTS.length ? (PARTS[i] ?? null) : null
+}
+
+/** Whether a text holds a live part. */
+export const hasPart = (text: string) => [...text].some((ch) => partOf(ch) !== null)
+
+/** What the parts say, by part. */
+export type PartValues = Readonly<Partial<Record<string, string>>>
+
+/** A character that passes through `shownText` untouched and unseen by its rules (the page's caret mark). */
+export const PASS = String.fromCharCode(0xe0ff)
+
+const MARKS = ".,;:·–—-"
+const SPACE = " \t"
+
+/** The text as the page shows it: each part as what it says; a part with nothing to say is left out with the mark
+ *  before it (`Caption. Date` with no date reads the caption alone), and at a line's start with the mark after it. */
+export function shownText(text: string, values: PartValues = {}): string {
+  let out = ""
+  // a part left out at a line's start: the mark and spaces after it go too
+  let lead = false
+  for (const ch of text) {
+    const part = partOf(ch)
+    if (part === null) {
+      if (ch === PASS) out += ch
+      else if (lead && (MARKS.includes(ch) || SPACE.includes(ch))) continue
+      else {
+        lead = false
+        out += ch
+      }
+      continue
+    }
+    const said = values[part] ?? ""
+    if (said !== "") {
+      lead = false
+      out += said
+      continue
+    }
+    let end = out.length
+    while (end > 0 && SPACE.includes(out.charAt(end - 1))) end--
+    if (end > 0 && MARKS.includes(out.charAt(end - 1))) end--
+    out = out.slice(0, end)
+    lead = out === "" || out.endsWith("\n")
+  }
+  return out
+}
+
+/** The sample's facts (ordinary, Designer spec 4.6): the hero says `Under the break at Waimea`, taken
+ *  `9 February 2026` like the rest of the day's photos; the book's title; the spread's pages. */
+const CAPTIONS: Readonly<Record<string, string>> = { hero: "Under the break at Waimea" }
+const DATE = "9 February 2026"
+const CAMERA = "Fujifilm X100V"
+
+/** What the parts say for the photo frame `from` (its id; none: only the book's and the spread's parts speak). */
+export function liveValues(from: string | undefined, title: string, pages: string): PartValues {
+  return {
+    Date: from ? DATE : "",
+    Title: title,
+    Caption: from ? (CAPTIONS[from] ?? "") : "",
+    Camera: from ? CAMERA : "",
+    Spread: `Pages ${pages}`,
+  }
+}
+
 /** The text frame a click of the Text tool makes (Designer spec rd-design 4.2): 60 × 14 mm, Body. */
 export const CLICK_TEXT_MM = { w: 60, h: 14 } as const
 
