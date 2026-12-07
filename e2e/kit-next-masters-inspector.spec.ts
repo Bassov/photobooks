@@ -176,7 +176,9 @@ test('ME09: page numbers switched off: 101.1, the note, no link, no chips', asyn
   await expect(panel(page).getByRole('link')).toHaveCount(0)
   await expect(page.locator('.pk-mo-chip')).toHaveCount(0)
   // the master's running heads stay
-  await expect(page.locator('.pk-mo-head')).toHaveCount(2)
+  await expect(
+    page.locator('.pk-master-edit .pk-text-frame[data-style="caption"]'),
+  ).toHaveCount(2)
 })
 
 test('A Columns change redraws the master, its picture in the row and a spread that takes it (paint)', async ({
@@ -246,7 +248,7 @@ test('The page-number switch hides the chips on the master (paint), its picture 
   await done(page).click()
   await expect(rowCell(page, 'A').locator('.pk-master-paper')).toBeVisible()
   await expect(rowCell(page, 'A').locator('.pk-mp-chip')).toHaveCount(0)
-  await expect(rowCell(page, 'A').locator('.pk-mp-head')).toHaveCount(2)
+  await expect(rowCell(page, 'A').locator('.pk-text-frame')).toHaveCount(2)
 
   await spreadCell(page, 5).locator('.pk-fp-paper').click()
   const taking = page.locator('.pk-master-taking')

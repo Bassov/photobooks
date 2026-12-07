@@ -1,9 +1,10 @@
-import { type ComponentType, type SyntheticEvent, useCallback, useMemo, useState } from "react"
+import { type ComponentType, type SetStateAction, type SyntheticEvent, useCallback, useMemo, useState } from "react"
 import type { BookStart } from "../../book/demo/BookDemo"
+import type { DesignFrame } from "../../design/demo/spreads"
 import { MasterInspector } from "../MasterInspector/MasterInspector"
-import { MasterSurface } from "../MasterSurface/MasterSurface"
+import { type MasterItemStart, MasterSurface } from "../MasterSurface/MasterSurface"
 import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
-import { type Master, withMasterGrid, withMasterSame } from "./masters"
+import { type Master, pagesOfMaster, textsOf, withMasterGrid, withMasterSame } from "./masters"
 import { addMaster, FIRST, type MastersBook, renameMaster } from "./masterOps"
 import { type Opener, tagDemo } from "./TagDemo"
 
@@ -16,6 +17,10 @@ export interface EditDemoStart {
   made?: boolean
   /** The off Frame tool's tooltip standing (ME03, as under the pointer). */
   frameTip?: boolean
+  /** A text of the master selected, typed in or zoomed (M11: ME04, ME06–ME08, ME10). */
+  item?: MasterItemStart
+  /** Texts the scenario adds to the master's own (ME07: one drawn there). */
+  extra?: readonly DesignFrame[]
 }
 
 interface Open {
@@ -56,9 +61,22 @@ function spreadPressed(e: SyntheticEvent): number | null {
  *  focus on it, the top bar's `Whole book` to the whole book. The book's state (names, grids, page numbers, tags,
  *  the default) goes along both ways, so a change in the panel shows in the row's picture. A click on a spread
  *  Design has drawn (pages 7–8, 11–12) opens it in Design as its master makes it (`TakingSurface`). */
-export function editDemo({ edit, numbers, made, frameTip }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
+export function editDemo({
+  edit,
+  numbers,
+  made,
+  frameTip,
+  item,
+  extra,
+}: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
   const Book = tagDemo({ row: true })
-  const first = edit && numbers !== undefined ? withMaster(FIRST, edit, (m) => ({ ...m, numbers })) : FIRST
+  const first = edit
+    ? withMaster(FIRST, edit, (m) => ({
+        ...m,
+        numbers: numbers ?? m.numbers,
+        texts: extra ? [...textsOf(m), ...extra] : m.texts,
+      }))
+    : FIRST
   const opening = (): Open | null => {
     if (made) {
       const m = madeIn(first)
@@ -134,11 +152,29 @@ export function editDemo({ edit, numbers, made, frameTip }: EditDemoStart = {}):
     const change = (fn: (m: Master) => Master) => {
       setOpen({ ...open, book: withMaster(open.book, open.letter, fn) })
     }
+    /** The open master's texts typed, moved or drawn: the book keeps them, so its picture in the row follows. */
+    const setTexts = (next: SetStateAction<DesignFrame[]>) => {
+      setOpen((o) =>
+        o
+          ? {
+              ...o,
+              book: withMaster(o.book, o.letter, (m) => ({
+                ...m,
+                texts: typeof next === "function" ? next([...textsOf(m)]) : next,
+              })),
+            }
+          : o,
+      )
+    }
     return (
       <MasterSurface
         masters={open.book.list}
         master={open.letter}
         used={used}
+        pages={pagesOfMaster(open.book.of, open.letter)}
+        texts={textsOf(master)}
+        setTexts={setTexts}
+        item={returns === 0 ? item : undefined}
         onMaster={(letter) => {
           setOpen({ ...open, letter, made: false })
         }}

@@ -132,7 +132,9 @@ test('ME01: the band, Done, the spread at Fit, the pager, no photos line', async
   await expect(previous(page)).toBeDisabled()
   await expect(next(page)).toBeEnabled()
   // the master's own texts on it: A's running heads and page numbers
-  await expect(page.locator('.pk-mo-head')).toHaveCount(2)
+  await expect(
+    page.locator('.pk-master-edit .pk-text-frame[data-style="caption"]'),
+  ).toHaveCount(2)
   await expect(page.locator('.pk-mo-chip')).toHaveCount(2)
 })
 
@@ -156,7 +158,9 @@ test('ME02: master B on the same table, one spread, the last arrow off', async (
   await expect(previous(page)).toBeEnabled()
   await expect(next(page)).toBeDisabled()
   // B: its chapter title, no page numbers
-  await expect(page.locator('.pk-mo-title')).toHaveText('Chapter title')
+  await expect(
+    page.locator('.pk-master-edit .pk-text-frame[data-style="title"]'),
+  ).toHaveText('Chapter title')
   await expect(page.locator('.pk-mo-chip')).toHaveCount(0)
 })
 
