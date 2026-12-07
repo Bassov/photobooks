@@ -39,8 +39,9 @@ const selecting = (el: Element) => !el.closest(".pk-design-table[data-tool], .pk
  *  selected it shows the 2 px line and the handles of its size on the screen (addendum rd-masters-1) over the
  *  dashed line and its tag spelled out, `changed from master A`; at rest it looks as any item from the master.
  *  Without a context it is drawn only. */
-export function MasterItem({ item }: { item: MasterItemData }) {
+export function MasterItem({ item: sample }: { item: MasterItemData }) {
   const live = useContext(MasterItemContext)
+  const item = live?.drawn?.[sample.id] ?? sample
   const cam = useTableCamera()
   const el = useRef<HTMLDivElement>(null)
   const own = live?.own.has(item.id) ?? false
@@ -111,6 +112,7 @@ export function MasterItem({ item }: { item: MasterItemData }) {
         }
       : {}
   const zoom = cam?.zoom ?? 1
+  const tag = picked ? `changed from master ${live?.master ?? "A"}` : live?.tagOf ? live.tagOf(item) : item.tag
   return (
     <div
       ref={el}
@@ -119,7 +121,7 @@ export function MasterItem({ item }: { item: MasterItemData }) {
       data-kind={item.kind}
       data-side={item.side}
       data-live={usable ? "" : undefined}
-      data-look={usable && usable.under === item.id ? "hover" : undefined}
+      data-look={(usable && usable.under === item.id) || live?.lined === item.id ? "hover" : undefined}
       data-own={own ? "" : undefined}
       data-picked={picked ? "" : undefined}
       style={{ left: pct(item.x), top: pct(item.y) }}
@@ -135,10 +137,7 @@ export function MasterItem({ item }: { item: MasterItemData }) {
             sel.host,
           )
         : null}
-      <MasterTag
-        text={picked ? `changed from master ${live?.master ?? "A"}` : item.tag}
-        changed={live ? picked : item.changed}
-      />
+      {tag === null ? null : <MasterTag text={tag} changed={live ? picked : item.changed} />}
     </div>
   )
 }

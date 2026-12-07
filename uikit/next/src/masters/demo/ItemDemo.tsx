@@ -8,12 +8,27 @@ import { DesignDemo } from "../../design/demo/DesignDemo"
 import { type MasterItemData, spreadAt } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, type DesignStart } from "../../design/demo/state"
 import { type MasterItemLive, MasterItemContext } from "../../design/MasterItem/live"
+import { MasterItem } from "../../design/MasterItem/MasterItem"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { ItemMenu, type ItemMenuCommand } from "../ItemMenu/ItemMenu"
 import { ChangedPanel } from "./ChangedPanel"
-import { changesOf, hiddenSentence, hide, idsOf, override, reset, type SpreadChanges, thingOf } from "./changes"
+import {
+  changesOf,
+  followSentence,
+  hiddenSentence,
+  hide,
+  idsOf,
+  masterItemOf,
+  override,
+  reset,
+  rowsOf,
+  type SpreadChanges,
+  thingOf,
+} from "./changes"
+import { SpreadPanel } from "./SpreadPanel"
+import { keptSentence } from "./TagDemo"
 
 /* A master's items on pages 7–8 in Design (rd-masters M12, M13; Spec 4.5, hand-off 4.5, Studio `06`, `06d`, `06e`,
    `49`): rd-design's whole Design demo as it is, its master items made live through `MasterItemContext`. The line
@@ -21,8 +36,12 @@ import { changesOf, hiddenSentence, hide, idsOf, override, reset, type SpreadCha
    and Hide with the toast's `Undo`. Overridden, the item is the spread's own and selected (M13): its 2 px line and
    handles, its tag spelled out, its panel in the inspector's slot (which rd-design's demo leaves empty while none
    of its frames is selected) and its menu (`Edit text`, `Reset to master`, `Hide on this spread`); Del hides it,
-   Enter and a double click type in its panel's field, Esc or a press elsewhere on the table lets it go. Kit
-   only: the product keeps its own. */
+   Enter and a double click type in its panel's field, Esc or a press elsewhere on the table lets it go.
+   The list (M14; Spec 4.5, hand-off 4.5 "The list", `06`, `49`): in its scenarios, with nothing selected, the
+   inspector holds the Spread panel and its `Changed on this spread` (`changeWord.ts`); a row under the pointer or
+   with focus shows its item's 1 px line, its button puts that item back saying nothing, `Reset to master` puts all
+   back with the toast's `Undo`, the select takes another master as the tag's menu does (TG06). Kit only: the
+   product keeps its own. */
 
 /** How long a click's sentence stands (hand-off 4.5). */
 export const SAID_MS = 2500
@@ -45,11 +64,29 @@ export interface ItemDemoStart {
   rest?: boolean
   /** The zoom the scenario opens at (the bar's per cent), the `own` item's left top at `at` (window px): `06e`. */
   zoom?: { percent: number; at: { x: number; y: number } }
+  /** The list's scenarios (M14, MI09–MI12): the spread's changes as the sample has them (`06`: the left head moved,
+   *  the right page number hidden), and the Spread panel in the inspector while nothing is selected. */
+  changes?: SpreadChanges
+  /** With `changes`: the row drawn under the pointer as the scenario opens (MI09). */
+  row?: string
+  /** With `changes`: this item's row reset as the scenario opens (MI10). */
+  reset?: string
+  /** With `changes`: `Reset to master` under the list pressed as the scenario opens, its toast standing (MI11). */
+  resetAll?: boolean
+  /** With `changes`: the inspector's select set to this master as the scenario opens, its toast standing (MI12). */
+  master?: string | null
 }
 
 const SPREAD = spreadAt(FOCUS)
+/** The master's items of pages 7–8 in its order: the sample's, and the ones the sample hides (the right page
+ *  number of `06`), drawn here once they follow the master again. */
+const ITEMS: readonly MasterItemData[] = ["head-l", "head-r", "number-l", "number-r"].flatMap((id) => {
+  const item = SPREAD.items.find((i) => i.id === id) ?? masterItemOf(id, SPREAD.pages)
+  return item ? [item] : []
+})
+const EXTRA = ITEMS.filter((i) => !SPREAD.items.includes(i))
 const DESIGN: DesignStart = { spread: FOCUS, views: DEFAULT_VIEWS }
-const itemOf = (id: string | null | undefined) => SPREAD.items.find((i) => i.id === id)
+const itemOf = (id: string | null | undefined) => ITEMS.find((i) => i.id === id)
 const itemEl = (id: string) => document.querySelector(`.pk-master-item[data-item="${id}"]`)
 
 /** The kinds of thing whose Override sentence was said this kit session: it is said once a kind (Spec 4.5). */
@@ -118,12 +155,21 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
   start: BookStart
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
+  const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt } = start
   return function ItemDemo() {
-    const master = SPREAD.master ?? "A"
+    // the spread's master; `null` for None (the list's select, MI12)
+    const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
+    const master = letter ?? "A"
     const [changes, setChanges] = useState<SpreadChanges>(() => {
-      const c = changesOf(SPREAD.items)
-      return ownAt ? override(c, ownAt) : c
+      const c = sample ?? changesOf(SPREAD.items)
+      const r = resetAt ? reset(c, resetAt) : c
+      return ownAt ? override(r, ownAt) : r
     })
+    // the changed items kept as the spread's own frames when it took another master (Spec 4.2, MI12)
+    const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set())
+    // the item whose row is under the pointer or has focus: its line on the page
+    const [lined, setLined] = useState<string | null>(null)
+    const [paper, setPaper] = useState<Element | null>(null)
     const [selected, setSelected] = useState<string | null>(ownAt && !rest ? ownAt : null)
     const [menu, setMenu] = useState<{ item: MasterItemData; x: number; y: number } | null>(null)
     const [queue] = useState(() => new ToastQueue())
@@ -133,7 +179,21 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const [insp, setInsp] = useState<Element | null>(null)
     const [box, setBox] = useState<Frame | null>(null)
     const trayH = useTrayHeight("design")
-    const own = useMemo(() => idsOf(changes, "changed"), [changes])
+    const own = useMemo(() => new Set([...idsOf(changes, "changed"), ...kept]), [changes, kept])
+    // with no master only the kept items stay on the spread
+    const gone = useMemo(
+      () => (letter === null ? new Set(ITEMS.filter((i) => !kept.has(i.id)).map((i) => i.id)) : idsOf(changes, "hidden")),
+      [changes, kept, letter],
+    )
+    const rows = useMemo(() => (sample ? rowsOf(ITEMS, changes, SPREAD.pages) : []), [changes])
+    // the sample's changed items that follow the master again, drawn as the master has them
+    const drawn = useMemo(() => {
+      const back = Object.keys(sample ?? {}).filter((id) => !(id in changes) && !kept.has(id))
+      return Object.fromEntries(back.flatMap((id) => {
+        const m = masterItemOf(id, SPREAD.pages)
+        return m ? [[id, m]] : []
+      }))
+    }, [changes, kept])
     const picked = selected !== null && own.has(selected) ? itemOf(selected) : undefined
 
     useEffect(() => {
@@ -193,6 +253,60 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       setSelected(null)
     }, [])
 
+    /** `Reset to master` under the list: all back, the toast with `Undo` (hand-off 4.5). */
+    const allToMaster = useCallback(() => {
+      const was = changes
+      setChanges({})
+      queue.add({
+        text: followSentence(SPREAD.pages, master),
+        action: { label: "Undo", onAction: () => setChanges(was) },
+      })
+    }, [changes, master, queue])
+
+    /** The inspector's select (Spec 4.5: as the tag's menu, 4.2, TG06): the spread takes another master or None;
+     *  its changed items stay as its own frames, what was hidden is forgotten; the toast counts the kept ones with
+     *  `Undo`, and says nothing when nothing changed stays. */
+    const toLetter = useCallback(
+      (next: string | null) => {
+        if (next === letter) return
+        const was = { changes, kept, letter }
+        const stay = idsOf(changes, "changed")
+        setKept(new Set([...kept, ...stay]))
+        setChanges({})
+        setLetter(next)
+        setSelected(null)
+        if (stay.size === 0) return
+        queue.add({
+          text: keptSentence(SPREAD.pages, next, stay.size),
+          action: {
+            label: "Undo",
+            onAction: () => {
+              setChanges(was.changes)
+              setKept(was.kept)
+              setLetter(was.letter)
+            },
+          },
+        })
+      },
+      [changes, kept, letter, queue],
+    )
+
+    // the paper, where the items the sample leaves out are drawn once they follow the master
+    useEffect(() => {
+      if (sample) setPaper(document.querySelector(".pk-design-paper"))
+    }, [])
+
+    // rd-design's frames selected: their panel takes the inspector, the Spread panel steps aside
+    const [framesPicked, setFramesPicked] = useState(false)
+    useEffect(() => {
+      if (!paper) return
+      const read = () => setFramesPicked(paper.querySelector("[data-frame][data-selected]") !== null)
+      read()
+      const mo = new MutationObserver(read)
+      mo.observe(paper, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-selected"] })
+      return () => mo.disconnect()
+    }, [paper])
+
     /** Typed in: the panel's field takes the keys (the page types in rd-design's frames only). */
     const edit = useCallback(() => {
       requestAnimationFrame(() => {
@@ -207,6 +321,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       done.current = true
       const hidden = itemOf(hideAt)
       if (hidden) toHidden(hidden)
+      if (resetAllAt) allToMaster()
+      if (masterAt !== undefined) toLetter(masterAt)
       let raf = requestAnimationFrame(() => {
         raf = requestAnimationFrame(() => {
           if (saidAt) say(clickSentence(master))
@@ -223,7 +339,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         })
       })
       return () => cancelAnimationFrame(raf)
-    }, [master, say, tell, toHidden])
+    }, [master, say, tell, toHidden, allToMaster, toLetter])
 
     // the selected changed item: Del hides it, Enter types in, Esc or a press elsewhere on the table lets it go
     useEffect(() => {
@@ -252,8 +368,12 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 
     const live = useMemo<MasterItemLive>(
       () => ({
-        hidden: idsOf(changes, "hidden"),
+        hidden: gone,
         own,
+        lined,
+        drawn,
+        // the list's scenarios: the tag reads the spread's master; a kept item is the spread's own frame, untagged
+        tagOf: sample ? (item) => (kept.has(item.id) ? null : item.tag.replace(/A$/, master)) : undefined,
         under,
         onSay: () => say(clickSentence(master)),
         onMenu: (item, x, y) => setMenu({ item, x, y }),
@@ -266,7 +386,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         },
         onEdit: edit,
       }),
-      [changes, own, master, say, toOwn, selected, edit],
+      [gone, own, lined, drawn, kept, master, say, toOwn, selected, edit],
     )
 
     const act = (command: ItemMenuCommand) => {
@@ -304,6 +424,25 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
               insp,
             )
           : null}
+        {sample && !picked && !framesPicked && insp
+          ? createPortal(
+              <SpreadPanel
+                spread={SPREAD}
+                master={letter}
+                onMaster={toLetter}
+                rows={rows}
+                onReset={(id) => {
+                  const item = itemOf(id)
+                  if (item) toMaster(item)
+                }}
+                onResetAll={allToMaster}
+                under={rowAt}
+                onShow={setLined}
+              />,
+              insp,
+            )
+          : null}
+        {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
         <ToastRegion queue={queue} style={region} />
         {said
           ? createPortal(
