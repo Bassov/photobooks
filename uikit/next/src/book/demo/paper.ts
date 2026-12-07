@@ -1,5 +1,4 @@
-import type { StyleLook } from "../../design/demo/limits"
-import type { SampleBook, Spread } from "./book"
+import type { Photo, SampleBook, Spread } from "./book"
 import type { Frame } from "./layouts"
 
 /* One paper (Designer spec rd-demo-1 2; hand-off rd-demo-1 4.1): what a spread's paper holds wherever it is drawn
@@ -10,6 +9,27 @@ import type { Frame } from "./layouts"
 
 /** The spread in millimetres (two 280 × 210 mm pages). */
 const MM = { w: 560, h: 210 } as const
+
+/** A frame style's three numbers in mm: the mat, the line (the product's Stroke), the corners (Corner radius).
+ *  Re-exported by `design/demo/limits.ts`. */
+export interface StyleLook {
+  mat: number
+  line: number
+  corners: number
+}
+
+/** The mat's and the line's colours (the product's `frameLook.ts`: White mat `#ffffff`, Hairline `#1c1b1a`). */
+export const MAT_COLOR = "#ffffff"
+export const LINE_COLOR = "#1c1b1a"
+
+/** The built-in styles and the sample book's own one, by their keys (kit.js `LOOKS`; Design's `BUILT_IN_STYLES`,
+ *  `SAMPLE_OWN`). */
+export const LOOKS = {
+  "white-mat": { mat: 3, line: 0, corners: 0 },
+  hairline: { mat: 0, line: 0.3, corners: 0 },
+  "soft-corners": { mat: 0, line: 0, corners: 4 },
+  "own-1": { mat: 6, line: 0.5, corners: 0 },
+} as const satisfies Record<string, StyleLook>
 
 /** The running head of master A (kit.js `HEAD`). */
 export const HEAD = "Oahu, February 2026"
@@ -26,7 +46,8 @@ export interface PaperItem {
 }
 
 /** A layer of the paper: a photo frame (`slot`: its place in `spread.layout.frames` and `spread.photos`; `box` only
- *  when Design moved or sized it) or a text frame. Style and turn are drawn from rd-paper-styles-turn on. */
+ *  when Design moved or sized it; `angle` its turn in degrees about its middle; `look` its style's numbers, `styleKey`
+ *  the style's key) or a text frame. */
 export type PaperLayer =
   | { kind: "frame"; slot: number; box?: Frame; angle?: number; look?: StyleLook; styleKey?: string }
   | {
@@ -45,10 +66,12 @@ export interface Made {
   items?: readonly PaperItem[]
 }
 
-/** A spread's paper, resolved: the items and the layers in drawing order. */
+/** A spread's paper, resolved: the items and the layers in drawing order; `photos` the spread's, by slot (`null`:
+ *  the frame is empty). */
 export interface Paper {
   items: readonly PaperItem[]
   layers: readonly PaperLayer[]
+  photos: readonly (Photo | null)[]
 }
 
 /** The master's items on spread `index` (kit.js `masterInto`): heads at 0.52 of the top margin, numbers at 0.52 of
@@ -80,12 +103,40 @@ const levelFrames = (n: number): PaperLayer[] => Array.from({ length: n }, (_, s
 
 /** Pages 7–8 as the accepted `02` and `03` draw them: the five frames in the layout's order, the Title over them;
  *  the left head moved to column 3 (100 mm), the right head, the number `7`, no `8`. */
+const ITEMS_7_8 = masterItems(3, 100 / MM.w)
 export const MADE_7_8: Made = {
   layers: [
     ...levelFrames(5),
     { kind: "text", id: "text", box: TITLE_BOX, lines: TITLE_LINES, textStyle: "title" },
   ],
-  items: masterItems(3, 100 / MM.w),
+  items: ITEMS_7_8,
+}
+
+/** The Body frame of `MADE_SAMPLE` (`_paper.js` `BODY`): page 7's columns 1–2, rows 3–4 (18, 107.5 mm; 77 × 84.5 mm). */
+export const BODY_BOX: Frame = { x: 18 / MM.w, y: 107.5 / MM.h, w: 77 / MM.w, h: 84.5 / MM.h }
+
+/** Its text (`_paper.js` `NOTES`). */
+export const NOTES =
+  "We left Honolulu before five and reached Waimea as the first sets came in. Nobody paddled out until eight. By noon the bay was closing out, so we walked to the point and watched from the rocks."
+
+/** The turn of `MADE_SAMPLE`'s small photo (`_paper.js` `TURN`), degrees. */
+export const TURN = 4
+
+/** Pages 7–8 after a visit to Design (hand-off rd-demo-1 6, `_paper.js` `made`; accepted `02m`, `03g`): the hero
+ *  (slot 0) in Hairline, s2 (slot 2) in Soft corners, s1 (slot 1) in the book's own `Wide mat, thin line` turned 4°
+ *  and on top of the frames, a Body frame in page 7's free columns. Bottom to top: hero, s2, tall, the empty frame,
+ *  s1, Title, Body; the items as `MADE_7_8`'s. */
+export const MADE_SAMPLE: Made = {
+  layers: [
+    { kind: "frame", slot: 0, look: LOOKS.hairline, styleKey: "hairline" },
+    { kind: "frame", slot: 2, look: LOOKS["soft-corners"], styleKey: "soft-corners" },
+    { kind: "frame", slot: 3 },
+    { kind: "frame", slot: 4 },
+    { kind: "frame", slot: 1, look: LOOKS["own-1"], styleKey: "own-1", angle: TURN },
+    { kind: "text", id: "text", box: TITLE_BOX, lines: TITLE_LINES, textStyle: "title" },
+    { kind: "text", id: "body", box: BODY_BOX, lines: [NOTES], textStyle: "body" },
+  ],
+  items: ITEMS_7_8,
 }
 
 /** `made` on a new layout of `n` frames (Shuffle, a layout; hand-off rd-demo-1 7, the nearest): its text layers and
@@ -110,10 +161,21 @@ const numbered = (item: PaperItem, index: number): PaperItem =>
  *  whose frames are not the layout's (the layout changed under it) keeps its text and items over level frames. */
 export function paperOf(book: SampleBook, index: number, master: string | null): Paper {
   const spread: Spread | undefined = book.spreads[index]
-  if (!spread) return { items: [], layers: [] }
+  if (!spread) return { items: [], layers: [], photos: [] }
   const n = spread.layout.frames.length
   const made = spread.made
   const layers = !made ? levelFrames(n) : fits(made, n) ? made.layers : relaid(made, n).layers
   const items = master !== "A" ? [] : (made?.items ?? masterItems(index, null)).map((i) => numbered(i, index))
-  return { items, layers }
+  return { items, layers, photos: spread.photos }
+}
+
+/** The paper as it prints (Preview, the site; kit.js `asPrinted`): what only the editor shows is taken off. A frame
+ *  with no photo goes, and (Designer decision) one whose file is missing; a text frame with no lines goes. */
+export function printed(paper: Paper): Paper {
+  const kept = (layer: PaperLayer) => {
+    if (layer.kind === "text") return layer.lines.some((l) => l !== "")
+    const photo = paper.photos[layer.slot]
+    return photo != null && photo.missing !== true
+  }
+  return { ...paper, layers: paper.layers.filter(kept) }
 }
