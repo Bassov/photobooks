@@ -162,8 +162,11 @@ test('FS01 At rest: the sheet, its title, the book, the cross at 1440 × 900 (13
     'Generic print shop',
   ])
   await expectBox(facts, { y: 314.75 + 225 + 34, height: 11.5 })
-  expect(await css(facts, ['font-size', 'color', 'column-gap'])).toEqual({
+  expect(
+    await css(facts, ['font-size', 'font-weight', 'color', 'column-gap']),
+  ).toEqual({
     'font-size': '11.5px',
+    'font-weight': '400',
     color: INK_2,
     'column-gap': '16px',
   })
