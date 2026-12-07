@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { SettingsDemo } from "./demo/SettingsDemo"
+import { SettingsWindow } from "./demo/SettingsWindow"
 import type { SettingsStart } from "./demo/state"
 
 /** A scenario of the stage (Designer spec rd-settings 5): its number in the page, its name, the demo's start. */
@@ -8,6 +9,8 @@ export interface SettingsScenario {
   nn: number
   name: string
   start: SettingsStart
+  /** The frame's window, when it is not the kit's page (ST10–ST12). */
+  window?: { width: number; height: number }
 }
 
 /* One file per scenario, `scenarios/<page slug>/<nn>-<name>.tsx`, each exporting `scenarios` (spec 2). Items add
@@ -32,6 +35,8 @@ export function settingsDemo(slug: string): KitDemo {
   const list = scenariosOf(slug)
   return function SettingsScenarioDemo({ scenario }: { scenario: string }) {
     const s = list.find((x) => x.name === scenario) ?? list.at(0)
-    return s ? createElement(SettingsDemo, { key: s.name, start: s.start }) : null
+    if (!s) return null
+    const demo = createElement(SettingsDemo, { key: s.name, start: s.start })
+    return s.window ? createElement(SettingsWindow, { ...s.window, children: demo }) : demo
   }
 }

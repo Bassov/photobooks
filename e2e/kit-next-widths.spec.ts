@@ -73,6 +73,44 @@ const PAGES: readonly Row[] = [
   { name: 'feature in-app-publish', path: 'feature/in-app-publish' },
   { name: 'feature static-export', path: 'feature/static-export' },
   { name: 'full view finish-sheet', path: 'full/finish-sheet' },
+  // rd-settings T10: the screen and its four pages; the scenarios that set the frame's window (ST10–ST12); the
+  // pages in the full view, where the window is the Settings page's box (its four forms, spec 4.1)
+  { name: 'screen settings', path: 'screen/settings' },
+  { name: 'feature site-settings', path: 'feature/site-settings' },
+  {
+    name: 'feature site-settings, Window 1024 (ST10)',
+    path: 'feature/site-settings?scenario=Window%201024',
+  },
+  {
+    name: 'feature site-settings, Window 900 (ST11)',
+    path: 'feature/site-settings?scenario=Window%20900',
+  },
+  {
+    name: 'feature site-settings, Window 480 (ST12)',
+    path: 'feature/site-settings?scenario=Window%20480',
+  },
+  { name: 'feature settings-hosting', path: 'feature/settings-hosting' },
+  {
+    name: 'feature settings-hosting-setup',
+    path: 'feature/settings-hosting-setup',
+  },
+  {
+    name: 'feature settings-print-shops',
+    path: 'feature/settings-print-shops',
+  },
+  { name: 'full view site-settings', path: 'full/site-settings' },
+  {
+    name: 'full view settings-hosting, Check failed',
+    path: 'full/settings-hosting?scenario=Check%20failed',
+  },
+  {
+    name: 'full view settings-hosting-setup',
+    path: 'full/settings-hosting-setup',
+  },
+  {
+    name: 'full view settings-print-shops',
+    path: 'full/settings-print-shops',
+  },
 ]
 
 function heightFor(width: number) {
@@ -307,5 +345,150 @@ test.describe('rd-finish FS03–FS06 in the full view', () => {
     await expect(
       cards(page).nth(2).locator(':scope > .pk-btn'),
     ).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+
+// rd-settings T10: the scenarios of `site-settings` that set the frame's window (spec `rd-settings` 4.1 table and 5
+// ST10–ST12; x and y in the scenario's window) and the section select at 719 (in the Settings page's box).
+test.describe('rd-settings ST10–ST12 and the select at 719', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  const set = (page: Page) => page.locator('.pk-set')
+  const col = (page: Page) => page.locator('.pk-set-col')
+  const card = (page: Page) => page.locator('.pk-set-card')
+  const title = (page: Page) => page.locator('#pk-set-title')
+  const pick = (page: Page) => page.getByRole('button', { name: /Section/ })
+
+  async function open(page: Page, path: string) {
+    await page.goto(`${NEXT}#/full/${path}`)
+    await expect(page.locator('main[data-page]')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await expect(set(page)).toBeVisible()
+  }
+
+  /** The box in the scenario's window (`.pk-set-win`, else the Settings page's box), each given value ≤ 0.5 px. */
+  async function expectBox(
+    page: Page,
+    loc: Locator,
+    want: Partial<Record<'x' | 'y' | 'width' | 'height', number>>,
+  ) {
+    const win = page.locator('.pk-set-win')
+    const frame = (await win.count()) > 0 ? win : page.locator('.pk-set-host')
+    const o = await frame.boundingBox()
+    const b = await loc.boundingBox()
+    if (o === null || b === null) throw new Error(`no box: ${loc.toString()}`)
+    const got = { x: b.x - o.x, y: b.y - o.y, width: b.width, height: b.height }
+    for (const [k, v] of Object.entries(want) as [keyof typeof got, number][])
+      expect(
+        Math.abs(got[k] - v),
+        `${loc.toString()} ${k} = ${String(got[k])}, want ${String(v)}`,
+      ).toBeLessThanOrEqual(0.5)
+    return got
+  }
+
+  test.describe('in the full view at 1440 × 900', () => {
+    test.use({ viewport: { width: 1440, height: 900 } })
+
+    test('ST10 Window 1024: Print shops, fluid, the card takes what is left (344)', async ({
+      page,
+    }) => {
+      await open(page, 'site-settings?scenario=Window%201024')
+      await expect(page.locator('.pk-set-win')).toHaveAttribute(
+        'data-window',
+        '1024x768',
+      )
+      await expect(set(page)).toHaveAttribute('data-form', 'fluid')
+      await expect(title(page)).toHaveText('Print shops')
+      await expectBox(page, set(page), { x: 16, width: 1024 - 32 })
+      await expectBox(page, col(page), { x: 204, y: 84, width: 420 })
+      await expectBox(page, card(page), { x: 664, y: 132, width: 344 })
+    })
+
+    test('ST11 Window 900: the keys failed, the card under the column, 24 px', async ({
+      page,
+    }) => {
+      await open(page, 'site-settings?scenario=Window%20900')
+      await expect(page.locator('.pk-set-win')).toHaveAttribute(
+        'data-window',
+        '900x768',
+      )
+      await expect(set(page)).toHaveAttribute('data-form', 'under')
+      await expect(title(page)).toHaveText('Hosting')
+      const column = await expectBox(page, col(page), {
+        x: 204,
+        y: 84,
+        width: 420,
+      })
+      const under = await expectBox(page, card(page), {
+        x: 204,
+        y: 616.83,
+        width: 420,
+        height: 470.31,
+      })
+      expect(
+        Math.abs(under.y - (column.y + column.height) - 24),
+      ).toBeLessThanOrEqual(0.5)
+      // the card taller than the window: the page under the bar scrolls, the window does not widen
+      const scroll = page.locator('.pk-set-scroll')
+      const [seen, all] = await scroll.evaluate((el) => [
+        el.clientHeight,
+        el.scrollHeight,
+      ])
+      expect(all).toBeGreaterThan(seen)
+      expect(await misfits(page)).toEqual([])
+    })
+
+    test('ST12 Window 480: Hosting in steps, one column at 16, 84, 420', async ({
+      page,
+    }) => {
+      await open(page, 'site-settings?scenario=Window%20480')
+      await expect(page.locator('.pk-set-win')).toHaveAttribute(
+        'data-window',
+        '480x800',
+      )
+      await expect(set(page)).toHaveAttribute('data-form', 'one')
+      await expect(
+        page.getByRole('navigation', { name: 'Settings' }),
+      ).toHaveCount(0)
+      await expectBox(page, col(page), { x: 16, y: 84, width: 420 })
+      await expectBox(page, pick(page), {
+        x: 16,
+        y: 84,
+        width: 240,
+        height: 28,
+      })
+      await expectBox(page, title(page), { x: 16, y: 128 })
+      await expect(page.locator('.pk-set-steps')).toBeVisible()
+      await expect(card(page)).toHaveCount(0)
+    })
+  })
+
+  test('the select at 719: Print shops, select 16, 84; title 128; the card 24 under the column', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 720, height: heightFor(720) })
+    await open(page, 'settings-print-shops')
+    await expect(set(page)).toHaveAttribute('data-form', 'under')
+    await expect(pick(page)).toHaveCount(0)
+    await page.setViewportSize({ width: 719, height: heightFor(719) })
+    await expect(set(page)).toHaveAttribute('data-form', 'one')
+    await expect(
+      page.getByRole('navigation', { name: 'Settings' }),
+    ).toHaveCount(0)
+    await expectBox(page, pick(page), { x: 16, y: 84, width: 240, height: 28 })
+    await expectBox(page, title(page), { x: 16, y: 128 })
+    // the card under the column, 24 under its content. The spec's 472 was measured on the Studio's narrow mock-up,
+    // whose list is one 54 px row shorter than PS01's as pinned at 1440 (`New print shop` at 430,
+    // kit-next-settings-shops): here the column ends at 502, the card at 526
+    const column = await expectBox(page, col(page), {
+      x: 16,
+      y: 84,
+      width: 420,
+    })
+    const under = await expectBox(page, card(page), { x: 16, width: 420 })
+    expect(
+      Math.abs(under.y - (column.y + column.height) - 24),
+    ).toBeLessThanOrEqual(0.5)
+    expect(await misfits(page)).toEqual([])
   })
 })
