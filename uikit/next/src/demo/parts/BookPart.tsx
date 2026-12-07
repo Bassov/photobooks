@@ -1,6 +1,5 @@
 import { BOOK, FOCUS, type SampleBook } from "../../book/demo/book"
-import { BookDemo } from "../../book/demo/BookDemo"
-import { CoverDemo } from "../../cover/demo/CoverDemo"
+import { CoverDemo, type CoverDemoStart } from "../../cover/demo/CoverDemo"
 import { DesignDemo } from "../../design/demo/DesignDemo"
 import { DEFAULT_VIEWS } from "../../design/demo/state"
 import { ROWS_13 } from "../../finish/demo/check"
@@ -44,8 +43,9 @@ const NewBookMaking = makingDemo({ phase: "read", read: 0 })
 
 /** The open book (Designer spec rd-demo 4.1): where the session stands in it, each place mounting its stage's demo
  *  from a start made of the session. X6: a new book is made first (with `still=1` it lands at once), then rd-book's
- *  frame keeps the book and where it stands through the walk (`at`, `keepBook`, `toBooks`, `made`); the cover,
- *  Design, Masters and Finish keep their own until X7–X9. */
+ *  frame keeps the book and where it stands through the walk (`at`, `keepBook`, `toBooks`, `made`); X7: rd-cover's demo holds
+ *  that frame, the cover and the endpapers (`at`, `keepBook` of the cover); Design, Masters and Finish keep their
+ *  own until X8–X9. */
 export function BookPart({ s }: { s: Session }) {
   // one book per mount: the part's session is the one it mounted with, and a new object on every session change
   // would start the book's frame again and keep it again, over and over
@@ -75,7 +75,7 @@ export function BookPart({ s }: { s: Session }) {
   const at = s.at
   switch (at.view) {
     case "book":
-      return <BookDemo start={{ mode: "arrange", view: "book", spread: FOCUS, book }} />
+      return <InBook start={{ mode: "arrange", view: "book", spread: FOCUS, book }} />
     case "spread":
       return at.mode === "design" ? (
         <Own>
@@ -83,7 +83,7 @@ export function BookPart({ s }: { s: Session }) {
         </Own>
       ) : (
         // its Back is the whole book of the session's book, not rd-frame's stand-in
-        <BookDemo start={{ mode: "arrange", view: "spread", spread: at.spread, book, wholeBook: true }} />
+        <InBook start={{ mode: "arrange", view: "spread", spread: at.spread, book, wholeBook: true }} />
       )
     case "masters":
     case "master":
@@ -95,21 +95,20 @@ export function BookPart({ s }: { s: Session }) {
         </Own>
       )
     case "cover":
-      return (
-        <Own>
-          <CoverDemo start={{ view: "cover", pages: book.pages }} />
-        </Own>
-      )
+      return <InBook start={{ view: "cover", pages: book.pages }} />
     case "endpaper":
-      return (
-        <Own>
-          <CoverDemo start={{ view: "endpaper", side: at.side }} />
-        </Own>
-      )
+      return <InBook start={{ view: "endpaper", side: at.side }} />
   }
 }
 
-/** A place whose joins are not made yet (Design, Masters X8; the cover, endpapers X7; Finish X9): no walk, so the
+/** The whole book, a spread in Arrange, the Cover and the Endpaper screens (X7): rd-cover's demo around rd-book's
+ *  frame, so the Cover and Endpaper cells open their screens and draw the session's cover, and every move between
+ *  them is the walk's `at`. One element type for all four: a move keeps the frame mounted. */
+function InBook({ start }: { start: CoverDemoStart }) {
+  return <CoverDemo start={start} />
+}
+
+/** A place whose joins are not made yet (Design, Masters X8; Finish X9): no walk, so the
  *  rd-book frame some of them hold (rd-masters' whole book in Design) keeps its own state as on its page. */
 function Own({ children }: { children: ReactNode }) {
   return <WalkContext.Provider value={null}>{children}</WalkContext.Provider>
