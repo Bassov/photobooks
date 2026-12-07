@@ -52,6 +52,8 @@ import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
 import { type LayoutsStart, useLayouts } from "./useLayouts"
+import { type SpreadCarryStart, useSpreadCarry } from "./useSpreadCarry"
+import { CarriedSpread } from "../CarriedSpread/CarriedSpread"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
@@ -63,6 +65,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   spread: number
   moving?: boolean
   carry?: CarryStart
+  /** A spread of the whole book held over a gap by its label row (WB06). */
+  spreadCarry?: SpreadCarryStart
   book?: SampleBook
   window?: 1024
   under?: number
@@ -317,6 +321,9 @@ function BookFrame({
     carry.press(e, { kind: "frame", frame: Number(slot.dataset.slot) }, slot)
   }
   const hand = carry.hand
+  // a spread carried by its label row in the whole book (B7): a drop in a gap moves it there, one Undo step
+  const spreadCarry = useSpreadCarry(start.spreadCarry, ops.moveSpread)
+  const inHand = spreadCarry.hand
 
   // a scenario's draft is in the field the first time it opens
   const [draft, setDraft] = useState(start.draft)
@@ -405,8 +412,31 @@ function BookFrame({
           ) : wholeBook && s.view === "book" ? (
             <CoverContext.Provider value={cover}>
             <Flatplan
-              carrying={hand !== null && hand.back === null}
-              gap={hand?.target?.kind === "gap" ? hand.target : null}
+              carrying={(hand !== null && hand.back === null) || (inHand !== null && inHand.back === null)}
+              gap={hand?.target?.kind === "gap" ? hand.target : (inHand?.gap ?? null)}
+              gapWord={inHand ? null : undefined}
+              source={inHand?.index}
+              onCarry={
+                arrange && !hand
+                  ? (e, i) => {
+                      spreadCarry.press(e, i)
+                    }
+                  : undefined
+              }
+              inHand={
+                inHand ? (
+                  <CarriedSpread
+                    book={book}
+                    index={inHand.index}
+                    x={inHand.x}
+                    y={inHand.y}
+                    width={inHand.width}
+                    height={inHand.height}
+                    back={inHand.back}
+                    onBack={spreadCarry.settled}
+                  />
+                ) : null
+              }
               book={book}
               keys={ops.keys}
               hovered={start.under}

@@ -99,6 +99,23 @@ export function moveBy(state: BookCells, index: number, by: -1 | 1): { state: Bo
   return { state: { ...state, cells }, said: `Pages ${pagesOf(index)} moved ${where} ${pagesOf(to)}` }
 }
 
+/** The spread at `index` carried into gap `at` of the whole book (rd-book B7; `at` as `gapAt`'s: the place a new
+ *  spread there would take, 0 to the spreads' count). The toast's sentence comes with it, the pages as they were
+ *  (`Pages 19–20 moved before 11–12`; `after` the last one at the book's end); null for the gaps beside its own place,
+ *  where nothing would change. */
+export function moveTo(state: BookCells, index: number, at: number): { state: BookCells; said: string } | null {
+  const cell = state.cells[index]
+  if (!cell || at === index || at === index + 1 || at < 0 || at > state.cells.length) return null
+  const cells = state.cells.filter((_, i) => i !== index)
+  const to = at > index ? at - 1 : at
+  cells.splice(to, 0, cell)
+  const end = at === state.cells.length
+  const said = end
+    ? `Pages ${pagesOf(index)} moved after ${pagesOf(at - 1)}`
+    : `Pages ${pagesOf(index)} moved before ${pagesOf(at)}`
+  return { state: { ...state, cells }, said }
+}
+
 /** The next layout that suits the spread's photos (Shuffle, hand-off 4.6); the photos fill its frames in order. */
 export function shuffled(spread: Spread): Spread {
   const fitting = fittingFor(spread.layout)
@@ -206,6 +223,14 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     setState(moved.state)
     return moved.said
   }, [])
+  /** A spread carried into a gap (rd-book B7): one step, told by a toast whose `Undo` puts the order back. */
+  const moveSpread = useCallback(
+    (index: number, at: number) => {
+      const moved = moveTo(latest.current, index, at)
+      return moved ? withUndo({ ok: true, state: moved.state }, moved.said) : false
+    },
+    [withUndo],
+  )
   // a scenario's operation, once, as the user would have done it
   const started = useRef(false)
   useEffect(() => {
@@ -215,5 +240,5 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     if (op.kind === "add") add(op.at)
     else if (spread) remove(op.at, spread)
   }, [op, add, remove])
-  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move, change, insertSpread }
+  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move, moveSpread, change, insertSpread }
 }

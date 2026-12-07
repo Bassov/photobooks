@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useContext, useId, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useContext, useId, useLayoutEffect, useRef, useState } from "react"
 import { CoverContext } from "../../cover/demo/coverContext"
 import { coverNote } from "../../cover/demo/coverNote"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
@@ -40,6 +40,10 @@ export interface FlatplanCellProps {
   tabIndex?: 0 | -1
   /** Beside the line between spreads while photos are carried (rd-book B6): it steps 5 px to the left or right. */
   aside?: "l" | "r"
+  /** The spread is in the pointer's hand (rd-book B7): its own place stays, the paper at 32 % with no shadow. */
+  source?: boolean
+  /** A press on the label row, not on its right end: a spread is carried by it (rd-book B7). */
+  onCarry?: (e: PointerEvent<HTMLDivElement>) => void
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
@@ -58,6 +62,8 @@ export function FlatplanCell({
   onOpen,
   tabIndex,
   aside,
+  source,
+  onCarry,
 }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
@@ -112,6 +118,7 @@ export function FlatplanCell({
       data-kind={kind}
       data-hovered={hovered || undefined}
       data-aside={aside}
+      data-source={source || undefined}
       tabIndex={tabIndex}
       onKeyDown={(e) => {
         // Enter on the cell itself opens what it opens; on the cover and the endpapers nothing until a stage does
@@ -126,7 +133,21 @@ export function FlatplanCell({
           {endPhoto ? <EndpaperImage photo={endPhoto} /> : null}
         </div>
       </div>
-      <div className="pk-fp-label">
+      <div
+        className="pk-fp-label"
+        data-carries={onCarry ? "" : undefined}
+        onPointerDown={
+          onCarry
+            ? (e) => {
+                // `Shuffle` and "…" stay buttons
+                if (e.target instanceof Element && e.target.closest(".pk-fp-end")) return
+                // no text selection while it is carried
+                if (e.pointerType === "mouse") e.preventDefault()
+                onCarry(e)
+              }
+            : undefined
+        }
+      >
         <span className="pk-fp-notes" aria-hidden="true">
           <span>{label}</span>
           {warnText ? (

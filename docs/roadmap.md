@@ -288,6 +288,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-photo](roadmap/P5/rd-cover-photo.md) — Bug: /next-roadmap-item rd-cover-photo
 - [ ] [feature] [rd-cover-endpaper-photo](roadmap/P5/rd-cover-endpaper-photo.md) — Bug: /next-roadmap-item rd-cover-endpaper-photo
 - [ ] [feature] [rd-book-drop-places](roadmap/P5/rd-book-drop-places.md) — Bug: /next-roadmap-item rd-book-drop-places
+- [ ] [feature] [rd-book-spread-carry](roadmap/P5/rd-book-spread-carry.md) — Bug: /next-roadmap-item rd-book-spread-carry
 - [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
