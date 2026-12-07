@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer frame-context-menu FM2 (M3, "Pick mode"), kit `#/demo`: Replace
@@ -46,11 +47,7 @@ async function openDemoBook(page: Page) {
 
 async function addPhotos(page: Page) {
   await demo(page).getByTestId('demo-add-folder').click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
 }
 

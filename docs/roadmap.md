@@ -554,6 +554,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-demo-session](roadmap/P5/rd-demo-session.md) — Bug: /next-roadmap-item rd-demo-session
 - [ ] [feature] [rd-demo-strip](roadmap/P5/rd-demo-strip.md) — Bug: /next-roadmap-item rd-demo-strip
 - [ ] [feature] [rd-demo-page](roadmap/P5/rd-demo-page.md) — Bug: /next-roadmap-item rd-demo-page
+- [ ] [lite] [kit-filmstrip-resize-flake](roadmap/P5/kit-filmstrip-resize-flake.md) — Bug: /next-roadmap-item kit-filmstrip-resize-flake
 - [ ] [lite] [rd-fonts-dagger-overlap](roadmap/P5/rd-fonts-dagger-overlap.md) — Bug: /next-roadmap-item rd-fonts-dagger-overlap
 - [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
 - [ ] [feature] [rd-demo-start](roadmap/P5/rd-demo-start.md) — Bug: /next-roadmap-item rd-demo-start

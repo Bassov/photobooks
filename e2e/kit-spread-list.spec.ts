@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit spread list (moved from uikit/scripts/qa.mjs v7 / v0.7.1 / kit10,
 // uikit-qa-split-2): the list order Cover · Endpaper · pages · Endpaper, the
@@ -49,11 +50,7 @@ async function openKit10(page: Page) {
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-item="p1"]')
 }

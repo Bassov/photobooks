@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit frame style + photo inspector (moved from uikit/scripts/qa.mjs v7.2 P1-5, v8.2 and the
 // kit-sync W3 opening KS6 / KS12, uikit-qa-split-5): Fill / Fit, flip, Adjust, Caption; the
@@ -291,11 +292,7 @@ test('kit-sync W3 opening (#/demo): KS6 no Hide inspector in the inspector head,
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await settled(page)
   const hide = () =>

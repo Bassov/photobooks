@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit #/demo sandbox (moved from uikit/scripts/qa.mjs v8 / v8.1 / Stage 3,
 // uikit-qa-split-4): the end-to-end walk welcome → library → editor → publish →
@@ -100,7 +101,7 @@ test('v8 §5 #/demo: end-to-end walk welcome→library→editor→publish→site
   await page.click('[data-testid="create-book"]')
   await atStage(page, 'editor')
   await page.click('[data-testid="demo-add-folder"]')
-  await dlgBtn(page, /Choose|Select|Use|Add/i).click()
+  await clickFolderPicker(page)
   await expect(page.getByTestId('placed-count')).toHaveText(
     /\b20\b|\d+ · \d+ used/,
   )
@@ -341,7 +342,7 @@ test('v8.1 #/demo walk: per-book state, own site, filmstrip label, path, library
   const film = (await filmHead.innerText()).trim()
   const tabs = await page.locator('[data-testid="dock"] [role=tab]').count()
   await page.click('[data-testid="demo-add-folder"]')
-  await dlgBtn(page, /Choose|Select|Use|Add/i).click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await expect(filmHead).not.toHaveText(film)
   const film2 = (await filmHead.innerText()).trim()
