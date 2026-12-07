@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, type PointerEvent, type ReactNode } from "react"
+import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useCallback, useState } from "react"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { GapMeasure } from "../GapMeasure/GapMeasure"
@@ -15,6 +15,8 @@ import { type Angles, angleOf, type DesignTool, type DesignView, type TurnPointe
 import { handleOut, turnImage, turnPoint } from "../demo/turn"
 import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
+import { TextFrame, TextOver } from "../TextFrame/TextFrame"
+import type { Typing } from "../demo/typing"
 import { CarriedCopy } from "../CarriedCopy/CarriedCopy"
 import { NewFrame } from "../NewFrame/NewFrame"
 import type { Grab } from "../demo/useDrag"
@@ -71,6 +73,8 @@ export interface DesignSurfaceProps {
   carried?: readonly DesignFrame[] | null
   /** The marquee being drawn (D8): its box over everything; the group's box waits until it is let go. */
   marquee?: Frame | null
+  /** The text frame typed in (D16): the caret in it, its 2 px line, no handles. */
+  typing?: Typing | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -119,6 +123,7 @@ export function DesignSurface({
   drawn = null,
   carried = null,
   marquee = null,
+  typing = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -132,6 +137,20 @@ export function DesignSurface({
   const free = chosen.length > 1 && !marquee ? chosen.filter((f) => !locked.has(f.id)) : []
   const group = free.length > 0 ? boundsOf(free) : undefined
   const locks = frames.filter((f) => locked.has(f.id) && (f === under || selected.includes(f.id)))
+  // the one frame's handles: none when locked (D6) or typed in (D16; addendum rd-design-1 4.1)
+  const shown = one !== undefined && !locked.has(one.id) && typing?.id !== one.id
+  const setOf = (f: Frame) => handles ?? handleSet(screen(f).w, screen(f).h).mode
+  // the text frames whose text is left out (TextFrame measures them): their `+` on this layer, over the line
+  const [overs, setOvers] = useState<ReadonlySet<string>>(NONE)
+  const setOver = useCallback((id: string, on: boolean) => {
+    setOvers((s) => {
+      if (s.has(id) === on) return s
+      const next = new Set(s)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
   const lines = snap?.lines ?? []
   /** Table px left of a point of the spread: a lying line's label goes to its left end when 60 px stand there. */
   const room = (x: number) => (cam?.x ?? 0) + x * DESIGN_SIZE.w * zoom - (view.has("rulers") ? RULER_PX : 0)
@@ -145,16 +164,19 @@ export function DesignSurface({
         {frames.map((f): ReactNode => {
           if (f.kind === "text")
             return (
-              <div key={f.id} className="pk-design-text" style={place(f)}>
-                <div>
-                  {f.lines?.map((line, i) => (
-                    <span key={i}>
-                      {i > 0 ? <br /> : null}
-                      {line}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
+                {(box) => (
+                  <TextFrame
+                    frame={box}
+                    lines={f.lines}
+                    textStyle={f.textStyle}
+                    caret={typing?.id === f.id ? typing.caret : null}
+                    onOver={(on) => {
+                      setOver(f.id, on)
+                    }}
+                  />
+                )}
+              </Turned>
             )
           return (
             <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
@@ -190,11 +212,18 @@ export function DesignSurface({
             {(box) => <FrameOutline frame={box} state="selected" open={openEdges(lines, f.id)} />}
           </Turned>
         ))}
-        {one && !locked.has(one.id) ? (
+        {one && shown ? (
           <Turned frame={one} id={one.id} angle={angleOf(angles, one.id)}>
             {(box) => <Handles frame={box} screen={screen(one)} set={handles ?? undefined} />}
           </Turned>
         ) : null}
+        {frames.map((f) =>
+          f.kind === "text" && overs.has(f.id) ? (
+            <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
+              {(box) => <TextOver frame={box} mark={f === one && shown && setOf(f) === "line" ? "handle" : "rest"} />}
+            </Turned>
+          ) : null,
+        )}
         {group ? <GroupBox frame={group} screen={screen(group)} set={handles ?? undefined} /> : null}
         {carried?.map((f) => (
           <CarriedCopy key={f.id} frame={f} angle={angleOf(angles, sourceOf(f.id))} open={openEdges(lines, f.id)} />
@@ -286,8 +315,11 @@ export interface DesignTableProps {
   turn?: TableTurn
   /** The bar's tool (D7): with `frame` or `text` the table's cursor is `crosshair` and a press selects nothing. */
   tool?: DesignTool
-  /** A press of the Frame tool on the paper (client px, the paper's box on the screen): a frame is drawn. */
+  /** A press of the Frame or the Text tool on the paper (client px, the paper's box on the screen): a frame is drawn
+   *  (the Text tool's click makes one too, D16). */
   onDraw?: (x: number, y: number, paper: DOMRect) => void
+  /** A double click on a frame with the Select tool (its id): a text frame takes the caret (D16). */
+  onEdit?: (id: string) => void
 }
 
 /** What the table hands to the turn and shows for it. */
@@ -319,6 +351,7 @@ export function DesignTable({
   turn,
   tool = "select",
   onDraw,
+  onEdit,
 }: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -333,7 +366,7 @@ export function DesignTable({
         e.clientX <= paper.right &&
         e.clientY >= paper.top &&
         e.clientY <= paper.bottom
-      if (tool === "frame" && onView && onPaper) onDraw?.(e.clientX, e.clientY, paper)
+      if (onView && onPaper) onDraw?.(e.clientX, e.clientY, paper)
       return
     }
     if (paper && turn?.press(e.clientX, e.clientY, e.target, paper, e.shiftKey)) {
@@ -371,6 +404,14 @@ export function DesignTable({
       data-turn-image={turn?.place?.image}
       style={turn?.cursor ? ({ "--pk-turn-cursor": turn.cursor } as CSSProperties) : undefined}
       onPointerDown={down}
+      onDoubleClick={
+        onEdit && tool === "select"
+          ? (e) => {
+              const id = pressedFrame(e.target)
+              if (id) onEdit(id)
+            }
+          : undefined
+      }
       onPointerMove={
         turn
           ? (e) => {

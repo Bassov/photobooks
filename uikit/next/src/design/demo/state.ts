@@ -2,6 +2,7 @@ import type { Frame } from "../../book/demo/layouts"
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide } from "./spreads"
 import type { TurnCorner } from "./turn"
+import type { Typing } from "./typing"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
    selection (D3), the tool (D7). Kit only: the product keeps its own. */
@@ -52,6 +53,9 @@ export interface DesignStart {
    *  table) over the frames `selected` names, which show their lines and no group box. It goes at the first press
    *  or key. */
   marquee?: Frame
+  /** A text frame typed in at the start (D16: TX01, TX02): its id (selected with it) and the caret's place in its
+   *  text (lines joined by line breaks). */
+  typing?: Typing
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

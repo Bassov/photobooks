@@ -24,6 +24,9 @@ import { useHistory } from "./useHistory"
 import { useLock } from "./useLock"
 import { useTurn } from "./useTurn"
 import { useViews } from "./useViews"
+import { useTyping } from "./useTyping"
+import { clickedTextBox } from "./typing"
+import type { Frame } from "../../book/demo/layouts"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
@@ -31,7 +34,8 @@ import { useViews } from "./useViews"
  *  (D6: `Ctrl L`, the angles the scenario gives), turning from the page with its step of Undo (D23). With one photo
  *  frame selected the inspector shows its panel, whose X, Y, W, H and Angle run with the page; otherwise its slot
  *  stays empty. The tray's slot stays empty until D18. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
- *  back to `Select` (`V`); `Text` (`T`) shows its cursor (D16 adds its frames); Alt-drag carries copies. */
+ *  back to `Select` (`V`); `Text` (`T`) makes a text frame by a click or a drag, typed in at once (D16); Enter or a
+ *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
@@ -95,10 +99,30 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     guides: guides.guides,
     onDrawn: (box) => {
       made.current += 1
-      add("New frame", [{ id: `frame-${String(made.current)}`, kind: "empty", ...box }])
+      if (tool === "text") addText(box)
+      else add("New frame", [{ id: `frame-${String(made.current)}`, kind: "empty", ...box }])
+      setTool("select")
+    },
+    onClick: (at) => {
+      if (tool !== "text") return
+      made.current += 1
+      addText(clickedTextBox(at))
       setTool("select")
     },
   })
+  const typing = useTyping({
+    start,
+    frames: sel.frames,
+    setFrames: sel.setFrames,
+    selected: sel.selected,
+    locked: lock.locked,
+  })
+  /** A text frame the Text tool makes (D16): Body, selected, the caret in it. */
+  const addText = (box: Frame) => {
+    const id = `text-${String(made.current)}`
+    add("New text frame", [{ id, kind: "text", textStyle: "body", lines: [], ...box }])
+    typing.setTyping({ id, caret: 0 })
+  }
 
   // V, F, T pick the tool when the spread has the keys (the bar's tooltips)
   useEffect(() => {
@@ -145,13 +169,16 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
       table={
         <DesignTable
           pages={spread.pages}
-          onPress={sel.press}
-          onGrab={drag.grab}
+          onPress={typing.typing ? typing.press : sel.press}
+          onGrab={typing.typing ? undefined : drag.grab}
           onGuide={view.has("guides") ? guides.grab : undefined}
           hand={guides.hand}
-          turn={tool === "select" ? turn : undefined}
+          turn={tool === "select" && !typing.typing ? turn : undefined}
           tool={tool}
           onDraw={draw.press}
+          onEdit={(id) => {
+            if (typing.edit(id)) sel.setSelected([id])
+          }}
         >
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
@@ -200,6 +227,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               drawn={draw.drawn ? { box: draw.drawn.box, id: NEW_FRAME_ID } : null}
               carried={drag.carried}
               marquee={drag.marquee}
+              typing={typing.typing}
             />
           </Table>
         </DesignTable>
