@@ -4,9 +4,16 @@
   position: relative; min-height: 0; overflow: hidden;
   background: var(--paper); border-radius: 8px 0 0 8px;
 }
-.pk-finish-book-box { height: min(620px, 100%); display: grid; place-items: center; position: relative; }
+/* the box's one column is the side's width in every form (M196, round 60): a facts line wider than the side never
+   widens it, so the book keeps its place and size */
+.pk-finish-book-box {
+  height: min(620px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  position: relative;
+}
+.pk-finish-book-box > div {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+}
 /* a narrow sheet (.k-finish.is-narrow): the book follows its side, never wider than 300, 50 clear at each side */
-.pk-finish[data-form="narrow"] .pk-finish-book-box > div { width: 100%; display: grid; justify-items: center; }
 .pk-finish[data-form="narrow"] .pk-finish-book-cover { width: min(300px, calc(100% - 100px)); }
 .pk-finish-book-cover {
   position: relative; width: 300px; aspect-ratio: 4 / 3;
@@ -33,4 +40,13 @@
 .pk-finish-book-facts {
   display: flex; justify-content: center; gap: 16px; margin: 34px 0 0;
   font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); white-space: nowrap;
+  /* 16 clear to each edge of the side (M196): the facts keep their width, the shop's name gives way */
+  max-width: calc(100% - 32px);
+}
+.pk-finish-book-facts > * { flex: none; }
+/* the shop's name: cut with an ellipsis (CutText adds the whole name as its tooltip once cut); the block padding
+   keeps descenders out of the clip without moving the line */
+.pk-finish-book-facts > .pk-finish-book-shop {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  padding-block: 3px; margin-block: -3px;
 }
