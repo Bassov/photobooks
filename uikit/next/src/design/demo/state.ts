@@ -48,6 +48,10 @@ export interface DesignStart {
   /** A copy carried with Alt, a still (D7: FH07, `37` 1.5): the frame (its id) stays, its copy stands moved by
    *  millimetres. It goes at the first press or key. */
   carrying?: { id: string; by: readonly [number, number] }
+  /** A marquee being drawn, a still (D8: FH09, `08b`): its box (fractions of the spread; it may reach onto the
+   *  table) over the frames `selected` names, which show their lines and no group box. It goes at the first press
+   *  or key. */
+  marquee?: Frame
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

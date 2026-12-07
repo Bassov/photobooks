@@ -2,6 +2,9 @@ import { type CSSProperties, Fragment, type PointerEvent, type ReactNode } from 
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { GapMeasure } from "../GapMeasure/GapMeasure"
+import { GroupBox } from "../GroupBox/GroupBox"
+import { Marquee } from "../Marquee/Marquee"
+import { boundsOf } from "../demo/drag"
 import { RULER_PX } from "../demo/guides"
 import { place } from "../demo/place"
 import type { Frame } from "../../book/demo/layouts"
@@ -66,6 +69,8 @@ export interface DesignSurfaceProps {
   drawn?: { box: Frame; id: string } | null
   /** Copies carried with Alt (D7): drawn in the 2 px line; the frames they copy show no line or handles meanwhile. */
   carried?: readonly DesignFrame[] | null
+  /** The marquee being drawn (D8): its box over everything; the group's box waits until it is let go. */
+  marquee?: Frame | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -113,6 +118,7 @@ export function DesignSurface({
   pointers = NO_POINTERS,
   drawn = null,
   carried = null,
+  marquee = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -122,6 +128,9 @@ export function DesignSurface({
   const one = chosen.length === 1 ? chosen[0] : undefined
   const under = cam?.hand ? undefined : frames.find((f) => f.id === hover && !selected.includes(f.id))
   const screen = (f: Frame) => ({ w: f.w * DESIGN_SIZE.w * zoom, h: f.h * DESIGN_SIZE.h * zoom })
+  // several (D8): the group's box around the frames that can move, once the marquee is let go
+  const free = chosen.length > 1 && !marquee ? chosen.filter((f) => !locked.has(f.id)) : []
+  const group = free.length > 0 ? boundsOf(free) : undefined
   const locks = frames.filter((f) => locked.has(f.id) && (f === under || selected.includes(f.id)))
   const lines = snap?.lines ?? []
   /** Table px left of a point of the spread: a lying line's label goes to its left end when 60 px stand there. */
@@ -186,6 +195,7 @@ export function DesignSurface({
             {(box) => <Handles frame={box} screen={screen(one)} set={handles ?? undefined} />}
           </Turned>
         ) : null}
+        {group ? <GroupBox frame={group} screen={screen(group)} set={handles ?? undefined} /> : null}
         {carried?.map((f) => (
           <CarriedCopy key={f.id} frame={f} angle={angleOf(angles, sourceOf(f.id))} open={openEdges(lines, f.id)} />
         ))}
@@ -216,6 +226,7 @@ export function DesignSurface({
           ),
         )}
         {snap?.gaps ? <GapMeasure gaps={snap.gaps} /> : null}
+        {marquee ? <Marquee frame={marquee} /> : null}
         {pointers.map((p) => {
           const f = frames.find((x) => x.id === p.id)
           if (!f) return null
@@ -343,7 +354,10 @@ export function DesignTable({
     const id = pressedFrame(e.target)
     if (id === undefined) return
     onPress?.(id, e.shiftKey)
-    if (id !== null && paper) onGrab?.({ frame: id, shift: e.shiftKey, alt: e.altKey }, e.clientX, e.clientY, paper)
+    if (!paper) return
+    // a press outside every frame may draw a marquee (D8)
+    if (id === null) onGrab?.({ marquee: true, shift: e.shiftKey }, e.clientX, e.clientY, paper)
+    else onGrab?.({ frame: id, shift: e.shiftKey, alt: e.altKey }, e.clientX, e.clientY, paper)
   }
   return (
     <div
