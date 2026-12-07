@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-foundation-r57-lists-credits
+Status: done
 
 ## Scope
 
