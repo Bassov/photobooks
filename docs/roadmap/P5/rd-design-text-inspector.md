@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-text-inspector
+Status: done
 
 ## Scope
 
@@ -21,7 +22,7 @@ here: the clipboard (D15), the crop (D20), the Frame section of a text frame.
 - [ ] Live parts: `Insert` puts a chip (19.5 tall, 500 11.5, padding 4 7, radius 4, ink 9 %) at the caret (the
       page's or the field's; at the end with none); on the page a part is plain text, one with nothing to say is
       left out with the mark before it; `From photo` lists the spread's photo frames in reading order (`Photo on
-  page 7`, `Photo 2 on page 7`) and shows the named frame's 1 px line while its row has the pointer
+page 7`, `Photo 2 on page 7`) and shows the named frame's 1 px line while its row has the pointer
 - [ ] On the frame: Body 0.92cqw / 1.45, Caption 0.8cqw / 1.3 mono `--ink-2`, Title as D16; align moves the
       lines; scenarios TX07 `Body with live parts`, TX08 `From photo, the list open`
       (`text-frames/02-text-inspector.ts`)
