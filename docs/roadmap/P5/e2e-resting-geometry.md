@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item e2e-resting-geometry
+Status: done
 
 Process item P-20261207-0315-1: kit-next e2e specs read geometry/timing only after motion has stopped, through one shared helper built on the existing `e2e/fixtures/animationsSettled.ts`, so new specs stop failing on loaded CI shards.
 
