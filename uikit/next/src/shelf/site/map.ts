@@ -3,6 +3,8 @@
 // a frame holds the ticks of the books that are whole in the box; the book in hand's tick stands higher, the one under
 // the pointer a little higher, and is named. On a phone it is smaller, with no years and no name. This module only
 // draws; shelf.ts says which books are framed, in hand and under the pointer, and hears the pointer and the keys.
+// A year label nearer than 8 px to the name, along the map, fades out while the name is shown (spec rd-shelf-1 2.1).
+// A name wider than the map ends at the map's right end and grows to the left, its stem on the tick (rd-shelf-1 2.2).
 import "./map.css"
 import type { Book } from "./engine"
 
@@ -14,6 +16,8 @@ export const MAP_CLEAR = 3
 const YEAR_ROOM = 34
 /** The oldest year stands at the map's end only when it clears the year before it by this many px. */
 const OLDEST_CLEAR = 8
+/** A year label nearer than this many px to the name, along the map, is not shown (hand-off rd-shelf-1 4.2). */
+const NAME_CLEAR = 8
 
 export interface MapForm {
   /** A tick's width. */
@@ -89,6 +93,13 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
   let atHand = -1,
     atOver = -1,
     yearsDone = false
+  // the name's box in the map's own px while it is shown, and each written year's box (read once: they never move)
+  let named: { left: number; right: number } | null = null
+  let labels: { el: HTMLElement; left: number; right: number }[] = []
+  const under = () => {
+    for (const { el: s, left, right } of labels)
+      s.classList.toggle("is-under", !!named && right > named.left - NAME_CLEAR && left < named.right + NAME_CLEAR)
+  }
   const clampI = (i: number) => Math.max(0, Math.min(books.length - 1, i))
 
   return {
@@ -116,15 +127,22 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
       if (i >= 0) ticks[i].classList.add("is-over")
       if (form.phone) return
       tip.hidden = i < 0
-      if (i < 0) return
+      if (i < 0) {
+        named = null
+        under()
+        return
+      }
       tipTitle.textContent = books[i].title
       tipYear.textContent = String(books[i].year)
-      // centred on its tick, never past the map's two ends; the stem stays on the tick (spec 4.3, mockup.png)
+      // centred on its tick, never past the map's two ends; the stem stays on the tick (spec 4.3, mockup.png); a name
+      // wider than the map ends at its right end and grows to the left (spec rd-shelf-1 2.2)
       const mid = i * step + form.tick / 2
       const w = tip.offsetWidth
-      const left = Math.max(0, Math.min(width - w, mid - w / 2))
+      const left = w > width ? width - w : Math.max(0, Math.min(width - w, mid - w / 2))
       tip.style.left = left + "px"
       tip.style.setProperty("--ps-stem", (mid - left).toFixed(2) + "px")
+      named = { left, right: left + w }
+      under()
     },
     indexAt: (x) => clampI(Math.floor(x / step)),
     years() {
@@ -158,6 +176,12 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
         lastX = x
         lastSpan = s
       })
+      // the spans that stayed (the oldest year's may have been removed)
+      labels = [...yearsEl.children].map((c) => {
+        const s = c as HTMLElement
+        return { el: s, left: s.offsetLeft, right: s.offsetLeft + s.offsetWidth }
+      })
+      under()
     },
   }
 }

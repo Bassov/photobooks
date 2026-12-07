@@ -273,6 +273,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [feature] [rd-masters-row-menu](roadmap/P5/rd-masters-row-menu.md) — Bug: /next-roadmap-item rd-masters-row-menu
+- [ ] [feature] [rd-masters-row-keys](roadmap/P5/rd-masters-row-keys.md) — Bug: /next-roadmap-item rd-masters-row-keys
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
 - [ ] [lite] [rd-finish-r55-facts-button](roadmap/P5/rd-finish-r55-facts-button.md) — Bug: /next-roadmap-item rd-finish-r55-facts-button
@@ -281,6 +282,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-inspector-several](roadmap/P5/rd-design-inspector-several.md) — Bug: /next-roadmap-item rd-design-inspector-several
 - [ ] [feature] [rd-start-rename](roadmap/P5/rd-start-rename.md) — Bug: /next-roadmap-item rd-start-rename
 - [ ] [feature] [rd-cover-photo](roadmap/P5/rd-cover-photo.md) — Bug: /next-roadmap-item rd-cover-photo
+- [ ] [feature] [rd-cover-endpaper-photo](roadmap/P5/rd-cover-endpaper-photo.md) — Bug: /next-roadmap-item rd-cover-endpaper-photo
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-settings-r58-cut-tooltip](roadmap/P5/rd-settings-r58-cut-tooltip.md) — Bug: /next-roadmap-item rd-settings-r58-cut-tooltip
@@ -530,12 +532,15 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-kit-cards](roadmap/P5/rd-foundation-kit-cards.md) — Bug: /next-roadmap-item rd-foundation-kit-cards
 - [ ] [feature] [rd-cover-font-missing](roadmap/P5/rd-cover-font-missing.md) — Bug: /next-roadmap-item rd-cover-font-missing
 - [ ] [lite] [rd-shelf-close](roadmap/P5/rd-shelf-close.md) — Bug: /next-roadmap-item rd-shelf-close
+- [ ] [lite] [rd-shelf-map-years](roadmap/P5/rd-shelf-map-years.md) — Bug: /next-roadmap-item rd-shelf-map-years
 - [ ] [feature] [rd-book-missing-review](roadmap/P5/rd-book-missing-review.md) — Bug: /next-roadmap-item rd-book-missing-review
 - [ ] [feature] [rd-design-text](roadmap/P5/rd-design-text.md) — Bug: /next-roadmap-item rd-design-text
+- [ ] [lite] [rd-finish-r60-facts-fit](roadmap/P5/rd-finish-r60-facts-fit.md) — Bug: /next-roadmap-item rd-finish-r60-facts-fit
 - [ ] [lite] [rd-fonts-dagger-overlap](roadmap/P5/rd-fonts-dagger-overlap.md) — Bug: /next-roadmap-item rd-fonts-dagger-overlap
 - [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu
+- [ ] [feature] [rd-design-clipboard](roadmap/P5/rd-design-clipboard.md) — Bug: /next-roadmap-item rd-design-clipboard
 - [ ] [feature] [rd-foundation-r61-digit-dash](roadmap/P5/rd-foundation-r61-digit-dash.md) — Bug: /next-roadmap-item rd-foundation-r61-digit-dash
 
 ## Deferred (not scheduled)

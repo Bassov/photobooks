@@ -16,11 +16,22 @@ export type CarryFrom = { kind: "tray"; ids: readonly string[] } | { kind: "fram
 /** Where it may go: a frame of the spread on the table, or the tray (a frame's photo only). */
 export type CarryTarget = { kind: "frame"; frame: number } | { kind: "tray" }
 
-/** A scenario's start: something carried, held still over frame `over` at `at` (fractions of the frame; the
- *  middle by default), as though the pointer were there. The real pointer takes it on; a click drops it. */
+/** A place off the spread that takes a tray photo (the Cover stage's endpaper sheet, rd-cover C10): its element,
+ *  the status line's sentence while a tray photo is carried, and the drop on it. */
+export interface CarryPlace {
+  selector: string
+  sentence: ReactNode
+  onDrop: (ids: readonly string[]) => void
+}
+
+/** What the pointer is over: a target, or the `place`. */
+type Aim = CarryTarget | { kind: "place" }
+
+/** A scenario's start: something carried, held still over frame `over` (or the `place`) at `at` (fractions of its
+ *  box; the middle by default), as though the pointer were there. The real pointer takes it on; a click drops it. */
 export interface CarryStart {
   from: CarryFrom
-  over: number
+  over: number | "place"
   at?: { x: number; y: number }
 }
 
@@ -33,7 +44,7 @@ export interface Hand {
   width: number
   height: number
   grow: number
-  target: CarryTarget | null
+  target: Aim | null
   /** Going back to its source (the box it flies to). */
   back: CarriedBox | null
 }
@@ -45,6 +56,8 @@ export interface CarryOptions {
   onLift: () => void
   /** Dropped on a place that takes it. */
   onDrop: (from: CarryFrom, target: CarryTarget) => void
+  /** A place off the spread that takes a tray photo, if any. */
+  place?: CarryPlace
 }
 
 /** Movement before a press becomes a carry (spec 4.3). */
@@ -65,12 +78,15 @@ const inHand = (n: number): ReactNode =>
     createElement("b", null, `${String(n)} photos`),
     " in hand. Drop on a frame, a spread, or between two spreads",
   )
-const sentence = (from: CarryFrom): ReactNode =>
-  from.kind === "frame" ? FROM_FRAME : from.ids.length > 1 ? inHand(from.ids.length) : FROM_TRAY
+const sentence = (from: CarryFrom, place: CarryPlace | undefined): ReactNode =>
+  from.kind === "frame" ? FROM_FRAME : place ? place.sentence : from.ids.length > 1 ? inHand(from.ids.length) : FROM_TRAY
 
 const PAPER = ".pk-ontable-paper"
 const slotEl = (frame: number) =>
   document.querySelector<HTMLElement>(`${PAPER} .pk-slot[data-slot="${String(frame)}"]`)
+/** The element of a frame aimed at, or of the place. */
+const aimEl = (aim: number | "place" | null, selector: string | undefined) =>
+  aim === "place" ? (selector ? document.querySelector<HTMLElement>(selector) : null) : aim === null ? null : slotEl(aim)
 const boxOf = (el: Element): CarriedBox => {
   const r = el.getBoundingClientRect()
   return { x: r.left, y: r.top, width: r.width, height: r.height }
@@ -86,9 +102,10 @@ function sourceEl(from: CarryFrom, first: { src: string } | undefined) {
 }
 
 /** What lies under the pointer for this hand. */
-function targetAt(x: number, y: number, from: CarryFrom): CarryTarget | null {
+function targetAt(x: number, y: number, from: CarryFrom, place: CarryPlace | undefined): Aim | null {
   const el = document.elementFromPoint(x, y)
   if (!el) return null
+  if (place && from.kind === "tray" && el.closest(place.selector)) return { kind: "place" }
   const slot = el.closest<HTMLElement>(`${PAPER} .pk-slot`)
   if (slot) {
     const frame = Number(slot.dataset.slot)
@@ -98,7 +115,7 @@ function targetAt(x: number, y: number, from: CarryFrom): CarryTarget | null {
   return null
 }
 
-const sameTarget = (a: CarryTarget | null, b: CarryTarget | null) =>
+const sameTarget = (a: Aim | null, b: Aim | null) =>
   a === b || (a?.kind === "frame" && b?.kind === "frame" ? a.frame === b.frame : a?.kind === b?.kind)
 
 /** The carried photo's box for a source box and the photo's proportions. */
@@ -117,24 +134,25 @@ function swallowClick() {
   setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0)
 }
 
-export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDrop }: CarryOptions) {
+export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDrop, place }: CarryOptions) {
   const [hand, setHand] = useState<Hand | null>(null)
   const [status, setStatus] = useState<(TableStatus & { id: number }) | null>(null)
   const now = useRef<Hand | null>(null)
   now.current = hand
-  const opts = useRef({ photosOf, onLift, onDrop })
-  opts.current = { photosOf, onLift, onDrop }
+  const opts = useRef({ photosOf, onLift, onDrop, place })
+  opts.current = { photosOf, onLift, onDrop, place }
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const lift = useCallback((from: CarryFrom, source: Element, x: number, y: number, held: CarryTarget | null) => {
+  const lift = useCallback((from: CarryFrom, source: Element, x: number, y: number, held: Aim | null) => {
     const what = opts.current.photosOf(from)
     if (!what) return false
     opts.current.onLift()
     const box = lifted(boxOf(source), what.ratio)
-    setHand({ from, photos: what.photos, x, y, ...box, target: held ?? targetAt(x, y, from), back: null })
+    const p = opts.current.place
+    setHand({ from, photos: what.photos, x, y, ...box, target: held ?? targetAt(x, y, from, p), back: null })
     clearTimeout(timer.current)
-    setStatus((s) => ({ text: sentence(from), id: (s?.id ?? 0) + 1 }))
+    setStatus((s) => ({ text: sentence(from, p), id: (s?.id ?? 0) + 1 }))
     return true
   }, [])
 
@@ -147,7 +165,7 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
   const follow = useCallback((x: number, y: number) => {
     setHand((h) => {
       if (!h || h.back) return h
-      const target = targetAt(x, y, h.from)
+      const target = targetAt(x, y, h.from, opts.current.place)
       return { ...h, x, y, target: sameTarget(target, h.target) ? h.target : target }
     })
   }, [])
@@ -158,10 +176,12 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
       const h = now.current
       if (!h || h.back) return
       statusOut()
-      const target = at ? targetAt(at.x, at.y, h.from) : null
+      const p = opts.current.place
+      const target = at ? targetAt(at.x, at.y, h.from, p) : null
       if (target) {
         setHand(null)
-        opts.current.onDrop(h.from, target)
+        if (target.kind !== "place") opts.current.onDrop(h.from, target)
+        else if (p && h.from.kind === "tray") p.onDrop(h.from.ids)
         return
       }
       const src = sourceEl(h.from, h.photos[0])
@@ -227,19 +247,21 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
     return () => window.removeEventListener("keydown", onKey, true)
   }, [hand, release])
 
-  // the source faint, the frame under the pointer lit (the spread's slots are the paper's own)
+  // the source faint, the frame (or the place) under the pointer lit (the spread's slots are the paper's own)
   const sourceFrame = hand?.from.kind === "frame" ? hand.from.frame : null
-  const targetFrame = hand?.target?.kind === "frame" ? hand.target.frame : null
+  const aim = hand?.target
+  const targetFrame = aim?.kind === "frame" ? aim.frame : aim?.kind === "place" ? "place" : null
+  const placeSel = place?.selector
   useLayoutEffect(() => {
     const src = sourceFrame === null ? null : slotEl(sourceFrame)
-    const tgt = targetFrame === null ? null : slotEl(targetFrame)
+    const tgt = aimEl(targetFrame, placeSel)
     src?.setAttribute("data-source", "")
     tgt?.setAttribute("data-target", "")
     return () => {
       src?.removeAttribute("data-source")
       tgt?.removeAttribute("data-target")
     }
-  }, [sourceFrame, targetFrame])
+  }, [sourceFrame, targetFrame, placeSel])
 
   // a scenario's start: held over its frame once the paper stands; the pointer takes it on, a click drops it
   const held = useRef(start)
@@ -249,7 +271,7 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
     let raf = 0
     const tries = { n: 0 }
     const place = () => {
-      const over = slotEl(s.over)
+      const over = aimEl(s.over, opts.current.place?.selector)
       const src = sourceEl(s.from, opts.current.photosOf(s.from)?.photos[0])
       if (!over || !src) {
         tries.n += 1
@@ -258,7 +280,8 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
       }
       const b = boxOf(over)
       const at = s.at ?? { x: 0.5, y: 0.5 }
-      lift(s.from, src, b.x + b.width * at.x, b.y + b.height * at.y, { kind: "frame", frame: s.over })
+      const held: Aim = s.over === "place" ? { kind: "place" } : { kind: "frame", frame: s.over }
+      lift(s.from, src, b.x + b.width * at.x, b.y + b.height * at.y, held)
     }
     raf = requestAnimationFrame(place)
     return () => cancelAnimationFrame(raf)
