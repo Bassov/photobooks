@@ -5,6 +5,7 @@ import { IconButton } from "../../ui/IconButton/IconButton"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { TextField } from "../../ui/TextField/TextField"
+import { CutText } from "../CutText/CutText"
 import { SettingsCard } from "../SettingsCard/SettingsCard"
 import { settingsRow } from "../SettingsRows/SettingsRows"
 import { wrongOf } from "../demo/shopRules"
@@ -215,8 +216,8 @@ export function ShopCard({ shop, onKeep }: ShopCardProps) {
             }}
           />
         ) : (
-          <h2 className="pk-shop-name" title={shop.name}>
-            {shop.name}
+          <h2 className="pk-shop-name">
+            <CutText className="pk-shop-name-text" text={shop.name} />
           </h2>
         )}
         {shop.edit ? (
