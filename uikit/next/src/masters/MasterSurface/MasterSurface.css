@@ -2,6 +2,8 @@
    line (hand-off 4.4: no tray), so the table runs to the window's foot (1140 × 844 at 1440 × 900). */
 .pk-master-edit { height: 100%; }
 .pk-master-edit .pk-frame-tray { display: none; }
+/* the whole book of the masters demo: a holder for its clicks only (EditDemo), no box of its own */
+.pk-master-book { display: contents; }
 
 /* The master's own texts and `#` chips over its paper (Studio kit.css `.k-mhead`, `.k-mchip`, `.k-mtitle`, the
    table's ring 1 px ink 45 %): book content in cqw of the spread, inert until M11 makes them frames. */

@@ -1,12 +1,17 @@
-import { type ComponentType, useCallback, useMemo, useState } from "react"
+import { type ComponentType, type SyntheticEvent, useCallback, useMemo, useState } from "react"
 import type { BookStart } from "../../book/demo/BookDemo"
+import { MasterInspector } from "../MasterInspector/MasterInspector"
 import { MasterSurface } from "../MasterSurface/MasterSurface"
-import { FIRST, type MastersBook } from "./masterOps"
+import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
+import { type Master, withMasterGrid, withMasterSame } from "./masters"
+import { FIRST, type MastersBook, renameMaster } from "./masterOps"
 import { type Opener, tagDemo } from "./TagDemo"
 
-/** The master open as the scenario starts (ME01 A, ME02 B), as if opened from the row. */
+/** The master open as the scenario starts (ME01 A, ME02 B), as if opened from the row; `numbers: false` starts it
+ *  with its page numbers switched off (ME09). */
 export interface EditDemoStart {
   edit?: string
+  numbers?: boolean
 }
 
 interface Open {
@@ -15,17 +20,40 @@ interface Open {
   from: Opener
 }
 
-/** A scenario's demo (rd-masters M8, Spec 4.4): the whole book in Design with the live Masters row and tags, where a
- *  master of the row (a click, Enter) or a tag's `Edit master A` opens that master on the table (`MasterSurface`);
- *  `Done` and Esc go back to the opener with the keyboard's focus on it, the top bar's `Whole book` to the whole
- *  book. The book's state (names, tags, the default) goes along both ways. */
-export function editDemo({ edit }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
+/** A master of the book changed by its panel. */
+const withMaster = (book: MastersBook, letter: string, change: (m: Master) => Master): MastersBook => ({
+  ...book,
+  list: book.list.map((m) => (m.letter === letter ? change(m) : m)),
+})
+
+/** The spread of the whole book in Design a click on its paper (or Enter on its cell) names, by its index among the
+ *  spreads; null for anything else (the cover, the endpapers, the label, Arrange). */
+function spreadPressed(e: SyntheticEvent): number | null {
+  if (!(e.target instanceof Element)) return null
+  const cell = e.target.closest('.pk-fp-cell[data-kind="spread"]')
+  const frame = e.target.closest('.pk-frame[data-mode="design"]')
+  if (!cell || !frame) return null
+  if (e.type === "click" && !e.target.closest(".pk-fp-paper")) return null
+  if (e.type === "keydown" && e.target !== cell) return null
+  return [...frame.querySelectorAll('.pk-fp-cell[data-kind="spread"]')].indexOf(cell)
+}
+
+/** A scenario's demo (rd-masters M8, M9; Spec 4.4): the whole book in Design with the live Masters row and tags,
+ *  where a master of the row (a click, Enter) or a tag's `Edit master A` opens that master on the table
+ *  (`MasterSurface`) with its panel (`MasterInspector`); `Done` and Esc go back to the opener with the keyboard's
+ *  focus on it, the top bar's `Whole book` to the whole book. The book's state (names, grids, page numbers, tags,
+ *  the default) goes along both ways, so a change in the panel shows in the row's picture. A click on a spread
+ *  Design has drawn (pages 7–8, 11–12) opens it in Design as its master makes it (`TakingSurface`). */
+export function editDemo({ edit, numbers }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
   const Book = tagDemo({ row: true })
+  const first = edit && numbers !== undefined ? withMaster(FIRST, edit, (m) => ({ ...m, numbers })) : FIRST
   return function EditDemo({ start }: { start: BookStart }) {
-    const [open, setOpen] = useState<Open | null>(() => (edit ? { letter: edit, book: FIRST, from: { row: edit } } : null))
+    const [open, setOpen] = useState<Open | null>(() => (edit ? { letter: edit, book: first, from: { row: edit } } : null))
     // the book and the opener the whole book comes back to (null: as the scenario opened it)
     const [back, setBack] = useState<{ book: MastersBook; from?: Opener } | undefined>(undefined)
     const [returns, setReturns] = useState(0)
+    // a spread opened in Design from the whole book
+    const [taking, setTaking] = useState<number | null>(null)
 
     const onEdit = useCallback((letter: string, book: MastersBook, from: Opener) => {
       setOpen({ letter, book, from })
@@ -47,8 +75,46 @@ export function editDemo({ edit }: EditDemoStart = {}): ComponentType<{ start: B
       leave(false)
     }, [leave])
     const used = useMemo(() => (open ? open.book.of.filter((l) => l === open.letter).length : 0), [open])
+    const book = open?.book ?? back?.book ?? first
 
-    if (!open) return <Book key={returns} start={start} onEdit={onEdit} back={back} />
+    if (taking !== null) {
+      const letter = book.of[taking]
+      return (
+        <TakingSurface
+          index={taking}
+          master={book.list.find((m) => m.letter === letter)}
+          onBack={() => {
+            setBack({ book })
+            setTaking(null)
+            setReturns((n) => n + 1)
+          }}
+        />
+      )
+    }
+    if (!open) {
+      const press = (e: SyntheticEvent) => {
+        const i = spreadPressed(e)
+        if (i === null || !hasDesign(i)) return
+        e.preventDefault()
+        e.stopPropagation()
+        setTaking(i)
+      }
+      return (
+        <div
+          className="pk-master-book"
+          onClickCapture={press}
+          onKeyDownCapture={(e) => {
+            if (e.key === "Enter") press(e)
+          }}
+        >
+          <Book key={returns} start={start} onEdit={onEdit} back={back} />
+        </div>
+      )
+    }
+    const master = open.book.list.find((m) => m.letter === open.letter)
+    const change = (fn: (m: Master) => Master) => {
+      setOpen({ ...open, book: withMaster(open.book, open.letter, fn) })
+    }
     return (
       <MasterSurface
         masters={open.book.list}
@@ -59,6 +125,26 @@ export function editDemo({ edit }: EditDemoStart = {}): ComponentType<{ start: B
         }}
         onDone={onDone}
         onWholeBook={onWholeBook}
+        inspector={
+          master ? (
+            <MasterInspector
+              master={master}
+              used={used}
+              onRename={(name) => {
+                setOpen({ ...open, book: renameMaster(open.book, open.letter, name) })
+              }}
+              onGrid={(key, value) => {
+                change((m) => withMasterGrid(m, key, value))
+              }}
+              onSame={(same) => {
+                change((m) => withMasterSame(m, same))
+              }}
+              onNumbers={(on) => {
+                change((m) => ({ ...m, numbers: on }))
+              }}
+            />
+          ) : null
+        }
       />
     )
   }

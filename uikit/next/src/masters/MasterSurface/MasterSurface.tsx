@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import { DesignSurface, DesignTable } from "../../design/DesignSurface/DesignSurface"
 import { type DesignSpread, HEAD, SPREAD_MM } from "../../design/demo/spreads"
@@ -10,8 +10,8 @@ import { Table } from "../../frame/Table/Table"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { EditBand } from "../EditBand/EditBand"
-import { masterGrid } from "../MasterPaper/MasterPaper"
-import type { Master } from "../demo/masters"
+import { TITLE_TOP } from "../MasterPaper/MasterPaper"
+import { gridOfMaster, type Master, numbersOn } from "../demo/masters"
 import "./MasterSurface.css"
 
 /** Room the Fit keeps clear under the band (Studio kit.js `canvas` with a band: the canvas 40 px down, the spread
@@ -28,16 +28,17 @@ const HEAD_Y = MY * 0.52 + 0.0077 * (SPREAD_MM.w / SPREAD_MM.h)
 const NUMBER_Y = 1 - MY * 0.52
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
 
-/** The master as a spread Design can show (rd-design `DesignSurface`, as it is): its grid, A's guide, no frames. */
-export function masterSpread(master: string): DesignSpread {
+/** The master as a spread Design can show (rd-design `DesignSurface`, as it is): its grid as it stands, A's guide,
+ *  no frames. */
+export function masterSpread(master: Master): DesignSpread {
   return {
     index: -1,
-    pages: `Master ${master}`,
+    pages: `Master ${master.letter}`,
     frames: [],
     master: null,
     items: [],
-    grid: masterGrid(master),
-    guides: master === "A" ? [{ id: "head", axis: "h", at: HEAD_Y }] : [],
+    grid: gridOfMaster(master),
+    guides: master.letter === "A" ? [{ id: "head", axis: "h", at: HEAD_Y }] : [],
   }
 }
 
@@ -54,13 +55,16 @@ export interface MasterSurfaceProps {
   onDone: () => void
   /** The top bar's `Whole book`. */
   onWholeBook: () => void
+  /** The panel in the inspector's slot (rd-masters M9 `MasterInspector`). */
+  inspector?: ReactNode
 }
 
 /** A master being edited (rd-masters Spec 3 `MasterSurface`, 4.4; Studio `10`, `10b`): rd-frame's frame in Design
  *  with no photos line, the band over the table, the master's spread on rd-design's surface at Fit with its grid,
  *  texts and page numbers' `#` chips (an inert layer: M11 makes them frames), the Design bar whose pager reads
- *  `Master A` and pages through the masters. The inspector is M9's. */
-export function MasterSurface({ masters, master, used, onMaster, onDone, onWholeBook }: MasterSurfaceProps) {
+ *  `Master A` and pages through the masters; the master's panel in the inspector's slot. The grid and the chips are
+ *  drawn from the master as it stands, so a change in its panel shows at once. */
+export function MasterSurface({ masters, master, used, onMaster, onDone, onWholeBook, inspector }: MasterSurfaceProps) {
   const [views, setViews] = useState<Iterable<Key>>(() => new Set<Key>(DEFAULT_VIEWS))
   const root = useRef<HTMLDivElement>(null)
   const at = masters.findIndex((m) => m.letter === master)
@@ -91,11 +95,13 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
   }
   const a = master === "A"
   const b = master === "B"
+  const it = masters[at] ?? { letter: master, name: "" }
   return (
     <div ref={root} className="pk-master-edit" data-master={master}>
       <EditorFrame
         mode="design"
         view="spread"
+        inspector={inspector}
         bar={
           <TopBar
             view="spread"
@@ -133,7 +139,7 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
               }
             >
               <div className="pk-master-stage">
-                <DesignSurface spread={masterSpread(master)} view={viewsFrom(views)} />
+                <DesignSurface spread={masterSpread(it)} view={viewsFrom(views)} />
                 <div className="pk-master-own" aria-hidden="true">
                   {a ? (
                     <>
@@ -146,13 +152,11 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
                     </>
                   ) : null}
                   {b ? (
-                    <span
-                      className="pk-mo-title"
-                      style={{ left: pct(MX), top: pct(masterGrid("B").margins.top / SPREAD_MM.h - 0.035) }}
-                    >
+                    <span className="pk-mo-title" style={{ left: pct(MX), top: pct(TITLE_TOP) }}>
                       Chapter title
                     </span>
-                  ) : (
+                  ) : null}
+                  {numbersOn(it) ? (
                     <>
                       <span className="pk-mo-chip" style={{ left: pct(MX), top: pct(NUMBER_Y) }}>
                         #
@@ -165,7 +169,7 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
                         #
                       </span>
                     </>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </Table>
