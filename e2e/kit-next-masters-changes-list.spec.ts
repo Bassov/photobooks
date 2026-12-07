@@ -66,8 +66,9 @@ const allLink = (page: Page) =>
 const item = (page: Page, id: string) =>
   page.locator(`.pk-master-item[data-item="${id}"]`)
 const toast = (page: Page) => page.locator('.pk-toast')
+/** A live toast by its words (a dismissed one stays `data-exiting` while it fades out). */
 const toastSaying = (page: Page, words: string) =>
-  page.locator('.pk-toast', { hasText: words })
+  page.locator('.pk-toast:not([data-exiting])', { hasText: words })
 const undo = (page: Page) => page.locator('.pk-toast-act', { hasText: 'Undo' })
 
 /** A colour token resolved by the page (`--tint`, `--fill`). */
@@ -280,7 +281,7 @@ test('MI11 Reset to master: all back, the toast and Undo', async ({ page }) => {
   ])
   await expect(item(page, 'number-r')).toHaveCount(0)
 
-  // by the link itself (the undone toast may still be leaving: the new one by its words)
+  // by the link itself (the undone toast may still be leaving: only the live one, by its words)
   await allLink(page).click()
   await expect(toastSaying(page, FOLLOW)).toBeVisible()
   await expect(list(page)).toHaveCount(0)
