@@ -294,7 +294,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-r63-range-wrap](roadmap/P5/rd-foundation-r63-range-wrap.md) — Bug: /next-roadmap-item rd-foundation-r63-range-wrap
 - [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
-- [ ] [feature] [rd-cover-drop](roadmap/P5/rd-cover-drop.md) — Bug: /next-roadmap-item rd-cover-drop
+- [ ] [lite] [rd-cover-drop](roadmap/P5/rd-cover-drop.md) — Bug: /next-roadmap-item rd-cover-drop
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-settings-r58-cut-tooltip](roadmap/P5/rd-settings-r58-cut-tooltip.md) — Bug: /next-roadmap-item rd-settings-r58-cut-tooltip
 - [ ] [lite] [rd-settings-r62-head-focus](roadmap/P5/rd-settings-r62-head-focus.md) — Bug: /next-roadmap-item rd-settings-r62-head-focus

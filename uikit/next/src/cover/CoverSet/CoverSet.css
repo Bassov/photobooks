@@ -7,6 +7,8 @@
   flex: none; position: relative; height: 100%;
   box-shadow: var(--shadow-lifted); border-radius: var(--r-paper);
 }
+/* the front under a carried tray photo (C8): rd-book's carry outline, on any cover colour */
+.pk-coverset-face[data-face="front"][data-target] { outline: 3px solid var(--yellow); outline-offset: 3px; }
 /* the safe frames: the shop's safe margin on four sides, in the print guides' cyan */
 .pk-coverset-safe { position: absolute; outline: 1px dashed rgb(0, 163, 224); pointer-events: none; }
 /* the spine's text: the cover's ink, capitals, reading down from 5 % under the top, centred across; a text longer
