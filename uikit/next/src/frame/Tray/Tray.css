@@ -12,6 +12,11 @@
    at once under reduced motion. */
 .pk-frame-tray[data-tray="line"]:has(> .pk-tray) { height: auto; gap: 16px; }
 .pk-tray .pk-tray-hide { margin-left: 0; }
+/* Design's `Fill empty frames` with nothing to do (rd-design hand-off 4.8, D19): rd-frame's off look (`Button`'s
+   `[data-disabled]`), still focusable so its tooltip says why */
+.pk-tray .pk-btn.pk-tray-fill[aria-disabled="true"] {
+  background: var(--off); color: var(--ink-3); cursor: default; transform: none;
+}
 .pk-tray-run { position: absolute; width: 0; height: 0; }
 .pk-frame-tray:has(> .pk-tray-run[data-run="rise"]) {
   interpolate-size: allow-keywords;

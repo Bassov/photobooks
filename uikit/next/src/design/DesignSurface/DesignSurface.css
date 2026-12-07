@@ -33,6 +33,17 @@
 .pk-design-over .pk-turncur { scale: calc(1 / var(--pk-zoom)); }
 /* a turned frame's photo, line, handles and lock (D6): a box of the frame's place, turned about its middle */
 .pk-design-turned { position: absolute; pointer-events: none; }
+/* a layout stepped to by key (D19, rd-book's Shuffle motion): the frames go to their new places in 240 ms on the
+   spring, photos, boxes and lines together */
+.pk-design-stage[data-moving] .pk-design-turned,
+.pk-design-stage[data-moving] .pk-design-frame {
+  transition: left 240ms var(--ease-spring), top 240ms var(--ease-spring), width 240ms var(--ease-spring),
+    height 240ms var(--ease-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-design-stage[data-moving] .pk-design-turned,
+  .pk-design-stage[data-moving] .pk-design-frame { transition: none; }
+}
 .pk-design-paper {
   box-shadow: 0 1px 1px rgba(18, 19, 17, 0.16), 0 10px 26px -12px rgba(18, 19, 17, 0.3);
 }

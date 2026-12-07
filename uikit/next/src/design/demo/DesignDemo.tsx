@@ -13,7 +13,10 @@ import { TextPanel } from "./FramePanel"
 import { severalWords } from "./selection"
 import { withMm } from "./inspector"
 import { bookSpread } from "./spreads"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react"
+import { opened } from "./fill"
+import { useFill } from "./useFill"
+import { useLayoutKeys } from "./useLayoutKeys"
 import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { designTray, type KeptFrames, type PhotoPlace, placeOf, placeWords } from "./photos"
@@ -53,11 +56,18 @@ import type { CSSProperties } from "react"
  *  its click shows that spread with the frame selected. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
  *  back to `Select` (`V`); `Text` (`T`) makes a text frame by a click or a drag, typed in at once (D16); Enter or a
  *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. The frame menu (D14) and the
- *  clipboard (D15: Cut, Copy, Paste, Duplicate, Del, their sentence and toast) act on the selection. */
+ *  clipboard (D15: Cut, Copy, Paste, Duplicate, Del, their sentence and toast) act on the selection. The tray's
+ *  `Fill empty frames` fills the book's empty frames with its toast and `Undo`, off with its reason; `Shift [` and
+ *  `Shift ]` step pages 7–8's layout and name it on the status line (D19). */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   // the spread on the table: a placed photo's click (D18) shows another one, with the frames of each spread kept
-  const [at, setAt] = useState(() => ({ start: start.go ? goneTo(start, start.go, {}) : start, n: 0 }))
-  const [kept, setKept] = useState<KeptFrames>({})
+  // the book as the scenario opens it (D19: a layout, frames emptied)
+  const [first] = useState(() => opened(start))
+  const [at, setAt] = useState(() => ({
+    start: start.go ? goneTo(first.start, start.go, first.kept) : first.start,
+    n: 0,
+  }))
+  const [kept, setKept] = useState<KeptFrames>(first.kept)
   const [shown, setShownNow] = usePhotosShown(start, memo)
   // the tray's run (40 ↔ 98) after `Show photos` or `Hide photos`; none as the scenario opens
   const [run, setRun] = useState<"rise" | "fold" | null>(null)
@@ -77,6 +87,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
       setShown={setShown}
       run={run}
       kept={kept}
+      setKept={setKept}
       onGo={(to, left) => {
         const next = { ...kept, [left.index]: left.frames }
         setKept(next)
@@ -103,12 +114,14 @@ interface SpreadDemoProps {
   run: "rise" | "fold" | null
   /** The frames of the other spreads Design has shown, as they were left. */
   kept: KeptFrames
+  /** `Fill empty frames` (D19) changes the other spreads' frames too. */
+  setKept: Dispatch<SetStateAction<KeptFrames>>
   /** A placed photo's click on another spread: its place, and this spread's frames as they are left. */
   onGo: (to: PhotoPlace, left: { index: number; frames: readonly DesignFrame[] }) => void
 }
 
 /** Design on one spread (see `DesignDemo`). */
-function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDemoProps) {
+function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo }: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
   const spread = bookSpread(start.spread)
@@ -303,6 +316,26 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDem
   // the tray (D18): the book's photos with this spread's frames as they stand
   const bookFrames: KeptFrames = { ...kept, [spread.index]: sel.frames }
   const photos = designTray(bookFrames)
+  const filling = useFill({
+    start,
+    spread: spread.index,
+    setFrames: sel.setFrames,
+    book: bookFrames,
+    setKept,
+    tray: photos,
+    queue: clip.queue,
+    push: history.push,
+    takeBack: history.takeBack,
+  })
+  const lay = useLayoutKeys({
+    start,
+    spread: spread.index,
+    frames: sel.frames,
+    setFrames: sel.setFrames,
+    setSelected: sel.setSelected,
+    push: history.push,
+    typing: typing.typing !== null,
+  })
   const goTo = (id: string) => {
     const to = placeOf(id, bookFrames)
     if (!to) return
@@ -325,6 +358,7 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDem
           tipped={start.tipped}
           onGo={goTo}
           onChoose={pick.picking ? pick.choose : undefined}
+          fill={{ off: filling.off, onFill: filling.run, tipped: start.fillTip }}
         />
       ) : (
         <TrayLine
@@ -373,7 +407,16 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDem
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={pick.status ?? crop.status ?? draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
+            status={
+              pick.status ??
+              crop.status ??
+              draw.status ??
+              turn.status ??
+              lay.status ??
+              clip.status ??
+              lock.status ??
+              guides.status
+            }
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -419,6 +462,7 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDem
               marquee={drag.marquee}
               typing={typing.typing}
               crop={crop}
+              moving={lay.moving}
             />
             {menu.at && menuKind ? (
               <FrameMenu

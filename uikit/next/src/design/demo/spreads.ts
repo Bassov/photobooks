@@ -109,7 +109,8 @@ export function gridOf(g: DesignGrid) {
 
 const g78 = gridOf(GRID_7_8)
 const focus = BOOK.spreads[FOCUS]
-const IDS = ["hero", "s1", "s2", "tall", "hand-1"] as const
+/** Pages 7–8's photo frames in the layout's order (a layout stepped to by key keeps them: D19). */
+export const FOCUS_IDS: readonly string[] = ["hero", "s1", "s2", "tall", "hand-1"]
 
 /** The text frame on page 8: the title in the serif; two lines fit, the third is not drawn (kit.js `TEXT_LINES`). */
 export const TEXT_LINES = ["Under the break at", "Waimea. 9 February", "2026"] as const
@@ -138,7 +139,7 @@ const spread78: DesignSpread = {
     ...focus.layout.frames.map(
       (f, i): DesignFrame => {
         const photo = focus.photos[i] ?? undefined
-        return { ...f, id: IDS[i] ?? `frame-${String(i)}`, kind: photo ? "photo" : "empty", photo }
+        return { ...f, id: FOCUS_IDS[i] ?? `frame-${String(i)}`, kind: photo ? "photo" : "empty", photo }
       },
     ),
     { id: "text", kind: "text", x: g78.colX(1, 0), y: g78.rowY(0), w: g78.spanW(3), h: g78.spanH(1), lines: TEXT_LINES },

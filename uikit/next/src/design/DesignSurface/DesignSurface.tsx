@@ -80,6 +80,8 @@ export interface DesignSurfaceProps {
   typing?: Typing | null
   /** The photos' crops and the frame in crop (D20): its 2 px line, no handles, its photo moved by `CropBox`. */
   crop?: CropState | null
+  /** A layout stepped to by key (D19): the frames, their photos and lines move to their new places in 240 ms. */
+  moving?: boolean
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -130,6 +132,7 @@ export function DesignSurface({
   marquee = null,
   typing = null,
   crop = null,
+  moving = false,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -162,7 +165,7 @@ export function DesignSurface({
   /** Table px left of a point of the spread: a lying line's label goes to its left end when 60 px stand there. */
   const room = (x: number) => (cam?.x ?? 0) + x * DESIGN_SIZE.w * zoom - (view.has("rulers") ? RULER_PX : 0)
   return (
-    <div className="pk-design-stage" style={style}>
+    <div className="pk-design-stage" style={style} data-moving={moving ? "" : undefined}>
       <div className="pk-spread pk-design-paper" role="group" aria-label={`Pages ${spread.pages}`}>
         {view.has("grid") ? <GridUnder grid={spread.grid} /> : null}
         {spread.items.map((item) => (

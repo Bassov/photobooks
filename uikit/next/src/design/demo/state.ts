@@ -79,6 +79,18 @@ export interface DesignStart {
   go?: string
   /** The spread's frames as they were left (D18: back on a spread after a placed photo's click); else its own. */
   frames?: readonly DesignFrame[]
+  /** Frames of Design's drawn spreads (pages 7–8, 11–12) that open empty (D19: PD07, frames left over), by id. */
+  emptied?: readonly string[]
+  /** `Fill empty frames` done as the scenario opens (D19: PD06, PD07), through the demo's own code: its toast
+   *  stands until `Undo` or its close. */
+  fill?: boolean
+  /** `Fill empty frames`'s tooltip shown from the start (D19: PD08, off), until the pointer moves onto it and away. */
+  fillTip?: boolean
+  /** The layout pages 7–8 open on (D19: PD09; an id of `demo/layouts.ts`); `Hero + grid` when not named. */
+  layout?: string
+  /** A layout key pressed as the scenario opens (D19: PD09; `1` is `Shift ]`), through the demo's own code: its
+   *  sentence is a still until the first press or key. */
+  stepped?: 1 | -1
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */
