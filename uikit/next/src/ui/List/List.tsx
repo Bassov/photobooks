@@ -5,6 +5,7 @@ import {
   type GridListItemProps,
   type GridListProps,
 } from "react-aria-components"
+import { NumRange } from "../NumRange/NumRange"
 import "./List.css"
 
 export interface ListProps<T extends object> extends Omit<GridListProps<T>, "className" | "style"> {
@@ -46,7 +47,9 @@ export function ListRow({ name, facts, action, className, ...props }: ListRowPro
     >
       <div className="pk-li-words">
         <span className="pk-li-name">{name}</span>
-        {facts === undefined ? null : <span className="pk-li-facts">{facts}</span>}
+        {facts === undefined ? null : (
+          <span className="pk-li-facts">{typeof facts === "string" ? <NumRange>{facts}</NumRange> : facts}</span>
+        )}
       </div>
       {action === undefined ? null : <div className="pk-li-end">{action}</div>}
     </GridListItem>
