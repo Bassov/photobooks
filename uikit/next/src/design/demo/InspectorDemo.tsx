@@ -16,6 +16,7 @@ import { GridSection } from "../Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { MasterSection } from "../Inspector/MasterSection"
 import { PhotoSection } from "../Inspector/PhotoSection"
+import { AlignSection, DistributeSection, OrderSection } from "../Inspector/SeveralSections"
 import { SaveStyleDialog } from "../SaveStyleDialog/SaveStyleDialog"
 import { scenariosOf } from "../scenarios"
 import { StyledFrame } from "../StyledFrame/StyledFrame"
@@ -24,6 +25,13 @@ import {
   frameMm,
   LAYERS_7_8,
   layerWord,
+  layersWord,
+  lockedWord,
+  aligned,
+  type AlignMove,
+  atEnd,
+  distributed,
+  reorderMany,
   type OrderMove,
   pageWord,
   photoFile,
@@ -35,7 +43,7 @@ import {
   SMALL_FILE,
   withMm,
 } from "./inspector"
-import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
+import { ARROWS, nudge, pressFrame, type Selection, severalWords, SHIFT_STEP } from "./selection"
 import {
   BACKGROUNDS,
   differs,
@@ -104,8 +112,8 @@ function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
   const [layers, setLayers] = useState<readonly string[]>(() =>
     spread.index === 3 ? [...LAYERS_7_8, ...(start.extra ?? []).map((f) => f.id)] : frames.map((f) => f.id),
   )
-  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set())
-  const [angles, setAngles] = useState<Readonly<Record<string, number>>>({})
+  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked))
+  const [angles, setAngles] = useState<Readonly<Record<string, number>>>(() => ({ ...start.angles }))
   const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>(() => ({ ...start.styles?.frames }))
   const [own, setOwn] = useState<readonly OwnStyle[]>(SAMPLE_OWN)
   /** The frame `Save as a style…` was opened for, and the name it proposed. */
@@ -157,6 +165,27 @@ function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
     },
     order: (id: string, move: OrderMove) => {
       setLayers((ls) => reorder(ls, id, move))
+    },
+    /** Several frames (D13): the order commands move the selection as one; Lock locks or unlocks them all. */
+    orderMany: (ids: readonly string[], move: OrderMove) => {
+      setLayers((ls) => reorderMany(ls, ids, move))
+    },
+    lockAll: (ids: readonly string[], on: boolean) => {
+      setLocked((s) => {
+        const next = new Set(s)
+        for (const id of ids) {
+          if (on) next.add(id)
+          else next.delete(id)
+        }
+        return next
+      })
+    },
+    /** Align and Distribute move the frames that are not locked. */
+    align: (ids: readonly string[], move: AlignMove) => {
+      setFrames((fs) => aligned(fs, ids, locked, move))
+    },
+    distribute: (ids: readonly string[], across: boolean) => {
+      setFrames((fs) => distributed(fs, ids, locked, across))
     },
     lock: (id: string, on: boolean) => {
       setLocked((s) => {
@@ -256,8 +285,8 @@ function SpreadPanel({
 }
 
 /** The panel for the selection: nothing selected shows the Spread panel; a photo frame alone shows Photo, Frame and
- *  Caption; an empty frame `Empty frame` with Photo (empty) and Frame (D10). Text and several frames are D13, D17;
- *  until then the slot stays empty for them. */
+ *  Caption; an empty frame `Empty frame` with Photo (empty) and Frame (D10); several frames Align, Distribute and
+ *  Order (D13). A text frame is D17's; until then the slot stays empty for it. */
 function PanelFor({
   spread,
   s,
@@ -280,8 +309,11 @@ function PanelFor({
   if (s.selected.length === 0) return <SpreadPanel spread={spread} panel={panel} setPanel={setPanel} />
   const [id] = s.selected
   const frame = s.selected.length === 1 ? s.frames.find((f) => f.id === id) : undefined
+  if (s.selected.length > 1) return <SeveralPanel s={s} />
   if (!frame || frame.kind === "text") return null
   const mm = frameMm(frame)
+  // locked (hand-off 4.1, `05d`): the header's second line says so
+  const sub = `${pageWord(spread.pages, frame)}${s.locked.has(frame.id) ? ", locked" : ""}`
   const photo = frame.kind === "photo" ? frame.photo : undefined
   const named = photo ? photoFile(photo) : undefined
   // the scenario's small file stands in the frame it selected (IN04, IN06: `38`'s 760 × 507)
@@ -293,9 +325,9 @@ function PanelFor({
   >
   const at = s.layers.indexOf(frame.id)
   const header = photo ? (
-    <InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />
+    <InspectorHeader icon="image" title="Photo" sub={sub} />
   ) : (
-    <InspectorHeader icon="frame" title="Empty frame" sub={pageWord(spread.pages, frame)} />
+    <InspectorHeader icon="frame" title="Empty frame" sub={sub} />
   )
   const adjust = frame.id === startId ? photoStart?.adjust : undefined
   return (
@@ -356,6 +388,44 @@ function PanelFor({
           }}
         />
       ) : null}
+    </Inspector>
+  )
+}
+
+/** Several frames (D13; hand-off 4.3, `08`, `08c`): the header counts them (`3 frames`, `2 photos, 1 empty`);
+ *  Align, Distribute, Order with `layers 3–5 of 6` and Lock, `1 of 3 locked` beside the switch when some are. */
+function SeveralPanel({ s }: { s: ReturnType<typeof useInspectorDemo> }) {
+  const ids = s.selected
+  const { title, sub } = severalWords(s.frames.filter((f) => ids.includes(f.id)))
+  const free = ids.filter((id) => !s.locked.has(id)).length
+  const allLocked = free === 0
+  return (
+    <Inspector header={<InspectorHeader icon="multi" title={title} sub={sub} />}>
+      <AlignSection
+        isDisabled={free === 0}
+        onAlign={(move) => {
+          s.align(ids, move)
+        }}
+      />
+      <DistributeSection
+        isDisabled={ids.length < 3 || free === 0}
+        onDistribute={(across) => {
+          s.distribute(ids, across)
+        }}
+      />
+      <OrderSection
+        layers={layersWord(s.layers, ids)}
+        atBack={atEnd(s.layers, ids, false)}
+        atFront={atEnd(s.layers, ids, true)}
+        onOrder={(move) => {
+          s.orderMany(ids, move)
+        }}
+        allLocked={allLocked}
+        count={lockedWord(ids, s.locked)}
+        onLocked={(on) => {
+          s.lockAll(ids, on)
+        }}
+      />
     </Inspector>
   )
 }
@@ -422,6 +492,7 @@ export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
               frames={onSurface}
               selected={s.selected}
               hover={s.hover}
+              locked={s.locked}
               onHover={s.setHover}
             />
             <StyledFrames frames={s.frames} styles={s.styles} />
