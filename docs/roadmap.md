@@ -295,7 +295,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-drop-places](roadmap/P5/rd-book-drop-places.md) — Bug: /next-roadmap-item rd-book-drop-places
 - [ ] [feature] [rd-book-spread-carry](roadmap/P5/rd-book-spread-carry.md) — Bug: /next-roadmap-item rd-book-spread-carry
 - [ ] [lite] [rd-book-label-room](roadmap/P5/rd-book-label-room.md) — Bug: /next-roadmap-item rd-book-label-room
-- [ ] [feature] [rd-book-widths](roadmap/P5/rd-book-widths.md) — Bug: /next-roadmap-item rd-book-widths
+- [ ] [lite] [rd-book-widths](roadmap/P5/rd-book-widths.md) — Bug: /next-roadmap-item rd-book-widths
 - [ ] [lite] [rd-foundation-r63-range-wrap](roadmap/P5/rd-foundation-r63-range-wrap.md) — Bug: /next-roadmap-item rd-foundation-r63-range-wrap
 - [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered

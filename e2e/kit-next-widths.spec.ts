@@ -32,6 +32,35 @@ const SHELF_PAGES = [
   ['site-preview-mode', 'Spread 2'],
 ] as const
 
+/** rd-book B20: the stage's eight pages, as `pages/rd-book.ts` lists them. */
+const BOOK_PAGES = [
+  'spread-list-panel',
+  'book-making',
+  'drag-place-replace',
+  'crop-in-frame',
+  'pasteboard-workspace',
+  'layouts-shuffle',
+  'missing-files',
+  'tray-photos',
+] as const
+
+/** rd-book B20: the scenarios that set the window, grow the book or open a sheet, popover, menu or dialog. */
+const BOOK_SCENARIOS = [
+  ['spread-list-panel', 'Window 1024'],
+  ['spread-list-panel', 'Book of 78 pages'],
+  ['spread-list-panel', 'Spread menu'],
+  ['book-making', 'Sorting'],
+  ['book-making', 'No photos'],
+  ['drag-place-replace', 'Full spread'],
+  ['pasteboard-workspace', 'Layouts open'],
+  ['layouts-shuffle', 'My templates'],
+  ['missing-files', 'Review'],
+  ['missing-files', 'The same under the pointer, narrow cell'],
+  // not 'Three photos, two in frames': its dialog is the shared `ui/Dialog`, 400 wide with no narrower form, so it
+  // leaves a window under 432 (outside the stage's lane; listed in the B20 PR)
+  ['tray-photos', 'Chrome asks again'],
+] as const
+
 const PAGES: readonly Row[] = [
   { name: 'index', path: '' },
   {
@@ -127,6 +156,16 @@ const PAGES: readonly Row[] = [
     },
   ]).flat(),
   { name: 'screen shelf', path: 'screen/shelf' },
+  // rd-book B20: the screen and its eight pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen book', path: 'screen/book' },
+  ...BOOK_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...BOOK_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
 ]
 
 function heightFor(width: number) {

@@ -227,7 +227,8 @@ export const screens: readonly KitScreen[] = [
     title: "Whole book and spreads",
     stage: "rd-book",
     shot: "./shots/book.webp",
-    built: features.some((f) => f.built),
+    // B20, the stage's last item: the eight pages fit every width (`e2e/kit-next-widths.spec.ts`)
+    built: true,
     features,
   },
 ]
