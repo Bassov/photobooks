@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-demo-window
+Status: done
 
 ## Scope
 
@@ -13,7 +14,7 @@ the window. Owner decisions D8 (no interface size), D9, D10.11. Not here: the jo
 the sweep of every place at four widths (X13, which reuses this item's compare helper).
 
 - [ ] `.pk-demo-win` box around `Product` (`position: relative; overflow: hidden; contain: layout paint;
-  container: pk-win / size; --pk-win-h: calc(100vh - 36px)`, `data-pk-win`), `:root { --pk-win-h: 100vh }` in
+container: pk-win / size; --pk-win-h: calc(100vh - 36px)`, `data-pk-win`), `:root { --pk-win-h: 100vh }` in
       `styles/base.css`, `UNSAFE_PortalProvider getContainer={() => win}` around the product: nothing of the product
       (dialogs, popovers, menus, toasts, carried things) lies over the strip
 - [ ] By the window, not the browser: `Tray.css` height `clamp(56px, calc(var(--pk-win-h) * 0.071), 104px)`;
