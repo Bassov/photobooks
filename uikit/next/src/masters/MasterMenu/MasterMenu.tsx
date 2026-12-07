@@ -36,7 +36,7 @@ export interface MasterMenuProps {
   tipOpen?: boolean
   onDefault: () => void
   onDelete: () => void
-  /** `Rename`: M4 (`NameInPlace`). */
+  /** `Rename`: the name typed in place (`NameInPlace`, M4). */
   onRename?: () => void
 }
 
