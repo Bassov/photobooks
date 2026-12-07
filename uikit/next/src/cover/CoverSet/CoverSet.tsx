@@ -97,7 +97,7 @@ export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text, sp
               )}
             </div>
             <div className="pk-coverset-face" data-face="front" style={{ width: at.face }}>
-              <CoverFace cover={cover} face="front" text={text} />
+              <CoverFace cover={cover} face="front" text={text} words />
               <Safe shop={shop} page={page} />
             </div>
           </div>

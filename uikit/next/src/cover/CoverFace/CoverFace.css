@@ -60,6 +60,25 @@
   font-family: var(--font-ui); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; word-spacing: 0.06em;
 }
 
+/* a front with no photo or a missing file (Studio kit.css 1178–1187 `.pb-cover.k-bare`, `.k-coverdrop`, `.k-missmark`):
+   the photo's place is the empty frame's ground and edge (rd-book's, SpreadPaper.css), the words or the triangle in
+   its middle: A the whole front (50 %), B the plate (38 %), D the part above the band (39 %); C has no place */
+.pk-cover-A.pk-face-front[data-photo], .pk-cover-D[data-photo] .pk-cover-top {
+  background: #eef0ec; box-shadow: inset 0 0 0 1px rgba(18, 19, 17, 0.18);
+}
+.pk-cover-B[data-photo] .pk-cover-plate { background: #eef0ec; }
+.pk-cover-drop, .pk-cover-miss { position: absolute; top: 50%; translate: 0 -50%; pointer-events: none; }
+.pk-cover-drop {
+  left: 0; right: 0; text-align: center; white-space: nowrap;
+  font: 400 11px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
+}
+.pk-cover-miss { left: 50%; translate: -50% -50%; display: grid; color: var(--ink); }
+.pk-cover-miss > svg { width: 18px; height: 18px; }
+/* the whole book's cell draws rd-book's small triangle (SpreadPaper.css: 11 px in the whole book) */
+.pk-fp-paper .pk-cover-miss > svg { width: 11px; height: 11px; }
+.pk-cover-B > :is(.pk-cover-drop, .pk-cover-miss) { top: 38%; }
+.pk-cover-D > :is(.pk-cover-drop, .pk-cover-miss) { top: 39%; }
+
 /* the back: the cloth, the maker's dot, the back's text (4.2 px on the whole book's 133 px face; the Cover screen
    sets its own size through --pk-cover-back-size) */
 .pk-cover-A.pk-face-back, .pk-cover-D.pk-face-back { background: var(--cloth); color: var(--stamp); }

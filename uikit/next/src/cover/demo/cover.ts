@@ -4,8 +4,8 @@ import type { AddedFont } from "./fonts"
 
 /* The cover of the kit's sample book (Designer spec rd-cover 2, 3; Studio engine.js `coverFrom`, `renderCover`,
    `setTitle`, `emWidth`, `stampOn`; _cover.js `coverBar`, `BACK_TEXT`). Values copied, nothing imported from the
-   Studio, the product or another stage's demo. Later items add here: the photo's state (C4 bare and missing, C7
-   crop), the spine's own text (C6). The book's added fonts are `fonts.ts`'s (C16). */
+   Studio, the product or another stage's demo. The photo's state (C4: bare and missing) is here; later items add the
+   crop (C7). The spine's own text is C6's. The book's added fonts are `fonts.ts`'s (C16). */
 
 /** The four designs, in the bar's order (Studio `coverBar`: A, B, C, D). */
 export type CoverDesign = "A" | "B" | "C" | "D"
@@ -28,6 +28,9 @@ export interface CoverPhoto extends Photo {
   onPhoto: "ink" | "white"
 }
 
+/** The photo's place drawn bare: the cover has no photo, or its file is missing. */
+export type CoverPhotoState = "none" | "missing"
+
 export interface Cover {
   design: CoverDesign
   /** The cloth's colour (`--cloth`). */
@@ -38,6 +41,9 @@ export interface Cover {
   /** The back's text (`Add text on the back` when empty is the Cover screen's, C5). */
   back: string
   photo: CoverPhoto
+  /** The photo's place with nothing in it (C4, hand-off rd-cover 4.2): `none` the cover has no photo, `missing` its
+   *  file is gone. The photo is kept (*Type only* keeps it too); none: the photo is there. */
+  photoState?: CoverPhotoState
   /** The spine's own text once edited (C6; `""` when cleared by hand); none: the spine says the title. */
   spine?: string
   /** The title font picked in the Cover bar (a `FONTS` name or an added font's); none: the design's own face
@@ -192,7 +198,8 @@ export function titleCq(design: CoverDesign, title: string, aspect: number): num
 
 /** The title's colour on the front: on the photo the photo's (A), stamped on the cloth (B, C), ink on the band (D). */
 export function titleColour(cover: Cover): string {
-  if (cover.design === "A") return cover.photo.onPhoto === "ink" ? INK : WHITE
+  // a bare place is the empty frame's light ground: the title on it is ink (hand-off rd-cover 4.2)
+  if (cover.design === "A") return cover.photoState || cover.photo.onPhoto === "ink" ? INK : WHITE
   if (cover.design === "D") return INK
   return cover.ink
 }
@@ -206,6 +213,20 @@ export const weaveOf = (cloth: string) => (luminanceOf(cloth) > 0.3 ? 0.012 : 0.
 /** A cover of the sample book in a design and a colour (the Studio's `E.setCover` for these two). */
 export function coverOf(design: CoverDesign = "A", colour: string = COLOURS[0]): Cover {
   return { design, colour, ink: stampOn(colour), title: SAMPLE_BOOK.title, back: BACK_TEXT, photo: PHOTO }
+}
+
+/** A scenario's cover before its still (C4): the design and colour picked in the bar and the photo's state. A
+ *  scenario spreads it into its start; the demo's start of every kind is read through it. */
+export interface CoverAt {
+  design?: CoverDesign
+  colour?: string
+  photoState?: CoverPhotoState
+}
+
+/** The cover a scenario starts with: the sample book's in its design and colour, bare as it says. */
+export function coverAt(start: CoverAt): Cover {
+  const cover = coverOf(start.design, start.colour)
+  return start.photoState ? { ...cover, photoState: start.photoState } : cover
 }
 
 /** The sample book's cover: *Photo all over* on the book's green (Studio `11`). */
