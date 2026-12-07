@@ -101,6 +101,12 @@ export interface TrayProps extends TrayStart {
   /** The book's photo folder withheld (rd-book hand-off 4.10, `TrayNotice`): `notice` stands in the strip's place,
    *  `action` in `Fill empty frames`'s; Unplaced and the sort are off, the counts stay. */
   withheld?: { notice: ReactNode; action: ReactNode }
+  /** The review of missing files the link `N missing` opens (rd-book `MissingReview`, hand-off 4.8); without it
+   *  the link opens nothing. */
+  missingReview?: ReactNode
+  /** The review open. */
+  missingOpen?: boolean
+  onMissingOpen?: (open: boolean) => void
   /** The book being laid out (rd-book hand-off 4.1, `02f`): the count runs with the photos `landed` in their frames;
    *  a placed tile stands at 22 % until its photo lands, then at 70 % with the tick; the unplaced tiles are places of
    *  the table's colour until `unplacedIn`. `Fill empty frames` is off meanwhile. */
@@ -139,6 +145,9 @@ export function Tray({
   leaving,
   withheld,
   placing = null,
+  missingReview,
+  missingOpen = false,
+  onMissingOpen,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -183,6 +192,7 @@ export function Tray({
   // (the toast's Show, a scenario's start) would give it back to nothing. So the link takes focus first, and
   // the list stands one layout pass later (before paint)
   const link = useRef<HTMLButtonElement>(null)
+  const missLink = useRef<HTMLButtonElement>(null)
   const [armed, setArmed] = useState(false)
   // a press on a tile may carry it; on one of several picked the press is the carry's, and a click without
   // movement picks that tile alone (what React Aria would have done on the press)
@@ -223,13 +233,15 @@ export function Tray({
     window.addEventListener("pointerup", up, true)
   }
   useLayoutEffect(() => {
-    if (!leftOutOpen) {
+    // the list open is the files not added, or the review of the missing ones; its link takes focus first
+    const to = leftOutOpen ? link.current : missingOpen ? missLink.current : null
+    if (!leftOutOpen && !missingOpen) {
       setArmed(false)
       return
     }
-    if (document.activeElement !== link.current) link.current?.focus()
+    if (document.activeElement !== to) to?.focus()
     setArmed(true)
-  }, [leftOutOpen])
+  }, [leftOutOpen, missingOpen])
 
   return (
     <div
@@ -283,8 +295,15 @@ export function Tray({
               />
             </DialogTrigger>
           ) : null}
-          {/* what it opens, the review of missing files, is stage rd-book's (hand-off 9) */}
-          {missing > 0 ? <LeftOutLink aria-haspopup="dialog">{`${String(missing)} missing`}</LeftOutLink> : null}
+          {/* what it opens, the review of missing files, is stage rd-book's (hand-off 9, `MissingReview`) */}
+          {missing > 0 && missingReview ? (
+            <DialogTrigger isOpen={missingOpen && armed} onOpenChange={onMissingOpen}>
+              <LeftOutLink ref={missLink}>{`${String(missing)} missing`}</LeftOutLink>
+              {missingReview}
+            </DialogTrigger>
+          ) : missing > 0 ? (
+            <LeftOutLink aria-haspopup="dialog">{`${String(missing)} missing`}</LeftOutLink>
+          ) : null}
         </div>
         <div className="pk-tray-l2">
           {run ? (

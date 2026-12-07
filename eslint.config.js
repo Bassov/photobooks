@@ -81,6 +81,22 @@ export default tseslint.config(
     },
   },
   {
+    // lint runs with --max-warnings=0, so the warning is opt-in: it fires only in a kit-next spec that imports
+    // restingBoxes (a moved spec cannot slip back); a spec on another branch never turns red when this merges.
+    files: ['e2e/kit-next-*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'warn',
+        {
+          selector:
+            "Program:has(ImportDeclaration[source.value=/restingBoxes/]) CallExpression[callee.property.name='boundingBox']",
+          message:
+            'Read geometry at rest: resting / restingBoxes from e2e/fixtures/restingBoxes.ts (animationsSettled, one evaluate).',
+        },
+      ],
+    },
+  },
+  {
     // The Cloudflare relay sees users' setup tokens: it logs nothing.
     files: ['src/worker/**/*.ts'],
     rules: { 'no-console': 'error' },

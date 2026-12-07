@@ -1,4 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useContext } from "react"
+import { CoverContext } from "../../cover/demo/coverContext"
+import { coverNote } from "../../cover/demo/coverNote"
 import { Icon } from "../../ui/Icon/Icon"
 import { CoverOpenContext } from "./coverOpen"
 import "./FlatplanCell.css"
@@ -51,6 +53,15 @@ export function FlatplanCell({
   tabIndex,
 }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
+  // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
+  // quiet count's; the cover is the stage's (the sample's, with its photo, where no stage provides one)
+  const cover = useContext(CoverContext)
+  const note = kind === "cover" ? coverNote(cover) : null
+  const warned = note?.kind === "warning" ? note : null
+  const quiet = note?.kind === "quiet" ? note : null
+  const warnText = warned?.text ?? warning
+  const countText = quiet?.text ?? count
+  const said = [name, warned?.name ?? warning, quiet?.name ?? count]
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
@@ -73,7 +84,7 @@ export function FlatplanCell({
     <div
       className="pk-fp-cell"
       role="listitem"
-      aria-label={[name, warning, count].filter(Boolean).join(", ")}
+      aria-label={said.filter(Boolean).join(", ")}
       data-kind={kind}
       data-hovered={hovered || undefined}
       tabIndex={tabIndex}
@@ -92,15 +103,15 @@ export function FlatplanCell({
       <div className="pk-fp-label">
         <span className="pk-fp-notes" aria-hidden="true">
           <span>{label}</span>
-          {warning ? (
+          {warnText ? (
             <span className="pk-fp-warn">
               <Icon name="tri" />
-              <span>{warning}</span>
+              <span>{warnText}</span>
             </span>
           ) : null}
         </span>
         <span className="pk-fp-quiet" aria-hidden="true">
-          {count ? <span>{count}</span> : null}
+          {countText ? <span>{countText}</span> : null}
         </span>
         {tag ? (
           // Design (rd-masters M1): the tag is the last thing of the right end, which stands at rest with it alone

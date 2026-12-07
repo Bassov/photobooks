@@ -1,5 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 // Item H2 rd-shelf-row (spec rd-shelf 6, 7 H2): the shelf of the personal site in its wide form, ported from the
@@ -10,26 +11,22 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'personal-site'
-interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
-}
 // out/measure.json `demo-1440`: the demo of eight books in the 1440 × 900 window, Ruby in hand
 const SH01: Record<string, Box> = {
-  '.ps-top': { x: 0, y: 0, w: 1440, h: 71.14 },
-  '.ps-who-name': { x: 28, y: 26, w: 410, h: 20.39 },
-  '.ps-count': { x: 1297, y: 28, w: 115, h: 16.8 },
-  '.ps-room': { x: 0, y: 71.14, w: 1440, h: 622.73 },
-  '.ps-label-in': { x: 350.09, y: 693.88, w: 620, h: 121.13 },
-  '.ps-label-title': { x: 350.09, y: 693.88, w: 160, h: 43.19 },
-  '.ps-open': { x: 538.09, y: 706.86, w: 106.7, h: 44 },
-  '.ps-foot': { x: 0, y: 837, w: 1440, h: 63 },
-  '.ps-make': { x: 1281.84, y: 850, w: 130.16, h: 36 },
+  '.ps-top': { x: 0, y: 0, width: 1440, height: 71.14 },
+  '.ps-who-name': { x: 28, y: 26, width: 410, height: 20.39 },
+  '.ps-count': { x: 1297, y: 28, width: 115, height: 16.8 },
+  '.ps-room': { x: 0, y: 71.14, width: 1440, height: 622.73 },
+  '.ps-label-in': { x: 350.09, y: 693.88, width: 620, height: 121.13 },
+  '.ps-label-title': { x: 350.09, y: 693.88, width: 160, height: 43.19 },
+  '.ps-open': { x: 538.09, y: 706.86, width: 106.7, height: 44 },
+  '.ps-foot': { x: 0, y: 837, width: 1440, height: 63 },
+  '.ps-make': { x: 1281.84, y: 850, width: 130.16, height: 36 },
 }
 // handStage[0]: the `.b3d` box of Ruby, the book in hand
-const RUBY = { x: 357.47, y: 235.25, w: 408.48, h: 408.48 }
+const RUBY = { x: 357.47, y: 235.25, width: 408.48, height: 408.48 }
+// arrival: each book lowered from a timer (90 ms + 38 ms per book) on Book3D's rAF spring, unseen by getAnimations()
+const ARRIVED = { frames: 12, quietMs: 600, capMs: 8000 }
 const PAPER = [243, 244, 242]
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -45,53 +42,10 @@ async function open(page: Page, scenario: string, books = 8) {
 }
 async function ready(page: Page) {
   await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-ready\b/)
-  await settled(page)
-}
-/** Every book's box in the site's box, once it has not moved for 600 ms and 12 frames: the arrival lowers each
- * book from a timer (90 ms + 38 ms per book), so two reads in one frame, or one quiet gap, are not still. */
-async function settled(page: Page) {
-  const still = await site(page).evaluate(
-    (root) =>
-      new Promise<boolean>((done) => {
-        const read = () => {
-          const r = root.getBoundingClientRect()
-          return JSON.stringify(
-            [...root.querySelectorAll('.ps-b3d')].map((el) => {
-              const b = el.getBoundingClientRect()
-              return [b.x - r.x, b.y - r.y, b.width, b.height].map((v) =>
-                Math.round(v * 100),
-              )
-            }),
-          )
-        }
-        const t0 = performance.now()
-        let prev = read()
-        let since = t0
-        let frames = 0
-        const tick = (now: number) => {
-          const cur = read()
-          if (cur !== prev) {
-            prev = cur
-            since = now
-            frames = 0
-          } else frames++
-          if (now - since >= 600 && frames >= 12) done(true)
-          else if (now - t0 > 8000) done(false)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      }),
-  )
-  expect(still, 'the books came to rest').toBe(true)
-}
-async function boxIn(page: Page, loc: Locator) {
-  const s = await site(page).boundingBox()
-  const b = await loc.boundingBox()
-  if (s === null || b === null) throw new Error(`no box: ${loc.toString()}`)
-  return { x: b.x - s.x, y: b.y - s.y, w: b.width, h: b.height }
+  await restingAll([site(page).locator('.ps-b3d')], ARRIVED)
 }
 function near(got: Box, want: Box, what: string) {
-  for (const k of ['x', 'y', 'w', 'h'] as const)
+  for (const k of ['x', 'y', 'width', 'height'] as const)
     expect(
       Math.abs(got[k] - want[k]),
       `${what} ${k}: ${String(got[k])}`,
@@ -106,10 +60,15 @@ test('SH01 8 books: header, count, label, Open, footer and Ruby where the demo h
 }) => {
   await open(page, '8 books')
   await ready(page)
-  near(await boxIn(page, site(page)), { x: 0, y: 0, w: 1440, h: 900 }, 'site')
+  near(
+    await restingIn(site(page), site(page)),
+    { x: 0, y: 0, width: 1440, height: 900 },
+    'site',
+  )
   for (const [sel, want] of Object.entries(SH01))
-    near(await boxIn(page, site(page).locator(sel)), want, sel)
-  near(await boxIn(page, site(page).locator('.ps-b3d').first()), RUBY, 'Ruby')
+    near(await restingIn(site(page), site(page).locator(sel)), want, sel)
+  const ruby = site(page).locator('.ps-b3d').first()
+  near(await restingIn(site(page), ruby), RUBY, 'Ruby')
   await expect(site(page).locator('.ps-who-name')).toHaveText('Nora Vale')
   await expect(site(page).locator('.ps-count span')).toHaveText([
     '8 books',
@@ -193,7 +152,7 @@ for (const [scenario, n, years] of [
     )
     await expect(site(page).locator('.ps-count span').nth(1)).toHaveText(years)
     await expect(site(page).locator('.ps-map')).toHaveCount(0)
-    const room = await boxIn(page, site(page).locator('.ps-room'))
+    const room = await restingIn(site(page), site(page).locator('.ps-room'))
     // each book's place as the shelf hits it: a spine's slot, the book in hand's drawn corners (Book3D rect())
     const books = await site(page)
       .locator('.ps-hit')
@@ -218,7 +177,7 @@ for (const [scenario, n, years] of [
       el.clientWidth,
     ])
     expect(scroll[0]).toBe(scroll[1])
-    expect(room.h).toBeGreaterThan(500)
+    expect(room.height).toBeGreaterThan(500)
   })
 }
 
@@ -238,8 +197,8 @@ test('SH15 Keyboard: the ring on the third spine, the arrows move the book in ha
   // (the hit areas follow the books frame by frame: read the place and its paint together until they agree)
   await expect
     .poll(async () => {
-      const b = await boxIn(page, ring)
-      const above = [3, 4, 5].map((d) => ({ x: b.x + b.w / 2, y: b.y - d }))
+      const b = await restingIn(site(page), ring)
+      const above = [3, 4, 5].map((d) => ({ x: b.x + b.width / 2, y: b.y - d }))
       const ink = await pixelsAt(site(page), above)
       return Math.min(...ink.map((p) => far(p, [18, 19, 17])))
     })
@@ -267,7 +226,7 @@ test('SH16 Link to a book: the shelf opens with that book in hand', async ({
     'Open Japan, in the rain',
   )
   // the label stands under the book in hand, right of the four spines before it
-  const label = await boxIn(page, site(page).locator('.ps-label-in'))
+  const label = await restingIn(site(page), site(page).locator('.ps-label-in'))
   expect(label.x).toBeGreaterThan(350.09 + 100) // SH01's label stands at 350.09
 })
 
@@ -276,7 +235,7 @@ test('SH20 Before the shelf is whole: the paper only', async ({ page }) => {
   // the shelf has been stood up behind the paper (the label filled, held where it would be shown), and is not shown
   await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-held\b/)
   await expect(title(page)).toHaveText('Ruby')
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ARRIVED)
   await expect(site(page).locator('.ps-app')).not.toHaveClass(/\bis-ready\b/)
   const px = await pixelsAt(site(page), [
     { x: 60, y: 36 },
@@ -298,8 +257,8 @@ test('SH21 Photo credits: the sheet is open over the shelf and Escape closes it'
   const sheet = site(page).getByRole('dialog', { name: 'Photo credits' })
   await expect(sheet).toBeVisible()
   // min(700px, 100%) wide, in the middle of the box
-  const b = await boxIn(page, sheet)
-  near({ ...b, y: 0, h: 0 }, { x: 370, y: 0, w: 700, h: 0 }, 'sheet')
+  const b = await restingIn(site(page), sheet)
+  near(b, { ...b, x: 370, width: 700 }, 'sheet')
   await expect(sheet.locator('.ps-sheet-list > li')).toHaveCount(8)
   await expect(sheet.locator('.ps-sheet-list > li b').first()).toHaveText(
     'Ruby',

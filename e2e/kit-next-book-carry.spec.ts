@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsSettled } from './fixtures/animationsSettled'
 import { pixelsAt } from './fixtures/paintProbe'
+import { resting } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's photos in the pointer's hand (redesign stage rd-book, item B5): Designer spec `rd-book` 3 (`Carried`:
@@ -58,12 +60,6 @@ async function open(page: Page, scenario: string) {
   await expect(page.locator('main[data-page]')).toBeVisible()
   await expect(page.locator('.pk-ontable-paper')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-}
-
-async function box(loc: Locator) {
-  const b = await loc.boundingBox()
-  if (b === null) throw new Error(`no box: ${loc.toString()}`)
-  return b
 }
 
 const css = (loc: Locator, prop: string) =>
@@ -149,7 +145,7 @@ async function carryTile(
 ) {
   const t = tile(page, id)
   await t.scrollIntoViewIfNeeded()
-  const c = centre(await box(t))
+  const c = centre(await resting(t))
   await page.mouse.move(c.x, c.y)
   await page.mouse.down()
   await page.mouse.move(c.x, c.y - 3)
@@ -235,7 +231,7 @@ test.describe('drag-place-replace: carrying', () => {
     await open(page, 'Photo carried to a frame')
     await expect(carried(page)).toBeVisible()
     const tall = await photoOf(page, 3)
-    const t = await box(tile(page, '08'))
+    const t = await resting(tile(page, '08'))
     // the 240 ms is pinned on the way back's animation itself (document timeline), and the
     // frames between the key and its start, and between its end and the photo gone, are counted:
     // wall-clock key → removal stretches on a loaded runner, the animation's own time does not.
@@ -292,7 +288,7 @@ test.describe('drag-place-replace: carrying', () => {
               startFrame = frame
             })
             void a?.finished.then(() => {
-              end = performance.now()
+              end = Number(document.timeline.currentTime ?? -1)
               endFrame = frame
             })
           }
@@ -339,6 +335,8 @@ test.describe('drag-place-replace: carrying', () => {
     near(l, t.x, 'back left')
     near(tp, t.y, 'back top')
     near(w, t.width, 'back width')
+    // what is left once the way back and the tile's return have run: DOM state, not a wall-clock wait
+    await animationsSettled(tile(page, '08'))
     await expectPhoto(page, 3, tall)
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
     await expect.poll(() => css(tile(page, '08'), 'opacity')).toBe('1')
@@ -382,7 +380,7 @@ test.describe('drag-place-replace: carrying', () => {
     await tile(page, '22').click({ modifiers: ['ControlOrMeta'] })
     await tile(page, '29').click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('.pk-tray-picked')).toHaveText('3 selected')
-    const to = centre(await box(slot(page, 0, 'Pages 13–14')))
+    const to = centre(await resting(slot(page, 0, 'Pages 13–14')))
     await carryTile(page, '22', to)
     const c = carried(page)
     const imgs = c.locator('img')
@@ -465,7 +463,7 @@ test.describe('drag-place-replace: carrying', () => {
   }) => {
     await open(page, 'Photo taken from a frame')
     await expect(carried(page)).toBeVisible()
-    const tray = await box(page.locator('.pk-frame-tray'))
+    const tray = await resting(page.locator('.pk-frame-tray'))
     await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
     await page.mouse.move(tray.x + tray.width / 2, tray.y + 6, { steps: 4 })
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
