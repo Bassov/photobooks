@@ -43,6 +43,25 @@ export function toastFileName(file: string): string {
   return file.length > 40 ? `${file.slice(0, 24)}…${file.slice(-15)}` : file
 }
 
+/** The sentence of a title font that did not load (rd-cover-3 3.2, 4.10.1): the opening toast's first line and the
+ *  Cover cell's description (later its tooltip), one function so they cannot differ. A name over 40 characters is
+ *  cut as a file's name in a toast. */
+export function fontLostLine(font: string): string {
+  return `The title font ${toastFileName(font)} did not load`
+}
+
+/** The toast as a book whose title font did not load opens (hand-off rd-cover-1 4.5): the triangle, two lines and
+ *  `Show`, which opens the Cover with the Title font list open. A `ToastContent` (the e2e checks read this file,
+ *  so it names no kit type the root build would check). */
+export function fontToast(font: string, onShow: () => void) {
+  return {
+    text: fontLostLine(font),
+    more: `The cover’s title is set in ${FALLBACK} until the file is added again.`,
+    mark: "triangle" as const,
+    action: { label: "Show", onAction: onShow },
+  }
+}
+
 /** The plain toast of a file refused after the list closed: the first sentence and `No font was added` (hand-off
  *  4.4: `Lato.zip is a zip archive. No font was added`). */
 export function refusedToast(kind: Refusal, file: string): string {
