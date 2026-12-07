@@ -430,6 +430,11 @@ export const freshKeys = (site: string): KeyValues => ({
   site: `https://${site}`,
 })
 
+/** A scenario that opens on step 2 at rest (HS06, `51` fig 1): the address's first part is being typed, as when
+ *  step 1's check opens it. A wrong one (HS07) was left, so nothing is in hand there. */
+const firstTyped = (start: HostingStart | undefined) =>
+  start?.way === "steps" && start.step === 2 && (start.phase ?? "none") === "none" && start.shapes !== true
+
 function startState(start: HostingStart | undefined): HostState {
   const site = siteOf(start?.first ?? "photos", start?.domain ?? DOMAINS[0])
   const fresh = start?.kept === true && start.fresh === true
@@ -446,7 +451,7 @@ function startState(start: HostingStart | undefined): HostState {
     kept,
     replacing: kept ? start?.replacing : undefined,
     round: 0,
-    focus: kept && start?.replacing ? "key" : undefined,
+    focus: kept && start?.replacing ? "key" : firstTyped(start) ? "address" : undefined,
     focusAt: 0,
   }
 }

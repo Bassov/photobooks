@@ -176,9 +176,9 @@ test('HS02 Checking the token: Continue busy, the field read only; then step 2 o
   await expectBox(next, { width: 105, height: 28 })
   await expect(token(page)).toHaveAttribute('readonly', '')
   await expect(said(page, 'Checking the token')).toHaveCount(1)
-  await expect(out(page, 'Create a setup token')).toHaveAttribute(
+  // `50` fig 1 keeps the command at rest while the token is checked (M177)
+  await expect(out(page, 'Create a setup token')).not.toHaveAttribute(
     'aria-disabled',
-    'true',
   )
   await page.clock.runFor(3000)
   await expect(steps(page).nth(1)).toHaveAttribute('aria-current', 'step')

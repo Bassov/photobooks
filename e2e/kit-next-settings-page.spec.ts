@@ -184,7 +184,7 @@ test('the bar: back at 16, then Settings 10 px on; Back takes the press; no Inte
 }) => {
   await open(page, 'Library')
   await expectBox(bar(page), { x: 0, y: 0, width: 1440, height: 56 })
-  const back = bar(page).getByRole('button', { name: 'Whole book' })
+  const back = bar(page).getByRole('button', { name: 'Back to the book' })
   await expectBox(back, { x: 16, y: 11.91, height: 32.19 })
   const word = page.locator('.pk-set-bar-title')
   await expect(word).toHaveText('Settings')
