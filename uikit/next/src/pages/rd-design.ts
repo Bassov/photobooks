@@ -101,6 +101,7 @@ const photos: KitNotes = {
     "A placed photo names its pages under the pointer; a click shows that spread with its frame selected.",
     "The photos hide again after picking if they were hidden before.",
     "The photo never leaves its frame: it stops where paper would show, and nothing of it is drawn outside.",
+    "While the photo moves the frame has no handles; a wheel over the photo zooms it, 100 % to 400 %.",
   ],
 }
 
