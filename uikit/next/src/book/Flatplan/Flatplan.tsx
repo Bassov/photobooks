@@ -76,6 +76,8 @@ export interface FlatplanProps {
   mode?: FrameMode
   /** A spread's master tag in Design, by its index and pages (rd-masters `MasterTagButton`). */
   tag?: (index: number, pages: string) => ReactNode
+  /** Drawn above the grid in Design, scrolling with it (rd-masters M2: the Masters row). */
+  above?: ReactNode
 }
 
 /** The room above the grid in Design (rd-masters Spec 3: the row at y 68 on a table at 56). */
@@ -152,6 +154,7 @@ export function Flatplan({
   focusAt,
   mode = "arrange",
   tag,
+  above,
 }: FlatplanProps) {
   const design = mode === "design"
   const root = useRef<HTMLElement>(null)
@@ -199,6 +202,7 @@ export function Flatplan({
       onPointerDown={kb.hush}
     >
       <div className="pk-fp-wrap" style={{ paddingTop: design ? DESIGN_TOP : top }}>
+        {design ? above : null}
         <div
           ref={grid}
           className="pk-fp-grid"

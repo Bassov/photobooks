@@ -326,11 +326,11 @@ test('Menu: the box, rows, heading, rule, keys, tick, marks, tick boxes, a row t
   expect(tb.x + tb.width).toBeCloseTo(trow.x + trow.width - 10, 0)
   await expect(several.locator('.pk-mi-tick')).toHaveCount(1)
 
-  // marks at the left: 14 px, --ink-2, 10 px in
+  // marks at the left: 16 px, --ink-2, 10 px in (M168)
   const marks = cell(page, 'menus', 'Marks at the left').locator('.pk-mi')
   const mark = marks.first().locator('svg.pk-mi-mark')
   const mb = await box(mark)
-  expect(mb.width).toBeCloseTo(14, 1)
+  expect(mb.width).toBeCloseTo(16, 1)
   expect(mb.x).toBeCloseTo((await box(marks.first())).x + 10, 0)
   expect((await css(mark, ['color'])).color).toBe(
     await v('color', 'var(--ink-2)'),

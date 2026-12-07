@@ -9,8 +9,11 @@ import { SpreadBar } from "../SpreadBar/SpreadBar"
 import { Table } from "../Table/Table"
 import { STANDIN_INSETS, TableStandIn } from "../TableStandIn/TableStandIn"
 import { TopBar } from "../TopBar/TopBar"
+import { Tray } from "../Tray/Tray"
+import { TrayLine } from "../TrayLine/TrayLine"
 import { ZoomItem } from "../ZoomItem/ZoomItem"
-import { pagerLabel, SAMPLE_BOOK } from "./sampleBook"
+import { useMakingRun } from "./makingRun"
+import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "./sampleBook"
 import { back, withMode, type FrameStart } from "./state"
 import { FrameToasts, useToastBottom, useToastDoor } from "./toasts"
 import { useStatus } from "./useStatus"
@@ -35,7 +38,9 @@ const VIEWS = ["grid", "guides", "snap"]
 const NO_SAMPLES: readonly ReactNode[] = []
 
 /** The whole frame, live, from a scenario's starting state: the switch changes the mode, Back goes to the
- *  whole book, the camera zooms and pans the stand-in. Content of the slots comes with the later items. */
+ *  whole book, the camera zooms and pans the stand-in. The tray holds the sample folder: full in Arrange
+ *  (hand-off `02`, `03`, `03b`), one line in Design (`05`, `Show photos` goes back to Arrange), its reading row
+ *  while the book is made (`30` / `31` row 1). */
 export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, finish, toasts: given }: FrameDemoProps) {
   const [s, setS] = useState(start)
   const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
@@ -47,6 +52,7 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
   useToastDoor(toasts)
   const preview = useRef<PreviewBookHandle>(null)
   const book = SAMPLE_BOOK
+  const run = useMakingRun()
   return (
     <FrameToasts.Provider value={toasts}>
       {/* rd-shelf 4.7: the slot holds the shelf's book (the sample hero, the same title); it draws its own hint
@@ -95,6 +101,13 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
             >
               <TableStandIn view={s.view} />
             </Table>
+          }
+          tray={
+            s.mode === "design" ? (
+              <TrayLine photos={SAMPLE_PHOTOS} run={run} onShow={() => setS((x) => withMode(x, "arrange"))} />
+            ) : (
+              <Tray photos={SAMPLE_PHOTOS} folder={book.folder} run={run} />
+            )
           }
         />
       </PreviewHost>
