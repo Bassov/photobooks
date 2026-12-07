@@ -751,14 +751,14 @@ test.describe('the page and the tree', () => {
     await expect(photos.getByRole('listitem')).toHaveCount(9)
     for (const name of [
       'Oahu, February 2026',
-      'Tokyo in the rain',
-      'Ruby the spaniel',
-      'Red rock road',
-      'Tyrol in March',
-      'Iceland by Defender',
+      'Japan, in the rain',
+      'Ruby',
+      'Utah, by Beetle',
+      'Tyrol, March',
+      'Iceland, ring road',
       'The garden year',
-      'October by the lake',
-      'Dublin, black and white',
+      'October',
+      'Dublin, on foot',
     ])
       await expect(
         photos.getByRole('listitem').filter({ hasText: name }),
