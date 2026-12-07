@@ -414,3 +414,23 @@ test('C13: Start at takes 1 to 999: a wrong number, its line under the row; Esc 
   await expect(pop(page)).toBeVisible()
   await expect(startAt(page)).toBeFocused()
 })
+
+test('BS05: with the endpapers off the arrows walk the cells as drawn', async ({
+  page,
+}) => {
+  await open(page, '120 pages, endpapers off')
+  await settled(pop(page))
+  await closePop(page)
+  const cover = book(page).getByRole('listitem', { name: 'Cover', exact: true })
+  await cover.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(cells(page).nth(1)).toBeFocused()
+  await expect(cells(page).nth(1)).toHaveAccessibleName(/^Pages 1–2/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(cover).toBeFocused()
+  // five columns at 1440: under the cover stands pages 9–10
+  await page.keyboard.press('ArrowDown')
+  await expect(
+    book(page).getByRole('listitem', { name: /^Pages 9–10/ }),
+  ).toBeFocused()
+})
