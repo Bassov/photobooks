@@ -10,3 +10,8 @@
 1. BS05: `Endpapers` on and off; the cells come back with the photo.
 2. BS01: `+` / `−` and a typed 22; the toast and `Undo`.
 3. BS07: the four rows off; `Show` on.
+
+- harness: `pnpm agent manual-qa` drives the production editor, not the kit; walked by `e2e/kit-next-cover-settings-pages.spec.ts` with real pointer and keys (7/7) and `pnpm uikit:qa:quick` (63 passed, 0 console errors).
+- OK 1: BS05 cells back with the photo (paint), gone again in 240 ms; arrows step over them.
+- OK 2: BS01 `+` → 28 pages, `−` and ↓ → `1 spread removed.`, 22 → `2 spreads removed. Their 4 photos are back in the tray.`, Undo → 26.
+- OK 3: BS07 four rows disabled with values kept, `Show` on → enabled.
