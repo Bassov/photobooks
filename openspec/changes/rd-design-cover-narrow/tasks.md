@@ -10,3 +10,10 @@
 1. `/uikit/next/#/full/design-cover-narrow?scenario=The%20Cover%20in%20Design`: no inspector, switch on Design; Next twice → pages 1–2 with the inspector.
 2. `/uikit/next/#/full/inspector?scenario=Hidden%20with%20I`: `I` shows and hides the inspector.
 3. `/uikit/next/#/full/inspector?scenario=A%20short%20window`: the panel's sections scroll under its header.
+
+Results (agent manual-qa cannot drive the kit; walked by Playwright in `e2e/kit-next-design-cover-narrow.spec.ts`, 9/9):
+
+- OK 1: DV01 → DV02 → DV03 walk; no inspector paint on the Cover; switch checked on Design.
+- OK 2: IN12 table 1440 ↔ 1140, bar centred on the table.
+- OK 3: IN13 wheel scrolls the body 100+ px, header box unchanged.
+- OK kit: `pnpm uikit:build && pnpm uikit:qa:quick` 63 passed, 0 console errors.
