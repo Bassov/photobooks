@@ -23,12 +23,20 @@ function photoNote(cover: Pick<Cover, "design" | "photoState">): CoverNote | nul
   return null
 }
 
+/** The Cover cell's width from which `font missing` fits its label (rd-cover-3 4.10.2): `Cover` + 12 + the long note
+ *  need 122 px and the label has half the cell less 2 px. */
+export const NOTE_NARROW = 248
+
 /** The note under the cover: ▲ `font missing` while the title's added font did not load (any design, any state of
- *  the photo; the name goes on with the photo's note), else the photo's note. */
-export function coverNote(cover: Pick<Cover, "design" | "photoState" | "font" | "fonts">): CoverNote | null {
+ *  the photo; the name goes on with the photo's note), else the photo's note. In a `narrow` cell (under
+ *  `NOTE_NARROW`, C22) the font's note is ▲ `font`; its name and the photo's notes never shorten. */
+export function coverNote(
+  cover: Pick<Cover, "design" | "photoState" | "font" | "fonts">,
+  narrow = false,
+): CoverNote | null {
   const photo = photoNote(cover)
   const lost = cover.fonts?.find((f) => f.name === cover.font && f.state !== undefined)
   if (!lost) return photo
   const name = photo ? `font missing, ${photo.name}` : "font missing"
-  return { kind: "warning", text: "font missing", name, lost: lost.name }
+  return { kind: "warning", text: narrow ? "font" : "font missing", name, lost: lost.name }
 }
