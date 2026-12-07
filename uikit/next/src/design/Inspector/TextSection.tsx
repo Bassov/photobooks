@@ -56,13 +56,20 @@ export interface TextSectionProps {
   fromOpen?: boolean
   /** Lines left out of the frame: the warning with the first. */
   hidden: number
+  /** The parts `Insert` offers, in their order; all five when not given. On a master (rd-masters Spec 3, 4.4)
+   *  `Title` and `Spread`, what a master can know: with no part that reads a photo there is no `From photo`. */
+  parts?: readonly Part[]
 }
+
+/** The parts that speak of the photo `From photo` names. */
+const PHOTO_PARTS: readonly Part[] = ["Date", "Caption", "Camera"]
 
 export function TextSection(props: TextSectionProps) {
   const field = useRef<HTMLDivElement>(null)
   // where the field's caret goes after a change made here (a part or a line break put in)
   const pending = useRef<number | null>(null)
-  const live = [...props.text].some((ch) => partOf(ch) !== null)
+  const parts = props.parts ?? PARTS
+  const live = [...props.text].some((ch) => partOf(ch) !== null) && parts.some((p) => PHOTO_PARTS.includes(p))
 
   /** Puts `s` in at the field's caret when it has one; true when it did. */
   const putInField = (s: string) => {
@@ -122,7 +129,7 @@ export function TextSection(props: TextSectionProps) {
           Insert
         </span>
         <div className="pk-insp-tokens" role="group" aria-labelledby="pk-insp-text-insert">
-          {PARTS.map((p) => (
+          {parts.map((p) => (
             <button
               key={p}
               type="button"

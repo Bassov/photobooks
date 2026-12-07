@@ -24,7 +24,13 @@ export interface MasterBarProps {
   onViews: (on: Set<Key>) => void
   /** The off Frame tool's tooltip standing as the scenario opens (ME03, as under the pointer). */
   frameTip?: boolean
+  /** The tool picked (rd-masters M11: the surface draws with Text); the bar keeps its own when not given. */
+  tool?: MasterTool
+  onTool?: (tool: MasterTool) => void
 }
+
+/** The tools that act on a master: Select and Text (Frame is off). */
+export type MasterTool = "select" | "text"
 
 /** A tool of the bar that cannot act here (Studio kit.js `toolOff`, kit.css `.k-bicon.has-offtip`): it keeps its
  *  place and its Tab stop, `aria-disabled`, the icon at 28 %; a press picks nothing; the plain tooltip says why,
@@ -65,8 +71,15 @@ export function MasterBar({
   views,
   onViews,
   frameTip = false,
+  tool: picked,
+  onTool,
 }: MasterBarProps) {
-  const [tool, setTool] = useState<Key>("select")
+  const [own, setOwn] = useState<MasterTool>("select")
+  const tool = picked ?? own
+  const setTool = (t: MasterTool) => {
+    setOwn(t)
+    onTool?.(t)
+  }
   return (
     <div className="pk-spreadbar" data-mode="design">
       <Toolbar aria-label="Spread">
@@ -82,7 +95,7 @@ export function MasterBar({
           aria-label="Tools"
           selectedKey={tool}
           onSelectionChange={(key) => {
-            if (key !== "frame") setTool(key)
+            if (key === "select" || key === "text") setTool(key)
           }}
         >
           <Tool id="select" icon="select" label="Select" keys="V" />
