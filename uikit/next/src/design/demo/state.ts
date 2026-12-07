@@ -66,6 +66,19 @@ export interface DesignStart {
    *  `copy` (its sentence stands until the first press or key), `paste` (a copy, then a paste on the same spread),
    *  `delete` (its toast). */
   did?: "copy" | "paste" | "delete"
+  /** The photos shown at the start (D18: PD02–PD05): rd-frame's tray with `Hide photos`; else the one line. The
+   *  choice is kept for the scenario (`memo`) while the tab lives. */
+  photos?: boolean
+  /** Picking a photo for the one frame `selected` names, as `Place photo…` (an empty frame) or `Replace photo…`
+   *  starts it (D18: PD03): the photos shown, rd-book's sentence on the status line; a click on a tile puts it in. */
+  picking?: boolean
+  /** A tray photo (its id) whose tooltip stands from the start (D18: PD04), until the pointer comes onto the strip. */
+  tipped?: string
+  /** A tray photo (its id) clicked as the scenario opens (D18: PD05), through the demo's own code: the table shows
+   *  its place, the frame selected. */
+  go?: string
+  /** The spread's frames as they were left (D18: back on a spread after a placed photo's click); else its own. */
+  frames?: readonly DesignFrame[]
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

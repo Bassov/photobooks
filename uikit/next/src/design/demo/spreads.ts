@@ -179,3 +179,24 @@ export const SPREADS: Readonly<Record<number, DesignSpread>> = { [FOCUS]: spread
 
 /** A spread by its index; pages 7–8 when the book has no Design drawing of it. */
 export const spreadAt = (index: number): DesignSpread => SPREADS[index] ?? spread78
+
+/** A spread of the sample book as Design shows it (D18: a placed photo's click goes there): Design's drawing, else
+ *  the engine's plan of it (`book/demo/book.ts`) on master A, its frames `frame-1`, `frame-2`… in the plan's order;
+ *  pages 7–8 past the book's end. */
+export function bookSpread(index: number): DesignSpread {
+  const drawn = SPREADS[index]
+  const s = BOOK.spreads[index]
+  if (drawn || !s) return drawn ?? spread78
+  return {
+    index,
+    pages: s.pages,
+    frames: s.layout.frames.map((f, i): DesignFrame => {
+      const photo = s.photos[i] ?? undefined
+      return { ...f, id: `frame-${String(i + 1)}`, kind: photo ? "photo" : "empty", photo }
+    }),
+    master: "A",
+    items: masterItems(index, null),
+    grid: GRID_A,
+    guides: [],
+  }
+}

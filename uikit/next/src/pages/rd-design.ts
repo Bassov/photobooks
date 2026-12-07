@@ -87,18 +87,20 @@ const texts: KitNotes = {
 }
 
 const photos: KitNotes = {
-  what: "Photos in Design: a photo moved and zoomed inside its frame, the frame staying where it is.",
-  where: "The spread in Design, a selected photo frame.",
-  why: "The photo is framed by hand without leaving Design for Arrange.",
+  what: "Photos in Design: the tray shown or one line, a photo placed from it, a photo moved inside its frame.",
+  where: "The tray under the spread in Design; a selected frame.",
+  why: "Photos are placed and framed by hand without leaving Design for Arrange.",
   keys: [
     [["Enter"], "Move the photo in its frame (or a double click)"],
     [["←", "→", "↑", "↓"], "Move the photo 1 % of the frame"],
     [["Shift", "←"], "Move it 10 %"],
-    [["Esc"], "End; the frame stays selected"],
+    [["Esc"], "End; the frame stays selected. While picking: leave the frame as it was"],
   ],
   edges: [
+    "Show photos raises the tray in 240 ms; the spread is fitted again if it no longer fits.",
+    "A placed photo names its pages under the pointer; a click shows that spread with its frame selected.",
+    "The photos hide again after picking if they were hidden before.",
     "The photo never leaves its frame: it stops where paper would show, and nothing of it is drawn outside.",
-    "While the photo moves the frame has no handles; a wheel over the photo zooms it, 100 % to 400 %.",
   ],
 }
 

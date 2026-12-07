@@ -12,8 +12,12 @@ import { FramePanel } from "./FramePanel"
 import { TextPanel } from "./FramePanel"
 import { severalWords } from "./selection"
 import { withMm } from "./inspector"
-import { spreadAt } from "./spreads"
-import { useEffect, useRef, useState } from "react"
+import { bookSpread } from "./spreads"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Tray } from "../../frame/Tray/Tray"
+import { TrayLine } from "../../frame/TrayLine/TrayLine"
+import { designTray, type KeptFrames, type PhotoPlace, placeOf, placeWords } from "./photos"
+import { usePhotosShown, usePicking } from "./usePhotos"
 import { ToggleButtonGroupContext } from "react-aria-components"
 import type { DesignFrame } from "./spreads"
 import { angleOf, type DesignStart, type DesignTool, isTool, lockToggled, TOOL_KEYS, viewsFrom } from "./state"
@@ -44,14 +48,70 @@ import type { CSSProperties } from "react"
  *  switches (kept for the scenario under `memo`), the rulers and the guides (D2), the locked and the turned frames
  *  (D6: `Ctrl L`, the angles the scenario gives), turning from the page with its step of Undo (D23). With one photo
  *  frame selected the inspector shows its panel, whose X, Y, W, H and Angle run with the page; otherwise its slot
- *  stays empty. The tray's slot stays empty until D18. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
+ *  stays empty. The tray (D18): one line, or the photos shown (`Show photos` / `Hide photos`, kept for the
+ *  scenario); `Place photo…` and `Replace photo…` pick a photo from it; a placed photo's tooltip names its place and
+ *  its click shows that spread with the frame selected. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
  *  back to `Select` (`V`); `Text` (`T`) makes a text frame by a click or a drag, typed in at once (D16); Enter or a
  *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. The frame menu (D14) and the
  *  clipboard (D15: Cut, Copy, Paste, Duplicate, Del, their sentence and toast) act on the selection. */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
+  // the spread on the table: a placed photo's click (D18) shows another one, with the frames of each spread kept
+  const [at, setAt] = useState(() => ({ start: start.go ? goneTo(start, start.go, {}) : start, n: 0 }))
+  const [kept, setKept] = useState<KeptFrames>({})
+  const [shown, setShownNow] = usePhotosShown(start, memo)
+  // the tray's run (40 ↔ 98) after `Show photos` or `Hide photos`; none as the scenario opens
+  const [run, setRun] = useState<"rise" | "fold" | null>(null)
+  const setShown = useCallback(
+    (on: boolean) => {
+      setShownNow(on)
+      setRun(on ? "rise" : "fold")
+    },
+    [setShownNow],
+  )
+  return (
+    <SpreadDemo
+      key={at.n}
+      start={at.start}
+      memo={memo}
+      shown={shown}
+      setShown={setShown}
+      run={run}
+      kept={kept}
+      onGo={(to, left) => {
+        const next = { ...kept, [left.index]: left.frames }
+        setKept(next)
+        setAt((a) => ({
+          start: { spread: to.spread, views: start.views, selected: [to.frame], frames: next[to.spread] },
+          n: a.n + 1,
+        }))
+      }}
+    />
+  )
+}
+
+/** A scenario's start after a click on a tray photo (PD05): its place on the table, the frame selected. */
+function goneTo(start: DesignStart, id: string, kept: KeptFrames): DesignStart {
+  const to = placeOf(id, kept)
+  return to ? { spread: to.spread, views: start.views, selected: [to.frame], photos: start.photos } : start
+}
+
+interface SpreadDemoProps {
+  start: DesignStart
+  memo?: string
+  shown: boolean
+  setShown: (on: boolean) => void
+  run: "rise" | "fold" | null
+  /** The frames of the other spreads Design has shown, as they were left. */
+  kept: KeptFrames
+  /** A placed photo's click on another spread: its place, and this spread's frames as they are left. */
+  onGo: (to: PhotoPlace, left: { index: number; frames: readonly DesignFrame[] }) => void
+}
+
+/** Design on one spread (see `DesignDemo`). */
+function SpreadDemo({ start, memo, shown, setShown, run, kept, onGo }: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
-  const spread = spreadAt(start.spread)
+  const spread = bookSpread(start.spread)
   const sel = useSelection(start, spread)
   const view = viewsFrom(views)
   const guides = useGuides(start, spread)
@@ -228,8 +288,55 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     else if (c === "lock") lock.setLocked((l) => lockToggled(l, sel.selected))
     else if (c === "edit" && one && typing.edit(one.id)) sel.setSelected([one.id])
     else if (c === "cut" || c === "copy" || c === "paste" || c === "duplicate" || c === "delete") clip.run(c)
-    // the photo's own commands are other items': no-ops here
+    else if (c === "place" || c === "replace") pick.begin()
+    // the photo's other commands are other items': no-ops here
   }
+  const pick = usePicking({
+    start,
+    frames: sel.frames,
+    setFrames: sel.setFrames,
+    one,
+    shown,
+    setShown,
+    push: history.push,
+  })
+  // the tray (D18): the book's photos with this spread's frames as they stand
+  const bookFrames: KeptFrames = { ...kept, [spread.index]: sel.frames }
+  const photos = designTray(bookFrames)
+  const goTo = (id: string) => {
+    const to = placeOf(id, bookFrames)
+    if (!to) return
+    if (to.spread === spread.index) sel.setSelected([to.frame])
+    else onGo(to, { index: spread.index, frames: sel.frames })
+  }
+  const tray = (
+    <>
+      {shown ? (
+        <Tray
+          photos={photos}
+          folder={book.folder}
+          onHide={() => {
+            setShown(false)
+          }}
+          tipOf={(id) => {
+            const to = placeOf(id, bookFrames)
+            return to ? placeWords(to) : null
+          }}
+          tipped={start.tipped}
+          onGo={goTo}
+          onChoose={pick.picking ? pick.choose : undefined}
+        />
+      ) : (
+        <TrayLine
+          photos={photos}
+          onShow={() => {
+            setShown(true)
+          }}
+        />
+      )}
+      {run ? <span className="pk-tray-run" data-run={run} aria-hidden /> : null}
+    </>
+  )
   return (
     <EditorFrame
       mode="design"
@@ -266,7 +373,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={crop.status ?? draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
+            status={pick.status ?? crop.status ?? draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -331,9 +438,11 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           </Table>
         </DesignTable>
       }
+      tray={tray}
       inspector={
-        one?.kind === "photo" ? (
+        one?.kind === "photo" || one?.kind === "empty" ? (
           <FramePanel
+            onPlace={pick.begin}
             spread={spread}
             stack={stack}
             onOrder={(move) => {
