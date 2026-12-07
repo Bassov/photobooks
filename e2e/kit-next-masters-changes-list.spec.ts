@@ -66,6 +66,8 @@ const allLink = (page: Page) =>
 const item = (page: Page, id: string) =>
   page.locator(`.pk-master-item[data-item="${id}"]`)
 const toast = (page: Page) => page.locator('.pk-toast')
+const toastSaying = (page: Page, words: string) =>
+  page.locator('.pk-toast', { hasText: words })
 const undo = (page: Page) => page.locator('.pk-toast-act', { hasText: 'Undo' })
 
 /** A colour token resolved by the page (`--tint`, `--fill`). */
@@ -278,9 +280,9 @@ test('MI11 Reset to master: all back, the toast and Undo', async ({ page }) => {
   ])
   await expect(item(page, 'number-r')).toHaveCount(0)
 
-  // by the link itself
+  // by the link itself (the undone toast may still be leaving: the new one by its words)
   await allLink(page).click()
-  await expect(toast(page)).toContainText(FOLLOW)
+  await expect(toastSaying(page, FOLLOW)).toBeVisible()
   await expect(list(page)).toHaveCount(0)
 })
 
@@ -305,9 +307,12 @@ test('MI12 the select acts as the tag’s menu: the changed item kept, the toast
   await select.click()
   await page.getByRole('option', { name: 'None' }).click()
   await expect(select).toContainText('None')
-  await expect(toast(page)).toContainText(
-    'Pages 7–8 use no master. 1 changed item stays as the spread’s own',
-  )
+  await expect(
+    toastSaying(
+      page,
+      'Pages 7–8 use no master. 1 changed item stays as the spread’s own',
+    ),
+  ).toBeVisible()
   await expect(page.locator('.pk-master-item')).toHaveCount(1)
   await expect(item(page, 'head-l')).toBeVisible()
   // nothing changed: another master says nothing
