@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { type Box, resting, restingIn } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 // Fill empty frames and the layouts by key in Design, new kit (redesign stage rd-design, item D19): Designer spec
@@ -23,12 +24,6 @@ async function open(page: Page, scenario: string) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-async function box(loc: Locator) {
-  const b = await loc.boundingBox()
-  if (b === null) throw new Error(`no box: ${loc.toString()}`)
-  return b
-}
-
 async function expectBox(
   loc: Locator,
   want: Partial<Record<'x' | 'y' | 'width' | 'height', number>>,
@@ -36,12 +31,12 @@ async function expectBox(
   await expect
     .poll(
       async () => {
-        const b = await box(loc)
+        const b = await resting(loc)
         return Object.entries(want).every(
-          ([k, v]) => Math.abs(b[k as keyof typeof b] - v) <= 0.5,
+          ([k, v]) => Math.abs(b[k as keyof Box] - v) <= 0.5,
         )
       },
-      `${loc.toString()} ${JSON.stringify(want)} vs ${JSON.stringify(await loc.boundingBox())}`,
+      { message: `${loc.toString()} ${JSON.stringify(want)}` },
     )
     .toBe(true)
 }
@@ -133,17 +128,17 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
   }) => {
     await open(page, 'Fill empty frames, one photo')
     await expect(toast(page)).toContainText(ONE)
-    const t = await box(toast(page))
+    const table = page.locator('main.pk-frame-table')
+    // the toast fades in (pk-toast-fade): read its paint only once that animation has finished
+    const t = await restingIn(table, toast(page))
     const ground = await toast(page).evaluate(
       (el) => getComputedStyle(el).backgroundColor,
     )
     const rgb = (ground.match(/\d+/g) ?? []).slice(0, 3).map(Number)
-    const table = page.locator('main.pk-frame-table')
-    const tb = await box(table)
-    const y = t.y - tb.y + t.height / 2
+    const y = t.y + t.height / 2
     const [edge, beside] = await pixelsAt(table, [
-      { x: t.x - tb.x + 6, y },
-      { x: t.x - tb.x - 12, y },
+      { x: t.x + 6, y },
+      { x: t.x - 12, y },
     ])
     const far = (a: readonly number[], c: readonly number[]) =>
       Math.max(...a.slice(0, 3).map((v, i) => Math.abs(v - (c[i] ?? 0))))
@@ -174,7 +169,7 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     page,
   }) => {
     await open(page, 'Photos shown')
-    const paper = await box(page.locator('.pk-design-paper'))
+    const paper = await resting(page.locator('.pk-design-paper'))
     // three frames drawn on page 7's free columns (the Frame tool goes back to Select after each)
     for (const [x, y] of [
       [40, 40],
