@@ -104,6 +104,15 @@ test.describe('kit-next demo page', () => {
         .toBeGreaterThan(3)
       await page.waitForLoadState('networkidle')
       expect(errors).toEqual([])
+      // no page-level scroll: the place stays inside the window
+      const extent = await page.evaluate(() => {
+        const d = document.documentElement
+        return {
+          w: d.scrollWidth - innerWidth,
+          h: d.scrollHeight - innerHeight,
+        }
+      })
+      expect(extent).toEqual({ w: 0, h: 0 })
     })
   }
 

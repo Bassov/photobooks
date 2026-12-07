@@ -14,7 +14,7 @@ const MOVE_MS = 240
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** A part is mounted afresh for another screen or after a jump; the walk's joins (X5 on) keep it. */
-const partKey =(s: Session) => `${s.screen}:${String(s.jumps)}`
+const partKey = (s: Session) => `${s.screen}:${String(s.jumps)}`
 
 /** The whole screen the session names. A part starts from the session as it was when it mounted. */
 function Part({ s }: { s: Session }) {

@@ -12,3 +12,8 @@
 1. `/uikit/next/#/` → `Open the demo`: the first run under the strip.
 2. Pick each place in the select: its screen fades in; `Its page in the kit`, then Back: the same place.
 3. `Full view`: the same place without the strip.
+
+- problem (harness): `pnpm agent manual-qa` waits for the prod editor shell and cannot drive the kit; the walk is
+  covered by `e2e/kit-next-demo-page.spec.ts` (21 passed: the index button, eleven places with no page error and no
+  page scroll, Back, reload, Full view, cross-fade and reduced motion) and `pnpm uikit:qa:quick` (63 passed,
+  console errors 0).
