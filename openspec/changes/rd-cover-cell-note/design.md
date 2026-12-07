@@ -19,5 +19,5 @@
 | `uikit/next/src/cover/scenarios/cover-editor/49-cover-cell-note.ts` | CV49, CV50              |
 | `e2e/kit-next-cover-rd-cover-cell-note.spec.ts`                     | C22 check line          |
 
-- Reuse: `Tooltip`/`TooltipTrigger`, `fontLostLine`, `pixelsAt`.
+- Reuse: `Tooltip`/`TooltipTrigger` as is (no new tokens), `fontLostLine`, `pixelsAt`.
 - Tests: unit `coverNote.test.ts`; e2e geometry ±0.5 px, window widths, clock 250/350 ms, Tab/Esc/Enter, two paint checks.
