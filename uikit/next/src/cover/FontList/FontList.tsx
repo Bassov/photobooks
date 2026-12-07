@@ -17,9 +17,18 @@ import { ListBox, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { SearchField } from "../../ui/SearchField/SearchField"
 import { Spinner } from "../../ui/Spinner/Spinner"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { WarnBlock } from "../BookSettings/WarnBlock"
 import { type CoverFont, FONTS } from "../demo/cover"
-import { type AddedFont, addedStyle, BookFontsContext, type FontFoot, type FontReader } from "../demo/fonts"
+import {
+  type AddedFont,
+  addedStyle,
+  BookFontsContext,
+  type FontFoot,
+  type FontReader,
+  lostFont,
+} from "../demo/fonts"
+import { fontWords } from "../demo/fontWords"
 import "./FontList.css"
 
 /** The list's width (Studio kit.css `.k-fonts`). */
@@ -49,10 +58,55 @@ export interface FontListProps {
 /** A row's font: a built-in one in its family (and italic), or a font added from a file in its own face. */
 type RowFont = { kind: "built"; font: CoverFont } | { kind: "added"; font: AddedFont }
 
-const rowStyle = (row: RowFont): CSSProperties =>
+/** A row's face; an added font whose file did not load: none (the list's interface face, C19). */
+const rowStyle = (row: RowFont): CSSProperties | undefined =>
   row.kind === "added"
-    ? addedStyle(row.font)
+    ? row.font.state
+      ? undefined
+      : addedStyle(row.font)
     : { fontFamily: row.font.family, fontStyle: row.font.italic ? "italic" : undefined }
+
+/** The kit's tooltip delay (`TooltipTrigger`, 300 ms). */
+const TIP_DELAY = 300
+
+/** The 13 px triangle of a row whose font did not load (Studio `.k-fonterr`), hidden from assistive technology
+ *  (the row is described by the foot). Its tooltip, the warning's first sentence, stands above it for the pointer
+ *  over it: the kit's `TooltipTrigger`, opened by the pointer after its delay and placed on the triangle
+ *  (`triggerRef`); the triangle does not take React Aria's focusable trigger props, which would make it a tab stop
+ *  inside the option. */
+function LostMark({ words }: { words: string }) {
+  const mark = useRef<HTMLSpanElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [tip, setTip] = useState(false)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+    },
+    [],
+  )
+  return (
+    <TooltipTrigger isOpen={tip} onOpenChange={setTip}>
+      <span
+        ref={mark}
+        className="pk-fontlist-lost"
+        aria-hidden="true"
+        onPointerEnter={() => {
+          clearTimeout(timer.current)
+          timer.current = setTimeout(() => {
+            setTip(true)
+          }, TIP_DELAY)
+        }}
+        onPointerLeave={() => {
+          clearTimeout(timer.current)
+          setTip(false)
+        }}
+      >
+        <Icon name="tri" />
+      </span>
+      <Tooltip triggerRef={mark} label={words} />
+    </TooltipTrigger>
+  )
+}
 
 /** A name cut at its end has the whole name as its tooltip (rd-cover-1 4.9.3), worked out as the pointer comes. */
 export const tipWhenCut = (e: PointerEvent<HTMLElement>) => {
@@ -61,11 +115,18 @@ export const tipWhenCut = (e: PointerEvent<HTMLElement>) => {
   el.title = el.scrollWidth > el.clientWidth ? text : ""
 }
 
-/** A font's row: its name in its own face, 17 px, cut at its end when long; the tick on the title's font. */
-function FontRow({ row }: { row: RowFont }) {
+/** A font's row: its name in its own face, 17 px, cut at its end when long; the tick on the title's font. A book's
+ *  font that did not load (C19): the interface face and the triangle before the tick; `describedBy`: the foot. */
+function FontRow({ row, describedBy }: { row: RowFont; describedBy?: string }) {
   const { name } = row.font
+  const lost = row.kind === "added" && row.font.state ? row.font : undefined
   return (
     <ListBoxItem
+      // React Aria's option does not pass `aria-describedby` on
+      ref={(el: HTMLDivElement | null) => {
+        if (describedBy === undefined) el?.removeAttribute("aria-describedby")
+        else el?.setAttribute("aria-describedby", describedBy)
+      }}
       id={name}
       textValue={name}
       className="pk-list-row pk-fontlist-row"
@@ -76,6 +137,7 @@ function FontRow({ row }: { row: RowFont }) {
           <span className="pk-list-text" onPointerEnter={tipWhenCut}>
             {name}
           </span>
+          {lost?.state ? <LostMark words={fontWords(lost.state, lost.file).lead} /> : null}
           {isSelected ? <Icon name="tick" className="pk-list-tick" /> : null}
         </>
       )}
@@ -141,7 +203,8 @@ function useEdges(rows: RefObject<HTMLDivElement | null>) {
  *  `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
  *  as tall as its room and the rows between the search and the foot scroll. C18: a file that adds no font says why
  *  in a warning at the foot (`role="alert"`, the row's description; focus on the row) until the list closes or
- *  another file is chosen. Slot for a later item: an unloaded row (C19). */
+ *  another file is chosen. C19: a book's font whose file did not load stands in the interface face with the
+ *  triangle; while it is the title's, the foot says why (`role="note"`) under a refused file's alert. */
 export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }: FontListProps) {
   const [query, setQuery] = useState("")
   const exts = useId()
@@ -165,6 +228,12 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
   // a file refused while the list is open (C18): the foot's alert, the row described by it and focused
   const refused = reader?.refused ?? null
   const warn = useId()
+  // the title's font did not load (C19): the standing foot, a note the title's row is described by; a refused
+  // file's alert takes its place until the list closes
+  const lost = lostFont(added, font)
+  const standing = lost?.state ? fontWords(lost.state, lost.file) : null
+  const note = useId()
+  const describe = (r: RowFont) => (standing && !refused && r.font.name === font ? note : undefined)
   useEffect(() => {
     if (refused) add.current?.focus()
   }, [refused])
@@ -269,7 +338,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
                 {inBook.length > 0 ? (
                   <ListBoxSection title="In this book">
                     {inBook.map((r) => (
-                      <FontRow key={r.font.name} row={r} />
+                      <FontRow key={r.font.name} row={r} describedBy={describe(r)} />
                     ))}
                   </ListBoxSection>
                 ) : null}
@@ -326,6 +395,10 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
               {refused ? (
                 <div className="pk-fontlist-warn">
                   <WarnBlock id={warn} role="alert" lead={refused.lead} rest={refused.rest} />
+                </div>
+              ) : standing ? (
+                <div className="pk-fontlist-warn">
+                  <WarnBlock id={note} role="note" lead={standing.lead} rest={standing.rest} />
                 </div>
               ) : foot ? (
                 <div className="pk-fontlist-warn">

@@ -48,6 +48,11 @@
 .pk-fontlist-add .pk-fontlist-file {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; padding-left: 0; color: var(--ink-2);
 }
+/* a book's font that did not load (C19, Studio .k-font.is-miss, .k-fonterr): the 13 px ink triangle at the right end,
+   where the tick stands without one, 10 px before it with one (182 and 205 px from the row's left) */
+.pk-fontlist-lost { display: inline-flex; flex: none; margin-left: auto; color: var(--ink); }
+.pk-fontlist-lost svg { width: 13px; height: 13px; }
+.pk-fontlist-lost + .pk-list-tick { margin-left: 0; }
 /* what the list says at its foot: the warning block of Book settings, 2 px in, 4 px under the row */
 .pk-fontlist-warn { margin: 4px 2px 2px; }
 /* the status line, for a screen reader only */
