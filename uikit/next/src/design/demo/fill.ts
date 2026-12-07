@@ -89,7 +89,7 @@ export function opened(start: DesignStart): { start: DesignStart; kept: KeptFram
   return { start: { ...start, frames: emptied(lay ? relaid(own, lay) : own) }, kept }
 }
 
-const photosWord =(n: number) => `${String(n)} ${n === 1 ? "photo" : "photos"}`
+const photosWord = (n: number) => `${String(n)} ${n === 1 ? "photo" : "photos"}`
 
 /** The toast's sentence (hand-off 4.8): one photo names its page; frames left over are counted. */
 export function fillWords({ placed, left, first }: Filled): string {
