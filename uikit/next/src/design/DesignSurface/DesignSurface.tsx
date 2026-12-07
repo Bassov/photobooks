@@ -320,6 +320,9 @@ export interface DesignTableProps {
   onDraw?: (x: number, y: number, paper: DOMRect) => void
   /** A double click on a frame with the Select tool (its id): a text frame takes the caret (D16). */
   onEdit?: (id: string) => void
+  /** A right click on a frame with the Select tool (its id, client px): the frame menu (D14). On the paper or the
+   *  table it opens nothing, the browser's menu neither. */
+  onMenu?: (id: string, x: number, y: number) => void
 }
 
 /** What the table hands to the turn and shows for it. */
@@ -352,6 +355,7 @@ export function DesignTable({
   tool = "select",
   onDraw,
   onEdit,
+  onMenu,
 }: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -409,6 +413,16 @@ export function DesignTable({
           ? (e) => {
               const id = pressedFrame(e.target)
               if (id) onEdit(id)
+            }
+          : undefined
+      }
+      onContextMenu={
+        onMenu
+          ? (e) => {
+              const id = pressedFrame(e.target)
+              if (id === undefined) return
+              e.preventDefault()
+              if (id && tool === "select") onMenu(id, e.clientX, e.clientY)
             }
           : undefined
       }

@@ -56,6 +56,10 @@ export interface DesignStart {
   /** A text frame typed in at the start (D16: TX01, TX02): its id (selected with it) and the caret's place in its
    *  text (lines joined by line breaks). */
   typing?: Typing
+  /** The frame menu open at the start for the selection (D14: FM01–FM06): `beside` its top left corner (`05c`),
+   *  `beside-low` with its foot by the selection's bottom (`08`), or at its lower left corner as `Shift F10` puts it.
+   *  It is a live menu: Esc or a press elsewhere closes it. */
+  menu?: "beside" | "beside-low" | "corner"
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

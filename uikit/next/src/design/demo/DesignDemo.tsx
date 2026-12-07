@@ -15,7 +15,7 @@ import { spreadAt } from "./spreads"
 import { useEffect, useRef, useState } from "react"
 import { ToggleButtonGroupContext } from "react-aria-components"
 import type { DesignFrame } from "./spreads"
-import { angleOf, type DesignStart, type DesignTool, isTool, TOOL_KEYS, viewsFrom } from "./state"
+import { angleOf, type DesignStart, type DesignTool, isTool, lockToggled, TOOL_KEYS, viewsFrom } from "./state"
 import { useDrag } from "./useDrag"
 import { NEW_FRAME_ID, useDraw } from "./useDraw"
 import { onSpread, useSelection } from "./useSelection"
@@ -27,6 +27,10 @@ import { useViews } from "./useViews"
 import { useTyping } from "./useTyping"
 import { clickedTextBox } from "./typing"
 import type { Frame } from "../../book/demo/layouts"
+import { FrameMenu } from "../FrameMenu/FrameMenu"
+import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
+import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
+import { useMenu } from "./useMenu"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
@@ -145,9 +149,30 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     onClick: sel.press,
     push: history.push,
   })
+  // the spread's stack (D14): the frame menu's order rows and the photo inspector's Order buttons move it
+  const [stackHeld, setStack] = useState(() => startStack(spread, sel.frames))
+  const stack = stackOf(stackHeld, sel.frames)
+  const order = (ids: readonly string[], move: StackMove) => {
+    setStack((s) => moved(stackOf(s, sel.frames), ids, move))
+  }
+  const menu = useMenu(start, sel.selected, sel.setSelected)
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
   const several = sel.selected.length > 1 ? sel.frames.filter((f) => sel.selected.includes(f.id)) : []
+  const allLocked = sel.selected.length > 0 && sel.selected.every((id) => lock.locked.has(id))
+  const menuKind: FrameMenuKind | null = several.length > 1
+    ? "several"
+    : one
+      ? one.kind === "photo" && allLocked
+        ? "locked"
+        : one.kind
+      : null
+  const act = (c: FrameMenuCommand) => {
+    if (c === "front" || c === "forward" || c === "backward" || c === "back") order(sel.selected, c)
+    else if (c === "lock") lock.setLocked((l) => lockToggled(l, sel.selected))
+    else if (c === "edit" && one && typing.edit(one.id)) sel.setSelected([one.id])
+    // the clipboard, Duplicate and Delete are D15's; the photo's own commands are other items': no-ops here
+  }
   return (
     <EditorFrame
       mode="design"
@@ -179,6 +204,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           onEdit={(id) => {
             if (typing.edit(id)) sel.setSelected([id])
           }}
+          onMenu={typing.typing ? undefined : menu.openOn}
         >
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
@@ -212,7 +238,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
             <DesignSurface
               spread={spread}
               view={view}
-              frames={sel.frames}
+              frames={stacked(sel.frames, stack)}
               selected={sel.selected}
               hover={
                 tool !== "select" || drag.dragging || guides.hand || turn.place || turn.turning ? null : sel.hover
@@ -229,6 +255,18 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               marquee={drag.marquee}
               typing={typing.typing}
             />
+            {menu.at && menuKind ? (
+              <FrameMenu
+                kind={menuKind}
+                at={menu.at}
+                count={sel.selected.length}
+                locked={allLocked}
+                atBack={atBack(stack, sel.selected)}
+                atFront={atFront(stack, sel.selected)}
+                onAction={act}
+                onClose={menu.close}
+              />
+            ) : null}
           </Table>
         </DesignTable>
       }
@@ -236,7 +274,10 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
         one?.kind === "photo" ? (
           <FramePanel
             spread={spread}
-            frames={sel.frames}
+            stack={stack}
+            onOrder={(move) => {
+              order([one.id], move)
+            }}
             frame={one}
             angle={angleOf(turn.angles, one.id)}
             onAngle={(v) => {
