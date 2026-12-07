@@ -4,6 +4,7 @@ import { Icon } from "../../ui/Icon/Icon"
 import { List, ListRow } from "../../ui/List/List"
 import { ListBoxItem, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { Select } from "../../ui/Select/Select"
+import { CutTips } from "../CutText/CutText"
 import { settingsRow } from "../SettingsRows/SettingsRows"
 import { factsOf, SHOPS, type Shop } from "../demo/shops"
 import "./ShopList.css"
@@ -60,6 +61,7 @@ export function ShopList({
   }, [own, next])
   return (
     <div ref={root} className="pk-shops">
+      <CutTips root={root} selector=".pk-shops-list .pk-li-name" />
       <Select
         {...settingsRow}
         label={SHOPS.forNew}
