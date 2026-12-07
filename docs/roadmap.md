@@ -509,6 +509,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-frame-tray-demo](roadmap/P5/rd-frame-tray-demo.md) — Bug: /next-roadmap-item rd-frame-tray-demo
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
 - [ ] [lite] [rd-start-drop](roadmap/P5/rd-start-drop.md) — Bug: /next-roadmap-item rd-start-drop
+- [ ] [lite] [rd-foundation-kit-cards](roadmap/P5/rd-foundation-kit-cards.md) — Bug: /next-roadmap-item rd-foundation-kit-cards
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 
 ## Deferred (not scheduled)

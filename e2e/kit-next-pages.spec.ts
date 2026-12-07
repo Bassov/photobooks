@@ -533,14 +533,18 @@ test.describe('credits', () => {
       expect(res.ok()).toBe(true)
       expect(await res.text()).toContain(text)
     }
-    // the covers are painted
-    const covers = photos.locator('.pk-cred-cover img')
-    await expect(covers).toHaveCount(9)
+    // the covers are the books' fronts (rd-foundation-kit-cards M173), their photographs painted
+    const covers = photos.locator('.pk-cred-cover')
+    await expect(covers.locator('.ps-pb-cover')).toHaveCount(9)
     await expect
       .poll(() =>
-        covers.evaluateAll((imgs) =>
-          imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
-        ),
+        covers
+          .locator('img')
+          .evaluateAll(
+            (imgs) =>
+              imgs.length > 0 &&
+              imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0),
+          ),
       )
       .toBe(true)
     expect(await onTop(covers.first())).toBe(true)
