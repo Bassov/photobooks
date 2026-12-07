@@ -5,13 +5,12 @@ import { type DesignSpread, HEAD, SPREAD_MM } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, viewsFrom } from "../../design/demo/state"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
-import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
 import { Table } from "../../frame/Table/Table"
 import { TopBar } from "../../frame/TopBar/TopBar"
-import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { EditBand } from "../EditBand/EditBand"
 import { TITLE_TOP } from "../MasterPaper/MasterPaper"
 import { gridOfMaster, type Master, numbersOn } from "../demo/masters"
+import { MasterBar } from "./MasterBar"
 import "./MasterSurface.css"
 
 /** Room the Fit keeps clear under the band (Studio kit.js `canvas` with a band: the canvas 40 px down, the spread
@@ -57,6 +56,8 @@ export interface MasterSurfaceProps {
   onWholeBook: () => void
   /** The panel in the inspector's slot (rd-masters M9 `MasterInspector`). */
   inspector?: ReactNode
+  /** The off Frame tool's tooltip standing as the scenario opens (ME03). */
+  frameTip?: boolean
 }
 
 /** A master being edited (rd-masters Spec 3 `MasterSurface`, 4.4; Studio `10`, `10b`): rd-frame's frame in Design
@@ -64,15 +65,26 @@ export interface MasterSurfaceProps {
  *  texts and page numbers' `#` chips (an inert layer: M11 makes them frames), the Design bar whose pager reads
  *  `Master A` and pages through the masters; the master's panel in the inspector's slot. The grid and the chips are
  *  drawn from the master as it stands, so a change in its panel shows at once. */
-export function MasterSurface({ masters, master, used, onMaster, onDone, onWholeBook, inspector }: MasterSurfaceProps) {
+export function MasterSurface({
+  masters,
+  master,
+  used,
+  onMaster,
+  onDone,
+  onWholeBook,
+  inspector,
+  frameTip,
+}: MasterSurfaceProps) {
   const [views, setViews] = useState<Iterable<Key>>(() => new Set<Key>(DEFAULT_VIEWS))
   const root = useRef<HTMLDivElement>(null)
   const at = masters.findIndex((m) => m.letter === master)
   const book = SAMPLE_BOOK
 
-  // the table takes the keyboard on entering (the opener is gone), and again on another master
+  // the table takes the keyboard on entering (the opener is gone), and again on another master; a master just made
+  // leaves it to its picked name (Spec 4.1: it opens with the name picked; the panel's effect ran first)
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>('[role="application"]')?.focus()
+    const typing = document.activeElement instanceof HTMLInputElement && root.current?.contains(document.activeElement)
+    if (!typing) root.current?.querySelector<HTMLElement>('[role="application"]')?.focus()
   }, [master])
 
   // Esc leaves (Spec 4.4: it first ends typing and lets go of a selection, which M8's master has none of); what
@@ -120,8 +132,7 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
               bars={
                 <>
                   <EditBand master={master} used={used} onDone={onDone} />
-                  <SpreadBar
-                    mode="design"
+                  <MasterBar
                     pager={`Master ${master}`}
                     onPrevious={() => {
                       page(-1)
@@ -131,9 +142,9 @@ export function MasterSurface({ masters, master, used, onMaster, onDone, onWhole
                     }}
                     isFirst={at <= 0}
                     isLast={at >= masters.length - 1}
-                    zoom={<ZoomItem />}
                     views={views}
                     onViews={setViews}
+                    frameTip={frameTip}
                   />
                 </>
               }

@@ -62,8 +62,8 @@ export type Opener = { row: string } | { tag: number }
 export interface TagDemoProps {
   start: BookStart
   /** A master opened (M8: the row's click or Enter, a tag's `Edit master A`), with the book as it stands. Without
-   *  it nothing opens. */
-  onEdit?: (letter: string, book: MastersBook, from: Opener) => void
+   *  it nothing opens. `made`: the master was just made by `New master` (M10: its name opens picked). */
+  onEdit?: (letter: string, book: MastersBook, from: Opener, made?: boolean) => void
   /** Back from a master: the book it left and the opener, which takes the keyboard's focus again. */
   back?: { book: MastersBook; from?: Opener }
 }
@@ -204,7 +204,13 @@ export function tagDemo({
               tipOpen: tip,
               renameAt: rename,
               focusAt: rowFocus,
-              onNew: () => setBook(addMaster),
+              // `New master` opens the master just made at once (Spec 4.1, M10), where the demo hosts one
+              onNew: () => {
+                const next = addMaster(book)
+                const made = next.list.at(-1)?.letter
+                if (onEdit && made) onEdit(made, next, { row: made }, true)
+                else setBook(next)
+              },
               // a click or Enter opens the master's page (M8 `MasterSurface`, where the demo hosts one)
               onOpen: onEdit ? (letter: string) => onEdit(letter, book, { row: letter }) : undefined,
               onRename: (letter: string, name: string) => setBook((b) => renameMaster(b, letter, name)),

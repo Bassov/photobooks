@@ -1,0 +1,5 @@
+/* The off tool of a master's bar (Studio kit.css `.k-bicon.has-offtip`: the tool stays whole, its icon at 28 %, its
+   tooltip not faded with it): no ground under the pointer or a press, the plain cursor. */
+.pk-tool[data-off] { cursor: default; }
+.pk-tool[data-off] svg { opacity: 0.28; }
+.pk-tool[data-off]:is([data-hovered], [data-pressed]) { background: none; }
