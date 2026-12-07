@@ -94,15 +94,16 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
     f,
   )
   expect(await css(scrim(page), 'background-color')).toBe(SCRIM)
-  // out-measure 02d: sheet 252, 180.73, 936 × 538.52; × 1142, 192.73; title 288, 210.73, 864 × 26.52
+  // out-measure 02d: sheet 252, 180.73, 936 × 538.52; × 1142, 192.73; title 288, 210.73, 864 × 26.52. rd-design
+  // D21's four Design rows (spec rd-design 4.12) make Design's column 116 taller: the sheet 654.52, 58 higher
   await expectBox(
     sheet(page),
-    { x: 252, y: 180.73, width: 936, height: 538.52 },
+    { x: 252, y: 122.73, width: 936, height: 654.52 },
     f,
   )
-  await expectBox(close(page), { x: 1142, y: 192.73, width: 34, height: 34 }, f)
+  await expectBox(close(page), { x: 1142, y: 134.73, width: 34, height: 34 }, f)
   const title = sheet(page).getByRole('heading', { name: 'Shortcuts' })
-  await expectBox(title, { x: 288, y: 210.73, width: 864, height: 26.52 }, f)
+  await expectBox(title, { x: 288, y: 152.73, width: 864, height: 26.52 }, f)
   expect(await css(title, 'font-weight')).toBe('800')
   expect(await css(title, 'font-size')).toBe('26px')
   expect(await css(sheet(page), 'background-color')).toBe(SURFACE)
@@ -111,21 +112,21 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
   expect(await css(sheet(page), 'box-shadow')).toBe(
     'rgba(18, 19, 17, 0.1) 0px 0px 0px 1px, rgba(18, 19, 17, 0.45) 0px 40px 80px -30px',
   )
-  // three columns 261.33 wide, 40 apart; Design the tallest (440)
+  // three columns 261.33 wide, 40 apart; Design the tallest (556)
   await expect(cols(page)).toHaveCount(3)
   await expectBox(
     cols(page).nth(0),
-    { x: 288, y: 251.25, width: 261.33, height: 343 },
+    { x: 288, y: 193.25, width: 261.33, height: 343 },
     f,
   )
   await expectBox(
     cols(page).nth(1),
-    { x: 589.33, y: 251.25, width: 261.33, height: 314 },
+    { x: 589.33, y: 193.25, width: 261.33, height: 314 },
     f,
   )
   await expectBox(
     cols(page).nth(2),
-    { x: 890.66, y: 251.25, width: 261.34, height: 440 },
+    { x: 890.66, y: 193.25, width: 261.34, height: 556 },
     f,
   )
   await expect(heads(page)).toHaveText([
@@ -135,15 +136,16 @@ test('A13 Shortcuts: the sheet of 02d after the key check, its box, columns and 
     'Photos',
     'Design',
   ])
-  await expectBox(heads(page).nth(1), { x: 288, y: 444.25, height: 34 }, f)
-  await expectBox(heads(page).nth(3), { x: 589.33, y: 473.25, height: 34 }, f)
+  await expectBox(heads(page).nth(1), { x: 288, y: 386.25, height: 34 }, f)
+  await expectBox(heads(page).nth(3), { x: 589.33, y: 415.25, height: 34 }, f)
   expect(await css(heads(page).nth(0), 'font-weight')).toBe('600')
   expect(await css(heads(page).nth(0), 'font-size')).toBe('13px')
-  // 31 rows (rd-book B4 brought back Enter, ← → and S), 29 tall with a hairline above
-  await expect(rows(page)).toHaveCount(31)
+  // 35 rows (rd-book B4 brought back Enter, ← → and S; rd-design D21 Enter, Esc, Shift F10, Shift [ ]), 29 tall
+  // with a hairline above
+  await expect(rows(page)).toHaveCount(35)
   await expectBox(
     rows(page).nth(0),
-    { x: 288, y: 285.25, width: 261.33, height: 29 },
+    { x: 288, y: 227.25, width: 261.33, height: 29 },
     f,
   )
   for (const h of await rows(page).evaluateAll((els) =>
@@ -259,7 +261,12 @@ test('platform=mac: the caps read ⌘ ⇧ ⌥ ⌫, modifiers in the order ⌥ �
     ']',
     '[',
   ])
-  await expect(row(page, 'Lock').locator('kbd')).toHaveText(['⇧', '⌘', 'L'])
+  // Lock is Ctrl L (rd-design 4.1, 4.12)
+  await expect(row(page, 'Lock').locator('kbd')).toHaveText(['⌘', 'L'])
+  await expect(row(page, "The frame's menu").locator('kbd')).toHaveText([
+    '⇧',
+    'F10',
+  ])
   await expect(row(page, 'Move the spread').locator('kbd')).toHaveText([
     '⌥',
     '↑',
@@ -274,7 +281,7 @@ test('platform=mac: the caps read ⌘ ⇧ ⌥ ⌫, modifiers in the order ⌥ �
 test.describe('a window 1024 wide', () => {
   test.use({ viewport: { width: 1024, height: 768 } })
 
-  test('two columns: 640 wide, the first four groups in the first, Design in the second; 31 rows scroll inside', async ({
+  test('two columns: 640 wide, the first four groups in the first, Design in the second; 35 rows scroll inside', async ({
     page,
   }) => {
     await open(page, 'Shortcuts')
@@ -297,13 +304,13 @@ test.describe('a window 1024 wide', () => {
     await expectBox(cols(page).nth(1), { x: 228, width: 264 }, f)
     await expectBox(
       cols(page).nth(2),
-      { x: 532, y: s.y - f.y + 70.52, width: 264, height: 440 },
+      { x: 532, y: s.y - f.y + 70.52, width: 264, height: 556 },
       f,
     )
     const c0 = await box(cols(page).nth(0))
     const c1 = await box(cols(page).nth(1))
     expect(Math.abs(c1.y - (c0.y + c0.height + 14))).toBeLessThanOrEqual(0.5)
-    await expect(rows(page)).toHaveCount(31)
+    await expect(rows(page)).toHaveCount(35)
     // the columns scroll inside in a window this tall now
     await expect(mid(page)).toHaveAttribute('tabindex', '0')
   })

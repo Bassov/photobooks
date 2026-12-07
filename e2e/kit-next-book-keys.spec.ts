@@ -355,14 +355,15 @@ test('Del on the cover does nothing; Shift F10 opens the spread`s menu, Esc clos
   await expect(toast(page)).toHaveCount(0)
 })
 
-test('the Shortcuts sheet has 31 rows: Open the spread, Previous, next spread and Shuffle the spread are back', async ({
+test('the Shortcuts sheet has 35 rows: Open the spread, Previous, next spread and Shuffle the spread are back', async ({
   page,
 }) => {
   await open(page, 'Keyboard focus')
   await page.keyboard.press('?')
   const sheet = page.getByRole('dialog', { name: 'Shortcuts', exact: true })
   await expect(sheet).toBeVisible()
-  await expect(sheet.locator('.pk-keyrow')).toHaveCount(31)
+  // 35 since rd-design D21 brought Design's missing keys (spec rd-design 4.12)
+  await expect(sheet.locator('.pk-keyrow')).toHaveCount(35)
   const row = (what: string) =>
     sheet.locator('.pk-keyrow').filter({
       has: page.locator('.pk-keyrow-what').getByText(what, { exact: true }),

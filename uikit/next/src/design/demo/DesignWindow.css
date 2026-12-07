@@ -1,0 +1,4 @@
+/* Design's window (Designer spec rd-design 4.10): no box of its own outside a window scenario; `I` closes the
+   inspector's slot and the table takes its width. */
+.pk-design-window:not(.pk-frame-win) { display: contents; }
+.pk-design-window[data-insp-off] .pk-frame-insp { display: none; }

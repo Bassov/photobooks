@@ -91,6 +91,12 @@ export interface DesignStart {
   /** A layout key pressed as the scenario opens (D19: PD09; `1` is `Shift ]`), through the demo's own code: its
    *  sentence is a still until the first press or key. */
   stepped?: 1 | -1
+  /** The Cover or an endpaper shown in Design at the start (D21: DV01, DV02): rd-cover's screen, no inspector. */
+  on?: "cover" | "front" | "back"
+  /** The inspector hidden with `I` at the start (D21: IN12). */
+  inspectorHidden?: boolean
+  /** A window of this size on the stage (D21: DV04, DV05, IN13). */
+  window?: { width: number; height: number }
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

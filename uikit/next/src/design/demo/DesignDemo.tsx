@@ -45,6 +45,10 @@ import { useClipboard } from "./useClipboard"
 import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import type { CSSProperties } from "react"
+import { BOOK } from "../../book/demo/book"
+import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
+import { DesignCoverFrame, DesignEndpaperFrame, useDesignCover } from "./DesignCover"
+import { DesignWindow, useInspectorKey } from "./DesignWindow"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
@@ -58,7 +62,9 @@ import type { CSSProperties } from "react"
  *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. The frame menu (D14) and the
  *  clipboard (D15: Cut, Copy, Paste, Duplicate, Del, their sentence and toast) act on the selection. The tray's
  *  `Fill empty frames` fills the book's empty frames with its toast and `Undo`, off with its reason; `Shift [` and
- *  `Shift ]` step pages 7–8's layout and name it on the status line (D19). */
+ *  `Shift ]` step pages 7–8's layout and name it on the status line (D19). The pager runs through the book, the Cover
+ *  and the endpapers, which are rd-cover's screens with no inspector; `I` hides and shows the inspector; a scenario
+ *  may stand in a window of its own size (D21). */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   // the spread on the table: a placed photo's click (D18) shows another one, with the frames of each spread kept
   // the book as the scenario opens it (D19: a layout, frames emptied)
@@ -78,27 +84,86 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     },
     [setShownNow],
   )
+  // D21: the Cover or an endpaper instead of a spread (rd-cover's screens); the inspector shown or hidden with `I`
+  const [on, setOn] = useState<CoverScreen | null>(start.on ?? null)
+  const c = useDesignCover()
+  const inspector = useInspectorKey(start.inspectorHidden === true)
+  const last = BOOK.spreads.length - 1
+  /** A spread on the table, its frames as Design left them. */
+  const toSpread = (spread: number, next: KeptFrames = kept) => {
+    setOn(null)
+    setAt((a) => ({ start: { spread, views: start.views, frames: next[spread] }, n: a.n + 1 }))
+  }
+  let frame
+  if (on === "cover") {
+    frame = (
+      <DesignCoverFrame
+        c={c}
+        onNext={() => {
+          setOn("front")
+        }}
+      />
+    )
+  } else if (on) {
+    const front = on === "front"
+    frame = (
+      <DesignEndpaperFrame
+        key={on}
+        c={c}
+        side={on}
+        onPrevious={() => {
+          if (front) setOn("cover")
+          else toSpread(last)
+        }}
+        onNext={
+          front
+            ? () => {
+                toSpread(0)
+              }
+            : undefined
+        }
+      />
+    )
+  } else {
+    frame = (
+      <SpreadDemo
+        key={at.n}
+        start={at.start}
+        memo={memo}
+        shown={shown}
+        setShown={setShown}
+        run={run}
+        kept={kept}
+        setKept={setKept}
+        onGo={(to, left) => {
+          const next = { ...kept, [left.index]: left.frames }
+          setKept(next)
+          setAt((a) => ({
+            start: { spread: to.spread, views: start.views, selected: [to.frame], frames: next[to.spread] },
+            n: a.n + 1,
+          }))
+        }}
+        onPage={(by, left) => {
+          // the pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (rd-cover 4.5)
+          const next = { ...kept, [left.index]: left.frames }
+          setKept(next)
+          const to = left.index + by
+          if (to < 0) setOn("front")
+          else if (to > last) setOn("back")
+          else toSpread(to, next)
+        }}
+      />
+    )
+  }
   return (
-    <SpreadDemo
-      key={at.n}
-      start={at.start}
-      memo={memo}
-      shown={shown}
-      setShown={setShown}
-      run={run}
-      kept={kept}
-      setKept={setKept}
-      onGo={(to, left) => {
-        const next = { ...kept, [left.index]: left.frames }
-        setKept(next)
-        setAt((a) => ({
-          start: { spread: to.spread, views: start.views, selected: [to.frame], frames: next[to.spread] },
-          n: a.n + 1,
-        }))
-      }}
-    />
+    <DesignWindow inspector={inspector} window={start.window}>
+      {frame}
+    </DesignWindow>
   )
 }
+
+/** The Cover or an endpaper shown in Design. */
+type CoverScreen = "cover" | EndpaperSide
 
 /** A scenario's start after a click on a tray photo (PD05): its place on the table, the frame selected. */
 function goneTo(start: DesignStart, id: string, kept: KeptFrames): DesignStart {
@@ -118,10 +183,12 @@ interface SpreadDemoProps {
   setKept: Dispatch<SetStateAction<KeptFrames>>
   /** A placed photo's click on another spread: its place, and this spread's frames as they are left. */
   onGo: (to: PhotoPlace, left: { index: number; frames: readonly DesignFrame[] }) => void
+  /** The pager's arrows (D21): the spread before or after, past the ends the endpapers. */
+  onPage: (by: 1 | -1, left: { index: number; frames: readonly DesignFrame[] }) => void
 }
 
 /** Design on one spread (see `DesignDemo`). */
-function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo }: SpreadDemoProps) {
+function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, onPage }: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
   const spread = bookSpread(start.spread)
@@ -434,6 +501,12 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo }: 
                   <SpreadBar
                     mode="design"
                     pager={pagerLabel(spread.pages, book.pages)}
+                    onPrevious={() => {
+                      onPage(-1, { index: spread.index, frames: sel.frames })
+                    }}
+                    onNext={() => {
+                      onPage(1, { index: spread.index, frames: sel.frames })
+                    }}
                     zoom={<ZoomItem />}
                     views={views}
                     onViews={setViews}
