@@ -10,7 +10,9 @@
 .pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-half { display: flex; aspect-ratio: 560 / 210; }
 .pk-fp-cell[data-kind="cover"] .pk-fp-half { justify-content: flex-end; }
 .pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-paper { width: 50%; aspect-ratio: 280 / 210; overflow: hidden; }
-.pk-fp-cell[data-kind="endpaper"] .pk-fp-paper { overflow: hidden; }
+.pk-fp-cell[data-kind="endpaper"] .pk-fp-paper { overflow: hidden; isolation: isolate; }
+/* an endpaper's photo across the cell (rd-cover C10, kit.css `.fp-paper .k-endphoto`): the fold stays above it */
+.pk-fp-cell[data-kind="endpaper"] .pk-spread-gutter { z-index: 1; }
 /* a spread opens with a click; under the pointer it lifts 4 px on the hover shadow (kit.css `.fp-cell.is-hover`).
    The cover, the endpapers and the back cover lift the same way (rd-cover hand-off 4.6), with no Shuffle and no "…" */
 .pk-fp-cell[data-kind="spread"] .pk-fp-paper, .pk-fp-paper[data-opens] { cursor: pointer; }

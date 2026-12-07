@@ -43,6 +43,10 @@ export interface EndpaperSheetProps {
   colour: string
   /** The photo laid across the sheet, under the fold (C10). Without it the sheet is plain and says what goes there. */
   photo?: ReactNode
+  /** The photo's selection (C10): its ring and bar, beside the paper, which clips. */
+  selection?: ReactNode
+  /** A click on the sheet, or Enter or Space on it: selects its photo (C10). */
+  onSelect?: () => void
 }
 
 /** An endpaper on the table (Studio kit.css `.k-endsheet`, `.k-endpaper`, `.k-coverdrop`, engine `.pb-gutter`;
@@ -50,7 +54,7 @@ export interface EndpaperSheetProps {
  *  the fold between them; a plain sheet's words in the middle of the right half, their tone and strength by the
  *  tint (rd-cover-2 4.6, `wordsOn`); the two notes under it. The sheet is a button named by its side and what it
  *  holds (spec 4.8); the notes are plain text after it. It fills the table and measures it. */
-export function EndpaperSheet({ side, colour, photo }: EndpaperSheetProps) {
+export function EndpaperSheet({ side, colour, photo, selection, onSelect }: EndpaperSheetProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [table, setTable] = useState<{ w: number; h: number } | null>(null)
   useLayoutEffect(() => {
@@ -81,6 +85,12 @@ export function EndpaperSheet({ side, colour, photo }: EndpaperSheetProps) {
             aria-label={name}
             data-side={side}
             style={{ "--pk-book": colour } as CSSProperties}
+            onClick={onSelect}
+            onKeyDown={(e) => {
+              if (!onSelect || (e.key !== "Enter" && e.key !== " ")) return
+              e.preventDefault()
+              onSelect()
+            }}
           >
             {photo}
             <div className="pk-spread-gutter pk-endsheet-fold" aria-hidden="true" />
@@ -95,6 +105,7 @@ export function EndpaperSheet({ side, colour, photo }: EndpaperSheetProps) {
               </span>
             )}
           </div>
+          {selection}
           <TableNote at="25%">{left}</TableNote>
           <TableNote at="75%">{right}</TableNote>
         </div>
