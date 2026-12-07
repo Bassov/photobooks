@@ -39,6 +39,14 @@ export function addMaster(book: MastersBook): MastersBook {
   return { ...book, list: [...book.list, { letter: nextLetter(book.list.map((m) => m.letter)), name: "Untitled" }] }
 }
 
+/** `Rename` (Spec 4.1): the name typed in place, trimmed; two masters may share a name (the letter tells them
+ *  apart). An empty name leaves the old one. */
+export function renameMaster(book: MastersBook, letter: string, name: string): MastersBook {
+  const next = name.trim()
+  if (next === "") return book
+  return { ...book, list: book.list.map((m) => (m.letter === letter ? { ...m, name: next } : m)) }
+}
+
 /** The toast after a master is deleted (hand-off 4.1): by how many spreads took it. */
 export function deletedSentence(letter: string, pages: readonly string[], def: string): string {
   const gone = `Master ${letter} deleted`

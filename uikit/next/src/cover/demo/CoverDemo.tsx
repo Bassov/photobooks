@@ -1,8 +1,12 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { BOOK, FOCUS } from "../../book/demo/book"
+import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
+import { Carried } from "../../book/Carried/Carried"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import "../../frame/Table/Table.css"
+import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
@@ -19,6 +23,15 @@ import { type PhotoStart, useCoverPhoto } from "../CoverPhoto/useCoverPhoto"
 import { CoverSet } from "../CoverSet/CoverSet"
 import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
+import { EndpaperImage, EndpaperSelection } from "../EndpaperPhoto/EndpaperPhoto"
+import {
+  type EndpaperPhotoStart,
+  type Endpapers,
+  endpaperPhotoOf,
+  laid,
+  shownOn,
+  useEndpaperPhoto,
+} from "../EndpaperPhoto/useEndpaperPhoto"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 import type { SpinePlace } from "../SpineField/Spine"
 import { type Cover, coverAt, coverOf } from "./cover"
@@ -80,10 +93,34 @@ export interface EndpaperStart {
   side: EndpaperSide
   colour?: string
   same?: boolean
+  /** The sample photo laid across the sheet (C10: EP02 selected, EP03, EP06 just removed). */
+  photo?: EndpaperPhotoStart
+  /** The sample photo carried from the tray, held still over the sheet (C10: EP05). */
+  carry?: true
 }
 
-/** rd-book's whole book or spread, for a book of another colour (EP11: the bar's colour picked). */
-export type BookAt = BookStart & { colour?: string; fonts?: FontStart }
+/** rd-book's whole book or spread, for a book of another colour (EP11: the bar's colour picked), or with the sample
+ *  photo laid on the front endpaper (C10: EP08; on the back too while `same` is on, the default). */
+export type BookAt = BookStart & { colour?: string; fonts?: FontStart; endpaper?: { same?: boolean } }
+
+/** The photo the scenarios lay across an endpaper (Studio `34b`, `35`: kit.js `UNPLACED[3]`, salt-water 38). */
+const SAMPLE_END = SAMPLE_PHOTOS.find((p) => p.id === "38")
+
+/** The endpapers a scenario starts with: the switch, and the sample photo where it lies. */
+function endsAt(start: CoverDemoStart): Endpapers {
+  const plain: Endpapers = { front: null, back: null, same: true }
+  if (start.view === "cover") return plain
+  const photo = SAMPLE_END ? endpaperPhotoOf(SAMPLE_END) : null
+  if (start.view === "endpaper") {
+    const ends = { ...plain, same: start.same ?? true }
+    return start.photo ? laid(ends, start.side, photo) : ends
+  }
+  if (!start.endpaper) return plain
+  return laid({ ...plain, same: start.endpaper.same ?? true }, "front", photo)
+}
+
+/** The status line while a tray photo is carried on an Endpaper screen (hand-off rd-cover 4.5). */
+export const OVER_ENDPAPER = "Drop on the endpaper to lay the photo across it"
 
 export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
 
@@ -251,18 +288,47 @@ interface EndpaperFrameProps {
   side: EndpaperSide
   pages: number
   colour: string
-  same: boolean
-  onSame: (same: boolean) => void
+  ends: Endpapers
+  onEnds: (ends: Endpapers) => void
+  photo?: EndpaperPhotoStart
+  carry?: CarryStart
   onBack: () => void
   onPrevious: () => void
   onNext?: () => void
 }
 
-/** An Endpaper screen in rd-frame's frame (Studio `34`; hand-off rd-cover 4.5): a spread-level screen with
+/** An Endpaper screen in rd-frame's frame (Studio `34`, `34b`; hand-off rd-cover 4.5): a spread-level screen with
  *  `Whole book`, the sheet on the table, its one bar, the Cover's tray. The back endpaper is the same screen with
- *  its own notes and the switch's words; while the switch is on it shows the front's sheet (both plain until C10
- *  brings the photo). */
-function EndpaperFrame({ side, pages, colour, same, onSame, onBack, onPrevious, onNext }: EndpaperFrameProps) {
+ *  its own notes and the switch's words; while the switch is on it shows the front's sheet. A tray photo carried
+ *  over the sheet lights it and lies across it when dropped (C10); a click selects it (`34b`). */
+function EndpaperFrame(props: EndpaperFrameProps) {
+  const { side, pages, colour, ends, onEnds, onBack, onPrevious, onNext } = props
+  const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+  const trayH = useTrayHeight("arrange")
+  const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
+  const p = useEndpaperPhoto({ side, ends, onEnds, queue, start: props.photo })
+  const tileOf = (id: string) => SAMPLE_PHOTOS.find((t) => t.id === id)
+  const carry = useCarry(props.carry, {
+    photosOf: (from: CarryFrom) => {
+      const first = from.kind === "tray" ? tileOf(from.ids[0] ?? "") : undefined
+      return first ? { photos: [{ src: first.src }], ratio: first.ratio } : null
+    },
+    onLift: p.letGo,
+    onDrop: () => undefined,
+    place: {
+      selector: ".pk-endsheet-paper",
+      sentence: OVER_ENDPAPER,
+      onDrop: (ids) => {
+        const tile = tileOf(ids[0] ?? "")
+        if (tile) onEnds(laid(ends, side, endpaperPhotoOf(tile)))
+      },
+    },
+  })
+  const hand = carry.hand
+  const choose = (id: string) => {
+    const tile = tileOf(id)
+    if (tile) p.replace(tile)
+  }
   return (
     <EditorFrame
       mode="arrange"
@@ -279,11 +345,61 @@ function EndpaperFrame({ side, pages, colour, same, onSame, onBack, onPrevious, 
       }
       table={
         <>
-          <EndpaperSheet side={side} colour={colour} />
-          <EndpaperBar side={side} same={same} onSame={onSame} onPrevious={onPrevious} onNext={onNext} />
+          <EndpaperSheet
+            side={side}
+            colour={colour}
+            photo={p.photo ? <EndpaperImage photo={p.photo} /> : undefined}
+            selection={<EndpaperSelection photo={p} />}
+            onSelect={p.select}
+          />
+          <EndpaperBar
+            side={side}
+            same={ends.same}
+            onSame={(same) => {
+              onEnds({ ...ends, same })
+            }}
+            onPrevious={onPrevious}
+            onNext={onNext}
+          />
+          {carry.status ? (
+            // rd-frame's status line at the table's top centre (frame/Table's place, 12 px down)
+            <span style={{ display: "contents", "--pk-status-top": "12px" } as CSSProperties}>
+              <StatusLine
+                key={carry.status.id}
+                className={carry.status.out ? "pk-table-status is-out" : "pk-table-status"}
+              >
+                {carry.status.text}
+              </StatusLine>
+            </span>
+          ) : null}
+          {/* the toasts' column is portalled to the window's body */}
+          <ToastRegion queue={queue} style={region} />
+          {hand ? (
+            <Carried
+              photos={hand.photos}
+              x={hand.x}
+              y={hand.y}
+              width={hand.width}
+              height={hand.height}
+              grow={hand.grow}
+              back={hand.back}
+              onBack={carry.settled}
+            />
+          ) : null}
         </>
       }
-      tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
+      tray={
+        <Tray
+          photos={SAMPLE_PHOTOS}
+          folder={SAMPLE_BOOK.folder}
+          cover
+          onChoose={p.selected && p.on === "replace" ? choose : undefined}
+          onCarry={(e, ids, tile) => {
+            carry.press(e, { kind: "tray", ids }, tile)
+          }}
+          sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
+        />
+      }
     />
   )
 }
@@ -301,6 +417,9 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         : { view: "endpaper", side: start.side }
       : { view: "book", start: book, n: 0 },
   )
+  // the scenario's photo start (selected, removed, carried) is the first screen's only, not a later visit's
+  const [first] = useState(screen)
+  const fresh = start.view === "endpaper" && screen === first ? start : null
   const [cover, setCover] = useState<Cover>(() => {
     const picked = coverAt(start)
     if (start.view === "endpaper") return picked
@@ -326,7 +445,8 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
   )
   // the faces of the book's added fonts, for every screen that draws the cover (C16)
   useBookFaces(cover.fonts)
-  const [same, setSame] = useState(start.view === "endpaper" ? (start.same ?? true) : true)
+  // both endpapers' photos and the switch `Same on back endpaper` (C9, C10)
+  const [ends, setEnds] = useState<Endpapers>(() => endsAt(start))
   const pages = start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages
   const spreads = (book.book ?? BOOK).spreads.length
   const toBook = (at: BookStart = book) => {
@@ -366,8 +486,10 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         side={screen.side}
         pages={pages}
         colour={cover.colour}
-        same={same}
-        onSame={setSame}
+        ends={ends}
+        onEnds={setEnds}
+        photo={fresh ? fresh.photo : undefined}
+        carry={fresh?.carry ? { from: { kind: "tray", ids: ["38"] }, over: "place" } : undefined}
         onBack={() => {
           toBook()
         }}
@@ -394,7 +516,13 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
             setScreen({ view: "cover" })
           }}
         >
-          <EndpaperOpenContext.Provider value={{ colour: cover.colour, open: toEndpaper }}>
+          <EndpaperOpenContext.Provider
+            value={{
+              colour: cover.colour,
+              open: toEndpaper,
+              photos: { front: ends.front, back: shownOn(ends, "back") },
+            }}
+          >
             <OpeningToastContext.Provider value={openingToast}>
               <BookDemo key={screen.n} start={screen.start} />
             </OpeningToastContext.Provider>

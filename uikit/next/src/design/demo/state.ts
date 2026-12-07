@@ -62,6 +62,10 @@ export interface DesignStart {
   menu?: "beside" | "beside-low" | "corner"
   /** A photo frame in crop at the start (D20: PD10), selected with it, its photo zoomed and moved (rd-book's crop). */
   crop?: { id: string; zoom: number; x: number; y: number }
+  /** A clipboard command done on `selected` as the scenario opens (D15: FM07–FM10), through the demo's own code:
+   *  `copy` (its sentence stands until the first press or key), `paste` (a copy, then a paste on the same spread),
+   *  `delete` (its toast). */
+  did?: "copy" | "paste" | "delete"
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

@@ -98,7 +98,9 @@ export function FinishDemo({ start }: { start: FinishStart }) {
           lede={SAMPLE_BOOK.title}
           closeLabel={WORDS.sheet.close}
           onClose={close}
-          side={<BookSide title={SAMPLE_BOOK.title} cover={COVER} facts={FACTS} />}
+          side={<BookSide title={SAMPLE_BOOK.title} cover={COVER} facts={start.shop === undefined ? FACTS : [FACTS[0], FACTS[1], start.shop]}
+            />
+          }
         >
           <FinishCards
             check={s.check}

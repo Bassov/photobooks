@@ -20,14 +20,17 @@ export function useHistory(title: string) {
   const [bar, setBar] = useState(() => ({ history: sampleHistory(title), version: 0 }))
   const history = useRef<History>(bar.history)
   const kept = useRef(new WeakMap<Step, StepActions>())
+  /** A step is being taken back from outside the top bar (`takeBack`). */
+  const outside = useRef(false)
 
-  /** A gesture done: one step named `name` on the history. */
-  const push = useCallback((name: string, actions: StepActions) => {
+  /** A gesture done: one step named `name` on the history. Returns the step (for `takeBack`). */
+  const push = useCallback((name: string, actions: StepActions): Step => {
     const step: Step = { name }
     kept.current.set(step, actions)
     const h = withStep(history.current, step)
     history.current = h
     setBar((b) => ({ history: h, version: b.version + 1 }))
+    return step
   }, [])
 
   const go = useCallback((kind: "undo" | "redo") => {
@@ -35,9 +38,22 @@ export function useHistory(title: string) {
     const step = kind === "undo" ? undoStep(h) : redoStep(h)
     if (!step) return
     history.current = kind === "undo" ? undone(h) : redone(h)
+    // the top bar reads the history as it mounts: a step taken back from outside it (a toast's Undo) mounts it afresh
+    if (outside.current) setBar((b) => ({ history: history.current, version: b.version + 1 }))
     const k = kept.current.get(step)
     if (k) k[kind]()
   }, [])
+
+  /** A toast's `Undo` (D15): takes `step` back as Ctrl Z does, while it is still the last step done; else nothing. */
+  const takeBack = useCallback(
+    (step: Step) => {
+      if (undoStep(history.current) !== step) return
+      outside.current = true
+      go("undo")
+      outside.current = false
+    },
+    [go],
+  )
 
   useEffect(() => {
     const live = (t: EventTarget | null) => {
@@ -74,5 +90,5 @@ export function useHistory(title: string) {
     }
   }, [go])
 
-  return { bar, push }
+  return { bar, push, takeBack }
 }

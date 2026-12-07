@@ -32,6 +32,11 @@ import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
 import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
 import { useMenu } from "./useMenu"
 import { useCrop } from "./useCrop"
+import { type CopiedFrame, restacked } from "./clipboard"
+import { useClipboard } from "./useClipboard"
+import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
+import type { CSSProperties } from "react"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
@@ -40,7 +45,8 @@ import { useCrop } from "./useCrop"
  *  frame selected the inspector shows its panel, whose X, Y, W, H and Angle run with the page; otherwise its slot
  *  stays empty. The tray's slot stays empty until D18. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
  *  back to `Select` (`V`); `Text` (`T`) makes a text frame by a click or a drag, typed in at once (D16); Enter or a
- *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. */
+ *  double click types in a selected text frame, Esc ends it; Alt-drag carries copies. The frame menu (D14) and the
+ *  clipboard (D15: Cut, Copy, Paste, Duplicate, Del, their sentence and toast) act on the selection. */
 export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
@@ -158,6 +164,53 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
   const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
+  /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
+  const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
+    turn.setAngles((a) => {
+      const next = { ...a }
+      for (const c of copies) if (c.angle !== 0) next[c.frame.id] = c.angle
+      return next
+    })
+    add(
+      name,
+      copies.map((c) => c.frame),
+    )
+  }
+  /** Frames taken away (Cut, Del: D15) as one step; its undo puts them back in their places in the list and the
+   *  stack, selected. */
+  const remove = (name: string, ids: readonly string[]) => {
+    const before = sel.frames
+    const gone = before.filter((f) => ids.includes(f.id))
+    const stackBefore = stack
+    const take = () => {
+      sel.setFrames((fs) => fs.filter((f) => !ids.includes(f.id)))
+      sel.press(null, false)
+    }
+    const put = () => {
+      sel.setFrames((fs) => {
+        const next = fs.filter((f) => !ids.includes(f.id))
+        for (const f of gone) next.splice(Math.min(before.indexOf(f), next.length), 0, f)
+        return next
+      })
+      setStack((s) => restacked(s, stackBefore, ids))
+      sel.setSelected(ids)
+    }
+    take()
+    return history.push(name, { undo: put, redo: take })
+  }
+  const clip = useClipboard({
+    start,
+    spread: spread.index,
+    frames: sel.frames,
+    selected: sel.selected,
+    locked: lock.locked,
+    angles: turn.angles,
+    typing: typing.typing !== null,
+    add: addCopies,
+    remove,
+    takeBack: history.takeBack,
+  })
+  const toastAt = { "--pk-toast-bottom": `${String(useTrayHeight("design") + ABOVE_TRAY.spread)}px` } as CSSProperties
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
   const several = sel.selected.length > 1 ? sel.frames.filter((f) => sel.selected.includes(f.id)) : []
@@ -173,7 +226,8 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     if (c === "front" || c === "forward" || c === "backward" || c === "back") order(sel.selected, c)
     else if (c === "lock") lock.setLocked((l) => lockToggled(l, sel.selected))
     else if (c === "edit" && one && typing.edit(one.id)) sel.setSelected([one.id])
-    // the clipboard, Duplicate and Delete are D15's; the photo's own commands are other items': no-ops here
+    else if (c === "cut" || c === "copy" || c === "paste" || c === "duplicate" || c === "delete") clip.run(c)
+    // the photo's own commands are other items': no-ops here
   }
   return (
     <EditorFrame
@@ -211,7 +265,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={crop.status ?? draw.status ?? turn.status ?? lock.status ?? guides.status}
+            status={crop.status ?? draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -264,12 +318,15 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
                 at={menu.at}
                 count={sel.selected.length}
                 locked={allLocked}
+                copied={clip.copied}
                 atBack={atBack(stack, sel.selected)}
                 atFront={atFront(stack, sel.selected)}
                 onAction={act}
                 onClose={menu.close}
               />
             ) : null}
+            {/* the window's toasts (a landmark in its own layer, as Arrange's) */}
+            <ToastRegion queue={clip.queue} style={toastAt} />
           </Table>
         </DesignTable>
       }

@@ -1,5 +1,6 @@
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
 import { COVER } from "../../cover/demo/cover"
+import { CutText } from "../../settings/CutText/CutText"
 import "./BookSide.css"
 
 export interface BookSideProps {
@@ -29,9 +30,13 @@ export function BookSide({ title, cover, facts }: BookSideProps) {
             </div>
           </div>
           <p className="pk-finish-book-facts">
-            {facts.map((f) => (
-              <span key={f}>{f}</span>
-            ))}
+            {facts.map((f, i) =>
+              i === facts.length - 1 ? (
+                <CutText key={f} text={f} className="pk-finish-book-shop" />
+              ) : (
+                <span key={f}>{f}</span>
+              ),
+            )}
           </p>
         </div>
       </div>
