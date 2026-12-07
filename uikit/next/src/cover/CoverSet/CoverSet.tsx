@@ -35,7 +35,8 @@ function Safe({ shop, page }: { shop: Shop; page: { w: number; h: number } }) {
  *  back, spine and front 10 px apart, each lifted, as large as the table allows by the rule of spec 4.1; the safe
  *  frames; the spine's text; the spine's note under it. It fills the table and measures it. The three faces are a
  *  group named `Cover`; the note is plain text after it. The text places (C5) and the spine typed in its field (C6)
- *  are the Cover screen's; later items add the photo's selection (C7) and the front as a target (C8). */
+ *  are the Cover screen's, as are the photo's selection (C7) and the front as a target (C8: `data-target` on the
+ *  front's face, set by rd-book's carry). */
 export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text, spine }: CoverSetProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [table, setTable] = useState<{ w: number; h: number } | null>(null)

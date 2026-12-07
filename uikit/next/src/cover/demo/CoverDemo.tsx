@@ -67,6 +67,8 @@ export interface CoverStart {
   fonts?: FontStart
   /** The cover's photo selected, `Replace` on, or just removed (C7: CV05–CV07, CV46). */
   photo?: PhotoStart
+  /** A tray photo carried, held still over the front (C8: CV08). */
+  carry?: true
 }
 
 /** Fonts added to the book from files before the scenario's still, and the one the title was then set in (one step
@@ -122,6 +124,19 @@ function endsAt(start: CoverDemoStart): Endpapers {
 /** The status line while a tray photo is carried on an Endpaper screen (hand-off rd-cover 4.5). */
 export const OVER_ENDPAPER = "Drop on the endpaper to lay the photo across it"
 
+/** The status line while a tray photo is carried on the Cover screen (hand-off rd-cover 4.3), and on a *Type only*
+ *  cover, whose front takes no photo (Designer spec rd-cover 4.2). */
+export const OVER_FRONT = "Drop on the front to make it the cover’s photo"
+export const TYPE_ONLY = "Type only has no photo. Pick another design to add one"
+
+/** The front of the cover on the table: the Cover screen's one place for a tray photo (C8). */
+const FRONT = '.pk-coverset-face[data-face="front"]'
+/** A selector nothing matches: *Type only* has no place, so a drop goes back to the tray. */
+const NOWHERE = ":not(*)"
+
+/** The sample photo carried in the scenarios (the endpaper's, salt-water 38). */
+const HELD: CarryStart = { from: { kind: "tray", ids: ["38"] }, over: "place" }
+
 export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
 
 const NO_FONTS: readonly AddedFont[] = []
@@ -142,13 +157,16 @@ interface CoverFrameProps {
   text?: TextStart
   fonts?: FontStart
   photo?: PhotoStart
+  carry?: CarryStart
   onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
- *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts, photo }: CoverFrameProps) {
+ *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). A tray photo
+ *  carried over the front lights it and, dropped, is the cover's photo (C8); *Type only* takes none. */
+function CoverFrame(props: CoverFrameProps) {
+  const { pages, cover, onCover, fontList, onBack, onNext, text, fonts, photo } = props
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
@@ -183,6 +201,24 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
     const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
     if (tile) p.replace(tile)
   }
+  // a tray photo carried to the front (C8): dropped, it replaces the cover's photo, one step of the same history
+  const typeOnly = cover.design === "C"
+  const carry = useCarry(props.carry, {
+    photosOf: (from: CarryFrom) => {
+      const first = from.kind === "tray" ? SAMPLE_PHOTOS.find((s) => s.id === from.ids[0]) : undefined
+      return first ? { photos: [{ src: first.src }], ratio: first.ratio } : null
+    },
+    onLift: p.letGo,
+    onDrop: () => undefined,
+    place: {
+      selector: typeOnly ? NOWHERE : FRONT,
+      sentence: typeOnly ? TYPE_ONLY : OVER_FRONT,
+      onDrop: (ids) => {
+        choose(ids[0] ?? "")
+      },
+    },
+  })
+  const hand = carry.hand
   const place: CoverTextSlot = (p, value, lines) => (
     <CoverText
       place={p}
@@ -268,8 +304,31 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               }}
             />
           </BookFontsContext.Provider>
+          {carry.status ? (
+            // rd-frame's status line at the table's top centre (frame/Table's place, 12 px down)
+            <span style={{ display: "contents", "--pk-status-top": "12px" } as CSSProperties}>
+              <StatusLine
+                key={carry.status.id}
+                className={carry.status.out ? "pk-table-status is-out" : "pk-table-status"}
+              >
+                {carry.status.text}
+              </StatusLine>
+            </span>
+          ) : null}
           {/* the toasts' column is portalled to the window's body */}
           <ToastRegion queue={queue} style={region} />
+          {hand ? (
+            <Carried
+              photos={hand.photos}
+              x={hand.x}
+              y={hand.y}
+              width={hand.width}
+              height={hand.height}
+              grow={hand.grow}
+              back={hand.back}
+              onBack={carry.settled}
+            />
+          ) : null}
         </>
       }
       tray={
@@ -278,6 +337,10 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
           folder={SAMPLE_BOOK.folder}
           cover
           onChoose={p.selected && p.on === "replace" ? choose : undefined}
+          onCarry={(e, ids, tile) => {
+            carry.press(e, { kind: "tray", ids }, tile)
+          }}
+          sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
         />
       }
     />
@@ -470,6 +533,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         text={start.view === "cover" ? start.text : undefined}
         fonts={start.view === "cover" ? start.fonts : undefined}
         photo={start.view === "cover" ? start.photo : undefined}
+        carry={start.view === "cover" && start.carry && screen === first ? HELD : undefined}
         onBack={() => {
           toBook()
         }}
@@ -489,7 +553,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         ends={ends}
         onEnds={setEnds}
         photo={fresh ? fresh.photo : undefined}
-        carry={fresh?.carry ? { from: { kind: "tray", ids: ["38"] }, over: "place" } : undefined}
+        carry={fresh?.carry ? HELD : undefined}
         onBack={() => {
           toBook()
         }}
