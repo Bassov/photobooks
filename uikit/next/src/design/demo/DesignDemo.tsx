@@ -228,7 +228,6 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     // the photo's own commands are other items': no-ops here
   }
   return (
-    <>
     <EditorFrame
       mode="design"
       view="spread"
@@ -323,6 +322,8 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
                 onClose={menu.close}
               />
             ) : null}
+            {/* the window's toasts (a landmark in its own layer, as Arrange's) */}
+            <ToastRegion queue={clip.queue} style={toastAt} />
           </Table>
         </DesignTable>
       }
@@ -357,8 +358,6 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
         ) : null
       }
     />
-    <ToastRegion queue={clip.queue} style={toastAt} />
-    </>
   )
 }
 
