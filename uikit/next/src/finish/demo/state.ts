@@ -40,6 +40,8 @@ export interface FinishStart {
   online: boolean
   /** A website folder is chosen (`Sites/dist`): kept through closing and opening the sheet. */
   folder: boolean
+  /** The print shop's name in the facts under the book, when it is not the sample's (rd-settings names shops). */
+  shop?: string
 }
 
 export const PDF_AT_REST: PdfCard = { at: "rest" }
