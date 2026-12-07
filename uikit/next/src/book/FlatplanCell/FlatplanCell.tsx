@@ -1,6 +1,7 @@
-import { type KeyboardEvent, type ReactNode, useContext } from "react"
+import { type KeyboardEvent, type ReactNode, useContext, useId } from "react"
 import { CoverContext } from "../../cover/demo/coverContext"
 import { coverNote } from "../../cover/demo/coverNote"
+import { fontLostLine } from "../../cover/demo/fontWords"
 import { Icon } from "../../ui/Icon/Icon"
 import { CoverOpenContext } from "./coverOpen"
 import "./FlatplanCell.css"
@@ -62,6 +63,10 @@ export function FlatplanCell({
   const warnText = warned?.text ?? warning
   const countText = quiet?.text ?? count
   const said = [name, warned?.name ?? warning, quiet?.name ?? count]
+  // while the title's font did not load the cell is described by the sentence, so the font's name is read too
+  // (rd-cover-3 4.10.1); the line is there with or without the tooltip
+  const lostId = useId()
+  const lost = note?.lost
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
@@ -85,6 +90,7 @@ export function FlatplanCell({
       className="pk-fp-cell"
       role="listitem"
       aria-label={said.filter(Boolean).join(", ")}
+      aria-describedby={lost ? lostId : undefined}
       data-kind={kind}
       data-hovered={hovered || undefined}
       tabIndex={tabIndex}
@@ -123,6 +129,11 @@ export function FlatplanCell({
           <span className="pk-fp-end">{end}</span>
         ) : null}
       </div>
+      {lost ? (
+        <span id={lostId} className="pk-fp-said">
+          {fontLostLine(lost)}
+        </span>
+      ) : null}
     </div>
   )
 }
