@@ -14,6 +14,7 @@
 | `uikit/next/src/cover/CoverPhoto/CoverPhoto.tsx`                | new component               |
 | `uikit/next/src/cover/CoverPhoto/CoverPhoto.css`                | ring, pair                  |
 | `uikit/next/src/cover/CoverPhoto/useCoverPhoto.ts`              | selection and photo actions |
+| `uikit/next/src/cover/CoverPhoto/slot.ts`                       | `CoverPhotoSlot` context    |
 | `uikit/next/src/cover/CoverFace/CoverFace.tsx`                  | slot, crop drawing          |
 | `uikit/next/src/cover/CoverFace/CoverFace.css`                  | crop wrapper                |
 | `uikit/next/src/frame/PhotoBar/PhotoBar.tsx`                    | `caption`, `edge`           |
