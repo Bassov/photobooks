@@ -103,6 +103,16 @@
 /* Lock: the word takes the row, the switch at its right end */
 .pk-insp .pk-insp-switch { display: flex; width: 100%; }
 
+/* Several frames (D13): Studio kit.css .k-iseg.is-two (382), .k-order (259–261), .k-val.is-quiet (1287–1288).
+   Distribute's two in 96; Order's four in 136, `layers 3–5 of 6` 10 after; `1 of 3 locked` 8 before the switch */
+.pk-insp-two { display: flex; }
+.pk-insp-two > .pk-insp-iseg { flex: 0 0 96px; }
+.pk-insp-order { display: flex; align-items: center; gap: 10px; }
+.pk-insp-order > .pk-insp-iseg { flex: 0 0 136px; }
+.pk-insp-layers { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.pk-insp-count { flex: none; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; text-align: right; }
+.pk-insp-lock { flex: none; }
+
 /* The Spread panel (D12): Studio kit.css .k-sub, .k-change, .k-reset, .k-wf, .k-dot, .k-fld.is-read (1291),
    .k-swatches, .k-swatch. Numbers unchanged. */
 
