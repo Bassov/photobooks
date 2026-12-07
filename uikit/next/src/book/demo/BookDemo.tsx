@@ -31,6 +31,9 @@ import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { bookId, missingIds, missingToast, withMissing } from "./missing"
+import { MissingReview } from "../MissingReview/MissingReview"
+import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
+import { type ReviewStart, useMissingReview } from "./useMissingReview"
 import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
@@ -59,6 +62,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
+  /** The review of those files open as the scenario starts, and how far it got (MF02–MF05); no opening toast. */
+  review?: ReviewStart
   /** The spreads' master tags of the whole book in Design (rd-masters M1, `masters/demo/state.ts`). */
   tags?: FlatplanProps["tag"]
   /** Above the whole book's grid in Design (rd-masters M2: the Masters row, `masters/demo/state.ts`). */
@@ -105,19 +110,26 @@ function BookFrame({
 }) {
   const [s, setS] = useState<FrameStart>(start)
   const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
-  const gone = useMemo(() => missingIds(base), [base])
   const spread = base.spreads[start.spread]
   const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => new ToastQueue())
-  // a book that opens with files gone says so (hand-off 4.8); `Review` closes the toast and opens nothing yet (the
-  // review, `MissingReview`, is B14's)
-  const opensMissing = start.view === "book" && gone.size > 0 && start.missing !== undefined
+  // the review of missing files (B14): what is relinked and removed, and the review open
+  const rev = useMissingReview(start.review, base, queue)
+  const { setOpen: openReview } = rev
+  // a book that opens with files gone says so (hand-off 4.8); `Review` opens the review on the tray's link
+  const opening = useMemo(() => missingIds(base).size, [base])
+  const opensMissing = start.view === "book" && opening > 0 && start.missing !== undefined && !start.review
   useEffect(() => {
     if (!opensMissing) return
-    const key = queue.add(missingToast(gone.size, SAMPLE_BOOK.folder, () => undefined))
+    const key = queue.add(
+      missingToast(opening, SAMPLE_BOOK.folder, () => {
+        setS((x) => withMode(x, "arrange"))
+        openReview(true)
+      }),
+    )
     return () => queue.close(key)
-  }, [queue, opensMissing, gone])
+  }, [queue, opensMissing, opening, openReview])
   // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
   // state follows it to its new place (and is away while it is deleted)
   const ops = useBookOps(base, queue, start.op)
@@ -139,16 +151,22 @@ function BookFrame({
     () => shown.frames.map((_, k) => a.state.crops[order[k] ?? -1] ?? NO_CROP),
     [shown, order, a.state.crops],
   )
+  const { fix, removed } = rev
   const book = useMemo<SampleBook>(() => {
     const photos = shown.frames.map((_, k) => a.state.photos[order[k] ?? -1] ?? null)
-    return { ...opsBook, spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)) }
-  }, [opsBook, shown, order, a.state.photos, live])
+    return fix({
+      ...opsBook,
+      spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)),
+    })
+  }, [opsBook, shown, order, a.state.photos, live, fix])
+  const gone = useMemo(() => missingIds(book), [book])
   // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
   const tray = useMemo(() => {
     const ids = (b: SampleBook) => new Set(b.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
     const was = ids(base)
     const now = ids(book)
-    return SAMPLE_PHOTOS.map((p) => {
+    // a photo removed from the book in the review leaves the tray too
+    return SAMPLE_PHOTOS.filter((p) => !removed.has(bookId(p.id))).map((p) => {
       const id = bookId(p.id)
       return {
         ...p,
@@ -156,7 +174,7 @@ function BookFrame({
         missing: gone.has(id),
       }
     })
-  }, [base, book, a.state.placed, gone])
+  }, [base, book, a.state.placed, gone, removed])
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
@@ -374,6 +392,9 @@ function BookFrame({
                 carry.press(e, { kind: "tray", ids }, tile)
               }}
               sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
+              missingReview={<MissingReview {...rev.review(book)} />}
+              missingOpen={rev.open}
+              onMissingOpen={rev.setOpen}
             />
           ) : (
             <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
@@ -381,6 +402,7 @@ function BookFrame({
         }
       />
       <ToastRegion queue={queue} style={region} />
+      <RemovePhotosDialog {...rev.dialog(book)} />
       {hand ? (
         <Carried
           photos={hand.photos}

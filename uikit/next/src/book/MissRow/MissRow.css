@@ -1,0 +1,10 @@
+/* MissRow: Studio kit.css `.k-frow.is-miss small`, `.k-frow.is-miss .k-x`, `.k-frow.is-found` (the rd-book block) on
+   the list popover's row (LeftOutPopover.css). Numbers unchanged. */
+.pk-missrow-where {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px;
+  font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); white-space: nowrap;
+}
+.pk-missrow-where svg { width: 12px; height: 12px; }
+.pk-missrow .pk-missrow-xwrap { margin-left: 6px; }
+.pk-missrow[data-found] { padding-right: 8px; }
+.pk-missrow[data-found] .pk-missrow-where { font-weight: 500; color: var(--ink); }
