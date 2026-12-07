@@ -124,8 +124,10 @@ async function ring(words: Locator) {
           k,
           {
             share: pts.length === 0 ? 0 : pts.filter(isInk).length / pts.length,
+            // the first few pixels off ink, for the message
             off: pts
               .filter((p) => !isInk(p))
+              .slice(0, 5)
               .map((p) => `${String(p.x)},${String(p.y)}=${rgb(p).join(' ')}`),
           },
         ]),
