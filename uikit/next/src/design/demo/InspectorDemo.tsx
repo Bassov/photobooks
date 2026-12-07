@@ -2,6 +2,7 @@ import { createElement, useEffect, useLayoutEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import type { Key } from "react-aria-components"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import { DesignWindow, useInspectorKey } from "./DesignWindow"
 import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
 import { Table } from "../../frame/Table/Table"
@@ -466,7 +467,9 @@ export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
   const s = useInspectorDemo(start, base)
   const onSurface = s.frames.map((f) => (styled(f, s.styles[f.id]) ? { ...f, kind: "text" as const, lines: [] } : f))
   const book = SAMPLE_BOOK
+  const inspector = useInspectorKey(start.inspectorHidden === true)
   return (
+    <DesignWindow inspector={inspector} window={start.window}>
     <EditorFrame
       mode="design"
       view="spread"
@@ -521,6 +524,7 @@ export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
         </>
       }
     />
+    </DesignWindow>
   )
 }
 

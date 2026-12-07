@@ -1,7 +1,8 @@
 /* The Shortcuts sheet's rows (Studio board `02d`, hand-off 4.6; spec rd-frame 4.6): what the product answers to,
    in the board's order and groups. The three rows rd-frame took out (`Open the spread` Enter, `Previous, next
    spread` ← →, `Shuffle the spread` S) are back with rd-book B4, which brings the keys of the whole book (rd-book
-   Spec 4.7): 31 rows. A later stage whose feature brings a key adds its row here. */
+   Spec 4.7): 31 rows. A later stage whose feature brings a key adds its row here: rd-design D21 brings Design's
+   keys of its spec 4.12 that were missing (Enter, Esc, Shift F10, Shift [ ]; Lock is `Ctrl L`): 35 rows. */
 
 /** Words between the caps (11.5 `--ink-3`); every other token is a key cap. */
 export const KEY_WORDS: ReadonlySet<string> = new Set(["or", "drag", "wheel", "pinch", "click"])
@@ -74,8 +75,12 @@ export const SHORTCUT_COLUMNS: readonly (readonly ShortcutGroup[])[] = [
         row("Duplicate", "Ctrl", "D"),
         row("Forward, backward", "Ctrl", "]", "Ctrl", "["),
         row("To front, to back", "Shift", "Ctrl", "]", "["),
-        row("Lock", "Ctrl", "Shift", "L"),
+        row("Lock", "Ctrl", "L"),
         row("Delete the frame", "Del"),
+        row("Crop or type in the frame", "Enter"),
+        row("Let go of the frame", "Esc"),
+        row("The frame's menu", "Shift", "F10"),
+        row("Previous, next layout", "Shift", "[", "]"),
       ],
     },
   ],
