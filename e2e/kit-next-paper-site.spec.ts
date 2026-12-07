@@ -133,6 +133,17 @@ async function checkReader(page: Page, site: Locator) {
   }
   // the other pages drawn keep the engine's page numbers
   await page.keyboard.press('ArrowRight')
+  // the turn is the reader's own rAF spring, not a Web Animation: wait until it has landed on the next view
+  // (the strip's current tab moved on and the leaf is down), then for its pictures
+  await expect
+    .poll(() =>
+      site.evaluate((root, from) => {
+        const on = root.querySelector<HTMLElement>('.ps-rd-tab.on')?.dataset.v
+        const leaf = root.querySelector<HTMLElement>('.ps-rd-leaf')
+        return on !== undefined && on !== from && leaf?.hidden === true
+      }, VIEW),
+    )
+    .toBe(true)
   await calm(page)
   const others = await book(site, id, true).evaluateAll((els) =>
     els.map((e) => e.querySelectorAll('.ps-pb-folio').length),
