@@ -94,6 +94,47 @@ const COVER_SCENARIOS = [
   // 421 wide, so it leaves a window under 437 (outside the stage's lane; listed in the C15 PR)
 ] as const
 
+/** rd-design D22: the stage's eight pages, as `pages/rd-design.ts` lists them. */
+const DESIGN_PAGES = [
+  'frame-selection-handles',
+  'frame-context-menu',
+  'layout-grids-settings',
+  'layout-grids-render-snap',
+  'text-frames',
+  'inspector',
+  'photos-in-design',
+  'design-cover-narrow',
+] as const
+
+/** rd-design D22: the scenarios that set the window, open a menu, list, dialog, tooltip or toast, or show the tray. */
+const DESIGN_SCENARIOS = [
+  ['frame-context-menu', 'Photo frame'],
+  ['frame-context-menu', 'Empty frame'],
+  ['frame-context-menu', 'Text frame'],
+  ['frame-context-menu', 'Locked frame'],
+  ['frame-context-menu', 'Three frames'],
+  ['frame-context-menu', 'From the keyboard'],
+  ['frame-context-menu', 'Frame deleted'],
+  // not 'Three frames deleted' and 'Fill empty frames, one photo': their toasts are the shared `ui/Toast` (one line,
+  // `white-space: nowrap`, no narrower form) mounted by `design/demo`, with the D19 sentences from
+  // `design/demo/clipboard.ts` and `fill.ts`; 405 and 353 wide, they leave a window under 437 and 385 (outside the
+  // stage's lane; listed in the D22 PR)
+  ['text-frames', 'From photo, the list open'],
+  ['inspector', 'A frame style, the list open'],
+  ['inspector', 'Save as a style'],
+  ['inspector', 'A short window'],
+  ['photos-in-design', 'Photos shown'],
+  ['photos-in-design', 'Place photo…'],
+  ['photos-in-design', 'A placed photo under the pointer'],
+  ['photos-in-design', 'Going to its place'],
+  ['photos-in-design', 'Fill, frames left over'],
+  ['photos-in-design', 'Fill off'],
+  ['design-cover-narrow', 'The Cover in Design'],
+  ['design-cover-narrow', 'The Endpaper in Design'],
+  ['design-cover-narrow', '1024 wide'],
+  ['design-cover-narrow', '880 wide'],
+] as const
+
 const PAGES: readonly Row[] = [
   { name: 'index', path: '' },
   {
@@ -206,6 +247,16 @@ const PAGES: readonly Row[] = [
     { name: `full view ${slug}`, path: `full/${slug}` },
   ]).flat(),
   ...COVER_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
+  // rd-design D22: the screen and its eight pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen design', path: 'screen/design' },
+  ...DESIGN_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...DESIGN_SCENARIOS.map(([slug, scenario]) => ({
     name: `full view ${slug}, ${scenario}`,
     path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
   })),

@@ -1,5 +1,10 @@
 /* SaveStyleDialog: mockup.html `.k-dlg .k-wf` (rd-design 4.10): the label 16 px under the title (the middle part's
    6 plus 10), the field the dialog's width less its padding (356); the message under it in the field's own look. */
 .pk-savestyle-mid > .pk-savestyle-field { margin-top: 10px; }
+/* rd-design D22 (rd-foundation-1 1–4, the narrow rules): in a window under 432 the dialog takes the scrim's width
+   less its 16 px each side instead of leaving the window; 400 wide wherever it fits. `min-width: 0` lets the
+   scrim's grid column shrink below the dialog's 400 */
+.pk-savestyle-modal { min-width: 0; max-width: 100%; }
+.pk-savestyle { max-width: 100%; }
 /* mockup.html `.mk-msg`: the message 6 px under the field (the dialog 207.6 tall with it) */
 .pk-savestyle-field .pk-field > .pk-msg { margin-top: 6px; }
