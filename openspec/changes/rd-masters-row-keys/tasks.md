@@ -10,3 +10,6 @@
 
 1. `#/full/masters-row?scenario=Three masters, one in focus`: Tab ring on C, arrows walk, F2 renames, Shift F10 opens the menu, Del on A says the sentence.
 2. `#/full/masters-row?scenario=Five masters, a long name`: E's name cut, tooltip under the pointer.
+
+- OK 1: covered by e2e MR10 ×4 (ring painted, walk, Enter / F2 / Shift F10, Del + the sentence); agent manual-qa cannot drive the kit (kit-only PR).
+- OK 2: covered by e2e MR11 ×2 (row 385, three a line, cut name, 8 px, tooltip); `pnpm uikit:qa:quick` 63/63.
