@@ -241,8 +241,11 @@ test('BM01 landing: 420 ms on the spring from 46 px above, turned ≤ 6°, 1.22,
             anim ??= el.getAnimations()[0]
             if (t0 < 0) t0 = now
             const r = el.getBoundingClientRect()
+            // on the animation's own timeline: it starts when its pending play resolves, which can be a
+            // frame or more after the tile first shows; still pending (no start time) counts as 0
+            const start = anim?.startTime
             samples.push({
-              t: now - t0,
+              t: start == null ? 0 : now - Number(start),
               cy: r.y + r.height / 2,
               running: el.getAnimations().length > 0,
             })
@@ -297,7 +300,12 @@ test('BM01 landing: 420 ms on the spring from 46 px above, turned ≤ 6°, 1.22,
     ...got.samples.filter((s) => s.running).map((s) => s.t),
   )
   expect(lastRunning).toBeLessThanOrEqual(420 + 17)
-  expect(lastRunning).toBeGreaterThan(420 - 50)
+  // and not at rest before 420 ms of its own time (a dropped frame under load leaves no sample near the end,
+  // so this bounds the first sample at rest, not the last one running)
+  const firstAtRest = Math.min(
+    ...got.samples.filter((s) => !s.running).map((s) => s.t),
+  )
+  expect(firstAtRest).toBeGreaterThanOrEqual(420 - 1)
 })
 
 test('BM02 Sorting (`?hold=1`): each photo half-way to its date cell, `Sorted by date taken`; it holds', async ({
