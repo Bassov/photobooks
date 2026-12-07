@@ -21,5 +21,6 @@
 | `e2e/kit-next-design-crop.spec.ts`                            | new             |
 | `e2e/kit-next-index.spec.ts`                                  | counts          |
 | `e2e/kit-next-pages.spec.ts`                                  | pager           |
+| `e2e/kit-next-design-text.spec.ts`                            | D16 Enter pin   |
 
 Tests: e2e (kit demo, as other rd-design items): happy PD10 still; interact Enter / drag to the stop / arrows / wheel / Esc; empty: Enter on empty or text frames starts no crop; paint probe once.
