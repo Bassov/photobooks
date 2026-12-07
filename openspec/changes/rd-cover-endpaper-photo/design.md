@@ -26,7 +26,6 @@
 | `uikit/next/src/book/FlatplanCell/FlatplanCell.tsx`             | cell photo              |
 | `uikit/next/src/book/FlatplanCell/FlatplanCell.css`             | cell photo              |
 | `uikit/next/src/cover/scenarios/endpapers/02-endpaper-photo.ts` | EP02, 03, 05, 06, 08    |
-| `uikit/next/src/pages/rd-cover.ts`                              | notes                   |
 | `e2e/kit-next-cover-endpaper-photo.spec.ts`                     | C10 checks              |
 
 - Tests: e2e only: sheet, image fit and focus, ring, bar (566, 144) also on a dark book, carry outline and status,
