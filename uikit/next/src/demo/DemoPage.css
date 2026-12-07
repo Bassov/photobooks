@@ -3,4 +3,10 @@
   display: grid; grid-template-rows: 36px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
   height: 100vh; background: var(--paper); position: relative;
 }
-.pk-demo-win { position: relative; min-width: 0; overflow: hidden; }
+/* The product's window (4.3): the containing block of whatever the product holds `position: fixed` (dialogs,
+   popovers, menus, carried things), clipped to it, so nothing of the product lies over the strip; sizes that follow
+   the browser's height follow `--pk-win-h` here. */
+.pk-demo-win {
+  position: relative; min-width: 0; overflow: hidden;
+  contain: layout paint; container: pk-win / size; --pk-win-h: calc(100vh - 36px);
+}

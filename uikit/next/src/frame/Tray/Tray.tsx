@@ -20,6 +20,7 @@ import {
   type TooltipTriggerState,
   TooltipTriggerStateContext,
 } from "react-aria-components"
+import { winBox } from "../../kit/win"
 import { Button } from "../../ui/Button/Button"
 import { ChipTrigger } from "../../ui/Chip/Chip"
 import { Icon } from "../../ui/Icon/Icon"
@@ -680,7 +681,13 @@ function useHoverTile(
 function TrayHandle({ value, onChange }: { value: number | null; onChange: (px: number | null) => void }) {
   const drag = useRef<{ y: number; h: number } | null>(null)
   const [held, setHeld] = useState(false)
-  const now = value ?? defaultTile(window.innerHeight)
+  // the default follows the product's window on `#/demo`, the viewport elsewhere (Designer spec rd-demo 4.3)
+  const handle = useRef<HTMLDivElement>(null)
+  const [winH, setWinH] = useState(() => window.innerHeight)
+  useLayoutEffect(() => {
+    setWinH(winBox(handle.current).height)
+  })
+  const now = value ?? defaultTile(winH)
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return
     e.preventDefault()
@@ -702,6 +709,7 @@ function TrayHandle({ value, onChange }: { value: number | null; onChange: (px: 
   }
   return (
     <div
+      ref={handle}
       className="pk-tray-handle"
       role="separator"
       aria-orientation="horizontal"
