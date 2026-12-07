@@ -13,6 +13,9 @@ import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverBar } from "../CoverBar/CoverBar"
 import type { CoverTextSlot } from "../CoverFace/CoverFace"
+import { CoverPhoto } from "../CoverPhoto/CoverPhoto"
+import { CoverPhotoSlot } from "../CoverPhoto/slot"
+import { type PhotoStart, useCoverPhoto } from "../CoverPhoto/useCoverPhoto"
 import { CoverSet } from "../CoverSet/CoverSet"
 import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
@@ -47,6 +50,8 @@ export interface CoverStart {
   colour?: string
   /** The book's added fonts (C16: CV24, CV25). */
   fonts?: FontStart
+  /** The cover's photo selected, `Replace` on, or just removed (C7: CV05–CV07, CV46). */
+  photo?: PhotoStart
 }
 
 /** Fonts added to the book from files before the scenario's still, and the one the title was then set in (one step
@@ -95,13 +100,14 @@ interface CoverFrameProps {
   onBack: () => void
   text?: TextStart
   fonts?: FontStart
+  photo?: PhotoStart
   onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts }: CoverFrameProps) {
+function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts, photo }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
@@ -112,6 +118,9 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       ...(cover.spine !== undefined ? { spine: cover.spine } : {}),
       ...(cover.fonts ? { fonts: cover.fonts } : {}),
       ...(cover.photoState ? { photoState: cover.photoState } : {}),
+      // the photo replaced and its crop (C7)
+      photo: cover.photo,
+      ...(cover.crop ? { crop: cover.crop } : {}),
     }
     return cover.font ? { ...texts, font: cover.font } : texts
   }
@@ -127,6 +136,12 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
   }, [fonts?.toast, toast])
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
+  // the cover's photo selected, cropped, replaced, removed (C7): steps of the same history
+  const p = useCoverPhoto({ cover, onCover, record: t.record, undo: t.undo, queue, start: photo })
+  const choose = (id: string) => {
+    const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
+    if (tile) p.replace(tile)
+  }
   const place: CoverTextSlot = (p, value, lines) => (
     <CoverText
       place={p}
@@ -178,7 +193,9 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       }
       table={
         <>
-          <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
+          <CoverPhotoSlot.Provider value={<CoverPhoto cover={t.shown} photo={p} />}>
+            <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
+          </CoverPhotoSlot.Provider>
           <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
             <CoverBar
               cover={cover}
@@ -214,7 +231,14 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
           <ToastRegion queue={queue} style={region} />
         </>
       }
-      tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
+      tray={
+        <Tray
+          photos={SAMPLE_PHOTOS}
+          folder={SAMPLE_BOOK.folder}
+          cover
+          onChoose={p.selected && p.on === "replace" ? choose : undefined}
+        />
+      }
     />
   )
 }
@@ -304,6 +328,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         fontList={start.view === "cover" && start.fontList === true}
         text={start.view === "cover" ? start.text : undefined}
         fonts={start.view === "cover" ? start.fonts : undefined}
+        photo={start.view === "cover" ? start.photo : undefined}
         onBack={() => {
           toBook()
         }}

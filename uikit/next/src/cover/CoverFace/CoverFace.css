@@ -8,6 +8,9 @@
 .pk-cover, .pk-cover * { box-sizing: border-box; }
 .pk-cover img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
 .pk-cover-photo { position: absolute; inset: 0; }
+/* the photo's crop in its place (C7): zoomed and moved as one box, a size container for a quarter turn */
+.pk-cover-crop { display: block; position: absolute; inset: 0; container-type: size; }
+.pk-cover-B .pk-cover-plate, .pk-cover-D .pk-cover-top { overflow: hidden; }
 .pk-cover-cloth {
   position: absolute; inset: 0; pointer-events: none;
   background-image:

@@ -1,5 +1,6 @@
-import type { CSSProperties, ReactNode } from "react"
+import { type CSSProperties, type ReactNode, useContext } from "react"
 import { Icon } from "../../ui/Icon/Icon"
+import { CoverPhotoSlot } from "../CoverPhoto/slot"
 import { ASPECT, type Cover, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
 import { titleFace } from "../demo/fonts"
 import { PLACES, type TextPlace } from "../demo/text"
@@ -46,18 +47,40 @@ const plain: CoverTextSlot = (_place, text, lines) =>
 const focusOf = (cover: Cover) =>
   `${String(cover.photo.focus.x * 100)}% ${String(cover.photo.focus.y * 100)}%`
 
-/** The cover's photo as the front shows it: cropped to its place around its focus point; none on a bare place. */
+const pct = (f: number) => `${(f * 100).toFixed(3)}%`
+
+/** A quarter turn: the image sized as its place turned (the crop's box is a size container), so it covers it again. */
+function turned(turn: number): CSSProperties | undefined {
+  const q = turn % 4
+  if (q === 0) return undefined
+  const rotate = `${String(q * 90)}deg`
+  if (q === 2) return { rotate }
+  return { position: "absolute", left: "50%", top: "50%", width: "100cqh", height: "100cqw", translate: "-50% -50%", rotate }
+}
+
+/** The cover's photo as the front shows it: cropped to its place around its focus point; none on a bare place. A
+ *  crop (C7) zooms, moves and turns it under its place, as rd-book's frame does. */
 function Photo({ cover, className }: { cover: Cover; className?: string }) {
   if (cover.photoState) return null
-  return (
+  const { crop } = cover
+  const img = (
     <img
-      className={className}
+      className={crop ? undefined : className}
       src={cover.photo.src}
       alt=""
       draggable={false}
       decoding="async"
-      style={{ objectPosition: focusOf(cover) }}
+      style={{ objectPosition: focusOf(cover), ...(crop ? turned(crop.turn) : {}) }}
     />
+  )
+  if (!crop) return img
+  return (
+    <span
+      className={className ? `pk-cover-crop ${className}` : "pk-cover-crop"}
+      style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
+    >
+      {img}
+    </span>
   )
 }
 
@@ -147,13 +170,14 @@ function Back({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
  *  place is bare (C4, kit.css `.k-bare`): the empty frame's ground, its words or the triangle. The Cover screen draws
  *  the title and the back's text as text places (`text`, C5). */
 export function CoverFace({ cover, face, text = plain, words = false, mark = true }: CoverFaceProps) {
+  const photo = useContext(CoverPhotoSlot)
   const wrap = cover.design === "A" || cover.design === "D"
   const vars = {
     "--cloth": cover.colour,
     "--stamp": cover.ink,
     "--weave": String(weaveOf(cover.colour)),
   } as CSSProperties
-  return (
+  const drawn = (
     <div
       className={`pk-cover pk-cover-${cover.design} pk-face-${face}`}
       data-design={cover.design}
@@ -165,5 +189,14 @@ export function CoverFace({ cover, face, text = plain, words = false, mark = tru
       {face === "front" ? <Front cover={cover} text={text} /> : <Back cover={cover} text={text} />}
       {face === "front" && cover.photoState ? <Bare cover={cover} words={words} mark={mark} /> : null}
     </div>
+  )
+  // the Cover screen's front: its photo's selection beside the face, so the ring outside the edge is not clipped (C7)
+  return face === "front" && photo ? (
+    <>
+      {drawn}
+      {photo}
+    </>
+  ) : (
+    drawn
   )
 }

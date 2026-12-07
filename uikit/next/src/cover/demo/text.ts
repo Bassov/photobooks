@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { type History, redoStep, redone, sampleHistory, type Step, undoStep, undone, withStep } from "../../frame/demo/state"
-import { type Cover, spineText, titleColour } from "./cover"
+import { type Cover, type CoverPhotoShot, spineText, titleColour, withPhotoShot } from "./cover"
 import { type FontChange, withFont } from "./fonts"
 import { lightOn } from "./tone"
 
@@ -65,10 +65,22 @@ interface Typing {
 }
 
 /** A step of the history that changed a place: its text before and after (the spine's before is `undefined` while
- *  it followed the title); or the title's font (C16, `fonts.ts`). The sample's own steps carry none. */
-type TextStep = Step & {
+ *  it followed the title); or the title's font (C16, `fonts.ts`); or the cover's photo (C7: its crop, a Replace, a
+ *  Remove; a zoom being set changes its own step's `after`). The sample's own steps carry none. */
+export type TextStep = Step & {
   text?: { place: TypedPlace; before: string | undefined; after: string }
   font?: FontChange
+  photo?: { before: CoverPhotoShot; after: CoverPhotoShot }
+}
+
+/** The cover a step puts back (`undo`) or makes again (`redo`). */
+function stepped(cover: Cover, step: TextStep, kind: "undo" | "redo"): Cover | null {
+  const undo = kind === "undo"
+  const { text: t, font: f, photo: p } = step
+  if (t) return withText(cover, t.place, undo ? t.before : t.after)
+  if (f) return withFont(cover, undo ? f.before : f.after)
+  if (p) return withPhotoShot(cover, undo ? p.before : p.after)
+  return null
 }
 
 const HISTORY_BUTTONS = '.pk-topbar button[aria-label="Undo"], .pk-topbar button[aria-label="Redo"]'
@@ -132,10 +144,8 @@ export function useCoverText(
       const step: TextStep | null = kind === "undo" ? undoStep(h) : redoStep(h)
       if (!step) return
       setBar((b) => ({ ...b, history: kind === "undo" ? undone(b.history) : redone(b.history) }))
-      const t = step.text
-      if (t) onCover(withText(cover, t.place, kind === "undo" ? t.before : t.after))
-      const f = step.font
-      if (f) onCover(withFont(cover, kind === "undo" ? f.before : f.after))
+      const next = stepped(cover, step, kind)
+      if (next) onCover(next)
     }
     const live = (t: EventTarget | null) => {
       const b = t instanceof Element ? t.closest(HISTORY_BUTTONS) : null
@@ -169,5 +179,14 @@ export function useCoverText(
     }
   }, [bar.history, cover, onCover])
 
-  return { shown, typing, hover: start?.hover ?? null, begin, draft, keep, restore, record, bar }
+  /** Undo from outside the top bar (C7: a toast's `Undo`): the bar mounts afresh with the history one step back. */
+  const undo = () => {
+    const step: TextStep | null = undoStep(bar.history)
+    if (!step) return
+    setBar((b) => ({ history: undone(b.history), version: b.version + 1 }))
+    const next = stepped(cover, step, "undo")
+    if (next) onCover(next)
+  }
+
+  return { shown, typing, hover: start?.hover ?? null, begin, draft, keep, restore, record, undo, bar }
 }

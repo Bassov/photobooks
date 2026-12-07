@@ -51,6 +51,40 @@ export interface Cover {
   font?: string
   /** The fonts added to the book from files (C16, `fonts.ts`): under `In this book` after the built-in ones. */
   fonts?: readonly AddedFont[]
+  /** The photo's crop in its place (C7: Zoom, a drag, Rotate, as in a frame); none: as placed. */
+  crop?: CoverCrop
+}
+
+/** rd-book's `Crop` (SpreadPaper), the same shape: zoom in %, the move in fractions of the place, quarter turns. */
+export interface CoverCrop {
+  zoom: number
+  x: number
+  y: number
+  turn: number
+}
+
+/** What a step of the cover's photo changes (C7): the photo, its state, its crop. */
+export interface CoverPhotoShot {
+  photo: CoverPhoto
+  photoState?: CoverPhotoState | undefined
+  crop?: CoverCrop | undefined
+}
+
+export const photoShot = (cover: Cover): CoverPhotoShot => ({
+  photo: cover.photo,
+  photoState: cover.photoState,
+  crop: cover.crop,
+})
+
+/** The cover with a photo step's side put back; an absent state or crop is dropped. */
+export function withPhotoShot(cover: Cover, shot: CoverPhotoShot): Cover {
+  const { photoState: _state, crop: _crop, ...rest } = cover
+  return {
+    ...rest,
+    photo: shot.photo,
+    ...(shot.photoState ? { photoState: shot.photoState } : {}),
+    ...(shot.crop ? { crop: shot.crop } : {}),
+  }
 }
 
 /** A face the Title font list offers (Studio kit.js `FONT_FACES`): its name, its CSS family, whether the book uses
