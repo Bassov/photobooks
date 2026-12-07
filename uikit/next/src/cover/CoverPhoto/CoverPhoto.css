@@ -1,0 +1,18 @@
+/* CoverPhoto: Studio kit.css `.k-coversel` (1189), `.k-coverset .pbar` (1190), `.k-coversel.is-light` (1360), rule by
+   rule. The layer lies on the front face's box, beside the face, so the ring outside its edge is not clipped. */
+.pk-coverphoto { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* the keyboard's way in: on the front's box, the pointer passes through it to the face */
+.pk-coverphoto-key { position: absolute; inset: 0; border-radius: var(--r-paper); outline: none; }
+.pk-coverphoto-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* selected: 2 px ink around the whole front, no handles; the open hand, the closed hand while the photo moves */
+.pk-coverphoto-ring {
+  position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pk-coverphoto-ring[data-moving] { cursor: grabbing; }
+.pk-coverphoto-ring[data-missing] { cursor: default; }
+/* a dark cloth at the front's edge: the ink line stays outside, a light one just inside (rd-cover-2 4.3) */
+.pk-coverphoto[data-tone="light"] .pk-coverphoto-ring {
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--on-ink); border-radius: var(--r-paper);
+}
+.pk-coverphoto .pk-pbar { pointer-events: auto; }

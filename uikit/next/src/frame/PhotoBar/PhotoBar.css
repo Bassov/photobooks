@@ -9,6 +9,9 @@
   font-size: 12px; font-weight: 500; white-space: nowrap;
 }
 
+/* on a dark cloth (rd-cover-2 3, kit.css `.pbar.is-edge`): a 1 px edge in its own rule colour, then its shadow */
+.pk-pbar[data-edge] { box-shadow: 0 0 0 1px rgba(244, 245, 241, 0.22), 0 10px 24px -10px rgba(18, 19, 17, 0.6); }
+
 /* zoom: the kit Slider as the Studio's label: the word, a 38 × 2 line, the number (mono 11.5). The thumb
    travels a 28 px box; the line reaches 5 px past each end of it, so at 100 % the thumb stands where the
    accepted drawing has it (kit.css 155). */

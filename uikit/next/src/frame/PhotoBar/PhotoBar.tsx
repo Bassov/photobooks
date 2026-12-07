@@ -34,6 +34,11 @@ export interface PhotoBarProps {
   force?: PhotoBarForce
   /** The photo's file is missing (rd-book Spec 4.8): Replace and Remove only. */
   missing?: boolean
+  /** `false` leaves `Caption` out (the cover's photo, Designer spec rd-cover 3 `CoverPhoto`). */
+  caption?: boolean
+  /** The bar lies on a dark cloth: a 1 px edge in its own rule colour before its shadow (rd-cover-2 3, Studio
+   *  `.pbar.is-edge`). */
+  edge?: boolean
 }
 
 export const ZOOM_MIN = 100
@@ -47,7 +52,7 @@ const PERCENT: Intl.NumberFormatOptions = { style: "unit", unit: "percent" }
  *  977–983): zoom, a rule, Rotate, Caption, Replace, Remove. Tab walks the slider and the four buttons; Esc
  *  switches Caption or Replace off, else lets the photo go. */
 export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function PhotoBar(
-  { zoom, onZoomChange, on, onOnChange, onLetGo, onRotate, onRemove, place, style, force = {}, missing },
+  { zoom, onZoomChange, on, onOnChange, onLetGo, onRotate, onRemove, place, style, force = {}, missing, caption = true, edge = false },
   ref,
 ) {
   // Shift + arrows step 25 (RAC's page step for 100–400 is 30).
@@ -83,6 +88,7 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
       role="toolbar"
       aria-label="Photo"
       data-place={place}
+      data-edge={edge ? "" : undefined}
       style={style}
       onKeyDownCapture={onKeyDownCapture}
       onKeyDown={onKeyDown}
@@ -104,7 +110,7 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
       <AriaButton className="pk-pbar-btn" onPress={onRotate} data-force={force.rotate}>
         Rotate
       </AriaButton>
-      {toggle("caption", "Caption")}
+      {caption ? toggle("caption", "Caption") : null}
       </>}
       {toggle("replace", "Replace")}
       <AriaButton className="pk-pbar-btn" onPress={onRemove} data-force={force.remove}>
