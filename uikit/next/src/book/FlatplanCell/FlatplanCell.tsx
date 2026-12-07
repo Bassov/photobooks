@@ -6,8 +6,11 @@ import { fontLostLine } from "../../cover/demo/fontWords"
 import { EndpaperImage } from "../../cover/EndpaperPhoto/EndpaperPhoto"
 import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
 import { Icon } from "../../ui/Icon/Icon"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { CoverOpenContext } from "./coverOpen"
+import { CoverTipContext } from "./coverTip"
 import { EndpapersContext } from "./endpapers"
+import { useNarrowCell, useNoteTip } from "./noteTip"
 import "./FlatplanCell.css"
 
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
@@ -70,7 +73,10 @@ export function FlatplanCell({
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
   // quiet count's; the cover is the stage's (the sample's, with its photo, where no stage provides one)
   const cover = useContext(CoverContext)
-  const note = kind === "cover" ? coverNote(cover) : null
+  const cell = useRef<HTMLDivElement>(null)
+  // under 248 px of cell the font's note is ▲ `font` (rd-cover-3 4.10.2, C22): by the cell's own width
+  const narrow = useNarrowCell(cell, kind === "cover")
+  const note = kind === "cover" ? coverNote(cover, narrow) : null
   const warned = note?.kind === "warning" ? note : null
   const quiet = note?.kind === "quiet" ? note : null
   const warnText = warned?.text ?? warning
@@ -80,6 +86,11 @@ export function FlatplanCell({
   // (rd-cover-3 4.10.1); the line is there with or without the tooltip
   const lostId = useId()
   const lost = note?.lost
+  // the font's note has the sentence as its tooltip, by the pointer and by the cell's focus (rd-cover-3 3.2, 4.10.3,
+  // C22); the photo's notes have none. The kit's Tooltip as it is: React Aria's Tooltip needs its trigger's state,
+  // so a held TooltipTrigger wraps it with no trigger of its own; the note is its `triggerRef`
+  const warnRef = useRef<HTMLSpanElement>(null)
+  const tip = useNoteTip(warnRef, lost !== undefined, useContext(CoverTipContext))
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
@@ -89,7 +100,6 @@ export function FlatplanCell({
   // Book settings' `Endpapers` off (rd-cover C13): the endpaper cells are away, keeping their photos for the return
   const shown = useContext(EndpapersContext)
   const away = kind === "endpaper" && !shown.shown
-  const cell = useRef<HTMLDivElement>(null)
   const [side, setSide] = useState<EndpaperSide | null>(null)
   const photos = kind === "endpaper" ? (ends?.photos ?? shown.photos) : undefined
   useLayoutEffect(() => {
@@ -120,14 +130,18 @@ export function FlatplanCell({
       aria-label={said.filter(Boolean).join(", ")}
       aria-describedby={lost ? lostId : undefined}
       data-kind={kind}
-      data-hovered={hovered || undefined}
+      data-hovered={hovered || tip.held || undefined}
       data-aside={aside}
       data-source={source || undefined}
       hidden={away || undefined}
       tabIndex={tabIndex}
+      onFocus={tip.cell?.onFocus}
+      onBlur={tip.cell?.onBlur}
       onKeyDown={(e) => {
+        tip.cell?.onKey(e)
         // Enter on the cell itself opens what it opens; on the cover and the endpapers nothing until a stage does
         if (e.key !== "Enter" || e.target !== e.currentTarget || !open) return
+        tip.shut()
         e.preventDefault()
         open()
       }}
@@ -152,11 +166,12 @@ export function FlatplanCell({
               }
             : undefined
         }
+        {...tip.row}
       >
         <span className="pk-fp-notes" aria-hidden="true">
           <span>{label}</span>
           {warnText ? (
-            <span className="pk-fp-warn">
+            <span ref={warnRef} className="pk-fp-warn">
               <Icon name="tri" />
               <span>{warnText}</span>
             </span>
@@ -179,6 +194,17 @@ export function FlatplanCell({
         <span id={lostId} className="pk-fp-said">
           {fontLostLine(lost)}
         </span>
+      ) : null}
+      {lost ? (
+        <TooltipTrigger
+          isOpen={tip.open}
+          onOpenChange={(o) => {
+            if (!o) tip.shut()
+          }}
+        >
+          {/* 12 px under the note's 11 px box, centred on it: 5.5 px under the label row */}
+          <Tooltip triggerRef={warnRef} label={fontLostLine(lost)} placement="bottom" offset={12} />
+        </TooltipTrigger>
       ) : null}
     </div>
   )

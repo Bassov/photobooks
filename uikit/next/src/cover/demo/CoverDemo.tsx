@@ -4,6 +4,7 @@ import { BOOK, FOCUS } from "../../book/demo/book"
 import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
 import { Carried } from "../../book/Carried/Carried"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
+import { CoverTipContext } from "../../book/FlatplanCell/coverTip"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import "../../frame/Table/Table.css"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
@@ -103,7 +104,13 @@ export interface EndpaperStart {
 
 /** rd-book's whole book or spread, for a book of another colour (EP11: the bar's colour picked), or with the sample
  *  photo laid on the front endpaper (C10: EP08; on the back too while `same` is on, the default). */
-export type BookAt = BookStart & { colour?: string; fonts?: FontStart; endpaper?: { same?: boolean } }
+export type BookAt = BookStart & {
+  colour?: string
+  fonts?: FontStart
+  endpaper?: { same?: boolean }
+  /** The Cover cell drawn under the pointer with its font note's tooltip open (C22: CV50). */
+  tip?: true
+}
 
 /** The photo the scenarios lay across an endpaper (Studio `34b`, `35`: kit.js `UNPLACED[3]`, salt-water 38). */
 const SAMPLE_END = SAMPLE_PHOTOS.find((p) => p.id === "38")
@@ -588,7 +595,11 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
             }}
           >
             <OpeningToastContext.Provider value={openingToast}>
-              <BookDemo key={screen.n} start={screen.start} />
+              <CoverTipContext.Provider
+                value={start.view !== "cover" && start.view !== "endpaper" && !!start.tip && screen === first}
+              >
+                <BookDemo key={screen.n} start={screen.start} />
+              </CoverTipContext.Provider>
             </OpeningToastContext.Provider>
           </EndpaperOpenContext.Provider>
         </CoverOpenContext.Provider>
