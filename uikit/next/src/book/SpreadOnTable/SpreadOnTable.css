@@ -11,6 +11,16 @@
   padding: 0.3cqw 0.4cqw; margin: -0.3cqw -0.4cqw; border-radius: 3px; min-width: 6cqw;
 }
 .pk-ontable .pk-caption:hover { background: color-mix(in srgb, var(--yellow) 28%, transparent); }
+/* a text frame's line left out (QuietOver; Studio kit.css `.k-over`, `.k-over.is-quiet`, Designer spec rd-demo-1
+   4.4): the quiet `+` 2 px inside the frame's lower right corner, screen pixels; not a target */
+.pk-quiet-over-box { position: absolute; pointer-events: none; }
+.pk-quiet-over {
+  position: absolute; right: 2px; bottom: 2px;
+  width: 13px; height: 13px;
+  background: var(--surface); box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.6); color: var(--ink);
+  display: grid; place-items: center;
+  font: 500 12px/1 var(--font-mono);
+}
 /* an empty frame on the table: a ground a little lighter than the table's, and its words */
 .pk-ontable .pk-slot[data-kind="empty"] {
   display: grid; place-items: center;

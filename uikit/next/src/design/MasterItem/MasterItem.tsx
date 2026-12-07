@@ -1,14 +1,13 @@
 import { type MouseEvent, type PointerEvent, useContext, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { Frame } from "../../book/demo/layouts"
+import { PaperItem } from "../../book/SpreadPaper/PaperItem"
 import { useTableCamera } from "../../frame/Table/Table"
 import type { MasterItemData } from "../demo/spreads"
 import { FrameOutline } from "../FrameOutline/FrameOutline"
 import { Handles } from "../Handles/Handles"
 import { MasterItemContext } from "./live"
 import "./MasterItem.css"
-
-const pct = (f: number) => `${(f * 100).toFixed(4)}%`
 
 export interface MasterTagProps {
   /** `A`, or spelled out: `from master A`, `changed from master A`. */
@@ -114,20 +113,16 @@ export function MasterItem({ item: sample }: { item: MasterItemData }) {
   const zoom = cam?.zoom ?? 1
   const tag = picked ? `changed from master ${live?.master ?? "A"}` : live?.tagOf ? live.tagOf(item) : item.tag
   return (
-    <div
+    <PaperItem
       ref={el}
-      className="pk-master-item"
-      data-item={item.id}
-      data-kind={item.kind}
-      data-side={item.side}
+      item={item}
+      data-marks=""
       data-live={usable ? "" : undefined}
       data-look={(usable && usable.under === item.id) || live?.lined === item.id ? "hover" : undefined}
       data-own={own ? "" : undefined}
       data-picked={picked ? "" : undefined}
-      style={{ left: pct(item.x), top: pct(item.y) }}
       {...handlers}
     >
-      {item.text}
       {picked && sel
         ? createPortal(
             <div className="pk-master-item-sel" data-sel-item={item.id}>
@@ -138,6 +133,6 @@ export function MasterItem({ item: sample }: { item: MasterItemData }) {
           )
         : null}
       {tag === null ? null : <MasterTag text={tag} changed={live ? picked : item.changed} />}
-    </div>
+    </PaperItem>
   )
 }

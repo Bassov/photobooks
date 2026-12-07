@@ -45,6 +45,53 @@
   font: 400 0.8cqw/1.3 var(--font-mono); letter-spacing: 0;
   color: var(--ink-2); white-space: nowrap;
 }
+/* a text frame's type (PaperText; Studio kit.css `.k-btext`, `.k-btext.is-body`, moved from TextFrame.css, numbers
+   unchanged): the book's type, cqw of the spread. Typed spaces show (`pre`) */
+.pk-text-frame { position: absolute; }
+.pk-text-frame-box {
+  position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; white-space: pre;
+  padding: 0.35cqw 0.4cqw;
+  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: #232220;
+}
+/* whole lines only: two fit, the third is not drawn */
+.pk-text-frame-box > div { max-height: 2.4em; overflow: hidden; }
+.pk-text-frame[data-style="body"] .pk-text-frame-box {
+  font: 400 0.92cqw/1.45 var(--font-book); letter-spacing: 0; white-space: pre-wrap;
+}
+.pk-text-frame[data-style="body"] .pk-text-frame-box > div { max-height: none; }
+/* Caption: the engine's caption type (engine.css `.pb-caption`; Designer spec rd-design 4.6), lines that wrap (D17) */
+.pk-text-frame[data-style="caption"] .pk-text-frame-box {
+  font: 400 0.8cqw/1.3 var(--font-mono); letter-spacing: 0; color: var(--ink-2); white-space: pre-wrap;
+}
+.pk-text-frame[data-style="caption"] .pk-text-frame-box > div { max-height: none; }
+.pk-text-frame[data-align="center"] .pk-text-frame-box { text-align: center; }
+.pk-text-frame[data-align="right"] .pk-text-frame-box { text-align: right; }
+/* tiny type keeps its line breaks (Designer spec rd-demo-1 4.4; Studio kit.css 402): on a paper under 560 px (the
+   whole book's cell) the Title is set twice larger and drawn at half, under 160 px four times and a quarter. A spread's
+   paper only: a master's picture is not one (hand-off rd-demo-1 2) */
+@container (max-width: 559.9px) {
+  .pk-spread > .pk-text-frame[data-style="title"] .pk-text-frame-box > div {
+    font-size: 4.4cqw; transform: scale(0.5); transform-origin: 0 0; width: 200%;
+  }
+}
+@container (max-width: 159.9px) {
+  .pk-spread > .pk-text-frame[data-style="title"] .pk-text-frame-box > div {
+    font-size: 8.8cqw; transform: scale(0.25); width: 400%;
+  }
+}
+/* outside Design a text frame is not a target: a press goes to what lies under it (Spec 4.4) */
+.pk-spread:not(.pk-design-paper) > .pk-text-frame { pointer-events: none; }
+/* what the master adds (PaperItem; Studio kit.css `.k-mhead`, `.k-mnum`, `.is-r`, moved from MasterItem.css, numbers
+   unchanged): a running head or a page number in the book's type, scaled with the paper */
+.pk-master-item {
+  position: absolute; white-space: nowrap; color: #4a4d48;
+  padding: 0.25cqw 0.3cqw; translate: 0 -50%;
+}
+.pk-master-item[data-side="r"] { translate: -100% -50%; }
+.pk-master-item[data-kind="head"] {
+  font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.pk-master-item[data-kind="number"] { font: 400 1.1cqw/1 var(--font-mono); }
 /* the fold: light falls from the left, so the left page darkens into the gutter and the right page starts in shade */
 .pk-spread-gutter {
   position: absolute; top: 0; bottom: 0; left: 46%; width: 8%;

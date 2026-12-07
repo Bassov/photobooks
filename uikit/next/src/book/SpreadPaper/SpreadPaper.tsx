@@ -3,7 +3,11 @@ import { Icon } from "../../ui/Icon/Icon"
 import type { Photo, SampleBook } from "../demo/book"
 import { DropsContext, isFull, whitePages } from "../demo/dropPlaces"
 import type { Frame } from "../demo/layouts"
+import { DEFAULT_MASTER, MASTER_OF } from "../../masters/demo/masters"
+import { paperOf } from "../demo/paper"
 import { PageDrop } from "../PageDrop/PageDrop"
+import { PaperItem } from "./PaperItem"
+import { PaperText } from "./PaperText"
 import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -96,19 +100,25 @@ export interface SpreadPaperProps {
   /** The size of `Add here` on its white pages while tray photos are carried (rd-book B6): on the table, or in a cell
    *  of the whole book. */
   dropSize?: "table" | "cell"
+  /** The spread's master (`A` draws its running heads and page numbers); the sample book's when left out. */
+  master?: string | null
+  /** A text frame's text left out (its box) or no longer (`null`), by the frame's id: Arrange's quiet `+`. */
+  onOver?: (id: string, box: Frame | null) => void
 }
 
-/** A spread of the book as paper (Studio engine.css `.pb-spread`): two pages of `--page`, the frames of its
- *  layout with their photos and captions, the fold's shade over them. The height follows from the page
- *  (28 × 21 cm). A caption at rest is the book's own type (`.pb-caption`), its first letter under the photo's
- *  left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). While tray
- *  photos are carried each page with no frame shows its `PageDrop`, unless the spread holds 6 photos (`data-full`:
- *  no mark, a drop on it is refused; rd-book hand-off 4.3). */
-export function SpreadPaper({ book, index, width, crops, captions, dropSize }: SpreadPaperProps) {
+/** A spread of the book as paper (Studio engine.css `.pb-spread`; Designer spec rd-demo-1 3, 4.1): two pages of
+ *  `--page`, what the master adds (running heads, page numbers), the layers Design made (the frames of its layout
+ *  with their photos, text frames among them), the captions, the fold's shade over them. The height follows from
+ *  the page (28 × 21 cm). A caption at rest is the book's own type (`.pb-caption`), its first letter under the
+ *  photo's left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). An
+ *  empty text frame is Design's alone. While tray photos are carried each page with no frame shows its `PageDrop`,
+ *  unless the spread holds 6 photos (`data-full`: no mark, a drop on it is refused; rd-book hand-off 4.3). */
+export function SpreadPaper({ book, index, width, crops, captions, dropSize, master, onOver }: SpreadPaperProps) {
   const drops = useContext(DropsContext)
   const spread = book.spreads[index]
   if (!spread) return null
   const full = isFull(spread)
+  const paper = paperOf(book, index, master === undefined ? (MASTER_OF[index] ?? DEFAULT_MASTER) : master)
   return (
     <div
       className="pk-spread"
@@ -118,9 +128,26 @@ export function SpreadPaper({ book, index, width, crops, captions, dropSize }: S
       data-full={full ? "" : undefined}
       style={width === undefined ? undefined : { width }}
     >
-      {spread.layout.frames.map((frame, i) => (
-        <Slot key={i} index={i} frame={frame} photo={spread.photos[i] ?? null} crop={crops?.[i]} />
+      {paper.items.map((item) => (
+        <PaperItem key={item.id} item={item} />
       ))}
+      {paper.layers.map((layer) => {
+        if (layer.kind === "text")
+          return layer.lines.every((l) => l === "") ? null : (
+            <PaperText
+              key={layer.id}
+              frame={layer.box}
+              lines={layer.lines}
+              textStyle={layer.textStyle}
+              onOver={(over) => onOver?.(layer.id, over ? layer.box : null)}
+            />
+          )
+        const i = layer.slot
+        const frame = layer.box ?? spread.layout.frames[i]
+        return frame ? (
+          <Slot key={`slot-${String(i)}`} index={i} frame={frame} photo={spread.photos[i] ?? null} crop={crops?.[i]} />
+        ) : null
+      })}
       {spread.layout.frames.map((frame, i) =>
         captions?.[i] && spread.photos[i] ? (
           <p
