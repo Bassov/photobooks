@@ -21,8 +21,13 @@ const TEXT = "Pixels of the photo for each printed inch, after the crop. Under 1
 export default function PopoverCard() {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      {/* a Cell whose one column may be narrower than the popover: it takes the card's width there */}
-      <div className="pk-cell" data-label="A popover with words" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+      {/* the popover keeps its 264 (Studio 22: 264 × 87.14, the words on two lines) where the card's column is a
+          little narrower, running into the card's 18 px side padding; past that it takes the card's width */}
+      <div
+        className="pk-cell"
+        data-label="A popover with words"
+        style={{ gridTemplateColumns: "min(264px, calc(100% + 18px))" }}
+      >
         <PopoverSpecimen info title={TITLE}>
           {TEXT}
         </PopoverSpecimen>

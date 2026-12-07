@@ -16,8 +16,8 @@
   font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; white-space: nowrap;
   transition: background var(--t-state);
 }
-/* in a bar, hover is --tint (spec 6.6) */
-.pk-kitbar-link[data-hovered] { background: var(--tint); }
+/* in a bar, hover is --tint with the words in --ink (spec 6.6; Studio kit.css 811 `.ks-nav a.is-hover`) */
+.pk-kitbar-link[data-hovered] { background: var(--tint); color: var(--ink); }
 .pk-kitbar-link[aria-current="page"] { background: var(--tint-on); color: var(--ink); }
 .pk-kitbar-brand[data-focus-visible], .pk-kitbar-link[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pk-kitbar-r { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }

@@ -5,15 +5,19 @@
 .pk-cred h2 { display: flex; align-items: center; height: 34px; font: 600 13px/1 var(--font-ui); }
 /* Studio .k-list: a hairline above the rows (not .pk-list, which is also the menu's look) */
 .pk-cred-list { border-top: 1px solid var(--hair); }
+/* Studio .ks-cred .k-li (52) and .k-li .mono: the second line 11.5 tall, 5 under the name */
 .pk-cred-row { min-height: 52px; }
+.pk-cred-row .pk-li-facts { line-height: 1; }
 .pk-cred-tail { font: 400 11.5px/1 var(--font-mono); white-space: nowrap; }
 .pk-cred-note { margin-top: 10px; font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ink-2); }
-/* a cover: the series' cover photograph, 44 wide */
+/* a cover: the book's front, 44 wide at its own shape (33 landscape, 44 square, 58.66 upright), radius 2 */
 .pk-cred-cover {
-  flex: none; width: 44px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--r-paper);
-  background: var(--table); box-shadow: var(--shadow-contact);
+  flex: none; display: block; width: 44px; overflow: hidden; border-radius: var(--r-paper);
+  box-shadow: var(--shadow-contact);
 }
-.pk-cred-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* the cover's rules are nested under the shelf's root `.pk-site`; that root is a size container (shelf/site/site.css),
+   which here would take the cover's height away: the wrapper sizes to the cover */
+.pk-cred-cover.pk-site { container-type: normal; }
 
 @container kit (max-width: 1099px) {
   .pk-cred { grid-template-columns: minmax(0, 1fr); }

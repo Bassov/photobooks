@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { Link } from "../ui/Link/Link"
 import "../ui/List/List.css"
 import "./CreditsPage.css"
@@ -33,6 +33,27 @@ const SERIES = [
   { slug: "october-by-the-lake", title: "October by the lake", who: "Aaron Burden", n: 16, licence: "CC0 1.0" },
   { slug: "dublin-black-and-white", title: "Dublin, black and white", who: "Giuseppe Milo", n: 16, licence: "CC BY 2.0 and 3.0, resized" },
 ] as const
+
+/** The series' book, its front cover 44 wide at the book's own shape (Studio `.ks-cover` with
+ *  `coverEl(book, "front", 160)`; the kit's port is the shelf's `renderCover`). The sample books are planned
+ *  on first use, so the cover comes in after the page: the shelf's modules load only here. */
+function BookCover({ slug }: { slug: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let live = true
+    void Promise.all([import("../shelf/demo/books"), import("../shelf/site/engine"), import("../shelf/site/engine.css")]).then(
+      ([{ sets, photosById }, { renderCover }]) => {
+        const book = [...sets.hero(), ...sets.eight()].find((b) => b.slug === slug)
+        if (!live || !book || !ref.current) return
+        ref.current.replaceChildren(renderCover(book, { photosById, face: "front", res: 160 }))
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [slug])
+  return <span ref={ref} className="pk-cred-cover pk-site" data-book={slug} />
+}
 
 /** A row of the list (Studio `.k-li`): the name, a line of facts, the licence at the right. */
 function Row({ name, facts, tail, lead }: { name: string; facts: string; tail: ReactNode; lead?: ReactNode }) {
@@ -87,11 +108,7 @@ export function CreditsPage() {
                 name={s.title}
                 facts={`${s.who}, ${s.n} photographs`}
                 tail={s.licence}
-                lead={
-                  <span className="pk-cred-cover">
-                    <img src={`./covers/${s.slug}.webp`} alt="" />
-                  </span>
-                }
+                lead={<BookCover slug={s.slug} />}
               />
             ))}
           </div>
