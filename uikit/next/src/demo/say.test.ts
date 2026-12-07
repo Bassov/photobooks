@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest"
+import { COMMAND, hostOf, kindOf, SAY, textOf, type SayKey } from "./say"
+
+/* Studio `editor/full/screens/_demo.js` `SAY`, copied by hand: the kit's texts must equal it letter for letter. */
+const STUDIO_SAY = {
+  library: "Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.",
+  photos: "Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.",
+  drop: "The demo does not read your folder. It made the book from 38 sample photographs.",
+  allow: "Chrome asks for permission here. The demo answered Allow.",
+  pdf: "The demo saves no file, so there is no PDF to open.",
+  folder: "Chrome asks for a folder here. The demo took Sites and writes nothing to it.",
+  hosting: "The demo does not call Cloudflare. The check answered as a good key would.",
+  leaves: "This link leaves Polka for dash.cloudflare.com. The demo stays here.",
+  make: "This link leads a visitor to Polka. The demo opened its own Start.",
+  over: "Started over. The library is empty again.",
+  site: "The published site, as a visitor gets it at photos.example.com.",
+  unsupported: "Shown in place of Polka where it cannot run. Its three texts are on its page in the kit.",
+}
+
+describe("say", () => {
+  it("has the twelve texts of the Studio's SAY, letter for letter and in its order", () => {
+    expect(Object.entries(SAY)).toEqual(Object.entries(STUDIO_SAY))
+    for (const key of Object.keys(STUDIO_SAY) as SayKey[]) expect(textOf(key)).toBe(STUDIO_SAY[key])
+  })
+
+  it("makes site and unsupported standing lines and the other ten notes", () => {
+    const keys = Object.keys(SAY) as SayKey[]
+    expect(keys.filter((k) => kindOf(k) === "stand")).toEqual(["site", "unsupported"])
+    expect(keys.filter((k) => kindOf(k) === "note")).toHaveLength(10)
+    expect(COMMAND).toEqual({ site: "Back to Polka" })
+  })
+
+  it("names the host of the link that leaves Polka", () => {
+    expect(textOf("leaves", { host: hostOf("https://www.lulu.com/photo-books?x=1") })).toBe(
+      "This link leaves Polka for www.lulu.com. The demo stays here.",
+    )
+    expect(textOf("leaves", { host: "dash.cloudflare.com" })).toBe(STUDIO_SAY.leaves)
+    expect(textOf("over", { host: "www.lulu.com" })).toBe(STUDIO_SAY.over)
+  })
+})

@@ -1,0 +1,45 @@
+/* What the demo says, only in the strip's line (hand-off rd-demo 4.4; Studio `screens/_demo.js` `SAY`, copied
+   letter for letter). A note stands where the demo stood in for something outside Polka; a standing line stays for
+   as long as its place does. */
+
+export const SAY = {
+  library: "Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.",
+  photos: "Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.",
+  drop: "The demo does not read your folder. It made the book from 38 sample photographs.",
+  allow: "Chrome asks for permission here. The demo answered Allow.",
+  pdf: "The demo saves no file, so there is no PDF to open.",
+  folder: "Chrome asks for a folder here. The demo took Sites and writes nothing to it.",
+  hosting: "The demo does not call Cloudflare. The check answered as a good key would.",
+  leaves: "This link leaves Polka for dash.cloudflare.com. The demo stays here.",
+  make: "This link leads a visitor to Polka. The demo opened its own Start.",
+  over: "Started over. The library is empty again.",
+  site: "The published site, as a visitor gets it at photos.example.com.",
+  unsupported: "Shown in place of Polka where it cannot run. Its three texts are on its page in the kit.",
+} as const
+
+export type SayKey = keyof typeof SAY
+
+/** A note (`--ink` 500, 6 s) or a standing line (`--ink-2` 400, while its place stands). */
+export type SayKind = "note" | "stand"
+
+const STANDING: ReadonlySet<SayKey> = new Set<SayKey>(["site", "unsupported"])
+
+export const kindOf = (key: SayKey): SayKind => (STANDING.has(key) ? "stand" : "note")
+
+/** A standing line's command, the kit's link 10 px after its words. */
+export const COMMAND: Partial<Record<SayKey, string>> = { site: "Back to Polka" }
+
+/** How long a note stands, and how long it takes to come in (spec 3). */
+export const NOTE_MS = 6000
+export const NOTE_IN_MS = 120
+
+/** The host `SAY.leaves` names, as `_demo.js` writes it. */
+const SAY_HOST = "dash.cloudflare.com"
+
+/** The words of `key`; `leaves` names the host of the link it is said for. */
+export function textOf(key: SayKey, { host }: { host?: string } = {}): string {
+  return key === "leaves" && host !== undefined ? SAY.leaves.replace(SAY_HOST, host) : SAY[key]
+}
+
+/** The host of a link that leaves Polka (`https://dash.cloudflare.com/r2` → `dash.cloudflare.com`). */
+export const hostOf = (href: string): string => new URL(href).host
