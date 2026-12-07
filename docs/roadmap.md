@@ -283,7 +283,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-changes-list](roadmap/P5/rd-masters-changes-list.md) — Bug: /next-roadmap-item rd-masters-changes-list
 - [ ] [lite] [rd-paper-gap](roadmap/P5/rd-paper-gap.md) — Bug: /next-roadmap-item rd-paper-gap
 - [ ] [lite] [rd-paper-styles-turn](roadmap/P5/rd-paper-styles-turn.md) — Bug: /next-roadmap-item rd-paper-styles-turn
-- [ ] [feature] [rd-paper-arrange-states](roadmap/P5/rd-paper-arrange-states.md) — Bug: /next-roadmap-item rd-paper-arrange-states
+- [ ] [lite] [rd-paper-arrange-states](roadmap/P5/rd-paper-arrange-states.md) — Bug: /next-roadmap-item rd-paper-arrange-states
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
