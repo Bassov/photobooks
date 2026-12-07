@@ -458,11 +458,11 @@ test('Field and FieldMessage: labels, hint, message tied with aria-describedby (
   const mb = await box(msg)
   expect(mb.y).toBeGreaterThan(tb.y + tb.height)
 
-  // label above: 12 / 400 --ink-2, 5 px over the field
+  // label above: 12 / 500 --ink-2 (kit.css .k-wf > label), 5 px over the field
   const label = card.locator('.pk-label', { hasText: 'Book title' })
   expect(await css(label, ['font-size', 'font-weight', 'color'])).toEqual({
     'font-size': '12px',
-    'font-weight': '400',
+    'font-weight': '500',
     color: v.ink2,
   })
   const lb = await box(label)
