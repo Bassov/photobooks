@@ -4,6 +4,8 @@ import { redone, redoStep, sampleHistory, undone, undoStep, withStep, type Histo
 import { clampCrop } from "../PhotoInFrame/PhotoInFrame"
 import { type Crop, NO_CROP } from "../SpreadPaper/SpreadPaper"
 import type { Photo, Spread } from "./book"
+import { MAX_ON_SPREAD, type PageSide, relaid } from "./dropPlaces"
+import type { Layout } from "./layouts"
 
 /* The spread's photos in Arrange, live (spec rd-book 4, hand-off 4.4): which one is selected, its crop, Rotate
    and Remove; each gesture one step of Undo in rd-frame's history. The top bar keeps its own history
@@ -11,12 +13,14 @@ import type { Photo, Spread } from "./book"
    Undo and Redo (the buttons, Ctrl Z, Ctrl Shift Z) are followed here and take the spread back or on. Kit only. */
 
 /** The spread as Undo keeps it: each frame's photo, crop and caption (`""`: none), and the tray's placed state
- *  where Replace changed it (by photo id). */
+ *  where Replace changed it (by photo id); `layout` once photos dropped on a white page laid it out again (rd-book
+ *  B6): its frames take the photos in order. */
 export interface ArrangeState {
   photos: readonly (Photo | null)[]
   crops: readonly Crop[]
   captions: readonly string[]
   placed: Readonly<Record<string, boolean>>
+  layout?: Layout
 }
 
 /** Where Arrange starts: the photo selected, the crops of the frames, the captions, Caption or Replace on and,
@@ -138,6 +142,31 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     return added
   }
 
+  /** Tray photos dropped on the white page `side` (hand-off 4.3): those not on the spread yet join it, first on the
+   *  left page or last on the right one, as many as it still holds (6), and it lays itself out again; each keeps its
+   *  crop and caption. One step of Undo. Returns how many joined. */
+  const join = (side: PageSide, photos: readonly Photo[]) => {
+    const on = state.photos.flatMap((p, i) =>
+      p ? [{ photo: p, crop: state.crops[i] ?? NO_CROP, caption: state.captions[i] ?? "" }] : [],
+    )
+    const fresh = photos
+      .filter((p) => !on.some((o) => o.photo.id === p.id))
+      .slice(0, MAX_ON_SPREAD - on.length)
+      .map((photo) => ({ photo, crop: NO_CROP, caption: "" }))
+    if (fresh.length === 0) return 0
+    const all = side === "L" ? [...fresh, ...on] : [...on, ...fresh]
+    const placed = { ...state.placed }
+    for (const f of fresh) placed[f.photo.id] = true
+    commit(fresh.length > 1 ? `Add ${String(fresh.length)} photos` : "Add the photo", {
+      photos: all.map((x) => x.photo),
+      crops: all.map((x) => x.crop),
+      captions: all.map((x) => x.caption),
+      placed,
+      layout: relaid(all.length),
+    })
+    return fresh.length
+  }
+
   /** A frame's photo dropped on frame `j`: the two swap (an empty frame takes it and `i` is left empty). */
   const swap = (i: number, j: number) => {
     const photo = state.photos[i]
@@ -236,6 +265,7 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     remove,
     replace,
     place,
+    join,
     swap,
     takeOut,
     caption,

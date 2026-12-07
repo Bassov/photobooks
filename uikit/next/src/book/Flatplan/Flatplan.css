@@ -6,7 +6,8 @@
   overflow-x: hidden; overflow-y: auto;
   scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent;
 }
-.pk-fp-wrap { padding-bottom: 24px; }
+/* positioned: the line between two spreads (rd-book B6 `InsertLine`) stands in it */
+.pk-fp-wrap { position: relative; padding-bottom: 24px; }
 .pk-fp-grid {
   display: grid; align-content: start;
   grid-template-columns: repeat(auto-fill, minmax(max(232px, calc((100% - 72px) / 5)), 1fr));
