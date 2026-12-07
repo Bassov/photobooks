@@ -13,16 +13,16 @@ address, the window) and 4.6 (the cross-fade), the Designer spec `rd-demo` 2, 4.
 D8 (no interface size), D9, D10.11. Not here: any join between stages (X4–X12), the window's own overlays and sizes
 (X4 `kit/win.ts`), the gathering (X12), the widths sweep (X13).
 
-- [ ] `demo/Product.tsx` + `demo/parts/*`: the product's window under the strip draws the whole screen the session
+- [x] `demo/Product.tsx` + `demo/parts/*`: the product's window under the strip draws the whole screen the session
       names; each place mounts its stage's existing demo component, imported as is, from a `start` made of the
       session (no joins)
-- [ ] Cross-fade between whole screens: both parts stacked for `--t-move` (240 ms, `--ease-out`), the old one
+- [x] Cross-fade between whole screens: both parts stacked for `--t-move` (240 ms, `--ease-out`), the old one
       `inert`; a cut under reduced motion and `still=1`
-- [ ] The address: `#/demo` opens where the session is, or on the first run; `#/demo?scenario=<place>` jumps once
+- [x] The address: `#/demo` opens where the session is, or on the first run; `#/demo?scenario=<place>` jumps once
       and is rewritten to `#/demo` (`history.replaceState`, keeping `still=1`); `&still=1`, `&note=<key>`; a kit page
       and Back returns to the same place; tab title `Demo, Polka UI kit`
-- [ ] `kit/FullPage.tsx`: `#/full/demo` draws `Product` alone, the same session, no strip
-- [ ] `kit/IndexPage.tsx`: `Open the demo` enabled, leads to `#/demo` (tracker Round 51 "`Open the demo` off until
+- [x] `kit/FullPage.tsx`: `#/full/demo` draws `Product` alone, the same session, no strip
+- [x] `kit/IndexPage.tsx`: `Open the demo` enabled, leads to `#/demo` (tracker Round 51 "`Open the demo` off until
       rd-demo" ends here)
 - **Browser check:** `/uikit/next/#/` press `Open the demo`; pick each of the eleven places in the select; open
   `Its page in the kit` and Back; press `Full view`.
