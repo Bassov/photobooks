@@ -5,6 +5,7 @@
 // kit-next-shelf-map.spec.ts; here only that it stands in its place.
 import type { Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { restingAll, restingIn } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
@@ -15,7 +16,7 @@ const PAPER = [243, 244, 242]
 const SH07 = {
   top: 75.8,
   room: { y: 75.8, h: 618.08 },
-  count: { x: 1283, y: 28, w: 129, h: 16.8 },
+  count: { x: 1283, y: 28, width: 129, height: 16.8 },
   // the label begins where the book in hand is drawn: its place + 0.15 × its width × 1.12 (the demo's sum), Ruby
   // 21 cm wide at 19.15 px per cm: 150 + 67.55. (measure.json's 218.09 is the Studio's still, which read the room
   // before its map was added and drew the row at 19.31 px per cm; the size is the spec's Designer decision.)
@@ -39,46 +40,10 @@ async function open(page: Page, scenario: string, slug = SLUG) {
   await expect(page.locator('main[data-page]')).toBeVisible()
   await expect(app(page)).toHaveClass(/\bis-ready\b/)
   await page.evaluate(() => document.fonts.ready)
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
 }
-/** Every book's box and the row's place, once they have not changed for 600 ms and 12 frames (the page's clock). */
-async function settled(page: Page) {
-  const still = await site(page).evaluate(
-    (root) =>
-      new Promise<boolean>((done) => {
-        const read = () => {
-          const r = root.getBoundingClientRect()
-          const room = root.querySelector<HTMLElement>('.ps-room')
-          return JSON.stringify([
-            room?.dataset.place ?? '',
-            ...[...root.querySelectorAll('.ps-b3d')].map((el) => {
-              const b = el.getBoundingClientRect()
-              return [b.x - r.x, b.y - r.y, b.width, b.height].map((v) =>
-                Math.round(v * 100),
-              )
-            }),
-          ])
-        }
-        const t0 = performance.now()
-        let prev = read()
-        let since = t0
-        let frames = 0
-        const tick = (now: number) => {
-          const cur = read()
-          if (cur !== prev) {
-            prev = cur
-            since = now
-            frames = 0
-          } else frames++
-          if (now - since >= 600 && frames >= 12) done(true)
-          else if (now - t0 > 15000) done(false)
-          else requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      }),
-  )
-  expect(still, 'the row came to rest').toBe(true)
-}
+// the row moves on Book3D's rAF spring, unseen by getAnimations(): at rest = no box changed for 600 ms and 12 frames
+const ROW_STILL = { frames: 12, quietMs: 600, capMs: 15000 }
 /** Two of the page's frames. */
 const frames = (page: Page, n = 2) =>
   page.evaluate(
@@ -95,22 +60,10 @@ const frames = (page: Page, n = 2) =>
       }),
     n,
   )
+const boxOf = (page: Page, sel: string) =>
+  restingIn(site(page), site(page).locator(sel))
 const place = async (page: Page) =>
   Number(await site(page).locator('.ps-room').getAttribute('data-place'))
-async function boxOf(page: Page, sel: string) {
-  return site(page)
-    .locator(sel)
-    .evaluate((el) => {
-      const r = el.closest('.pk-site')?.getBoundingClientRect()
-      const b = el.getBoundingClientRect()
-      return {
-        x: b.x - (r?.x ?? 0),
-        y: b.y - (r?.y ?? 0),
-        w: b.width,
-        h: b.height,
-      }
-    })
-}
 /** Each shown hit (a spine's place, the book in hand's drawn box), by book index, in the site's pixels. */
 const hits = (page: Page) =>
   site(page).evaluate((root) => {
@@ -161,12 +114,12 @@ async function sh07(page: Page) {
     Math.max(...els.map((el) => (el as HTMLElement).offsetHeight)),
   )
   near(tall, SH07.tallest, 'tallest spine', 1)
-  near((await boxOf(page, '.ps-top')).h, SH07.top, 'header')
+  near((await boxOf(page, '.ps-top')).height, SH07.top, 'header')
   const room = await boxOf(page, '.ps-room')
   near(room.y, SH07.room.y, 'room y')
-  near(room.h, SH07.room.h, 'room h')
+  near(room.height, SH07.room.h, 'room h')
   const count = await boxOf(page, '.ps-count')
-  for (const k of ['x', 'y', 'w', 'h'] as const)
+  for (const k of ['x', 'y', 'width', 'height'] as const)
     near(count[k], SH07.count[k], `count ${k}`)
   const scroll = await page.evaluate(() => {
     const root = document.querySelector('.pk-site')
@@ -195,7 +148,11 @@ test('SH07 100 books: the long row at the size the room gives, Ruby in hand from
   // the map (item H7, kit-next-shelf-map.spec.ts) stands in the place H6 kept for it under the count, 22 tall
   const map = site(page).locator('.ps-top-r .ps-map')
   await expect(map).toBeVisible()
-  near((await boxOf(page, '.ps-top-r .ps-map')).h, 22, 'the map in its place')
+  near(
+    (await boxOf(page, '.ps-top-r .ps-map')).height,
+    22,
+    'the map in its place',
+  )
   // the books made are those in sight, not the hundred
   const made = await shelfBooks(page).count()
   expect(made, 'books made').toBeLessThan(100)
@@ -244,7 +201,7 @@ test('SH06 30 books: long, arriving with the newest in hand at x 150', async ({
   await expect(title(page)).toHaveText('Ruby')
   near(await place(page), SH07.place, "the hand's place")
   near((await boxOf(page, '.ps-label-in')).x, SH07.labelX, 'label x')
-  near((await boxOf(page, '.ps-top')).h, SH07.top, 'header')
+  near((await boxOf(page, '.ps-top')).height, SH07.top, 'header')
   expect(await shelfBooks(page).count()).toBeLessThan(30)
   // (the map, item H7, is under the count: kit-next-shelf-map.spec.ts)
   await expect(site(page).locator('.ps-top-r .ps-map')).toBeVisible()
@@ -279,7 +236,7 @@ test('the 75 % limit (limit.json): 30 books fit at 1280 × 720 (long from 31), a
   const fit = await hits(page)
   expect(Math.min(...fit.map((h) => h.l))).toBeGreaterThanOrEqual(40)
   expect(Math.max(...fit.map((h) => h.r))).toBeLessThanOrEqual(1280 - 40)
-  near((await boxOf(page, '.ps-top')).h, 71.14, 'header without the map')
+  near((await boxOf(page, '.ps-top')).height, 71.14, 'header without the map')
   await page.setViewportSize({ width: 1024, height: 768 })
   await open(page, '30 books')
   await expect(app(page)).toHaveClass(/\bis-long\b/)
@@ -347,7 +304,7 @@ test('SH07 100 books: a pick and the arrows bring a book to hand with the row fo
   // along the row (away from its start, where it stops), a picked spine comes to hand where its place began
   await page.mouse.move(700, 400)
   await page.mouse.wheel(0, 800)
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   const pick = must(
     (await hits(page)).find((h) => h.i !== 0 && h.l > 300 && h.l < 600),
     'a spine between 300 and 600',
@@ -355,16 +312,16 @@ test('SH07 100 books: a pick and the arrows bring a book to hand with the row fo
   await site(page)
     .locator(`.ps-hit[data-i="${String(pick.i)}"]`)
     .click()
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   near(await place(page), pick.l, "the picked book's place")
   await expect(
     site(page).locator(`.ps-hit[data-i="${String(pick.i)}"]`),
   ).toHaveClass(/\bis-facing\b/)
   // near the start the row stops: the second book picked has its place from 150 + Ruby's spine + 2
   await page.keyboard.press('Home')
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   await site(page).locator('.ps-hit[data-i="1"]').click()
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   const ruby = must(
     (await hits(page)).find((h) => h.i === 0),
     "Ruby's spine",
@@ -379,7 +336,7 @@ test('SH07 100 books: → brings the next book to hand and the row follows; End 
   await open(page, '100 books')
   // → many times: each book comes to hand and the row follows so its place stays inside [96, W − 96]
   for (let k = 0; k < 14; k++) await page.keyboard.press('ArrowRight')
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   const p = await place(page)
   expect(p).toBeGreaterThanOrEqual(96)
   expect(p).toBeLessThanOrEqual(W - 96)
@@ -396,7 +353,7 @@ test('SH07 100 books: → brings the next book to hand and the row follows; End 
   expect(fifteen).not.toBe('Ruby')
   // End: the last book to hand, the row at its end
   await page.keyboard.press('End')
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   const end = await place(page)
   expect(end).toBeLessThan(W - 96)
   const before = must(
@@ -408,7 +365,7 @@ test('SH07 100 books: → brings the next book to hand and the row follows; End 
   expect(await shelfBooks(page).count()).toBeLessThan(100)
   // Home: the first book to hand, and every SH07 number again
   await page.keyboard.press('Home')
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   await sh07(page)
 })
 
@@ -421,7 +378,7 @@ test('SH07 100 books: under reduced motion the row is where it goes at once', as
   await frames(page)
   const now = await place(page)
   const boxes = await hits(page)
-  await settled(page)
+  await restingAll([site(page).locator('.ps-b3d')], ROW_STILL)
   expect(await place(page)).toBe(now)
   const rest = await hits(page)
   const went = moved(boxes, rest, 99)

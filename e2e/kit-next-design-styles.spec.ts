@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { resting, type Box } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 // Frame styles in Design in the new kit (redesign stage rd-design, item D11): Designer spec `rd-design` 3 (rows
@@ -24,17 +25,9 @@ async function open(page: Page, scenario: string) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-async function box(loc: Locator) {
-  const b = await loc.boundingBox()
-  if (b === null) throw new Error(`no box: ${loc.toString()}`)
-  return b
-}
-
-type Box = Record<'x' | 'y' | 'width' | 'height', number>
-
-/** Box against expected values (absent keys are not checked), each ≤ 0.5 px. */
+/** Box at rest against expected values (absent keys are not checked), each ≤ 0.5 px. */
 async function expectBox(loc: Locator, want: Partial<Box>) {
-  const b = await box(loc)
+  const b = await resting(loc)
   for (const [k, v] of Object.entries(want))
     expect(
       Math.abs(b[k as keyof typeof b] - v),
@@ -60,23 +53,13 @@ const styled = (page: Page, id: string) =>
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: 'Save as a style' })
 
-/** The dialog's fade and rise (scale 0.985 → 1) have run: sizes are read as the user sees them settled. */
-async function settled(page: Page) {
-  await expect(dialog(page)).toBeVisible()
-  await page
-    .locator('.pk-scrim')
-    .evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-    )
-}
-
-/** The radius as the screen shows it: the computed one times the camera's scale. */
-const screenRadius = (loc: Locator) =>
-  loc.evaluate((el) => {
-    const h = el as HTMLElement
-    const scale = h.getBoundingClientRect().width / h.offsetWidth
-    return parseFloat(getComputedStyle(h).borderTopLeftRadius) * scale
-  })
+/** The radius as the screen shows it, at rest: the computed one times the camera's scale. */
+const screenRadius = async (loc: Locator) =>
+  (await resting(loc)).width *
+  (await loc.evaluate(
+    (el: HTMLElement) =>
+      parseFloat(getComputedStyle(el).borderTopLeftRadius) / el.offsetWidth,
+  ))
 
 test.describe('kit next: frame styles (rd-design D11)', () => {
   test('IN07: the Style list open with its rows, the heading Your own, the three numbers', async ({
@@ -100,7 +83,7 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     await expectBox(head, { height: 26 })
     await expect(list(page).getByRole('separator')).toHaveCount(2)
     // the list is the select's own width, its left edge at the control's (spec 4.0)
-    const field = await box(styleButton(page))
+    const field = await resting(styleButton(page))
     await expectBox(list(page), { x: field.x, width: 184 })
     expect(field.width).toBeCloseTo(184, 0)
     // the three rows under Style, the numbers changed by hand; the section 382 tall (spec 3)
@@ -162,7 +145,7 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     await open(page, 'The built-in styles on the page')
     const mat = styled(page, 'hero')
     await expectBox(mat, HERO)
-    const inner = await box(mat.locator('.pk-styled-photo'))
+    const inner = await resting(mat.locator('.pk-styled-photo'))
     expect(Math.abs(inner.x - HERO.x - 5.66)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(inner.y - HERO.y - 5.66)).toBeLessThanOrEqual(0.5)
     expect(
@@ -179,8 +162,8 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     // Hairline: 0.3 mm inside the edge, the photo inside it
     const hair = styled(page, 's1')
     await expect(hair).toHaveAttribute('data-style', 'hairline')
-    const h = await box(hair)
-    const hp = await box(hair.locator('.pk-styled-photo'))
+    const h = await resting(hair)
+    const hp = await resting(hair.locator('.pk-styled-photo'))
     expect(Math.abs(hp.x - h.x - 0.3 * MM)).toBeLessThanOrEqual(0.5)
     // nothing selected: the Spread panel
     await expect(
@@ -192,8 +175,9 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     page,
   }) => {
     await open(page, 'Save as a style')
-    await settled(page)
     const d = dialog(page)
+    // the dialog's fade and rise (scale 0.985 → 1) have run: expectBox reads it at rest
+    await expect(d).toBeVisible()
     await expectBox(d, { width: 400, height: 181 })
     const name = d.getByRole('textbox', { name: 'Name' })
     await expect(name).toHaveValue('White mat 2')

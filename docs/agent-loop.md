@@ -101,6 +101,7 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 - **No commit.** No B / reviewers / manual-qa yet.
 - **How:** `operations.apply` + skill `write-tests`.
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
+- Geometry/timing asserts → read through `e2e/fixtures/restingBoxes.ts` (waits animationsSettled, one evaluate); no home-made settled(), no wall-clock ms.
 - Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
 
 ### 4 · First B

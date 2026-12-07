@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react"
+import { Icon } from "../../ui/Icon/Icon"
 import { ASPECT, type Cover, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
 import { titleFace } from "../demo/fonts"
 import { PLACES, type TextPlace } from "../demo/text"
@@ -15,6 +16,27 @@ export interface CoverFaceProps {
   face: CoverFaceSide
   /** The text places of the Cover screen; elsewhere (the whole book's cells, the bar's designs) the type alone. */
   text?: CoverTextSlot
+  /** A bare place says `Drop a photo` (the Cover screen only; hand-off rd-cover 4.2). */
+  words?: boolean
+  /** A missing file's triangle in the place's middle (off in the bar's designs, which are drawn bare). */
+  mark?: boolean
+}
+
+/** Where the bare place's words and mark stand: the middle of the photo's place (A the front, B the plate, D the part
+ *  above the band); *Type only* has no place. */
+const hasPlace = (cover: Cover) => cover.design !== "C"
+
+/** The photo's place with nothing in it: `Drop a photo`, or the missing file's triangle (rd-book's, 18 px). */
+function Bare({ cover, words, mark }: { cover: Cover; words: boolean; mark: boolean }) {
+  if (!hasPlace(cover)) return null
+  if (cover.photoState === "missing") {
+    return mark ? (
+      <span className="pk-cover-miss" data-mark="">
+        <Icon name="tri" />
+      </span>
+    ) : null
+  }
+  return words ? <span className="pk-cover-drop">Drop a photo</span> : null
 }
 
 /** The type alone: an empty place draws nothing (its words are the Cover screen's). */
@@ -24,8 +46,9 @@ const plain: CoverTextSlot = (_place, text, lines) =>
 const focusOf = (cover: Cover) =>
   `${String(cover.photo.focus.x * 100)}% ${String(cover.photo.focus.y * 100)}%`
 
-/** The cover's photo as the front shows it: cropped to its place around its focus point. */
+/** The cover's photo as the front shows it: cropped to its place around its focus point; none on a bare place. */
 function Photo({ cover, className }: { cover: Cover; className?: string }) {
+  if (cover.photoState) return null
   return (
     <img
       className={className}
@@ -120,9 +143,10 @@ function Back({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
 /** One face of the closed book (Studio engine.css `.pb-cover`, `.pb-cover-A`–`D`, `.pb-face-front`, `.pb-face-back`,
  *  `.pb-cloth`; kit.css `.k-backtext`), rule by rule: the cloth in the cover's colour, the photo where the design puts
  *  it, the title in the design's type and colour, the back's text in the book face. It fills its box; every size is
- *  in units of the face (cqw, cqh), so it draws the same at any size. Later items add the bare and missing photo
- *  (C4) and the spine (C2). The Cover screen draws the title and the back's text as text places (`text`, C5). */
-export function CoverFace({ cover, face, text = plain }: CoverFaceProps) {
+ *  in units of the face (cqw, cqh), so it draws the same at any size. With no photo or a missing file the photo's
+ *  place is bare (C4, kit.css `.k-bare`): the empty frame's ground, its words or the triangle. The Cover screen draws
+ *  the title and the back's text as text places (`text`, C5). */
+export function CoverFace({ cover, face, text = plain, words = false, mark = true }: CoverFaceProps) {
   const wrap = cover.design === "A" || cover.design === "D"
   const vars = {
     "--cloth": cover.colour,
@@ -134,10 +158,12 @@ export function CoverFace({ cover, face, text = plain }: CoverFaceProps) {
       className={`pk-cover pk-cover-${cover.design} pk-face-${face}`}
       data-design={cover.design}
       data-face={face}
+      data-photo={cover.photoState}
       style={vars}
     >
       {wrap ? null : <div className="pk-cover-cloth" />}
       {face === "front" ? <Front cover={cover} text={text} /> : <Back cover={cover} text={text} />}
+      {face === "front" && cover.photoState ? <Bare cover={cover} words={words} mark={mark} /> : null}
     </div>
   )
 }
