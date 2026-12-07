@@ -32,8 +32,16 @@ const CYRILLIC: BookFontFace['ranges'] = [
   [0x4b0, 0x4b1],
   [0x2116, 0x2116],
 ]
+/**
+ * Fontsource's latin-ext and latin subsets both list U+0131, U+0152–0153 and
+ * U+2020; each goes to the one file that has the glyph (ı Œ œ → latin,
+ * † → latin-ext) so a code point maps to one face per family/style. The
+ * combining marks U+0304, U+0308 and U+0329 stay in both.
+ */
 const LATIN_EXT: BookFontFace['ranges'] = [
-  [0x100, 0x2ba],
+  [0x100, 0x130],
+  [0x132, 0x151],
+  [0x154, 0x2ba],
   [0x2bd, 0x2c5],
   [0x2c7, 0x2cc],
   [0x2ce, 0x2d7],
@@ -62,7 +70,8 @@ const LATIN: BookFontFace['ranges'] = [
   [0x304, 0x304],
   [0x308, 0x308],
   [0x329, 0x329],
-  [0x2000, 0x206f],
+  [0x2000, 0x201f],
+  [0x2021, 0x206f],
   [0x20ac, 0x20ac],
   [0x2122, 0x2122],
   [0x2191, 0x2191],

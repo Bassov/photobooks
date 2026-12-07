@@ -115,6 +115,62 @@ describe('book font registry', () => {
     },
   )
 
+  it('no two faces of any family/style share a codepoint, except combining marks', () => {
+    const groups = new Map<string, (typeof BOOK_FONT_FACES)[number][]>()
+    for (const face of BOOK_FONT_FACES) {
+      const key = `${face.family}/${face.style}`
+      groups.set(key, [...(groups.get(key) ?? []), face])
+    }
+    expect([...groups.keys()]).toEqual([
+      'Inter Variable/normal',
+      'Lora Variable/normal',
+      'Lora Variable/italic',
+    ])
+    const overlaps: string[] = []
+    for (const [key, group] of groups) {
+      const owner = new Map<number, string>()
+      for (const face of group) {
+        for (const [lo, hi] of face.ranges) {
+          for (let cp = lo; cp <= hi; cp++) {
+            const prev = owner.get(cp)
+            if (prev === undefined) owner.set(cp, face.script)
+            else
+              overlaps.push(
+                `${key} U+${cp.toString(16)} ${prev}+${face.script}`,
+              )
+          }
+        }
+      }
+    }
+    expect(overlaps).toEqual(
+      [...groups.keys()].flatMap((key) =>
+        ['304', '308', '329'].map((cp) => `${key} U+${cp} latin-ext+latin`),
+      ),
+    )
+  })
+
+  it.each(['normal', 'italic'] as const)(
+    'maps the dagger † to the one Lora %s face that has it (latin-ext)',
+    (style) => {
+      const hits = facesForCodePoint('Lora Variable', style, 0x2020)
+      expect(hits.map((f) => f.script)).toEqual(['latin-ext'])
+    },
+  )
+
+  it.each([0x131, 0x152, 0x153])(
+    'maps code point %i (ı Œ œ) to the latin face only, in every family/style',
+    (cp) => {
+      for (const [family, style] of [
+        ['Inter Variable', 'normal'],
+        ['Lora Variable', 'normal'],
+        ['Lora Variable', 'italic'],
+      ] as const) {
+        const hits = facesForCodePoint(family, style, cp)
+        expect(hits.map((f) => f.script)).toEqual(['latin'])
+      }
+    },
+  )
+
   test.prop([
     fc.integer({ min: -1000, max: 2000 }),
     fc.constantFrom(...BOOK_FONT_FACES),
