@@ -18,6 +18,6 @@ export const scenarios: readonly BookScenario[] = [
   {
     nn: 8,
     name: "The same under the pointer, narrow cell",
-    start: { mode: "arrange", view: "book", spread: FOCUS, book: GONE, under: FOCUS },
+    start: { mode: "arrange", view: "book", spread: FOCUS, book: GONE, under: FOCUS, window: { width: 1280, height: 800 } },
   },
 ]

@@ -182,13 +182,14 @@ test.describe('MF07 at 1440', () => {
   })
 })
 
-test.describe('MF08 at 1280 × 800', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
-
+test.describe('MF08: its own 1280 × 800 window at 1440', () => {
   test('under the pointer the count steps out under the row; buttons 135–233, 39.81 px free', async ({
     page,
   }) => {
     await open(page, 'missing-files', MF08)
+    const win = page.locator('.pk-frame-win')
+    near((await box(win)).width, 1280, 'window width')
+    near((await box(win)).height, 800, 'window height')
     const c = cell(page, NAME)
     await expect(endOf(c)).toBeVisible()
     const r = await row(c)
@@ -207,6 +208,10 @@ test.describe('MF08 at 1280 × 800', () => {
     await expect(countOf(c)).toHaveText('1 empty')
     await expect(c).toHaveAttribute('aria-label', NAME)
   })
+})
+
+test.describe('MF07 at 1280 × 800: the real pointer and Tab', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
 
   test('the real pointer: out under it, back in the frame the buttons leave, no transition', async ({
     page,
@@ -272,9 +277,10 @@ test.describe('MF08 at 1280 × 800', () => {
 test('the threshold by the run’s own widths: stays at the whole-pixel cell that fits, out at the one below', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'missing-files', MF08)
+  // MF07 under a real pointer: the viewport resize changes its cell (MF08's cell is fixed by its own window)
+  await open(page, 'missing-files', MF07)
   const c = cell(page, NAME)
+  await c.locator('.pk-fp-paper').hover()
   await expect(endOf(c)).toBeVisible()
   const r = await row(c)
   // numbers + warning + count + 36 + the right end, against the row (the cell less 2 px)
@@ -288,6 +294,8 @@ test('the threshold by the run’s own widths: stays at the whole-pixel cell tha
   ] as const) {
     await page.setViewportSize({ width: 1440 + 5 * (cw - 266), height: 900 })
     await expect.poll(async () => (await box(c)).width).toBe(cw)
+    await c.locator('.pk-fp-paper').hover()
+    await expect(endOf(c)).toBeVisible()
     expect(await countHit(c), `cell ${String(cw)}, need ${String(need)}`).toBe(
       shown,
     )
