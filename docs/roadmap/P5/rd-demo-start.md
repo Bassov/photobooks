@@ -18,9 +18,9 @@ tile its own book (X11 `bookOfSeries`).
       `edited just now`; a book not kept leaves), `made()`, `toSettings(section, back)`, `walkOf(session)`;
       `Product` gives the walk to the parts in the window
 - [x] Start's callers through `useWalk()` (props and callbacks only, no visual change): FirstRunStart's
-      `Choose the library folder…`, `Change`, `Choose a photo folder…`, `Try the sample trip`, the drop, `Allow
-  access…` (note `allow`); BooksDemo's tiles, `New book…`, the drop, rename / duplicate / remove; the bar's
-      `…` › `Settings`. With no walk (every feature page) each does what it did
+      `Choose the library folder…`, `Change`, `Choose a photo folder…`, `Try the sample trip`, the drop,
+      `Allow access…` (note `allow`); BooksDemo's tiles, `New book…`, the drop, rename / duplicate / remove; the
+      bar's `…` › `Settings`. With no walk (every feature page) each does what it did
 - [x] `StartPart` draws Start from the session's library and books (`BooksStart`, `BooksState.books`)
 - **Browser check:** `/uikit/next/#/demo` press `Choose the library folder…` (the strip says `library`), `Change`,
   again, `Choose a photo folder…` (the book, `photos`); pick `Books`, rename a tile and open it; `…` › `Settings`.
