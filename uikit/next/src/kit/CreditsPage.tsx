@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { Link } from "../ui/Link/Link"
+import { NumRange } from "../ui/NumRange/NumRange"
 import "../ui/List/List.css"
 import "./CreditsPage.css"
 import { Crumbs, Foot } from "./PageParts"
@@ -64,7 +65,9 @@ function Row({ name, facts, tail, lead }: { name: string; facts: string; tail: R
       {lead}
       <div className="pk-li-words">
         <span className="pk-li-name">{name}</span>
-        <span className="pk-li-facts">{facts}</span>
+        <span className="pk-li-facts">
+          <NumRange>{facts}</NumRange>
+        </span>
       </div>
       <div className="pk-li-end pk-cred-tail">{tail}</div>
     </div>
