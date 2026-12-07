@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Designer walkthrough-ux-review §A (direct crop), kit `#/demo` part: on a
 // selected photo frame the frame handles crop (the photo stays on the page),
@@ -37,11 +38,7 @@ async function photoFrame(page: Page): Promise<Locator> {
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-item="p1"]')
   const frame = page.locator(FRAME).first()

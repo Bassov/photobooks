@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 
 // Designer placed-badge PB1, kit `#/demo`: the filmstrip "placed" badge is the
@@ -42,11 +43,7 @@ async function openDemoBook(page: Page) {
   await page.getByTestId('create-book').click()
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await demo(page).getByTestId('demo-add-folder').click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
 }
 

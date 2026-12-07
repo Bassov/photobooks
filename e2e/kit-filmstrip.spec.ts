@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { topAt } from './fixtures/paintProbe'
 
 // Kit filmstrip (moved from uikit/scripts/qa.mjs v0.7.2 / v0.7.4 / v8 smokes, v0.9 §3, v0.9.3,
@@ -116,11 +117,7 @@ async function demoBook(page: Page, title: string) {
 /** Add folder… → the picker's Select */
 async function addFolder(page: Page) {
   await page.locator('[data-testid="demo-add-folder"]').first().click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Select/i })
-    .last()
-    .click()
+  await clickFolderPicker(page, /Select/i)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await settled(page)
 }
@@ -405,11 +402,7 @@ test('kit10 #/demo: a missing photo hatches its frame, Relink lists it, a rescan
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-item="p1"]')
   await D(page, '[data-testid="filmstrip"] [role="row"]')

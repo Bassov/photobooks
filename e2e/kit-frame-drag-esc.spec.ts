@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // design-r47 M157 (kit `#/demo`, prod twin: src/editor/frameGesture.ts Esc and
 // e2e/design-r2-canvas-toolbar.spec.ts): Esc during a frame move puts the
@@ -62,11 +63,7 @@ async function heroTwo(page: Page) {
   })
   await expect(D(page, '[data-testid="dock"]')).toBeVisible()
   await page.locator('[data-testid="demo-add-folder"]').first().click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Select/i })
-    .last()
-    .click()
+  await clickFolderPicker(page, /Select/i)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await D(page, '[data-item="p1"]').click()
   await page.locator('[aria-label="Apply layout Hero + two"]').first().click()

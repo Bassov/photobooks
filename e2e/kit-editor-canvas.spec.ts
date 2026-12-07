@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit editor canvas (moved from uikit/scripts/qa.mjs §4 / v5 / v6, uikit-qa-split-1):
 // top-bar tooltips, the empty Spread inspector, drag a photo onto a frame, the grid
@@ -607,11 +608,7 @@ test('kit10 #/demo: kit-sync KS1–KS5 / K1 — stack gap, page numbers, new-spr
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await pick(page, '[data-item="p1"]')
   // kit-sync-canvas (KS2–KS5, K1): #/demo stacks the pages as prod — gap 104/588 of the spread height, 11 px page numbers 8 px under the page,

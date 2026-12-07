@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer frame-context-menu FM1, kit `#/demo`: a right-click on a frame opens
@@ -61,11 +62,7 @@ async function openDemoBook(page: Page) {
 /** The photo folder, then a filmstrip photo dropped into spread 4's frame 0. */
 async function fillFrame0(page: Page) {
   await demo(page).getByTestId('demo-add-folder').click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await page
     .locator('[data-testid="filmstrip"] [role="row"]')

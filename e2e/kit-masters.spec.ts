@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit masters and page numbers (moved from uikit/scripts/qa.mjs v7 / v0.7.3 /
 // v0.7.4 / v0.9 / kit10, uikit-qa-split-3): the Pages/Masters toggle, Master
@@ -94,11 +95,7 @@ async function openKit10(page: Page) {
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-item="p1"]')
   await settled(page)
