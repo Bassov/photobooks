@@ -139,19 +139,30 @@ test.describe('rd-masters-1 D25: the card Small frame', () => {
     const tiny = fig.locator('[data-size="9.4x9.4"]')
     const mid = centre(await box(tiny.locator('i')))
     const nw = centre(await box(tiny.locator('[data-handle="nw"]')))
-    const [handle, ground, ring, tinyGround, tinyHandle] = await pixelsAt(
+    // the ring (1.5 px ink from 4.5 to 6 px above the centre) is read on the four whole pixel rows
+    // 4 to 7 px up: where the card stands on the page decides whether one row is solid ink or two
+    // rows share it, so the rows' ink coverage is summed (1.5 px of ink, whatever the phase)
+    const [handle, ground, tinyGround, tinyHandle, ...ring] = await pixelsAt(
       stage,
       [
         at(n),
         at({ x: n.x, y: n.y + 14 }),
-        at({ x: n.x, y: n.y - 5.5 }),
         at(mid),
         at(nw),
+        ...[4, 5, 6, 7].map((up) => at({ x: n.x, y: n.y - up })),
       ],
     )
     expect(handle).toEqual(SURFACE)
     expect(ground).toEqual(GROUND)
-    expect(ring).toEqual(INK)
+    const lum = (px: number[] | undefined) =>
+      ((px?.at(0) ?? 0) + (px?.at(1) ?? 0) + (px?.at(2) ?? 0)) / 3
+    // paper either side of the ring: the surface inside, the ground outside (mean of the two)
+    const paper = (lum(SURFACE) + lum(GROUND)) / 2
+    const inkPx = ring.reduce(
+      (sum, px) => sum + Math.max(0, (paper - lum(px)) / (paper - lum(INK))),
+      0,
+    )
+    expect(Math.abs(inkPx - 1.5)).toBeLessThanOrEqual(0.2)
     expect(tinyGround).toEqual(GROUND)
     expect(tinyHandle).toEqual(SURFACE)
   })
