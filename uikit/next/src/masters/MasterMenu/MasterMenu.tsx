@@ -13,6 +13,19 @@ const WIDTH = 216
 const TIP_GAP = 12
 /** Under the pointer the off row's tooltip waits as every tooltip does (Spec 4.1). */
 const TIP_DELAY = 300
+/** What the tooltip needs beside the row: the gap, its 234 px and React Aria's 12 px from the window's edge. */
+const TIP_ROOM = TIP_GAP + 234 + 12
+
+type TipSide = "end" | "start" | "bottom"
+
+/** Beside the menu on the right as drawn; in a window with no room there, on the left; with room on neither side (a
+ *  phone), under the row, where React Aria keeps it inside the window (D10.11). */
+function tipSide(row: Element): TipSide {
+  const r = row.getBoundingClientRect()
+  if (document.documentElement.clientWidth - r.right >= TIP_ROOM) return "end"
+  if (r.left >= TIP_ROOM) return "start"
+  return "bottom"
+}
 
 /** The tooltip's state while it stands: the menu decides when (the pointer's wait, the menu closing). */
 const SHOWN: NonNullable<ContextType<typeof TooltipTriggerStateContext>> = {
@@ -65,6 +78,16 @@ export function MasterMenu({
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const off = isDefault
+  const standing = off && isOpen && tip && rowEl?.isConnected === true
+  // the side the tooltip stands on, again whenever the window changes width
+  const [side, setSide] = useState<TipSide>("end")
+  useEffect(() => {
+    if (!standing || !rowEl) return
+    const place = () => setSide(tipSide(rowEl))
+    place()
+    window.addEventListener("resize", place)
+    return () => window.removeEventListener("resize", place)
+  }, [standing, rowEl])
   return (
     <>
     <MenuTrigger
@@ -132,10 +155,10 @@ export function MasterMenu({
         </Menu>
       </FloatingPopover>
     </MenuTrigger>
-    {off && isOpen && tip && rowEl?.isConnected ? (
+    {standing ? (
       // React Aria's tooltip reads its trigger's state from context even when it stands alone on `triggerRef`
       <TooltipTriggerStateContext.Provider value={SHOWN}>
-        <Tooltip label={DEFAULT_FIRST} triggerRef={row} isOpen placement="end" offset={TIP_GAP} />
+        <Tooltip label={DEFAULT_FIRST} triggerRef={row} isOpen placement={side} offset={TIP_GAP} />
       </TooltipTriggerStateContext.Provider>
     ) : null}
     </>

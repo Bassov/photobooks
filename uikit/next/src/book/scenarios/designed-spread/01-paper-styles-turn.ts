@@ -9,7 +9,7 @@ import type { BookScenario } from "../../scenarios"
    adds DS03, DS05–DS08, DS10. */
 
 /** The sample book with pages 7–8 made as `made`. */
-const madeBook = (made: Made): SampleBook => ({
+export const madeBook = (made: Made): SampleBook => ({
   ...BOOK,
   spreads: BOOK.spreads.map((s, i) => (i === FOCUS ? { ...s, made } : s)),
 })
@@ -20,7 +20,7 @@ export const MADE_BOOK = madeBook(MADE_SAMPLE)
 const texts = MADE_SAMPLE.layers.filter((l) => l.kind === "text")
 
 /** DS04: hero White mat, s1 Hairline, s2 Soft corners, tall the book's own style; no turn, in the layout's order. */
-const FOUR_STYLES = madeBook({
+export const FOUR_STYLES = madeBook({
   ...MADE_SAMPLE,
   layers: [
     { kind: "frame", slot: 0, look: LOOKS["white-mat"], styleKey: "white-mat" },

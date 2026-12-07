@@ -283,6 +283,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-changes-list](roadmap/P5/rd-masters-changes-list.md) — Bug: /next-roadmap-item rd-masters-changes-list
 - [ ] [lite] [rd-paper-gap](roadmap/P5/rd-paper-gap.md) — Bug: /next-roadmap-item rd-paper-gap
 - [ ] [lite] [rd-paper-styles-turn](roadmap/P5/rd-paper-styles-turn.md) — Bug: /next-roadmap-item rd-paper-styles-turn
+- [ ] [lite] [rd-paper-arrange-states](roadmap/P5/rd-paper-arrange-states.md) — Bug: /next-roadmap-item rd-paper-arrange-states
 - [ ] [feature] [rd-paper-site](roadmap/P5/rd-paper-site.md) — Bug: /next-roadmap-item rd-paper-site
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
@@ -304,6 +305,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-book-widths](roadmap/P5/rd-book-widths.md) — Bug: /next-roadmap-item rd-book-widths
 - [ ] [lite] [rd-cover-widths](roadmap/P5/rd-cover-widths.md) — Bug: /next-roadmap-item rd-cover-widths
 - [ ] [lite] [rd-design-widths](roadmap/P5/rd-design-widths.md) — Bug: /next-roadmap-item rd-design-widths
+- [ ] [lite] [rd-masters-widths](roadmap/P5/rd-masters-widths.md) — Bug: /next-roadmap-item rd-masters-widths
 - [ ] [lite] [rd-foundation-r63-range-wrap](roadmap/P5/rd-foundation-r63-range-wrap.md) — Bug: /next-roadmap-item rd-foundation-r63-range-wrap
 - [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
