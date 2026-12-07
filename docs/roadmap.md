@@ -272,10 +272,12 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 **Review cut:** someone else gets their own library and site. **Kit-first:** Designer drafts the P5 kit pages (onboarding / account, own library + site, hosting / connect) before items are sliced (call D6); `printer-presets` and `connect-own-hosting` have a partial kit (Settings → Print presets / Hosting rows). `onboarding-others` is held in `docs/backlog/` until then.
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
+- [ ] [feature] [rd-design-photos](roadmap/P5/rd-design-photos.md) — Bug: /next-roadmap-item rd-design-photos
 - [ ] [feature] [rd-masters-row-menu](roadmap/P5/rd-masters-row-menu.md) — Bug: /next-roadmap-item rd-masters-row-menu
 - [ ] [feature] [rd-masters-row-keys](roadmap/P5/rd-masters-row-keys.md) — Bug: /next-roadmap-item rd-masters-row-keys
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
+- [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
 - [ ] [lite] [rd-masters-item-menu](roadmap/P5/rd-masters-item-menu.md) — Bug: /next-roadmap-item rd-masters-item-menu
@@ -287,6 +289,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-photo](roadmap/P5/rd-cover-photo.md) — Bug: /next-roadmap-item rd-cover-photo
 - [ ] [feature] [rd-cover-endpaper-photo](roadmap/P5/rd-cover-endpaper-photo.md) — Bug: /next-roadmap-item rd-cover-endpaper-photo
 - [ ] [feature] [rd-book-drop-places](roadmap/P5/rd-book-drop-places.md) — Bug: /next-roadmap-item rd-book-drop-places
+- [ ] [feature] [rd-book-spread-carry](roadmap/P5/rd-book-spread-carry.md) — Bug: /next-roadmap-item rd-book-spread-carry
 - [ ] [lite] [rd-kit-not-built-fixture](roadmap/P5/rd-kit-not-built-fixture.md) — Bug: /next-roadmap-item rd-kit-not-built-fixture
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
@@ -544,12 +547,14 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-finish-r60-facts-fit](roadmap/P5/rd-finish-r60-facts-fit.md) — Bug: /next-roadmap-item rd-finish-r60-facts-fit
 - [ ] [feature] [rd-demo-session](roadmap/P5/rd-demo-session.md) — Bug: /next-roadmap-item rd-demo-session
 - [ ] [feature] [rd-demo-strip](roadmap/P5/rd-demo-strip.md) — Bug: /next-roadmap-item rd-demo-strip
+- [ ] [feature] [rd-demo-page](roadmap/P5/rd-demo-page.md) — Bug: /next-roadmap-item rd-demo-page
 - [ ] [lite] [kit-filmstrip-resize-flake](roadmap/P5/kit-filmstrip-resize-flake.md) — Bug: /next-roadmap-item kit-filmstrip-resize-flake
 - [ ] [lite] [rd-fonts-dagger-overlap](roadmap/P5/rd-fonts-dagger-overlap.md) — Bug: /next-roadmap-item rd-fonts-dagger-overlap
 - [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu
 - [ ] [feature] [rd-design-clipboard](roadmap/P5/rd-design-clipboard.md) — Bug: /next-roadmap-item rd-design-clipboard
+- [ ] [feature] [rd-foundation-r61-digit-dash](roadmap/P5/rd-foundation-r61-digit-dash.md) — Bug: /next-roadmap-item rd-foundation-r61-digit-dash
 - [ ] [feature] [rd-design-text-inspector](roadmap/P5/rd-design-text-inspector.md) — Bug: /next-roadmap-item rd-design-text-inspector
 - [ ] [feature] [rd-design-crop](roadmap/P5/rd-design-crop.md) — Bug: /next-roadmap-item rd-design-crop
 

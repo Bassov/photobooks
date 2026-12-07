@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { clampGrid, type GridKey, gridValue } from "../../design/demo/spreadPanel"
 import { Link } from "../../ui/Link/Link"
@@ -22,6 +22,8 @@ export interface MasterInspectorProps {
   master: Master
   /** How many spreads take it (the header's second line). */
   used: number
+  /** A master just made: the Name field has the keyboard, its name picked (ink 16 %) to be typed over. */
+  picked?: boolean
   /** The Name field kept (Enter or leaving), trimmed and not empty. */
   onRename: (name: string) => void
   /** `Show on this master`. */
@@ -50,35 +52,102 @@ const MM = { maximumFractionDigits: 1 } as const
 const COUNT = { maximumFractionDigits: 0 } as const
 
 /** The master's name in place: Enter or leaving keeps it (trimmed), Esc or an empty field leaves the old one (Spec
- *  4.4, as `NameInPlace`). Esc that ends typing does not leave the master. */
-function NameField({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+ *  4.4, as `NameInPlace`). Esc ends typing (Spec 4.4: first ends typing, then leaves), so it does not leave the
+ *  master. `picked`: a master just made opens with its name picked, to be typed over (hand-off 4.4 `10d`). */
+function NameField({ name, picked, onRename }: { name: string; picked: boolean; onRename: (name: string) => void }) {
   const [draft, setDraft] = useState(name)
   const [was, setWas] = useState(name)
+  const wrap = useRef<HTMLDivElement>(null)
   if (was !== name) {
     setWas(name)
     setDraft(name)
   }
+  const [whole, setWhole] = useState<CSSProperties | null>(null)
+  // the whole name picked in the focused field: the Studio's picked text (`.k-picked-text`) laid over it, which
+  // reaches 3 px above and under the text's box (an input's own selection paints the text's box alone)
+  const look = useCallback(() => {
+    const host = wrap.current
+    const input = host?.querySelector("input")
+    if (!host || !input) return
+    const all =
+      document.activeElement === input &&
+      input.value !== "" &&
+      input.selectionStart === 0 &&
+      input.selectionEnd === input.value.length
+    if (!all) {
+      setWhole(null)
+      return
+    }
+    const h = host.getBoundingClientRect()
+    const r = input.getBoundingClientRect()
+    const cs = getComputedStyle(input)
+    setWhole({
+      left: r.left - h.left,
+      top: r.top - h.top + r.height / 2,
+      maxWidth: r.width,
+      fontFamily: cs.fontFamily,
+      fontSize: cs.fontSize,
+      fontWeight: cs.fontWeight,
+      letterSpacing: cs.letterSpacing,
+    })
+  }, [])
+  useEffect(() => {
+    if (!picked) return
+    const input = wrap.current?.querySelector("input")
+    input?.focus()
+    input?.select()
+    look()
+  }, [picked, look])
+  // Esc restores the name and lets go of the field: the blur that follows keeps nothing
+  const dropped = useRef(false)
   const keep = () => {
+    if (dropped.current) {
+      dropped.current = false
+      return
+    }
     const t = draft.trim()
     if (t && t !== name) onRename(t)
     else setDraft(name)
   }
   return (
     <div
+      ref={wrap}
+      className="pk-mi-name"
+      data-picked={whole ? "" : undefined}
+      onSelect={look}
+      onBlur={look}
       onKeyDown={(e) => {
         if (e.key === "Enter") keep()
-        else if (e.key === "Escape" && draft !== name) {
+        else if (e.key === "Escape") {
           e.preventDefault()
           setDraft(name)
+          if (e.target instanceof HTMLElement) {
+            dropped.current = true
+            e.target.blur()
+            dropped.current = false
+          }
         }
       }}
     >
       <TextField aria-label="Name" value={draft} onChange={setDraft} onBlur={keep} />
+      {whole ? (
+        <span className="pk-mi-picked" style={whole} aria-hidden="true">
+          {draft}
+        </span>
+      ) : null}
     </div>
   )
 }
 
-export function MasterInspector({ master, used, onRename, onNumbers, onGrid, onSame }: MasterInspectorProps) {
+export function MasterInspector({
+  master,
+  used,
+  picked = false,
+  onRename,
+  onNumbers,
+  onGrid,
+  onSame,
+}: MasterInspectorProps) {
   const grid = gridOfMaster(master)
   const numbers = numbersOn(master)
   const bigStep = (e: KeyboardEvent, key: GridKey) => {
@@ -116,7 +185,7 @@ export function MasterInspector({ master, used, onRename, onNumbers, onGrid, onS
       }
     >
       <Section title="Name">
-        <NameField key={master.letter} name={master.name} onRename={onRename} />
+        <NameField key={master.letter} name={master.name} picked={picked} onRename={onRename} />
       </Section>
       <Section title="Grid">
         {block(BLOCKS[0] ?? [])}

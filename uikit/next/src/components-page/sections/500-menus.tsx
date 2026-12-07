@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import { Button } from "../../ui/Button/Button"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Menu, MenuHeading, MenuItem, MenuRule, MenuSection, MenuTrigger } from "../../ui/Menu/Menu"
 import type { CardMeta } from "../sections"
 import { Cell, Line } from "../specimens"
@@ -147,7 +148,10 @@ export default function Menus() {
         </Cell>
         <Cell label="Open: longer than the window">
           <MenuTrigger>
-            <Button form="field">Pages 60–61</Button>
+            {/* named by the string: the wide dash's inline-block would split the name ("Pages 60 – 61") */}
+            <Button form="field" aria-label="Pages 60–61">
+              <NumRange>Pages 60–61</NumRange>
+            </Button>
             <Menu aria-label="Go to" selectionMode="single" defaultSelectedKeys={[SPREADS[29] ?? ""]}>
               <MenuSection>
                 <MenuHeading>Go to</MenuHeading>

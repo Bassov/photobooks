@@ -85,3 +85,8 @@
 /* while anything is carried the hover row is away and no paper lifts under the pointer (rd-book Spec 4.3) */
 .pk-fp-grid[data-carrying] .pk-fp-cell .pk-fp-end { display: none; }
 .pk-fp-grid[data-carrying] .pk-fp-cell .pk-fp-paper { box-shadow: var(--shadow-object); transform: none; }
+/* a spread is carried by its label row (rd-book B7, hand-off 4.7): the row takes it, its right end stays buttons */
+.pk-fp-label[data-carries] { cursor: grab; }
+.pk-fp-label[data-carries] .pk-fp-end { cursor: default; }
+/* its own place stays at 32 % with no shadow while it is in the hand (Studio kit.css 1103 `.fp-cell.is-source`) */
+.pk-fp-grid .pk-fp-cell[data-source] .pk-fp-paper { opacity: 0.32; box-shadow: none; }

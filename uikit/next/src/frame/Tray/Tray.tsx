@@ -11,6 +11,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import {
+  Button as AriaButton,
   DialogTrigger,
   GridListSection,
   type Key,
@@ -30,6 +31,7 @@ import { Switch } from "../../ui/Switch/Switch"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
 import { LeftOutLink } from "../LeftOutLink/LeftOutLink"
 import { LeftOutPopover } from "../LeftOutPopover/LeftOutPopover"
+import "../TrayLine/TrayLine.css"
 import {
   clampTile,
   defaultTile,
@@ -111,6 +113,16 @@ export interface TrayProps extends TrayStart {
    *  a placed tile stands at 22 % until its photo lands, then at 70 % with the tick; the unplaced tiles are places of
    *  the table's colour until `unplacedIn`. `Fill empty frames` is off meanwhile. */
   placing?: { landed: readonly string[]; unplacedIn: boolean } | null
+  /** Design (rd-design hand-off 4.8): the tray's last button, `Hide photos` with the chevron down (the one-line
+   *  tray's own button, 16 px after the folder button), folds it back to one line. */
+  onHide?: () => void
+  /** Design: a tile's tooltip names its place (`On pages 7–8`); `null` keeps the file name. */
+  tipOf?: (id: string) => string | null
+  /** Design: a tile's tooltip shown from the start (PD04), until the pointer comes onto the strip. */
+  tipped?: string
+  /** Design: a plain click on a placed tile goes to its place (the spread with its frame selected). Not while
+   *  Replace is on. */
+  onGo?: (id: string) => void
 }
 
 /** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
@@ -148,6 +160,10 @@ export function Tray({
   missingReview,
   missingOpen = false,
   onMissingOpen,
+  onHide,
+  tipOf,
+  tipped,
+  onGo,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -179,7 +195,7 @@ export function Tray({
     root,
     `${sort} ${String(unplacedOnly)} ${String(lowResOnly)} ${String(tileH)} ${String(run?.done)}`,
   )
-  const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], stripOn)
+  const tip = useTileTip(root, [...strip.unplaced, ...strip.placed], stripOn, tipOf, tipped)
   const style = tileH === null ? undefined : ({ "--pk-tile-h": `${String(tileH)}px` } as CSSProperties)
   const setList = (files: readonly LeftOutFile[]) => {
     onLeftOut?.(files)
@@ -215,6 +231,11 @@ export function Tray({
     const row = e.target instanceof Element ? e.target.closest<HTMLElement>('.pk-tray-strip [role="row"]') : null
     // the cross's press is its own (it sits inside the tile)
     if (e.target instanceof Element && e.target.closest(".pk-tilex")) return
+    // Design: the tile a plain press starts on (the click may land on the strip: the tile scrolls into view)
+    goFrom.current =
+      onGo && !onChoose && row && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey
+        ? (shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)] ?? null)
+        : null
     if (!onCarry || onChoose || reading || !row || e.button !== 0) return
     const p = shown[[...(root.current?.querySelectorAll('.pk-tray-strip [role="row"]') ?? [])].indexOf(row)]
     if (!p || p.missing) return
@@ -231,6 +252,13 @@ export function Tray({
       if (Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < CLICK_SLOP) setPicked(new Set<Key>([p.id]))
     }
     window.addEventListener("pointerup", up, true)
+  }
+  // Design: a plain click on a placed tile goes to its place (a Shift or Ctrl click keeps picking)
+  const goFrom = useRef<TrayPhoto | null>(null)
+  const onClick = () => {
+    const p = goFrom.current
+    goFrom.current = null
+    if (onGo && !onChoose && p?.placed && !p.missing) onGo(p.id)
   }
   useLayoutEffect(() => {
     // the list open is the files not added, or the review of the missing ones; its link takes focus first
@@ -252,6 +280,8 @@ export function Tray({
       data-choose={onChoose ? "" : undefined}
       data-placing={placing ? "" : undefined}
       onPointerDownCapture={onPress}
+      // React Aria's press stops the tile's click from bubbling
+      onClickCapture={onClick}
       onKeyDown={onKey}
     >
       <TrayHandle value={tileH} onChange={setTileH} />
@@ -445,6 +475,12 @@ export function Tray({
           </MenuItem>
         </Menu>
       </MenuTrigger>
+      {onHide ? (
+        <AriaButton className="pk-trayline-show pk-tray-hide" onPress={onHide}>
+          <span>Hide photos</span>
+          <Icon name="down" />
+        </AriaButton>
+      ) : null}
       {removing && Cross && hover.cell && hover.id !== null && !gone(hover.id)
         ? createPortal(
             <Cross
@@ -460,7 +496,7 @@ export function Tray({
       {tip.open ? (
         // React Aria's tooltip reads its trigger's state from context even when opened by hand
         <TooltipTriggerStateContext.Provider value={tip.state}>
-          <Tooltip label={tip.open.file} triggerRef={tip.open.ref} isOpen placement="top" />
+          <Tooltip label={tip.open.label} triggerRef={tip.open.ref} isOpen placement="top" />
         </TooltipTriggerStateContext.Provider>
       ) : null}
     </div>
@@ -493,13 +529,44 @@ function useFade(root: React.RefObject<HTMLDivElement | null>, contentKey: strin
   return fade
 }
 
-/** The tile's tooltip, the file name: 300 ms after the pointer comes onto a tile, gone when it leaves. The
- *  strip's rows stand in the order of `shown`. */
-function useTileTip(root: React.RefObject<HTMLDivElement | null>, shown: readonly TrayPhoto[], mounted: boolean) {
-  const [open, setOpen] = useState<{ file: string; ref: React.RefObject<Element | null> } | null>(null)
+/** The tile's tooltip, the file name (or `tipOf`'s words): 300 ms after the pointer comes onto a tile, gone when
+ *  it leaves. `initial` shows one from the start until the pointer comes onto the strip. The strip's rows stand in
+ *  the order of `shown`. */
+function useTileTip(
+  root: React.RefObject<HTMLDivElement | null>,
+  shown: readonly TrayPhoto[],
+  mounted: boolean,
+  tipOf?: (id: string) => string | null,
+  initial?: string,
+) {
+  const [open, setOpen] = useState<{ label: string; ref: React.RefObject<Element | null> } | null>(null)
   const files = useRef(shown)
+  const words = useRef(tipOf)
   useEffect(() => {
     files.current = shown
+    words.current = tipOf
+  })
+  const labelOf = (p: TrayPhoto) => words.current?.(p.id) ?? p.file
+  // the tooltip a scenario starts with: on its row once React Aria has drawn the rows (one render after the list's)
+  const pending = useRef(initial)
+  const [, retry] = useState(0)
+  useLayoutEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
+    if (!el || pending.current === undefined) return
+    const i = files.current.findIndex((p) => p.id === pending.current)
+    const row = el.querySelectorAll('[role="row"]')[i]
+    const p = files.current[i]
+    if (!row || !p) {
+      // the rows are not drawn yet: look again next frame
+      const f = requestAnimationFrame(() => {
+        retry((n) => n + 1)
+      })
+      return () => {
+        cancelAnimationFrame(f)
+      }
+    }
+    pending.current = undefined
+    setOpen({ label: labelOf(p), ref: { current: row } })
   })
   useEffect(() => {
     const el = root.current?.querySelector<HTMLElement>(".pk-tray-strip")
@@ -515,10 +582,11 @@ function useTileTip(root: React.RefObject<HTMLDivElement | null>, shown: readonl
       window.clearTimeout(timer)
       setOpen(null)
       if (!row) return
-      const file = files.current[[...el.querySelectorAll('[role="row"]')].indexOf(row)]?.file
-      if (file === undefined) return
+      const p = files.current[[...el.querySelectorAll('[role="row"]')].indexOf(row)]
+      if (p === undefined) return
+      const label = labelOf(p)
       timer = window.setTimeout(() => {
-        setOpen({ file, ref: { current: row } })
+        setOpen({ label, ref: { current: row } })
       }, TIP_DELAY)
     }
     const onLeave = () => {

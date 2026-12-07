@@ -15,6 +15,7 @@ export const onSpread = (target: EventTarget | null) =>
  *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm. */
 export function useSelection(start: DesignStart, spread: DesignSpread) {
   const [frames, setFrames] = useState(() => {
+    if (start.frames) return [...start.frames]
     const all = [...spread.frames, ...(start.extra ?? [])]
     const m = start.moved
     return m ? nudge(all, [m.id], m.by[0], m.by[1]) : all

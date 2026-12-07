@@ -1,0 +1,10 @@
+/* The product's window: one whole screen, two stacked while they cross-fade (Designer spec rd-demo 4.4). */
+.pk-demo-product { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.pk-demo-part { position: absolute; inset: 0; overflow: hidden; }
+.pk-demo-part[data-leaving] { animation: pk-demo-part-out var(--t-move) var(--ease-out) both; }
+.pk-demo-part[data-coming] { animation: pk-demo-part-in var(--t-move) var(--ease-out) both; }
+@keyframes pk-demo-part-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pk-demo-part-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-demo-part[data-leaving], .pk-demo-part[data-coming] { animation: none; }
+}

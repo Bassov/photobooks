@@ -6,6 +6,20 @@
    a whole px (63.89 tile, 98 tray): the table above it, and the bars on the table, then stand on whole pixels, which
    the tooltips' placement needs (react-aria floors their offset, so a bar at y .11 lost 0.89 of the 14 px gap). */
 .pk-frame-tray[data-tray="full"]:has(> .pk-tray) { height: auto; }
+/* Design with the photos shown (rd-design hand-off 4.8): the one-line footer holds the whole tray (98), which ends
+   with `Hide photos` (the one-line tray's button, 16 px after the folder button). `Show photos` raises it from the
+   line in 240 ms and `Hide photos` folds it back: the demo's marker (`.pk-tray-run`, out of the flow) names the run;
+   at once under reduced motion. */
+.pk-frame-tray[data-tray="line"]:has(> .pk-tray) { height: auto; gap: 16px; }
+.pk-tray .pk-tray-hide { margin-left: 0; }
+.pk-tray-run { position: absolute; width: 0; height: 0; }
+.pk-frame-tray:has(> .pk-tray-run[data-run="rise"]) {
+  interpolate-size: allow-keywords;
+  animation: pk-tray-rise var(--t-move) var(--ease-out);
+}
+.pk-frame-tray:has(> .pk-tray-run[data-run="fold"]) { animation: pk-tray-fold var(--t-move) var(--ease-out); }
+@keyframes pk-tray-rise { from { height: 40px; clip-path: inset(0); } to { clip-path: inset(0); } }
+@keyframes pk-tray-fold { from { height: 98px; } }
 
 .pk-tray {
   --pk-tile-h: clamp(56px, 7.1vh, 104px);
@@ -104,4 +118,5 @@
   .pk-tray-handle::after { transition: none; }
   .pk-tile.pk-tray-arrive { animation: none; }
   .pk-tray-strip .pk-tile.pk-tray-leave { animation: none; }
+  .pk-frame-tray:has(> .pk-tray-run) { animation: none; }
 }

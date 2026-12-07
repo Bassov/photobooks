@@ -39,6 +39,8 @@ export interface PhotoSectionProps {
   defaultAdjust?: Adjust
   /** `Remove from frame`: the frame is left empty. */
   onRemove?: () => void
+  /** `empty`: `Place photo…` shows the photos and starts picking (rd-design D18). */
+  onPlace?: () => void
 }
 
 const FILL_FIT = [
@@ -114,7 +116,7 @@ export function PhotoSection(props: PhotoSectionProps) {
       <Section title="Photo">
         <FileRow {...props} />
         <div className="pk-insp-cmd">
-          <Button form="command" size={28}>
+          <Button form="command" size={28} onPress={props.onPlace}>
             Place photo…
           </Button>
         </div>

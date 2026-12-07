@@ -28,26 +28,51 @@ export interface FramePanelProps {
   onMm: (key: FrameKey, mm: number) => void
   locked: boolean
   onLocked: (on: boolean) => void
+  /** An empty frame's `Place photo…` (D18): the photos shown, picking for this frame. */
+  onPlace?: () => void
 }
 
 /** The inspector of Design's demo for one selected photo frame (Designer spec rd-design 4.7; `05g`): Photo, Frame
  *  and Caption as the Inspector demo composes them. X, Y, W, H and Angle read the demo's state, so a move or a turn
  *  on the page runs in the fields, and so does the stack the frame menu moves; the style and the caption are this
- *  panel's own. */
-export function FramePanel({ spread, stack, onOrder, frame, angle, onAngle, onMm, locked, onLocked }: FramePanelProps) {
+ *  panel's own. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
+export function FramePanel({
+  spread,
+  stack,
+  onOrder,
+  frame,
+  angle,
+  onAngle,
+  onMm,
+  locked,
+  onLocked,
+  onPlace,
+}: FramePanelProps) {
   const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>({})
   const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
-  if (!frame.photo) return null
+  if (frame.kind !== "photo" && frame.kind !== "empty") return null
   const mm = frameMm(frame)
-  const file = photoFile(frame.photo)
+  const file = frame.photo ? photoFile(frame.photo) : undefined
   const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
     FrameKey,
     { min: number; max: number }
   >
   const style = styles[frame.id] ?? NONE
   return (
-    <Inspector header={<InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />}>
-      <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
+    <Inspector
+      header={
+        frame.photo ? (
+          <InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />
+        ) : (
+          <InspectorHeader icon="frame" title="Empty frame" sub={pageWord(spread.pages, frame)} />
+        )
+      }
+    >
+      {frame.photo && file ? (
+        <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
+      ) : (
+        <PhotoSection key={frame.id} state="empty" onPlace={onPlace} />
+      )}
       <FrameSection
         mm={mm}
         ranges={ranges}
@@ -73,12 +98,14 @@ export function FramePanel({ spread, stack, onOrder, frame, angle, onAngle, onMm
         locked={locked}
         onLocked={onLocked}
       />
-      <CaptionSection
-        value={captions[frame.id] ?? ""}
-        onChange={(v) => {
-          setCaptions((c) => ({ ...c, [frame.id]: v }))
-        }}
-      />
+      {frame.photo ? (
+        <CaptionSection
+          value={captions[frame.id] ?? ""}
+          onChange={(v) => {
+            setCaptions((c) => ({ ...c, [frame.id]: v }))
+          }}
+        />
+      ) : null}
     </Inspector>
   )
 }

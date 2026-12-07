@@ -4,20 +4,32 @@ import { MasterInspector } from "../MasterInspector/MasterInspector"
 import { MasterSurface } from "../MasterSurface/MasterSurface"
 import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
 import { type Master, withMasterGrid, withMasterSame } from "./masters"
-import { FIRST, type MastersBook, renameMaster } from "./masterOps"
+import { addMaster, FIRST, type MastersBook, renameMaster } from "./masterOps"
 import { type Opener, tagDemo } from "./TagDemo"
 
 /** The master open as the scenario starts (ME01 A, ME02 B), as if opened from the row; `numbers: false` starts it
- *  with its page numbers switched off (ME09). */
+ *  with its page numbers switched off (ME09); `made` starts with `New master` just pressed (ME05: master C open,
+ *  its name picked). */
 export interface EditDemoStart {
   edit?: string
   numbers?: boolean
+  made?: boolean
+  /** The off Frame tool's tooltip standing (ME03, as under the pointer). */
+  frameTip?: boolean
 }
 
 interface Open {
   letter: string
   book: MastersBook
   from: Opener
+  /** Just made by `New master`: its name opens picked. */
+  made?: boolean
+}
+
+/** The book with `New master` pressed, and the master it made. */
+function madeIn(book: MastersBook): { book: MastersBook; letter: string } {
+  const next = addMaster(book)
+  return { book: next, letter: next.list.at(-1)?.letter ?? "" }
 }
 
 /** A master of the book changed by its panel. */
@@ -44,19 +56,26 @@ function spreadPressed(e: SyntheticEvent): number | null {
  *  focus on it, the top bar's `Whole book` to the whole book. The book's state (names, grids, page numbers, tags,
  *  the default) goes along both ways, so a change in the panel shows in the row's picture. A click on a spread
  *  Design has drawn (pages 7–8, 11–12) opens it in Design as its master makes it (`TakingSurface`). */
-export function editDemo({ edit, numbers }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
+export function editDemo({ edit, numbers, made, frameTip }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
   const Book = tagDemo({ row: true })
   const first = edit && numbers !== undefined ? withMaster(FIRST, edit, (m) => ({ ...m, numbers })) : FIRST
+  const opening = (): Open | null => {
+    if (made) {
+      const m = madeIn(first)
+      return { letter: m.letter, book: m.book, from: { row: m.letter }, made: true }
+    }
+    return edit ? { letter: edit, book: first, from: { row: edit } } : null
+  }
   return function EditDemo({ start }: { start: BookStart }) {
-    const [open, setOpen] = useState<Open | null>(() => (edit ? { letter: edit, book: first, from: { row: edit } } : null))
+    const [open, setOpen] = useState<Open | null>(opening)
     // the book and the opener the whole book comes back to (null: as the scenario opened it)
     const [back, setBack] = useState<{ book: MastersBook; from?: Opener } | undefined>(undefined)
     const [returns, setReturns] = useState(0)
     // a spread opened in Design from the whole book
     const [taking, setTaking] = useState<number | null>(null)
 
-    const onEdit = useCallback((letter: string, book: MastersBook, from: Opener) => {
-      setOpen({ letter, book, from })
+    const onEdit = useCallback((letter: string, book: MastersBook, from: Opener, isNew?: boolean) => {
+      setOpen({ letter, book, from, made: isNew })
     }, [])
     /** Back to the whole book with the book as it stands; `Done` and Esc give the opener its focus again. */
     const leave = useCallback(
@@ -121,15 +140,17 @@ export function editDemo({ edit, numbers }: EditDemoStart = {}): ComponentType<{
         master={open.letter}
         used={used}
         onMaster={(letter) => {
-          setOpen({ ...open, letter })
+          setOpen({ ...open, letter, made: false })
         }}
         onDone={onDone}
         onWholeBook={onWholeBook}
+        frameTip={frameTip}
         inspector={
           master ? (
             <MasterInspector
               master={master}
               used={used}
+              picked={open.made === true && master.letter === open.letter}
               onRename={(name) => {
                 setOpen({ ...open, book: renameMaster(open.book, open.letter, name) })
               }}
