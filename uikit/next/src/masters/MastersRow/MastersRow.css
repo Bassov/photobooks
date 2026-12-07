@@ -19,7 +19,9 @@
 .pk-mrow-cells { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 18px; }
 .pk-mrow-cells[hidden] { display: none; }
 
-.pk-mcell { width: 360px; }
+.pk-mcell { width: 360px; border-radius: 3px; outline: none; }
+/* with the keyboard's focus: the cell's ring, 2 px ink, 4 px off, radius 3 (kit.css `.k-mcell.is-focus`) */
+.pk-mcell:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 /* under the pointer a master lifts as a spread of the whole book does (kit.css `.fp-cell.is-hover`) */
 .pk-mcell:is(:hover, [data-hovered]) > .pk-master-paper {
   box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
@@ -27,9 +29,13 @@
 }
 /* the label row (`.fp-label`): 24 tall, 1 px at each end; letter and name 600 12.5 ink 8 px apart, 8 px, the count */
 .pk-mcell-label { height: 24px; padding: 0 1px; display: flex; align-items: center; white-space: nowrap; }
-.pk-mcell-name { display: inline-flex; align-items: baseline; gap: 8px; font: 600 12.5px/1 var(--font-ui); color: var(--ink); }
-.pk-mcell-name > i { font-style: normal; }
-.pk-mcell-count { margin-left: 8px; font: 400 11px/1 var(--font-mono); color: var(--ink-3); }
+.pk-mcell-name { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; font: 600 12.5px/1 var(--font-ui); color: var(--ink); }
+.pk-mcell-name > i { flex: none; font-style: normal; }
+/* a long name is cut so that the count and "…" stay whole: name, 8, count, at least 8, "…" (Spec 4.1, D10.11) */
+.pk-mcell-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-mcell-count { flex: none; margin: 0 8px; font: 400 11px/1 var(--font-mono); color: var(--ink-3); }
+/* typed in place: the count gives way, the field may grow up to 8 px before "…" */
+.pk-mcell-name:has(> .pk-mfld) { flex: 1 1 0; margin-right: 8px; }
 
 .pk-newmaster {
   width: 180px; height: 135px; display: grid; place-items: center;

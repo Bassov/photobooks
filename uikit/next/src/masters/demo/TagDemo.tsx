@@ -8,7 +8,8 @@ import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
-import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook } from "./masterOps"
+import { DEFAULT_FIRST } from "../MasterMenu/MasterMenu"
+import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook, renameMaster } from "./masterOps"
 
 /* The whole book with live tags and the live Masters row (rd-masters M6, M3; Spec 4.1, 4.2): a spread's master
    changes from its tag's menu, and a spread with changed items keeps them as its own frames, the toast counting them
@@ -47,6 +48,19 @@ export interface TagDemoStart {
   tip?: boolean
   /** A master's menu used as the scenario opens (MR06, MR07). */
   op?: MasterOpStart
+  /** Masters the book has after A and B as the scenario opens, with the spreads that take them (MR10, MR11). */
+  more?: readonly { letter: string; name: string; pages?: readonly string[] }[]
+  /** The master whose name is typed in place (MR05). */
+  rename?: string
+  /** The master with the keyboard's focus (MR10). */
+  focus?: string
+}
+
+/** The sample book with a scenario's further masters, each on its spreads. */
+function bookWith(more: TagDemoStart["more"] = []): MastersBook {
+  const of = [...FIRST.of]
+  for (const m of more) for (const p of m.pages ?? []) if (spreadAt(p) >= 0) of[spreadAt(p)] = m.letter
+  return { ...FIRST, list: [...FIRST.list, ...more.map(({ letter, name }) => ({ letter, name }))], of }
 }
 
 function at<T>(list: readonly T[], i: number, v: T): T[] {
@@ -63,9 +77,12 @@ export function tagDemo({
   menu,
   tip,
   op,
+  more,
+  rename,
+  focus,
 }: TagDemoStart = {}): ComponentType<{ start: BookStart }> {
   return function TagDemo({ start }: { start: BookStart }) {
-    const [book, setBook] = useState<MastersBook>(FIRST)
+    const [book, setBook] = useState<MastersBook>(() => bookWith(more))
     const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
@@ -99,22 +116,22 @@ export function tagDemo({
       [book, queue],
     )
 
+    const say = useCallback((text: ReactNode) => {
+      const host = document.querySelector(".pk-flatplan")?.parentElement
+      if (!host) return
+      setSaid((s) => ({ text, id: (s?.id ?? 0) + 1, host }))
+    }, [])
+
     const toDefault = useCallback(
       (letter: string) => {
         setBook((b) => makeDefault(b, letter))
-        const host = document.querySelector(".pk-flatplan")?.parentElement
-        if (!host) return
-        setSaid((s) => ({
-          text: (
-            <>
-              New spreads take <b>master {letter}</b> now
-            </>
-          ),
-          id: (s?.id ?? 0) + 1,
-          host,
-        }))
+        say(
+          <>
+            New spreads take <b>master {letter}</b> now
+          </>,
+        )
       },
-      [],
+      [say],
     )
 
     const remove = useCallback(
@@ -163,12 +180,18 @@ export function tagDemo({
               under,
               menuAt: menu,
               tipOpen: tip,
+              renameAt: rename,
+              focusAt: focus,
               onNew: () => setBook(addMaster),
+              // a master's page is M8 (`MasterSurface`): Enter and a click open nothing yet
+              onRename: (letter: string, name: string) => setBook((b) => renameMaster(b, letter, name)),
               onDefault: toDefault,
               onDelete: remove,
+              // Del on the default: the menu's sentence in the status line, 2.5 s (Spec 4.1, Designer decision)
+              onDeleteOff: () => say(DEFAULT_FIRST),
             })
           : start.above,
-      [book, start.above, toDefault, remove],
+      [book, start.above, toDefault, remove, say],
     )
     const frame = useMemo(() => ({ ...start, tags, above }), [start, tags, above])
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.book)}px` } as CSSProperties

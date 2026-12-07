@@ -251,7 +251,8 @@ test('MR07: Delete asks nothing; the three sentences; Undo brings it all back', 
   await item(page, 'Delete').click()
   await expect(toast(page)).toContainText('Master C deleted')
   await expect(toast(page)).not.toContainText('use master')
-  await expect(more(page, 'B')).toBeFocused()
+  // focus goes to the master before it (Spec 4.1), the cell itself since M4
+  await expect(cellOf(page, 'B')).toBeFocused()
   await toast(page).getByRole('button', { name: 'Undo' }).click()
   await expect(cells(page)).toHaveCount(3)
 
