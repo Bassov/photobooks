@@ -4,7 +4,7 @@ import type { Photo, SampleBook } from "../demo/book"
 import { DropsContext, isFull, whitePages } from "../demo/dropPlaces"
 import type { Frame } from "../demo/layouts"
 import { DEFAULT_MASTER, MASTER_OF } from "../../masters/demo/masters"
-import { paperOf } from "../demo/paper"
+import { MAT_COLOR, paperOf, printed, type StyleLook } from "../demo/paper"
 import { PageDrop } from "../PageDrop/PageDrop"
 import { PaperItem } from "./PaperItem"
 import { PaperText } from "./PaperText"
@@ -33,6 +33,16 @@ export interface SlotProps {
   /** Its place in the layout (`data-slot`). */
   index?: number
   crop?: Crop
+  /** The frame's style (mm of the paper): the line inside its edge, the mat inside the line, the photo inside the mat. */
+  look?: StyleLook | undefined
+  /** The style's key (`data-style`). */
+  styleKey?: string | undefined
+  /** Its turn in degrees, about its middle: photo, crop, mat, line and corners turn with it. */
+  angle?: number | undefined
+  /** Where Design moved or sized it (fractions of the spread); `frame` when left out. */
+  box?: Frame | undefined
+  /** Design's id of the styled frame (`data-styled`). */
+  styledId?: string | undefined
 }
 
 /** The photo turned a quarter: its box is the frame's turned, so the turned photo covers the frame again. */
@@ -53,16 +63,50 @@ function turned(frame: Frame, turn: number): CSSProperties | undefined {
 
 /** One frame of a spread (Studio engine.js `renderSpread`'s `.pb-slot`, `slotImg`): the photo covers it from its
  *  focus point, or the frame stands empty. A crop zooms, moves and turns the photo under the frame. */
-export function Slot({ frame, photo, index, crop }: SlotProps) {
-  const place: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
-  if (!photo) return <div className="pk-slot" data-kind="empty" data-slot={index} style={place} />
-  // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
-  if (photo.missing)
-    return (
-      <div className="pk-slot" data-kind="missing" data-slot={index} style={place}>
-        <Icon name="tri" />
-      </div>
-    )
+export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId }: SlotProps) {
+  const at = box ?? frame
+  const kind = !photo ? "empty" : photo.missing ? "missing" : "photo"
+  const style: CSSProperties = {
+    left: pct(at.x),
+    top: pct(at.y),
+    width: pct(at.w),
+    height: pct(at.h),
+    ...(angle ? { rotate: `${String(angle)}deg` } : {}),
+    ...(look ? lookVars(look) : {}),
+  }
+  const inner = !photo ? null : photo.missing ? (
+    // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
+    <Icon name="tri" />
+  ) : (
+    <SlotPhoto photo={photo} frame={at} crop={crop} />
+  )
+  return (
+    <div
+      className={look ? "pk-slot pk-styled" : "pk-slot"}
+      data-kind={kind}
+      data-slot={index}
+      data-look={look ? "" : undefined}
+      data-line={look && look.line > 0 ? "" : undefined}
+      data-style={look ? styleKey : undefined}
+      data-styled={look ? styledId : undefined}
+      style={style}
+    >
+      {look ? <div className="pk-slot-in pk-styled-photo">{inner}</div> : inner}
+    </div>
+  )
+}
+
+/** A style's numbers as the Paper CSS reads them (Designer spec rd-demo-1 3). */
+const lookVars = (look: StyleLook) =>
+  ({
+    "--pk-mat": String(look.mat),
+    "--pk-line": String(look.line),
+    "--pk-corners": String(look.corners),
+    "--pk-mat-color": look.mat > 0 ? MAT_COLOR : "transparent",
+  }) as CSSProperties
+
+/** The photo covering its frame from its focus point; a crop zooms, moves and turns it under the frame. */
+function SlotPhoto({ photo, frame, crop }: { photo: Photo; frame: Frame; crop: Crop | undefined }) {
   const img = (
     <img
       src={photo.src}
@@ -71,19 +115,15 @@ export function Slot({ frame, photo, index, crop }: SlotProps) {
       style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`, ...turned(frame, crop?.turn ?? 0) }}
     />
   )
-  return (
-    <div className="pk-slot" data-kind="photo" data-slot={index} style={place}>
-      {crop ? (
-        <span
-          className="pk-slot-crop"
-          style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
-        >
-          {img}
-        </span>
-      ) : (
-        img
-      )}
-    </div>
+  return crop ? (
+    <span
+      className="pk-slot-crop"
+      style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
+    >
+      {img}
+    </span>
+  ) : (
+    img
   )
 }
 
@@ -104,6 +144,8 @@ export interface SpreadPaperProps {
   master?: string | null
   /** A text frame's text left out (its box) or no longer (`null`), by the frame's id: Arrange's quiet `+`. */
   onOver?: (id: string, box: Frame | null) => void
+  /** `print` draws the paper as it prints (Preview, the site: `printed`); the editor's by default. */
+  as?: "editor" | "print"
 }
 
 /** A spread of the book as paper (Studio engine.css `.pb-spread`; Designer spec rd-demo-1 3, 4.1): two pages of
@@ -113,12 +155,23 @@ export interface SpreadPaperProps {
  *  photo's left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). An
  *  empty text frame is Design's alone. While tray photos are carried each page with no frame shows its `PageDrop`,
  *  unless the spread holds 6 photos (`data-full`: no mark, a drop on it is refused; rd-book hand-off 4.3). */
-export function SpreadPaper({ book, index, width, crops, captions, dropSize, master, onOver }: SpreadPaperProps) {
+export function SpreadPaper({
+  book,
+  index,
+  width,
+  crops,
+  captions,
+  dropSize,
+  master,
+  onOver,
+  as = "editor",
+}: SpreadPaperProps) {
   const drops = useContext(DropsContext)
   const spread = book.spreads[index]
   if (!spread) return null
   const full = isFull(spread)
-  const paper = paperOf(book, index, master === undefined ? (MASTER_OF[index] ?? DEFAULT_MASTER) : master)
+  const made = paperOf(book, index, master === undefined ? (MASTER_OF[index] ?? DEFAULT_MASTER) : master)
+  const paper = as === "print" ? printed(made) : made
   return (
     <div
       className="pk-spread"
@@ -143,9 +196,19 @@ export function SpreadPaper({ book, index, width, crops, captions, dropSize, mas
             />
           )
         const i = layer.slot
-        const frame = layer.box ?? spread.layout.frames[i]
+        const frame = spread.layout.frames[i]
         return frame ? (
-          <Slot key={`slot-${String(i)}`} index={i} frame={frame} photo={spread.photos[i] ?? null} crop={crops?.[i]} />
+          <Slot
+            key={`slot-${String(i)}`}
+            index={i}
+            frame={frame}
+            box={layer.box}
+            photo={spread.photos[i] ?? null}
+            crop={crops?.[i]}
+            look={layer.look}
+            styleKey={layer.styleKey}
+            angle={layer.angle}
+          />
         ) : null
       })}
       {spread.layout.frames.map((frame, i) =>

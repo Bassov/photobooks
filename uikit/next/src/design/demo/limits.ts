@@ -1,3 +1,5 @@
+import type { StyleLook } from "../../book/demo/paper"
+
 /* The product's numbers the kit repeats (Designer spec rd-design 1 and 4.7). Copied, never imported: the kit does
    not reach into `src/`. */
 
@@ -15,12 +17,9 @@ export const STRAIGHTEN_STEP = 0.5
 /** A frame keeps this much of itself on the spread when X or Y is typed; W and H start here (spec 4.7). */
 export const KEEP_MM = 5
 
-/** A frame style's three numbers in mm: the mat, the line (the product's Stroke), the corners (Corner radius). */
-export interface StyleLook {
-  mat: number
-  line: number
-  corners: number
-}
+/* A frame style's numbers and colours live with the paper (Designer spec rd-demo-1 2): the whole book and Arrange
+   draw them too. */
+export { LINE_COLOR, MAT_COLOR, type StyleLook } from "../../book/demo/paper"
 
 /** The built-in styles (`src/core/ops/frameLook.ts` `frameStylePresets`): White mat `matMm` 3 `#ffffff`, Hairline
  *  `strokeMm` 0.3 `#1c1b1a`, Soft corners `cornerRadiusMm` 4; what a preset leaves out is 0. */
@@ -29,10 +28,6 @@ export const BUILT_IN_STYLES: readonly { id: string; name: string; look: StyleLo
   { id: "hairline", name: "Hairline", look: { mat: 0, line: 0.3, corners: 0 } },
   { id: "soft-corners", name: "Soft corners", look: { mat: 0, line: 0, corners: 4 } },
 ]
-
-/** The mat's and the line's colours (`frameLook.ts`: White mat `#ffffff`, Hairline `#1c1b1a`). */
-export const MAT_COLOR = "#ffffff"
-export const LINE_COLOR = "#1c1b1a"
 
 /** The style numbers' ranges in mm (spec 4.7, Designer decision): clamped on leaving. */
 export const STYLE_RANGES: Readonly<Record<keyof StyleLook, { min: number; max: number }>> = {

@@ -95,6 +95,17 @@ const trayPhotos: KitNotes = {
   edges: ["The line too long for the tray: the second sentence leaves first."],
 }
 
+const designed: KitNotes = {
+  what: "A spread made in Design, as the whole book and Arrange draw it: frame styles, a turned frame, the Title and Body.",
+  where: "The whole book's cell and the spread in Arrange.",
+  why: "What Design made is part of the paper, so every view shows the same page.",
+  keys: [[["S"], "Shuffle: the text stays, the frames come back level and unstyled"]],
+  edges: [
+    "A line is never under 1 px; on a paper under 560 px it is drawn at 40 %.",
+    "An empty text frame, guides and the lock stay in Design.",
+  ],
+}
+
 function feature(
   slug: string,
   name: string,
@@ -218,6 +229,25 @@ const features: readonly KitFeature[] = [
       "After Allow",
     ],
     trayPhotos,
+  ),
+  // rd-demo-1 P2: one page for hand-off 3's table, its rows states of one paper (Designer spec rd-demo-1 5)
+  feature(
+    "designed-spread",
+    "A spread made in Design",
+    null,
+    [
+      "Whole book",
+      "Spread",
+      "Turned photo selected",
+      "The four styles",
+      "Styled frame takes a photo",
+      "Turned frame takes a photo",
+      "Over the edge, across the fold",
+      "Turned past 45°",
+      "Design's own things",
+      "Turned under two photos",
+    ],
+    designed,
   ),
 ]
 
