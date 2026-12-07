@@ -278,6 +278,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-start-search](roadmap/P5/rd-start-search.md) — Bug: /next-roadmap-item rd-start-search
 - [ ] [feature] [rd-start-rename](roadmap/P5/rd-start-rename.md) — Bug: /next-roadmap-item rd-start-rename
 - [ ] [feature] [rd-cover-photo](roadmap/P5/rd-cover-photo.md) — Bug: /next-roadmap-item rd-cover-photo
+- [ ] [feature] [rd-cover-endpaper-photo](roadmap/P5/rd-cover-endpaper-photo.md) — Bug: /next-roadmap-item rd-cover-endpaper-photo
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
 - [ ] [lite] [rd-cover-tone](roadmap/P5/rd-cover-tone.md) — Bug: /next-roadmap-item rd-cover-tone
 - [ ] [lite] [rd-foundation-feedback](roadmap/P5/rd-foundation-feedback.md) — Bug: /next-roadmap-item rd-foundation-feedback
