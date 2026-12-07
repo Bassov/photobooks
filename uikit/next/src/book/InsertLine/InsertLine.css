@@ -1,0 +1,6 @@
+/* InsertLine: Studio editor/full/kit.css 1095–1096 `.k-ins`, `.k-ins .k-dropword`, numbers unchanged. */
+.pk-insline {
+  position: absolute; z-index: 5; width: 3px; border-radius: 1.5px; pointer-events: none;
+  background: var(--yellow); box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.12);
+}
+.pk-insline > .pk-dropword { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }

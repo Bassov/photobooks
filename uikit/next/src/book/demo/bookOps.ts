@@ -69,6 +69,15 @@ export function removeAt(state: BookCells, index: number): OpResult {
   return { ok: true, state: { ...state, cells: state.cells.filter((_, i) => i !== index) } }
 }
 
+/** A new spread at `index` (photos dropped into a gap of the whole book; rd-book B6). */
+export const insertAt = (state: BookCells, index: number, spread: Spread): OpResult => insert(state, index, spread)
+
+/** The spread at `index` as `spread` (photos joined it on a white page; rd-book B6). */
+export const changeAt = (state: BookCells, index: number, spread: Spread): BookCells => ({
+  ...state,
+  cells: state.cells.map((c, i) => (i === index ? { ...c, spread } : c)),
+})
+
 /** `cell` back at `index` (Undo of a delete). */
 export const restoreAt = (state: BookCells, index: number, cell: BookCell): BookCells => ({
   ...state,
@@ -155,6 +164,35 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     },
     [apply, queue],
   )
+  /** A change told by a toast whose `Undo` puts the cells back as they were before it (rd-book B6's drops). */
+  const withUndo = useCallback(
+    (result: OpResult, text: string) => {
+      const before = latest.current
+      if (!apply(result)) return false
+      queue.add({
+        text,
+        action: {
+          label: "Undo",
+          onAction: () => {
+            latest.current = before
+            setState(before)
+          },
+        },
+      })
+      return true
+    },
+    [apply, queue],
+  )
+  const change = useCallback(
+    (index: number, spread: Spread, text: string) =>
+      withUndo({ ok: true, state: changeAt(latest.current, index, spread) }, text),
+    [withUndo],
+  )
+  const insertSpread = useCallback(
+    (index: number, spread: Spread, text: (pages: string) => string) =>
+      withUndo(insertAt(latest.current, index, spread), text(pagesOf(index))),
+    [withUndo],
+  )
   const shuffle = useCallback((index: number) => {
     const now = latest.current
     const next = { ...now, cells: now.cells.map((c, i) => (i === index ? { ...c, spread: shuffled(c.spread) } : c)) }
@@ -177,5 +215,5 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     if (op.kind === "add") add(op.at)
     else if (spread) remove(op.at, spread)
   }, [op, add, remove])
-  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move }
+  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move, change, insertSpread }
 }

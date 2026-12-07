@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -8,7 +9,19 @@ import {
   type PointerEvent,
 } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
-import { useOpeningToast } from "../../cover/demo/coverContext"
+import { CoverContext, useOpeningToast } from "../../cover/demo/coverContext"
+import type { CoverPhoto } from "../../cover/demo/cover"
+import { StatusLine } from "../../ui/StatusLine/StatusLine"
+import {
+  DropsContext,
+  FULL,
+  joined,
+  MAX_ON_SPREAD,
+  newSpreadToast,
+  type PageSide,
+  relaidToast,
+  spreadOf,
+} from "./dropPlaces"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, withMode, type FrameStart } from "../../frame/demo/state"
@@ -141,8 +154,9 @@ function BookFrame({
   const trayH = useTrayHeight(s.mode)
   const arrange = s.mode === "arrange"
   const lay = useLayouts(spread, arrange && s.view === "spread", start, a.letGo)
-  // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order
-  const shown = lay.shown
+  // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order. Photos
+  // dropped on a white page laid it out again (B6) until a layout of the bar is kept or shown
+  const shown = a.state.layout && lay.shown.id === spread.layout.id ? a.state.layout : lay.shown
   const order = useMemo(
     () =>
       shown.id === spread.layout.id
@@ -171,9 +185,10 @@ function BookFrame({
     // a photo removed from the book in the review leaves the tray too
     return SAMPLE_PHOTOS.filter((p) => !removed.has(bookId(p.id))).map((p) => {
       const id = bookId(p.id)
+      // and one on a spread that Arrange did not place or take out got there by a drop in the whole book (B6)
       return {
         ...p,
-        placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? p.placed),
+        placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? (now.has(id) || p.placed)),
         missing: gone.has(id),
       }
     })
@@ -230,6 +245,29 @@ function BookFrame({
   // the photo index of frame `k` of the layout shown; an empty frame past the photos takes the first free index
   const indexOf = (k: number) =>
     order[k] ?? a.state.photos.findIndex((p, j) => p === null && !order.includes(j))
+  // photos dropped on a white page join its spread, which lays itself out again (hand-off 4.3): the toast's Undo
+  // takes the step back (the spread on the table, Arrange's history) or puts the cells back (another spread)
+  const joinPage = (at: number, side: PageSide, photos: readonly Photo[]) => {
+    if (at === live) {
+      const added = a.join(side, photos)
+      if (added > 0) queue.add({ text: relaidToast(added, photos.length), action: { label: "Undo", onAction: a.undo } })
+      return
+    }
+    const x = book.spreads[at]
+    const j = x ? joined(x, photos, side) : null
+    if (j) ops.change(at, j.spread, relaidToast(j.added, photos.length))
+  }
+  // a photo dropped on the cover in the whole book becomes the cover's (hand-off 4.3)
+  const outerCover = useContext(CoverContext)
+  const [coverPhoto, setCoverPhoto] = useState<CoverPhoto | null>(null)
+  const cover = useMemo(
+    () => (coverPhoto ? { ...outerCover, photo: coverPhoto, photoState: undefined } : outerCover),
+    [outerCover, coverPhoto],
+  )
+  const onCover = (id: string | undefined) => {
+    const got = id === undefined ? null : photoOfTile(id)
+    if (got) setCoverPhoto({ ...got.photo, ratio: got.t.ratio, onPhoto: outerCover.photo.onPhoto })
+  }
   const carry = useCarry(start.carry, {
     photosOf: (from: CarryFrom) => {
       if (from.kind === "tray") {
@@ -245,17 +283,29 @@ function BookFrame({
     onDrop: (from: CarryFrom, target: CarryTarget) => {
       if (from.kind === "frame") {
         const i = indexOf(from.frame)
+        // a frame's photo goes to the tray or another frame only
         if (target.kind === "tray") a.takeOut(i)
-        else a.swap(i, indexOf(target.frame))
+        else if (target.kind === "frame") a.swap(i, indexOf(target.frame))
         return
       }
-      if (target.kind !== "frame") return
-      const list = from.ids.flatMap((id) => {
-        const got = photoOfTile(id)
-        return got ? [{ photo: got.photo, placedElsewhere: got.t.placed }] : []
-      })
-      const added = a.place(indexOf(target.frame), list)
-      if (list.length > 1) queue.add({ text: addedToast(added, list.length) })
+      if (target.kind === "frame") {
+        const list = from.ids.flatMap((id) => {
+          const got = photoOfTile(id)
+          return got ? [{ photo: got.photo, placedElsewhere: got.t.placed }] : []
+        })
+        const added = a.place(indexOf(target.frame), list)
+        if (list.length > 1) queue.add({ text: addedToast(added, list.length) })
+        return
+      }
+      // B6: the white of a page, a gap of the whole book, the cover; a full spread refuses
+      const photos = from.ids.flatMap((id) => photoOfTile(id)?.photo ?? [])
+      if (target.kind === "full") queue.add({ text: FULL })
+      else if (target.kind === "page") joinPage(target.where === "table" ? live : target.where, target.side, photos)
+      else if (target.kind === "gap")
+        ops.insertSpread(target.at, spreadOf(photos), (pages) =>
+          newSpreadToast(pages, Math.min(photos.length, MAX_ON_SPREAD)),
+        )
+      else if (target.kind === "cover") onCover(from.ids[0])
     },
   })
   const onPressFrame = (e: PointerEvent<HTMLDivElement>) => {
@@ -283,8 +333,10 @@ function BookFrame({
   }, [setOn, queue])
 
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[s.view])}px` } as CSSProperties
+  // tray photos in the hand: the white pages show where they may go (B6)
+  const drops = hand !== null && hand.back === null && hand.from.kind === "tray"
   return (
-    <>
+    <DropsContext.Provider value={drops}>
       <EditorFrame
         mode={s.mode}
         view={s.view}
@@ -351,7 +403,10 @@ function BookFrame({
               </div>
             </Table>
           ) : wholeBook && s.view === "book" ? (
+            <CoverContext.Provider value={cover}>
             <Flatplan
+              carrying={hand !== null && hand.back === null}
+              gap={hand?.target?.kind === "gap" ? hand.target : null}
               book={book}
               keys={ops.keys}
               hovered={start.under}
@@ -381,6 +436,13 @@ function BookFrame({
                 else onOpen(i, book)
               }}
             />
+            {/* what the hand may do, at the table's top as on a spread (Studio `02g`) */}
+            {carry.status && !carry.status.out ? (
+              <StatusLine key={carry.status.id} className="pk-fp-status">
+                {carry.status.text}
+              </StatusLine>
+            ) : null}
+            </CoverContext.Provider>
           ) : (
             <TableStandIn view={s.view} />
           )
@@ -418,7 +480,7 @@ function BookFrame({
           onBack={carry.settled}
         />
       ) : null}
-    </>
+    </DropsContext.Provider>
   )
 }
 

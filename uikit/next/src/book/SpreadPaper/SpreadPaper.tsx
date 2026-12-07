@@ -1,7 +1,9 @@
-import type { CSSProperties } from "react"
+import { type CSSProperties, useContext } from "react"
 import { Icon } from "../../ui/Icon/Icon"
 import type { Photo, SampleBook } from "../demo/book"
+import { DropsContext, isFull, whitePages } from "../demo/dropPlaces"
 import type { Frame } from "../demo/layouts"
+import { PageDrop } from "../PageDrop/PageDrop"
 import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -91,21 +93,29 @@ export interface SpreadPaperProps {
   crops?: readonly Crop[]
   /** The caption under each frame's photo, in order (`""` or none: no caption). */
   captions?: readonly string[]
+  /** The size of `Add here` on its white pages while tray photos are carried (rd-book B6): on the table, or in a cell
+   *  of the whole book. */
+  dropSize?: "table" | "cell"
 }
 
 /** A spread of the book as paper (Studio engine.css `.pb-spread`): two pages of `--page`, the frames of its
  *  layout with their photos and captions, the fold's shade over them. The height follows from the page
  *  (28 × 21 cm). A caption at rest is the book's own type (`.pb-caption`), its first letter under the photo's
- *  left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). */
-export function SpreadPaper({ book, index, width, crops, captions }: SpreadPaperProps) {
+ *  left edge, a little under the photo (hand-off 4.5; Designer decision: where the field's text stood). While tray
+ *  photos are carried each page with no frame shows its `PageDrop`, unless the spread holds 6 photos (`data-full`:
+ *  no mark, a drop on it is refused; rd-book hand-off 4.3). */
+export function SpreadPaper({ book, index, width, crops, captions, dropSize }: SpreadPaperProps) {
+  const drops = useContext(DropsContext)
   const spread = book.spreads[index]
   if (!spread) return null
+  const full = isFull(spread)
   return (
     <div
       className="pk-spread"
       role="group"
       aria-label={`Pages ${spread.pages}`}
       data-layout={spread.layout.id}
+      data-full={full ? "" : undefined}
       style={width === undefined ? undefined : { width }}
     >
       {spread.layout.frames.map((frame, i) => (
@@ -124,6 +134,9 @@ export function SpreadPaper({ book, index, width, crops, captions }: SpreadPaper
         ) : null,
       )}
       <div className="pk-spread-gutter" />
+      {drops && !full
+        ? whitePages(spread.layout).map((side) => <PageDrop key={side} side={side} size={dropSize} />)
+        : null}
     </div>
   )
 }
