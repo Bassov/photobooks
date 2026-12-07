@@ -199,6 +199,8 @@ const features: readonly KitFeature[] = [
       "One found",
       "Relinked",
       "Missing photo on a spread, selected",
+      "Spread with a missing and an empty frame",
+      "The same under the pointer, narrow cell",
     ],
     missing,
   ),
