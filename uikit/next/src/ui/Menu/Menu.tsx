@@ -104,7 +104,7 @@ export function Menu<T extends object>({ width, standing, placement, ...props }:
 
 export interface MenuItemProps<T> extends Omit<AriaMenuItemProps<T>, "children" | "className" | "style"> {
   children: ReactNode
-  /** A 14 px mark at the left, `--ink-2`. */
+  /** A 16 px mark at the left, `--ink-2`. */
   mark?: IconName
   /** The keys at the right, mono 11.5 `--ink-2` ("Ctrl X"). */
   keys?: string
