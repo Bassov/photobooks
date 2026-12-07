@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from "react"
 import { BarStartContext } from "../TopBar/barDemo"
-import type { TrayRun } from "../Tray/trayModel"
-import { MAKING_MS, SAMPLE_PHOTOS as PHOTO_COUNT } from "./state"
+import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import { runToast, type TrayRun } from "../Tray/trayModel"
+import { CHECK_MS, MAKING_MS, SAMPLE_PHOTOS as PHOTO_COUNT } from "./state"
 
 /** Studio `31` row 1: the reading row stands at `23 of 38` when the book starts being made. */
 export const MAKING_READ_FROM = 23
@@ -31,4 +32,36 @@ export function useMakingRun(): TrayRun | null {
     }
   }, [making, step])
   return done === null ? null : { kind: "read", done, all: PHOTO_COUNT, step }
+}
+
+/** The folder menu's `Check for new photos` (hand-off 4.2, "a folder with no new photos"): the tray's check row
+ *  runs through the 38 in `CHECK_MS`, then leaves and one plain toast says `No new photos in <folder>`, as on the
+ *  tray page (rd-frame M189). `run` is null while no check runs. */
+export function useCheckRun(folder: string, toasts: ToastQueue) {
+  const step = CHECK_MS / PHOTO_COUNT
+  const [done, setDone] = useState<number | null>(null)
+  const running = done !== null
+  useEffect(() => {
+    if (!running) return
+    const timers = Array.from({ length: PHOTO_COUNT }, (_, i) =>
+      window.setTimeout(
+        () => {
+          const next = i + 1
+          if (next < PHOTO_COUNT) setDone(next)
+          else {
+            setDone(null)
+            toasts.add(runToast({ kind: "check", all: PHOTO_COUNT }, folder, 0, 0))
+          }
+        },
+        step * (i + 1),
+      ),
+    )
+    return () => {
+      timers.forEach((t) => {
+        window.clearTimeout(t)
+      })
+    }
+  }, [running, step, folder, toasts])
+  const run: TrayRun | null = done === null ? null : { kind: "check", done, all: PHOTO_COUNT, step }
+  return { run, onCheck: () => setDone(0) }
 }

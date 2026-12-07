@@ -93,5 +93,7 @@ export const UNSAVED_MS = 1500
 export const SAVING_MS = 1000
 /** A04: the book is made 6 s after the scenario opens. */
 export const MAKING_MS = 6000
+/** The folder menu's `Check for new photos` runs this long and finds nothing new (spec 4.2; the tray page's 2 s). */
+export const CHECK_MS = 2000
 /** The sample folder's photos (the tray's `38`). */
 export const SAMPLE_PHOTOS = 38
