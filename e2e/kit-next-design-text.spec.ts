@@ -345,11 +345,12 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await page.mouse.dblclick(TEXT.x + 60, TEXT.y + 30)
     await expect(caret(page)).toHaveCount(1)
     await expect(frame(page, 'text')).toHaveAttribute('data-selected', '')
-    // a photo frame takes no caret
+    // a photo frame takes no caret: Enter moves its photo instead (D20, its handles leave)
     await open(page, 'Frame selected', 'frame-selection-handles')
     await page.locator('body').press('Enter')
     await expect(caret(page)).toHaveCount(0)
-    await expect(handles(page)).toHaveCount(8)
+    await expect(page.locator('[data-crop]')).toHaveCount(1)
+    await expect(handles(page)).toHaveCount(0)
   })
 
   test('D16 the Text tool: a click makes 60 × 14 mm with the caret, moved inside the page; Esc keeps it selected', async ({

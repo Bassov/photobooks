@@ -121,7 +121,11 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     setupFiles: ['./scripts/vitest.setup.mjs'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    include: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'scripts/**/*.test.mjs',
+      'uikit/next/src/**/*.test.ts',
+    ],
     allowOnly: false,
     reporters: ['default', 'junit'],
     outputFile: {

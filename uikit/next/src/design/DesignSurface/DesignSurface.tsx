@@ -29,6 +29,9 @@ import { LockMark } from "../LockMark/LockMark"
 import { MasterItem } from "../MasterItem/MasterItem"
 import { SnapLabel } from "../SnapLabel/SnapLabel"
 import { SnapLine } from "../SnapLine/SnapLine"
+import { cropOf } from "../demo/crop"
+import type { CropState } from "../demo/useCrop"
+import { CropBox } from "./CropBox"
 import "./DesignSurface.css"
 
 /** The spread's size at 100 %: Studio kit.js `FINE_W` (1056) is Fit and reads 86 % (1056 / 1224 = 0.8627); the
@@ -75,6 +78,8 @@ export interface DesignSurfaceProps {
   marquee?: Frame | null
   /** The text frame typed in (D16): the caret in it, its 2 px line, no handles. */
   typing?: Typing | null
+  /** The photos' crops and the frame in crop (D20): its 2 px line, no handles, its photo moved by `CropBox`. */
+  crop?: CropState | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -124,6 +129,7 @@ export function DesignSurface({
   carried = null,
   marquee = null,
   typing = null,
+  crop = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -137,8 +143,9 @@ export function DesignSurface({
   const free = chosen.length > 1 && !marquee ? chosen.filter((f) => !locked.has(f.id)) : []
   const group = free.length > 0 ? boundsOf(free) : undefined
   const locks = frames.filter((f) => locked.has(f.id) && (f === under || selected.includes(f.id)))
-  // the one frame's handles: none when locked (D6) or typed in (D16; addendum rd-design-1 4.1)
-  const shown = one !== undefined && !locked.has(one.id) && typing?.id !== one.id
+  // the one frame's handles: none when locked (D6), typed in (D16; addendum rd-design-1 4.1) or in crop (D20)
+  const shown = one !== undefined && !locked.has(one.id) && typing?.id !== one.id && crop?.cropping !== one.id
+  const cropped = crop?.cropping ? frames.find((f) => f.id === crop.cropping) : undefined
   const setOf = (f: Frame) => handles ?? handleSet(screen(f).w, screen(f).h).mode
   // the text frames whose text is left out (TextFrame measures them): their `+` on this layer, over the line
   const [overs, setOvers] = useState<ReadonlySet<string>>(NONE)
@@ -181,7 +188,7 @@ export function DesignSurface({
             )
           return (
             <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
-              {(box) => <Slot frame={box} photo={f.photo ?? null} />}
+              {(box) => <Slot frame={box} photo={f.photo ?? null} crop={crop?.crops[f.id]} />}
             </Turned>
           )
         })}
@@ -213,6 +220,21 @@ export function DesignSurface({
             {(box) => <FrameOutline frame={box} state="selected" open={openEdges(lines, f.id)} />}
           </Turned>
         ))}
+        {crop && cropped ? (
+          <Turned frame={cropped} id={cropped.id} angle={angleOf(angles, cropped.id)}>
+            {(box) => (
+              <CropBox
+                frame={box}
+                crop={cropOf(crop.crops, cropped.id)}
+                screen={screen(cropped)}
+                angle={angleOf(angles, cropped.id)}
+                onMove={(change) => {
+                  crop.move(cropped.id, change)
+                }}
+              />
+            )}
+          </Turned>
+        ) : null}
         {one && shown ? (
           <Turned frame={one} id={one.id} angle={angleOf(angles, one.id)}>
             {(box) => <Handles frame={box} screen={screen(one)} set={handles ?? undefined} />}

@@ -32,6 +32,7 @@ import { FrameMenu } from "../FrameMenu/FrameMenu"
 import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
 import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
 import { useMenu } from "./useMenu"
+import { useCrop } from "./useCrop"
 import { type CopiedFrame, restacked } from "./clipboard"
 import { useClipboard } from "./useClipboard"
 import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
@@ -163,6 +164,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     setStack((s) => moved(stackOf(s, sel.frames), ids, move))
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
+  const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
   /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
   const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
     turn.setAngles((a) => {
@@ -264,7 +266,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
+            status={crop.status ?? draw.status ?? turn.status ?? clip.status ?? lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -309,6 +311,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               carried={drag.carried}
               marquee={drag.marquee}
               typing={typing.typing}
+              crop={crop}
             />
             {menu.at && menuKind ? (
               <FrameMenu
