@@ -8,6 +8,7 @@ import {
   type PointerEvent,
 } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { useOpeningToast } from "../../cover/demo/coverContext"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, withMode, type FrameStart } from "../../frame/demo/state"
@@ -130,6 +131,8 @@ function BookFrame({
     )
     return () => queue.close(key)
   }, [queue, opensMissing, opening, openReview])
+  // the cover stage's opening toast (rd-cover C20), after the missing photos' one
+  useOpeningToast(queue)
   // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
   // state follows it to its new place (and is away while it is deleted)
   const ops = useBookOps(base, queue, start.op)

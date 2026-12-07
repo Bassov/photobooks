@@ -644,6 +644,8 @@ export function createReader(
           strip.scrollTo({ left: want, behavior: revealed && !REDUCED ? "smooth" : "auto" })
         }
       }
+      // the end card goes away on a turn back: a focused command on it hands focus to the reader
+      if (v !== views.length - 1 && endEl.contains(document.activeElement)) front.focus({ preventScroll: true })
       endEl.hidden = v !== views.length - 1
       warm(v)
     }
@@ -831,7 +833,11 @@ export function createReader(
   for (const ev of ["selectstart", "dragstart"] as const) listen(front, ev, (e) => e.preventDefault())
   listen(area, "pointerdown", (e) => {
     if (!revealed || e.button > 0 || (e.target as Element).closest("button")) return
-    if (e.pointerType === "mouse") e.preventDefault()
+    if (e.pointerType === "mouse") {
+      // no native focus on a prevented press: the reader takes it, so its keys keep working
+      e.preventDefault()
+      if (!front.contains(document.activeElement)) front.focus({ preventScroll: true })
+    }
     const p = local(e)
     drag = { id: e.pointerId, xs: p.x, ys: e.clientY, moved: false, dead: false, pts: [] }
     try {

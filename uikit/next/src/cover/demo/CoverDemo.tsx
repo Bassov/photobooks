@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react"
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
@@ -13,13 +13,18 @@ import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverBar } from "../CoverBar/CoverBar"
 import type { CoverTextSlot } from "../CoverFace/CoverFace"
+import { CoverPhoto } from "../CoverPhoto/CoverPhoto"
+import { CoverPhotoSlot } from "../CoverPhoto/slot"
+import { type PhotoStart, useCoverPhoto } from "../CoverPhoto/useCoverPhoto"
 import { CoverSet } from "../CoverSet/CoverSet"
 import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 import type { SpinePlace } from "../SpineField/Spine"
 import { type Cover, coverAt, coverOf } from "./cover"
-import { CoverContext } from "./coverContext"
+import { CoverContext, OpeningToastContext } from "./coverContext"
+import { coverNote } from "./coverNote"
+import { fontToast } from "./fontWords"
 import { EndpaperOpenContext } from "./endpaperOpen"
 import {
   type AddedFont,
@@ -47,6 +52,8 @@ export interface CoverStart {
   colour?: string
   /** The book's added fonts (C16: CV24, CV25). */
   fonts?: FontStart
+  /** The cover's photo selected, `Replace` on, or just removed (C7: CV05–CV07, CV46). */
+  photo?: PhotoStart
 }
 
 /** Fonts added to the book from files before the scenario's still, and the one the title was then set in (one step
@@ -62,6 +69,8 @@ export interface FontStart {
   refused?: FontFoot
   /** The toast of a file refused after the list closed, standing at the start (C18: CV30). */
   toast?: string
+  /** The book opens on the whole book now: a title font that did not load says so in the opening toast (C20: CV34). */
+  opens?: true
 }
 
 /** A scenario that starts on an Endpaper screen (C9): its side, the book's colour (a pick in the Cover bar; the
@@ -74,7 +83,7 @@ export interface EndpaperStart {
 }
 
 /** rd-book's whole book or spread, for a book of another colour (EP11: the bar's colour picked). */
-export type BookAt = BookStart & { colour?: string }
+export type BookAt = BookStart & { colour?: string; fonts?: FontStart }
 
 export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
 
@@ -95,13 +104,14 @@ interface CoverFrameProps {
   onBack: () => void
   text?: TextStart
   fonts?: FontStart
+  photo?: PhotoStart
   onNext: () => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
  *  cover's tray (no `Fill empty frames`). The frame's view is `cover`; the top bar's way back is a spread's. A design
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). */
-function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts }: CoverFrameProps) {
+function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fonts, photo }: CoverFrameProps) {
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
@@ -112,6 +122,9 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       ...(cover.spine !== undefined ? { spine: cover.spine } : {}),
       ...(cover.fonts ? { fonts: cover.fonts } : {}),
       ...(cover.photoState ? { photoState: cover.photoState } : {}),
+      // the photo replaced and its crop (C7)
+      photo: cover.photo,
+      ...(cover.crop ? { crop: cover.crop } : {}),
     }
     return cover.font ? { ...texts, font: cover.font } : texts
   }
@@ -127,6 +140,12 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
   }, [fonts?.toast, toast])
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
+  // the cover's photo selected, cropped, replaced, removed (C7): steps of the same history
+  const p = useCoverPhoto({ cover, onCover, record: t.record, undo: t.undo, queue, start: photo })
+  const choose = (id: string) => {
+    const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
+    if (tile) p.replace(tile)
+  }
   const place: CoverTextSlot = (p, value, lines) => (
     <CoverText
       place={p}
@@ -178,7 +197,9 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       }
       table={
         <>
-          <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
+          <CoverPhotoSlot.Provider value={<CoverPhoto cover={t.shown} photo={p} />}>
+            <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
+          </CoverPhotoSlot.Provider>
           <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
             <CoverBar
               cover={cover}
@@ -214,7 +235,14 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
           <ToastRegion queue={queue} style={region} />
         </>
       }
-      tray={<Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} cover />}
+      tray={
+        <Tray
+          photos={SAMPLE_PHOTOS}
+          folder={SAMPLE_BOOK.folder}
+          cover
+          onChoose={p.selected && p.on === "replace" ? choose : undefined}
+        />
+      }
     />
   )
 }
@@ -275,11 +303,27 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
   )
   const [cover, setCover] = useState<Cover>(() => {
     const picked = coverAt(start)
-    if (start.view !== "cover") return picked
+    if (start.view === "endpaper") return picked
     const fonts = start.fonts
-    const texts = withTextStart(picked, start.text)
+    const texts = start.view === "cover" ? withTextStart(picked, start.text) : picked
     return fonts ? withFont({ ...texts, fonts: fonts.added }, fonts.title) : texts
   })
+  // C20: a book that opens on the whole book with its title font not loaded says so once; `Show` opens the Cover
+  // with the Title font list open. Leaving the whole book by any way ends it: no second toast on coming back
+  const [opening, setOpening] = useState(start.view !== "cover" && start.view !== "endpaper" && !!start.fonts?.opens)
+  const [listOpen, setListOpen] = useState(false)
+  const lost = coverNote(cover)?.lost
+  const openingToast = useMemo(
+    () =>
+      opening && lost
+        ? fontToast(lost, () => {
+            setOpening(false)
+            setListOpen(true)
+            setScreen({ view: "cover" })
+          })
+        : null,
+    [opening, lost],
+  )
   // the faces of the book's added fonts, for every screen that draws the cover (C16)
   useBookFaces(cover.fonts)
   const [same, setSame] = useState(start.view === "endpaper" ? (start.same ?? true) : true)
@@ -292,6 +336,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
     toBook({ mode: "arrange", view: "spread", spread, wholeBook: true, ...(book.book ? { book: book.book } : {}) })
   }
   const toEndpaper = (side: EndpaperSide) => {
+    setOpening(false)
     setScreen({ view: "endpaper", side })
   }
   let frame: ReactNode
@@ -301,9 +346,10 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
         pages={pages}
         cover={cover}
         onCover={setCover}
-        fontList={start.view === "cover" && start.fontList === true}
+        fontList={(start.view === "cover" && start.fontList === true) || listOpen}
         text={start.view === "cover" ? start.text : undefined}
         fonts={start.view === "cover" ? start.fonts : undefined}
+        photo={start.view === "cover" ? start.photo : undefined}
         onBack={() => {
           toBook()
         }}
@@ -343,11 +389,15 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
       <CoverContext.Provider value={cover}>
         <CoverOpenContext.Provider
           value={() => {
+            setOpening(false)
+            setListOpen(false)
             setScreen({ view: "cover" })
           }}
         >
           <EndpaperOpenContext.Provider value={{ colour: cover.colour, open: toEndpaper }}>
-            <BookDemo key={screen.n} start={screen.start} />
+            <OpeningToastContext.Provider value={openingToast}>
+              <BookDemo key={screen.n} start={screen.start} />
+            </OpeningToastContext.Provider>
           </EndpaperOpenContext.Provider>
         </CoverOpenContext.Provider>
       </CoverContext.Provider>
