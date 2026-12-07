@@ -132,3 +132,36 @@ for (const [scenario, above] of [
     await expect(toasts(page)).toHaveText([NONE])
     await expectAboveTray(page, toast(page, NONE), above)
   })
+
+// The frame in a scenario's own window, centred on the stage (review of #892): the region is fixed to the browser
+// window, so the toast's place adds the frame's gap to the window's lower edge. A10 1024 × 768 on a spread: the
+// tray's top at 834 − 98 = 736, the toast's bottom at 660 (was 726, over the SpreadBar 672–720).
+test('Window 1024 on a spread: Check for new photos’ toast stands 76 above the tray, its bottom at y 660', async ({
+  page,
+}) => {
+  await open(page, 'Window 1024')
+  await check(page)
+  await page.clock.runFor(4000)
+  await expect(toasts(page)).toHaveText([NONE])
+  const bottom = await expectAboveTray(page, toast(page, NONE), 76)
+  expect(Math.abs(bottom - 660)).toBeLessThanOrEqual(0.5)
+})
+
+// finish-sheet 03 (a window 1440 × 560 on the 900 page): the toast's bottom 26 over the tray's top (was 170 px low).
+test('finish-sheet Short window: a toast stands 26 above the tray', async ({
+  page,
+}) => {
+  await page.goto(
+    `${NEXT}#/full/finish-sheet?scenario=${encodeURIComponent('Short window')}`,
+  )
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await knock(page, LOST)
+  const t = toast(page, LOST)
+  await expect(t).toBeVisible()
+  await t.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+  )
+  const b = await box(t)
+  const top = (await box(tray(page))).y
+  expect(Math.abs(top - 26 - (b.y + b.height))).toBeLessThanOrEqual(0.5)
+})

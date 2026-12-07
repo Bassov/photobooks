@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect } from "react"
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react"
 import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { ABOVE_TRAY, useTrayHeight } from "../Tray/TrayFrameDemo"
 import type { FrameStart } from "./state"
@@ -26,7 +26,31 @@ export function useToastDoor(queue: ToastQueue) {
 
 /** Where the toasts stand (spec rd-frame 4.1), as px from the window's lower edge: the tray's height + 26 on the
  *  whole book, + 76 on a spread (12 px above the bar under the spread). The tray page's rule, so both pages put
- *  them in one place (rd-frame M188). */
+ *  them in one place (rd-frame M188), plus the frame's own gap to the window's lower edge: the region is fixed to
+ *  the window, and a scenario's narrow or short window (A10, A11, finish-sheet 03–05) centres the frame on the
+ *  stage. */
 export function useToastBottom(mode: FrameStart["mode"], view: FrameStart["view"]): number {
-  return useTrayHeight(mode) + ABOVE_TRAY[view]
+  return useTrayHeight(mode) + ABOVE_TRAY[view] + useFrameGap(mode)
+}
+
+/** Px from the frame's lower edge (the tray's) to the window's: 0 when the frame fills the window. */
+function useFrameGap(mode: FrameStart["mode"]): number {
+  const [gap, setGap] = useState(0)
+  useLayoutEffect(() => {
+    const el = document.querySelector<HTMLElement>(".pk-frame-tray")
+    if (!el) return
+    const place = () => {
+      setGap(Math.max(0, window.innerHeight - el.getBoundingClientRect().bottom))
+    }
+    place()
+    const ro = new ResizeObserver(place)
+    ro.observe(el)
+    ro.observe(document.documentElement)
+    window.addEventListener("resize", place)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener("resize", place)
+    }
+  }, [mode])
+  return gap
 }
