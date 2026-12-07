@@ -60,6 +60,8 @@ export interface DesignStart {
    *  `beside-low` with its foot by the selection's bottom (`08`), or at its lower left corner as `Shift F10` puts it.
    *  It is a live menu: Esc or a press elsewhere closes it. */
   menu?: "beside" | "beside-low" | "corner"
+  /** A photo frame in crop at the start (D20: PD10), selected with it, its photo zoomed and moved (rd-book's crop). */
+  crop?: { id: string; zoom: number; x: number; y: number }
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

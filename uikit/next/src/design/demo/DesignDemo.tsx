@@ -31,6 +31,7 @@ import { FrameMenu } from "../FrameMenu/FrameMenu"
 import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
 import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
 import { useMenu } from "./useMenu"
+import { useCrop } from "./useCrop"
 
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
@@ -156,6 +157,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
     setStack((s) => moved(stackOf(s, sel.frames), ids, move))
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
+  const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
   const several = sel.selected.length > 1 ? sel.frames.filter((f) => sel.selected.includes(f.id)) : []
@@ -209,7 +211,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
           <Table
             insets={rulers ? RULER_INSETS : DESIGN_INSETS}
             statusTop={rulers ? 34 : 12}
-            status={draw.status ?? turn.status ?? lock.status ?? guides.status}
+            status={crop.status ?? draw.status ?? turn.status ?? lock.status ?? guides.status}
             bars={
               <>
                 {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
@@ -254,6 +256,7 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               carried={drag.carried}
               marquee={drag.marquee}
               typing={typing.typing}
+              crop={crop}
             />
             {menu.at && menuKind ? (
               <FrameMenu
