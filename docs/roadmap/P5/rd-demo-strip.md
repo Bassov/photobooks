@@ -14,16 +14,16 @@ Redesign program stage `rd-demo`, item X2 (after X1 `rd-demo-session`): the demo
 product's window (X3), the address `?scenario=` / `&note=` / `&still=1` (X3), `#/full/demo` (X3), the index's
 `Open the demo` (X3), any stage's wiring (X4–X13).
 
-- [ ] `demo/Strip/`: `DemoStrip` (crumbs of `kit/PageParts`, `PlaceSelect`, `Its page in the kit`, `StripLine`,
+- [x] `demo/Strip/`: `DemoStrip` (crumbs of `kit/PageParts`, `PlaceSelect`, `Its page in the kit`, `StripLine`,
       `Start over`, `Full view`), `StripMore` (`…` menu), from the kit's `ui/Select`, `ui/Menu`, `ui/Link`,
       `ui/IconButton`, `ui/Tooltip`, `ui/Icon`; class prefix `pk-demo`; section 3's boxes at 1440
-- [ ] Forms by the strip's own width (`ResizeObserver` → `data-form`): `wide` ≥ 900, `narrow` 720–899 (`…` menu),
+- [x] Forms by the strip's own width (`ResizeObserver` → `data-form`): `wide` ≥ 900, `narrow` 720–899 (`…` menu),
       `phone` < 720 (the crumbs one `UI kit` arrow, the select to `…`, the line visually hidden)
-- [ ] The line: a note (6 s, 120 ms fade in, none under reduced motion), then the place's standing line (`site`
+- [x] The line: a note (6 s, 120 ms fade in, none under reduced motion), then the place's standing line (`site`
       with `Back to Polka`, `unsupported`); cut with an ellipsis, the whole text in the kit's tooltip only while cut
-- [ ] The select drives `jump(place)`; `Start over` → `startOver()`; `Full view` → `#/full/demo`; `Back to Polka`
+- [x] The select drives `jump(place)`; `Start over` → `startOver()`; `Full view` → `#/full/demo`; `Back to Polka`
       → `backToPolka()` (new in `demo/session.ts`: from the select, Books; from Finish, the book with the sheet open)
-- [ ] `demo/DemoPage.tsx`: the strip over an empty window; `.pk-demo` carries `data-place`, `data-screen`,
+- [x] `demo/DemoPage.tsx`: the strip over an empty window; `.pk-demo` carries `data-place`, `data-screen`,
       `data-form`; `kit/App.tsx` routes `#/demo` to it without the `KitBar`; tab title `Demo, Polka UI kit`
 - **Browser check:** `/uikit/next/#/demo` at 1440, 880 and 390 wide: the strip as boards `59`, `59e`, `61`; open
   the select, pick `Published site`, open `…`.
