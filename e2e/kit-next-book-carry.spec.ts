@@ -238,80 +238,91 @@ test.describe('drag-place-replace: carrying', () => {
     const t = await box(tile(page, '08'))
     // the 240 ms is pinned on the way back's animation itself (document timeline), and the
     // frames between the key and its start, and between its end and the photo gone, are counted:
-    // wall-clock key → removal stretches on a loaded runner, the animation's own time does not
-    const run = page.evaluate(
-      () =>
-        new Promise<{
-          duration: number
-          to: string
-          lead: number
-          ms: number
-          startFrames: number
-          goneFrames: number
-        }>((resolve) => {
-          let frame = 0
-          let ticking = true
-          const tick = () => {
-            frame += 1
-            if (ticking) requestAnimationFrame(tick)
+    // wall-clock key → removal stretches on a loaded runner, the animation's own time does not.
+    // The watchers are in place before the key: an evaluate left running and a key press travel
+    // separate channels, and the key can land first (keyFrame −1, the start counted from the
+    // watchers: 14 "frames" in CI on #851 and #861)
+    interface Timing {
+      keyFrame: number
+      duration: number
+      to: string
+      lead: number
+      ms: number
+      startFrames: number
+      goneFrames: number
+    }
+    type Watched = Window & { carryBack?: Promise<Timing> }
+    await page.evaluate(() => {
+      ;(window as Watched).carryBack = new Promise<Timing>((resolve) => {
+        let frame = 0
+        let ticking = true
+        const tick = () => {
+          frame += 1
+          if (ticking) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+        let t0 = -1
+        let keyFrame = -1
+        let duration = -1
+        let to = ''
+        let start = -1
+        let startFrame = -1
+        let end = -1
+        let endFrame = -1
+        window.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key !== 'Escape') return
+            t0 = e.timeStamp
+            keyFrame = frame
+          },
+          { capture: true, once: true },
+        )
+        new MutationObserver((_, mo) => {
+          const now = document.querySelector('.pk-carried')
+          if (now && duration < 0 && now.hasAttribute('data-back')) {
+            const a = now.getAnimations()[0]
+            duration = Number(a?.effect?.getComputedTiming().duration ?? -1)
+            const kf = (a?.effect as KeyframeEffect | undefined)
+              ?.getKeyframes()
+              .at(-1)
+            to = `${String(kf?.left)} ${String(kf?.top)} ${String(kf?.width)}`
+            void a?.ready.then((r) => {
+              start = Number(r.startTime ?? -1)
+              startFrame = frame
+            })
+            void a?.finished.then(() => {
+              end = performance.now()
+              endFrame = frame
+            })
           }
-          requestAnimationFrame(tick)
-          let t0 = -1
-          let keyFrame = -1
-          let duration = -1
-          let to = ''
-          let start = -1
-          let startFrame = -1
-          let end = -1
-          let endFrame = -1
-          window.addEventListener(
-            'keydown',
-            (e) => {
-              if (e.key !== 'Escape') return
-              t0 = e.timeStamp
-              keyFrame = frame
-            },
-            { capture: true, once: true },
-          )
-          new MutationObserver((_, mo) => {
-            const now = document.querySelector('.pk-carried')
-            if (now && duration < 0 && now.hasAttribute('data-back')) {
-              const a = now.getAnimations()[0]
-              duration = Number(a?.effect?.getComputedTiming().duration ?? -1)
-              const kf = (a?.effect as KeyframeEffect | undefined)
-                ?.getKeyframes()
-                .at(-1)
-              to = `${String(kf?.left)} ${String(kf?.top)} ${String(kf?.width)}`
-              void a?.ready.then((r) => {
-                start = Number(r.startTime ?? -1)
-                startFrame = frame
-              })
-              void a?.finished.then(() => {
-                end = performance.now()
-                endFrame = frame
-              })
-            }
-            if (!now) {
-              mo.disconnect()
-              ticking = false
-              resolve({
-                duration,
-                to,
-                lead: start - t0,
-                ms: end - start,
-                startFrames: startFrame - keyFrame,
-                goneFrames: frame - endFrame,
-              })
-            }
-          }).observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-          })
-        }),
-    )
+          if (!now) {
+            mo.disconnect()
+            ticking = false
+            resolve({
+              keyFrame,
+              duration,
+              to,
+              lead: start - t0,
+              ms: end - start,
+              startFrames: startFrame - keyFrame,
+              goneFrames: frame - endFrame,
+            })
+          }
+        }).observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+        })
+      })
+    })
     await page.keyboard.press('Escape')
-    const timing = await run
+    const timing = await page.evaluate(
+      () =>
+        (window as Watched).carryBack ?? Promise.reject(new Error('no watch')),
+    )
+    // the key was seen by the watchers, so the frames below count from it
+    expect(timing.keyFrame).toBeGreaterThanOrEqual(0)
     expect(timing.duration).toBe(240)
     // it ran its 240 ms on the timeline: from its start to its end
     expect(timing.ms).toBeGreaterThanOrEqual(235)

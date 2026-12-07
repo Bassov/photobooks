@@ -69,6 +69,10 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
       ],
       { duration: still() ? 0 : BACK_MS, easing: token("--ease-out", "ease-out"), fill: "forwards" },
     )
+    // it starts now, after the key: left pending, Chromium starts it with a start group (Esc also eases the lit
+    // frame's scale and the status line's opacity on the compositor) and on a loaded machine gave it a start time
+    // before the key, up to 1.6 s before at 4× CPU throttling, so it was over on its first frame and snapped back
+    a.startTime = performance.now()
     const end = () => done.current?.()
     a.finished.then(end, end)
     return () => a.cancel()
