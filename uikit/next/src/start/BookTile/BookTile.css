@@ -1,7 +1,8 @@
 /* BookTile: Studio kit.css .k-book, .k-bookcover (and its gloss), .k-book-t, with the states of 27 row 1
    (spec rd-start 4.2): under the pointer the cover lifts 3 px and takes --shadow-lifted (--t-move, the
-   spring); pressed it is back down; focus from the keyboard: 2 px ink, 3 px away, the cover's radius. */
-.pk-book { position: relative; min-width: 0; }
+   spring); pressed it is back down; focus from the keyboard: 2 px ink, 3 px away, the cover's radius.
+   The root is .pk-booktile, not .pk-book: that one is the type role (Newsreader, styles/type.css). */
+.pk-booktile { position: relative; min-width: 0; }
 
 .pk-book-cover {
   position: relative;

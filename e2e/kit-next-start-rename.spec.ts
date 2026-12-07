@@ -380,7 +380,7 @@ test.describe('Duplicate', () => {
       Element.prototype.animate = function (this: Element, frames, opts) {
         const list = frames as Keyframe[]
         const o = opts as KeyframeAnimationOptions
-        if (this.classList.contains('pk-book'))
+        if (this.classList.contains('pk-booktile'))
           seen.push({
             title: this.querySelector('.pk-book-title')?.textContent ?? '',
             from: String(list[0]?.translate ?? ''),
