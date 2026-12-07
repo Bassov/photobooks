@@ -3,6 +3,8 @@
 .pk-set-code .pk-fld { font: 400 12px/1 var(--font-code); }
 .pk-set-secret .pk-fld { font-size: 13px; letter-spacing: 1px; }
 :is(.pk-set-code, .pk-set-secret) .pk-fld-input::placeholder { font: 400 12.5px/1 var(--font-ui); letter-spacing: 0; }
+/* empty, the field itself is in the placeholder's face (Studio `.k-fld.is-ph`: 12.5, not the secret's 13) */
+:is(.pk-set-code, .pk-set-secret) .pk-fld-input:placeholder-shown { font: 400 12.5px/1 var(--font-ui); letter-spacing: 0; }
 /* a wrong shape's message in the hint's place: Studio `.k-fcol .k-msg` (row 65.38 with two lines) */
 :is(.pk-set-code, .pk-set-secret, .pk-set-text) .pk-msg { align-items: flex-start; line-height: 1.35; }
 :is(.pk-set-code, .pk-set-secret, .pk-set-text) .pk-msg > svg { margin-top: 1.5px; }

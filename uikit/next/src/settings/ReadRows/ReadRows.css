@@ -14,6 +14,9 @@
 .pk-set-value[data-quiet] { color: var(--ink-2); }
 .pk-set-value > svg { width: 14px; height: 14px; }
 .pk-set-value code { font: 400 12px/1 var(--font-code); }
+/* a code value alone is a flex item of its own, as Studio's `.k-factv code` is: its 12 box centred on the label's
+   line, not set on the 13/1.4 text's baseline (0.9 low) */
+.pk-set-value > span:has(> code:only-child) { display: flex; align-items: center; min-width: 0; }
 /* a value that came after its skeleton (spec 4.3) */
 .pk-set-value[data-arrived] { animation: pk-set-arrive var(--t-move); }
 @keyframes pk-set-arrive { from { opacity: 0; } }
