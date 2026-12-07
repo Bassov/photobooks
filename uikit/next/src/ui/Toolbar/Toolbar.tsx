@@ -34,8 +34,8 @@ export function ToolbarRule() {
 }
 
 export interface PagerProps {
-  /** Where the spread is ("7–8 / 26"). */
-  label: string
+  /** Where the spread is ("7–8 / 26"); the frame passes it through `NumRange` for the Studio's wide dash. */
+  label: ReactNode
   onPrevious?: () => void
   onNext?: () => void
   /** At the first or the last spread the arrow that leads out is disabled. */
