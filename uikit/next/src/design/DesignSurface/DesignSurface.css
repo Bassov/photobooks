@@ -16,6 +16,9 @@
 .pk-design-stage { position: relative; --pk-px: calc(1px / var(--pk-zoom)); }
 .pk-design-over { position: absolute; inset: 0; pointer-events: none; }
 .pk-design-frame { position: absolute; pointer-events: auto; }
+/* a photo in crop (D20, Designer spec rd-design 4.5): the open hand over it, the closed one while it moves */
+.pk-design-crop { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; }
+.pk-design-crop[data-moving] { cursor: grabbing; }
 /* turning from the page (D23, addendum rd-design-1 4.1, 4.2): beside a corner the image of the place; while the
    frame turns the image holds over everything, the bar, the rulers and the inspector too */
 .pk-design-table[data-turn], .pk-design-table[data-turn] * { cursor: var(--pk-turn-cursor); }
