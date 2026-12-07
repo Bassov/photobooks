@@ -22,9 +22,9 @@
 .pk-mi:is([data-hovered], [data-focused], [data-force~="hover"], [data-force~="focus"]) { background: var(--fill); }
 .pk-mi[data-disabled] { color: var(--ink-3); }
 .pk-mi-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pk-mi-mark { width: 14px; height: 14px; color: var(--ink-2); }
+.pk-mi-mark { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
 .pk-mi[data-disabled] .pk-mi-mark { color: var(--ink-3); }
-.pk-mi-keys { margin-left: auto; font: 500 11.5px/1 var(--font-code); color: var(--ink-2); }
+.pk-mi-keys { margin-left: auto; font: 400 11.5px/1 var(--font-code); color: var(--ink-2); }
 .pk-mi-tick { margin-left: auto; display: inline-grid; }
 .pk-mi-tick svg { width: 13px; height: 13px; }
 

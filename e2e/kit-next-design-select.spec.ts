@@ -188,7 +188,9 @@ test.describe('FH01 Frame selected', () => {
     await frame(page, 'hero').click({ modifiers: ['Shift'] })
     await expect(selected(page)).toHaveCount(2)
     await expect(outline(page, 'selected')).toHaveCount(2)
-    await expect(handles(page)).toHaveCount(0)
+    // the group's box and its eight handles (D8), none on either frame
+    await expect(page.locator('.pk-groupbox')).toHaveCount(1)
+    await expect(handles(page)).toHaveCount(8)
     await frame(page, 's1').click({ modifiers: ['Shift'] })
     await expect(selected(page)).toHaveCount(1)
     await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')

@@ -1,7 +1,18 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
 import type { Frame } from "../../book/demo/layouts"
 import { boundsOf, DRAG_START_PX, keepOnSpread, moveFrames, sizeBox } from "./drag"
-import { HANDLES, type HandleId, type HandleMode, handleSet, pressFrame, type Selection } from "./selection"
+import {
+  HANDLES,
+  type HandleId,
+  type HandleMode,
+  handleSet,
+  marqueeBox,
+  marqueePick,
+  marqueeSelection,
+  pressGroup,
+  scaledInto,
+  type Selection,
+} from "./selection"
 import {
   type Caught,
   catchAt,
@@ -22,9 +33,12 @@ import {
 import { type DesignFrame, type DesignGuide, type DesignSpread, SPREAD_MM } from "./spreads"
 import { type DesignStart, type DesignView, movable } from "./state"
 
-/** What a press on the table took: a frame (Shift held or not; Alt carries a copy, D7) or one of the selected
- *  frame's handles. */
-export type Grab = { frame: string; shift: boolean; alt?: boolean } | { handle: HandleId }
+/** What a press on the table took: a frame (Shift held or not; Alt carries a copy, D7), one of the selected frame's
+ *  or the group's handles, or the paper or the table outside every frame, where a marquee starts (D8). */
+export type Grab =
+  | { frame: string; shift: boolean; alt?: boolean }
+  | { handle: HandleId }
+  | { marquee: true; shift: boolean }
 
 /** A copy carried with Alt let go: each new frame and the id of the frame it copies. */
 export interface Copied {
@@ -47,6 +61,8 @@ export interface DragDeps {
   onLocked?: (sel: Selection) => void
   /** Copies carried with Alt were let go (D7): they join the spread and are selected. */
   onCopied?: (copies: readonly Copied[]) => void
+  /** The marquee picked these frames, or Esc gave back the selection there was (D8). */
+  onSelect?: (sel: Selection) => void
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -82,7 +98,8 @@ function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly Desi
  *  a selection moves its other frames; past 3 px either says so once (`onLocked`). With Alt (D7, hand-off 4.1) the
  *  frames stay and their copies are carried instead, in the 2 px line without handles, snapping as any frame; let go
  *  they join the spread, selected (`onCopied`); Esc drops them. The scenario's carried copy is a still until the
- *  first press or key. */
+ *  first press or key. Several frames (D8): a press outside every frame draws the marquee (`marqueeDrag`); the
+ *  group's handles size the box around the selection's frames that can move, which scale with it. */
 export function useDrag({
   start,
   spread,
@@ -94,6 +111,7 @@ export function useDrag({
   locked = NONE,
   onLocked,
   onCopied,
+  onSelect,
 }: DragDeps) {
   const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
@@ -101,6 +119,8 @@ export function useDrag({
   const [held, setHeld] = useState<HandleMode | null>(null)
   /** The copies carried with Alt (D7), or null. */
   const [carried, setCarried] = useState<readonly DesignFrame[] | null>(() => carriedStill(start, frames))
+  /** The marquee being drawn (D8), fractions of the spread, or null. */
+  const [marquee, setMarquee] = useState<Frame | null>(start.marquee ?? null)
   const running = useRef<AbortController | null>(null)
   const copies = useRef(0)
 
@@ -111,20 +131,65 @@ export function useDrag({
     [],
   )
 
-  // The carried copy of a still goes at the first press or key.
+  // The carried copy and the marquee of a still go at the first press or key.
   useEffect(() => {
-    if (!start.carrying) return
+    if (!start.carrying && !start.marquee) return
     const ac = new AbortController()
     const end = () => {
       ac.abort()
       setCarried(null)
+      setMarquee(null)
     }
     window.addEventListener("pointerdown", end, { capture: true, signal: ac.signal })
     window.addEventListener("keydown", end, { capture: true, signal: ac.signal })
     return () => {
       ac.abort()
     }
-  }, [start.carrying])
+  }, [start.carrying, start.marquee])
+
+  /** A press on the paper or the table outside every frame (D8, hand-off 4.3): past 3 px the marquee is drawn and
+   *  every frame it shares 1 px with is selected at once (with Shift after the selection there was); let go, the
+   *  selection stays; Esc, a lost pointer and the window's blur give back the selection there was. */
+  const marqueeDrag = (shift: boolean, x0: number, y0: number, paper: DOMRect) => {
+    const before = selected
+    const fx = (x: number) => (x - paper.left) / paper.width
+    const fy = (y: number) => (y - paper.top) / paper.height
+    const ac = new AbortController()
+    running.current = ac
+    let started = false
+    const end = () => {
+      ac.abort()
+      if (running.current === ac) running.current = null
+      setDragging(false)
+      setMarquee(null)
+    }
+    const giveBack = () => {
+      onSelect?.(before)
+      end()
+    }
+    const move = (e: PointerEvent) => {
+      if (!started) {
+        if (Math.hypot(e.clientX - x0, e.clientY - y0) < DRAG_START_PX) return
+        started = true
+        setDragging(true)
+      }
+      const box = marqueeBox(fx(x0), fy(y0), fx(e.clientX), fy(e.clientY))
+      setMarquee(box)
+      onSelect?.(marqueeSelection(before, marqueePick(frames, box, { w: paper.width, h: paper.height }), shift))
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      e.preventDefault()
+      e.stopPropagation()
+      giveBack()
+    }
+    const opts = { signal: ac.signal }
+    window.addEventListener("pointermove", move, opts)
+    window.addEventListener("pointerup", end, opts)
+    window.addEventListener("pointercancel", giveBack, opts)
+    window.addEventListener("blur", giveBack, opts)
+    window.addEventListener("keydown", key, { ...opts, capture: true })
+  }
 
   /** A press on locked frames only: nothing moves; past 3 px the status line says so, once. */
   const lockedDrag = (sel: Selection, x0: number, y0: number) => {
@@ -145,14 +210,19 @@ export function useDrag({
   const grab = (what: Grab, x0: number, y0: number, paper: DOMRect) => {
     setSnap(NO_SNAP)
     running.current?.abort()
+    if ("marquee" in what) {
+      marqueeDrag(what.shift, x0, y0, paper)
+      return
+    }
     let sel: Selection
     let handle: HandleId | null = null
     if ("handle" in what) {
-      if (selected.length !== 1) return
+      // one frame's handles, or the group's (D8): the group sizes the frames of it that can move
+      if (selected.length === 0) return
       sel = selected
       handle = what.handle
     } else {
-      sel = pressFrame(selected, what.frame, what.shift)
+      sel = pressGroup(selected, what.frame, what.shift)
       if (!sel.includes(what.frame)) return
     }
     const ids = movable(sel, locked)
@@ -176,7 +246,8 @@ export function useDrag({
     const reach = SNAP_PX / paper.width
     const reachY = SNAP_PX / paper.height
     const one = ids.length === 1 ? ids[0] : undefined
-    const sized = handle && one ? from.get(one) : undefined
+    // the box a handle sizes: the one frame's, or the group's around the frames that can move (D8)
+    const sized = handle ? boundsOf([...from.values()]) : undefined
     setHeld(sized ? handleSet(sized.w * paper.width, sized.h * paper.height).mode : null)
     const ac = new AbortController()
     running.current = ac
@@ -198,6 +269,8 @@ export function useDrag({
     const letGo = () => {
       end()
       if (carry && started) onCopied?.(moved)
+      // a click on a frame of several (no drag, no Shift) picks it alone (D8)
+      if (!started && "frame" in what && !what.shift && sel.length > 1) onSelect?.([what.frame])
     }
     const moveTo = (dx: number, dy: number) => {
       const box = boundsOf([...from.values()])
@@ -230,10 +303,10 @@ export function useDrag({
       } else setFrames((fs) => moveFrames(fs, from, ids, mx, my))
       setSnap(lines.length > 0 || gaps ? { lines, gaps } : NO_SNAP)
     }
-    const sizeTo = (id: string, h: HandleId, dx: number, dy: number, shift: boolean) => {
-      const f0 = from.get(id)
+    /** The box sized by its handle; a group's frames scale with it, each keeping its place in the box. */
+    const sizeTo = (f0: Frame, h: HandleId, dx: number, dy: number, shift: boolean) => {
       const spec = HANDLES.find((s) => s.id === h)
-      if (!f0 || !spec) return
+      if (!spec) return
       const { fx, fy } = spec
       const edge = fx === 0 ? "l" : "r"
       const edgeY = fy === 0 ? "t" : "b"
@@ -244,9 +317,9 @@ export function useDrag({
       const ends = fx === 0 ? box.x : box.x + box.w
       const endsY = fy === 0 ? box.y : box.y + box.h
       const lines: Caught[] = []
-      if (hit && Math.abs(ends - hit.target.at) < ON) lines.push(lineOf(spread, hit.target, edge, id))
-      if (hitY && Math.abs(endsY - hitY.target.at) < ON) lines.push(lyingLineOf(hitY.target, box, edgeY, id))
-      setFrames((fs) => fs.map((f) => (f.id === id ? { ...f, ...box } : f)))
+      if (hit && Math.abs(ends - hit.target.at) < ON) lines.push(lineOf(spread, hit.target, edge, one))
+      if (hitY && Math.abs(endsY - hitY.target.at) < ON) lines.push(lyingLineOf(hitY.target, box, edgeY, one))
+      setFrames((fs) => scaledInto(fs, from, f0, box))
       setSnap(lines.length > 0 ? { lines, gaps: null } : NO_SNAP)
     }
     const move = (e: PointerEvent) => {
@@ -260,7 +333,7 @@ export function useDrag({
       }
       const dx = dxp / paper.width
       const dy = dyp / paper.height
-      if (handle && one) sizeTo(one, handle, dx, dy, e.shiftKey)
+      if (handle && sized) sizeTo(sized, handle, dx, dy, e.shiftKey)
       else moveTo(dx, dy)
     }
     const key = (e: KeyboardEvent) => {
@@ -277,5 +350,5 @@ export function useDrag({
     window.addEventListener("keydown", key, { ...opts, capture: true })
   }
 
-  return { grab, snap, dragging, held, carried }
+  return { grab, snap, dragging, held, carried, marquee }
 }

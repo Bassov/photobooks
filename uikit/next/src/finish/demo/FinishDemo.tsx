@@ -15,7 +15,7 @@ import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
 
 /** The sample book's cover photograph (the Oahu series' cover, see Credits). */
-const COVER = "./covers/salt-water.webp"
+const COVER = "./shelf/salt-water/07-640.webp"
 
 /** A card's end reached with the sheet closed, told once by its toast (hand-off 4.5): done with the tick for 8 s,
  *  failed with the triangle and the reason until the sheet opens; `Show` opens the sheet with the result. */

@@ -223,9 +223,11 @@ test.describe('Remove', () => {
       const step = () => {
         const t = performance.now() - t0
         const el = [
-          ...document.querySelectorAll('.pk-bookgrid > .pk-book'),
+          ...document.querySelectorAll('.pk-bookgrid > .pk-booktile'),
         ].find((e) => e.textContent.includes('Iceland, ring road'))
-        const ghost = document.querySelector('.pk-books > .pk-book.is-leaving')
+        const ghost = document.querySelector(
+          '.pk-books > .pk-booktile.is-leaving',
+        )
         const r = el?.getBoundingClientRect()
         w.frames.push({
           t,
@@ -242,7 +244,7 @@ test.describe('Remove', () => {
     await expect(toast(page)).toHaveAttribute('role', 'status')
     await expect(tiles(page)).toHaveCount(8)
     await expect(tile(page, 'Tyrol, March')).toHaveCount(0)
-    await expect(page.locator('.pk-book.is-leaving')).toHaveCount(0)
+    await expect(page.locator('.pk-booktile.is-leaving')).toHaveCount(0)
     const frames = await page.waitForFunction(
       () => {
         const f = (window as unknown as { frames: { t: number }[] }).frames

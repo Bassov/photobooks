@@ -324,9 +324,10 @@ test.describe('kit-next settings keys (T6)', () => {
       expect(await css(fld(page, l), 'box-shadow')).toBe(READ)
       expect(await css(fld(page, l), 'color')).toBe(INK_2)
     }
+    // `50` fig 3 keeps the link at rest while the keys are checked (M177)
     await expect(
       page.getByRole('link', { name: 'Set up automatically instead' }),
-    ).toHaveAttribute('aria-disabled', 'true')
+    ).not.toHaveAttribute('aria-disabled')
     await page.clock.runFor(3000)
     await expect(
       page.getByRole('status').filter({ hasText: 'Connected' }),

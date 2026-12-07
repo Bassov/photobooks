@@ -14,7 +14,7 @@ export interface SettingsBarProps {
 export function SettingsBar({ back, onBack, title }: SettingsBarProps) {
   return (
     <header className="pk-set-bar">
-      <BackButton to={back} onPress={onBack} />
+      <BackButton to={back} label={back === "book" ? "Back to the book" : undefined} onPress={onBack} />
       <span className="pk-set-bar-title">{title}</span>
     </header>
   )
