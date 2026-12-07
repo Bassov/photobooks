@@ -30,6 +30,8 @@ export interface DrawDeps {
   guides: readonly DesignGuide[]
   /** A box let go at 5 × 5 mm or more: the new empty frame. */
   onDrawn: (box: Frame) => void
+  /** A press let go before it moved 3 px (where, on the spread): the Text tool's click makes a frame (D16). */
+  onClick?: (at: SpreadPoint) => void
 }
 
 /** The scenario's still (FH08): the box and the line its named edge stands on. */
@@ -53,7 +55,7 @@ function stillOf(start: DesignStart, spread: DesignSpread, frames: readonly Desi
  *  the keys go down or up). `New frame 77 × 68.6 mm` stands on the status line while it runs. Let go: a box of
  *  5 × 5 mm or more is the new frame (`onDrawn`); a click or a smaller box makes nothing. Esc, a lost pointer and the
  *  window's blur make nothing. The scenario's drawing is a still until the first press or key. */
-export function useDraw({ start, spread, views, frames, guides, onDrawn }: DrawDeps) {
+export function useDraw({ start, spread, views, frames, guides, onDrawn, onClick }: DrawDeps) {
   const [drawn, setDrawn] = useState<Drawn | null>(() => stillOf(start, spread, frames, guides))
   const [status, setStatus] = useState<Status | null>(() =>
     start.drawing ? { text: newFrameLine(start.drawing.box), id: FIRST_ID } : null,
@@ -132,7 +134,10 @@ export function useDraw({ start, spread, views, frames, guides, onDrawn }: DrawD
     }
     const up = () => {
       finish()
-      if (!started) return
+      if (!started) {
+        onClick?.(a)
+        return
+      }
       fade()
       if (last && bigEnough(last.box)) onDrawn(last.box)
     }

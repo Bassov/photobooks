@@ -1,0 +1,40 @@
+/* TextFrame: Studio kit.css `.k-btext`, `.k-btext.is-body`, `.k-btext.is-void` (and its `Text`), `.k-caret`, `.k-over`,
+   rule by rule, numbers unchanged. The type is the book's (cqw of the spread); the word, the caret's least width and
+   the `+` are screen pixels: `--pk-px` is 1 px at the camera's zoom (DesignSurface). Typed spaces show (`pre`). */
+.pk-text-frame { position: absolute; }
+.pk-text-frame-box {
+  position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; white-space: pre;
+  padding: 0.35cqw 0.4cqw;
+  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: #232220;
+}
+/* whole lines only: two fit, the third is not drawn */
+.pk-text-frame-box > div { max-height: 2.4em; overflow: hidden; }
+.pk-text-frame[data-style="body"] .pk-text-frame-box {
+  font: 400 0.92cqw/1.45 var(--font-book); letter-spacing: 0; white-space: pre-wrap;
+}
+.pk-text-frame[data-style="body"] .pk-text-frame-box > div { max-height: none; }
+/* empty, not typed in: the empty frame's edge and the word, on the table only */
+.pk-text-frame[data-empty] .pk-text-frame-box { box-shadow: inset 0 0 0 var(--pk-px) rgba(18, 19, 17, 0.18); }
+.pk-text-frame[data-empty] .pk-text-frame-box::after {
+  content: "Text"; position: absolute;
+  left: calc(7 * var(--pk-px)); top: calc(7 * var(--pk-px));
+  font: 400 calc(11 * var(--pk-px))/1 var(--font-mono); letter-spacing: 0; color: var(--ink-2);
+}
+.pk-text-caret {
+  display: inline-block; width: max(0.06em, calc(1.5 * var(--pk-px))); height: 1em;
+  background: var(--ink); vertical-align: -0.14em; margin: 0 -0.03em;
+}
+/* text left out, on the selection layer: inside the lower right corner; beside the corner handle when the frame
+   shows the line's eight */
+.pk-text-over-box { position: absolute; pointer-events: none; }
+.pk-text-over {
+  position: absolute;
+  width: calc(13 * var(--pk-px)); height: calc(13 * var(--pk-px));
+  background: var(--surface); box-shadow: 0 0 0 calc(1.5 * var(--pk-px)) var(--ink); color: var(--ink);
+  display: grid; place-items: center;
+  font: 500 calc(12 * var(--pk-px))/1 var(--font-mono);
+}
+.pk-text-over[data-mark="rest"] { right: calc(2 * var(--pk-px)); bottom: calc(2 * var(--pk-px)); }
+.pk-text-over[data-mark="handle"] {
+  left: 100%; top: 100%; translate: -50% -50%; margin-top: calc(-19 * var(--pk-px));
+}

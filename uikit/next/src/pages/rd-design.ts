@@ -6,8 +6,9 @@ import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
    once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
    alone. A feature is built when it has a scenario file; until then it lists the scenarios spec 5 names. The
    seeded `Book settings`, `Lulu picked`, `Endpaper` are rd-cover's and `Master grid` is rd-masters'. The index
-   lists four Design features today; spec 5's other four pages (`frame-context-menu`, `text-frames`,
-   `photos-in-design`, `design-cover-narrow`) come when the index's own item lists them. */
+   lists five Design features today (`text-frames` came with D16, whose scenarios need its page); spec 5's other
+   three pages (`frame-context-menu`, `photos-in-design`, `design-cover-narrow`) come when the index's own item lists
+   them. */
 
 const frames: KitNotes = {
   what: "A frame on the spread: under the pointer, selected with its handles, moved, sized, turned, locked, drawn.",
@@ -52,6 +53,22 @@ const gridRender: KitNotes = {
     "With every switch off the page is the page; the master's items keep their dashed line and tag.",
     "An edge catches a margin, column, frame or page middle within 6 px; with Snap off nothing does.",
     "A guide comes out of a ruler; let go over its ruler or off the table, it is gone. A master's guide stays.",
+  ],
+}
+
+const texts: KitNotes = {
+  what: "A text frame on the page: its type at rest, its line under the pointer and selected, typed in on the page.",
+  where: "The spread in Design; the bar's Text tool.",
+  why: "Titles and words stand on the page beside the photographs.",
+  keys: [
+    [["T"], "Text tool: a click makes a 60 × 14 mm frame, a drag draws one"],
+    [["Enter"], "Type in the selected text frame (or a double click)"],
+    [["Esc"], "End typing; the frame stays selected"],
+  ],
+  edges: [
+    "Only whole lines are drawn; text left out shows the + inside the lower right corner, over the corner handle when selected.",
+    "An empty frame shows its edge and the word Text, on the table only.",
+    "While typing the frame has no handles and no turn cursor beside its corners.",
   ],
 }
 
@@ -126,6 +143,21 @@ const features: readonly KitFeature[] = [
       "A master's guide",
     ],
     gridRender,
+  ),
+  feature(
+    "text-frames",
+    "Text frames",
+    [
+      "Typing",
+      "New text frame",
+      "At rest",
+      "Under the pointer",
+      "Selected",
+      "Empty, at rest",
+      "Body with live parts",
+      "From photo, the list open",
+    ],
+    texts,
   ),
   feature(
     "inspector",

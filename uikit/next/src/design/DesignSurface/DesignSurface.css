@@ -1,5 +1,5 @@
 /* DesignSurface: Studio kit.css `.k-cv.is-fine`, `.k-cv.is-fine .st-paper`, `.k-cv .pb-slot.is-empty` and its
-   words, `.k-btext` (the text frame at rest, until D16's TextFrame), rule by rule, numbers unchanged. What is not
+   words, rule by rule, numbers unchanged (the text frame is `TextFrame`'s, D16). What is not
    the book's (lines, words) is drawn in screen pixels: `--pk-px` is 1 px at the camera's zoom. */
 .pk-design-table {
   position: absolute; inset: 0;
@@ -40,10 +40,3 @@
   content: "Drop a photo";
   font: 400 calc(11px / var(--pk-zoom))/1 var(--font-mono); color: var(--ink-2);
 }
-.pk-design-text {
-  position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap;
-  padding: 0.35cqw 0.4cqw;
-  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: #232220;
-}
-/* whole lines only: two fit, the third is not drawn */
-.pk-design-text > div { max-height: 2.4em; overflow: hidden; }
