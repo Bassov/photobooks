@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "react"
+import { useUNSAFE_PortalContext } from "react-aria"
 import { createPortal } from "react-dom"
+import { winBox, winOf } from "../../kit/win"
 import "./Carried.css"
 
 /** Where a carried photo springs from and goes back to, in window px. */
@@ -42,6 +44,12 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
   const stack = useRef<HTMLDivElement>(null)
   // it lifts from its source's size on the spring, once, as it mounts
   const lift = useRef(grow)
+  // inside the product's window on `#/demo` it hangs in the window, which is its `fixed` containing block: the
+  // pointer's window px less the window's corner (Designer spec rd-demo 4.3); elsewhere in the browser's window
+  const win = winOf(useUNSAFE_PortalContext().getContainer?.())
+  const at = winBox(win)
+  const corner = useRef(at)
+  corner.current = at
   useLayoutEffect(() => {
     const k = lift.current
     if (k === 1 || still()) return
@@ -60,8 +68,8 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
       // one keyframe: it starts from where it hangs
       [
         {
-          left: `${String(back.x)}px`,
-          top: `${String(back.y)}px`,
+          left: `${String(back.x - corner.current.left)}px`,
+          top: `${String(back.y - corner.current.top)}px`,
           width: `${String(back.width)}px`,
           height: `${String(back.height)}px`,
           transform: "none",
@@ -84,7 +92,7 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
       className="pk-carried"
       aria-hidden="true"
       data-back={back ? "" : undefined}
-      style={{ left: x - width / 2, top: y - height / 2, width, height }}
+      style={{ left: x - width / 2 - at.left, top: y - height / 2 - at.top, width, height }}
     >
       <div ref={stack} className="pk-carried-stack">
         {drawn
@@ -93,6 +101,6 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
       </div>
       {photos.length > 1 ? <b className="pk-carried-n">{photos.length}</b> : null}
     </div>,
-    document.body,
+    win ?? document.body,
   )
 }
