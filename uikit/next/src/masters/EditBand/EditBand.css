@@ -1,0 +1,15 @@
+/* EditBand: Studio kit.css `.k-band` (lines 146–149), rule by rule, numbers unchanged (rd-masters Spec 3): the
+   table's width × 40 at its top, ink; the master 600 13 --paper at x 16, 8 px, the second sentence 400 --paper 72 %;
+   `Done` 26 tall, padding 0 14 (60 wide), radius 6, --paper ground, ink 600 12.5, 10 px from the right end. */
+.pk-band {
+  position: absolute; left: 0; right: 0; top: 0; height: 40px; z-index: 8;
+  display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; box-sizing: border-box;
+  background: var(--ink); color: var(--paper); font: 400 13px/1.4 var(--font-ui); white-space: nowrap;
+}
+.pk-band b { font-weight: 600; }
+.pk-band span { color: rgba(243, 244, 242, 0.72); font-weight: 400; }
+.pk-band-done {
+  margin: 0 0 0 auto; height: 26px; padding: 0 14px; border: 0; border-radius: var(--r-in);
+  background: var(--paper); color: var(--ink); font: 600 12.5px/1 var(--font-ui); cursor: pointer;
+}
+.pk-band-done:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }

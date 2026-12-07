@@ -1,0 +1,21 @@
+/* MasterSurface (rd-masters Spec 3, 4.4; Studio `10`, `10b`): the frame fills its holder; a master has no photos
+   line (hand-off 4.4: no tray), so the table runs to the window's foot (1140 × 844 at 1440 × 900). */
+.pk-master-edit { height: 100%; }
+.pk-master-edit .pk-frame-tray { display: none; }
+
+/* The master's own texts and `#` chips over its paper (Studio kit.css `.k-mhead`, `.k-mchip`, `.k-mtitle`, the
+   table's ring 1 px ink 45 %): book content in cqw of the spread, inert until M11 makes them frames. */
+.pk-master-stage { position: relative; }
+.pk-master-own { position: absolute; inset: 0; container-type: inline-size; pointer-events: none; }
+.pk-master-own > span { position: absolute; white-space: nowrap; }
+.pk-mo-head {
+  font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: #4a4d48;
+  padding: 0.25cqw 0.3cqw; translate: 0 -50%;
+}
+.pk-mo-chip {
+  font: 500 1.1cqw/1 var(--font-mono); color: var(--ink); background: var(--surface);
+  box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.45);
+  padding: 0.3cqw 0.55cqw; translate: 0 -50%;
+}
+.pk-master-own > [data-side="r"] { translate: -100% -50%; }
+.pk-mo-title { font: italic 400 4.4cqw/1 var(--font-book); color: var(--ink-2); translate: 0 -100%; }

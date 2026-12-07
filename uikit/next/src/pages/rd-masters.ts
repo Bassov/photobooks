@@ -57,9 +57,7 @@ const features: readonly KitFeature[] = [
     "Five masters, a long name",
     "880 wide",
   ]),
-  // The Spec's name is "Editing a master"; it stays "Masters" until M8 builds it (kit-next-pages pins this
-  // not-built page's heading).
-  feature("parent-spreads", "Masters", "M4.5", [
+  feature("parent-spreads", "Editing a master", "M4.5", [
     "Master A",
     "Master B",
     "Frame tool under the pointer",
