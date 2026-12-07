@@ -1,3 +1,16 @@
 /* MasterInspector: Studio kit.css `.k-note.mono` (line 275), the Page numbers section's note under its switch. The
    rest is rd-design's Inspector.css and the kit's Section as they are. */
+/* text picked in the Name field, to be typed over (Studio kit.css `.k-picked-text`: ink 16 %, 3 px above and under
+   the text's box; a master just made). An input's selection paints the text's box alone, so the whole name picked
+   is drawn by a box laid over the text (ink 16 % over ink text still paints ink); a part picked keeps the
+   selection, in the same ink. */
+.pk-mi-name { position: relative; }
+.pk-mi-name input::selection { background: rgba(18, 19, 17, 0.16); color: var(--ink); }
+.pk-mi-name[data-picked] input::selection { background: transparent; }
+.pk-mi-picked {
+  position: absolute; translate: 0 -50%; overflow: hidden; white-space: pre; line-height: normal;
+  color: transparent; pointer-events: none;
+  background: rgba(18, 19, 17, 0.16);
+  box-shadow: 0 -3px 0 rgba(18, 19, 17, 0.16), 0 3px 0 rgba(18, 19, 17, 0.16);
+}
 .pk-mi-note { margin: 0; font: 400 11.5px/1.4 var(--font-mono); color: var(--ink-2); }

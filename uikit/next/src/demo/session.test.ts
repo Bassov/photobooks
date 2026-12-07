@@ -19,9 +19,19 @@ describe("the demo's session", () => {
     jump("Published site")
     startOver()
     const s = getSession()
-    expect({ ...s, line: null }).toEqual(firstRun())
+    expect({ ...s, line: null, jumps: 0 }).toEqual(firstRun())
     expect(s.finish.uploads).toMatchObject({ hosting: false, online: false })
     expect(s.line?.key).toBe("over")
+  })
+
+  it("counts every jump and start over, so the window mounts the place afresh", () => {
+    const before = getSession().jumps
+    jump("Spread")
+    jump("Spread")
+    startOver()
+    expect(getSession().jumps).toBe(before + 3)
+    update((s) => ({ ...s, preview: true }))
+    expect(getSession().jumps).toBe(before + 3)
   })
 
   it("says each note anew and keeps the host of a link that leaves", () => {

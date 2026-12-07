@@ -3,7 +3,7 @@ import { expect, test } from './fixtures/coverage'
 
 // The demo's strip on `#/demo` of the new kit (redesign stage rd-demo, item X2): Designer spec rd-demo 3 (the
 // strip, measured at 1440, its forms, its menus) and 4.2 (the data-* hooks, the tab title). The window under it is
-// empty until X3. Numbers ±0.5 as the spec.
+// X3's (kit-next-demo-page.spec.ts). Numbers ±0.5 as the spec.
 
 const NEXT = '/uikit/next/'
 
@@ -92,7 +92,10 @@ test.describe('kit-next demo strip', () => {
       w: 1440,
       h: 864,
     })
-    await expect(page.locator('.pk-demo-win')).toBeEmpty()
+    // since X3 the product's first run stands in the window (kit-next-demo-page.spec.ts)
+    await expect(
+      page.locator('.pk-demo-win > .pk-demo-product > .pk-demo-part'),
+    ).toHaveCount(1)
     // the empty state: nothing said yet
     await expect(line(page)).toHaveText('')
   })

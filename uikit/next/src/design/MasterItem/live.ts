@@ -16,6 +16,14 @@ export interface MasterItemLive {
   onMenu: (item: MasterItemData, x: number, y: number) => void
   /** Ctrl Shift click (⌘ Shift on a Mac): overridden at once. */
   onOverride: (item: MasterItemData) => void
+  /** The spread's master (`A`): a selected changed item's tag spells it out (rd-masters M13). */
+  master?: string
+  /** The changed item selected (M13): its 2 px line, its handles and its tag spelled out. */
+  selected?: string | null
+  /** A press or a right click on a changed item with the Select tool selects it (M13). */
+  onSelect?: (item: MasterItemData) => void
+  /** A double click on a changed item: typed in (M13; the panel's field). */
+  onEdit?: (item: MasterItemData) => void
 }
 
 export const MasterItemContext = createContext<MasterItemLive | null>(null)
