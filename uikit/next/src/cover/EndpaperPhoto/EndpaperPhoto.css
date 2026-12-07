@@ -1,0 +1,15 @@
+/* EndpaperPhoto: Studio kit.css `.k-endphoto`, `.fp-paper .k-endphoto`, `.k-coversel`, `.k-endsheet .pbar`, rule by
+   rule. The photo fills its sheet or cell; the crop's box is a size container for a quarter turn. */
+.pk-endphoto { display: block; position: absolute; inset: 0; container-type: size; }
+.pk-endphoto > img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover;
+}
+/* selected: 2 px ink around the whole sheet, no handles; the open hand, the closed hand while the photo moves */
+.pk-endphoto-sel { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.pk-endphoto-ring {
+  position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pk-endphoto-ring[data-moving] { cursor: grabbing; }
+.pk-endphoto-sel .pk-pbar { pointer-events: auto; }

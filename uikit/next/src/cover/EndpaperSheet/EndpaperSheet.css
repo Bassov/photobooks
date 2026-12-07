@@ -10,6 +10,8 @@
 }
 /* the rings that stand on the table stay ink on a book of any colour (rd-cover-2 4.10.2) */
 .pk-endsheet-paper:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* a tray photo carried over the sheet (rd-cover 4.3, 4.5; kit.css `.is-target`): 3 px yellow, 3 px away */
+.pk-endsheet-paper[data-target] { outline: 3px solid var(--yellow); outline-offset: 3px; }
 /* the fold lies above the photo */
 .pk-endsheet-fold { z-index: 1; }
 /* a plain sheet's words: centred in the right half, ink at 62 %, or at full strength in ink or light by the tint */

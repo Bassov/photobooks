@@ -1,7 +1,10 @@
-import { type KeyboardEvent, type ReactNode, useContext, useId } from "react"
+import { type KeyboardEvent, type ReactNode, useContext, useId, useLayoutEffect, useRef, useState } from "react"
 import { CoverContext } from "../../cover/demo/coverContext"
 import { coverNote } from "../../cover/demo/coverNote"
+import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { fontLostLine } from "../../cover/demo/fontWords"
+import { EndpaperImage } from "../../cover/EndpaperPhoto/EndpaperPhoto"
+import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
 import { Icon } from "../../ui/Icon/Icon"
 import { CoverOpenContext } from "./coverOpen"
 import "./FlatplanCell.css"
@@ -70,6 +73,17 @@ export function FlatplanCell({
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
+  // an endpaper's photo across the cell where the Cover stage has one (rd-cover C10, hand-off 4.6). The book draws
+  // the front endpaper right after the cover, the back one before the back cover: the cell reads its side there
+  const ends = useContext(EndpaperOpenContext)
+  const cell = useRef<HTMLDivElement>(null)
+  const [side, setSide] = useState<EndpaperSide | null>(null)
+  const photos = kind === "endpaper" ? ends?.photos : undefined
+  useLayoutEffect(() => {
+    if (!photos) return
+    setSide(cell.current?.previousElementSibling?.getAttribute("data-kind") === "cover" ? "front" : "back")
+  }, [photos])
+  const endPhoto = photos && side ? photos[side] : null
   const toCover = !onOpen && (kind === "cover" || kind === "back") ? openCover : null
   const open = onOpen ?? toCover ?? undefined
   const keys = toCover
@@ -87,6 +101,7 @@ export function FlatplanCell({
     : {}
   return (
     <div
+      ref={cell}
       className="pk-fp-cell"
       role="listitem"
       aria-label={said.filter(Boolean).join(", ")}
@@ -104,6 +119,7 @@ export function FlatplanCell({
       <div className="pk-fp-half">
         <div className="pk-fp-paper" onClick={open} {...keys}>
           {children}
+          {endPhoto ? <EndpaperImage photo={endPhoto} /> : null}
         </div>
       </div>
       <div className="pk-fp-label">
