@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { topAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Designer cycle-layouts CL2 (kit, Owner Q-27): the layout pill centred 8 px above the active paper, ‹ › and ⇧[ / ⇧]
 // step the spread through the picker layouts with its photo count; a run of presses is one undo step (D5) and the
@@ -79,11 +80,7 @@ async function demoBook(page: Page) {
   })
   await expect(D(page, '[data-testid="dock"]')).toBeVisible()
   await page.locator('[data-testid="demo-add-folder"]').first().click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Select/i })
-    .last()
-    .click()
+  await clickFolderPicker(page, /Select/i)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await D(page, '[data-item="p1"]').click()
   await expect(page.locator(PILL)).toBeVisible()

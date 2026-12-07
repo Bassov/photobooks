@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useWalk } from "../../demo/walk"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
@@ -11,7 +12,7 @@ import { StartScreen } from "../StartScreen/StartScreen"
 import { Step, StepLine, Steps } from "../Steps/Steps"
 import { useFolderDrop } from "../useFolderDrop"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "./library"
-import { isStill, makeBook, type StartState } from "./state"
+import { barMenuOf, isStill, makeBook, type StartState } from "./state"
 
 const SLUG = "open-save-project"
 
@@ -45,16 +46,19 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
   const [moved, setMoved] = useState(focusMain)
   const page = useRef<HTMLDivElement>(null)
   const [toasts] = useState(() => given ?? new ToastQueue())
+  // in the demo's window the walk's joins stand for the kit's links (Designer spec rd-demo 4.5)
+  const walk = useWalk()
   // a drop makes a book only once a library is open; before that it is refused (spec 4.2)
   const drop = useFolderDrop({
     library: library !== null && access === undefined,
-    onMakeBook: makeBook,
+    onMakeBook: walk ? () => walk.makeBook("drop") : makeBook,
     toasts,
     shown: first.drop,
   })
   const go = (hash: string) => () => {
     location.hash = hash
   }
+  const making = (from: "folder" | "sample") => (walk ? () => walk.makeBook(from) : go(MAKING_BOOK))
   // A choice replaces the step that had the focus: the focus goes on to the next yellow button.
   useEffect(() => {
     if (moved) page.current?.querySelector<HTMLElement>('.pk-btn[data-form="main"]')?.focus()
@@ -63,6 +67,30 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
     setLibrary(f)
     setAccess(undefined)
     setMoved(true)
+  }
+  // The demo's library: Pictures / Polka at once (note `library`); `Change` leads back to no library.
+  const chooseLibrary = () => {
+    choose(POLKA)
+    walk?.libraryChosen()
+  }
+  const change = () => {
+    if (!walk) {
+      choose(ALBUMS)
+      return
+    }
+    setLibrary(null)
+    setAccess(undefined)
+    setMoved(true)
+    walk.libraryForgotten()
+  }
+  // Chrome's permission question: in the demo it is answered Allow (note `allow`)
+  const allow = () => {
+    if (!walk) {
+      location.hash = BOOKS
+      return
+    }
+    setAccess(undefined)
+    walk.say("allow")
   }
   // In the product Chrome's folder dialog; in the kit the other sample folder at once.
   const another = (
@@ -84,7 +112,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
               title="Let Chrome open the folder"
               text="Your books come back as you left them. Choose “Allow on every visit” in Chrome’s question and it will not ask again."
             >
-              <Button form="main" onPress={go(BOOKS)}>
+              <Button form="main" onPress={allow}>
                 <Icon name="folder" />
                 <span>Allow access to {library.name}</span>
               </Button>
@@ -127,7 +155,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
                   text="One folder on this computer, your library. Chrome asks once for permission to save there, and every book is saved into it as you work."
                 >
                   {/* In the product Chrome's folder dialog; in the kit the sample's folder at once. */}
-                  <Button form="main" onPress={() => choose(POLKA)}>
+                  <Button form="main" onPress={chooseLibrary}>
                     Choose the library folder…
                   </Button>
                 </Step>
@@ -144,7 +172,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
                   <StepLine>
                     <span>{folderPath(library)}</span>
                     {/* No question: the screen already says that nothing is moved (hand-off 4.3). */}
-                    <Link onPress={() => choose(ALBUMS)}>Change</Link>
+                    <Link onPress={change}>Change</Link>
                   </StepLine>
                 </Step>
                 <Step
@@ -152,7 +180,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
                   title="Choose the photos for your first book"
                   text="One folder of photos. They are read where they are. You can also drop the folder anywhere in this window."
                 >
-                  <Button form="main" onPress={go(MAKING_BOOK)}>
+                  <Button form="main" onPress={making("folder")}>
                     Choose a photo folder…
                   </Button>
                 </Step>
@@ -160,14 +188,14 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
             )}
           </Steps>
           <SampleLine>
-            <Link onPress={go(MAKING_BOOK)}>Try the sample trip</Link>
+            <Link onPress={making("sample")}>Try the sample trip</Link>
             <span>38 photos, nothing is saved</span>
           </SampleLine>
         </div>
       </FirstRun>
     )
   return (
-    <StartScreen bar={<StartBar />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
+    <StartScreen bar={<StartBar onMenu={barMenuOf(walk)} />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
       {screen}
     </StartScreen>
   )

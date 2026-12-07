@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit layout picker (moved from uikit/scripts/qa.mjs v0.7.1 layout-tile-states and the kit-sync
 // W3 walk after KS12, uikit-qa-split-5): tile states, prod's tile grid, header + hint, Save as
@@ -257,11 +258,7 @@ test('kit-sync W3 (#/demo, Designer kit-sync Spec 7 = prod): layout picker — t
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await settled(page)
   await c('[data-item="p1"]')

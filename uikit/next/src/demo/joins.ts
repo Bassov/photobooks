@@ -1,0 +1,139 @@
+import { BOOKS, POLKA, SAMPLE_NOW, type SampleBook as StartBook } from "../start/demo/library"
+import type { Section } from "../settings/demo/words"
+import type { Back } from "../settings/demo/state"
+import { sampleOpen, secondTitle, type OpenBook } from "./book"
+import { backToPolka, say, update, type Session } from "./session"
+import type { Walk } from "./walk"
+
+/* The walk's joins (Designer spec rd-demo 4.5): each one a change of the session the demo's window then draws.
+   X5 makes Start's: the library, the making, a tile opened, the books kept, the way back to them, Settings from
+   Start's "…". The other joins are made by the items that wire their stages (X6–X11); until then no stage calls
+   them. Kit only. */
+
+/** `Choose the library folder…`: the sample library with no book yet, note `library`. */
+export function libraryChosen(): void {
+  update((s) => ({ ...s, library: { ...POLKA, books: [] }, books: [] }))
+  say("library")
+}
+
+/** `Change` on the first run: back to no library. */
+export function libraryForgotten(): void {
+  update((s) => ({ ...s, library: null, books: [] }))
+}
+
+/** The first of `base`, `base-2`, `base-3` … that no tile has. */
+function freeSlug(base: string, taken: readonly string[]): string {
+  if (!taken.includes(base)) return base
+  let n = 2
+  while (taken.includes(`${base}-${String(n)}`)) n += 1
+  return `${base}-${String(n)}`
+}
+
+/** A book made from a chosen folder (note `photos`), a dropped one (`drop`) or the sample trip (none): the Oahu
+ *  book, kept in the library when there is one (else it leaves on the way back), titled `(2)` when the folder
+ *  already made one. The book opens on its making. */
+export function makeBook(from: "folder" | "drop" | "sample"): void {
+  update((s) => {
+    const base = sampleOpen()
+    const kept = s.library !== null
+    const open: OpenBook = {
+      ...base,
+      slug: freeSlug(base.slug, s.books.map((b) => b.slug)),
+      title: kept ? secondTitle(base.title, s.books.map((b) => b.title)) : base.title,
+      kept,
+      published: false,
+    }
+    return { ...s, screen: "book", open, at: { view: "book" }, making: from, finish: { ...s.finish, open: false } }
+  })
+  if (from === "folder") say("photos")
+  else if (from === "drop") say("drop")
+}
+
+/** The page size as the size button reads it: `21 × 28 cm`. */
+const sizeOf = (b: StartBook) => `${String(b.page.w)} × ${String(b.page.h)} cm`
+
+/** A tile on Start: that book's whole book. The open book stays itself when it is the tile's; any other tile opens
+ *  the Oahu spreads under its own title and size (each its own book with X11's `bookOfSeries`). */
+export function openBook(slug: string): void {
+  update((s) => {
+    const tile = s.books.find((b) => b.slug === slug)
+    if (!tile) return s
+    const open: OpenBook =
+      s.open?.slug === slug
+        ? { ...s.open, title: tile.title }
+        : { ...sampleOpen(), slug, title: tile.title, size: sizeOf(tile) }
+    return { ...s, screen: "book", open, at: { view: "book" }, making: null, finish: { ...s.finish, open: false } }
+  })
+}
+
+/** Start's rename, remove, duplicate: the session's tiles; a renamed open book is renamed too. */
+export function keepBooks(books: readonly StartBook[]): void {
+  update((s) => {
+    const mine = s.open ? books.find((b) => b.slug === s.open?.slug) : undefined
+    return { ...s, books, open: s.open && mine ? { ...s.open, title: mine.title } : s.open }
+  })
+}
+
+/** The tile of a book Start has never shown: the Oahu tile's page and cover under the book's slug. */
+function newTile(open: OpenBook): StartBook {
+  const oahu = BOOKS.find((b) => b.slug === "my") ?? BOOKS[0]
+  if (!oahu) throw new Error("the sample library has no book")
+  return { ...oahu, slug: open.slug, created: SAMPLE_NOW }
+}
+
+/** `‹ Books` from the whole book: Start with the book's tile first, `edited just now`. A book not kept (the sample
+ *  trip with no library) leaves, and Start is the first run again. */
+export function toBooks(): void {
+  update((s) => {
+    const open = s.open
+    const back: Session = { ...s, screen: "start", making: null, at: { view: "book" } }
+    if (!open) return back
+    if (!open.kept) return { ...back, open: null }
+    // Start's clock stands still (`SAMPLE_NOW`): the newest edit is a moment after every other
+    const now = Math.max(SAMPLE_NOW, ...s.books.map((b) => b.edited)) + 1
+    const was = s.books.find((b) => b.slug === open.slug) ?? newTile(open)
+    const tile: StartBook = { ...was, title: open.title, pages: open.pages, edited: now }
+    return { ...back, books: [tile, ...s.books.filter((b) => b.slug !== open.slug)] }
+  })
+}
+
+/** The making ends (by itself, `Skip`, Esc): the whole book in Arrange. */
+export function made(): void {
+  update((s) => ({ ...s, making: null, at: { view: "book" } }))
+}
+
+/** Settings opened at `section`; its back leads to `back`. */
+export function toSettings(section: Section, back: Back): void {
+  update((s) => ({ ...s, screen: "settings", settings: { ...s.settings, section, back } }))
+}
+
+/** Joins no stage calls yet (X6–X11 make them with their callers). */
+const later = () => undefined
+
+/** The walk a stage's demo is given in the demo's window, over the session as it is now. */
+export function walkOf(session: Session): Walk {
+  return {
+    session,
+    libraryChosen,
+    libraryForgotten,
+    makeBook,
+    made,
+    openBook,
+    keepBooks,
+    toBooks,
+    at: later,
+    keepBook: later,
+    toSettings,
+    backFromSettings: later,
+    keepSettings: later,
+    finish: later,
+    keepFinish: later,
+    show: later,
+    toSite: later,
+    toStartFromSite: later,
+    backToPolka,
+    say: (key, opts) => {
+      say(key, opts?.host)
+    },
+  }
+}

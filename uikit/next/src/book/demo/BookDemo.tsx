@@ -68,7 +68,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** A spread of the whole book held over a gap by its label row (WB06). */
   spreadCarry?: SpreadCarryStart
   book?: SampleBook
-  window?: 1024
+  /** 1024 × 768 (WB08), or a window of its own size (MF08 1280 × 800). */
+  window?: 1024 | { width: 1280; height: 800 }
   under?: number
   menuAt?: number
   /** The spread with the keyboard's focus as the scenario opens (WB04). */
@@ -516,7 +517,7 @@ function BookFrame({
 
 /** The stage's demo from a scenario's start. On the whole book a click on a spread opens it: the frame starts
  *  again on that spread in Arrange, with the scenario's book. `window` puts the frame in a window of that width
- *  × 768 on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
+ *  × 768 (or of that width × height) on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
 export function BookDemo({ start }: { start: BookStart }) {
   const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook } | null>(null)
   const wholeBook = start.view === "book" || start.wholeBook === true
@@ -532,9 +533,10 @@ export function BookDemo({ start }: { start: BookStart }) {
     />
   )
   if (!start.window) return frame
+  const win = typeof start.window === "number" ? { width: start.window } : start.window
   return (
     <div className="pk-frame-stage">
-      <div className="pk-frame-win" style={{ width: start.window }} data-width={start.window}>
+      <div className="pk-frame-win" style={win} data-width={win.width}>
         {frame}
       </div>
     </div>

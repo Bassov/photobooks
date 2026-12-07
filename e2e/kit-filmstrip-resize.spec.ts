@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // Kit filmstrip resize (Designer walkthrough-ux-review §B, item filmstrip-resize-kit): the dock top
 // edge is a separator; thumb height H is `auto` (follows the window height) or 56 .. max px,
@@ -53,11 +54,7 @@ async function demoBook(page: Page, photos = true) {
   await expect(D(page, '[data-testid="dock"]')).toBeVisible()
   if (!photos) return
   await page.locator('[data-testid="demo-add-folder"]').first().click()
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Select/i })
-    .last()
-    .click()
+  await clickFolderPicker(page, /Select/i)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await expect(thumb(page)).toBeVisible()
 }

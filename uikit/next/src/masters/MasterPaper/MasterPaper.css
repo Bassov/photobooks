@@ -11,19 +11,20 @@
   .pk-master-paper { transition: none; }
 }
 .pk-master-paper > span { position: absolute; white-space: nowrap; pointer-events: none; }
-/* the running heads: 500 1.04cqw, 0.1em, upper case, #4a4d48 (MasterItem's ink) */
-.pk-mp-head {
+/* A master's texts are rd-design's `TextFrame`s, here and on the master's own page (rd-masters M11). On a master the
+   panel's `Caption` is the running head's type (Studio `_masters.js` `headText` names the head Caption; kit.css
+   `.k-mhead`: 500 1.04cqw, 0.1em, upper case, #4a4d48, MasterItem's ink) and `Title` the chapter title's (`.k-mtitle`:
+   Newsreader italic 4.4cqw --ink-2); each box is the text's own, so its padding is the head's and the title has none. */
+:is(.pk-master-paper, .pk-master-edit) .pk-text-frame[data-style="caption"] .pk-text-frame-box {
   font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: #4a4d48;
-  padding: 0.25cqw 0.3cqw; translate: 0 -50%;
+  padding: 0.25cqw 0.3cqw; white-space: pre;
 }
-/* the page numbers' place: `#` on --surface, its ring 0.5 px ink 50 % when small */
+:is(.pk-master-paper, .pk-master-edit) .pk-text-frame[data-style="title"] .pk-text-frame-box {
+  font: italic 400 4.4cqw/1 var(--font-book); letter-spacing: 0; color: var(--ink-2); padding: 0;
+}/* the page numbers' place: `#` on --surface, its ring 0.5 px ink 50 % when small */
 .pk-mp-chip {
   font: 500 1.1cqw/1 var(--font-mono); color: var(--ink); background: var(--surface);
   box-shadow: 0 0 0 0.5px rgba(18, 19, 17, 0.5);
   padding: 0.3cqw 0.55cqw; translate: 0 -50%;
 }
 .pk-master-paper > [data-side="r"] { translate: -100% -50%; }
-/* B's chapter title: Newsreader italic 4.4cqw --ink-2, standing on the top margin */
-.pk-mp-title {
-  font: italic 400 4.4cqw/1 var(--font-book); color: var(--ink-2); translate: 0 -100%;
-}

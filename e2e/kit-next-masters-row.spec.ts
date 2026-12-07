@@ -165,7 +165,7 @@ test('MR01: the row papers show (clipped screenshot pixels)', async ({
   expect((line[2] ?? 0) - (line[0] ?? 0), 'cyan line').toBeGreaterThan(20)
   // B: the chapter title's ink
   const b = cells(page).nth(1).locator('.pk-master-paper')
-  const title = await box(cells(page).nth(1).locator('.pk-mp-title'))
+  const title = await box(cells(page).nth(1).locator('.pk-text-frame'))
   const pb = await box(b)
   const across = await pixelsAt(
     b,

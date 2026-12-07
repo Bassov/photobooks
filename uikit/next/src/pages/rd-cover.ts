@@ -53,6 +53,8 @@ const settingsNotes: KitNotes = {
   edges: [
     "A print shop the book does not fit: one warning for each thing, under the shop; nothing is blocked.",
     "A page side outside 50 to 500 mm keeps the last good size.",
+    "Pages run 20 to 120; fewer take the last spreads, with Undo.",
+    "Endpapers off: their two cells leave the whole book.",
     "A short window: the popover scrolls inside.",
   ],
 }

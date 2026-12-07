@@ -67,6 +67,7 @@ const features: readonly KitFeature[] = [
     "A text drawn on a master",
     "Item selected at Fit",
     "Page numbers switched off",
+    "Item selected at 260 %",
   ]),
   feature(
     "master-tag",

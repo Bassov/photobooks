@@ -32,6 +32,8 @@ export interface BooksState extends StartState {
   /** More books than fit (spec 5 B15): the library's books repeated, `2`, `3` … after the title, up to
    *  this many. */
   many?: number
+  /** The books as they are (the demo's session), in place of the library's sample books. */
+  books?: readonly SampleBook[]
 }
 
 /** How long the kit's folder is read (spec 4.2 "Reading the folder"). */

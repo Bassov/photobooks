@@ -1,6 +1,7 @@
 import { BOOK } from "../../book/demo/book"
-import type { DesignGrid } from "../../design/demo/spreads"
+import { type DesignFrame, type DesignGrid, SPREAD_MM } from "../../design/demo/spreads"
 import { clampGrid, type GridKey } from "../../design/demo/spreadPanel"
+import { partChar } from "../../design/demo/typing"
 
 /* The sample book's masters (Studio kit.js `MASTERS`, `MASTER_OF`; hand-off rd-masters 4.1, 4.2, 4.4): the default A on
    eleven spreads, B on the first, none on pages 15–16. Kit only: the product keeps its own. */
@@ -16,7 +17,60 @@ export interface Master {
   same?: boolean
   /** `Show on this master`: the page numbers' `#` chips on the master and the numbers of its spreads. */
   numbers?: boolean
+  /** Its texts, text frames of its own spread (rd-masters M11), as typed, moved and drawn there; its letter's sample
+   *  texts when not set (`textsOf`). */
+  texts?: readonly DesignFrame[]
 }
+
+const MX = 18 / SPREAD_MM.w
+const MY = 18 / SPREAD_MM.h
+/** Where B's `Chapter title` stands (Studio kit.js `masterEl`: its baseline on the deep top margin, 0.36 of the
+ *  page). */
+export const TITLE_TOP = 0.36 - 0.035
+/** A running head's box: the text's own box, Studio `10e` at Fit (150.17 × 16.23 of the 1056 × 396 spread,
+ *  79.6 × 8.6 mm; addendum rd-masters-1 5 ME08), its middle on the top margin's `yT` (kit.js `masterEl`). */
+const HEAD_W = 150.17 / 1056
+const HEAD_H = 16.23 / 396
+const HEAD_Y = MY * 0.52 - HEAD_H / 2
+/** B's title in the title's type: its 4.4cqw line's foot on `TITLE_TOP`, the box a quarter line deeper so the
+ *  italic's descenders are not text left out; wide enough for a chapter's name. */
+const TITLE_H = (0.044 * SPREAD_MM.w) / SPREAD_MM.h
+
+/** The sample masters' texts (Studio kit.js `masterEl`, `10c`): A's running heads are the book's title as a live
+ *  part, in the running head's type (the panel's `Caption`, `_masters.js` `headText`), the right one set right; B's
+ *  `Chapter title` in the title's. */
+const SAMPLE_TEXTS: Readonly<Record<string, readonly DesignFrame[]>> = {
+  A: [
+    { id: "head-l", kind: "text", textStyle: "caption", lines: [partChar("Title")], x: MX, y: HEAD_Y, w: HEAD_W, h: HEAD_H },
+    {
+      id: "head-r",
+      kind: "text",
+      textStyle: "caption",
+      align: "right",
+      lines: [partChar("Title")],
+      x: 1 - MX - HEAD_W,
+      y: HEAD_Y,
+      w: HEAD_W,
+      h: HEAD_H,
+    },
+  ],
+  B: [
+    {
+      id: "title",
+      kind: "text",
+      textStyle: "title",
+      lines: ["Chapter title"],
+      x: MX,
+      y: TITLE_TOP - TITLE_H,
+      w: 0.25,
+      h: TITLE_H * 1.25,
+    },
+  ],
+}
+
+/** A master's texts as they stand: its own, else its letter's sample (none for a master made in the row). */
+export const textsOf = (m: Master | undefined): readonly DesignFrame[] =>
+  m?.texts ?? (m ? (SAMPLE_TEXTS[m.letter] ?? []) : [])
 
 /** Master A's grid (Studio `_insp.js` `master`, `10`): 6 × 4 a page, 18 mm on every side, 5 mm gutters. */
 export const GRID_A: DesignGrid = {
@@ -41,6 +95,13 @@ export const DEFAULT_MASTER = "A"
 export const MASTER_OF: readonly (string | null)[] = BOOK.spreads.map((s) =>
   s.pages === "1–2" ? "B" : s.pages === "15–16" ? null : DEFAULT_MASTER,
 )
+
+/** The pages a master's live part `Spread` reads on its own page (Spec 4.4): those of the first spread that takes
+ *  it (`of`: each spread's master), `1–2` for a master no spread uses yet. */
+export function pagesOfMaster(of: readonly (string | null)[], letter: string): string {
+  const first = of.indexOf(letter)
+  return (first < 0 ? undefined : BOOK.spreads[first]?.pages) ?? "1–2"
+}
 
 /** The master of a letter, or undefined. */
 export const masterOf = (letter: string | null) => MASTERS.find((m) => m.letter === letter)

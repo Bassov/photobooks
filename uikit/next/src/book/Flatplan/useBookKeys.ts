@@ -109,11 +109,18 @@ export function useBookKeys(
       setSaid((s) => ({ text, id: (s?.id ?? 0) + 1 }))
       return
     }
+    // the arrows walk the cells as drawn: cells away from the book (endpapers off, rd-cover C13) are stepped over
+    const drawn = [...g.children].filter((c) => !(c instanceof HTMLElement && c.hidden))
+    const seen = drawn.indexOf(g.children[at] as Element)
+    const walk = (by: number) => {
+      const el = drawn[seen + by]
+      if (el instanceof HTMLElement) el.focus()
+    }
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
-    if (key === "ArrowLeft") go(at - 1)
-    else if (key === "ArrowRight") go(at + 1)
-    else if (key === "ArrowUp") go(at - columnsOf(g))
-    else if (key === "ArrowDown") go(at + columnsOf(g))
+    if (key === "ArrowLeft") walk(-1)
+    else if (key === "ArrowRight") walk(1)
+    else if (key === "ArrowUp") walk(-columnsOf(g))
+    else if (key === "ArrowDown") walk(columnsOf(g))
     else if (key === "Home") go(FRONT.length)
     else if (key === "End") go(FRONT.length + keys.length - 1)
     else if (key === "s" && !e.shiftKey) {

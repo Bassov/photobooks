@@ -28,6 +28,13 @@
 /* a switch's row: its word in the label column, the switch at the row's right end */
 .pk-bs-switch { display: flex; width: 100%; }
 
+/* Page numbers with Show off (Studio kit.css .k-r.is-offrow > label, 1218): the rows' words at --ink-3; the
+   controls are in their own off state */
+.pk-bs-row[data-off] > .pk-bs-label, .pk-bs-start > [data-disabled] .pk-label { color: var(--ink-3); }
+
+/* drawn again by the stage while it was open (more or fewer pages): it stands at once */
+.pk-bs-again[data-entering] { animation: none; }
+
 .pk-bs-warn {
   display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 6px;
   background: var(--fill); font-size: 12.5px; line-height: 1.4; font-weight: 400; color: var(--ink);

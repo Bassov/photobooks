@@ -1,4 +1,6 @@
 import { useState } from "react"
+import type { MoreAction } from "../../frame/MoreMenu/MoreMenu"
+import { useWalk, type Walk } from "../../demo/walk"
 import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { type FolderDrop, useFolderDrop } from "../useFolderDrop"
 import { MAKING_BOOK } from "./books"
@@ -35,6 +37,15 @@ export function isStill(hash: string = location.hash): boolean {
 export function makeBook(): void {
   location.hash = MAKING_BOOK
 }
+
+/** The bar's "…" in the demo (Designer spec rd-demo 4.5): `Settings` opens Settings › Library, its back leading to
+ *  Books. Outside the demo nothing: `Shortcuts` and `Settings` stay inert on Start. */
+export const barMenuOf = (walk: Walk | null): ((a: MoreAction) => void) | undefined =>
+  walk
+    ? (a) => {
+        if (a === "settings") walk.toSettings("Library", "books")
+      }
+    : undefined
 
 interface Held {
   left: number
@@ -102,6 +113,7 @@ export class StartToasts extends ToastQueue {
 /** Start's drop on the books screen (a library is open) and the toasts of that screen. */
 export function useBooksDrop(shown: boolean | undefined): { drop: FolderDrop; toasts: StartToasts } {
   const [toasts] = useState(() => new StartToasts())
-  const drop = useFolderDrop({ library: true, onMakeBook: makeBook, toasts, shown })
+  const walk = useWalk()
+  const drop = useFolderDrop({ library: true, onMakeBook: walk ? () => walk.makeBook("drop") : makeBook, toasts, shown })
   return { drop, toasts }
 }

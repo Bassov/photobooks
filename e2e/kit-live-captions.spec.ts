@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { expectKitSwitchSm } from './fixtures/switchGeometry'
 
 // live-captions-kit (Designer live-captions Spec 2026-11-05): the kit `#/demo`
@@ -76,11 +77,7 @@ test.describe('kit live captions', () => {
   test.beforeEach(async ({ page }) => {
     await openBook(page)
     await demo(page).getByTestId('demo-add-folder').click()
-    await page
-      .locator('[role=dialog]')
-      .getByRole('button', { name: /Choose|Select|Use|Add/i })
-      .last()
-      .click()
+    await clickFolderPicker(page)
     await demo(page).locator('[data-item="p1"]').click()
     await page
       .locator('[data-testid="filmstrip"] [role="row"]')

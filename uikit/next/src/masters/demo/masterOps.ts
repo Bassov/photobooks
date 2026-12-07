@@ -36,7 +36,8 @@ export const makeDefault = (book: MastersBook, letter: string): MastersBook => (
 
 /** `New master`: the letter after the highest one, `Untitled`, used by no spread (Spec 4.1). */
 export function addMaster(book: MastersBook): MastersBook {
-  return { ...book, list: [...book.list, { letter: nextLetter(book.list.map((m) => m.letter)), name: "Untitled" }] }
+  const letter = nextLetter(book.list.map((m) => m.letter))
+  return { ...book, list: [...book.list, { letter, name: "Untitled", texts: [] }] }
 }
 
 /** `Rename` (Spec 4.1): the name typed in place, trimmed; two masters may share a name (the letter tells them

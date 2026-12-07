@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest"
+import { SAMPLE_NOW } from "../start/demo/library"
+import { editedWhen } from "../start/BookTile/line"
+import {
+  keepBooks,
+  libraryChosen,
+  libraryForgotten,
+  made,
+  makeBook,
+  openBook,
+  toBooks,
+  toSettings,
+  walkOf,
+} from "./joins"
+import { placeOf } from "./places"
+import { getSession, jump, startOver } from "./session"
+
+const s = getSession
+
+describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
+  it("chooses the library with no book (note library), and Change forgets it", () => {
+    startOver()
+    libraryChosen()
+    expect(s()).toMatchObject({ screen: "start", library: { name: "Polka", parent: "Pictures", books: [] }, books: [] })
+    expect(s().line?.key).toBe("library")
+    expect(placeOf(s())).toBe("First run")
+    libraryForgotten()
+    expect(s()).toMatchObject({ library: null, books: [] })
+  })
+
+  it("makes the Oahu book from a folder (photos), a drop (drop) or the sample trip (no note)", () => {
+    startOver()
+    libraryChosen()
+    makeBook("folder")
+    expect(s()).toMatchObject({ screen: "book", making: "folder", at: { view: "book" } })
+    expect(s().open).toMatchObject({ slug: "my", title: "Oahu, February 2026", kept: true, published: false })
+    expect(s().line?.key).toBe("photos")
+    // the making reads First run while the session has no book yet
+    expect(placeOf(s())).toBe("First run")
+    makeBook("drop")
+    expect(s().line?.key).toBe("drop")
+    const before = s().line
+    startOver()
+    const over = s().line
+    makeBook("sample")
+    expect(s().line).toBe(over)
+    expect(before?.key).toBe("drop")
+    expect(s().open).toMatchObject({ kept: false })
+  })
+
+  it("makes a second book from the same folder as `(2)` with its own slug, and Books reads Whole book", () => {
+    jump("Books")
+    makeBook("folder")
+    expect(s().open).toMatchObject({ slug: "my-2", title: "Oahu, February 2026 (2)", kept: true })
+    expect(placeOf(s())).toBe("Whole book")
+    made()
+    expect(s()).toMatchObject({ making: null, at: { view: "book" } })
+  })
+
+  it("opens a tile's book under its title and size; the open book stays itself", () => {
+    jump("Books")
+    openBook("tokyo-in-the-rain")
+    expect(s()).toMatchObject({ screen: "book", at: { view: "book" }, making: null })
+    expect(s().open).toMatchObject({ slug: "tokyo-in-the-rain", title: "Japan, in the rain", size: "21 × 28 cm" })
+    expect(placeOf(s())).toBe("Whole book")
+    jump("Books")
+    keepBooks(s().books.map((b) => (b.slug === "my" ? { ...b, title: "Oahu" } : b)))
+    expect(s().open?.title).toBe("Oahu")
+    const open = s().open
+    openBook("my")
+    expect(s().open).toEqual({ ...open, title: "Oahu" })
+    const was = s()
+    openBook("no-such-book")
+    expect(s()).toBe(was)
+  })
+
+  it("keeps Start's books: the tiles and the open book agree", () => {
+    jump("Books")
+    const books = s().books.filter((b) => b.slug !== "ruby-the-spaniel")
+    keepBooks(books)
+    expect(s().books).toBe(books)
+    expect(s().open?.title).toBe("Oahu, February 2026")
+    keepBooks([])
+    expect(placeOf(s())).toBe("First run")
+  })
+
+  it("goes back to Books with the book's tile first, edited just now", () => {
+    jump("Books")
+    openBook("ruby-the-spaniel")
+    toBooks()
+    expect(s()).toMatchObject({ screen: "start", making: null })
+    expect(s().books).toHaveLength(9)
+    const [first] = s().books
+    expect(first?.slug).toBe("ruby-the-spaniel")
+    expect(editedWhen(first?.edited ?? 0, SAMPLE_NOW)).toBe("just now")
+    expect(first?.edited).toBeGreaterThan(Math.max(...s().books.slice(1).map((b) => b.edited)))
+  })
+
+  it("adds the tile of a book made in the library; a book not kept leaves and Start is the first run", () => {
+    startOver()
+    libraryChosen()
+    makeBook("folder")
+    toBooks()
+    expect(s().books.map((b) => [b.slug, b.title, b.pages, b.created])).toEqual([
+      ["my", "Oahu, February 2026", 26, SAMPLE_NOW],
+    ])
+    expect(placeOf(s())).toBe("Books")
+    startOver()
+    makeBook("sample")
+    toBooks()
+    expect(s()).toMatchObject({ screen: "start", open: null, library: null, books: [] })
+    expect(placeOf(s())).toBe("First run")
+    // no open book: Start as it is
+    startOver()
+    toBooks()
+    expect(s()).toMatchObject({ screen: "start", open: null, books: [] })
+  })
+
+  it("opens Settings at a section with its way back", () => {
+    jump("Books")
+    toSettings("Library", "books")
+    expect(s()).toMatchObject({ screen: "settings", settings: { section: "Library", back: "books" } })
+    expect(placeOf(s())).toBe("Settings")
+  })
+
+  it("hands a stage's demo the session and the joins; said notes keep their host", () => {
+    jump("Books")
+    const walk = walkOf(s())
+    expect(walk.session).toBe(s())
+    walk.say("leaves", { host: "www.lulu.com" })
+    expect(s().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
+    walk.say("allow")
+    expect(s().line).toMatchObject({ key: "allow" })
+    const kept = s()
+    walk.at({ view: "cover" })
+    walk.keepBook({ title: "x" })
+    expect(s()).toBe(kept)
+  })
+})

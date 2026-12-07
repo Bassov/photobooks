@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 // parent-overrides-kit (Designer parent-overrides Spec 2026-11-04 §Kit changes,
 // parent-overrides-canvas review 3): on the kit `#/demo` spread 2–3 (Master A,
@@ -435,11 +436,7 @@ test('kit10 #/demo: parent-guides PG5 / PG2 and parent-overrides PO2 on a Master
   await c('[data-testid="create-book"]')
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-testid="demo-add-folder"]')
-  await page
-    .locator('[role=dialog]')
-    .getByRole('button', { name: /Choose|Select|Use|Add/i })
-    .last()
-    .click()
+  await clickFolderPicker(page)
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
   await c('[data-item="p1"]')
   await settled(page)
