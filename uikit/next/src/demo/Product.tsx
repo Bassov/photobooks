@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { isStill } from "../start/demo/state"
+import { walkOf } from "./joins"
 import { BookPart } from "./parts/BookPart"
 import { SettingsPart } from "./parts/SettingsPart"
 import { SitePart } from "./parts/SitePart"
 import { StartPart } from "./parts/StartPart"
 import { UnsupportedPart } from "./parts/UnsupportedPart"
 import { useSession, type Session } from "./session"
+import { WalkContext } from "./walk"
 import "./Product.css"
 
 /** `--t-move`: how long both parts stand in the window (Designer spec rd-demo 4.4). */
@@ -59,7 +61,10 @@ export function Product() {
     }
   }, [leaving])
   const parts = leaving ? [leaving, shown] : [shown]
+  // the stages' demos in the window call the walk's joins instead of their stubs (spec 4.5)
+  const walk = useMemo(() => walkOf(s), [s])
   return (
+    <WalkContext.Provider value={walk}>
     <div className="pk-demo-product">
       {parts.map((p) => {
         const old = p === leaving
@@ -77,5 +82,6 @@ export function Product() {
         )
       })}
     </div>
+    </WalkContext.Provider>
   )
 }

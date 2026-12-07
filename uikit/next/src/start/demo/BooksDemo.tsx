@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useWalk } from "../../demo/walk"
 import type { ToastContent } from "../../ui/ToastRegion/ToastRegion"
 import { BookGrid } from "../BookGrid/BookGrid"
 import { BookPlace } from "../BookPlace/BookPlace"
@@ -16,7 +17,7 @@ import { StartScreen } from "../StartScreen/StartScreen"
 import { type BooksState, MAKING_BOOK, manyBooks, OPEN_BOOK, READING_MS, withCopy } from "./books"
 import { FirstRunStart } from "./FirstRunDemo"
 import { ALBUMS, BOOKS, folderPath, type LibraryFolder, POLKA, SAMPLE_NOW, type SampleBook } from "./library"
-import { isStill, useBooksDrop } from "./state"
+import { barMenuOf, isStill, useBooksDrop } from "./state"
 import "./BooksDemo.css"
 
 const SLUG = "recents-home"
@@ -34,13 +35,19 @@ export function BooksDemo({ scenario }: { scenario: string }) {
   return <Live key={s?.name ?? ""} start={state} />
 }
 
+/** The books screen from a start of its own (the demo's window: the session's library and books). */
+export function BooksStart({ start }: { start: BooksState }) {
+  return <Live start={start} />
+}
+
 const go = (hash: string) => () => {
   location.hash = hash
 }
 
 /** The scenario's books: the library's, retitled, repeated up to `many`, then the copies made before the
- *  start. */
-function firstBooks(start: BooksState): SampleBook[] {
+ *  start; the start's own books when it has them. */
+function firstBooks(start: BooksState): readonly SampleBook[] {
+  if (start.books) return start.books
   const kept = BOOKS.filter((b) => start.library.books.includes(b.slug)).map((b) => {
     const re = start.retitle?.[b.slug]
     return re ? { ...b, title: re.title, pages: re.pages ?? b.pages } : b
@@ -125,6 +132,11 @@ function Live({ start }: { start: BooksState }) {
   const [removing, setRemoving] = useState<string | null>(start.removeFor ?? null)
   const [changing, setChanging] = useState(start.changeFolder ?? false)
   const { drop, toasts } = useBooksDrop(start.drop)
+  // in the demo's window the walk's joins stand for the kit's links and keep the books (Designer spec rd-demo 4.5)
+  const walk = useWalk()
+  useEffect(() => {
+    if (walk && own !== walk.session.books) walk.keepBooks(own)
+  }, [walk, own])
   // each copy made in the demo is a moment later than the one before, so the newest stands first
   const made = useRef(0)
   // removed books stay removed when the demo goes back to their folder (`Switch back`)
@@ -256,7 +268,7 @@ function Live({ start }: { start: BooksState }) {
     return <FirstRunStart first={{ library: { ...library, books: [] } }} toasts={toasts} focusMain />
   }
   return (
-    <StartScreen bar={<StartBar />} still={still} drop={drop} toasts={toasts} size={start.root}>
+    <StartScreen bar={<StartBar onMenu={barMenuOf(walk)} />} still={still} drop={drop} toasts={toasts} size={start.root}>
       {/* the part under the bar scrolls as a whole (spec 4.3); the bar stays */}
       <div className="pk-books-scroll">
         <div className="pk-books" ref={list}>
@@ -269,7 +281,7 @@ function Live({ start }: { start: BooksState }) {
             sortOpen={start.sortOpen}
             query={query}
             onSearch={setQuery}
-            onNewBook={go(MAKING_BOOK)}
+            onNewBook={walk ? () => walk.makeBook("folder") : go(MAKING_BOOK)}
             ref={head}
           />
           {reading ? (
@@ -285,7 +297,7 @@ function Live({ start }: { start: BooksState }) {
                   key={b.slug}
                   book={b}
                   line={bookLine(b.pages, b.edited, SAMPLE_NOW)}
-                  onOpen={go(OPEN_BOOK)}
+                  onOpen={walk ? () => walk.openBook(b.slug) : go(OPEN_BOOK)}
                   onRename={rename(b.slug)}
                   onDuplicate={duplicate(b.slug)}
                   onRemove={() => setRemoving(b.slug)}
