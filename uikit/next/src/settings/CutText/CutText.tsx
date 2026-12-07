@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Focusable } from "react-aria-components"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
+import "./CutText.css"
 
 /** The kit's tooltip delay (`TooltipTrigger`, 300 ms). */
 const TIP_DELAY = 300
@@ -80,7 +81,7 @@ export function CutText({ text, className }: { text: string; className?: string 
   return (
     <TooltipTrigger>
       <Focusable>
-        <span ref={setEl} className={className}>
+        <span ref={setEl} className={className ? `pk-cut ${className}` : "pk-cut"}>
           {text}
         </span>
       </Focusable>
