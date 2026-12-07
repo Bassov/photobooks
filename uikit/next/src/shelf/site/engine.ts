@@ -78,6 +78,33 @@ export interface Slot extends Box {
   focus: Point
   zoom: number
   base?: Box
+  /** Its turn in degrees about its middle (a frame turned in Design; Designer spec rd-demo-1 4.6). */
+  angle?: number
+  /** Its frame style (Design's): the mat, the line and the corners in mm of the 560 mm spread. */
+  look?: SlotLook
+}
+/** A frame style's numbers in mm (the kit's `StyleLook`). */
+export interface SlotLook {
+  mat: number
+  line: number
+  corners: number
+}
+/** A text frame made in Design (Designer spec rd-demo-1 4.6): its box (fractions of the spread), its lines, its
+ *  style; `under`: how many of the spread's slots are drawn before it (`slots` stand in layer order). */
+export interface SpreadText extends Box {
+  lines: string[]
+  style: "title" | "body"
+  angle?: number
+  under: number
+}
+/** Something the book's master adds (a running head, a page number): anchored by its left edge (its right one on
+ *  side `r`) and its middle line, fractions of the spread. */
+export interface SpreadItem {
+  kind: "head" | "number"
+  x: number
+  y: number
+  side: "l" | "r"
+  text: string
 }
 export interface Caption {
   text: string
@@ -97,6 +124,10 @@ export interface Spread {
   slots: Slot[]
   caption?: Caption | null
   captionDropped?: boolean
+  /** Text frames made in Design, among the slots by `under`. */
+  texts?: SpreadText[]
+  /** The master's items as Design left them; given, the engine's own folios are not drawn on this spread. */
+  items?: SpreadItem[]
 }
 export interface Cover {
   design: CoverDesign
@@ -1052,6 +1083,64 @@ function slotImg(slot: Slot, photo: Photo, res: PhotoSize): HTMLImageElement {
   return img
 }
 
+const turned = (angle: number | undefined) => (angle ? `;rotate:${String(angle)}deg` : "")
+
+// .ps-pb-slot — a photo's frame. With a style (Designer spec rd-demo-1 4.2, 4.6): the mat, the line and the corners
+// on the frame, the photo inside them in `.ps-pb-slot-in`; a turn about the frame's middle.
+function slotEl(s: Slot, photo: Photo, photoId: string, res: PhotoSize): HTMLElement {
+  const box = `left:${pct(s.x)};top:${pct(s.y)};width:${pct(s.w)};height:${pct(s.h)}`
+  const look = s.look
+  const vars = look
+    ? `;--ps-mat:${String(look.mat)};--ps-line:${String(look.line)};--ps-corners:${String(look.corners)};--ps-mat-color:${look.mat > 0 ? "#ffffff" : "transparent"}`
+    : ""
+  const d = el("div", "ps-pb-slot" + (s.mode === "fill" ? " is-bleed" : ""), box + turned(s.angle) + vars)
+  d.dataset.slot = s.id
+  d.dataset.page = s.page
+  d.dataset.photo = photoId
+  if (look) {
+    d.dataset.look = ""
+    if (look.line > 0) d.dataset.line = ""
+  }
+  const ground = look ? el("div", "ps-pb-slot-in") : d
+  if (ground !== d) d.append(ground)
+  ground.style.backgroundColor = photo.dominant
+  const img = slotImg(s, photo, res)
+  // a photo that fails to load: its frame (inside the mat when it has a style) takes the empty-frame look and the
+  // image goes; nothing is said and nothing is asked again (spec rd-shelf 4.6)
+  img.addEventListener(
+    "error",
+    () => {
+      img.remove()
+      ground.style.backgroundColor = ""
+      ground.classList.add("is-empty")
+    },
+    { once: true },
+  )
+  ground.append(img)
+  return d
+}
+
+// .ps-pb-text — a text frame made in Design: the book's type, whole lines (Designer spec rd-demo-1 4.4, 4.6).
+function textEl(t: SpreadText): HTMLElement {
+  const d = el("div", "ps-pb-text", `left:${pct(t.x)};top:${pct(t.y)};width:${pct(t.w)};height:${pct(t.h)}` + turned(t.angle))
+  d.dataset.style = t.style
+  const box = el("div")
+  const lines = el("div")
+  lines.textContent = t.lines.join("\n")
+  box.append(lines)
+  d.append(box)
+  return d
+}
+
+// .ps-pb-item — a running head or a page number of the book's master (Designer spec rd-demo-1 4.4, 4.6).
+function itemEl(it: SpreadItem): HTMLElement {
+  const d = el("div", "ps-pb-item", `left:${pct(it.x)};top:${pct(it.y)}`)
+  d.dataset.kind = it.kind
+  d.dataset.side = it.side
+  d.textContent = it.text
+  return d
+}
+
 export interface RenderOptions {
   photosById: PhotosById
   res?: PhotoSize
@@ -1067,36 +1156,24 @@ export function renderSpread(book: Book, spreadIndex: number, { photosById, res 
   root.dataset.layout = sp.layout
   root.dataset.cls = sp.cls
   root.append(el("div", "ps-pb-paper ps-pb-paper-l"), el("div", "ps-pb-paper ps-pb-paper-r"))
-  for (const s of sp.slots) {
-    const d = el("div", "ps-pb-slot" + (s.photoId ? "" : " is-empty") + (s.mode === "fill" ? " is-bleed" : ""), `left:${pct(s.x)};top:${pct(s.y)};width:${pct(s.w)};height:${pct(s.h)}`)
-    d.dataset.slot = s.id
-    d.dataset.page = s.page
-    if (s.photoId) {
-      const photo = photosById[s.photoId]
-      d.dataset.photo = s.photoId
-      d.style.backgroundColor = photo.dominant
-      const img = slotImg(s, photo, res)
-      // a photo that fails to load: its frame takes the empty-frame look and the image goes; nothing is said and
-      // nothing is asked again (spec rd-shelf 4.6)
-      img.addEventListener(
-        "error",
-        () => {
-          img.remove()
-          d.style.backgroundColor = ""
-          d.classList.add("is-empty")
-        },
-        { once: true },
-      )
-      d.append(img)
-    }
-    root.append(d)
+  // the master's items under everything Design laid (Designer spec rd-demo-1 4.6)
+  for (const it of sp.items ?? []) root.append(itemEl(it))
+  const texts = sp.texts ?? []
+  const textsAt = (n: number) => {
+    for (const t of texts) if (t.under === n || (n === sp.slots.length && t.under > n)) root.append(textEl(t))
   }
+  sp.slots.forEach((s, n) => {
+    textsAt(n)
+    // a frame with no photo is not drawn: the paper as it prints (Designer spec rd-demo-1 4.6)
+    if (s.photoId) root.append(slotEl(s, photosById[s.photoId], s.photoId, res))
+  })
+  textsAt(sp.slots.length)
   if (sp.caption) {
     const c = el("div", "ps-pb-caption" + (sp.caption.alignEnd ? " is-end" : "") + (sp.caption.under ? "" : " is-foot"), `left:${pct(sp.caption.x)};top:${pct(sp.caption.y)};width:${pct(sp.caption.w)};font-size:${(CAP_SIZE / k2).toFixed(3)}cqw`)
     c.textContent = sp.caption.text
     root.append(c)
   }
-  if (folios) {
+  if (folios && !sp.items) {
     const [Lm, Rm] = sp.layout === "spread" ? ["bleed", "bleed"] : sp.layout.includes("|") ? sp.layout.split("|") : ["x", "x"]
     const fs = `font-size:${(1.25 / k2).toFixed(3)}cqw`
     if (Lm !== "bleed" && Lm !== "tall") root.append(Object.assign(el("div", "ps-pb-folio ps-pb-folio-l", fs), { textContent: String(spreadIndex * 2 + 1) }))
