@@ -18,7 +18,7 @@ export function List<T extends object>({ className, selectionMode = "single", ..
     <GridList
       {...props}
       selectionMode={selectionMode}
-      className={className ? `pk-list ${className}` : "pk-list"}
+      className={className ? `pk-rows ${className}` : "pk-rows"}
     />
   )
 }

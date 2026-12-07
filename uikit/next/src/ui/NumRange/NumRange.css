@@ -1,0 +1,3 @@
+/* NumRange: Studio kit.css `.k-nd`, numbers unchanged. The scale draws the dash wider without moving the text; the
+   margins give it its room. */
+.pk-nd { display: inline-block; transform: scaleX(1.45); margin: 0 0.1em; }
