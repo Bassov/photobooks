@@ -281,6 +281,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-cell-note](roadmap/P5/rd-cover-cell-note.md) — Bug: /next-roadmap-item rd-cover-cell-note
 - [ ] [lite] [rd-masters-override](roadmap/P5/rd-masters-override.md) — Bug: /next-roadmap-item rd-masters-override
 - [ ] [lite] [rd-masters-changes-list](roadmap/P5/rd-masters-changes-list.md) — Bug: /next-roadmap-item rd-masters-changes-list
+- [ ] [lite] [rd-paper-gap](roadmap/P5/rd-paper-gap.md) — Bug: /next-roadmap-item rd-paper-gap
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new

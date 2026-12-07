@@ -1,5 +1,6 @@
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { layoutById, type Layout } from "./layouts"
+import { MADE_7_8, type Made } from "./paper"
 
 /* The sample book of stage rd-book (Studio kit.js `BOOK`): rd-frame's sample book (title, size, 26 pages) with
    its spreads. Pages 7–8 are the Studio's, as its engine plans them (salt-water/07, 09, 10, 11 with their focus
@@ -22,6 +23,9 @@ export interface Spread {
   layout: Layout
   /** The photo of each frame of the layout, in order; `null` for an empty frame. */
   photos: readonly (Photo | null)[]
+  /** What Design made on it (`paper.ts`): its layers and the master's items as it changed them; none: the layout's
+   *  frames, level, and the master's own items. */
+  made?: Made
 }
 
 export interface SampleBook {
@@ -55,6 +59,8 @@ const focusSpread: Spread = {
     photo("12", "Sunburst seen from underwater", 0.469, 0.48),
     null,
   ],
+  // as accepted `02` and `03` draw it: the Title over the frames, the left head moved, no `8`
+  made: MADE_7_8,
 }
 
 /** A frame as the engine planned it: the photo's number in the series, the frame (fractions of the spread), the

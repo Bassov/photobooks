@@ -1,6 +1,8 @@
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react"
 import type { SampleBook } from "../demo/book"
+import type { Frame } from "../demo/layouts"
 import { type Crop, SPREAD_ASPECT, SpreadPaper } from "../SpreadPaper/SpreadPaper"
+import { QuietOver } from "./QuietOver"
 import "./SpreadOnTable.css"
 
 /** The bar under the spread (48) and its margins: the spread is centred in what is left above it. */
@@ -47,6 +49,16 @@ export interface SpreadOnTableProps {
 export function SpreadOnTable({ book, index, crops, captions, children, onClick }: SpreadOnTableProps) {
   const area = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Place | null>(null)
+  // text frames whose text is left out, by id: their quiet `+` (rd-demo-1 4.4)
+  const [over, setOver] = useState<Readonly<Record<string, Frame>>>({})
+  const onOver = useCallback((id: string, box: Frame | null) => {
+    setOver((was) => {
+      if (box) return { ...was, [id]: box }
+      if (!(id in was)) return was
+      const { [id]: _, ...rest } = was
+      return rest
+    })
+  }, [])
   useLayoutEffect(() => {
     const el = area.current
     if (!el) return
@@ -60,7 +72,10 @@ export function SpreadOnTable({ book, index, crops, captions, children, onClick 
     <div ref={area} className="pk-ontable" onClick={onClick}>
       {place ? (
         <div className="pk-ontable-paper" style={{ left: place.left, top: place.top, width: place.width }}>
-          <SpreadPaper book={book} index={index} crops={crops} captions={captions} />
+          <SpreadPaper book={book} index={index} crops={crops} captions={captions} onOver={onOver} />
+          {Object.entries(over).map(([id, box]) => (
+            <QuietOver key={id} frame={box} />
+          ))}
           {children}
         </div>
       ) : null}
