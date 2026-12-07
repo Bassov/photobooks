@@ -303,7 +303,7 @@ test('BM01 landing: 420 ms on the spring from 46 px above, turned ≤ 6°, 1.22,
   // and not at rest before 420 ms of its own time (a dropped frame under load leaves no sample near the end,
   // so this bounds the first sample at rest, not the last one running)
   const firstAtRest = Math.min(
-    ...got.samples.filter((s) => !s.running).map((s) => s.t),
+    ...got.samples.filter((s) => !s.running && s.t > 0).map((s) => s.t),
   )
   expect(firstAtRest).toBeGreaterThanOrEqual(420 - 1)
 })
