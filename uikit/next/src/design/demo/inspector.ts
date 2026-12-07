@@ -68,6 +68,23 @@ export function pageWord(pages: string, f: DesignFrame): string {
   return `Page ${onRightPage(f) ? right : left}`
 }
 
+/** The rows of a text frame's `From photo` (Designer spec rd-design 4.6; D17): the spread's photo frames in reading
+ *  order (the left page first, then top to bottom, then left to right), `Photo on page 7`, the next on the same page
+ *  `Photo 2 on page 7`. */
+export function fromPhotos(pages: string, frames: readonly DesignFrame[]): { id: string; label: string }[] {
+  const byPage = (f: DesignFrame) => (onRightPage(f) ? 1 : 0)
+  const photos = frames
+    .filter((f) => f.kind === "photo")
+    .sort((a, b) => byPage(a) - byPage(b) || (Math.abs(a.y - b.y) > 0.01 ? a.y - b.y : a.x - b.x))
+  const seen = new Map<string, number>()
+  return photos.map((f) => {
+    const page = pageWord(pages, f).slice("Page ".length)
+    const n = (seen.get(page) ?? 0) + 1
+    seen.set(page, n)
+    return { id: f.id, label: n === 1 ? `Photo on page ${page}` : `Photo ${String(n)} on page ${page}` }
+  })
+}
+
 /** A photograph's file as the inspector names it: its name, its pixels. The hero is the Studio's `IMG_4821.jpg`
  *  (`05`); the others take the tray's name. The sample files are 2200 px on their long side (shots CREDITS). */
 export interface PhotoFile {

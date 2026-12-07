@@ -9,6 +9,7 @@ import { DESIGN_INSETS, DESIGN_SIZE, DesignSurface, DesignTable, RULER_INSETS } 
 import { Rulers } from "../Rulers/Rulers"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { FramePanel } from "./FramePanel"
+import { TextPanel } from "./FramePanel"
 import { severalWords } from "./selection"
 import { withMm } from "./inspector"
 import { spreadAt } from "./spreads"
@@ -296,6 +297,8 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
               })
             }}
           />
+        ) : one?.kind === "text" ? (
+          <TextPanel spread={spread} sel={sel} typing={typing} start={start} />
         ) : several.length > 1 ? (
           <SeveralPanel frames={several} />
         ) : null

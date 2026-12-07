@@ -170,6 +170,7 @@ export function DesignSurface({
                     frame={box}
                     lines={f.lines}
                     textStyle={f.textStyle}
+                    of={f}
                     caret={typing?.id === f.id ? typing.caret : null}
                     onOver={(on) => {
                       setOver(f.id, on)
