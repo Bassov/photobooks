@@ -10,14 +10,19 @@ import { type FontWords, fontWords, refusedToast } from "./fontWords"
    whatever the file's own; text in it is set at that weight with nothing synthesised, so the file's own weight and
    slope show. The title's face is resolved in one place (`titleFace`): the cover, the spine, the four designs in
    the bar and the whole book's Cover cell draw what it returns. Later items add the reading of a chosen file
-   (C17), the refusals (C18), a font that did not load (C19). */
+   (C17), the refusals (C18), a font that did not load (C19: `state`; the title in the first built-in face; the
+   same file added again mends it). */
+
+/** Why a book's added font did not load (rd-cover-1 4.9.5): its file was not found, or cannot be read. */
+export type FontLoss = "gone" | "unread"
 
 /** A font the book holds from a file: the row's words (its own name, `fontName.ts`), its private family, the
- *  file's name. */
+ *  file's name; `state` when its file did not load as the book opened (C19). */
 export interface AddedFont {
   name: string
   family: string
   file: string
+  state?: FontLoss
 }
 
 /** The private family of the book's n-th added font. */
@@ -44,10 +49,23 @@ export const addedStyle = (font: AddedFont): CSSProperties => ({
 export const addedFont = (cover: Cover, name: string | undefined) =>
   name === undefined ? undefined : cover.fonts?.find((f) => f.name === name)
 
+/** The added font of this name whose file did not load, if the book holds one. */
+export const lostFont = (fonts: readonly AddedFont[], name: string) =>
+  fonts.find((f) => f.name === name && f.state !== undefined)
+
+/** The book's fonts with `font` in: in the place of a font of its name (a mended one), else last. */
+export function withAdded(fonts: readonly AddedFont[], font: AddedFont): AddedFont[] {
+  return fonts.some((f) => f.name === font.name)
+    ? fonts.map((f) => (f.name === font.name ? font : f))
+    : [...fonts, font]
+}
+
 /** The title's face, as the cover, the spine, the bar's designs and the Cover cell set it: an added font's face,
- *  a built-in font's family (and its italic); none while no font is picked (the design's own face, CoverFace.css). */
+ *  a built-in font's family (and its italic); none while no font is picked (the design's own face, CoverFace.css).
+ *  An added font whose file did not load: the first built-in face, upright, at the design's own weight (C19). */
 export function titleFace(cover: Cover): CSSProperties | null {
   const added = addedFont(cover, cover.font)
+  if (added?.state) return { fontFamily: FONTS[0]?.family, fontStyle: "normal" }
   if (added) return addedStyle(added)
   const built = FONTS.find((f) => f.name === cover.font)
   return built ? { fontFamily: built.family, fontStyle: built.italic ? "italic" : "normal" } : null
@@ -209,12 +227,14 @@ export function useFontReader(
       const name = fontNameOf(bytes, file.name)
       const { added: has } = live.current
       const row = rowNamed(name, has)
+      // a new font, or the file of a row that did not load (mending, C19): a face of its own
+      const lost = row === undefined ? undefined : lostFont(has, row)
       let font: AddedFont | null = null
-      if (row === undefined) {
+      if (row === undefined || lost) {
         const family = addedFamily(nextFamily++)
         await addFace(family, bytes)
         faces.set(family, Promise.resolve())
-        font = { name, family, file: file.name }
+        font = { name: lost?.name ?? name, family, file: file.name }
       }
       const shown = row ?? name
       const setTitle = live.current.title === before
@@ -233,11 +253,12 @@ export function useFontReader(
 
 const faces = new Map<string, Promise<void>>()
 
-/** The faces of the book's added fonts, read once per family: the kit's book holds the sample only. */
+/** The faces of the book's added fonts, read once per family: the kit's book holds the sample only; a font whose
+ *  file did not load fetches nothing. */
 export function useBookFaces(fonts: readonly AddedFont[] | undefined) {
   useEffect(() => {
     for (const font of fonts ?? []) {
-      if (font.file !== LATO.file || faces.has(font.family)) continue
+      if (font.state || font.file !== LATO.file || faces.has(font.family)) continue
       const read = fetch(SAMPLE_FONT_URL)
         .then((r) => r.arrayBuffer())
         .then((bytes) => addFace(font.family, bytes))

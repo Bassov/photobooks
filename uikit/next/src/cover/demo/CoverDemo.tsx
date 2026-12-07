@@ -21,7 +21,15 @@ import type { SpinePlace } from "../SpineField/Spine"
 import { COLOURS, type Cover, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
-import { type AddedFont, BookFontsContext, type FontFoot, fontStep, useBookFaces, withFont } from "./fonts"
+import {
+  type AddedFont,
+  BookFontsContext,
+  type FontFoot,
+  fontStep,
+  useBookFaces,
+  withAdded,
+  withFont,
+} from "./fonts"
 import { GENERIC } from "./shops"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
@@ -191,7 +199,7 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               onToast={toast}
               onAddFont={(font, name, setTitle) => {
                 // a font from a file joins the book; the title set in it is one step of Undo (C17)
-                const next = font ? { ...cover, fonts: [...(cover.fonts ?? []), font] } : cover
+                const next = font ? { ...cover, fonts: withAdded(cover.fonts ?? [], font) } : cover
                 if (!setTitle || name === cover.font) {
                   onCover(next)
                   return
