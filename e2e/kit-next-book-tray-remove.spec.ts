@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
+import { resting, restingBoxes } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's removing of photos from the tray (redesign stage rd-book, item B15): Designer spec `rd-book` 3
@@ -39,12 +40,6 @@ async function open(page: Page, scenario: string, { clock = false } = {}) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-async function box(loc: Locator) {
-  const b = await loc.boundingBox()
-  if (b === null) throw new Error(`no box: ${loc.toString()}`)
-  return b
-}
-
 const css = (loc: Locator, prop: string) =>
   loc.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
 
@@ -74,23 +69,15 @@ const slots = (page: Page, pages: string, kind: 'photo' | 'empty') =>
 async function expectCrossOn(page: Page, id: keyof typeof TILE) {
   await expect(cross(page)).toHaveCount(1)
   await expect(tile(page, id).locator('.pk-tilex')).toHaveCount(1)
-  // one read of both boxes in the same frame: the tile may still be lifting (its 120 ms transition runs on the
-  // compositor, not on `page.clock`), and the cross rides inside it, so only their offsets at one moment compare
-  const { t, c } = await tile(page, id).evaluate((row) => {
-    const x = row.querySelector('.pk-tilex')
-    if (x === null) throw new Error('no cross in the tile')
-    return {
-      t: row.getBoundingClientRect().toJSON() as DOMRect,
-      c: x.getBoundingClientRect().toJSON() as DOMRect,
-    }
-  })
+  // both boxes once the tile's 120 ms lift has run (on the document timeline, not `page.clock`), in one read
+  const [t, c] = await restingBoxes(tile(page, id), cross(page))
   near(c.width, 18, 'cross width')
   near(c.height, 18, 'cross height')
   near(t.x + t.width - (c.x + c.width), 3, 'cross from the right')
   near(c.y - t.y, 3, 'cross from the top')
   expect(await css(cross(page), 'border-radius')).toBe('5px')
   expect(await css(cross(page), 'color')).toBe(ON_INK)
-  const glyph = await box(cross(page).locator('svg'))
+  const glyph = await resting(cross(page).locator('svg'))
   near(glyph.width, 10, 'glyph width')
   near(glyph.height, 10, 'glyph height')
 }
@@ -124,7 +111,7 @@ test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on t
   await open(page, 'Tile under the pointer')
   const t = tile(page, '08')
   expect(await css(t, 'transition')).toContain('transform 0.12s')
-  const b = await box(t)
+  const b = await resting(t)
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await expect(t).toHaveAttribute('data-hovered', 'true')
   await expect(tile(page, '22')).not.toHaveAttribute('data-force', 'hover')
@@ -132,12 +119,12 @@ test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on t
   await expectCrossOn(page, '08')
   expect(await css(cross(page), 'background-color')).toBe(INK_78)
   // on the cross: ink, its own tooltip with the key (not the file's name)
-  const c = await box(cross(page))
+  const c = await resting(cross(page))
   await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
   await expect.poll(() => css(cross(page), 'background-color')).toBe(INK)
   await expect(tip(page)).toHaveText('Remove from the bookDel')
   // another tile takes the cross; off the strip there is none
-  const o = await box(tile(page, '29'))
+  const o = await resting(tile(page, '29'))
   await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2)
   await expectCrossOn(page, '29')
   await page.mouse.move(720, 300)
@@ -149,7 +136,7 @@ test('the cross removes a photo in no frame: the tile closes up in 240 ms, the t
 }) => {
   await open(page, 'Tile under the pointer', { clock: true })
   const t = tile(page, '08')
-  const b = await box(t)
+  const b = await resting(t)
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await expectCrossOn(page, '08')
   await cross(page).click()
@@ -235,7 +222,7 @@ test('TP03: the dialog for three photos: 400 wide, its words, Cancel 76 × 34, R
   await open(page, 'Three photos, two in frames')
   const d = dialog(page)
   await expect(d).toBeVisible()
-  near((await box(d)).width, 400, 'dialog width')
+  near((await resting(d)).width, 400, 'dialog width')
   await expect(d.getByRole('heading')).toHaveText(
     'Remove 3 photos from the book?',
   )
@@ -244,8 +231,8 @@ test('TP03: the dialog for three photos: 400 wide, its words, Cancel 76 × 34, R
   )
   const cancel = d.getByRole('button', { name: 'Cancel' })
   const confirm = d.getByRole('button', { name: 'Remove photos' })
-  const cb = await box(cancel)
-  const rb = await box(confirm)
+  const cb = await resting(cancel)
+  const rb = await resting(confirm)
   near(cb.width, 76, 'Cancel width')
   near(cb.height, 34, 'Cancel height')
   near(rb.width, 130, 'Remove photos width')
@@ -265,7 +252,7 @@ test('TP04: one photo in a frame: the one-photo words and Remove photo', async (
   await open(page, 'One photo in a frame')
   const d = dialog(page)
   await expect(d).toBeVisible()
-  near((await box(d)).width, 400, 'dialog width')
+  near((await resting(d)).width, 400, 'dialog width')
   await expect(d.getByRole('heading')).toHaveText(
     'Remove this photo from the book?',
   )

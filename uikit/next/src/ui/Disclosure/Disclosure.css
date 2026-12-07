@@ -11,7 +11,7 @@
 .pk-disc-h:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pk-disc-h[data-disabled] { color: var(--ink-3); cursor: default; }
 .pk-disc-h[data-disabled] > svg { color: var(--ink-3); }
+/* the summary stays --ink-2 when the row is off (kit.css .k-disc.is-off greys the head only) */
 .pk-disc-sum { margin-left: auto; font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
-.pk-disc-h[data-disabled] .pk-disc-sum { color: var(--ink-3); }
 .pk-disc-b { padding: 2px 0 12px 19px; display: grid; gap: 8px; font-size: 12.5px; }
 .pk-disc-b[data-tight] { gap: 0; }

@@ -18,10 +18,18 @@ import { CoverText } from "../CoverText/CoverText"
 import { EndpaperBar } from "../EndpaperBar/EndpaperBar"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 import type { SpinePlace } from "../SpineField/Spine"
-import { COLOURS, type Cover, coverOf } from "./cover"
+import { type Cover, coverAt, coverOf } from "./cover"
 import { CoverContext } from "./coverContext"
 import { EndpaperOpenContext } from "./endpaperOpen"
-import { type AddedFont, BookFontsContext, type FontFoot, fontStep, useBookFaces, withFont } from "./fonts"
+import {
+  type AddedFont,
+  BookFontsContext,
+  type FontFoot,
+  fontStep,
+  useBookFaces,
+  withAdded,
+  withFont,
+} from "./fonts"
 import { GENERIC } from "./shops"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
@@ -103,6 +111,7 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
       back: cover.back,
       ...(cover.spine !== undefined ? { spine: cover.spine } : {}),
       ...(cover.fonts ? { fonts: cover.fonts } : {}),
+      ...(cover.photoState ? { photoState: cover.photoState } : {}),
     }
     return cover.font ? { ...texts, font: cover.font } : texts
   }
@@ -191,7 +200,7 @@ function CoverFrame({ pages, cover, onCover, fontList, onBack, onNext, text, fon
               onToast={toast}
               onAddFont={(font, name, setTitle) => {
                 // a font from a file joins the book; the title set in it is one step of Undo (C17)
-                const next = font ? { ...cover, fonts: [...(cover.fonts ?? []), font] } : cover
+                const next = font ? { ...cover, fonts: withAdded(cover.fonts ?? [], font) } : cover
                 if (!setTitle || name === cover.font) {
                   onCover(next)
                   return
@@ -265,7 +274,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
       : { view: "book", start: book, n: 0 },
   )
   const [cover, setCover] = useState<Cover>(() => {
-    const picked = coverOf("A", start.colour ?? COLOURS[0])
+    const picked = coverAt(start)
     if (start.view !== "cover") return picked
     const fonts = start.fonts
     const texts = withTextStart(picked, start.text)

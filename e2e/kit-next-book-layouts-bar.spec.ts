@@ -15,12 +15,10 @@ const ON = `${INK} 0px 0px 0px 2px`
 const INK_3 = 'rgb(142, 146, 139)'
 const LIFTED = 'matrix(1, 0, 0, 1, 0, -2)'
 const PAPER = { x: 28, y: 133, width: 1384, height: 519 }
-/* The one-layout bar is 462.38 in the Studio (`33` row 3.2). Its pager label "1–2 / 26" is set by the Studio's
-   Google build of the mono face: Shuffle starts 137.38 from the bar's left there, 132 here with the same pieces,
-   so the label is 56.38 there and 51 here (the font gap kit-next-frame-shell pins for "7–8 / 26" as LABEL_GAP). */
-const LABEL_1_2 = 51
-const LABEL_GAP_1_2 = 137.38 - 132
-const BAR_ONE = 462.38 - LABEL_GAP_1_2
+/* The one-layout bar is 462.38 in the Studio (`33` row 3.2). Its pager label "1–2 / 26" draws the Studio's wide
+   dash between digits (`ui/NumRange`, kit.css `.k-nd`; rd-frame-digit-dash): 56.38, Shuffle 137.38 from the left. */
+const LABEL_1_2 = 56.38
+const BAR_ONE = 462.38
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

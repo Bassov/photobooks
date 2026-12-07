@@ -273,6 +273,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
+- [ ] [lite] [rd-frame-digit-dash](roadmap/P5/rd-frame-digit-dash.md) — Bug: /next-roadmap-item rd-frame-digit-dash
 - [ ] [feature] [rd-start-search](roadmap/P5/rd-start-search.md) — Bug: /next-roadmap-item rd-start-search
 - [ ] [feature] [rd-start-rename](roadmap/P5/rd-start-rename.md) — Bug: /next-roadmap-item rd-start-rename
 - [ ] [lite] [fill-book-chip-covered](roadmap/P5/fill-book-chip-covered.md) — Bug: /next-roadmap-item fill-book-chip-covered
@@ -292,8 +293,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-keys](roadmap/P5/rd-book-keys.md) — Bug: /next-roadmap-item rd-book-keys
 - [ ] [feature] [rd-book-missing-frames](roadmap/P5/rd-book-missing-frames.md) — Bug: /next-roadmap-item rd-book-missing-frames
 - [ ] [lite] [rd-book-carry-flake](roadmap/P5/rd-book-carry-flake.md) — Bug: /next-roadmap-item rd-book-carry-flake
+- [ ] [lite] [e2e-resting-geometry](roadmap/P5/e2e-resting-geometry.md) — Bug: /next-roadmap-item e2e-resting-geometry
 - [ ] [lite] [rd-book-making-landing-flake](roadmap/P5/rd-book-making-landing-flake.md) — Bug: kit-next book making BM01 landing timing flakes
 - [ ] [feature] [rd-masters-tags](roadmap/P5/rd-masters-tags.md) — Bug: /next-roadmap-item rd-masters-tags
+- [ ] [feature] [rd-masters-row](roadmap/P5/rd-masters-row.md) — Bug: /next-roadmap-item rd-masters-row
 - [ ] [feature] [rd-book-layouts-bar](roadmap/P5/rd-book-layouts-bar.md) — Bug: /next-roadmap-item rd-book-layouts-bar
 - [ ] [feature] [rd-design-select](roadmap/P5/rd-design-select.md) — Bug: /next-roadmap-item rd-design-select
 - [ ] [feature] [rd-book-layouts-sheet](roadmap/P5/rd-book-layouts-sheet.md) — Bug: /next-roadmap-item rd-book-layouts-sheet
@@ -312,6 +315,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-templates](roadmap/P5/rd-book-templates.md) — Bug: /next-roadmap-item rd-book-templates
 - [ ] [feature] [rd-book-tray-remove](roadmap/P5/rd-book-tray-remove.md) — Bug: /next-roadmap-item rd-book-tray-remove
 - [ ] [feature] [rd-design-photo-states](roadmap/P5/rd-design-photo-states.md) — Bug: /next-roadmap-item rd-design-photo-states
+- [ ] [feature] [rd-design-several](roadmap/P5/rd-design-several.md) — Bug: /next-roadmap-item rd-design-several
 - [ ] [feature] [rd-book-folder-access](roadmap/P5/rd-book-folder-access.md) — Bug: /next-roadmap-item rd-book-folder-access
 - [ ] [feature] [rd-book-making](roadmap/P5/rd-book-making.md) — Bug: /next-roadmap-item rd-book-making
 - [ ] [feature] [rd-book-making-fly](roadmap/P5/rd-book-making-fly.md) — Bug: /next-roadmap-item rd-book-making-fly
@@ -502,13 +506,19 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-finish-widths](roadmap/P5/rd-finish-widths.md) — Bug: /next-roadmap-item rd-finish-widths
 - [ ] [lite] [rd-settings-widths](roadmap/P5/rd-settings-widths.md) — Bug: /next-roadmap-item rd-settings-widths
 - [ ] [lite] [rd-foundation-list-menu](roadmap/P5/rd-foundation-list-menu.md) — Bug: /next-roadmap-item rd-foundation-list-menu
+- [ ] [lite] [rd-foundation-field-labels](roadmap/P5/rd-foundation-field-labels.md) — Bug: /next-roadmap-item rd-foundation-field-labels
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [feature] [rd-finish-book-cover](roadmap/P5/rd-finish-book-cover.md) — Bug: /next-roadmap-item rd-finish-book-cover
 - [ ] [lite] [rd-finish-hidden-runs](roadmap/P5/rd-finish-hidden-runs.md) — Bug: /next-roadmap-item rd-finish-hidden-runs
+- [ ] [lite] [rd-settings-r53-forms](roadmap/P5/rd-settings-r53-forms.md) — Bug: /next-roadmap-item rd-settings-r53-forms
 - [ ] [lite] [rd-frame-tray-demo](roadmap/P5/rd-frame-tray-demo.md) — Bug: /next-roadmap-item rd-frame-tray-demo
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
 - [ ] [lite] [rd-start-drop](roadmap/P5/rd-start-drop.md) — Bug: /next-roadmap-item rd-start-drop
+- [ ] [feature] [rd-cover-no-photo](roadmap/P5/rd-cover-no-photo.md) — Bug: /next-roadmap-item rd-cover-no-photo
+- [ ] [lite] [rd-start-r54-tile-face](roadmap/P5/rd-start-r54-tile-face.md) — Bug: /next-roadmap-item rd-start-r54-tile-face
+- [ ] [lite] [rd-foundation-kit-cards](roadmap/P5/rd-foundation-kit-cards.md) — Bug: /next-roadmap-item rd-foundation-kit-cards
+- [ ] [feature] [rd-cover-font-missing](roadmap/P5/rd-cover-font-missing.md) — Bug: /next-roadmap-item rd-cover-font-missing
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 
 ## Deferred (not scheduled)

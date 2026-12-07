@@ -5,12 +5,13 @@
 
 .pk-field { display: grid; gap: 5px; min-width: 0; }
 /* scoped: a bare .pk-label would restyle the Label type role (styles/type.css) on every page */
-.pk-field > .pk-label { font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap; cursor: default; }
+/* above: 12 / 500 (kit.css .k-wf > label inherits the sheet's 500); beside: 12.5 / 400 (.k-r > label) */
+.pk-field > .pk-label { font-size: 12px; font-weight: 500; color: var(--ink-2); white-space: nowrap; cursor: default; }
 .pk-field[data-side="beside"] {
   grid-template-columns: var(--pk-label-w, 76px) minmax(0, 1fr);
   column-gap: 8px; row-gap: 6px; align-items: center;
 }
-.pk-field[data-side="beside"] > .pk-label { grid-column: 1; font-size: 12.5px; }
+.pk-field[data-side="beside"] > .pk-label { grid-column: 1; font-size: 12.5px; font-weight: 400; }
 .pk-field[data-side="beside"] > :not(.pk-label) { grid-column: 2; }
 .pk-field > :is(.pk-hint, .pk-msg) { margin-top: 1px; }
 .pk-hint { font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ink-2); margin: 0; }

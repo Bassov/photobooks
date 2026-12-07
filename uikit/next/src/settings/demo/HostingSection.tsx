@@ -141,7 +141,7 @@ function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
       </FormFoot>
       {replacing ? null : (
         <p className="pk-set-swap">
-          <Link isDisabled={checking} onPress={hosting.swap}>
+          <Link onPress={hosting.swap}>
             {HOST.swap}
           </Link>
         </p>

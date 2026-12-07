@@ -46,7 +46,7 @@ function TokenForm({ hosting, start, idOf }: WayProps) {
     <>
       <p>{SETUP.one.lead}</p>
       <div className="pk-set-step-cmds">
-        <OutCommand href={SETUP.one.createHref} isDisabled={checking}>
+        <OutCommand href={SETUP.one.createHref}>
           {SETUP.one.create}
         </OutCommand>
         <OutLink href={SETUP.one.signUpHref}>{SETUP.one.signUp}</OutLink>
@@ -278,7 +278,7 @@ export function SetupWay({ hosting, start, idOf }: WayProps) {
       </SetupSteps>
       {running ? null : (
         <p className="pk-set-swap">
-          <Link isDisabled={checking} onPress={hosting.swap}>
+          <Link onPress={hosting.swap}>
             {SETUP.swap}
           </Link>
         </p>
