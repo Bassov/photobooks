@@ -8,6 +8,11 @@ import { SearchField } from "../ui/SearchField/SearchField"
 import { href } from "./router"
 import "./IndexPage.css"
 
+/** `Open the demo`: the demo opens where its session is, or on the first run (hand-off rd-demo 4.3). */
+const openDemo = () => {
+  location.hash = "#/demo"
+}
+
 /* `#/`: the screens of Polka with the features on each (Studio 15, 15b; spec 6.5 and rd-foundation-1
    1.2). Search and counts only (D10): no kind or milestone filter, no fold. */
 
@@ -122,8 +127,8 @@ export function IndexPage() {
           value={query}
           onChange={search}
         />
-        {/* Disabled until a stage registers the demo (spec 6.4). */}
-        <Button form="main" isDisabled className="pk-idx-demo">
+        {/* The whole product as one demo (Designer spec rd-demo 5): live since rd-demo X3. */}
+        <Button form="main" className="pk-idx-demo" onPress={openDemo}>
           Open the demo
           <Icon name="arrow" />
         </Button>

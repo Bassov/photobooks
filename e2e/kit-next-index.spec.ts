@@ -284,9 +284,12 @@ test('Archive cell, foot and the one yellow button', async ({ page }) => {
   await expect(
     page.locator('.pk-idx-foot').getByRole('link', { name: 'Credits' }),
   ).toHaveAttribute('href', '#/credits')
-  await expect(
-    page.getByRole('button', { name: 'Open the demo' }),
-  ).toBeDisabled()
+  // live since rd-demo X3: a press leads to the demo
+  const demo = page.getByRole('button', { name: 'Open the demo' })
+  await expect(demo).toBeEnabled()
+  await demo.click()
+  await expect(page).toHaveURL(/#\/demo$/)
+  await expect(page.locator('main[data-page="demo"] .pk-demo')).toBeVisible()
 })
 
 test('no filter and no fold control in the DOM (D10)', async ({ page }) => {
