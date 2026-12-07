@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { SAMPLE_NOW } from "../start/demo/library"
+import { BOOKS, SAMPLE_NOW } from "../start/demo/library"
 import { editedWhen } from "../start/BookTile/line"
 import {
+  at,
+  keepBook,
   keepBooks,
   libraryChosen,
   libraryForgotten,
@@ -131,9 +133,49 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
     walk.say("allow")
     expect(s().line).toMatchObject({ key: "allow" })
-    const kept = s()
     walk.at({ view: "cover" })
-    walk.keepBook({ title: "x" })
+    expect(s().at).toEqual({ view: "cover" })
+    // a join X7–X11 makes is still nothing
+    const kept = s()
+    walk.finish(true)
+    expect(s()).toBe(kept)
+  })
+})
+
+describe("The book's joins of the walk (rd-demo 4.5, X6)", () => {
+  it("follows the book's frame: the whole book, a spread in Arrange, in Design", () => {
+    jump("Whole book")
+    at({ view: "spread", mode: "arrange", spread: 5 })
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 5 })
+    expect(placeOf(s())).toBe("Spread")
+    at({ view: "spread", mode: "design", spread: 5 })
+    expect(placeOf(s())).toBe("Design")
+    at({ view: "book" })
+    expect(placeOf(s())).toBe("Whole book")
+  })
+
+  it("keeps the book's title, pages and spreads, and its tile's title and pages", () => {
+    jump("Whole book")
+    const spreads = s().open?.spreads.slice(0, 3) ?? []
+    keepBook({ title: "Oahu in February", pages: 6, spreads })
+    expect(s().open).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+    expect(s().open?.spreads).toBe(spreads)
+    expect(s().books.find((b) => b.slug === "my")).toMatchObject({ title: "Oahu in February", pages: 6 })
+    // the other tiles stay as they were
+    expect(s().books.filter((b) => b.slug !== "my")).toEqual(BOOKS.filter((b) => b.slug !== "my"))
+    toBooks()
+    expect(s().books[0]).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+  })
+
+  it("keeps a new book with no tile yet only in the session; with no open book nothing", () => {
+    jump("Books")
+    makeBook("folder")
+    keepBook({ title: "Second trip" })
+    expect(s().open?.title).toBe("Second trip")
+    expect(s().books.map((b) => b.title)).not.toContain("Second trip")
+    startOver()
+    const kept = s()
+    keepBook({ title: "x" })
     expect(s()).toBe(kept)
   })
 })

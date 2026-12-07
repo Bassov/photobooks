@@ -9,7 +9,11 @@ import type { FinishStart } from "../../finish/demo/state"
 import { UploadsHost } from "../../finish/demo/UploadsHost"
 import { tagsOf } from "../../masters/demo/state"
 import { tagDemo } from "../../masters/demo/TagDemo"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { makingDemo } from "../../book/Making/MakingDemo"
+import { isStill } from "../../start/demo/state"
 import type { Session } from "../session"
+import { useWalk, WalkContext } from "../walk"
 
 /** rd-masters' Masters row above the whole book in Design (what `#/screen/masters` opens first). */
 const MastersRow = tagDemo({ row: true })
@@ -35,31 +39,78 @@ function finishOf(s: Session): FinishStart {
   return s.open ? { ...start, shop: s.open.shop } : start
 }
 
+/** rd-book's making of a new book, from its first photo read (the demo's `makeBook`). */
+const NewBookMaking = makingDemo({ phase: "read", read: 0 })
+
 /** The open book (Designer spec rd-demo 4.1): where the session stands in it, each place mounting its stage's demo
- *  from a start made of the session. No joins yet (X6–X9): a stage's own Back and links stay its own. */
+ *  from a start made of the session. X6: a new book is made first (with `still=1` it lands at once), then rd-book's
+ *  frame keeps the book and where it stands through the walk (`at`, `keepBook`, `toBooks`, `made`); the cover,
+ *  Design, Masters and Finish keep their own until X7–X9. */
 export function BookPart({ s }: { s: Session }) {
-  const book = bookOf(s)
-  if (s.finish.open) return <UploadsHost start={finishOf(s)} render={(start) => <FinishDemo start={start} />} />
+  // one book per mount: the part's session is the one it mounted with, and a new object on every session change
+  // would start the book's frame again and keep it again, over and over
+  const book = useMemo(() => bookOf(s), [s])
+  const walk = useWalk()
+  // this part's own making: a session change while it fades out does not start or end it again
+  const [making, setMaking] = useState(s.making !== null && !isStill())
+  const landed = useRef(false)
+  useEffect(() => {
+    // with `still=1` the making lands at once (spec 4.2), once, as the part mounts
+    if (landed.current || s.making === null || !isStill()) return
+    landed.current = true
+    walk?.made()
+  }, [s.making, walk])
+  const onMade = useCallback(() => {
+    setMaking(false)
+    walk?.made()
+  }, [walk])
+  if (making)
+    return <NewBookMaking start={{ mode: "arrange", view: "book", spread: FOCUS, book }} onMade={onMade} />
+  if (s.finish.open)
+    return (
+      <Own>
+        <UploadsHost start={finishOf(s)} render={(start) => <FinishDemo start={start} />} />
+      </Own>
+    )
   const at = s.at
   switch (at.view) {
     case "book":
       return <BookDemo start={{ mode: "arrange", view: "book", spread: FOCUS, book }} />
     case "spread":
       return at.mode === "design" ? (
-        <DesignDemo start={{ spread: at.spread, views: DEFAULT_VIEWS }} />
+        <Own>
+          <DesignDemo start={{ spread: at.spread, views: DEFAULT_VIEWS }} />
+        </Own>
       ) : (
-        <BookDemo start={{ mode: "arrange", view: "spread", spread: at.spread, book }} />
+        // its Back is the whole book of the session's book, not rd-frame's stand-in
+        <BookDemo start={{ mode: "arrange", view: "spread", spread: at.spread, book, wholeBook: true }} />
       )
     case "masters":
     case "master":
       return (
-        <MastersRow
-          start={{ mode: "design", view: "book", spread: FOCUS, tags: s.open ? tagsOf(s.open.masters) : tagsOf() }}
-        />
+        <Own>
+          <MastersRow
+            start={{ mode: "design", view: "book", spread: FOCUS, tags: s.open ? tagsOf(s.open.masters) : tagsOf() }}
+          />
+        </Own>
       )
     case "cover":
-      return <CoverDemo start={{ view: "cover", pages: book.pages }} />
+      return (
+        <Own>
+          <CoverDemo start={{ view: "cover", pages: book.pages }} />
+        </Own>
+      )
     case "endpaper":
-      return <CoverDemo start={{ view: "endpaper", side: at.side }} />
+      return (
+        <Own>
+          <CoverDemo start={{ view: "endpaper", side: at.side }} />
+        </Own>
+      )
   }
+}
+
+/** A place whose joins are not made yet (Design, Masters X8; the cover, endpapers X7; Finish X9): no walk, so the
+ *  rd-book frame some of them hold (rd-masters' whole book in Design) keeps its own state as on its page. */
+function Own({ children }: { children: ReactNode }) {
+  return <WalkContext.Provider value={null}>{children}</WalkContext.Provider>
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, type FrameStart, withMode } from "../../frame/demo/state"
@@ -161,9 +161,16 @@ function useMaking(at: MakingStart) {
  *  then the photos fly into the whole book under the sheet with `Laying out 26 pages`, the tray counting them; then
  *  the whole book, the bar awake and rd-frame's toast. */
 export function makingDemo(at: MakingStart) {
-  return function MakingDemo({ start }: { start: BookStart }) {
+  /** `onMade`: the making is over (by itself, `Skip`, a key or a press); the demo's walk opens the book on it. */
+  return function MakingDemo({ start, onMade }: { start: BookStart; onMade?: () => void }) {
     const [s, setS] = useState<FrameStart>(start)
     const m = useMaking(at)
+    const title = start.book?.title ?? BOOK.title
+    const wasMaking = useRef(m.making)
+    useEffect(() => {
+      if (wasMaking.current && !m.making) onMade?.()
+      wasMaking.current = m.making
+    }, [m.making, onMade])
     const run = m.making && m.phase !== "fly" ? { kind: "read" as const, done: m.read, all: ALL, step: READ_MS } : null
     return (
       <EditorFrame
@@ -173,7 +180,7 @@ export function makingDemo(at: MakingStart) {
           <TopBar
             view={s.view}
             mode={s.mode}
-            title={BOOK.title}
+            title={title}
             size={BOOK.size}
             pages={BOOK.pages}
             onBack={() => setS(back)}

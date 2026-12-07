@@ -2,7 +2,7 @@ import { BOOKS, POLKA, SAMPLE_NOW, type SampleBook as StartBook } from "../start
 import type { Section } from "../settings/demo/words"
 import type { Back } from "../settings/demo/state"
 import { sampleOpen, secondTitle, type OpenBook } from "./book"
-import { backToPolka, say, update, type Session } from "./session"
+import { backToPolka, say, update, type BookAt, type Session } from "./session"
 import type { Walk } from "./walk"
 
 /* The walk's joins (Designer spec rd-demo 4.5): each one a change of the session the demo's window then draws.
@@ -102,6 +102,22 @@ export function made(): void {
   update((s) => ({ ...s, making: null, at: { view: "book" } }))
 }
 
+/** Where in the open book (X6: the whole book, a spread in Arrange or Design as the book's frame stands). */
+export function at(next: BookAt): void {
+  update((s) => ({ ...s, at: next }))
+}
+
+/** A change of the open book (X6: its spreads, title and pages; X7 adds the cover, size and shop): the session's
+ *  book, and its tile on Start when it has one (the title and pages it reads). With no open book nothing. */
+export function keepBook(patch: Partial<OpenBook>): void {
+  update((s) => {
+    if (!s.open) return s
+    const open: OpenBook = { ...s.open, ...patch }
+    const books = s.books.map((b) => (b.slug === open.slug ? { ...b, title: open.title, pages: open.pages } : b))
+    return { ...s, open, books }
+  })
+}
+
 /** Settings opened at `section`; its back leads to `back`. */
 export function toSettings(section: Section, back: Back): void {
   update((s) => ({ ...s, screen: "settings", settings: { ...s.settings, section, back } }))
@@ -121,8 +137,8 @@ export function walkOf(session: Session): Walk {
     openBook,
     keepBooks,
     toBooks,
-    at: later,
-    keepBook: later,
+    at,
+    keepBook,
     toSettings,
     backFromSettings: later,
     keepSettings: later,
