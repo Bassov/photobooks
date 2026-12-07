@@ -1,11 +1,69 @@
 import { demoOf, scenariosOf } from "../shelf/scenarios"
-import type { KitFeature, KitScreen } from "./types"
+import type { KitFeature, KitNotes, KitScreen } from "./types"
 
 /* Stage rd-shelf (spec `rd-shelf` 5): screen `shelf` "Shelf", three features. Written once by item H1: the scenario
    names are the spec's; a scenario's demo is its file in `src/shelf/scenarios/<slug>/<nn>-<name>.tsx`, which the
-   items that build it (H2–H10) add, and each flips its feature's `built` once the feature's demo stands. */
+   items that build it (H2–H10) add, and each flips its feature's `built` once the feature's demo stands. The notes
+   and the screen's `built` are the closing item's (H11), from hand-off `rd-shelf` 3 and 4. */
 
-function feature(slug: string, name: string, scenarios: readonly string[]): KitFeature {
+const siteNotes: KitNotes = {
+  what: "The personal site: the reader's books standing on one shelf, the newest in hand; a book opens into the reader.",
+  where: "The published site, Open site on Finish; Settings › Site gives the header and the tab's title.",
+  why: "A row of real spines reads as a library at a glance; picking one up is the way in.",
+  keys: [
+    [["←", "→"], "The next or the previous book comes to hand; a long row follows"],
+    [["↑", "↓"], "The same on a tablet's upright pile"],
+    [["Home", "End"], "The first or the last book; a long row goes to that end"],
+    [["Enter"], "Open the book in hand, or bring the spine in focus to hand"],
+    [["Esc"], "Close the photo credits"],
+  ],
+  edges: [
+    "Every book is made smaller until the row fits, down to 75 % of the room's size; past that the row runs off the window and a map under the count shows where the window stands.",
+    "The page no longer scrolls down a case: the row runs sideways, under the wheel, a swipe or the keys; no scrollbar, no arrow buttons.",
+    "An upright phone: a strip of spines under the thumb; an upright tablet: a pile; one book stands alone.",
+    "No books: the line No books on this shelf yet. A link to a book taken off: the newest in hand and a message.",
+  ],
+}
+
+const readerNotes: KitNotes = {
+  what: "The reader: the open book on a dark room, a strip of spreads, Play, All pages, Copy link and Full screen; zoom up to 300 %.",
+  where: "The personal site, after Open on the book in hand, or a link to the book.",
+  why: "The book is read as printed, a spread at a time, and shown hands-free with Play or full screen.",
+  keys: [
+    [["←", "→"], "The previous or the next spread"],
+    [["Page Up", "Page Down"], "The same"],
+    [["Space"], "The next spread"],
+    [["Home", "End"], "The cover or the end card"],
+    [["G"], "All pages, and back"],
+    [["+", "−"], "Zoom in or out, steps of 1.5"],
+    [["0"], "Back to the whole spread"],
+    [["Esc"], "One layer a press: All pages, full screen, zoom, then the book"],
+  ],
+  edges: [
+    "No carousel: a phone reads one page at a time.",
+    "No arrow buttons: the halves of the spread, the keys and a dragged page turn it.",
+    "No double click or double tap: a click turns the page; zoom is a pinch, Ctrl with the wheel, or + and −.",
+    "Full screen is the browser's own; where it has none the command is not there. Play has no key and stops on any other.",
+  ],
+}
+
+const previewNotes: KitNotes = {
+  what: "The editor's Preview: the book closed, in the hand, then open in the site's reader.",
+  where: "The editor's top bar, Preview (under 900 px, the first row of the “…” menu).",
+  why: "The book is seen as the site will show it before it is published.",
+  keys: [
+    [["←", "→"], "The previous or the next spread"],
+    [["G"], "All pages, and back"],
+    [["+", "−"], "Zoom in or out"],
+    [["Esc"], "One layer a press: All pages, full screen, zoom, the reader, then the Preview"],
+  ],
+  edges: [
+    "It opens at the cover; the way back reads Close the book; no Copy link; the end card has Close the book only.",
+    "The shelf with the other books is not previewed; the editor is as it was after Esc.",
+  ],
+}
+
+function feature(slug: string, name: string, scenarios: readonly string[], notes: KitNotes): KitFeature {
   // a scenario stands once its file does: the page lists those, in the spec's order, and is built from the first
   const made = new Set(scenariosOf(slug).map((s) => s.name))
   const built = scenarios.filter((s) => made.has(s))
@@ -16,6 +74,7 @@ function feature(slug: string, name: string, scenarios: readonly string[]): KitF
     milestone: "M5",
     scenarios: built.length ? built : scenarios,
     built: built.length > 0,
+    notes,
     demo: demoOf(slug),
     ...(built.length ? { credit: "Sample photographs, used under their licences: Photo credits in the site's footer." } : null),
   }
@@ -42,8 +101,10 @@ const site = feature("personal-site", "The shelf", [
   "No books", // SH18
   "No script", // SH19
   "Before the shelf is whole", // SH20
-  "Photo credits", // SH21
-])
+    "Photo credits", // SH21
+  ],
+  siteNotes,
+)
 
 const lightbox = feature("site-lightbox", "Reader, full screen and zoom", [
   "Spread", // RD01
@@ -60,16 +121,20 @@ const lightbox = feature("site-lightbox", "Reader, full screen and zoom", [
   "Phone", // RD12
   "Phone, playing", // RD13
   "Phone, zoomed", // RD14
-  "A photo that did not load", // RD15
-])
+    "A photo that did not load", // RD15
+  ],
+  readerNotes,
+)
 
 const preview = feature("site-preview-mode", "Preview from the editor", [
   "Preview", // PV01
   "In the hand", // PV02
   "Spread 2", // PV03
   "Full screen", // PV04
-  "End card", // PV05
-])
+    "End card", // PV05
+  ],
+  previewNotes,
+)
 
 /* Hidden (item H1, spec rd-shelf 6 "Book"): one book in each pose, the object the stage's pages are made of.
    Reachable by address only, `#/full/shelf-book?scenario=Facing`; not on the index, not in the pager. */
@@ -107,7 +172,7 @@ export const screens: readonly KitScreen[] = [
     title: "Shelf",
     stage: "rd-shelf",
     shot: "./shots/shelf.webp",
-    built: false,
+    built: true,
     features: [site, lightbox, preview],
   },
   {
