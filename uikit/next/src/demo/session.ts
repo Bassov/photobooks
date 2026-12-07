@@ -50,6 +50,8 @@ export interface Session {
   /** The published site, and what opened it (its `Back to Polka` goes there). */
   site: { from: "finish" | "select" } | null
   line: Said | null
+  /** How many jumps (and starts over) were taken: the product's window mounts the place's screen afresh on each. */
+  jumps: number
 }
 
 const HOSTING_NONE: HostingStart = { phase: "none", way: "keys" }
@@ -74,6 +76,7 @@ export function firstRun(): Session {
     settings: { section: "Library", back: "books", site: SITE_VALUES, hosting: HOSTING_NONE, shops: SHOPS_AT_REST },
     site: null,
     line: null,
+    jumps: 0,
   }
 }
 
@@ -145,7 +148,7 @@ export function say(key: SayKey, host?: string): void {
 
 /** `Start over` (asks nothing): the library is empty again and the first run opens, with the note `over`. */
 export function startOver(): void {
-  update(firstRun)
+  update((s) => ({ ...firstRun(), jumps: s.jumps + 1 }))
   say("over")
 }
 
@@ -155,7 +158,7 @@ export function jump(place: Place): void {
     startOver()
     return
   }
-  update(() => placed(place))
+  update((s) => ({ ...placed(place), jumps: s.jumps + 1 }))
 }
 
 /** The site's `Back to Polka` (the strip's command, spec 4.5): opened from Finish, the book with the sheet open;

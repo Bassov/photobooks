@@ -29,7 +29,7 @@ function Page({ r }: { r: Route }) {
     case "full":
       return <FullPage key={r.id} id={r.id} scenario={r.scenario} />
     case "demo":
-      return <DemoPage />
+      return <DemoPage scenario={r.scenario} />
     case "unknown":
       return <UnknownPage name={r.path} />
   }
