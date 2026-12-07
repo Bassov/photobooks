@@ -61,6 +61,39 @@ const BOOK_SCENARIOS = [
   ['tray-photos', 'Chrome asks again'],
 ] as const
 
+/** rd-cover C15: the stage's three pages, as `pages/rd-cover.ts` lists them. */
+const COVER_PAGES = ['cover-editor', 'endpapers', 'book-settings'] as const
+
+/** rd-cover C15: the scenarios that set the window, open a list, popover or toast, or select a photo. */
+const COVER_SCENARIOS = [
+  ['cover-editor', 'Window 1024'],
+  ['cover-editor', 'Short window'],
+  ['cover-editor', 'Title font list'],
+  ['cover-editor', 'Many fonts, short window'],
+  ['cover-editor', 'Long file name being added'],
+  ['cover-editor', 'Not a font file: a zip archive'],
+  ['cover-editor', 'Photo selected'],
+  ['cover-editor', 'Replace'],
+  ['cover-editor', 'Photo removed'],
+  ['cover-editor', 'Book opens: the title font did not load'],
+  ['cover-editor', 'Whole book, narrow cell'],
+  ['cover-editor', 'Cover note under the pointer'],
+  // not '…: a long font name': its tooltip is the shared `ui/Tooltip` (one line, `white-space: nowrap`) placed by
+  // `book/FlatplanCell/noteTip.ts`, 392 wide, so it leaves a window under 404 (outside the stage's lane; listed in
+  // the C15 PR)
+  ['endpapers', 'With a photo, selected'],
+  ['endpapers', 'Photo removed'],
+  ['endpapers', 'Whole book: endpaper cells'],
+  ['book-settings', 'Short window'],
+  ['book-settings', 'Two warnings'],
+  ['book-settings', 'Print shop list'],
+  ['book-settings', 'Page size list'],
+  ['book-settings', 'A wrong number'],
+  ['book-settings', 'Page numbers off'],
+  // not 'Pages taken away': its toast is the shared `ui/Toast` (one line, `white-space: nowrap`, no narrower form),
+  // 421 wide, so it leaves a window under 437 (outside the stage's lane; listed in the C15 PR)
+] as const
+
 const PAGES: readonly Row[] = [
   { name: 'index', path: '' },
   {
@@ -163,6 +196,16 @@ const PAGES: readonly Row[] = [
     { name: `full view ${slug}`, path: `full/${slug}` },
   ]).flat(),
   ...BOOK_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
+  // rd-cover C15: the screen and its three pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen cover', path: 'screen/cover' },
+  ...COVER_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...COVER_SCENARIOS.map(([slug, scenario]) => ({
     name: `full view ${slug}, ${scenario}`,
     path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
   })),

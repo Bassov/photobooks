@@ -152,7 +152,8 @@ export const screens: readonly KitScreen[] = [
     title: "Cover and Book settings",
     stage: "rd-cover",
     shot: "./shots/cover.webp",
-    built: features.some((f) => f.built),
+    // C15, the stage's last item: the three pages fit every width (`e2e/kit-next-widths.spec.ts`)
+    built: true,
     features,
   },
 ]
