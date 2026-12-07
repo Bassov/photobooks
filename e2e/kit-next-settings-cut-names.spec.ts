@@ -192,6 +192,7 @@ test('M198 a cut name focused from the keyboard shows the whole 2 px ink ring: t
   const result = page.locator('.pk-set-step-r').first()
   await expect(result).toHaveAttribute('tabindex', '0')
   expect(await isCut(result)).toBe(true)
+  // a key first, so the focus that follows is a keyboard one (:focus-visible)
   await page.keyboard.press('Shift')
   await result.focus()
   await expectRing(result)
