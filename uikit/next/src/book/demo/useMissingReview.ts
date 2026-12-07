@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
+import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import type { MissingFile, MissingReviewProps, ReviewState } from "../MissingReview/MissingReview"
+import type { RemovePhotosDialogProps } from "../RemovePhotosDialog/RemovePhotosDialog"
+import type { SampleBook } from "./book"
+import { removedToast } from "./useTrayRemove"
+
+/* rd-book B14: the review of missing files in the demo (hand-off 4.8, Spec MF02–MF05). The sample's other folder,
+   `Oahu selects`, holds the first missing file: `Look in another folder…` looks through it (the folder picker is
+   the browser's, so the demo goes straight to the search) and finds that one; `Check the folder again` reads the
+   book's own folder and finds nothing. Relink puts the found photos back; a row's cross removes its photo from the
+   book after B15's question. Neither is in the undo history (as removing from the tray, spec 4.9). */
+
+/** Where a review scenario starts: open at rest (MF02), looking (MF03, holds), one found (MF04), one relinked with
+ *  its toast (MF05). */
+export type ReviewStart = "open" | "looking" | "found" | "relinked"
+
+/** The sample's other folder, where the first missing file is (Studio `33` row 2). */
+export const OTHER_FOLDER = "Oahu selects"
+
+/** A search runs this long in the demo before it says what it found. */
+export const LOOK_MS = 1600
+
+/** The plain toast after Relink (hand-off 4.8). */
+export const relinkedToast = (n: number) => (n === 1 ? "1 photo relinked" : `${String(n)} photos relinked`)
+
+/** The plain toast when the book's own folder still lacks them. */
+export const stillMissingToast = (folder: string) => `The files are still not in ${folder}`
+
+const fileOf = (id: string) => SAMPLE_PHOTOS.find((p) => `salt-water/${p.id}` === id)?.file ?? id
+
+/** The missing photos of `book` in its order: the file, its pages, and the folder it was found in. */
+function missingFiles(book: SampleBook, found: ReadonlySet<string>): MissingFile[] {
+  return book.spreads.flatMap((s) =>
+    s.photos.flatMap((p) =>
+      p?.missing
+        ? [{ id: p.id, file: fileOf(p.id), where: `pages ${s.pages}`, found: found.has(p.id) ? OTHER_FOLDER : undefined }]
+        : [],
+    ),
+  )
+}
+
+/** The demo's review: `fix` applies what was relinked and removed to a book; `tray` goes to the tray (the link opens
+ *  the review), `dialog` is B15's question for a row's cross, `open` opens the review (the opening toast's
+ *  `Review`). */
+export function useMissingReview(start: ReviewStart | undefined, base: SampleBook, queue: ToastQueue) {
+  const [open, setOpen] = useState(start !== undefined)
+  const [state, setState] = useState<ReviewState>(start === "looking" ? "looking" : "rest")
+  const [looking, setLooking] = useState(OTHER_FOLDER)
+  // a scenario's start: the first missing photo found (MF04), or found and relinked (MF05)
+  const [first] = useState(() => missingFiles(base, new Set())[0]?.id)
+  const [found, setFound] = useState<ReadonlySet<string>>(
+    () => new Set(start === "found" && first !== undefined ? [first] : []),
+  )
+  const [relinked, setRelinked] = useState<ReadonlySet<string>>(
+    () => new Set(start === "relinked" && first !== undefined ? [first] : []),
+  )
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
+  const [asking, setAsking] = useState<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const fix = useMemo(
+    () => (book: SampleBook): SampleBook =>
+      removed.size === 0 && relinked.size === 0
+        ? book
+        : {
+            ...book,
+            spreads: book.spreads.map((s) => ({
+              ...s,
+              photos: s.photos.map((p) =>
+                p && removed.has(p.id) ? null : p && relinked.has(p.id) ? { ...p, missing: false } : p,
+              ),
+            })),
+          },
+    [removed, relinked],
+  )
+
+  // MF05 opens on Relink's toast
+  useEffect(() => {
+    if (start !== "relinked") return
+    const key = queue.add({ text: relinkedToast(1) })
+    return () => queue.close(key)
+  }, [start, queue])
+
+  const search = (folder: string, finds: boolean, files: readonly MissingFile[]) => {
+    window.clearTimeout(timer.current)
+    setLooking(folder)
+    setState("looking")
+    timer.current = window.setTimeout(() => {
+      setState("rest")
+      const first = files.find((f) => f.found === undefined)?.id
+      if (finds && first !== undefined) setFound((x) => new Set([...x, first]))
+      else queue.add({ text: stillMissingToast(SAMPLE_BOOK.folder) })
+    }, LOOK_MS)
+  }
+
+  /** The review's props for the book as it stands (`book` already fixed). */
+  const review = (book: SampleBook): MissingReviewProps => {
+    const files = missingFiles(book, found)
+    return {
+      folder: SAMPLE_BOOK.folder,
+      files,
+      state,
+      looking,
+      onLook: () => {
+        search(OTHER_FOLDER, found.size === 0, files)
+      },
+      onCheck: () => {
+        search(SAMPLE_BOOK.folder, false, files)
+      },
+      onStop: () => {
+        window.clearTimeout(timer.current)
+        setState("rest")
+      },
+      onRelink: () => {
+        const n = found.size
+        setRelinked((x) => new Set([...x, ...found]))
+        setFound(new Set())
+        queue.add({ text: relinkedToast(n) })
+        // with none left the link leaves the tray, and its review with it
+        if (n === files.length) setOpen(false)
+      },
+      onRemove: (id) => {
+        setAsking(id)
+      },
+    }
+  }
+
+  const dialog = (book: SampleBook): RemovePhotosDialogProps => {
+    const files = missingFiles(book, found)
+    const f = files.find((x) => x.id === asking)
+    return {
+      photos: f ? [{ pages: f.where.replace(/^pages /, "") }] : [],
+      folder: SAMPLE_BOOK.folder,
+      isOpen: asking !== null,
+      onOpenChange: (o) => {
+        if (!o) setAsking(null)
+      },
+      onConfirm: () => {
+        if (asking === null) return
+        const id = asking
+        setAsking(null)
+        setRemoved((x) => new Set([...x, id]))
+        queue.add({ text: removedToast(1) })
+        if (files.length === 1) setOpen(false)
+      },
+    }
+  }
+
+  return { open, setOpen, fix, removed, review, dialog }
+}

@@ -1,0 +1,6 @@
+/* MissingReview: the list popover (LeftOutPopover.css, Studio `.k-pop.is-list`, `.k-pop-f`) as `02h` and `33` row 2
+   draw it. Numbers unchanged: the foot's link at its right end (02h: 426 + 130 = the foot's inner right); while
+   looking the foot holds the progress row alone (`display: block`), padded 4 8 6 (37.5 tall). */
+.pk-missrev-foot > .pk-link { margin-left: auto; }
+.pk-missrev-foot[data-looking] { display: block; }
+.pk-missrev-looking { padding: 4px 8px 6px; }
