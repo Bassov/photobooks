@@ -6,9 +6,9 @@ import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
    once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
    alone. A feature is built when it has a scenario file; until then it lists the scenarios spec 5 names. The
    seeded `Book settings`, `Lulu picked`, `Endpaper` are rd-cover's and `Master grid` is rd-masters'. The index
-   lists five Design features today (`text-frames` came with D16, whose scenarios need its page); spec 5's other
-   three pages (`frame-context-menu`, `photos-in-design`, `design-cover-narrow`) come when the index's own item lists
-   them. */
+   lists six Design features today (`text-frames` came with D16, `frame-context-menu` with D14, whose scenarios
+   need their pages); spec 5's other two pages (`photos-in-design`, `design-cover-narrow`) come when the index's own
+   item lists them. */
 
 const frames: KitNotes = {
   what: "A frame on the spread: under the pointer, selected with its handles, moved, sized, turned, locked, drawn.",
@@ -29,6 +29,20 @@ const frames: KitNotes = {
     "The smallest frame is 5 × 5 mm.",
     "A side under 48 px on the screen is short: the frame shows four handles, outside its line. Zoom in for all eight.",
     "Beside a corner of one selected frame the pointer becomes the turn cursor; a click there acts on what lies under. The stills draw the pointer; a screen has one.",
+  ],
+}
+
+const frameMenu: KitNotes = {
+  what: "The menu of the selected frames: the photo's commands, the clipboard, the order, Lock, Delete.",
+  where: "A right click on a frame in Design, or Shift F10 with frames selected.",
+  why: "Every command of a frame in one place, by the frame.",
+  keys: [
+    [["Shift", "F10"], "Open it at the selection's lower left corner"],
+    [["Esc"], "Close it"],
+  ],
+  edges: [
+    "A row that never applies to the thing is left out; one that cannot act now is grey and does nothing.",
+    "A right click on the paper opens nothing.",
   ],
 }
 
@@ -122,6 +136,23 @@ const features: readonly KitFeature[] = [
       "The cursor at each corner",
     ],
     frames,
+  ),
+  feature(
+    "frame-context-menu",
+    "Frame menu, copy and delete",
+    [
+      "Photo frame",
+      "Empty frame",
+      "Text frame",
+      "Locked frame",
+      "Three frames",
+      "From the keyboard",
+      "Copied",
+      "Pasted on the same spread",
+      "Frame deleted",
+      "Three frames deleted",
+    ],
+    frameMenu,
   ),
   feature(
     "layout-grids-settings",
