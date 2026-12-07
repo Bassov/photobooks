@@ -133,10 +133,17 @@ function Live({ start }: { start: BooksState }) {
   const [changing, setChanging] = useState(start.changeFolder ?? false)
   const { drop, toasts } = useBooksDrop(start.drop)
   // in the demo's window the walk's joins stand for the kit's links and keep the books (Designer spec rd-demo 4.5)
+  // only this screen's own edits are kept: a new `walk` (any session change, e.g. `Start over` while this
+  // screen fades out) must not write its old books back, so the walk is read from a ref
   const walk = useWalk()
+  const walkRef = useRef(walk)
   useEffect(() => {
-    if (walk && own !== walk.session.books) walk.keepBooks(own)
-  }, [walk, own])
+    walkRef.current = walk
+  }, [walk])
+  useEffect(() => {
+    const w = walkRef.current
+    if (w && own !== w.session.books) w.keepBooks(own)
+  }, [own])
   // each copy made in the demo is a moment later than the one before, so the newest stands first
   const made = useRef(0)
   // removed books stay removed when the demo goes back to their folder (`Switch back`)

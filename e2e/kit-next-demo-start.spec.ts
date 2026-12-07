@@ -241,6 +241,25 @@ test.describe('kit-next demo: Start', () => {
     await expect(demo(page)).toHaveAttribute('data-screen', 'start')
   })
 
+  test('Start over from Books with the cross-fade: the leaving Books screen keeps no book', async ({
+    page,
+  }) => {
+    // no `still=1`: Books fades out while the new walk arrives and must not write its nine books back
+    await page.goto(`${NEXT}#/demo?scenario=Books`)
+    await expect(tiles(page)).toHaveCount(9)
+    await page
+      .locator('header.pk-demo-strip[aria-label="Demo"]')
+      .getByRole('button', { name: 'Start over', exact: true })
+      .click()
+    await expect(part(page)).toHaveCount(1)
+    await expectAt(page, 'First run', 'start')
+    // the making reads First run only while the session has no book (places.ts): nine kept books would read Whole book
+    await page.getByRole('link', { name: 'Try the sample trip' }).click()
+    await expect(part(page)).toHaveCount(1)
+    await expect(part(page)).toHaveAttribute('data-screen', 'book')
+    await expect(demo(page)).toHaveAttribute('data-place', 'First run')
+  })
+
   test('toSettings: Start’s “…” › Settings opens Settings › Library', async ({
     page,
   }) => {
