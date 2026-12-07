@@ -103,6 +103,7 @@ const designed: KitNotes = {
   edges: [
     "A line is never under 1 px; on a paper under 560 px it is drawn at 40 %.",
     "An empty text frame, guides and the lock stay in Design.",
+    "A turned frame: the ring and the drop line turn with it, the bar stays level, a drag follows the frame.",
   ],
 }
 

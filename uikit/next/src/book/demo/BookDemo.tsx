@@ -44,6 +44,7 @@ import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
+import { paperOf } from "./paper"
 import { bookId, missingIds, missingToast, withMissing } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
@@ -201,7 +202,14 @@ function BookFrame({
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
-  const selFrame = sel === null ? undefined : shown.frames[order.indexOf(sel)]
+  const selAt = sel === null ? -1 : order.indexOf(sel)
+  // the selected frame as the paper lies it (Designer spec rd-demo-1 4.3): Design's box and turn when it made them
+  const selLayer = useMemo(
+    () => paperOf(book, live, null).layers.find((l) => l.kind === "frame" && l.slot === selAt),
+    [book, live, selAt],
+  )
+  const selTurn = selLayer?.kind === "frame" ? selLayer : undefined
+  const selFrame = selTurn?.box ?? shown.frames[selAt]
   // the caption being typed is the field's, not the paper's; the paper's captions go by frame
   const captions = useMemo(
     () => shown.frames.map((_, k) => {
@@ -396,6 +404,7 @@ function BookFrame({
                     onRemove={a.remove}
                     onLetGo={a.letGo}
                     missing={photo.missing}
+                    angle={selTurn?.angle}
                   />
                 ) : null}
                   {sel !== null && photo && selFrame && on === "caption" ? (

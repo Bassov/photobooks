@@ -55,7 +55,8 @@
 /* a carry (rd-book hand-off 4.3, Studio editor.css 270–272 `.pb-slot.is-source`, `.is-target`): the frame whose photo
    is in the hand keeps its place at 32 %; the frame under the pointer takes 3 px of yellow 2 px away and its photo
    grows to 1.04 in 240 ms on the spring (the CSS `scale`, so a crop's or a turn's transform stays its own); in a
-   styled frame inside the mat, which stays with the line */
+   styled frame inside the mat, which stays with the line. The outline is the slot's, so it takes the slot's radius
+   and turn (Designer spec rd-demo-1 4.3), and the paper's `overflow: hidden` cuts it at the paper's edge */
 .pk-slot[data-source] { opacity: 0.32; }
 .pk-slot[data-target] { outline: 3px solid var(--yellow); outline-offset: 2px; z-index: 2; }
 .pk-slot[data-target] > :not(.pk-slot-in), .pk-slot[data-target] > .pk-slot-in > * {
@@ -129,10 +130,11 @@
   font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase;
 }
 .pk-master-item[data-kind="number"] { font: 400 1.1cqw/1 var(--font-mono); }
-/* the fold: light falls from the left, so the left page darkens into the gutter and the right page starts in shade */
+/* the fold: light falls from the left, so the left page darkens into the gutter and the right page starts in shade.
+   Over everything on the paper (Designer spec rd-demo-1 4.3), a frame lit by a carry (`z-index: 2`) too */
 .pk-spread-gutter {
   position: absolute; top: 0; bottom: 0; left: 46%; width: 8%;
-  pointer-events: none;
+  z-index: 3; pointer-events: none;
   background: linear-gradient(90deg,
     rgba(18,19,17,0) 0%, rgba(18,19,17,0.05) 38%, rgba(18,19,17,0.16) 49.6%,
     rgba(18,19,17,0.22) 50%, rgba(18,19,17,0.07) 53%, rgba(18,19,17,0) 70%);
