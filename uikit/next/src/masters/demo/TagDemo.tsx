@@ -1,22 +1,22 @@
 import { type ComponentType, createElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
+import { createPortal } from "react-dom"
 import { BOOK } from "../../book/demo/book"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
+import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
-import { MASTERS, masterOf } from "./masters"
-import { type MasterState, START, rowOf } from "./state"
+import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook } from "./masterOps"
 
-/* The whole book with live tags (rd-masters M6, Spec 4.2): a spread's master changes from its tag's menu; a spread
-   with changed items keeps them as its own frames, and the toast counts them with `Undo`. Kit only: the product
-   keeps its own (`setSpreadParent` with `keepOverridesAsOwn`). */
+/* The whole book with live tags and the live Masters row (rd-masters M6, M3; Spec 4.1, 4.2): a spread's master
+   changes from its tag's menu, and a spread with changed items keeps them as its own frames, the toast counting them
+   with `Undo`; a master's menu moves the default (the status line says so) and deletes a master (the toast with
+   `Undo`). The tags, the row's counts and Undo read one book. Kit only: the product keeps its own. */
 
 /** The index of a spread of the sample book by its pages (`7–8`). */
 export const spreadAt = (pages: string) => BOOK.spreads.findIndex((s) => s.pages === pages)
-
-/** The sample's changed items: pages 7–8 have two of master A's items changed (rd-design's sample panel). */
-const CHANGED_ON: Readonly<Record<string, number>> = { "7–8": 2 }
 
 /** Hand-off 4.2 with the Spec's Designer decision on the words: the work is kept. */
 export function keptSentence(pages: string, letter: string | null, n: number): string {
@@ -25,17 +25,11 @@ export function keptSentence(pages: string, letter: string | null, n: number): s
   return `Pages ${pages} ${uses}. ${stays} as the spread’s own`
 }
 
-interface Book {
-  masters: MasterState
-  changed: readonly number[]
-  own: readonly number[]
-}
+/** How long the status line stands after the default moved (hand-off 4.1). */
+const SAID_MS = 2500
 
-const FIRST: Book = {
-  masters: START,
-  changed: BOOK.spreads.map((s) => CHANGED_ON[s.pages] ?? 0),
-  own: BOOK.spreads.map(() => 0),
-}
+/** A master's menu used as the scenario opens (MR06 the default moved, MR07 a master deleted). */
+export type MasterOpStart = { default: string } | { delete: string }
 
 export interface TagDemoStart {
   /** The spread whose tag menu is open as the scenario opens (TG03, TG04). */
@@ -46,6 +40,13 @@ export interface TagDemoStart {
   looks?: readonly { at: number; look: "hover" | "focus" }[]
   /** The Masters row above the grid (M2), its counts from this book's state. */
   row?: boolean
+  /** The master drawn under the pointer in the row (MR02, MR03). */
+  under?: string
+  /** The master whose menu is open (MR03, MR04), with its off row's tooltip standing (MR04). */
+  menu?: string
+  tip?: boolean
+  /** A master's menu used as the scenario opens (MR06, MR07). */
+  op?: MasterOpStart
 }
 
 function at<T>(list: readonly T[], i: number, v: T): T[] {
@@ -53,19 +54,37 @@ function at<T>(list: readonly T[], i: number, v: T): T[] {
 }
 
 /** A scenario's demo: rd-book's `BookDemo` with the tags and the row from this book's state. */
-export function tagDemo({ open, pick, looks = [], row = false }: TagDemoStart = {}): ComponentType<{ start: BookStart }> {
+export function tagDemo({
+  open,
+  pick,
+  looks = [],
+  row = false,
+  under,
+  menu,
+  tip,
+  op,
+}: TagDemoStart = {}): ComponentType<{ start: BookStart }> {
   return function TagDemo({ start }: { start: BookStart }) {
-    const [book, setBook] = useState<Book>(FIRST)
+    const [book, setBook] = useState<MastersBook>(FIRST)
     const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
+    // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
+    const [said, setSaid] = useState<{ text: ReactNode; id: number; host: Element } | null>(null)
     const trayH = useTrayHeight("design")
+
+    useEffect(() => {
+      if (!said) return
+      const t = setTimeout(() => setSaid(null), SAID_MS)
+      return () => clearTimeout(t)
+    }, [said])
 
     const choose = useCallback(
       (i: number, letter: string | null) => {
         const was = book
         const n = was.changed[i] ?? 0
         setBook({
-          masters: at(was.masters, i, letter),
+          ...was,
+          of: at(was.of, i, letter),
           changed: at(was.changed, i, 0),
           own: at(was.own, i, (was.own[i] ?? 0) + n),
         })
@@ -80,19 +99,50 @@ export function tagDemo({ open, pick, looks = [], row = false }: TagDemoStart = 
       [book, queue],
     )
 
-    // a scenario's choice, once (StrictMode runs effects twice)
-    const picked = useRef(false)
+    const toDefault = useCallback(
+      (letter: string) => {
+        setBook((b) => makeDefault(b, letter))
+        const host = document.querySelector(".pk-flatplan")?.parentElement
+        if (!host) return
+        setSaid((s) => ({
+          text: (
+            <>
+              New spreads take <b>master {letter}</b> now
+            </>
+          ),
+          id: (s?.id ?? 0) + 1,
+          host,
+        }))
+      },
+      [],
+    )
+
+    const remove = useCallback(
+      (letter: string) => {
+        const was = book
+        const done = deleteMaster(was, letter)
+        if (!done) return
+        setBook(done.book)
+        queue.add({ text: done.said, action: { label: "Undo", onAction: () => setBook(was) } })
+      },
+      [book, queue],
+    )
+
+    // a scenario's choice or operation, once (StrictMode runs effects twice)
+    const done = useRef(false)
     useEffect(() => {
-      if (!pick || picked.current) return
-      picked.current = true
-      choose(pick.at, pick.master)
-    }, [choose])
+      if (done.current) return
+      done.current = true
+      if (pick) choose(pick.at, pick.master)
+      if (op && "default" in op) toDefault(op.default)
+      if (op && "delete" in op) remove(op.delete)
+    }, [choose, toDefault, remove])
 
     const tags = useCallback(
       (i: number, pages: string) =>
         createElement(TagMenu, {
-          masters: MASTERS,
-          master: masterOf(book.masters[i] ?? null),
+          masters: book.list,
+          master: book.list.find((m) => m.letter === book.of[i]),
           pages,
           look: looks.find((l) => l.at === i)?.look,
           changed: book.changed[i],
@@ -104,13 +154,36 @@ export function tagDemo({ open, pick, looks = [], row = false }: TagDemoStart = 
         }),
       [book, openAt, choose],
     )
-    const above = useMemo(() => (row ? rowOf(book.masters) : start.above), [book.masters, start.above])
+    const above = useMemo(
+      () =>
+        row
+          ? createElement(MastersRow, {
+              masters: book.list.map((m) => ({ ...m, used: book.of.filter((l) => l === m.letter).length })),
+              def: book.def,
+              under,
+              menuAt: menu,
+              tipOpen: tip,
+              onNew: () => setBook(addMaster),
+              onDefault: toDefault,
+              onDelete: remove,
+            })
+          : start.above,
+      [book, start.above, toDefault, remove],
+    )
     const frame = useMemo(() => ({ ...start, tags, above }), [start, tags, above])
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.book)}px` } as CSSProperties
     return (
       <>
         <BookDemo start={frame} />
         <ToastRegion queue={queue} style={region} />
+        {said
+          ? createPortal(
+              <StatusLine key={said.id} className="pk-fp-status">
+                {said.text}
+              </StatusLine>,
+              said.host,
+            )
+          : null}
       </>
     )
   }
