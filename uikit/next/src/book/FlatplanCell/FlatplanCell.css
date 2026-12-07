@@ -70,3 +70,18 @@
 .pk-fp-cell:not(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end[data-tag] > :not(.pk-fp-tag) {
   display: none;
 }
+
+/* while something is carried (rd-book B6; Studio kit.css 1097–1099 `.fp-cell.is-aside-l`, `.is-aside-r`): the two
+   cells beside the line between spreads step 5 px aside in 240 ms on the spring. Their paper and label move (the CSS
+   `translate`), the cell's own box stays, so the gap under the pointer stays where it was */
+.pk-fp-cell > * { transition: translate var(--t-move) var(--ease-spring); }
+.pk-fp-cell[data-aside="l"] > * { translate: -5px 0; }
+.pk-fp-cell[data-aside="r"] > * { translate: 5px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-fp-cell > * { transition: none; }
+}
+/* the cover takes a carried photo (Studio editor.css 277 `.fp-cover-box.is-target`): 3 px of yellow 3 px away */
+.pk-fp-cell[data-kind="cover"] .pk-fp-paper[data-target] { outline: 3px solid var(--yellow); outline-offset: 3px; }
+/* while anything is carried the hover row is away and no paper lifts under the pointer (rd-book Spec 4.3) */
+.pk-fp-grid[data-carrying] .pk-fp-cell .pk-fp-end { display: none; }
+.pk-fp-grid[data-carrying] .pk-fp-cell .pk-fp-paper { box-shadow: var(--shadow-object); transform: none; }

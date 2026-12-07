@@ -17,7 +17,9 @@ import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
+import type { Gap } from "../demo/dropPlaces"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
+import { InsertLine } from "../InsertLine/InsertLine"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { useBookKeys } from "./useBookKeys"
@@ -78,6 +80,11 @@ export interface FlatplanProps {
   tag?: (index: number, pages: string) => ReactNode
   /** Drawn above the grid in Design, scrolling with it (rd-masters M2: the Masters row). */
   above?: ReactNode
+  /** Something is carried (rd-book B6): the hover row is away and no paper lifts. */
+  carrying?: boolean
+  /** The gap under the pointer while photos are carried (rd-book B6): its line with `New spread`, the cells beside
+   *  it 5 px aside. */
+  gap?: Gap | null
 }
 
 /** The room above the grid in Design (rd-masters Spec 3: the row at y 68 on a table at 56). */
@@ -155,8 +162,12 @@ export function Flatplan({
   mode = "arrange",
   tag,
   above,
+  carrying,
+  gap,
 }: FlatplanProps) {
   const design = mode === "design"
+  // the cells beside the line, by their place in the grid (the cover 0, the front endpaper 1, spread i at i + 2)
+  const aside = (child: number) => (gap?.l === child ? "l" : gap?.r === child ? "r" : undefined)
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
@@ -207,18 +218,20 @@ export function Flatplan({
           ref={grid}
           className="pk-fp-grid"
           data-mode={design ? "design" : undefined}
+          data-carrying={carrying ? "" : undefined}
           role="list"
           onKeyDown={kb.onKeyDown}
           onFocus={kb.onFocus}
           onBlur={kb.onBlur}
         >
-          <FlatplanCell kind="cover" label="Cover" tabIndex={kb.tabIndexAt(0)}>
+          <FlatplanCell kind="cover" label="Cover" tabIndex={kb.tabIndexAt(0)} aside={aside(0)}>
             <CoverFace cover={cover} face="front" />
           </FlatplanCell>
           <FlatplanCell
             kind="endpaper"
             label="Endpaper"
             tabIndex={kb.tabIndexAt(1)}
+            aside={aside(1)}
             onOpen={ends ? () => ends.open("front") : undefined}
           >
             <Endpaper colour={colour} opens={ends !== null} />
@@ -232,6 +245,7 @@ export function Flatplan({
               count={emptyCount(book, i)}
               hovered={forced !== null && forced === keys[i]}
               tabIndex={kb.tabIndexAt(i + 2)}
+              aside={aside(i + 2)}
               tag={design && tag ? tag(i, s.pages) : undefined}
               end={
                 actions ? (
@@ -274,13 +288,14 @@ export function Flatplan({
                 onOpen(i)
               }}
             >
-              <SpreadPaper book={book} index={i} />
+              <SpreadPaper book={book} index={i} dropSize="cell" />
             </FlatplanCell>
           ))}
           <FlatplanCell
             kind="endpaper"
             label="Endpaper"
             tabIndex={kb.tabIndexAt(last - 1)}
+            aside={aside(last - 1)}
             onOpen={ends ? () => ends.open("back") : undefined}
           >
             <Endpaper colour={colour} opens={ends !== null} />
@@ -289,6 +304,7 @@ export function Flatplan({
             <CoverFace cover={cover} face="back" />
           </FlatplanCell>
         </div>
+        {gap ? <InsertLine left={gap.left} top={gap.top} height={gap.height} word="New spread" /> : null}
       </div>
     </section>
     {kb.said ? (
