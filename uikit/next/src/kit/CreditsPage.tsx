@@ -22,16 +22,18 @@ const CODE = [
   { name: "React Aria Components", facts: "Adobe", tail: "Apache 2.0", licence: "./licences/react-aria-components-LICENSE.txt" },
 ] as const
 
+/* each row is named by the book whose cover it shows (shelf/demo/books.ts titles; Studio 23 names a row by its
+   book and falls back to the series name only where there is none) */
 const SERIES = [
   { slug: "salt-water", title: "Oahu, February 2026", who: "Jeremy Bishop", n: 39, licence: "CC0 1.0" },
-  { slug: "tokyo-in-the-rain", title: "Tokyo in the rain", who: "Redd Angelo", n: 16, licence: "CC0 1.0" },
-  { slug: "ruby-the-spaniel", title: "Ruby the spaniel", who: "Andrew Branch", n: 16, licence: "CC0 1.0" },
-  { slug: "red-rock-road", title: "Red rock road", who: "Evan Kirby", n: 14, licence: "CC0 1.0" },
-  { slug: "tyrol-in-march", title: "Tyrol in March", who: "Paul Gilmore", n: 16, licence: "CC0 1.0" },
-  { slug: "iceland-by-defender", title: "Iceland by Defender", who: "Jon Flobrant", n: 16, licence: "CC0 1.0" },
+  { slug: "tokyo-in-the-rain", title: "Japan, in the rain", who: "Redd Angelo", n: 16, licence: "CC0 1.0" },
+  { slug: "ruby-the-spaniel", title: "Ruby", who: "Andrew Branch", n: 16, licence: "CC0 1.0" },
+  { slug: "red-rock-road", title: "Utah, by Beetle", who: "Evan Kirby", n: 14, licence: "CC0 1.0" },
+  { slug: "tyrol-in-march", title: "Tyrol, March", who: "Paul Gilmore", n: 16, licence: "CC0 1.0" },
+  { slug: "iceland-by-defender", title: "Iceland, ring road", who: "Jon Flobrant", n: 16, licence: "CC0 1.0" },
   { slug: "the-garden-year", title: "The garden year", who: "Annie Spratt", n: 16, licence: "CC0 1.0" },
-  { slug: "october-by-the-lake", title: "October by the lake", who: "Aaron Burden", n: 16, licence: "CC0 1.0" },
-  { slug: "dublin-black-and-white", title: "Dublin, black and white", who: "Giuseppe Milo", n: 16, licence: "CC BY 2.0 and 3.0, resized" },
+  { slug: "october-by-the-lake", title: "October", who: "Aaron Burden", n: 16, licence: "CC0 1.0" },
+  { slug: "dublin-black-and-white", title: "Dublin, on foot", who: "Giuseppe Milo", n: 16, licence: "CC BY 2.0 and 3.0, resized" },
 ] as const
 
 /** The series' book, its front cover 44 wide at the book's own shape (Studio `.ks-cover` with

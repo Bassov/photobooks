@@ -9,7 +9,7 @@
 .pk-cred-row { min-height: 52px; }
 .pk-cred-row .pk-li-facts { line-height: 1; }
 .pk-cred-tail { font: 400 11.5px/1 var(--font-mono); white-space: nowrap; }
-.pk-cred-note { margin-top: 10px; font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ink-2); }
+.pk-cred-note { margin-top: 14px; font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ink-2); }
 /* a cover: the book's front, 44 wide at its own shape (33 landscape, 44 square, 58.66 upright), radius 2 */
 .pk-cred-cover {
   flex: none; display: block; width: 44px; overflow: hidden; border-radius: var(--r-paper);

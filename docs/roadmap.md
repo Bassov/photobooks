@@ -508,7 +508,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-list-menu](roadmap/P5/rd-foundation-list-menu.md) — Bug: /next-roadmap-item rd-foundation-list-menu
 - [ ] [lite] [rd-foundation-field-labels](roadmap/P5/rd-foundation-field-labels.md) — Bug: /next-roadmap-item rd-foundation-field-labels
 - [ ] [lite] [rd-settings-r53-values](roadmap/P5/rd-settings-r53-values.md) — Bug: /next-roadmap-item rd-settings-r53-values
-- [ ] [feature] [rd-foundation-r57-lists-credits](roadmap/P5/rd-foundation-r57-lists-credits.md) — Bug: /next-roadmap-item rd-foundation-r57-lists-credits
+- [ ] [lite] [rd-foundation-r57-lists-credits](roadmap/P5/rd-foundation-r57-lists-credits.md) — Bug: /next-roadmap-item rd-foundation-r57-lists-credits
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
 - [ ] [feature] [rd-finish-book-cover](roadmap/P5/rd-finish-book-cover.md) — Bug: /next-roadmap-item rd-finish-book-cover

@@ -55,6 +55,8 @@
 /* a line of specimens, each with its label under it */
 .pk-line { display: flex; align-items: flex-end; gap: 12px 22px; flex-wrap: wrap; }
 .pk-line + .pk-line, .pk-mx + .pk-line, .pk-line + .pk-mx { margin-top: 16px; }
+/* "Popover and tooltip" stacks its lines in a grid 14 apart (Studio 22): the gap alone spaces them */
+#card-popover .pk-line + .pk-line { margin-top: 0; }
 .pk-cell { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .pk-cell > small { font-size: 11.5px; line-height: 1.2; color: var(--ink-3); font-weight: 400; white-space: nowrap; }
 
