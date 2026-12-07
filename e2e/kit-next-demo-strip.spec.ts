@@ -71,6 +71,8 @@ async function pick(page: Page, name: string) {
   await place(page).click()
   await page.getByRole('option', { name }).click()
   await expect(page.locator('.pk-demo')).toHaveAttribute('data-place', name)
+  // the list fades out over --t-state and, while it does, still stands at y 36 over the strip's lower edge
+  await expect(page.locator('.pk-select-pop')).toHaveCount(0)
 }
 
 test.describe('kit-next demo strip', () => {
