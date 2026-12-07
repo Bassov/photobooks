@@ -531,6 +531,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-kit-cards](roadmap/P5/rd-foundation-kit-cards.md) — Bug: /next-roadmap-item rd-foundation-kit-cards
 - [ ] [feature] [rd-cover-font-missing](roadmap/P5/rd-cover-font-missing.md) — Bug: /next-roadmap-item rd-cover-font-missing
 - [ ] [lite] [rd-shelf-close](roadmap/P5/rd-shelf-close.md) — Bug: /next-roadmap-item rd-shelf-close
+- [ ] [lite] [rd-shelf-map-years](roadmap/P5/rd-shelf-map-years.md) — Bug: /next-roadmap-item rd-shelf-map-years
 - [ ] [feature] [rd-book-missing-review](roadmap/P5/rd-book-missing-review.md) — Bug: /next-roadmap-item rd-book-missing-review
 - [ ] [feature] [rd-design-text](roadmap/P5/rd-design-text.md) — Bug: /next-roadmap-item rd-design-text
 - [ ] [lite] [rd-finish-r60-facts-fit](roadmap/P5/rd-finish-r60-facts-fit.md) — Bug: /next-roadmap-item rd-finish-r60-facts-fit
