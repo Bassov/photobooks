@@ -7,17 +7,17 @@
 
 ## Touch-set & Test Plan
 
-| Path                                                      | Why             |
-| --------------------------------------------------------- | --------------- |
-| `uikit/next/src/masters/MasterMenu/MasterMenu.tsx`        | new             |
-| `uikit/next/src/masters/MasterMenu/MasterMenu.css`        | new             |
-| `uikit/next/src/masters/MastersRow/MastersRow.tsx`        | controlled, "…" |
-| `uikit/next/src/masters/MastersRow/MastersRow.css`        | label with "…"  |
-| `uikit/next/src/masters/demo/masterOps.ts`                | ops             |
-| `uikit/next/src/masters/demo/TagDemo.tsx`                 | shared state    |
-| `uikit/next/src/masters/demo/state.ts`                    | `rowOf`         |
-| `uikit/next/src/masters/scenarios/masters-row/02-menu.ts` | scenarios       |
-| `e2e/kit-next-masters-row-menu.spec.ts`                   | checks          |
+| Path                                                      | Why                         |
+| --------------------------------------------------------- | --------------------------- |
+| `uikit/next/src/masters/MasterMenu/MasterMenu.tsx`        | new                         |
+| `uikit/next/src/masters/MasterMenu/MasterMenu.css`        | new                         |
+| `uikit/next/src/masters/MastersRow/MastersRow.tsx`        | controlled, "…"             |
+| `uikit/next/src/masters/demo/masterOps.ts`                | ops                         |
+| `uikit/next/src/masters/demo/TagDemo.tsx`                 | shared state                |
+| `uikit/next/src/masters/demo/state.ts`                    | `rowOf` moves to `TagDemo`  |
+| `uikit/next/src/masters/scenarios/masters-row/01-row.ts`  | MR01, MR02 on the live demo |
+| `uikit/next/src/masters/scenarios/masters-row/02-menu.ts` | scenarios                   |
+| `e2e/kit-next-masters-row-menu.spec.ts`                   | checks                      |
 
 - Reuse: F8 `Menu`/`Tooltip`, F6 `ToastQueue`, R7 `StatusLine`, `MASTERS`, `usedOn`.
 - Tests: e2e only (no unit lane in uikit/next): geometry ±0.5, tooltip pixels, tick, 2.5 s line, three sentences, Undo; existing `kit-next-masters-*` green.

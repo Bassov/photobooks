@@ -1,10 +1,10 @@
 ## Implementation
 
-- [ ] 1. `demo/masterOps.ts`: book state of masters (list, default), `makeDefault`, `deleteMaster`, `deletedSentence`
-- [ ] 2. `MasterMenu` with "…", the tick, the off `Delete` and its tooltip
-- [ ] 3. `MastersRow` controlled (default, new, menu callbacks, right click); `TagDemo` shares the state, toast with `Undo`, status line 2.5 s
-- [ ] 4. Scenarios MR03, MR04, MR06, MR07 in `masters/scenarios/masters-row/02-menu.ts`
-- [ ] 5. `e2e/kit-next-masters-row-menu.spec.ts`
+- [x] 1. `demo/masterOps.ts`: book state of masters (list, default), `makeDefault`, `deleteMaster`, `deletedSentence` (MR07 test, 7acf88b7)
+- [x] 2. `MasterMenu` with "…", the tick, the off `Delete` and its tooltip (MR03, MR04 tests)
+- [x] 3. `MastersRow` controlled (default, new, menu callbacks, right click); `TagDemo` shares the state, toast with `Undo`, status line 2.5 s (MR06, MR07 tests)
+- [x] 4. Scenarios MR03, MR04, MR06, MR07 in `masters/scenarios/masters-row/02-menu.ts`
+- [x] 5. `e2e/kit-next-masters-row-menu.spec.ts` (4 tests green; every `kit-next-masters-*` green, 18)
 
 ## Manual test scenarios
 
