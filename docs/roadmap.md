@@ -273,6 +273,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
+- [ ] [lite] [rd-finish-r55-facts-button](roadmap/P5/rd-finish-r55-facts-button.md) — Bug: /next-roadmap-item rd-finish-r55-facts-button
 - [ ] [lite] [rd-frame-digit-dash](roadmap/P5/rd-frame-digit-dash.md) — Bug: /next-roadmap-item rd-frame-digit-dash
 - [ ] [feature] [rd-start-search](roadmap/P5/rd-start-search.md) — Bug: /next-roadmap-item rd-start-search
 - [ ] [feature] [rd-start-rename](roadmap/P5/rd-start-rename.md) — Bug: /next-roadmap-item rd-start-rename

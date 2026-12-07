@@ -32,5 +32,5 @@
 .pk-finish-crops > i:nth-child(8) { right: 0; top: calc(100% + 7px); }
 .pk-finish-book-facts {
   display: flex; justify-content: center; gap: 16px; margin: 34px 0 0;
-  font: 500 11.5px/1 var(--font-ui); color: var(--ink-2); white-space: nowrap;
+  font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); white-space: nowrap;
 }
