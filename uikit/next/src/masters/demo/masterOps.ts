@@ -14,6 +14,8 @@ export interface MastersBook {
   of: MasterState
   changed: readonly number[]
   own: readonly number[]
+  /** The Masters row folded: kept per book (Spec 4.1, rd-masters M5). */
+  folded?: boolean
 }
 
 /** The sample's changed items: pages 7–8 have two of master A's items changed (rd-design's sample panel). */
@@ -63,8 +65,8 @@ export function deleteMaster(book: MastersBook, letter: string): { book: Masters
   const hit = new Set(spreadsOf(book, letter))
   return {
     book: {
+      ...book,
       list: book.list.filter((m) => m.letter !== letter),
-      def: book.def,
       of: book.of.map((l, i) => (hit.has(i) ? book.def : l)),
       changed: book.changed.map((n, i) => (hit.has(i) ? 0 : n)),
       own: book.own.map((n, i) => (hit.has(i) ? n + (book.changed[i] ?? 0) : n)),

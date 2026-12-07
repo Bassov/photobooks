@@ -3,13 +3,17 @@ import type { CSSProperties, ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { BOOK } from "../../book/demo/book"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
+import { DropWord } from "../../book/DropWord/DropWord"
+import { type FlatplanTake, FlatplanTakeContext } from "../../book/Flatplan/take"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { CarriedMaster } from "../CarriedMaster/CarriedMaster"
 import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
 import { DEFAULT_FIRST } from "../MasterMenu/MasterMenu"
 import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook, renameMaster } from "./masterOps"
+import { type MasterCarryStart, useMasterCarry } from "./useMasterCarry"
 
 /* The whole book with live tags and the live Masters row (rd-masters M6, M3; Spec 4.1, 4.2): a spread's master
    changes from its tag's menu, and a spread with changed items keeps them as its own frames, the toast counting them
@@ -54,7 +58,18 @@ export interface TagDemoStart {
   rename?: string
   /** The master with the keyboard's focus (MR10). */
   focus?: string
+  /** A master in the hand, held over a spread (MR08). */
+  carry?: MasterCarryStart
+  /** The row folded (MR09). */
+  folded?: boolean
 }
+
+/** The status line while a master is in the hand (hand-off 4.1 *Carried*). */
+const inHand = (letter: string) => (
+  <>
+    <b>Master {letter}</b> in hand. Drop it on a spread to use it there
+  </>
+)
 
 /** Where a master was opened from (rd-masters 4.4): a master of the row, or the tag's menu of a spread (its index). */
 export type Opener = { row: string } | { tag: number }
@@ -79,6 +94,15 @@ function at<T>(list: readonly T[], i: number, v: T): T[] {
   return list.map((x, j) => (j === i ? v : x))
 }
 
+/** The status line while a master is in the hand, where the whole book's own stands (the table's top centre). */
+function CarryLine({ letter }: { letter: string }) {
+  const [host, setHost] = useState<Element | null>(null)
+  useEffect(() => {
+    setHost(document.querySelector(".pk-flatplan")?.parentElement ?? null)
+  }, [])
+  return host ? createPortal(<StatusLine className="pk-fp-status">{inHand(letter)}</StatusLine>, host) : null
+}
+
 /** A scenario's demo: rd-book's `BookDemo` with the tags and the row from this book's state. */
 export function tagDemo({
   open,
@@ -92,9 +116,11 @@ export function tagDemo({
   more,
   rename,
   focus,
+  carry,
+  folded,
 }: TagDemoStart = {}): ComponentType<TagDemoProps> {
   return function TagDemo({ start, onEdit, back }: TagDemoProps) {
-    const [book, setBook] = useState<MastersBook>(() => back?.book ?? bookWith(more))
+    const [book, setBook] = useState<MastersBook>(() => back?.book ?? { ...bookWith(more), folded })
     const backTo = back?.from
     const rowFocus = backTo && "row" in backTo ? backTo.row : focus
 
@@ -136,6 +162,24 @@ export function tagDemo({
       },
       [book, queue],
     )
+
+    // a master carried from the row onto a spread (M5): only a spread that has another master (or none) takes it
+    const hold = useMasterCarry(
+      carry,
+      (letter, i) => book.of[i] !== letter,
+      (letter, i) => choose(i, letter),
+    )
+    const held = hold.hand && !hold.hand.back ? hold.hand : null
+    const heldLetter = held?.letter
+    const heldOver = held?.over ?? null
+    const take = useMemo<FlatplanTake | null>(
+      () =>
+        heldLetter === undefined
+          ? null
+          : { at: heldOver, word: <DropWord size="table">Use master {heldLetter}</DropWord> },
+      [heldLetter, heldOver],
+    )
+    const carried = hold.hand ? book.list.find((m) => m.letter === hold.hand?.letter) : undefined
 
     const say = useCallback((text: ReactNode) => {
       const host = document.querySelector(".pk-flatplan")?.parentElement
@@ -199,6 +243,10 @@ export function tagDemo({
           ? createElement(MastersRow, {
               masters: book.list.map((m) => ({ ...m, used: book.of.filter((l) => l === m.letter).length })),
               def: book.def,
+              folded: book.folded,
+              onFoldedChange: (f: boolean) => setBook((b) => ({ ...b, folded: f })),
+              source: hold.hand?.letter,
+              onCarry: hold.press,
               under,
               menuAt: menu,
               tipOpen: tip,
@@ -220,15 +268,17 @@ export function tagDemo({
               onDeleteOff: () => say(DEFAULT_FIRST),
             })
           : start.above,
-      [book, start.above, toDefault, remove, say, onEdit, rowFocus],
+      [book, start.above, toDefault, remove, say, onEdit, rowFocus, hold.hand?.letter, hold.press],
     )
     const frame = useMemo(() => ({ ...start, tags, above }), [start, tags, above])
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.book)}px` } as CSSProperties
     return (
       <>
-        <BookDemo start={frame} />
+        <FlatplanTakeContext.Provider value={take}>
+          <BookDemo start={frame} />
+        </FlatplanTakeContext.Provider>
         <ToastRegion queue={queue} style={region} />
-        {said
+        {said && !held
           ? createPortal(
               <StatusLine key={said.id} className="pk-fp-status">
                 {said.text}
@@ -236,6 +286,16 @@ export function tagDemo({
               said.host,
             )
           : null}
+        {held ? <CarryLine letter={held.letter} /> : null}
+        {hold.hand && carried ? (
+          <CarriedMaster
+            master={carried}
+            x={hold.hand.x}
+            y={hold.hand.y}
+            back={hold.hand.back}
+            onBack={hold.settled}
+          />
+        ) : null}
       </>
     )
   }

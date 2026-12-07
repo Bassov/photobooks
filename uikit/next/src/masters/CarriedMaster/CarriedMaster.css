@@ -1,0 +1,6 @@
+/* CarriedMaster: Studio kit.css 1534 `.k-carry.is-master > .k-masterspread` (rd-masters Spec 3): the master's paper
+   fills the carried box on the lifted shadow; `.pk-carried` (−2°, fixed, no pointer) and `.pk-carried-n` (the chip)
+   are `Carried`'s own. */
+.pk-carried-master > .pk-master-paper {
+  position: absolute; inset: 0; width: 100% !important; box-shadow: var(--shadow-lifted); transition: none;
+}

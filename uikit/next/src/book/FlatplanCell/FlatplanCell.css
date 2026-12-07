@@ -90,3 +90,12 @@
 .pk-fp-label[data-carries] .pk-fp-end { cursor: default; }
 /* its own place stays at 32 % with no shadow while it is in the hand (Studio kit.css 1103 `.fp-cell.is-source`) */
 .pk-fp-grid .pk-fp-cell[data-source] .pk-fp-paper { opacity: 0.32; box-shadow: none; }
+/* a master in the hand (rd-masters M5, `09c`): no paper lifts, `Shuffle` and "…" are away, the tags stay */
+.pk-fp-grid[data-taking] .pk-fp-cell .pk-fp-paper { box-shadow: var(--shadow-object); transform: none; }
+.pk-fp-grid[data-taking] .pk-fp-end > :not(.pk-fp-tag) { display: none; }
+/* the spread that takes it (Studio kit.css 1531–1532 `.fp-cell.is-take`): the yellow of every place that takes, 3 px
+   off the paper, and the drop word in the paper's middle */
+.pk-fp-cell[data-take] .pk-fp-paper { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.pk-fp-cell[data-take] .pk-fp-paper > .pk-dropword {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 6;
+}

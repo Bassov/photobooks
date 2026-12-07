@@ -21,6 +21,8 @@ export interface EditDemoStart {
   item?: MasterItemStart
   /** Texts the scenario adds to the master's own (ME07: one drawn there). */
   extra?: readonly DesignFrame[]
+  /** The Masters row folded as the whole book opens (MR09); the book keeps it across a master opened and closed. */
+  folded?: boolean
 }
 
 interface Open {
@@ -68,8 +70,9 @@ export function editDemo({
   frameTip,
   item,
   extra,
+  folded,
 }: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
-  const Book = tagDemo({ row: true })
+  const Book = tagDemo({ row: true, folded })
   const first = edit
     ? withMaster(FIRST, edit, (m) => ({
         ...m,
