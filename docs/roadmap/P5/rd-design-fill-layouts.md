@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-fill-layouts
+Status: done
 
 ## Scope
 
@@ -14,7 +15,7 @@ the narrow window (D21).
 
 - [ ] `Fill empty frames` in Design puts the unplaced photos into the book's empty frames, in page order and the
       tray's order, as one step of Undo, and says so in a toast with `Undo`: `1 photo placed in the empty frame on
-  page 8`; `4 photos placed in empty frames`; with frames left over `4 photos placed. 2 frames are still empty`
+page 8`; `4 photos placed in empty frames`; with frames left over `4 photos placed. 2 frames are still empty`
 - [ ] Off when the book has no empty frame or no unplaced photo, with its tooltip: `No empty frames in the book`,
       `Every photo is placed`
 - [ ] `Shift [` / `Shift ]` in Design step through the layouts that suit pages 7–8 (the frames move in 240 ms) and
