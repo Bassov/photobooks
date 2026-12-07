@@ -10,11 +10,14 @@ const tag: KitNotes = {
   where: "The whole book in Design. Arrange shows no tag; the Cover, the endpapers and the back have none.",
   why: "Which spreads take which master is read at a glance, and the tag is where a spread's master is changed.",
   keys: [
-    [["Enter"], "Open the tag's menu"],
+    [["Tab"], "From the focused spread to its tag; Shift Tab back"],
+    [["Enter"], "Open the tag's menu (also Space, ↓, a click)"],
     [["Esc"], "Close the menu, focus back on the tag"],
   ],
   edges: [
     "A spread with no master reads None, 38 wide, in --ink-2 with a hairline edge.",
+    "On a spread with no master the menu ticks None and has no Edit master row.",
+    "A spread with changed items keeps them as its own frames; the toast counts them, with Undo.",
     "Under the pointer Shuffle and the menu come before the tag; a long warning folds to its triangle.",
   ],
 }

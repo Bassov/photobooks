@@ -523,6 +523,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-font-missing](roadmap/P5/rd-cover-font-missing.md) — Bug: /next-roadmap-item rd-cover-font-missing
 - [ ] [lite] [rd-shelf-close](roadmap/P5/rd-shelf-close.md) — Bug: /next-roadmap-item rd-shelf-close
 - [ ] [feature] [rd-book-missing-review](roadmap/P5/rd-book-missing-review.md) — Bug: /next-roadmap-item rd-book-missing-review
+- [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 
 ## Deferred (not scheduled)
