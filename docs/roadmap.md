@@ -367,6 +367,8 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-spine-text](roadmap/P5/rd-cover-spine-text.md) — Bug: /next-roadmap-item rd-cover-spine-text
 - [ ] [feature] [rd-cover-font-file](roadmap/P5/rd-cover-font-file.md) — Bug: /next-roadmap-item rd-cover-font-file
 - [ ] [feature] [rd-cover-font-adding](roadmap/P5/rd-cover-font-adding.md) — Bug: /next-roadmap-item rd-cover-font-adding
+- [ ] [feature] [rd-cover-font-refused](roadmap/P5/rd-cover-font-refused.md) — Bug: /next-roadmap-item rd-cover-font-refused
+- [ ] [lite] [rd-pages-not-built-red](roadmap/P5/rd-pages-not-built-red.md) — Bug: /next-roadmap-item rd-pages-not-built-red
 - [ ] [lite] [qa-settings-pill](roadmap/P5/qa-settings-pill.md) — Bug: /next-roadmap-item qa-settings-pill
 - [ ] [feature] [qa-stale-chunk](roadmap/P5/qa-stale-chunk.md) — Bug: /next-roadmap-item qa-stale-chunk
 - [ ] [feature] [rd-cover-settings](roadmap/P5/rd-cover-settings.md) — Bug: /next-roadmap-item rd-cover-settings
@@ -499,6 +501,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-foundation-list-menu](roadmap/P5/rd-foundation-list-menu.md) — Bug: /next-roadmap-item rd-foundation-list-menu
 - [ ] [feature] [rd-frame-shell](roadmap/P5/rd-frame-shell.md) — Bug: /next-roadmap-item rd-frame-shell
 - [ ] [lite] [rd-start-shell](roadmap/P5/rd-start-shell.md) — Bug: /next-roadmap-item rd-start-shell
+- [ ] [lite] [rd-finish-hidden-runs](roadmap/P5/rd-finish-hidden-runs.md) — Bug: /next-roadmap-item rd-finish-hidden-runs
 - [ ] [lite] [rd-start-library](roadmap/P5/rd-start-library.md) — Bug: /next-roadmap-item rd-start-library
 - [ ] [lite] [rd-start-drop](roadmap/P5/rd-start-drop.md) — Bug: /next-roadmap-item rd-start-drop
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
