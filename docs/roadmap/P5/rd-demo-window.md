@@ -13,14 +13,14 @@ decisions), 6 X4 and the X13 equality rule, 8 (popovers inside `contain: layout`
 the window. Owner decisions D8 (no interface size), D9, D10.11. Not here: the joins of the other stages (X6–X11),
 the sweep of every place at four widths (X13, which reuses this item's compare helper).
 
-- [ ] `.pk-demo-win` box around `Product` (`position: relative; overflow: hidden; contain: layout paint;
+- [x] `.pk-demo-win` box around `Product` (`position: relative; overflow: hidden; contain: layout paint;
 container: pk-win / size; --pk-win-h: calc(100vh - 36px)`, `data-pk-win`), `:root { --pk-win-h: 100vh }` in
       `styles/base.css`, `UNSAFE_PortalProvider getContainer={() => win}` around the product: nothing of the product
       (dialogs, popovers, menus, toasts, carried things) lies over the strip
-- [ ] By the window, not the browser: `Tray.css` height `clamp(56px, calc(var(--pk-win-h) * 0.071), 104px)`;
+- [x] By the window, not the browser: `Tray.css` height `clamp(56px, calc(var(--pk-win-h) * 0.071), 104px)`;
       `Tray.tsx` and `frame/demo/toasts.ts` read the closest `[data-pk-win]` height via new `kit/win.ts`
       `winBox(el)` (that box, or the viewport when there is none)
-- [ ] `book/Carried` and `design/FrameMenu` (with their pointer math in `useCarry.ts`, `useSpreadCarry.ts`,
+- [x] `book/Carried` and `design/FrameMenu` (with their pointer math in `useCarry.ts`, `useSpreadCarry.ts`,
       `useMenu.ts`) subtract `winBox().left/top` from pointer coordinates; with no `[data-pk-win]` every stage demo
       behaves and measures as today
 - **Browser check:** `/uikit/next/#/demo`, pick Spread: carry a photo from the tray and drop it; pick Design: open
