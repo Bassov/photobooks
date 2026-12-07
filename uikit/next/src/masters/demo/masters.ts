@@ -32,7 +32,8 @@ export const TITLE_TOP = 0.36 - 0.035
 const HEAD_W = 150.17 / 1056
 const HEAD_H = 16.23 / 396
 const HEAD_Y = MY * 0.52 - HEAD_H / 2
-/** B's title in the title's type, 4.4cqw tall, its foot on `TITLE_TOP`; wide enough for a chapter's name. */
+/** B's title in the title's type: its 4.4cqw line's foot on `TITLE_TOP`, the box a quarter line deeper so the
+ *  italic's descenders are not text left out; wide enough for a chapter's name. */
 const TITLE_H = (0.044 * SPREAD_MM.w) / SPREAD_MM.h
 
 /** The sample masters' texts (Studio kit.js `masterEl`, `10c`): A's running heads are the book's title as a live
@@ -54,7 +55,16 @@ const SAMPLE_TEXTS: Readonly<Record<string, readonly DesignFrame[]>> = {
     },
   ],
   B: [
-    { id: "title", kind: "text", textStyle: "title", lines: ["Chapter title"], x: MX, y: TITLE_TOP - TITLE_H, w: 0.25, h: TITLE_H },
+    {
+      id: "title",
+      kind: "text",
+      textStyle: "title",
+      lines: ["Chapter title"],
+      x: MX,
+      y: TITLE_TOP - TITLE_H,
+      w: 0.25,
+      h: TITLE_H * 1.25,
+    },
   ],
 }
 

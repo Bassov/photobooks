@@ -21,9 +21,7 @@
 }
 :is(.pk-master-paper, .pk-master-edit) .pk-text-frame[data-style="title"] .pk-text-frame-box {
   font: italic 400 4.4cqw/1 var(--font-book); letter-spacing: 0; color: var(--ink-2); padding: 0;
-}
-:is(.pk-master-paper, .pk-master-edit) .pk-text-frame[data-style="title"] .pk-text-frame-box > div { max-height: 1em; }
-/* the page numbers' place: `#` on --surface, its ring 0.5 px ink 50 % when small */
+}/* the page numbers' place: `#` on --surface, its ring 0.5 px ink 50 % when small */
 .pk-mp-chip {
   font: 500 1.1cqw/1 var(--font-mono); color: var(--ink); background: var(--surface);
   box-shadow: 0 0 0 0.5px rgba(18, 19, 17, 0.5);

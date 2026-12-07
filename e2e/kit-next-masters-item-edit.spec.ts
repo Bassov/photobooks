@@ -292,6 +292,8 @@ test('ME06: Chapter title typed in: typing changes B on the page and its picture
   await expect(frame(page, 'title')).toHaveAttribute('data-selected', '')
   await expect(surface(page).locator('.pk-text-caret')).toHaveCount(1)
   await expect(header(page)).toContainText('Master B, left page')
+  // the title fits its box: no `+` of text left out
+  await expect(surface(page).locator('.pk-text-over')).toHaveCount(0)
   await expect(insert(page)).toHaveText(['Title', 'Spread'])
   await page.keyboard.type(' one')
   await expect(texts(page).first()).toHaveText('Chapter title one')
