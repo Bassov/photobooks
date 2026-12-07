@@ -12,7 +12,7 @@ import { TopBar } from "../TopBar/TopBar"
 import { Tray } from "../Tray/Tray"
 import { TrayLine } from "../TrayLine/TrayLine"
 import { ZoomItem } from "../ZoomItem/ZoomItem"
-import { useMakingRun } from "./makingRun"
+import { useCheckRun, useMakingRun } from "./makingRun"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "./sampleBook"
 import { back, withMode, type FrameStart } from "./state"
 import { FrameToasts, useToastBottom, useToastDoor } from "./toasts"
@@ -45,14 +45,15 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
   const [s, setS] = useState(start)
   const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
   const [toasts] = useState(() => given ?? new ToastQueue())
-  const table = useRef<HTMLElement>(null)
   const spread = s.view === "spread"
-  const toastBottom = useToastBottom(table, spread)
+  const toastBottom = useToastBottom(s.mode, s.view)
   const line = useStatus(status?.held ?? null, status?.samples ?? NO_SAMPLES)
   useToastDoor(toasts)
   const preview = useRef<PreviewBookHandle>(null)
   const book = SAMPLE_BOOK
-  const run = useMakingRun()
+  const making = useMakingRun()
+  const check = useCheckRun(book.folder, toasts)
+  const run = making ?? check.run
   return (
     <FrameToasts.Provider value={toasts}>
       {/* rd-shelf 4.7: the slot holds the shelf's book (the sample hero, the same title); it draws its own hint
@@ -66,7 +67,6 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
         <EditorFrame
           mode={s.mode}
           view={s.view}
-          tableRef={table}
           bar={
             <TopBar
               view={s.view}
@@ -106,7 +106,7 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
             s.mode === "design" ? (
               <TrayLine photos={SAMPLE_PHOTOS} run={run} onShow={() => setS((x) => withMode(x, "arrange"))} />
             ) : (
-              <Tray photos={SAMPLE_PHOTOS} folder={book.folder} run={run} />
+              <Tray photos={SAMPLE_PHOTOS} folder={book.folder} run={run} onCheck={check.onCheck} />
             )
           }
         />

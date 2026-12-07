@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { SAMPLE_BOOK } from "../demo/sampleBook"
+import { useFrameToasts } from "../demo/toasts"
 import {
   MAKING_MS,
   redone,
@@ -52,7 +53,11 @@ export function useBarDemo(sample: Book, driven?: boolean) {
   const [hold, setHold] = useState(start?.hold ?? false)
   const [own, setMaking] = useState(driven === undefined && (start?.making ?? false))
   const making = driven ?? own
-  const toasts = useMemo(() => new ToastQueue(), [])
+  // inside the live frame the bar's toasts go on the frame's region, so they stand where the frame puts its
+  // toasts (above the tray, rd-frame M188); a bar on its own keeps a region of its own
+  const frameToasts = useFrameToasts()
+  const mine = useMemo(() => new ToastQueue(), [])
+  const toasts = frameToasts ?? mine
 
   // Unsaved changes → 1.5 s → Saving… → 1 s → Saved; a held word waits for the next change
   useEffect(() => {
@@ -175,5 +180,7 @@ export function useBarDemo(sample: Book, driven?: boolean) {
     rename,
     showWhy,
     toasts,
+    /** No frame around the bar: it draws its toasts' region itself. */
+    ownToasts: frameToasts === null,
   }
 }
