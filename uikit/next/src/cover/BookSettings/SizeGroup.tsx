@@ -44,6 +44,8 @@ export interface SizeGroupProps {
   listOpen?: boolean
   /** A scenario: W or H starts wrong. */
   wrong?: WrongSides
+  /** `Page size` takes the focus as the popover opens (spec 4.7); not when it stands again for the Pages field. */
+  focusFirst?: boolean
 }
 
 /** Book settings' Size group (Designer spec rd-cover 4.7, Studio `36` figures 1 and 2): `Page size` with its
@@ -52,7 +54,7 @@ export interface SizeGroupProps {
  *  when it equals a named size). A wrong number stays in its field in the error state with the line `A page side
  *  is 50 to 500 mm` under the row, and the book keeps its last good size; Esc in the field brings that back (the
  *  popover stays open). */
-export function SizeGroup({ value: v, onChange, listOpen, wrong: startWrong }: SizeGroupProps) {
+export function SizeGroup({ value: v, onChange, listOpen, wrong: startWrong, focusFirst = true }: SizeGroupProps) {
   const [wrong, setWrong] = useState<WrongSides>(() => ({ ...startWrong }))
   // the pair re-mounts to drop text typed but not kept; the focus goes back to the field Esc came from
   const [epoch, setEpoch] = useState(0)
@@ -111,7 +113,7 @@ export function SizeGroup({ value: v, onChange, listOpen, wrong: startWrong }: S
         label="Page size"
         side="beside"
         labelWidth={LABEL_W}
-        autoFocus
+        autoFocus={focusFirst}
         isOpen={open}
         onOpenChange={setOpen}
         selectedKey={v.size}

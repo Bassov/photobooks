@@ -7,6 +7,7 @@ import { EndpaperImage } from "../../cover/EndpaperPhoto/EndpaperPhoto"
 import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
 import { Icon } from "../../ui/Icon/Icon"
 import { CoverOpenContext } from "./coverOpen"
+import { EndpapersContext } from "./endpapers"
 import "./FlatplanCell.css"
 
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
@@ -85,9 +86,12 @@ export function FlatplanCell({
   // an endpaper's photo across the cell where the Cover stage has one (rd-cover C10, hand-off 4.6). The book draws
   // the front endpaper right after the cover, the back one before the back cover: the cell reads its side there
   const ends = useContext(EndpaperOpenContext)
+  // Book settings' `Endpapers` off (rd-cover C13): the endpaper cells are away, keeping their photos for the return
+  const shown = useContext(EndpapersContext)
+  const away = kind === "endpaper" && !shown.shown
   const cell = useRef<HTMLDivElement>(null)
   const [side, setSide] = useState<EndpaperSide | null>(null)
-  const photos = kind === "endpaper" ? ends?.photos : undefined
+  const photos = kind === "endpaper" ? (ends?.photos ?? shown.photos) : undefined
   useLayoutEffect(() => {
     if (!photos) return
     setSide(cell.current?.previousElementSibling?.getAttribute("data-kind") === "cover" ? "front" : "back")
@@ -119,6 +123,7 @@ export function FlatplanCell({
       data-hovered={hovered || undefined}
       data-aside={aside}
       data-source={source || undefined}
+      hidden={away || undefined}
       tabIndex={tabIndex}
       onKeyDown={(e) => {
         // Enter on the cell itself opens what it opens; on the cover and the endpapers nothing until a stage does

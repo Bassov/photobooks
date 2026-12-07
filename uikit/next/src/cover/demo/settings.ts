@@ -1,6 +1,6 @@
 /* Book settings' values in the kit (Designer spec rd-cover 4.7, Studio `12-book-settings.js`): the sample book at
-   rest, the lists' words, the named sizes and their measures (C12). Later items add the pages' and numbers' rules
-   (C13). The shop's line and warnings are `shops.ts`'s (C14). */
+   rest, the lists' words, the named sizes and their measures (C12), the pages' and numbers' rules (C13). The shop's
+   line and warnings are `shops.ts`'s (C14). */
 
 export type PageSizeId = "a6" | "a5" | "a4" | "a3" | "letter" | "square-20" | "square-30" | "custom"
 export type Orientation = "portrait" | "landscape"
@@ -124,3 +124,20 @@ export const LAMINATIONS: readonly { id: Lamination; name: string }[] = [
 
 /** The stepper's ends whatever the shop (spec 4.7, map K). */
 export const PAGES = { least: 20, most: 120, step: 2 } as const
+
+/** `Start at` takes a whole number in this range (hand-off 4.7); the line under a wrong one says so. */
+export const START = { least: 1, most: 999 } as const
+export const START_WRONG = `Start at a number from ${String(START.least)} to ${String(START.most)}`
+
+export const startIsGood = (n: number) => Number.isInteger(n) && n >= START.least && n <= START.most
+
+/** The toast after fewer pages took the last spreads (spec 4.7): how many spreads went, and the photos on them
+ *  back in the tray (`2 spreads removed. Their 5 photos are back in the tray.`, `1 spread removed. Its 3 photos are
+ *  back in the tray.`, `2 spreads removed.`). */
+export function takenText(spreads: number, photos: number) {
+  const head = spreads === 1 ? "1 spread removed." : `${String(spreads)} spreads removed.`
+  if (photos === 0) return head
+  const whose = spreads === 1 ? "Its" : "Their"
+  const tail = photos === 1 ? `${whose} photo is back in the tray.` : `${whose} ${String(photos)} photos are back in the tray.`
+  return `${head} ${tail}`
+}
