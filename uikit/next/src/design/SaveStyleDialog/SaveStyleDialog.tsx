@@ -82,8 +82,8 @@ export function SaveStyleDialog({ isOpen, onCancel, ...props }: SaveStyleDialogP
         if (!open) onCancel()
       }}
     >
-      <Modal className="pk-modal">
-        <Dialog className="pk-dlg" data-tone="plain">
+      <Modal className="pk-modal pk-savestyle-modal">
+        <Dialog className="pk-dlg pk-savestyle" data-tone="plain">
           <SaveStyleBody {...props} onCancel={onCancel} />
         </Dialog>
       </Modal>
