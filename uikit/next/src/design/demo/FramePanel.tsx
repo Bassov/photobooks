@@ -1,12 +1,17 @@
-import { useState } from "react"
+import { type Dispatch, type SetStateAction, useState } from "react"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { PhotoSection } from "../Inspector/PhotoSection"
-import { type FrameKey, frameMm, pageWord, photoFile, ppiOf, rangeOf } from "./inspector"
+import { TextSection } from "../Inspector/TextSection"
+import { useHidden } from "../TextFrame/hidden"
+import { type FrameKey, frameMm, fromPhotos, pageWord, photoFile, ppiOf, rangeOf } from "./inspector"
 import { atBack, atFront, layerOf, type StackMove } from "./order"
 import type { DesignFrame, DesignSpread } from "./spreads"
+import type { DesignStart } from "./state"
 import { chosenStyle, type FrameStyle, NONE, SAMPLE_OWN, withLook } from "./styles"
+import { hasPart, linesOf, liveValues, partChar, textOf, type Typing } from "./typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
 
@@ -73,6 +78,77 @@ export function FramePanel({ spread, stack, onOrder, frame, angle, onAngle, onMm
         onChange={(v) => {
           setCaptions((c) => ({ ...c, [frame.id]: v }))
         }}
+      />
+    </Inspector>
+  )
+}
+
+/** A scenario's start for the Text panel: `fromOpen` opens the `From photo` list (TX08). */
+export type TextStart = DesignStart & { fromOpen?: boolean }
+
+export interface TextPanelProps {
+  spread: DesignSpread
+  /** Design's selection (`useSelection`): the one selected text frame, the frames to change, the line under the
+   *  pointer that `From photo` shows. */
+  sel: {
+    frames: readonly DesignFrame[]
+    setFrames: Dispatch<SetStateAction<DesignFrame[]>>
+    selected: readonly string[]
+    setHover: (id: string | null) => void
+  }
+  /** Typing on the page (`useTyping`): `Insert` puts the part at its caret. */
+  typing: { typing: Typing | null; setTyping: (t: Typing | null) => void }
+  start: TextStart
+}
+
+/** The inspector of Design's demo for one selected text frame (hand-off rd-design 4.6, Designer spec 4.6, 4.7; `07`,
+ *  `07b`; D17): the header `Text` and its page, the Text section. Style, Align and the text are the frame's, so the
+ *  page follows them; typing on the page runs in the field. */
+export function TextPanel({ spread, sel, typing, start }: TextPanelProps) {
+  const frame = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
+  const hidden = useHidden(frame?.id ?? "")
+  if (frame?.kind !== "text") return null
+  const id = frame.id
+  const text = textOf(frame.lines)
+  const photos = fromPhotos(spread.pages, sel.frames)
+  const set = (patch: Partial<DesignFrame>) => {
+    sel.setFrames((fs) => fs.map((f) => (f.id === id ? { ...f, ...patch } : f)))
+  }
+  // the first live part names the first photo of the spread (`From photo`)
+  const withText = (next: string): Partial<DesignFrame> => {
+    const from = frame.from ?? (hasPart(next) ? photos[0]?.id : undefined)
+    return { lines: linesOf(next), from, values: liveValues(from, SAMPLE_BOOK.title, spread.pages) }
+  }
+  return (
+    <Inspector header={<InspectorHeader icon="text" title="Text" sub={pageWord(spread.pages, frame)} />}>
+      <TextSection
+        key={id}
+        style={frame.textStyle ?? "title"}
+        onStyle={(textStyle) => {
+          set({ textStyle })
+        }}
+        align={frame.align ?? "left"}
+        onAlign={(align) => {
+          set({ align })
+        }}
+        text={text}
+        onText={(next) => {
+          set(withText(next))
+        }}
+        onInsert={(part) => {
+          const t = typing.typing
+          const at = t?.id === id ? Math.min(Math.max(t.caret, 0), text.length) : text.length
+          set(withText(text.slice(0, at) + partChar(part) + text.slice(at)))
+          if (t?.id === id) typing.setTyping({ id, caret: at + 1 })
+        }}
+        photos={photos}
+        from={frame.from ?? null}
+        onFrom={(from) => {
+          set({ from, values: liveValues(from, SAMPLE_BOOK.title, spread.pages) })
+        }}
+        onFromHover={sel.setHover}
+        fromOpen={start.fromOpen}
+        hidden={hidden}
       />
     </Inspector>
   )

@@ -153,3 +153,47 @@
 }
 .pk-insp-swatch[data-selected] { box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); }
 .pk-insp-swatch[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 5px; }
+
+/* Text (D17; Studio kit.css .k-seg.is-wide, .k-iseg [aria-pressed], .k-area-fld, .k-ichip, .k-tokens, .k-token,
+   .k-warn): Style across the control's 184, Align the chosen one --tint-on */
+.pk-insp-text-seg { flex: 1 1 0; min-width: 0; display: flex; }
+.pk-insp-text-seg > .pk-seg { display: flex; width: 100%; }
+.pk-insp-iseg-btn[data-selected] { background: var(--tint-on); }
+/* the field: min 52, radius 6, inset 1 px --edge, padding 7 8, 13 / 1.7; typed in, the field's 1.5 px ink */
+.pk-insp-area {
+  position: relative; box-sizing: border-box; min-height: 52px; padding: 7px 8px;
+  border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge);
+  font: 400 13px/1.7 var(--font-ui); color: var(--ink);
+  white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text;
+}
+.pk-insp-area:hover { box-shadow: inset 0 0 0 1px var(--edge-hover); }
+.pk-insp-area:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pk-insp-area[data-empty]::before {
+  content: "Type on the page, or here"; position: absolute; left: 8px; top: 7px;
+  color: var(--ink-3); pointer-events: none;
+}
+/* a live part in the field: 19.5 tall, 500 11.5, padding 4 7, radius 4, ink 9 % */
+.pk-insp-chip {
+  display: inline-block; padding: 4px 7px; border-radius: 4px; background: rgba(18, 19, 17, 0.09);
+  font: 500 11.5px/1 var(--font-ui); color: var(--ink); vertical-align: 1px; white-space: nowrap; cursor: default;
+}
+/* Insert: the parts from x 100, 5 apart, wrapping; each 23.5 tall */
+.pk-insp-tokens-row { align-items: flex-start; }
+.pk-insp-tokens-row > .pk-insp-label { line-height: 24px; }
+.pk-insp-tokens { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.pk-insp-token {
+  display: inline-flex; align-items: center; margin: 0; border: 0; padding: 6px 8px; border-radius: var(--r-in);
+  background: var(--tint); color: var(--ink); font: 500 11.5px/1 var(--font-ui); cursor: pointer;
+  transition: background var(--t-state);
+}
+.pk-insp-token:hover { background: var(--tint-on); }
+.pk-insp-token:active { background: var(--tint-press); }
+.pk-insp-token:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+/* the warning with the first hidden line: 31.5 tall, --fill, radius 6, padding 7 9, the triangle 14, 12.5 / 500 */
+.pk-insp-warn {
+  display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 6px; background: var(--fill);
+  font: 500 12.5px/1.4 var(--font-ui); color: var(--ink);
+}
+.pk-insp-warn > svg { width: 14px; height: 14px; flex: none; color: var(--ink); }
+/* one line as the Studio's (its words run 232 of the 228 the kit's face leaves; they take the padding's last px) */
+.pk-insp-warn > span { white-space: nowrap; }
