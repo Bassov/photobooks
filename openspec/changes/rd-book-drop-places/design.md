@@ -25,6 +25,7 @@
 | `uikit/next/src/book/Flatplan/Flatplan.tsx`                          | line, aside         |
 | `uikit/next/src/book/Flatplan/Flatplan.css`                          | wrap positioned     |
 | `uikit/next/src/book/FlatplanCell/FlatplanCell.css`                  | aside, cover target |
+| `uikit/next/src/book/FlatplanCell/FlatplanCell.tsx`                  | `aside` prop        |
 | `uikit/next/src/book/scenarios/drag-place-replace/04-drop-places.ts` | DP04, DP05, DP07    |
 | `e2e/kit-next-book-drop-places.spec.ts`                              | B6 checks           |
 
