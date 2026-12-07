@@ -56,6 +56,18 @@ export interface TagDemoStart {
   focus?: string
 }
 
+/** Where a master was opened from (rd-masters 4.4): a master of the row, or the tag's menu of a spread (its index). */
+export type Opener = { row: string } | { tag: number }
+
+export interface TagDemoProps {
+  start: BookStart
+  /** A master opened (M8: the row's click or Enter, a tag's `Edit master A`), with the book as it stands. Without
+   *  it nothing opens. */
+  onEdit?: (letter: string, book: MastersBook, from: Opener) => void
+  /** Back from a master: the book it left and the opener, which takes the keyboard's focus again. */
+  back?: { book: MastersBook; from?: Opener }
+}
+
 /** The sample book with a scenario's further masters, each on its spreads. */
 function bookWith(more: TagDemoStart["more"] = []): MastersBook {
   const of = [...FIRST.of]
@@ -80,9 +92,18 @@ export function tagDemo({
   more,
   rename,
   focus,
-}: TagDemoStart = {}): ComponentType<{ start: BookStart }> {
-  return function TagDemo({ start }: { start: BookStart }) {
-    const [book, setBook] = useState<MastersBook>(() => bookWith(more))
+}: TagDemoStart = {}): ComponentType<TagDemoProps> {
+  return function TagDemo({ start, onEdit, back }: TagDemoProps) {
+    const [book, setBook] = useState<MastersBook>(() => back?.book ?? bookWith(more))
+    const backTo = back?.from
+    const rowFocus = backTo && "row" in backTo ? backTo.row : focus
+
+    // back from a master opened by a tag's menu: the tag has the keyboard again (the row's master: `focusAt`)
+    useEffect(() => {
+      if (!backTo || !("tag" in backTo)) return
+      const pages = BOOK.spreads[backTo.tag]?.pages ?? ""
+      document.querySelector<HTMLElement>(`[aria-label^="Master of pages ${pages}:"]`)?.focus()
+    }, [backTo])
     const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
@@ -148,7 +169,7 @@ export function tagDemo({
     // a scenario's choice or operation, once (StrictMode runs effects twice)
     const done = useRef(false)
     useEffect(() => {
-      if (done.current) return
+      if (done.current || back) return
       done.current = true
       if (pick) choose(pick.at, pick.master)
       if (op && "default" in op) toDefault(op.default)
@@ -167,9 +188,10 @@ export function tagDemo({
           menuOpen: openAt === i,
           onMenuClose: () => setOpenAt(undefined),
           onPick: (letter: string | null) => choose(i, letter),
-          // `Edit master A` opens the master: M8 (`MasterSurface`)
+          // `Edit master A` opens the master (M8 `MasterSurface`, where the demo hosts one)
+          onEdit: onEdit ? (letter: string) => onEdit(letter, book, { tag: i }) : undefined,
         }),
-      [book, openAt, choose],
+      [book, openAt, choose, onEdit],
     )
     const above = useMemo(
       () =>
@@ -181,9 +203,10 @@ export function tagDemo({
               menuAt: menu,
               tipOpen: tip,
               renameAt: rename,
-              focusAt: focus,
+              focusAt: rowFocus,
               onNew: () => setBook(addMaster),
-              // a master's page is M8 (`MasterSurface`): Enter and a click open nothing yet
+              // a click or Enter opens the master's page (M8 `MasterSurface`, where the demo hosts one)
+              onOpen: onEdit ? (letter: string) => onEdit(letter, book, { row: letter }) : undefined,
               onRename: (letter: string, name: string) => setBook((b) => renameMaster(b, letter, name)),
               onDefault: toDefault,
               onDelete: remove,
@@ -191,7 +214,7 @@ export function tagDemo({
               onDeleteOff: () => say(DEFAULT_FIRST),
             })
           : start.above,
-      [book, start.above, toDefault, remove, say],
+      [book, start.above, toDefault, remove, say, onEdit, rowFocus],
     )
     const frame = useMemo(() => ({ ...start, tags, above }), [start, tags, above])
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.book)}px` } as CSSProperties

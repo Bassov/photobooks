@@ -340,10 +340,15 @@ test.describe('screen page (kit-sample)', () => {
     await expect(pager(page)).toHaveCount(0)
 
     const rows = page.locator('.pk-idx-rows .pk-idx-row')
-    await expect(rows).toHaveCount(2)
+    await expect(rows).toHaveCount(3)
     await expect(rows.first()).toHaveAttribute('href', '#/feature/kit-sample')
     await expect(rows.nth(1).locator('.pk-idx-row-cell')).toHaveText(
       '16 scenarios',
+    )
+    // the not-built sample: its row reads the stage
+    await expect(rows.nth(2)).toHaveAttribute('data-built', 'false')
+    await expect(rows.nth(2).locator('.pk-idx-row-cell')).toHaveText(
+      'rd-foundation',
     )
     const way = page.getByRole('navigation', { name: 'Neighbouring screens' })
     await expect(way.getByRole('link')).toHaveCount(1)
@@ -374,7 +379,7 @@ test.describe('pager', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, 'feature/open-save-project')
     const p = pager(page)
-    await expect(p).toContainText('1 / 38')
+    await expect(p).toContainText('1 / 39')
     const prev = p.getByRole('button', { name: 'Previous page' })
     const next = p.getByRole('button', { name: 'Next page' })
     await expect(prev).toBeDisabled()
@@ -383,7 +388,7 @@ test.describe('pager', () => {
     expect((await box(next)).height).toBeCloseTo(32, 0)
     await next.click()
     await expect(page).toHaveURL(/#\/feature\/recents-home$/)
-    await expect(p).toContainText('2 / 38')
+    await expect(p).toContainText('2 / 39')
     await page.keyboard.press('Alt+ArrowLeft')
     await expect(page).toHaveURL(/#\/feature\/open-save-project$/)
     await page.keyboard.press('Alt+ArrowRight')
@@ -392,10 +397,10 @@ test.describe('pager', () => {
     await page.keyboard.press('Alt+ArrowRight')
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/editor-chrome-toolbar$/)
-    await expect(p).toContainText('4 / 38')
+    await expect(p).toContainText('4 / 39')
 
     await open(page, 'feature/site-preview-mode')
-    await expect(p).toContainText('38 / 38')
+    await expect(p).toContainText('39 / 39')
     await expect(p.getByRole('button', { name: 'Next page' })).toBeDisabled()
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/site-preview-mode$/)
@@ -427,21 +432,22 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // recents-home is built since rd-start S3, site-settings since rd-settings T1, settings-hosting since T6,
-    // settings-hosting-setup since T8, missing-files since rd-book B13: a page of a later stage stands in
-    await open(page, 'feature/parent-spreads')
+    // every real feature gets built by its stage, so the hidden sample stands in (spec 6.7): built
+    // false, notes set (and not shown), on the kit-sample screen of stage rd-foundation
+    await open(page, 'feature/kit-sample-unbuilt')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Masters',
+      'Kit sample, not built',
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/parent-spreads',
+      'uikit#/feature/kit-sample-unbuilt',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
     ).toBeVisible()
     await expect(page.getByText('Not built yet')).toBeVisible()
+    expect(await onTop(page.getByText('Not built yet'))).toBe(true)
     await expect(
-      page.getByText('Stage rd-masters of the redesign brings this page.'),
+      page.getByText('Stage rd-foundation of the redesign brings this page.'),
     ).toBeVisible()
     await expect(
       page.getByRole('link', { name: 'All screens' }),
@@ -449,7 +455,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/parent-spreads')
+    await open(page, 'full/kit-sample-unbuilt')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)

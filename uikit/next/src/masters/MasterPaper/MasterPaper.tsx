@@ -8,6 +8,9 @@ import "./MasterPaper.css"
 const GRID_A: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 18, outside: 18 } }
 const GRID_B: DesignGrid = { ...GRID_A, rows: 3, margins: { ...GRID_A.margins, top: 0.36 * SPREAD_MM.h } }
 
+/** A master's grid: B's own, A's for A and a master just made (rd-masters M8 draws it on the table). */
+export const masterGrid = (master: string): DesignGrid => (master === "B" ? GRID_B : GRID_A)
+
 const MX = 18 / SPREAD_MM.w
 const MY = 18 / SPREAD_MM.h
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -35,7 +38,7 @@ export function MasterPaper({ master, width }: MasterPaperProps) {
       aria-hidden="true"
       style={{ width, "--pk-px": "1px" } as CSSProperties}
     >
-      <GridUnder grid={b ? GRID_B : GRID_A} />
+      <GridUnder grid={masterGrid(master)} />
       {a ? (
         <>
           <span className="pk-mp-head" style={{ left: pct(MX), top: pct(yT) }}>

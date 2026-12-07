@@ -6,9 +6,9 @@ import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
    once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
    alone. A feature is built when it has a scenario file; until then it lists the scenarios spec 5 names. The
    seeded `Book settings`, `Lulu picked`, `Endpaper` are rd-cover's and `Master grid` is rd-masters'. The index
-   lists six Design features today (`text-frames` came with D16, `frame-context-menu` with D14, whose scenarios
-   need their pages); spec 5's other two pages (`photos-in-design`, `design-cover-narrow`) come when the index's own
-   item lists them. */
+   lists seven Design features today (`text-frames` came with D16, `frame-context-menu` with D14, `photos-in-design`
+   with D20, whose scenarios need their pages); spec 5's last page (`design-cover-narrow`) comes when the index's own
+   item lists it. */
 
 const frames: KitNotes = {
   what: "A frame on the spread: under the pointer, selected with its handles, moved, sized, turned, locked, drawn.",
@@ -83,6 +83,22 @@ const texts: KitNotes = {
     "Only whole lines are drawn; text left out shows the + inside the lower right corner, over the corner handle when selected.",
     "An empty frame shows its edge and the word Text, on the table only.",
     "While typing the frame has no handles and no turn cursor beside its corners.",
+  ],
+}
+
+const photos: KitNotes = {
+  what: "Photos in Design: a photo moved and zoomed inside its frame, the frame staying where it is.",
+  where: "The spread in Design, a selected photo frame.",
+  why: "The photo is framed by hand without leaving Design for Arrange.",
+  keys: [
+    [["Enter"], "Move the photo in its frame (or a double click)"],
+    [["←", "→", "↑", "↓"], "Move the photo 1 % of the frame"],
+    [["Shift", "←"], "Move it 10 %"],
+    [["Esc"], "End; the frame stays selected"],
+  ],
+  edges: [
+    "The photo never leaves its frame: it stops where paper would show, and nothing of it is drawn outside.",
+    "While the photo moves the frame has no handles; a wheel over the photo zooms it, 100 % to 400 %.",
   ],
 }
 
@@ -210,6 +226,23 @@ const features: readonly KitFeature[] = [
     ],
     inspector,
     inspectorDemo,
+  ),
+  feature(
+    "photos-in-design",
+    "Photos in Design",
+    [
+      "One line",
+      "Photos shown",
+      "Place photo…",
+      "A placed photo under the pointer",
+      "Going to its place",
+      "Fill empty frames, one photo",
+      "Fill, frames left over",
+      "Fill off",
+      "A layout by key",
+      "The photo moved in its frame",
+    ],
+    photos,
   ),
 ]
 

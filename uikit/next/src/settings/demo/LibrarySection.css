@@ -5,4 +5,3 @@
 .pk-set-folder-name { flex: 1 1 auto; min-width: 0; }
 .pk-set-folder-word { display: block; font: 600 14px/1.4 var(--font-ui); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-set-folder-place { display: block; margin-top: 5px; font: 400 11.5px/1 var(--font-ui); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pk-set-folder-name > [tabindex]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
