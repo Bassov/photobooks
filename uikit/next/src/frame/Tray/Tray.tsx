@@ -28,7 +28,7 @@ import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
 import { Switch } from "../../ui/Switch/Switch"
-import { Tooltip } from "../../ui/Tooltip/Tooltip"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { LeftOutLink } from "../LeftOutLink/LeftOutLink"
 import { LeftOutPopover } from "../LeftOutPopover/LeftOutPopover"
 import "../TrayLine/TrayLine.css"
@@ -123,6 +123,10 @@ export interface TrayProps extends TrayStart {
   /** Design: a plain click on a placed tile goes to its place (the spread with its frame selected). Not while
    *  Replace is on. */
   onGo?: (id: string) => void
+  /** Design (rd-design hand-off 4.8, D19): `Fill empty frames` acts (`onFill`); `off` names why it does nothing
+   *  (`No empty frames in the book`, `Every photo is placed`): the button is off, still focusable, and that is its
+   *  tooltip, shown from the start with `tipped` (PD08). Without it the button is as rd-frame's. */
+  fill?: { off: string | null; onFill: () => void; tipped?: boolean }
 }
 
 /** Movement before a press on a picked tile is a carry, not a click (rd-book spec 4.3). */
@@ -164,6 +168,7 @@ export function Tray({
   tipOf,
   tipped,
   onGo,
+  fill,
   ...start
 }: TrayProps) {
   const [unplacedOnly, setUnplacedOnly] = useState(start.unplacedOnly ?? false)
@@ -450,7 +455,19 @@ export function Tray({
       )}
       {withheld ? (
         withheld.action
-      ) : cover ? null : (
+      ) : cover ? null : fill ? (
+        <TooltipTrigger isDisabled={fill.off === null} defaultOpen={fill.off !== null && fill.tipped === true}>
+          <Button
+            className="pk-tray-fill"
+            isDisabled={run !== null || placing !== null}
+            aria-disabled={fill.off === null ? undefined : "true"}
+            onPress={fill.off === null ? fill.onFill : undefined}
+          >
+            Fill empty frames
+          </Button>
+          <Tooltip label={fill.off} />
+        </TooltipTrigger>
+      ) : (
         <Button className="pk-tray-fill" isDisabled={counts.unplaced === 0 || run !== null || placing !== null}>
           Fill empty frames
         </Button>
