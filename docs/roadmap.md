@@ -274,6 +274,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [feature] [rd-design-photos](roadmap/P5/rd-design-photos.md) — Bug: /next-roadmap-item rd-design-photos
 - [ ] [feature] [rd-design-fill-layouts](roadmap/P5/rd-design-fill-layouts.md) — Bug: /next-roadmap-item rd-design-fill-layouts
+- [ ] [feature] [rd-design-cover-narrow](roadmap/P5/rd-design-cover-narrow.md) — Bug: /next-roadmap-item rd-design-cover-narrow
 - [ ] [feature] [rd-masters-row-menu](roadmap/P5/rd-masters-row-menu.md) — Bug: /next-roadmap-item rd-masters-row-menu
 - [ ] [feature] [rd-masters-row-keys](roadmap/P5/rd-masters-row-keys.md) — Bug: /next-roadmap-item rd-masters-row-keys
 - [ ] [lite] [rd-masters-override](roadmap/P5/rd-masters-override.md) — Bug: /next-roadmap-item rd-masters-override
