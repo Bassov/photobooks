@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-finish-r60-facts-fit
+Status: done
 
 ## Scope
 
