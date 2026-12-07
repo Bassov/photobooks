@@ -63,8 +63,10 @@ export function siteEnd(open: boolean, site: SiteCard): HiddenEnd {
 
 /** The Finish button from the runs: running, the lower number and the sentences joined with a full stop (the
  *  PDF's first, then Publish's, then the website's); no run left and a failure nobody has seen, the triangle with
- *  what did not happen; else at rest. */
+ *  what did not happen; else at rest. Behind an open sheet it is the plain word whatever runs (hand-off 4.5 "with
+ *  the sheet closed"; `13c`): the sheet shows the runs, and the ring comes back as it closes. */
 export function finishOf(open: boolean, c: HiddenCards): Omit<FinishProps, "onPress"> {
+  if (open) return { state: "rest" }
   const runs: { pct: number; says: string }[] = []
   if (c.pdf.at === "run") {
     runs.push({ pct: c.pdf.pct, says: `${WORDS.pdf.status.run}, ${small(pdfStep(c.pdf.pct, c.booklet))}` })

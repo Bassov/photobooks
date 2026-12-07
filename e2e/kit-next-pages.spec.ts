@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's feature, screen, full-view, not-built, unknown and Credits pages (redesign stage
@@ -454,23 +455,88 @@ test.describe('not built, unknown', () => {
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)
   })
 
-  test('a not-built screen keeps its features and the way on', async ({
+  test('Shelf, the last screen, is built: its three pages, their notes, the index tile painted; the way on', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // Start is built since rd-start S3, Settings since rd-settings T10, Masters since rd-masters M1: Shelf
-    // (stage rd-shelf, the last listed screen) stands in, so the way on is the index, with no next screen
+    // rd-shelf H11 built the last not-built screen (Start since rd-start S3, Settings since rd-settings T10,
+    // Masters since rd-masters M1, Shelf since rd-shelf H11): no screen stands in for a not-built one any more.
+    // Shelf is the last listed screen, so the way on is the index, with no next screen.
     await open(page, 'screen/shelf')
-    await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(
-      page.getByText('Stage rd-shelf of the redesign brings this page.'),
-    ).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(3)
+    await expect(page.getByText('Not built yet')).toHaveCount(0)
+    const rows = page.locator('.pk-idx-rows .pk-idx-row')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.locator('.pk-idx-row-slug')).toHaveText([
+      'personal-site',
+      'site-lightbox',
+      'site-preview-mode',
+    ])
+    for (const row of await rows.all())
+      await expect(row).toHaveAttribute('data-built', 'true')
     const way = page.getByRole('navigation', { name: 'Neighbouring screens' })
     await expect(
       way.getByRole('link', { name: /All screens/ }),
     ).toHaveAttribute('href', '#/')
     await expect(way.getByRole('link', { name: /Next screen/ })).toHaveCount(0)
+
+    // each page shows its notes, all five parts, the keys of spec rd-shelf 5
+    const keysOf = {
+      'personal-site': ['←', '→', '↑', '↓', 'Home', 'End', 'Enter', 'Esc'],
+      'site-lightbox': [
+        '←',
+        '→',
+        'Page Up',
+        'Page Down',
+        'Space',
+        'Home',
+        'End',
+        'G',
+        '+',
+        '−',
+        '0',
+        'Esc',
+      ],
+      'site-preview-mode': ['←', '→', 'G', '+', '−', 'Esc'],
+    }
+    for (const [slug, keys] of Object.entries(keysOf)) {
+      await open(page, `feature/${slug}`)
+      const notes = page.getByRole('region', { name: 'Notes' })
+      await expect(notes.locator('.pk-pg-nr-l')).toHaveText([
+        'What',
+        'Where',
+        'Why',
+        'Keys',
+        'Edges',
+      ])
+      await expect(notes.locator('.pk-kbd')).toHaveText(keys)
+      expect(await onTop(notes.locator('.pk-pg-nr-l').first())).toBe(true)
+    }
+
+    // the index tile: the shot loads (300 wide) and paints the built shelf, dark spines on the light room
+    await open(page, '')
+    const tile = page.getByRole('link', { name: 'Shelf screen' })
+    await expect(tile).toHaveAttribute('href', '#/screen/shelf')
+    await expect
+      .poll(() =>
+        tile
+          .locator('img')
+          .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth),
+      )
+      .toBe(300)
+    const b = await box(tile)
+    const px = await pixelsAt(
+      tile,
+      [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((fx) =>
+        [0.3, 0.45, 0.6, 0.75].map((fy) => ({
+          x: b.width * fx,
+          y: b.height * fy,
+        })),
+      ),
+    )
+    const lum = px.map(([r = 0, g = 0, bl = 0]) => (r + g + bl) / 3)
+    expect(Math.max(...lum), 'a light room').toBeGreaterThan(200)
+    expect(Math.min(...lum), 'dark spines').toBeLessThan(120)
+    expect(new Set(px.map((c) => c.join())).size).toBeGreaterThan(6)
   })
 
   test('an unknown slug and an unknown full-view id', async ({ page }) => {

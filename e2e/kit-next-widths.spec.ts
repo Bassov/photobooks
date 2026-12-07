@@ -25,6 +25,13 @@ interface Row {
   prepare?: (page: Page) => Promise<void>
 }
 
+/** rd-shelf H11: the stage's three pages, each with the scenario its full-view row opens. */
+const SHELF_PAGES = [
+  ['personal-site', '8 books'],
+  ['site-lightbox', 'Spread'],
+  ['site-preview-mode', 'Spread 2'],
+] as const
+
 const PAGES: readonly Row[] = [
   { name: 'index', path: '' },
   {
@@ -111,6 +118,15 @@ const PAGES: readonly Row[] = [
     name: 'full view settings-print-shops',
     path: 'full/settings-print-shops',
   },
+  // rd-shelf H11: the screen and its three pages, and the pages in the full view, where the site fills the window
+  ...SHELF_PAGES.map(([slug, scenario]) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    {
+      name: `full view ${slug}, ${scenario}`,
+      path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+    },
+  ]).flat(),
+  { name: 'screen shelf', path: 'screen/shelf' },
 ]
 
 function heightFor(width: number) {
@@ -211,6 +227,41 @@ for (const row of PAGES)
         .toEqual([])
     }
   })
+
+// rd-shelf H11 (spec `rd-shelf` 7): the shelf's rows also at the two laptop windows the stage names, 1280 × 720 and
+// 1024 × 768 (the table's walk keeps the height at 900).
+test.describe('rd-shelf pages at 1280 × 720 and 1024 × 768', () => {
+  const shelfRows = PAGES.filter(
+    (r) =>
+      r.path === 'screen/shelf' ||
+      SHELF_PAGES.some(([slug]) => r.path.includes(slug)),
+  )
+  for (const row of shelfRows)
+    test(`${row.name} fits 1280 × 720 and 1024 × 768`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await page.goto(`${NEXT}#/${row.path}`)
+      await expect(page.locator('main[data-page]')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      for (const [width, height] of [
+        [1280, 720],
+        [1024, 768],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        )
+        expect
+          .soft(
+            await misfits(page),
+            `${row.name} at ${String(width)} × ${String(height)}`,
+          )
+          .toEqual([])
+      }
+    })
+})
 
 // rd-finish N8: the scenarios of `finish-sheet` that set the frame's window or fill the sheet (spec `rd-finish` 4.1
 // table and 5 FS03–FS06; numbers from its `out/measure.json` `cases`, x and y in the scenario's window), in the
