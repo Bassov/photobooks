@@ -276,6 +276,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-row-keys](roadmap/P5/rd-masters-row-keys.md) — Bug: /next-roadmap-item rd-masters-row-keys
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
+- [ ] [lite] [rd-masters-item-menu](roadmap/P5/rd-masters-item-menu.md) — Bug: /next-roadmap-item rd-masters-item-menu
 - [ ] [lite] [rd-finish-r55-facts-button](roadmap/P5/rd-finish-r55-facts-button.md) — Bug: /next-roadmap-item rd-finish-r55-facts-button
 - [ ] [lite] [rd-frame-digit-dash](roadmap/P5/rd-frame-digit-dash.md) — Bug: /next-roadmap-item rd-frame-digit-dash
 - [ ] [feature] [rd-start-search](roadmap/P5/rd-start-search.md) — Bug: /next-roadmap-item rd-start-search
@@ -536,12 +537,14 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-missing-review](roadmap/P5/rd-book-missing-review.md) — Bug: /next-roadmap-item rd-book-missing-review
 - [ ] [feature] [rd-design-text](roadmap/P5/rd-design-text.md) — Bug: /next-roadmap-item rd-design-text
 - [ ] [lite] [rd-finish-r60-facts-fit](roadmap/P5/rd-finish-r60-facts-fit.md) — Bug: /next-roadmap-item rd-finish-r60-facts-fit
+- [ ] [feature] [rd-demo-session](roadmap/P5/rd-demo-session.md) — Bug: /next-roadmap-item rd-demo-session
 - [ ] [lite] [rd-fonts-dagger-overlap](roadmap/P5/rd-fonts-dagger-overlap.md) — Bug: /next-roadmap-item rd-fonts-dagger-overlap
 - [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu
 - [ ] [feature] [rd-design-clipboard](roadmap/P5/rd-design-clipboard.md) — Bug: /next-roadmap-item rd-design-clipboard
 - [ ] [feature] [rd-foundation-r61-digit-dash](roadmap/P5/rd-foundation-r61-digit-dash.md) — Bug: /next-roadmap-item rd-foundation-r61-digit-dash
+- [ ] [feature] [rd-design-crop](roadmap/P5/rd-design-crop.md) — Bug: /next-roadmap-item rd-design-crop
 
 ## Deferred (not scheduled)
 

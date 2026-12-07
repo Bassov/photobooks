@@ -1,0 +1,59 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it, vi } from "vitest"
+import { firstRun, getSession, jump, say, startOver, subscribe, update, useSession } from "./session"
+import { useWalk, WalkContext, type Walk } from "./walk"
+
+describe("the demo's session", () => {
+  it("jumps from the sample state: Pictures / Polka with nine books, all published, hosting connected", () => {
+    jump("Books")
+    const s = getSession()
+    expect(s.library).toEqual({ name: "Polka", parent: "Pictures", books: s.books.map((b) => b.slug) })
+    expect(s.books).toHaveLength(9)
+    expect(s.open).toMatchObject({ title: "Oahu, February 2026", published: true, kept: true })
+    expect(s.finish.uploads).toMatchObject({ hosting: true, online: true, folder: false })
+    expect(s.settings.hosting).toMatchObject({ phase: "connected" })
+  })
+
+  it("starts over after a jump: the first run, nothing published, with the note over", () => {
+    jump("Published site")
+    startOver()
+    const s = getSession()
+    expect({ ...s, line: null }).toEqual(firstRun())
+    expect(s.finish.uploads).toMatchObject({ hosting: false, online: false })
+    expect(s.line?.key).toBe("over")
+  })
+
+  it("says each note anew and keeps the host of a link that leaves", () => {
+    say("pdf")
+    const first = getSession().line
+    say("pdf")
+    expect(getSession().line?.n).toBeGreaterThan(first?.n ?? 0)
+    say("leaves", "www.lulu.com")
+    expect(getSession().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
+  })
+
+  it("tells its readers of every change until they leave", () => {
+    const listener = vi.fn()
+    const leave = subscribe(listener)
+    update((s) => ({ ...s, preview: true }))
+    expect(listener).toHaveBeenCalledTimes(1)
+    leave()
+    jump("Cover")
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it("is read by a component, and the walk is null outside the demo", () => {
+    jump("Settings")
+    const Probe = () => {
+      const s = useSession()
+      const walk = useWalk()
+      return createElement("p", null, `${s.screen} ${walk === null ? "none" : walk.session.screen}`)
+    }
+    expect(renderToStaticMarkup(createElement(Probe))).toBe("<p>settings none</p>")
+    const walk = { session: firstRun() } as Walk
+    expect(renderToStaticMarkup(createElement(WalkContext.Provider, { value: walk }, createElement(Probe)))).toBe(
+      "<p>settings start</p>",
+    )
+  })
+})
