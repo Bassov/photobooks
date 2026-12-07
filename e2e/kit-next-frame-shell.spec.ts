@@ -5,21 +5,16 @@ import { expect, test } from './fixtures/coverage'
 // The editor's frame at rest in the new kit (redesign stage rd-frame, item R1): spec `rd-frame` 3 (EditorFrame,
 // TopBar, BackButton, BookTitle, SizeButton, ModeSwitch, SpreadBar, the table's stand-in), 5 (scenarios A01–A03)
 // and its R1 check line. Numbers are the Studio's measured mock-ups (`out-measure.txt` 30, 03, 05), ≤ 0.5 px;
-// colours exact (computed).
-//
-// One known difference: the pager's "7–8 / 26" is 54 wide here and 58.38 in the Studio's mock-ups (same
-// computed style; the Studio loads Schibsted Grotesk from Google, the new kit the self-hosted fontsource build,
-// which sets these figures narrower). Every other part of the bar under the spread is the Studio's, so the
-// bar is the Studio's 650.38 / 491.38 less those 4.38 px, and still centred.
+// colours exact (computed). The pager's "7–8 / 26" draws the Studio's wide dash between digits (`ui/NumRange`,
+// kit.css `.k-nd`), so its label is the Studio's 58.38 and the bar its 650.38 / 491.38 (rd-frame-digit-dash, M175).
 
 const NEXT = '/uikit/next/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const YELLOW = 'rgb(255, 212, 0)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'
-const LABEL_GAP = 58.375 - 54
-const BAR_ARRANGE = 650.38 - LABEL_GAP
-const BAR_DESIGN = 491.38 - LABEL_GAP
+const BAR_ARRANGE = 650.38
+const BAR_DESIGN = 491.38
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -133,7 +128,9 @@ test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arra
     width: BAR_ARRANGE,
     height: 48,
   })
-  await expectBox(spreadBar(page).locator('.pk-pager-label'), { width: 54 })
+  await expectBox(spreadBar(page).locator('.pk-pager-label'), {
+    width: 58.38,
+  })
   // the Studio's parts: the layouts 283 (3 × 85, gaps 8, padding 6)
   await expectBox(
     spreadBar(page).locator('[aria-label="Layouts for this spread"]'),

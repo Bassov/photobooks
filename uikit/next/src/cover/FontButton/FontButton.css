@@ -12,4 +12,11 @@
 .pk-fontbtn svg { flex: none; width: 11px; height: 11px; color: var(--ink-2); }
 .pk-fontbtn[data-hovered] { box-shadow: inset 0 0 0 1px var(--edge-hover); }
 .pk-fontbtn[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+/* wrong (C19, Studio .k-fontbtn.is-err, .k-fonterr): the title's font did not load. 1.5 px ink open or closed, hover
+   too; the name stands at its place, the 14 px ink triangle 6 px before the caret (128 and 148 px from the left) */
+.pk-fontbtn[data-wrong],
+.pk-fontbtn[data-wrong][data-hovered] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pk-fontbtn[data-wrong] > span { margin-right: auto; }
+.pk-fontbtn svg.pk-fontbtn-tri { width: 14px; height: 14px; color: var(--ink); }
+.pk-fontbtn .pk-fontbtn-tri + svg { margin-left: -4px; }
 .pk-fontbtn[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }

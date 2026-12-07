@@ -1,0 +1,7 @@
+/* GroupBox: Studio kit.css `.k-selgroup` (1 px ink outside the box), numbers unchanged. `--pk-px` is 1 px at the
+   camera's zoom (DesignSurface). */
+.pk-groupbox {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 0 var(--pk-px) var(--ink);
+}

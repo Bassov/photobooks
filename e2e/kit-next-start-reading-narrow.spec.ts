@@ -225,7 +225,7 @@ test.describe('Reading the folder (B13)', () => {
           const tick = (t: number) => {
             const ts = [
               ...document.querySelectorAll<HTMLElement>(
-                '.pk-bookgrid > .pk-book',
+                '.pk-bookgrid > .pk-booktile',
               ),
             ]
             if (ts.length > 0)

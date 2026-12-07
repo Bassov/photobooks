@@ -40,7 +40,8 @@ type Status = TableStatus & { id: number }
 export function useLock(start: DesignStart, selected: Selection, setFrames: Dispatch<SetStateAction<DesignFrame[]>>) {
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked ?? []))
   const [status, setStatus] = useState<Status | null>(() =>
-    start.lockNote ? { text: lockedWords(1, false), id: FIRST_ID } : null,
+    // FH05: the one locked frame; FH11 (D8): a selection whose other frames move
+    start.lockNote ? { text: lockedWords(1, movable(start.selected ?? [], new Set(start.locked)).length > 0), id: FIRST_ID } : null,
   )
   const still = useRef(start.lockNote === true)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)

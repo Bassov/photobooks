@@ -79,7 +79,7 @@ interface Moved {
 }
 
 const tilesOf = (root: HTMLElement | null) =>
-  [...(root?.querySelectorAll<HTMLElement>(".pk-bookgrid > .pk-book") ?? [])]
+  [...(root?.querySelectorAll<HTMLElement>(".pk-bookgrid > .pk-booktile") ?? [])]
 
 function places(root: HTMLElement | null, slugs: readonly string[]): Map<string, DOMRect> {
   return new Map(tilesOf(root).map((el, i) => [slugs[i] ?? "", el.getBoundingClientRect()]))

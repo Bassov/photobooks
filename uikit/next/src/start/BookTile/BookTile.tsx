@@ -100,7 +100,7 @@ export function BookTile({
     setEditing(false)
   }
   return (
-    <div ref={root} className="pk-book" role="listitem">
+    <div ref={root} className="pk-booktile" role="listitem">
       <AriaButton
         className="pk-book-cover"
         aria-label={`Open ${book.title}`}
