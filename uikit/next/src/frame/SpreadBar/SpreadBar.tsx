@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { Key } from "react-aria-components"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tool, ToolGroup } from "../../ui/ToolGroup/ToolGroup"
 import { LayoutPicker, LayoutThumb, Pager, Toolbar, ToolbarRule, ZoomButton } from "../../ui/Toolbar/Toolbar"
 import { ViewToggle, ViewToggleGroup } from "../../ui/ViewToggle/ViewToggle"
@@ -35,7 +36,7 @@ export function SpreadBar({ mode, pager, zoom, views, onViews, layouts, onShuffl
   return (
     <div className="pk-spreadbar" data-mode={mode}>
       <Toolbar aria-label="Spread">
-        <Pager label={pager} />
+        <Pager label={<NumRange>{pager}</NumRange>} />
         <ToolbarRule />
         {mode === "arrange" ? (
           <>

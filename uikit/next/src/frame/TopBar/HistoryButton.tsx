@@ -1,5 +1,6 @@
 import { Button as AriaButton } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import "../../ui/IconButton/IconButton.css"
 
@@ -33,7 +34,7 @@ export function HistoryButton({ kind, step, onPress }: HistoryButtonProps) {
       >
         <Icon name={kind} />
       </AriaButton>
-      <Tooltip label={off ? k.word : `${k.word} ${step}`} keys={k.keys} placement="bottom" offset={12} />
+      <Tooltip label={off ? k.word : <NumRange>{`${k.word} ${step}`}</NumRange>} keys={k.keys} placement="bottom" offset={12} />
     </TooltipTrigger>
   )
 }
