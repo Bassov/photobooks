@@ -1,0 +1,71 @@
+/* The demo's strip: Studio kit.css .ks-dm, .ks-dm-* (1729–1750), measured in Designer spec rd-demo 3. 36 high on
+   --table with the hairline inside its lower edge, padding 0 4 0 16, 12.5 / 400 --ink-2, one line. */
+.pk-demo-strip {
+  display: flex; align-items: center; height: 36px; box-sizing: border-box; padding: 0 4px 0 16px;
+  background: var(--table); box-shadow: inset 0 -1px 0 var(--hair);
+  font-size: 12.5px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+  position: relative; z-index: 5; min-width: 0;
+}
+
+/* crumbs as on a feature page: `UI kit`, the 10 px arrow, `Demo` 600 --ink; 12 after */
+.pk-demo-strip .pk-pg-crumbs { margin: 0 12px 0 0; flex: none; }
+.pk-demo-strip .pk-pg-crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+
+/* a phone's way back: the arrow at x 6, 6 before the select */
+.pk-demo-back { margin: 0 6px 0 -10px; color: var(--ink-2); }
+.pk-demo-strip .pk-iconbtn { color: var(--ink-2); }
+.pk-demo-strip .pk-iconbtn svg { width: 14px; height: 14px; }
+.pk-demo-strip .pk-iconbtn:is([data-hovered], [aria-expanded="true"]) { color: var(--ink); }
+/* `…` open: --tint-on (React Aria keeps its trigger pressed while the menu is open) */
+.pk-demo-strip .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
+
+/* the place: the kit's 28 px select, 172 wide on --surface; a phone's takes the room up to `…` */
+.pk-demo-place { flex: 0 0 172px; position: relative; }
+.pk-demo-place .pk-fld { background: var(--surface); }
+.pk-demo-strip[data-form="phone"] .pk-demo-place { flex: 1 1 0; }
+
+.pk-demo-page { margin-left: 12px; flex: none; }
+
+/* the line: the room that is left, 24 after what stands before it, 12 before the right group */
+.pk-demo-line {
+  flex: 1 1 0; min-width: 0; margin: 0 12px 0 24px; align-self: stretch; line-height: 36px;
+  overflow: hidden; text-overflow: ellipsis; color: var(--ink-2);
+}
+.pk-demo-line[data-kind="note"] { color: var(--ink); font-weight: 500; }
+.pk-demo-line[data-kind="note"] .pk-demo-words { animation: pk-demo-in var(--t-state) var(--ease-out); }
+@keyframes pk-demo-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-demo-line[data-kind="note"] .pk-demo-words { animation: none; }
+}
+.pk-demo-cmd { margin-left: 10px; }
+/* under 720 the line is not drawn, but stays a status so a note is still announced */
+.pk-demo-strip[data-form="phone"] .pk-demo-line {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%);
+}
+
+/* the right group: 2 apart, 4 from the edge */
+.pk-demo-r { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
+.pk-demo-over {
+  height: 28px; margin: 0; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none;
+  font: 600 12.5px/1 var(--font-ui); color: var(--ink-2); cursor: pointer;
+  transition: background var(--t-state), color var(--t-state);
+}
+.pk-demo-over[data-hovered] { background: var(--tint); color: var(--ink); }
+.pk-demo-over[data-pressed] { background: var(--tint-press); color: var(--ink); }
+.pk-demo-over[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* every control's hit area is the strip's 36 px; the drawn box stays 28 (the select's button clips, so its area
+   stands on the select's root) */
+.pk-demo-strip :is(.pk-pg-crumb, .pk-demo-page, .pk-demo-cmd, .pk-demo-over, .pk-iconbtn) { position: relative; }
+.pk-demo-strip :is(.pk-pg-crumb, .pk-demo-page, .pk-demo-cmd, .pk-demo-over, .pk-iconbtn, .pk-select-btn)::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 36px; translate: 0 -50%;
+}
+/* the command sits on the line's text box, off its middle: its area overshoots and the 36 px line clips it */
+.pk-demo-strip .pk-demo-cmd::after { height: 48px; }
+
+/* the strip's own layer: its popovers and tooltips float here, over the product's window */
+.pk-demo-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 6; }
+/* the select's list: the kit's menu, 212 wide, the present place on --fill */
+.pk-demo-layer .pk-select-pop .pk-list { width: 212px; }
+.pk-demo-layer .pk-select-pop .pk-list-row[data-selected] { background: var(--fill); }

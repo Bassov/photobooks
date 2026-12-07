@@ -2,6 +2,8 @@
    letter for letter). A note stands where the demo stood in for something outside Polka; a standing line stays for
    as long as its place does. */
 
+import type { Place } from "./places"
+
 export const SAY = {
   library: "Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.",
   photos: "Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.",
@@ -25,6 +27,11 @@ export type SayKind = "note" | "stand"
 const STANDING: ReadonlySet<SayKey> = new Set<SayKey>(["site", "unsupported"])
 
 export const kindOf = (key: SayKey): SayKind => (STANDING.has(key) ? "stand" : "note")
+
+/** The standing line of a place, if it has one: the line once no note stands (spec 3). */
+export function standingAt(place: Place): SayKey | null {
+  return place === "Published site" ? "site" : place === "Unsupported browser" ? "unsupported" : null
+}
 
 /** A standing line's command, the kit's link 10 px after its words. */
 export const COMMAND: Partial<Record<SayKey, string>> = { site: "Back to Polka" }

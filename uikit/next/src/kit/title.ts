@@ -14,7 +14,7 @@ export function titleFor(r: Route): string {
     case "credits":
       return of("Credits")
     case "demo":
-      return of("No page")
+      return of("Demo")
     case "feature": {
       const f = findFeature(r.slug)
       return of(f ? f.name : "No page")

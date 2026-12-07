@@ -158,6 +158,16 @@ export function jump(place: Place): void {
   update(() => placed(place))
 }
 
+/** The site's `Back to Polka` (the strip's command, spec 4.5): opened from Finish, the book with the sheet open;
+ *  from the select, Books. */
+export function backToPolka(): void {
+  if (session.site?.from === "finish") {
+    update((s) => ({ ...s, screen: "book", site: null, finish: { ...s.finish, open: true } }))
+    return
+  }
+  jump("Books")
+}
+
 /** The session, for a component. */
 export function useSession(): Session {
   return useSyncExternalStore(subscribe, getSession, getSession)
