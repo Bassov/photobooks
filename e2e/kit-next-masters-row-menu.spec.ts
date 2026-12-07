@@ -77,6 +77,8 @@ async function underMore(page: Page, letter: string) {
 
 /** Opens a master's menu from its "…". */
 async function menuOf(page: Page, letter: string) {
+  // a menu still closing would make `menu()` match two; open only once it is gone
+  await expect(menu(page)).toHaveCount(0)
   await more(page, letter).click()
   await expect(menu(page)).toBeVisible()
 }
@@ -257,6 +259,8 @@ test('MR07: Delete asks nothing; the three sentences; Undo brings it all back', 
   for (const pages of ['3–4', '5–6', '9–10']) {
     await tag(page, pages).click()
     await item(page, 'B Chapter opener').click()
+    // the tag menu closes (exit animation) before the next menu opens: one menu at a time
+    await expect(menu(page)).toHaveCount(0)
     await expect(tag(page, pages)).toHaveText('B')
   }
   await menuOf(page, 'B')
