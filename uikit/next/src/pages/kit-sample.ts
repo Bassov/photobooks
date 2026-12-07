@@ -74,6 +74,18 @@ export const screens: readonly KitScreen[] = [
         notes: { what: "The sample page with sixteen scenarios: too many for the segmented control at any width." },
         demo: KitSampleDemo,
       },
+      {
+        // the not-built page (spec 6.3) for the checks: every stage item builds real pages, so no
+        // real feature stays not built for long
+        slug: "kit-sample-unbuilt",
+        name: "Kit sample, not built",
+        kind: "interactive",
+        milestone: null,
+        scenarios: ["One"],
+        built: false,
+        hidden: true,
+        notes: { what: "A sample page whose stage has not come: the head, then Not built yet; its notes are not shown." },
+      },
     ],
   },
 ]
