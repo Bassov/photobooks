@@ -12,8 +12,13 @@ import "./SpreadBar.css"
 
 export interface SpreadBarProps {
   mode: FrameMode
-  /** Where the spread is ("7–8 / 26"). */
+  /** Where the spread is ("7–8 / 26"), or the master being edited ("Master A"). */
   pager: string
+  /** The pager's arrows (rd-masters M8: through the masters); off at the first and the last. */
+  onPrevious?: () => void
+  onNext?: () => void
+  isFirst?: boolean
+  isLast?: boolean
   /** Design's last item: the zoom item (R7). Without it, the foundation's zoom button at 86 %. */
   zoom?: ReactNode
   /** Design's view switches that are on (`grid`, `guides`, `snap`, `rulers`); default the first three. */
@@ -32,11 +37,30 @@ const DEFAULT_VIEWS = ["grid", "guides", "snap"]
 
 /** The one bar under the spread (Studio kit.js `underBar`, `arrangeGroups`, `fineGroups`): the pager first,
  *  then what the mode needs. Bottom centre of the table, 16 px above its lower edge. Design ends with the zoom. */
-export function SpreadBar({ mode, pager, zoom, views, onViews, layouts, onShuffle, shuffleOff }: SpreadBarProps) {
+export function SpreadBar({
+  mode,
+  pager,
+  onPrevious,
+  onNext,
+  isFirst,
+  isLast,
+  zoom,
+  views,
+  onViews,
+  layouts,
+  onShuffle,
+  shuffleOff,
+}: SpreadBarProps) {
   return (
     <div className="pk-spreadbar" data-mode={mode}>
       <Toolbar aria-label="Spread">
-        <Pager label={<NumRange>{pager}</NumRange>} />
+        <Pager
+          label={<NumRange>{pager}</NumRange>}
+          onPrevious={onPrevious}
+          onNext={onNext}
+          isFirst={isFirst}
+          isLast={isLast}
+        />
         <ToolbarRule />
         {mode === "arrange" ? (
           <>

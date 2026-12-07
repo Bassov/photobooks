@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from "react"
+import type { Key } from "react-aria-components"
+import { DesignSurface, DesignTable } from "../../design/DesignSurface/DesignSurface"
+import { type DesignSpread, HEAD, SPREAD_MM } from "../../design/demo/spreads"
+import { DEFAULT_VIEWS, viewsFrom } from "../../design/demo/state"
+import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
+import { Table } from "../../frame/Table/Table"
+import { TopBar } from "../../frame/TopBar/TopBar"
+import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
+import { EditBand } from "../EditBand/EditBand"
+import { masterGrid } from "../MasterPaper/MasterPaper"
+import type { Master } from "../demo/masters"
+import "./MasterSurface.css"
+
+/** Room the Fit keeps clear under the band (Studio kit.js `canvas` with a band: the canvas 40 px down, the spread
+ *  centred above the bar's 76): at 1440 × 900 the spread is 1056 × 396 at 42, 262 of the window, the table 1140 ×
+ *  844 with no photos line. The top is the band's 40 and the 18 that centring in the Studio's shorter canvas leaves. */
+export const MASTER_INSETS = { top: 58, right: 42, bottom: 94, left: 42 } as const
+/** The status line stands 12 px under the band (Spec 4.4; rd-frame `Table` `statusTop`). */
+const STATUS_TOP = 52
+
+const MX = 18 / SPREAD_MM.w
+const MY = 18 / SPREAD_MM.h
+/** Where A's running heads stand (Studio screen `10`: `GY`), its one guide on it. */
+const HEAD_Y = MY * 0.52 + 0.0077 * (SPREAD_MM.w / SPREAD_MM.h)
+const NUMBER_Y = 1 - MY * 0.52
+const pct = (f: number) => `${(f * 100).toFixed(3)}%`
+
+/** The master as a spread Design can show (rd-design `DesignSurface`, as it is): its grid, A's guide, no frames. */
+export function masterSpread(master: string): DesignSpread {
+  return {
+    index: -1,
+    pages: `Master ${master}`,
+    frames: [],
+    master: null,
+    items: [],
+    grid: masterGrid(master),
+    guides: master === "A" ? [{ id: "head", axis: "h", at: HEAD_Y }] : [],
+  }
+}
+
+export interface MasterSurfaceProps {
+  /** The book's masters in the row's order; the pager pages through them. */
+  masters: readonly Master[]
+  /** The master being edited (its letter). */
+  master: string
+  /** How many spreads take it (the band's second sentence). */
+  used: number
+  /** The pager: another master. */
+  onMaster: (letter: string) => void
+  /** `Done` and Esc: back to where it was opened from. */
+  onDone: () => void
+  /** The top bar's `Whole book`. */
+  onWholeBook: () => void
+}
+
+/** A master being edited (rd-masters Spec 3 `MasterSurface`, 4.4; Studio `10`, `10b`): rd-frame's frame in Design
+ *  with no photos line, the band over the table, the master's spread on rd-design's surface at Fit with its grid,
+ *  texts and page numbers' `#` chips (an inert layer: M11 makes them frames), the Design bar whose pager reads
+ *  `Master A` and pages through the masters. The inspector is M9's. */
+export function MasterSurface({ masters, master, used, onMaster, onDone, onWholeBook }: MasterSurfaceProps) {
+  const [views, setViews] = useState<Iterable<Key>>(() => new Set<Key>(DEFAULT_VIEWS))
+  const root = useRef<HTMLDivElement>(null)
+  const at = masters.findIndex((m) => m.letter === master)
+  const book = SAMPLE_BOOK
+
+  // the table takes the keyboard on entering (the opener is gone), and again on another master
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>('[role="application"]')?.focus()
+  }, [master])
+
+  // Esc leaves (Spec 4.4: it first ends typing and lets go of a selection, which M8's master has none of); what
+  // handles Esc itself (a menu, the zoom's list) keeps it
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      if (e.target instanceof Element && e.target.closest('[role="menu"], [role="listbox"], [role="dialog"]')) return
+      onDone()
+    }
+    window.addEventListener("keydown", key)
+    return () => {
+      window.removeEventListener("keydown", key)
+    }
+  }, [onDone])
+
+  const page = (step: number) => {
+    const next = masters[at + step]
+    if (next) onMaster(next.letter)
+  }
+  const a = master === "A"
+  const b = master === "B"
+  return (
+    <div ref={root} className="pk-master-edit" data-master={master}>
+      <EditorFrame
+        mode="design"
+        view="spread"
+        bar={
+          <TopBar
+            view="spread"
+            mode="design"
+            title={book.title}
+            size={book.size}
+            pages={book.pages}
+            onBack={onWholeBook}
+          />
+        }
+        table={
+          <DesignTable pages={`Master ${master}`}>
+            <Table
+              insets={MASTER_INSETS}
+              statusTop={STATUS_TOP}
+              bars={
+                <>
+                  <EditBand master={master} used={used} onDone={onDone} />
+                  <SpreadBar
+                    mode="design"
+                    pager={`Master ${master}`}
+                    onPrevious={() => {
+                      page(-1)
+                    }}
+                    onNext={() => {
+                      page(1)
+                    }}
+                    isFirst={at <= 0}
+                    isLast={at >= masters.length - 1}
+                    zoom={<ZoomItem />}
+                    views={views}
+                    onViews={setViews}
+                  />
+                </>
+              }
+            >
+              <div className="pk-master-stage">
+                <DesignSurface spread={masterSpread(master)} view={viewsFrom(views)} />
+                <div className="pk-master-own" aria-hidden="true">
+                  {a ? (
+                    <>
+                      <span className="pk-mo-head" style={{ left: pct(MX), top: pct(HEAD_Y) }}>
+                        {HEAD}
+                      </span>
+                      <span className="pk-mo-head" data-side="r" style={{ left: pct(1 - MX), top: pct(HEAD_Y) }}>
+                        {HEAD}
+                      </span>
+                    </>
+                  ) : null}
+                  {b ? (
+                    <span
+                      className="pk-mo-title"
+                      style={{ left: pct(MX), top: pct(masterGrid("B").margins.top / SPREAD_MM.h - 0.035) }}
+                    >
+                      Chapter title
+                    </span>
+                  ) : (
+                    <>
+                      <span className="pk-mo-chip" style={{ left: pct(MX), top: pct(NUMBER_Y) }}>
+                        #
+                      </span>
+                      <span
+                        className="pk-mo-chip"
+                        data-side="r"
+                        style={{ left: pct(1 - MX), top: pct(NUMBER_Y) }}
+                      >
+                        #
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </Table>
+          </DesignTable>
+        }
+      />
+    </div>
+  )
+}

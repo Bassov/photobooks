@@ -428,13 +428,14 @@ test.describe('not built, unknown', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     // recents-home is built since rd-start S3, site-settings since rd-settings T1, settings-hosting since T6,
-    // settings-hosting-setup since T8, missing-files since rd-book B13: a page of a later stage stands in
-    await open(page, 'feature/parent-spreads')
+    // settings-hosting-setup since T8, missing-files since rd-book B13, parent-spreads since rd-masters M8: a page of
+    // a later item stands in
+    await open(page, 'feature/master-items')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Masters',
+      "A master's items on a spread",
     )
     await expect(page.locator('.pk-pg-ref')).toHaveText(
-      'uikit#/feature/parent-spreads',
+      'uikit#/feature/master-items',
     )
     await expect(
       page.getByRole('button', { name: 'Copy the reference' }),
@@ -449,7 +450,7 @@ test.describe('not built, unknown', () => {
     await expect(page.getByRole('region', { name: 'Notes' })).toHaveCount(0)
     await expect(demo(page)).toHaveCount(0)
 
-    await open(page, 'full/parent-spreads')
+    await open(page, 'full/master-items')
     await expect(page.locator('header')).toHaveCount(0)
     await expect(page.getByText('Not built yet')).toBeVisible()
     expect(await onTop(page.getByText('Not built yet'))).toBe(true)
