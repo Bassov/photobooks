@@ -2,7 +2,7 @@
 
 1. New hook `book/demo/useSpreadCarry.ts` (not `useCarry`: its photos and targets do not apply): press on a spread's label row outside `.pk-fp-end`, lift after 4 px, follow, release; Esc flies back. Scenario start `spreadCarry: { index, gap }` holds the hand; the pointer takes it on, a click drops.
 2. Target = B6's `gapAt` outside any paper, minus the two gaps beside the own place (no change there, so no line: D10.11). `Flatplan` gets `source` (cell `data-source`), `gapWord` and `onCarry`.
-3. In hand: new `book/CarriedSpread/` (portal, `aria-hidden`, no pointer): `SpreadPaper` at the cell paper's size, kept at the grab offset; tokens reused from `FlatplanCell` / `Carried` (`--page`, `--r-paper`, `--shadow-lifted`, `--ease-out`); the line is `InsertLine` unchanged.
+3. In hand: new `book/CarriedSpread/` (in the grid's wrap, z 4 under the line's 5, `aria-hidden`, no pointer): `SpreadPaper` at the cell paper's size, kept at the grab offset; tokens reused from `FlatplanCell` / `Carried` (`--page`, `--r-paper`, `--shadow-lifted`, `--ease-out`); the line is `InsertLine` unchanged.
 4. Drop → pure `bookOps.moveTo` through `withUndo` (one step, toast with `Undo`); the cells glide by the existing close-up FLIP.
 
 ## Touch-set & Test Plan
