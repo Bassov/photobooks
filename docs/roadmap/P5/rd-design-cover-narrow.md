@@ -14,14 +14,14 @@ with `I`, Design in a narrow and a short window; kit only, new tree `uikit/next/
 short_; 5 `design-cover-narrow` DV01–DV05, `inspector` IN12, IN13; 6 D21; 7 D21). Owner decisions D8 (no
 interface size), D9, D10.11. Not here: crop (D20), the widths pages (D22).
 
-- [ ] On the Cover and the Endpaper in Design: rd-cover's screen, bar and tray, no inspector, no Design tools, no
+- [x] On the Cover and the Endpaper in Design: rd-cover's screen, bar and tray, no inspector, no Design tools, no
       rulers; the mode switch still reads Design; paging on to a spread brings Design back with its inspector
-- [ ] At 1024 and 880 wide the inspector stays 300 wide, the spread is fitted to the table and the Design bar sits
+- [x] At 1024 and 880 wide the inspector stays 300 wide, the spread is fitted to the table and the Design bar sits
       inside the table
-- [ ] `I` closes and opens the inspector slot at once (the table takes its width: 1440 at 1440 × 900); the row `I`
+- [x] `I` closes and opens the inspector slot at once (the table takes its width: 1440 at 1440 × 900); the row `I`
       stands in Shortcuts, group `Design`
-- [ ] In a short window (1024 × 768) the inspector's header stays while its sections scroll inside the slot
-- [ ] Scenarios DV01–DV05 on a new `design-cover-narrow` page and IN12, IN13 on the `inspector` page
+- [x] In a short window (1024 × 768) the inspector's header stays while its sections scroll inside the slot
+- [x] Scenarios DV01–DV05 on a new `design-cover-narrow` page and IN12, IN13 on the `inspector` page
 - **Browser check:** `/uikit/next/#/full/design-cover-narrow?scenario=The%20Cover%20in%20Design` at 1440 × 900:
   no inspector and no Design tools on the cover, the switch reads Design; paging to a spread brings the inspector
   back; `I` hides and shows it; at 1024 × 768 the inspector's sections scroll under a header that stays.
