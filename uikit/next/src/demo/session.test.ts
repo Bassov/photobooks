@@ -1,7 +1,7 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
-import { firstRun, getSession, jump, say, startOver, subscribe, update, useSession } from "./session"
+import { backToPolka, firstRun, getSession, jump, say, startOver, subscribe, update, useSession } from "./session"
 import { useWalk, WalkContext, type Walk } from "./walk"
 
 describe("the demo's session", () => {
@@ -31,6 +31,16 @@ describe("the demo's session", () => {
     expect(getSession().line?.n).toBeGreaterThan(first?.n ?? 0)
     say("leaves", "www.lulu.com")
     expect(getSession().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
+  })
+
+  it("goes back to Polka from the site: Books when the select opened it, the open sheet when Finish did", () => {
+    jump("Published site")
+    backToPolka()
+    expect(getSession()).toMatchObject({ screen: "start", site: null })
+    jump("Published site")
+    update((s) => ({ ...s, site: { from: "finish" } }))
+    backToPolka()
+    expect(getSession()).toMatchObject({ screen: "book", site: null, finish: { open: true } })
   })
 
   it("tells its readers of every change until they leave", () => {

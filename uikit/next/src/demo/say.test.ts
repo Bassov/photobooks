@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { COMMAND, hostOf, kindOf, SAY, textOf, type SayKey } from "./say"
+import { PLACES } from "./places"
+import { COMMAND, hostOf, kindOf, SAY, standingAt, textOf, type SayKey } from "./say"
 
 /* Studio `editor/full/screens/_demo.js` `SAY`, copied by hand: the kit's texts must equal it letter for letter. */
 const STUDIO_SAY = {
@@ -36,5 +37,11 @@ describe("say", () => {
     )
     expect(textOf("leaves", { host: "dash.cloudflare.com" })).toBe(STUDIO_SAY.leaves)
     expect(textOf("over", { host: "www.lulu.com" })).toBe(STUDIO_SAY.over)
+  })
+
+  it("gives the site and the unsupported browser their standing lines, no other place", () => {
+    expect(standingAt("Published site")).toBe("site")
+    expect(standingAt("Unsupported browser")).toBe("unsupported")
+    expect(PLACES.filter((p) => standingAt(p) !== null)).toEqual(["Published site", "Unsupported browser"])
   })
 })

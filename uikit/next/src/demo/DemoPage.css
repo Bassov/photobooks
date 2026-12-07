@@ -1,0 +1,6 @@
+/* The demo's page: the strip, 36, then the product's window taking the rest (Designer spec rd-demo 3, 4.3). */
+.pk-demo {
+  display: grid; grid-template-rows: 36px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+  height: 100vh; background: var(--paper); position: relative;
+}
+.pk-demo-win { position: relative; min-width: 0; overflow: hidden; }

@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { ComponentsPage } from "../components-page/ComponentsPage"
+import { DemoPage } from "../demo/DemoPage"
 import { CreditsPage } from "./CreditsPage"
 import { FeaturePage } from "./FeaturePage"
 import { FullPage } from "./FullPage"
@@ -27,9 +28,8 @@ function Page({ r }: { r: Route }) {
       return <ScreenPage key={r.id} id={r.id} scenario={r.scenario} />
     case "full":
       return <FullPage key={r.id} id={r.id} scenario={r.scenario} />
-    // Disabled until a stage registers the demo (spec 6.4).
     case "demo":
-      return <UnknownPage name="demo" />
+      return <DemoPage />
     case "unknown":
       return <UnknownPage name={r.path} />
   }
@@ -45,7 +45,8 @@ export function App() {
     document.title = titleFor(r)
   }, [r])
   // data-page / data-scenario: what the router handed the page (read by the checks).
-  if (r.name === "full")
+  // the demo's strip is the kit's chrome there (Designer spec rd-demo 3): no KitBar
+  if (r.name === "full" || r.name === "demo")
     return (
       <main className="pk-kit" data-page={r.name} data-scenario={scenarioOf(r)}>
         <Page r={r} />
