@@ -1,4 +1,4 @@
-import { createContext, Fragment, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { createContext, use, useCallback, useRef, useState, type ReactNode } from "react"
 import { PUBLISH_MS, SITE_MS, useRunClock } from "./run"
 import type { FinishStart } from "./state"
 import {
@@ -18,6 +18,9 @@ export interface UploadsApi {
   publish: () => void
   saveSite: () => void
   chooseFolder: () => void
+  /** The sheet closes after showing the cards: a result shown goes back to rest in the same commit (so the closed
+   *  button and the toasts never take it for one nobody has seen). */
+  shown: () => void
   /** The cards are on an open sheet: call on mount, the returned function on unmount (the sheet closed). */
   showing: () => () => void
 }
@@ -30,18 +33,12 @@ export function useUploads(): UploadsApi {
   return api
 }
 
-/** The top bar's Finish button, which opens the sheet. */
-const FINISH = ".pk-topbar [data-form='main']"
-
 /** Holds Publish's and the website's cards above the Finish demo (Designer spec rd-finish 4.4): the sheet mounts
- *  its cards only while it is open, so their runs, a result not yet seen and the chosen folder live here. A result
- *  shown on the open sheet goes back to rest when the sheet closes.
- *  Until the Finish button opens the sheet itself (N7, `TopBar`'s `finish` prop), a press on it with the sheet
- *  closed opens the demo again with the sheet open; once the button opens the sheet, this does nothing. */
+ *  its cards only while it is open, so their runs (hidden ones too: the demo's Finish button reads them, hand-off
+ *  4.5), a result not yet seen and the chosen folder live here. A result shown on the open sheet goes back to rest
+ *  when the sheet closes. */
 export function UploadsHost({ start, render }: { start: FinishStart; render: (start: FinishStart) => ReactNode }) {
   const [uploads, setUploads] = useState(() => uploadsOf(start))
-  const [opens, setOpens] = useState(0)
-  const box = useRef<HTMLDivElement>(null)
   const mounted = useRef(0)
   useRunClock(uploads.publish.at === "run" ? uploads.publish : null, PUBLISH_MS, () => {
     setUploads(publishStepped)
@@ -71,27 +68,10 @@ export function UploadsHost({ start, render }: { start: FinishStart; render: (st
     chooseFolder: () => {
       setUploads(folderChosen)
     },
+    shown: () => {
+      setUploads(afterShown)
+    },
     showing,
   }
-  useEffect(() => {
-    const el = box.current
-    if (el === null) return
-    const onClick = (e: Event) => {
-      if (!(e.target instanceof Element) || e.target.closest(FINISH) === null) return
-      queueMicrotask(() => {
-        if (el.querySelector(".pk-finish") === null) setOpens((n) => n + 1)
-      })
-    }
-    el.addEventListener("click", onClick)
-    return () => {
-      el.removeEventListener("click", onClick)
-    }
-  }, [])
-  return (
-    <UploadsContext value={api}>
-      <div ref={box} style={{ display: "contents" }}>
-        <Fragment key={opens}>{render(opens === 0 ? start : { ...start, open: true })}</Fragment>
-      </div>
-    </UploadsContext>
-  )
+  return <UploadsContext value={api}>{render(start)}</UploadsContext>
 }

@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
   type RefObject,
   useContext,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import {
 } from "react"
 import { CoverFace } from "../../cover/CoverFace/CoverFace"
 import { CoverContext } from "../../cover/demo/coverContext"
+import type { FrameMode } from "../../frame/demo/state"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
@@ -69,7 +71,15 @@ export interface FlatplanProps {
   menuAt?: number
   /** The spread that has the keyboard's focus as a scenario opens (WB04), by index. */
   focusAt?: number
+  /** The frame's mode (rd-masters M1): in Design 12 px above the grid, its rows 16 apart, and each spread's `tag`
+   *  at the right end of its label. Default Arrange: as rd-book's, no tag. */
+  mode?: FrameMode
+  /** A spread's master tag in Design, by its index and pages (rd-masters `MasterTagButton`). */
+  tag?: (index: number, pages: string) => ReactNode
 }
+
+/** The room above the grid in Design (rd-masters Spec 3: the row at y 68 on a table at 56). */
+const DESIGN_TOP = 12
 
 /** How long the other cells take to close up after a delete, or open up for a new spread (hand-off 4.7). */
 const CLOSE_UP_MS = 240
@@ -132,7 +142,18 @@ const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
  *  taller than the table scrolls inside it. The cover and the back cover are rd-cover's `CoverFace`. The book is one
  *  Tab stop and answers the keys of rd-book Spec 4.7 (`useBookKeys`); a spread moved by Alt ↑ ↓ is told in the
  *  status line at the table's top. */
-export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt, focusAt }: FlatplanProps) {
+export function Flatplan({
+  book,
+  keys: given,
+  onOpen,
+  actions,
+  hovered,
+  menuAt,
+  focusAt,
+  mode = "arrange",
+  tag,
+}: FlatplanProps) {
+  const design = mode === "design"
   const root = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(24)
@@ -177,10 +198,11 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt, 
       onPointerMove={onPointerMove}
       onPointerDown={kb.hush}
     >
-      <div className="pk-fp-wrap" style={{ paddingTop: top }}>
+      <div className="pk-fp-wrap" style={{ paddingTop: design ? DESIGN_TOP : top }}>
         <div
           ref={grid}
           className="pk-fp-grid"
+          data-mode={design ? "design" : undefined}
           role="list"
           onKeyDown={kb.onKeyDown}
           onFocus={kb.onFocus}
@@ -206,6 +228,7 @@ export function Flatplan({ book, keys: given, onOpen, actions, hovered, menuAt, 
               count={emptyCount(book, i)}
               hovered={forced !== null && forced === keys[i]}
               tabIndex={kb.tabIndexAt(i + 2)}
+              tag={design && tag ? tag(i, s.pages) : undefined}
               end={
                 actions ? (
                   <>

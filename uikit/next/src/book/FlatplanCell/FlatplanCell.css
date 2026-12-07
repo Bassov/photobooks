@@ -54,5 +54,12 @@
 .pk-fp-end > .pk-iconbtn[data-size] svg { width: 14px; height: 14px; }
 /* open: --tint-on (React Aria also marks the open trigger pressed) */
 .pk-fp-end > .pk-iconbtn[aria-expanded="true"] { background: var(--tint-on); }
-/* the third place, after the "…" (rd-masters B3): empty in Arrange */
-.pk-fp-tag { flex: none; margin-left: 2px; display: flex; align-items: center; }
+/* the third place, after the "…" (rd-masters M1): the master's tag in Design, empty in Arrange. With a tag the right
+   end stands at rest with the tag alone (its right edge 1 px inside the cell, centred in the row: 3 px under its
+   top); `Shuffle` and "…" join it as above, 2 px apart (rd-masters hand-off 4.3) */
+/* positioned, so it paints after the paper (positioned too) and its shadow does not fall over the tag's ground */
+.pk-fp-tag { position: relative; flex: none; display: flex; align-items: center; }
+.pk-fp-end[data-tag] { display: flex; }
+.pk-fp-cell:not(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end[data-tag] > :not(.pk-fp-tag) {
+  display: none;
+}

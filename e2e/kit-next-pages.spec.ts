@@ -373,7 +373,7 @@ test.describe('pager', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, 'feature/open-save-project')
     const p = pager(page)
-    await expect(p).toContainText('1 / 33')
+    await expect(p).toContainText('1 / 36')
     const prev = p.getByRole('button', { name: 'Previous page' })
     const next = p.getByRole('button', { name: 'Next page' })
     await expect(prev).toBeDisabled()
@@ -382,7 +382,7 @@ test.describe('pager', () => {
     expect((await box(next)).height).toBeCloseTo(32, 0)
     await next.click()
     await expect(page).toHaveURL(/#\/feature\/recents-home$/)
-    await expect(p).toContainText('2 / 33')
+    await expect(p).toContainText('2 / 36')
     await page.keyboard.press('Alt+ArrowLeft')
     await expect(page).toHaveURL(/#\/feature\/open-save-project$/)
     await page.keyboard.press('Alt+ArrowRight')
@@ -391,10 +391,10 @@ test.describe('pager', () => {
     await page.keyboard.press('Alt+ArrowRight')
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/editor-chrome-toolbar$/)
-    await expect(p).toContainText('4 / 33')
+    await expect(p).toContainText('4 / 36')
 
     await open(page, 'feature/site-preview-mode')
-    await expect(p).toContainText('33 / 33')
+    await expect(p).toContainText('36 / 36')
     await expect(p.getByRole('button', { name: 'Next page' })).toBeDisabled()
     await page.keyboard.press('Alt+ArrowRight')
     await expect(page).toHaveURL(/#\/feature\/site-preview-mode$/)
@@ -458,15 +458,19 @@ test.describe('not built, unknown', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // Start is built since rd-start S3: a screen of a later stage stands in
-    await open(page, 'screen/settings')
+    // Start is built since rd-start S3, Settings since rd-settings T10, Masters since rd-masters M1: Shelf
+    // (stage rd-shelf, the last listed screen) stands in, so the way on is the index, with no next screen
+    await open(page, 'screen/shelf')
     await expect(page.getByText('Not built yet')).toBeVisible()
-    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(4)
     await expect(
-      page
-        .getByRole('navigation', { name: 'Neighbouring screens' })
-        .getByRole('link', { name: /Next screen/ }),
-    ).toHaveAttribute('href', '#/screen/shelf')
+      page.getByText('Stage rd-shelf of the redesign brings this page.'),
+    ).toBeVisible()
+    await expect(page.locator('.pk-idx-rows .pk-idx-row')).toHaveCount(3)
+    const way = page.getByRole('navigation', { name: 'Neighbouring screens' })
+    await expect(
+      way.getByRole('link', { name: /All screens/ }),
+    ).toHaveAttribute('href', '#/')
+    await expect(way.getByRole('link', { name: /Next screen/ })).toHaveCount(0)
   })
 
   test('an unknown slug and an unknown full-view id', async ({ page }) => {

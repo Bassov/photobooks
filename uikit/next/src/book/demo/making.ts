@@ -1,14 +1,16 @@
-/* rd-book B17: the making of the book from its folder (hand-off 4.1, Studio `02e`; spec rd-book 4.1). One timeline
-   with the hand-off's numbers, ported from the Studio's demo (`editor/making.js`, `fx.js`): the photos land on the
-   table as a contact sheet while the folder is read, then change places into date order; then the book. B18
-   (`rd-book-making-fly`) puts the flight into the book between the sort and the finished book (`nextPhase`). */
+/* rd-book B17, B18: the making of the book from its folder (hand-off 4.1, Studio `02e`, `02f`; spec rd-book 4.1).
+   One timeline with the hand-off's numbers, ported from the Studio's demo (`editor/making.js`, `fx.js`): the photos
+   land on the table as a contact sheet while the folder is read, change places into date order, then fly into the
+   whole book under the sheet; then the book. */
 
-/** Where the making stands: the folder read photo by photo, the sort, the finished book. */
-export type MakingPhase = "read" | "sort" | "book"
+/** Where the making stands: the folder read photo by photo, the sort, the flight into the book, the finished book. */
+export type MakingPhase = "read" | "sort" | "fly" | "book"
 
-/** The phase after this one; B18 adds `fly` between `sort` and `book`. */
+const AFTER: Record<MakingPhase, MakingPhase> = { read: "sort", sort: "fly", fly: "book", book: "book" }
+
+/** The phase after this one. */
 export function nextPhase(phase: MakingPhase): MakingPhase {
-  return phase === "read" ? "sort" : "book"
+  return AFTER[phase]
 }
 
 /** In the kit one photo of the folder is read every 160 ms (sample pace; the tray counts them). */
@@ -27,6 +29,8 @@ export const SORTED_BY_DATE = "Sorted by date taken"
 
 /** The kit's `--ease-spring` (Studio `fx.js` SPRING), for the Web Animations API. */
 export const SPRING = "linear(0, 0.19 5%, 0.56 12%, 0.86 20%, 1.02 28%, 1.07 35%, 1.06 43%, 1.02 55%, 1 70%, 1)"
+/** The kit's `--ease-out` (Studio `fx.js` OUT): a cell coming into the whole book. */
+export const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)"
 /** The Studio's soft settle (`fx.js` SOFT): the sort's curve. */
 const SOFT_POINTS: readonly (readonly [number, number])[] = [
   [0, 0],
@@ -120,6 +124,76 @@ export function dateOrder(taken: readonly number[]): number[] {
   })
   return cell
 }
+
+/** Into the book (hand-off 4.1, Studio `02f`): a cell fades in over 380 ms from 0.94 of its size; a photo leaves
+ *  90 ms after its cell starts, 45 ms after the photo before it on the spread, and flies 520 ms to its frame, which
+ *  waits as ink at 7 %; the photos the plan did not use fly to the tray after the last cell, 480 ms; the whole takes
+ *  cells × step + 620 ms. BM03's still is 900 ms in. Under reduced motion the sheet cross-fades in 240 ms. */
+export const FLY = {
+  cellMs: 380,
+  cellFrom: 0.94,
+  leave: 90,
+  apart: 45,
+  ms: 520,
+  toTray: 480,
+  tail: 620,
+  still: 900,
+  fade: 240,
+  wait: "rgba(18, 19, 17, 0.07)",
+} as const
+
+/** The status line while the photos fly (hand-off 4.1). */
+export const layingOut = (pages: number) => `Laying out ${String(pages)} pages`
+
+/** One cell every clamp(50, 1500 / cells, 120) ms (17 cells: 88). */
+export const flyStep = (cells: number) => Math.max(50, Math.min(120, 1500 / Math.max(1, cells)))
+
+/** When the whole book's cell `i` (in reading order, the cover first) comes in, in steps: the front endpaper first,
+ *  the spreads, the back endpaper and the back cover, the cover last. */
+export const cellOrder = (i: number, cells: number) => (i === 0 ? cells - 1 : i - 1)
+
+/** The whole book's cell of spread `s`: after the cover and the front endpaper. */
+export const spreadCell = (s: number) => s + 2
+
+/** The cover, the two endpapers and the back cover around the spreads. */
+export const cellsOf = (spreads: number) => spreads + 4
+
+/** How long the flight takes from its start to the finished book (17 cells: 2116 ms). */
+export const flyTotal = (cells: number) => cells * flyStep(cells) + FLY.tail
+
+/** One photo's way from the sheet to a frame: when it leaves and when it lands, from the flight's start. */
+export interface Flight {
+  photo: string
+  spread: number
+  frame: number
+  delay: number
+  lands: number
+}
+
+/** The flights into the book. `spreads`: each spread's frames, the id of the sheet's photo in each (`null`: an empty
+ *  frame). A photo of the sheet flies once: a frame whose photo has flown already takes the first of `spare` (photos
+ *  the book counts as placed that are in no frame) not flown yet. */
+export function flightPlan(spreads: readonly (readonly (string | null)[])[], spare: readonly string[]): Flight[] {
+  const cells = cellsOf(spreads.length)
+  const step = flyStep(cells)
+  const flown = new Set<string>()
+  const rest = spare.filter((id) => !spreads.some((frames) => frames.includes(id)))
+  return spreads.flatMap((frames, spread) => {
+    const start = cellOrder(spreadCell(spread), cells) * step + FLY.leave
+    const out: Flight[] = []
+    frames.forEach((id, frame) => {
+      const photo = id === null ? undefined : flown.has(id) ? rest.find((x) => !flown.has(x)) : id
+      if (photo === undefined) return
+      flown.add(photo)
+      const delay = start + out.length * FLY.apart
+      out.push({ photo, spread, frame, delay, lands: delay + FLY.ms })
+    })
+    return out
+  })
+}
+
+/** The photos landed `t` ms into the flight. */
+export const landedBy = (plan: readonly Flight[], t: number) => plan.filter((f) => f.lands <= t).map((f) => f.photo)
 
 /** `hold=1` in the address's query keeps a scenario's still (checks and parity measure there). */
 export function isHeld(hash: string = location.hash): boolean {
