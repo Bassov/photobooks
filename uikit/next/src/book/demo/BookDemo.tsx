@@ -4,9 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverContext, useOpeningToast } from "../../cover/demo/coverContext"
@@ -55,6 +57,9 @@ import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./u
 import { type LayoutsStart, useLayouts } from "./useLayouts"
 import { type SpreadCarryStart, useSpreadCarry } from "./useSpreadCarry"
 import { CarriedSpread } from "../CarriedSpread/CarriedSpread"
+import { useWalk } from "../../demo/walk"
+import { PreviewHost } from "../../frame/Preview/PreviewHost"
+import { PreviewSpread } from "./PreviewSpread"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
@@ -130,6 +135,21 @@ function BookFrame({
 }) {
   const [s, setS] = useState<FrameStart>(start)
   const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
+  // in the demo's window the walk keeps the book and where the frame stands (Designer spec rd-demo 4.5, X6). Only
+  // this frame's own changes are kept: a new `walk` (any change of the session, e.g. `‹ Books` while this frame
+  // fades out) must not write its old book back, so the walk is read from a ref and each effect follows its value
+  const walk = useWalk()
+  const walkRef = useRef(walk)
+  useEffect(() => {
+    walkRef.current = walk
+  }, [walk])
+  // the title as renamed in the bar; outside the demo the bar keeps it, as before
+  const [renamed, setRenamed] = useState(base.title)
+  const title = walk ? renamed : base.title
+  const onTitle = useCallback((t: string) => {
+    setRenamed(t)
+    walkRef.current?.keepBook({ title: t })
+  }, [])
   const spread = base.spreads[start.spread]
   const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
@@ -179,9 +199,21 @@ function BookFrame({
     const photos = shown.frames.map((_, k) => a.state.photos[order[k] ?? -1] ?? null)
     return fix({
       ...opsBook,
+      title,
       spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)),
     })
-  }, [opsBook, shown, order, a.state.photos, live, fix])
+  }, [opsBook, title, shown, order, a.state.photos, live, fix])
+  // the session's book follows every change of the spreads and pages (not the one it opened with)
+  const firstSpreads = useRef(book.spreads)
+  useEffect(() => {
+    if (book.spreads === firstSpreads.current) return
+    walkRef.current?.keepBook({ spreads: book.spreads, pages: book.pages })
+  }, [book.spreads, book.pages])
+  // and where the frame stands: the whole book, or the spread on the table in its mode
+  const spreadAt = s.view === "book" ? -1 : live
+  useEffect(() => {
+    walkRef.current?.at(spreadAt < 0 ? { view: "book" } : { view: "spread", mode: s.mode, spread: spreadAt })
+  }, [spreadAt, s.mode])
   const gone = useMemo(() => missingIds(book), [book])
   // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
   const tray = useMemo(() => {
@@ -351,9 +383,20 @@ function BookFrame({
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[s.view])}px` } as CSSProperties
   // tray photos in the hand: the white pages show where they may go (B6)
   const drops = hand !== null && hand.back === null && hand.from.kind === "tray"
+  // in the demo the bar's Preview opens over the frame on the session's book as it prints, at the spread the frame
+  // stands on (spec rd-demo-1 7 X6: `paperOf(open, i)`); outside the demo the frame has no Preview, as before
+  const open = walk?.session.open
+  const withPreview = (frame: ReactNode) =>
+    walk ? (
+      <PreviewHost title={title} book={<PreviewSpread book={open ?? book} index={live < 0 ? 0 : live} />}>
+        {frame}
+      </PreviewHost>
+    ) : (
+      frame
+    )
   return (
     <DropsContext.Provider value={drops}>
-      <EditorFrame
+      {withPreview(<EditorFrame
         mode={s.mode}
         view={s.view}
         bar={
@@ -362,11 +405,16 @@ function BookFrame({
               key={a.bar.version}
               view={s.view}
               mode={s.mode}
-              title={base.title}
+              title={title}
               size={base.size}
               pages={book.pages}
-              onBack={() => setS(back)}
+              onBack={() => {
+                // the whole book's `‹ Books` (spec 4.5 `toBooks`); outside the demo it stays on the whole book
+                if (walk && s.view === "book") walk.toBooks()
+                else setS(back)
+              }}
               onMode={(m) => setS((x) => withMode(x, m))}
+              onTitle={walk ? onTitle : undefined}
             />
           </BarStartContext.Provider>
         }
@@ -505,7 +553,7 @@ function BookFrame({
             <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
           )
         }
-      />
+      />)}
       <ToastRegion queue={queue} style={region} />
       <RemovePhotosDialog {...rev.dialog(book)} />
       {hand ? (
