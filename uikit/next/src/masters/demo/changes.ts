@@ -20,6 +20,17 @@ export const override = (c: SpreadChanges, id: string): SpreadChanges => ({ ...c
 /** Hide on this spread. */
 export const hide = (c: SpreadChanges, id: string): SpreadChanges => ({ ...c, [id]: "hidden" })
 
+/** Reset to master (M13): the master's item back, as it comes. */
+export const reset = (c: SpreadChanges, id: string): SpreadChanges =>
+  Object.fromEntries(Object.entries(c).filter(([k]) => k !== id))
+
+/** The page a changed item stands on, as its panel names it (`Page 8, changed from master A`): a right-hand item
+ *  is on the spread's right page. */
+export function changedWord(item: Pick<MasterItemData, "side">, pages: string, master: string): string {
+  const [left = pages, right = left] = pages.split("–")
+  return `Page ${item.side === "r" ? right : left}, changed from master ${master}`
+}
+
 /** The ids that are in one state. */
 export const idsOf = (c: SpreadChanges, how: ItemChange): ReadonlySet<string> =>
   new Set(Object.keys(c).filter((id) => c[id] === how))
