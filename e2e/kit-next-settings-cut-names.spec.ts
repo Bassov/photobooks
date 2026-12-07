@@ -74,6 +74,127 @@ async function expectTip(page: Page, words: Locator, name: string) {
   ).toBe('tooltip')
 }
 
+/** The ring's corners, left out of the paint check: the outline rounds at radius 2 + offset 2 + width 2. */
+const C = 6
+
+/** The ring of a focused CutText: its box (the words grown by offset 2 + width 2) and, from one clipped screenshot,
+ *  the share of ink pixels along the middle of each side (corners left out). */
+async function ring(words: Locator) {
+  const page = words.page()
+  const b = await words.boundingBox()
+  if (b === null) throw new Error('no box')
+  const r = { x: b.x - 4, y: b.y - 4, w: b.width + 8, h: b.height + 8 }
+  const clip = {
+    x: Math.floor(r.x) - 2,
+    y: Math.floor(r.y) - 2,
+    width: Math.ceil(r.w) + 4,
+    height: Math.ceil(r.h) + 4,
+  }
+  // the middle of the 2 px line on each side, page px
+  const mid = { l: r.x + 1, t: r.y + 1, r: r.x + r.w - 1, b: r.y + r.h - 1 }
+  const along = (from: number, to: number) =>
+    Array.from(
+      { length: Math.max(0, Math.floor(to - from)) },
+      (_, i) => from + i + 0.5,
+    )
+  const sides = {
+    top: along(r.x + C, r.x + r.w - C).map((x) => ({ x, y: mid.t })),
+    bottom: along(r.x + C, r.x + r.w - C).map((x) => ({ x, y: mid.b })),
+    left: along(r.y + C, r.y + r.h - C).map((y) => ({ x: mid.l, y })),
+    right: along(r.y + C, r.y + r.h - C).map((y) => ({ x: mid.r, y })),
+  }
+  const png = (await page.screenshot({ clip, scale: 'css' })).toString('base64')
+  const ink = await page.evaluate(
+    async ({ png, sides, ox, oy }) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+      const img = await createImageBitmap(new Blob([bytes]))
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+      if (ctx === null) throw new Error('no 2d context')
+      ctx.drawImage(img, 0, 0)
+      const { data, width } = ctx.getImageData(0, 0, img.width, img.height)
+      const rgb = ({ x, y }: { x: number; y: number }) => {
+        const i = (Math.floor(y - oy) * width + Math.floor(x - ox)) * 4
+        return [...data.subarray(i, i + 3)]
+      }
+      // --ink is rgb(18, 19, 17)
+      const isInk = (p: { x: number; y: number }) =>
+        rgb(p).every((v, k) => Math.abs(v - ([18, 19, 17][k] ?? 0)) <= 24)
+      return Object.fromEntries(
+        Object.entries(sides).map(([k, pts]) => [
+          k,
+          {
+            share: pts.length === 0 ? 0 : pts.filter(isInk).length / pts.length,
+            off: pts
+              .filter((p) => !isInk(p))
+              .map((p) => `${String(p.x)},${String(p.y)}=${rgb(p).join(' ')}`),
+          },
+        ]),
+      )
+    },
+    { png, sides, ox: clip.x, oy: clip.y },
+  )
+  return { box: r, ink }
+}
+
+async function expectRing(words: Locator) {
+  await expect(words).toBeFocused()
+  expect(await words.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+  const { box, ink } = await ring(words)
+  for (const side of ['top', 'right', 'bottom', 'left'])
+    expect(
+      ink[side]?.share,
+      `ink on the ring's ${side}; off: ${ink[side]?.off.join(', ') ?? ''}`,
+    ).toBeGreaterThanOrEqual(0.9)
+  return box
+}
+
+test('M198 a cut name focused from the keyboard shows the whole 2 px ink ring: the card head and a setup step', async ({
+  page,
+}) => {
+  await open(page, 'A shop of your own')
+  const head = cardName(page)
+  await card(page)
+    .getByRole('button', { name: 'Rename, Duplicate, Delete…' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const field = card(page).getByRole('textbox', { name: 'Name', exact: true })
+  await field.fill(LONG)
+  await field.press('Enter')
+  await expect(head).toHaveText(LONG)
+
+  // Enter left focus on the "…"; the cut words are the stop before it
+  const words = head.locator('.pk-shop-name-text')
+  await expect(words).toHaveAttribute('tabindex', '0')
+  await page.keyboard.press('Shift+Tab')
+  const box = await expectRing(words)
+  // the folder name's ring here: 864,146 → 1194,173.19, 4 px before the "…" at 1198
+  expect(Math.abs(box.x - 864)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.y - 146)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.x + box.w - 1194)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.y + box.h - 173.19)).toBeLessThanOrEqual(1)
+  const dots = await card(page)
+    .getByRole('button', { name: 'Rename, Duplicate, Delete…' })
+    .boundingBox()
+  expect(dots?.x).toBeCloseTo(1198, 0)
+  // M194 stays: the focus opens the whole name under it, no title
+  await expect(tip(page)).toHaveText(LONG)
+  await expect(head.locator('[title]')).toHaveCount(0)
+
+  // a setup step's result, cut in a narrow window: the same ring
+  await page.setViewportSize({ width: 360, height: 900 })
+  await page.goto(
+    `${NEXT}#/full/settings-hosting-setup?scenario=${encodeURIComponent('Choose the address')}`,
+  )
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const result = page.locator('.pk-set-step-r').first()
+  await expect(result).toHaveAttribute('tabindex', '0')
+  expect(await isCut(result)).toBe(true)
+  await page.keyboard.press('Shift')
+  await result.focus()
+  await expectRing(result)
+})
+
 test('M194 a cut shop name has the whole name in the kit tooltip under it, no title; a name that fits has none', async ({
   page,
 }) => {
