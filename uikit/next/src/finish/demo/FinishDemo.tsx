@@ -43,6 +43,7 @@ export function FinishDemo({
   start,
   under,
   onShown,
+  onFinish,
 }: {
   start: FinishStart
   /** What the sheet stands over, in place of rd-frame's frame (rd-demo: the session's book), given the top bar's
@@ -50,6 +51,9 @@ export function FinishDemo({
   under?: (frame: { finish: FinishProps; toasts: FinishToasts }) => ReactNode
   /** After the walk's `show`: the place is the session's, the caller draws it. */
   onShown?: () => void
+  /** The top bar's Finish in place of opening the sheet at once (rd-demo's gathering, X12): given the sheet's
+   *  `open` and this demo's holder, it opens the sheet when its own motion asks for it. */
+  onFinish?: (open: () => void, host: HTMLDivElement) => void
 }) {
   const [s, setS] = useState(start)
   const [view, setView] = useState<FrameView>("book")
@@ -96,7 +100,12 @@ export function FinishDemo({
     for (const key of Object.values(TOAST_KEY)) toasts.close(key)
   }, [s.open, toasts])
   const cards = { pdf: s.pdf, booklet: s.options.booklet, publish: uploads.publish, site: uploads.site }
-  const finish = { ...finishOf(s.open, cards), onPress: open }
+  const press = () => {
+    const el = host.current
+    if (onFinish && el) onFinish(open, el)
+    else open()
+  }
+  const finish = { ...finishOf(s.open, cards), onPress: press }
   useEffect(() => {
     if (wasOpen.current && !s.open) {
       host.current?.querySelector<HTMLElement>(".pk-topbar [data-form='main']")?.focus({ preventScroll: true })

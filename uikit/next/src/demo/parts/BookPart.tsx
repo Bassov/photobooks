@@ -13,6 +13,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { makingDemo } from "../../book/Making/MakingDemo"
 import { isStill } from "../../start/demo/state"
 import { checkOf, factsOf } from "../book"
+import { useGather } from "../Gather"
 import { getSession, type Session } from "../session"
 import { useWalk, WalkContext } from "../walk"
 
@@ -62,6 +63,8 @@ function BookUnderFinish({ s }: { s: Session }) {
     },
     [walk],
   )
+  // the bar's Finish on the whole book gathers the spreads into the book first (X12)
+  const onFinish = useGather()
   return (
     <UploadsHost
       start={finishOf(walk?.session ?? s)}
@@ -70,6 +73,7 @@ function BookUnderFinish({ s }: { s: Session }) {
         <FinishDemo
           start={sheet}
           onShown={onShown}
+          onFinish={onFinish}
           under={({ finish, toasts }) => <InBook key={from.n} start={start} finish={finish} toasts={toasts} />}
         />
       )}
