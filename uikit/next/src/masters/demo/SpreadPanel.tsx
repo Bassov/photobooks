@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { BACKGROUNDS, type GridKey, gridValue, panelStart, spreadSub, withGrid, withSame } from "../../design/demo/spreadPanel"
 import type { DesignSpread } from "../../design/demo/spreads"
 import { BackgroundSection } from "../../design/Inspector/BackgroundSection"
@@ -6,7 +6,7 @@ import { GridSection } from "../../design/Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { MasterSection } from "../../design/Inspector/MasterSection"
 import type { ChangeRow } from "./changeWord"
-import { gridOfMaster, masterOf, MASTERS } from "./masters"
+import { gridOfMaster, type Master } from "./masters"
 
 /* The Spread panel of pages 7–8 with nothing selected, read from rd-masters' own changes (M14; Spec 4.5, hand-off
    rd-masters 4.5 "The list", `06`, `49`): rd-design's `MasterSection` with this spread's master, the book's masters
@@ -16,10 +16,10 @@ import { gridOfMaster, masterOf, MASTERS } from "./masters"
 
 const GRID_KEYS: readonly GridKey[] = ["cols", "rows", "gutter", "rowGap", "top", "bottom", "inside", "outside"]
 
-const CHOICES = MASTERS.map((m) => ({ id: m.letter, letter: m.letter, name: m.name }))
-
 export interface SpreadPanelProps {
   spread: DesignSpread
+  /** The book's masters as they stand (a master renamed on its page reads so here: M238). */
+  masters: readonly Master[]
   /** The spread's master, `null` for `None`. */
   master: string | null
   onMaster: (master: string | null) => void
@@ -36,6 +36,7 @@ export interface SpreadPanelProps {
 
 export function SpreadPanel({
   spread,
+  masters,
   master,
   onMaster,
   rows,
@@ -54,13 +55,14 @@ export function SpreadPanel({
     setGrid((g) => ({ ...g, master, source: master === null ? "custom" : "master", same: true }))
   }
   const from = master !== null && grid.source === "master"
-  const masterGrid = gridOfMaster(masterOf(master))
+  const masterGrid = gridOfMaster(masters.find((m) => m.letter === master))
+  const choices = useMemo(() => masters.map((m) => ({ id: m.letter, letter: m.letter, name: m.name })), [masters])
   const shown = from ? masterGrid : grid.own
   const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
   return (
     <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
       <MasterSection
-        masters={CHOICES}
+        masters={choices}
         master={master}
         onMaster={onMaster}
         changes={rows}

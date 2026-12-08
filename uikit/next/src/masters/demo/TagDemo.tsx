@@ -1,4 +1,13 @@
-import { type ComponentType, createElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type ComponentType,
+  createElement,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type { CSSProperties, ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { BOOK } from "../../book/demo/book"
@@ -88,7 +97,14 @@ export interface TagDemoProps {
    *  it nothing opens. `made`: the master was just made by `New master` (M10: its name opens picked). */
   onEdit?: (letter: string, book: MastersBook, from: Opener, made?: boolean) => void
   /** Back from a master: the book it left and the opener, which takes the keyboard's focus again. */
-  back?: { book: MastersBook; from?: Opener }
+  back?: TagDemoBack
+}
+
+/** Back from a master: the book it left, the opener (focused again) and the whole book's scroll as it opened. */
+export interface TagDemoBack {
+  book: MastersBook
+  from?: Opener
+  scroll?: number
 }
 
 /** The sample book with a scenario's further masters, each on its spreads. */
@@ -139,12 +155,27 @@ export function tagDemo({
     const backTo = back?.from
     const rowFocus = backTo && "row" in backTo ? backTo.row : focus
 
-    // back from a master opened by a tag's menu: the tag has the keyboard again (the row's master: `focusAt`)
+    // back from a master: the whole book scrolled where it was as the master opened (M239), then, opened by a tag's
+    // menu, the tag has the keyboard again (the row's master: `focusAt`); the pages are the scenario's book's (MF10:
+    // the 120-page one). The grid fits its columns once observed, so the scroll is set again a frame later.
+    const scrolled = back?.scroll
+    const spreads = (start.book ?? BOOK).spreads
+    useLayoutEffect(() => {
+      const grid = document.querySelector<HTMLElement>(".pk-flatplan")
+      if (grid && scrolled !== undefined) grid.scrollTop = scrolled
+    }, [scrolled])
     useEffect(() => {
-      if (!backTo || !("tag" in backTo)) return
-      const pages = BOOK.spreads[backTo.tag]?.pages ?? ""
-      document.querySelector<HTMLElement>(`[aria-label^="Master of pages ${pages}:"]`)?.focus()
-    }, [backTo])
+      const tag = backTo && "tag" in backTo ? (spreads[backTo.tag]?.pages ?? "") : null
+      if (scrolled === undefined && tag === null) return
+      const id = requestAnimationFrame(() => {
+        const grid = document.querySelector<HTMLElement>(".pk-flatplan")
+        if (grid && scrolled !== undefined) grid.scrollTop = scrolled
+        if (tag !== null) document.querySelector<HTMLElement>(`[aria-label^="Master of pages ${tag}:"]`)?.focus()
+      })
+      return () => {
+        cancelAnimationFrame(id)
+      }
+    }, [backTo, scrolled, spreads])
     // a spread far down the book in view as the scenario opens (MF10)
     useEffect(() => {
       if (!reveal) return
