@@ -6,7 +6,7 @@ import { type MasterItemStart, MasterSurface } from "../MasterSurface/MasterSurf
 import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
 import { type Master, pagesOfMaster, textsOf, withMasterGrid, withMasterSame } from "./masters"
 import { addMaster, FIRST, type MastersBook, renameMaster } from "./masterOps"
-import { type Opener, tagDemo } from "./TagDemo"
+import { type Opener, tagDemo, type TagDemoStart } from "./TagDemo"
 
 /** The master open as the scenario starts (ME01 A, ME02 B), as if opened from the row; `numbers: false` starts it
  *  with its page numbers switched off (ME09); `made` starts with `New master` just pressed (ME05: master C open,
@@ -23,6 +23,10 @@ export interface EditDemoStart {
   extra?: readonly DesignFrame[]
   /** The Masters row folded as the whole book opens (MR09); the book keeps it across a master opened and closed. */
   folded?: boolean
+  /** The row as the `masters-row` scenario opens it (MR01–MR11: under the pointer, a menu, a rename, the focus, a
+   *  master carried, more masters). It stands only until a master is first opened: back from one, the row is the
+   *  plain live row of the book as it stands. */
+  row?: Omit<TagDemoStart, "row" | "folded">
 }
 
 /** Masters in the demo's walk (Designer spec rd-demo 4.5, X8): the book's masters as the session keeps them, the
@@ -81,8 +85,11 @@ export function editDemo({
   item,
   extra,
   folded,
+  row,
 }: EditDemoStart = {}): ComponentType<{ start: BookStart; walk?: MastersWalk }> {
-  const Book = tagDemo({ row: true, folded })
+  const Book = tagDemo({ ...row, row: true, folded })
+  // back from a master: the live row without the scenario's standing state (its menu, rename, carry)
+  const Again = row ? tagDemo({ row: true, folded, more: row.more }) : Book
   const first = edit
     ? withMaster(FIRST, edit, (m) => ({
         ...m,
@@ -161,6 +168,7 @@ export function editDemo({
         else setTaking(i)
       }
       // in the walk the whole book draws the book's masters as they now stand (a master's page numbers off)
+      const Shown = returns === 0 ? Book : Again
       const drawn =
         walk && start.book ? { ...start, book: { ...start.book, masters: book.of, masterList: book.list } } : start
       return (
@@ -171,7 +179,7 @@ export function editDemo({
             if (e.key === "Enter") press(e)
           }}
         >
-          <Book key={returns} start={drawn} onEdit={onEdit} back={back ?? (walk ? { book: base } : undefined)} />
+          <Shown key={returns} start={drawn} onEdit={onEdit} back={back ?? (walk ? { book: base } : undefined)} />
         </div>
       )
     }

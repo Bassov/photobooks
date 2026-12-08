@@ -121,6 +121,11 @@ test('MR01: the row above the whole book, two masters and New master', async ({
 test('MR01: the row folds to its head, New master adds C', async ({ page }) => {
   await open(page, MR01)
   await newMaster(page).click()
+  // New master opens C (r67 M221); Done brings the row back with C third
+  const band = page.locator('.pk-band')
+  await expect(band.locator('b')).toHaveText('Editing master C')
+  await band.getByRole('button', { name: 'Done' }).click()
+  await expect(band).toHaveCount(0)
   await expect(cells(page)).toHaveCount(3)
   const c = cells(page).nth(2)
   await expect(c.locator('.pk-mcell-label')).toHaveText('CUntitlednot used yet')
