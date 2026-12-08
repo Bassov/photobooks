@@ -12,12 +12,12 @@ the new kit, kit only, new tree `uikit/next/` only. Design: Designer spec `rd-de
 hand-off `rd-demo` 4.6 (`editor/ui.js` 296–345). Owner decisions D8 (no interface size), D9, D10.11. Not here:
 Settings (X10), the site (X11), Design and Masters (X8), the cross-fade between screens.
 
-- [ ] `demo/Gather.tsx` + `Gather.css`: on the bar's `Finish` on the whole book in Arrange (window ≥ 760, no reduced
+- [x] `demo/Gather.tsx` + `Gather.css`: on the bar's `Finish` on the whole book in Arrange (window ≥ 760, no reduced
       motion, no `still=1`), up to 24 papers in view fly as ghosts to the window's middle (560 ms, `SOFT`, step
       `min(34, 420 / n)`, opacity 0 from 0.82), the papers under them hidden; a `Book3D` open flat fades in 200 ms
       before the last lands, 360 ms later the ghosts go, the sheet rises and the book closes into `BookSide`'s box,
       ending flat from the front (`front` pose); on `settled()` `BookSide`'s own cover takes its place
-- [ ] Esc or a press during it: straight to the open sheet, nothing of the gathering left; from a spread, the cover,
+- [x] Esc or a press during it: straight to the open sheet, nothing of the gathering left; from a spread, the cover,
       a master: the sheet's rise alone; outside the demo Finish's demo behaves as today
 - **Browser check:** `/uikit/next/#/demo?scenario=Whole%20book` press the bar's `Finish`: the spreads fly together
   into an open book, which closes into the sheet's book; press `Finish` again from pages 7–8: the rise alone.
