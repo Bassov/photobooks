@@ -4,6 +4,7 @@ import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { BackButton } from "../BackButton/BackButton"
 import { BookTitle } from "../BookTitle/BookTitle"
 import { FinishButton, type FinishProps } from "../FinishButton/FinishButton"
+import { useWalk } from "../../demo/walk"
 import { pagesWord } from "../demo/sampleBook"
 import type { FrameMode, FrameView } from "../demo/state"
 import { ModeSwitch } from "../ModeSwitch/ModeSwitch"
@@ -69,8 +70,11 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
     }
     wasOpen.current = d.shortcuts
   })
+  // the demo's walk (rd-demo X10): the menu's Settings opens Settings › Library, its way back the book
+  const walk = useWalk()
   const onMore = (action: MoreAction) => {
     if (action === "shortcuts") d.openShortcuts(moreButton())
+    if (action === "settings") walk?.toSettings("Library", "book")
   }
   return (
     <header className="pk-topbar" ref={ref}>

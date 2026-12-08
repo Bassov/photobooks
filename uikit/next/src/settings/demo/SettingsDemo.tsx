@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { hostingKept } from "../../demo/joinsSettings"
+import { useWalk } from "../../demo/walk"
 import { ChangeFolderDialog } from "../../start/ChangeFolderDialog/ChangeFolderDialog"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "../../start/demo/library"
 import { StartToasts } from "../../start/demo/state"
@@ -48,8 +50,12 @@ function Column({ section, kept }: { section: Section; kept: Kept }) {
 /** `Change folder…` (spec 4.3, rd-start 4.2): rd-start's question; `Choose a folder…` takes the other sample folder
  *  at once (in the product Chrome's folder dialog) and brings rd-start's toast with `Switch back` for 10 s. Once
  *  the question's scrim has gone, the focus is back on `Change folder…`. */
-function useFolderChange(asked: boolean) {
-  const [folder, setFolder] = useState<LibraryFolder>(POLKA)
+function useFolderChange(asked: boolean, start: LibraryFolder, onFolder: (folder: LibraryFolder) => void) {
+  const [folder, setTo] = useState<LibraryFolder>(start)
+  const setFolder = (to: LibraryFolder) => {
+    setTo(to)
+    onFolder(to)
+  }
   const [changing, setChanging] = useState(asked)
   const [toasts] = useState(() => new StartToasts())
   const host = useRef<HTMLDivElement>(null)
@@ -102,28 +108,56 @@ function useFolderChange(asked: boolean) {
   }
 }
 
+/** Calls `onChange` when `value` changes from what it was (never at the start): a kept value told once, from its
+ *  own change, so a Settings that leaves writes nothing back (rd-demo's RESUME lesson). */
+function useChanged<T>(value: T, onChange: (now: T, was: T) => void) {
+  const was = useRef(value)
+  const told = useRef(onChange)
+  useEffect(() => {
+    told.current = onChange
+  })
+  useEffect(() => {
+    if (Object.is(was.current, value)) return
+    const prev = was.current
+    was.current = value
+    told.current(value, prev)
+  }, [value])
+}
+
 /** The Settings page in the kit (spec 4.1): picking a section swaps the column at once; `Back` takes the press
- *  and writes where it leads on the root (`data-shown`; the flow is joined in rd-demo). What is kept (the
- *  library's access, the site's values) lives here, so it stays when another section is picked; a value not
- *  kept goes with its column. */
+ *  and writes where it leads on the root (`data-shown`). What is kept (the library's access, the site's values)
+ *  lives here, so it stays when another section is picked; a value not kept goes with its column. In the demo's
+ *  walk (rd-demo X10) Back is `backFromSettings`, and the section, the site's values, the folder, the print shops
+ *  and the hosting key are kept through `keepSettings`; a key checked says `hosting`. */
 export function SettingsDemo({ start }: { start: SettingsStart & { shops?: ShopsStart } }) {
+  const walk = useWalk()
   const [section, setSection] = useState<Section>(start.section)
   const [shown, setShown] = useState<Back | null>(null)
   const [access, setAccess] = useState<Access>(start.access ?? "ok")
   const [site, setSite] = useState<SiteValues>(start.site ?? SITE_VALUES)
   // the field in hand only while the scenario's own section stands
   const [typing, setTyping] = useState(start.typing)
-  const folderChange = useFolderChange(start.changeFolder ?? false)
+  const folderChange = useFolderChange(start.changeFolder ?? false, start.folder ?? POLKA, (library) => {
+    walk?.keepSettings({ library })
+  })
   const sections = {
     sections: SECTIONS,
     current: section,
     onPick: (s: Section) => {
       setSection(s)
       setTyping(undefined)
+      walk?.keepSettings({ section: s })
     },
   }
   // Print shops (T4): the list in the column, the picked shop's card in the page's card slot
   const shops = useShops(start.shops)
+  const shopsKept = useMemo<ShopsStart>(
+    () => ({ own: shops.own, picked: shops.picked?.id ?? null, forNew: shops.forNew }),
+    [shops.own, shops.picked?.id, shops.forNew],
+  )
+  useChanged(shopsKept, (kept) => {
+    walk?.keepSettings({ shops: kept })
+  })
   const shopCard =
     section === "Print shops" && shops.picked ? (
       <ShopCard
@@ -136,6 +170,13 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
     ) : undefined
   // Hosting (T6): the key's machine lives here, so it stays when another section is picked
   const hosting = useHosting(start.hosting)
+  const { phase, way, kept: hostKept } = hosting.state
+  const hostingNow = useMemo(() => ({ phase, way, kept: hostKept }), [phase, way, hostKept])
+  useChanged(hostingNow, (now, was) => {
+    const kept = hostingKept(now)
+    if (kept) walk?.keepSettings({ hosting: kept })
+    if (was.phase === "checking" && now.phase === "connected") walk?.say("hosting")
+  })
   const card = section === "Hosting" ? hostingCard(hosting) : shopCard
   return (
     <div className="pk-set-host" data-shown={shown ?? undefined} ref={folderChange.host}>
@@ -143,7 +184,8 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
         back={start.back}
         title={BAR.title}
         onBack={() => {
-          setShown(start.back)
+          if (walk) walk.backFromSettings()
+          else setShown(start.back)
         }}
       />
       <SettingsPage
@@ -176,7 +218,10 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
               site,
               onAccess: setAccess,
               onChangeFolder: folderChange.ask,
-              onSite: setSite,
+              onSite: (next) => {
+                setSite(next)
+                walk?.keepSettings({ site: next })
+              },
               typing,
             }}
           />

@@ -1,3 +1,4 @@
+import type { LibraryFolder } from "../../start/demo/library"
 import type { HostingStart } from "./hosting"
 import { SITE_EMPTY, SITE_NEAR, SITE_VALUES, type Section, type SiteValues } from "./words"
 
@@ -23,6 +24,8 @@ export interface SettingsStart {
   changeFolder?: boolean
   /** The hosting key at the start (spec 4.4). Default: not connected, the keys way, empty. */
   hosting?: HostingStart
+  /** The library folder (the demo's walk: the session's). Default `Pictures / Polka`. */
+  folder?: LibraryFolder
 }
 
 export const LIBRARY: SettingsStart = { section: "Library", back: "book" }
