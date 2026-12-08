@@ -290,7 +290,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-carry-fold](roadmap/P5/rd-masters-carry-fold.md) — Bug: /next-roadmap-item rd-masters-carry-fold
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
-- [ ] [feature] [rd-book-r64-making](roadmap/P5/rd-book-r64-making.md) — Bug: /next-roadmap-item rd-book-r64-making
+- [ ] [lite] [rd-book-r64-making](roadmap/P5/rd-book-r64-making.md) — Bug: /next-roadmap-item rd-book-r64-making
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
