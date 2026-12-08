@@ -20,9 +20,25 @@ export function withMissing(book: SampleBook, gone: readonly string[] | undefine
   }
 }
 
-/** The book ids of the photos `book` holds whose files are missing. */
-export function missingIds(book: SampleBook): ReadonlySet<string> {
-  return new Set(book.spreads.flatMap((s) => s.photos.flatMap((p) => (p?.missing ? [p.id] : []))))
+/** The book id of the cover's photo when its file is missing (rd-cover 4.2, M232), else `null`: the one source the
+ *  tray's count and the review read the cover from. */
+export const coverGone = (cover: { photo: { id: string }; photoState?: string | undefined }): string | null =>
+  cover.photoState === "missing" ? cover.photo.id : null
+
+/** The book ids of the photos `book` holds whose files are missing, with the cover's photo when its file is gone
+ *  (`coverGone`; rd-cover-3 4.1: it is in the tray's `1 missing` too). */
+export function missingIds(book: SampleBook, cover: string | null = null): ReadonlySet<string> {
+  const ids = book.spreads.flatMap((s) => s.photos.flatMap((p) => (p?.missing ? [p.id] : [])))
+  return new Set(cover === null ? ids : [...ids, cover])
+}
+
+/** `photos` (the tray's) with the cover's missing photo marked missing (the Cover screen's tray: its frames' are
+ *  the whole book's). */
+export function withMissingCover<P extends { id: string }>(
+  photos: readonly P[],
+  cover: string | null,
+): readonly (P & { missing?: boolean })[] {
+  return cover === null ? photos : photos.map((p) => (bookId(p.id) === cover ? { ...p, missing: true } : p))
 }
 
 /** The toast when a book opens with files gone (hand-off 4.8, Studio `33` row 2): the triangle, two lines and

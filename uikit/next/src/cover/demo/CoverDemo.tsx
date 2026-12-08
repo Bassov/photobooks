@@ -2,7 +2,11 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
+import { coverGone, withMissingCover } from "../../book/demo/missing"
+import { useMissingReview } from "../../book/demo/useMissingReview"
 import { Carried } from "../../book/Carried/Carried"
+import { MissingReview } from "../../book/MissingReview/MissingReview"
+import { RemovePhotosDialog } from "../../book/RemovePhotosDialog/RemovePhotosDialog"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { CoverTipContext } from "../../book/FlatplanCell/coverTip"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
@@ -226,6 +230,13 @@ function CoverFrame(props: CoverFrameProps) {
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
   // the cover's photo selected, cropped, replaced, removed (C7): steps of the same history
   const p = useCoverPhoto({ cover, onCover, record: t.record, undo: t.undo, queue, start: photo })
+  // the cover's missing file is the tray's `1 missing`, its review lists it as `cover` (rd-cover 4.2, M232); relinked
+  // the photo is back, removed its place is bare (as the whole book's review: not a step of the history)
+  const gone = coverGone(cover)
+  const rev = useMissingReview(undefined, BOOK, queue, gone, (fix) => {
+    onCover({ ...cover, photoState: fix === "removed" ? "none" : undefined })
+  })
+  const tray = useMemo(() => withMissingCover(SAMPLE_PHOTOS, gone), [gone])
   const choose = (id: string) => {
     const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
     if (tile) p.replace(tile)
@@ -346,6 +357,7 @@ function CoverFrame(props: CoverFrameProps) {
           ) : null}
           {/* the toasts' column is portalled to the window's body */}
           <ToastRegion queue={queue} style={region} />
+          <RemovePhotosDialog {...rev.dialog(BOOK)} />
           {hand ? (
             <Carried
               photos={hand.photos}
@@ -362,7 +374,7 @@ function CoverFrame(props: CoverFrameProps) {
       }
       tray={
         <Tray
-          photos={SAMPLE_PHOTOS}
+          photos={tray}
           folder={SAMPLE_BOOK.folder}
           cover
           onChoose={p.selected && p.on === "replace" ? choose : undefined}
@@ -370,6 +382,9 @@ function CoverFrame(props: CoverFrameProps) {
             carry.press(e, { kind: "tray", ids }, tile)
           }}
           sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
+          missingReview={<MissingReview {...rev.review(BOOK)} />}
+          missingOpen={rev.open}
+          onMissingOpen={rev.setOpen}
         />
       }
     />

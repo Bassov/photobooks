@@ -48,10 +48,10 @@ import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { paperOf } from "./paper"
-import { bookId, missingIds, missingToast, withMissing } from "./missing"
+import { bookId, coverGone, missingIds, missingToast, withMissing } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
-import { type ReviewStart, useMissingReview } from "./useMissingReview"
+import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
 import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
@@ -167,7 +167,23 @@ function BookFrame({
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => toasts ?? new ToastQueue())
   // the review of missing files (B14): what is relinked and removed, and the review open
-  const rev = useMissingReview(start.review, base, queue)
+  // the cover as the whole book has it: a photo dropped on it in the whole book becomes the cover's (hand-off 4.3);
+  // its missing file relinked or removed in the review (M232) is the cover's photo back, or its place bare
+  const outerCover = useContext(CoverContext)
+  const [coverPhoto, setCoverPhoto] = useState<CoverPhoto | null>(null)
+  const [coverFix, setCoverFix] = useState<CoverFix | null>(null)
+  const cover = useMemo(
+    () =>
+      coverPhoto
+        ? { ...outerCover, photo: coverPhoto, photoState: undefined }
+        : coverFix && outerCover.photoState === "missing"
+          ? { ...outerCover, photoState: coverFix === "removed" ? ("none" as const) : undefined }
+          : outerCover,
+    [outerCover, coverPhoto, coverFix],
+  )
+  // the cover's missing file is among the book's (rd-cover 4.2, rd-cover-3 4.1): the tray's count and the review
+  const coverMissing = coverGone(cover)
+  const rev = useMissingReview(start.review, base, queue, coverMissing, setCoverFix)
   const { setOpen: openReview } = rev
   // a book that opens with files gone says so (hand-off 4.8); `Review` opens the review on the tray's link
   const opening = useMemo(() => missingIds(base).size, [base])
@@ -226,7 +242,7 @@ function BookFrame({
   useEffect(() => {
     walkRef.current?.at(spreadAt < 0 ? { view: "book" } : { view: "spread", mode: s.mode, spread: spreadAt })
   }, [spreadAt, s.mode])
-  const gone = useMemo(() => missingIds(book), [book])
+  const gone = useMemo(() => missingIds(book, coverMissing), [book, coverMissing])
   // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
   const tray = useMemo(() => {
     const ids = (b: SampleBook) => new Set(b.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
@@ -315,12 +331,6 @@ function BookFrame({
     if (j) ops.change(at, j.spread, relaidToast(j.added, photos.length))
   }
   // a photo dropped on the cover in the whole book becomes the cover's (hand-off 4.3)
-  const outerCover = useContext(CoverContext)
-  const [coverPhoto, setCoverPhoto] = useState<CoverPhoto | null>(null)
-  const cover = useMemo(
-    () => (coverPhoto ? { ...outerCover, photo: coverPhoto, photoState: undefined } : outerCover),
-    [outerCover, coverPhoto],
-  )
   const onCover = (id: string | undefined) => {
     const got = id === undefined ? null : photoOfTile(id)
     if (got) setCoverPhoto({ ...got.photo, ratio: got.t.ratio, onPhoto: outerCover.photo.onPhoto })
