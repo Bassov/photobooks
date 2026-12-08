@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-demo-r69-note
+Status: done
 
 ## Scope
 
