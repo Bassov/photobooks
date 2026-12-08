@@ -1,4 +1,4 @@
-import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useRef, useState } from "react"
+import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import type { Frame } from "../../book/demo/layouts"
 import { DesignSurface, DesignTable } from "../../design/DesignSurface/DesignSurface"
@@ -212,6 +212,12 @@ export function MasterSurface({
       if (tool === "text") addText(clickedTextBox(p))
     },
   })
+
+  // the table is named for the open master (Spec 4.4, M240): `Master A`, where rd-design's `DesignTable` names a
+  // spread (`Spread, pages …`); set before the focus below, and again on another master
+  useLayoutEffect(() => {
+    root.current?.querySelector('[role="application"]')?.setAttribute("aria-label", `Master ${master}`)
+  }, [master])
 
   // the table takes the keyboard on entering (the opener is gone), and again on another master; a master just made
   // leaves it to its picked name (Spec 4.1: it opens with the name picked; the panel's effect ran first)

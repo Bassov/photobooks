@@ -186,10 +186,14 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
   const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide, opened } = start
-  return openFromSpread(function ItemDemo({ onEdit }: SpreadHostProps) {
+  return openFromSpread(function ItemDemo({ masters, onMaster, onEdit }: SpreadHostProps) {
     // the spread's master; `null` for None (the list's select, MI12)
     const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
     const master = letter ?? "A"
+    // the book takes the spread's pick too, so a master opened from here counts its spreads (M238)
+    useEffect(() => {
+      onMaster(letter)
+    }, [letter, onMaster])
     const [changes, setChanges] = useState<SpreadChanges>(() => {
       const c = sample ?? changesOf(SPREAD.items)
       const r = resetAt ? reset(c, resetAt) : c
@@ -564,6 +568,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           ? createPortal(
               <SpreadPanel
                 spread={SPREAD}
+                masters={masters}
                 master={letter}
                 onMaster={toLetter}
                 rows={rows}

@@ -1,4 +1,13 @@
-import { type ComponentType, type Dispatch, type SetStateAction, type SyntheticEvent, useCallback, useMemo, useState } from "react"
+import {
+  type ComponentType,
+  type Dispatch,
+  type SetStateAction,
+  type SyntheticEvent,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type { BookStart } from "../../book/demo/BookDemo"
 import type { DesignFrame } from "../../design/demo/spreads"
 import { MasterInspector } from "../MasterInspector/MasterInspector"
@@ -6,7 +15,7 @@ import { type MasterItemStart, MasterSurface } from "../MasterSurface/MasterSurf
 import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
 import { type Master, pagesOfMaster, textsOf, withMasterGrid, withMasterSame } from "./masters"
 import { addMaster, FIRST, type MastersBook, renameMaster } from "./masterOps"
-import { type Opener, tagDemo, type TagDemoStart } from "./TagDemo"
+import { type Opener, tagDemo, type TagDemoBack, type TagDemoStart } from "./TagDemo"
 
 /** The master open as the scenario starts (ME01 A, ME02 B), as if opened from the row; `numbers: false` starts it
  *  with its page numbers switched off (ME09); `made` starts with `New master` just pressed (ME05: master C open,
@@ -53,6 +62,13 @@ export interface MastersWalk {
   letter?: string
   onChange: (book: MastersBook, open: string | null) => void
   onSpread: (index: number) => void
+}
+
+export interface EditDemoProps {
+  start: BookStart
+  walk?: MastersWalk
+  /** The book as another opener left it (a master opened from a spread, then `Whole book`: M238). */
+  book?: MastersBook
 }
 
 export interface Open {
@@ -103,7 +119,7 @@ export function editDemo({
   folded,
   row,
   tag,
-}: EditDemoStart = {}): ComponentType<{ start: BookStart; walk?: MastersWalk }> {
+}: EditDemoStart = {}): ComponentType<EditDemoProps> {
   const { Book, Again } = booksOf(row, tag, folded)
   const first = edit
     ? withMaster(FIRST, edit, (m) => ({
@@ -119,29 +135,34 @@ export function editDemo({
     }
     return edit ? { letter: edit, book: first, from: { row: edit } } : null
   }
-  return function EditDemo({ start, walk }: { start: BookStart; walk?: MastersWalk }) {
-    const [base] = useState(() => walk?.book ?? first)
+  return function EditDemo({ start, walk, book: given }: EditDemoProps) {
+    const [base] = useState(() => walk?.book ?? given ?? first)
     const [open, setOpen] = useState<Open | null>(() =>
       !walk ? opening() : walk.letter ? { letter: walk.letter, book: base, from: { row: walk.letter } } : null,
     )
     // the book and the opener the whole book comes back to (null: as the scenario opened it)
-    const [back, setBack] = useState<{ book: MastersBook; from?: Opener } | undefined>(undefined)
+    const [back, setBack] = useState<TagDemoBack | undefined>(undefined)
     const [returns, setReturns] = useState(0)
     // a spread opened in Design from the whole book
     const [taking, setTaking] = useState<number | null>(null)
+    // the whole book's scroll as a master opened from it: back from the master it stands where it was (M239)
+    const whole = useRef<HTMLDivElement>(null)
+    const scroll = useRef<number | undefined>(undefined)
 
     const onEdit = useCallback(
       (letter: string, book: MastersBook, from: Opener, isNew?: boolean) => {
+        scroll.current = whole.current?.querySelector(".pk-flatplan")?.scrollTop
         setOpen({ letter, book, from, made: isNew })
         walk?.onChange(book, letter)
       },
       [walk],
     )
-    /** Back to the whole book with the book as it stands; `Done` and Esc give the opener its focus again. */
+    /** Back to the whole book with the book as it stands, scrolled where it was; `Done` and Esc give the opener its
+     *  focus again. */
     const leave = useCallback(
       (focus: boolean) => {
         if (!open) return
-        setBack({ book: open.book, from: focus ? open.from : undefined })
+        setBack({ book: open.book, from: focus ? open.from : undefined, scroll: scroll.current })
         setOpen(null)
         setReturns((n) => n + 1)
         walk?.onChange(open.book, null)
@@ -188,13 +209,19 @@ export function editDemo({
         walk && start.book ? { ...start, book: { ...start.book, masters: book.of, masterList: book.list } } : start
       return (
         <div
+          ref={whole}
           className="pk-master-book"
           onClickCapture={press}
           onKeyDownCapture={(e) => {
             if (e.key === "Enter") press(e)
           }}
         >
-          <Shown key={returns} start={drawn} onEdit={onEdit} back={back ?? (walk ? { book: base } : undefined)} />
+          <Shown
+            key={returns}
+            start={drawn}
+            onEdit={onEdit}
+            back={back ?? (walk || given ? { book: base } : undefined)}
+          />
         </div>
       )
     }
