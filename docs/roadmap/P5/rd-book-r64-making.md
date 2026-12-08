@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-book-r64-making
+Status: done
 
 ## Scope
 
