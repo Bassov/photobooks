@@ -22,4 +22,11 @@ export const scenarios: readonly CoverScenario[] = [
     name: "Whole book: cover with no photo",
     start: { mode: "arrange", view: "book", spread: FOCUS, ...at({ photoState: "none" }) },
   },
+  // rd-cover-3 row "Cover cell, the photo's file missing" (board `42` 1.2; M231): `Cover ▲ missing`. Last in the
+  // list so the scenarios before it keep their places.
+  {
+    nn: 51,
+    name: "Whole book: cover photo missing",
+    start: { mode: "arrange", view: "book", spread: FOCUS, ...at({ photoState: "missing" }) },
+  },
 ]
