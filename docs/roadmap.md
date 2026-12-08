@@ -573,6 +573,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-demo-start](roadmap/P5/rd-demo-start.md) — Bug: /next-roadmap-item rd-demo-start
 - [ ] [feature] [rd-demo-book](roadmap/P5/rd-demo-book.md) — Bug: /next-roadmap-item rd-demo-book
 - [ ] [feature] [rd-demo-finish](roadmap/P5/rd-demo-finish.md) — Bug: /next-roadmap-item rd-demo-finish
+- [ ] [feature] [rd-demo-gather](roadmap/P5/rd-demo-gather.md) — Bug: /next-roadmap-item rd-demo-gather
 - [ ] [lite] [rd-demo-cover](roadmap/P5/rd-demo-cover.md) — Bug: /next-roadmap-item rd-demo-cover
 - [ ] [feature] [rd-demo-window](roadmap/P5/rd-demo-window.md) — Bug: /next-roadmap-item rd-demo-window
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
