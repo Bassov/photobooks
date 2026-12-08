@@ -1,5 +1,7 @@
-import { bookDemo, hasScenarios, scenariosOf } from "../book/scenarios"
-import type { KitFeature, KitNotes, KitScreen } from "./types"
+import { createElement } from "react"
+import { type BookScenario, bookDemo, hasScenarios, scenariosOf } from "../book/scenarios"
+import { mastersDemo, scenariosOf as mastersScenariosOf } from "../masters/scenarios"
+import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
 
 /* Stage rd-book (Designer spec rd-book 2 and 5; Studio hand-off rd-book 4). Written once, by B1: the stage's
    items bring scenario files under `src/book/scenarios/<slug>/` and leave this manifest alone. A feature is built
@@ -114,16 +116,29 @@ function feature(
   planned: readonly string[],
   notes: KitNotes,
 ): KitFeature {
-  const built = hasScenarios(slug)
+  // scenarios of the feature that rd-masters brings in its own tree (M7: MF09, MF10, a spread's label in Design)
+  const more = mastersScenariosOf(slug)
+  const built = hasScenarios(slug) || more.length > 0
+  const list = [...scenariosOf(slug), ...more].sort((a, b) => a.nn - b.nn)
   return {
     slug,
     name,
     kind: "interactive",
     milestone,
-    scenarios: built ? scenariosOf(slug).map((s) => s.name) : planned,
+    scenarios: built ? list.map((s) => s.name) : planned,
     built,
     notes,
-    ...(built ? { demo: bookDemo(slug) } : {}),
+    ...(built ? { demo: demoOf(slug, more) } : {}),
+  }
+}
+
+/** The feature's demo: rd-book's, and rd-masters' for the scenarios it brings. */
+function demoOf(slug: string, more: readonly BookScenario[]): KitDemo {
+  const own = bookDemo(slug)
+  if (more.length === 0) return own
+  const theirs = mastersDemo(slug)
+  return function JoinedDemo({ scenario }: { scenario: string }) {
+    return createElement(more.some((s) => s.name === scenario) ? theirs : own, { scenario })
   }
 }
 

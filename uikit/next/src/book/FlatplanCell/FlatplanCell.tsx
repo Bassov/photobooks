@@ -1,4 +1,15 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useContext, useId, useLayoutEffect, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { CoverContext } from "../../cover/demo/coverContext"
 import { coverNote } from "../../cover/demo/coverNote"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
@@ -11,7 +22,11 @@ import { CoverOpenContext } from "./coverOpen"
 import { CoverTipContext } from "./coverTip"
 import { EndpapersContext } from "./endpapers"
 import { useNarrowCell, useNoteTip } from "./noteTip"
+import { WarnTipContext } from "./warnTip"
 import "./FlatplanCell.css"
+
+/** Whether the warning's words have wrapped out of their 24 px box (the fold, rd-masters 4.3). */
+const wordsOut = (words: HTMLElement | null) => words !== null && words.scrollHeight > words.clientHeight
 
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
  *  of the cell), an endpaper and a spread two. */
@@ -94,7 +109,25 @@ export function FlatplanCell({
   // C22); the photo's notes have none. The kit's Tooltip as it is: React Aria's Tooltip needs its trigger's state,
   // so a held TooltipTrigger wraps it with no trigger of its own; the note is its `triggerRef`
   const warnRef = useRef<HTMLSpanElement>(null)
-  const tip = useNoteTip(warnRef, lost !== undefined, useContext(CoverTipContext))
+  // a spread's warning folds to its triangle when the right end leaves its words no room (rd-masters 4.3, M7: by the
+  // row's CSS alone); the triangle then says the book's opening line under the pointer, while the words are out
+  const wordsRef = useRef<HTMLSpanElement>(null)
+  const triRef = useMemo<RefObject<Element | null>>(
+    () => ({
+      get current() {
+        return warnRef.current?.querySelector("svg") ?? null
+      },
+    }),
+    [],
+  )
+  const folds = kind === "spread" && warnText !== undefined && lost === undefined
+  const warnTip = useContext(WarnTipContext) ?? warnText
+  const tip = useNoteTip(
+    folds ? triRef : warnRef,
+    lost !== undefined || folds,
+    useContext(CoverTipContext),
+    folds ? () => wordsOut(wordsRef.current) : undefined,
+  )
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
@@ -179,7 +212,9 @@ export function FlatplanCell({
           {warnText ? (
             <span ref={warnRef} className="pk-fp-warn">
               <Icon name="tri" />
-              <span>{warnText}</span>
+              <span ref={wordsRef} className="pk-fp-warn-words">
+                {warnText}
+              </span>
             </span>
           ) : null}
         </span>
@@ -210,6 +245,16 @@ export function FlatplanCell({
         >
           {/* 12 px under the note's 11 px box, centred on it: 5.5 px under the label row */}
           <Tooltip triggerRef={warnRef} label={fontLostLine(lost)} placement="bottom" offset={12} />
+        </TooltipTrigger>
+      ) : folds ? (
+        <TooltipTrigger
+          isOpen={tip.open}
+          onOpenChange={(o) => {
+            if (!o) tip.shut()
+          }}
+        >
+          {/* 12 px under the triangle's 11 px box, centred on it: 5.5 px under the label row */}
+          <Tooltip triggerRef={triRef} label={warnTip} placement="bottom" offset={12} />
         </TooltipTrigger>
       ) : null}
     </div>
