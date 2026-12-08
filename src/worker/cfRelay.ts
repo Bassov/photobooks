@@ -116,11 +116,17 @@ function relayError(code: RelayError): Response {
   )
 }
 
+/**
+ * `Sec-Fetch-Site` is browser-set and always sent. Browsers add `Origin` to
+ * every non-GET/HEAD request but not to a same-origin GET/HEAD (Fetch
+ * standard: "basic" response tainting), so only a GET (the allowlist has no
+ * HEAD) may omit it; a present `Origin` must still be our own.
+ */
 function isSameOrigin(request: Request, origin: string): boolean {
-  return (
-    request.headers.get('Origin') === origin &&
-    request.headers.get('Sec-Fetch-Site') === 'same-origin'
-  )
+  if (request.headers.get('Sec-Fetch-Site') !== 'same-origin') return false
+  const sent = request.headers.get('Origin')
+  if (sent !== null) return sent === origin
+  return request.method === 'GET'
 }
 
 interface Match {
