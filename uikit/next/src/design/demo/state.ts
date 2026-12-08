@@ -1,6 +1,7 @@
 import type { Frame } from "../../book/demo/layouts"
 import type { SnapEdge } from "./snap"
-import type { DesignFrame, DesignGuide } from "./spreads"
+import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
+import type { FrameStyle } from "./styles"
 import type { TurnCorner } from "./turn"
 import type { Typing } from "./typing"
 
@@ -97,6 +98,30 @@ export interface DesignStart {
   inspectorHidden?: boolean
   /** A window of this size on the stage (D21: DV04, DV05, IN13). */
   window?: { width: number; height: number }
+  /** The frames' styles at the start, by id (the paper's, rd-demo-1 4.7); none when not named. */
+  frameStyles?: Styles
+  /** The spread's stack at the start, the back first (the paper's layer order); `demo/order.ts`'s when not named. */
+  stack?: readonly string[]
+}
+
+/** Frames' styles, by id (the inspector's Frame section). */
+export type Styles = Readonly<Record<string, FrameStyle>>
+
+/** A spread as Design opens it from a book (Designer spec rd-demo 4.5 `designSpreadOf`): its drawing, its frames
+ *  in the paper's layer order (the back first), their turns and styles. */
+export interface DesignOpen {
+  spread: DesignSpread
+  angles: Angles
+  styles: Styles
+}
+
+/** What Design gives back as it is left (rd-demo 4.5, rd-demo-1 4.7): the spread on the table, and each spread it
+ *  holds, by index: its frames in the stack's order (the back first), their turns and styles. */
+export interface DesignLeft {
+  spread: number
+  frames: Readonly<Record<number, readonly DesignFrame[]>>
+  angles: Readonly<Record<number, Angles>>
+  styles: Readonly<Record<number, Styles>>
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

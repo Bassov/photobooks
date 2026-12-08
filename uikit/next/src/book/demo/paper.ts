@@ -157,16 +157,30 @@ const numbered = (item: PaperItem, index: number): PaperItem =>
   item.kind === "number" ? { ...item, text: String(index * 2 + (item.side === "l" ? 1 : 2)) } : item
 
 /** The paper of spread `index` of `book` on master `master` (`A` draws its heads and numbers; any other, or none,
- *  draws no item). Without `made`: one level frame a layout frame, in order, and the master's own items. A `made`
- *  whose frames are not the layout's (the layout changed under it) keeps its text and items over level frames. */
+ *  draws no item; a master the book's `masterList` has with its page numbers off draws no number). Without `made`:
+ *  one level frame a layout frame, in order, and the master's own items. A `made` whose frames are not the
+ *  layout's (the layout changed under it) keeps its text and items over level frames. */
 export function paperOf(book: SampleBook, index: number, master: string | null): Paper {
   const spread: Spread | undefined = book.spreads[index]
   if (!spread) return { items: [], layers: [], photos: [] }
   const n = spread.layout.frames.length
   const made = spread.made
   const layers = !made ? levelFrames(n) : fits(made, n) ? made.layers : relaid(made, n).layers
-  const items = master !== "A" ? [] : (made?.items ?? masterItems(index, null)).map((i) => numbered(i, index))
+  const numbers = book.masterList?.find((m) => m.letter === master)?.numbers !== false
+  const items =
+    master !== "A"
+      ? []
+      : (made?.items ?? masterItems(index, null))
+          .filter((i) => numbers || i.kind !== "number")
+          .map((i) => numbered(i, index))
   return { items, layers, photos: spread.photos }
+}
+
+/** The master of spread `index` as the book keeps it (`masters`); `fallback` (the sample's) when the book keeps
+ *  none or the spread is past their end. */
+export function masterAt(book: SampleBook, index: number, fallback: string | null): string | null {
+  const of = book.masters
+  return of && index < of.length ? (of[index] ?? null) : fallback
 }
 
 /** The paper as it prints (Preview, the site; kit.js `asPrinted`): what only the editor shows is taken off. A frame
