@@ -16,27 +16,61 @@ export interface StepActions {
   redo: () => void
 }
 
+/** A run of keys ends after this much rest (spec rd-design 4.1: one step for a run of arrows). */
+export const RUN_REST_MS = 600
+
+/** Pushes a step; `run` names a run of keys (the arrows on one selection) that folds into one step. */
+export type Push = (name: string, actions: StepActions, run?: string) => unknown
+
+interface Run {
+  step: Step
+  key: string
+  at: number
+}
+
 export function useHistory(title: string) {
   const [bar, setBar] = useState(() => ({ history: sampleHistory(title), version: 0 }))
   const history = useRef<History>(bar.history)
   const kept = useRef(new WeakMap<Step, StepActions>())
   /** A step is being taken back from outside the top bar (`takeBack`). */
   const outside = useRef(false)
+  /** The run of keys the last step belongs to, while it may still grow. */
+  const run = useRef<Run | null>(null)
 
-  /** A gesture done: one step named `name` on the history. Returns the step (for `takeBack`). */
-  const push = useCallback((name: string, actions: StepActions): Step => {
-    const step: Step = { name }
-    kept.current.set(step, actions)
-    const h = withStep(history.current, step)
-    history.current = h
-    setBar((b) => ({ history: h, version: b.version + 1 }))
-    return step
+  /** The run's step done further: its redo goes to where the run is now, its undo stays where the run began. */
+  const extend = useCallback((step: Step, actions: StepActions) => {
+    const was = kept.current.get(step)
+    kept.current.set(step, { undo: was ? was.undo : actions.undo, redo: actions.redo })
   }, [])
+
+  /** A gesture done: one step named `name` on the history. Returns the step (for `takeBack`). A step of the same
+   *  `run` as the last one done, under `RUN_REST_MS` after it, grows that step instead (`extend`). */
+  const push = useCallback(
+    (name: string, actions: StepActions, key?: string): Step => {
+      const now = performance.now()
+      const r = run.current
+      if (key !== undefined && r && r.key === key && now - r.at < RUN_REST_MS && undoStep(history.current) === r.step) {
+        extend(r.step, actions)
+        r.at = now
+        return r.step
+      }
+      const step: Step = { name }
+      kept.current.set(step, actions)
+      run.current = key === undefined ? null : { step, key, at: now }
+      const h = withStep(history.current, step)
+      history.current = h
+      setBar((b) => ({ history: h, version: b.version + 1 }))
+      return step
+    },
+    [extend],
+  )
 
   const go = useCallback((kind: "undo" | "redo") => {
     const h = history.current
     const step = kind === "undo" ? undoStep(h) : redoStep(h)
     if (!step) return
+    // an Undo or Redo ends the run of keys: the next arrow is a step of its own
+    run.current = null
     history.current = kind === "undo" ? undone(h) : redone(h)
     // the top bar reads the history as it mounts: a step taken back from outside it (a toast's Undo) mounts it afresh
     if (outside.current) setBar((b) => ({ history: history.current, version: b.version + 1 }))

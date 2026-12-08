@@ -307,14 +307,14 @@ function SpreadDemo({
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
   const spread = spreadOf(start.spread)
-  const sel = useSelection(start, spread)
-  const view = viewsFrom(views)
-  const guides = useGuides(start, spread)
-  const lock = useLock(start, sel.selected, sel.setFrames)
   const book = { ...SAMPLE_BOOK, ...bar }
   // each frame's style (the inspector's Frame section), kept while the frame is not selected
   const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
   const history = useHistory(book.title)
+  const sel = useSelection(start, spread, history.push)
+  const view = viewsFrom(views)
+  const guides = useGuides(start, spread)
+  const lock = useLock(start, sel.selected, sel.setFrames, sel.frames, history.push)
   const made = useRef(0)
   /** New frames join the spread on top, selected, as one step of Undo (`name`); its undo takes them away and lets
    *  go of the selection. */
@@ -344,6 +344,7 @@ function SpreadDemo({
     locked: lock.locked,
     onLocked: lock.stopped,
     onSelect: sel.setSelected,
+    push: history.push,
     onCopied: (copies) => {
       // a copy keeps its frame's turn (the hook of the turn comes after this one: it reads the handle set held here)
       turn.setAngles((a) => {

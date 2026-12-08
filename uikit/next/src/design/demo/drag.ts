@@ -1,7 +1,8 @@
 import type { Frame } from "../../book/demo/layouts"
 import type { DesignFrame } from "./spreads"
-import { HANDLES, type HandleId, type Selection } from "./selection"
+import { HANDLES, type HandleId, nudge, type Selection } from "./selection"
 import { SPREAD_MM } from "./spreads"
+import type { Push } from "./useHistory"
 
 /* Moving and sizing frames in Design (Designer spec rd-design 4.1; hand-off rd-design 4.1). Pure: fractions of the
    spread as `demo/spreads.ts` keeps them; `useDrag` turns the pointer into these deltas and adds the snap. */
@@ -73,4 +74,41 @@ export function sizeBox(from: Frame, handle: HandleId, dx: number, dy: number, s
     return { x: mid - w / 2, y: t, w, h: b - t }
   }
   return { x: spec.fx === 0 ? r - w : l, y: t, w, h: b - t }
+}
+
+type Places = ReadonlyMap<string, { x: number; y: number }>
+
+const placesOf = (frames: readonly DesignFrame[], ids: Selection): Places =>
+  new Map(frames.filter((f) => ids.includes(f.id)).map((f) => [f.id, { x: f.x, y: f.y }]))
+
+const placedAt = (frames: readonly DesignFrame[], at: Places): DesignFrame[] =>
+  frames.map((f) => {
+    const p = at.get(f.id)
+    return p ? { ...f, ...p } : f
+  })
+
+/** An arrow key's nudge of `ids` by millimetres (spec rd-design 4.1): the frames go and the step is pushed, its undo
+ *  and redo putting them back where they stood and where the key left them. The keys on one selection are a run
+ *  (`push`'s `run`): a run that ends with 600 ms of rest is one step, its undo where the run began. A key that
+ *  moves nothing (every frame at the spread's edge) is no step. */
+export function nudgeStep(
+  frames: readonly DesignFrame[],
+  ids: Selection,
+  dxMm: number,
+  dyMm: number,
+  setFrames: (to: (fs: DesignFrame[]) => DesignFrame[]) => void,
+  push: Push | undefined,
+): void {
+  const was = placesOf(frames, ids)
+  const now = placesOf(nudge(frames, ids, dxMm, dyMm), ids)
+  if ([...was].every(([id, p]) => now.get(id)?.x === p.x && now.get(id)?.y === p.y)) return
+  setFrames((fs) => placedAt(fs, now))
+  push?.(ids.length > 1 ? "Nudge frames" : "Nudge frame", {
+    undo: () => {
+      setFrames((fs) => placedAt(fs, was))
+    },
+    redo: () => {
+      setFrames((fs) => placedAt(fs, now))
+    },
+  }, `nudge:${[...ids].sort().join(" ")}`)
 }
