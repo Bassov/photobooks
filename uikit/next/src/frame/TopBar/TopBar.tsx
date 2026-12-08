@@ -30,7 +30,7 @@ export interface TopBarProps {
   finish?: FinishProps
   /** The making driven by its caller (rd-book 4.1): while `on`, `Skip` stands first on the right; when it goes
    *  off the bar wakes with the toast. Without it the bar's demo makes the book in 6 s (A04), with no `Skip`. */
-  making?: { on: boolean; onSkip: () => void }
+  making?: { on: boolean; onSkip: () => void; planned?: boolean }
   /** The title as the bar now reads it (a rename, its Undo or Redo), when it is not `title` (the demo's walk keeps
    *  it: Designer spec rd-demo 4.5 `keepBook`). */
   onTitle?: (title: string) => void
@@ -54,7 +54,8 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
     if (d.title !== told.current.title) told.current.onTitle?.(d.title)
   }, [d.title])
   const { ref, narrow } = useFrameNarrow<HTMLElement>()
-  const pagesText = pagesWord(d.pages)
+  // the size button says the size alone until the making has planned the pages (hand-off rd-book 4.1)
+  const pagesText = making?.on === true && making.planned === false ? undefined : pagesWord(d.pages)
   // the Shortcuts sheet covers the frame: it stands in the frame's root, found from the bar
   const [holder, setHolder] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -84,7 +85,7 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
         <SizeButton
           size={d.size}
           pages={pagesText}
-          tip={narrow.under1100 ? `${d.size}, ${pagesText}. Book settings` : undefined}
+          tip={narrow.under1100 ? `${d.size}${pagesText ? `, ${pagesText}` : ""}. Book settings` : undefined}
         />
         <SavingWord state={d.saving} onShowWhy={d.showWhy} />
       </div>
