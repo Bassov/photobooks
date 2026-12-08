@@ -76,7 +76,8 @@ export interface DesignSurfaceProps {
   carried?: readonly DesignFrame[] | null
   /** The marquee being drawn (D8): its box over everything; the group's box waits until it is let go. */
   marquee?: Frame | null
-  /** The text frame typed in (D16): the caret in it, its 2 px line, no handles. */
+  /** The text frame typed in (D16): the caret in it, its 2 px line and handles (addendum rd-design-2 1.1), its box
+   *  the text's (`cursor: text`, 2 px out over the line). */
   typing?: Typing | null
   /** The photos' crops and the frame in crop (D20): its 2 px line, no handles, its photo moved by `CropBox`. */
   crop?: CropState | null
@@ -206,6 +207,7 @@ export function DesignSurface({
             data-frame={f.id}
             data-selected={selected.includes(f.id) ? "" : undefined}
             data-locked={locked.has(f.id) ? "" : undefined}
+            data-typing={typing?.id === f.id ? "" : undefined}
             style={{ ...place(f), ...turn(angleOf(angles, f.id)) }}
             onPointerEnter={() => onHover?.(f.id)}
             onPointerLeave={() => onHover?.(null)}
@@ -350,7 +352,18 @@ export interface DesignTableProps {
   /** A right click on a frame with the Select tool (its id, client px): the frame menu (D14). On the paper or the
    *  table it opens nothing, the browser's menu neither. */
   onMenu?: (id: string, x: number, y: number) => void
+  /** The text frame with the caret in (its id), or null (addendum rd-design-2 1.2): a press on a handle's hit sizes,
+   *  a press on that frame keeps typing and moves nothing, both before the tool's own press. */
+  typing?: string | null
 }
+
+/** The grab while a frame is typed in (addendum rd-design-2 1.3): a handle's press sizes as for a selected frame,
+ *  nothing else moves or draws a marquee. */
+export const sizeOnly =
+  (grab: NonNullable<DesignTableProps["onGrab"]>): DesignTableProps["onGrab"] =>
+  (what, x, y, paper) => {
+    if ("handle" in what) grab(what, x, y, paper)
+  }
 
 /** What the table hands to the turn and shows for it. */
 export interface TableTurn {
@@ -383,11 +396,21 @@ export function DesignTable({
   onDraw,
   onEdit,
   onMenu,
+  typing = null,
 }: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const paper = paperOf(e.currentTarget)
+    if (typing !== null) {
+      // the caret in (addendum rd-design-2 1.2): a handle sizes, the typed-in frame keeps the press, whatever the tool
+      const handle = pressedHandle(e.target)
+      if (handle) {
+        if (paper) onGrab?.({ handle }, e.clientX, e.clientY, paper)
+        return
+      }
+      if (pressedFrame(e.target) === typing) return
+    }
     if (tool !== "select") {
       // the Frame tool draws on a page, never from the table; the bars and the hand keep their own press
       const onView = e.target instanceof Element && e.target.closest(".pk-table-view:not([data-hand])")
@@ -431,6 +454,7 @@ export function DesignTable({
       tabIndex={0}
       data-guide-hand={hand ?? undefined}
       data-tool={tool === "select" ? undefined : tool}
+      data-typing-on={typing === null ? undefined : ""}
       data-turn={turn?.place?.corner}
       data-turn-image={turn?.place?.image}
       style={turn?.cursor ? ({ "--pk-turn-cursor": turn.cursor } as CSSProperties) : undefined}

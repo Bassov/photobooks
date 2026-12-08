@@ -10,6 +10,8 @@ export interface TypingDeps {
   setFrames: Dispatch<SetStateAction<DesignFrame[]>>
   selected: readonly string[]
   locked: ReadonlySet<string>
+  /** A handle held (addendum rd-design-2 1.3): no key types, Esc is the drag's (it gives the size back). */
+  held?: boolean
 }
 
 /** Typing on the page in the kit (hand-off rd-design 4.6; Designer spec rd-design 4.2; D16): Enter or a double click
@@ -17,7 +19,7 @@ export interface TypingDeps {
  *  While typed in, the spread's keys type (a character, Enter, Backspace, Delete, ← →, Home, End) and nothing else
  *  hears them: no arrows moving the frame, no tool keys. Esc or a press elsewhere ends typing; the frame stays
  *  selected, empty too. The scenario's typing (`DesignStart.typing`) is live. */
-export function useTyping({ start, frames, setFrames, selected, locked }: TypingDeps) {
+export function useTyping({ start, frames, setFrames, selected, locked, held: sizing = false }: TypingDeps) {
   const [held, setTyping] = useState<Typing | null>(() => start.typing ?? null)
   // a frame taken away while typed in (Undo of its making) ends typing
   const typing = held && frames.some((f) => f.id === held.id) ? held : null
@@ -32,6 +34,7 @@ export function useTyping({ start, frames, setFrames, selected, locked }: Typing
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (sizing) return
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !onSpread(e.target)) return
       if (!typing) {
         // Enter puts the caret into the one selected text frame
@@ -61,7 +64,7 @@ export function useTyping({ start, frames, setFrames, selected, locked }: Typing
     return () => {
       window.removeEventListener("keydown", key, { capture: true })
     }
-  }, [typing, frames, setFrames, selected, locked])
+  }, [typing, frames, setFrames, selected, locked, sizing])
 
   /** A press on the table while typed in (a frame's id, null for the paper or the table): elsewhere ends typing. */
   const press = (id: string | null) => {

@@ -5,7 +5,14 @@ import { Table } from "../../frame/Table/Table"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
-import { DESIGN_INSETS, DESIGN_SIZE, DesignSurface, DesignTable, RULER_INSETS } from "../DesignSurface/DesignSurface"
+import {
+  DESIGN_INSETS,
+  DESIGN_SIZE,
+  DesignSurface,
+  DesignTable,
+  RULER_INSETS,
+  sizeOnly,
+} from "../DesignSurface/DesignSurface"
 import { Rulers } from "../Rulers/Rulers"
 import { FramePanel, type OneFrameProps, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
 import { aligned, distributed, layersWord, withMm } from "./inspector"
@@ -409,6 +416,7 @@ function SpreadDemo({
     setFrames: sel.setFrames,
     selected: sel.selected,
     locked: lock.locked,
+    held: drag.held !== null,
   })
   /** A text frame the Text tool makes (D16): Body, selected, the caret in it. */
   const addText = (box: Frame) => {
@@ -649,7 +657,8 @@ function SpreadDemo({
         <DesignTable
           pages={spread.pages}
           onPress={typing.typing ? typing.press : sel.press}
-          onGrab={typing.typing ? undefined : drag.grab}
+          onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
+          typing={typing.typing?.id ?? null}
           onGuide={view.has("guides") ? guides.grab : undefined}
           hand={guides.hand}
           turn={tool === "select" && !typing.typing ? turn : undefined}

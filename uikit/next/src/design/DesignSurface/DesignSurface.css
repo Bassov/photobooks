@@ -30,7 +30,11 @@
 /* the Frame and the Text tools (D7, addendum rd-design-1 6): crosshair over the spread and the table, handles and
    frames too (over a handle's own cursor, set on the element); the bar, the rulers and the hand keep their own */
 .pk-design-table[data-tool] .pk-table-view:not([data-hand]),
-.pk-design-table[data-tool] .pk-table-view:not([data-hand]) * { cursor: crosshair !important; }
+.pk-design-table[data-tool] .pk-table-view:not([data-hand])
+  *:not(.pk-design-table[data-typing-on] :is(.pk-handle-hit, [data-typing])) { cursor: crosshair !important; }
+/* the frame with the caret in (addendum rd-design-2 1.2): its box and its 2 px line are the text's, 2 screen px out */
+.pk-design-frame[data-typing] { cursor: text; }
+.pk-design-frame[data-typing]::after { content: ""; position: absolute; inset: calc(-2 * var(--pk-px)); }
 /* the pointer's picture in a still and on the card (Studio kit.css `.k-turncur`): 24 screen px at any zoom */
 .pk-turncur { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; z-index: 6; pointer-events: none; }
 .pk-turncur svg { display: block; width: 100%; height: 100%; }

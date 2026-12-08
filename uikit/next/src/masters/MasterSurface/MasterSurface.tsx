@@ -1,7 +1,7 @@
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import type { Frame } from "../../book/demo/layouts"
-import { DesignSurface, DesignTable } from "../../design/DesignSurface/DesignSurface"
+import { DesignSurface, DesignTable, sizeOnly } from "../../design/DesignSurface/DesignSurface"
 import { reorder, withMm } from "../../design/demo/inspector"
 import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "../../design/demo/selection"
 import { type DesignFrame, type DesignSpread, SPREAD_MM } from "../../design/demo/spreads"
@@ -172,8 +172,6 @@ export function MasterSurface({
   // what is selected of this master's texts (another master's ids fall away)
   const selected = picked.filter((id) => texts.some((f) => f.id === id))
 
-  const typing = useTyping({ start, frames: texts, setFrames: setTexts, selected, locked })
-  const typed = typing.typing !== null
   const drag = useDrag({
     start,
     spread,
@@ -189,6 +187,8 @@ export function MasterSurface({
       setSelected(copies.map((c) => c.copy.id))
     },
   })
+  const typing = useTyping({ start, frames: texts, setFrames: setTexts, selected, locked, held: drag.held !== null })
+  const typed = typing.typing !== null
   /** A text the Text tool makes (rd-design D16): Body, on top, selected, the caret in it. */
   const addText = (box: Frame) => {
     made.current += 1
@@ -340,7 +340,8 @@ export function MasterSurface({
                     setSelected((s) => pressGroup(s, id, shift))
                   }
             }
-            onGrab={typing.typing ? undefined : drag.grab}
+            onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
+            typing={typing.typing?.id ?? null}
             tool={tool}
             onDraw={draw.press}
             onEdit={(id) => {
