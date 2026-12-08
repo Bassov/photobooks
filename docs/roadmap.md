@@ -295,6 +295,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
 - [ ] [lite] [rd-masters-r67-row](roadmap/P5/rd-masters-r67-row.md) — Bug: /next-roadmap-item rd-masters-r67-row
 - [ ] [feature] [rd-cover-r65-lists](roadmap/P5/rd-cover-r65-lists.md) — Bug: /next-roadmap-item rd-cover-r65-lists
+- [ ] [lite] [rd-cover-r65-fraunces](roadmap/P5/rd-cover-r65-fraunces.md) — Bug: /next-roadmap-item rd-cover-r65-fraunces
 - [ ] [lite] [rd-book-r64-making](roadmap/P5/rd-book-r64-making.md) — Bug: /next-roadmap-item rd-book-r64-making
 - [ ] [lite] [rd-cover-r65-face](roadmap/P5/rd-cover-r65-face.md) — Bug: /next-roadmap-item rd-cover-r65-face
 - [ ] [lite] [rd-design-r66-drag](roadmap/P5/rd-design-r66-drag.md) — Bug: /next-roadmap-item rd-design-r66-drag
