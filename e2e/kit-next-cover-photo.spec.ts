@@ -204,9 +204,15 @@ test('CV06 Replace: on, a tile picked is the cover photo, Replace goes off', asy
     .getByRole('row')
     .nth(3)
   const src = await row.locator('img').getAttribute('src')
-  expect(src).not.toBe(await img(page).getAttribute('src'))
+  // the front draws the tile's full-size file (Round 65, M205)
+  const full = (src ?? '').replace(
+    /^\.\/tiles\/salt-water-(\d+)\.webp$/,
+    './shelf/salt-water/$1-1600.webp',
+  )
+  expect(full).toMatch(/-1600\.webp$/)
+  expect(full).not.toBe(await img(page).getAttribute('src'))
   await row.click()
-  await expect(img(page)).toHaveAttribute('src', src ?? '')
+  await expect(img(page)).toHaveAttribute('src', full)
   await expect(replace).toHaveAttribute('aria-pressed', 'false')
   await expect(ring(page)).toBeVisible()
 })

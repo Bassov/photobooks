@@ -25,7 +25,9 @@
 
 /* A: the photo all over, a small title set low */
 .pk-cover-A.pk-face-front { background: #222; }
-.pk-cover-A .pk-cover-low { position: absolute; left: 8.5cqw; right: 8.5cqw; bottom: 7.5cqw; }
+/* the Studio's box keeps an empty year line under the title (engine.css `.pb-cover-year`, margin-top 1.4cqw): its
+   room lifts the title 0.4 em of its own size (rd-cover Round 65, M206: 37.19 tall at 644 wide) */
+.pk-cover-A .pk-cover-low { position: absolute; left: 8.5cqw; right: 8.5cqw; bottom: 7.5cqw; padding-bottom: 1.4cqw; }
 .pk-cover-A .pk-cover-title {
   font: 600 max(3.5cqw, 3.3cqh) / 1.25 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; text-wrap: balance;
 }

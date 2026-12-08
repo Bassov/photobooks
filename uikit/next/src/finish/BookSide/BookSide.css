@@ -21,10 +21,6 @@
 }
 /* the front cover (rd-cover's CoverFace) fills the book's box */
 .pk-finish-book-cover > .pk-cover { position: absolute; inset: 0; }
-/* the Studio's *Photo all over* front keeps an empty year line under the title (engine.css `.pb-cover-year`,
-   margin-top 1.4cqw), which lifts the title 4.2 px on screen 13; CoverFace has no year line yet (a follow-up in
-   rd-cover's lane), so the sheet keeps its room here */
-.pk-finish-book-cover .pk-cover-A .pk-cover-low { padding-bottom: 1.4cqw; }
 .pk-finish-crops { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .pk-finish-crops > i { position: absolute; background: var(--ink); }
 .pk-finish-crops > i:nth-child(-n+4) { width: 16px; height: 1px; }
