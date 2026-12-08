@@ -48,6 +48,9 @@ export interface FlatplanCellProps {
   source?: boolean
   /** A press on the label row, not on its right end: a spread is carried by it (rd-book B7). */
   onCarry?: (e: PointerEvent<HTMLDivElement>) => void
+  /** The spread takes what is in the hand (rd-masters M5, Studio kit.css `.fp-cell.is-take`): its paper has the 3 px
+   *  yellow 3 px off it, and this drop word in its middle. */
+  take?: ReactNode
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
@@ -68,6 +71,7 @@ export function FlatplanCell({
   aside,
   source,
   onCarry,
+  take,
 }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
@@ -133,6 +137,7 @@ export function FlatplanCell({
       data-hovered={hovered || tip.held || undefined}
       data-aside={aside}
       data-source={source || undefined}
+      data-take={take ? "" : undefined}
       hidden={away || undefined}
       tabIndex={tabIndex}
       onFocus={tip.cell?.onFocus}
@@ -150,6 +155,7 @@ export function FlatplanCell({
         <div className="pk-fp-paper" onClick={open} {...keys}>
           {children}
           {endPhoto ? <EndpaperImage photo={endPhoto} /> : null}
+          {take}
         </div>
       </div>
       <div

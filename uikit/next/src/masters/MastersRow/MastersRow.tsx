@@ -79,6 +79,10 @@ export interface MasterCellProps {
   onOpen: () => void
   onDefault: () => void
   onDelete: () => void
+  /** In the pointer's hand (rd-masters M5): its paper stays, at 32 % with no shadow. */
+  source?: boolean
+  /** A press on its picture: the master may be carried (rd-masters M5). */
+  onCarry?: (e: PointerEvent) => void
 }
 
 /** A master in the row (Studio kit.css `.k-mcell`, `.is-hover`, `.is-focus`, `.k-mfld`; kit.js `masterCell`; rd-masters
@@ -101,6 +105,8 @@ export function MasterCell({
   onOpen,
   onDefault,
   onDelete,
+  source,
+  onCarry,
 }: MasterCellProps) {
   // the name's text, the tooltip's trigger once it is in the page
   const [textEl, setTextEl] = useState<HTMLSpanElement | null>(null)
@@ -122,6 +128,11 @@ export function MasterCell({
       data-key={master.letter}
       data-letter={master.letter}
       data-hovered={hovered || undefined}
+      data-source={source || undefined}
+      onPointerDown={(e) => {
+        // a drag from the master's picture carries it (hand-off 4.1 *Carried*)
+        if (onCarry && e.target instanceof Element && e.target.closest(".pk-master-paper")) onCarry(e)
+      }}
       onClick={(e) => {
         // a click on the paper or the label opens the master; "…" and the field are their own
         if (e.target instanceof Element && e.target.closest(".pk-iconbtn, .pk-mfld")) return
@@ -223,8 +234,14 @@ export interface MastersRowProps {
   def: string
   /** The master drawn under the pointer as a scenario opens (MR02), by letter; the first real move hands over. */
   under?: string
-  /** The row folded as the scenario opens. */
+  /** The row folded as it opens (a scenario's start, or the book's kept fold). */
   folded?: boolean
+  /** The head folded or opened the row: the book keeps it (Spec 4.1, rd-masters M5). */
+  onFoldedChange?: (folded: boolean) => void
+  /** The master in the pointer's hand, by letter (rd-masters M5). */
+  source?: string
+  /** A press on a master's picture, by letter: it may be carried (rd-masters M5). */
+  onCarry?: (e: PointerEvent, letter: string) => void
   /** The master whose menu is open as the scenario opens (MR03, MR04), and its off row's tooltip (MR04). */
   menuAt?: string
   tipOpen?: boolean
@@ -257,6 +274,9 @@ export function MastersRow({
   def,
   under,
   folded: foldedAtStart = false,
+  onFoldedChange,
+  source,
+  onCarry,
   menuAt,
   tipOpen = false,
   renameAt,
@@ -341,7 +361,8 @@ export function MastersRow({
           aria-expanded={!folded}
           aria-controls={id}
           onClick={() => {
-            setFolded((f) => !f)
+            setFolded(!folded)
+            onFoldedChange?.(!folded)
           }}
         >
           <Icon name={folded ? "right" : "down"} />
@@ -393,6 +414,14 @@ export function MastersRow({
             onDelete={() => {
               remove(i)
             }}
+            source={source === m.letter}
+            onCarry={
+              onCarry
+                ? (e) => {
+                    onCarry(e, m.letter)
+                  }
+                : undefined
+            }
           />
         ))}
         <NewMasterCell current={stop === NEW} onPress={onNew} />

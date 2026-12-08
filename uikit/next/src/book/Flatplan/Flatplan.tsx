@@ -22,6 +22,7 @@ import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import { InsertLine } from "../InsertLine/InsertLine"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
+import { FlatplanTakeContext } from "./take"
 import { useBookKeys } from "./useBookKeys"
 import "./Flatplan.css"
 
@@ -200,6 +201,8 @@ export function Flatplan({
   // the Cover stage's endpapers: the book's colour as its bar set it, a click opens the Endpaper screen
   const ends = useContext(EndpaperOpenContext)
   const colour = ends?.colour ?? BOOK_COLOR
+  // a master in the hand (rd-masters M5): the spread under the pointer that takes it
+  const take = useContext(FlatplanTakeContext)
   useLayoutEffect(() => {
     const r = root.current
     const g = grid.current
@@ -231,6 +234,7 @@ export function Flatplan({
           className="pk-fp-grid"
           data-mode={design ? "design" : undefined}
           data-carrying={carrying ? "" : undefined}
+          data-taking={take ? "" : undefined}
           role="list"
           onKeyDown={kb.onKeyDown}
           onFocus={kb.onFocus}
@@ -267,6 +271,7 @@ export function Flatplan({
                   : undefined
               }
               tag={design && tag ? tag(i, s.pages) : undefined}
+              take={take?.at === i ? take.word : undefined}
               end={
                 actions ? (
                   <>

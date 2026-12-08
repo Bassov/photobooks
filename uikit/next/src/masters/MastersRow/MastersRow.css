@@ -27,6 +27,10 @@
   box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
   transform: translateY(-4px);
 }
+/* a drag from the picture carries the master (rd-masters M5); in the hand its place stays, faint (kit.css
+   `.k-mcell.is-source .fp-paper`: 32 %, no shadow) */
+.pk-mcell > .pk-master-paper { user-select: none; }
+.pk-mcell[data-source] > .pk-master-paper { opacity: 0.32; box-shadow: none; transform: none; }
 /* the label row (`.fp-label`): 24 tall, 1 px at each end; letter and name 600 12.5 ink 8 px apart, 8 px, the count */
 .pk-mcell-label { height: 24px; padding: 0 1px; display: flex; align-items: center; white-space: nowrap; }
 .pk-mcell-name { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; font: 600 12.5px/1 var(--font-ui); color: var(--ink); }
