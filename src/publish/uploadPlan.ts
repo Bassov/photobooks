@@ -26,12 +26,13 @@ export function fileKind(key: string): FileKind {
 
 /**
  * Ordered upload: new or changed keys — assets, then JSON, then HTML — then
- * deletes of keys only the remote has; code-unit key order within each group.
- * Unchanged keys are skipped.
+ * deletes of keys only the remote has, except those in `keep`; code-unit key
+ * order within each group. Unchanged keys are skipped.
  */
 export function planUpload(
   local: readonly PublishFile[],
   remote: RemoteManifest,
+  keep: ReadonlySet<string>,
 ): UploadStep[] {
   const changed = new Map(
     local
@@ -52,7 +53,7 @@ export function planUpload(
   )
   const localKeys = new Set(local.map((file) => file.key))
   const deletes = Object.keys(remote)
-    .filter((key) => !localKeys.has(key))
+    .filter((key) => !localKeys.has(key) && !keep.has(key))
     .sort()
     .map((key): UploadStep => ({ op: 'delete', key }))
   return [...puts, ...deletes]
