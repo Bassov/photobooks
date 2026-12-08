@@ -126,6 +126,72 @@ describe('bookStore', () => {
     )
   })
 
+  describe('minted ids after a book load', () => {
+    const seqOf = (id: string): number =>
+      Number(/^asset-(\d+)-/.exec(id)?.[1] ?? Number.NaN)
+    const load = (book: ReturnType<typeof makeBook>) => {
+      resetBookStore({
+        book,
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+
+    // The counter only grows within a page, so ids are set past its current
+    // value; every id has several digits.
+    const current = (): number => seqOf(mintAssetId('probe.jpg'))
+
+    it('starts past the highest id among the loaded records', () => {
+      // Arrange: a reopened book whose records reach `top`.
+      const base = current()
+      const top = base + 541
+      const ids = [
+        `asset-${String(base + 30)}-a.jpg`,
+        `asset-${String(top)}-IMG_0001.JPG`,
+        `asset-${String(base + 90)}-b.jpg`,
+      ]
+      const book = makeBook({
+        assets: Object.fromEntries(ids.map((id) => [id, {}])),
+        gallery: ids,
+      })
+
+      // Act
+      load(book)
+      const next = mintAssetId('IMG_0001.JPG')
+
+      // Assert
+      expect(seqOf(next)).toBe(top + 1)
+    })
+
+    it('starts past an id only a frame references', () => {
+      const top = current() + 57
+      const book = makeBook({
+        spreads: [
+          makeSpread({
+            frames: [makeFrame({ assetId: `asset-${String(top)}-gone.jpg` })],
+          }),
+        ],
+      })
+
+      load(book)
+
+      expect(seqOf(mintAssetId('x.jpg'))).toBe(top + 1)
+    })
+
+    it('never goes back on a later load in the same page', () => {
+      const top = current() + 20
+      load(makeBook({ assets: { [`asset-${String(top)}-a.jpg`]: {} } }))
+      const before = seqOf(mintAssetId('a.jpg'))
+
+      resetBookStore()
+      load(makeBook())
+
+      expect(before).toBe(top + 1)
+      expect(seqOf(mintAssetId('a.jpg'))).toBe(before + 1)
+    })
+  })
+
   it('appends gallery ids and session meta on rAF flush', () => {
     vi.stubGlobal(
       'requestAnimationFrame',
