@@ -17,6 +17,7 @@ import { fontLostLine } from "../../cover/demo/fontWords"
 import { EndpaperImage } from "../../cover/EndpaperPhoto/EndpaperPhoto"
 import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
 import { Icon } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { CoverOpenContext } from "./coverOpen"
 import { CoverTipContext } from "./coverTip"
@@ -208,7 +209,10 @@ export function FlatplanCell({
         {...tip.row}
       >
         <span className="pk-fp-notes" aria-hidden="true">
-          <span>{label}</span>
+          {/* rd-book M202: `1–2` with the wide digit dash */}
+          <span>
+            <NumRange>{label}</NumRange>
+          </span>
           {warnText ? (
             <span ref={warnRef} className="pk-fp-warn">
               <Icon name="tri" />
