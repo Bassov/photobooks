@@ -3,7 +3,7 @@ import { withMissing } from "../../../book/demo/missing"
 import type { BookScenario } from "../../../book/scenarios"
 import { LONG_AT, LONG_BOOK, LONG_MASTERS, LONG_PAGES } from "../../demo/longBook"
 import { tagsOf } from "../../demo/state"
-import { tagDemo } from "../../demo/TagDemo"
+import { tagEditDemo } from "../../demo/EditDemo"
 
 /* M7 rd-masters-label-fold (Designer spec rd-masters 4.3, 5, 6 M7; hand-off 4.3, Studio `48`): a spread's label in
    Design, listed on rd-book's `missing-files` page (`pages/rd-book.ts`). MF09: the sample book with the file of the
@@ -16,7 +16,7 @@ export const scenarios: readonly BookScenario[] = [
     nn: 9,
     name: "Label in Design",
     start: { mode: "design", view: "book", spread: FOCUS, book: withMissing(BOOK, ["09"]), under: FOCUS, tags: tagsOf() },
-    demo: tagDemo(),
+    demo: tagEditDemo(),
   },
   {
     nn: 10,
@@ -30,6 +30,6 @@ export const scenarios: readonly BookScenario[] = [
       window: { width: 1280, height: 800 },
       tags: tagsOf(LONG_MASTERS),
     },
-    demo: tagDemo({ of: LONG_MASTERS, reveal: LONG_PAGES }),
+    demo: tagEditDemo({ of: LONG_MASTERS, reveal: LONG_PAGES }),
   },
 ]

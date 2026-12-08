@@ -1,4 +1,4 @@
-import { type ComponentType, type SetStateAction, type SyntheticEvent, useCallback, useMemo, useState } from "react"
+import { type ComponentType, type Dispatch, type SetStateAction, type SyntheticEvent, useCallback, useMemo, useState } from "react"
 import type { BookStart } from "../../book/demo/BookDemo"
 import type { DesignFrame } from "../../design/demo/spreads"
 import { MasterInspector } from "../MasterInspector/MasterInspector"
@@ -27,6 +27,22 @@ export interface EditDemoStart {
    *  master carried, more masters). It stands only until a master is first opened: back from one, the row is the
    *  plain live row of the book as it stands. */
   row?: Omit<TagDemoStart, "row" | "folded">
+  /** The tags as a `master-tag` or `missing-files` scenario opens them (TG01–TG07, MF09, MF10), with the row only
+   *  where it says `row`: a tag's `Edit master A` (and the row's paper, Enter, `New master`) opens the master here
+   *  as on `masters-row` (M235). Its standing state (a menu, looks, a pick) stands only until a master is first
+   *  opened; back from one, the same book (its row, fold and masters) as it stands. Takes the place of `row`. */
+  tag?: TagDemoStart
+}
+
+/** The tag demo a scenario opens with, and the one the book comes back to from a master (no standing state). */
+function booksOf(row: EditDemoStart["row"], tag: TagDemoStart | undefined, folded: boolean | undefined) {
+  if (tag) {
+    const Book = tagDemo(tag)
+    return { Book, Again: tagDemo({ row: tag.row, folded: tag.folded, more: tag.more, of: tag.of }) }
+  }
+  const Book = tagDemo({ ...row, row: true, folded })
+  // back from a master: the live row without the scenario's standing state (its menu, rename, carry)
+  return { Book, Again: row ? tagDemo({ row: true, folded, more: row.more }) : Book }
 }
 
 /** Masters in the demo's walk (Designer spec rd-demo 4.5, X8): the book's masters as the session keeps them, the
@@ -39,7 +55,7 @@ export interface MastersWalk {
   onSpread: (index: number) => void
 }
 
-interface Open {
+export interface Open {
   letter: string
   book: MastersBook
   from: Opener
@@ -86,10 +102,9 @@ export function editDemo({
   extra,
   folded,
   row,
+  tag,
 }: EditDemoStart = {}): ComponentType<{ start: BookStart; walk?: MastersWalk }> {
-  const Book = tagDemo({ ...row, row: true, folded })
-  // back from a master: the live row without the scenario's standing state (its menu, rename, carry)
-  const Again = row ? tagDemo({ row: true, folded, more: row.more }) : Book
+  const { Book, Again } = booksOf(row, tag, folded)
   const first = edit
     ? withMaster(FIRST, edit, (m) => ({
         ...m,
@@ -183,62 +198,97 @@ export function editDemo({
         </div>
       )
     }
-    const master = open.book.list.find((m) => m.letter === open.letter)
-    const change = (fn: (m: Master) => Master) => {
-      setOpen({ ...open, book: withMaster(open.book, open.letter, fn) })
-    }
-    /** The open master's texts typed, moved or drawn: the book keeps them, so its picture in the row follows. */
-    const setTexts = (next: SetStateAction<DesignFrame[]>) => {
-      setOpen((o) =>
-        o
-          ? {
-              ...o,
-              book: withMaster(o.book, o.letter, (m) => ({
-                ...m,
-                texts: typeof next === "function" ? next([...textsOf(m)]) : next,
-              })),
-            }
-          : o,
-      )
-    }
     return (
-      <MasterSurface
-        masters={open.book.list}
-        master={open.letter}
+      <MasterEditor
+        open={open}
+        setOpen={setOpen}
         used={used}
-        pages={pagesOfMaster(open.book.of, open.letter)}
-        texts={textsOf(master)}
-        setTexts={setTexts}
         item={returns === 0 ? item : undefined}
-        onMaster={(letter) => {
-          setOpen({ ...open, letter, made: false })
-          walk?.onChange(open.book, letter)
-        }}
+        frameTip={frameTip}
+        onMaster={(letter) => walk?.onChange(open.book, letter)}
         onDone={onDone}
         onWholeBook={onWholeBook}
-        frameTip={frameTip}
-        inspector={
-          master ? (
-            <MasterInspector
-              master={master}
-              used={used}
-              picked={open.made === true && master.letter === open.letter}
-              onRename={(name) => {
-                setOpen({ ...open, book: renameMaster(open.book, open.letter, name) })
-              }}
-              onGrid={(key, value) => {
-                change((m) => withMasterGrid(m, key, value))
-              }}
-              onSame={(same) => {
-                change((m) => withMasterSame(m, same))
-              }}
-              onNumbers={(on) => {
-                change((m) => ({ ...m, numbers: on }))
-              }}
-            />
-          ) : null
-        }
       />
     )
   }
+}
+
+/** A `master-tag` or `missing-files` scenario's demo: the tags (and the row where it says so) as `tagDemo` has
+ *  them, a master opening from them as on `masters-row` (M235). */
+export const tagEditDemo = (tag: TagDemoStart = {}) => editDemo({ tag })
+
+export interface MasterEditorProps {
+  open: Open
+  setOpen: Dispatch<SetStateAction<Open | null>>
+  /** How many spreads take it (the band's second sentence). */
+  used: number
+  item?: MasterItemStart
+  frameTip?: boolean
+  /** The pager took another master (the walk keeps it). */
+  onMaster?: (letter: string) => void
+  onDone: () => void
+  onWholeBook: () => void
+}
+
+/** The open master on the table (`MasterSurface`) with its panel (`MasterInspector`), the book keeping what its
+ *  panel and its texts change (rd-masters 4.4): opened from the row, a tag's menu (`editDemo`) or the Spread panel's
+ *  `Edit master` (`openFromSpread`). */
+export function MasterEditor({ open, setOpen, used, item, frameTip, onMaster, onDone, onWholeBook }: MasterEditorProps) {
+  const master = open.book.list.find((m) => m.letter === open.letter)
+  const change = (fn: (m: Master) => Master) => {
+    setOpen({ ...open, book: withMaster(open.book, open.letter, fn) })
+  }
+  /** The open master's texts typed, moved or drawn: the book keeps them, so its picture in the row follows. */
+  const setTexts = (next: SetStateAction<DesignFrame[]>) => {
+    setOpen((o) =>
+      o
+        ? {
+            ...o,
+            book: withMaster(o.book, o.letter, (m) => ({
+              ...m,
+              texts: typeof next === "function" ? next([...textsOf(m)]) : next,
+            })),
+          }
+        : o,
+    )
+  }
+  return (
+    <MasterSurface
+      masters={open.book.list}
+      master={open.letter}
+      used={used}
+      pages={pagesOfMaster(open.book.of, open.letter)}
+      texts={textsOf(master)}
+      setTexts={setTexts}
+      item={item}
+      onMaster={(letter) => {
+        setOpen({ ...open, letter, made: false })
+        onMaster?.(letter)
+      }}
+      onDone={onDone}
+      onWholeBook={onWholeBook}
+      frameTip={frameTip}
+      inspector={
+        master ? (
+          <MasterInspector
+            master={master}
+            used={used}
+            picked={open.made === true && master.letter === open.letter}
+            onRename={(name) => {
+              setOpen({ ...open, book: renameMaster(open.book, open.letter, name) })
+            }}
+            onGrid={(key, value) => {
+              change((m) => withMasterGrid(m, key, value))
+            }}
+            onSame={(same) => {
+              change((m) => withMasterSame(m, same))
+            }}
+            onNumbers={(on) => {
+              change((m) => ({ ...m, numbers: on }))
+            }}
+          />
+        ) : null
+      }
+    />
+  )
 }

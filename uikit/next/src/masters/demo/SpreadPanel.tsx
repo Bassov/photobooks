@@ -26,13 +26,25 @@ export interface SpreadPanelProps {
   rows: readonly ChangeRow[]
   onReset: (id: string) => void
   onResetAll: () => void
+  /** `Edit master`: the spread's master opens (M236). */
+  onEdit: () => void
   /** The row drawn under the pointer as the scenario opens. */
   under?: string
   /** The row under the pointer or with focus: its item's line on the page. */
   onShow: (id: string | null) => void
 }
 
-export function SpreadPanel({ spread, master, onMaster, rows, onReset, onResetAll, under, onShow }: SpreadPanelProps) {
+export function SpreadPanel({
+  spread,
+  master,
+  onMaster,
+  rows,
+  onReset,
+  onResetAll,
+  onEdit,
+  under,
+  onShow,
+}: SpreadPanelProps) {
   // the grid's numbers: the sample's own (pages 7–8: Custom, inside 21); another master starts from its own
   const [grid, setGrid] = useState(() => panelStart(spread))
   const [background, setBackground] = useState(0)
@@ -54,6 +66,7 @@ export function SpreadPanel({ spread, master, onMaster, rows, onReset, onResetAl
         changes={rows}
         onReset={onReset}
         onResetAll={onResetAll}
+        onEdit={onEdit}
         under={under}
         onShow={onShow}
       />
