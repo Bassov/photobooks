@@ -1,5 +1,6 @@
 import { DialogTrigger } from "react-aria-components"
 import { Dialog } from "../../ui/Dialog/Dialog"
+import { NumRange } from "../../ui/NumRange/NumRange"
 
 /** A photo about to leave the book: the pages of the spread whose frame holds it, or `null` when it is in no frame. */
 export interface RemovedPhoto {
@@ -63,7 +64,10 @@ export function RemovePhotosDialog({ photos, folder, isOpen, onOpenChange, onCon
   return (
     <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
       <Dialog tone="loss" title={words.title} confirm={words.confirm} onConfirm={onConfirm}>
-        <p>{words.text}</p>
+        {/* rd-book M202: the pages with the wide digit dash */}
+        <p>
+          <NumRange>{words.text}</NumRange>
+        </p>
       </Dialog>
     </DialogTrigger>
   )

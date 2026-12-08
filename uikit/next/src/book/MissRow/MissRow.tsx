@@ -1,5 +1,6 @@
 import { Button as AriaButton, type PressEvent } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import "../../frame/LeftOutPopover/LeftOutPopover.css"
 import "./MissRow.css"
 
@@ -39,7 +40,10 @@ export function MissRow({ file, onRemove }: MissRowProps) {
             <span>Found in {file.found}</span>
           </>
         ) : (
-          <span>{file.where}</span>
+          // rd-book M202: `pages 1–2` with the wide digit dash
+          <span>
+            <NumRange>{file.where}</NumRange>
+          </span>
         )}
       </small>
       {found ? null : (
