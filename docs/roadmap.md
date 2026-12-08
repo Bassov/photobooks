@@ -297,6 +297,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-cover-r65-lists](roadmap/P5/rd-cover-r65-lists.md) — Bug: /next-roadmap-item rd-cover-r65-lists
 - [ ] [lite] [rd-book-r64-making](roadmap/P5/rd-book-r64-making.md) — Bug: /next-roadmap-item rd-book-r64-making
 - [ ] [lite] [rd-cover-r65-face](roadmap/P5/rd-cover-r65-face.md) — Bug: /next-roadmap-item rd-cover-r65-face
+- [ ] [lite] [rd-design-r66-drag](roadmap/P5/rd-design-r66-drag.md) — Bug: /next-roadmap-item rd-design-r66-drag
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
@@ -586,6 +587,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-demo-site](roadmap/P5/rd-demo-site.md) — Bug: /next-roadmap-item rd-demo-site
 - [ ] [feature] [rd-demo-design](roadmap/P5/rd-demo-design.md) — Bug: /next-roadmap-item rd-demo-design
 - [ ] [lite] [rd-demo-widths](roadmap/P5/rd-demo-widths.md) — Bug: /next-roadmap-item rd-demo-widths
+- [ ] [lite] [rd-demo-site-flake](roadmap/P5/rd-demo-site-flake.md) — Bug: /next-roadmap-item rd-demo-site-flake
 - [ ] [feature] [rd-demo-settings](roadmap/P5/rd-demo-settings.md) — Bug: /next-roadmap-item rd-demo-settings
 - [ ] [lite] [rd-demo-cover](roadmap/P5/rd-demo-cover.md) — Bug: /next-roadmap-item rd-demo-cover
 - [ ] [feature] [rd-demo-window](roadmap/P5/rd-demo-window.md) — Bug: /next-roadmap-item rd-demo-window

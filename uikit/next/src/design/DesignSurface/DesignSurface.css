@@ -22,6 +22,10 @@
 /* turning from the page (D23, addendum rd-design-1 4.1, 4.2): beside a corner the image of the place; while the
    frame turns the image holds over everything, the bar, the rulers and the inspector too */
 .pk-design-table[data-turn], .pk-design-table[data-turn] * { cursor: var(--pk-turn-cursor); }
+/* the pointer tells what a drag does (rd-design-1: the place comes before what lies under): the place wins the press
+   over a guide's strip (`DesignTable`: turn, then a guide, then a handle; no place over a handle's hit), so its
+   image beats the guide's resize cursor there too */
+.pk-design-table[data-turn] [data-guide] { cursor: var(--pk-turn-cursor); }
 .pk-turning, .pk-turning * { cursor: var(--pk-turn-cursor) !important; }
 /* the Frame and the Text tools (D7, addendum rd-design-1 6): crosshair over the spread and the table, handles and
    frames too (over a handle's own cursor, set on the element); the bar, the rulers and the hand keep their own */
