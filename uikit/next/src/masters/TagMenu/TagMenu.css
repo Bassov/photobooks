@@ -1,0 +1,7 @@
+/* TagMenu rows: Studio kit.js `tagMenuItems` in `menu2` (`09`, `47`). The word sets the letter off from the name
+   with an em space (`A Default` 68 wide, `B Chapter opener` 120); the tick is the `✓` glyph in the row's mono key
+   type (kit.css `.k-mi .mono`: 11.5 / 400, --ink-2) at the right end. The shared row puts its label in a span of its
+   own, so the label takes the row's room here and the tick stands at its end. */
+.pk-tag-menu .pk-mi-label { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; }
+.pk-tag-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-tag-tick { flex: none; margin-left: auto; font: 400 11.5px/1 var(--font-code); color: var(--ink-2); }
