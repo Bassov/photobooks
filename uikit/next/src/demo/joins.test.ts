@@ -1,19 +1,26 @@
 import { describe, expect, it } from "vitest"
-import { SAMPLE_NOW } from "../start/demo/library"
+import { BOOKS, SAMPLE_NOW } from "../start/demo/library"
 import { editedWhen } from "../start/BookTile/line"
 import {
+  at,
+  finish,
+  keepBook,
   keepBooks,
+  keepFinish,
   libraryChosen,
   libraryForgotten,
   made,
   makeBook,
   openBook,
+  show,
   toBooks,
   toSettings,
+  toSite,
+  toStartFromSite,
   walkOf,
 } from "./joins"
 import { placeOf } from "./places"
-import { getSession, jump, startOver } from "./session"
+import { getSession, jump, startOver, update } from "./session"
 
 const s = getSession
 
@@ -131,9 +138,142 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
     walk.say("allow")
     expect(s().line).toMatchObject({ key: "allow" })
-    const kept = s()
     walk.at({ view: "cover" })
-    walk.keepBook({ title: "x" })
+    expect(s().at).toEqual({ view: "cover" })
+    expect(walk.toSite).toBe(toSite)
+    expect(walk.toStartFromSite).toBe(toStartFromSite)
+  })
+})
+
+describe("The site's joins of the walk (rd-demo 4.5, X11)", () => {
+  it("opens each tile's own book: Ruby's spreads, not the Oahu ones under its title", () => {
+    jump("Books")
+    openBook("ruby-the-spaniel")
+    expect(s().open).toMatchObject({ slug: "ruby-the-spaniel", title: "Ruby", size: "21 × 21 cm", pages: 14 })
+    expect(s().open?.spreads[0]?.photos[0]?.id).toMatch(/^ruby-the-spaniel\//)
+  })
+
+  it("Open site: the site from Finish, the open book published; Back to Polka: the book, the sheet open", () => {
+    startOver()
+    libraryChosen()
+    makeBook("folder")
+    made()
+    finish(true)
+    expect(s().open?.published).toBe(false)
+    toSite()
+    expect(s()).toMatchObject({ screen: "site", site: { from: "finish" }, open: { published: true } })
+    expect(placeOf(s())).toBe("Published site")
+    walkOf(s()).backToPolka()
+    expect(s()).toMatchObject({ screen: "book", site: null, finish: { open: true } })
+    expect(placeOf(s())).toBe("Finish")
+  })
+
+  it("Make your own: Start as the session has it (the books, or the first run), note make", () => {
+    jump("Published site")
+    const books = s().books
+    toStartFromSite()
+    expect(s()).toMatchObject({ screen: "start", site: null, making: null })
+    expect(s().books).toBe(books)
+    expect(s().line?.key).toBe("make")
+    expect(placeOf(s())).toBe("Books")
+    startOver()
+    makeBook("sample")
+    toSite()
+    toStartFromSite()
+    expect(placeOf(s())).toBe("First run")
+    // with no open book the site opens all the same
+    update((x) => ({ ...x, open: null }))
+    toSite()
+    expect(s()).toMatchObject({ screen: "site", open: null })
+  })
+})
+
+describe("The book's joins of the walk (rd-demo 4.5, X6)", () => {
+  it("follows the book's frame: the whole book, a spread in Arrange, in Design", () => {
+    jump("Whole book")
+    at({ view: "spread", mode: "arrange", spread: 5 })
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 5 })
+    expect(placeOf(s())).toBe("Spread")
+    at({ view: "spread", mode: "design", spread: 5 })
+    expect(placeOf(s())).toBe("Design")
+    at({ view: "book" })
+    expect(placeOf(s())).toBe("Whole book")
+  })
+
+  it("keeps the book's title, pages and spreads, and its tile's title and pages", () => {
+    jump("Whole book")
+    const spreads = s().open?.spreads.slice(0, 3) ?? []
+    keepBook({ title: "Oahu in February", pages: 6, spreads })
+    expect(s().open).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+    expect(s().open?.spreads).toBe(spreads)
+    expect(s().books.find((b) => b.slug === "my")).toMatchObject({ title: "Oahu in February", pages: 6 })
+    // the other tiles stay as they were
+    expect(s().books.filter((b) => b.slug !== "my")).toEqual(BOOKS.filter((b) => b.slug !== "my"))
+    toBooks()
+    expect(s().books[0]).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+  })
+
+  it("keeps a new book with no tile yet only in the session; with no open book nothing", () => {
+    jump("Books")
+    makeBook("folder")
+    keepBook({ title: "Second trip" })
+    expect(s().open?.title).toBe("Second trip")
+    expect(s().books.map((b) => b.title)).not.toContain("Second trip")
+    startOver()
+    const kept = s()
+    keepBook({ title: "x" })
     expect(s()).toBe(kept)
+  })
+})
+
+describe("Finish's joins of the walk (rd-demo 4.5, X9)", () => {
+  it("opens and closes the sheet over the book where it stands", () => {
+    jump("Spread")
+    finish(true)
+    expect(placeOf(s())).toBe("Finish")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 3 })
+    finish(false)
+    expect(placeOf(s())).toBe("Spread")
+  })
+
+  it("keeps the cards and leaves the rest of the sheet as it was", () => {
+    jump("Finish")
+    const uploads = { ...s().finish.uploads, folder: true }
+    keepFinish({ options: { open: true, booklet: "2 pages a side", bleed: false }, uploads })
+    expect(s().finish).toMatchObject({ open: true, options: { booklet: "2 pages a side", bleed: false }, uploads })
+    expect(s().finish.pdf).toEqual({ at: "rest" })
+    keepFinish({ pdf: { at: "run", pct: 40 } })
+    expect(s().finish.pdf).toEqual({ at: "run", pct: 40 })
+    expect(s().finish.options.booklet).toBe("2 pages a side")
+  })
+
+  it("shows a page's spread in Arrange, and several places on the whole book, the sheet closed", () => {
+    jump("Finish")
+    show("spread:8")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 3 })
+    expect(s().finish.open).toBe(false)
+    expect(placeOf(s())).toBe("Spread")
+    finish(true)
+    show("spread:1")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 0 })
+    show("spread:26")
+    expect(s().at).toMatchObject({ spread: 12 })
+    for (const to of ["book:2", "cover", "missing", "spread:"]) {
+      finish(true)
+      show(to)
+      expect(s().at).toEqual({ view: "book" })
+      expect(placeOf(s())).toBe("Whole book")
+    }
+  })
+
+  it("hands the stage's demo the three joins", () => {
+    jump("Whole book")
+    const walk = walkOf(s())
+    walk.finish(true)
+    expect(placeOf(s())).toBe("Finish")
+    walk.keepFinish({ pdf: { at: "done", skipped: 0 } })
+    expect(s().finish.pdf).toEqual({ at: "done", skipped: 0 })
+    walk.show("spread:14")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 6 })
   })
 })

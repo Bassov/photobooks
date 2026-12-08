@@ -42,6 +42,10 @@ export interface FinishStart {
   folder: boolean
   /** The print shop's name in the facts under the book, when it is not the sample's (rd-settings names shops). */
   shop?: string
+  /** The book's title in the lede and under its cover, when it is not the sample's (rd-demo: the session's book). */
+  title?: string
+  /** The facts under the book (size, pages, shop), when they are not the sample's (rd-demo: `factsOf(open)`). */
+  facts?: readonly string[]
 }
 
 export const PDF_AT_REST: PdfCard = { at: "rest" }

@@ -192,12 +192,14 @@ export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosB
 
 /* ───────────────────────── the object ───────────────────────── */
 
-export type PoseName = "spine" | "pile" | "facing" | "ajar" | "flat"
+export type PoseName = "spine" | "pile" | "facing" | "front" | "ajar" | "flat"
 type Targets = Partial<Record<keyof Book3D["p"], number | null>>
 export const POSES: Record<PoseName, { ry: number; rx: number; rz: number; cover: number; flat: number; fan: number }> = {
   spine: { ry: 90, rx: 0, rz: 0, cover: 0, flat: 0, fan: 0 },
   pile: { ry: 90, rx: 0, rz: -90, cover: 0, flat: 0, fan: 0 },
   facing: { ry: 24, rx: 0, rz: 0, cover: 0, flat: 0, fan: 0 },
+  // shut and seen straight from the front: where the demo's gathering ends, in Finish's book (spec rd-demo 4.6)
+  front: { ry: 0, rx: 0, rz: 0, cover: 0, flat: 0, fan: 0 },
   ajar: { ry: -10, rx: 0, rz: 0, cover: 158, flat: 0, fan: 1.5 },
   flat: { ry: 0, rx: 0, rz: 0, cover: 180, flat: 1, fan: 0 },
 }

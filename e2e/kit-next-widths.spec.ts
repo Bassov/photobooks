@@ -32,6 +32,139 @@ const SHELF_PAGES = [
   ['site-preview-mode', 'Spread 2'],
 ] as const
 
+/** rd-book B20: the stage's eight pages, as `pages/rd-book.ts` lists them. */
+const BOOK_PAGES = [
+  'spread-list-panel',
+  'book-making',
+  'drag-place-replace',
+  'crop-in-frame',
+  'pasteboard-workspace',
+  'layouts-shuffle',
+  'missing-files',
+  'tray-photos',
+] as const
+
+/** rd-book B20: the scenarios that set the window, grow the book or open a sheet, popover, menu or dialog. */
+const BOOK_SCENARIOS = [
+  ['spread-list-panel', 'Window 1024'],
+  ['spread-list-panel', 'Book of 78 pages'],
+  ['spread-list-panel', 'Spread menu'],
+  ['book-making', 'Sorting'],
+  ['book-making', 'No photos'],
+  ['drag-place-replace', 'Full spread'],
+  ['pasteboard-workspace', 'Layouts open'],
+  ['layouts-shuffle', 'My templates'],
+  ['missing-files', 'Review'],
+  ['missing-files', 'The same under the pointer, narrow cell'],
+  // not 'Three photos, two in frames': its dialog is the shared `ui/Dialog`, 400 wide with no narrower form, so it
+  // leaves a window under 432 (outside the stage's lane; listed in the B20 PR)
+  ['tray-photos', 'Chrome asks again'],
+] as const
+
+/** rd-cover C15: the stage's three pages, as `pages/rd-cover.ts` lists them. */
+const COVER_PAGES = ['cover-editor', 'endpapers', 'book-settings'] as const
+
+/** rd-cover C15: the scenarios that set the window, open a list, popover or toast, or select a photo. */
+const COVER_SCENARIOS = [
+  ['cover-editor', 'Window 1024'],
+  ['cover-editor', 'Short window'],
+  ['cover-editor', 'Title font list'],
+  ['cover-editor', 'Many fonts, short window'],
+  ['cover-editor', 'Long file name being added'],
+  ['cover-editor', 'Not a font file: a zip archive'],
+  ['cover-editor', 'Photo selected'],
+  ['cover-editor', 'Replace'],
+  ['cover-editor', 'Photo removed'],
+  ['cover-editor', 'Book opens: the title font did not load'],
+  ['cover-editor', 'Whole book, narrow cell'],
+  ['cover-editor', 'Cover note under the pointer'],
+  // not '…: a long font name': its tooltip is the shared `ui/Tooltip` (one line, `white-space: nowrap`) placed by
+  // `book/FlatplanCell/noteTip.ts`, 392 wide, so it leaves a window under 404 (outside the stage's lane; listed in
+  // the C15 PR)
+  ['endpapers', 'With a photo, selected'],
+  ['endpapers', 'Photo removed'],
+  ['endpapers', 'Whole book: endpaper cells'],
+  ['book-settings', 'Short window'],
+  ['book-settings', 'Two warnings'],
+  ['book-settings', 'Print shop list'],
+  ['book-settings', 'Page size list'],
+  ['book-settings', 'A wrong number'],
+  ['book-settings', 'Page numbers off'],
+  // not 'Pages taken away': its toast is the shared `ui/Toast` (one line, `white-space: nowrap`, no narrower form),
+  // 421 wide, so it leaves a window under 437 (outside the stage's lane; listed in the C15 PR)
+] as const
+
+/** rd-design D22: the stage's eight pages, as `pages/rd-design.ts` lists them. */
+const DESIGN_PAGES = [
+  'frame-selection-handles',
+  'frame-context-menu',
+  'layout-grids-settings',
+  'layout-grids-render-snap',
+  'text-frames',
+  'inspector',
+  'photos-in-design',
+  'design-cover-narrow',
+] as const
+
+/** rd-design D22: the scenarios that set the window, open a menu, list, dialog, tooltip or toast, or show the tray. */
+const DESIGN_SCENARIOS = [
+  ['frame-context-menu', 'Photo frame'],
+  ['frame-context-menu', 'Empty frame'],
+  ['frame-context-menu', 'Text frame'],
+  ['frame-context-menu', 'Locked frame'],
+  ['frame-context-menu', 'Three frames'],
+  ['frame-context-menu', 'From the keyboard'],
+  ['frame-context-menu', 'Frame deleted'],
+  // not 'Three frames deleted' and 'Fill empty frames, one photo': their toasts are the shared `ui/Toast` (one line,
+  // `white-space: nowrap`, no narrower form) mounted by `design/demo`, with the D19 sentences from
+  // `design/demo/clipboard.ts` and `fill.ts`; 405 and 353 wide, they leave a window under 437 and 385 (outside the
+  // stage's lane; listed in the D22 PR)
+  ['text-frames', 'From photo, the list open'],
+  ['inspector', 'A frame style, the list open'],
+  ['inspector', 'Save as a style'],
+  ['inspector', 'A short window'],
+  ['photos-in-design', 'Photos shown'],
+  ['photos-in-design', 'Place photo…'],
+  ['photos-in-design', 'A placed photo under the pointer'],
+  ['photos-in-design', 'Going to its place'],
+  ['photos-in-design', 'Fill, frames left over'],
+  ['photos-in-design', 'Fill off'],
+  ['design-cover-narrow', 'The Cover in Design'],
+  ['design-cover-narrow', 'The Endpaper in Design'],
+  ['design-cover-narrow', '1024 wide'],
+  ['design-cover-narrow', '880 wide'],
+] as const
+
+/** rd-masters M16: the stage's four pages, as `pages/rd-masters.ts` lists them. */
+const MASTERS_PAGES = [
+  'masters-row',
+  'parent-spreads',
+  'master-tag',
+  'master-items',
+] as const
+
+/** rd-masters M16: the scenarios that open a menu, tooltip, toast or a name in place, add masters or a master. */
+const MASTERS_SCENARIOS = [
+  ['masters-row', 'Master menu'],
+  ['masters-row', 'The default master: Delete off'],
+  ['masters-row', 'Rename'],
+  // not 'Master deleted, with Undo' and 'Another master, changed items kept': their toasts are the shared `ui/Toast`
+  // (one line, `white-space: nowrap`, no narrower form) mounted by `masters/demo/TagDemo.tsx`; 373 and 494 wide,
+  // they leave a window under 405 and 526 (outside the stage item's lane; listed in the M16 PR)
+  ['masters-row', 'Five masters, a long name'],
+  ['parent-spreads', 'Frame tool under the pointer'],
+  ['parent-spreads', 'New master'],
+  ['parent-spreads', 'Item selected'],
+  ['master-tag', 'Tag menu'],
+  ['master-tag', 'A spread with no master'],
+  ['master-tag', 'Another master, nothing changed'],
+  ['master-items', 'A click says'],
+  ['master-items', 'Item menu'],
+  ['master-items', "Changed item's menu"],
+  ['master-items', 'Hidden, with Undo'],
+  ['master-items', 'Reset to master, with Undo'],
+] as const
+
 const PAGES: readonly Row[] = [
   { name: 'index', path: '' },
   {
@@ -127,6 +260,46 @@ const PAGES: readonly Row[] = [
     },
   ]).flat(),
   { name: 'screen shelf', path: 'screen/shelf' },
+  // rd-book B20: the screen and its eight pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen book', path: 'screen/book' },
+  ...BOOK_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...BOOK_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
+  // rd-cover C15: the screen and its three pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen cover', path: 'screen/cover' },
+  ...COVER_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...COVER_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
+  // rd-design D22: the screen and its eight pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen design', path: 'screen/design' },
+  ...DESIGN_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...DESIGN_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
+  // rd-masters M16: the screen and its four pages, and the pages in the full view, where the editor fills the window
+  { name: 'screen masters', path: 'screen/masters' },
+  ...MASTERS_PAGES.map((slug) => [
+    { name: `feature ${slug}`, path: `feature/${slug}` },
+    { name: `full view ${slug}`, path: `full/${slug}` },
+  ]).flat(),
+  ...MASTERS_SCENARIOS.map(([slug, scenario]) => ({
+    name: `full view ${slug}, ${scenario}`,
+    path: `full/${slug}?scenario=${encodeURIComponent(scenario)}`,
+  })),
 ]
 
 function heightFor(width: number) {
@@ -542,4 +715,43 @@ test.describe('rd-settings ST10–ST12 and the select at 719', () => {
     ).toBeLessThanOrEqual(0.5)
     expect(await misfits(page)).toEqual([])
   })
+})
+
+// rd-masters M16, MR12 (spec `rd-masters` 4.1, 6 M16): the Masters row 880 wide, in the full view where the editor
+// fills the window: two masters a line, `New master` on the second, 175 further down; the row 385 tall. 385 is two
+// lines of master cells (36 + 159 + 16 + 159 + 14 + the 1 px rule), so the row holds three masters, MR10's A, B, C:
+// with two, `New master` (135) would be the second line alone and the row 361.
+test('rd-masters MR12: at 880 two masters a line, New master on the second, row 385', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 880, height: heightFor(880) })
+  await page.goto(
+    `${NEXT}#/full/masters-row?scenario=${encodeURIComponent('Three masters, one in focus')}`,
+  )
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const cells = page.getByRole('group', { name: 'Masters' })
+  const box = async (l: Locator) => {
+    const b = await l.boundingBox()
+    expect(b, 'in the page').not.toBeNull()
+    return b ?? { x: 0, y: 0, width: 0, height: 0 }
+  }
+  const a = await box(cells.locator('[data-letter="A"]'))
+  const b = await box(cells.locator('[data-letter="B"]'))
+  const c = await box(cells.locator('[data-letter="C"]'))
+  const add = await box(cells.getByRole('button', { name: 'New master' }))
+  const row = await box(page.locator('.pk-mrow'))
+  // A and B on the first line, side by side
+  expect(Math.abs(b.y - a.y)).toBeLessThanOrEqual(0.5)
+  expect(b.x).toBeGreaterThan(a.x + a.width)
+  // C starts the second line, a cell and the 16 px gap further down; New master beside it, last
+  expect(Math.abs(c.x - a.x)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(c.y - a.y - 175)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(add.y - c.y)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(add.x - b.x)).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(row.height - 385),
+    `row ${JSON.stringify(row)}`,
+  ).toBeLessThanOrEqual(0.5)
+  expect(await misfits(page)).toEqual([])
 })

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react"
+import { winBox } from "../../kit/win"
 import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { ABOVE_TRAY, useTrayHeight } from "../Tray/TrayFrameDemo"
 import type { FrameStart } from "./state"
@@ -40,7 +41,8 @@ function useFrameGap(mode: FrameStart["mode"]): number {
     const el = document.querySelector<HTMLElement>(".pk-frame-tray")
     if (!el) return
     const place = () => {
-      setGap(Math.max(0, window.innerHeight - el.getBoundingClientRect().bottom))
+      const win = winBox(el)
+      setGap(Math.max(0, win.top + win.height - el.getBoundingClientRect().bottom))
     }
     place()
     const ro = new ResizeObserver(place)

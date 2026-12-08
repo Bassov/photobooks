@@ -1,5 +1,6 @@
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { Fragment, type ReactNode, useEffect } from "react"
 import type { Frame } from "../../book/demo/layouts"
+import { PaperText } from "../../book/SpreadPaper/PaperText"
 import { place } from "../demo/place"
 import { PASS, type PartValues, shownText } from "../demo/typing"
 import { setHidden } from "./hidden"
@@ -33,50 +34,30 @@ export interface TextFrameProps {
  *  empty and not typed in, the empty frame's edge and the word `Text`. Lines, handles and the `+` (`TextOver`) are
  *  the selection layer's. */
 export function TextFrame({ frame, lines = [], textStyle = "title", caret = null, onOver, of }: TextFrameProps) {
-  const box = useRef<HTMLDivElement>(null)
-  const told = useRef<boolean | null>(null)
   const empty = lines.every((l) => l === "")
   const text = lines.join("\n")
   const id = of?.id
   const values = of?.values
-  useLayoutEffect(() => {
-    const el = box.current
-    const inner = el?.firstElementChild
-    if (!el || !inner) return
-    const measure = () => {
-      const over = el.scrollHeight > el.clientHeight + 1 || inner.scrollHeight > inner.clientHeight + 1
-      if (id !== undefined) setHidden(id, hiddenLines(el, inner))
-      if (told.current === over) return
-      told.current = over
-      onOver?.(over)
-    }
-    measure()
-    let live = true
-    void document.fonts.ready.then(() => {
-      if (live) measure()
-    })
-    return () => {
-      live = false
-    }
-  }, [text, textStyle, caret, frame.w, frame.h, onOver, id, values])
   useEffect(
     () => () => {
       if (id !== undefined) setHidden(id, 0)
     },
     [id],
   )
+  // the paper's type (`PaperText`) with what Design adds: the caret, live parts said, the empty frame's edge and word
   return (
-    <div
-      className="pk-text-frame"
-      data-style={textStyle}
-      data-align={of?.align && of.align !== "left" ? of.align : undefined}
-      data-empty={empty && caret === null ? "" : undefined}
-      style={place(frame)}
+    <PaperText
+      frame={frame}
+      lines={lines}
+      textStyle={textStyle}
+      align={of?.align}
+      empty={empty && caret === null}
+      onOver={onOver}
+      onMeasure={id === undefined ? undefined : (el, inner) => setHidden(id, hiddenLines(el, inner))}
+      watch={`${String(caret)} ${id ?? ""} ${JSON.stringify(values ?? null)}`}
     >
-      <div ref={box} className="pk-text-frame-box">
-        <div>{withCaret(text, caret, values)}</div>
-      </div>
-    </div>
+      {withCaret(text, caret, values)}
+    </PaperText>
   )
 }
 

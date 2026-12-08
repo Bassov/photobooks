@@ -293,7 +293,7 @@ test('PW01 Spread: Design keeps the spread, placed in the narrower table; Back i
   ).toBeVisible()
 })
 
-test('the manifest: eight features on the index, Spread on the table built; an unbuilt one keeps its page', async ({
+test('the manifest: nine features on the index, Spread on the table built; an unbuilt one keeps its page', async ({
   page,
 }) => {
   await page.goto(`${NEXT}#/`)
@@ -303,7 +303,7 @@ test('the manifest: eight features on the index, Spread on the table built; an u
       hasText: 'Whole book and spreads',
     }),
   })
-  await expect(group.locator('.pk-idx-row')).toHaveCount(8)
+  await expect(group.locator('.pk-idx-row')).toHaveCount(9)
   await expect(group.locator('.pk-idx-row-name')).toHaveText([
     'Whole book',
     'The book is made',
@@ -313,10 +313,15 @@ test('the manifest: eight features on the index, Spread on the table built; an u
     'Layouts and Shuffle',
     'Missing files',
     'Remove photos and folder access',
+    'A spread made in Design',
   ])
   // later items of the stage build more features (B8: Place and replace photos, Crop in the frame; B19: The
-  // book is made; B13: Missing files, by its scenario file alone)
-  for (const name of ['Spread on the table', 'Missing files'])
+  // book is made; B13: Missing files, by its scenario file alone; rd-demo-1 P2: A spread made in Design)
+  for (const name of [
+    'Spread on the table',
+    'Missing files',
+    'A spread made in Design',
+  ])
     await expect(
       group.locator('.pk-idx-row[data-built="true"] .pk-idx-row-name', {
         hasText: name,

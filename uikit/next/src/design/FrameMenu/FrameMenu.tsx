@@ -1,5 +1,7 @@
 import { Fragment, useRef } from "react"
+import { useUNSAFE_PortalContext } from "react-aria"
 import { createPortal } from "react-dom"
+import { winBox, winOf } from "../../kit/win"
 import { Menu, MenuItem, MenuRule } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { type FrameMenuCommand, type FrameMenuKind, type FrameMenuState, MENU_W, menuRows } from "./rows"
@@ -31,11 +33,26 @@ export function FrameMenu({ kind, at, onAction, onClose, label = "Frame", ...sta
   const point = useRef<HTMLDivElement>(null)
   const groups = menuRows(kind, state)
   const off = groups.flat().flatMap((r) => (r.off ? [r.id] : []))
+  // inside the product's window on `#/demo` the point stands in the window, its `fixed` containing block: the
+  // client px less the window's corner (Designer spec rd-demo 4.3); elsewhere in the browser's window
+  const win = winOf(useUNSAFE_PortalContext().getContainer?.())
+  const corner = winBox(win)
   return (
     <>
       {createPortal(
-        <div ref={point} className="pk-frame-menu-at" aria-hidden style={{ left: at.x, top: at.y }} />,
-        document.body,
+        <div
+          ref={point}
+          className="pk-frame-menu-at"
+          aria-hidden
+          // in the window it stands `absolute`: React Aria reads a `fixed` trigger's place as the viewport's,
+          // which in a window lower than the strip put the menu 36 px down (spec rd-demo 8)
+          style={{
+            left: at.x - corner.left,
+            top: at.y - corner.top,
+            position: win ? "absolute" : undefined,
+          }}
+        />,
+        win ?? document.body,
       )}
       <FloatingPopover
         className="pk-menu-pop"

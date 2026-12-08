@@ -1,17 +1,10 @@
 /* MasterItem: Studio kit.css `.k-mhead`, `.k-mnum`, `.is-r`, `.is-inh`, `.k-atag`, `.k-atag.is-on`, rule by rule,
    numbers unchanged. The item is book content and scales with the paper (cqw); its outline and its tag are screen
-   pixels at any zoom (`--pk-zoom`, DesignSurface). The tag stands 11.1 px from the item (rd-masters 4.0, `06`). */
-.pk-master-item {
-  position: absolute; white-space: nowrap; color: #4a4d48;
-  padding: 0.25cqw 0.3cqw; translate: 0 -50%;
-}
-.pk-master-item[data-side="r"] { translate: -100% -50%; }
-.pk-master-item[data-kind="head"] {
-  font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase;
-}
-.pk-master-item[data-kind="number"] { font: 400 1.1cqw/1 var(--font-mono); }
+   pixels at any zoom (`--pk-zoom`, DesignSurface). The tag stands 11.1 px from the item (rd-masters 4.0, `06`). The
+   type's own rules are the paper's (`book/SpreadPaper/SpreadPaper.css`, `PaperItem`); the dashes are Design's
+   (`data-marks`), never on the paper outside it. */
 /* the dashed outline, drawn at the screen's size and scaled back so it stays 1 px */
-.pk-master-item::after {
+.pk-master-item[data-marks]::after {
   content: ""; position: absolute; left: 0; top: 0; pointer-events: none;
   width: calc(100% * var(--pk-zoom)); height: calc(100% * var(--pk-zoom));
   transform-origin: 0 0; scale: calc(1 / var(--pk-zoom));

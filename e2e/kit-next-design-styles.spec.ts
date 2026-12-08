@@ -159,12 +159,14 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     expect(
       Math.abs((await screenRadius(soft.locator('.pk-styled-photo'))) - 7.54),
     ).toBeLessThanOrEqual(0.5)
-    // Hairline: 0.3 mm inside the edge, the photo inside it
+    // Hairline: 0.3 mm (0.57 px at Fit) floored to 1 px of the screen inside the edge, the photo inside it
+    // (rd-demo-1 4.2: `.pk-styled` is the frame's slot, `.pk-styled-photo` its inner box)
     const hair = styled(page, 's1')
     await expect(hair).toHaveAttribute('data-style', 'hairline')
+    await expect(hair).toHaveClass(/pk-slot/)
     const h = await resting(hair)
     const hp = await resting(hair.locator('.pk-styled-photo'))
-    expect(Math.abs(hp.x - h.x - 0.3 * MM)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(hp.x - h.x - 1)).toBeLessThanOrEqual(0.25)
     // nothing selected: the Spread panel
     await expect(
       panel(page).getByRole('heading', { level: 2, name: 'Spread' }),

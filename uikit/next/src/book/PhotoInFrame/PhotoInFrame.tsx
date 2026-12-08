@@ -1,6 +1,6 @@
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { PhotoBar, ZOOM_MAX, ZOOM_MIN, type PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
-import { placePhotoBar, type Box, type PhotoBarPlace } from "../../frame/PhotoBar/placePhotoBar"
+import { levelBox, placePhotoBar, type Box, type PhotoBarPlace } from "../../frame/PhotoBar/placePhotoBar"
 import type { Frame } from "../demo/layouts"
 import type { Crop } from "../SpreadPaper/SpreadPaper"
 import "./PhotoInFrame.css"
@@ -36,6 +36,18 @@ export interface PhotoInFrameProps {
   /** The photo's file is missing (rd-book Spec 4.8): the ring, and a bar of `Replace` and `Remove` only; nothing
    *  to move. */
   missing?: boolean
+  /** The frame's turn in degrees about its middle (Designer spec rd-demo-1 4.3; Design alone sets it): the ring
+   *  turns with the frame, the bar stays level by the frame's level box, a drag moves the photo along the frame's
+   *  own axes. */
+  angle?: number
+}
+
+/** The pointer's move `(dx, dy)` on the screen as a move along a frame turned `angle` degrees (spec rd-demo-1 4.3):
+ *  `(dx·cos a + dy·sin a, −dx·sin a + dy·cos a)`. */
+export function alongFrame(dx: number, dy: number, angle: number): { dx: number; dy: number } {
+  const a = (angle * Math.PI) / 180
+  const [cos, sin] = [Math.cos(a), Math.sin(a)]
+  return { dx: dx * cos + dy * sin, dy: -dx * sin + dy * cos }
 }
 
 interface Drag {
@@ -65,6 +77,7 @@ export function PhotoInFrame({
   onRemove,
   onLetGo,
   missing,
+  angle = 0,
 }: PhotoInFrameProps) {
   const ring = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -72,29 +85,30 @@ export function PhotoInFrame({
   const [moving, setMoving] = useState(false)
   const [pos, setPos] = useState<{ x: number; y: number; place: PhotoBarPlace } | null>(null)
 
-  // the bar's place on the table (clear of the bar under the spread), in the paper's box
+  // the bar's place on the table (clear of the bar under the spread), in the paper's box: by the frame's level box
+  // (its fractions on the paper's rect), never by the turned ring's bounding box
   const place = useCallback(() => {
     const [r, b] = [ring.current, bar.current]
     const paper = r?.parentElement
     const table = r?.closest(".pk-ontable")
     if (!r || !b || !paper || !table) return
     const under = r.closest(".pk-table")?.querySelector(".pk-spreadbar")
+    const [t, pp] = [rect(table), rect(paper)]
     const p = placePhotoBar(
-      rect(r),
-      rect(table),
+      levelBox(frame, pp, angle),
+      t,
       { width: b.offsetWidth, height: b.offsetHeight },
       under ? rect(under) : null,
     )
-    const [t, pp] = [rect(table), rect(paper)]
     setPos({ x: p.x + t.x - pp.x, y: p.y + t.y - pp.y, place: p.place })
-  }, [])
+  }, [frame, angle])
 
   useLayoutEffect(() => {
     place()
     const ro = new ResizeObserver(place)
     for (const el of [ring.current, bar.current, ring.current?.closest(".pk-ontable")]) if (el) ro.observe(el)
     return () => ro.disconnect()
-  }, [place, frame])
+  }, [place])
 
   // Esc with the focus anywhere but the bar (the bar answers its own): Caption or Replace off, else let go
   useEffect(() => {
@@ -115,16 +129,18 @@ export function PhotoInFrame({
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
-    const box = e.currentTarget.getBoundingClientRect()
-    const dx = e.clientX - d.x
-    const dy = e.clientY - d.y
+    const paper = e.currentTarget.parentElement
+    if (!paper) return
     if (!d.moved) {
-      if (dx === 0 && dy === 0) return
+      if (e.clientX === d.x && e.clientY === d.y) return
       d.moved = true
       setMoving(true)
     }
+    // the frame's own size (its fractions of the paper, as it lies level) and the move along its own axes
+    const pp = rect(paper)
+    const { dx, dy } = alongFrame(e.clientX - d.x, e.clientY - d.y, angle)
     onGesture("move")
-    onMove(clampCrop({ ...d.from, x: d.from.x + dx / box.width, y: d.from.y + dy / box.height }))
+    onMove(clampCrop({ ...d.from, x: d.from.x + dx / (frame.w * pp.width), y: d.from.y + dy / (frame.h * pp.height) }))
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -145,7 +161,13 @@ export function PhotoInFrame({
         aria-label={`${label}, selected`}
         data-moving={moving ? "" : undefined}
         data-missing={missing ? "" : undefined}
-        style={{ left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }}
+        style={{
+          left: pct(frame.x),
+          top: pct(frame.y),
+          width: pct(frame.w),
+          height: pct(frame.h),
+          ...(angle ? { rotate: `${String(angle)}deg` } : {}),
+        }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

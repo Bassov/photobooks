@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { animationsSettled } from './fixtures/animationsSettled'
 
 // design-r21-kit-presets (Designer printer-presets M102, M103): prod is the
 // reference. M102: a new kit book on Generic takes Generic's bleed (3 mm) and
@@ -29,12 +30,22 @@ async function openNewBook(page: Page) {
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
   })
-  await demo(page).getByTestId('create-library').click()
-  await page.getByTestId('picker-select').click()
-  await demo(page).getByTestId('new-book').click()
+  await clickAtRest(demo(page).getByTestId('create-library'))
+  await clickAtRest(page.getByTestId('picker-select'))
+  await clickAtRest(demo(page).getByTestId('new-book'))
   await page.locator('[role=dialog] input').first().fill('Lake trip')
-  await page.getByTestId('create-book').click()
+  await clickAtRest(page.getByTestId('create-book'))
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
+}
+
+/**
+ * Click `loc` where it comes to rest: a press that starts on a still-entering button (lib-rise,
+ * AppModal zoom/slide entry) is cancelled when the button slides out from under it
+ * (kit-pdf-export-open-flake; see clickAtRest in kit-pdf-export.spec.ts).
+ */
+async function clickAtRest(loc: Locator) {
+  await animationsSettled(loc)
+  await loc.click()
 }
 
 async function goStage(page: Page, stage: 'settings' | 'editor') {

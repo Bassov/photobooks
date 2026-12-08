@@ -122,6 +122,7 @@ const lightbox = feature("site-lightbox", "Reader, full screen and zoom", [
   "Phone, playing", // RD13
   "Phone, zoomed", // RD14
     "A photo that did not load", // RD15
+    "A spread made in Design", // RD16 (Designer spec rd-demo-1 4.6)
   ],
   readerNotes,
 )
@@ -132,6 +133,7 @@ const preview = feature("site-preview-mode", "Preview from the editor", [
   "Spread 2", // PV03
   "Full screen", // PV04
     "End card", // PV05
+    "A spread made in Design", // PV06 (Designer spec rd-demo-1 4.6)
   ],
   previewNotes,
 )

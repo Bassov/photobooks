@@ -27,7 +27,7 @@
 @keyframes pk-tray-fold { from { height: 98px; } }
 
 .pk-tray {
-  --pk-tile-h: clamp(56px, 7.1vh, 104px);
+  --pk-tile-h: clamp(56px, calc(var(--pk-win-h) * 0.071), 104px);
   flex: 1 1 0; min-width: 0;
   height: round(up, calc(var(--pk-tile-h) + 33px), 1px); padding: 10px 0 12px;
   display: flex; align-items: center; gap: 16px;

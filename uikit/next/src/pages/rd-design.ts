@@ -6,9 +6,8 @@ import type { KitDemo, KitFeature, KitNotes, KitScreen } from "./types"
    once, by D1: the stage's items bring scenario files under `src/design/scenarios/<slug>/` and leave this manifest
    alone. A feature is built when it has a scenario file; until then it lists the scenarios spec 5 names. The
    seeded `Book settings`, `Lulu picked`, `Endpaper` are rd-cover's and `Master grid` is rd-masters'. The index
-   lists seven Design features today (`text-frames` came with D16, `frame-context-menu` with D14, `photos-in-design`
-   with D20, whose scenarios need their pages); spec 5's last page (`design-cover-narrow`) comes when the index's own
-   item lists it. */
+   lists eight Design features today (`text-frames` came with D16, `frame-context-menu` with D14, `photos-in-design`
+   with D20, whose scenarios need their pages, spec 5's last page `design-cover-narrow` with D21). */
 
 const frames: KitNotes = {
   what: "A frame on the spread: under the pointer, selected with its handles, moved, sized, turned, locked, drawn.",
@@ -114,6 +113,17 @@ const inspector: KitNotes = {
   why: "Exact numbers for what the page shows.",
   keys: [[["I"], "Hide or show the inspector"]],
   edges: ["Its sections scroll inside when they are taller than the window; the header stays."],
+}
+
+const coverNarrow: KitNotes = {
+  what: "Design on the Cover and the endpapers, which hold no frames, and in a narrow window.",
+  where: "The Cover and the endpapers paged to in Design; a window down to 880 wide.",
+  why: "The mode stays as it was set; nothing moves on a narrower screen.",
+  keys: [[["I"], "Hide or show the inspector"]],
+  edges: [
+    "On the Cover and an endpaper: no inspector, no Design tools; the switch still reads Design.",
+    "The inspector stays 300 wide down to 880; the spread is fitted to what is left.",
+  ],
 }
 
 function feature(
@@ -250,6 +260,12 @@ const features: readonly KitFeature[] = [
     ],
     photos,
   ),
+  feature(
+    "design-cover-narrow",
+    "Design on the cover and in a narrow window",
+    ["The Cover in Design", "The Endpaper in Design", "On to a spread", "1024 wide", "880 wide"],
+    coverNarrow,
+  ),
 ]
 
 export const screens: readonly KitScreen[] = [
@@ -258,7 +274,8 @@ export const screens: readonly KitScreen[] = [
     title: "Design",
     stage: "rd-design",
     shot: "./shots/design.webp",
-    built: features.some((f) => f.built),
+    // D22, the stage's last item: the eight pages fit every width (`e2e/kit-next-widths.spec.ts`)
+    built: true,
     features,
   },
 ]

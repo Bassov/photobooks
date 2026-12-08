@@ -6,6 +6,7 @@ import { Carried } from "../../book/Carried/Carried"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { CoverTipContext } from "../../book/FlatplanCell/coverTip"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import "../../frame/Table/Table.css"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
@@ -49,7 +50,8 @@ import {
   withAdded,
   withFont,
 } from "./fonts"
-import { GENERIC } from "./shops"
+import { atOf, type CoverBook, coverBookOf, wholeOf } from "../../demo/joinsCover"
+import { useWalk } from "../../demo/walk"
 import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
 
 /** A scenario that starts on the Cover screen: the book's page count (26 by default), the Title font list open
@@ -156,7 +158,8 @@ const WHOLE_BOOK: BookStart = { mode: "arrange", view: "book", spread: FOCUS }
 type Screen = { view: "book"; start: BookStart; n: number } | { view: "cover" } | { view: "endpaper"; side: EndpaperSide }
 
 interface CoverFrameProps {
-  pages: number
+  /** The top bar's title, size and pages, the spine's shop. */
+  book: CoverBook
   cover: Cover
   onCover: (cover: Cover) => void
   fontList: boolean
@@ -173,7 +176,7 @@ interface CoverFrameProps {
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). A tray photo
  *  carried over the front lights it and, dropped, is the cover's photo (C8); *Type only* takes none. */
 function CoverFrame(props: CoverFrameProps) {
-  const { pages, cover, onCover, fontList, onBack, onNext, text, fonts, photo } = props
+  const { book, cover, onCover, fontList, onBack, onNext, text, fonts, photo } = props
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
@@ -268,9 +271,9 @@ function CoverFrame(props: CoverFrameProps) {
             key={t.bar.version}
             view="spread"
             mode="arrange"
-            title={SAMPLE_BOOK.title}
-            size={SAMPLE_BOOK.size}
-            pages={pages}
+            title={book.title}
+            size={book.size}
+            pages={book.pages}
             onBack={onBack}
           />
         </BarStartContext.Provider>
@@ -278,7 +281,7 @@ function CoverFrame(props: CoverFrameProps) {
       table={
         <>
           <CoverPhotoSlot.Provider value={<CoverPhoto cover={t.shown} photo={p} />}>
-            <CoverSet cover={t.shown} pages={pages} shop={GENERIC} noteRef={setNote} text={place} spine={spine} />
+            <CoverSet cover={t.shown} pages={book.pages} shop={book.shop} noteRef={setNote} text={place} spine={spine} />
           </CoverPhotoSlot.Provider>
           <BookFontsContext.Provider value={cover.fonts ?? NO_FONTS}>
             <CoverBar
@@ -356,7 +359,7 @@ function CoverFrame(props: CoverFrameProps) {
 
 interface EndpaperFrameProps {
   side: EndpaperSide
-  pages: number
+  book: CoverBook
   colour: string
   ends: Endpapers
   onEnds: (ends: Endpapers) => void
@@ -372,7 +375,7 @@ interface EndpaperFrameProps {
  *  its own notes and the switch's words; while the switch is on it shows the front's sheet. A tray photo carried
  *  over the sheet lights it and lies across it when dropped (C10); a click selects it (`34b`). */
 function EndpaperFrame(props: EndpaperFrameProps) {
-  const { side, pages, colour, ends, onEnds, onBack, onPrevious, onNext } = props
+  const { side, book, colour, ends, onEnds, onBack, onPrevious, onNext } = props
   const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
@@ -407,9 +410,9 @@ function EndpaperFrame(props: EndpaperFrameProps) {
         <TopBar
           view="spread"
           mode="arrange"
-          title={SAMPLE_BOOK.title}
-          size={SAMPLE_BOOK.size}
-          pages={pages}
+          title={book.title}
+          size={book.size}
+          pages={book.pages}
           onBack={onBack}
         />
       }
@@ -474,13 +477,27 @@ function EndpaperFrame(props: EndpaperFrameProps) {
   )
 }
 
+/** The Finish sheet's hold on rd-book's frame (rd-demo X9): the bar's Finish button and the sheet's toasts, passed
+ *  through to `BookDemo` as they are. */
+export interface CoverDemoFinish {
+  finish?: FinishProps
+  toasts?: ToastQueue
+}
+
 /** The stage's demo: rd-book's whole book whose Cover and Back cover cells open the Cover screen (a click or Enter)
  *  and whose Endpaper cells open the Endpaper screens (a click), and those screens, whose `Whole book` returns to it.
  *  The pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (spec 4.5). The cover (design, colour,
- *  title font) is the demo's; its colour is the book's, so the endpapers' tint follows it (rd-cover-2 2). */
-export function CoverDemo({ start }: { start: CoverDemoStart }) {
+ *  title font) is the demo's; its colour is the book's, so the endpapers' tint follows it (rd-cover-2 2).
+ *  In the demo's walk (rd-demo X7) the book, its cover, size, pages and shop are the session's: every move between
+ *  the whole book, a spread, the Cover and an Endpaper screen is the walk's `at`, every change of the cover its
+ *  `keepBook`, and Back from the Cover or an Endpaper screen is the session's whole book. */
+export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } & CoverDemoFinish) {
+  const walk = useWalk()
+  const open = walk?.session.open ?? null
   const book: BookStart = start.view === "cover" || start.view === "endpaper" ? WHOLE_BOOK : start
-  const [screen, setScreen] = useState<Screen>(
+  // where Back from the Cover or an Endpaper screen leads: in the walk the session's whole book as it is now
+  const back: BookStart = open ? { ...WHOLE_BOOK, book: wholeOf(open) } : book
+  const [screen, setShown] = useState<Screen>(
     start.view === "cover" || start.view === "endpaper"
       ? start.view === "cover"
         ? { view: "cover" }
@@ -490,7 +507,16 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
   // the scenario's photo start (selected, removed, carried) is the first screen's only, not a later visit's
   const [first] = useState(screen)
   const fresh = start.view === "endpaper" && screen === first ? start : null
+  // every move tells the walk where the book stands (the strip's select and the address follow)
+  const setScreen = useCallback(
+    (next: Screen) => {
+      setShown(next)
+      walk?.at(atOf(next))
+    },
+    [walk],
+  )
   const [cover, setCover] = useState<Cover>(() => {
+    if (open) return open.cover
     const picked = coverAt(start)
     if (start.view === "endpaper") return picked
     const fonts = start.fonts
@@ -511,19 +537,27 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
             setScreen({ view: "cover" })
           })
         : null,
-    [opening, lost],
+    [opening, lost, setScreen],
   )
   // the faces of the book's added fonts, for every screen that draws the cover (C16)
   useBookFaces(cover.fonts)
   // both endpapers' photos and the switch `Same on back endpaper` (C9, C10)
   const [ends, setEnds] = useState<Endpapers>(() => endsAt(start))
-  const pages = start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages
-  const spreads = (book.book ?? BOOK).spreads.length
-  const toBook = (at: BookStart = book) => {
-    setScreen((s) => ({ view: "book", start: at, n: s.view === "book" ? s.n + 1 : 0 }))
+  const facts = coverBookOf(
+    open,
+    start.view === "cover" ? (start.pages ?? SAMPLE_BOOK.pages) : SAMPLE_BOOK.pages,
+  )
+  // a change of the cover (design, colour, font, texts, photo) is the session's book's in the walk
+  const keepCover = (next: Cover) => {
+    setCover(next)
+    walk?.keepBook({ cover: next })
+  }
+  const spreads = (back.book ?? BOOK).spreads.length
+  const toBook = (at: BookStart = back) => {
+    setScreen({ view: "book", start: at, n: screen.view === "book" ? screen.n + 1 : 0 })
   }
   const toSpread = (spread: number) => {
-    toBook({ mode: "arrange", view: "spread", spread, wholeBook: true, ...(book.book ? { book: book.book } : {}) })
+    toBook({ mode: "arrange", view: "spread", spread, wholeBook: true, ...(back.book ? { book: back.book } : {}) })
   }
   const toEndpaper = (side: EndpaperSide) => {
     setOpening(false)
@@ -533,9 +567,9 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
   if (screen.view === "cover") {
     frame = (
       <CoverFrame
-        pages={pages}
+        book={facts}
         cover={cover}
-        onCover={setCover}
+        onCover={keepCover}
         fontList={(start.view === "cover" && start.fontList === true) || listOpen}
         text={start.view === "cover" ? start.text : undefined}
         fonts={start.view === "cover" ? start.fonts : undefined}
@@ -555,7 +589,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
       <EndpaperFrame
         key={screen.side}
         side={screen.side}
-        pages={pages}
+        book={facts}
         colour={cover.colour}
         ends={ends}
         onEnds={setEnds}
@@ -598,7 +632,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
               <CoverTipContext.Provider
                 value={start.view !== "cover" && start.view !== "endpaper" && !!start.tip && screen === first}
               >
-                <BookDemo key={screen.n} start={screen.start} />
+                <BookDemo key={screen.n} start={screen.start} finish={finish} toasts={toasts} />
               </CoverTipContext.Provider>
             </OpeningToastContext.Provider>
           </EndpaperOpenContext.Provider>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { UNSAFE_PortalProvider } from "react-aria"
 import { enter } from "./address"
 import { placeOf } from "./places"
 import { Product } from "./Product"
@@ -22,11 +23,15 @@ export function DemoPage({ scenario }: { scenario?: string }) {
   const place = placeOf(s)
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const form = useStripForm(root)
+  // the product's overlays open inside its window, never over the strip (spec 4.3)
+  const win = useRef<HTMLDivElement>(null)
   return (
     <div ref={setRoot} className="pk-demo" data-place={place} data-screen={s.screen} data-form={form}>
       <DemoStrip place={place} line={s.line} form={form} />
-      <div className="pk-demo-win" data-pk-win="">
-        <Product />
+      <div ref={win} className="pk-demo-win" data-pk-win="">
+        <UNSAFE_PortalProvider getContainer={() => win.current}>
+          <Product />
+        </UNSAFE_PortalProvider>
       </div>
     </div>
   )

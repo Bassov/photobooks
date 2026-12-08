@@ -1,5 +1,6 @@
 import { BOOK, FOCUS, type Photo } from "../../book/demo/book"
 import type { Frame } from "../../book/demo/layouts"
+import { masterItems as paperItems } from "../../book/demo/paper"
 
 /* The spreads Design shows (Designer spec rd-design 2, 7 D1; Studio kit.js `G`, `F`, `GRID`, `masterInto`,
    `TEXT_LINES`, screens `05-finetune-frame` and `06c-finetune-plain`). Everything is a fraction of the spread
@@ -72,7 +73,7 @@ export interface DesignSpread {
 }
 
 /** The running head of master A (kit.js `HEAD`). */
-export const HEAD = "Oahu, February 2026"
+export { HEAD } from "../../book/demo/paper"
 
 /** Pages 7–8's grid (kit.js `G`, `GRID`): 6 × 4 a page in 18 mm outer, 21 mm inner margins, 5 mm gutters. */
 const GRID_7_8: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 21, outside: 18 } }
@@ -118,18 +119,11 @@ export const TEXT_LINES = ["Under the break at", "Waimea. 9 February", "2026"] a
 /** The master's items on a spread (kit.js `masterInto`): heads at 0.52 of the top margin, numbers at 0.52 of the
  *  bottom one. On pages 7–8 the left head was moved to column 3 and the right page number is hidden. */
 function masterItems(index: number, headX: number | null): MasterItemData[] {
-  const mx = 18 / SPREAD_MM.w
-  const my = 18 / SPREAD_MM.h
-  const yT = my * 0.52
-  const yB = 1 - my * 0.52
-  const items: MasterItemData[] = [
-    { id: "head-l", kind: "head", x: headX ?? mx, y: yT, side: "l", text: HEAD, tag: headX === null ? "A" : "from master A" },
-    { id: "head-r", kind: "head", x: 1 - mx, y: yT, side: "r", text: HEAD, tag: "A" },
-    { id: "number-l", kind: "number", x: mx, y: yB, side: "l", text: String(index * 2 + 1), tag: "A" },
-  ]
-  if (headX === null)
-    items.push({ id: "number-r", kind: "number", x: 1 - mx, y: yB, side: "r", text: String(index * 2 + 2), tag: "A" })
-  return items
+  // the paper's items (`book/demo/paper.ts`) with Design's tags: the moved head spells its master out
+  return paperItems(index, headX).map((item) => ({
+    ...item,
+    tag: item.id === "head-l" && headX !== null ? "from master A" : "A",
+  }))
 }
 
 const spread78: DesignSpread = {

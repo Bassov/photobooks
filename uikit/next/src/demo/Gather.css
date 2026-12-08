@@ -1,0 +1,12 @@
+/* The gathering before Finish (Gather.tsx; Designer spec rd-demo 4.6, Studio editor/ui.js 296–345 `.fin-ghost`):
+   one layer over Finish's holder, above the sheet's scrim (z 80), that nothing under it is pressed through. */
+.pk-demo-gather { position: absolute; inset: 0; z-index: 90; pointer-events: none; }
+.pk-demo-ghosts { position: absolute; inset: 0; }
+/* a paper's copy, laid where the paper was; it flies from its top-left corner */
+.pk-demo-ghost { position: absolute; margin: 0; transform-origin: 0 0; will-change: transform, opacity; }
+/* the Book3D's own site root, the size of the holder, with nothing drawn of its own */
+.pk-demo-gather > .pk-demo-gather-site { position: absolute; inset: 0; background: none; }
+/* the papers under the ghosts */
+.pk-flatplan .pk-fp-cell .pk-fp-paper.pk-demo-gone { visibility: hidden; }
+/* Finish's own book waits for the Book3D to come to rest in its box; the crop marks come last */
+.pk-finish-host[data-gathering] .pk-finish-book-cover { visibility: hidden; }

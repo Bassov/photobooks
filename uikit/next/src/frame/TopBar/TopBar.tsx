@@ -4,6 +4,7 @@ import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { BackButton } from "../BackButton/BackButton"
 import { BookTitle } from "../BookTitle/BookTitle"
 import { FinishButton, type FinishProps } from "../FinishButton/FinishButton"
+import { useWalk } from "../../demo/walk"
 import { pagesWord } from "../demo/sampleBook"
 import type { FrameMode, FrameView } from "../demo/state"
 import { ModeSwitch } from "../ModeSwitch/ModeSwitch"
@@ -30,6 +31,9 @@ export interface TopBarProps {
   /** The making driven by its caller (rd-book 4.1): while `on`, `Skip` stands first on the right; when it goes
    *  off the bar wakes with the toast. Without it the bar's demo makes the book in 6 s (A04), with no `Skip`. */
   making?: { on: boolean; onSkip: () => void }
+  /** The title as the bar now reads it (a rename, its Undo or Redo), when it is not `title` (the demo's walk keeps
+   *  it: Designer spec rd-demo 4.5 `keepBook`). */
+  onTitle?: (title: string) => void
 }
 
 /** The editor's top bar (Studio editor.css `.bar`, kit.css `.bar-l.is-fit`, `.bar-r`, `#more`, `#preview`; board
@@ -39,8 +43,16 @@ export interface TopBarProps {
  *  frame's own width): under 1100 the size alone and no `Saved`; under 900 the way back is its arrow and Preview
  *  is the "…" menu's first row. The menu's Shortcuts row and `?` open the Shortcuts sheet over the frame
  *  (spec 4.6); Settings waits for `rd-settings`. */
-export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish, making }: TopBarProps) {
+export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish, making, onTitle }: TopBarProps) {
   const d = useBarDemo({ title, size, pages }, making?.on)
+  // only the bar's own change of title is told: the effect follows `d.title` alone
+  const told = useRef({ title, onTitle })
+  useEffect(() => {
+    told.current = { title, onTitle }
+  }, [title, onTitle])
+  useEffect(() => {
+    if (d.title !== told.current.title) told.current.onTitle?.(d.title)
+  }, [d.title])
   const { ref, narrow } = useFrameNarrow<HTMLElement>()
   const pagesText = pagesWord(d.pages)
   // the Shortcuts sheet covers the frame: it stands in the frame's root, found from the bar
@@ -58,8 +70,11 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
     }
     wasOpen.current = d.shortcuts
   })
+  // the demo's walk (rd-demo X10): the menu's Settings opens Settings › Library, its way back the book
+  const walk = useWalk()
   const onMore = (action: MoreAction) => {
     if (action === "shortcuts") d.openShortcuts(moreButton())
+    if (action === "settings") walk?.toSettings("Library", "book")
   }
   return (
     <header className="pk-topbar" ref={ref}>

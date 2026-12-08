@@ -1,6 +1,7 @@
 /* The page under every kit page (Studio editor/editor.css base rules). Focus from the keyboard only:
    components use [data-focus-visible]; plain elements use :focus-visible, never :focus. */
 :root { color-scheme: light; }
+:root { --pk-win-h: 100vh; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
