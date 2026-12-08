@@ -1,3 +1,4 @@
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Stepper } from "../../ui/Stepper/Stepper"
 import { Switch } from "../../ui/Switch/Switch"
 import { type BookSettingsValue, PAGES } from "../demo/settings"
@@ -30,7 +31,10 @@ export function PagesGroup({ value: v, onChange, autoFocus }: PagesGroupProps) {
             if (!Number.isNaN(pages)) onChange({ ...v, pages })
           }}
         />
-        <span className="pk-bs-note">{`${String(shop.pages.least)}–${String(shop.pages.most)}, in twos`}</span>
+        {/* `20–120` with the wide digit dash (mock-ups `12`, `12b`, `36`; M230) */}
+        <span className="pk-bs-note">
+          <NumRange>{`${String(shop.pages.least)}–${String(shop.pages.most)}, in twos`}</NumRange>
+        </span>
       </Row>
       <Switch
         className="pk-bs-switch"

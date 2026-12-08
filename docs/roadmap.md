@@ -302,8 +302,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-design-r66-drag](roadmap/P5/rd-design-r66-drag.md) — Bug: /next-roadmap-item rd-design-r66-drag
 - [ ] [lite] [rd-design-r66-panel](roadmap/P5/rd-design-r66-panel.md) — Bug: /next-roadmap-item rd-design-r66-panel
 - [ ] [lite] [rd-design-r66-text](roadmap/P5/rd-design-r66-text.md) — Bug: /next-roadmap-item rd-design-r66-text
+- [ ] [lite] [rd-cover-r70-pages-missing](roadmap/P5/rd-cover-r70-pages-missing.md) — Bug: /next-roadmap-item rd-cover-r70-pages-missing
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
+- [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-demo-r69-preview](roadmap/P5/rd-demo-r69-preview.md) — Bug: /next-roadmap-item rd-demo-r69-preview
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
 - [ ] [lite] [rd-masters-item-menu](roadmap/P5/rd-masters-item-menu.md) — Bug: /next-roadmap-item rd-masters-item-menu
@@ -596,6 +598,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-demo-settings](roadmap/P5/rd-demo-settings.md) — Bug: /next-roadmap-item rd-demo-settings
 - [ ] [lite] [rd-demo-cover](roadmap/P5/rd-demo-cover.md) — Bug: /next-roadmap-item rd-demo-cover
 - [ ] [lite] [rd-demo-r69-note](roadmap/P5/rd-demo-r69-note.md) — Bug: /next-roadmap-item rd-demo-r69-note
+- [ ] [lite] [rd-book-r64-dash-flake](roadmap/P5/rd-book-r64-dash-flake.md) — Bug: /next-roadmap-item rd-book-r64-dash-flake
 - [ ] [feature] [rd-demo-window](roadmap/P5/rd-demo-window.md) — Bug: /next-roadmap-item rd-demo-window
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu

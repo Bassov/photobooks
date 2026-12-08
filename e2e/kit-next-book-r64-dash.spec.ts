@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { animationsSettled } from './fixtures/animationsSettled'
 import { expect, test } from './fixtures/coverage'
 
 // Round 64 of the redesign stage rd-book (parity 2026-12-08, Must M202): the book's page ranges go
@@ -127,6 +128,9 @@ test('M202: the remove dialog sentence draws the wide dash in both ranges', asyn
     '2 of them are in frames, on pages 1–2 and 3–4. Those frames will be empty. The files stay in 2026-02 Oahu.',
     2,
   )
+  // The dialog rises in (`pk-dlg-rise`, 420 ms, scale 0.985 → 1 on a spring): a Range rect taken
+  // during it reads 330.3 → 335.7 → 335.38. The pin is the dialog at rest, once that ends.
+  await animationsSettled(page.getByRole('alertdialog'))
   near(await textWidth(text), 335.38, 'sentence width')
 })
 
