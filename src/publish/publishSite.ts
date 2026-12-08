@@ -206,6 +206,30 @@ function kindGroups(files: readonly PublishSiteFile[]): PublishSiteFile[][] {
 }
 
 /**
+ * Files to plan and keys to keep: a `carry` dir whose page is remote keeps
+ * its remote files (its local ones are not put), and then every remote key
+ * outside `books/` too, since the page may link any photo or viewer file.
+ */
+function carried(
+  input: PublishInput,
+  remote: RemoteManifest,
+): { files: readonly PublishSiteFile[]; keep: ReadonlySet<string> } {
+  const dirs = (input.carry ?? []).filter((dir) =>
+    Object.hasOwn(remote, `${dir}index.html`),
+  )
+  if (dirs.length === 0) return { files: input.files, keep: new Set() }
+  const inDirs = (key: string) => dirs.some((dir) => key.startsWith(dir))
+  return {
+    files: input.files.filter((file) => !inDirs(file.key)),
+    keep: new Set(
+      Object.keys(remote).filter(
+        (key) => inDirs(key) || !key.startsWith('books/'),
+      ),
+    ),
+  }
+}
+
+/**
  * GET the manifest (404 → empty), put the new or changed files `maxParallelUploads` at a time
  * with each kind group finished before the next, delete keys only the old
  * manifest has, then PUT the manifest. A failed run writes, best effort, the
@@ -323,11 +347,12 @@ export async function publishSite(
     const remote = got.status === 404 ? {} : parseManifest(await got.text())
     writePartial = true
     live = new Map(Object.entries(remote))
-    const plan = planUpload(input.files, remote)
+    const { files, keep } = carried(input, remote)
+    const plan = planUpload(files, remote, keep)
     const putKeys = new Set(
       plan.filter((step) => step.op === 'put').map((step) => step.key),
     )
-    puts = input.files.filter((file) => putKeys.has(file.key))
+    puts = files.filter((file) => putKeys.has(file.key))
     const deletes = plan.filter(
       (step): step is Extract<UploadStep, { op: 'delete' }> =>
         step.op === 'delete',

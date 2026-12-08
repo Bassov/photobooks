@@ -113,6 +113,29 @@ describe('publishSummaryText', () => {
     )
   })
 
+  it('names the published book after the removed count', () => {
+    expect(
+      publishSummaryText({
+        uploaded: 3,
+        bytes: 1_200_000,
+        removed: 2,
+        removedFrom: 'Lake',
+        unchanged: 40,
+      }),
+    ).toBe(
+      '3 changed files uploaded · 1.2 MB, 2 removed from “Lake”. 40 were already up to date.',
+    )
+    expect(
+      publishSummaryText({
+        uploaded: 3,
+        bytes: 1_200_000,
+        removed: 0,
+        removedFrom: 'Lake',
+        unchanged: 40,
+      }),
+    ).toBe('3 changed files uploaded · 1.2 MB. 40 were already up to date.')
+  })
+
   it('says nothing changed when nothing went up', () => {
     expect(
       publishSummaryText({ uploaded: 0, bytes: 0, removed: 3, unchanged: 9 }),

@@ -77,4 +77,6 @@ export interface SiteTree {
   files: readonly SiteFile[]
   /** Derivatives a published book wants but the input lacks: by asset hash, presets in config order. */
   missing: readonly SiteMissingDerivative[]
+  /** Page dirs (`books/<16 hex>/`) of books with a shown photo the tree has no image for, sorted. */
+  incomplete: readonly string[]
 }

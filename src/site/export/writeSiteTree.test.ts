@@ -21,6 +21,7 @@ function treeOf(files: Record<string, string>): SiteTree {
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([path, text]) => ({ path, bytes: encoder.encode(text) })),
     missing: [],
+    incomplete: [],
   }
 }
 
