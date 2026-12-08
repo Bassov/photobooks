@@ -1,5 +1,5 @@
-import { type MasterItemData, spreadAt } from "../../design/demo/spreads"
-import { type ChangeRow, changeRows, changeWord, type ItemLook } from "./changeWord"
+import { type DesignGuide, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
+import { type ChangeRow, changeRows, changeWord, guideWord, type ItemLook } from "./changeWord"
 
 /* A spread's changes to its master's items (rd-masters Spec 4.5, M12): an item overridden is the spread's own
    (`changed`), an item hidden is not drawn there (`hidden`). Kit only: the product keeps its own
@@ -72,10 +72,30 @@ const lookOf = (item: MasterItemData): ItemLook => ({
   align: item.side === "r" ? "right" : "left",
 })
 
-/** `Changed on this spread` for the spread's changes: a changed item's word by what differs from its master's. */
-export function rowsOf(items: readonly MasterItemData[], changes: SpreadChanges, pages: string): ChangeRow[] {
-  return changeRows(items, changes, (item) => {
-    const m = masterItemOf(item.id, pages)
-    return m ? changeWord(lookOf(m), lookOf(item)) : "changed"
-  })
+/** Master A's guide on its spreads (rd-masters M15, Spec 4.5; the hand-off's `Guide at 14 mm, across`): 14 mm below
+ *  the spread's top, lying across it. On a spread it is in `SpreadChanges` by its id as an item is. */
+export const MASTER_GUIDE: DesignGuide = { id: "master-across", axis: "h", at: 14 / SPREAD_MM.h }
+
+/** The toast after a guide's Hide (as an item's, Spec 4.5): `Guide hidden on pages 7–8`. */
+export const guideHiddenSentence = (pages: string): string => `Guide hidden on pages ${pages}`
+
+/** `Changed on this spread` for the spread's changes: a changed item's word by what differs from its master's; the
+ *  master's guide last, `moved` once its place `guideAt` (a fraction of the spread) differs from the master's. */
+export function rowsOf(
+  items: readonly MasterItemData[],
+  changes: SpreadChanges,
+  pages: string,
+  guideAt: number = MASTER_GUIDE.at,
+): ChangeRow[] {
+  const { id, axis, at } = MASTER_GUIDE
+  const guide = { id, axis, mm: at * (axis === "h" ? SPREAD_MM.h : SPREAD_MM.w), word: guideWord(at, guideAt) }
+  return changeRows(
+    items,
+    changes,
+    (item) => {
+      const m = masterItemOf(item.id, pages)
+      return m ? changeWord(lookOf(m), lookOf(item)) : "changed"
+    },
+    [guide],
+  )
 }
