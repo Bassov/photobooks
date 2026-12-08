@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item review-f1-publish-scope
+Status: done
 
 ## Scope
 
