@@ -1,28 +1,21 @@
 import { BOOK, FOCUS, type SampleBook } from "../../book/demo/book"
 import { CoverDemo, type CoverDemoFinish, type CoverDemoStart } from "../../cover/demo/CoverDemo"
-import { DesignDemo } from "../../design/demo/DesignDemo"
-import { DEFAULT_VIEWS } from "../../design/demo/state"
 import { ROWS_13 } from "../../finish/demo/check"
 import { FinishDemo } from "../../finish/demo/FinishDemo"
 import type { FinishStart } from "../../finish/demo/state"
 import { UploadsHost } from "../../finish/demo/UploadsHost"
 import type { Uploads } from "../../finish/demo/uploads"
-import { tagsOf } from "../../masters/demo/state"
-import { tagDemo } from "../../masters/demo/TagDemo"
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { makingDemo } from "../../book/Making/MakingDemo"
 import { isStill } from "../../start/demo/state"
-import { checkOf, factsOf } from "../book"
+import { checkOf, factsOf, paperBookOf } from "../book"
 import { useGather } from "../Gather"
 import { getSession, type Session } from "../session"
-import { useWalk, WalkContext } from "../walk"
+import { useWalk } from "../walk"
+import { DesignPart, MastersPart } from "./DesignPart"
 
-/** rd-masters' Masters row above the whole book in Design (what `#/screen/masters` opens first). */
-const MastersRow = tagDemo({ row: true })
-
-/** The open book as rd-book's demos take it. */
-const bookOf = (s: Session): SampleBook =>
-  s.open ? { title: s.open.title, size: s.open.size, pages: s.open.pages, spreads: s.open.spreads } : BOOK
+/** The open book as rd-book's demos take it: its spreads with each one's master and the masters as edited. */
+const bookOf = (s: Session): SampleBook => (s.open ? paperBookOf(s.open) : BOOK)
 
 /** The Finish sheet from the session's cards and book (X9): the check rows, the title and the facts are the open
  *  book's (`checkOf`, `factsOf`); with no open book screen 13's. */
@@ -88,7 +81,7 @@ const NewBookMaking = makingDemo({ phase: "read", read: 0 })
  *  from a start made of the session. X6: a new book is made first (with `still=1` it lands at once), then rd-book's
  *  frame keeps the book and where it stands through the walk (`at`, `keepBook`, `toBooks`, `made`); X7: rd-cover's demo
  *  holds that frame, the cover and the endpapers (`at`, `keepBook` of the cover); X9: the Finish sheet stands over
- *  it. Design and Masters keep their own until X8. */
+ *  it. X8: Design of any spread and Masters open on the session's book and give it back (`DesignPart`). */
 export function BookPart({ s }: { s: Session }) {
   // one book per mount: the part's session is the one it mounted with, and a new object on every session change
   // would start the book's frame again and keep it again, over and over
@@ -109,33 +102,26 @@ export function BookPart({ s }: { s: Session }) {
   }, [walk])
   if (making)
     return <NewBookMaking start={{ mode: "arrange", view: "book", spread: FOCUS, book }} onMade={onMade} />
-  const at = s.at
+  // where the book stands follows the walk (X8): Arrange, Design and Masters are each their own stage's demo, each
+  // mounted from the session as it is when the walk reaches it
+  const live = walk?.session ?? s
+  const at = live.at
   // the whole book, a spread in Arrange, the Cover and the Endpapers stand under the Finish sheet (one element type:
   // a move between them keeps the frame mounted); the sheet opened elsewhere stands over the whole book
   if (
-    s.finish.open ||
+    live.finish.open ||
     at.view === "book" ||
     at.view === "cover" ||
     at.view === "endpaper" ||
     (at.view === "spread" && at.mode === "arrange")
   )
-    return <BookUnderFinish s={s} />
+    return <BookUnderFinish s={live} />
   switch (at.view) {
     case "spread":
-      return (
-        <Own>
-          <DesignDemo start={{ spread: at.spread, views: DEFAULT_VIEWS }} />
-        </Own>
-      )
+      return <DesignPart s={live} spread={at.spread} />
     case "masters":
     case "master":
-      return (
-        <Own>
-          <MastersRow
-            start={{ mode: "design", view: "book", spread: FOCUS, tags: s.open ? tagsOf(s.open.masters) : tagsOf() }}
-          />
-        </Own>
-      )
+      return <MastersPart s={live} />
   }
 }
 
@@ -144,10 +130,4 @@ export function BookPart({ s }: { s: Session }) {
  *  them is the walk's `at`; the Finish sheet's state of the bar and its toasts reach rd-book's frame (X9). */
 function InBook({ start, finish, toasts }: { start: CoverDemoStart } & CoverDemoFinish) {
   return <CoverDemo start={start} finish={finish} toasts={toasts} />
-}
-
-/** A place whose joins are not made yet (Design, Masters X8): no walk, so the
- *  rd-book frame some of them hold (rd-masters' whole book in Design) keeps its own state as on its page. */
-function Own({ children }: { children: ReactNode }) {
-  return <WalkContext.Provider value={null}>{children}</WalkContext.Provider>
 }
