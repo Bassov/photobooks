@@ -16,6 +16,7 @@ import {
 import {
   cancelTextEdit,
   commitTextEdit,
+  flushTextEdit,
   getSpreadOverflow,
   getSpreadTextEditKey,
   getTextEdit,
@@ -159,6 +160,40 @@ describe('textEditStore', () => {
     commitTextEdit()
     expect(textOf('t')).toBe('Hello')
     expect(getHistorySnapshot().undoLabel).toBe('Edit text')
+  })
+
+  it('a flush writes the draft and stays editing; the commit joins its step', () => {
+    flushTextEdit()
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+
+    startTextEdit(at)
+    draft = { text: 'Hi', fitHeightMm: 14 }
+    flushTextEdit()
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+    draft = { text: 'Hel', fitHeightMm: 14 }
+    flushTextEdit()
+    expect(textOf('t')).toBe('Hel')
+    expect(getTextEdit()).toMatchObject(at)
+    draft = { text: 'Hello', fitHeightMm: 14 }
+    flushTextEdit()
+    commitTextEdit()
+    expect(textOf('t')).toBe('Hello')
+    expect(getTextEdit()).toBeNull()
+    undoBook()
+    expect(textOf('t')).toBe('Hi')
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+
+  it('a flushed new frame stays one "Add text" step', () => {
+    create()
+    draft = { text: 'La', fitHeightMm: 14 }
+    flushTextEdit()
+    draft = { text: 'Lake', fitHeightMm: 14 }
+    commitTextEdit()
+    expect(textOf('n')).toBe('Lake')
+    undoBook()
+    expect(frame('n')).toBeUndefined()
+    expect(getHistorySnapshot().undoLabel).toBeNull()
   })
 
   it('a new edit commits the previous one; cancel drops it unwritten', () => {

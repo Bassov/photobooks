@@ -53,6 +53,7 @@ import {
   renameBookInLibrary,
   flushBeforeReload,
   resetProjectSessionForTests,
+  saveBeforePageLeave,
   saveBookNow,
   selectRecentLibrary,
   setAccessPhaseForTests,
@@ -1381,6 +1382,119 @@ describe('projectSession', () => {
           dirty: false,
           savePhase: 'idle',
         })
+      })
+    })
+
+    describe('page leave', () => {
+      afterEach(() => {
+        window.localStorage.clear()
+      })
+
+      const copyOf = (id: string) =>
+        window.localStorage.getItem(`photobooks:leave-copy:${id}`)
+
+      it('keeps a copy until the save lands; a clean book writes none', async () => {
+        configureProjectSession({ leaveCopyStorage: window.localStorage })
+        await attachLibraryBackedBook()
+        const id = getProjectSessionSnapshot().bookId ?? ''
+        expect(saveBeforePageLeave()).toBe(false)
+        expect(copyOf(id)).toBeNull()
+
+        const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+        assert(spreadId !== undefined, 'expected a spread')
+        dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+        expect(saveBeforePageLeave()).toBe(false)
+        expect(copyOf(id)).toContain('"2-up"')
+        // A second leave event of the same edit starts no second save.
+        expect(saveBeforePageLeave()).toBe(false)
+        await vi.waitFor(() => {
+          expect(getProjectSessionSnapshot()).toMatchObject({
+            dirty: false,
+            savePhase: 'idle',
+          })
+        })
+        expect(copyOf(id)).toBeNull()
+      })
+
+      it('asks first when no copy can be kept', async () => {
+        await attachLibraryBackedBook()
+        const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+        assert(spreadId !== undefined, 'expected a spread')
+        dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+        expect(saveBeforePageLeave()).toBe(true)
+      })
+
+      it('the next open of the book takes its copy and saves it', async () => {
+        const storage = createMemoryLibraryStorage()
+        configureProjectSession({
+          leaveCopyStorage: window.localStorage,
+          createStorage: () => storage,
+        })
+        await attachLibraryForTests({
+          storage,
+          session: createMemorySessionState(),
+        })
+        const book = getBookStoreSnapshot().book
+        const spreadId = book.spreads[0]?.id
+        assert(spreadId !== undefined, 'expected a spread')
+        const left = {
+          ...book,
+          spreads: book.spreads.map((spread) =>
+            spread.id === spreadId ? { ...spread, templateId: '2-up' } : spread,
+          ),
+        }
+        window.localStorage.setItem(
+          `photobooks:leave-copy:${book.id}`,
+          JSON.stringify(left),
+        )
+        await tryActivateLibraryBookForTests(book.id)
+        expect(getBookStoreSnapshot().book.spreads[0]?.templateId).toBe('2-up')
+        expect(getProjectSessionSnapshot().dirty).toBe(true)
+        await vi.advanceTimersByTimeAsync(1000)
+        await vi.waitFor(() => {
+          expect(getProjectSessionSnapshot().dirty).toBe(false)
+        })
+        const saved = await storage.loadBook(book.id)
+        assert(saved.ok, 'expected the saved book')
+        expect(saved.value.spreads[0]?.templateId).toBe('2-up')
+        expect(copyOf(book.id)).toBeNull()
+      })
+
+      it('a failed save asks first, keeps the copy and does not retry', async () => {
+        const storage = createMemoryLibraryStorage()
+        configureProjectSession({
+          leaveCopyStorage: window.localStorage,
+          createStorage: () => storage,
+        })
+        await attachLibraryForTests({
+          storage,
+          session: createMemorySessionState(),
+        })
+        const id = getProjectSessionSnapshot().bookId ?? ''
+        const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+        assert(spreadId !== undefined, 'expected a spread')
+        storage.setPermissionRequired(true)
+        dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+        await vi.advanceTimersByTimeAsync(1000)
+        await vi.waitFor(() => {
+          expect(getProjectSessionSnapshot().savePhase).toBe('error')
+        })
+        const save = vi.spyOn(storage, 'saveBook')
+        expect(saveBeforePageLeave()).toBe(true)
+        expect(copyOf(id)).toContain('"2-up"')
+        expect(save).not.toHaveBeenCalled()
+      })
+
+      it('a book held by another tab keeps no copy and does not ask', async () => {
+        configureProjectSession({ leaveCopyStorage: window.localStorage })
+        await attachLibraryBackedBook()
+        const id = getProjectSessionSnapshot().bookId ?? ''
+        const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+        assert(spreadId !== undefined, 'expected a spread')
+        dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+        setAccessPhaseForTests('locked-elsewhere')
+        expect(saveBeforePageLeave()).toBe(false)
+        expect(copyOf(id)).toBeNull()
       })
     })
 

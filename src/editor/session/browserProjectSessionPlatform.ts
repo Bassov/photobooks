@@ -117,6 +117,7 @@ export function createBrowserProjectSessionDeps(): {
   requestReadwritePermission: RequestReadwritePermission
   timers: ProjectSessionTimers
   storageKey?: Storage
+  leaveCopyStorage?: Storage
 } {
   const deps: {
     session: SessionState
@@ -125,6 +126,7 @@ export function createBrowserProjectSessionDeps(): {
     requestReadwritePermission: RequestReadwritePermission
     timers: ProjectSessionTimers
     storageKey?: Storage
+    leaveCopyStorage?: Storage
   } = {
     session: createDefaultSession(),
     createStorage: defaultStorageFromHandle,
@@ -135,6 +137,11 @@ export function createBrowserProjectSessionDeps(): {
   const key = Reflect.get(globalThis, 'sessionStorage') as Storage | undefined
   if (key !== undefined) {
     deps.storageKey = key
+  }
+  const leaveCopies = Reflect.get(globalThis, 'localStorage') as
+    Storage | undefined
+  if (leaveCopies !== undefined) {
+    deps.leaveCopyStorage = leaveCopies
   }
   return deps
 }

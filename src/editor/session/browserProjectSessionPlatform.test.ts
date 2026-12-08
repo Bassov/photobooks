@@ -163,12 +163,19 @@ describe('browserProjectSessionPlatform', () => {
     expect(deps.createStorage).toBe(defaultStorageFromHandle)
     expect(typeof deps.session.recallLibraryHandle).toBe('function')
     expect(deps.storageKey).toBe(sessionStorage)
+    expect(deps.leaveCopyStorage).toBe(localStorage)
   })
 
   it('createBrowserProjectSessionDeps omits storageKey when sessionStorage is missing', () => {
     vi.stubGlobal('sessionStorage', undefined)
     const deps = createBrowserProjectSessionDeps()
     expect('storageKey' in deps).toBe(false)
+  })
+
+  it('createBrowserProjectSessionDeps omits leave copies without localStorage', () => {
+    vi.stubGlobal('localStorage', undefined)
+    const deps = createBrowserProjectSessionDeps()
+    expect('leaveCopyStorage' in deps).toBe(false)
   })
 
   it('browserTimers pass through to globalThis', () => {
