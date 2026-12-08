@@ -3,6 +3,7 @@ import type { Section } from "../settings/demo/words"
 import type { Back } from "../settings/demo/state"
 import type { SampleBook as StartBook } from "../start/demo/library"
 import type { OpenBook } from "./book"
+import type { SettingsPatch } from "./joinsSettings"
 import type { SayKey } from "./say"
 import type { BookAt, Session } from "./session"
 
@@ -34,7 +35,8 @@ export interface Walk {
   toSettings: (section: Section, back: Back) => void
   /** Settings' back: the screen it was opened from, as it was. */
   backFromSettings: () => void
-  keepSettings: (patch: Partial<Session["settings"]>) => void
+  /** What Settings keeps: its section, site values, hosting key, print shops, and the library folder. */
+  keepSettings: (patch: SettingsPatch) => void
   /** The Finish sheet opens or closes. */
   finish: (open: boolean) => void
   keepFinish: (patch: Partial<Session["finish"]>) => void
