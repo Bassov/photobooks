@@ -14,14 +14,14 @@ spec `rd-demo-1` 4.6 and 7 X11 win where they differ. Owner decisions D8 (no int
 Not here: the Design-edit part of rd-demo-1 4.6's walk (Hairline, the 4° turn, the Body frame drawn in Design),
 which needs X8 `rd-demo-design`.
 
-- [ ] `demo/book.ts`: `bookOfSeries(tile)` (each of the nine Start tiles its own book: title, size, cover, the
+- [x] `demo/book.ts`: `bookOfSeries(tile)` (each of the nine Start tiles its own book: title, size, cover, the
       spreads the shelf plans from its own photographs; the Oahu tile the sample book) and `siteBookOf(open)` (the
       site's book from the session: title, size, cover colour, pages, every spread `siteSpreadOf(paperOf(…))`),
       `siteBooksOf` (the open book first and in the hand, then the library last edited first)
-- [ ] `demo/joins.ts`: `openBook(slug)` through `bookOfSeries`; `toSite()` (screen `site`, `from: "finish"`, the
+- [x] `demo/joins.ts`: `openBook(slug)` through `bookOfSeries`; `toSite()` (screen `site`, `from: "finish"`, the
       open book published) from Finish's `Open site`; `toStartFromSite()` (Start as the session has it, note
       `make`)
-- [ ] `SitePart` draws the session's books; `SiteProps.books` also takes a list of books and `onMake` takes
+- [x] `SitePart` draws the session's books; `SiteProps.books` also takes a list of books and `onMake` takes
       `Make your own` (nothing changes at rest or outside the demo)
 - **Browser check:** `/uikit/next/#/demo?scenario=Finish`: `Publish`, `Open site`: the site with `Oahu, February
 2026` in the hand, the line `site` with `Back to Polka`; `Make your own`: Books, note `make`; `Ruby`'s tile: a
