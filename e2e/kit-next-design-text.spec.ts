@@ -6,7 +6,9 @@ import { expect, test } from './fixtures/coverage'
 // (`TextFrame`), 4.2 (the Text tool's click), 5 (TX01–TX06), 6 D16; addendum `rd-design-1` 4.1 and its D16 line
 // (while typing, 11 px out of the frame's corner there is no `data-turn`); addendum `rd-masters-1` 4.5 and its D16
 // line (a text frame with a short side, its text left out, selected: the `+` at its resting place, no handle on
-// it). Numbers at 1440 × 900, ≤ 0.5 px; colours exact.
+// it). Parity p2 M233: a frame typed in keeps its handles (the small-frame set, as any selected frame; spec 4.6
+// "the handles leave" withdrawn), and in `07` its `+` stands clear of the corner handle. Numbers at 1440 × 900,
+// ≤ 0.5 px; colours exact.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'text-frames'
@@ -107,6 +109,34 @@ async function turnAt(page: Page, x: number, y: number) {
 async function darkest(loc: Locator, pts: { x: number; y: number }[]) {
   const px = await pixelsAt(loc, pts)
   return Math.min(...px.flatMap((c) => c.slice(0, 3)))
+}
+
+/** M233: the typed frame's eight handles, each 9 × 9 and painted. */
+async function expectEightHandles(page: Page) {
+  await expect(handles(page)).toHaveCount(8)
+  for (const h of await handles(page).all()) {
+    const b = await box(h)
+    expect(Math.abs(b.width - 9)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(b.height - 9)).toBeLessThanOrEqual(0.5)
+  }
+  // paint, in the first handle's 15 px hit square: the 1.5 px ink ring left of the 9 px handle, and its surface
+  // over the line at its centre
+  const hit = page.locator('.pk-handle-hit').first()
+  expect(await darkest(hit, [{ x: 2.25, y: 7.5 }])).toBeLessThan(90)
+  expect(await darkest(hit, [{ x: 7.5, y: 7.5 }])).toBeGreaterThan(200)
+}
+
+/** M233: the `+` against the selected line as `07`: its right edge 6.5 px outside the line's right, its bottom
+ *  12.5 px above the line's bottom (± 1 px). */
+async function expectOverClear(page: Page) {
+  const line = await box(outline(page, 'selected'))
+  const o = await box(over(page))
+  expect(
+    Math.abs(o.x + o.width - (line.x + line.width) - 6.5),
+  ).toBeLessThanOrEqual(1)
+  expect(
+    Math.abs(line.y + line.height - (o.y + o.height) - 12.5),
+  ).toBeLessThanOrEqual(1)
 }
 
 const overlaps = (a: Box, b: Box) =>
@@ -265,14 +295,19 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await expectBox(page.locator('.pk-text-over-box'), TEXT)
   })
 
-  test('TX01 Typing: the caret (paint), 2 px, no handles, no turn place 11 px out of the corner; Esc keeps it selected', async ({
+  test('TX01 Typing: the caret (paint), 2 px, eight handles and the + clear of the corner (M233), no turn place 11 px out of the corner; Esc keeps it selected', async ({
     page,
   }) => {
     await open(page, 'Typing')
+    // at 160 % as `07`: the eight handles stay while typing, the + stands clear of the corner handle
+    await expect(caret(page)).toHaveCount(1)
+    await expectEightHandles(page)
+    await expect(over(page)).toHaveAttribute('data-mark', 'handle')
+    await expectOverClear(page)
     await toFit(page)
     await expect(caret(page)).toHaveCount(1)
     await expectBox(outline(page, 'selected'), TEXT)
-    await expect(handles(page)).toHaveCount(0)
+    await expectEightHandles(page)
     // the caret: max(1.5px, .06em) × 1em ink, on the second line
     const c = await box(caret(page))
     expect(Math.abs(c.width - 1.5)).toBeLessThanOrEqual(0.5)
@@ -306,7 +341,7 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await expect(frame(page, 'text')).not.toHaveAttribute('data-selected', '')
   })
 
-  test('TX02 New text frame: Body, the caret and no words, no handles; a press elsewhere ends typing', async ({
+  test('TX02 New text frame: Body, the caret and no words, eight handles (M233); a press elsewhere ends typing', async ({
     page,
   }) => {
     await open(page, 'New text frame')
@@ -316,7 +351,10 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await expect(t).not.toHaveAttribute('data-empty', '')
     await expect(caret(page)).toHaveCount(1)
     await expectBox(outline(page, 'selected'), FREE)
-    await expect(handles(page)).toHaveCount(0)
+    // M233 (`07b`): the eight handles stay while typing; no + of the empty frame (the one + is the title's, at rest)
+    await expectEightHandles(page)
+    await expect(over(page)).toHaveCount(1)
+    await expect(over(page)).toHaveAttribute('data-mark', 'rest')
     const type = await t.locator('.pk-text-frame-box').evaluate((el) => {
       const s = getComputedStyle(el)
       return {
@@ -349,13 +387,17 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await open(page, 'Selected')
     await page.locator('body').press('Enter')
     await expect(caret(page)).toHaveCount(1)
-    await expect(handles(page)).toHaveCount(0)
+    // M233: the caret in, the handles and the + clear of the corner stay
+    await expectEightHandles(page)
+    await expectOverClear(page)
     await page.keyboard.press('Escape')
     await expect(caret(page)).toHaveCount(0)
     await open(page, 'At rest')
     await page.mouse.dblclick(TEXT.x + 60, TEXT.y + 30)
     await expect(caret(page)).toHaveCount(1)
     await expect(frame(page, 'text')).toHaveAttribute('data-selected', '')
+    await expectEightHandles(page)
+    await expectOverClear(page)
     // a photo frame takes no caret: Enter moves its photo instead (D20, its handles leave)
     await open(page, 'Frame selected', 'frame-selection-handles')
     await page.locator('body').press('Enter')
@@ -377,7 +419,12 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     await expectBox(made, { x: 100, y: 300, width: 60 * PX, height: 14 * PX })
     await expect(caret(page)).toHaveCount(1)
     await expect(made).toHaveAttribute('data-selected', '')
-    await expect(handles(page)).toHaveCount(0)
+    // M233: 26.4 px tall, the caret in: the four handles of `sides` (rd-masters-1 handleSet)
+    await expect(handles(page)).toHaveCount(4)
+    await expect(page.locator('.pk-handles')).toHaveAttribute(
+      'data-handles',
+      'sides',
+    )
     // the tool goes back to Select
     await expect(table(page)).not.toHaveAttribute('data-tool', /.+/)
     await expect(tool(page, 'Select')).toHaveAttribute('data-selected', 'true')

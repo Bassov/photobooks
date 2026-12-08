@@ -146,8 +146,9 @@ export function DesignSurface({
   const free = chosen.length > 1 && !marquee ? chosen.filter((f) => !locked.has(f.id)) : []
   const group = free.length > 0 ? boundsOf(free) : undefined
   const locks = frames.filter((f) => locked.has(f.id) && (f === under || selected.includes(f.id)))
-  // the one frame's handles: none when locked (D6), typed in (D16; addendum rd-design-1 4.1) or in crop (D20)
-  const shown = one !== undefined && !locked.has(one.id) && typing?.id !== one.id && crop?.cropping !== one.id
+  // the one frame's handles: none when locked (D6) or in crop (D20); a frame typed in keeps them
+  // (07, 07b; M233 withdrew rd-design 4.6 "the handles leave"), so its `+` stands clear of the corner handle
+  const shown = one !== undefined && !locked.has(one.id) && crop?.cropping !== one.id
   const cropped = crop?.cropping ? frames.find((f) => f.id === crop.cropping) : undefined
   const setOf = (f: Frame) => handles ?? handleSet(screen(f).w, screen(f).h).mode
   // the text frames whose text is left out (TextFrame measures them): their `+` on this layer, over the line
