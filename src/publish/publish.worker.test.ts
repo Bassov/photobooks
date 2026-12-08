@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb'
 import fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sha256HexSync } from '../assets/sha256Sync'
 import {
   derivativesFor,
   makePhotoBook,
@@ -88,6 +89,7 @@ describe('runPublish', () => {
         uploaded: expect.any(Number),
         bytes: expect.any(Number),
         removed: 0,
+        removedFrom: 'A',
         unchanged: 0,
         bookUrl: expect.stringMatching(
           /^https:\/\/books\.example\.com\/books\/[0-9a-f]{16}\/$/,
@@ -127,6 +129,72 @@ describe('runPublish', () => {
     expect(await createCredentialStore(factory).loadStatus()).toEqual({
       checkedAtMs: NOW.getTime(),
       ok: true,
+    })
+  })
+
+  it("publishing B never deletes or blanks A's photos when A's photos cannot be read", async () => {
+    const factory = await connected()
+    const r2 = createFakeR2()
+    await run(request('book-a'), factory, r2)
+    const before = new Map(r2.objects)
+    const aKeys = [...before.keys()].filter(
+      (key) =>
+        key.startsWith('assets/') ||
+        key.startsWith(`books/${sha256HexSync('book-a').slice(0, 16)}/`),
+    )
+    // After a reload A's folder is not registered and its published revision
+    // has no content hashes: the build gets no photo of A.
+    const next = request('book-b')
+    next.input.revisions = next.input.revisions.map((revision) =>
+      revision.bookId === 'book-a'
+        ? {
+            ...revision,
+            book: {
+              ...revision.book,
+              assets: Object.fromEntries(
+                Object.keys(revision.book.assets).map((id) => [id, {}]),
+              ),
+            },
+          }
+        : revision,
+    )
+    next.input.derivatives = PHOTOS.slice(2).flatMap((hash) =>
+      derivativesFor(hash),
+    )
+    const firstRun = r2.requests().length
+
+    const posts = await run(next, factory, r2)
+
+    expect(posts.at(-1)?.message).toMatchObject({ done: { removed: 0 } })
+    const deleted = r2
+      .requests()
+      .slice(firstRun)
+      .filter((step) => step.startsWith('DELETE '))
+    expect(deleted).toEqual([])
+    expect(aKeys.length).toBeGreaterThan(2)
+    for (const key of aKeys) {
+      expect(r2.objects.get(key)?.bytes).toEqual(before.get(key)?.bytes)
+    }
+  })
+
+  it('names the open book after the removed count', async () => {
+    const factory = await connected()
+    const r2 = createFakeR2()
+    await run(request('book-a'), factory, r2)
+    const next = request('book-b')
+    next.input.revisions = next.input.revisions.map((revision) =>
+      revision.bookId === 'book-b'
+        ? {
+            ...revision,
+            book: { ...revision.book, spreads: revision.book.spreads.slice(1) },
+          }
+        : revision,
+    )
+
+    const posts = await run(next, factory, r2)
+
+    expect(posts.at(-1)?.message).toMatchObject({
+      done: { removed: expect.any(Number), removedFrom: 'B' },
     })
   })
 

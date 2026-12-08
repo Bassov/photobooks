@@ -34,6 +34,11 @@ export interface PublishInput {
   files: readonly PublishSiteFile[]
   /** Site-root-relative page to link; `''` is the site home. */
   bookPath: string
+  /**
+   * Page dirs (`books/<16 hex>/`) of other books the build could not fill:
+   * when already remote, their pages and every key outside `books/` stay as is.
+   */
+  carry?: readonly string[]
   onProgress?: (progress: PublishProgress) => void
 }
 

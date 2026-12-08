@@ -45,15 +45,21 @@ function rankOf(step: UploadStep): number {
 }
 
 describe('planUpload (PBT)', () => {
-  test.prop([manifestEntries, manifestEntries], PBT_RUNS)(
-    'puts exactly the new or changed keys, deletes remote-only keys, in kind order',
-    (localEntries, remoteEntries) => {
+  test.prop(
+    [manifestEntries, manifestEntries, fc.array(fc.boolean())],
+    PBT_RUNS,
+  )(
+    'puts exactly the new or changed keys, deletes remote-only keys not kept, in kind order',
+    (localEntries, remoteEntries, kept) => {
       const local: PublishFile[] = [...new Map(localEntries)].map(
         ([key, sha256]) => ({ key, sha256 }),
       )
       const remote = Object.fromEntries(remoteEntries)
+      const keep = new Set(
+        Object.keys(remote).filter((_, index) => kept[index] === true),
+      )
 
-      const plan = planUpload(local, remote)
+      const plan = planUpload(local, remote, keep)
 
       const puts = plan.filter((step) => step.op === 'put')
       const deletes = plan.filter((step) => step.op === 'delete')
@@ -69,7 +75,9 @@ describe('planUpload (PBT)', () => {
       )
       expect(deletes.map((step) => step.key).sort()).toEqual(
         Object.keys(remote)
-          .filter((key) => !local.some((file) => file.key === key))
+          .filter(
+            (key) => !local.some((file) => file.key === key) && !keep.has(key),
+          )
           .sort(),
       )
       const ranks = plan.map(rankOf)
@@ -89,6 +97,7 @@ describe('planUpload (PBT)', () => {
         planUpload(
           local,
           Object.fromEntries(local.map((file) => [file.key, file.sha256])),
+          new Set(),
         ),
       ).toEqual([])
     },
@@ -113,6 +122,7 @@ describe('planUpload', () => {
         'old/b.avif': '',
         'old/a.html': '',
       },
+      new Set(),
     )
 
     expect(plan.map((step) => `${step.op} ${step.key}`)).toEqual([
@@ -140,7 +150,7 @@ describe('planUpload', () => {
     })
     const local = await hashSiteFiles(tree.files)
 
-    const plan = planUpload(local, {})
+    const plan = planUpload(local, {}, new Set())
 
     const position = new Map(plan.map((step, index) => [step.key, index]))
     const keys = new Set(tree.files.map((file) => file.path))

@@ -336,7 +336,7 @@ function SpreadDemo({
   const history = useHistory(book.title)
   const sel = useSelection(start, spread, history.push)
   const view = viewsFrom(views)
-  const guides = useGuides(start, spread)
+  const guides = useGuides(start, spread, history.push)
   const lock = useLock(start, sel.selected, sel.setFrames, sel.frames, history.push)
   const made = useRef(0)
   /** New frames join the spread on top, selected, as one step of Undo (`name`); its undo takes them away and lets

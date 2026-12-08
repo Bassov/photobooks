@@ -64,6 +64,7 @@ const doneMessage: PublishMessage = {
     uploaded: 2,
     bytes: 900,
     removed: 1,
+    removedFrom: 'Lake',
     unchanged: 5,
     bookUrl: 'https://books.example.com/books/abc/',
   },
@@ -193,7 +194,13 @@ describe('runPublishBook', () => {
       { type: 'progress', percent: 72 },
       {
         type: 'done',
-        summary: { uploaded: 2, bytes: 900, removed: 1, unchanged: 5 },
+        summary: {
+          uploaded: 2,
+          bytes: 900,
+          removed: 1,
+          removedFrom: 'Lake',
+          unchanged: 5,
+        },
         bookUrl: 'https://books.example.com/books/abc/',
         homeUrl: 'https://books.example.com/',
       },

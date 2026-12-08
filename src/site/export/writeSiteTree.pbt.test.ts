@@ -33,6 +33,7 @@ const fileSet: fc.Arbitrary<SiteFile[]> = fc
 const tree: fc.Arbitrary<SiteTree> = fileSet.map((files) => ({
   files: [...files, MANIFEST].sort((a, b) => (a.path < b.path ? -1 : 1)),
   missing: [],
+  incomplete: [],
 }))
 
 function seed(files: readonly SiteFile[]): Record<string, Uint8Array> {

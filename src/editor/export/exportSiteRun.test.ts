@@ -8,6 +8,8 @@ import {
   type PublishedRevision,
 } from '../../project'
 import { sha256Hex } from '../../lib/sha256Hex'
+import { sha256HexSync } from '../../assets/sha256Sync'
+import { buildSiteTree } from '../../site/export/buildSiteTree'
 import {
   resetSiteSettingsForTests,
   setSiteSettings,
@@ -149,8 +151,15 @@ describe('collectSiteDerivatives', () => {
     expect(bare.book.assets['four-photo']?.contentHash).toBeUndefined()
   })
 
-  it('leaves out a photo whose source cannot be read for hashing', async () => {
-    const bare = publishBook({}, bookWithHash('four', undefined), 4).revision
+  // The photo still cannot go up, but the site tree now names its book as
+  // incomplete, so a publish keeps that book's files online (review-f1)
+  // instead of deleting them as no longer wanted.
+  it('leaves out a photo whose source cannot be read and the site tree marks its book incomplete', async () => {
+    const { meta, revision: bare } = publishBook(
+      {},
+      bookWithHash('four', undefined),
+      4,
+    )
     const deps = {
       ...derivativeDeps(() => undefined),
       readSource: () => Promise.reject(new Error('gone')),
@@ -164,6 +173,10 @@ describe('collectSiteDerivatives', () => {
     expect(progress.mock.calls).toEqual([
       [0, 1],
       [1, 1],
+    ])
+    const tree = await buildSiteTree({ meta, ...out })
+    expect(tree.incomplete).toEqual([
+      `books/${sha256HexSync('four').slice(0, 16)}/`,
     ])
   })
 
