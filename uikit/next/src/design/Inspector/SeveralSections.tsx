@@ -1,4 +1,5 @@
 import { useId } from "react"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
 import type { AlignMove, OrderMove } from "../demo/inspector"
@@ -99,7 +100,10 @@ export function OrderSection({ layers, atBack, atFront, onOrder, allLocked, coun
             onOrder(id as OrderMove)
           }}
         />
-        <span className="pk-insp-layers">{layers}</span>
+        {/* rd-design M215: `layers 3–5 of 6` with the wide digit dash */}
+        <span className="pk-insp-layers">
+          <NumRange>{layers}</NumRange>
+        </span>
       </div>
       {/* the row: `Lock` takes the room, the count ends 8 px before the switch (`.k-val.is-quiet + .k-sw`) */}
       <div className="pk-insp-r" data-wide="">

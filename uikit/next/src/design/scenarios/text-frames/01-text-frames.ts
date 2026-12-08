@@ -1,32 +1,63 @@
-import { DEFAULT_VIEWS } from "../../demo/state"
+import { SAMPLE_BOOK } from "../../../frame/demo/sampleBook"
+import { fromPhotos } from "../../demo/inspector"
+import { DEFAULT_VIEWS, type StartZoom } from "../../demo/state"
 import { gridOf, spreadAt, TEXT_LINES } from "../../demo/spreads"
+import { liveValues, partChar } from "../../demo/typing"
 import type { DesignScenario } from "../../scenarios"
 
+/* `07`, `07b` stand at 160 % (M213), the paper 1958 wide: `07` shows the title's frame on page 8 by the inspector,
+   `07b` the new frame's corner by the table's left edge (the paper's top left corner on the table, px). */
+const TYPING_ZOOM: StartZoom = { zoom: 1.6, x: -886, y: 44 }
+const NEW_ZOOM: StartZoom = { zoom: 1.6, x: 64, y: 44 }
+
 /* D16 rd-design-text (Designer spec rd-design 5 `text-frames`, TX01–TX06; hand-off rd-design 4.6, `07`, `07b`, `37`
-   row 2). Pages 7–8 at Fit: the title frame on page 8 (its third line left out, so the `+` shows) and, for the new
+   row 2). Pages 7–8 at Fit (Typing and the new frame at 160 %, r66 M213): the title frame on page 8 (its third line left out, so the `+` shows) and, for the new
    and the empty frame, a Body frame on the two free columns of page 7 (`_design.js` `FREE.top`), the seventh frame
    on the spread. */
 
-const g = gridOf(spreadAt(3).grid)
+const spread = spreadAt(3)
+const g = gridOf(spread.grid)
 const FREE_TOP = { x: g.colX(0, 0), y: g.rowY(0), w: g.spanW(2), h: g.spanH(2) }
 const fresh = { id: "text-new", kind: "text", textStyle: "body", lines: [], ...FREE_TOP } as const
+
+/* `07` (M213): the title on page 8 is the parts `Caption. Date` from the photo on page 8, which says the sample's
+   caption (`Under the break at Waimea`, `9 February 2026`); the field shows the chips and `From photo` its photo.
+   The page sets it in the title's three lines as every still does (kit.js `TEXT_LINES`): the third one hidden. */
+const page8 = fromPhotos(spread.pages, spread.frames).find((p) => p.label === "Photo on page 8")?.id
+const LIVE_TITLE = `${partChar("Caption")}. ${partChar("Date")}`
+const said = {
+  ...liveValues("hero", SAMPLE_BOOK.title, spread.pages),
+  Caption: `${TEXT_LINES[0]}\nWaimea`,
+  Date: `9 February\n${TEXT_LINES[2]}`,
+}
+const frames = spread.frames.map((f) => (f.id === "text" ? { ...f, lines: [LIVE_TITLE], from: page8, values: said } : f))
 
 export const scenarios: readonly DesignScenario[] = [
   {
     nn: 1,
     name: "Typing",
-    // `07`: the caret after `Waimea.`
+    // `07`: at 160 %, the caret after `Waimea.` (after the caption's part and its full stop)
     start: {
       spread: 3,
       views: DEFAULT_VIEWS,
+      frames,
       selected: ["text"],
-      typing: { id: "text", caret: `${TEXT_LINES[0]}\nWaimea.`.length },
+      typing: { id: "text", caret: `${partChar("Caption")}.`.length },
+      zoom: TYPING_ZOOM,
     },
   },
   {
     nn: 2,
     name: "New text frame",
-    start: { spread: 3, views: DEFAULT_VIEWS, extra: [fresh], selected: [fresh.id], typing: { id: fresh.id, caret: 0 } },
+    // `07b`: at 160 %, the new frame's corner at the table's left
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [fresh],
+      selected: [fresh.id],
+      typing: { id: fresh.id, caret: 0 },
+      zoom: NEW_ZOOM,
+    },
   },
   { nn: 3, name: "At rest", start: { spread: 3, views: DEFAULT_VIEWS } },
   { nn: 4, name: "Under the pointer", start: { spread: 3, views: DEFAULT_VIEWS, hover: "text" } },

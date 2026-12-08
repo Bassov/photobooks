@@ -47,6 +47,15 @@ async function open(page: Page, scenario: string, slug = SLUG) {
   await page.evaluate(() => document.fonts.ready)
 }
 
+/** TX01 and TX02 open at 160 % as `07`, `07b` (r66 M213); Ctrl 0 brings the spread back to Fit, where these
+ *  numbers are. */
+async function toFit(page: Page) {
+  const zoom = page.locator('.pk-spreadbar .pk-zoom')
+  await expect(zoom).toHaveText('160 %')
+  await page.keyboard.press('Control+0')
+  await expect(zoom).toHaveText('86 %')
+}
+
 async function box(loc: Locator): Promise<Box> {
   const b = await loc.boundingBox()
   if (b === null) throw new Error(`no box: ${loc.toString()}`)
@@ -260,6 +269,7 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     page,
   }) => {
     await open(page, 'Typing')
+    await toFit(page)
     await expect(caret(page)).toHaveCount(1)
     await expectBox(outline(page, 'selected'), TEXT)
     await expect(handles(page)).toHaveCount(0)
@@ -300,6 +310,7 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     page,
   }) => {
     await open(page, 'New text frame')
+    await toFit(page)
     const t = page.locator('.pk-text-frame[data-style="body"]')
     await expectBox(t, FREE)
     await expect(t).not.toHaveAttribute('data-empty', '')

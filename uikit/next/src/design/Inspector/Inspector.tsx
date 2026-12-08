@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Button } from "react-aria-components"
 import { Icon, type IconName } from "../../ui/Icon/Icon"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import "./Inspector.css"
 
@@ -41,7 +42,10 @@ export function InspectorHeader({ icon, title, sub }: InspectorHeaderProps) {
       <Icon name={icon} className="pk-insp-i" />
       <div>
         <h2 className="pk-insp-title">{title}</h2>
-        <span className="pk-insp-sub">{sub}</span>
+        {/* rd-design M215: `Pages 7–8, 1 empty frame` with the wide digit dash (every header, masters' too) */}
+        <span className="pk-insp-sub">
+          <NumRange>{sub}</NumRange>
+        </span>
       </div>
     </div>
   )

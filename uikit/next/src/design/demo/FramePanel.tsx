@@ -86,10 +86,6 @@ export function FramePanel({
   if (frame.kind !== "photo" && frame.kind !== "empty") return null
   const mm = frameMm(frame)
   const file = frame.photo ? photoFile(frame.photo) : undefined
-  const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
-    FrameKey,
-    { min: number; max: number }
-  >
   const sub = frameSub(spread, frame, locked)
   return (
     <Inspector
@@ -106,30 +102,17 @@ export function FramePanel({
       ) : (
         <PhotoSection key={frame.id} state="empty" onPlace={onPlace} />
       )}
-      <FrameSection
-        mm={mm}
-        ranges={ranges}
-        onMm={onMm}
+      <OneFrameSection
+        stack={stack}
+        onOrder={onOrder}
+        frame={frame}
         angle={angle}
         onAngle={onAngle}
-        style={style.key}
-        onStyle={(k) => {
-          onStyle(chosenStyle(k, SAMPLE_OWN))
-        }}
-        own={SAMPLE_OWN}
-        look={style.look}
-        onLook={(k, v) => {
-          onStyle(withLook(style, k, v))
-        }}
-        onSaveAs={() => {
-          /* The dialog is D11's (its inspector demo); here the choice stays as it was. */
-        }}
-        layer={layerOf(stack, frame.id)}
-        atBack={atBack(stack, [frame.id])}
-        atFront={atFront(stack, [frame.id])}
-        onOrder={onOrder}
+        onMm={onMm}
         locked={locked}
         onLocked={onLocked}
+        style={style}
+        onStyle={onStyle}
       />
       {frame.photo ? (
         <CaptionSection
@@ -140,6 +123,49 @@ export function FramePanel({
         />
       ) : null}
     </Inspector>
+  )
+}
+
+/** What the Frame section of one frame reads and changes: Design's state for it (its place, angle, order, lock and
+ *  style). A photo, an empty and a text frame share it (`05g`, `05e`, `07`, `07b`). */
+export type OneFrameProps = Pick<
+  FramePanelProps,
+  "stack" | "onOrder" | "frame" | "angle" | "onAngle" | "onMm" | "locked" | "onLocked" | "style" | "onStyle"
+>
+
+/** The Frame section of one frame (X, Y, W, H, Angle, Style, Order, Lock), the fields running with the page. */
+function OneFrameSection(p: OneFrameProps) {
+  const { frame, style, onStyle, stack } = p
+  const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
+    FrameKey,
+    { min: number; max: number }
+  >
+  return (
+    <FrameSection
+      mm={frameMm(frame)}
+      ranges={ranges}
+      onMm={p.onMm}
+      angle={p.angle}
+      onAngle={p.onAngle}
+      style={style.key}
+      onStyle={(k) => {
+        onStyle(chosenStyle(k, SAMPLE_OWN))
+      }}
+      own={SAMPLE_OWN}
+      look={style.look}
+      onLook={(k, v) => {
+        onStyle(withLook(style, k, v))
+      }}
+      onSaveAs={() => {
+        /* The dialog is D11's (its inspector demo); here the choice stays as it was. */
+      }}
+      layer={layerOf(stack, frame.id)}
+      atBack={atBack(stack, [frame.id])}
+      atFront={atFront(stack, [frame.id])}
+      onOrder={p.onOrder}
+      locked={p.locked}
+      onLocked={p.onLocked}
+    />
   )
 }
 
@@ -268,12 +294,14 @@ export interface TextPanelProps {
   /** Typing on the page (`useTyping`): `Insert` puts the part at its caret. */
   typing: { typing: Typing | null; setTyping: (t: Typing | null) => void }
   start: TextStart
+  /** Its Frame section's state, as a photo frame's (`07`, `07b`: X, Y, W, H, Angle, Style, Order, Lock; M213). */
+  frameSection: Omit<OneFrameProps, "frame">
 }
 
 /** The inspector of Design's demo for one selected text frame (hand-off rd-design 4.6, Designer spec 4.6, 4.7; `07`,
- *  `07b`; D17): the header `Text` and its page, the Text section. Style, Align and the text are the frame's, so the
- *  page follows them; typing on the page runs in the field. */
-export function TextPanel({ spread, sel, typing, start }: TextPanelProps) {
+ *  `07b`; D17): the header `Text` and its page, the Text section, then Frame as a photo frame's (M213). Style, Align
+ *  and the text are the frame's, so the page follows them; typing on the page runs in the field. */
+export function TextPanel({ spread, sel, typing, start, frameSection }: TextPanelProps) {
   const frame = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
   const hidden = useHidden(frame?.id ?? "")
   if (frame?.kind !== "text") return null
@@ -289,7 +317,9 @@ export function TextPanel({ spread, sel, typing, start }: TextPanelProps) {
     return { lines: linesOf(next), from, values: liveValues(from, SAMPLE_BOOK.title, spread.pages) }
   }
   return (
-    <Inspector header={<InspectorHeader icon="text" title="Text" sub={pageWord(spread.pages, frame)} />}>
+    <Inspector
+      header={<InspectorHeader icon="text" title="Text" sub={frameSub(spread, frame, frameSection.locked)} />}
+    >
       <TextSection
         key={id}
         style={frame.textStyle ?? "title"}
@@ -319,6 +349,7 @@ export function TextPanel({ spread, sel, typing, start }: TextPanelProps) {
         fromOpen={start.fromOpen}
         hidden={hidden}
       />
+      <OneFrameSection frame={frame} {...frameSection} />
     </Inspector>
   )
 }
