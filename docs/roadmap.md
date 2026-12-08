@@ -288,7 +288,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
 - [ ] [feature] [rd-masters-carry-fold](roadmap/P5/rd-masters-carry-fold.md) — Bug: /next-roadmap-item rd-masters-carry-fold
-- [ ] [feature] [rd-masters-guide](roadmap/P5/rd-masters-guide.md) — Bug: /next-roadmap-item rd-masters-guide
+- [ ] [lite] [rd-masters-guide](roadmap/P5/rd-masters-guide.md) — Bug: /next-roadmap-item rd-masters-guide
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake

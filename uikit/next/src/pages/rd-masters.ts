@@ -98,6 +98,9 @@ const features: readonly KitFeature[] = [
     "Reset to master, with Undo",
     "Master changed from the inspector",
     "A master's guide",
+    "A master's guide's menu",
+    "A master's guide moved",
+    "A master's guide hidden",
   ]),
 ]
 
