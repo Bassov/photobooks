@@ -32,7 +32,9 @@ import {
   type SpreadChanges,
   thingOf,
 } from "./changes"
+import { MasterText } from "./MasterText"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
+import { itemsOfMaster } from "./spreadItems"
 import { SpreadPanel } from "./SpreadPanel"
 import { keptSentence } from "./TagDemo"
 
@@ -97,6 +99,8 @@ const ITEMS: readonly MasterItemData[] = ["head-l", "head-r", "number-l", "numbe
   return item ? [item] : []
 })
 const EXTRA = ITEMS.filter((i) => !SPREAD.items.includes(i))
+/** The same items as their master gives them (the left head at the master's place, not the sample's column 3). */
+const FROM_MASTER: readonly MasterItemData[] = ITEMS.map((i) => masterItemOf(i.id, SPREAD.pages) ?? i)
 const DESIGN: DesignStart = { spread: FOCUS, views: DEFAULT_VIEWS }
 const itemOf = (id: string | null | undefined) => ITEMS.find((i) => i.id === id)
 const itemEl = (id: string) => document.querySelector(`.pk-master-item[data-item="${id}"]`)
@@ -220,23 +224,42 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const [box, setBox] = useState<Frame | null>(null)
     const trayH = useTrayHeight("design")
     const own = useMemo(() => new Set([...idsOf(changes, "changed"), ...kept]), [changes, kept])
-    // with no master only the kept items stay on the spread
-    const gone = useMemo(
-      () => (letter === null ? new Set(ITEMS.filter((i) => !kept.has(i.id)).map((i) => i.id)) : idsOf(changes, "hidden")),
-      [changes, kept, letter],
+    // the items of the master the spread takes, as the book holds it now (M243): its numbers off, a head it lacks,
+    // a head moved there, its other texts. The list's scenarios only: elsewhere neither the master nor the spread's
+    // pick of it changes, and the sample's moved head is drawn as the sample has it.
+    const taken = useMemo(
+      () => (sample && letter !== null ? masters.find((m) => m.letter === letter) : undefined),
+      [masters, letter],
     )
-    const rows = useMemo(() => (sample ? rowsOf(ITEMS, changes, SPREAD.pages, guidePos) : []), [changes, guidePos])
+    const ofMaster = useMemo(() => (taken ? itemsOfMaster(FROM_MASTER, taken) : null), [taken])
+    // with no master only the kept items stay on the spread; else its hidden ones and the ones its master no longer
+    // shows go (the spread's own stay)
+    const gone = useMemo(() => {
+      if (letter === null) return new Set(ITEMS.filter((i) => !kept.has(i.id)).map((i) => i.id))
+      const hidden = idsOf(changes, "hidden")
+      const off = [...(ofMaster?.off ?? [])].filter((id) => !own.has(id))
+      return off.length === 0 ? hidden : new Set([...hidden, ...off])
+    }, [changes, kept, letter, ofMaster, own])
+    // a change to an item its master no longer shows is kept but not listed: it comes back with the item
+    const rows = useMemo(() => {
+      if (!sample) return []
+      const listed = ITEMS.filter((i) => own.has(i.id) || !ofMaster?.off.has(i.id))
+      return rowsOf(listed, changes, SPREAD.pages, guidePos)
+    }, [changes, guidePos, ofMaster, own])
     // the master's guide: gone as a hidden item is, the spread's own (it moves) as a changed one
     const guideOwn = own.has(GUIDE)
     const guideGone = letter === null ? !kept.has(GUIDE) : gone.has(GUIDE)
     // the sample's changed items that follow the master again, drawn as the master has them
+    // and the master's items where the master has them now (M243), the spread's own staying where it put them
     const drawn = useMemo(() => {
       const back = Object.keys(sample ?? {}).filter((id) => !(id in changes) && !kept.has(id))
-      return Object.fromEntries(back.flatMap((id) => {
+      const fixed = Object.fromEntries(back.flatMap((id) => {
         const m = masterItemOf(id, SPREAD.pages)
         return m ? [[id, m]] : []
       }))
-    }, [changes, kept])
+      const placed = Object.entries(ofMaster?.at ?? {}).filter(([id]) => !own.has(id))
+      return { ...fixed, ...Object.fromEntries(placed) }
+    }, [changes, kept, ofMaster, own])
     const picked = selected !== null && own.has(selected) ? itemOf(selected) : undefined
 
     useEffect(() => {
@@ -588,6 +611,15 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
             )
           : null}
         {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
+        {paper && taken
+          ? ofMaster?.texts.map((f) =>
+              createPortal(
+                <MasterText frame={f} master={taken.letter} pages={SPREAD.pages} />,
+                paper,
+                `master-text-${f.id}`,
+              ),
+            )
+          : null}
         {over && guidesOn && !guideGone
           ? createPortal(
               <GuideLine
