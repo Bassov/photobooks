@@ -107,7 +107,7 @@ test('both kits build: the old index.html is unchanged, the new kit sits in next
   )
 })
 
-test('fonts: the nine files load from ./fonts/, three families, licences beside them', async ({
+test('fonts: the eleven files load from ./fonts/, five families, licences beside them', async ({
   page,
   request,
 }) => {
@@ -120,7 +120,8 @@ test('fonts: the nine files load from ./fonts/, three families, licences beside 
     return all.map((f) => ({ family: f.family, status: f.status }))
   })
   expect(new Set(faces.map((f) => f.family.replace(/"/g, '')))).toEqual(
-    new Set(['Schibsted Grotesk', 'Newsreader', 'Geist Mono']),
+    // Lora and Inter: the Title font list's `More fonts` (rd-cover r65, M207)
+    new Set(['Schibsted Grotesk', 'Newsreader', 'Geist Mono', 'Lora', 'Inter']),
   )
   expect(faces.filter((f) => f.status !== 'loaded')).toEqual([])
 
@@ -129,11 +130,13 @@ test('fonts: the nine files load from ./fonts/, three families, licences beside 
   expect(fonts.sort()).toEqual(
     FONT_FILES.map((f) => `${origin}${NEXT}fonts/${f}`),
   )
-  expect(FONT_FILES).toHaveLength(9)
+  expect(FONT_FILES).toHaveLength(11)
   for (const f of [
     'OFL-SchibstedGrotesk.txt',
     'OFL-Newsreader.txt',
     'OFL-GeistMono.txt',
+    'OFL-Lora.txt',
+    'OFL-Inter.txt',
     'LICENCES.md',
   ]) {
     const r = await request.get(`${NEXT}fonts/${f}`)
@@ -321,7 +324,7 @@ test('opens from file:// (dist/uikit/next/index.html)', async ({ page }) => {
     await Promise.allSettled(all.map((f) => f.load()))
     return all.map((f) => f.status)
   })
-  expect(faces).toEqual(Array(9).fill('loaded'))
+  expect(faces).toEqual(Array(11).fill('loaded'))
   expect(errors).toEqual([])
   expect(urls.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([])
 })
