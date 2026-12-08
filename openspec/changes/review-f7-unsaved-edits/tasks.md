@@ -9,3 +9,5 @@
 
 1. Library book: Text tool, type, reload at once → the text is there and the indicator reaches saved.
 2. Text box focused, Ctrl+S → no browser dialog, indicator saved.
+
+- problem (harness): `pnpm agent manual-qa` blocked at welcome (header intercepts the start-session click); both scenarios are driven by `e2e/unsaved-edits.spec.ts` (3 passed locally) plus the reload specs (autosave, open-save, text-frames, book-titles, layout-picker-simplify, site-settings: 32 passed).
