@@ -266,19 +266,31 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
       'Oahu in February',
     )
     const tab = site(page).locator('.ps-rd-tab[data-v="4"]')
-    await tab.click()
-    await expect
-      .poll(() =>
-        site(page).evaluate((root) => {
-          const on = root.querySelector<HTMLElement>('.ps-rd-tab.on')?.dataset.v
-          const leaf = root.querySelector<HTMLElement>('.ps-rd-leaf')
-          return on === '4' && leaf?.hidden === true
-        }),
-      )
-      .toBe(true)
     const id =
       (await tab.locator('.ps-pb-spread').getAttribute('data-spread')) ?? ''
     expect(id).not.toBe('')
+    await tab.click()
+    // landed at view 4: a tab four views away is a hop (reader.ts `jump`), which marks the tab at once but turns
+    // the leaf only once view 4's pictures are in, so the tab and a leaf that is still down say nothing yet. The
+    // reader has landed when both open pages draw view 4's spread and no leaf is in the air: before the hop they
+    // draw view 0, during it the left page is still view 0's (`draw`).
+    await expect
+      .poll(() =>
+        site(page).evaluate((root, want) => {
+          const on = root.querySelector<HTMLElement>('.ps-rd-tab.on')?.dataset.v
+          const leaf = root.querySelector<HTMLElement>('.ps-rd-leaf')
+          const open = [
+            ...root.querySelectorAll<HTMLElement>('.ps-rd-half .ps-pb-spread'),
+          ].map((sp) => sp.dataset.spread)
+          return (
+            on === '4' &&
+            leaf?.hidden === true &&
+            open.length === 2 &&
+            open.every((s) => s === want)
+          )
+        }, id),
+      )
+      .toBe(true)
     const pages = site(page).locator(
       `.ps-pb-spread[data-spread="${id}"]:not(.ps-rd-strip *):not(.ps-rd-grid *)`,
     )

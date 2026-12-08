@@ -89,9 +89,9 @@ export function withPhotoShot(cover: Cover, shot: CoverPhotoShot): Cover {
 }
 
 /** A face the Title font list offers (Studio kit.js `FONT_FACES`): its name, its CSS family, whether the book uses
- *  it (`In this book`) or it is one of the others (`More fonts`). Lora and Inter are self-hosted at 400
- *  (`public/fonts/fonts.css`, as the mock-ups load them), so each row is set in its own face; Fraunces has no font
- *  file in the kit yet and falls back to `serif`. A font added from a file is the book's (`Cover.fonts`). */
+ *  it (`In this book`) or it is one of the others (`More fonts`). Lora, Fraunces and Inter are self-hosted at 400
+ *  (`public/fonts/fonts.css`, as the mock-ups load them), so each row is set in its own face. A font added from a
+ *  file is the book's (`Cover.fonts`). */
 export interface CoverFont {
   name: string
   family: string

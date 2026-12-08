@@ -32,6 +32,7 @@ import {
 } from "./snap"
 import { type DesignFrame, type DesignGuide, type DesignSpread, SPREAD_MM } from "./spreads"
 import { type DesignStart, type DesignView, movable } from "./state"
+import type { StepActions } from "./useHistory"
 
 /** What a press on the table took: a frame (Shift held or not; Alt carries a copy, D7), one of the selected frame's
  *  or the group's handles, or the paper or the table outside every frame, where a marquee starts (D8). */
@@ -63,7 +64,11 @@ export interface DragDeps {
   onCopied?: (copies: readonly Copied[]) => void
   /** The marquee picked these frames, or Esc gave back the selection there was (D8). */
   onSelect?: (sel: Selection) => void
+  /** A move or a size let go where the frames did not stand (spec rd-design 4.1): one step of Undo per drag. */
+  push?: (name: string, actions: StepActions) => unknown
 }
+
+type Frames = DesignFrame[]
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -112,6 +117,7 @@ export function useDrag({
   onLocked,
   onCopied,
   onSelect,
+  push,
 }: DragDeps) {
   const [snap, setSnap] = useState<SnapState>(() => stillOf(start, spread, frames, guides))
   const [dragging, setDragging] = useState(false)
@@ -253,6 +259,13 @@ export function useDrag({
     running.current = ac
     let started = false
     let moved: Copied[] = made
+    /** Where the drag last put the frames (from where they stood), or null while they stand there: the redo. */
+    let last: ((fs: readonly DesignFrame[]) => Frames) | null = null
+    const back = (fs: readonly DesignFrame[]): Frames => fs.map((f) => ({ ...f, ...from.get(f.id) }))
+    const put = (to: ((fs: readonly DesignFrame[]) => Frames) | null) => {
+      last = to
+      setFrames((fs) => (to ? to(fs) : back(fs)))
+    }
 
     const end = () => {
       ac.abort()
@@ -263,12 +276,25 @@ export function useDrag({
       setCarried(null)
     }
     const giveBack = () => {
-      if (!carry) setFrames((fs) => fs.map((f) => ({ ...f, ...from.get(f.id) })))
+      if (!carry) setFrames(back)
       end()
     }
     const letGo = () => {
       end()
       if (carry && started) onCopied?.(moved)
+      // a move or a size of the frames is one step of Undo, taken as it is let go (not per pointer move)
+      const to = last
+      if (!carry && started && to) {
+        const many = ids.length > 1 ? "frames" : "frame"
+        push?.(`${handle ? "Size" : "Move"} ${many}`, {
+          undo: () => {
+            setFrames(back)
+          },
+          redo: () => {
+            setFrames(to)
+          },
+        })
+      }
       // a click on a frame of several (no drag, no Shift) picks it alone (D8)
       if (!started && "frame" in what && !what.shift && sel.length > 1) onSelect?.([what.frame])
     }
@@ -300,7 +326,10 @@ export function useDrag({
           return was ? { ...c, copy: { ...c.copy, x: was.x + mx, y: was.y + my } } : c
         })
         setCarried(moved.map((c) => c.copy))
-      } else setFrames((fs) => moveFrames(fs, from, ids, mx, my))
+      } else {
+        const [ax, ay] = [mx, my]
+        put(ax === 0 && ay === 0 ? null : (fs) => moveFrames(fs, from, ids, ax, ay))
+      }
       setSnap(lines.length > 0 || gaps ? { lines, gaps } : NO_SNAP)
     }
     /** The box sized by its handle; a group's frames scale with it, each keeping its place in the box. */
@@ -319,7 +348,8 @@ export function useDrag({
       const lines: Caught[] = []
       if (hit && Math.abs(ends - hit.target.at) < ON) lines.push(lineOf(spread, hit.target, edge, one))
       if (hitY && Math.abs(endsY - hitY.target.at) < ON) lines.push(lyingLineOf(hitY.target, box, edgeY, one))
-      setFrames((fs) => scaledInto(fs, from, f0, box))
+      const same = box.x === f0.x && box.y === f0.y && box.w === f0.w && box.h === f0.h
+      put(same ? null : (fs) => scaledInto(fs, from, f0, box))
       setSnap(lines.length > 0 ? { lines, gaps: null } : NO_SNAP)
     }
     const move = (e: PointerEvent) => {

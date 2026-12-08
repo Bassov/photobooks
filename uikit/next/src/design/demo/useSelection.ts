@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react"
 import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "./selection"
 import type { DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
+import { nudgeStep } from "./drag"
+import type { Push } from "./useHistory"
 
 /** Whether a key belongs to the spread: focus on the page itself or on the Design table (its one Tab stop). The
  *  bar's buttons, fields and menus keep their own arrows and Esc. */
@@ -12,8 +14,8 @@ export const onSpread = (target: EventTarget | null) =>
 
 /** Design's selection in the kit (Designer spec rd-design 4.1): the spread's frames as the arrows leave them, the
  *  selected ids, the frame under the pointer. A press picks (Shift adds or takes out), a press on the paper or the
- *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm. */
-export function useSelection(start: DesignStart, spread: DesignSpread) {
+ *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm, a run of presses one step of Undo (`push`). */
+export function useSelection(start: DesignStart, spread: DesignSpread, push?: Push) {
   const [frames, setFrames] = useState(() => {
     if (start.frames) return [...start.frames]
     const all = [...spread.frames, ...(start.extra ?? [])]
@@ -38,13 +40,13 @@ export function useSelection(start: DesignStart, spread: DesignSpread) {
       if (!dir || selected.length === 0) return
       e.preventDefault()
       const step = e.shiftKey ? SHIFT_STEP : 1
-      setFrames((fs) => nudge(fs, selected, dir[0] * step, dir[1] * step))
+      nudgeStep(frames, selected, dir[0] * step, dir[1] * step, setFrames, push)
     }
     window.addEventListener("keydown", key)
     return () => {
       window.removeEventListener("keydown", key)
     }
-  }, [selected])
+  }, [frames, selected, push])
 
   return { frames, setFrames, selected, setSelected, hover, press, setHover }
 }

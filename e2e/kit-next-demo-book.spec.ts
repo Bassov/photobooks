@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { closeReader, readerAt } from './fixtures/previewReader'
 
 // The book's joins in the demo of the new kit (redesign stage rd-demo, item X6): Designer spec rd-demo 4.5 (the
 // making ended by `made`, `at` following the whole book and a spread, `keepBook` of the title, spreads and pages,
@@ -67,6 +68,22 @@ const settled = (loc: Locator) =>
       el.getAnimations({ subtree: true }).map((a) => a.finished),
     ),
   )
+
+/** The reader's photo frames as fractions of its drawn spread (as `slotsOf`). */
+const siteSlotsOf = (spread: Locator) =>
+  spread.evaluate((el) => {
+    const s = el.getBoundingClientRect()
+    return [...el.querySelectorAll('.ps-pb-slot')].map((f) => {
+      const r = f.getBoundingClientRect()
+      const round = (v: number) => Math.round(v * 100) / 100
+      return [
+        round((r.x - s.x) / s.width),
+        round((r.y - s.y) / s.height),
+        round(r.width / s.width),
+        round(r.height / s.height),
+      ]
+    })
+  })
 
 /** Each photo frame of a spread as fractions of the spread's box, in order. */
 const slotsOf = (spread: Locator) =>
@@ -212,32 +229,40 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
     const arranged = await slotsOf(onTable(page))
     expect(arranged.length).toBeGreaterThan(0)
 
-    // Preview: the session's book as it prints, the spread the frame stands on
+    // Preview (M228): the session's book in rd-shelf's Preview book; Open the book reads it, and its pages 7–8
+    // are the session's paper: the layout's frames where Arrange has them
     await bar(page)
       .getByRole('button', { name: 'Preview', exact: true })
       .click()
-    const shown = preview(page).locator('.pk-spread')
-    await expect(shown).toHaveAttribute('aria-label', 'Pages 7–8')
-    await expect(shown).toHaveAttribute('data-layout', layout ?? '')
-    expect(await slotsOf(shown)).toEqual(arranged)
-    // painted: the middle of each frame is that frame's photo in Preview, nothing over it
-    const hits = await shown.evaluate((el) =>
-      [...el.querySelectorAll<HTMLElement>('.pk-slot[data-kind="photo"]')].map(
-        (f) => {
-          const r = f.getBoundingClientRect()
-          const top = document.elementFromPoint(
-            r.x + r.width / 2,
-            r.y + r.height / 2,
-          )
-          return (
-            top !== null &&
-            f.contains(top) &&
-            top.closest('.pk-preview') !== null
-          )
-        },
-      ),
-    )
+    await expect(preview(page).locator('.pk-spread')).toHaveCount(0)
+    const shown = await readerAt(page, 4)
+    expect(await siteSlotsOf(shown)).toEqual(arranged)
+    // painted: the middle of each frame is that frame's photo in the reader, nothing over it (each open page is a
+    // clipped copy of the spread, so the frame is hit in the copy of the page it stands on; the reader's turn zones
+    // over the pages are not paper and are passed over, as kit-next-demo-site's `onTop`)
+    const hits = await shown.evaluate((el) => {
+      const css = document.head.appendChild(document.createElement('style'))
+      css.textContent = '* { pointer-events: auto !important }'
+      const all = (sp: Element) => [...sp.querySelectorAll('.ps-pb-slot')]
+      const got = all(el).map((f, i) => {
+        const r = f.getBoundingClientRect()
+        const top = document
+          .elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          .find((e) => e.closest('.ps-pb-spread'))
+          ?.closest('.ps-pb-slot')
+        const sp = top?.closest('.ps-pb-spread')
+        return (
+          !!top &&
+          !!sp &&
+          sp.getAttribute('data-spread') === el.getAttribute('data-spread') &&
+          all(sp).indexOf(top) === i
+        )
+      })
+      css.remove()
+      return got
+    })
     expect(hits).toEqual(arranged.map(() => true))
+    await closeReader(page)
     await preview(page).getByRole('button', { name: 'Back to editing' }).click()
     await expect(preview(page)).toHaveCount(0)
 

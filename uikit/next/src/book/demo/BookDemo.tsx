@@ -60,7 +60,8 @@ import { type SpreadCarryStart, useSpreadCarry } from "./useSpreadCarry"
 import { CarriedSpread } from "../CarriedSpread/CarriedSpread"
 import { useWalk } from "../../demo/walk"
 import { PreviewHost } from "../../frame/Preview/PreviewHost"
-import { PreviewSpread } from "./PreviewSpread"
+import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
+import { SessionPreview } from "./SessionPreview"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
@@ -149,6 +150,7 @@ function BookFrame({
   // this frame's own changes are kept: a new `walk` (any change of the session, e.g. `‹ Books` while this frame
   // fades out) must not write its old book back, so the walk is read from a ref and each effect follows its value
   const walk = useWalk()
+  const preview = useRef<PreviewBookHandle>(null)
   const walkRef = useRef(walk)
   useEffect(() => {
     walkRef.current = walk
@@ -393,12 +395,16 @@ function BookFrame({
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[s.view])}px` } as CSSProperties
   // tray photos in the hand: the white pages show where they may go (B6)
   const drops = hand !== null && hand.back === null && hand.from.kind === "tray"
-  // in the demo the bar's Preview opens over the frame on the session's book as it prints, at the spread the frame
-  // stands on (spec rd-demo-1 7 X6: `paperOf(open, i)`); outside the demo the frame has no Preview, as before
-  const open = walk?.session.open
+  // in the demo the bar's Preview opens rd-shelf's Preview book of the session's book over the frame, and its
+  // `Open the book` opens it in the reader (spec rd-demo 4.3, rd-demo-1 `57b`, rd-frame R10 as FrameDemo wires it;
+  // M228); outside the demo the frame has no Preview, as before
   const withPreview = (frame: ReactNode) =>
     walk ? (
-      <PreviewHost title={title} book={<PreviewSpread book={open ?? book} index={live < 0 ? 0 : live} />}>
+      <PreviewHost
+        title={title}
+        book={<SessionPreview open={walk.session.open} ref={preview} />}
+        onOpenBook={() => preview.current?.open()}
+      >
         {frame}
       </PreviewHost>
     ) : (
