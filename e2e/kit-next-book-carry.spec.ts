@@ -212,7 +212,7 @@ test.describe('drag-place-replace: carrying', () => {
     await expect(page.locator('.pk-tray-l1')).toContainText('34 of 38 placed')
     await page.mouse.click(centre(TALL).x, centre(TALL).y)
     await expect(carried(page)).toHaveCount(0)
-    await expectPhoto(page, 3, './tiles/salt-water-08.webp')
+    await expectPhoto(page, 3, './shelf/salt-water/08-1600.webp')
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
     await expect(tile(page, '08')).toHaveAttribute('data-placed', '')
     await expect.poll(() => css(tile(page, '08'), 'opacity')).toBe('0.38')
@@ -368,7 +368,7 @@ test.describe('drag-place-replace: carrying', () => {
     await carryTile(page, '08', centre(HERO))
     await page.mouse.up()
     await expect(carried(page)).toHaveCount(0)
-    await expectPhoto(page, 0, './tiles/salt-water-08.webp')
+    await expectPhoto(page, 0, './shelf/salt-water/08-1600.webp')
     await expect(tile(page, '07')).not.toHaveAttribute('data-placed', '')
   })
 
@@ -421,8 +421,8 @@ test.describe('drag-place-replace: carrying', () => {
 
     await page.mouse.up()
     await expect(c).toHaveCount(0)
-    await expectPhoto(page, 0, './tiles/salt-water-22.webp', 'Pages 13–14')
-    await expectPhoto(page, 1, './tiles/salt-water-08.webp', 'Pages 13–14')
+    await expectPhoto(page, 0, './shelf/salt-water/22-1600.webp', 'Pages 13–14')
+    await expectPhoto(page, 1, './shelf/salt-water/08-1600.webp', 'Pages 13–14')
     await expect(tile(page, '29')).not.toHaveAttribute('data-placed', '')
     await expect(
       page.locator('.pk-toast', {
@@ -446,7 +446,13 @@ test.describe('drag-place-replace: carrying', () => {
     await expectTarget(page, 3)
     await expect(status(page)).toHaveText(FROM_FRAME)
     const [hero, tall] = [await photoOf(page, 0), await photoOf(page, 3)]
-    await expect(c.locator('img')).toHaveAttribute('src', hero ?? '')
+    // the same photo: the paper draws its full-size file, the hand its tile (rd-demo M229)
+    const nn = /salt-water\/(\d+)-1600\.webp$/.exec(hero ?? '')?.[1] ?? ''
+    expect(nn).not.toBe('')
+    await expect(c.locator('img')).toHaveAttribute(
+      'src',
+      `./tiles/salt-water-${nn}.webp`,
+    )
     await page.mouse.click(centre(TALL).x, centre(TALL).y)
     await expect(c).toHaveCount(0)
     await expectPhoto(page, 0, tall)

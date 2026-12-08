@@ -49,9 +49,11 @@ const paper = (page: Page) => page.locator('.pk-design-paper')
 const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`)
 const tile = (page: Page, id: string) =>
   page.locator(`.pk-tray-strip [data-photo="${id}"]`)
-/** A photo drawn on the spread, by its number. */
+/** A photo drawn on the spread, by its number: its tile or its full-size file (rd-demo M229). */
 const placed = (page: Page, nn: string) =>
-  page.locator(`.pk-design-paper img[src*="salt-water-${nn}"]`)
+  page.locator(
+    `.pk-design-paper img[src*="salt-water-${nn}."], .pk-design-paper img[src*="salt-water/${nn}-"]`,
+  )
 const status = (page: Page) => page.locator('.pk-table-status')
 const show = (page: Page) => page.getByRole('button', { name: 'Show photos' })
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide photos' })

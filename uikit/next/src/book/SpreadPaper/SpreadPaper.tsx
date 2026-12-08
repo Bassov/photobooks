@@ -7,6 +7,7 @@ import { DEFAULT_MASTER, MASTER_OF } from "../../masters/demo/masters"
 import { MAT_COLOR, masterAt, paperOf, printed, type StyleLook } from "../demo/paper"
 import { PageDrop } from "../PageDrop/PageDrop"
 import { PaperItem } from "./PaperItem"
+import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
 import "./SpreadPaper.css"
 
@@ -43,6 +44,8 @@ export interface SlotProps {
   box?: Frame | undefined
   /** Design's id of the styled frame (`data-styled`). */
   styledId?: string | undefined
+  /** Draw the photo from its tray tile, not its full-size file: a cell of the whole book, all 38 photos at once. */
+  tile?: boolean | undefined
 }
 
 /** The photo turned a quarter: its box is the frame's turned, so the turned photo covers the frame again. */
@@ -63,7 +66,7 @@ function turned(frame: Frame, turn: number): CSSProperties | undefined {
 
 /** One frame of a spread (Studio engine.js `renderSpread`'s `.pb-slot`, `slotImg`): the photo covers it from its
  *  focus point, or the frame stands empty. A crop zooms, moves and turns the photo under the frame. */
-export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId }: SlotProps) {
+export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId, tile }: SlotProps) {
   const at = box ?? frame
   const kind = !photo ? "empty" : photo.missing ? "missing" : "photo"
   const style: CSSProperties = {
@@ -78,7 +81,7 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
     // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
     <Icon name="tri" />
   ) : (
-    <SlotPhoto photo={photo} frame={at} crop={crop} />
+    <SlotPhoto photo={photo} frame={at} crop={crop} tile={tile === true} />
   )
   return (
     <div
@@ -106,10 +109,10 @@ const lookVars = (look: StyleLook) =>
   }) as CSSProperties
 
 /** The photo covering its frame from its focus point; a crop zooms, moves and turns it under the frame. */
-function SlotPhoto({ photo, frame, crop }: { photo: Photo; frame: Frame; crop: Crop | undefined }) {
+function SlotPhoto({ photo, frame, crop, tile }: { photo: Photo; frame: Frame; crop: Crop | undefined; tile: boolean }) {
   const img = (
     <img
-      src={photo.src}
+      src={tile ? photo.src : paperSrc(photo.src)}
       alt={photo.alt}
       draggable={false}
       style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`, ...turned(frame, crop?.turn ?? 0) }}
@@ -212,6 +215,7 @@ export function SpreadPaper({
             look={layer.look}
             styleKey={layer.styleKey}
             angle={layer.angle}
+            tile={dropSize === "cell"}
           />
         ) : null
       })}

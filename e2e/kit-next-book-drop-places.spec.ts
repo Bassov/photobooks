@@ -175,8 +175,14 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
     const img = (i: number) =>
       spread(page).locator(`.pk-slot[data-slot="${String(i)}"] img`)
     // the photo on the page it was dropped on: the left one
-    await expect(img(0)).toHaveAttribute('src', './tiles/salt-water-38.webp')
-    await expect(img(1)).toHaveAttribute('src', './tiles/salt-water-17.webp')
+    await expect(img(0)).toHaveAttribute(
+      'src',
+      './shelf/salt-water/38-1600.webp',
+    )
+    await expect(img(1)).toHaveAttribute(
+      'src',
+      './shelf/salt-water/17-1600.webp',
+    )
     await expect(spread(page).locator('.pk-pagedrop')).toHaveCount(0)
     await expect(
       tile(page, 'Orange horizon over dark blue rippled water'),
@@ -186,7 +192,10 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
     await t.getByRole('button', { name: 'Undo' }).click()
     await expect(spread(page)).toHaveAttribute('data-layout', 'planned-5-right')
     await expect(spread(page).locator('img')).toHaveCount(1)
-    await expect(img(0)).toHaveAttribute('src', './tiles/salt-water-17.webp')
+    await expect(img(0)).toHaveAttribute(
+      'src',
+      './shelf/salt-water/17-1600.webp',
+    )
     await expect(
       tile(page, 'Orange horizon over dark blue rippled water'),
     ).not.toHaveAttribute('data-placed', '')
@@ -261,6 +270,7 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     const added = page.getByRole('group', { name: 'Pages 15–16', exact: true })
     await expect(added).toHaveAttribute('data-layout', 'hero-two')
     await expect(added.locator('img')).toHaveCount(3)
+    // a cell of the whole book draws its photos from the tray tiles (rd-demo M229)
     await expect(added.locator('img').first()).toHaveAttribute(
       'src',
       './tiles/salt-water-08.webp',

@@ -137,7 +137,9 @@ const ghostsNow = (page: Page) =>
       }),
   )
 
-const idOf = (src: string) => /salt-water-(\d+)\.webp/.exec(src)?.[1] ?? ''
+// a tray tile (`tiles/salt-water-08.webp`) or the paper's full-size file (`shelf/salt-water/08-1600.webp`)
+const idOf = (src: string) =>
+  /salt-water[-/](\d+)(?:-1600)?\.webp/.exec(src)?.[1] ?? ''
 
 test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from 0.94, waiting frames ink 7 %, photos in flight on `--shadow-lifted`, the tray at 5 of 38; it holds', async ({
   page,
