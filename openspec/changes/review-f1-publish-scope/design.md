@@ -8,20 +8,22 @@
 
 ## Touch-set & Test Plan
 
-| File                                            |
-| ----------------------------------------------- |
-| `src/site/export/buildSiteTree.ts`              |
-| `src/site/export/types.ts`                      |
-| `src/publish/uploadPlan.ts`                     |
-| `src/publish/publishSite.ts`                    |
-| `src/publish/publisher.ts`                      |
-| `src/publish/publish.worker.ts`                 |
-| `src/editor/publish/publishText.ts`             |
-| `src/publish/publish.worker.test.ts`            |
-| `src/publish/uploadPlan.pbt.test.ts`            |
-| `src/publish/publishSite.test.ts`               |
-| `src/editor/export/exportSiteRun.test.ts`       |
-| `src/editor/publish/publishText.test.ts`        |
-| `src/publish/publisherContract.test-helpers.ts` |
+| File                                        |
+| ------------------------------------------- |
+| `src/site/export/buildSiteTree.ts`          |
+| `src/site/export/types.ts`                  |
+| `src/publish/uploadPlan.ts`                 |
+| `src/publish/publishSite.ts`                |
+| `src/publish/publisher.ts`                  |
+| `src/publish/publish.worker.ts`             |
+| `src/editor/publish/publishText.ts`         |
+| `src/publish/publish.worker.test.ts`        |
+| `src/publish/uploadPlan.pbt.test.ts`        |
+| `src/publish/publishSite.test.ts`           |
+| `src/editor/export/exportSiteRun.test.ts`   |
+| `src/editor/publish/publishText.test.ts`    |
+| `src/editor/publish/startPublish.test.ts`   |
+| `src/site/export/writeSiteTree.test.ts`     |
+| `src/site/export/writeSiteTree.pbt.test.ts` |
 
 - Unit: worker publishes A then B with A unhashed → no delete of A's keys, A's page bytes kept (red on main); PBT no kept key deleted; `publishSite` carries only remote dirs; `incomplete` via the changed `exportSiteRun` test; done-line text. No e2e (no UI change).
