@@ -8,8 +8,8 @@ import "./SizeButton.css"
 export interface SizeButtonProps {
   /** The page size ("28 × 21 cm"). */
   size: string
-  /** The pages ("26 pages"). */
-  pages: string
+  /** The pages ("26 pages"); none while the book is made and its pages are not planned yet (rd-book 4.1). */
+  pages?: string
   onPress?: () => void
   /** The tooltip; under 1100 the button says the size alone and its tooltip the rest (spec 4.3). */
   tip?: string
@@ -26,7 +26,7 @@ export function SizeButton({ size, pages, onPress, tip = "Book settings" }: Size
       <AriaButton ref={ref} className="pk-size" aria-haspopup="dialog" onPress={onPress}>
         <span className="pk-size-parts">
           <span>{size}</span>
-          <span>{pages}</span>
+          {pages ? <span>{pages}</span> : null}
         </span>
         <Icon name="down" />
       </AriaButton>

@@ -4,6 +4,7 @@ import { type Crop, NO_CROP } from "../../book/SpreadPaper/SpreadPaper"
 import type { SamplePhoto } from "../../frame/demo/sampleBook"
 import type { PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import { fullSizeOf } from "../CoverPhoto/fullSize"
 import type { EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 
 /** A photo laid across an endpaper (rd-cover C10): its file, its focus point and the sheet's one crop. */
@@ -27,10 +28,10 @@ export interface Endpapers {
 /** The photos' focus points the kit knows (Studio `assets/web/manifest.js`); any other is centred. */
 const FOCUS: Readonly<Record<string, { x: number; y: number }>> = { "38": { x: 0.468, y: 0.522 } }
 
-/** A tray photo as laid on an endpaper: at its focus point, uncropped. */
+/** A tray photo as laid on an endpaper: its full-size file (M205), at its focus point, uncropped. */
 export const endpaperPhotoOf = (tile: SamplePhoto): EndpaperPhoto => ({
   id: tile.id,
-  src: tile.src,
+  src: fullSizeOf(tile.src),
   alt: tile.alt,
   ratio: tile.ratio,
   focus: FOCUS[tile.id] ?? { x: 0.5, y: 0.5 },

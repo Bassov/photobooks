@@ -52,7 +52,7 @@ import {
 } from "./fonts"
 import { atOf, type CoverBook, coverBookOf, wholeOf } from "../../demo/joinsCover"
 import { useWalk } from "../../demo/walk"
-import { lightText, type TextStart, useCoverText, withTextStart } from "./text"
+import { lightText, type TextPlace, type TextStart, useCoverText, withTextStart } from "./text"
 
 /** A scenario that starts on the Cover screen: the book's page count (26 by default), the Title font list open
  *  (CV02) and, for CV20 and CV21, the frame in a window of that size on the stage. Later items add the text and the
@@ -72,6 +72,8 @@ export interface CoverStart {
   photo?: PhotoStart
   /** A tray photo carried, held still over the front (C8: CV08). */
   carry?: true
+  /** A text place with the keyboard's focus at the start (rd-cover-2 CV43: the back's text on a dark book). */
+  focus?: TextPlace
 }
 
 /** Fonts added to the book from files before the scenario's still, and the one the title was then set in (one step
@@ -168,6 +170,7 @@ interface CoverFrameProps {
   fonts?: FontStart
   photo?: PhotoStart
   carry?: CarryStart
+  focus?: TextPlace
   onNext: () => void
 }
 
@@ -176,8 +179,24 @@ interface CoverFrameProps {
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). A tray photo
  *  carried over the front lights it and, dropped, is the cover's photo (C8); *Type only* takes none. */
 function CoverFrame(props: CoverFrameProps) {
-  const { book, cover, onCover, fontList, onBack, onNext, text, fonts, photo } = props
+  const { book, cover, onCover, fontList, onBack, onNext, text, fonts, photo, focus } = props
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
+  // the scenario's keyboard focus on a text place (CV43), once, as a Tab would leave it; the set is laid out from the
+  // table's measure, so the place comes a few frames after the frame
+  useEffect(() => {
+    if (!focus) return
+    let frames = 0
+    let raf = 0
+    const tick = () => {
+      const el = document.querySelector<HTMLElement>(`.pk-coverset .pk-covertext[data-place="${focus}"]`)
+      if (el) el.focus()
+      else if (frames++ < 120) raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      cancelAnimationFrame(raf)
+    }
+  }, [focus])
   // a pick keeps the texts typed (C5), the spine's own text (C6), the title font and the book's added fonts (C16)
   const keep = (next: Cover): Cover => {
     const texts = {
@@ -575,6 +594,7 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
         fonts={start.view === "cover" ? start.fonts : undefined}
         photo={start.view === "cover" ? start.photo : undefined}
         carry={start.view === "cover" && start.carry && screen === first ? HELD : undefined}
+        focus={start.view === "cover" && screen === first ? start.focus : undefined}
         onBack={() => {
           toBook()
         }}

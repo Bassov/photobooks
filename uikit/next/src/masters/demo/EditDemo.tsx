@@ -25,6 +25,16 @@ export interface EditDemoStart {
   folded?: boolean
 }
 
+/** Masters in the demo's walk (Designer spec rd-demo 4.5, X8): the book's masters as the session keeps them, the
+ *  master open as it mounts (`{ view: "master" }`); a master opened or closed (`Done`, Esc, `Whole book`) gives the
+ *  book as it stands; a spread pressed on the whole book opens it in Design. */
+export interface MastersWalk {
+  book: MastersBook
+  letter?: string
+  onChange: (book: MastersBook, open: string | null) => void
+  onSpread: (index: number) => void
+}
+
 interface Open {
   letter: string
   book: MastersBook
@@ -71,7 +81,7 @@ export function editDemo({
   item,
   extra,
   folded,
-}: EditDemoStart = {}): ComponentType<{ start: BookStart }> {
+}: EditDemoStart = {}): ComponentType<{ start: BookStart; walk?: MastersWalk }> {
   const Book = tagDemo({ row: true, folded })
   const first = edit
     ? withMaster(FIRST, edit, (m) => ({
@@ -87,17 +97,24 @@ export function editDemo({
     }
     return edit ? { letter: edit, book: first, from: { row: edit } } : null
   }
-  return function EditDemo({ start }: { start: BookStart }) {
-    const [open, setOpen] = useState<Open | null>(opening)
+  return function EditDemo({ start, walk }: { start: BookStart; walk?: MastersWalk }) {
+    const [base] = useState(() => walk?.book ?? first)
+    const [open, setOpen] = useState<Open | null>(() =>
+      !walk ? opening() : walk.letter ? { letter: walk.letter, book: base, from: { row: walk.letter } } : null,
+    )
     // the book and the opener the whole book comes back to (null: as the scenario opened it)
     const [back, setBack] = useState<{ book: MastersBook; from?: Opener } | undefined>(undefined)
     const [returns, setReturns] = useState(0)
     // a spread opened in Design from the whole book
     const [taking, setTaking] = useState<number | null>(null)
 
-    const onEdit = useCallback((letter: string, book: MastersBook, from: Opener, isNew?: boolean) => {
-      setOpen({ letter, book, from, made: isNew })
-    }, [])
+    const onEdit = useCallback(
+      (letter: string, book: MastersBook, from: Opener, isNew?: boolean) => {
+        setOpen({ letter, book, from, made: isNew })
+        walk?.onChange(book, letter)
+      },
+      [walk],
+    )
     /** Back to the whole book with the book as it stands; `Done` and Esc give the opener its focus again. */
     const leave = useCallback(
       (focus: boolean) => {
@@ -105,8 +122,9 @@ export function editDemo({
         setBack({ book: open.book, from: focus ? open.from : undefined })
         setOpen(null)
         setReturns((n) => n + 1)
+        walk?.onChange(open.book, null)
       },
-      [open],
+      [open, walk],
     )
     const onDone = useCallback(() => {
       leave(true)
@@ -115,7 +133,7 @@ export function editDemo({
       leave(false)
     }, [leave])
     const used = useMemo(() => (open ? open.book.of.filter((l) => l === open.letter).length : 0), [open])
-    const book = open?.book ?? back?.book ?? first
+    const book = open?.book ?? back?.book ?? base
 
     if (taking !== null) {
       const letter = book.of[taking]
@@ -134,11 +152,17 @@ export function editDemo({
     if (!open) {
       const press = (e: SyntheticEvent) => {
         const i = spreadPressed(e)
-        if (i === null || !hasDesign(i)) return
+        // in the walk any spread opens in Design (rd-demo 4.5); on the kit's pages the drawn ones as their master
+        // makes them
+        if (i === null || (!walk && !hasDesign(i))) return
         e.preventDefault()
         e.stopPropagation()
-        setTaking(i)
+        if (walk) walk.onSpread(i)
+        else setTaking(i)
       }
+      // in the walk the whole book draws the book's masters as they now stand (a master's page numbers off)
+      const drawn =
+        walk && start.book ? { ...start, book: { ...start.book, masters: book.of, masterList: book.list } } : start
       return (
         <div
           className="pk-master-book"
@@ -147,7 +171,7 @@ export function editDemo({
             if (e.key === "Enter") press(e)
           }}
         >
-          <Book key={returns} start={start} onEdit={onEdit} back={back} />
+          <Book key={returns} start={drawn} onEdit={onEdit} back={back ?? (walk ? { book: base } : undefined)} />
         </div>
       )
     }
@@ -180,6 +204,7 @@ export function editDemo({
         item={returns === 0 ? item : undefined}
         onMaster={(letter) => {
           setOpen({ ...open, letter, made: false })
+          walk?.onChange(open.book, letter)
         }}
         onDone={onDone}
         onWholeBook={onWholeBook}

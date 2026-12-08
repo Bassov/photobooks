@@ -1,10 +1,20 @@
 import { BOOK, type Photo, type SampleBook, type Spread } from "../book/demo/book"
-import { paperOf } from "../book/demo/paper"
+import type { Frame } from "../book/demo/layouts"
+import { masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
 import { COVER, type Cover } from "../cover/demo/cover"
+import {
+  bookSpread,
+  type DesignFrame,
+  GRID_A,
+  type MasterItemData,
+  SPREADS,
+} from "../design/demo/spreads"
+import type { Angles, DesignOpen, Styles } from "../design/demo/state"
+import type { FrameStyle } from "../design/demo/styles"
 import { pagesWord, SAMPLE_BOOK } from "../frame/demo/sampleBook"
 import type { CheckRow } from "../finish/demo/check"
 import { FACTS } from "../finish/demo/words"
-import { DEFAULT_MASTER, MASTER_OF } from "../masters/demo/masters"
+import { DEFAULT_MASTER, type Master, MASTER_OF, MASTERS } from "../masters/demo/masters"
 import type { MasterState } from "../masters/demo/state"
 import { photosById, sets } from "../shelf/demo/books"
 import { siteSpreadOf } from "../shelf/demo/designed"
@@ -33,8 +43,9 @@ export interface OpenBook {
   /** Kept in the library: `false` for a book made with no library (the sample trip of the first run). */
   kept: boolean
   published: boolean
-  /** Per spread: what Design keeps beyond the frames' boxes and photographs (spec 4.5), drawn in Design only. */
-  design: Readonly<Record<number, unknown>>
+  /** The book's masters as edited through Masters (names, grids, texts, page numbers); each spread's master is
+   *  `masters`. What Design made on a spread is the spread's `made` (spec rd-demo-1 4.7). */
+  masterList: readonly Master[]
 }
 
 /** The sample book the demo opens (`Oahu, February 2026`): rd-book's spreads, rd-cover's cover, rd-masters' start. */
@@ -51,8 +62,137 @@ export function sampleOpen(): OpenBook {
     shop: FACTS[2],
     kept: true,
     published: true,
-    design: {},
+    masterList: MASTERS,
   }
+}
+
+/** The open book as rd-book's frames and papers take it: its spreads, each spread's master and the masters as
+ *  edited (a master's page numbers off), so every paper of the book draws them. */
+export function paperBookOf(open: OpenBook): SampleBook {
+  const { title, size, pages, spreads, masters, masterList } = open
+  return { title, size, pages, spreads, masters, masterList }
+}
+
+/** The ids Design gives a spread's frames by their slot (Designer spec rd-design 2): pages 7–8 and 11–12 Design's
+ *  own drawing's (`hero`, `s1` …; `p11`, `p12`) while the layout has as many frames, else `frame-1`, `frame-2` … */
+function frameIds(spread: Spread, index: number): string[] {
+  const own = SPREADS[index]?.frames.filter((f) => f.kind !== "text").map((f) => f.id) ?? []
+  const n = spread.layout.frames.length
+  return Array.from({ length: n }, (_, slot) => (own.length === n ? own[slot] : undefined) ?? `frame-${String(slot + 1)}`)
+}
+
+/** A frame style from the paper's numbers (`custom` when the paper names no style). */
+const styleOf = (layer: { look?: StyleLook; styleKey?: string }): FrameStyle | null =>
+  layer.look ? { key: layer.styleKey ?? "custom", look: layer.look } : null
+
+/** Spread `index` of `book` as Design opens it (Designer spec rd-demo 4.5 `designSpreadOf`, rd-demo-1 4.7): any
+ *  spread. Its frames are the paper's layers, the back first: a photo frame at its box (Design's moved box, else
+ *  the layout's) with its slot's photograph, turn and style; a text frame with its lines. The master's items as the
+ *  spread has them, each with its tag (a moved one spells its master out). Pages 7–8 and 11–12 keep the ids, grid
+ *  and guides of Design's own drawing; any other spread master A's grid and no guide. */
+export function designSpreadOf(book: SampleBook, index: number, master: string | null): DesignOpen {
+  const spread = book.spreads[index]
+  if (!spread) return { spread: bookSpread(index), angles: {}, styles: {} }
+  const paper = paperOf(book, index, master)
+  const ids = frameIds(spread, index)
+  const angles: Record<string, number> = {}
+  const styles: Record<string, FrameStyle> = {}
+  const frames = paper.layers.map((layer): DesignFrame => {
+    if (layer.kind === "text") {
+      if (layer.angle) angles[layer.id] = layer.angle
+      return { id: layer.id, kind: "text", ...layer.box, lines: layer.lines, textStyle: layer.textStyle }
+    }
+    const id = ids[layer.slot] ?? `frame-${String(layer.slot + 1)}`
+    const box = layer.box ?? spread.layout.frames[layer.slot] ?? { x: 0, y: 0, w: 0, h: 0 }
+    const photo = paper.photos[layer.slot] ?? undefined
+    if (layer.angle) angles[id] = layer.angle
+    const style = styleOf(layer)
+    if (style) styles[id] = style
+    return { id, kind: photo ? "photo" : "empty", x: box.x, y: box.y, w: box.w, h: box.h, photo }
+  })
+  const own = SPREADS[index]
+  const plain = masterItems(index, null)
+  const items = paper.items.map(
+    (item): MasterItemData => ({
+      ...item,
+      tag: plain.some((p) => p.id === item.id && p.x !== item.x) ? `from master ${master ?? "A"}` : (master ?? "A"),
+    }),
+  )
+  return {
+    spread: {
+      index,
+      pages: spread.pages,
+      frames,
+      master: master === "A" ? "A" : null,
+      items,
+      grid: own?.grid ?? GRID_A,
+      guides: own?.guides ?? [],
+    },
+    angles,
+    styles,
+  }
+}
+
+const sameBox = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+
+/** Spread `index` as Design leaves it (Designer spec rd-demo 4.5, rd-demo-1 4.7: leaving Design writes it back):
+ *  `frames` in the stack's order (the back first), their turns and styles. The photo frames that were the layout's
+ *  keep their slots in order, a frame Design made takes the next one (the layout then is the spread's own, its id
+ *  `~designed`); each slot's photograph is its frame's. `made` holds the layers in that order with a box only where
+ *  Design moved or sized the frame, the turns, the styles and the text frames; the master's items stay as the
+ *  spread had them. A spread with level frames in the layout's order, no text and no items of its own has none. */
+export function madeSpreadOf(
+  was: Spread,
+  index: number,
+  frames: readonly DesignFrame[],
+  angles: Angles,
+  styles: Styles,
+): Spread {
+  const ids = frameIds(was, index)
+  const photos = frames.filter((f) => f.kind !== "text")
+  const old = ids.flatMap((id) => photos.filter((f) => f.id === id))
+  const made = photos.filter((f) => !ids.includes(f.id))
+  const slots = [...old, ...made]
+  const same = made.length === 0 && old.length === ids.length
+  const boxOf = (f: DesignFrame): Frame => {
+    const k = ids.indexOf(f.id)
+    const frame = k < 0 ? undefined : was.layout.frames[k]
+    return frame ?? { x: f.x, y: f.y, w: f.w, h: f.h }
+  }
+  const layout = same
+    ? was.layout
+    : { ...was.layout, id: `${was.layout.id.replace(/~designed$/, "")}~designed`, frames: slots.map(boxOf) }
+  const layers = frames.map((f): PaperLayer => {
+    const angle = angles[f.id] ?? 0
+    const box = { x: f.x, y: f.y, w: f.w, h: f.h }
+    if (f.kind === "text")
+      return {
+        kind: "text",
+        id: f.id,
+        box,
+        lines: f.lines ?? [],
+        textStyle: f.textStyle === "title" || f.textStyle === undefined ? "title" : "body",
+        ...(angle ? { angle } : {}),
+      }
+    const slot = slots.indexOf(f)
+    const style = styles[f.id]
+    const look = style && (style.key !== "none" || style.look.mat || style.look.line || style.look.corners)
+    return {
+      kind: "frame",
+      slot,
+      ...(sameBox(box, layout.frames[slot] ?? box) ? {} : { box }),
+      ...(angle ? { angle } : {}),
+      ...(look ? { look: style.look } : {}),
+      ...(look && style.key !== "none" && style.key !== "custom" ? { styleKey: style.key } : {}),
+    }
+  })
+  const items = was.made?.items
+  const level =
+    layers.length === slots.length &&
+    layers.every((l, k) => l.kind === "frame" && l.slot === k && Object.keys(l).length === 2)
+  const { made: _was, ...rest } = was
+  const spread: Spread = { ...rest, layout, photos: slots.map((f) => f.photo ?? null) }
+  return level && !items ? spread : { ...spread, made: { layers, ...(items ? { items } : {}) } }
 }
 
 /** An empty frame of the book: its spread, its frame in the layout, the page it lies on. */
@@ -202,7 +342,7 @@ function siteSlug(slug: string): string {
  *  layers, text frames and the master's items. A spread with no master item keeps the engine's own folios. */
 export function siteBookOf(open: OpenBook): Book {
   const base = shelfBookOf(open.slug)
-  const sample: SampleBook = { title: open.title, size: open.size, pages: open.pages, spreads: open.spreads }
+  const sample = paperBookOf(open)
   const photos: Book["photos"] = { ...base.photos }
   const last = base.spreads[base.spreads.length - 1]
   const spreads = open.spreads.map((sp, i): SiteSpread => {

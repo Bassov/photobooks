@@ -33,10 +33,22 @@
   font: 400 11px/1 var(--font-mono); letter-spacing: 0; color: var(--ink-3); white-space: nowrap;
 }
 .pk-fp-cell[data-kind="cover"] .pk-fp-label { padding-left: calc(50% + 1px); }
-.pk-fp-notes { flex: none; display: inline-flex; align-items: center; gap: 12px; }
+/* the notes group gives way only by the warning's words (rd-masters 4.3): the page numbers never shrink */
+.pk-fp-notes { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 12px; }
+.pk-fp-notes > :first-child { flex: none; }
 /* the warning (kit.css 1112–1113 `.fp-label .k-empty.is-warn`): ink, the 11 px triangle 4 px before its word */
-.pk-fp-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
+/* 11 tall as the triangle (the note's box the Cover's tooltip stands 12 px under); its words' 24 px box overflows it
+   evenly, on the row's own line */
+.pk-fp-warn { display: flex; align-items: center; flex: 0 1 auto; min-width: 11px; height: 11px; color: var(--ink); }
 .pk-fp-warn > svg { flex: none; width: 11px; height: 11px; }
+/* its words, in a box built like the count's but only as wide as they are (rd-masters 4.3, M7): when the numbers, 12,
+   the triangle, 4, the words, 12 and the right end need more than the row, the words wrap under it, out of sight,
+   and the triangle stands alone. At rest the right end is the tag alone and nothing folds */
+.pk-fp-warn-words {
+  flex: 0 1 auto; min-width: 0; height: 24px; margin-left: 4px;
+  display: flex; flex-wrap: wrap; overflow: hidden; line-height: 24px;
+}
+.pk-fp-warn-words::before { content: ""; width: 0; height: 24px; }
 .pk-fp-quiet {
   flex: 1 1 0; min-width: 0; height: 24px;
   display: flex; flex-wrap: wrap; overflow: hidden; line-height: 24px; color: var(--ink);

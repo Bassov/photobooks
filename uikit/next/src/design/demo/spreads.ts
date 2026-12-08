@@ -78,7 +78,7 @@ export { HEAD } from "../../book/demo/paper"
 /** Pages 7–8's grid (kit.js `G`, `GRID`): 6 × 4 a page in 18 mm outer, 21 mm inner margins, 5 mm gutters. */
 const GRID_7_8: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 21, outside: 18 } }
 /** Master A's grid as pages 11–12 read it (`06c`'s inspector: 6 × 4, 5 mm, margins 18). */
-const GRID_A: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 18, outside: 18 } }
+export const GRID_A: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 18, outside: 18 } }
 
 /** Left edge of a page's column, top of its row, and their spans (kit.js `colX`, `rowY`, `spanW`, `spanH`). */
 export function gridOf(g: DesignGrid) {

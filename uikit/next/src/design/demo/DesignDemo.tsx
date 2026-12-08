@@ -22,8 +22,21 @@ import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { designTray, type KeptFrames, type PhotoPlace, placeOf, placeWords } from "./photos"
 import { usePhotosShown, usePicking } from "./usePhotos"
 import { ToggleButtonGroupContext } from "react-aria-components"
-import type { DesignFrame } from "./spreads"
-import { angleOf, type DesignStart, type DesignTool, isTool, lockToggled, TOOL_KEYS, viewsFrom } from "./state"
+import type { DesignFrame, DesignSpread } from "./spreads"
+import {
+  type Angles,
+  angleOf,
+  type DesignLeft,
+  type DesignOpen,
+  type DesignStart,
+  type DesignTool,
+  isTool,
+  lockToggled,
+  type Styles,
+  TOOL_KEYS,
+  viewsFrom,
+} from "./state"
+import { NONE } from "./styles"
 import { useDrag } from "./useDrag"
 import { NEW_FRAME_ID, useDraw } from "./useDraw"
 import { onSpread, useSelection } from "./useSelection"
@@ -65,15 +78,42 @@ import { DesignWindow, useInspectorKey } from "./DesignWindow"
  *  `Shift ]` step pages 7–8's layout and name it on the status line (D19). The pager runs through the book, the Cover
  *  and the endpapers, which are rd-cover's screens with no inspector; `I` hides and shows the inspector; a scenario
  *  may stand in a window of its own size (D21). */
-export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string }) {
+export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: string; book?: DesignBook }) {
   // the spread on the table: a placed photo's click (D18) shows another one, with the frames of each spread kept
-  // the book as the scenario opens it (D19: a layout, frames emptied)
-  const [first] = useState(() => opened(start))
+  // the book as the scenario opens it (D19: a layout, frames emptied); in the demo's walk the session's book
+  const [first] = useState(() => opened(book ? openOn(start, book) : start))
   const [at, setAt] = useState(() => ({
     start: start.go ? goneTo(first.start, start.go, first.kept) : first.start,
     n: 0,
   }))
-  const [kept, setKept] = useState<KeptFrames>(first.kept)
+  const [kept, setKept] = useState<KeptFrames>(() =>
+    book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.spread.frames])) : first.kept,
+  )
+  // the turns and styles of each spread as Design left them (the walk's book gives them back on leaving)
+  const [keptAngles, setKeptAngles] = useState<Readonly<Record<number, Angles>>>(() =>
+    book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.angles])) : {},
+  )
+  const [keptStyles, setKeptStyles] = useState<Readonly<Record<number, Styles>>>(() =>
+    book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.styles])) : {},
+  )
+  /** A spread left for another one: its frames, turns and styles kept; the frames of the book as they now stand. */
+  const keep = (left: Left): KeptFrames => {
+    const next = { ...kept, [left.index]: left.frames }
+    setKept(next)
+    setKeptAngles((a) => ({ ...a, [left.index]: left.angles }))
+    setKeptStyles((s) => ({ ...s, [left.index]: left.styles }))
+    return next
+  }
+  /** In the walk a spread opens with its turns, styles and stack as they were left. */
+  const keptOn = (spread: number, frames: KeptFrames): Partial<DesignStart> =>
+    book
+      ? {
+          angles: keptAngles[spread],
+          frameStyles: keptStyles[spread],
+          stack: frames[spread]?.map((f) => f.id),
+        }
+      : {}
+  const spreadOf = (index: number) => book?.spreads[index]?.spread ?? bookSpread(index)
   const [shown, setShownNow] = usePhotosShown(start, memo)
   // the tray's run (40 ↔ 98) after `Show photos` or `Hide photos`; none as the scenario opens
   const [run, setRun] = useState<"rise" | "fold" | null>(null)
@@ -88,11 +128,15 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
   const [on, setOn] = useState<CoverScreen | null>(start.on ?? null)
   const c = useDesignCover()
   const inspector = useInspectorKey(start.inspectorHidden === true)
-  const last = BOOK.spreads.length - 1
+  const last = (book?.spreads.length ?? BOOK.spreads.length) - 1
   /** A spread on the table, its frames as Design left them. */
   const toSpread = (spread: number, next: KeptFrames = kept) => {
     setOn(null)
-    setAt((a) => ({ start: { spread, views: start.views, frames: next[spread] }, n: a.n + 1 }))
+    book?.onPage?.(spread)
+    setAt((a) => ({
+      start: { spread, views: start.views, frames: next[spread], ...keptOn(spread, next) },
+      n: a.n + 1,
+    }))
   }
   let frame
   if (on === "cover") {
@@ -135,23 +179,42 @@ export function DesignDemo({ start, memo }: { start: DesignStart; memo?: string 
         run={run}
         kept={kept}
         setKept={setKept}
+        spreadOf={spreadOf}
+        bar={book ?? SAMPLE_BOOK}
         onGo={(to, left) => {
-          const next = { ...kept, [left.index]: left.frames }
-          setKept(next)
+          const next = keep(left)
+          book?.onPage?.(to.spread)
           setAt((a) => ({
-            start: { spread: to.spread, views: start.views, selected: [to.frame], frames: next[to.spread] },
+            start: {
+              spread: to.spread,
+              views: start.views,
+              selected: [to.frame],
+              frames: next[to.spread],
+              ...keptOn(to.spread, next),
+            },
             n: a.n + 1,
           }))
         }}
         onPage={(by, left) => {
           // the pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (rd-cover 4.5)
-          const next = { ...kept, [left.index]: left.frames }
-          setKept(next)
+          const next = keep(left)
           const to = left.index + by
           if (to < 0) setOn("front")
           else if (to > last) setOn("back")
           else toSpread(to, next)
         }}
+        onLeave={
+          book
+            ? (to, left) => {
+                book.onLeave(to, {
+                  spread: left.index,
+                  frames: { ...kept, [left.index]: left.frames },
+                  angles: { ...keptAngles, [left.index]: left.angles },
+                  styles: { ...keptStyles, [left.index]: left.styles },
+                })
+              }
+            : undefined
+        }
       />
     )
   }
@@ -171,6 +234,39 @@ function goneTo(start: DesignStart, id: string, kept: KeptFrames): DesignStart {
   return to ? { spread: to.spread, views: start.views, selected: [to.frame], photos: start.photos } : start
 }
 
+/** The book Design opens in the demo's walk (Designer spec rd-demo 4.5, X8): the session's title, size and pages,
+ *  each spread as `designSpreadOf` makes it; the bar's Back (`book`) and `Arrange` (`arrange`) leave Design and give
+ *  back every spread it holds. The pager tells the spread it shows. */
+export interface DesignBook {
+  title: string
+  size: string
+  pages: number
+  spreads: readonly DesignOpen[]
+  onLeave: (to: "book" | "arrange", left: DesignLeft) => void
+  onPage?: (spread: number) => void
+}
+
+/** A scenario's start on the walk's book: the spread with its frames, turns, styles and stack as the book has them. */
+function openOn(start: DesignStart, book: DesignBook): DesignStart {
+  const o = book.spreads[start.spread]
+  if (!o) return start
+  return {
+    ...start,
+    frames: o.spread.frames,
+    angles: o.angles,
+    frameStyles: o.styles,
+    stack: o.spread.frames.map((f) => f.id),
+  }
+}
+
+/** A spread as it is left: its index, frames in the stack's order, turns and styles. */
+interface Left {
+  index: number
+  frames: readonly DesignFrame[]
+  angles: Angles
+  styles: Styles
+}
+
 interface SpreadDemoProps {
   start: DesignStart
   memo?: string
@@ -181,18 +277,39 @@ interface SpreadDemoProps {
   kept: KeptFrames
   /** `Fill empty frames` (D19) changes the other spreads' frames too. */
   setKept: Dispatch<SetStateAction<KeptFrames>>
-  /** A placed photo's click on another spread: its place, and this spread's frames as they are left. */
-  onGo: (to: PhotoPlace, left: { index: number; frames: readonly DesignFrame[] }) => void
+  /** A spread of the book by its index, as Design draws it. */
+  spreadOf: (index: number) => DesignSpread
+  /** What the top bar reads: the book's title, size and pages. */
+  bar: { title: string; size: string; pages: number }
+  /** A placed photo's click on another spread: its place, and this spread as it is left. */
+  onGo: (to: PhotoPlace, left: Left) => void
   /** The pager's arrows (D21): the spread before or after, past the ends the endpapers. */
-  onPage: (by: 1 | -1, left: { index: number; frames: readonly DesignFrame[] }) => void
+  onPage: (by: 1 | -1, left: Left) => void
+  /** The bar's Back and `Arrange` in the demo's walk; without it they do what they do on the kit's pages. */
+  onLeave?: (to: "book" | "arrange", left: Left) => void
 }
 
 /** Design on one spread (see `DesignDemo`). */
-function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, onPage }: SpreadDemoProps) {
+function SpreadDemo({
+  start,
+  memo,
+  shown,
+  setShown,
+  run,
+  kept,
+  setKept,
+  spreadOf,
+  bar,
+  onGo,
+  onPage,
+  onLeave,
+}: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
-  const spread = bookSpread(start.spread)
-  const book = SAMPLE_BOOK
+  const spread = spreadOf(start.spread)
+  const book = { ...SAMPLE_BOOK, ...bar }
+  // each frame's style (the inspector's Frame section), kept while the frame is not selected
+  const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
   const history = useHistory(book.title)
   const sel = useSelection(start, spread, history.push)
   const view = viewsFrom(views)
@@ -299,8 +416,15 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, on
     push: history.push,
   })
   // the spread's stack (D14): the frame menu's order rows and the photo inspector's Order buttons move it
-  const [stackHeld, setStack] = useState(() => startStack(spread, sel.frames))
+  const [stackHeld, setStack] = useState(() => start.stack ?? startStack(spread, sel.frames))
   const stack = stackOf(stackHeld, sel.frames)
+  /** This spread as it is left; in the walk its frames in the stack's order (the paper's layers). */
+  const left = (): Left => ({
+    index: spread.index,
+    frames: onLeave ? stacked(sel.frames, stack) : sel.frames,
+    angles: turn.angles,
+    styles,
+  })
   const order = (ids: readonly string[], move: StackMove) => {
     setStack((s) => moved(stackOf(s, sel.frames), ids, move))
   }
@@ -408,7 +532,7 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, on
     const to = placeOf(id, bookFrames)
     if (!to) return
     if (to.spread === spread.index) sel.setSelected([to.frame])
-    else onGo(to, { index: spread.index, frames: sel.frames })
+    else onGo(to, left())
   }
   const tray = (
     <>
@@ -454,6 +578,20 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, on
             title={book.title}
             size={book.size}
             pages={book.pages}
+            onBack={
+              onLeave
+                ? () => {
+                    onLeave("book", left())
+                  }
+                : undefined
+            }
+            onMode={
+              onLeave
+                ? (m) => {
+                    if (m === "arrange") onLeave("arrange", left())
+                  }
+                : undefined
+            }
           />
         </BarStartContext.Provider>
       }
@@ -503,10 +641,10 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, on
                     mode="design"
                     pager={pagerLabel(spread.pages, book.pages)}
                     onPrevious={() => {
-                      onPage(-1, { index: spread.index, frames: sel.frames })
+                      onPage(-1, left())
                     }}
                     onNext={() => {
-                      onPage(1, { index: spread.index, frames: sel.frames })
+                      onPage(1, left())
                     }}
                     zoom={<ZoomItem />}
                     views={views}
@@ -573,6 +711,10 @@ function SpreadDemo({ start, memo, shown, setShown, run, kept, setKept, onGo, on
             }}
             onMm={(k, v) => {
               sel.setFrames((fs) => fs.map((f) => (f.id === one.id ? withMm(f, k, v) : f)))
+            }}
+            style={styles[one.id] ?? NONE}
+            onStyle={(next) => {
+              setStyles((s) => ({ ...s, [one.id]: next }))
             }}
             locked={lock.locked.has(one.id)}
             onLocked={(on) => {

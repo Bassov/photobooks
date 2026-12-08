@@ -5,6 +5,9 @@ import { BOOK } from "../../book/demo/book"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { DropWord } from "../../book/DropWord/DropWord"
 import { type FlatplanTake, FlatplanTakeContext } from "../../book/Flatplan/take"
+import { WarnTipContext } from "../../book/FlatplanCell/warnTip"
+import { missingIds, missingToast, withMissing } from "../../book/demo/missing"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
@@ -13,6 +16,7 @@ import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
 import { DEFAULT_FIRST } from "../MasterMenu/MasterMenu"
 import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook, renameMaster } from "./masterOps"
+import type { MasterState } from "./state"
 import { type MasterCarryStart, useMasterCarry } from "./useMasterCarry"
 
 /* The whole book with live tags and the live Masters row (rd-masters M6, M3; Spec 4.1, 4.2): a spread's master
@@ -62,6 +66,10 @@ export interface TagDemoStart {
   carry?: MasterCarryStart
   /** The row folded (MR09). */
   folded?: boolean
+  /** Each spread's master when the scenario's book is not the sample (MF10: the 120-page book, `longBook.ts`). */
+  of?: MasterState
+  /** A spread scrolled into the table's view as the scenario opens, by its pages (MF10: `109–110`, far down). */
+  reveal?: string
 }
 
 /** The status line while a master is in the hand (hand-off 4.1 *Carried*). */
@@ -84,8 +92,8 @@ export interface TagDemoProps {
 }
 
 /** The sample book with a scenario's further masters, each on its spreads. */
-function bookWith(more: TagDemoStart["more"] = []): MastersBook {
-  const of = [...FIRST.of]
+function bookWith(more: TagDemoStart["more"] = [], first: MasterState = FIRST.of): MastersBook {
+  const of = [...first]
   for (const m of more) for (const p of m.pages ?? []) if (spreadAt(p) >= 0) of[spreadAt(p)] = m.letter
   return { ...FIRST, list: [...FIRST.list, ...more.map(({ letter, name }) => ({ letter, name }))], of }
 }
@@ -118,9 +126,16 @@ export function tagDemo({
   focus,
   carry,
   folded,
+  of,
+  reveal,
 }: TagDemoStart = {}): ComponentType<TagDemoProps> {
   return function TagDemo({ start, onEdit, back }: TagDemoProps) {
-    const [book, setBook] = useState<MastersBook>(() => back?.book ?? { ...bookWith(more), folded })
+    const [book, setBook] = useState<MastersBook>(() => back?.book ?? { ...bookWith(more, of), folded })
+    // a spread's folded warning says the first line of the toast the book opened with (rd-masters 4.3, M7)
+    const warnTip = useMemo(() => {
+      const opening = missingIds(withMissing(start.book ?? BOOK, start.missing)).size
+      return opening > 0 ? missingToast(opening, SAMPLE_BOOK.folder, () => undefined).text : null
+    }, [start.book, start.missing])
     const backTo = back?.from
     const rowFocus = backTo && "row" in backTo ? backTo.row : focus
 
@@ -130,6 +145,11 @@ export function tagDemo({
       const pages = BOOK.spreads[backTo.tag]?.pages ?? ""
       document.querySelector<HTMLElement>(`[aria-label^="Master of pages ${pages}:"]`)?.focus()
     }, [backTo])
+    // a spread far down the book in view as the scenario opens (MF10)
+    useEffect(() => {
+      if (!reveal) return
+      document.querySelector(`.pk-fp-cell[aria-label^="Pages ${reveal},"]`)?.scrollIntoView({ block: "center" })
+    }, [])
     const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
@@ -275,7 +295,9 @@ export function tagDemo({
     return (
       <>
         <FlatplanTakeContext.Provider value={take}>
-          <BookDemo start={frame} />
+          <WarnTipContext.Provider value={warnTip}>
+            <BookDemo start={frame} />
+          </WarnTipContext.Provider>
         </FlatplanTakeContext.Provider>
         <ToastRegion queue={queue} style={region} />
         {said && !held

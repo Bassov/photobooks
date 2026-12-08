@@ -1,7 +1,33 @@
 import { describe, expect, it } from "vitest"
 import { sets } from "../shelf/demo/books"
 import { BOOKS } from "../start/demo/library"
-import { bookOfSeries, checkOf, emptyFrames, factsOf, sampleOpen, secondTitle, siteBookOf, siteBooksOf } from "./book"
+import {
+  BODY_BOX,
+  HEAD,
+  LOOKS,
+  type Made,
+  MADE_SAMPLE,
+  masterAt,
+  NOTES,
+  paperOf,
+  TITLE_BOX,
+  TITLE_LINES,
+  TURN,
+} from "../book/demo/paper"
+import { GRID_A, SPREADS } from "../design/demo/spreads"
+import {
+  bookOfSeries,
+  checkOf,
+  designSpreadOf,
+  emptyFrames,
+  factsOf,
+  madeSpreadOf,
+  paperBookOf,
+  sampleOpen,
+  secondTitle,
+  siteBookOf,
+  siteBooksOf,
+} from "./book"
 
 describe("the demo's book", () => {
   it("opens the Oahu book with one empty frame, on page 8", () => {
@@ -151,5 +177,124 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
     ])
     expect(siteBooksOf(BOOKS, { ...open, published: false }).map((b) => b.slug)).not.toContain("tyrol-in-march")
     expect(siteBooksOf([], null)).toEqual([])
+  })
+})
+
+describe("Design of a spread of the book (rd-demo 4.5 designSpreadOf, rd-demo-1 4.7, X8)", () => {
+  const paper = () => paperBookOf(sampleOpen())
+  const withMade = (made: Made) => {
+    const open = sampleOpen()
+    return paperBookOf({ ...open, spreads: open.spreads.map((s, i) => (i === 3 ? { ...s, made } : s)) })
+  }
+
+  it("opens pages 7–8 as Design draws them: its ids, the Title, the moved head, its grid and guides", () => {
+    const { spread, angles, styles } = designSpreadOf(paper(), 3, "A")
+    expect(spread.frames.map((f) => f.id)).toEqual(["hero", "s1", "s2", "tall", "hand-1", "text"])
+    expect(spread.frames.map((f) => f.kind)).toEqual(["photo", "photo", "photo", "photo", "empty", "text"])
+    expect(spread.frames[5]).toMatchObject({ lines: TITLE_LINES, textStyle: "title", ...TITLE_BOX })
+    expect(spread.items.map((i) => [i.id, i.tag])).toEqual([
+      ["head-l", "from master A"],
+      ["head-r", "A"],
+      ["number-l", "A"],
+    ])
+    expect(spread).toMatchObject({ index: 3, pages: "7–8", master: "A", grid: SPREADS[3]?.grid })
+    expect(spread.guides).toEqual(SPREADS[3]?.guides)
+    expect([angles, styles]).toEqual([{}, {}])
+  })
+
+  it("opens any other spread from its layout and photographs, on master A's grid with no guide", () => {
+    const book = paper()
+    const { spread } = designSpreadOf(book, 0, "A")
+    const own = book.spreads[0]
+    expect(spread.frames.map((f) => f.id)).toEqual(own?.layout.frames.map((_, k) => `frame-${String(k + 1)}`))
+    expect(spread.frames.map((f) => f.photo ?? null)).toEqual(own?.photos)
+    expect(spread.frames.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual(own?.layout.frames)
+    expect(spread).toMatchObject({ grid: GRID_A, guides: [] })
+    expect(spread.items.map((i) => [i.id, i.text, i.tag])).toEqual([
+      ["head-l", HEAD, "A"],
+      ["head-r", HEAD, "A"],
+      ["number-l", "1", "A"],
+      ["number-r", "2", "A"],
+    ])
+    const none = designSpreadOf(book, 0, null).spread
+    expect([none.master, none.items]).toEqual([null, []])
+    // past the book's end Design's own pages 7–8 (`bookSpread`)
+    expect(designSpreadOf(book, 99, "A").spread.pages).toBe("7–8")
+  })
+
+  it("reads what Design made: the layers' order, the turn, the styles and the Body frame", () => {
+    const { spread, angles, styles } = designSpreadOf(withMade(MADE_SAMPLE), 3, "A")
+    expect(spread.frames.map((f) => f.id)).toEqual(["hero", "s2", "tall", "hand-1", "s1", "text", "body"])
+    expect(spread.frames[6]).toMatchObject({ kind: "text", lines: [NOTES], textStyle: "body", ...BODY_BOX })
+    expect(angles).toEqual({ s1: TURN })
+    expect(styles).toEqual({
+      hero: { key: "hairline", look: LOOKS.hairline },
+      s2: { key: "soft-corners", look: LOOKS["soft-corners"] },
+      s1: { key: "own-1", look: LOOKS["own-1"] },
+    })
+  })
+
+  it("gives an untouched spread back as it was, every spread of the book and what Design made", () => {
+    for (const book of [paper(), withMade(MADE_SAMPLE)])
+      book.spreads.forEach((was, i) => {
+        const o = designSpreadOf(book, i, "A")
+        expect(madeSpreadOf(was, i, o.spread.frames, o.angles, o.styles)).toEqual(was)
+      })
+  })
+
+  it("writes back a moved frame's box, a turn, a style and a new text frame; the layout and photographs stay", () => {
+    const book = paper()
+    const was = book.spreads[0]
+    if (!was) throw new Error("no spread 1–2")
+    const o = designSpreadOf(book, 0, "A")
+    const [one, ...rest] = o.spread.frames
+    if (!one) throw new Error("no frame")
+    const moved = { ...one, x: one.x + 0.05 }
+    const body = { id: "text-1", kind: "text" as const, x: 0.1, y: 0.5, w: 0.2, h: 0.2, lines: ["Waimea"], textStyle: "body" as const }
+    const back = madeSpreadOf(was, 0, [moved, ...rest, body], { "frame-2": 4 }, { "frame-1": { key: "hairline", look: LOOKS.hairline } })
+    expect(back.layout).toBe(was.layout)
+    expect(back.photos).toEqual(was.photos)
+    expect(back.made?.layers[0]).toEqual({
+      kind: "frame",
+      slot: 0,
+      box: { x: moved.x, y: moved.y, w: moved.w, h: moved.h },
+      look: LOOKS.hairline,
+      styleKey: "hairline",
+    })
+    expect(back.made?.layers[1]).toEqual({ kind: "frame", slot: 1, angle: 4 })
+    expect(back.made?.layers.at(-1)).toEqual({ kind: "text", id: "text-1", box: { x: 0.1, y: 0.5, w: 0.2, h: 0.2 }, lines: ["Waimea"], textStyle: "body" })
+    expect(back.made?.items).toBeUndefined()
+    // and Design opens it again as it was left
+    const again = designSpreadOf({ ...book, spreads: [back, ...book.spreads.slice(1)] }, 0, "A")
+    expect(again.spread.frames).toEqual([moved, ...rest, body])
+    expect([again.angles, again.styles["frame-1"]?.key]).toEqual([{ "frame-2": 4 }, "hairline"])
+  })
+
+  it("gives a frame Design made the next slot and a new photograph by its slot; a frame taken away leaves its slot", () => {
+    const book = paper()
+    const was = book.spreads[3]
+    if (!was) throw new Error("no pages 7–8")
+    const o = designSpreadOf(book, 3, "A")
+    const photo = book.spreads[0]?.photos[0] ?? null
+    const frames = o.spread.frames.map((f) => (f.id === "hand-1" && photo ? { ...f, kind: "photo" as const, photo } : f))
+    const added = madeSpreadOf(was, 3, [...frames, { id: "frame-9", kind: "empty", x: 0.6, y: 0.6, w: 0.1, h: 0.1 }], {}, {})
+    expect(added.layout.id).toBe(`${was.layout.id}~designed`)
+    expect(added.layout.frames).toEqual([...was.layout.frames, { x: 0.6, y: 0.6, w: 0.1, h: 0.1 }])
+    expect(added.photos).toEqual([...was.photos.slice(0, 4), photo, null])
+    expect(added.made?.layers.map((l) => (l.kind === "frame" ? l.slot : l.id))).toEqual([0, 1, 2, 3, 4, "text", 5])
+    const gone = madeSpreadOf(was, 3, o.spread.frames.filter((f) => f.id !== "s1"), {}, {})
+    expect(gone.layout.frames).toEqual(was.layout.frames.filter((_, k) => k !== 1))
+    expect(gone.photos).toEqual(was.photos.filter((_, k) => k !== 1))
+    expect(gone.made?.items).toEqual(was.made?.items)
+  })
+
+  it("draws the book's masters on its papers: each spread's master, a master's page numbers off", () => {
+    const open = sampleOpen()
+    const off = paperBookOf({ ...open, masterList: open.masterList.map((m) => (m.letter === "A" ? { ...m, numbers: false } : m)) })
+    expect(paperOf(off, 0, "A").items.map((i) => i.kind)).toEqual(["head", "head"])
+    expect(paperOf(paperBookOf(open), 0, "A").items.map((i) => i.kind)).toEqual(["head", "head", "number", "number"])
+    const none = paperBookOf({ ...open, masters: open.masters.map(() => null) })
+    expect([masterAt(none, 0, "A"), masterAt(none, 99, "A"), masterAt(paperBookOf(open), 3, null)]).toEqual([null, "A", "A"])
+    expect(masterAt({ ...none, masters: undefined }, 0, "B")).toBe("B")
   })
 })

@@ -33,6 +33,12 @@ export interface SampleBook {
   size: string
   pages: number
   spreads: readonly Spread[]
+  /** Each spread's master by index (rd-masters' state: a letter, or null for none); rd-masters' sample
+   *  (`MASTER_OF`) when left out, and for a spread past its end. */
+  masters?: readonly (string | null)[]
+  /** The book's masters as edited (rd-masters' `Master`: its letter and whether it shows its page numbers); a master
+   *  not named shows them. */
+  masterList?: readonly { letter: string; numbers?: boolean }[]
 }
 
 /* The kit's 160 px renditions (public/tiles, credits there). salt-water/11, the tall photo, is not among them:
