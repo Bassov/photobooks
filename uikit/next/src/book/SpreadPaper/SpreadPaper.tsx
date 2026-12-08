@@ -4,7 +4,7 @@ import type { Photo, SampleBook } from "../demo/book"
 import { DropsContext, isFull, whitePages } from "../demo/dropPlaces"
 import type { Frame } from "../demo/layouts"
 import { DEFAULT_MASTER, MASTER_OF } from "../../masters/demo/masters"
-import { MAT_COLOR, paperOf, printed, type StyleLook } from "../demo/paper"
+import { MAT_COLOR, masterAt, paperOf, printed, type StyleLook } from "../demo/paper"
 import { PageDrop } from "../PageDrop/PageDrop"
 import { PaperItem } from "./PaperItem"
 import { PaperText } from "./PaperText"
@@ -170,7 +170,11 @@ export function SpreadPaper({
   const spread = book.spreads[index]
   if (!spread) return null
   const full = isFull(spread)
-  const made = paperOf(book, index, master === undefined ? (MASTER_OF[index] ?? DEFAULT_MASTER) : master)
+  const made = paperOf(
+    book,
+    index,
+    master === undefined ? masterAt(book, index, MASTER_OF[index] ?? DEFAULT_MASTER) : master,
+  )
   const paper = as === "print" ? printed(made) : made
   return (
     <div

@@ -14,9 +14,9 @@ const YELLOW_RGB = [255, 212, 0]
 const NEAR_BLACK = '#1d1d1f'
 const OVER_FRONT = 'Drop on the front to make it the cover’s photo'
 const TYPE_ONLY = 'Type only has no photo. Pick another design to add one'
-/** The tile carried (salt-water 38) and its file. */
+/** The tile carried (salt-water 38) and the file the front draws once dropped: its full size (Round 65, M205). */
 const CARRIED = 'Orange horizon over dark blue rippled water'
-const CARRIED_SRC = './tiles/salt-water-38.webp'
+const CARRIED_SRC = './shelf/salt-water/38-1600.webp'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
