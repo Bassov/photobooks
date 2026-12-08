@@ -218,12 +218,17 @@ test('MR10: arrows, Home and End walk the row; Tab leaves it at once', async ({
   await expect(cellOf(page, 'C')).toBeFocused()
 })
 
-test('MR10: Enter opens nothing yet, F2 renames, Shift F10 opens the menu', async ({
+test('MR10: Enter opens C, F2 renames, Shift F10 opens the menu', async ({
   page,
 }) => {
   await open(page, MR10)
   const c = cellOf(page, 'C')
+  // Enter opens the master in focus (r67 M221); Esc comes back to the row, the focus on C
+  const band = page.locator('.pk-band')
   await page.keyboard.press('Enter')
+  await expect(band.locator('b')).toHaveText('Editing master C')
+  await page.keyboard.press('Escape')
+  await expect(band).toHaveCount(0)
   await expect(c).toBeFocused()
   await expect(field(page)).toHaveCount(0)
   await expect(menu(page)).toHaveCount(0)

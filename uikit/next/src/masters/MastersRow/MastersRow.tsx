@@ -134,8 +134,10 @@ export function MasterCell({
         if (onCarry && e.target instanceof Element && e.target.closest(".pk-master-paper")) onCarry(e)
       }}
       onClick={(e) => {
-        // a click on the paper or the label opens the master; "…" and the field are their own
-        if (e.target instanceof Element && e.target.closest(".pk-iconbtn, .pk-mfld")) return
+        // a click on the paper or the label opens the master; "…" and the field are their own, and a click in the
+        // master's menu (a portal, its events bubble here through React) is the menu's
+        const t = e.target
+        if (!(t instanceof Element) || !e.currentTarget.contains(t) || t.closest(".pk-iconbtn, .pk-mfld")) return
         onOpen()
       }}
       onContextMenu={(e) => {

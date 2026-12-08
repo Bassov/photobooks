@@ -247,6 +247,11 @@ test('MR07: Delete asks nothing; the three sentences; Undo brings it all back', 
 
   // none: a new master C deleted
   await page.getByRole('button', { name: 'New master' }).click()
+  // New master opens C (r67 M221); Done brings the row back with C third
+  const band = page.locator('.pk-band')
+  await expect(band.locator('b')).toHaveText('Editing master C')
+  await band.getByRole('button', { name: 'Done' }).click()
+  await expect(band).toHaveCount(0)
   await menuOf(page, 'C')
   await item(page, 'Delete').click()
   await expect(toast(page)).toContainText('Master C deleted')
