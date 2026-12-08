@@ -9,7 +9,7 @@ import { SITE_VALUES, type Section, type SiteValues } from "../settings/demo/wor
 import { BOOKS, POLKA, type LibraryFolder, type SampleBook as StartBook } from "../start/demo/library"
 import { sampleOpen, type OpenBook } from "./book"
 import type { Place } from "./places"
-import type { SayKey } from "./say"
+import { kindOf, NOTE_MS, type SayKey } from "./say"
 
 /* The demo's one session (Designer spec rd-demo 4.1): the library, its books, the open book and where in it, the
    Finish sheet, Settings and the site. Module state read through `useSyncExternalStore`; nothing is written to
@@ -33,6 +33,8 @@ export interface Said {
   /** The host a `leaves` note names. */
   host?: string
   n: number
+  /** When a note ends (`Date.now()` time); a standing line has none. */
+  ends?: number
 }
 
 export interface Session {
@@ -139,11 +141,19 @@ export function update(next: (s: Session) => Session): void {
   for (const listener of listeners) listener()
 }
 
-/** The line says `key` (a note, or the place's standing line). */
+/** The line says `key` (a note, or the place's standing line). A note keeps its end time here, not in the strip, and
+ *  leaves the session when it ends: it stands 6 s once, so a strip mounted again (a kit page or `Full view`, then
+ *  Back) finds it gone, or standing only for what is left of its 6 s (hand-off 4.4, M227). */
 export function say(key: SayKey, host?: string): void {
   said += 1
-  const line: Said = host === undefined ? { key, n: said } : { key, host, n: said }
+  const n = said
+  const ends = kindOf(key) === "note" ? Date.now() + NOTE_MS : undefined
+  const line: Said = { key, n, ...(host === undefined ? {} : { host }), ...(ends === undefined ? {} : { ends }) }
   update((s) => ({ ...s, line }))
+  if (ends === undefined) return
+  setTimeout(() => {
+    if (session.line?.n === n) update((s) => ({ ...s, line: null }))
+  }, NOTE_MS)
 }
 
 /** `Start over` (asks nothing): the library is empty again and the first run opens, with the note `over`. */

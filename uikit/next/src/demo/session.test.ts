@@ -43,6 +43,36 @@ describe("the demo's session", () => {
     expect(getSession().line).toMatchObject({ key: "leaves", host: "www.lulu.com" })
   })
 
+  it("keeps a note's end time and drops the note when it ends, once; a standing line has no end (M227)", () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    try {
+      say("library")
+      const first = getSession().line
+      expect(first).toMatchObject({ key: "library", ends: 1_006_000 })
+      vi.advanceTimersByTime(5999)
+      expect(getSession().line).toBe(first)
+      vi.advanceTimersByTime(1)
+      expect(getSession().line).toBeNull()
+
+      say("pdf")
+      vi.advanceTimersByTime(3000)
+      say("pdf")
+      const again = getSession().line
+      expect(again?.ends).toBe(1_015_000)
+      vi.advanceTimersByTime(3000)
+      expect(getSession().line).toBe(again)
+      vi.advanceTimersByTime(3000)
+      expect(getSession().line).toBeNull()
+
+      say("site")
+      expect(getSession().line).toEqual({ key: "site", n: expect.any(Number) })
+      vi.advanceTimersByTime(60_000)
+      expect(getSession().line?.key).toBe("site")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("goes back to Polka from the site: Books when the select opened it, the open sheet when Finish did", () => {
     jump("Published site")
     backToPolka()
