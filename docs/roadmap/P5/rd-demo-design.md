@@ -12,14 +12,14 @@ masters / master), 4.5 (`at`, `keepBook`; Design opens any spread through `desig
 boxes and photographs), 6 X8, 7 X8; spec `rd-demo-1` 4.7 and 7 X8 win where they differ (`OpenBook.design` goes;
 what Design made is `spread.made`). Owner decisions D8 (no interface size), D9, D10.11.
 
-- [ ] `demo/book.ts`: `designSpreadOf(book, index, master)` (any spread's frames from its layout, photographs and
+- [x] `demo/book.ts`: `designSpreadOf(book, index, master)` (any spread's frames from its layout, photographs and
       `spread.made`: boxes, layer order, turns, styles, text frames; the master's items; pages 7–8 and 11–12 keep
       Design's ids, grid and guides) and `madeSpreadOf` (leaving Design writes the spread back: photographs by slot,
       `made` layers and boxes, a new frame a new slot); `OpenBook.design` gone; `OpenBook.masterList`
-- [ ] Design in the walk: `DesignDemo` takes the session's book (`book` prop) and gives it back on the bar's Back
+- [x] Design in the walk: `DesignDemo` takes the session's book (`book` prop) and gives it back on the bar's Back
       (Masters) and `Arrange`; the pager keeps every spread's frames, turns and styles; the frame's style is
       Design's state (not the panel's)
-- [ ] Masters in the walk: `editDemo` takes the session's masters (`walk` prop): a master opened is
+- [x] Masters in the walk: `editDemo` takes the session's masters (`walk` prop): a master opened is
       `{ view: "master" }`, `Done` gives the book back (`keepBook({ masters, masterList })`) and `{ view: "masters" }`;
       a spread pressed on the whole book opens it in Design; the paper draws each spread's master from the book and
       a master's page numbers switched off
