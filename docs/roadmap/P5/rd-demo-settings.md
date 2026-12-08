@@ -13,15 +13,15 @@ kit, kit only, new tree `uikit/next/` only. Design: Designer spec `rd-demo` 4.5 
 hosting and the shop's name), 6 X4–X11, 7 X10. Owner decisions D8 (no interface size), D9, D10.11. Not here: the
 gathering (X12), `Open site` and the site (X11).
 
-- [ ] `demo/joinsSettings.ts`: `backFromSettings()` (opened from Start: Start as it was; from the book: the book at
+- [x] `demo/joinsSettings.ts`: `backFromSettings()` (opened from Start: Start as it was; from the book: the book at
       the same place, the Finish sheet closed) and `keepSettings(patch)` (`session.settings`; a folder changed is
       the library's name and parent; hosting connected or forgotten is `finish.uploads.hosting`; an own print shop
       renamed renames the open book's shop); a book made starts with the shop `For new books` names
-- [ ] `SettingsPart` and SettingsDemo in the walk (props and callbacks only, nothing changes outside the demo): the
+- [x] `SettingsPart` and SettingsDemo in the walk (props and callbacks only, nothing changes outside the demo): the
       section, the site's values, the hosting key, the print shops and the library folder start from the session
       and are kept through `keepSettings` from their change handlers; `Back` is `backFromSettings`; a key checked
       says `hosting`; the book's "…" › `Settings` opens Settings › Library with its way back to the book
-- [ ] Every link that leaves Polka (`settings/OutLink`'s `OutLink` and `OutCommand`) says `leaves` in the walk, its
+- [x] Every link that leaves Polka (`settings/OutLink`'s `OutLink` and `OutCommand`) says `leaves` in the walk, its
       click prevented, the host from its `href`
 - **Browser check:** `/uikit/next/#/demo?scenario=Whole%20book` the bar's "…" › `Settings`, `Change folder…` ›
   `Choose a folder…`, `‹ Back to the book`: the same whole book; `‹ Books`: the address reads `Albums`.
