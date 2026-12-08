@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item review-f2-photo-ids
+Status: done
 
 ## Scope
 
