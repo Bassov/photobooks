@@ -32,6 +32,7 @@ import {
   type SpreadChanges,
   thingOf,
 } from "./changes"
+import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
 import { SpreadPanel } from "./SpreadPanel"
 import { keptSentence } from "./TagDemo"
 
@@ -83,6 +84,9 @@ export interface ItemDemoStart {
   /** The master's guide drawn on the spread (M15, MI13; `MASTER_GUIDE`). `menu`: its menu open as the scenario
    *  opens; `at`: with `changes` naming it `changed`, the spread's own guide stands there (mm from the spread's top). */
   guide?: { menu?: boolean; at?: number }
+  /** With `changes`: the spread's master open as the scenario opens, as from the Spread panel's `Edit master`
+   *  (MI17, M236): `Done` and Esc come back to this spread, `Whole book` goes to the whole book. */
+  opened?: string
 }
 
 const SPREAD = spreadAt(FOCUS)
@@ -181,8 +185,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
   start: BookStart
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
-  const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide } = start
-  return function ItemDemo() {
+  const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide, opened } = start
+  return openFromSpread(function ItemDemo({ onEdit }: SpreadHostProps) {
     // the spread's master; `null` for None (the list's select, MI12)
     const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
     const master = letter ?? "A"
@@ -569,6 +573,9 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                   else if (id === GUIDE) setChanges((c) => reset(c, GUIDE))
                 }}
                 onResetAll={allToMaster}
+                onEdit={() => {
+                  if (letter !== null) onEdit(letter)
+                }}
                 under={rowAt}
                 onShow={setLined}
               />,
@@ -604,5 +611,5 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           : null}
       </MasterItemContext.Provider>
     )
-  }
+  }, opened)
 }

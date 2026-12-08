@@ -101,6 +101,7 @@ const features: readonly KitFeature[] = [
     "A master's guide's menu",
     "A master's guide moved",
     "A master's guide hidden",
+    "Master opened from a spread",
   ]),
 ]
 

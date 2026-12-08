@@ -1,7 +1,8 @@
 import { FOCUS } from "../../../book/demo/book"
 import type { BookScenario } from "../../../book/scenarios"
 import { tagsOf } from "../../demo/state"
-import { spreadAt, tagDemo } from "../../demo/TagDemo"
+import { tagEditDemo } from "../../demo/EditDemo"
+import { spreadAt } from "../../demo/TagDemo"
 
 /* rd-masters M6 (Spec 5, `master-tag`; hand-off 4.2, Studio `09`, `47`): the tag's states, its menu, None, and a
    change of master with and without the spread's changed items. The whole book in Design with the Masters row. */
@@ -17,7 +18,7 @@ export const scenarios: readonly BookScenario[] = [
     nn: 2,
     name: "Tag under the pointer and in focus",
     start,
-    demo: tagDemo({
+    demo: tagEditDemo({
       row: true,
       looks: [
         { at: P78, look: "hover" },
@@ -26,18 +27,18 @@ export const scenarios: readonly BookScenario[] = [
       ],
     }),
   },
-  { nn: 3, name: "Tag menu", start, demo: tagDemo({ row: true, open: P78 }) },
-  { nn: 4, name: "A spread with no master", start, demo: tagDemo({ row: true, open: P1516 }) },
+  { nn: 3, name: "Tag menu", start, demo: tagEditDemo({ row: true, open: P78 }) },
+  { nn: 4, name: "A spread with no master", start, demo: tagEditDemo({ row: true, open: P1516 }) },
   {
     nn: 5,
     name: "Another master, nothing changed",
     start,
-    demo: tagDemo({ row: true, pick: { at: P34, master: "B" } }),
+    demo: tagEditDemo({ row: true, pick: { at: P34, master: "B" } }),
   },
   {
     nn: 6,
     name: "Another master, changed items kept",
     start,
-    demo: tagDemo({ row: true, pick: { at: P78, master: "B" } }),
+    demo: tagEditDemo({ row: true, pick: { at: P78, master: "B" } }),
   },
 ]
