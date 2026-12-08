@@ -69,6 +69,9 @@
   font: 600 12px/1.4 var(--font-ui);
 }
 .pk-fp-cell:is(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end { display: flex; }
+/* Shuffle with one layout that suits the spread (hand-off 4.6, Designer r68 M225): the table's off state, --ink-3, no
+   ground, still there */
+.pk-fp-end > .pk-btn.pk-shuffle[aria-disabled="true"] { color: var(--ink-3); background: none; cursor: default; }
 .pk-fp-end > .pk-iconbtn[data-size] { width: 24px; height: 22px; border-radius: var(--r-in); }
 .pk-fp-end > .pk-iconbtn[data-size] svg { width: 14px; height: 14px; }
 /* open: --tint-on (React Aria also marks the open trigger pressed) */

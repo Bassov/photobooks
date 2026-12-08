@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,7 +19,10 @@ import { Icon } from "../../ui/Icon/Icon"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import type { Gap } from "../demo/dropPlaces"
+import { fittingFor, MOVE_MS } from "../demo/useLayouts"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
+// the table's Shuffle move (`.pk-lays-move[data-moving]`), which a cell's photos take too (hand-off 4.6)
+import "../LayoutThumb/LayoutThumb.css"
 import { InsertLine } from "../InsertLine/InsertLine"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
@@ -186,7 +190,26 @@ export function Flatplan({
   const [top, setTop] = useState(24)
   const keys = useMemo(() => given ?? book.spreads.map((_, i) => i), [given, book.spreads])
   useCloseUp(grid, keys)
-  const kb = useBookKeys(grid, keys, actions, focusAt)
+  // Shuffle in a cell, by its button or `S` (hand-off 4.6): off with one layout that suits the spread's photos, as
+  // the table's; else its photos move to their new frames in 240 ms on the spring, the table's move
+  const [moving, setMoving] = useState<number | null>(null)
+  const moveTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(moveTimer.current), [])
+  const shuffleOff = (i: number) => {
+    const s = book.spreads[i]
+    return !s || fittingFor(s.layout).length < 2
+  }
+  const cellActions: SpreadActions | undefined = actions && {
+    ...actions,
+    onShuffle: (i) => {
+      if (shuffleOff(i)) return
+      actions.onShuffle(i)
+      setMoving(keys[i] ?? null)
+      window.clearTimeout(moveTimer.current)
+      moveTimer.current = window.setTimeout(() => setMoving(null), MOVE_MS)
+    },
+  }
+  const kb = useBookKeys(grid, keys, cellActions, focusAt)
   const last = keys.length + 3
   // a scenario's cell under the pointer and its open menu, by key: both spent once the pointer moves elsewhere or
   // the menu closes
@@ -273,16 +296,18 @@ export function Flatplan({
               tag={design && tag ? tag(i, s.pages) : undefined}
               take={take?.at === i ? take.word : undefined}
               end={
-                actions ? (
+                actions && cellActions ? (
                   <>
                     {/* out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it */}
                     <Button
                       form="bar"
                       size={22}
+                      className="pk-shuffle"
                       excludeFromTabOrder
                       aria-label={`Shuffle pages ${s.pages}`}
+                      aria-disabled={shuffleOff(i) ? "true" : undefined}
                       onPress={() => {
-                        actions.onShuffle(i)
+                        cellActions.onShuffle(i)
                       }}
                     >
                       <Icon name="shuffle" />
@@ -313,7 +338,9 @@ export function Flatplan({
                 onOpen(i)
               }}
             >
-              <SpreadPaper book={book} index={i} dropSize="cell" />
+              <div className="pk-lays-move" data-moving={moving !== null && moving === keys[i] ? "" : undefined}>
+                <SpreadPaper book={book} index={i} dropSize="cell" />
+              </div>
             </FlatplanCell>
           ))}
           <FlatplanCell
