@@ -25,6 +25,7 @@ import {
   spreadOf,
 } from "./dropPlaces"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, withMode, type FrameStart } from "../../frame/demo/state"
 import { useStatus } from "../../frame/demo/useStatus"
@@ -95,6 +96,13 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   above?: FlatplanProps["above"]
 }
 
+/** The frame under the Finish sheet (rd-demo X9): the top bar's Finish button and the toast queue the sheet's hidden
+ *  runs write on. Not given: the button at rest and the frame's own queue, as before. */
+interface BookDemoFinish {
+  finish?: FinishProps
+  toasts?: ToastQueue
+}
+
 /** The status line while a photo moves in its frame (hand-off 4.4). */
 export const MOVING = "The photo moves inside its frame. The frame stays where it is"
 const MOVING_LINE = [MOVING] as const
@@ -128,11 +136,13 @@ function BookFrame({
   start,
   wholeBook,
   onOpen,
+  finish,
+  toasts,
 }: {
   start: BookStart
   wholeBook: boolean
   onOpen: (index: number, book: SampleBook) => void
-}) {
+} & BookDemoFinish) {
   const [s, setS] = useState<FrameStart>(start)
   const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
   // in the demo's window the walk keeps the book and where the frame stands (Designer spec rd-demo 4.5, X6). Only
@@ -153,7 +163,7 @@ function BookFrame({
   const spread = base.spreads[start.spread]
   const a = useArrange(spread, base.title, start)
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
-  const [queue] = useState(() => new ToastQueue())
+  const [queue] = useState(() => toasts ?? new ToastQueue())
   // the review of missing files (B14): what is relinked and removed, and the review open
   const rev = useMissingReview(start.review, base, queue)
   const { setOpen: openReview } = rev
@@ -415,6 +425,7 @@ function BookFrame({
               }}
               onMode={(m) => setS((x) => withMode(x, m))}
               onTitle={walk ? onTitle : undefined}
+              finish={finish}
             />
           </BarStartContext.Provider>
         }
@@ -575,7 +586,7 @@ function BookFrame({
 /** The stage's demo from a scenario's start. On the whole book a click on a spread opens it: the frame starts
  *  again on that spread in Arrange, with the scenario's book. `window` puts the frame in a window of that width
  *  × 768 (or of that width × height) on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
-export function BookDemo({ start }: { start: BookStart }) {
+export function BookDemo({ start, finish, toasts }: { start: BookStart } & BookDemoFinish) {
   const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook } | null>(null)
   const wholeBook = start.view === "book" || start.wholeBook === true
   const at: BookStart = opened ? { mode: "arrange", view: "spread", spread: opened.spread, book: opened.book } : start
@@ -584,6 +595,8 @@ export function BookDemo({ start }: { start: BookStart }) {
       key={opened?.n ?? 0}
       start={at}
       wholeBook={wholeBook}
+      finish={finish}
+      toasts={toasts}
       onOpen={(spread, book) => {
         setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1, book }))
       }}

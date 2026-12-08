@@ -6,6 +6,7 @@ import { Carried } from "../../book/Carried/Carried"
 import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { CoverTipContext } from "../../book/FlatplanCell/coverTip"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import "../../frame/Table/Table.css"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
@@ -476,6 +477,13 @@ function EndpaperFrame(props: EndpaperFrameProps) {
   )
 }
 
+/** The Finish sheet's hold on rd-book's frame (rd-demo X9): the bar's Finish button and the sheet's toasts, passed
+ *  through to `BookDemo` as they are. */
+export interface CoverDemoFinish {
+  finish?: FinishProps
+  toasts?: ToastQueue
+}
+
 /** The stage's demo: rd-book's whole book whose Cover and Back cover cells open the Cover screen (a click or Enter)
  *  and whose Endpaper cells open the Endpaper screens (a click), and those screens, whose `Whole book` returns to it.
  *  The pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (spec 4.5). The cover (design, colour,
@@ -483,7 +491,7 @@ function EndpaperFrame(props: EndpaperFrameProps) {
  *  In the demo's walk (rd-demo X7) the book, its cover, size, pages and shop are the session's: every move between
  *  the whole book, a spread, the Cover and an Endpaper screen is the walk's `at`, every change of the cover its
  *  `keepBook`, and Back from the Cover or an Endpaper screen is the session's whole book. */
-export function CoverDemo({ start }: { start: CoverDemoStart }) {
+export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } & CoverDemoFinish) {
   const walk = useWalk()
   const open = walk?.session.open ?? null
   const book: BookStart = start.view === "cover" || start.view === "endpaper" ? WHOLE_BOOK : start
@@ -624,7 +632,7 @@ export function CoverDemo({ start }: { start: CoverDemoStart }) {
               <CoverTipContext.Provider
                 value={start.view !== "cover" && start.view !== "endpaper" && !!start.tip && screen === first}
               >
-                <BookDemo key={screen.n} start={screen.start} />
+                <BookDemo key={screen.n} start={screen.start} finish={finish} toasts={toasts} />
               </CoverTipContext.Provider>
             </OpeningToastContext.Provider>
           </EndpaperOpenContext.Provider>

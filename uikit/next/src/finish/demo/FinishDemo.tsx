@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useWalk } from "../../demo/walk"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import { FinishToasts } from "../../frame/FinishButton/finishToasts"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { FrameDemo } from "../../frame/demo/FrameDemo"
@@ -37,12 +39,35 @@ function useEndToast(toasts: FinishToasts, key: string, end: HiddenEnd, show: ()
  *  `Show` on a check row (spec 4.2) closes the sheet, sets the frame's view (a spread for one place, the whole book
  *  for several) and writes the target on the frame's root as `data-shown`; the places themselves are the other
  *  stages' screens, joined in `rd-demo`. */
-export function FinishDemo({ start }: { start: FinishStart }) {
+export function FinishDemo({
+  start,
+  under,
+  onShown,
+}: {
+  start: FinishStart
+  /** What the sheet stands over, in place of rd-frame's frame (rd-demo: the session's book), given the top bar's
+   *  Finish button and the frame's toast queue. */
+  under?: (frame: { finish: FinishProps; toasts: FinishToasts }) => ReactNode
+  /** After the walk's `show`: the place is the session's, the caller draws it. */
+  onShown?: () => void
+}) {
   const [s, setS] = useState(start)
   const [view, setView] = useState<FrameView>("book")
   const [shown, setShown] = useState<Shown | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(start.open)
+  // in the demo's window the walk keeps the sheet and its cards (Designer spec rd-demo 4.5, X9): only this demo's
+  // own changes are written, a new `walk` (any change of the session) writes nothing back
+  const walk = useWalk()
+  const walkRef = useRef(walk)
+  useEffect(() => {
+    walkRef.current = walk
+  }, [walk])
+  const firstCards = useRef({ options: s.options, pdf: s.pdf })
+  useEffect(() => {
+    if (s.options === firstCards.current.options && s.pdf === firstCards.current.pdf) return
+    walkRef.current?.keepFinish({ options: s.options, pdf: s.pdf })
+  }, [s.options, s.pdf])
   // The PDF's run goes on with the sheet open or closed (a hidden run, N7's button).
   useRunClock(s.pdf.at === "run" ? s.pdf : null, PDF_MS, () => {
     setS((x) => ({ ...x, pdf: pdfStepped(x.pdf) }))
@@ -52,11 +77,13 @@ export function FinishDemo({ start }: { start: FinishStart }) {
   const [toasts] = useState(() => new FinishToasts())
   const open = useCallback(() => {
     setS(opened)
+    walkRef.current?.finish(true)
   }, [])
   // Closing after showing the cards puts every result shown back to rest in one commit.
   const close = () => {
     setS(closed)
     uploadsShown()
+    walkRef.current?.finish(false)
   }
   // A result reached with the sheet closed (or a scenario that starts there) is told by a toast; with the sheet
   // open the card tells it, and the sheet's closing puts it back to rest. The done toast leaves after 8 s, the
@@ -83,27 +110,42 @@ export function FinishDemo({ start }: { start: FinishStart }) {
     if (shown) root?.setAttribute("data-shown", shown)
   }, [shown, view])
   const onShow = (to: Shown) => {
+    close()
+    // in the demo the place is the session's real screen (spec rd-demo 4.5 `show`, `toSettings` from Publish)
+    const w = walkRef.current
+    if (w) {
+      if (to === "settings:hosting") w.toSettings("Hosting", "book")
+      else {
+        w.show(to)
+        onShown?.()
+      }
+      return
+    }
     setShown(to)
     setView((v) => viewOf(to, v))
-    close()
   }
+  // the book's title and facts: the session's in the demo, the sample's on the stage's pages
+  const title = start.title ?? SAMPLE_BOOK.title
+  const facts = start.facts ?? (start.shop === undefined ? FACTS : [FACTS[0], FACTS[1], start.shop])
   return (
     <div className="pk-finish-host" ref={host}>
       <div className="pk-finish-under" inert={s.open}>
-        <FrameDemo key={view} start={{ mode: "arrange", view }} finish={finish} toasts={toasts} />
+        {under ? (
+          under({ finish, toasts })
+        ) : (
+          <FrameDemo key={view} start={{ mode: "arrange", view }} finish={finish} toasts={toasts} />
+        )}
       </div>
       {s.open ? (
         <FinishSheet
           title={WORDS.sheet.title}
-          lede={SAMPLE_BOOK.title}
+          lede={title}
           closeLabel={WORDS.sheet.close}
           onClose={close}
-          side={<BookSide title={SAMPLE_BOOK.title} cover={COVER} facts={start.shop === undefined ? FACTS : [FACTS[0], FACTS[1], start.shop]}
-            />
-          }
+          side={<BookSide title={title} cover={COVER} facts={facts} />}
         >
           <FinishCards
-            check={s.check}
+            check={start.check}
             onShow={onShow}
             options={s.options}
             onOptions={(options) => {

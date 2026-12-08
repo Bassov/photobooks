@@ -123,7 +123,29 @@ export function toSettings(section: Section, back: Back): void {
   update((s) => ({ ...s, screen: "settings", settings: { ...s.settings, section, back } }))
 }
 
-/** Joins no stage calls yet (X6–X11 make them with their callers). */
+/** The Finish sheet opens or closes over the book (X9). */
+export function finish(open: boolean): void {
+  update((s) => ({ ...s, finish: { ...s.finish, open } }))
+}
+
+/** Finish's cards as the sheet leaves them: Options, the PDF card, Publish's and the website's (X9). */
+export function keepFinish(patch: Partial<Session["finish"]>): void {
+  update((s) => ({ ...s, finish: { ...s.finish, ...patch } }))
+}
+
+/** The spread a page lies on: pages 7 and 8 are spread 3. */
+const spreadOfPage = (page: number) => Math.max(0, Math.floor((page - 1) / 2))
+
+/** Finish's `Show` (X9): the sheet closed; `spread:<page>` that spread in Arrange, any other place (several pages,
+ *  the cover's rows, the tray's missing photos) the whole book. */
+export function show(to: string): void {
+  const page = /^spread:(\d+)$/.exec(to)?.[1]
+  const next: BookAt =
+    page === undefined ? { view: "book" } : { view: "spread", mode: "arrange", spread: spreadOfPage(Number(page)) }
+  update((s) => ({ ...s, at: next, finish: { ...s.finish, open: false } }))
+}
+
+/** Joins no stage calls yet (X10–X11 make them with their callers). */
 const later = () => undefined
 
 /** The walk a stage's demo is given in the demo's window, over the session as it is now. */
@@ -142,9 +164,9 @@ export function walkOf(session: Session): Walk {
     toSettings,
     backFromSettings: later,
     keepSettings: later,
-    finish: later,
-    keepFinish: later,
-    show: later,
+    finish,
+    keepFinish,
+    show,
     toSite: later,
     toStartFromSite: later,
     backToPolka,

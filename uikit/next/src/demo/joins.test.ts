@@ -3,13 +3,16 @@ import { BOOKS, SAMPLE_NOW } from "../start/demo/library"
 import { editedWhen } from "../start/BookTile/line"
 import {
   at,
+  finish,
   keepBook,
   keepBooks,
+  keepFinish,
   libraryChosen,
   libraryForgotten,
   made,
   makeBook,
   openBook,
+  show,
   toBooks,
   toSettings,
   walkOf,
@@ -135,9 +138,9 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s().line).toMatchObject({ key: "allow" })
     walk.at({ view: "cover" })
     expect(s().at).toEqual({ view: "cover" })
-    // a join X7–X11 makes is still nothing
+    // a join X10–X11 makes is still nothing
     const kept = s()
-    walk.finish(true)
+    walk.toSite()
     expect(s()).toBe(kept)
   })
 })
@@ -177,5 +180,57 @@ describe("The book's joins of the walk (rd-demo 4.5, X6)", () => {
     const kept = s()
     keepBook({ title: "x" })
     expect(s()).toBe(kept)
+  })
+})
+
+describe("Finish's joins of the walk (rd-demo 4.5, X9)", () => {
+  it("opens and closes the sheet over the book where it stands", () => {
+    jump("Spread")
+    finish(true)
+    expect(placeOf(s())).toBe("Finish")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 3 })
+    finish(false)
+    expect(placeOf(s())).toBe("Spread")
+  })
+
+  it("keeps the cards and leaves the rest of the sheet as it was", () => {
+    jump("Finish")
+    const uploads = { ...s().finish.uploads, folder: true }
+    keepFinish({ options: { open: true, booklet: "2 pages a side", bleed: false }, uploads })
+    expect(s().finish).toMatchObject({ open: true, options: { booklet: "2 pages a side", bleed: false }, uploads })
+    expect(s().finish.pdf).toEqual({ at: "rest" })
+    keepFinish({ pdf: { at: "run", pct: 40 } })
+    expect(s().finish.pdf).toEqual({ at: "run", pct: 40 })
+    expect(s().finish.options.booklet).toBe("2 pages a side")
+  })
+
+  it("shows a page's spread in Arrange, and several places on the whole book, the sheet closed", () => {
+    jump("Finish")
+    show("spread:8")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 3 })
+    expect(s().finish.open).toBe(false)
+    expect(placeOf(s())).toBe("Spread")
+    finish(true)
+    show("spread:1")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 0 })
+    show("spread:26")
+    expect(s().at).toMatchObject({ spread: 12 })
+    for (const to of ["book:2", "cover", "missing", "spread:"]) {
+      finish(true)
+      show(to)
+      expect(s().at).toEqual({ view: "book" })
+      expect(placeOf(s())).toBe("Whole book")
+    }
+  })
+
+  it("hands the stage's demo the three joins", () => {
+    jump("Whole book")
+    const walk = walkOf(s())
+    walk.finish(true)
+    expect(placeOf(s())).toBe("Finish")
+    walk.keepFinish({ pdf: { at: "done", skipped: 0 } })
+    expect(s().finish.pdf).toEqual({ at: "done", skipped: 0 })
+    walk.show("spread:14")
+    expect(s().at).toEqual({ view: "spread", mode: "arrange", spread: 6 })
   })
 })

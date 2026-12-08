@@ -1,6 +1,7 @@
 import { BOOK, type Spread } from "../book/demo/book"
 import { COVER, type Cover } from "../cover/demo/cover"
 import { pagesWord, SAMPLE_BOOK } from "../frame/demo/sampleBook"
+import type { CheckRow } from "../finish/demo/check"
 import { FACTS } from "../finish/demo/words"
 import { MASTER_OF } from "../masters/demo/masters"
 import type { MasterState } from "../masters/demo/state"
@@ -64,6 +65,28 @@ export function emptyFrames(open: Pick<OpenBook, "spreads">): readonly EmptyFram
       s.photos[frame] === null ? [{ spread, frame, page: spread * 2 + (f.x + f.w / 2 < 0.5 ? 1 : 2) }] : [],
     ),
   )
+}
+
+/** Finish's check rows for the book (Designer spec rd-demo 4.5): screen 13's, with the pages and the empty frames
+ *  counted from the book (`N empty frame(s) on page P`, gone at 0); the ppi and overflow rows are sample copy. */
+export function checkOf(open: Pick<OpenBook, "spreads" | "pages">): readonly CheckRow[] {
+  const empty = emptyFrames(open)
+  const pages = [...new Set(empty.map((e) => e.page))]
+  const n = empty.length
+  const frames = `${String(n)} empty ${n === 1 ? "frame" : "frames"}`
+  const rows: CheckRow[] = [
+    { kind: "fine", text: `${String(open.pages)} pages, within Generic's 20–120` },
+    { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
+  ]
+  const [first] = pages
+  if (first !== undefined)
+    rows.push(
+      pages.length === 1
+        ? { kind: "look", text: `${frames} on page ${String(first)}`, shows: `spread:${first}` as const }
+        : { kind: "look", text: `${frames} on pages ${pages.join(", ")}`, shows: `book:${first}` as const },
+    )
+  rows.push({ kind: "look", text: "Text overflows on page 8", shows: "spread:8" })
+  return rows
 }
 
 /** The book's three facts under its cover (Finish's `BookSide`): size, pages, print shop. */
