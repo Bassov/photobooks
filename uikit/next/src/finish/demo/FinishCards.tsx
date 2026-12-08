@@ -157,6 +157,7 @@ function Starts({ waits, tip, onPress, children }: { waits: boolean; tip: string
  *  not happen and why, `Try again` or `Open Hosting settings`. The two that lead to Settings close the sheet. */
 function PublishCard({ onShow }: { onShow: (shown: Shown) => void }) {
   const { uploads: u, publish } = useUploads()
+  const walk = useWalk()
   const c = u.publish
   const W = WORDS.publish
   const titleId = useId()
@@ -184,8 +185,9 @@ function PublishCard({ onShow }: { onShow: (shown: Shown) => void }) {
         <p className="pk-run-note">{W.counts}</p>
       </>
     )
+    // in the demo's walk `Open site` opens the published site (rd-demo X11); on its page it does nothing
     action = (
-      <Button data-autofocus="" onPress={nothing}>
+      <Button data-autofocus="" onPress={walk ? walk.toSite : nothing}>
         {W.open}
       </Button>
     )
