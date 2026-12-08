@@ -106,6 +106,10 @@ export async function installPhotoDirectoryPickerStub(
         setPermission: (state: PermissionState) => {
           permission = state
         },
+        /** A file copied into the folder later (seen by the next scan). */
+        addFile: (entry: { name: string; mime: string; base64: string }) => {
+          fileMap.set(entry.name, entry)
+        },
         getDirectoryHandle: () =>
           Promise.reject(new DOMException('not found', 'NotFoundError')),
         getFileHandle: (child: string) => {
