@@ -292,7 +292,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-label-fold](roadmap/P5/rd-masters-label-fold.md) — Bug: /next-roadmap-item rd-masters-label-fold
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
-- [ ] [feature] [rd-masters-r67-row](roadmap/P5/rd-masters-r67-row.md) — Bug: /next-roadmap-item rd-masters-r67-row
+- [ ] [lite] [rd-masters-r67-row](roadmap/P5/rd-masters-r67-row.md) — Bug: /next-roadmap-item rd-masters-r67-row
 - [ ] [lite] [rd-cover-r65-face](roadmap/P5/rd-cover-r65-face.md) — Bug: /next-roadmap-item rd-cover-r65-face
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus

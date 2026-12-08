@@ -11,6 +11,10 @@
   .pk-master-paper { transition: none; }
 }
 .pk-master-paper > span { position: absolute; white-space: nowrap; pointer-events: none; }
+/* the small picture's column edges, a touch lighter than the full-size grid's .4 (kit.css 110 `.is-mini .k-col`) */
+.pk-master-paper .pk-grid-col {
+  box-shadow: inset var(--pk-px) 0 0 rgba(0, 163, 224, 0.3), inset calc(-1 * var(--pk-px)) 0 0 rgba(0, 163, 224, 0.3);
+}
 /* A master's texts are rd-design's `TextFrame`s, here and on the master's own page (rd-masters M11). On a master the
    panel's `Caption` is the running head's type (Studio `_masters.js` `headText` names the head Caption; kit.css
    `.k-mhead`: 500 1.04cqw, 0.1em, upper case, #4a4d48, MasterItem's ink) and `Title` the chapter title's (`.k-mtitle`:

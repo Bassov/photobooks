@@ -1,7 +1,7 @@
 import { FOCUS } from "../../../book/demo/book"
 import type { BookScenario } from "../../../book/scenarios"
+import { editDemo } from "../../demo/EditDemo"
 import { tagsOf } from "../../demo/state"
-import { tagDemo } from "../../demo/TagDemo"
 
 /* M4 rd-masters-row-keys (Designer spec rd-masters 3 `MasterCell`, `NameInPlace`, 4.1, 5, 6 M4; hand-off 4.1, Studio
    `47`, the Designer's `mockup.png`): B's name typed in place; three masters, C (a master no spread uses) with the
@@ -16,12 +16,12 @@ const FIVE = [
 ]
 
 export const scenarios: readonly BookScenario[] = [
-  { nn: 5, name: "Rename", start, demo: tagDemo({ row: true, rename: "B" }) },
+  { nn: 5, name: "Rename", start, demo: editDemo({ row: { rename: "B" } }) },
   {
     nn: 10,
     name: "Three masters, one in focus",
     start,
-    demo: tagDemo({ row: true, more: [{ letter: "C", name: "Untitled" }], focus: "C" }),
+    demo: editDemo({ row: { more: [{ letter: "C", name: "Untitled" }], focus: "C" } }),
   },
-  { nn: 11, name: "Five masters, a long name", start, demo: tagDemo({ row: true, more: FIVE }) },
+  { nn: 11, name: "Five masters, a long name", start, demo: editDemo({ row: { more: FIVE } }) },
 ]
