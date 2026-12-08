@@ -30,26 +30,41 @@ export const stillMissingToast = (folder: string) => `The files are still not in
 
 const fileOf = (id: string) => SAMPLE_PHOTOS.find((p) => `salt-water/${p.id}` === id)?.file ?? id
 
-/** The missing photos of `book` in its order: the file, its pages, and the folder it was found in. */
-function missingFiles(book: SampleBook, found: ReadonlySet<string>): MissingFile[] {
-  return book.spreads.flatMap((s) =>
+/** The row of the cover's missing file: its own id, so a frame holding the same photo keeps its row. */
+export const COVER_ROW = "cover"
+
+/** What became of the cover's missing file in the review: relinked, or removed from the book. */
+export type CoverFix = "relinked" | "removed"
+
+/** The missing photos of `book` in its order: the file, its pages, and the folder it was found in. The cover's
+ *  (`cover`, its photo's book id; rd-cover 4.2, M232) comes first, `cover` where a frame's pages stand. */
+function missingFiles(book: SampleBook, found: ReadonlySet<string>, cover: string | null): MissingFile[] {
+  const where = (id: string) => (found.has(id) ? OTHER_FOLDER : undefined)
+  const frames = book.spreads.flatMap((s) =>
     s.photos.flatMap((p) =>
-      p?.missing
-        ? [{ id: p.id, file: fileOf(p.id), where: `pages ${s.pages}`, found: found.has(p.id) ? OTHER_FOLDER : undefined }]
-        : [],
+      p?.missing ? [{ id: p.id, file: fileOf(p.id), where: `pages ${s.pages}`, found: where(p.id) }] : [],
     ),
   )
+  return cover === null
+    ? frames
+    : [{ id: COVER_ROW, file: fileOf(cover), where: "cover", found: where(COVER_ROW) }, ...frames]
 }
 
 /** The demo's review: `fix` applies what was relinked and removed to a book; `tray` goes to the tray (the link opens
  *  the review), `dialog` is B15's question for a row's cross, `open` opens the review (the opening toast's
- *  `Review`). */
-export function useMissingReview(start: ReviewStart | undefined, base: SampleBook, queue: ToastQueue) {
+ *  `Review`). `cover` is the cover's missing photo (`coverGone`); its row relinked or removed is `onCover`'s. */
+export function useMissingReview(
+  start: ReviewStart | undefined,
+  base: SampleBook,
+  queue: ToastQueue,
+  cover: string | null,
+  onCover: (fix: CoverFix) => void,
+) {
   const [open, setOpen] = useState(start !== undefined)
   const [state, setState] = useState<ReviewState>(start === "looking" ? "looking" : "rest")
   const [looking, setLooking] = useState(OTHER_FOLDER)
   // a scenario's start: the first missing photo found (MF04), or found and relinked (MF05)
-  const [first] = useState(() => missingFiles(base, new Set())[0]?.id)
+  const [first] = useState(() => missingFiles(base, new Set(), null)[0]?.id)
   const [found, setFound] = useState<ReadonlySet<string>>(
     () => new Set(start === "found" && first !== undefined ? [first] : []),
   )
@@ -98,7 +113,7 @@ export function useMissingReview(start: ReviewStart | undefined, base: SampleBoo
 
   /** The review's props for the book as it stands (`book` already fixed). */
   const review = (book: SampleBook): MissingReviewProps => {
-    const files = missingFiles(book, found)
+    const files = missingFiles(book, found, cover)
     return {
       folder: SAMPLE_BOOK.folder,
       files,
@@ -117,19 +132,27 @@ export function useMissingReview(start: ReviewStart | undefined, base: SampleBoo
       onRelink: () => {
         const n = found.size
         setRelinked((x) => new Set([...x, ...found]))
+        if (found.has(COVER_ROW)) onCover("relinked")
         setFound(new Set())
         queue.add({ text: relinkedToast(n) })
         // with none left the link leaves the tray, and its review with it
         if (n === files.length) setOpen(false)
       },
       onRemove: (id) => {
-        setAsking(id)
+        if (id !== COVER_ROW) {
+          setAsking(id)
+          return
+        }
+        // the cover's photo is in no frame: it leaves without B15's question (hand-off 4.9), its place bare
+        onCover("removed")
+        queue.add({ text: removedToast(1) })
+        if (files.length === 1) setOpen(false)
       },
     }
   }
 
   const dialog = (book: SampleBook): RemovePhotosDialogProps => {
-    const files = missingFiles(book, found)
+    const files = missingFiles(book, found, cover)
     const f = files.find((x) => x.id === asking)
     return {
       photos: f ? [{ pages: f.where.replace(/^pages /, "") }] : [],
