@@ -24,9 +24,9 @@ const STYLES = [
 ] as const
 
 const ALIGNS: readonly { id: TextAlign; icon: IconName; label: string }[] = [
-  { id: "left", icon: "alL", label: "Align left" },
-  { id: "center", icon: "alC", label: "Align centre" },
-  { id: "right", icon: "alR", label: "Align right" },
+  { id: "left", icon: "tl", label: "Align left" },
+  { id: "center", icon: "tc", label: "Align centre" },
+  { id: "right", icon: "tr", label: "Align right" },
 ]
 
 /** A photo frame `From photo` names: `Photo on page 7`, `Photo 2 on page 7`. */
