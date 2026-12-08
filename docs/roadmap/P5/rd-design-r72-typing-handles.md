@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-r72-typing-handles
+Status: done
 
 ## Scope
 
