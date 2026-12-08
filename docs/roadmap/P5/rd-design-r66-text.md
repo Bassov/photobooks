@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-r66-text
+Status: done
 
 Round 66 of the redesign stage `rd-design` (Designer parity 2026-12-08, NOT PASS). Kit only, new tree (`uikit/next/`): text frames' panel and zoom (M213), the wide digit dash in Design's ranges (M215, M223), the Copied count (M216).
 
