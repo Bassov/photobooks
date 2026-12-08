@@ -66,6 +66,22 @@ export function itemName({ kind, side }: ItemKind): string {
   return `Text, ${page}`
 }
 
+/** A guide a master adds (M15), as its master has it: across the spread (`h`, mm from the spread's top) or down
+ *  it (`v`, mm from its page's left edge). */
+export interface GuideKind {
+  axis: "v" | "h"
+  mm: number
+}
+
+/** A guide's row name (Spec 4.5): `Guide at 14 mm, across` / `Guide at 30 mm, down`; one decimal when not whole. */
+export function guideName({ axis, mm }: GuideKind): string {
+  return `Guide at ${String(Math.round(mm * 10) / 10)} mm, ${axis === "h" ? "across" : "down"}`
+}
+
+/** A changed guide's word: `moved` once it stands elsewhere than its master's (fractions of the spread), else
+ *  `changed` (Spec 4.5, as an item's). */
+export const guideWord = (master: number, at: number): ChangeWord => (near(master, at) ? "changed" : "moved")
+
 /** A row of the list: the item, its name and its word. */
 export interface ChangeRow {
   id: string
@@ -73,16 +89,22 @@ export interface ChangeRow {
   how: RowWord
 }
 
-/** The list: the changed items in the master's order, then the hidden ones. `how` is `changed` or `hidden` by
- *  id (an id not named follows its master and has no row); `word` tells a changed item's word. */
+/** The list: the changed items in the master's order, then the hidden ones, then the guides (Spec 4.5). `how` is
+ *  `changed` or `hidden` by id (an id not named follows its master and has no row); `word` tells a changed item's
+ *  word, a changed guide brings its own. */
 export function changeRows<T extends ItemKind & { id: string }>(
   items: readonly T[],
   how: Readonly<Record<string, "changed" | "hidden">>,
   word: (item: T) => ChangeWord,
+  guides: readonly (GuideKind & { id: string; word: ChangeWord })[] = [],
 ): ChangeRow[] {
   const changed = items.filter((i) => how[i.id] === "changed").map((i) => ({ id: i.id, what: itemName(i), how: word(i) }))
   const hidden = items
     .filter((i) => how[i.id] === "hidden")
     .map((i) => ({ id: i.id, what: itemName(i), how: "hidden" as const }))
-  return [...changed, ...hidden]
+  const lines = guides.flatMap((g) => {
+    const state = how[g.id]
+    return state ? [{ id: g.id, what: guideName(g), how: state === "hidden" ? ("hidden" as const) : g.word }] : []
+  })
+  return [...changed, ...hidden, ...lines]
 }
