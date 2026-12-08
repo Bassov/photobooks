@@ -41,8 +41,17 @@ export function useNarrowCell(cell: RefObject<HTMLElement | null>, watch: boolea
  *  the cell (`:focus-visible`) opens it at once. It closes when the pointer leaves the note, on any press (a click
  *  opens the Cover; a carry starts with one), on Esc (focus stays on the cell), when the cell loses focus and when
  *  anything scrolls. `forced` draws it open with the cell lifted as a scenario opens (CV50): the first move hands
- *  over. */
-export function useNoteTip(note: RefObject<HTMLElement | null>, on: boolean, forced: boolean) {
+ *  over.
+ *
+ *  `folded`: the spread's folded warning instead (rd-masters 4.3, M7): `note` is its triangle, and the tooltip
+ *  opens only while the words are out, asked as the pointer arrives; never by the keyboard's focus (the cell's name
+ *  already says the words). */
+export function useNoteTip(
+  note: RefObject<Element | null>,
+  on: boolean,
+  forced: boolean,
+  folded?: () => boolean,
+) {
   const [open, setOpen] = useState(on && forced)
   const [held, setHeld] = useState(on && forced)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -83,7 +92,7 @@ export function useNoteTip(note: RefObject<HTMLElement | null>, on: boolean, for
   /** The label row's pointer: over the note's width (the row's whole height) or not. */
   const onRowMove = (e: PointerEvent) => {
     const r = note.current?.getBoundingClientRect()
-    const inside = r !== undefined && e.clientX >= r.left && e.clientX < r.right
+    const inside = r !== undefined && e.clientX >= r.left && e.clientX < r.right && (!folded || folded())
     if (inside === over.current) return
     if (!inside) {
       shut()
@@ -117,6 +126,6 @@ export function useNoteTip(note: RefObject<HTMLElement | null>, on: boolean, for
     held: on && held,
     shut,
     row: on ? { onPointerMove: onRowMove, onPointerLeave: onRowLeave } : {},
-    cell: on ? { onFocus, onBlur, onKey } : null,
+    cell: on ? { onFocus: folded ? undefined : onFocus, onBlur, onKey } : null,
   }
 }

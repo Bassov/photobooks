@@ -6,6 +6,7 @@ import type { PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { type Cover, photoShot, withPhotoShot } from "../demo/cover"
 import type { TextStep } from "../demo/text"
+import { fullSizeOf } from "./fullSize"
 
 /** A scenario's start for the cover's photo (C7): selected, with `Replace` on (CV06), or just removed (CV07: the
  *  toast standing). */
@@ -87,7 +88,7 @@ export function useCoverPhoto({ cover, onCover, record, undo, queue, start }: Op
   /** Replace on: the tile picked is the cover's photo, as placed; Replace goes off, the photo stays selected. */
   const replace = (tile: SamplePhoto) => {
     setOn(null)
-    const photo = { id: tile.id, src: tile.src, alt: tile.alt, focus: { x: 0.5, y: 0.5 }, ratio: tile.ratio, onPhoto: "ink" as const }
+    const photo = { id: tile.id, src: fullSizeOf(tile.src), alt: tile.alt, focus: { x: 0.5, y: 0.5 }, ratio: tile.ratio, onPhoto: "ink" as const }
     commit("Replace the photo on the cover", withPhotoShot(cover, { photo }))
   }
   const remove = () => {

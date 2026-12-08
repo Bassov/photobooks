@@ -10,7 +10,7 @@ import { type FrameKey, frameMm, fromPhotos, pageWord, photoFile, ppiOf, rangeOf
 import { atBack, atFront, layerOf, type StackMove } from "./order"
 import type { DesignFrame, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
-import { chosenStyle, type FrameStyle, NONE, SAMPLE_OWN, withLook } from "./styles"
+import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
 import { hasPart, linesOf, liveValues, partChar, textOf, type Typing } from "./typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
@@ -30,6 +30,9 @@ export interface FramePanelProps {
   onLocked: (on: boolean) => void
   /** An empty frame's `Place photo…` (D18): the photos shown, picking for this frame. */
   onPlace?: () => void
+  /** The frame's style as Design holds it (rd-demo-1 4.7: it goes onto the paper), and its change. */
+  style: FrameStyle
+  onStyle: (next: FrameStyle) => void
 }
 
 /** The inspector of Design's demo for one selected photo frame (Designer spec rd-design 4.7; `05g`): Photo, Frame
@@ -47,8 +50,9 @@ export function FramePanel({
   locked,
   onLocked,
   onPlace,
+  style,
+  onStyle,
 }: FramePanelProps) {
-  const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>({})
   const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
   if (frame.kind !== "photo" && frame.kind !== "empty") return null
   const mm = frameMm(frame)
@@ -57,7 +61,6 @@ export function FramePanel({
     FrameKey,
     { min: number; max: number }
   >
-  const style = styles[frame.id] ?? NONE
   return (
     <Inspector
       header={
@@ -81,12 +84,12 @@ export function FramePanel({
         onAngle={onAngle}
         style={style.key}
         onStyle={(k) => {
-          setStyles((s) => ({ ...s, [frame.id]: chosenStyle(k, SAMPLE_OWN) }))
+          onStyle(chosenStyle(k, SAMPLE_OWN))
         }}
         own={SAMPLE_OWN}
         look={style.look}
         onLook={(k, v) => {
-          setStyles((s) => ({ ...s, [frame.id]: withLook(s[frame.id] ?? NONE, k, v) }))
+          onStyle(withLook(style, k, v))
         }}
         onSaveAs={() => {
           /* The dialog is D11's (its inspector demo); here the choice stays as it was. */

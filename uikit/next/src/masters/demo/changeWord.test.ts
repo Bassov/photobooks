@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { changeRows, changeWord, type ItemLook, itemName } from "./changeWord"
+import { changeRows, changeWord, guideName, guideWord, type ItemLook, itemName } from "./changeWord"
 
 /* rd-masters Spec 4.5 "The list" (Designer decision): place, size or angle → `moved`; text, style or alignment →
    `edited`; both → `moved, edited`; nothing → `changed`. */
@@ -80,5 +80,40 @@ describe("changeRows", () => {
 
   it("has no row for an item that follows its master", () => {
     expect(changeRows(items, {}, () => "changed")).toEqual([])
+  })
+
+  it("lists a master's guide after the hidden items, `moved` or `hidden` (M15)", () => {
+    const across = { id: "g-h", axis: "h", mm: 14, word: "moved" } as const
+    const down = { id: "g-v", axis: "v", mm: 30, word: "changed" } as const
+    const rows = changeRows(items, { "g-v": "hidden", "head-r": "hidden", "g-h": "changed" }, () => "moved", [
+      across,
+      down,
+    ])
+    expect(rows).toEqual([
+      { id: "head-r", what: "Running head, right", how: "hidden" },
+      { id: "g-h", what: "Guide at 14 mm, across", how: "moved" },
+      { id: "g-v", what: "Guide at 30 mm, down", how: "hidden" },
+    ])
+  })
+
+  it("has no row for a guide that follows its master", () => {
+    expect(changeRows(items, {}, () => "changed", [{ id: "g-h", axis: "h", mm: 14, word: "moved" }])).toEqual([])
+  })
+})
+
+describe("guideName", () => {
+  it("names a guide by its place and its way", () => {
+    expect(guideName({ axis: "h", mm: 14 })).toBe("Guide at 14 mm, across")
+    expect(guideName({ axis: "v", mm: 30 })).toBe("Guide at 30 mm, down")
+    expect(guideName({ axis: "h", mm: 14.04 })).toBe("Guide at 14 mm, across")
+    expect(guideName({ axis: "h", mm: 12.25 })).toBe("Guide at 12.3 mm, across")
+  })
+})
+
+describe("guideWord", () => {
+  it("reads `changed` where the master has it and `moved` elsewhere", () => {
+    expect(guideWord(14 / 210, 14 / 210)).toBe("changed")
+    expect(guideWord(14 / 210, 14 / 210 + 1e-12)).toBe("changed")
+    expect(guideWord(14 / 210, 20 / 210)).toBe("moved")
   })
 })

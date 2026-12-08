@@ -14,7 +14,9 @@ const YELLOW = 'rgb(255, 212, 0)'
 const NEAR_BLACK = '#1d1d1f'
 /** The green book's plain tint (`#4a776c` at 72 % on white). */
 const TINT = [125, 157, 149]
-const SAMPLE_SRC = './tiles/salt-water-38.webp'
+/** The files a sheet draws: the photos' full sizes, not the tray's tiles (Round 65, M205). */
+const SAMPLE_SRC = './shelf/salt-water/38-1600.webp'
+const OTHER_SRC = './shelf/salt-water/08-1600.webp'
 const OTHER = 'Big wave curling with spray blowing off the top'
 const REMOVED = 'Photo removed from the endpaper'
 const STATUS = 'Drop on the endpaper to lay the photo across it'
@@ -203,14 +205,14 @@ test('a tray photo dragged over the plain sheet lights it and lies across it; bo
   await expectTarget(page)
   await page.mouse.up()
   await expect(carried(page)).toHaveCount(0)
-  await expect(photo(page)).toHaveAttribute('src', './tiles/salt-water-08.webp')
+  await expect(photo(page)).toHaveAttribute('src', OTHER_SRC)
   await expect(sheet(page)).toHaveAccessibleName('Front endpaper, photo')
   await wholeBook(page)
   await expect(endCells(page)).toHaveCount(2)
   for (const i of [0, 1])
     await expect(endCells(page).nth(i).locator('img')).toHaveAttribute(
       'src',
-      './tiles/salt-water-08.webp',
+      OTHER_SRC,
     )
 })
 

@@ -1,5 +1,6 @@
 import { COVER_PHOTO, type Photo } from "../../book/demo/book"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { fullSizeOf } from "../CoverPhoto/fullSize"
 import type { AddedFont } from "./fonts"
 
 /* The cover of the kit's sample book (Designer spec rd-cover 2, 3; Studio engine.js `coverFrom`, `renderCover`,
@@ -118,7 +119,19 @@ export const ASPECT = 280 / 210
 
 export const BACK_TEXT ="For Mum, who taught us to swim."
 
-export const PHOTO: CoverPhoto = { ...COVER_PHOTO, ratio: 1.5, onPhoto: "ink" }
+/** The cover's photo, drawn from its full-size file (M205). */
+export const PHOTO: CoverPhoto = { ...COVER_PHOTO, src: fullSizeOf(COVER_PHOTO.src), ratio: 1.5, onPhoto: "ink" }
+
+/** The sunset from the tray (salt-water 38) as the cover's photo: the Studio's engine sets a white title on it
+ *  (rd-cover-2 hand-off 6, `41` row 3; its manifest's lum and tex: not busy, the low left dark). CV39. */
+export const SUNSET: CoverPhoto = {
+  id: "salt-water/38",
+  src: fullSizeOf("./tiles/salt-water-38.webp"),
+  alt: "Orange horizon over dark blue rippled water",
+  focus: { x: 0.468, y: 0.522 },
+  ratio: 1.5,
+  onPhoto: "white",
+}
 
 const INK = "#121311"
 const WHITE = "#ffffff"
@@ -255,11 +268,14 @@ export interface CoverAt {
   design?: CoverDesign
   colour?: string
   photoState?: CoverPhotoState
+  /** Another photo on the front than the sample's own (CV39: the sunset). */
+  coverPhoto?: CoverPhoto
 }
 
-/** The cover a scenario starts with: the sample book's in its design and colour, bare as it says. */
+/** The cover a scenario starts with: the sample book's in its design and colour, its photo, bare as it says. */
 export function coverAt(start: CoverAt): Cover {
-  const cover = coverOf(start.design, start.colour)
+  const picked = coverOf(start.design, start.colour)
+  const cover = start.coverPhoto ? { ...picked, photo: start.coverPhoto } : picked
   return start.photoState ? { ...cover, photoState: start.photoState } : cover
 }
 

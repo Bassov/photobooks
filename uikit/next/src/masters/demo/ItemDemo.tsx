@@ -1,12 +1,15 @@
-import { type ComponentType, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef } from "react"
-import { useState } from "react"
+import { type ComponentType, type CSSProperties, type PointerEvent as Press, type ReactNode, useCallback, useEffect } from "react"
+import { useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { Frame } from "../../book/demo/layouts"
 import { FOCUS } from "../../book/demo/book"
 import type { BookStart } from "../../book/demo/BookDemo"
 import { DesignDemo } from "../../design/demo/DesignDemo"
-import { type MasterItemData, spreadAt } from "../../design/demo/spreads"
+import { DRAG_START_PX } from "../../design/demo/drag"
+import { guideAt, guideWords } from "../../design/demo/guides"
+import { type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, type DesignStart } from "../../design/demo/state"
+import { GuideLine } from "../../design/GuideLine/GuideLine"
 import { type MasterItemLive, MasterItemContext } from "../../design/MasterItem/live"
 import { MasterItem } from "../../design/MasterItem/MasterItem"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
@@ -17,7 +20,9 @@ import { ChangedPanel } from "./ChangedPanel"
 import {
   changesOf,
   followSentence,
+  guideHiddenSentence,
   hiddenSentence,
+  MASTER_GUIDE,
   hide,
   idsOf,
   masterItemOf,
@@ -75,6 +80,9 @@ export interface ItemDemoStart {
   resetAll?: boolean
   /** With `changes`: the inspector's select set to this master as the scenario opens, its toast standing (MI12). */
   master?: string | null
+  /** The master's guide drawn on the spread (M15, MI13; `MASTER_GUIDE`). `menu`: its menu open as the scenario
+   *  opens; `at`: with `changes` naming it `changed`, the spread's own guide stands there (mm from the spread's top). */
+  guide?: { menu?: boolean; at?: number }
 }
 
 const SPREAD = spreadAt(FOCUS)
@@ -90,7 +98,25 @@ const itemOf = (id: string | null | undefined) => ITEMS.find((i) => i.id === id)
 const itemEl = (id: string) => document.querySelector(`.pk-master-item[data-item="${id}"]`)
 
 /** The kinds of thing whose Override sentence was said this kit session: it is said once a kind (Spec 4.5). */
-const told = new Set<MasterItemData["kind"]>()
+const told = new Set<MasterItemData["kind"] | "guide">()
+
+/** The master's guide (M15). */
+const GUIDE = MASTER_GUIDE.id
+
+/** A press or a right click the Select tool answers (as a master's item does). */
+const selecting = (el: Element) => !el.closest(".pk-design-table[data-tool], .pk-table-view[data-hand]")
+
+/** What the status line says of the spread's own guide in hand (rd-frame's sentence, as rd-design's guides). */
+const guideSentence = (at: number) => {
+  const w = guideWords({ axis: MASTER_GUIDE.axis, at })
+  return (
+    <>
+      {w.lead}
+      <b>{w.mm}</b>
+      {w.tail}
+    </>
+  )
+}
 
 const clickSentence = (master: string) => (
   <>
@@ -155,7 +181,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
   start: BookStart
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
-  const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt } = start
+  const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide } = start
   return function ItemDemo() {
     // the spread's master; `null` for None (the list's select, MI12)
     const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
@@ -171,7 +197,13 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const [lined, setLined] = useState<string | null>(null)
     const [paper, setPaper] = useState<Element | null>(null)
     const [selected, setSelected] = useState<string | null>(ownAt && !rest ? ownAt : null)
-    const [menu, setMenu] = useState<{ item: MasterItemData; x: number; y: number } | null>(null)
+    // the menu at the pointer: a master's item's, or (`item` null) the master's guide's
+    const [menu, setMenu] = useState<{ item: MasterItemData | null; x: number; y: number } | null>(null)
+    // the master's guide's place once it is the spread's own (a fraction of the spread's height); its layer
+    const [guidePos, setGuidePos] = useState(() => (guide?.at === undefined ? MASTER_GUIDE.at : guide.at / SPREAD_MM.h))
+    const [over, setOver] = useState<Element | null>(null)
+    // the guides are shown (the bar's `Guides`, Ctrl ;): rd-design draws the spread's own then
+    const [guidesOn, setGuidesOn] = useState(true)
     const [queue] = useState(() => new ToastQueue())
     // the status line stands where the Design table's own does (Table's `pk-table-status`: the table's top centre)
     const [said, setSaid] = useState<{ text: ReactNode; id: number; host: Element } | null>(null)
@@ -185,7 +217,10 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       () => (letter === null ? new Set(ITEMS.filter((i) => !kept.has(i.id)).map((i) => i.id)) : idsOf(changes, "hidden")),
       [changes, kept, letter],
     )
-    const rows = useMemo(() => (sample ? rowsOf(ITEMS, changes, SPREAD.pages) : []), [changes])
+    const rows = useMemo(() => (sample ? rowsOf(ITEMS, changes, SPREAD.pages, guidePos) : []), [changes, guidePos])
+    // the master's guide: gone as a hidden item is, the spread's own (it moves) as a changed one
+    const guideOwn = own.has(GUIDE)
+    const guideGone = letter === null ? !kept.has(GUIDE) : gone.has(GUIDE)
     // the sample's changed items that follow the master again, drawn as the master has them
     const drawn = useMemo(() => {
       const back = Object.keys(sample ?? {}).filter((id) => !(id in changes) && !kept.has(id))
@@ -210,9 +245,10 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       setBox(picked ? boxOf(picked.id) : null)
     }, [picked])
 
-    const say = useCallback((text: ReactNode) => {
+    /** The status line's sentence; `still`: a line standing takes the new words in place (a guide in hand). */
+    const say = useCallback((text: ReactNode, still = false) => {
       const host = document.querySelector(".pk-table")
-      if (host) setSaid((s) => ({ text, id: (s?.id ?? 0) + 1, host }))
+      if (host) setSaid((s) => (still && s ? { ...s, text } : { text, id: (s?.id ?? 0) + 1, host }))
     }, [])
 
     /** Override's sentence, once a kind of thing a kit session. */
@@ -291,9 +327,95 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       [changes, kept, letter, queue],
     )
 
+    /** The guide's Override (M15): the spread's own where it stands, nothing selected; its sentence once. */
+    const guideToOwn = useCallback(() => {
+      setChanges((c) => override(c, GUIDE))
+      setGuidePos(MASTER_GUIDE.at)
+      if (told.has("guide")) return
+      told.add("guide")
+      say(
+        <>
+          This guide is the spread’s own now. <b>Master {master}</b> no longer changes it
+        </>,
+      )
+    }, [master, say])
+
+    /** The guide's Hide: gone, the toast with `Undo` (as an item's). */
+    const guideToHidden = useCallback(() => {
+      const was = changes
+      setChanges(hide(was, GUIDE))
+      queue.add({
+        text: guideHiddenSentence(SPREAD.pages),
+        action: { label: "Undo", onAction: () => setChanges(was) },
+      })
+    }, [changes, queue])
+
+    /** A press on the guide's strip with the Select tool: the master's stays and a drag past 3 px says `Guide
+     *  locked` (rd-frame, as rd-design's master guide); the spread's own moves as rd-design's guides do, its place
+     *  in the status line, Esc, a lost pointer or the window's blur give it back. Nothing snaps (rd-design D5). */
+    const pressGuide = (e: Press<HTMLDivElement>) => {
+      if (e.button !== 0 || !selecting(e.currentTarget)) return
+      e.stopPropagation()
+      const paper = e.currentTarget.closest(".pk-design-stage")?.querySelector(".pk-design-paper")?.getBoundingClientRect()
+      if (!paper) return
+      // the strip keeps the pointer: its resize cursor stays while the guide is in hand
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const { axis } = MASTER_GUIDE
+      const x0 = e.clientX
+      const y0 = e.clientY
+      const from = guidePos
+      const mine = guideOwn
+      let started = false
+      const ac = new AbortController()
+      const giveBack = () => {
+        if (started && mine) setGuidePos(from)
+        ac.abort()
+      }
+      const move = (m: PointerEvent) => {
+        if (!started) {
+          if (Math.hypot(m.clientX - x0, m.clientY - y0) < DRAG_START_PX) return
+          started = true
+          if (!mine) {
+            ac.abort()
+            say("Guide locked")
+            return
+          }
+        }
+        const at = from + guideAt(axis, m.clientX, m.clientY, paper) - guideAt(axis, x0, y0, paper)
+        setGuidePos(at)
+        say(guideSentence(at), true)
+      }
+      const key = (k: KeyboardEvent) => {
+        if (k.key !== "Escape") return
+        k.preventDefault()
+        k.stopPropagation()
+        giveBack()
+      }
+      const opts = { signal: ac.signal }
+      window.addEventListener("pointermove", move, opts)
+      window.addEventListener("pointerup", () => ac.abort(), opts)
+      window.addEventListener("pointercancel", giveBack, opts)
+      window.addEventListener("blur", giveBack, opts)
+      window.addEventListener("keydown", key, { ...opts, capture: true })
+    }
+
     // the paper, where the items the sample leaves out are drawn once they follow the master
     useEffect(() => {
       if (sample) setPaper(document.querySelector(".pk-design-paper"))
+    }, [])
+
+    // the master's guide's layer (DesignSurface's `pk-design-over`, where rd-design draws the spread's guides) and
+    // whether guides are shown: the spread's own guides of pages 7–8 are drawn there only then
+    useEffect(() => {
+      if (!guide) return
+      const host = document.querySelector(".pk-design-stage .pk-design-over")
+      setOver(host)
+      if (!host) return
+      const read = () => setGuidesOn(host.querySelector(`.pk-guide:not([data-guide="${GUIDE}"])`) !== null)
+      read()
+      const mo = new MutationObserver(read)
+      mo.observe(host, { childList: true })
+      return () => mo.disconnect()
     }, [])
 
     // rd-design's frames selected: their panel takes the inspector, the Spread panel steps aside
@@ -336,6 +458,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           const item = itemOf(menuAt)
           const at = itemEl(menuAt ?? "")?.getBoundingClientRect()
           if (item && at) setMenu({ item, x: at.left + at.width / 2, y: at.top + at.height / 2 })
+          // the guide's menu: at its line, a quarter of the spread in (over the left page, clear of the items)
+          const strip = document.querySelector(`.pk-guide[data-guide="${GUIDE}"]`)?.getBoundingClientRect()
+          const sheet = document.querySelector(".pk-design-paper")?.getBoundingClientRect()
+          if (guide?.menu && strip && sheet)
+            setMenu({ item: null, x: Math.round(sheet.left + sheet.width / 4), y: Math.round(strip.top + strip.height / 2) })
         })
       })
       return () => cancelAnimationFrame(raf)
@@ -391,10 +518,15 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 
     const act = (command: ItemMenuCommand) => {
       if (!menu) return
-      if (command === "override") toOwn(menu.item)
-      else if (command === "reset") toMaster(menu.item)
+      const { item } = menu
+      if (item === null) {
+        // a master's guide's menu has the two rows only
+        if (command === "override") guideToOwn()
+        else if (command === "hide") guideToHidden()
+      } else if (command === "override") toOwn(item)
+      else if (command === "reset") toMaster(item)
       else if (command === "edit") edit()
-      else toHidden(menu.item)
+      else toHidden(item)
     }
 
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
@@ -403,7 +535,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         <DesignDemo start={DESIGN} />
         {menu ? (
           <ItemMenu
-            kind={own.has(menu.item.id) ? "changed" : "master"}
+            kind={menu.item && own.has(menu.item.id) ? "changed" : "master"}
             at={menu}
             onAction={act}
             onClose={() => setMenu(null)}
@@ -434,6 +566,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                 onReset={(id) => {
                   const item = itemOf(id)
                   if (item) toMaster(item)
+                  else if (id === GUIDE) setChanges((c) => reset(c, GUIDE))
                 }}
                 onResetAll={allToMaster}
                 under={rowAt}
@@ -443,6 +576,23 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
             )
           : null}
         {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
+        {over && guidesOn && !guideGone
+          ? createPortal(
+              <GuideLine
+                id={GUIDE}
+                axis={MASTER_GUIDE.axis}
+                at={guideOwn ? guidePos : MASTER_GUIDE.at}
+                locked={!guideOwn}
+                onPress={pressGuide}
+                // the spread's own guide has no menu (as rd-design's); the browser's does not open either
+                onMenu={(x, y) => {
+                  if (!guideOwn && over.closest(".pk-design-table:not([data-tool])")) setMenu({ item: null, x, y })
+                }}
+              />,
+              over,
+              GUIDE,
+            )
+          : null}
         <ToastRegion queue={queue} style={region} />
         {said
           ? createPortal(
