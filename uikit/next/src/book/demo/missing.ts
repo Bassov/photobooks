@@ -20,6 +20,29 @@ export function withMissing(book: SampleBook, gone: readonly string[] | undefine
   }
 }
 
+/** `book` with every frame holding the photo of book id `id` marked missing (the cover's missing file, M237: the
+ *  file is gone, so each place drawing it says so), the same book when `id` is `null`. */
+export function withMissingFile(book: SampleBook, id: string | null): SampleBook {
+  if (id === null) return book
+  return {
+    ...book,
+    spreads: book.spreads.map((s) => ({
+      ...s,
+      photos: s.photos.map((p) => (p?.id === id ? { ...p, missing: true } : p)),
+    })),
+  }
+}
+
+/** `book` with every frame holding the photo of book id `id` emptied (the cover's file removed from the book on
+ *  another screen, M237), the same book when `id` is `undefined`. */
+export function withoutFile(book: SampleBook, id: string | undefined): SampleBook {
+  if (id === undefined) return book
+  return {
+    ...book,
+    spreads: book.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => (p?.id === id ? null : p)) })),
+  }
+}
+
 /** The book id of the cover's photo when its file is missing (rd-cover 4.2, M232), else `null`: the one source the
  *  tray's count and the review read the cover from. */
 export const coverGone = (cover: { photo: { id: string }; photoState?: string | undefined }): string | null =>

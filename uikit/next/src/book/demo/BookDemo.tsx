@@ -11,8 +11,8 @@ import {
   type ReactNode,
 } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
-import { CoverContext, useOpeningToast } from "../../cover/demo/coverContext"
-import type { CoverPhoto } from "../../cover/demo/cover"
+import { CoverContext, KeepCoverContext, useOpeningToast } from "../../cover/demo/coverContext"
+import { type CoverPhoto, coverFixed } from "../../cover/demo/cover"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import {
   DropsContext,
@@ -48,7 +48,7 @@ import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { paperOf } from "./paper"
-import { bookId, coverGone, missingIds, missingToast, withMissing } from "./missing"
+import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
@@ -145,7 +145,20 @@ function BookFrame({
   onOpen: (index: number, book: SampleBook) => void
 } & BookDemoFinish) {
   const [s, setS] = useState<FrameStart>(start)
-  const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
+  // the cover's missing file is the file's, not the cover's (M237): every frame holding it is missing too, and once
+  // removed from the book (on the Cover screen too) every frame holding it is empty. The book starts from the cover
+  // as this frame opened on it; a later change of it is this frame's own (`coverFix`, `removed`)
+  const outerCover = useContext(CoverContext)
+  const keepOuter = useContext(KeepCoverContext)
+  const [startCover] = useState(outerCover)
+  const base = useMemo(
+    () =>
+      withoutFile(
+        withMissingFile(withMissing(start.book ?? BOOK, start.missing), coverGone(startCover)),
+        startCover.removed,
+      ),
+    [start.book, start.missing, startCover],
+  )
   // in the demo's window the walk keeps the book and where the frame stands (Designer spec rd-demo 4.5, X6). Only
   // this frame's own changes are kept: a new `walk` (any change of the session, e.g. `‹ Books` while this frame
   // fades out) must not write its old book back, so the walk is read from a ref and each effect follows its value
@@ -169,7 +182,6 @@ function BookFrame({
   // the review of missing files (B14): what is relinked and removed, and the review open
   // the cover as the whole book has it: a photo dropped on it in the whole book becomes the cover's (hand-off 4.3);
   // its missing file relinked or removed in the review (M232) is the cover's photo back, or its place bare
-  const outerCover = useContext(CoverContext)
   const [coverPhoto, setCoverPhoto] = useState<CoverPhoto | null>(null)
   const [coverFix, setCoverFix] = useState<CoverFix | null>(null)
   const cover = useMemo(
@@ -183,7 +195,12 @@ function BookFrame({
   )
   // the cover's missing file is among the book's (rd-cover 4.2, rd-cover-3 4.1): the tray's count and the review
   const coverMissing = coverGone(cover)
-  const rev = useMissingReview(start.review, base, queue, coverMissing, setCoverFix)
+  // relinked or removed here, the cover every screen shares follows (M237: the Cover screen's tray and photo)
+  const onCoverFix = (fix: CoverFix) => {
+    setCoverFix(fix)
+    keepOuter?.(coverFixed(outerCover, fix))
+  }
+  const rev = useMissingReview(start.review, base, queue, coverMissing, onCoverFix)
   const { setOpen: openReview } = rev
   // a book that opens with files gone says so (hand-off 4.8); `Review` opens the review on the tray's link
   const opening = useMemo(() => missingIds(base).size, [base])
@@ -249,7 +266,9 @@ function BookFrame({
     const was = ids(base)
     const now = ids(book)
     // a photo removed from the book in the review leaves the tray too
-    return SAMPLE_PHOTOS.filter((p) => !removed.has(bookId(p.id))).map((p) => {
+    // (and the cover's, removed on any screen: M237)
+    const out = (id: string) => removed.has(id) || id === outerCover.removed
+    return SAMPLE_PHOTOS.filter((p) => !out(bookId(p.id))).map((p) => {
       const id = bookId(p.id)
       // and one on a spread that Arrange did not place or take out got there by a drop in the whole book (B6)
       return {
@@ -258,7 +277,7 @@ function BookFrame({
         missing: gone.has(id),
       }
     })
-  }, [base, book, a.state.placed, gone, removed])
+  }, [base, book, a.state.placed, gone, removed, outerCover.removed])
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on

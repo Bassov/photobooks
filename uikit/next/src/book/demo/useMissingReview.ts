@@ -40,15 +40,22 @@ export type CoverFix = "relinked" | "removed"
  *  (`cover`, its photo's book id; rd-cover 4.2, M232) comes first, `cover` where a frame's pages stand. */
 function missingFiles(book: SampleBook, found: ReadonlySet<string>, cover: string | null): MissingFile[] {
   const where = (id: string) => (found.has(id) ? OTHER_FOLDER : undefined)
+  // a file on the cover and in a frame has one row, the cover's (M237, Designer)
   const frames = book.spreads.flatMap((s) =>
     s.photos.flatMap((p) =>
-      p?.missing ? [{ id: p.id, file: fileOf(p.id), where: `pages ${s.pages}`, found: where(p.id) }] : [],
+      p?.missing && p.id !== cover
+        ? [{ id: p.id, file: fileOf(p.id), where: `pages ${s.pages}`, found: where(p.id) }]
+        : [],
     ),
   )
   return cover === null
     ? frames
     : [{ id: COVER_ROW, file: fileOf(cover), where: "cover", found: where(COVER_ROW) }, ...frames]
 }
+
+/** The pages of the spreads whose frames hold the photo of book id `id` (none when `id` is `null`). */
+const framePages = (book: SampleBook, id: string | null): string[] =>
+  id === null ? [] : book.spreads.flatMap((s) => (s.photos.some((p) => p?.id === id) ? [s.pages] : []))
 
 /** The demo's review: `fix` applies what was relinked and removed to a book; `tray` goes to the tray (the link opens
  *  the review), `dialog` is B15's question for a row's cross, `open` opens the review (the opening toast's
@@ -64,7 +71,8 @@ export function useMissingReview(
   const [state, setState] = useState<ReviewState>(start === "looking" ? "looking" : "rest")
   const [looking, setLooking] = useState(OTHER_FOLDER)
   // a scenario's start: the first missing photo found (MF04), or found and relinked (MF05)
-  const [first] = useState(() => missingFiles(base, new Set(), null)[0]?.id)
+  // (a frame's file, not the cover's one in a frame: M237)
+  const [first] = useState(() => missingFiles(base, new Set(), cover).find((f) => f.id !== COVER_ROW)?.id)
   const [found, setFound] = useState<ReadonlySet<string>>(
     () => new Set(start === "found" && first !== undefined ? [first] : []),
   )
@@ -131,7 +139,9 @@ export function useMissingReview(
       },
       onRelink: () => {
         const n = found.size
-        setRelinked((x) => new Set([...x, ...found]))
+        // the cover's file relinked is back in its frames too (M237)
+        const back = cover !== null && found.has(COVER_ROW) ? [cover] : []
+        setRelinked((x) => new Set([...x, ...found, ...back]))
         if (found.has(COVER_ROW)) onCover("relinked")
         setFound(new Set())
         queue.add({ text: relinkedToast(n) })
@@ -139,7 +149,8 @@ export function useMissingReview(
         if (n === files.length) setOpen(false)
       },
       onRemove: (id) => {
-        if (id !== COVER_ROW) {
+        // a frame's photo, or the cover's that also stands in a frame, asks B15's question first (hand-off 4.9, M237)
+        if (id !== COVER_ROW || framePages(book, cover).length > 0) {
           setAsking(id)
           return
         }
@@ -154,8 +165,10 @@ export function useMissingReview(
   const dialog = (book: SampleBook): RemovePhotosDialogProps => {
     const files = missingFiles(book, found, cover)
     const f = files.find((x) => x.id === asking)
+    // the cover's row asks with the pages of the frame its file stands in
+    const pages = asking === COVER_ROW ? framePages(book, cover)[0] : f?.where.replace(/^pages /, "")
     return {
-      photos: f ? [{ pages: f.where.replace(/^pages /, "") }] : [],
+      photos: pages === undefined ? [] : [{ pages }],
       folder: SAMPLE_BOOK.folder,
       isOpen: asking !== null,
       onOpenChange: (o) => {
@@ -165,7 +178,10 @@ export function useMissingReview(
         if (asking === null) return
         const id = asking
         setAsking(null)
-        setRemoved((x) => new Set([...x, id]))
+        // the cover's row removes its file: out of the tray and its frames, the cover's place bare (M237)
+        const file = id === COVER_ROW ? cover : id
+        if (file !== null) setRemoved((x) => new Set([...x, file]))
+        if (id === COVER_ROW) onCover("removed")
         queue.add({ text: removedToast(1) })
         if (files.length === 1) setOpen(false)
       },

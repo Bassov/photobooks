@@ -6,6 +6,10 @@ import { COVER, type Cover } from "./cover"
  *  Back cover cells. Without a provider: the sample cover. */
 export const CoverContext = createContext<Cover>(COVER)
 
+/** Keeps a change of the cover made outside the Cover screen (the whole book's review relinking or removing its
+ *  missing file, M237) in the cover every screen shares. Without a provider: none, the whole book keeps it alone. */
+export const KeepCoverContext = createContext<((cover: Cover) => void) | null>(null)
+
 /** The toast a book opens with besides rd-book's own (C20: the title font did not load), while the whole book the
  *  book opened on stands. Null once the whole book was left: coming back shows no second toast. */
 export const OpeningToastContext = createContext<ToastContent | null>(null)

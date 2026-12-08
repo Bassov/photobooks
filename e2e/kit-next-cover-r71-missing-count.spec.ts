@@ -115,7 +115,12 @@ test('M232: removing the cover row bares the cover and the link leaves the tray'
   await link(page, 1).click()
   const row = await coverRow(page)
   await row.getByRole('button', { name: /^Remove .* from the book$/ }).click()
-  // in no frame: no question (hand-off 4.9), the plain toast; the review and its link leave the tray
+  // M237 (round 74): the cover's photo also stands in a frame on pages 7–8, so the cross asks B15's question first
+  // (hand-off 4.9); confirmed, the plain toast; the review and its link leave the tray
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Remove photo' })
+    .click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(
     page.getByRole('status').filter({ hasText: /removed/ }),
