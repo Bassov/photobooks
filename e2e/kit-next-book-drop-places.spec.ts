@@ -270,9 +270,10 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     const added = page.getByRole('group', { name: 'Pages 15–16', exact: true })
     await expect(added).toHaveAttribute('data-layout', 'hero-two')
     await expect(added.locator('img')).toHaveCount(3)
+    // a cell of the whole book draws its photos from the tray tiles (rd-demo M229)
     await expect(added.locator('img').first()).toHaveAttribute(
       'src',
-      './shelf/salt-water/08-1600.webp',
+      './tiles/salt-water-08.webp',
     )
     const t = toast(page, 'Pages 15–16 added with 3 photos.')
     await expect(t).toBeVisible()
@@ -359,7 +360,7 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await expect(white).toHaveAttribute('data-layout', 'one-per-page')
     await expect(white.locator('img').first()).toHaveAttribute(
       'src',
-      './shelf/salt-water/08-1600.webp',
+      './tiles/salt-water-08.webp',
     )
     await expect(
       tile(page, 'Big wave curling with spray blowing off the top'),

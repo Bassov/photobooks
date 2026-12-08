@@ -48,9 +48,11 @@ const toast = (page: Page) => page.locator('.pk-toast')
 const undo = (page: Page) => toast(page).getByRole('button', { name: 'Undo' })
 const tip = (page: Page) => page.getByRole('tooltip')
 const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`)
-/** A photo drawn on the spread, by its number. */
+/** A photo drawn on the spread, by its number: its tile or its full-size file (rd-demo M229). */
 const placed = (page: Page, nn: string) =>
-  page.locator(`.pk-design-paper img[src*="salt-water-${nn}"]`)
+  page.locator(
+    `.pk-design-paper img[src*="salt-water-${nn}."], .pk-design-paper img[src*="salt-water/${nn}-"]`,
+  )
 const status = (page: Page) => page.locator('.pk-table-status')
 
 /** Off: rd-frame's off look, still focusable, its tooltip says why under the pointer. */

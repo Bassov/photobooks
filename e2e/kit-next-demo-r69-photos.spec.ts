@@ -175,4 +175,19 @@ test.describe('M229: the paper draws the full-size files', () => {
       const paper = page.locator('.pk-spread').first()
       await expectFull(photoIn(paper), slug)
     })
+
+  test('the whole book: its cells keep the tray tiles (38 photos at once, a cell ~130 px wide)', async ({
+    page,
+  }) => {
+    await openStage(page, 'drag-place-replace', 'Full spread')
+    const imgs = photoIn(page.locator('.pk-fp-grid'))
+    await expect(imgs.first()).toBeVisible()
+    const srcs = await imgs.evaluateAll((els) =>
+      els.map((e) => e.getAttribute('src') ?? ''),
+    )
+    expect(srcs.length).toBeGreaterThan(10)
+    for (const src of srcs)
+      expect(src).toMatch(/^\.\/tiles\/salt-water-\d+\.webp$/)
+    expect((await natural(imgs.first())).w).toBe(160)
+  })
 })
