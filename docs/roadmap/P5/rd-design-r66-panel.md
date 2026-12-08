@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-r66-panel
+Status: done
 
 Round 66 of the redesign stage `rd-design` (Designer parity 2026-12-08, NOT PASS). Kit only, new tree (`uikit/next/`): four Musts with one cause, only the `inspector` page mounts the full inspector panel; every other Design page mounts a cut-down one.
 
