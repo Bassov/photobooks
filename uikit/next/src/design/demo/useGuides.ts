@@ -4,6 +4,7 @@ import { DRAG_START_PX } from "./drag"
 import { type Box, dropsGuide, guideAt, guideWords } from "./guides"
 import type { DesignGuide, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
+import type { Push } from "./useHistory"
 
 /** What a press took: a guide on the spread, or a ruler a new guide is pulled out of (`v`: the left ruler gives an
  *  upright guide; `h`: the top ruler a lying one). */
@@ -24,8 +25,10 @@ const sentence = (g: Pick<DesignGuide, "axis" | "at">): ReactNode => {
  *  press on a ruler pulls a new guide out at once, a press on a guide moves it after 3 px; the status line says
  *  where it stands while it is in hand; let go over its ruler or outside the table and it is gone. A master's guide
  *  does not move: a drag shows `Guide locked` for 2.5 s. Esc, a lost pointer and the window's blur give the guide
- *  back. Nothing snaps here (D5). */
-export function useGuides(start: DesignStart, spread: DesignSpread) {
+ *  back. Nothing snaps here (D5). Each gesture let go is one step of Undo (spec 4.10): a guide pulled out stays as
+ *  `Add guide`, one moved as `Move guide`, one let go over its ruler or outside the table as `Delete guide`; a new
+ *  guide let go at once over its ruler was never there and is no step. */
+export function useGuides(start: DesignStart, spread: DesignSpread, push: Push) {
   const [guides, setGuides] = useState<DesignGuide[]>(() => [...spread.guides, ...(start.guides ?? [])])
   const [hand, setHand] = useState<DesignGuide["axis"] | null>(null)
   const [status, setStatus] = useState<(TableStatus & { id: number }) | null>(null)
@@ -71,6 +74,17 @@ export function useGuides(start: DesignStart, spread: DesignSpread) {
     window.addEventListener("pointercancel", () => ac.abort(), opts)
   }
 
+  /** The steps' ways back and on: a guide put (back) at its place in the list, taken away, or set at `at`. */
+  const put = (g: DesignGuide, index: number) => {
+    setGuides((gs) => (gs.some((x) => x.id === g.id) ? gs : [...gs.slice(0, index), g, ...gs.slice(index)]))
+  }
+  const take = (id: string) => {
+    setGuides((gs) => gs.filter((g) => g.id !== id))
+  }
+  const setAt = (id: string, at: number) => {
+    setGuides((gs) => gs.map((g) => (g.id === id ? { ...g, at } : g)))
+  }
+
   /** A press on a guide or a ruler: where (client px), the paper's box on the screen and the Design table. */
   const grab = (what: GuideGrab, x0: number, y0: number, paper: DOMRect, root: HTMLElement) => {
     running.current?.abort()
@@ -78,19 +92,25 @@ export function useGuides(start: DesignStart, spread: DesignSpread) {
     let id: string
     let axis: DesignGuide["axis"]
     let from: number | null
+    let last: number
+    let index: number
     if ("ruler" in what) {
       axis = what.ruler
       made.current += 1
       id = `new-${String(made.current)}`
       from = null
-      const g: DesignGuide = { id, axis, at: guideAt(axis, x0, y0, p) }
+      last = guideAt(axis, x0, y0, p)
+      index = guides.length
+      const g: DesignGuide = { id, axis, at: last }
       setGuides((gs) => [...gs, g])
     } else {
-      const g = guides.find((x) => x.id === what.guide)
+      index = guides.findIndex((x) => x.id === what.guide)
+      const g = guides[index]
       if (!g) return
       id = g.id
       axis = g.axis
       from = g.at
+      last = g.at
       if (g.locked) {
         lockedDrag(x0, y0)
         return
@@ -122,17 +142,36 @@ export function useGuides(start: DesignStart, spread: DesignSpread) {
       }
       const d = guideAt(axis, e.clientX, e.clientY, p) - guideAt(axis, x0, y0, p)
       const at = from === null ? guideAt(axis, e.clientX, e.clientY, p) : from + d
-      setGuides((gs) => gs.map((g) => (g.id === id ? { ...g, at } : g)))
+      last = at
+      setAt(id, at)
       say(sentence({ axis, at }))
     }
     const up = (e: PointerEvent) => {
       if (started) {
         const view = root.querySelector(".pk-table-view")?.getBoundingClientRect()
         const ruler = root.querySelector(`[data-ruler="${axis}"]`)?.getBoundingClientRect()
-        if (view && dropsGuide(e.clientX, e.clientY, boxOf(view), ruler ? boxOf(ruler) : null))
-          setGuides((gs) => gs.filter((g) => g.id !== id))
+        const gone = view !== undefined && dropsGuide(e.clientX, e.clientY, boxOf(view), ruler ? boxOf(ruler) : null)
+        if (gone) take(id)
+        step(gone)
       }
       end()
+    }
+    /** The gesture let go as one step of Undo (spec 4.10). */
+    const step = (gone: boolean) => {
+      const at = last
+      if (from === null) {
+        if (gone) return
+        const g: DesignGuide = { id, axis, at }
+        push("Add guide", { undo: () => take(id), redo: () => put(g, index) })
+        return
+      }
+      const was: DesignGuide = { id, axis, at: from }
+      if (gone) {
+        push("Delete guide", { undo: () => put(was, index), redo: () => take(id) })
+        return
+      }
+      if (at === from) return
+      push("Move guide", { undo: () => setAt(id, was.at), redo: () => setAt(id, at) })
     }
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
