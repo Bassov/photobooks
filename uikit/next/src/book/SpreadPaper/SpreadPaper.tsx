@@ -7,6 +7,7 @@ import { DEFAULT_MASTER, MASTER_OF } from "../../masters/demo/masters"
 import { MAT_COLOR, masterAt, paperOf, printed, type StyleLook } from "../demo/paper"
 import { PageDrop } from "../PageDrop/PageDrop"
 import { PaperItem } from "./PaperItem"
+import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
 import "./SpreadPaper.css"
 
@@ -109,7 +110,7 @@ const lookVars = (look: StyleLook) =>
 function SlotPhoto({ photo, frame, crop }: { photo: Photo; frame: Frame; crop: Crop | undefined }) {
   const img = (
     <img
-      src={photo.src}
+      src={paperSrc(photo.src)}
       alt={photo.alt}
       draggable={false}
       style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`, ...turned(frame, crop?.turn ?? 0) }}

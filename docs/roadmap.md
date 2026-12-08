@@ -302,7 +302,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-design-r66-drag](roadmap/P5/rd-design-r66-drag.md) — Bug: /next-roadmap-item rd-design-r66-drag
 - [ ] [lite] [rd-design-r66-panel](roadmap/P5/rd-design-r66-panel.md) — Bug: /next-roadmap-item rd-design-r66-panel
 - [ ] [lite] [rd-design-r66-text](roadmap/P5/rd-design-r66-text.md) — Bug: /next-roadmap-item rd-design-r66-text
-- [ ] [feature] [rd-demo-r69-photos](roadmap/P5/rd-demo-r69-photos.md) — Bug: /next-roadmap-item rd-demo-r69-photos
+- [ ] [lite] [rd-demo-r69-photos](roadmap/P5/rd-demo-r69-photos.md) — Bug: /next-roadmap-item rd-demo-r69-photos
 - [ ] [lite] [rd-cover-r70-pages-missing](roadmap/P5/rd-cover-r70-pages-missing.md) — Bug: /next-roadmap-item rd-cover-r70-pages-missing
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus

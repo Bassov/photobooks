@@ -89,7 +89,7 @@ const toast = (page: Page, text: string) =>
 const expectPhoto = (page: Page, i: number, nn: keyof typeof TILE) =>
   expect(slot(page, i).locator('img')).toHaveAttribute(
     'src',
-    `./tiles/salt-water-${nn}.webp`,
+    `./shelf/salt-water/${nn}-1600.webp`,
   )
 
 /** A colour over another at an alpha, as the screen paints it. */
