@@ -2,6 +2,7 @@ import { BOOKS, POLKA, SAMPLE_NOW, type SampleBook as StartBook } from "../start
 import type { Section } from "../settings/demo/words"
 import type { Back } from "../settings/demo/state"
 import { sampleOpen, secondTitle, type OpenBook } from "./book"
+import { backFromSettings, keepSettings, shopName } from "./joinsSettings"
 import { backToPolka, say, update, type BookAt, type Session } from "./session"
 import type { Walk } from "./walk"
 
@@ -31,7 +32,7 @@ function freeSlug(base: string, taken: readonly string[]): string {
 
 /** A book made from a chosen folder (note `photos`), a dropped one (`drop`) or the sample trip (none): the Oahu
  *  book, kept in the library when there is one (else it leaves on the way back), titled `(2)` when the folder
- *  already made one. The book opens on its making. */
+ *  already made one, with the shop Settings names `For new books` (X10). The book opens on its making. */
 export function makeBook(from: "folder" | "drop" | "sample"): void {
   update((s) => {
     const base = sampleOpen()
@@ -40,6 +41,7 @@ export function makeBook(from: "folder" | "drop" | "sample"): void {
       ...base,
       slug: freeSlug(base.slug, s.books.map((b) => b.slug)),
       title: kept ? secondTitle(base.title, s.books.map((b) => b.title)) : base.title,
+      shop: shopName(s.settings.shops, s.settings.shops.forNew, base.shop),
       kept,
       published: false,
     }
@@ -145,7 +147,7 @@ export function show(to: string): void {
   update((s) => ({ ...s, at: next, finish: { ...s.finish, open: false } }))
 }
 
-/** Joins no stage calls yet (X10–X11 make them with their callers). */
+/** Joins no stage calls yet (X11 makes them with their callers). */
 const later = () => undefined
 
 /** The walk a stage's demo is given in the demo's window, over the session as it is now. */
@@ -162,8 +164,8 @@ export function walkOf(session: Session): Walk {
     at,
     keepBook,
     toSettings,
-    backFromSettings: later,
-    keepSettings: later,
+    backFromSettings,
+    keepSettings,
     finish,
     keepFinish,
     show,
