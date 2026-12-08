@@ -11,7 +11,8 @@ import { FramePanel, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
 import { aligned, distributed, layersWord, withMm } from "./inspector"
 import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
 import { bookSpread } from "./spreads"
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react"
+import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { MasterItemContext } from "../MasterItem/live"
 import { opened } from "./fill"
 import { useFill } from "./useFill"
 import { useLayoutKeys } from "./useLayoutKeys"
@@ -307,6 +308,9 @@ function SpreadDemo({
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
   const base = spreadOf(start.spread)
+  // under rd-masters' items (`MasterItemContext`, the masters pages) the slot with none of these frames selected is
+  // theirs: their Spread panel with `Changed on this spread`, or an overridden item's panel (rd-masters Spec 4.5)
+  const mastersOwnSlot = useContext(MasterItemContext) !== null
   // nothing selected, the inspector shows the Spread panel (D12, Spec 4.7); once its master or grid is set (or the
   // scenario starts it), the spread is drawn with them: `None` takes the master's items away
   // the panel's part of the start (GS03: a spread with no master) rides on the scenario's `InspectorStart`
@@ -773,7 +777,7 @@ function SpreadDemo({
               })
             }}
           />
-        ) : sel.selected.length === 0 ? (
+        ) : sel.selected.length === 0 && !mastersOwnSlot ? (
           <SpreadPanel spread={{ ...spread, frames: sel.frames }} panel={panel} setPanel={setPanel} />
         ) : null
       }
