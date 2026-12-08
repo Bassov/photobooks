@@ -9,9 +9,11 @@
 }
 .pk-lsheet-h { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 4px 18px; }
 .pk-lsheet-h h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.pk-lsheet-top { padding: 0 18px 8px; display: grid; gap: 7px; }
+/* Studio's 8 px under the chips is split 4 + 4 across the scroll edge: the body's own 4 px keeps the first row's
+   ring, the 2 px lift under the pointer and the selected / focus ring inside its clip; the tiles keep their place. */
+.pk-lsheet-top { padding: 0 18px 4px; display: grid; gap: 7px; }
 .pk-lsheet-top .pk-seg { display: flex; width: 100%; }
-.pk-lsheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent; }
+.pk-lsheet-body { flex: 1 1 auto; min-height: 0; padding-top: 4px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(18, 19, 17, 0.2) transparent; }
 
 .pk-lsheet-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 0 18px 8px; }
 .pk-lsheet-cell { display: grid; gap: 4px; align-content: start; }
