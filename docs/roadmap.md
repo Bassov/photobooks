@@ -303,6 +303,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-design-r66-panel](roadmap/P5/rd-design-r66-panel.md) — Bug: /next-roadmap-item rd-design-r66-panel
 - [ ] [lite] [rd-design-r66-text](roadmap/P5/rd-design-r66-text.md) — Bug: /next-roadmap-item rd-design-r66-text
 - [ ] [lite] [rd-demo-r69-photos](roadmap/P5/rd-demo-r69-photos.md) — Bug: /next-roadmap-item rd-demo-r69-photos
+- [ ] [feature] [rd-design-r72-typing-handles](roadmap/P5/rd-design-r72-typing-handles.md) — Bug: /next-roadmap-item rd-design-r72-typing-handles
 - [ ] [lite] [rd-design-r72-text-align](roadmap/P5/rd-design-r72-text-align.md) — Bug: /next-roadmap-item rd-design-r72-text-align
 - [ ] [lite] [rd-cover-r70-pages-missing](roadmap/P5/rd-cover-r70-pages-missing.md) — Bug: /next-roadmap-item rd-cover-r70-pages-missing
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
