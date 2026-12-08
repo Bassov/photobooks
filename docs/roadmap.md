@@ -284,10 +284,12 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-paper-gap](roadmap/P5/rd-paper-gap.md) — Bug: /next-roadmap-item rd-paper-gap
 - [ ] [lite] [rd-paper-styles-turn](roadmap/P5/rd-paper-styles-turn.md) — Bug: /next-roadmap-item rd-paper-styles-turn
 - [ ] [lite] [rd-paper-arrange-states](roadmap/P5/rd-paper-arrange-states.md) — Bug: /next-roadmap-item rd-paper-arrange-states
+- [ ] [feature] [rd-paper-site](roadmap/P5/rd-paper-site.md) — Bug: /next-roadmap-item rd-paper-site
 - [ ] [feature] [rd-masters-edit](roadmap/P5/rd-masters-edit.md) — Bug: /next-roadmap-item rd-masters-edit
 - [ ] [feature] [rd-masters-inspector](roadmap/P5/rd-masters-inspector.md) — Bug: /next-roadmap-item rd-masters-inspector
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
+- [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
 - [ ] [lite] [rd-masters-item-menu](roadmap/P5/rd-masters-item-menu.md) — Bug: /next-roadmap-item rd-masters-item-menu
@@ -571,6 +573,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-demo-start](roadmap/P5/rd-demo-start.md) — Bug: /next-roadmap-item rd-demo-start
 - [ ] [feature] [rd-demo-book](roadmap/P5/rd-demo-book.md) — Bug: /next-roadmap-item rd-demo-book
 - [ ] [feature] [rd-demo-finish](roadmap/P5/rd-demo-finish.md) — Bug: /next-roadmap-item rd-demo-finish
+- [ ] [lite] [rd-demo-cover](roadmap/P5/rd-demo-cover.md) — Bug: /next-roadmap-item rd-demo-cover
 - [ ] [feature] [rd-demo-window](roadmap/P5/rd-demo-window.md) — Bug: /next-roadmap-item rd-demo-window
 - [ ] [lite] [rd-start-books](roadmap/P5/rd-start-books.md) — Bug: /next-roadmap-item rd-start-books
 - [ ] [feature] [rd-design-menu](roadmap/P5/rd-design-menu.md) — Bug: /next-roadmap-item rd-design-menu

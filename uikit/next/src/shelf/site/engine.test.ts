@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest"
+import { photosById, sets } from "../demo/books"
+import { type Book, renderPage, renderSpread, type Slot, type Spread } from "./engine"
+
+const A = "salt-water/07"
+const B = "salt-water/09"
+
+const slot = (id: string, photoId: string | null, extra: Partial<Slot> = {}): Slot => ({
+  id,
+  x: 0.1,
+  y: 0.1,
+  w: 0.3,
+  h: 0.4,
+  mode: "fit",
+  page: "L",
+  photoId,
+  focus: { x: 0.5, y: 0.5 },
+  zoom: 1,
+  ...extra,
+})
+
+const spread = (extra: Partial<Spread> = {}): Spread => ({
+  id: "t",
+  layout: "one|one",
+  label: "",
+  cls: "airy",
+  photoIds: [A, null, B],
+  slots: [slot("t.0", A), slot("t.1", null), slot("t.2", B)],
+  ...extra,
+})
+
+const bookWith = (sp: Spread): Book => ({ ...sets.eight()[0], format: "landscape", spreads: [sp] })
+
+const kinds = (root: HTMLElement) =>
+  [...root.children].map((c) => c.className.split(" ")[0] + (c instanceof HTMLElement && c.dataset.slot ? `:${c.dataset.slot}` : ""))
+
+describe("renderSpread", () => {
+  it("leaves a frame with no photo out and keeps its folios without items", () => {
+    const root = renderSpread(bookWith(spread()), 0, { photosById })
+    expect(kinds(root)).toEqual([
+      "ps-pb-paper",
+      "ps-pb-paper",
+      "ps-pb-slot:t.0",
+      "ps-pb-slot:t.2",
+      "ps-pb-folio",
+      "ps-pb-folio",
+      "ps-pb-gutter",
+    ])
+    expect(root.querySelector(".ps-pb-slot-in, [data-look], [style*='rotate']")).toBeNull()
+  })
+
+  it("draws items first, texts among the slots by `under`, and no folio when items are given", () => {
+    const sp = spread({
+      items: [
+        { kind: "head", x: 0.2, y: 0.05, side: "l", text: "Oahu" },
+        { kind: "number", x: 0.97, y: 0.95, side: "r", text: "8" },
+      ],
+      texts: [
+        { x: 0.5, y: 0.1, w: 0.2, h: 0.2, lines: ["Under", "the break"], style: "title", under: 1 },
+        { x: 0.1, y: 0.5, w: 0.2, h: 0.4, lines: ["Notes"], style: "body", under: 9, angle: 3 },
+      ],
+    })
+    for (const folios of [true, false]) {
+      const root = renderSpread(bookWith(sp), 0, { photosById, folios })
+      expect(kinds(root)).toEqual([
+        "ps-pb-paper",
+        "ps-pb-paper",
+        "ps-pb-item",
+        "ps-pb-item",
+        "ps-pb-slot:t.0",
+        "ps-pb-text",
+        "ps-pb-slot:t.2",
+        "ps-pb-text",
+        "ps-pb-gutter",
+      ])
+    }
+    const root = renderSpread(bookWith(sp), 0, { photosById })
+    const [head, num] = root.querySelectorAll<HTMLElement>(".ps-pb-item")
+    expect([head.dataset.kind, head.dataset.side, head.textContent]).toEqual(["head", "l", "Oahu"])
+    expect([num.dataset.kind, num.dataset.side, num.textContent]).toEqual(["number", "r", "8"])
+    expect(head.style.left).toBe("20.000%")
+    const [title, body] = root.querySelectorAll<HTMLElement>(".ps-pb-text")
+    expect(title.dataset.style).toBe("title")
+    expect(title.querySelector(":scope > div > div")?.textContent).toBe("Under\nthe break")
+    expect(title.style.rotate).toBe("")
+    expect(body.dataset.style).toBe("body")
+    expect(body.style.rotate).toBe("3deg")
+  })
+
+  it("draws a styled, turned frame: the look's numbers on the frame, the photo inside `.ps-pb-slot-in`", () => {
+    const sp = spread({
+      slots: [
+        slot("t.0", A, { look: { mat: 6, line: 0.5, corners: 0 }, angle: 4 }),
+        slot("t.2", B, { look: { mat: 0, line: 0, corners: 4 } }),
+      ],
+    })
+    const root = renderSpread(bookWith(sp), 0, { photosById })
+    const [own, soft] = root.querySelectorAll<HTMLElement>(".ps-pb-slot")
+    expect(own.dataset.look).toBe("")
+    expect(own.dataset.line).toBe("")
+    expect(own.style.rotate).toBe("4deg")
+    expect(own.style.getPropertyValue("--ps-mat")).toBe("6")
+    expect(own.style.getPropertyValue("--ps-line")).toBe("0.5")
+    expect(own.style.getPropertyValue("--ps-mat-color")).toBe("#ffffff")
+    expect(soft.dataset.line).toBeUndefined()
+    expect(soft.style.getPropertyValue("--ps-corners")).toBe("4")
+    expect(soft.style.getPropertyValue("--ps-mat-color")).toBe("transparent")
+    const inner = own.querySelector<HTMLElement>(":scope > .ps-pb-slot-in")
+    expect(own.children).toHaveLength(1)
+    expect(inner?.querySelector("img")?.getAttribute("src")).toBe(photosById[A].src[640])
+    // a photo that does not load: the ground inside the mat takes the empty look, the frame keeps its style
+    inner?.querySelector("img")?.dispatchEvent(new Event("error"))
+    expect(inner?.classList.contains("is-empty")).toBe(true)
+    expect(inner?.querySelector("img")).toBeNull()
+    expect(own.classList.contains("is-empty")).toBe(false)
+  })
+
+  it("cuts a page out of the spread with its items and texts", () => {
+    const sp = spread({ items: [], texts: [{ x: 0.6, y: 0.1, w: 0.2, h: 0.2, lines: ["R"], style: "title", under: 0 }] })
+    const page = renderPage(bookWith(sp), 1, { photosById })
+    expect(page.querySelectorAll(".ps-pb-folio")).toHaveLength(0)
+    expect(page.querySelectorAll(".ps-pb-text")).toHaveLength(1)
+  })
+})
