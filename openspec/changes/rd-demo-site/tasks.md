@@ -9,3 +9,6 @@
 
 1. `#/demo?scenario=Finish`: Publish, Open site → the site, Oahu in the hand; Back to Polka → the sheet open.
 2. `#/demo?scenario=Published site`: Make your own → Books, note `make`; open Ruby → its own 14 pages.
+
+- OK 1–2: walked by `e2e/kit-next-demo-site.spec.ts` (3/3, console errors 0); `pnpm agent manual-qa` drives the
+  product editor-shell, not the kit (kit-only PR: kit `uikit:qa:quick` 63/0 instead).

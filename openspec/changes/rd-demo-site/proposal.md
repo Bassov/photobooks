@@ -4,10 +4,10 @@ Roadmap: `docs/roadmap/P5/rd-demo-site.md` (scope / Done when / Browser). Kit on
 
 ### Scope out
 
-- The Design-edit part of rd-demo-1 4.6's walk (Hairline, 4° turn, Body frame): X8 `rd-demo-design`.
-- `Made with Polka`: the engine draws it as text, not a link (engine read-only); only `Make your own` leads Start.
+- rd-demo-1 4.6's Design edits (Hairline, 4° turn, Body): X8 `rd-demo-design`.
+- `Made with Polka` stays text (engine read-only).
 
 ### Delta / Risk
 
-- Finish's `Open site` calls the walk's `toSite` (one line in `finish/demo/FinishCards.tsx`; no walk: does nothing, as today).
-- UI e2e: happy = Publish › Open site › the site, the book in the hand; interact = Back to Polka, Make your own, two tiles; empty = a session with no published book shows an empty shelf (unit).
+- Finish's `Open site` calls `walk.toSite` (one line in `FinishCards.tsx`; no walk: nothing, as today).
+- Empty: no published book → an empty shelf (unit). Scroll: N/A, the site keeps rd-shelf's own; no page scroll.

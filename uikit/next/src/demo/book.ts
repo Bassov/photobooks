@@ -109,7 +109,7 @@ export function secondTitle(title: string, taken: readonly string[]): string {
 }
 
 /** The page size as the size button reads it: `21 × 28 cm`. */
-const sizeOf =(tile: Pick<StartBook, "page">) => `${String(tile.page.w)} × ${String(tile.page.h)} cm`
+const sizeOf = (tile: Pick<StartBook, "page">) => `${String(tile.page.w)} × ${String(tile.page.h)} cm`
 
 /** The shelf's series of the Oahu book (`my`, and `my-2`, … made again from its folder). */
 const OAHU = "salt-water"
