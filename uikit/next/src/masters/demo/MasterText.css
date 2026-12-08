@@ -1,11 +1,31 @@
 /* A master's text on a spread (MasterText, rd-masters M243): its type and dashed outline behind the photographs (the
    paper isolates, so -1 keeps them over the paper's white), the outline at the screen's size as a master's item has
-   it (MasterItem.css); its tag is chrome and stays over the photographs. */
+   it (MasterItem.css); its tag is chrome and stays over the photographs. The box itself takes no pointer: its type
+   does (M245), behind the photographs, so a photograph over it keeps its own press and menu. */
 .pk-master-text { position: absolute; pointer-events: none; }
 .pk-master-text > .pk-text-frame { z-index: -1; }
+.pk-master-text[data-live] > .pk-text-frame { pointer-events: auto; }
 .pk-master-text::after {
   content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
   width: calc(100% * var(--pk-zoom)); height: calc(100% * var(--pk-zoom));
   transform-origin: 0 0; scale: calc(1 / var(--pk-zoom));
   outline: 1px dashed rgba(18, 19, 17, 0.5);
+}
+/* under the pointer with the Select tool (rd-masters 4.5, M245; as MasterItem.css): 1 px ink around it, over its
+   dashed line, at the screen's size; none with another tool or while the hand pans */
+.pk-design-table:not([data-tool]) .pk-table-view:not([data-hand]) .pk-master-text[data-live]:hover::before,
+.pk-master-text[data-look="hover"]::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
+  width: calc(100% * var(--pk-zoom)); height: calc(100% * var(--pk-zoom));
+  transform-origin: 0 0; scale: calc(1 / var(--pk-zoom));
+  box-shadow: 0 0 0 1px var(--ink);
+}
+/* the master's type (M244; MasterPaper.css, the master and its row picture): a spread draws its master's text as
+   the master sets it, not in the spread's own title type */
+.pk-master-text .pk-text-frame[data-style="caption"] .pk-text-frame-box {
+  font: 500 1.04cqw/1 var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; color: #4a4d48;
+  padding: 0.25cqw 0.3cqw; white-space: pre;
+}
+.pk-master-text .pk-text-frame[data-style="title"] .pk-text-frame-box {
+  font: italic 400 4.4cqw/1 var(--font-book); letter-spacing: 0; color: var(--ink-2); padding: 0;
 }

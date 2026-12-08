@@ -7,7 +7,7 @@ import type { BookStart } from "../../book/demo/BookDemo"
 import { DesignDemo } from "../../design/demo/DesignDemo"
 import { DRAG_START_PX } from "../../design/demo/drag"
 import { guideAt, guideWords } from "../../design/demo/guides"
-import { type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
+import { type DesignFrame, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, type DesignStart } from "../../design/demo/state"
 import { GuideLine } from "../../design/GuideLine/GuideLine"
 import { type MasterItemLive, MasterItemContext } from "../../design/MasterItem/live"
@@ -30,7 +30,9 @@ import {
   reset,
   rowsOf,
   type SpreadChanges,
+  type TextOfMaster,
   thingOf,
+  type ThingKind,
 } from "./changes"
 import { MasterText } from "./MasterText"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
@@ -106,7 +108,11 @@ const itemOf = (id: string | null | undefined) => ITEMS.find((i) => i.id === id)
 const itemEl = (id: string) => document.querySelector(`.pk-master-item[data-item="${id}"]`)
 
 /** The kinds of thing whose Override sentence was said this kit session: it is said once a kind (Spec 4.5). */
-const told = new Set<MasterItemData["kind"] | "guide">()
+const told = new Set<ThingKind | "guide">()
+
+/** What a master's text is to the list and the sentences (M245): a running head drawn as a text is still one;
+ *  anything else is `Text` (Designer decision). */
+const textKind = (f: DesignFrame): TextOfMaster["kind"] => (ITEMS.some((i) => i.id === f.id) ? "head" : "text")
 
 /** The master's guide (M15). */
 const GUIDE = MASTER_GUIDE.id
@@ -131,7 +137,7 @@ const clickSentence = (master: string) => (
     Right-click to change this on the spread. It comes from <b>master {master}</b>
   </>
 )
-const ownSentence = (item: MasterItemData, master: string) => (
+const ownSentence = (item: { kind: ThingKind }, master: string) => (
   <>
     This {thingOf(item).toLowerCase()} is the spread’s own now. <b>Master {master}</b> no longer changes it
   </>
@@ -209,8 +215,13 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const [lined, setLined] = useState<string | null>(null)
     const [paper, setPaper] = useState<Element | null>(null)
     const [selected, setSelected] = useState<string | null>(ownAt && !rest ? ownAt : null)
-    // the menu at the pointer: a master's item's, or (`item` null) the master's guide's
-    const [menu, setMenu] = useState<{ item: MasterItemData | null; x: number; y: number } | null>(null)
+    // the menu at the pointer: a master's item's, a master's text's (`text`, M245), or (`item` null) the guide's
+    const [menu, setMenu] = useState<{ item: MasterItemData | null; text?: DesignFrame; x: number; y: number } | null>(
+      null,
+    )
+    // what an overridden item or text was as the master gave it then: the spread's own keeps those words (M246)
+    const [frozen, setFrozen] = useState<Readonly<Record<string, MasterItemData>>>({})
+    const [ownTexts, setOwnTexts] = useState<Readonly<Record<string, DesignFrame>>>({})
     // the master's guide's place once it is the spread's own (a fraction of the spread's height); its layer
     const [guidePos, setGuidePos] = useState(() => (guide?.at === undefined ? MASTER_GUIDE.at : guide.at / SPREAD_MM.h))
     const [over, setOver] = useState<Element | null>(null)
@@ -231,7 +242,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       () => (sample && letter !== null ? masters.find((m) => m.letter === letter) : undefined),
       [masters, letter],
     )
-    const ofMaster = useMemo(() => (taken ? itemsOfMaster(FROM_MASTER, taken) : null), [taken])
+    const ofMaster = useMemo(() => (taken ? itemsOfMaster(FROM_MASTER, taken, SPREAD.pages) : null), [taken])
     // with no master only the kept items stay on the spread; else its hidden ones and the ones its master no longer
     // shows go (the spread's own stay)
     const gone = useMemo(() => {
@@ -240,12 +251,25 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       const off = [...(ofMaster?.off ?? [])].filter((id) => !own.has(id))
       return off.length === 0 ? hidden : new Set([...hidden, ...off])
     }, [changes, kept, letter, ofMaster, own])
+    // the master's texts on the spread (M245): as the master has them, and the ones the spread made its own as it
+    // keeps them
+    const texts = useMemo<readonly TextOfMaster[]>(() => {
+      const of = ofMaster?.texts ?? []
+      const mine = Object.values(ownTexts).filter((f) => own.has(f.id))
+      const ids = [...new Set([...of, ...mine].map((f) => f.id))]
+      return ids.flatMap((id) => {
+        const master = of.find((f) => f.id === id)
+        const kept = mine.find((f) => f.id === id)
+        const f = kept ?? master
+        return f ? [{ id, kind: textKind(f), master, own: kept }] : []
+      })
+    }, [ofMaster, ownTexts, own])
     // a change to an item its master no longer shows is kept but not listed: it comes back with the item
     const rows = useMemo(() => {
       if (!sample) return []
       const listed = ITEMS.filter((i) => own.has(i.id) || !ofMaster?.off.has(i.id))
-      return rowsOf(listed, changes, SPREAD.pages, guidePos)
-    }, [changes, guidePos, ofMaster, own])
+      return rowsOf(listed, changes, SPREAD.pages, guidePos, texts)
+    }, [changes, guidePos, ofMaster, own, texts])
     // the master's guide: gone as a hidden item is, the spread's own (it moves) as a changed one
     const guideOwn = own.has(GUIDE)
     const guideGone = letter === null ? !kept.has(GUIDE) : gone.has(GUIDE)
@@ -258,9 +282,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         return m ? [[id, m]] : []
       }))
       const placed = Object.entries(ofMaster?.at ?? {}).filter(([id]) => !own.has(id))
-      return { ...fixed, ...Object.fromEntries(placed) }
-    }, [changes, kept, ofMaster, own])
-    const picked = selected !== null && own.has(selected) ? itemOf(selected) : undefined
+      // an item overridden keeps the words and place its master gave it then (M246)
+      const mine = Object.entries(frozen).filter(([id]) => own.has(id))
+      return { ...fixed, ...Object.fromEntries(placed), ...Object.fromEntries(mine) }
+    }, [changes, kept, ofMaster, own, frozen])
+    const picked = selected !== null && own.has(selected) ? (frozen[selected] ?? itemOf(selected)) : undefined
 
     useEffect(() => {
       if (!said) return
@@ -284,7 +310,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 
     /** Override's sentence, once a kind of thing a kit session. */
     const tell = useCallback(
-      (item: MasterItemData) => {
+      (item: { kind: ThingKind }) => {
         if (told.has(item.kind)) return
         told.add(item.kind)
         say(ownSentence(item, master))
@@ -294,11 +320,37 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 
     const toOwn = useCallback(
       (item: MasterItemData) => {
+        // the spread's own keeps what its master gave it at this moment (M246)
+        const now = drawn[item.id]
+        if (now) setFrozen((f) => ({ ...f, [item.id]: now }))
         setChanges((c) => override(c, item.id))
         setSelected(item.id)
         tell(item)
       },
+      [tell, drawn],
+    )
+
+    /** A master's text overridden (M245): the spread's own where it stands, as its master has it now. */
+    const textToOwn = useCallback(
+      (f: DesignFrame) => {
+        setOwnTexts((t) => ({ ...t, [f.id]: f }))
+        setChanges((c) => override(c, f.id))
+        tell({ kind: textKind(f) })
+      },
       [tell],
+    )
+
+    /** A master's text hidden on this spread (M245): the toast with `Undo`. */
+    const textToHidden = useCallback(
+      (f: DesignFrame) => {
+        const was = changes
+        setChanges(hide(was, f.id))
+        queue.add({
+          text: hiddenSentence({ kind: textKind(f) }, SPREAD.pages),
+          action: { label: "Undo", onAction: () => setChanges(was) },
+        })
+      },
+      [changes, queue],
     )
 
     const toHidden = useCallback(
@@ -549,8 +601,12 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 
     const act = (command: ItemMenuCommand) => {
       if (!menu) return
-      const { item } = menu
-      if (item === null) {
+      const { item, text } = menu
+      if (text) {
+        // a master's text's menu has the two rows only (M245)
+        if (command === "override") textToOwn(text)
+        else if (command === "hide") textToHidden(text)
+      } else if (item === null) {
         // a master's guide's menu has the two rows only
         if (command === "override") guideToOwn()
         else if (command === "hide") guideToHidden()
@@ -566,7 +622,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         <DesignDemo start={DESIGN} />
         {menu ? (
           <ItemMenu
-            kind={menu.item && own.has(menu.item.id) ? "changed" : "master"}
+            kind={!menu.text && menu.item && own.has(menu.item.id) ? "changed" : "master"}
             at={menu}
             onAction={act}
             onClose={() => setMenu(null)}
@@ -598,7 +654,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                 onReset={(id) => {
                   const item = itemOf(id)
                   if (item) toMaster(item)
-                  else if (id === GUIDE) setChanges((c) => reset(c, GUIDE))
+                  else setChanges((c) => reset(c, id))
                 }}
                 onResetAll={allToMaster}
                 onEdit={() => {
@@ -611,14 +667,32 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
             )
           : null}
         {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
-        {paper && taken
-          ? ofMaster?.texts.map((f) =>
-              createPortal(
-                <MasterText frame={f} master={taken.letter} pages={SPREAD.pages} />,
-                paper,
-                `master-text-${f.id}`,
-              ),
-            )
+        {paper
+          ? texts.flatMap((t) => {
+              const f = t.own ?? t.master
+              // hidden, or a running head the spread keeps as its own item
+              if (!f || changes[t.id] === "hidden" || (!t.own && own.has(t.id))) return []
+              const mine = t.own !== undefined
+              const textLive = {
+                onSay: () => say(clickSentence(master)),
+                onMenu: (x: number, y: number) => setMenu({ item: null, text: f, x, y }),
+                onOverride: () => textToOwn(f),
+              }
+              return [
+                createPortal(
+                  <MasterText
+                    frame={f}
+                    tag={kept.has(t.id) ? null : master}
+                    pages={SPREAD.pages}
+                    live={mine ? undefined : textLive}
+                    lined={lined === t.id}
+                    own={mine}
+                  />,
+                  paper,
+                  `master-text-${t.id}`,
+                ),
+              ]
+            })
           : null}
         {over && guidesOn && !guideGone
           ? createPortal(

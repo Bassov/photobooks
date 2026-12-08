@@ -1,5 +1,14 @@
-import { type DesignGuide, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
-import { type ChangeRow, changeRows, changeWord, guideWord, type ItemLook } from "./changeWord"
+import { type DesignFrame, type DesignGuide, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
+import { textOf } from "../../design/demo/typing"
+import {
+  type ChangeRow,
+  changeRows,
+  type ChangeWord,
+  changeWord,
+  guideWord,
+  type ItemKind,
+  type ItemLook,
+} from "./changeWord"
 
 /* A spread's changes to its master's items (rd-masters Spec 4.5, M12): an item overridden is the spread's own
    (`changed`), an item hidden is not drawn there (`hidden`). Kit only: the product keeps its own
@@ -36,12 +45,16 @@ export function changedWord(item: Pick<MasterItemData, "side">, pages: string, m
 export const idsOf = (c: SpreadChanges, how: ItemChange): ReadonlySet<string> =>
   new Set(Object.keys(c).filter((id) => c[id] === how))
 
-/** What the item is, in a sentence's words (`Running head`, `Page number`). */
-export const thingOf = (item: Pick<MasterItemData, "kind">): string =>
-  item.kind === "head" ? "Running head" : "Page number"
+/** What a master adds to a spread: one of its items, or (`text`) a text of its with no item of the spread's own. */
+export type ThingKind = MasterItemData["kind"] | "text"
 
-/** The toast after Hide (hand-off 4.5): `Page number hidden on pages 7–8`. */
-export const hiddenSentence = (item: Pick<MasterItemData, "kind">, pages: string): string =>
+/** What the item is, in a sentence's words (`Running head`, `Page number`; `Text` for a master's text that is not a
+ *  running head: Designer decision, rd-masters M245). */
+export const thingOf = (item: { kind: ThingKind }): string =>
+  item.kind === "head" ? "Running head" : item.kind === "number" ? "Page number" : "Text"
+
+/** The toast after Hide (hand-off 4.5): `Page number hidden on pages 7–8`, `Text hidden on pages 7–8`. */
+export const hiddenSentence = (item: { kind: ThingKind }, pages: string): string =>
   `${thingOf(item)} hidden on pages ${pages}`
 
 /** The toast after `Reset to master` under the list (hand-off 4.5): `Pages 7–8 follow master A again`. */
@@ -79,23 +92,60 @@ export const MASTER_GUIDE: DesignGuide = { id: "master-across", axis: "h", at: 1
 /** The toast after a guide's Hide (as an item's, Spec 4.5): `Guide hidden on pages 7–8`. */
 export const guideHiddenSentence = (pages: string): string => `Guide hidden on pages ${pages}`
 
-/** `Changed on this spread` for the spread's changes: a changed item's word by what differs from its master's; the
- *  master's guide last, `moved` once its place `guideAt` (a fraction of the spread) differs from the master's. */
+/** What a master's text looks like (rd-masters M245): its box, words, type and alignment. */
+const frameLook = (f: DesignFrame): ItemLook => ({
+  x: f.x,
+  y: f.y,
+  w: f.w,
+  h: f.h,
+  angle: 0,
+  text: textOf(f.lines),
+  style: f.textStyle ?? "title",
+  align: f.align ?? "left",
+})
+
+/** The page a master's text stands on: the one its middle is over. */
+export const sideOf = (f: DesignFrame): "l" | "r" => (f.x + f.w / 2 < 0.5 ? "l" : "r")
+
+/** A master's text on the spread (rd-masters M245) for the list: as its master has it now (`master`; none once the
+ *  spread takes another) and as the spread keeps it (`own`, once overridden). */
+export interface TextOfMaster {
+  id: string
+  /** `head`: a running head drawn as a text (set in another type on its master); `text`: any other. */
+  kind: "head" | "text"
+  master?: DesignFrame
+  own?: DesignFrame
+}
+
+/** `Changed on this spread` for the spread's changes: a changed item's word by what differs from its master's, then
+ *  the master's texts (`Text, left`; M245) by the same words; the master's guide last, `moved` once its place
+ *  `guideAt` (a fraction of the spread) differs from the master's. */
 export function rowsOf(
   items: readonly MasterItemData[],
   changes: SpreadChanges,
   pages: string,
   guideAt: number = MASTER_GUIDE.at,
+  texts: readonly TextOfMaster[] = [],
 ): ChangeRow[] {
   const { id, axis, at } = MASTER_GUIDE
   const guide = { id, axis, mm: at * (axis === "h" ? SPREAD_MM.h : SPREAD_MM.w), word: guideWord(at, guideAt) }
-  return changeRows(
-    items,
-    changes,
-    (item) => {
-      const m = masterItemOf(item.id, pages)
-      return m ? changeWord(lookOf(m), lookOf(item)) : "changed"
-    },
-    [guide],
-  )
+  const things: (ItemKind & { id: string; word: () => ChangeWord })[] = [
+    ...items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      side: item.side,
+      word: () => {
+        const m = masterItemOf(item.id, pages)
+        return m ? changeWord(lookOf(m), lookOf(item)) : "changed"
+      },
+    })),
+    ...texts.flatMap((t) => {
+      const f = t.own ?? t.master
+      if (!f || items.some((i) => i.id === t.id)) return []
+      const { master, own } = t
+      const word = () => (master && own ? changeWord(frameLook(master), frameLook(own)) : "changed")
+      return [{ id: t.id, kind: t.kind, side: sideOf(f), word }]
+    }),
+  ]
+  return changeRows(things, changes, (thing) => thing.word(), [guide])
 }
