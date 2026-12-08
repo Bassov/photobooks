@@ -14,7 +14,7 @@ import { nudgeStep } from "./drag"
 import { ARROWS, type Selection, SHIFT_STEP } from "./selection"
 import type { DesignFrame } from "./spreads"
 import { type DesignStart, lockToggled, movable } from "./state"
-import type { StepActions } from "./useHistory"
+import type { Push } from "./useHistory"
 import { onSpread } from "./useSelection"
 
 /** How long the sentence stands; how long the line takes to leave (spec rd-frame 4.1, `--t-move`). */
@@ -45,7 +45,7 @@ export function useLock(
   setFrames: Dispatch<SetStateAction<DesignFrame[]>>,
   /** The spread's frames and the history: the free frames' nudge is one step of Undo (`nudgeStep`). */
   frames: readonly DesignFrame[],
-  push?: (name: string, actions: StepActions) => unknown,
+  push?: Push,
 ) {
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked ?? []))
   const [status, setStatus] = useState<Status | null>(() =>

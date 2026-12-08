@@ -2,6 +2,7 @@ import type { Frame } from "../../book/demo/layouts"
 import type { DesignFrame } from "./spreads"
 import { HANDLES, type HandleId, nudge, type Selection } from "./selection"
 import { SPREAD_MM } from "./spreads"
+import type { Push } from "./useHistory"
 
 /* Moving and sizing frames in Design (Designer spec rd-design 4.1; hand-off rd-design 4.1). Pure: fractions of the
    spread as `demo/spreads.ts` keeps them; `useDrag` turns the pointer into these deltas and adds the snap. */
@@ -86,8 +87,9 @@ const placedAt = (frames: readonly DesignFrame[], at: Places): DesignFrame[] =>
     return p ? { ...f, ...p } : f
   })
 
-/** An arrow key's nudge of `ids` by millimetres as one step of Undo (spec rd-design 4.1): the frames go and the
- *  step is pushed, its undo and redo putting them back where they stood and where the key left them. A key that
+/** An arrow key's nudge of `ids` by millimetres (spec rd-design 4.1): the frames go and the step is pushed, its undo
+ *  and redo putting them back where they stood and where the key left them. The keys on one selection are a run
+ *  (`push`'s `run`): a run that ends with 600 ms of rest is one step, its undo where the run began. A key that
  *  moves nothing (every frame at the spread's edge) is no step. */
 export function nudgeStep(
   frames: readonly DesignFrame[],
@@ -95,7 +97,7 @@ export function nudgeStep(
   dxMm: number,
   dyMm: number,
   setFrames: (to: (fs: DesignFrame[]) => DesignFrame[]) => void,
-  push: ((name: string, actions: { undo: () => void; redo: () => void }) => unknown) | undefined,
+  push: Push | undefined,
 ): void {
   const was = placesOf(frames, ids)
   const now = placesOf(nudge(frames, ids, dxMm, dyMm), ids)
@@ -108,5 +110,5 @@ export function nudgeStep(
     redo: () => {
       setFrames((fs) => placedAt(fs, now))
     },
-  })
+  }, `nudge:${[...ids].sort().join(" ")}`)
 }

@@ -3,7 +3,7 @@ import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "./selecti
 import type { DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
 import { nudgeStep } from "./drag"
-import type { StepActions } from "./useHistory"
+import type { Push } from "./useHistory"
 
 /** Whether a key belongs to the spread: focus on the page itself or on the Design table (its one Tab stop). The
  *  bar's buttons, fields and menus keep their own arrows and Esc. */
@@ -14,8 +14,8 @@ export const onSpread = (target: EventTarget | null) =>
 
 /** Design's selection in the kit (Designer spec rd-design 4.1): the spread's frames as the arrows leave them, the
  *  selected ids, the frame under the pointer. A press picks (Shift adds or takes out), a press on the paper or the
- *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm, each press one step of Undo (`push`). */
-export function useSelection(start: DesignStart, spread: DesignSpread, push?: (name: string, actions: StepActions) => unknown) {
+ *  table and Esc let go, arrows move the selection 1 mm, Shift 10 mm, a run of presses one step of Undo (`push`). */
+export function useSelection(start: DesignStart, spread: DesignSpread, push?: Push) {
   const [frames, setFrames] = useState(() => {
     if (start.frames) return [...start.frames]
     const all = [...spread.frames, ...(start.extra ?? [])]

@@ -179,7 +179,7 @@ test.describe('kit next design: round 66, the turn place over a guide and drags 
     await expectBox(frame(page, 's1'), sized)
   })
 
-  test('M218: an arrow key nudge is one step each; Ctrl Z takes the last back', async ({
+  test('M218: a run of arrow keys is one step; Ctrl Z takes the whole run back', async ({
     page,
   }) => {
     await open(page)
@@ -192,14 +192,35 @@ test.describe('kit next design: round 66, the turn place over a guide and drags 
     expect(nudged.y - start.y).toBeGreaterThan(0.5)
 
     await page.keyboard.press('Control+z')
+    await expectBox(frame(page, 's1'), start)
+    await page.keyboard.press('Control+Shift+z')
+    await expectBox(frame(page, 's1'), nudged)
+  })
+
+  test('M218: arrows with 600 ms of rest between them are two steps', async ({
+    page,
+  }) => {
+    await open(page)
+    await pickS1(page)
+    const start = await box(frame(page, 's1'))
+    await page.keyboard.press('Shift+ArrowRight')
+    const first = await box(frame(page, 's1'))
+    expect(first.x - start.x).toBeGreaterThan(5)
+    // the rest that ends the run, read on the page's own clock
+    const pressedAt = await page.evaluate(() => performance.now())
     await expect
-      .poll(async () => (await box(frame(page, 's1'))).y - start.y)
-      .toBeLessThanOrEqual(0.5)
-    expect((await box(frame(page, 's1'))).x).toBeCloseTo(nudged.x, 0)
+      .poll(() => page.evaluate(() => performance.now()))
+      .toBeGreaterThan(pressedAt + 700)
+    await page.keyboard.press('ArrowDown')
+    const second = await box(frame(page, 's1'))
+    expect(second.y - first.y).toBeGreaterThan(0.5)
+
+    await page.keyboard.press('Control+z')
+    await expectBox(frame(page, 's1'), first)
     await page.keyboard.press('Control+z')
     await expectBox(frame(page, 's1'), start)
     await page.keyboard.press('Control+Shift+z')
     await page.keyboard.press('Control+Shift+z')
-    await expectBox(frame(page, 's1'), nudged)
+    await expectBox(frame(page, 's1'), second)
   })
 })
