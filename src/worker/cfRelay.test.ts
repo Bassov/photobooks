@@ -87,8 +87,52 @@ afterEach(() => {
 })
 
 describe('handleCfRelay origin (R1)', () => {
+  // A browser adds no Origin to a same-origin GET/HEAD (Fetch standard: the
+  // response tainting is "basic"), but always sends Sec-Fetch-Site.
+  const BROWSER_GET = { Origin: null, 'Sec-Fetch-Site': 'same-origin' }
+
   it.each([
-    ['no Origin', { Origin: null }],
+    ['/user/tokens/verify', VERIFY_URL],
+    ['/accounts', `${CF_API}/accounts`],
+  ])(
+    'forwards a browser-shaped same-origin GET %s (no Origin header)',
+    async (path, expected) => {
+      const { response, upstream } = await relay({
+        path,
+        headers: BROWSER_GET,
+      })
+      expect(response.status).toBe(200)
+      expect(upstream).toHaveBeenCalledTimes(1)
+      expect(upstream.mock.calls[0]?.[0]).toBe(expected)
+    },
+  )
+
+  it.each([
+    ['POST', '/user/tokens', JSON.stringify(tokenBody())],
+    ['PUT', `/accounts/${ACC}/r2/buckets/${BUCKET}/cors`, '{}'],
+  ])(
+    'still rejects a %s without Origin with 403',
+    async (method, path, body) => {
+      const { response, upstream } = await relay({
+        method,
+        path,
+        body,
+        headers: { Origin: null },
+      })
+      expect(response.status).toBe(403)
+      expect(upstream).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [
+      'no Origin and no Sec-Fetch-Site',
+      { Origin: null, 'Sec-Fetch-Site': null },
+    ],
+    [
+      'no Origin, Sec-Fetch-Site cross-site',
+      { Origin: null, 'Sec-Fetch-Site': 'cross-site' },
+    ],
     ['another Origin', { Origin: 'https://evil.example' }],
     ['the Origin as http', { Origin: 'http://photobooks.example' }],
     ['no Sec-Fetch-Site', { 'Sec-Fetch-Site': null }],
@@ -716,7 +760,7 @@ describe('handleCfRelay responses (R2, R3)', () => {
   it('never echoes the token in a relay error', async () => {
     const statuses = await Promise.all(
       [
-        { path: '/accounts', headers: { Origin: null } },
+        { path: '/accounts', headers: { 'Sec-Fetch-Site': 'cross-site' } },
         { path: '/nope' },
         { path: '/user/tokens', method: 'POST', body: '{}' },
       ].map(async (call) => {

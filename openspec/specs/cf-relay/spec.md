@@ -12,8 +12,13 @@ The Worker SHALL serve `/api/cf/*` with a stateless relay to `https://api.cloudf
 
 #### Scenario: Cross-origin call
 
-- **WHEN** a request's `Origin` differs from its own origin or `Sec-Fetch-Site` is not `same-origin`
+- **WHEN** `Sec-Fetch-Site` is not `same-origin`, or `Origin` is present and differs from its own origin, or a non-GET request has no `Origin`
 - **THEN** the relay answers 403 and calls nothing upstream
+
+#### Scenario: Browser same-origin GET
+
+- **WHEN** a GET carries `Sec-Fetch-Site: same-origin` and no `Origin` (browsers omit it on same-origin GETs)
+- **THEN** the relay treats it as same-origin and goes on to the allowlist
 
 #### Scenario: Unlisted route
 

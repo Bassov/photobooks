@@ -295,10 +295,12 @@ test('MI12 the select acts as the tag’s menu: the changed item kept, the toast
   await expect(select).toContainText('B Chapter opener')
   await expect(toast(page)).toContainText(KEPT)
   await expect(list(page)).toHaveCount(0)
-  // the moved head stays as the spread's own frame (no tag); the others are master B's
+  // the moved head stays as the spread's own frame (no tag); the rest is master B's: its `Chapter title`, no head
+  // of A's, no numbers (rd-masters M243)
   await expect(item(page, 'head-l')).toHaveAttribute('data-own', '')
   await expect(item(page, 'head-l').locator('.pk-master-tag')).toHaveCount(0)
-  await expect(item(page, 'head-r').locator('.pk-master-tag')).toHaveText('B')
+  await expect(item(page, 'head-r')).toHaveCount(0)
+  await expect(page.locator('.pk-master-text .pk-master-tag')).toHaveText('B')
   await undo(page).click()
   await expect(select).toContainText('A Default')
   await expect(rows(page)).toHaveCount(2)

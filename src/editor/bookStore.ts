@@ -687,7 +687,26 @@ export function getLayoutBookSnapshot(): Book {
   return layoutBook
 }
 
-/** Mint a unique ephemeral asset id for this session. */
+/**
+ * Highest `<n>` of a minted `asset-<n>-…` id anywhere in `book` (assets,
+ * gallery, frames, cover, endpapers, masters): frame references need no
+ * asset record, so the whole document is read. Runs once per book load.
+ */
+function maxMintedAssetSeq(book: Book): number {
+  // `"asset-<n>-` as a JSON string value or key. Built per call so per-test
+  // mutant switching reaches it (a module constant is built once).
+  const mintedId = /"asset-(\d+)-/g
+  let max = 0
+  for (const match of JSON.stringify(book).matchAll(mintedId)) {
+    max = Math.max(max, Number(match[1]))
+  }
+  return max
+}
+
+/**
+ * Mint an asset id no record or reference in the open book has: the counter
+ * starts past the loaded book's highest id (see `resetBookStore`).
+ */
 export function mintAssetId(fileName: string): string {
   assetSeq += 1
   const safe = fileName.replace(/[^\w.-]+/g, '_').slice(0, 48)
@@ -1319,7 +1338,7 @@ export function isBulkRepaint(): boolean {
   return bulkRepaint
 }
 
-/** Test helper: replace store state immediately. */
+/** Replace store state immediately (book open / leave, and tests). */
 export function resetBookStore(next?: BookStoreInit): void {
   const prev = state
   state = next
@@ -1356,7 +1375,9 @@ export function resetBookStore(next?: BookStoreInit): void {
   placementCountsFor = null
   bookUsedSyncedFor = null
   hasAnyPlacementFor = null
-  assetSeq = 0
+  // Never lower: a minted id must not repeat one this book (or a book left
+  // earlier in this page, whose Files `assetSources` may still hold) has.
+  assetSeq = Math.max(assetSeq, maxMintedAssetSeq(state.book))
   paintCache.clear()
   spreadIdsFor = null
   invalidateGalleryAspectsCache()
