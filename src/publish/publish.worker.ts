@@ -6,6 +6,7 @@
  */
 
 import { sha256HexSync } from '../assets/sha256Sync'
+import { displayBookTitle } from '../project'
 import { buildSiteTree } from '../site/export/buildSiteTree'
 import type { SiteExportInput } from '../site/export/types'
 import { createCredentialStore, type CheckCode } from './credentials'
@@ -33,6 +34,8 @@ export type PublishMessage =
         uploaded: number
         bytes: number
         removed: number
+        /** Display title of the open book, whose files `removed` counts (`''` off the site). */
+        removedFrom: string
         unchanged: number
         bookUrl: string
       }
@@ -70,6 +73,14 @@ function bookPathIn(paths: ReadonlySet<string>, bookId: string): string {
   return paths.has(`${dir}index.html`) ? dir : ''
 }
 
+/** Display title of the open book among the published revisions, else `''`. */
+function openTitle(request: PublishRequest): string {
+  const revision = request.input.revisions.find(
+    (candidate) => candidate.bookId === request.bookId,
+  )
+  return revision === undefined ? '' : displayBookTitle(revision.book.title)
+}
+
 /**
  * Builds, hashes and publishes the site; writes the hosting status on a
  * success or a `key` / `denied` / `bucket` failure. Progress closer than
@@ -90,9 +101,13 @@ export async function runPublish(
   }
   const store = createCredentialStore(deps.indexedDB)
   let files
+  let carry: readonly string[]
   try {
     progress('render', 0, 1)
     const tree = await buildSiteTree(request.input)
+    // Another book the build could not fill keeps what is online (never the open one).
+    const openDir = `books/${sha256HexSync(request.bookId).slice(0, 16)}/`
+    carry = tree.incomplete.filter((dir) => dir !== openDir)
     files = await Promise.all(
       tree.files.map(async (file) => ({
         key: file.path,
@@ -118,6 +133,7 @@ export async function runPublish(
         new Set(files.map((file) => file.key)),
         request.bookId,
       ),
+      carry,
       onProgress: (step) => {
         progress(step.phase, step.done, step.total)
       },
@@ -127,7 +143,14 @@ export async function runPublish(
       await store.saveStatus({ checkedAtMs, ok: true }).catch(() => undefined)
       const { uploaded, bytes: sentBytes, removed, unchanged, bookUrl } = result
       post({
-        done: { uploaded, bytes: sentBytes, removed, unchanged, bookUrl },
+        done: {
+          uploaded,
+          bytes: sentBytes,
+          removed,
+          removedFrom: openTitle(request),
+          unchanged,
+          bookUrl,
+        },
       })
       return
     }

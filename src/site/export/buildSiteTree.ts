@@ -371,16 +371,21 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
     }
   }
 
+  const incomplete: string[] = []
   const pages: SiteFile[] = books.flatMap((exportedBook) => {
     const { revision, dir } = exportedBook
     const { book } = revision
     const hashOf = assetHashes(book)
     const images: Record<string, ImageRef> = {}
-    for (const assetId of siteAssetIds(revision)) {
+    const shown = siteAssetIds(revision)
+    for (const assetId of shown) {
       const found = assets.sources.get(hashOf.get(assetId) ?? '')
       if (found !== undefined) {
         images[assetId] = imageRef(found, BOOK_TO_ROOT, DISPLAY_PRESET)
       }
+    }
+    if (Object.keys(images).length < shown.length) {
+      incomplete.push(dir)
     }
     const cover = coverSources(book, assets.sources)
     const page = {
@@ -443,5 +448,6 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
       (file) => file.path,
     ),
     missing: assets.missing,
+    incomplete: incomplete.sort(),
   }
 }

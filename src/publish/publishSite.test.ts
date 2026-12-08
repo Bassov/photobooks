@@ -93,6 +93,50 @@ describe('publishSite: plan and order', () => {
     expect(decodeText(r2.objects.get('index.html')?.bytes)).toBe('<p>home')
   })
 
+  it('a carried book keeps its remote page and every key outside books/; a new one goes up', async () => {
+    const r2 = createFakeR2()
+    const gone = 'books/fedcba9876543210/index.html'
+    await publishSite(
+      {
+        files: await siteFiles([...SITE, [gone, '<p>unpublished']]),
+        credentials: CREDENTIALS,
+        bookPath: '',
+      },
+      deps(r2),
+    )
+    r2.events.length = 0
+    const files = await siteFiles([
+      ...SITE.filter(
+        ([key]) => key.startsWith('books/') || key === 'index.html',
+      ).map(([key, text]): [string, string] => [key, `${text} blank`]),
+      ['books/aaaaaaaaaaaaaaaa/index.html', '<p>new'],
+    ])
+
+    const result = await publishSite(
+      {
+        files,
+        credentials: CREDENTIALS,
+        bookPath: '',
+        carry: ['books/0123456789abcdef/', 'books/aaaaaaaaaaaaaaaa/'],
+      },
+      deps(r2),
+    )
+
+    expect(result).toMatchObject({ ok: true, uploaded: 2, removed: 1 })
+    expect(r2.requests()).toEqual([
+      `GET ${PUBLISH_MANIFEST_KEY}`,
+      'PUT index.html',
+      'PUT books/aaaaaaaaaaaaaaaa/index.html',
+      `DELETE ${gone}`,
+      `PUT ${PUBLISH_MANIFEST_KEY}`,
+    ])
+    expect(
+      decodeText(r2.objects.get('books/0123456789abcdef/index.html')?.bytes),
+    ).toBe('<p>book')
+    expect(r2.objects.has(`assets/${'2'.repeat(64)}.webp`)).toBe(true)
+    expect(r2.objects.has('viewer/app.js')).toBe(true)
+  })
+
   it('an empty book path links the site home', async () => {
     const r2 = createFakeR2()
 

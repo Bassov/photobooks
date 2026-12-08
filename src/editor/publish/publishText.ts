@@ -9,6 +9,8 @@ export interface PublishSummary {
   uploaded: number
   bytes: number
   removed: number
+  /** The open book's title: another published book never loses a file. */
+  removedFrom?: string
   unchanged: number
 }
 
@@ -80,13 +82,15 @@ function plural(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`
 }
 
-/** "14 changed files uploaded · 3.2 MB, 2 removed. 186 were already up to date." */
+/** "14 changed files uploaded · 3.2 MB, 2 removed from “Lake”. 186 were already up to date." */
 export function publishSummaryText(summary: PublishSummary): string {
   if (summary.uploaded === 0) {
     return 'Nothing changed since the last publish.'
   }
+  const title = summary.removedFrom ?? ''
+  const from = title === '' ? '' : ` from “${title}”`
   const removed =
-    summary.removed > 0 ? `, ${String(summary.removed)} removed` : ''
+    summary.removed > 0 ? `, ${String(summary.removed)} removed${from}` : ''
   const uploaded = plural(summary.uploaded, 'changed file', 'changed files')
   const unchanged = plural(
     summary.unchanged,
