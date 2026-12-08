@@ -173,8 +173,9 @@ test('TG03: the tag menu, 208 × 135, 6 px under, right edges together; open ins
   await expect(menu(page)).toBeVisible()
   await underTag(page, '7–8', 135)
   const items = menu(page).getByRole('menuitem')
+  // the tick on the spread's row is the `✓` glyph (round 67, M219)
   await expect(items).toHaveText([
-    'A Default',
+    'A Default✓',
     'B Chapter opener',
     'None',
     'Edit master A',
@@ -206,7 +207,7 @@ test('TG04: a spread with no master: 96 tall, the tick on None, no rule, no Edit
   await expect(menu(page)).toBeVisible()
   await underTag(page, '15–16', 96)
   const items = menu(page).getByRole('menuitem')
-  await expect(items).toHaveText(['A Default', 'B Chapter opener', 'None'])
+  await expect(items).toHaveText(['A Default', 'B Chapter opener', 'None✓'])
   await expect(menu(page).locator('.pk-msep')).toHaveCount(0)
   await expect(menu(page).locator('[data-checked]')).toHaveCount(1)
   await expect(items.nth(2).locator('[data-checked]')).toHaveCount(1)

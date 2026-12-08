@@ -9,7 +9,10 @@ import { Link } from "../../ui/Link/Link"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
+import { textOf } from "../../design/demo/typing"
 import { changedWord } from "./changes"
+import { masterOf, textsOf } from "./masters"
+import "./ChangedPanel.css"
 
 /* The inspector of an item changed on this spread (rd-masters M13; Spec 3 "Changed item's panel", hand-off 4.5;
    Studio `_masters.js` `changedTextInsp`, `headText({ reset: true })`, `placeSec`; `06e`): the header `Text`,
@@ -29,6 +32,13 @@ const XYWH: readonly { key: FrameKey; label: string }[] = [
 const MM = { maximumFractionDigits: 1 } as const
 const DEG = { style: "unit", unit: "degree", unitDisplay: "narrow", maximumFractionDigits: 1 } as const
 
+/** The item's text as its master has it (A's running heads: the live part `Title`); the page's words for an item the
+ *  master has no text frame for (the page numbers). */
+const masterText = (item: MasterItemData, master: string) => {
+  const frame = textsOf(masterOf(master)).find((f) => f.id === item.id)
+  return frame ? textOf(frame.lines) : item.text
+}
+
 export interface ChangedPanelProps {
   item: MasterItemData
   /** The item's box, as fractions of the spread. */
@@ -45,7 +55,8 @@ export interface ChangedPanelProps {
 export function ChangedPanel({ item, box, pages, master, host, onReset, onHide }: ChangedPanelProps) {
   const [style, setStyle] = useState<TextStyle>(item.kind === "head" ? "caption" : "body")
   const [align, setAlign] = useState<TextAlign>(item.side === "r" ? "right" : "left")
-  const [text, setText] = useState(item.text)
+  // the field holds what the master typed, its live part a chip (`06e`: `Title`), not the words the page shows
+  const [text, setText] = useState(() => masterText(item, master))
   const [mm, setMm] = useState(() => frameMm({ id: item.id, kind: "text", ...box }))
   const [angle, setAngle] = useState(0)
   const [locked, setLocked] = useState(false)

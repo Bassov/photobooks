@@ -3,12 +3,31 @@ import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import type { Master } from "../demo/masters"
 import { MasterTagButton, type MasterTagButtonProps } from "../MasterTagButton/MasterTagButton"
+import "./TagMenu.css"
 
 /** The menu stands 6 px under the tag, right edges together (Studio `09`: tag 1116, 676; menu 928, 700, 208 wide). */
 const UNDER = 6
 const WIDTH = 208
 const NONE = "none"
 const EDIT = "edit"
+/** The letter and the master's name stand an em space apart (Studio `tagMenuItems`). */
+const EM = " "
+
+/** A master's row (or `None`): the word, and on the spread's the `✓` glyph at the right end (Studio `09`: mono 11.5,
+ *  --ink-2), composed here since the shared row's tick is the 13 px icon. Named by its word with a plain space. */
+function TagRow({ id, word, on }: { id: string; word: string; on: boolean }) {
+  const name = word.replace(EM, " ")
+  return (
+    <MenuItem id={id} textValue={name} aria-label={name}>
+      <span className="pk-tag-word">{word}</span>
+      {on ? (
+        <span className="pk-tag-tick" data-checked="" aria-hidden="true">
+          ✓
+        </span>
+      ) : null}
+    </MenuItem>
+  )
+}
 
 export interface TagMenuProps extends Omit<MasterTagButtonProps, "ref"> {
   /** The book's masters, in their order. */
@@ -63,7 +82,7 @@ export function TagMenu({ masters, menuOpen = false, onMenuClose, onPick, onEdit
       }}
     >
       <MasterTagButton {...tag} ref={ref} />
-      <FloatingPopover className="pk-menu-pop" placement="bottom end" offset={UNDER}>
+      <FloatingPopover className="pk-menu-pop pk-tag-menu" placement="bottom end" offset={UNDER}>
         {/* named by its tag (React Aria) */}
         <Menu
           standing
@@ -78,13 +97,9 @@ export function TagMenu({ masters, menuOpen = false, onMenuClose, onPick, onEdit
           }}
         >
           {masters.map((m) => (
-            <MenuItem key={m.letter} id={m.letter} textValue={`${m.letter} ${m.name}`} checked={m.letter === on}>
-              {`${m.letter} ${m.name}`}
-            </MenuItem>
+            <TagRow key={m.letter} id={m.letter} word={`${m.letter}${EM}${m.name}`} on={m.letter === on} />
           ))}
-          <MenuItem id={NONE} checked={on === null}>
-            None
-          </MenuItem>
+          <TagRow id={NONE} word="None" on={on === null} />
           {on ? <MenuRule /> : null}
           {on ? <MenuItem id={EDIT}>{`Edit master ${on}`}</MenuItem> : null}
         </Menu>
