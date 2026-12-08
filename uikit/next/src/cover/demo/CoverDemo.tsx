@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
-import { coverGone, withMissingCover } from "../../book/demo/missing"
+import { bookId, coverGone, withMissingCover } from "../../book/demo/missing"
 import { useMissingReview } from "../../book/demo/useMissingReview"
 import { Carried } from "../../book/Carried/Carried"
 import { MissingReview } from "../../book/MissingReview/MissingReview"
@@ -236,7 +236,16 @@ function CoverFrame(props: CoverFrameProps) {
   const rev = useMissingReview(undefined, BOOK, queue, gone, (fix) => {
     onCover({ ...cover, photoState: fix === "removed" ? "none" : undefined })
   })
-  const tray = useMemo(() => withMissingCover(SAMPLE_PHOTOS, gone), [gone])
+  // its file removed after the cross's question leaves the tray too (M237)
+  const { removed } = rev
+  const tray = useMemo(
+    () =>
+      withMissingCover(
+        SAMPLE_PHOTOS.filter((s) => !removed.has(bookId(s.id))),
+        gone,
+      ),
+    [gone, removed],
+  )
   const choose = (id: string) => {
     const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
     if (tile) p.replace(tile)

@@ -48,7 +48,7 @@ import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { paperOf } from "./paper"
-import { bookId, coverGone, missingIds, missingToast, withMissing } from "./missing"
+import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
@@ -145,7 +145,13 @@ function BookFrame({
   onOpen: (index: number, book: SampleBook) => void
 } & BookDemoFinish) {
   const [s, setS] = useState<FrameStart>(start)
-  const base = useMemo(() => withMissing(start.book ?? BOOK, start.missing), [start.book, start.missing])
+  // the cover's missing file is the file's, not the cover's (M237): every frame holding it is missing too
+  const outerCover = useContext(CoverContext)
+  const coverFile = coverGone(outerCover)
+  const base = useMemo(
+    () => withMissingFile(withMissing(start.book ?? BOOK, start.missing), coverFile),
+    [start.book, start.missing, coverFile],
+  )
   // in the demo's window the walk keeps the book and where the frame stands (Designer spec rd-demo 4.5, X6). Only
   // this frame's own changes are kept: a new `walk` (any change of the session, e.g. `‹ Books` while this frame
   // fades out) must not write its old book back, so the walk is read from a ref and each effect follows its value
@@ -169,7 +175,6 @@ function BookFrame({
   // the review of missing files (B14): what is relinked and removed, and the review open
   // the cover as the whole book has it: a photo dropped on it in the whole book becomes the cover's (hand-off 4.3);
   // its missing file relinked or removed in the review (M232) is the cover's photo back, or its place bare
-  const outerCover = useContext(CoverContext)
   const [coverPhoto, setCoverPhoto] = useState<CoverPhoto | null>(null)
   const [coverFix, setCoverFix] = useState<CoverFix | null>(null)
   const cover = useMemo(
