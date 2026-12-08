@@ -1,5 +1,5 @@
 import { BOOK, FOCUS, type SampleBook } from "../../book/demo/book"
-import { BookDemo } from "../../book/demo/BookDemo"
+import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
 import { CoverDemo } from "../../cover/demo/CoverDemo"
 import { DesignDemo } from "../../design/demo/DesignDemo"
 import { DEFAULT_VIEWS } from "../../design/demo/state"
@@ -7,12 +7,14 @@ import { ROWS_13 } from "../../finish/demo/check"
 import { FinishDemo } from "../../finish/demo/FinishDemo"
 import type { FinishStart } from "../../finish/demo/state"
 import { UploadsHost } from "../../finish/demo/UploadsHost"
+import type { Uploads } from "../../finish/demo/uploads"
 import { tagsOf } from "../../masters/demo/state"
 import { tagDemo } from "../../masters/demo/TagDemo"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { makingDemo } from "../../book/Making/MakingDemo"
 import { isStill } from "../../start/demo/state"
-import type { Session } from "../session"
+import { checkOf, factsOf } from "../book"
+import { getSession, type Session } from "../session"
 import { useWalk, WalkContext } from "../walk"
 
 /** rd-masters' Masters row above the whole book in Design (what `#/screen/masters` opens first). */
@@ -22,21 +24,55 @@ const MastersRow = tagDemo({ row: true })
 const bookOf = (s: Session): SampleBook =>
   s.open ? { title: s.open.title, size: s.open.size, pages: s.open.pages, spreads: s.open.spreads } : BOOK
 
-/** The Finish sheet from the session's cards (the check rows are screen 13's until X9 counts the book's). */
+/** The Finish sheet from the session's cards and book (X9): the check rows, the title and the facts are the open
+ *  book's (`checkOf`, `factsOf`); with no open book screen 13's. */
 function finishOf(s: Session): FinishStart {
-  const { options, pdf, uploads } = s.finish
-  const start: FinishStart = {
-    open: true,
-    check: ROWS_13,
-    options,
-    pdf,
-    publish: uploads.publish,
-    site: uploads.site,
-    hosting: uploads.hosting,
-    online: uploads.online,
-    folder: uploads.folder,
-  }
-  return s.open ? { ...start, shop: s.open.shop } : start
+  const { open: sheet, options, pdf, uploads } = s.finish
+  const start: FinishStart = { open: sheet, check: ROWS_13, options, pdf, ...uploads }
+  const open = s.open
+  if (!open) return start
+  return { ...start, check: checkOf(open), shop: open.shop, title: open.title, facts: factsOf(open) }
+}
+
+/** Where rd-book's frame starts from the session: a spread in Arrange (its Back the whole book), else the whole
+ *  book. */
+function frameStart(s: Session): BookStart {
+  const book = bookOf(s)
+  return s.at.view === "spread" && s.at.mode === "arrange"
+    ? { mode: "arrange", view: "spread", spread: s.at.spread, book, wholeBook: true }
+    : { mode: "arrange", view: "book", spread: FOCUS, book }
+}
+
+/** rd-book's frame of the session's book with the Finish sheet over it (X9, spec rd-demo 4.5): the bar's Finish
+ *  opens the sheet, closing it leaves the frame where it was. The sheet's rows, title and facts follow the session;
+ *  its cards are kept (`keepFinish`); `Show` starts the frame again where the session now stands. */
+function BookUnderFinish({ s }: { s: Session }) {
+  const walk = useWalk()
+  // the session the frame last started from: the part's, then the one each `Show` left
+  const [from, setFrom] = useState({ s, n: 0 })
+  const start = useMemo(() => frameStart(from.s), [from])
+  const onShown = useCallback(() => {
+    setFrom((f) => ({ s: getSession(), n: f.n + 1 }))
+  }, [])
+  const onUploads = useCallback(
+    (uploads: Uploads) => {
+      walk?.keepFinish({ uploads })
+    },
+    [walk],
+  )
+  return (
+    <UploadsHost
+      start={finishOf(walk?.session ?? s)}
+      onUploads={onUploads}
+      render={(sheet) => (
+        <FinishDemo
+          start={sheet}
+          onShown={onShown}
+          under={({ finish, toasts }) => <BookDemo key={from.n} start={start} finish={finish} toasts={toasts} />}
+        />
+      )}
+    />
+  )
 }
 
 /** rd-book's making of a new book, from its first photo read (the demo's `makeBook`). */
@@ -66,24 +102,17 @@ export function BookPart({ s }: { s: Session }) {
   }, [walk])
   if (making)
     return <NewBookMaking start={{ mode: "arrange", view: "book", spread: FOCUS, book }} onMade={onMade} />
-  if (s.finish.open)
-    return (
-      <Own>
-        <UploadsHost start={finishOf(s)} render={(start) => <FinishDemo start={start} />} />
-      </Own>
-    )
   const at = s.at
+  // the whole book and a spread in Arrange stand under the Finish sheet; the sheet opened elsewhere stands over the
+  // whole book
+  if (s.finish.open || at.view === "book" || (at.view === "spread" && at.mode === "arrange"))
+    return <BookUnderFinish s={s} />
   switch (at.view) {
-    case "book":
-      return <BookDemo start={{ mode: "arrange", view: "book", spread: FOCUS, book }} />
     case "spread":
-      return at.mode === "design" ? (
+      return (
         <Own>
           <DesignDemo start={{ spread: at.spread, views: DEFAULT_VIEWS }} />
         </Own>
-      ) : (
-        // its Back is the whole book of the session's book, not rd-frame's stand-in
-        <BookDemo start={{ mode: "arrange", view: "spread", spread: at.spread, book, wholeBook: true }} />
       )
     case "masters":
     case "master":
@@ -109,7 +138,7 @@ export function BookPart({ s }: { s: Session }) {
   }
 }
 
-/** A place whose joins are not made yet (Design, Masters X8; the cover, endpapers X7; Finish X9): no walk, so the
+/** A place whose joins are not made yet (Design, Masters X8; the cover, endpapers X7): no walk, so the
  *  rd-book frame some of them hold (rd-masters' whole book in Design) keeps its own state as on its page. */
 function Own({ children }: { children: ReactNode }) {
   return <WalkContext.Provider value={null}>{children}</WalkContext.Provider>

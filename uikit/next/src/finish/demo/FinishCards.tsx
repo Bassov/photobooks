@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react"
+import { useWalk } from "../../demo/walk"
 import { Button } from "../../ui/Button/Button"
 import { Link } from "../../ui/Link/Link"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
@@ -78,6 +79,9 @@ function pdfFiles(booklet: PdfOptionsValue["booklet"], skipped: number): readonl
 function PdfCard({ check, onShow, options, onOptions, pdf, onSavePdf }: FinishCardsProps) {
   const titleId = useId()
   const card = useFocusOnState(pdf.at)
+  // in the demo's window the strip says there is no file to open (note `pdf`, spec rd-demo 4.5)
+  const walk = useWalk()
+  const openPdf = walk ? () => walk.say("pdf") : nothing
   const block =
     pdf.at === "rest" ? (
       <>
@@ -100,13 +104,13 @@ function PdfCard({ check, onShow, options, onOptions, pdf, onSavePdf }: FinishCa
     pdf.at === "done" ? (
       options.booklet === "None" ? (
         <>
-          <Button data-autofocus="" onPress={nothing}>
+          <Button data-autofocus="" onPress={openPdf}>
             {W.open.pages}
           </Button>
-          <Button onPress={nothing}>{W.open.cover}</Button>
+          <Button onPress={openPdf}>{W.open.cover}</Button>
         </>
       ) : (
-        <Button data-autofocus="" onPress={nothing}>
+        <Button data-autofocus="" onPress={openPdf}>
           {W.open.pdf}
         </Button>
       )
@@ -226,7 +230,13 @@ function PublishCard({ onShow }: { onShow: (shown: Shown) => void }) {
  *  `Save website`. Running: `Saving website…` busy. Done: the tick row, how to look at it, the command to copy, no
  *  button (the focus goes to `Copy`). Failed: `Try again`, or `Choose folder…` for another program's folder. */
 function SiteCard() {
-  const { uploads: u, saveSite, chooseFolder } = useUploads()
+  const { uploads: u, saveSite, chooseFolder: choose } = useUploads()
+  // in the demo's window the strip says the demo took a folder by itself (note `folder`, spec rd-demo 4.5)
+  const walk = useWalk()
+  const chooseFolder = () => {
+    choose()
+    walk?.say("folder")
+  }
   const c = u.site
   const W = WORDS.site
   const titleId = useId()

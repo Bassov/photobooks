@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useRef, useState, type ReactNode } from "react"
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { PUBLISH_MS, SITE_MS, useRunClock } from "./run"
 import type { FinishStart } from "./state"
 import {
@@ -37,9 +37,27 @@ export function useUploads(): UploadsApi {
  *  its cards only while it is open, so their runs (hidden ones too: the demo's Finish button reads them, hand-off
  *  4.5), a result not yet seen and the chosen folder live here. A result shown on the open sheet goes back to rest
  *  when the sheet closes. */
-export function UploadsHost({ start, render }: { start: FinishStart; render: (start: FinishStart) => ReactNode }) {
+export function UploadsHost({
+  start,
+  render,
+  onUploads,
+}: {
+  start: FinishStart
+  render: (start: FinishStart) => ReactNode
+  /** Every change of the two cards after the first render (rd-demo's `keepFinish`). */
+  onUploads?: (uploads: Uploads) => void
+}) {
   const [uploads, setUploads] = useState(() => uploadsOf(start))
   const mounted = useRef(0)
+  // the cards' own changes only: a new callback (a new walk) writes nothing back
+  const kept = useRef(onUploads)
+  useEffect(() => {
+    kept.current = onUploads
+  }, [onUploads])
+  const first = useRef(uploads)
+  useEffect(() => {
+    if (uploads !== first.current) kept.current?.(uploads)
+  }, [uploads])
   useRunClock(uploads.publish.at === "run" ? uploads.publish : null, PUBLISH_MS, () => {
     setUploads(publishStepped)
   })

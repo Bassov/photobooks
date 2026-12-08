@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { emptyFrames, factsOf, sampleOpen, secondTitle } from "./book"
+import { checkOf, emptyFrames, factsOf, sampleOpen, secondTitle } from "./book"
 
 describe("the demo's book", () => {
   it("opens the Oahu book with one empty frame, on page 8", () => {
@@ -26,6 +26,29 @@ describe("the demo's book", () => {
       "1 page",
       "Lulu Photo book",
     ])
+  })
+
+  it("checks the book as Finish lists it: the pages and the empty frames counted, gone at 0", () => {
+    const open = sampleOpen()
+    expect(checkOf(open)).toEqual([
+      { kind: "fine", text: "26 pages, within Generic's 20–120" },
+      { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
+      { kind: "look", text: "1 empty frame on page 8", shows: "spread:8" },
+      { kind: "look", text: "Text overflows on page 8", shows: "spread:8" },
+    ])
+    const focus = open.spreads[3]
+    const photo = open.spreads[0].photos[0]
+    const two = { ...focus, photos: focus.photos.map((p, k) => (k === 0 ? null : p)) }
+    expect(checkOf({ spreads: [two], pages: 2 }).map((r) => r.text)).toEqual([
+      "2 pages, within Generic's 20–120",
+      "3 photos under 150 ppi",
+      "2 empty frames on pages 1, 2",
+      "Text overflows on page 8",
+    ])
+    expect(checkOf({ spreads: [two], pages: 2 })[2]?.shows).toBe("book:1")
+    const filled = open.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => p ?? photo) }))
+    expect(checkOf({ spreads: filled, pages: 26 }).map((r) => r.text)).not.toContain("1 empty frame on page 8")
+    expect(checkOf({ spreads: filled, pages: 26 })).toHaveLength(3)
   })
 
   it("titles a second book from the same folder (2), then (3)", () => {
