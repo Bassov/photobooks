@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] M226 (Round 68, `rd-book` Designer parity 2026-12-08, kit only, `uikit/next/`): in the Layouts sheet the
+- [x] M226 (Round 68, `rd-book` Designer parity 2026-12-08, kit only, `uikit/next/`): in the Layouts sheet the
       scrolling `.pk-lsheet-body` starts at the tiles' own top (y 117, padding 0) and clips the top line of every
       first-row tile's 1 px ring (ink 16 %, 30 % under the pointer). The ring paints on every side of every tile on
       both tabs (All layouts, My templates); the tiles keep their x/y (within 0.5 px).
