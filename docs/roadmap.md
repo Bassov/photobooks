@@ -291,6 +291,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-guide](roadmap/P5/rd-masters-guide.md) — Bug: /next-roadmap-item rd-masters-guide
 - [ ] [feature] [rd-masters-label-fold](roadmap/P5/rd-masters-label-fold.md) — Bug: /next-roadmap-item rd-masters-label-fold
 - [ ] [lite] [rd-book-r64-digit-dash](roadmap/P5/rd-book-r64-digit-dash.md) — Bug: /next-roadmap-item rd-book-r64-digit-dash
+- [ ] [lite] [rd-book-r68-cell-shuffle](roadmap/P5/rd-book-r68-cell-shuffle.md) — Bug: /next-roadmap-item rd-book-r68-cell-shuffle
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
 - [ ] [lite] [rd-masters-r67-row](roadmap/P5/rd-masters-r67-row.md) — Bug: /next-roadmap-item rd-masters-r67-row
