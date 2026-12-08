@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-book-r68-cell-shuffle
+Status: done
 
 ## Scope
 
