@@ -142,6 +142,19 @@ async function relink(page: Page) {
 }
 
 const coverCell = (page: Page) => cell(page, /^Cover/)
+const front = (page: Page) => page.locator('.pk-cover.pk-face-front').first()
+const toWholeBook = (page: Page) =>
+  page.getByRole('button', { name: 'Whole book', exact: true }).click()
+
+/** In the whole book after the cover's file was removed: frame 7–8 empty, no missing slot or link, 37 tiles. */
+async function frameEmptied(page: Page) {
+  const c = cell(page, 'Pages 7–8, 2 empty')
+  await expect(c).toBeVisible()
+  await expect(missingSlot(book(page))).toHaveCount(0)
+  await expect(c.locator('.pk-fp-label')).toContainText('2 empty')
+  await expect(anyLink(page)).toHaveCount(0)
+  await expect(tiles(page)).toHaveCount(37)
+}
 
 for (const scenario of WHOLE) {
   test(`M237: \`${scenario}\` — the 7–8 frame is missing too; the cross asks, Remove photo empties it`, async ({
@@ -161,6 +174,11 @@ for (const scenario of WHOLE) {
     await expect(
       coverCell(page).locator('.pk-cover.pk-face-front'),
     ).toHaveAttribute('data-photo', 'none')
+    // the cover every screen shares carries the removal: the Cover screen is bare, its tray 37 tiles (M237)
+    await coverCell(page).click()
+    await expect(front(page)).toHaveAttribute('data-photo', 'none')
+    await expect(tiles(page)).toHaveCount(37)
+    await expect(anyLink(page)).toHaveCount(0)
   })
 
   test(`M237: \`${scenario}\` — Relink brings the photo back on the cover and in the frame`, async ({
@@ -187,10 +205,11 @@ test('M237: `File missing` (Cover screen) — one `cover` row; the cross asks; R
   await expect(tiles(page)).toHaveCount(38)
   const file = await oneCoverRow(page)
   await removeByCross(page, file)
-  await expect(page.locator('.pk-cover.pk-face-front').first()).toHaveAttribute(
-    'data-photo',
-    'none',
-  )
+  await expect(front(page)).toHaveAttribute('data-photo', 'none')
+  // the whole book follows the Cover screen: the file is out of the book, its frame empty (M237)
+  await toWholeBook(page)
+  await frameEmptied(page)
+  await expect(coverCell(page)).toHaveAttribute('aria-label', /no photo/)
 })
 
 test('M237: `File missing` (Cover screen) — the whole book shows the 7–8 frame missing; Relink on the Cover brings the photo back', async ({
@@ -198,14 +217,23 @@ test('M237: `File missing` (Cover screen) — the whole book shows the 7–8 fra
 }) => {
   await open(page, COVER_SCREEN)
   // the Cover's missing file is missing in the whole book's frame too
-  await page.getByRole('button', { name: 'Whole book', exact: true }).click()
+  await toWholeBook(page)
   await frameMissing(page)
   await expect(link(page, 1)).toBeVisible()
-  await open(page, COVER_SCREEN)
+  // back on the Cover screen (its cell), relinked there
+  await coverCell(page).click()
+  await expect(book(page)).toHaveCount(0)
   await oneCoverRow(page)
   await relink(page)
-  const front = page.locator('.pk-cover.pk-face-front').first()
-  await expect(front).not.toHaveAttribute('data-photo', /.+/)
+  await expect(front(page)).not.toHaveAttribute('data-photo', /.+/)
   await expect(page.locator('.pk-cover-miss')).toHaveCount(0)
-  await paintsPhoto(front)
+  await paintsPhoto(front(page))
+  // relinked on the Cover screen, the photo is back in the whole book's 7–8 frame too (M237)
+  await toWholeBook(page)
+  const c = cell(page, 'Pages 7–8, 1 empty')
+  await expect(c).toBeVisible()
+  await expect(missingSlot(book(page))).toHaveCount(0)
+  await expect(anyLink(page)).toHaveCount(0)
+  await expect(tiles(page)).toHaveCount(38)
+  await paintsPhoto(c.locator('.pk-slot').first())
 })

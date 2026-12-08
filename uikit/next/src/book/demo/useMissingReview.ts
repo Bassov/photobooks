@@ -71,7 +71,8 @@ export function useMissingReview(
   const [state, setState] = useState<ReviewState>(start === "looking" ? "looking" : "rest")
   const [looking, setLooking] = useState(OTHER_FOLDER)
   // a scenario's start: the first missing photo found (MF04), or found and relinked (MF05)
-  const [first] = useState(() => missingFiles(base, new Set(), null)[0]?.id)
+  // (a frame's file, not the cover's one in a frame: M237)
+  const [first] = useState(() => missingFiles(base, new Set(), cover).find((f) => f.id !== COVER_ROW)?.id)
   const [found, setFound] = useState<ReadonlySet<string>>(
     () => new Set(start === "found" && first !== undefined ? [first] : []),
   )

@@ -45,6 +45,9 @@ export interface Cover {
   /** The photo's place with nothing in it (C4, hand-off rd-cover 4.2): `none` the cover has no photo, `missing` its
    *  file is gone. The photo is kept (*Type only* keeps it too); none: the photo is there. */
   photoState?: CoverPhotoState
+  /** The book id of the cover's photo once its missing file was removed from the book in a review (M237): out of
+   *  every screen's tray and every frame. None: nothing was removed. */
+  removed?: string
   /** The spine's own text once edited (C6; `""` when cleared by hand); none: the spine says the title. */
   spine?: string
   /** The title font picked in the Cover bar (a `FONTS` name or an added font's); none: the design's own face
@@ -282,3 +285,12 @@ export function coverAt(start: CoverAt): Cover {
 
 /** The sample book's cover: *Photo all over* on the book's green (Studio `11`). */
 export const COVER: Cover = coverOf()
+
+/** The cover after the review's cross or Relink on its missing file (M232, M237): relinked, its photo is back;
+ *  removed, its place is bare and the file is out of the book (`removed`), so every screen leaves it out of its
+ *  tray and frames. */
+export function coverFixed(cover: Cover, fix: "relinked" | "removed"): Cover {
+  if (fix === "removed") return { ...cover, photoState: "none", removed: cover.photo.id }
+  const { photoState: _state, ...rest } = cover
+  return rest
+}

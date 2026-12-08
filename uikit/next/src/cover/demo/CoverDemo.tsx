@@ -40,8 +40,8 @@ import {
 } from "../EndpaperPhoto/useEndpaperPhoto"
 import { EndpaperSheet, type EndpaperSide } from "../EndpaperSheet/EndpaperSheet"
 import type { SpinePlace } from "../SpineField/Spine"
-import { type Cover, coverAt, coverOf } from "./cover"
-import { CoverContext, OpeningToastContext } from "./coverContext"
+import { type Cover, coverAt, coverFixed, coverOf } from "./cover"
+import { CoverContext, KeepCoverContext, OpeningToastContext } from "./coverContext"
 import { coverNote } from "./coverNote"
 import { fontToast } from "./fontWords"
 import { EndpaperOpenContext } from "./endpaperOpen"
@@ -210,6 +210,7 @@ function CoverFrame(props: CoverFrameProps) {
       ...(cover.spine !== undefined ? { spine: cover.spine } : {}),
       ...(cover.fonts ? { fonts: cover.fonts } : {}),
       ...(cover.photoState ? { photoState: cover.photoState } : {}),
+      ...(cover.removed ? { removed: cover.removed } : {}),
       // the photo replaced and its crop (C7)
       photo: cover.photo,
       ...(cover.crop ? { crop: cover.crop } : {}),
@@ -234,14 +235,15 @@ function CoverFrame(props: CoverFrameProps) {
   // the photo is back, removed its place is bare (as the whole book's review: not a step of the history)
   const gone = coverGone(cover)
   const rev = useMissingReview(undefined, BOOK, queue, gone, (fix) => {
-    onCover({ ...cover, photoState: fix === "removed" ? "none" : undefined })
+    onCover(coverFixed(cover, fix))
   })
-  // its file removed after the cross's question leaves the tray too (M237)
-  const { removed } = rev
+  // its file removed from the book (here, or in the whole book's review) leaves the tray too; the cover keeps it, so
+  // the whole book empties its frames (M237)
+  const removed = cover.removed
   const tray = useMemo(
     () =>
       withMissingCover(
-        SAMPLE_PHOTOS.filter((s) => !removed.has(bookId(s.id))),
+        SAMPLE_PHOTOS.filter((s) => bookId(s.id) !== removed),
         gone,
       ),
     [gone, removed],
@@ -658,6 +660,7 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
   } else {
     frame = (
       <CoverContext.Provider value={cover}>
+        <KeepCoverContext.Provider value={keepCover}>
         <CoverOpenContext.Provider
           value={() => {
             setOpening(false)
@@ -681,6 +684,7 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
             </OpeningToastContext.Provider>
           </EndpaperOpenContext.Provider>
         </CoverOpenContext.Provider>
+        </KeepCoverContext.Provider>
       </CoverContext.Provider>
     )
   }
