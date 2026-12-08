@@ -10,31 +10,26 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import type { KitDemo } from "../../pages/types"
 import { DESIGN_INSETS, DesignSurface, DesignTable } from "../DesignSurface/DesignSurface"
-import { BackgroundSection } from "../Inspector/BackgroundSection"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
-import { GridSection } from "../Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
-import { MasterSection } from "../Inspector/MasterSection"
 import { PhotoSection } from "../Inspector/PhotoSection"
-import { AlignSection, DistributeSection, OrderSection } from "../Inspector/SeveralSections"
 import { SaveStyleDialog } from "../SaveStyleDialog/SaveStyleDialog"
 import { scenariosOf } from "../scenarios"
 import { StyledFrame } from "../StyledFrame/StyledFrame"
+import { frameSub, SeveralPanel, SpreadPanel } from "./FramePanel"
 import {
   type FrameKey,
   frameMm,
   LAYERS_7_8,
   layerWord,
   layersWord,
-  lockedWord,
   aligned,
   type AlignMove,
   atEnd,
   distributed,
   reorderMany,
   type OrderMove,
-  pageWord,
   photoFile,
   type PhotoStart,
   photoState,
@@ -44,23 +39,8 @@ import {
   SMALL_FILE,
   withMm,
 } from "./inspector"
-import { ARROWS, nudge, pressFrame, type Selection, severalWords, SHIFT_STEP } from "./selection"
-import {
-  BACKGROUNDS,
-  differs,
-  type GridKey,
-  gridShown,
-  gridValue,
-  type InspectorStart,
-  MASTERS,
-  panelStart,
-  type SpreadPanelState,
-  spreadSub,
-  withGrid,
-  withMaster,
-  withSame,
-  withSource,
-} from "./spreadPanel"
+import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
+import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
 import { type DesignFrame, type DesignSpread, spreadAt } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
 import {
@@ -228,63 +208,6 @@ function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
   }
 }
 
-const GRID_KEYS: readonly GridKey[] = ["cols", "rows", "gutter", "rowGap", "top", "bottom", "inside", "outside"]
-
-/** Nothing selected: the Spread panel, Master, Grid and Background (D12). */
-function SpreadPanel({
-  spread,
-  panel,
-  setPanel,
-}: {
-  spread: DesignSpread
-  panel: SpreadPanelState
-  setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
-}) {
-  const shown = gridShown(panel)
-  const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
-  return (
-    <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
-      <MasterSection
-        masters={MASTERS}
-        master={panel.master}
-        onMaster={(m) => {
-          setPanel((p) => withMaster(p, m))
-        }}
-        changes={panel.changes}
-        onReset={(id) => {
-          setPanel((p) => ({ ...p, changes: p.changes.filter((c) => c.id !== id) }))
-        }}
-        onResetAll={() => {
-          setPanel((p) => ({ ...p, changes: [] }))
-        }}
-      />
-      <GridSection
-        master={panel.master}
-        source={panel.source}
-        onSource={(src) => {
-          setPanel((p) => withSource(p, src))
-        }}
-        values={values}
-        onValue={(k, v) => {
-          setPanel((p) => withGrid(p, k, v))
-        }}
-        differs={(k) => differs(panel, k)}
-        same={panel.same}
-        onSame={(on) => {
-          setPanel((p) => withSame(p, on))
-        }}
-      />
-      <BackgroundSection
-        swatches={BACKGROUNDS}
-        value={panel.background}
-        onChange={(i) => {
-          setPanel((p) => ({ ...p, background: i }))
-        }}
-      />
-    </Inspector>
-  )
-}
-
 /** The panel for the selection: nothing selected shows the Spread panel; a photo frame alone shows Photo, Frame and
  *  Caption; an empty frame `Empty frame` with Photo (empty) and Frame (D10); several frames Align, Distribute and
  *  Order (D13). A text frame is D17's; until then the slot stays empty for it. */
@@ -310,11 +233,33 @@ function PanelFor({
   if (s.selected.length === 0) return <SpreadPanel spread={spread} panel={panel} setPanel={setPanel} />
   const [id] = s.selected
   const frame = s.selected.length === 1 ? s.frames.find((f) => f.id === id) : undefined
-  if (s.selected.length > 1) return <SeveralPanel s={s} />
+  if (s.selected.length > 1) {
+    const ids = s.selected
+    return (
+      <SeveralPanel
+        frames={s.frames.filter((f) => ids.includes(f.id))}
+        locked={s.locked}
+        layers={layersWord(s.layers, ids)}
+        atBack={atEnd(s.layers, ids, false)}
+        atFront={atEnd(s.layers, ids, true)}
+        onAlign={(move) => {
+          s.align(ids, move)
+        }}
+        onDistribute={(across) => {
+          s.distribute(ids, across)
+        }}
+        onOrder={(move) => {
+          s.orderMany(ids, move)
+        }}
+        onLocked={(on) => {
+          s.lockAll(ids, on)
+        }}
+      />
+    )
+  }
   if (!frame || frame.kind === "text") return null
   const mm = frameMm(frame)
-  // locked (hand-off 4.1, `05d`): the header's second line says so
-  const sub = `${pageWord(spread.pages, frame)}${s.locked.has(frame.id) ? ", locked" : ""}`
+  const sub = frameSub(spread, frame, s.locked.has(frame.id))
   const photo = frame.kind === "photo" ? frame.photo : undefined
   const named = photo ? photoFile(photo) : undefined
   // the scenario's small file stands in the frame it selected (IN04, IN06: `38`'s 760 × 507)
@@ -389,44 +334,6 @@ function PanelFor({
           }}
         />
       ) : null}
-    </Inspector>
-  )
-}
-
-/** Several frames (D13; hand-off 4.3, `08`, `08c`): the header counts them (`3 frames`, `2 photos, 1 empty`);
- *  Align, Distribute, Order with `layers 3–5 of 6` and Lock, `1 of 3 locked` beside the switch when some are. */
-function SeveralPanel({ s }: { s: ReturnType<typeof useInspectorDemo> }) {
-  const ids = s.selected
-  const { title, sub } = severalWords(s.frames.filter((f) => ids.includes(f.id)))
-  const free = ids.filter((id) => !s.locked.has(id)).length
-  const allLocked = free === 0
-  return (
-    <Inspector header={<InspectorHeader icon="multi" title={title} sub={sub} />}>
-      <AlignSection
-        isDisabled={free === 0}
-        onAlign={(move) => {
-          s.align(ids, move)
-        }}
-      />
-      <DistributeSection
-        isDisabled={ids.length < 3 || free === 0}
-        onDistribute={(across) => {
-          s.distribute(ids, across)
-        }}
-      />
-      <OrderSection
-        layers={layersWord(s.layers, ids)}
-        atBack={atEnd(s.layers, ids, false)}
-        atFront={atEnd(s.layers, ids, true)}
-        onOrder={(move) => {
-          s.orderMany(ids, move)
-        }}
-        allLocked={allLocked}
-        count={lockedWord(ids, s.locked)}
-        onLocked={(on) => {
-          s.lockAll(ids, on)
-        }}
-      />
     </Inspector>
   )
 }
