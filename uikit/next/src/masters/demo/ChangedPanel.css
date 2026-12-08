@@ -1,0 +1,5 @@
+/* ChangedPanel (`06e`, Studio `_masters.js` `headText({ reset: true })`): the field holds the master's live part
+   `Title`, which reads no photo, so the Text section has no `From photo` row. rd-design's TextSection shows that row
+   for any part while `Insert` offers a photo's; the changed item's Text section (the one its two links end) leaves
+   it out. */
+.pk-sec-b:has(> [data-changed-links]) > .pk-select { display: none; }

@@ -158,8 +158,8 @@ test('WB01: the label row of rd-cover-3 4.10.4: notes, the count`s box with `1 e
   const quiet = label.locator('.pk-fp-quiet')
   const count = quiet.locator('span')
   // `7–8` 1–21.19, `1 empty` 33.19–72.19, cell-relative (rd-cover-3 3.3; Studio `02`: 20, 390 and 52.19, 390).
-  // Text widths differ (the Studio's `7–8` is 20.19 wide with its wide dash between digits, here ~17 with the
-  // plain one), so the row is pinned by its own text: the numbers at 1, the count 12 after them, at the row's y.
+  // `7–8` is 20.19 wide with the wide digit dash (rd-book M202, pinned in kit-next-book-r64-dash), so the row
+  // is pinned by its own text: the numbers at 1, the count 12 after them, at the row's y.
   const cx = (await box(c)).x
   const cy = (await box(label)).y
   const n = await box(notes)

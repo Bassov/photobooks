@@ -42,7 +42,15 @@ const ALL = PHOTOS.length
 /** The sort: into the order the photos were taken (the tray's "Date taken"). */
 const BY_DATE = dateOrder(SAMPLE_PHOTOS.map((p) => p.taken))
 const SORT_STATUS = { text: SORTED_BY_DATE, id: 1 }
-const LAYING_OUT = { text: layingOut(BOOK.pages), id: 2 }
+/** Into the book (Studio `02f`): the sort's sentence stays, the plan's follows in 600 ink. */
+const LAYING_OUT = {
+  text: (
+    <>
+      {SORTED_BY_DATE}. <b>{layingOut(BOOK.pages)}</b>
+    </>
+  ),
+  id: 2,
+}
 
 /** The flights: the book's frames hold the sheet's photos (the sample book's ids carry the series' folder). */
 const FLIGHTS = flightPlan(
@@ -185,7 +193,7 @@ export function makingDemo(at: MakingStart) {
             pages={BOOK.pages}
             onBack={() => setS(back)}
             onMode={(mode) => setS((x) => withMode(x, mode))}
-            making={{ on: m.making, onSkip: m.skip }}
+            making={{ on: m.making, onSkip: m.skip, planned: m.phase === "fly" || m.phase === "book" }}
           />
         }
         table={

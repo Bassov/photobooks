@@ -23,7 +23,7 @@
 /* Narrow (spec 2, 4.4; Studio board 30 rows 7, 8): by the frame's own width. Under 1100 the size button says the
    size alone (98 wide; the pages are in its tooltip) and `Saved` is not shown; the other three words are. */
 @container editor (max-width: 1099px) {
-  .pk-topbar .pk-size-parts > :last-child { display: none; }
+  .pk-topbar .pk-size-parts > :nth-child(2) { display: none; }
   .pk-topbar .pk-saved[data-state="saved"] { display: none; }
 }
 /* Under 900 the way back is its arrow alone (30 × 30; the word in its tooltip) and Preview leaves the bar for the

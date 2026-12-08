@@ -145,7 +145,9 @@ test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from
   await open(page, 'Into the book', true)
   await expect(page.locator('.pk-making[data-phase="fly"]')).toHaveCount(1)
   await expect(btn(page, 'Skip')).toBeVisible()
-  await expect(status(page)).toHaveText('Laying out 26 pages')
+  await expect(status(page)).toHaveText(
+    'Sorted by date taken. Laying out 26 pages',
+  )
   expect(Math.round(STEP)).toBe(88)
   await expect(page.locator('.pk-mk-air .pk-mk-fly').first()).toBeAttached()
 
@@ -510,7 +512,7 @@ test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying ou
         })
       }),
   )
-  expect(got.status).toBe('Laying out 26 pages')
+  expect(got.status).toBe('Sorted by date taken. Laying out 26 pages')
   expect(got.count).toBe('0 of 38 placed')
   expect(TOTAL).toBe(2120)
   expect(Math.abs(got.end - got.start - TOTAL)).toBeLessThanOrEqual(50)
@@ -591,7 +593,9 @@ test('BM04 Reduced motion (`?hold=1`): the sorted sheet over the whole book, whi
 }) => {
   await open(page, 'Reduced motion', true)
   await expect(page.locator('.pk-making[data-phase="fly"]')).toHaveCount(1)
-  await expect(status(page)).toHaveText('Laying out 26 pages')
+  await expect(status(page)).toHaveText(
+    'Sorted by date taken. Laying out 26 pages',
+  )
   await expect(page.locator('.pk-making .pk-mk-tile')).toHaveCount(38)
   const check = async () => {
     await expect(making(page)).toHaveCSS('opacity', '1')

@@ -3,5 +3,5 @@
    the interface face, 12 / 1 --ink-2, the tick after it. `List.css` gives every `.pk-list` a hairline on top
    once a `List` is on the page (the whole book has one): the menu has none (247 tall). */
 .pk-select-pop:has(.pk-sizelist-row) .pk-list { width: 232px; border-top: 0; }
-.pk-sizelist-measure { margin-left: auto; font-size: 12px; line-height: 1; color: var(--ink-2); }
+.pk-sizelist-measure { margin-left: auto; font-size: 12px; font-weight: 400; line-height: 1; color: var(--ink-2); }
 .pk-sizelist-measure + .pk-list-tick { margin-left: 0; }

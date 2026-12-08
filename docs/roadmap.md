@@ -290,9 +290,12 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-masters-carry-fold](roadmap/P5/rd-masters-carry-fold.md) — Bug: /next-roadmap-item rd-masters-carry-fold
 - [ ] [lite] [rd-masters-guide](roadmap/P5/rd-masters-guide.md) — Bug: /next-roadmap-item rd-masters-guide
 - [ ] [feature] [rd-masters-label-fold](roadmap/P5/rd-masters-label-fold.md) — Bug: /next-roadmap-item rd-masters-label-fold
+- [ ] [lite] [rd-book-r64-digit-dash](roadmap/P5/rd-book-r64-digit-dash.md) — Bug: /next-roadmap-item rd-book-r64-digit-dash
 - [ ] [feature] [rd-masters-tools-new](roadmap/P5/rd-masters-tools-new.md) — Bug: /next-roadmap-item rd-masters-tools-new
 - [ ] [feature] [rd-masters-item-edit](roadmap/P5/rd-masters-item-edit.md) — Bug: /next-roadmap-item rd-masters-item-edit
 - [ ] [lite] [rd-masters-r67-row](roadmap/P5/rd-masters-r67-row.md) — Bug: /next-roadmap-item rd-masters-r67-row
+- [ ] [feature] [rd-cover-r65-lists](roadmap/P5/rd-cover-r65-lists.md) — Bug: /next-roadmap-item rd-cover-r65-lists
+- [ ] [lite] [rd-book-r64-making](roadmap/P5/rd-book-r64-making.md) — Bug: /next-roadmap-item rd-book-r64-making
 - [ ] [lite] [rd-cover-r65-face](roadmap/P5/rd-cover-r65-face.md) — Bug: /next-roadmap-item rd-cover-r65-face
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
@@ -575,12 +578,14 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [kit-filmstrip-resize-flake](roadmap/P5/kit-filmstrip-resize-flake.md) — Bug: /next-roadmap-item kit-filmstrip-resize-flake
 - [ ] [lite] [rd-fonts-dagger-overlap](roadmap/P5/rd-fonts-dagger-overlap.md) — Bug: /next-roadmap-item rd-fonts-dagger-overlap
 - [ ] [feature] [rd-masters-tag-menu](roadmap/P5/rd-masters-tag-menu.md) — Bug: /next-roadmap-item rd-masters-tag-menu
+- [ ] [lite] [rd-masters-r67-tag-chip](roadmap/P5/rd-masters-r67-tag-chip.md) — Bug: /next-roadmap-item rd-masters-r67-tag-chip
 - [ ] [feature] [rd-demo-start](roadmap/P5/rd-demo-start.md) — Bug: /next-roadmap-item rd-demo-start
 - [ ] [feature] [rd-demo-book](roadmap/P5/rd-demo-book.md) — Bug: /next-roadmap-item rd-demo-book
 - [ ] [feature] [rd-demo-finish](roadmap/P5/rd-demo-finish.md) — Bug: /next-roadmap-item rd-demo-finish
 - [ ] [feature] [rd-demo-gather](roadmap/P5/rd-demo-gather.md) — Bug: /next-roadmap-item rd-demo-gather
 - [ ] [feature] [rd-demo-site](roadmap/P5/rd-demo-site.md) — Bug: /next-roadmap-item rd-demo-site
 - [ ] [feature] [rd-demo-design](roadmap/P5/rd-demo-design.md) — Bug: /next-roadmap-item rd-demo-design
+- [ ] [lite] [rd-demo-widths](roadmap/P5/rd-demo-widths.md) — Bug: /next-roadmap-item rd-demo-widths
 - [ ] [feature] [rd-demo-settings](roadmap/P5/rd-demo-settings.md) — Bug: /next-roadmap-item rd-demo-settings
 - [ ] [lite] [rd-demo-cover](roadmap/P5/rd-demo-cover.md) — Bug: /next-roadmap-item rd-demo-cover
 - [ ] [feature] [rd-demo-window](roadmap/P5/rd-demo-window.md) — Bug: /next-roadmap-item rd-demo-window
