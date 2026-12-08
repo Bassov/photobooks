@@ -10,9 +10,11 @@ import {
   useState,
 } from "react"
 import type { TableStatus } from "../../frame/Table/Table"
-import { ARROWS, nudge, type Selection, SHIFT_STEP } from "./selection"
+import { nudgeStep } from "./drag"
+import { ARROWS, type Selection, SHIFT_STEP } from "./selection"
 import type { DesignFrame } from "./spreads"
 import { type DesignStart, lockToggled, movable } from "./state"
+import type { StepActions } from "./useHistory"
 import { onSpread } from "./useSelection"
 
 /** How long the sentence stands; how long the line takes to leave (spec rd-frame 4.1, `--t-move`). */
@@ -37,7 +39,14 @@ type Status = TableStatus & { id: number }
  *  a locked frame leaves it and says so on the status line for 2.5 s; an arrow still moves the selection's other
  *  frames. `stopped` is the same sentence for a drag (`useDrag`). The scenario's sentence is a still until the
  *  first press or key. */
-export function useLock(start: DesignStart, selected: Selection, setFrames: Dispatch<SetStateAction<DesignFrame[]>>) {
+export function useLock(
+  start: DesignStart,
+  selected: Selection,
+  setFrames: Dispatch<SetStateAction<DesignFrame[]>>,
+  /** The spread's frames and the history: the free frames' nudge is one step of Undo (`nudgeStep`). */
+  frames: readonly DesignFrame[],
+  push?: (name: string, actions: StepActions) => unknown,
+) {
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked ?? []))
   const [status, setStatus] = useState<Status | null>(() =>
     // FH05: the one locked frame; FH11 (D8): a selection whose other frames move
@@ -94,7 +103,7 @@ export function useLock(start: DesignStart, selected: Selection, setFrames: Disp
       const free = movable(selected, locked)
       if (dir && free.length > 0) {
         const step = e.shiftKey ? SHIFT_STEP : 1
-        setFrames((fs) => nudge(fs, free, dir[0] * step, dir[1] * step))
+        nudgeStep(frames, free, dir[0] * step, dir[1] * step, setFrames, push)
       }
       stopped(selected)
     }
@@ -104,7 +113,7 @@ export function useLock(start: DesignStart, selected: Selection, setFrames: Disp
       window.removeEventListener("pointerdown", press, { capture: true })
       window.removeEventListener("keydown", key, { capture: true })
     }
-  }, [selected, locked, setFrames, stopped, dropStill])
+  }, [frames, selected, locked, setFrames, push, stopped, dropStill])
 
   return { locked, setLocked, status, stopped }
 }
