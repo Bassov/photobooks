@@ -61,8 +61,8 @@ export function duplicate(frames: readonly CopiedFrame[]): CopiedFrame[] {
   return frames.map((f) => copyOf(f, 1))
 }
 
-/** The count of frames copied, for the status line's `3 frames copied` (the count is drawn 600 ink). */
-export const copiedNoun = (count: number) => (count === 1 ? "frame copied" : "frames copied")
+/** The frames copied, for the status line's `3 frames copied`: `3 frames` is drawn 600 ink (`39`, rd-design M216). */
+export const copiedCount = (count: number) => `${String(count)} ${count === 1 ? "frame" : "frames"}`
 
 /** The toast Del leaves (hand-off 4.4; Designer spec 4.4: counts follow the frames), or null for frames without a
  *  photo, which leave without a word. */

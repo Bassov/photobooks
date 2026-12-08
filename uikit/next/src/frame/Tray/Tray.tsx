@@ -26,6 +26,7 @@ import { ChipTrigger } from "../../ui/Chip/Chip"
 import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
+import { NumRange } from "../../ui/NumRange/NumRange"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
 import { Switch } from "../../ui/Switch/Switch"
@@ -514,7 +515,8 @@ export function Tray({
       {tip.open ? (
         // React Aria's tooltip reads its trigger's state from context even when opened by hand
         <TooltipTriggerStateContext.Provider value={tip.state}>
-          <Tooltip label={tip.open.label} triggerRef={tip.open.ref} isOpen placement="top" />
+          {/* rd-design M215: Design's `On pages 7–8` with the wide digit dash (a file name has no range) */}
+          <Tooltip label={<NumRange>{tip.open.label}</NumRange>} triggerRef={tip.open.ref} isOpen placement="top" />
         </TooltipTriggerStateContext.Provider>
       ) : null}
     </div>

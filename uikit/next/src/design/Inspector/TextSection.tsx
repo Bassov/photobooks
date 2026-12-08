@@ -212,7 +212,15 @@ function PartsField({ el, pending, text, onText, onBreak }: PartsFieldProps) {
     if (el.current) onText(textIn(el.current))
   }
   return (
-    <div
+    // the placeholder is a word of its own beside the field (`07b`, M213), not a pseudo-element: the field's DOM is
+    // the typed text
+    <div className="pk-insp-area-wrap">
+      {text === "" ? (
+        <span className="pk-insp-area-ph" aria-hidden>
+          Type on the page, or here
+        </span>
+      ) : null}
+      <div
       ref={el}
       className="pk-insp-area"
       role="textbox"
@@ -237,6 +245,7 @@ function PartsField({ el, pending, text, onText, onBreak }: PartsFieldProps) {
         onText(text.slice(0, at) + s + text.slice(at))
       }}
     />
+    </div>
   )
 }
 

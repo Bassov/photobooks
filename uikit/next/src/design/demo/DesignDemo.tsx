@@ -7,10 +7,11 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { DESIGN_INSETS, DESIGN_SIZE, DesignSurface, DesignTable, RULER_INSETS } from "../DesignSurface/DesignSurface"
 import { Rulers } from "../Rulers/Rulers"
-import { FramePanel, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
+import { FramePanel, type OneFrameProps, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
 import { aligned, distributed, layersWord, withMm } from "./inspector"
 import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
 import { bookSpread } from "./spreads"
+import { StartCamera } from "./StartCamera"
 import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { MasterItemContext } from "../MasterItem/live"
 import { opened } from "./fill"
@@ -502,6 +503,33 @@ function SpreadDemo({
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined
   const several = sel.selected.length > 1 ? sel.frames.filter((f) => sel.selected.includes(f.id)) : []
+  // the Frame section of the one selected frame, a photo, an empty or a text frame (M213), as the state holds it
+  const oneSection = (id: string): Omit<OneFrameProps, "frame"> => ({
+    stack,
+    onOrder: (move) => {
+      order([id], move)
+    },
+    angle: angleOf(turn.angles, id),
+    onAngle: (v) => {
+      turn.setAngles((a) => ({ ...a, [id]: v }))
+    },
+    onMm: (k, v) => {
+      sel.setFrames((fs) => fs.map((f) => (f.id === id ? withMm(f, k, v) : f)))
+    },
+    style: styles[id] ?? NONE,
+    onStyle: (next) => {
+      setStyles((s) => ({ ...s, [id]: next }))
+    },
+    locked: lock.locked.has(id),
+    onLocked: (on) => {
+      lock.setLocked((l) => {
+        const next = new Set(l)
+        if (on) next.add(id)
+        else next.delete(id)
+        return next
+      })
+    },
+  })
   const allLocked = sel.selected.length > 0 && sel.selected.every((id) => lock.locked.has(id))
   const menuKind: FrameMenuKind | null = several.length > 1
     ? "several"
@@ -676,6 +704,7 @@ function SpreadDemo({
               </>
             }
           >
+            {start.zoom ? <StartCamera to={start.zoom} /> : null}
             <DesignSurface
               spread={spread}
               view={view}
@@ -719,37 +748,9 @@ function SpreadDemo({
       tray={tray}
       inspector={
         one?.kind === "photo" || one?.kind === "empty" ? (
-          <FramePanel
-            onPlace={pick.begin}
-            spread={spread}
-            stack={stack}
-            onOrder={(move) => {
-              order([one.id], move)
-            }}
-            frame={one}
-            angle={angleOf(turn.angles, one.id)}
-            onAngle={(v) => {
-              turn.setAngles((a) => ({ ...a, [one.id]: v }))
-            }}
-            onMm={(k, v) => {
-              sel.setFrames((fs) => fs.map((f) => (f.id === one.id ? withMm(f, k, v) : f)))
-            }}
-            style={styles[one.id] ?? NONE}
-            onStyle={(next) => {
-              setStyles((s) => ({ ...s, [one.id]: next }))
-            }}
-            locked={lock.locked.has(one.id)}
-            onLocked={(on) => {
-              lock.setLocked((l) => {
-                const next = new Set(l)
-                if (on) next.add(one.id)
-                else next.delete(one.id)
-                return next
-              })
-            }}
-          />
+          <FramePanel onPlace={pick.begin} spread={spread} frame={one} {...oneSection(one.id)} />
         ) : one?.kind === "text" ? (
-          <TextPanel spread={spread} sel={sel} typing={typing} start={start} />
+          <TextPanel spread={spread} sel={sel} typing={typing} start={start} frameSection={oneSection(one.id)} />
         ) : several.length > 1 ? (
           <SeveralPanel
             frames={several}

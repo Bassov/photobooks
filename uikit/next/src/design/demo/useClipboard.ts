@@ -2,7 +2,7 @@ import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRe
 import type { Step } from "../../frame/demo/state"
 import type { TableStatus } from "../../frame/Table/Table"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
-import { copiedNoun, copy, type CopiedFrame, deletedWords, deleteStep, duplicate, hasCopied, paste } from "./clipboard"
+import { copiedCount, copy, type CopiedFrame, deletedWords, deleteStep, duplicate, hasCopied, paste } from "./clipboard"
 import type { Selection } from "./selection"
 import type { DesignFrame } from "./spreads"
 import { angleOf, type Angles, type DesignStart, movable } from "./state"
@@ -59,7 +59,7 @@ export function useClipboard(deps: ClipboardDeps) {
   )
 
   const say = useCallback((count: number, asStill: boolean) => {
-    const text = createElement(Fragment, null, createElement("b", null, String(count)), " ", copiedNoun(count))
+    const text = createElement(Fragment, null, createElement("b", null, copiedCount(count)), " copied")
     clearTimeout(timer.current)
     setStatus((s) => (s && !s.out ? { ...s, text } : { text, id: (s?.id ?? FIRST_ID) + 1 }))
     still.current = asStill

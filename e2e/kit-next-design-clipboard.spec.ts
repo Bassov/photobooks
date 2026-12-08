@@ -123,7 +123,8 @@ test.describe('kit-next design clipboard (D15)', () => {
     await open(page, 'Copied')
     await expect(status(page)).toHaveText('3 frames copied')
     const count = status(page).locator('b')
-    await expect(count).toHaveText('3')
+    // `39` (M216): `3 frames` is the 600 part
+    await expect(count).toHaveText('3 frames')
     expect(
       await count.evaluate((el) => {
         const s = getComputedStyle(el)

@@ -232,16 +232,16 @@ test.describe('kit next: Design, the Text section (rd-design D17)', () => {
     await open(page, 'New text frame')
     await expectBox(section(page), { x: INSP, height: 237 })
     await expect(field(page)).toHaveAttribute('data-empty', '')
-    // `Type on the page, or here` in --ink-3
-    const [words, colour, ink3] = await field(page).evaluate((el) => {
-      const cs = getComputedStyle(el, '::before')
+    // `Type on the page, or here` in --ink-3 (a word of its own over the field since r66 M213)
+    const placeholder = insp(page).locator('.pk-insp-area-ph')
+    await expect(placeholder).toHaveText('Type on the page, or here')
+    const [colour, ink3] = await placeholder.evaluate((el) => {
       const probe = el.appendChild(document.createElement('i'))
       probe.style.color = 'var(--ink-3)'
       const ink = getComputedStyle(probe).color
       probe.remove()
-      return [cs.content, cs.color, ink]
+      return [getComputedStyle(el).color, ink]
     })
-    expect(words).toBe('"Type on the page, or here"')
     expect(colour).toBe(ink3)
     await expect(fromPhoto(page)).toHaveCount(0)
     await expect(warn(page)).toHaveCount(0)
@@ -359,14 +359,14 @@ test.describe('kit next: Design, the Text section (rd-design D17)', () => {
     await expect(insp(page).locator('.pk-seg-item[data-selected]')).toHaveText(
       'Title',
     )
-    await expect(field(page)).toHaveText(
-      'Under the break at\nWaimea. 9 February\n2026',
-    )
+    // `07` (r66 M213): the title is the parts `Caption. Date` from the photo on page 8
+    await expect(field(page)).toHaveText('Caption. Date')
+    await expect(chips(page)).toHaveText(['Caption', 'Date'])
     await expect(warn(page)).toHaveText(
       'Text overflows the frame, 1 line hidden',
     )
-    await expect(fromPhoto(page)).toHaveCount(0)
+    await expect(fromPhoto(page)).toContainText('Photo on page 8')
     await page.keyboard.type('!')
-    await expect(field(page)).toContainText('Waimea.!')
+    await expect(field(page)).toHaveText('Caption.! Date')
   })
 })
