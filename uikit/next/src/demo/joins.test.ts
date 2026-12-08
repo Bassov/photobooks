@@ -15,10 +15,12 @@ import {
   show,
   toBooks,
   toSettings,
+  toSite,
+  toStartFromSite,
   walkOf,
 } from "./joins"
 import { placeOf } from "./places"
-import { getSession, jump, startOver } from "./session"
+import { getSession, jump, startOver, update } from "./session"
 
 const s = getSession
 
@@ -138,10 +140,51 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s().line).toMatchObject({ key: "allow" })
     walk.at({ view: "cover" })
     expect(s().at).toEqual({ view: "cover" })
-    // a join X10–X11 makes is still nothing
-    const kept = s()
-    walk.toSite()
-    expect(s()).toBe(kept)
+    expect(walk.toSite).toBe(toSite)
+    expect(walk.toStartFromSite).toBe(toStartFromSite)
+  })
+})
+
+describe("The site's joins of the walk (rd-demo 4.5, X11)", () => {
+  it("opens each tile's own book: Ruby's spreads, not the Oahu ones under its title", () => {
+    jump("Books")
+    openBook("ruby-the-spaniel")
+    expect(s().open).toMatchObject({ slug: "ruby-the-spaniel", title: "Ruby", size: "21 × 21 cm", pages: 14 })
+    expect(s().open?.spreads[0]?.photos[0]?.id).toMatch(/^ruby-the-spaniel\//)
+  })
+
+  it("Open site: the site from Finish, the open book published; Back to Polka: the book, the sheet open", () => {
+    startOver()
+    libraryChosen()
+    makeBook("folder")
+    made()
+    finish(true)
+    expect(s().open?.published).toBe(false)
+    toSite()
+    expect(s()).toMatchObject({ screen: "site", site: { from: "finish" }, open: { published: true } })
+    expect(placeOf(s())).toBe("Published site")
+    walkOf(s()).backToPolka()
+    expect(s()).toMatchObject({ screen: "book", site: null, finish: { open: true } })
+    expect(placeOf(s())).toBe("Finish")
+  })
+
+  it("Make your own: Start as the session has it (the books, or the first run), note make", () => {
+    jump("Published site")
+    const books = s().books
+    toStartFromSite()
+    expect(s()).toMatchObject({ screen: "start", site: null, making: null })
+    expect(s().books).toBe(books)
+    expect(s().line?.key).toBe("make")
+    expect(placeOf(s())).toBe("Books")
+    startOver()
+    makeBook("sample")
+    toSite()
+    toStartFromSite()
+    expect(placeOf(s())).toBe("First run")
+    // with no open book the site opens all the same
+    update((x) => ({ ...x, open: null }))
+    toSite()
+    expect(s()).toMatchObject({ screen: "site", open: null })
   })
 })
 

@@ -1,7 +1,7 @@
 import { BOOKS, POLKA, SAMPLE_NOW, type SampleBook as StartBook } from "../start/demo/library"
 import type { Section } from "../settings/demo/words"
 import type { Back } from "../settings/demo/state"
-import { sampleOpen, secondTitle, type OpenBook } from "./book"
+import { bookOfSeries, sampleOpen, secondTitle, type OpenBook } from "./book"
 import { backFromSettings, keepSettings, shopName } from "./joinsSettings"
 import { backToPolka, say, update, type BookAt, type Session } from "./session"
 import type { Walk } from "./walk"
@@ -51,19 +51,13 @@ export function makeBook(from: "folder" | "drop" | "sample"): void {
   else if (from === "drop") say("drop")
 }
 
-/** The page size as the size button reads it: `21 × 28 cm`. */
-const sizeOf = (b: StartBook) => `${String(b.page.w)} × ${String(b.page.h)} cm`
-
 /** A tile on Start: that book's whole book. The open book stays itself when it is the tile's; any other tile opens
- *  the Oahu spreads under its own title and size (each its own book with X11's `bookOfSeries`). */
+ *  its own book (`bookOfSeries`, X11: its title, size, cover and spreads). */
 export function openBook(slug: string): void {
   update((s) => {
     const tile = s.books.find((b) => b.slug === slug)
     if (!tile) return s
-    const open: OpenBook =
-      s.open?.slug === slug
-        ? { ...s.open, title: tile.title }
-        : { ...sampleOpen(), slug, title: tile.title, size: sizeOf(tile) }
+    const open: OpenBook = s.open?.slug === slug ? { ...s.open, title: tile.title } : bookOfSeries(tile)
     return { ...s, screen: "book", open, at: { view: "book" }, making: null, finish: { ...s.finish, open: false } }
   })
 }
@@ -147,8 +141,22 @@ export function show(to: string): void {
   update((s) => ({ ...s, at: next, finish: { ...s.finish, open: false } }))
 }
 
-/** Joins no stage calls yet (X11 makes them with their callers). */
-const later = () => undefined
+/** Finish's `Open site` (X11), shown once the book is published: the published site, opened from Finish (its
+ *  `Back to Polka` is the book with the sheet open), the open book published and first, in the hand. */
+export function toSite(): void {
+  update((s) => ({
+    ...s,
+    screen: "site",
+    site: { from: "finish" },
+    open: s.open ? { ...s.open, published: true } : null,
+  }))
+}
+
+/** The site's `Make your own` (X11): Start as the session has it (the books, or the first run), note `make`. */
+export function toStartFromSite(): void {
+  update((s) => ({ ...s, screen: "start", site: null, making: null }))
+  say("make")
+}
 
 /** The walk a stage's demo is given in the demo's window, over the session as it is now. */
 export function walkOf(session: Session): Walk {
@@ -169,8 +177,8 @@ export function walkOf(session: Session): Walk {
     finish,
     keepFinish,
     show,
-    toSite: later,
-    toStartFromSite: later,
+    toSite,
+    toStartFromSite,
     backToPolka,
     say: (key, opts) => {
       say(key, opts?.host)
