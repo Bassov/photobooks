@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item review-f8-cf-relay-get
+Status: done
 
 Outside code review, finding 8 (verifier narrowing): the Cloudflare relay (`src/worker/cfRelay.ts`) requires `Origin` equal to its own origin on every request, but a browser adds no `Origin` to a same-origin GET (Fetch standard: "basic" response tainting). Setup's first call, `GET /user/tokens/verify` (`src/publish/cfApi.ts`), gets 403 → `forbidden` → `token-rejected`, so guided hosting setup always says the token is wrong. Since `0b3a8927` (#597).
 
