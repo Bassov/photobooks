@@ -301,6 +301,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-cover-r65-face](roadmap/P5/rd-cover-r65-face.md) — Bug: /next-roadmap-item rd-cover-r65-face
 - [ ] [lite] [rd-design-r66-drag](roadmap/P5/rd-design-r66-drag.md) — Bug: /next-roadmap-item rd-design-r66-drag
 - [ ] [lite] [rd-design-r66-panel](roadmap/P5/rd-design-r66-panel.md) — Bug: /next-roadmap-item rd-design-r66-panel
+- [ ] [lite] [rd-cover-r70-pages-missing](roadmap/P5/rd-cover-r70-pages-missing.md) — Bug: /next-roadmap-item rd-cover-r70-pages-missing
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
