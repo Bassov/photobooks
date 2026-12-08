@@ -6,8 +6,37 @@ import { Inspector, InspectorHeader } from "../Inspector/Inspector"
 import { PhotoSection } from "../Inspector/PhotoSection"
 import { TextSection } from "../Inspector/TextSection"
 import { useHidden } from "../TextFrame/hidden"
-import { type FrameKey, frameMm, fromPhotos, pageWord, photoFile, ppiOf, rangeOf } from "./inspector"
+import { BackgroundSection } from "../Inspector/BackgroundSection"
+import { GridSection } from "../Inspector/GridSection"
+import { MasterSection } from "../Inspector/MasterSection"
+import { AlignSection, DistributeSection, OrderSection } from "../Inspector/SeveralSections"
+import {
+  type AlignMove,
+  type FrameKey,
+  frameMm,
+  fromPhotos,
+  lockedWord,
+  pageWord,
+  photoFile,
+  ppiOf,
+  rangeOf,
+} from "./inspector"
 import { atBack, atFront, layerOf, type StackMove } from "./order"
+import { severalWords } from "./selection"
+import {
+  BACKGROUNDS,
+  differs,
+  type GridKey,
+  gridShown,
+  gridValue,
+  MASTERS,
+  type SpreadPanelState,
+  spreadSub,
+  withGrid,
+  withMaster,
+  withSame,
+  withSource,
+} from "./spreadPanel"
 import type { DesignFrame, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
 import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
@@ -61,13 +90,14 @@ export function FramePanel({
     FrameKey,
     { min: number; max: number }
   >
+  const sub = frameSub(spread, frame, locked)
   return (
     <Inspector
       header={
         frame.photo ? (
-          <InspectorHeader icon="image" title="Photo" sub={pageWord(spread.pages, frame)} />
+          <InspectorHeader icon="image" title="Photo" sub={sub} />
         ) : (
-          <InspectorHeader icon="frame" title="Empty frame" sub={pageWord(spread.pages, frame)} />
+          <InspectorHeader icon="frame" title="Empty frame" sub={sub} />
         )
       }
     >
@@ -109,6 +139,115 @@ export function FramePanel({
           }}
         />
       ) : null}
+    </Inspector>
+  )
+}
+
+/** A frame header's second line: its page, and `, locked` when it is (hand-off 4.1, `05d`: `Page 7, locked`). */
+export const frameSub = (spread: DesignSpread, frame: DesignFrame, locked: boolean) =>
+  `${pageWord(spread.pages, frame)}${locked ? ", locked" : ""}`
+
+const GRID_KEYS: readonly GridKey[] = ["cols", "rows", "gutter", "rowGap", "top", "bottom", "inside", "outside"]
+
+export interface SpreadPanelProps {
+  spread: DesignSpread
+  panel: SpreadPanelState
+  setPanel: (f: (p: SpreadPanelState) => SpreadPanelState) => void
+}
+
+/** Nothing selected, on every Design page (Designer spec rd-design 4.7, D12; `06`, `06c`, `38`): the Spread panel,
+ *  its header `Spread` and `Pages 7–8, 1 empty frame`, then Master, Grid and Background. */
+export function SpreadPanel({ spread, panel, setPanel }: SpreadPanelProps) {
+  const shown = gridShown(panel)
+  const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
+  return (
+    <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
+      <MasterSection
+        masters={MASTERS}
+        master={panel.master}
+        onMaster={(m) => {
+          setPanel((p) => withMaster(p, m))
+        }}
+        changes={panel.changes}
+        onReset={(id) => {
+          setPanel((p) => ({ ...p, changes: p.changes.filter((c) => c.id !== id) }))
+        }}
+        onResetAll={() => {
+          setPanel((p) => ({ ...p, changes: [] }))
+        }}
+      />
+      <GridSection
+        master={panel.master}
+        source={panel.source}
+        onSource={(src) => {
+          setPanel((p) => withSource(p, src))
+        }}
+        values={values}
+        onValue={(k, v) => {
+          setPanel((p) => withGrid(p, k, v))
+        }}
+        differs={(k) => differs(panel, k)}
+        same={panel.same}
+        onSame={(on) => {
+          setPanel((p) => withSame(p, on))
+        }}
+      />
+      <BackgroundSection
+        swatches={BACKGROUNDS}
+        value={panel.background}
+        onChange={(i) => {
+          setPanel((p) => ({ ...p, background: i }))
+        }}
+      />
+    </Inspector>
+  )
+}
+
+export interface SeveralPanelProps {
+  /** The selected frames. */
+  frames: readonly DesignFrame[]
+  /** The ones of them that are locked. */
+  locked: ReadonlySet<string>
+  /** `layers 3–5 of 6`, and whether the selection stands at the back or the front of the stack. */
+  layers: string
+  atBack: boolean
+  atFront: boolean
+  onAlign: (move: AlignMove) => void
+  onDistribute: (across: boolean) => void
+  onOrder: (move: StackMove) => void
+  onLocked: (on: boolean) => void
+}
+
+/** Several frames, on every Design page (D13; hand-off 4.3, `08`, `08b`, `08c`): the header counts them (`3 frames`,
+ *  `2 photos, 1 empty`), also while the marquee runs; Align, Distribute, Order with `layers 3–5 of 6` and Lock,
+ *  `1 of 3 locked` beside the switch when some are. Align and Distribute are off when every frame is locked. */
+export function SeveralPanel({
+  frames,
+  locked,
+  layers,
+  atBack: back,
+  atFront: front,
+  onAlign,
+  onDistribute,
+  onOrder,
+  onLocked,
+}: SeveralPanelProps) {
+  const ids = frames.map((f) => f.id)
+  const { title, sub } = severalWords(frames)
+  const free = ids.filter((id) => !locked.has(id)).length
+  return (
+    <Inspector header={<InspectorHeader icon="multi" title={title} sub={sub} />}>
+      <AlignSection isDisabled={free === 0} onAlign={onAlign} />
+      <DistributeSection isDisabled={ids.length < 3 || free === 0} onDistribute={onDistribute} />
+      <OrderSection
+        layers={layers}
+        atBack={back}
+        atFront={front}
+        onOrder={onOrder}
+        allLocked={free === 0}
+        count={lockedWord(ids, locked)}
+        onLocked={onLocked}
+      />
     </Inspector>
   )
 }

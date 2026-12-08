@@ -7,11 +7,9 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
 import { DESIGN_INSETS, DESIGN_SIZE, DesignSurface, DesignTable, RULER_INSETS } from "../DesignSurface/DesignSurface"
 import { Rulers } from "../Rulers/Rulers"
-import { Inspector, InspectorHeader } from "../Inspector/Inspector"
-import { FramePanel } from "./FramePanel"
-import { TextPanel } from "./FramePanel"
-import { severalWords } from "./selection"
-import { withMm } from "./inspector"
+import { FramePanel, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
+import { aligned, distributed, layersWord, withMm } from "./inspector"
+import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
 import { bookSpread } from "./spreads"
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react"
 import { opened } from "./fill"
@@ -66,9 +64,11 @@ import { DesignWindow, useInspectorKey } from "./DesignWindow"
 /** Design, live, from a scenario's start: the frame in Design on a spread, the surface in its table slot under
  *  rd-frame's camera, the Design bar over it, frames selected by a press and moved by the arrows; the four view
  *  switches (kept for the scenario under `memo`), the rulers and the guides (D2), the locked and the turned frames
- *  (D6: `Ctrl L`, the angles the scenario gives), turning from the page with its step of Undo (D23). With one photo
- *  frame selected the inspector shows its panel, whose X, Y, W, H and Angle run with the page; otherwise its slot
- *  stays empty. The tray (D18): one line, or the photos shown (`Show photos` / `Hide photos`, kept for the
+ *  (D6: `Ctrl L`, the angles the scenario gives), turning from the page with its step of Undo (D23). The inspector
+ *  follows the selection on every Design page as on the `inspector` page (Spec 4.7): nothing selected, the Spread
+ *  panel (Master, Grid, Background); one photo or empty frame, its panel, whose X, Y, W, H and Angle run with the
+ *  page and whose header says `locked`; a text frame, the Text panel; several frames, Align, Distribute, Order and
+ *  Lock. The tray (D18): one line, or the photos shown (`Show photos` / `Hide photos`, kept for the
  *  scenario); `Place photo…` and `Replace photo…` pick a photo from it; a placed photo's tooltip names its place and
  *  its click shows that spread with the frame selected. The bar's tool (D7): `Frame` (`F`) draws a frame and goes
  *  back to `Select` (`V`); `Text` (`T`) makes a text frame by a click or a drag, typed in at once (D16); Enter or a
@@ -306,7 +306,25 @@ function SpreadDemo({
 }: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
-  const spread = spreadOf(start.spread)
+  const base = spreadOf(start.spread)
+  // nothing selected, the inspector shows the Spread panel (D12, Spec 4.7); once its master or grid is set (or the
+  // scenario starts it), the spread is drawn with them: `None` takes the master's items away
+  // the panel's part of the start (GS03: a spread with no master) rides on the scenario's `InspectorStart`
+  const panelAt = (start as InspectorStart).panel
+  const [panel, setPanelNow] = useState<SpreadPanelState>(() => panelStart(base, panelAt))
+  const [panelSet, setPanelSet] = useState(panelAt !== undefined)
+  const setPanel = (f: (p: SpreadPanelState) => SpreadPanelState) => {
+    setPanelNow(f)
+    setPanelSet(true)
+  }
+  const spread: DesignSpread = panelSet
+    ? {
+        ...base,
+        master: panel.master === null ? null : base.master,
+        items: panel.master === null ? [] : base.items,
+        grid: gridShown(panel),
+      }
+    : base
   const book = { ...SAMPLE_BOOK, ...bar }
   // each frame's style (the inspector's Frame section), kept while the frame is not selected
   const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
@@ -729,16 +747,36 @@ function SpreadDemo({
         ) : one?.kind === "text" ? (
           <TextPanel spread={spread} sel={sel} typing={typing} start={start} />
         ) : several.length > 1 ? (
-          <SeveralPanel frames={several} />
+          <SeveralPanel
+            frames={several}
+            locked={lock.locked}
+            layers={layersWord(stack, sel.selected)}
+            atBack={atBack(stack, sel.selected)}
+            atFront={atFront(stack, sel.selected)}
+            onAlign={(move) => {
+              sel.setFrames((fs) => aligned(fs, sel.selected, lock.locked, move))
+            }}
+            onDistribute={(across) => {
+              sel.setFrames((fs) => distributed(fs, sel.selected, lock.locked, across))
+            }}
+            onOrder={(move) => {
+              order(sel.selected, move)
+            }}
+            onLocked={(on) => {
+              lock.setLocked((l) => {
+                const next = new Set(l)
+                for (const id of sel.selected) {
+                  if (on) next.add(id)
+                  else next.delete(id)
+                }
+                return next
+              })
+            }}
+          />
+        ) : sel.selected.length === 0 ? (
+          <SpreadPanel spread={{ ...spread, frames: sel.frames }} panel={panel} setPanel={setPanel} />
         ) : null
       }
     />
   )
-}
-
-/** The inspector for several frames (hand-off rd-design 4.3, `08`, `08b`): the header counts them, also while the
- *  marquee runs (`2 frames`, `2 photos`). Align, Distribute and Order under it are D13's. */
-function SeveralPanel({ frames }: { frames: readonly DesignFrame[] }) {
-  const { title, sub } = severalWords(frames)
-  return <Inspector header={<InspectorHeader icon="multi" title={title} sub={sub} />} />
 }
