@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] M229 (Round 69, `rd-demo` Designer parity 2026-12-08, review M226, kit only, `uikit/next/`): photographs on
+- [x] M229 (Round 69, `rd-demo` Designer parity 2026-12-08, review M226, kit only, `uikit/next/`): photographs on
       the paper are drawn from the 160 px tiles and look soft (demo Arrange spread `tiles/salt-water-07` 160 px shown
       393 px wide, Design 300, Preview 368; the same on stage pages `pasteboard-workspace` and `designed-spread`).
       Where the paper draws a placed photo (`book/SpreadPaper` `Slot`, which the Design surface reuses) it loads the
