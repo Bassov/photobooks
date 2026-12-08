@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { closeReader, readerAt } from './fixtures/previewReader'
 
 // Designer spec rd-demo 4.1 / 4.5 / 6 / 7 X8, rd-demo-1 4.6 / 4.7 / 7 X8: Design and Masters on `#/demo` of the new
 // kit, walked by the product's own controls. Design opens any spread of the session's book (`designSpreadOf`) and,
@@ -198,17 +199,25 @@ test.describe('rd-demo X8: Design and Masters in the walk', () => {
     const inks = (await pixelsAt(bodyText(paper), points)).map(lum)
     expect(Math.max(...inks) - Math.min(...inks)).toBeGreaterThan(60)
 
-    // Preview: the same paper as it prints
+    // Preview (M228): rd-shelf's Preview book of the session's book; Open the book reads it, and its pages 7–8 are
+    // the same paper as it prints: the Hairline's line, the turn and the Body text
     await bar(page)
       .getByRole('button', { name: 'Preview', exact: true })
       .click()
-    const shown = preview(page).locator('.pk-spread')
-    await expect(shown).toHaveAttribute('aria-label', 'Pages 7–8')
-    await expect(slot(shown, 0)).toHaveAttribute('data-style', 'hairline')
+    await expect(preview(page).locator('.pk-spread')).toHaveCount(0)
+    const shown = await readerAt(page, 4)
+    await expect(shown.locator('.ps-pb-slot[data-line]')).toHaveCount(1)
     await expect
-      .poll(() => slot(shown, 1).evaluate((el) => getComputedStyle(el).rotate))
-      .toBe('4deg')
-    await expect(bodyText(shown)).toHaveText('Waimea at eight')
+      .poll(() =>
+        shown
+          .locator('.ps-pb-slot')
+          .evaluateAll((els) => els.map((el) => getComputedStyle(el).rotate)),
+      )
+      .toContain('4deg')
+    await expect(shown.locator('.ps-pb-text[data-style="body"]')).toHaveText(
+      'Waimea at eight',
+    )
+    await closeReader(page)
     await preview(page).getByRole('button', { name: 'Back to editing' }).click()
     await expect(preview(page)).toHaveCount(0)
 
