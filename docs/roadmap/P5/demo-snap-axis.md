@@ -14,4 +14,4 @@ Bug (Owner demo review 2026-12-10, README row 1): in the new kit's `#/demo` Desi
 - [x] e2e `e2e/kit-next-demo-fix-snap-axis.spec.ts` in `#/demo` Design: the Title held, moved down and back up to 2 px under the top margin lands exactly on it with a lying snap line; red on the unfixed code (2 px off)
 - **Browser check:** `#/demo` Design, drag a frame up or down near the top margin, a row line or another frame's edge: it jumps onto the line and a lying snap line with its label shows
 - **Done when:** the unit cases and the e2e pass; the e2e fails on the unfixed code
-- **Hard nos:** only `design/demo/snap.ts`, `useDrag.ts`, `useDraw.ts` (call site), the new unit test and e2e; no other demo-fix lane's files
+- **Hard nos:** only `design/demo/snap.ts`, `useDrag.ts`, `useDraw.ts` (call site), the new unit test and e2e, and the gestures of existing e2e that now land within 6 px of a row, margin or frame edge (`kit-next-design-move-size`, `-snap-more`, `-type-lines`: moved clear, intent kept); no other demo-fix lane's files
