@@ -313,6 +313,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-r77-spread-items](roadmap/P5/rd-masters-r77-spread-items.md) — Bug: /next-roadmap-item rd-masters-r77-spread-items
 - [ ] [lite] [rd-cover-r71-missing-count](roadmap/P5/rd-cover-r71-missing-count.md) — Bug: /next-roadmap-item rd-cover-r71-missing-count
 - [ ] [lite] [rd-masters-r78-master-text](roadmap/P5/rd-masters-r78-master-text.md) — Bug: /next-roadmap-item rd-masters-r78-master-text
+- [ ] [feature] [rd-masters-r79-master-own](roadmap/P5/rd-masters-r79-master-own.md) — Bug: /next-roadmap-item rd-masters-r79-master-own
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
