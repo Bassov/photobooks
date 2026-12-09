@@ -25,6 +25,7 @@ import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
 import { DEFAULT_FIRST } from "../MasterMenu/MasterMenu"
 import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook, renameMaster } from "./masterOps"
+import { useMasterToast } from "./masterToast"
 import type { MasterState } from "./state"
 import { type MasterCarryStart, useMasterCarry } from "./useMasterCarry"
 
@@ -183,6 +184,7 @@ export function tagDemo({
     }, [])
     const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
+    const masterToast = useMasterToast(queue)
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
     const [said, setSaid] = useState<{ text: ReactNode; id: number; host: Element } | null>(null)
     const trayH = useTrayHeight("design")
@@ -203,15 +205,12 @@ export function tagDemo({
           changed: at(was.changed, i, 0),
           own: at(was.own, i, (was.own[i] ?? 0) + n),
         })
-        // a choice says nothing when nothing is lost (hand-off 4.2)
-        if (n > 0) {
-          queue.add({
-            text: keptSentence(BOOK.spreads[i]?.pages ?? "", letter, n),
-            action: { label: "Undo", onAction: () => setBook(was) },
-          })
-        }
+        // a choice says nothing when nothing is lost (hand-off 4.2), and takes the spread's standing master toast
+        // away (M254)
+        const pages = BOOK.spreads[i]?.pages ?? ""
+        masterToast(pages, n > 0 ? { text: keptSentence(pages, letter, n), onUndo: () => setBook(was) } : null)
       },
-      [book, queue],
+      [book, masterToast],
     )
 
     // a master carried from the row onto a spread (M5): only a spread that has another master (or none) takes it
