@@ -9,6 +9,7 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "../demo/inspector"
+import type { PhotoFit } from "../demo/state"
 import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "../demo/limits"
 import { IconGroup } from "./Inspector"
 
@@ -37,6 +38,15 @@ export interface PhotoSectionProps {
   defaultAdjustOpen?: boolean
   /** The three adjustments at the start (`38`: +12, 0, −8). */
   defaultAdjust?: Adjust
+  /** `Fill` / `Fit` as the frame holds it, and its change (rd-design 4.7: the page follows); the section's own when
+   *  left out. */
+  fit?: PhotoFit
+  onFit?: (fit: PhotoFit) => void
+  /** The photo's zoom in per cent as the frame's crop holds it, and its change; the section's own when left out. */
+  zoom?: number
+  onZoom?: (zoom: number) => void
+  /** `Reset crop`: the photo back as it was placed (zoom 100 %, not moved). */
+  onResetCrop?: () => void
   /** `Remove from frame`: the frame is left empty. */
   onRemove?: () => void
   /** `empty`: `Place photo…` shows the photos and starts picking (rd-design D18). */
@@ -106,9 +116,20 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
 }
 
 export function PhotoSection(props: PhotoSectionProps) {
-  const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove } = props
-  const [fit, setFit] = useState<Key>("fill")
-  const [zoom, setZoom] = useState(ZOOM_MIN)
+  const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove, onFit, onZoom, onResetCrop } = props
+  const [ownFit, setOwnFit] = useState<PhotoFit>("fill")
+  const [ownZoom, setOwnZoom] = useState(ZOOM_MIN)
+  const fit = props.fit ?? ownFit
+  const zoom = props.zoom ?? ownZoom
+  const setFit = (k: Key) => {
+    const next: PhotoFit = k === "fit" ? "fit" : "fill"
+    setOwnFit(next)
+    onFit?.(next)
+  }
+  const setZoom = (v: number) => {
+    setOwnZoom(v)
+    onZoom?.(v)
+  }
   const [straighten, setStraighten] = useState(0)
   const [adjust, setAdjust] = useState<Adjust>(defaultAdjust ?? NO_ADJUST)
   if (state === "empty")
@@ -213,8 +234,9 @@ export function PhotoSection(props: PhotoSectionProps) {
       <div className="pk-insp-links">
         <Link
           onPress={() => {
-            setZoom(ZOOM_MIN)
+            setOwnZoom(ZOOM_MIN)
             setStraighten(0)
+            onResetCrop?.()
           }}
         >
           Reset crop
