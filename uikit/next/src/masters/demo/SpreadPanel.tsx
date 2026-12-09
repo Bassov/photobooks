@@ -1,5 +1,13 @@
-import { useMemo, useState } from "react"
-import { BACKGROUNDS, type GridKey, gridValue, panelStart, spreadSub, withGrid, withSame } from "../../design/demo/spreadPanel"
+import { useMemo } from "react"
+import {
+  BACKGROUNDS,
+  type GridKey,
+  gridValue,
+  type SpreadPanelState,
+  spreadSub,
+  withGrid,
+  withSame,
+} from "../../design/demo/spreadPanel"
 import type { DesignSpread } from "../../design/demo/spreads"
 import { BackgroundSection } from "../../design/Inspector/BackgroundSection"
 import { GridSection } from "../../design/Inspector/GridSection"
@@ -32,7 +40,19 @@ export interface SpreadPanelProps {
   under?: string
   /** The row under the pointer or with focus: its item's line on the page. */
   onShow: (id: string | null) => void
+  /** The spread's grid and background: the demo's spread state holds them, so the panel taken away and back, and a
+   *  master change's `Undo`, give them back as they were (M257; hand-off rd-design 4.7, Spec 4.2 `Undo`). */
+  panel: SpreadPanelState
+  onPanel: (next: (g: SpreadPanelState) => SpreadPanelState) => void
 }
+
+/** Another master, or `None`: the grid reads `From master` (with none, the spread's own); its numbers stay. */
+export const panelOnMaster = (g: SpreadPanelState, master: string | null): SpreadPanelState => ({
+  ...g,
+  master,
+  source: master === null ? "custom" : "master",
+  same: true,
+})
 
 export function SpreadPanel({
   spread,
@@ -45,15 +65,10 @@ export function SpreadPanel({
   onEdit,
   under,
   onShow,
+  panel: grid,
+  onPanel: setGrid,
 }: SpreadPanelProps) {
-  // the grid's numbers: the sample's own (pages 7–8: Custom, inside 21); another master starts from its own
-  const [grid, setGrid] = useState(() => panelStart(spread))
-  const [background, setBackground] = useState(0)
-  const [gridOf, setGridOf] = useState(master)
-  if (gridOf !== master) {
-    setGridOf(master)
-    setGrid((g) => ({ ...g, master, source: master === null ? "custom" : "master", same: true }))
-  }
+  const background = grid.background
   const from = master !== null && grid.source === "master"
   const masterGrid = gridOfMaster(masters.find((m) => m.letter === master))
   const choices = useMemo(() => masters.map((m) => ({ id: m.letter, letter: m.letter, name: m.name })), [masters])
@@ -95,7 +110,11 @@ export function SpreadPanel({
           setGrid((g) => withSame(g, on))
         }}
       />
-      <BackgroundSection swatches={BACKGROUNDS} value={background} onChange={setBackground} />
+      <BackgroundSection swatches={BACKGROUNDS} value={background}
+        onChange={(b) => {
+          setGrid((g) => ({ ...g, background: b }))
+        }}
+      />
     </Inspector>
   )
 }

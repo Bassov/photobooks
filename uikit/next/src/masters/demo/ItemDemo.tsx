@@ -43,7 +43,8 @@ import { useMasterToast } from "./masterToast"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
 import { masterOf, textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
-import { SpreadPanel } from "./SpreadPanel"
+import { panelOnMaster, SpreadPanel } from "./SpreadPanel"
+import { panelStart } from "../../design/demo/spreadPanel"
 import { keptSentence } from "./TagDemo"
 
 /* A master's items on pages 7–8 in Design (rd-masters M12, M13; Spec 4.5, hand-off 4.5, Studio `06`, `06d`, `06e`,
@@ -260,6 +261,9 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     // the master's guide kept as the spread's own (M255): under an id of its own, where it stood (a fraction of the
     // spread's height); it stands for no master's guide, so the master the spread takes draws its own beside it
     const [keptGuides, setKeptGuides] = useState<Readonly<Record<string, number>>>({})
+    // the Spread panel's grid and background (pages 7–8: Custom, inside 21): kept here, not in the panel, so the
+    // panel taken away by a pick and back, and a master change's `Undo`, give them back as they were (M257)
+    const [panel, setPanel] = useState(() => panelStart(SPREAD))
     // the item whose row is under the pointer or has focus: its line on the page
     const [lined, setLined] = useState<string | null>(null)
     const [paper, setPaper] = useState<Element | null>(null)
@@ -497,7 +501,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const toLetter = useCallback(
       (next: string | null) => {
         if (next === letter) return
-        const was = { changes, kept, keptGuides, letter, ownTexts, bases }
+        const was = { changes, kept, keptGuides, letter, ownTexts, bases, panel }
         const stay = idsOf(changes, "changed")
         // each changed item or text stays as a text frame of the spread's own under an id of its own (M251): the
         // master's item of that id is drawn again with its tag beside it. Made now, from the words its master typed
@@ -525,6 +529,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         setKept(new Set([...kept, ...Object.keys(frames), ...Object.keys(guides)]))
         setChanges({})
         setLetter(next)
+        setPanel(panelOnMaster(panel, next))
         setSelected(null)
         // the master toast standing is no longer true: the next master change takes it away at once (M253)
         const undo = () => {
@@ -534,13 +539,14 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           setLetter(was.letter)
           setOwnTexts(was.ownTexts)
           setBases(was.bases)
+          setPanel(was.panel)
         }
         masterToast(
           SPREAD.pages,
           stay.size > 0 ? { text: keptSentence(SPREAD.pages, next, stay.size), onUndo: undo } : null,
         )
       },
-      [changes, kept, keptGuides, guidePos, letter, ownTexts, bases, drawn, typed, masterToast],
+      [changes, kept, keptGuides, guidePos, letter, ownTexts, bases, panel, drawn, typed, masterToast],
     )
     // the select as it stands now, for a scenario's master change made once the type is in (M256)
     const toLetterNow = useRef(toLetter)
@@ -866,6 +872,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                 }}
                 under={rowAt}
                 onShow={setLined}
+                panel={panel}
+                onPanel={setPanel}
               />,
               insp,
             )
