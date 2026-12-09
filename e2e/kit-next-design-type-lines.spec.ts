@@ -235,6 +235,30 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     await expect(caret(page)).toHaveCount(1)
   })
 
+  test('TX10 with Snap off in the bar: E 30 → W 75.9 (Spec §3), sides held and after', async ({
+    page,
+  }) => {
+    await open(page, 'A click of the Text tool')
+    const snap = page
+      .getByRole('toolbar', { name: 'Spread' })
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: 'Snap' })
+    await snap.click()
+    await expect(snap).toHaveAttribute('aria-pressed', 'false')
+    await expect(caret(page)).toHaveCount(1)
+    const e = { x: 195.57, y: 270.13 }
+    await page.mouse.move(e.x, e.y)
+    await page.mouse.down()
+    await page.mouse.move(e.x + 30, e.y, { steps: 8 })
+    await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')
+    await expect(page.locator('.pk-snap-line')).toHaveCount(0)
+    await expect(field(page, 'W')).toHaveValue('75.9')
+    await page.mouse.up()
+    await expect(field(page, 'W')).toHaveValue('75.9')
+    await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')
+    await expect(caret(page)).toHaveCount(1)
+  })
+
   test('TX11 Small frame, typing: the line typed, the caret after its last letter, the box of TX10', async ({
     page,
   }) => {
