@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { ComponentsPage } from "../components-page/ComponentsPage"
 import { DemoPage } from "../demo/DemoPage"
+import { ArchivePage } from "./ArchivePage"
 import { CreditsPage } from "./CreditsPage"
 import { FeaturePage } from "./FeaturePage"
 import { FullPage } from "./FullPage"
@@ -22,6 +23,8 @@ function Page({ r }: { r: Route }) {
       return <ComponentsPage section={r.section} />
     case "credits":
       return <CreditsPage />
+    case "archive":
+      return <ArchivePage />
     case "feature":
       return <FeaturePage key={r.slug} slug={r.slug} scenario={r.scenario} />
     case "screen":
@@ -35,7 +38,8 @@ function Page({ r }: { r: Route }) {
   }
 }
 
-const navOf = (r: Route): KitNav => (r.name === "components" ? "Components" : r.name === "credits" ? null : "Screens")
+const navOf = (r: Route): KitNav =>
+  r.name === "components" ? "Components" : r.name === "archive" ? "Archive" : r.name === "credits" ? null : "Screens"
 const scenarioOf = (r: Route) => ("scenario" in r ? r.scenario : undefined)
 
 export function App() {

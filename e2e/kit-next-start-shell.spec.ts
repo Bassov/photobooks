@@ -763,8 +763,9 @@ test.describe('the page and the tree', () => {
       await expect(
         photos.getByRole('listitem').filter({ hasText: name }),
       ).toHaveCount(1)
-    await expect(photos.locator('.pk-cred-note')).toHaveText(
+    await expect(photos.locator('.pk-cred-note')).toHaveText([
       "On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three loose prints beside the empty book are from Oahu, February 2026.",
-    )
+      'On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a photograph by Dietmar Rabich from Wikimedia Commons, CC BY-SA 4.0, cropped and resized. The two pictures are under the same licence.',
+    ])
   })
 })

@@ -380,7 +380,7 @@ test('Menu: the box, rows, heading, rule, keys, tick, marks, tick boxes, a row t
   await expect(current.locator('.pk-mi-tick')).toHaveCount(1)
   await expect(
     links.getByRole('menuitem', { name: 'Archive' }),
-  ).toHaveAttribute('href', '../index.html#/')
+  ).toHaveAttribute('href', '#/archive')
   await expect(links.locator('.pk-mi-tick')).toHaveCount(1)
 })
 
