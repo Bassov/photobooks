@@ -9,8 +9,8 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "../demo/inspector"
-import type { PhotoFit } from "../demo/state"
 import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "../demo/limits"
+import type { PhotoFit } from "../demo/state"
 import { IconGroup } from "./Inspector"
 
 /* The Photo section of a frame (Designer spec rd-design 3 row PhotoSection, 4.7; Studio `_insp.js` `photo`,
@@ -22,7 +22,8 @@ import { IconGroup } from "./Inspector"
    - missing (126 tall, 127 with the section's hairline): rd-book's missing frame as the place, the name,
      `Not in <folder>`, `Review missing files` and `Remove from frame`;
    - empty (133 tall): the empty frame's ground, `No photo`, `Drag one here from Photos`, `Place photo…`.
-   Kit only: the settings live in the section. */
+   Kit only: the settings live in the section, but Fill / Fit and Zoom are the frame's when it gives them (Design's
+   demo: the page follows). */
 
 export interface PhotoSectionProps {
   /** Default `photo`. */

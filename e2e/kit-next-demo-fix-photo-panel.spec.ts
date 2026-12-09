@@ -122,6 +122,10 @@ test('Remove from frame empties the frame on the page', async ({ page }) => {
   await expect(slot).toHaveAttribute('data-kind', 'empty')
   await expect(slot.locator('img')).toHaveCount(0)
   await expect(panel(page).getByText('Empty frame')).toBeVisible()
+  // one Undo step puts the photo back
+  await page.keyboard.press('Control+z')
+  await expect(slot).toHaveAttribute('data-kind', 'photo')
+  await expect(slot.locator('img')).toHaveCount(1)
 })
 
 test('a Caption typed in the panel is printed under the photo on the page', async ({
