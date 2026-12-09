@@ -12,6 +12,7 @@ import { Switch } from "../../ui/Switch/Switch"
 import { textOf } from "../../design/demo/typing"
 import { changedWord } from "./changes"
 import { masterOf, textsOf } from "./masters"
+import { withMm } from "./ownBox"
 import "./ChangedPanel.css"
 
 /* The inspector of an item changed on this spread (rd-masters M13; Spec 3 "Changed item's panel", hand-off 4.5;
@@ -21,7 +22,8 @@ import "./ChangedPanel.css"
    Order (the item keeps its place in the master's order, under the spread's own frames). Composed from rd-design's
    exports, which it does not change: the two links go into the Text section's body, and the Frame section is
    built from the same fields as rd-design's `FrameSection`. The fields hold what is typed; moving, sizing and
-   typing the item on the page are a later item's. */
+   typing the item on the page are a later item's. A master's text made the spread's own (M247, `own`) is the
+   exception: its field's words and its X, Y, W, H are the text's on the page (the host keeps them). */
 
 const XYWH: readonly { key: FrameKey; label: string }[] = [
   { key: "x", label: "X" },
@@ -34,15 +36,30 @@ const DEG = { style: "unit", unit: "degree", unitDisplay: "narrow", maximumFract
 
 /** The item's text as its master has it (A's running heads: the live part `Title`); the page's words for an item the
  *  master has no text frame for (the page numbers). */
-const masterText = (item: MasterItemData, master: string) => {
+const masterText = (item: Pick<MasterItemData, "id" | "text">, master: string) => {
   const frame = textsOf(masterOf(master)).find((f) => f.id === item.id)
   return frame ? textOf(frame.lines) : item.text
 }
 
+/** A master's text the spread made its own (M247), as its panel shows it: the words it holds now, its type and
+ *  alignment, the page it stands on (`side`). */
+export interface ChangedText {
+  side: MasterItemData["side"]
+  text: string
+  style: TextStyle
+  align: TextAlign
+}
+
 export interface ChangedPanelProps {
-  item: MasterItemData
+  item: Pick<MasterItemData, "id" | "kind" | "side" | "text">
+  /** A master's text made the spread's own (M247): the panel is its; `item` names it (`id`). */
+  own?: ChangedText
   /** The item's box, as fractions of the spread. */
   box: Frame
+  /** With `own`: the words typed in its field (they are the text's on the page). */
+  onText?: (text: string) => void
+  /** With `own`: its box from a field typed (X, Y, W, H; the fields read the box as it stands). */
+  onBox?: (box: Frame) => void
   /** The spread's pages (`7–8`) and master (`A`). */
   pages: string
   master: string
@@ -52,12 +69,20 @@ export interface ChangedPanelProps {
   onHide: () => void
 }
 
-export function ChangedPanel({ item, box, pages, master, host, onReset, onHide }: ChangedPanelProps) {
-  const [style, setStyle] = useState<TextStyle>(item.kind === "head" ? "caption" : "body")
-  const [align, setAlign] = useState<TextAlign>(item.side === "r" ? "right" : "left")
-  // the field holds what the master typed, its live part a chip (`06e`: `Title`), not the words the page shows
-  const [text, setText] = useState(() => masterText(item, master))
-  const [mm, setMm] = useState(() => frameMm({ id: item.id, kind: "text", ...box }))
+export function ChangedPanel(props: ChangedPanelProps) {
+  const { item, own, box, pages, master, host, onReset, onHide, onText, onBox } = props
+  const [style, setStyle] = useState<TextStyle>(own?.style ?? (item.kind === "head" ? "caption" : "body"))
+  const [align, setAlign] = useState<TextAlign>(own?.align ?? (item.side === "r" ? "right" : "left"))
+  // the field holds what the master typed, its live part a chip (`06e`: `Title`), not the words the page shows; a
+  // master's text made the spread's own holds its words as the page has them
+  const [typed, setTyped] = useState(() => masterText(item, master))
+  const text = own ? own.text : typed
+  const setText = (t: string) => {
+    if (own) onText?.(t)
+    else setTyped(t)
+  }
+  const [kept, setMm] = useState(() => frameMm({ id: item.id, kind: "text", ...box }))
+  const mm = own ? frameMm({ id: item.id, kind: "text", ...box }) : kept
   const [angle, setAngle] = useState(0)
   const [locked, setLocked] = useState(false)
   // the Text section's body, where the two links end it (rd-design's TextSection has no place for them)
@@ -66,7 +91,7 @@ export function ChangedPanel({ item, box, pages, master, host, onReset, onHide }
     setTextBody(host.querySelector(".pk-sec .pk-sec-b"))
   }, [host])
   return (
-    <Inspector header={<InspectorHeader icon="text" title="Text" sub={changedWord(item, pages, master)} />}>
+    <Inspector header={<InspectorHeader icon="text" title="Text" sub={changedWord(own ?? item, pages, master)} />}>
       <TextSection
         style={style}
         onStyle={setStyle}
@@ -109,7 +134,9 @@ export function ChangedPanel({ item, box, pages, master, host, onReset, onHide }
                 formatOptions={MM}
                 isDisabled={locked}
                 onChange={(v) => {
-                  if (!Number.isNaN(v)) setMm((m) => ({ ...m, [key]: v }))
+                  if (Number.isNaN(v)) return
+                  if (own) onBox?.(withMm(box, key, v))
+                  else setMm((m) => ({ ...m, [key]: v }))
                 }}
               />
             </div>
