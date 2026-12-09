@@ -10,7 +10,7 @@ import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
 import { textOf } from "../../design/demo/typing"
-import { changedWord } from "./changes"
+import { changedWord, pageWord } from "./changes"
 import { masterOf, textsOf } from "./masters"
 import { withMm } from "./ownBox"
 import "./ChangedPanel.css"
@@ -60,6 +60,9 @@ export interface ChangedPanelProps {
   onText?: (text: string) => void
   /** With `own`: its box from a field typed (X, Y, W, H; the fields read the box as it stands). */
   onBox?: (box: Frame) => void
+  /** With `own`: kept when the spread took another master (rd-masters M250), the spread's own frame: the header names
+   *  its page only and the Text section has no way back to a master. */
+  kept?: boolean
   /** The spread's pages (`7–8`) and master (`A`). */
   pages: string
   master: string
@@ -70,7 +73,10 @@ export interface ChangedPanelProps {
 }
 
 export function ChangedPanel(props: ChangedPanelProps) {
-  const { item, own, box, pages, master, host, onReset, onHide, onText, onBox } = props
+  const { item, own, kept: frameOfSpread = false, box, pages, master, host, onReset, onHide, onText, onBox } = props
+  // kept when the spread took another master (M250): the spread's own frame, from no master
+  const keptOwn = own !== undefined && frameOfSpread
+  const sub = keptOwn ? pageWord(own, pages) : changedWord(own ?? item, pages, master)
   const [style, setStyle] = useState<TextStyle>(own?.style ?? (item.kind === "head" ? "caption" : "body"))
   const [align, setAlign] = useState<TextAlign>(own?.align ?? (item.side === "r" ? "right" : "left"))
   // the field holds what the master typed, its live part a chip (`06e`: `Title`), not the words the page shows; a
@@ -91,7 +97,7 @@ export function ChangedPanel(props: ChangedPanelProps) {
     setTextBody(host.querySelector(".pk-sec .pk-sec-b"))
   }, [host])
   return (
-    <Inspector header={<InspectorHeader icon="text" title="Text" sub={changedWord(own ?? item, pages, master)} />}>
+    <Inspector header={<InspectorHeader icon="text" title="Text" sub={sub} />}>
       <TextSection
         style={style}
         onStyle={setStyle}
@@ -112,7 +118,7 @@ export function ChangedPanel(props: ChangedPanelProps) {
         }}
         hidden={0}
       />
-      {textBody
+      {textBody && !keptOwn
         ? createPortal(
             <div className="pk-insp-links" data-changed-links="">
               <Link onPress={onReset}>Reset to master</Link>

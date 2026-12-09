@@ -37,8 +37,13 @@ export const reset = (c: SpreadChanges, id: string): SpreadChanges =>
 /** The page a changed item stands on, as its panel names it (`Page 8, changed from master A`): a right-hand item
  *  is on the spread's right page. */
 export function changedWord(item: Pick<MasterItemData, "side">, pages: string, master: string): string {
+  return `${pageWord(item, pages)}, changed from master ${master}`
+}
+
+/** The page a thing stands on (`Page 7`): a kept item's panel says only that, as a text frame's (rd-masters M250). */
+export function pageWord(item: Pick<MasterItemData, "side">, pages: string): string {
   const [left = pages, right = left] = pages.split("–")
-  return `Page ${item.side === "r" ? right : left}, changed from master ${master}`
+  return `Page ${item.side === "r" ? right : left}`
 }
 
 /** The ids that are in one state. */
@@ -111,10 +116,20 @@ export const sideOf = (f: DesignFrame): "l" | "r" => (f.x + f.w / 2 < 0.5 ? "l" 
  *  spread takes another) and as the spread keeps it (`own`, once overridden). */
 export interface TextOfMaster {
   id: string
-  /** `head`: a running head drawn as a text (set in another type on its master); `text`: any other. */
-  kind: "head" | "text"
+  /** `head`: a running head drawn as a text (set in another type on its master, or made the spread's own, M249);
+   *  `number`: a page number made the spread's own (M249); `text`: any other. */
+  kind: "head" | "number" | "text"
   master?: DesignFrame
   own?: DesignFrame
+  /** A master's item made the spread's own (M249): its box and words as it stood then, what `own` is told from. */
+  from?: DesignFrame
+}
+
+/** Both words at once: moved if either is, edited if either is. */
+function joined(a: ChangeWord, b: ChangeWord): ChangeWord {
+  const moved = a.startsWith("moved") || b.startsWith("moved")
+  const edited = a.endsWith("edited") || b.endsWith("edited")
+  return moved && edited ? "moved, edited" : moved ? "moved" : edited ? "edited" : "changed"
 }
 
 /** `Changed on this spread` for the spread's changes: a changed item's word by what differs from its master's, then
@@ -136,7 +151,11 @@ export function rowsOf(
       side: item.side,
       word: () => {
         const m = masterItemOf(item.id, pages)
-        return m ? changeWord(lookOf(m), lookOf(item)) : "changed"
+        const was = m ? changeWord(lookOf(m), lookOf(item)) : "changed"
+        // drawn as a text once the spread made it its own (M248, M249): what was done to it since counts too
+        const t = texts.find((x) => x.id === item.id)
+        const base = t?.from ?? t?.master
+        return t?.own && base ? joined(was, changeWord(frameLook(base), frameLook(t.own))) : was
       },
     })),
     ...texts.flatMap((t) => {

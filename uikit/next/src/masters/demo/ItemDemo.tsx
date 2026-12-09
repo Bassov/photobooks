@@ -16,6 +16,8 @@ import { MasterItem } from "../../design/MasterItem/MasterItem"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { FrameMenu } from "../../design/FrameMenu/FrameMenu"
+import type { FrameMenuCommand } from "../../design/FrameMenu/rows"
 import { ItemMenu, type ItemMenuCommand } from "../ItemMenu/ItemMenu"
 import { ChangedPanel, type ChangedText } from "./ChangedPanel"
 import {
@@ -37,6 +39,7 @@ import {
 } from "./changes"
 import { MasterText } from "./MasterText"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
+import { masterOf, textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
 import { SpreadPanel } from "./SpreadPanel"
 import { keptSentence } from "./TagDemo"
@@ -106,7 +109,9 @@ const EXTRA = ITEMS.filter((i) => !SPREAD.items.includes(i))
 const FROM_MASTER: readonly MasterItemData[] = ITEMS.map((i) => masterItemOf(i.id, SPREAD.pages) ?? i)
 const DESIGN: DesignStart = { spread: FOCUS, views: DEFAULT_VIEWS }
 const itemOf = (id: string | null | undefined) => ITEMS.find((i) => i.id === id)
-const itemEl = (id: string) => document.querySelector(`.pk-master-item[data-item="${id}"]`)
+/** An item on the page: drawn by the item layer, or as a text once the spread made it its own (M249). */
+const itemEl = (id: string) =>
+  document.querySelector(`.pk-master-item[data-item="${id}"], .pk-master-text[data-item="${id}"]`)
 
 /** The record without `id`'s entry (the same record when it has none). */
 function without<T>(r: Readonly<Record<string, T>>, id: string): Readonly<Record<string, T>> {
@@ -126,9 +131,22 @@ const ownOf = (f: DesignFrame): ChangedText => ({
 /** The kinds of thing whose Override sentence was said this kit session: it is said once a kind (Spec 4.5). */
 const told = new Set<ThingKind | "guide">()
 
-/** What a master's text is to the list and the sentences (M245): a running head drawn as a text is still one;
- *  anything else is `Text` (Designer decision). */
-const textKind = (f: DesignFrame): TextOfMaster["kind"] => (ITEMS.some((i) => i.id === f.id) ? "head" : "text")
+/** What a master's text is to the list and the sentences (M245): a running head or a page number drawn as a text is
+ *  still one (M249); anything else is `Text` (Designer decision). */
+const textKind = (f: DesignFrame): TextOfMaster["kind"] => ITEMS.find((i) => i.id === f.id)?.kind ?? "text"
+
+/** A master's item as a text of the spread's own (M249: moved, sized and typed in as B's title is, M247), standing
+ *  where it is drawn now (`at`, its box on the page): its words as its master typed them (`of`, the master's texts:
+ *  a running head's live part `Title` stays one, M222; a page number, which the master has no text for, its page's
+ *  words), the running head's type (a page number's: `body`, drawn in the number's type) and the side it is set from. */
+const textOfItem = (item: MasterItemData, at: Frame, of: readonly DesignFrame[]): DesignFrame => ({
+  id: item.id,
+  kind: "text",
+  textStyle: item.kind === "number" ? "body" : "caption",
+  align: item.side === "r" ? "right" : "left",
+  lines: of.find((f) => f.id === item.id)?.lines ?? [item.text],
+  ...at,
+})
 
 /** The master's guide (M15). */
 const GUIDE = MASTER_GUIDE.id
@@ -238,6 +256,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     // what an overridden item or text was as the master gave it then: the spread's own keeps those words (M246)
     const [frozen, setFrozen] = useState<Readonly<Record<string, MasterItemData>>>({})
     const [ownTexts, setOwnTexts] = useState<Readonly<Record<string, DesignFrame>>>({})
+    // a master's item made a text of the spread's own (M249): as it stood then, what its row's word is told from
+    const [bases, setBases] = useState<Readonly<Record<string, DesignFrame>>>({})
     // the master's guide's place once it is the spread's own (a fraction of the spread's height); its layer
     const [guidePos, setGuidePos] = useState(() => (guide?.at === undefined ? MASTER_GUIDE.at : guide.at / SPREAD_MM.h))
     const [over, setOver] = useState<Element | null>(null)
@@ -262,10 +282,12 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       [masters, letter],
     )
     const ofMaster = useMemo(() => (taken ? itemsOfMaster(FROM_MASTER, taken, SPREAD.pages) : null), [taken])
+    // the texts of the master the spread takes, as typed there: what an item made the spread's own holds (M249)
+    const typed = useMemo(() => textsOf(taken ?? masterOf(master)), [taken, master])
     // with no master only the kept items stay on the spread; else its hidden ones and the ones its master no longer
     // shows go (the spread's own stay)
     const gone = useMemo(() => {
-      if (letter === null) return new Set(ITEMS.filter((i) => !kept.has(i.id)).map((i) => i.id))
+      if (letter === null) return new Set(ITEMS.filter((i) => !kept.has(i.id) || ownText.has(i.id)).map((i) => i.id))
       const hidden = idsOf(changes, "hidden")
       const off = [...(ofMaster?.off ?? [])].filter((id) => !own.has(id))
       return off.length === 0 && ownText.size === 0 ? hidden : new Set([...hidden, ...off, ...ownText])
@@ -280,9 +302,9 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         const master = of.find((f) => f.id === id)
         const kept = mine.find((f) => f.id === id)
         const f = kept ?? master
-        return f ? [{ id, kind: textKind(f), master, own: kept }] : []
+        return f ? [{ id, kind: textKind(f), master, own: kept, from: bases[id] }] : []
       })
-    }, [ofMaster, ownTexts, own])
+    }, [ofMaster, ownTexts, own, bases])
     // a change to an item its master no longer shows is kept but not listed: it comes back with the item
     const rows = useMemo(() => {
       if (!sample) return []
@@ -340,17 +362,36 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       [master, say],
     )
 
+    /** A master's running head or page number the spread has as its own, made a text of the spread's own where it
+     *  is drawn (M249): from now on moved, sized and typed in on the page as B's title is (M247). Nothing when it
+     *  already is one or is not drawn. */
+    const itemToText = useCallback(
+      (item: MasterItemData) => {
+        if (item.id in ownTexts) return
+        const at = boxOf(item.id)
+        if (!at) return
+        const f = textOfItem(drawn[item.id] ?? item, at, typed)
+        setOwnTexts((t) => ({ ...t, [item.id]: f }))
+        setBases((b) => ({ ...b, [item.id]: f }))
+      },
+      [drawn, ownTexts, typed],
+    )
+
     const toOwn = useCallback(
       (item: MasterItemData) => {
-        // the spread's own keeps what its master gave it at this moment (M246)
+        letGoOfFrames()
+        // the spread's own keeps what its master gave it at this moment (M246), as a text of its own (M249)
         const now = drawn[item.id]
         if (now) setFrozen((f) => ({ ...f, [item.id]: now }))
-        setOwnTexts((t) => without(t, item.id))
+        const at = boxOf(item.id)
+        const f = at ? textOfItem(now ?? item, at, typed) : undefined
+        setOwnTexts((t) => (f ? { ...t, [item.id]: f } : without(t, item.id)))
+        if (f) setBases((b) => ({ ...b, [item.id]: f }))
         setChanges((c) => override(c, item.id))
         setSelected(item.id)
         tell(item)
       },
-      [tell, drawn],
+      [tell, drawn, typed],
     )
 
     /** A master's text overridden (M245, M247): the spread's own where it stands, as its master has it now, and
@@ -406,6 +447,21 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       setChanges((c) => reset(c, item.id))
       // a master's text made the spread's own forgets where the spread put it and what it typed (M247)
       setOwnTexts((t) => without(t, item.id))
+      setBases((b) => without(b, item.id))
+      setSelected(null)
+    }, [])
+
+    /** A kept item's Del or `Delete frame` (M250): the spread's own frame removed, as a text frame of rd-design is;
+     *  gone, unless its master has it, then the master's comes back. */
+    const removeKept = useCallback((id: string) => {
+      setKept((k) => {
+        const next = new Set(k)
+        next.delete(id)
+        return next
+      })
+      setChanges((c) => reset(c, id))
+      setOwnTexts((t) => without(t, id))
+      setBases((b) => without(b, id))
       setSelected(null)
     }, [])
 
@@ -519,9 +575,10 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       window.addEventListener("keydown", key, { ...opts, capture: true })
     }
 
-    // the paper, where the items the sample leaves out are drawn once they follow the master
+    // the paper, where the master's texts are drawn (an item made the spread's own among them, M249) and, in the
+    // list's scenarios, the items the sample leaves out once they follow the master
     useEffect(() => {
-      if (sample) setPaper(document.querySelector(".pk-design-paper"))
+      setPaper(document.querySelector(".pk-design-paper"))
     }, [])
 
     // the master's guide's layer (DesignSurface's `pk-design-over`, where rd-design draws the spread's guides) and
@@ -570,6 +627,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           if (saidAt) say(clickSentence(master))
           const owned = itemOf(ownAt)
           if (owned && !rest) tell(owned)
+          // overridden as the scenario opens: a text of the spread's own once its type is in (M249)
+          if (owned && !rest)
+            void document.fonts.ready.then(() => {
+              itemToText(owned)
+            })
           // the head's left edge hangs on its type's width (it is set from its right end): zoom once it is in
           if (owned && zoom)
             void document.fonts.ready.then(() => {
@@ -586,15 +648,16 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         })
       })
       return () => cancelAnimationFrame(raf)
-    }, [master, say, tell, toHidden, allToMaster, toLetter])
+    }, [master, say, tell, toHidden, allToMaster, toLetter, itemToText])
 
-    // the selected changed item or text (M247): Del hides it, Enter types in, Esc or a press elsewhere on the table
-    // lets it go
+    // the selected changed item or text (M247): Del hides it (a kept one is removed, M250), Enter types in, Esc or a
+    // press elsewhere on the table lets it go
     const pickedId = picked?.id ?? pickedText?.id
     const hidePicked = useCallback(() => {
       if (picked) toHidden(picked)
+      else if (pickedText && kept.has(pickedText.id)) removeKept(pickedText.id)
       else if (pickedText) textToHidden(pickedText)
-    }, [picked, pickedText, toHidden, textToHidden])
+    }, [picked, pickedText, kept, toHidden, textToHidden, removeKept])
     useEffect(() => {
       if (pickedId === undefined) return
       const key = (e: KeyboardEvent) => {
@@ -633,13 +696,15 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         onOverride: toOwn,
         master,
         selected,
+        // a press on it: selected as a text of the spread's own, moved, sized and typed in from now on (M249)
         onSelect: (item) => {
           letGoOfFrames()
+          itemToText(item)
           setSelected(item.id)
         },
         onEdit: edit,
       }),
-      [gone, own, lined, drawn, kept, master, say, toOwn, selected, edit],
+      [gone, own, lined, drawn, kept, master, say, toOwn, itemToText, selected, edit],
     )
 
     const act = (command: ItemMenuCommand) => {
@@ -661,11 +726,29 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       else toHidden(item)
     }
 
+    // a kept item's menu is a text frame's (M250): what it can do here is typed in and deleted; it stays under the
+    // spread's frames, so it is at their back
+    const keptMenu = menu ? (menu.text?.id ?? menu.item?.id) : undefined
+    const actKept = (id: string, command: FrameMenuCommand) => {
+      if (command === "edit") edit()
+      else if (command === "delete") removeKept(id)
+    }
+
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
     return (
       <MasterItemContext.Provider value={live}>
         <DesignDemo start={DESIGN} />
-        {menu ? (
+        {menu && keptMenu !== undefined && kept.has(keptMenu) ? (
+          <FrameMenu
+            kind="text"
+            at={menu}
+            atBack
+            onAction={(command) => {
+              actKept(keptMenu, command)
+            }}
+            onClose={() => setMenu(null)}
+          />
+        ) : menu ? (
           <ItemMenu
             kind={(menu.text ? ownText.has(menu.text.id) : menu.item && own.has(menu.item.id)) ? "changed" : "master"}
             at={menu}
@@ -692,8 +775,14 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
           ? createPortal(
               <ChangedPanel
                 key={pickedText.id}
-                item={{ id: pickedText.id, kind: "head", side: ownOf(pickedText).side, text: textOf(pickedText.lines) }}
+                item={{
+                  id: pickedText.id,
+                  kind: itemOf(pickedText.id)?.kind ?? "head",
+                  side: ownOf(pickedText).side,
+                  text: textOf(pickedText.lines),
+                }}
                 own={ownOf(pickedText)}
+                kept={kept.has(pickedText.id)}
                 box={pickedText}
                 pages={SPREAD.pages}
                 master={master}
@@ -728,7 +817,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
               insp,
             )
           : null}
-        {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
+        {paper && sample ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
         {paper
           ? texts.flatMap((t) => {
               const f = t.own ?? t.master
@@ -739,7 +828,9 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                 onMenu: (x: number, y: number) => setMenu({ item: null, text: f, x, y }),
                 onOverride: () => textToOwn(f),
               }
-              // the spread's own (M247): selected, moved, sized and typed in as an overridden item is
+              // the spread's own (M247): selected, moved, sized and typed in as an overridden item is; a master's
+              // item made a text of its own (M249) stays in its item's type and grows with its words
+              const base = t.own ? t.from : undefined
               const mine = t.own
                 ? {
                     picked: selected === t.id,
@@ -751,6 +842,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                     onEdit: edit,
                     onMenu: (x: number, y: number) => setMenu({ item: null, text: f, x, y }),
                     onPlace: (b: Frame) => placeText(t.id, { x: b.x, y: b.y, w: b.w, h: b.h }),
+                    kept: kept.has(t.id),
+                    fit: base !== undefined,
                   }
                 : undefined
               return [
@@ -762,6 +855,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                     live={mine ? undefined : textLive}
                     lined={lined === t.id}
                     mine={mine}
+                    item={base ? { side: base.align === "right" ? "r" : "l", number: base.textStyle === "body" } : undefined}
                   />,
                   paper,
                   `master-text-${t.id}`,

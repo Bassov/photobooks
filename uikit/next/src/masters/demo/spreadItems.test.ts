@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { type DesignFrame, spreadAt } from "../../design/demo/spreads"
 import { partChar } from "../../design/demo/typing"
-import { hiddenSentence, rowsOf, sideOf, thingOf } from "./changes"
+import { changedWord, hiddenSentence, pageWord, rowsOf, sideOf, thingOf } from "./changes"
 import { MASTERS, textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
 
@@ -118,5 +118,36 @@ describe("a master's text on the spread (M245)", () => {
     const twice = [{ id: "head-l", kind: "head" as const, master: title }]
     const listed = rowsOf(head ? [head] : [], { "head-l": "changed" }, PAGES, undefined, twice)
     expect(listed.map((r) => r.what)).toEqual(["Running head, left"])
+  })
+})
+
+// A master's running head or page number made the spread's own is drawn as a text; its row tells what was done to it
+// since (rd-masters M249).
+describe("a master's item made the spread's own (M249)", () => {
+  const head = ITEMS.find((i) => i.id === "head-l")
+  const from: DesignFrame = { id: "head-l", kind: "text", textStyle: "caption", lines: ["Oahu"], x: 0.125, y: 0, w: 0.25, h: 0.0625 }
+  const word = (own: DesignFrame) =>
+    rowsOf(head ? [head] : [], { "head-l": "changed" }, PAGES, undefined, [{ id: "head-l", kind: "head", own, from }])
+      .map((r) => `${r.what} ${r.how}`)
+
+  it("reads `changed` as made, `moved` once moved or sized, `edited` once typed in, both once both", () => {
+    expect(word(from)).toEqual(["Running head, left changed"])
+    expect(word({ ...from, x: 0.25 })).toEqual(["Running head, left moved"])
+    expect(word({ ...from, w: 0.375 })).toEqual(["Running head, left moved"])
+    expect(word({ ...from, lines: ["Oahu x"] })).toEqual(["Running head, left edited"])
+    expect(word({ ...from, y: 0.125, lines: ["Oahu x"] })).toEqual(["Running head, left moved, edited"])
+  })
+
+  it("keeps the word the item had before it was made the spread's own (the sample's moved head)", () => {
+    const moved = head ? { ...head, x: head.x + 0.125 } : undefined
+    const texts = [{ id: "head-l", kind: "head" as const, own: { ...from, lines: ["Oahu x"] }, from }]
+    const rows = rowsOf(moved ? [moved] : [], { "head-l": "changed" }, PAGES, undefined, texts)
+    expect(rows.map((r) => r.how)).toEqual(["moved, edited"])
+  })
+
+  it("a kept item's panel names its page only", () => {
+    expect(pageWord({ side: "l" }, PAGES)).toBe("Page 7")
+    expect(pageWord({ side: "r" }, PAGES)).toBe("Page 8")
+    expect(changedWord({ side: "r" }, PAGES, "A")).toBe("Page 8, changed from master A")
   })
 })
