@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type KeyboardEvent, type RefObject, useLayoutEffect, useRef } from "react"
+import { type ClipboardEvent, type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef } from "react"
 import { type Key, ToggleButton, ToggleButtonGroup } from "react-aria-components"
 import { Icon, type IconName } from "../../ui/Icon/Icon"
 import { ListBoxItem } from "../../ui/ListBox/ListBox"
@@ -59,6 +59,9 @@ export interface TextSectionProps {
   /** The parts `Insert` offers, in their order; all five when not given. On a master (rd-masters Spec 3, 4.4)
    *  `Title` and `Spread`, what a master can know: with no part that reads a photo there is no `From photo`. */
   parts?: readonly Part[]
+  /** The scenario's pick in the field (rd-design-2-1 TX20): it opens focused with the text from the first index to
+   *  the second selected. */
+  fieldPick?: readonly [number, number]
 }
 
 /** The parts that speak of the photo `From photo` names. */
@@ -70,6 +73,15 @@ export function TextSection(props: TextSectionProps) {
   const pending = useRef<number | null>(null)
   const parts = props.parts ?? PARTS
   const live = [...props.text].some((ch) => partOf(ch) !== null) && parts.some((p) => PHOTO_PARTS.includes(p))
+  const [pickFrom, pickTo] = props.fieldPick ?? [null, null]
+
+  // the scenario's pick: once, on the field the child's layout effect has just built
+  useLayoutEffect(() => {
+    const el = field.current
+    if (!el || pickFrom === null || pickTo === null) return
+    el.focus()
+    placeRange(el, pickFrom, pickTo)
+  }, [pickFrom, pickTo])
 
   /** Puts `s` in at the field's caret when it has one; true when it did. */
   const putInField = (s: string) => {
@@ -208,6 +220,24 @@ function PartsField({ el, pending, text, onText, onBreak }: PartsFieldProps) {
     pending.current = null
     if (at !== null && document.activeElement === node) placeCaret(node, at)
   }, [el, pending, text])
+  // the field's own pick (rd-design-2-1 1.6): a chip wholly inside the selection while the field has the focus gets
+  // its ground (`data-picked`); none when it loses the focus
+  useEffect(() => {
+    const node = el.current
+    if (!node) return
+    const mark = () => {
+      const sel = document.activeElement === node ? window.getSelection() : null
+      const on = sel !== null && sel.rangeCount > 0 && !sel.isCollapsed
+      for (const chip of node.querySelectorAll(".pk-insp-chip"))
+        chip.toggleAttribute("data-picked", on && sel.containsNode(chip, false))
+    }
+    document.addEventListener("selectionchange", mark)
+    node.addEventListener("blur", mark)
+    return () => {
+      document.removeEventListener("selectionchange", mark)
+      node.removeEventListener("blur", mark)
+    }
+  }, [el])
   const typed = () => {
     if (el.current) onText(textIn(el.current))
   }
@@ -302,29 +332,30 @@ function caretIn(field: HTMLElement): number | null {
   return before + (at instanceof Text ? r.startOffset : r.startOffset > 0 && at ? lengthOf(at) : 0)
 }
 
-/** The field's caret to `index` of its text. */
-function placeCaret(field: HTMLElement, index: number) {
+/** The DOM point of `index` of the field's text: in a run of words, or just before a chip or a line. */
+function pointAt(field: HTMLElement, index: number): [Node, number] {
+  const kids = [...field.childNodes]
+  let left = index
+  for (const [i, n] of kids.entries()) {
+    if (n instanceof Text && left <= n.data.length) return [n, left]
+    if (!(n instanceof Text) && left === 0) return [field, i]
+    left -= lengthOf(n)
+  }
+  return [field, kids.length]
+}
+
+/** The field's selection from `from` to `to` of its text (the caret when they are equal). */
+function placeRange(field: HTMLElement, from: number, to: number) {
   const sel = window.getSelection()
   if (!sel) return
   const r = document.createRange()
-  let left = index
-  let set = false
-  for (const n of field.childNodes) {
-    const len = lengthOf(n)
-    if (n instanceof Text && left <= len) {
-      r.setStart(n, left)
-      set = true
-      break
-    }
-    if (!(n instanceof Text) && left === 0) {
-      r.setStartBefore(n)
-      set = true
-      break
-    }
-    left -= len
-  }
-  if (!set) r.setStart(field, field.childNodes.length)
-  r.collapse(true)
+  r.setStart(...pointAt(field, Math.min(from, to)))
+  r.setEnd(...pointAt(field, Math.max(from, to)))
   sel.removeAllRanges()
   sel.addRange(r)
+}
+
+/** The field's caret to `index` of its text. */
+const placeCaret = (field: HTMLElement, index: number) => {
+  placeRange(field, index, index)
 }

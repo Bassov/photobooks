@@ -278,8 +278,9 @@ export function SeveralPanel({
   )
 }
 
-/** A scenario's start for the Text panel: `fromOpen` opens the `From photo` list (TX08). */
-export type TextStart = DesignStart & { fromOpen?: boolean }
+/** A scenario's start for the Text panel: `fromOpen` opens the `From photo` list (TX08); `fieldPick` opens the
+ *  field focused with that part of the text picked (TX20, rd-design-2-1 1.6). */
+export type TextStart = DesignStart & { fromOpen?: boolean; fieldPick?: readonly [number, number] }
 
 export interface TextPanelProps {
   spread: DesignSpread
@@ -354,6 +355,7 @@ export function TextPanel({ spread, sel, typing, start, frameSection }: TextPane
         }}
         onFromHover={sel.setHover}
         fromOpen={start.fromOpen}
+        fieldPick={start.fieldPick}
         hidden={hidden}
       />
       <OneFrameSection frame={frame} {...frameSection} />
