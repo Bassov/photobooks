@@ -11,9 +11,8 @@ No address changes (SW3).
 
 ## Scope
 
-- [ ] Delete the 52 `e2e/kit-*.spec.ts` that are not `kit-next-*`, `kit-warm-chrome` or `kit-archive`;
-      delete `e2e/fixtures/kitFolderPicker.ts` (`e2e/fixtures/switchGeometry.ts` stays); drop their names
-      from `e2e/flaky.json` if listed.
+- [ ] Keep the 52 old-kit `e2e/kit-*.spec.ts` and `e2e/fixtures/kitFolderPicker.ts` (Owner Q-40 option 1,
+      2026-12-09: old tests are not deleted; SW3 re-points their `goto`s to `/uikit/archive/`).
 - [ ] Delete `uikit/scripts/{qa,smoke,shots,demo-baseline,demo-capture,demo-diff,guide-shots,chrome}.mjs`
       and `demo-contact.py` (`build.mjs`, `file-protocol.ts` stay); drop the `uikit/package.json` scripts
       `shots`, `qa`, `qa:quick`, `demo:baseline`, `demo:diff`, `guide:shots` and root `uikit:qa:quick`.
@@ -24,7 +23,7 @@ No address changes (SW3).
 
 ## Done when
 
-- `ls e2e | grep -c '^kit-'` = 211 (212 if `kit-next-archive` merged first).
-- `grep -rl kitFolderPicker e2e` = 0; `grep -rn "qa:quick\|demo-capture" package.json uikit/package.json .github` = 0.
-- Old-kit `goto`s left in e2e: 9, in the 7 files of Spec SW3.4.
+- `ls e2e | grep -c '^kit-'` = 263 (264 if `kit-next-archive` merged first).
+- `grep -rn "qa:quick\|demo-capture" package.json uikit/package.json .github` = 0.
+- The PR body lists the old-kit `goto`s left in e2e (count + files) for SW3.
 - `pnpm format:check`, `pnpm lint`, `pnpm uikit:build` and the kit typecheck pass; `pnpm-lock.yaml` unchanged.
