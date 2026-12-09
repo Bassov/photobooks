@@ -171,6 +171,10 @@ test('M245 Override from the menu: the spread’s own, said, listed as Text, lef
     'Chapter title',
   )
   await expect(status(page)).toHaveText(OWN_B)
+  // selected as the spread's own (M247, round 79): its panel holds the inspector; Esc lets it go to the list
+  await expect(title(page)).toHaveAttribute('data-picked', '')
+  await page.keyboard.press('Escape')
+  await expect(title(page)).not.toHaveAttribute('data-picked', '')
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('Text, left')
   await expect(rows(page).first()).toContainText('changed')

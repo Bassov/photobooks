@@ -4,7 +4,8 @@
    does (M245), behind the photographs, so a photograph over it keeps its own press and menu. */
 .pk-master-text { position: absolute; pointer-events: none; }
 .pk-master-text > .pk-text-frame { z-index: -1; }
-.pk-master-text[data-live] > .pk-text-frame { pointer-events: auto; }
+.pk-master-text[data-live] > .pk-text-frame,
+.pk-master-text[data-own] > .pk-text-frame { pointer-events: auto; }
 .pk-master-text::after {
   content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
   width: calc(100% * var(--pk-zoom)); height: calc(100% * var(--pk-zoom));
@@ -14,6 +15,7 @@
 /* under the pointer with the Select tool (rd-masters 4.5, M245; as MasterItem.css): 1 px ink around it, over its
    dashed line, at the screen's size; none with another tool or while the hand pans */
 .pk-design-table:not([data-tool]) .pk-table-view:not([data-hand]) .pk-master-text[data-live]:hover::before,
+.pk-design-table:not([data-tool]) .pk-table-view:not([data-hand]) .pk-master-text[data-own]:not([data-picked]):hover::before,
 .pk-master-text[data-look="hover"]::before {
   content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
   width: calc(100% * var(--pk-zoom)); height: calc(100% * var(--pk-zoom));
@@ -29,3 +31,8 @@
 .pk-master-text .pk-text-frame[data-style="title"] .pk-text-frame-box {
   font: italic 400 4.4cqw/1 var(--font-book); letter-spacing: 0; color: var(--ink-2); padding: 0;
 }
+/* the spread's own selected (M247, as MasterItem.css): its tag spelled out 8 px further, clear of the handle; its
+   2 px line and handles in DesignSurface's selection layer, a handle's hit square sizing it */
+.pk-master-text[data-picked] > .pk-master-tag { --pk-tag-gap: 19.1px; }
+.pk-master-text-sel { position: absolute; inset: 0; pointer-events: none; }
+.pk-master-text-sel .pk-handle-hit { pointer-events: auto; }
