@@ -13,6 +13,7 @@ import {
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverContext, KeepCoverContext, useOpeningToast } from "../../cover/demo/coverContext"
 import { type CoverPhoto, coverFixed } from "../../cover/demo/cover"
+import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import {
   DropsContext,
@@ -150,6 +151,9 @@ function BookFrame({
   // as this frame opened on it; a later change of it is this frame's own (`coverFix`, `removed`)
   const outerCover = useContext(CoverContext)
   const keepOuter = useContext(KeepCoverContext)
+  // the pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (rd-cover 4.5) where the Cover stage
+  // holds the frame; without it the arrows stop at the first and the last spread
+  const ends = useContext(EndpaperOpenContext)
   const [startCover] = useState(outerCover)
   const base = useMemo(
     () =>
@@ -474,6 +478,16 @@ function BookFrame({
                 <SpreadBar
                   mode={s.mode}
                   pager={pagerLabel(book.spreads[live]?.pages ?? spread.pages, book.pages)}
+                  onPrevious={() => {
+                    if (live > 0) onOpen(live - 1, book)
+                    else ends?.open("front")
+                  }}
+                  onNext={() => {
+                    if (live < book.spreads.length - 1) onOpen(live + 1, book)
+                    else ends?.open("back")
+                  }}
+                  isFirst={live === 0 && !ends}
+                  isLast={live === book.spreads.length - 1 && !ends}
                   onShuffle={lay.shuffle}
                   shuffleOff={lay.fitting.length < 2}
                   layouts={layouts}
