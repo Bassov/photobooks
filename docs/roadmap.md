@@ -315,7 +315,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-cover-r71-missing-count](roadmap/P5/rd-cover-r71-missing-count.md) — Bug: /next-roadmap-item rd-cover-r71-missing-count
 - [ ] [lite] [rd-masters-r78-master-text](roadmap/P5/rd-masters-r78-master-text.md) — Bug: /next-roadmap-item rd-masters-r78-master-text
 - [ ] [lite] [rd-masters-r79-master-own](roadmap/P5/rd-masters-r79-master-own.md) — Bug: /next-roadmap-item rd-masters-r79-master-own
-- [ ] [feature] [rd-masters-r80-own-edit](roadmap/P5/rd-masters-r80-own-edit.md) — Bug: /next-roadmap-item rd-masters-r80-own-edit
+- [ ] [lite] [rd-masters-r80-own-edit](roadmap/P5/rd-masters-r80-own-edit.md) — Bug: /next-roadmap-item rd-masters-r80-own-edit
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick

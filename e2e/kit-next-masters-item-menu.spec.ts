@@ -40,8 +40,9 @@ const near = (got: number, want: number) => {
   expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5)
 }
 
+/** The item on the page: drawn by the item layer, or as the spread's own text once overridden (rd-masters M249). */
 const item = (page: Page, id: string) =>
-  page.locator(`.pk-master-item[data-item="${id}"]`)
+  page.locator(`.pk-design-paper [data-item="${id}"]`)
 const items = (page: Page) => page.locator('.pk-master-item')
 const status = (page: Page) => page.locator('.pk-table-status')
 const menu = (page: Page) => page.getByRole('menu', { name: 'Master item' })
@@ -226,7 +227,9 @@ test('MI04 Override from the menu and by Ctrl Shift click: the spread’s own, s
   await expect(status(page)).toHaveText(
     'This page number is the spread’s own now. Master A no longer changes it',
   )
-  await expect(items(page)).toHaveCount(3)
+  // the two overridden are the spread's own texts now (rd-masters M249), the third still the master's item
+  await expect(items(page)).toHaveCount(1)
+  await expect(page.locator('.pk-design-paper .pk-master-text')).toHaveCount(2)
 })
 
 test('MI08 Hide: the item gone, the toast, Undo brings it back', async ({

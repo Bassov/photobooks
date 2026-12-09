@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { frameMm } from "../../design/demo/inspector"
 import { SPREAD_MM } from "../../design/demo/spreads"
-import { MIN_MM, movedBy, sizedBy, withMm } from "./ownBox"
+import { fitted, ITEM_PAD, MIN_MM, movedBy, sizedBy, withMm } from "./ownBox"
 
 // A master's text made the spread's own is moved and sized (rd-masters M247).
 
@@ -62,5 +62,32 @@ describe("withMm", () => {
     expect(withMm(F, "w", 1).w).toBeCloseTo(MW, 12)
     expect(withMm(F, "h", 0).h).toBeCloseTo(MH, 12)
     expect(withMm(F, "y", 21).y).toBeCloseTo(0.1, 12)
+  })
+})
+
+// A master's item made the spread's own grows to hold the words typed into it (rd-masters M249).
+describe("fitted", () => {
+  it("widens a box set from its left edge to the right", () => {
+    expect(fitted(F, 0.375, false)).toEqual({ x: 0.125, y: 0.25, w: 0.375, h: 0.125 })
+  })
+
+  it("widens a box set from its right edge to the left, the right edge kept", () => {
+    expect(fitted(F, 0.375, true)).toEqual({ x: 0, y: 0.25, w: 0.375, h: 0.125 })
+  })
+
+  it("keeps a box that holds its words, narrower words leave its width", () => {
+    expect(fitted(F, 0.125, true)).toBe(F)
+    expect(fitted(F, 0.25, false)).toBe(F)
+  })
+
+  it("does not grow by less than half a millimetre (the type's rounding)", () => {
+    const under = F.w + 0.49 / SPREAD_MM.w
+    const over = F.w + 0.51 / SPREAD_MM.w
+    expect(fitted(F, under, false)).toBe(F)
+    expect(fitted(F, over, false).w).toBe(over)
+  })
+
+  it("the padding is 0.3 % of the spread's width each side", () => {
+    expect(ITEM_PAD).toBe(0.006)
   })
 })

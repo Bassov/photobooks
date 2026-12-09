@@ -44,7 +44,9 @@ const near = (got: number, want: number) => {
   expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5)
 }
 
-const head = (page: Page) => page.locator('.pk-master-item[data-item="head-r"]')
+/** The right head: drawn by the item layer, or as the spread's own text once selected (rd-masters M249). */
+const head = (page: Page) =>
+  page.locator('.pk-design-paper [data-item="head-r"]')
 const tag = (page: Page) => head(page).locator('.pk-master-tag')
 /** The head's selection: its line and handles in DesignSurface's layer over the paper. */
 const sel = (page: Page) =>

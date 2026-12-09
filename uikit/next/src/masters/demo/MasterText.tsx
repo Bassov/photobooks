@@ -10,7 +10,7 @@ import { MasterTag } from "../../design/MasterItem/MasterItem"
 import { TextFrame } from "../../design/TextFrame/TextFrame"
 import { useTableCamera } from "../../frame/Table/Table"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
-import { movedBy, sizedBy } from "./ownBox"
+import { fitted, ITEM_PAD, movedBy, sizedBy } from "./ownBox"
 import "./MasterText.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(4)}%`
@@ -41,6 +41,12 @@ export interface MasterTextMine {
   onMenu: (x: number, y: number) => void
   /** Moved by a drag or sized by a handle: its new box (fractions of the spread). */
   onPlace: (box: Frame) => void
+  /** Kept when the spread took another master (Spec 4.2, 4.5; rd-masters M250): the spread's own frame, no longer
+   *  changed from any master. Selected it shows no tag. */
+  kept?: boolean
+  /** A running head or a page number made the spread's own (M249): its box grows to hold the words typed into it,
+   *  as the item's own width follows its words. */
+  fit?: boolean
 }
 
 export interface MasterTextProps {
@@ -58,6 +64,9 @@ export interface MasterTextProps {
   /** The spread's own (overridden, M247): selected, moved, sized and typed in as the spread's item. Without it
    *  (and without `live`) it is drawn only. */
   mine?: MasterTextMine
+  /** A running head or a page number made the spread's own (M249): the page it is set to (its tag stands on the
+   *  other side of it on the right page, as the item's) and whether it is a page number (the number's type). */
+  item?: { side: "l" | "r"; number: boolean }
 }
 
 /** The Select tool is in hand and the hand does not pan (rd-masters 4.5, as `MasterItem`). */
@@ -102,9 +111,21 @@ function follow(e: PointerEvent<Element>, paper: Element, from: Frame, to: (dx: 
  *  where it comes from and picks nothing, a right click opens its menu, Ctrl / ⌘ Shift click overrides it.
  *  Overridden it is the spread's own (M247), as an overridden running head: a press selects it and a drag moves
  *  it, selected it shows the 2 px line and the handles (a handle's drag sizes it) and its tag spelled out. */
-export function MasterText({ frame, tag, pages, live, lined = false, mine }: MasterTextProps) {
-  const box: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
+export function MasterText({ frame: given, tag, pages, live, lined = false, mine, item }: MasterTextProps) {
   const el = useRef<HTMLDivElement>(null)
+  // the width its words take (fractions of the spread) while it grows to hold them (M249)
+  const fit = mine?.fit ?? false
+  const [need, setNeed] = useState(0)
+  useLayoutEffect(() => {
+    const words = el.current?.querySelector(".pk-text-frame-box > div")
+    const paper = el.current?.parentElement?.getBoundingClientRect()
+    if (!fit || !words || !paper || !(paper.width > 0)) return
+    const range = document.createRange()
+    range.selectNodeContents(words)
+    setNeed(range.getBoundingClientRect().width / paper.width + ITEM_PAD)
+  }, [fit, given.lines])
+  const frame = fit ? fitted(given, need, given.align === "right") : given
+  const box: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
   const cam = useTableCamera()
   const picked = mine?.picked ?? false
   // selected: the selection's layer (DesignSurface's `pk-design-over`, outside the paper, which clips) and the
@@ -165,12 +186,15 @@ export function MasterText({ frame, tag, pages, live, lined = false, mine }: Mas
     follow(e, paper, frame, (dx, dy) => sizedBy(frame, hit, dx, dy), mine.onPlace)
   }
   const zoom = cam?.zoom ?? 1
-  const shown = picked && mine ? `changed from master ${mine.master}` : tag
+  // a kept text is the spread's own frame: no master's tag, at rest or selected (M250)
+  const shown = picked && mine && !mine.kept ? `changed from master ${mine.master}` : tag
   return (
     <div
       ref={el}
       className="pk-master-text"
       data-item={frame.id}
+      data-side={item?.side}
+      data-number={item?.number ? "" : undefined}
       data-master={tag ?? undefined}
       data-live={live ? "" : undefined}
       data-own={mine ? "" : undefined}

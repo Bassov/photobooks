@@ -31,6 +31,18 @@
 .pk-master-text .pk-text-frame[data-style="title"] .pk-text-frame-box {
   font: italic 400 4.4cqw/1 var(--font-book); letter-spacing: 0; color: var(--ink-2); padding: 0;
 }
+/* a page number made the spread's own (M249): the number's type (SpreadPaper.css `.pk-master-item[data-kind="number"]`,
+   the item's padding), so it stays where and as it was drawn; a right-hand item's tag on its left (MasterItem.css) */
+.pk-master-text[data-number] .pk-text-frame[data-style="body"] .pk-text-frame-box {
+  font: 400 1.1cqw/1 var(--font-mono); letter-spacing: 0; color: #4a4d48;
+  padding: 0.25cqw 0.3cqw; white-space: pre;
+}
+/* the spread's own takes the pointer on its tag too, as an item's tag does (a press there selects it) */
+.pk-master-text[data-own] > .pk-master-tag { pointer-events: auto; }
+.pk-master-text[data-side="r"] > .pk-master-tag {
+  left: auto; right: 100%;
+  transform-origin: 100% 0; transform: scale(calc(1 / var(--pk-zoom))) translate(calc(-1 * var(--pk-tag-gap)), -50%);
+}
 /* the spread's own selected (M247, as MasterItem.css): its tag spelled out 8 px further, clear of the handle; its
    2 px line and handles in DesignSurface's selection layer, a handle's hit square sizing it */
 .pk-master-text[data-picked] > .pk-master-tag { --pk-tag-gap: 19.1px; }

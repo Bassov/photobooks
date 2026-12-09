@@ -31,6 +31,22 @@ export function sizedBy(f: Frame, handle: string, dx: number, dy: number): Frame
   return { ...f, x, y, w, h }
 }
 
+/** A running head's or a page number's padding across, both sides (SpreadPaper.css `.pk-master-item`: 0.3cqw each, a
+ *  cqw a hundredth of the paper's width): fractions of the spread. */
+export const ITEM_PAD = 0.006
+
+/** Less than this wider (half a millimetre, under a pixel at Fit) is the same width: a box made the spread's own at
+ *  its words' width does not grow by the type's rounding. */
+const FIT_SLACK = 0.5 / SPREAD_MM.w
+
+/** A master's item made the spread's own, its words typed longer (rd-masters M249: typed words show on the page):
+ *  its box widened to `need` (fractions of the spread), the edge it is set from kept (`right`: the right one). Never
+ *  narrower than it is: a width given by a handle or the panel stays. */
+export function fitted<F extends Frame>(f: F, need: number, right: boolean): F {
+  if (!(need > f.w + FIT_SLACK)) return f
+  return { ...f, x: right ? f.x + f.w - need : f.x, w: need }
+}
+
 /** The box with one of its panel's fields typed (`frameMm`'s millimetres, X from its own page's left edge). */
 export function withMm(f: Frame, key: FrameKey, mm: number): Frame {
   const left = f.x >= 0.5 ? SPREAD_MM.w / 2 : 0
