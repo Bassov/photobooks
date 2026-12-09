@@ -25,6 +25,11 @@ export interface PaperTextProps {
   watch?: string
   /** What the lines show; the lines, broken where they break, when left out. */
   children?: ReactNode
+  /** What the box holds after the lines (Design's ground under picked words, addendum rd-design-2-1 1.2): the box gets
+   *  `data-pick`; the lines stay its first child. */
+  after?: ReactNode
+  /** The frame's id on the type (`data-text-id`): a click on the typed-in frame finds its words by it (D28). */
+  textId?: string
 }
 
 /** A text frame's type on the paper (Designer spec rd-demo-1 3 `PaperText`, 4.4; Studio kit.css `.k-btext`,
@@ -41,6 +46,8 @@ export function PaperText({
   onMeasure,
   watch = "",
   children,
+  after,
+  textId,
 }: PaperTextProps) {
   const box = useRef<HTMLDivElement>(null)
   const told = useRef<boolean | null>(null)
@@ -69,7 +76,7 @@ export function PaperText({
     return () => {
       live = false
     }
-  }, [text, textStyle, frame.w, frame.h, fit, watch])
+  }, [text, textStyle, align, frame.w, frame.h, fit, watch])
   // gone from the paper (another spread shown): its text is no longer left out there
   useEffect(
     () => () => {
@@ -84,13 +91,15 @@ export function PaperText({
       data-style={textStyle}
       data-align={align && align !== "left" ? align : undefined}
       data-empty={empty ? "" : undefined}
+      data-text-id={textId}
       style={place(frame)}
     >
-      <div ref={box} className="pk-text-frame-box">
+      <div ref={box} className="pk-text-frame-box" data-pick={after == null ? undefined : ""}>
         {/* the lines: the box's first child, clipped at `--pk-lines` (D28 reads its bottom) */}
         <div style={fit === undefined ? undefined : ({ "--pk-lines": fit } as CSSProperties)}>
           {children ?? broken(lines)}
         </div>
+        {after}
       </div>
     </div>
   )
