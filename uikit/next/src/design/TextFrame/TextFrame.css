@@ -13,6 +13,10 @@
   display: inline-block; width: max(0.06em, calc(1.5 * var(--pk-px))); height: 1em;
   background: var(--ink); vertical-align: -0.14em; margin: 0 -0.03em;
 }
+/* picked words (addendum rd-design-2-1 1.2; Studio `.k-picked-text` on the page): ink at 16 % under them, one row a
+   line, the line's height, square, behind the type (`pickRows`) */
+.pk-text-frame-box[data-pick] { isolation: isolate; }
+.pk-text-pick { position: absolute; z-index: -1; background: rgba(18, 19, 17, 0.16); pointer-events: none; }
 /* text left out, on the selection layer: inside the lower right corner; beside the corner handle when the frame
    shows the line's eight */
 .pk-text-over-box { position: absolute; pointer-events: none; }

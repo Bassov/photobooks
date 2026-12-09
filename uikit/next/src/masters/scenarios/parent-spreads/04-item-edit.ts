@@ -43,6 +43,16 @@ export const scenarios: readonly BookScenario[] = [
     start,
     demo: editDemo({ edit: "A", item: { selected: "head-l", typing: true, zoom: { zoom: 1.6049, at: AT } } }),
   },
+  {
+    // D28 (addendum rd-design-2-1 2; `64` 3.3): nn 11 with the running head's whole text picked
+    nn: 12,
+    name: "Item's words picked",
+    start,
+    demo: editDemo({
+      edit: "A",
+      item: { selected: "head-l", typing: true, picked: true, zoom: { zoom: 1.6049, at: AT } },
+    }),
+  },
   { nn: 8, name: "Item selected at Fit", start, demo: editDemo({ edit: "A", item: { selected: "head-l" } }) },
   {
     nn: 10,

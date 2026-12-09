@@ -5,10 +5,24 @@ import type { SpreadPoint } from "./draw"
 /* Typing on the page (Designer spec rd-design 4.2, hand-off rd-design 4.6; D16). Pure: the frame's text is its lines
    joined by line breaks, the caret an index into it. Kit only: the product keeps its own editor. */
 
-/** A text frame typed in: its id and where the caret stands in its text. */
+/** A text frame typed in: its id, where the caret stands in its text and, while words are picked, where the pick
+ *  began (addendum rd-design-2-1 1.1: a pick stands when `from` is set and is not `caret`). */
 export interface Typing {
   id: string
   caret: number
+  from?: number
+}
+
+/** Where the caret stands and where a pick began (an index into the text, like the caret). */
+export interface TypingAt {
+  caret: number
+  from?: number
+}
+
+/** The picked words' ends (`min`, `max`), or null when nothing is picked. */
+export function pickOf({ caret, from }: TypingAt): readonly [number, number] | null {
+  if (from === undefined || from === caret) return null
+  return [Math.min(from, caret), Math.max(from, caret)]
 }
 
 /** A text frame's text: its lines joined by line breaks. */
@@ -17,25 +31,50 @@ export const textOf = (lines: readonly string[] | undefined) => (lines ?? []).jo
 /** The lines of a text. */
 export const linesOf = (text: string): readonly string[] => (text === "" ? [] : text.split("\n"))
 
-/** A text and its caret after a key (`KeyboardEvent.key`), or null when the key types nothing: a character goes in at
- *  the caret, Enter breaks the line, Backspace and Delete take out a character, ← and → move the caret, Home and End
- *  go to its line's ends. */
-export function typed(text: string, caret: number, key: string): { text: string; caret: number } | null {
-  const at = Math.min(Math.max(caret, 0), text.length)
-  const put = (s: string) => ({ text: text.slice(0, at) + s + text.slice(at), caret: at + s.length })
+/** A text, its caret and its pick's start after a key. */
+export interface Typed extends TypingAt {
+  text: string
+}
+
+/** A text and its caret after a key (`KeyboardEvent.key`, Shift held or not), or null when the key types nothing: a
+ *  character goes in at the caret, Enter breaks the line, Backspace and Delete take out a character, ← and → move the
+ *  caret, Home and End go to its line's ends (hand-off rd-design 4.6). With words picked (addendum rd-design-2-1 1.4):
+ *  a character or Enter goes in their place, Backspace and Delete take them out, ← and → go to their ends, Home and End
+ *  move the caret; each lets the pick go. Shift ← → moves the caret and keeps where the pick began; back there, nothing
+ *  is picked. */
+export function typed(text: string, at: TypingAt, key: string, shift = false): Typed | null {
+  const clamp = (i: number) => Math.min(Math.max(i, 0), text.length)
+  const caret = clamp(at.caret)
+  const from = at.from === undefined ? undefined : clamp(at.from)
+  const [lo, hi] = pickOf({ caret, from }) ?? [caret, caret]
+  const picked = lo !== hi
+  const put = (s: string) => ({ text: text.slice(0, lo) + s + text.slice(hi), caret: lo + s.length })
+  const move = (to: number): Typed => {
+    if (!shift) return { text, caret: clamp(to) }
+    const start = from ?? caret
+    const end = clamp(to)
+    return end === start ? { text, caret: end } : { text, caret: end, from: start }
+  }
   if (key === "Enter") return put("\n")
   if (key.length === 1) return put(key)
-  if (key === "Backspace") return at > 0 ? { text: text.slice(0, at - 1) + text.slice(at), caret: at - 1 } : { text, caret: at }
-  if (key === "Delete") return { text: text.slice(0, at) + text.slice(at + 1), caret: at }
-  if (key === "ArrowLeft") return { text, caret: Math.max(at - 1, 0) }
-  if (key === "ArrowRight") return { text, caret: Math.min(at + 1, text.length) }
-  if (key === "Home") return { text, caret: text.lastIndexOf("\n", at - 1) + 1 }
+  if (key === "Backspace" || key === "Delete") {
+    if (picked) return put("")
+    if (key === "Delete") return { text: text.slice(0, caret) + text.slice(caret + 1), caret }
+    return caret > 0 ? { text: text.slice(0, caret - 1) + text.slice(caret), caret: caret - 1 } : { text, caret }
+  }
+  if (key === "ArrowLeft") return picked && !shift ? { text, caret: lo } : move(caret - 1)
+  if (key === "ArrowRight") return picked && !shift ? { text, caret: hi } : move(caret + 1)
+  if (key === "Home") return { text, caret: text.lastIndexOf("\n", caret - 1) + 1 }
   if (key === "End") {
-    const end = text.indexOf("\n", at)
+    const end = text.indexOf("\n", caret)
     return { text, caret: end < 0 ? text.length : end }
   }
   return null
 }
+
+/** Where the text index `i` stands in the shown text (rd-design-2 1.4): parts said, the caret's mark at `i`. */
+export const shownAt = (text: string, i: number, values?: PartValues) =>
+  shownText(text.slice(0, i) + PASS + text.slice(i), values).indexOf(PASS)
 
 /* Live parts (hand-off rd-design 4.6, Designer spec 4.6; D17). A part is one character of the frame's text, from
    Unicode's private use area, so the caret, Backspace and the arrows take it whole; the inspector's field shows it as

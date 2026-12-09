@@ -311,6 +311,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-design-r76-guide-undo](roadmap/P5/rd-design-r76-guide-undo.md) — Bug: /next-roadmap-item rd-design-r76-guide-undo
 - [ ] [feature] [rd-design-type-size](roadmap/P5/rd-design-type-size.md) — Bug: /next-roadmap-item rd-design-type-size
 - [ ] [feature] [rd-design-type-lines](roadmap/P5/rd-design-type-lines.md) — Bug: /next-roadmap-item rd-design-type-lines
+- [ ] [feature] [rd-design-type-caret](roadmap/P5/rd-design-type-caret.md) — Bug: /next-roadmap-item rd-design-type-caret
 - [ ] [lite] [rd-masters-r77-spread-items](roadmap/P5/rd-masters-r77-spread-items.md) — Bug: /next-roadmap-item rd-masters-r77-spread-items
 - [ ] [lite] [rd-cover-r71-missing-count](roadmap/P5/rd-cover-r71-missing-count.md) — Bug: /next-roadmap-item rd-cover-r71-missing-count
 - [ ] [lite] [rd-masters-r78-master-text](roadmap/P5/rd-masters-r78-master-text.md) — Bug: /next-roadmap-item rd-masters-r78-master-text

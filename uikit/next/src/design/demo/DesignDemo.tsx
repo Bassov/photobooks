@@ -659,6 +659,7 @@ function SpreadDemo({
           onPress={typing.typing ? typing.press : sel.press}
           onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
           typing={typing.typing?.id ?? null}
+          onText={typing.click}
           onGuide={view.has("guides") ? guides.grab : undefined}
           hand={guides.hand}
           turn={tool === "select" && !typing.typing ? turn : undefined}

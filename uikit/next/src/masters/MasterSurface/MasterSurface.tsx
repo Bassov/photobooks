@@ -57,6 +57,8 @@ export interface MasterItemStart {
   selected?: string
   /** Typed in: the caret at the end of its text. */
   typing?: boolean
+  /** Typed in with its whole text picked (addendum rd-design-2-1 2, `parent-spreads` nn 12). */
+  picked?: boolean
   /** The camera's zoom (100 % is 1; Fit when not given), the selected text's left top standing at `at` of the
    *  window (ME04 at 160 %, ME10 at 260 %; addendum rd-masters-1 5). */
   zoom?: { zoom: number; at: { x: number; y: number } }
@@ -160,7 +162,10 @@ export function MasterSurface({
     return {
       spread: -1,
       views: DEFAULT_VIEWS,
-      typing: item?.typing && f ? { id: f.id, caret: textOf(f.lines).length } : undefined,
+      typing:
+        item?.typing && f
+          ? { id: f.id, caret: textOf(f.lines).length, ...(item.picked ? { from: 0 } : {}) }
+          : undefined,
     }
   })
   const [tool, setTool] = useState<MasterTool>("select")
@@ -342,6 +347,7 @@ export function MasterSurface({
             }
             onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
             typing={typing.typing?.id ?? null}
+            onText={typing.click}
             tool={tool}
             onDraw={draw.press}
             onEdit={(id) => {

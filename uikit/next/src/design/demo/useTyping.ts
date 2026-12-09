@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
+import { caretAt } from "../TextFrame/caretAt"
 import type { DesignFrame } from "./spreads"
 import type { DesignStart } from "./state"
 import { linesOf, textOf, typed, type Typing } from "./typing"
@@ -53,12 +54,12 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
         return
       }
       const f = frames.find((x) => x.id === typing.id)
-      const next = f ? typed(textOf(f.lines), typing.caret, e.key) : null
+      const next = f ? typed(textOf(f.lines), typing, e.key, e.shiftKey) : null
       if (!next) return
       e.preventDefault()
       e.stopPropagation()
       setFrames((all) => all.map((x) => (x.id === typing.id ? { ...x, lines: linesOf(next.text) } : x)))
-      setTyping({ id: typing.id, caret: next.caret })
+      setTyping(next.from === undefined ? { id: typing.id, caret: next.caret } : { id: typing.id, caret: next.caret, from: next.from })
     }
     window.addEventListener("keydown", key, { capture: true })
     return () => {
@@ -71,5 +72,14 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
     if (typing && typing.id !== id) setTyping(null)
   }
 
-  return { typing, setTyping, edit, press }
+  /** A click on the typed-in frame's words (client px; addendum rd-design-2 1.4, rd-design-2-1 1.5): the caret at the
+   *  nearest gap of the nearest line, read from the frame's type on `table`; the pick goes. */
+  const click = (id: string, x: number, y: number, table: Element) => {
+    const f = frames.find((v) => v.id === id)
+    const box = table.querySelector(`[data-text-id="${CSS.escape(id)}"] .pk-text-frame-box`)
+    if (!f || !box || typing?.id !== id) return
+    setTyping({ id, caret: caretAt(box, textOf(f.lines), f.values, x, y) })
+  }
+
+  return { typing, setTyping, edit, press, click }
 }

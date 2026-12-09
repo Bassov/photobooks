@@ -46,6 +46,22 @@ const clicked = {
 const SMALL_LINE = "Waimea, 9 February"
 const small = { ...clicked, lines: [SMALL_LINE] }
 
+/* D28 rd-design-type-caret (addendum rd-design-2-1 2; `07d`, `64`): picked words, their ground. TX13, TX17 are TX01
+   with a pick; TX14–TX16 the title frame with its plain lines (`Under the break at` / `Waimea, 9 February` / `2026`)
+   typed in at 160 %; TX18 TX02's Body frame with two typed lines; TX19 TX11 with a word picked. */
+const typingStart = {
+  spread: 3,
+  views: DEFAULT_VIEWS,
+  frames,
+  selected: ["text"],
+  zoom: TYPING_ZOOM,
+} as const
+const plainStart = { spread: 3, views: DEFAULT_VIEWS, selected: ["text"], zoom: TYPING_ZOOM } as const
+const BODY_LINES = [
+  "We were in the water before seven, with the bay to ourselves.",
+  "By ten the swell had come up and nobody got past the break.",
+]
+
 export const scenarios: readonly DesignScenario[] = [
   {
     nn: 1,
@@ -126,6 +142,61 @@ export const scenarios: readonly DesignScenario[] = [
       selected: [small.id],
       typing: { id: small.id, caret: SMALL_LINE.length },
       zoom: NEW_ZOOM,
+    },
+  },
+  {
+    nn: 13,
+    name: "Live part picked",
+    // `07d`, `64` 2.1: TX01 with the caption's part picked (the caret after it)
+    start: { ...typingStart, typing: { id: "text", caret: 1, from: 0 } },
+  },
+  {
+    nn: 14,
+    name: "Picked by a drag",
+    // `64` 1.1: the title's plain lines, `break at` to `Waimea` picked over the line's end
+    start: { ...plainStart, typing: { id: "text", caret: 25, from: 10 } },
+  },
+  {
+    nn: 15,
+    name: "Word picked",
+    // `64` 1.2: `February` picked
+    start: { ...plainStart, typing: { id: "text", caret: 37, from: 29 } },
+  },
+  {
+    nn: 16,
+    name: "Picked with Shift and the arrows",
+    // `64` 1.3: `9 February` picked backwards, the caret at its left end
+    start: { ...plainStart, typing: { id: "text", caret: 27, from: 37 } },
+  },
+  {
+    nn: 17,
+    name: "Pick into the hidden line",
+    // `64` 2.2: TX01 with the date's part picked: its second line is the hidden third
+    start: { ...typingStart, typing: { id: "text", caret: 4, from: 3 } },
+  },
+  {
+    nn: 18,
+    name: "Body: a picked Enter",
+    // `64` 3.1: TX02's frame with two typed lines, `the bay to ourselves.`, its Enter and `By ten the swell` picked
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [{ ...fresh, lines: BODY_LINES }],
+      selected: [fresh.id],
+      typing: { id: fresh.id, caret: 78, from: 40 },
+      zoom: NEW_ZOOM,
+    },
+  },
+  {
+    nn: 19,
+    name: "Small frame, a word picked",
+    // `64` 3.2: TX11 with `February` picked
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [small],
+      selected: [small.id],
+      typing: { id: small.id, caret: SMALL_LINE.length, from: 10 },
     },
   },
 ]

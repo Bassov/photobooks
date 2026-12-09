@@ -184,6 +184,7 @@ export function DesignSurface({
                     textStyle={f.textStyle}
                     of={f}
                     caret={typing?.id === f.id ? typing.caret : null}
+                    from={typing?.id === f.id ? typing.from : undefined}
                     onOver={(on) => {
                       setOver(f.id, on)
                     }}
@@ -355,6 +356,9 @@ export interface DesignTableProps {
   /** The text frame with the caret in (its id), or null (addendum rd-design-2 1.2): a press on a handle's hit sizes,
    *  a press on that frame keeps typing and moves nothing, both before the tool's own press. */
   typing?: string | null
+  /** A press on the typed-in frame (its id, client px, the table): the caret goes where it was pressed (addendum
+   *  rd-design-2 1.4; until D29 a drag or a double click there puts the caret too and picks nothing). */
+  onText?: (id: string, x: number, y: number, table: HTMLElement) => void
 }
 
 /** The grab while a frame is typed in (addendum rd-design-2 1.3): a handle's press sizes as for a selected frame,
@@ -397,6 +401,7 @@ export function DesignTable({
   onEdit,
   onMenu,
   typing = null,
+  onText,
 }: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -409,7 +414,10 @@ export function DesignTable({
         if (paper) onGrab?.({ handle }, e.clientX, e.clientY, paper)
         return
       }
-      if (pressedFrame(e.target) === typing) return
+      if (pressedFrame(e.target) === typing) {
+        onText?.(typing, e.clientX, e.clientY, e.currentTarget)
+        return
+      }
     }
     if (tool !== "select") {
       // the Frame tool draws on a page, never from the table; the bars and the hand keep their own press
@@ -463,7 +471,8 @@ export function DesignTable({
         onEdit && tool === "select"
           ? (e) => {
               const id = pressedFrame(e.target)
-              if (id) onEdit(id)
+              // the typed-in frame: its press already put the caret (rd-design-2 1.4), not thrown to the end
+              if (id && id !== typing) onEdit(id)
             }
           : undefined
       }
