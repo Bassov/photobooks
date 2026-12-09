@@ -13,6 +13,8 @@ export function titleFor(r: Route): string {
       return of("Components")
     case "credits":
       return of("Credits")
+    case "archive":
+      return of("Archive")
     case "demo":
       return of("Demo")
     case "feature": {

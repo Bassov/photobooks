@@ -1,0 +1,43 @@
+/* The kit's Archive page: Studio kit.css "The kit's Archive page" (run switch-1). The index's parts
+   (IndexPage.css .pk-idx-groups, -g, -shot, -g-h, -foot) at this page's sizes; no new token. */
+.pk-arch-doors {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; row-gap: 32px; align-items: start;
+  margin-top: 22px; padding-top: 24px; border-top: 1px solid var(--hair);
+}
+.pk-arch-door { display: grid; grid-template-columns: 280px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+.pk-arch-shot {
+  display: block; width: 280px; aspect-ratio: 16 / 10; border-radius: 4px; overflow: hidden;
+  background: var(--table); box-shadow: 0 0 0 1px var(--edge), var(--shadow-contact); cursor: pointer;
+  transition: box-shadow var(--t-state), translate var(--t-state) var(--ease-out);
+}
+.pk-arch-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.pk-arch-h { display: flex; align-items: baseline; gap: 10px; height: 24px; margin-top: 1px; white-space: nowrap; }
+.pk-arch-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.pk-arch-fact { font: 400 11.5px/1 var(--font-mono); color: var(--ink-2); }
+.pk-arch-p { margin-top: 6px; font-size: 12.5px; line-height: 1.45; font-weight: 400; color: var(--ink-2); }
+/* a block of its own width, as settings/HelpCard does with the same link: exactly 12 under the line */
+.pk-arch-door .pk-arch-open { display: flex; margin-top: 12px; }
+/* the pointer on the picture or on the link shows both (hand-off 4.3) */
+.pk-arch-door:has(:is(.pk-arch-shot, .pk-arch-open):hover) .pk-arch-shot { translate: 0 -2px; box-shadow: 0 0 0 1px var(--edge), var(--shadow-object); }
+.pk-arch-door:has(:is(.pk-arch-shot, .pk-arch-open):hover) .pk-arch-open { text-decoration-color: var(--ink); }
+.pk-arch-door:has(.pk-arch-shot:active) .pk-arch-shot { translate: none; box-shadow: 0 0 0 1px var(--edge), var(--shadow-contact); }
+@media (prefers-reduced-motion: reduce) {
+  .pk-arch-door:has(:is(.pk-arch-shot, .pk-arch-open):hover) .pk-arch-shot { translate: none; }
+}
+.pk-arch-foot { margin-top: 30px; max-width: 940px; font-size: 12px; line-height: 1.55; font-weight: 400; color: var(--ink-2); }
+.pk-arch-foot code { font: 400 11.5px/1 var(--font-code); color: var(--ink-2); }
+
+/* 720 to 1099: one column; the picture stays 280 and the words take the rest */
+@container kit (max-width: 1099px) {
+  .pk-arch-doors { grid-template-columns: minmax(0, 1fr); }
+}
+/* under 720 (65b): the picture 140, the name and the link beside it, the line under the picture */
+@container kit (max-width: 719px) {
+  .pk-arch-doors { margin-top: 16px; padding-top: 18px; row-gap: 24px; }
+  .pk-arch-door { grid-template-columns: 140px minmax(0, 1fr); column-gap: 14px; row-gap: 10px; }
+  .pk-arch-b { display: contents; }
+  .pk-arch-shot { width: 140px; grid-row: 1 / span 2; }
+  .pk-arch-h { flex-wrap: wrap; height: auto; row-gap: 5px; margin-top: 0; align-self: end; }
+  .pk-arch-door .pk-arch-open { margin-top: 0; justify-self: start; align-self: start; white-space: normal; }
+  .pk-arch-p { grid-column: 1 / -1; grid-row: 3; }
+}

@@ -83,10 +83,14 @@ test('M191 + M192: Credits rows named by their books, each note 14 under its lis
     'Dublin, on foot',
   ])
   const notes = page.locator('.pk-cred-note')
-  await expect(notes).toHaveCount(3)
+  // Photographs has two notes since switch-archive-page (spec switch-1 3.4): the second stands 14 under the first
+  await expect(notes).toHaveCount(4)
+  await expect(photos.locator('.pk-cred-note').last()).toHaveText(
+    'On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a photograph by Dietmar Rabich from Wikimedia Commons, CC BY-SA 4.0, cropped and resized. The two pictures are under the same licence.',
+  )
   for (const note of await notes.all()) {
     const list = note.locator('xpath=preceding-sibling::*[1]')
-    await expect(list).toHaveClass(/pk-cred-list/)
+    await expect(list).toHaveClass(/pk-cred-(list|note)/)
     const l = await box(list)
     const n = await box(note)
     near(n.y - (l.y + l.height), 14)

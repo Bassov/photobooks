@@ -272,3 +272,20 @@ Licence: CC0 1.0
 | iceland-by-defender/15.jpg | Snow Forest Winter Gäddede (Unsplash 3BWzjqbMlDk) | [Jon Flobrant](https://unsplash.com/@jonflobrant) | [Commons](https://commons.wikimedia.org/wiki/File:Snow_Forest_Winter_G%C3%A4ddede_%28Unsplash_3BWzjqbMlDk%29.jpg) · [original](https://unsplash.com/photos/3BWzjqbMlDk) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | iceland-by-defender/16.jpg | Swedish sunset (Unsplash) | [Jon Flobrant](https://unsplash.com/@jonflobrant) | [Commons](https://commons.wikimedia.org/wiki/File:Swedish_sunset_%28Unsplash%29.jpg) · [original](https://unsplash.com/photos/6-EO5FdiN6s) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
+## archive
+
+The pictures of the Archive page (`#/archive`): screen shots of the frozen old kit, 1440 × 900 → 840 × 525 JPEG.
+The photographs seen in them are credited in ../archive/PHOTO-CREDITS.md.
+
+- archive/old-kit.jpg: the frozen kit's index (`./archive/index.html#/`); no photograph.
+- archive/old-demo.jpg: the frozen demo's welcome screen (`./archive/index.html#/demo`).
+- archive/bookcase.jpg: the frozen bookcase site (`./archive/index.html#/full/personal-site`); its photograph is `p01.jpg`, CC0.
+- archive/walkthrough.jpg: the frozen walkthrough's first chapter (`./archive/index.html#/guide`), with the welcome screen small.
+
+archive/old-demo.jpg and archive/walkthrough.jpg show this photograph as the old welcome screen's background, the
+screen shot and scaled; both pictures are under CC BY-SA 4.0:
+
+| File | Title | Author | Source page | Licence |
+|---|---|---|---|---|
+| archive/old-demo.jpg, archive/walkthrough.jpg | Dülmen, Leuste, Bäume im Nebel -- 2020 -- 5042 (bw) | Dietmar Rabich | [Commons](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Leuste,_B%C3%A4ume_im_Nebel_--_2020_--_5042_(bw).jpg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+

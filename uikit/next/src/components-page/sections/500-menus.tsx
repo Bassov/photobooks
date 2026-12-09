@@ -105,7 +105,7 @@ export default function Menus() {
             <MenuItem href="#/components" checked>
               Components
             </MenuItem>
-            <MenuItem href="../index.html#/">Archive</MenuItem>
+            <MenuItem href="#/archive">Archive</MenuItem>
           </Menu>
         </Cell>
       </div>

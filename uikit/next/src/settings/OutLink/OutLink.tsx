@@ -23,13 +23,24 @@ function useLeaves(href: string) {
 
 /** A link that leaves Polka for another site (Designer spec rd-settings 3; Studio kit.css `.k-link.is-out`): the
  *  words, then 4 px on the 11 px arrow `out` in `--ink-2`. A new tab; named `<words>, opens in a new tab`. */
-export function OutLink({ href, children, className }: { href: string; children: string; className?: string }) {
+export function OutLink({
+  href,
+  children,
+  className,
+  rel = "noreferrer",
+}: {
+  href: string
+  children: string
+  className?: string
+  /** `noopener` for a page of the kit's own site (the Archive page's doors); another site keeps `noreferrer`. */
+  rel?: string
+}) {
   const onClick = useLeaves(href)
   return (
     <Link
       href={href}
       target="_blank"
-      rel="noreferrer"
+      rel={rel}
       aria-label={`${children}, opens in a new tab`}
       className={className ? `pk-set-out ${className}` : "pk-set-out"}
       onClick={onClick}
