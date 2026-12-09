@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] Owner 2026-12-10 (demo review, README row 5, kit only, `uikit/next/`): a frame drawn with Design's Frame tool
+- [x] Owner 2026-12-10 (demo review, README row 5, kit only, `uikit/next/`): a frame drawn with Design's Frame tool
       in `#/demo` removes another frame on 11 of 13 spreads. `design/demo/DesignDemo.tsx` named drawn frames
       `frame-N` from a counter that restarts with each mount, colliding with the walk's `frame-1` … ids
       (`demo/book.ts` `frameIds`), and `add` drops the frame of the same id. A frame (or text frame) Design makes
