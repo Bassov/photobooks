@@ -295,11 +295,13 @@ test('MI12 the select acts as the tag’s menu: the changed item kept, the toast
   await expect(select).toContainText('B Chapter opener')
   await expect(toast(page)).toContainText(KEPT)
   await expect(list(page)).toHaveCount(0)
-  // the moved head stays as the spread's own frame (no tag); the rest is master B's: its `Chapter title`, no head
-  // of A's, no numbers (rd-masters M243)
-  await expect(item(page, 'head-l')).toHaveAttribute('data-own', '')
-  await expect(item(page, 'head-l').locator('.pk-master-tag')).toHaveCount(0)
-  await expect(item(page, 'head-r')).toHaveCount(0)
+  // the moved head stays as the spread's own frame (no tag; a text of the spread's, standing for no master's item,
+  // M251); the rest is master B's: its `Chapter title`, no head of A's, no numbers (rd-masters M243)
+  const kept = page.locator('.pk-master-text[data-kept]')
+  await expect(kept).toHaveAttribute('data-own', '')
+  await expect(kept).toHaveText('Oahu, February 2026')
+  await expect(kept.locator('.pk-master-tag')).toHaveCount(0)
+  await expect(page.locator('.pk-master-item')).toHaveCount(0)
   await expect(page.locator('.pk-master-text .pk-master-tag')).toHaveText('B')
   await undo(page).click()
   await expect(select).toContainText('A Default')
@@ -316,8 +318,8 @@ test('MI12 the select acts as the tag’s menu: the changed item kept, the toast
       'Pages 7–8 use no master. 1 changed item stays as the spread’s own',
     ),
   ).toBeVisible()
-  await expect(page.locator('.pk-master-item')).toHaveCount(1)
-  await expect(item(page, 'head-l')).toBeVisible()
+  await expect(page.locator('.pk-master-item')).toHaveCount(0)
+  await expect(kept).toBeVisible()
   // nothing changed: another master says nothing
   await open(page, 'One item reset')
   await resetOf(page, 'Running head, left').click()

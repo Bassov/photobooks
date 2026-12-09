@@ -28,6 +28,11 @@ const thing = (page: Page, id: string) =>
   paper(page).locator(`[data-item="${id}"]`)
 const text = (page: Page, id: string) =>
   paper(page).locator(`.pk-master-text[data-item="${id}"]`)
+/** A frame kept as the spread's own when it took another master (M250, M251). */
+const keptFrame = (page: Page) =>
+  paper(page).locator('.pk-master-text[data-kept]')
+const keptId = async (page: Page) =>
+  (await keptFrame(page).getAttribute('data-item')) ?? ''
 const sel = (page: Page, id: string) =>
   page.locator(`.pk-master-text-sel[data-sel-item="${id}"]`)
 const menu = (page: Page) => page.getByRole('menu')
@@ -269,11 +274,14 @@ test('M250 A’s left head kept when the spread took B is selected as the spread
 }) => {
   await open(page, 'Master changed from the inspector')
   await expect(select(page)).toContainText('B Chapter opener')
-  const kept = thing(page, 'head-l')
+  // the kept frame stands for no master's item: an id of its own (M251)
+  const kept = keptFrame(page)
   await expect(kept).toHaveCount(1)
+  await expect(kept).toHaveText('Oahu, February 2026')
+  await expect(thing(page, 'head-l')).toHaveCount(0)
   const at = await onItem(kept)
   await page.mouse.click(at.x, at.y)
-  await expectKeptFrame(page, 'head-l')
+  await expectKeptFrame(page, await keptId(page))
 })
 
 test('M250 B’s title made the spread’s own, kept when the spread takes A, is selected as the spread’s own text frame', async ({
@@ -291,8 +299,12 @@ test('M250 B’s title made the spread’s own, kept when the spread takes A, is
   await expect(
     page.locator('.pk-toast', { hasText: 'stays as the spread’s own' }),
   ).toBeVisible()
-  await expect(title.locator('.pk-master-tag')).toHaveCount(0)
-  const at = await onItem(title)
+  // the kept title stands for no master's item (M251): A has no title, so it is the only one
+  await expect(title).toHaveCount(0)
+  const kept = keptFrame(page).filter({ hasText: 'Chapter title' })
+  await expect(kept).toHaveCount(1)
+  await expect(kept.locator('.pk-master-tag')).toHaveCount(0)
+  const at = await onItem(kept)
   await page.mouse.click(at.x, at.y)
-  await expectKeptFrame(page, 'title')
+  await expectKeptFrame(page, (await kept.getAttribute('data-item')) ?? '')
 })
