@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import {
   BACKGROUNDS,
+  BOOK_GRID,
   type GridKey,
   gridValue,
   type SpreadPanelState,
@@ -8,13 +9,13 @@ import {
   withGrid,
   withSame,
 } from "../../design/demo/spreadPanel"
-import type { DesignSpread } from "../../design/demo/spreads"
+import type { DesignGrid, DesignSpread } from "../../design/demo/spreads"
 import { BackgroundSection } from "../../design/Inspector/BackgroundSection"
 import { GridSection } from "../../design/Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { MasterSection } from "../../design/Inspector/MasterSection"
 import type { ChangeRow } from "./changeWord"
-import { gridOfMaster, type Master } from "./masters"
+import { gridOfMaster, type Master, sameOn } from "./masters"
 
 /* The Spread panel of pages 7–8 with nothing selected, read from rd-masters' own changes (M14; Spec 4.5, hand-off
    rd-masters 4.5 "The list", `06`, `49`): rd-design's `MasterSection` with this spread's master, the book's masters
@@ -46,12 +47,22 @@ export interface SpreadPanelProps {
   onPanel: (next: (g: SpreadPanelState) => SpreadPanelState) => void
 }
 
-/** Another master, or `None`: the grid reads `From master` (with none, the spread's own); its numbers stay. */
-export const panelOnMaster = (g: SpreadPanelState, master: string | null): SpreadPanelState => ({
+const copyGrid = (g: DesignGrid): DesignGrid => ({ ...g, margins: { ...g.margins } })
+
+/** Another master: the grid reads `From master`. `None`: the spread's own grid starts from the book's numbers with
+ *  `Same on all sides` on, as rd-design's spread with no master does (hand-off rd-design 4.7, `38`); numbers the
+ *  spread had given up do not come back (M258). The background stays with the spread. */
+export const panelOnMaster = (g: SpreadPanelState, master: string | null): SpreadPanelState =>
+  master === null
+    ? { ...g, master, source: "custom", own: copyGrid(BOOK_GRID), same: true }
+    : { ...g, master, source: "master", same: true }
+
+/** `Custom` on a master: that master's numbers and its `Same on all sides` (M258; Designer decision p11). */
+export const customOf = (g: SpreadPanelState, m: Master | undefined): SpreadPanelState => ({
   ...g,
-  master,
-  source: master === null ? "custom" : "master",
-  same: true,
+  source: "custom",
+  own: copyGrid(gridOfMaster(m)),
+  same: sameOn(m),
 })
 
 export function SpreadPanel({
@@ -70,7 +81,8 @@ export function SpreadPanel({
 }: SpreadPanelProps) {
   const background = grid.background
   const from = master !== null && grid.source === "master"
-  const masterGrid = gridOfMaster(masters.find((m) => m.letter === master))
+  const masterNow = masters.find((m) => m.letter === master)
+  const masterGrid = gridOfMaster(masterNow)
   const choices = useMemo(() => masters.map((m) => ({ id: m.letter, letter: m.letter, name: m.name })), [masters])
   const shown = from ? masterGrid : grid.own
   const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
@@ -91,14 +103,8 @@ export function SpreadPanel({
         master={master}
         source={grid.source}
         onSource={(src) => {
-          // Custom starts from the numbers shown: the master's own
-          setGrid((g) =>
-            src === g.source
-              ? g
-              : src === "custom"
-                ? { ...g, source: src, own: { ...masterGrid, margins: { ...masterGrid.margins } } }
-                : { ...g, source: src },
-          )
+          // Custom starts from the numbers shown and the switch they go with: the master's own
+          setGrid((g) => (src === g.source ? g : src === "custom" ? customOf(g, masterNow) : { ...g, source: src }))
         }}
         values={values}
         onValue={(k, v) => {

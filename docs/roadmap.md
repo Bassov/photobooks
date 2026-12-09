@@ -322,7 +322,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-r81-kept](roadmap/P5/rd-masters-r81-kept.md) — Bug: /next-roadmap-item rd-masters-r81-kept
 - [ ] [lite] [rd-masters-r82-kept-tail](roadmap/P5/rd-masters-r82-kept-tail.md) — Bug: /next-roadmap-item rd-masters-r82-kept-tail
 - [ ] [lite] [rd-masters-r83-grid](roadmap/P5/rd-masters-r83-grid.md) — Bug: /next-roadmap-item rd-masters-r83-grid
-- [ ] [feature] [rd-masters-r84-grid-source](roadmap/P5/rd-masters-r84-grid-source.md) — Bug: /next-roadmap-item rd-masters-r84-grid-source
+- [ ] [lite] [rd-masters-r84-grid-source](roadmap/P5/rd-masters-r84-grid-source.md) — Bug: /next-roadmap-item rd-masters-r84-grid-source
 - [ ] [lite] [print-booklet-go-flake](roadmap/P5/print-booklet-go-flake.md) — Bug: /next-roadmap-item print-booklet-go-flake
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
