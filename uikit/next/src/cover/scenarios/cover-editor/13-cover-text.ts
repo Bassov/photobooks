@@ -16,4 +16,10 @@ export const scenarios: readonly CoverScenario[] = [
     name: "Dark colour: text typed",
     start: { view: "cover", colour: "#1d1d1f", text: { typing: "back", draft: "For Mum, who taught us to swim" } },
   },
+  // C23 `rd-cover-text-pick` (spec rd-design-2-1 4): six letters picked, the line-high ground under them
+  {
+    nn: 52,
+    name: "Back text typed, words picked",
+    start: { view: "cover", text: { typing: "back", draft: "For Mum, who taught us to swim", picked: 6 } },
+  },
 ]
