@@ -309,6 +309,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [kit-pdf-export-open-flake](roadmap/P5/kit-pdf-export-open-flake.md) — Bug: /next-roadmap-item kit-pdf-export-open-flake
 - [ ] [lite] [rd-cover-r74-missing-file](roadmap/P5/rd-cover-r74-missing-file.md) — Bug: /next-roadmap-item rd-cover-r74-missing-file
 - [ ] [lite] [rd-design-r76-guide-undo](roadmap/P5/rd-design-r76-guide-undo.md) — Bug: /next-roadmap-item rd-design-r76-guide-undo
+- [ ] [feature] [rd-design-type-size](roadmap/P5/rd-design-type-size.md) — Bug: /next-roadmap-item rd-design-type-size
 - [ ] [lite] [rd-masters-r77-spread-items](roadmap/P5/rd-masters-r77-spread-items.md) — Bug: /next-roadmap-item rd-masters-r77-spread-items
 - [ ] [lite] [rd-cover-r71-missing-count](roadmap/P5/rd-cover-r71-missing-count.md) — Bug: /next-roadmap-item rd-cover-r71-missing-count
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
