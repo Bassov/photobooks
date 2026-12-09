@@ -10,3 +10,7 @@
 1. `#/demo?scenario=Finish`: Save PDF → progress → `Open pages`, the strip says "The demo wrote no PDF…".
 2. Publish → `Open site` → the shelf; `Open` → → turns to 1–2 → `Shelf` → `Back to Polka` → the sheet open.
 3. Select "Published site" → the shelf → `Back to Polka` → Books.
+
+- OK 1–3: walked headless at 1440×900 by `e2e/kit-next-demo-fix-finish-site.spec.ts` (7 passed), which covers each step; `pnpm agent manual-qa` cannot drive the kit's `#/demo`, so it was not run.
+- OK every control of the sheet (at rest with Options open, and after the PDF is saved and the book published) and of the site (the shelf, and the reader) changes the page when pressed once, or is disabled (the table test).
+- OK `pnpm uikit:build && pnpm uikit:qa:quick`: 63 passed, 0 console errors.
