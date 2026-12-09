@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-masters-r80-own-edit
+Status: done
 
 ## Scope
 
@@ -12,10 +13,10 @@ when the spread takes another master is the spread's own text frame (hand-off rd
 
 - [ ] M249: master A's overridden running head and page number are moved by a drag, sized by a handle and by the
       panel's X, Y, W, H, take the words typed in the panel's Text field on the page, and their row of `Changed on
-  this spread` reads `moved`, `edited`, `moved, edited`.
+this spread` reads `moved`, `edited`, `moved, edited`.
 - [ ] M250: an item kept when the spread takes another master (A's left head on B; B's title made the spread's own,
       then A), selected, has no tag, inspector `Text` / `Page 7` with no `Reset to master` and no `Hide on this
-  spread`, a text frame's menu, and Del removes it.
+spread`, a text frame's menu, and Del removes it.
 - [ ] New `e2e/kit-next-masters-r80-own-edit.spec.ts` pins both Musts (incl. a paint check that the typed words are
       painted); existing masters specs stay green.
 - **Browser check:** kit `#/next` masters `master-items` scenario `The list, a row under the pointer`: Ctrl Shift
