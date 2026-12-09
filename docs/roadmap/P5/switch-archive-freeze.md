@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-archive-freeze
+Status: done
 
 Item SW1 of the redesign program's stage `switch` (Designer Spec `switch` §3 SW1, decisions D2, D3).
 Freeze the old kit's build as a byte-for-byte copy under `uikit/next/public/archive/` and pin it with
