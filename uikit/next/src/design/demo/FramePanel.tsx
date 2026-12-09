@@ -40,7 +40,7 @@ import {
 import type { DesignFrame, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
 import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
-import { hasPart, linesOf, liveValues, partChar, textOf, type Typing } from "./typing"
+import { hasPart, linesOf, liveValues, partChar, pickOf, textOf, type Typing } from "./typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
 
@@ -335,10 +335,17 @@ export function TextPanel({ spread, sel, typing, start, frameSection }: TextPane
           set(withText(next))
         }}
         onInsert={(part) => {
-          const t = typing.typing
-          const at = t?.id === id ? Math.min(Math.max(t.caret, 0), text.length) : text.length
-          set(withText(text.slice(0, at) + partChar(part) + text.slice(at)))
-          if (t?.id === id) typing.setTyping({ id, caret: at + 1 })
+          // typed in: the part goes at the caret, in place of the picked words (rd-design-2-1 1.5); else at the end
+          const t = typing.typing?.id === id ? typing.typing : null
+          const clamp = (i: number) => Math.min(Math.max(i, 0), text.length)
+          const [lo, hi] = t
+            ? (pickOf({ caret: clamp(t.caret), from: t.from === undefined ? undefined : clamp(t.from) }) ?? [
+                clamp(t.caret),
+                clamp(t.caret),
+              ])
+            : [text.length, text.length]
+          set(withText(text.slice(0, lo) + partChar(part) + text.slice(hi)))
+          if (t) typing.setTyping({ id, caret: lo + 1 })
         }}
         photos={photos}
         from={frame.from ?? null}

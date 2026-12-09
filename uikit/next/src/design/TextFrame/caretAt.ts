@@ -87,3 +87,29 @@ export function caretAt(box: Element, text: string, values: PartValues | undefin
   }
   return best?.i ?? text.length
 }
+
+/** Where a drag on the typed-in frame's words stands at `x`, `y` (client px; rd-design-2-1 1.5, Designer decision), as a
+ *  browser's field takes it: beside a line, that line's end; above the first line, the text's start; under the last
+ *  shown line, the text's end; else as `caretAt`. */
+export function placeAt(box: Element, text: string, values: PartValues | undefined, x: number, y: number): number {
+  const inner = box.firstElementChild
+  if (inner && y < inner.getBoundingClientRect().top) return 0
+  return caretAt(box, text, values, x, y)
+}
+
+/** The shown offset of the character under `x`, `y` (client px) in the frame's box, or null (a line's end, a hidden
+ *  line, the padding): what a double click picks from (rd-design-2-1 1.5). */
+export function letterAt(box: Element, x: number, y: number): number | null {
+  const inner = box.firstElementChild
+  if (!inner) return null
+  const limit = shownBottom(box, inner)
+  const chars = shownChars(inner)
+  for (let s = 0; s < chars.length; s++) {
+    const c = chars[s]
+    if (!c || c.ch === "\n") continue
+    const r = charRect(c)
+    if (!r || r.width === 0 || r.top + r.height / 2 >= limit) continue
+    if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return s
+  }
+  return null
+}

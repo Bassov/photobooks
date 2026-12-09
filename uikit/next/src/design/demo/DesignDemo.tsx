@@ -721,7 +721,14 @@ function SpreadDemo({
               frames={stacked(sel.frames, stack)}
               selected={sel.selected}
               hover={
-                tool !== "select" || drag.dragging || guides.hand || turn.place || turn.turning ? null : sel.hover
+                tool !== "select" ||
+                drag.dragging ||
+                guides.hand ||
+                turn.place ||
+                turn.turning ||
+                typing.picking
+                  ? null
+                  : sel.hover
               }
               onHover={sel.setHover}
               snap={draw.drawn ? { lines: draw.drawn.lines, gaps: null } : drag.snap}
