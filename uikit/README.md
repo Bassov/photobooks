@@ -290,7 +290,8 @@ What `qa` checks:
   - `app/` holds the app-density wrappers.
 - `scripts/file-protocol.ts` is a Vite plugin that emits a classic
   `<script defer>`, so `dist/index.html` works over `file://`.
-- `public/photos/` holds the CC0 demo photos (see `PHOTO-CREDITS.md`).
+- `public/photos/` holds the CC0 demo photos (credits: `next/public/archive/PHOTO-CREDITS.md`,
+  beside the frozen build's copy of the photos).
 
 ## Adding or changing a page
 
