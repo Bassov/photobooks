@@ -36,6 +36,13 @@ export const scenarios: readonly BookScenario[] = [
       item: { selected: "drawn", typing: true },
     }),
   },
+  {
+    // D27 (Designer spec rd-design-2 2; `63` 2.4): ME04 typed in, its handles the set of its size
+    nn: 11,
+    name: "Item typed in",
+    start,
+    demo: editDemo({ edit: "A", item: { selected: "head-l", typing: true, zoom: { zoom: 1.6049, at: AT } } }),
+  },
   { nn: 8, name: "Item selected at Fit", start, demo: editDemo({ edit: "A", item: { selected: "head-l" } }) },
   {
     nn: 10,

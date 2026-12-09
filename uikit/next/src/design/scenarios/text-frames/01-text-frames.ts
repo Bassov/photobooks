@@ -1,8 +1,8 @@
 import { SAMPLE_BOOK } from "../../../frame/demo/sampleBook"
 import { fromPhotos } from "../../demo/inspector"
 import { DEFAULT_VIEWS, type StartZoom } from "../../demo/state"
-import { gridOf, spreadAt, TEXT_LINES } from "../../demo/spreads"
-import { liveValues, partChar } from "../../demo/typing"
+import { gridOf, SPREAD_MM, spreadAt, TEXT_LINES } from "../../demo/spreads"
+import { clickedTextBox, liveValues, partChar } from "../../demo/typing"
 import type { DesignScenario } from "../../scenarios"
 
 /* `07`, `07b` stand at 160 % (M213), the paper 1958 wide: `07` shows the title's frame on page 8 by the inspector,
@@ -31,6 +31,20 @@ const said = {
   Date: `9 February\n${TEXT_LINES[2]}`,
 }
 const frames = spread.frames.map((f) => (f.id === "text" ? { ...f, lines: [LIVE_TITLE], from: page8, values: said } : f))
+
+/* D27 rd-design-type-lines (Designer spec rd-design-2 1.4, 2; `07c`, `63` 2.1–2.3): TX09 is `07` with the title's
+   frame sized down to the guide while typed in (H 84.5 mm: its three lines show, no `+`); TX10 a click of the Text
+   tool at X 18, Y 18 mm of page 7 at Fit, typed in and empty; TX11 the same with a line typed; TX12 that at 160 %. */
+const tall = frames.map((f) => (f.id === "text" ? { ...f, h: g.spanH(2) } : f))
+const clicked = {
+  id: "text-clicked",
+  kind: "text",
+  textStyle: "body",
+  lines: [],
+  ...clickedTextBox({ x: 18 / SPREAD_MM.w, y: 18 / SPREAD_MM.h }),
+} as const
+const SMALL_LINE = "Waimea, 9 February"
+const small = { ...clicked, lines: [SMALL_LINE] }
 
 export const scenarios: readonly DesignScenario[] = [
   {
@@ -63,4 +77,55 @@ export const scenarios: readonly DesignScenario[] = [
   { nn: 4, name: "Under the pointer", start: { spread: 3, views: DEFAULT_VIEWS, hover: "text" } },
   { nn: 5, name: "Selected", start: { spread: 3, views: DEFAULT_VIEWS, selected: ["text"] } },
   { nn: 6, name: "Empty, at rest", start: { spread: 3, views: DEFAULT_VIEWS, extra: [fresh] } },
+  {
+    nn: 9,
+    name: "Sized while typing",
+    // `07c`: the S handle pulled to the guide while typed in, the bottom edge caught (the still goes at the first press)
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      frames: tall,
+      selected: ["text"],
+      typing: { id: "text", caret: `${partChar("Caption")}.`.length },
+      caught: { id: "text", edge: "b" },
+      zoom: TYPING_ZOOM,
+    },
+  },
+  {
+    nn: 10,
+    name: "A click of the Text tool",
+    // `63` 2.1: at Fit, the Text tool's 60 × 14 mm Body frame, the caret in it
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [clicked],
+      selected: [clicked.id],
+      typing: { id: clicked.id, caret: 0 },
+    },
+  },
+  {
+    nn: 11,
+    name: "Small frame, typing",
+    // `63` 2.2: a line typed, the caret after its last letter
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [small],
+      selected: [small.id],
+      typing: { id: small.id, caret: SMALL_LINE.length },
+    },
+  },
+  {
+    nn: 12,
+    name: "Small frame at 160 %",
+    // `63` 2.3: TX11 with the frame's corner at the table's left
+    start: {
+      spread: 3,
+      views: DEFAULT_VIEWS,
+      extra: [small],
+      selected: [small.id],
+      typing: { id: small.id, caret: SMALL_LINE.length },
+      zoom: NEW_ZOOM,
+    },
+  },
 ]

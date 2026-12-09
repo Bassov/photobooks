@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
 import { place } from "../../design/demo/place"
 import type { Frame } from "../demo/layouts"
 import "./SpreadPaper.css"
@@ -14,6 +14,9 @@ export interface PaperTextProps {
   align?: "left" | "center" | "right"
   /** Empty and not typed in (Design draws its edge and word: `data-empty`). */
   empty?: boolean
+  /** The whole lines a Title shows (Designer spec rd-design-2 1.4: counted from the frame's millimetres); two when
+   *  not named. Body and Caption show what their box holds. */
+  fit?: number
   /** Whether text is left out, told when it changes (measured after layout and once the fonts are in). */
   onOver?: (over: boolean) => void
   /** Each measure: the box and its lines' element (Design counts the lines left out). */
@@ -33,6 +36,7 @@ export function PaperText({
   textStyle,
   align,
   empty = false,
+  fit,
   onOver,
   onMeasure,
   watch = "",
@@ -65,7 +69,7 @@ export function PaperText({
     return () => {
       live = false
     }
-  }, [text, textStyle, frame.w, frame.h, watch])
+  }, [text, textStyle, frame.w, frame.h, fit, watch])
   // gone from the paper (another spread shown): its text is no longer left out there
   useEffect(
     () => () => {
@@ -83,7 +87,10 @@ export function PaperText({
       style={place(frame)}
     >
       <div ref={box} className="pk-text-frame-box">
-        <div>{children ?? broken(lines)}</div>
+        {/* the lines: the box's first child, clipped at `--pk-lines` (D28 reads its bottom) */}
+        <div style={fit === undefined ? undefined : ({ "--pk-lines": fit } as CSSProperties)}>
+          {children ?? broken(lines)}
+        </div>
       </div>
     </div>
   )
