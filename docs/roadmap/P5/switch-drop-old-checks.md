@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-drop-old-checks
+Status: done
 
 Item SW2 of the redesign program's stage `switch` (Designer Spec `switch` §3 SW2, addendum `switch-1` §6;
 decisions D2, D3). The old kit is frozen as an archive (SW1), so the checks that only pinned the old kit go.
