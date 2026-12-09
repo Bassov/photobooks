@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-masters-r82-kept-tail
+Status: done
 
 ## Scope
 
@@ -14,7 +15,7 @@ for no master's guide, and the scenario's kept running head is built as one kept
       and its `Undo` are gone at once (≤1 frame) and stay gone 1.5 s later; a carried master goes through the same
       `choose`.
 - [ ] M255: `A master's guide moved`, B, then A again: A's guide is drawn at y 26.9, locked (a drag says `Guide
-  locked`), beside the kept guide at 45.76, which still moves.
+locked`), beside the kept guide at 45.76, which still moves.
 - [ ] M256: `Master changed from the inspector` opens with its kept head at 188.55, 9.52, 148.85 × 16.24, panel W
       78.9, equal to the head kept live.
 - [ ] New `e2e/kit-next-masters-r82-kept-tail.spec.ts` pins the three Musts (paint check by hit test and pixels);
