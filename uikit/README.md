@@ -226,8 +226,8 @@ npm run typecheck    # tsc -b
 
 This kit is frozen as an archive (`next/public/archive/`, pinned by `scripts/kit-archive.files.mjs`
 at the repo root). Its old browser checks (`scripts/qa.mjs`, `shots.mjs`, the demo capture/diff
-scripts and the `e2e/kit-*.spec.ts` specs that opened it) were removed in `switch-drop-old-checks`;
-they live in git history. What `qa` used to check:
+scripts) were removed in `switch-drop-old-checks` and live in git history; the old-kit
+`e2e/kit-*.spec.ts` specs stay. What `qa` used to check:
 - The page manifest and the demo registry agree: no missing or orphaned demos.
 - Every feature sits on exactly one known screen, and every screen has a demo.
 - Index links (features and screens) are valid, the index groups match the
