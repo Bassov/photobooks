@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { partChar, pickOf, shownAt, typed } from "./typing"
+import { clipped, indexAt, paragraphAt, partChar, pickOf, shownAt, typed, wordAt } from "./typing"
 
 const TEXT = "Waimea, 9 February"
 
@@ -103,5 +103,73 @@ describe("shownAt (rd-design-2 1.4)", () => {
     const values = { Caption: "Under", Date: "9 May" }
     expect(shownAt(text, 1, values)).toBe(5)
     expect(shownAt(text, 4, values)).toBe(12)
+  })
+})
+
+describe("Shift Home / End (addendum rd-design-2-1 1.4)", () => {
+  it("moves the caret and keeps where the pick began", () => {
+    expect(typed(TEXT, { caret: 3 }, "Home", true)).toEqual({ text: TEXT, caret: 0, from: 3 })
+    expect(typed(TEXT, { caret: 3, from: 10 }, "End", true)).toEqual({ text: TEXT, caret: TEXT.length, from: 10 })
+  })
+
+  it("picks nothing back at the pick's start", () => {
+    expect(typed(TEXT, { caret: 5, from: 0 }, "Home", true)).toEqual({ text: TEXT, caret: 0 })
+  })
+})
+
+describe("clipped: Ctrl/⌘ A C X V (addendum rd-design-2-1 1.4)", () => {
+  it("A picks all of the text", () => {
+    expect(clipped(TEXT, { caret: 3 }, "a", "")).toEqual({ typed: { text: TEXT, caret: TEXT.length, from: 0 }, kept: "" })
+    expect(clipped("", { caret: 0 }, "a", "k")).toEqual({ typed: { text: "", caret: 0 }, kept: "k" })
+  })
+
+  it("C keeps the picked words, nothing with no pick", () => {
+    expect(clipped(TEXT, { caret: 6, from: 0 }, "c", "")).toEqual({ typed: null, kept: "Waimea" })
+    expect(clipped(TEXT, { caret: 6 }, "c", "old")).toEqual({ typed: null, kept: "old" })
+  })
+
+  it("X keeps them and takes them out; nothing with no pick", () => {
+    expect(clipped(TEXT, { caret: 0, from: 6 }, "x", "")).toEqual({ typed: { text: ", 9 February", caret: 0 }, kept: "Waimea" })
+    expect(clipped(TEXT, { caret: 6 }, "x", "old")).toEqual({ typed: null, kept: "old" })
+  })
+
+  it("V puts the kept words in place of the pick or at the caret", () => {
+    expect(clipped(TEXT, { caret: 6, from: 0 }, "v", "Kona")).toEqual({ typed: { text: "Kona, 9 February", caret: 4 }, kept: "Kona" })
+    expect(clipped(TEXT, { caret: 0 }, "v", "At ")).toEqual({ typed: { text: `At ${TEXT}`, caret: 3 }, kept: "At " })
+  })
+
+  it("does nothing for another letter", () => {
+    expect(clipped(TEXT, { caret: 0 }, "z", "")).toBeNull()
+  })
+})
+
+describe("wordAt, paragraphAt, indexAt (addendum rd-design-2-1 1.5)", () => {
+  it("a word is a run of letters and digits, an apostrophe between two of them", () => {
+    expect(wordAt(TEXT, 2)).toEqual({ from: 0, caret: 6 })
+    expect(wordAt(TEXT, 8)).toEqual({ from: 8, caret: 9 })
+    expect(wordAt("it's 'so'", 1)).toEqual({ from: 0, caret: 4 })
+    expect(wordAt("it's 'so'", 6)).toEqual({ from: 6, caret: 8 })
+  })
+
+  it("a space or a mark is no word; a part is one", () => {
+    expect(wordAt(TEXT, 6)).toBeNull()
+    expect(wordAt(TEXT, 7)).toBeNull()
+    expect(wordAt(`${partChar("Caption")}. x`, 0)).toEqual({ from: 0, caret: 1 })
+  })
+
+  it("a paragraph lies between two Enters; a Title's is all of its text", () => {
+    expect(paragraphAt("ab\ncd\nef", 4)).toEqual({ from: 3, caret: 5 })
+    expect(paragraphAt("ab\ncd", 1)).toEqual({ from: 0, caret: 2 })
+    expect(paragraphAt("ab\ncd\nef", 4, true)).toEqual({ from: 0, caret: 8 })
+  })
+
+  it("indexAt finds the text index whose shown characters hold a shown offset", () => {
+    const text = `${partChar("Caption")}. x`
+    const values = { Caption: "Under" }
+    expect(indexAt(text, 0, values)).toBe(0)
+    expect(indexAt(text, 4, values)).toBe(0)
+    expect(indexAt(text, 5, values)).toBe(1)
+    expect(indexAt(text, 7, values)).toBe(3)
+    expect(indexAt(text, 8, values)).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useCallback, useState } from "react"
+import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useCallback, useRef, useState } from "react"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { GapMeasure } from "../GapMeasure/GapMeasure"
@@ -17,6 +17,7 @@ import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
 import { TextFrame, TextOver } from "../TextFrame/TextFrame"
 import type { Typing } from "../demo/typing"
+import type { TextPress } from "../demo/useTyping"
 import { CarriedCopy } from "../CarriedCopy/CarriedCopy"
 import { NewFrame } from "../NewFrame/NewFrame"
 import type { Grab } from "../demo/useDrag"
@@ -356,9 +357,10 @@ export interface DesignTableProps {
   /** The text frame with the caret in (its id), or null (addendum rd-design-2 1.2): a press on a handle's hit sizes,
    *  a press on that frame keeps typing and moves nothing, both before the tool's own press. */
   typing?: string | null
-  /** A press on the typed-in frame (its id, client px, the table): the caret goes where it was pressed (addendum
-   *  rd-design-2 1.4; until D29 a drag or a double click there puts the caret too and picks nothing). */
-  onText?: (id: string, x: number, y: number, table: HTMLElement) => void
+  /** A press on the typed-in frame (its id, client px, the table, its click count and Shift): the caret goes where it
+   *  was pressed, a drag, a double or a triple click picks words (addendum rd-design-2 1.4, rd-design-2-1 1.5). The
+   *  table holds the pointer until it is let go. */
+  onText?: (id: string, x: number, y: number, table: HTMLElement, how: TextPress) => void
 }
 
 /** The grab while a frame is typed in (addendum rd-design-2 1.3): a handle's press sizes as for a selected frame,
@@ -404,8 +406,11 @@ export function DesignTable({
   onText,
 }: DesignTableProps) {
   const paperOf = (el: HTMLElement) => el.querySelector(".pk-design-paper")?.getBoundingClientRect()
+  // the last press went to the typed-in frame's words: its `mousedown` tells a double or a triple click
+  const onWords = useRef(false)
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
+    onWords.current = false
     const paper = paperOf(e.currentTarget)
     if (typing !== null) {
       // the caret in (addendum rd-design-2 1.2): a handle sizes, the typed-in frame keeps the press, whatever the tool
@@ -415,7 +420,10 @@ export function DesignTable({
         return
       }
       if (pressedFrame(e.target) === typing) {
-        onText?.(typing, e.clientX, e.clientY, e.currentTarget)
+        // the table holds the pointer while words are picked: no frame passed over takes its hover (rd-design-2-1 1.5)
+        e.currentTarget.setPointerCapture(e.pointerId)
+        onWords.current = true
+        onText?.(typing, e.clientX, e.clientY, e.currentTarget, { count: 1, shift: e.shiftKey })
         return
       }
     }
@@ -467,6 +475,11 @@ export function DesignTable({
       data-turn-image={turn?.place?.image}
       style={turn?.cursor ? ({ "--pk-turn-cursor": turn.cursor } as CSSProperties) : undefined}
       onPointerDown={down}
+      onMouseDown={(e) => {
+        // a pointer's press counts no clicks; its mouse press does (2 a double click, 3 a triple)
+        if (e.button === 0 && e.detail >= 2 && onWords.current && typing !== null)
+          onText?.(typing, e.clientX, e.clientY, e.currentTarget, { count: e.detail, shift: e.shiftKey })
+      }}
       onDoubleClick={
         onEdit && tool === "select"
           ? (e) => {

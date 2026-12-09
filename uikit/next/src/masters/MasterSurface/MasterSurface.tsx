@@ -386,7 +386,7 @@ export function MasterSurface({
                   view={view}
                   frames={shown}
                   selected={selected}
-                  hover={tool !== "select" || drag.dragging ? null : hover}
+                  hover={tool !== "select" || drag.dragging || typing.picking ? null : hover}
                   onHover={setHover}
                   snap={draw.drawn ? { lines: draw.drawn.lines, gaps: null } : drag.snap}
                   handles={drag.held}

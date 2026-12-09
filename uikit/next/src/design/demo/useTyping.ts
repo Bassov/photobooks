@@ -1,8 +1,20 @@
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
-import { caretAt } from "../TextFrame/caretAt"
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
+import { caretAt, letterAt, placeAt } from "../TextFrame/caretAt"
 import type { DesignFrame } from "./spreads"
 import type { DesignStart } from "./state"
-import { linesOf, textOf, typed, type Typing } from "./typing"
+import {
+  clipped,
+  indexAt,
+  kept,
+  linesOf,
+  paragraphAt,
+  textOf,
+  typed,
+  type Typed,
+  type Typing,
+  type TypingAt,
+  wordAt,
+} from "./typing"
 import { onSpread } from "./useSelection"
 
 export interface TypingDeps {
@@ -15,15 +27,32 @@ export interface TypingDeps {
   held?: boolean
 }
 
+/** How a press on the typed-in frame's words came (rd-design-2-1 1.5): its click count (2 a double click, 3 a
+ *  triple) and Shift. */
+export interface TextPress {
+  count: number
+  shift: boolean
+}
+
+/** The typing of a frame (its id) at a caret and a pick's start; a start at the caret picks nothing. */
+const at = (id: string, { caret, from }: TypingAt): Typing =>
+  from === undefined || from === caret ? { id, caret } : { id, caret, from }
+
+/** The Ctrl/⌘ letter a key is (by its place on the keyboard, so any layout): `a`, `c`, `x`, `v`, else null. */
+const ctrlLetter = (code: string) => /^Key([ACXV])$/.exec(code)?.[1]?.toLowerCase() ?? null
+
 /** Typing on the page in the kit (hand-off rd-design 4.6; Designer spec rd-design 4.2; D16): Enter or a double click
  *  on one selected text frame puts the caret in at the end of its text, a frame the Text tool makes starts with it.
- *  While typed in, the spread's keys type (a character, Enter, Backspace, Delete, ← →, Home, End) and nothing else
- *  hears them: no arrows moving the frame, no tool keys. Esc or a press elsewhere ends typing; the frame stays
- *  selected, empty too. The scenario's typing (`DesignStart.typing`) is live. */
+ *  While typed in, the spread's keys type (a character, Enter, Backspace, Delete, ← →, Home, End, Ctrl/⌘ A C X V) and
+ *  nothing else hears them: no arrows moving the frame, no tool keys. Esc or a press elsewhere ends typing; the frame
+ *  stays selected, empty too. The scenario's typing (`DesignStart.typing`) is live. */
 export function useTyping({ start, frames, setFrames, selected, locked, held: sizing = false }: TypingDeps) {
   const [held, setTyping] = useState<Typing | null>(() => start.typing ?? null)
   // a frame taken away while typed in (Undo of its making) ends typing
   const typing = held && frames.some((f) => f.id === held.id) ? held : null
+  // a drag picking words (rd-design-2-1 1.5): the button is down, no frame shows its hover line
+  const [picking, setPicking] = useState(false)
+  const letGo = useRef<(() => void) | null>(null)
 
   /** The caret into a text frame (its id), at the end of its text; a locked frame or another kind takes none. */
   const edit = (id: string) => {
@@ -34,9 +63,25 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
   }
 
   useEffect(() => {
+    const apply = (id: string, next: Typed) => {
+      setFrames((all) => all.map((x) => (x.id === id ? { ...x, lines: linesOf(next.text) } : x)))
+      setTyping(at(id, next))
+    }
     const key = (e: KeyboardEvent) => {
       if (sizing) return
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !onSpread(e.target)) return
+      if (e.defaultPrevented || e.altKey || !onSpread(e.target)) return
+      if (e.ctrlKey || e.metaKey) {
+        // Ctrl/⌘ A C X V on the typed-in words (rd-design-2-1 1.4); the frames' clipboard steps aside while typing
+        const letter = ctrlLetter(e.code)
+        const f = typing && letter ? frames.find((x) => x.id === typing.id) : undefined
+        const next = typing && f && letter ? clipped(textOf(f.lines), typing, letter, kept.words) : null
+        if (!typing || !next) return
+        e.preventDefault()
+        e.stopPropagation()
+        kept.words = next.kept
+        if (next.typed) apply(typing.id, next.typed)
+        return
+      }
       if (!typing) {
         // Enter puts the caret into the one selected text frame
         const [id] = selected
@@ -58,8 +103,7 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
       if (!next) return
       e.preventDefault()
       e.stopPropagation()
-      setFrames((all) => all.map((x) => (x.id === typing.id ? { ...x, lines: linesOf(next.text) } : x)))
-      setTyping(next.from === undefined ? { id: typing.id, caret: next.caret } : { id: typing.id, caret: next.caret, from: next.from })
+      apply(typing.id, next)
     }
     window.addEventListener("keydown", key, { capture: true })
     return () => {
@@ -67,19 +111,61 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
     }
   }, [typing, frames, setFrames, selected, locked, sizing])
 
+  // a drag cut short by the page going away lets go of its listeners
+  useEffect(
+    () => () => {
+      letGo.current?.()
+    },
+    [],
+  )
+
   /** A press on the table while typed in (a frame's id, null for the paper or the table): elsewhere ends typing. */
   const press = (id: string | null) => {
     if (typing && typing.id !== id) setTyping(null)
   }
 
-  /** A click on the typed-in frame's words (client px; addendum rd-design-2 1.4, rd-design-2-1 1.5): the caret at the
-   *  nearest gap of the nearest line, read from the frame's type on `table`; the pick goes. */
-  const click = (id: string, x: number, y: number, table: Element) => {
+  /** A press on the typed-in frame's words (client px, the table; addendum rd-design-2 1.4, rd-design-2-1 1.5). A
+   *  click: the caret at the nearest gap of the nearest line, the pick goes; with Shift the pick runs from the caret
+   *  (or the pick's start) to there. Then a drag picks from the press to the pointer until the button is let go. A
+   *  double click picks the word under it (a part whole), a triple click the paragraph; on a space, a mark or past a
+   *  line's end a double click does what a click does. A move after a double or triple click's press changes
+   *  nothing. */
+  const click = (id: string, x: number, y: number, table: Element, how: TextPress = { count: 1, shift: false }) => {
     const f = frames.find((v) => v.id === id)
     const box = table.querySelector(`[data-text-id="${CSS.escape(id)}"] .pk-text-frame-box`)
     if (!f || !box || typing?.id !== id) return
-    setTyping({ id, caret: caretAt(box, textOf(f.lines), f.values, x, y) })
+    letGo.current?.()
+    const text = textOf(f.lines)
+    const caret = caretAt(box, text, f.values, x, y)
+    if (how.count >= 3) {
+      setTyping(at(id, paragraphAt(text, caret, (f.textStyle ?? "title") === "title")))
+      return
+    }
+    if (how.count === 2) {
+      const s = letterAt(box, x, y)
+      const i = s === null ? null : indexAt(text, s, f.values)
+      const word = i === null ? null : wordAt(text, i)
+      setTyping(at(id, word ?? { caret }))
+      return
+    }
+    const from = how.shift ? (typing.from ?? typing.caret) : caret
+    setTyping(at(id, { caret, from }))
+    const move = (e: PointerEvent) => {
+      setTyping(at(id, { caret: placeAt(box, text, f.values, e.clientX, e.clientY), from }))
+    }
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      letGo.current = null
+      setPicking(false)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+    letGo.current = up
+    setPicking(true)
   }
 
-  return { typing, setTyping, edit, press, click }
+  return { typing, setTyping, edit, press, click, picking }
 }
