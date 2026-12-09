@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect } from "react"
 import type { Frame } from "../../book/demo/layouts"
 import { PaperText } from "../../book/SpreadPaper/PaperText"
 import { place } from "../demo/place"
+import { SPREAD_MM } from "../demo/spreads"
 import { PASS, type PartValues, shownText } from "../demo/typing"
 import { setHidden } from "./hidden"
 import "./TextFrame.css"
@@ -12,6 +13,15 @@ export interface TextFrameOf {
   id: string
   align?: "left" | "center" | "right"
   values?: PartValues
+  /** Its height, a fraction of the spread's 210 mm (Design passes its frame): a Title shows the whole lines it
+   *  holds. Left out, a Title shows two lines, as the book's paper does. */
+  h?: number
+}
+
+/** The whole lines a Title frame `hMm` high shows (Designer spec rd-design-2 1.4): its padding 2 × 0.35cqw, its line
+ *  2.2cqw × 1.2, the spread 560 mm wide; never under one. Counted from millimetres, so the same at every zoom. */
+export function titleLines(hMm: number): number {
+  return Math.max(1, Math.floor(((hMm / SPREAD_MM.w) * 100 - 0.7) / 2.64 + 0.001))
 }
 
 export interface TextFrameProps {
@@ -38,6 +48,7 @@ export function TextFrame({ frame, lines = [], textStyle = "title", caret = null
   const text = lines.join("\n")
   const id = of?.id
   const values = of?.values
+  const fit = textStyle === "title" && of?.h !== undefined ? titleLines(of.h * SPREAD_MM.h) : undefined
   useEffect(
     () => () => {
       if (id !== undefined) setHidden(id, 0)
@@ -52,6 +63,7 @@ export function TextFrame({ frame, lines = [], textStyle = "title", caret = null
       textStyle={textStyle}
       align={of?.align}
       empty={empty && caret === null}
+      fit={fit}
       onOver={onOver}
       onMeasure={id === undefined ? undefined : (el, inner) => setHidden(id, hiddenLines(el, inner))}
       watch={`${String(caret)} ${id ?? ""} ${JSON.stringify(values ?? null)}`}
