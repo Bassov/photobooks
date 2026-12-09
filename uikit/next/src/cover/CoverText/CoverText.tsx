@@ -17,6 +17,8 @@ export interface CoverTextProps {
   light: boolean
   /** The place starts under the pointer (a scenario's still); the real pointer takes over. */
   defaultHover?: boolean
+  /** Words at the text's end picked when the place starts typed (a scenario's still), the caret at their start. */
+  defaultPicked?: string
   onBegin: () => void
   onDraft: (text: string) => void
   onKeep: () => void
@@ -77,6 +79,7 @@ export function CoverText({
   typing,
   light,
   defaultHover = false,
+  defaultPicked = "",
   onBegin,
   onDraft,
   onKeep,
@@ -126,16 +129,24 @@ export function CoverText({
     window.addEventListener("pointerup", back, { once: true, capture: true })
   }
 
-  // typing starts: the field takes the keys with the caret at the end
+  // the start's pick holds for the place typed at mount only: it goes once the place is not typed (kept under
+  // StrictMode's second effect)
+  const pick = useRef(defaultPicked)
+
+  // typing starts: the field takes the keys with the caret at the end (or the start's words picked, the caret before)
   useLayoutEffect(() => {
     const el = input.current
+    const picked = pick.current
     if (!typing || !el) {
+      pick.current = ""
       setSel(null)
       return
     }
     done.current = false
     el.focus()
-    el.setSelectionRange(el.value.length, el.value.length)
+    const end = el.value.length
+    const from = picked !== "" && el.value.endsWith(picked) ? end - picked.length : end
+    el.setSelectionRange(from, end, "backward")
     setSel(selOf(el))
   }, [typing])
 

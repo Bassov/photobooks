@@ -2,7 +2,7 @@
    `.is-edit.is-light::after`, `.is-focus`, `.is-focus.is-light` (rd-cover-2), rule by rule, numbers unchanged. The
    marks are a child (`.pk-covertext-box`) so they can be measured. The place is set in the face's own type. */
 .pk-covertext {
-  position: relative; display: inline-block; cursor: text; border-radius: 2px;
+  position: relative; display: inline-block; cursor: text; border-radius: 2px; isolation: isolate;
 }
 .pk-covertext:focus { outline: none; }
 .pk-covertext:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -21,7 +21,14 @@
   display: inline-block; width: max(0.06em, 1.5px); height: 1em; vertical-align: -0.14em; margin: 0 -0.03em;
   background: currentColor;
 }
-.pk-covertext-sel { background: color-mix(in srgb, currentColor 22%, transparent); }
+/* the picked words (spec rd-design-2-1 4): the line's height of ground under them, ink at 16 %, on-ink at 24 % on a
+   dark ground; the caret stands over it */
+.pk-covertext-sel { position: relative; }
+.pk-covertext-sel::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1lh; translate: 0 -50%;
+  z-index: -1; background: rgba(18, 19, 17, 0.16); pointer-events: none;
+}
+.pk-covertext[data-tone="light"] .pk-covertext-sel::before { background: rgba(244, 245, 241, 0.24); }
 /* an empty place: what goes there, in its own type at 55 % */
 .pk-covertext-empty { opacity: 0.55; }
 /* the field that takes the keys: there, focused, unseen */

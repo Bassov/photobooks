@@ -38,4 +38,10 @@ export const scenarios: readonly CoverScenario[] = [
   { nn: 41, name: "Dark colour: text under the pointer", start: { view: "cover", colour: NEAR_BLACK, text: { hover: "back" } } },
   { nn: 42, name: "Dark colour: empty text places", start: { view: "cover", colour: NEAR_BLACK, text: { empty: true } } },
   { nn: 43, name: "Dark colour: keyboard focus on a text", start: { view: "cover", colour: NEAR_BLACK, focus: "back" } },
+  // C23 `rd-cover-text-pick` (spec rd-design-2-1 4): the same pick on the near-black, the ground light
+  {
+    nn: 53,
+    name: "Dark colour: text typed, words picked",
+    start: { view: "cover", colour: NEAR_BLACK, text: { typing: "back", draft: DRAFT, picked: "o swim" } },
+  },
 ]

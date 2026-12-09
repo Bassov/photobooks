@@ -278,6 +278,7 @@ function CoverFrame(props: CoverFrameProps) {
       typing={t.typing?.place === p}
       light={lightText(t.shown, p)}
       defaultHover={t.hover === p}
+      defaultPicked={t.picked}
       onBegin={() => {
         t.begin(p)
       }}
