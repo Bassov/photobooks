@@ -24,10 +24,13 @@ export const PLACES: Record<TypedPlace, { name: string; empty: string; step: str
   spine: { name: "Spine text", empty: "Add text on the spine", step: "Change the spine text" },
 }
 
-/** A scenario's start: a place being typed (with a draft), a place under the pointer, the places empty. */
+/** A scenario's start: a place being typed (with a draft and words of it picked), a place under the pointer, the
+ *  places empty. */
 export interface TextStart {
   typing?: TypedPlace
   draft?: string
+  /** The draft's last letters picked, the caret at their start (as after as many Shift ←; rd-design-2-1 2, 4). */
+  picked?: number
   hover?: TypedPlace
   empty?: boolean
 }
@@ -188,5 +191,6 @@ export function useCoverText(
     if (next) onCover(next)
   }
 
-  return { shown, typing, hover: start?.hover ?? null, begin, draft, keep, restore, record, undo, bar }
+  const picked = start?.picked ?? 0
+  return { shown, typing, hover: start?.hover ?? null, picked, begin, draft, keep, restore, record, undo, bar }
 }

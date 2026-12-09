@@ -46,17 +46,32 @@ function placed(ids: Selection, how: NonNullable<DesignStart["menu"]>): FrameMen
 export function useMenu(start: DesignStart, selected: Selection, select: (ids: Selection) => void) {
   const [at, setAt] = useState<FrameMenuAt | null>(null)
 
-  // the scenario's menu, once the camera has placed the spread (two frames)
+  // the scenario's menu, placed once the camera has placed the spread (two frames). The scenario opens with it, so
+  // its Esc is live from the first frame: an Esc before it shows closes it (it does not come) and the selection
+  // stays, as an Esc in the menu does; it never reaches the spread, which would let the selection go.
   useEffect(() => {
     const how = start.menu
     if (!how) return
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !onSpread(e.target)) return
+      e.preventDefault()
+      cancelAnimationFrame(raf)
+      done()
+      document.querySelector<HTMLElement>(".pk-design-table")?.focus({ preventScroll: true })
+    }
+    const done = () => {
+      window.removeEventListener("keydown", esc, { capture: true })
+    }
     let raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
+        done()
         setAt(placed(start.selected ?? [], how))
       })
     })
+    window.addEventListener("keydown", esc, { capture: true })
     return () => {
       cancelAnimationFrame(raf)
+      done()
     }
   }, [start])
 

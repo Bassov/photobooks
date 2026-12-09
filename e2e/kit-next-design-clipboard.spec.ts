@@ -306,4 +306,58 @@ test.describe('kit-next design clipboard (D15)', () => {
     await expect(toast(page)).toHaveCount(0)
     await expect(status(page)).toContainText('This frame is locked')
   })
+
+  test('Esc before the scenario’s menu shows closes it: the locked frame stays selected and Del says so', async ({
+    page,
+  }) => {
+    // The menu is placed two frames after the scenario mounts (`useMenu`); CI pressed Esc inside that gap
+    // (rd-design-clipboard-lock-flake). Hold the page's animation frames so the keys land there every time.
+    await page.addInitScript(() => {
+      const held = new Map<number, FrameRequestCallback>()
+      const raf = window.requestAnimationFrame.bind(window)
+      const caf = window.cancelAnimationFrame.bind(window)
+      let next = -1
+      let holding = true
+      window.requestAnimationFrame = (cb) => {
+        if (!holding) return raf(cb)
+        held.set(next, cb)
+        return next--
+      }
+      window.cancelAnimationFrame = (id) => {
+        if (!held.delete(id)) caf(id)
+      }
+      Object.assign(window, {
+        releaseFrames: () => {
+          holding = false
+          for (const cb of held.values()) raf(cb)
+          held.clear()
+        },
+      })
+    })
+    await open(page, 'Locked frame')
+    await expect(page.locator('html')).not.toHaveAttribute('data-still')
+    await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
+    await expect(menu(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Backspace')
+    await page.evaluate(() => {
+      ;(window as unknown as { releaseFrames: () => void }).releaseFrames()
+    })
+    await expect(status(page)).toContainText('This frame is locked')
+    await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
+    // three frames on: the held menu callbacks have had their two frames and a commit, and the menu stays shut
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          let n = 3
+          const tick = () => {
+            if (--n === 0) done()
+            else requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    await expect(menu(page)).toHaveCount(0)
+    await expect(toast(page)).toHaveCount(0)
+  })
 })

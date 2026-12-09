@@ -307,3 +307,118 @@ test.describe('kit-next cover text (C5)', () => {
     })
   })
 })
+
+/** The picked words' ground (`.pk-covertext-sel::before`, not turned): its laid-out size, centred on the words. */
+const ground = (loc: Locator) =>
+  loc.locator('.pk-covertext-sel').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const b = getComputedStyle(el, '::before')
+    const width = parseFloat(b.width)
+    const height = parseFloat(b.height)
+    return {
+      x: r.x,
+      y: r.y + r.height / 2 - height / 2,
+      width,
+      height,
+      colour: b.backgroundColor,
+      zIndex: b.zIndex,
+      own: getComputedStyle(el).backgroundColor,
+      words: el.textContent,
+    }
+  })
+
+const nearBox = (
+  got: { x: number; y: number; width: number; height: number },
+  want: [number, number, number, number],
+  what: string,
+) => {
+  near(got.x, want[0], `${what} x`)
+  near(got.y, want[1], `${what} y`)
+  near(got.width, want[2], `${what} width`)
+  near(got.height, want[3], `${what} height`)
+}
+
+const luma = (p: number[]) => (p[0] ?? 0) + (p[1] ?? 0) + (p[2] ?? 0)
+
+test.describe('kit-next cover text: words picked (C23, rd-design-2-1 4)', () => {
+  for (const [scenario, colour, stamp, darker] of [
+    [
+      'Back text typed, words picked',
+      'rgba(18, 19, 17, 0.16)',
+      STAMP_GREEN,
+      true,
+    ],
+    [
+      'Dark colour: text typed, words picked',
+      'rgba(244, 245, 241, 0.24)',
+      STAMP_DARK,
+      false,
+    ],
+  ] as const)
+    test(`${scenario}: the line-high ground under "o swim", the caret at its start`, async ({
+      page,
+    }) => {
+      await open(page, scenario)
+      const back = place(page, 'back')
+      await expect(back).toHaveAttribute('data-state', 'typed')
+      await expect(back).toContainText(DRAFT)
+      expect(await css(back, 'isolation')).toBe('isolate')
+      const g = await ground(back)
+      expect(g.words).toBe('o swim')
+      nearBox(g, [422.42, 333.98, 45, 23.19], 'ground')
+      expect(g.colour).toBe(colour)
+      expect(g.zIndex).toBe('-1')
+      expect(g.own).toBe('rgba(0, 0, 0, 0)')
+      // the caret: unchanged, in the text's colour, before the picked words
+      await expectCaret(back, stamp)
+      nearBox(await box(caret(back)), [421.39, 335.81, 1.5, 16], 'caret')
+
+      // paint: the ground's top above the letters differs from the cloth just above it
+      const face = await box(backFace(page))
+      const x = g.x + g.width - 2 - face.x
+      const [inside = [], outside = []] = await pixelsAt(backFace(page), [
+        { x, y: g.y + 1.5 - face.y },
+        { x, y: g.y - 2 - face.y },
+      ])
+      const diff = luma(outside) - luma(inside)
+      expect(
+        darker ? diff : -diff,
+        `ground ${String(inside)} vs cloth ${String(outside)}`,
+      ).toBeGreaterThan(20)
+
+      // typing goes in place of the pick
+      await page.keyboard.type('i')
+      await expect(back).toContainText('For Mum, who taught us ti')
+      await expect(back.locator('.pk-covertext-sel')).toHaveCount(0)
+    })
+
+  test('Title typed: six Shift ← pick "y 2026", the title line high', async ({
+    page,
+  }) => {
+    await open(page, 'Title typed')
+    const title = place(page, 'title')
+    await expect(title).toHaveAttribute('data-state', 'typed')
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft')
+    await expect(title.locator('.pk-covertext-sel')).toHaveText('y 2026')
+    const g = await ground(title)
+    nearBox(g, [1037.8, 535.66, 99.36, 29.09], 'ground')
+    expect(g.colour).toBe('rgba(18, 19, 17, 0.16)')
+  })
+
+  test('Spine typed: six Shift ← pick in the field; the spine draws no pick of its own', async ({
+    page,
+  }) => {
+    await open(page, 'Spine typed')
+    const f = page.getByRole('textbox', { name: 'Spine text' })
+    await expect(f).toBeFocused()
+    const len = (await f.inputValue()).length
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft')
+    expect(
+      await f.evaluate((el: HTMLInputElement) => [
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    ).toEqual([len - 6, len])
+    await expect(page.locator('.pk-covertext-sel')).toHaveCount(0)
+  })
+})
