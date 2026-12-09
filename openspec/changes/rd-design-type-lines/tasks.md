@@ -1,9 +1,9 @@
 ## Implementation
 
-- [ ] 1. `PaperText` `fit` → `--pk-lines` on the lines' `<div>`; `SpreadPaper.css` clips at `calc(var(--pk-lines, 2) * 1.2em)`.
-- [ ] 2. `TextFrame`: `titleLines(hMm)`, `TextFrameOf.h`; pass `fit` for a Title; unit test.
-- [ ] 3. Scenarios TX09–TX12 (`text-frames` 8 → 12) and `parent-spreads` nn 11 "Item typed in".
-- [ ] 4. `e2e/kit-next-design-type-lines.spec.ts` (Spec §3 D27); scenario-list pins updated.
+- [x] 1. `PaperText` `fit` → `--pk-lines` on the lines' `<div>`; `SpreadPaper.css` clips at `calc(var(--pk-lines, 2) * 1.2em)`.
+- [x] 2. `TextFrame`: `titleLines(hMm)`, `TextFrameOf.h`; pass `fit` for a Title; unit test.
+- [x] 3. Scenarios TX09–TX12 (`text-frames` 8 → 12) and `parent-spreads` nn 11 "Item typed in".
+- [x] 4. `e2e/kit-next-design-type-lines.spec.ts` (Spec §3 D27); scenario-list pins updated.
 
 ## Manual test scenarios
 
