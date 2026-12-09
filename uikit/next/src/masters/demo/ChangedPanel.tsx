@@ -4,12 +4,12 @@ import type { Frame } from "../../book/demo/layouts"
 import { frameMm, type FrameKey } from "../../design/demo/inspector"
 import type { MasterItemData } from "../../design/demo/spreads"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
-import { type TextAlign, TextSection, type TextStyle } from "../../design/Inspector/TextSection"
+import { type FromPhoto, type TextAlign, TextSection, type TextStyle } from "../../design/Inspector/TextSection"
 import { Link } from "../../ui/Link/Link"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
-import { textOf } from "../../design/demo/typing"
+import { hasPart, textOf } from "../../design/demo/typing"
 import { changedWord, pageWord } from "./changes"
 import { masterOf, textsOf } from "./masters"
 import { withMm } from "./ownBox"
@@ -48,6 +48,8 @@ export interface ChangedText {
   text: string
   style: TextStyle
   align: TextAlign
+  /** The photo its `From photo` names (a kept frame's, M252). */
+  from?: string
 }
 
 export interface ChangedPanelProps {
@@ -63,6 +65,11 @@ export interface ChangedPanelProps {
   /** With `own`: kept when the spread took another master (rd-masters M250), the spread's own frame: the header names
    *  its page only and the Text section has no way back to a master. */
   kept?: boolean
+  /** With `kept`: the spread's photo frames, as a text frame's `From photo` names them (rd-masters M252, rd-design
+   *  4.6): the kept frame's Text section is a text frame's, its live part `Title` a chip and `From photo` beside it. */
+  photos?: readonly FromPhoto[]
+  /** With `photos`: the photo picked in `From photo`. */
+  onFrom?: (id: string) => void
   /** The spread's pages (`7–8`) and master (`A`). */
   pages: string
   master: string
@@ -74,6 +81,7 @@ export interface ChangedPanelProps {
 
 export function ChangedPanel(props: ChangedPanelProps) {
   const { item, own, kept: frameOfSpread = false, box, pages, master, host, onReset, onHide, onText, onBox } = props
+  const photos = props.photos ?? []
   // kept when the spread took another master (M250): the spread's own frame, from no master
   const keptOwn = own !== undefined && frameOfSpread
   const sub = keptOwn ? pageWord(own, pages) : changedWord(own ?? item, pages, master)
@@ -87,6 +95,8 @@ export function ChangedPanel(props: ChangedPanelProps) {
     if (own) onText?.(t)
     else setTyped(t)
   }
+  // a live part names the spread's first photo until another is picked (rd-design's text frame, `FramePanel`)
+  const from = own?.from ?? (hasPart(text) ? (photos[0]?.id ?? null) : null)
   const [kept, setMm] = useState(() => frameMm({ id: item.id, kind: "text", ...box }))
   const mm = own ? frameMm({ id: item.id, kind: "text", ...box }) : kept
   const [angle, setAngle] = useState(0)
@@ -108,13 +118,11 @@ export function ChangedPanel(props: ChangedPanelProps) {
         onInsert={() => {
           // a part goes in from the field's caret; without one the master's item keeps its words
         }}
-        photos={[]}
-        from={null}
-        onFrom={() => {
-          // no From photo without a part
-        }}
+        photos={photos}
+        from={from}
+        onFrom={(id) => props.onFrom?.(id)}
         onFromHover={() => {
-          // no From photo without a part
+          // the photo's line under the row is rd-design's surface's own
         }}
         hidden={0}
       />

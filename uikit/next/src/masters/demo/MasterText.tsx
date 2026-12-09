@@ -117,12 +117,22 @@ export function MasterText({ frame: given, tag, pages, live, lined = false, mine
   const fit = mine?.fit ?? false
   const [need, setNeed] = useState(0)
   useLayoutEffect(() => {
-    const words = el.current?.querySelector(".pk-text-frame-box > div")
-    const paper = el.current?.parentElement?.getBoundingClientRect()
-    if (!fit || !words || !paper || !(paper.width > 0)) return
-    const range = document.createRange()
-    range.selectNodeContents(words)
-    setNeed(range.getBoundingClientRect().width / paper.width + ITEM_PAD)
+    if (!fit) return
+    let on = true
+    const measure = () => {
+      const words = el.current?.querySelector(".pk-text-frame-box > div")
+      const paper = el.current?.parentElement?.getBoundingClientRect()
+      if (!on || !words || !paper || !(paper.width > 0)) return
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      setNeed(range.getBoundingClientRect().width / paper.width + ITEM_PAD)
+    }
+    measure()
+    // made before its type is in (a frame kept as a scenario opens, M251): measured again once it is
+    void document.fonts.ready.then(measure)
+    return () => {
+      on = false
+    }
   }, [fit, given.lines])
   const frame = fit ? fitted(given, need, given.align === "right") : given
   const box: CSSProperties = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }
@@ -198,6 +208,7 @@ export function MasterText({ frame: given, tag, pages, live, lined = false, mine
       data-master={tag ?? undefined}
       data-live={live ? "" : undefined}
       data-own={mine ? "" : undefined}
+      data-kept={mine?.kept ? "" : undefined}
       data-picked={picked ? "" : undefined}
       data-look={lined ? "hover" : undefined}
       style={box}

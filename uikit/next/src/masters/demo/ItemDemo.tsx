@@ -8,6 +8,7 @@ import { DesignDemo } from "../../design/demo/DesignDemo"
 import { DRAG_START_PX } from "../../design/demo/drag"
 import { guideAt, guideWords } from "../../design/demo/guides"
 import { type DesignFrame, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
+import { fromPhotos } from "../../design/demo/inspector"
 import { DEFAULT_VIEWS, type DesignStart } from "../../design/demo/state"
 import { linesOf, textOf } from "../../design/demo/typing"
 import { GuideLine } from "../../design/GuideLine/GuideLine"
@@ -15,7 +16,7 @@ import { type MasterItemLive, MasterItemContext } from "../../design/MasterItem/
 import { MasterItem } from "../../design/MasterItem/MasterItem"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
-import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { ToastQueue, ToastRegion, UNDO_KEY } from "../../ui/ToastRegion/ToastRegion"
 import { FrameMenu } from "../../design/FrameMenu/FrameMenu"
 import type { FrameMenuCommand } from "../../design/FrameMenu/rows"
 import { ItemMenu, type ItemMenuCommand } from "../ItemMenu/ItemMenu"
@@ -126,7 +127,16 @@ const ownOf = (f: DesignFrame): ChangedText => ({
   text: textOf(f.lines),
   style: f.textStyle ?? "title",
   align: f.align ?? "left",
+  from: f.from,
 })
+
+/** The spread's photo frames, as a text frame's `From photo` names them (rd-design 4.6): a kept frame's (M252). */
+const PHOTOS = fromPhotos(SPREAD.pages, SPREAD.frames)
+
+/** How many frames were kept this kit session: each kept frame's id is its own (M251). */
+let keptCount = 0
+/** A kept frame's id: the spread's own frame stands for no master's item, so it never takes the item's id (M251). */
+const keptIdOf = (id: string) => `${id}-kept-${String(++keptCount)}`
 
 /** The kinds of thing whose Override sentence was said this kit session: it is said once a kind (Spec 4.5). */
 const told = new Set<ThingKind | "guide">()
@@ -243,8 +253,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       const r = resetAt ? reset(c, resetAt) : c
       return ownAt ? override(r, ownAt) : r
     })
-    // the changed items kept as the spread's own frames when it took another master (Spec 4.2, MI12)
+    // the changed items kept as the spread's own frames when it took another master (Spec 4.2, MI12): the ids of
+    // those frames, each its own (M251: a kept frame stands for no master's item; the master's guide kept is its id)
     const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set())
+    // the words of the master toast standing: the next master change takes it away (M253)
+    const masterToast = useRef<string | null>(null)
     // the item whose row is under the pointer or has focus: its line on the page
     const [lined, setLined] = useState<string | null>(null)
     const [paper, setPaper] = useState<Element | null>(null)
@@ -284,14 +297,14 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const ofMaster = useMemo(() => (taken ? itemsOfMaster(FROM_MASTER, taken, SPREAD.pages) : null), [taken])
     // the texts of the master the spread takes, as typed there: what an item made the spread's own holds (M249)
     const typed = useMemo(() => textsOf(taken ?? masterOf(master)), [taken, master])
-    // with no master only the kept items stay on the spread; else its hidden ones and the ones its master no longer
-    // shows go (the spread's own stay)
+    // with no master no master's item is drawn (the kept frames are texts of the spread's own); else its hidden ones
+    // and the ones its master no longer shows go (the spread's own stay)
     const gone = useMemo(() => {
-      if (letter === null) return new Set(ITEMS.filter((i) => !kept.has(i.id) || ownText.has(i.id)).map((i) => i.id))
+      if (letter === null) return new Set(ITEMS.map((i) => i.id))
       const hidden = idsOf(changes, "hidden")
       const off = [...(ofMaster?.off ?? [])].filter((id) => !own.has(id))
       return off.length === 0 && ownText.size === 0 ? hidden : new Set([...hidden, ...off, ...ownText])
-    }, [changes, kept, letter, ofMaster, own, ownText])
+    }, [changes, letter, ofMaster, own, ownText])
     // the master's texts on the spread (M245): as the master has them, and the ones the spread made its own as it
     // keeps them
     const texts = useMemo<readonly TextOfMaster[]>(() => {
@@ -317,7 +330,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     // the sample's changed items that follow the master again, drawn as the master has them
     // and the master's items where the master has them now (M243), the spread's own staying where it put them
     const drawn = useMemo(() => {
-      const back = Object.keys(sample ?? {}).filter((id) => !(id in changes) && !kept.has(id))
+      const back = Object.keys(sample ?? {}).filter((id) => !(id in changes))
       const fixed = Object.fromEntries(back.flatMap((id) => {
         const m = masterItemOf(id, SPREAD.pages)
         return m ? [[id, m]] : []
@@ -326,7 +339,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       // an item overridden keeps the words and place its master gave it then (M246)
       const mine = Object.entries(frozen).filter(([id]) => own.has(id))
       return { ...fixed, ...Object.fromEntries(placed), ...Object.fromEntries(mine) }
-    }, [changes, kept, ofMaster, own, frozen])
+    }, [changes, ofMaster, own, frozen])
     const picked =
       selected !== null && own.has(selected) && !ownText.has(selected) ? (frozen[selected] ?? itemOf(selected)) : undefined
     // a master's text the spread made its own, selected (M247)
@@ -481,26 +494,56 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const toLetter = useCallback(
       (next: string | null) => {
         if (next === letter) return
-        const was = { changes, kept, letter }
+        const was = { changes, kept, letter, ownTexts, bases }
         const stay = idsOf(changes, "changed")
-        setKept(new Set([...kept, ...stay]))
+        // each changed item or text stays as a text frame of the spread's own under an id of its own (M251): the
+        // master's item of that id is drawn again with its tag beside it. Made now, from the words its master typed
+        // (a running head's live part `Title` stays one, M252) and where it is drawn.
+        const frames: Record<string, DesignFrame> = {}
+        const froms: Record<string, DesignFrame> = {}
+        for (const id of stay) {
+          if (id === GUIDE) continue
+          const item = itemOf(id)
+          const at = item ? boxOf(id) : null
+          const f = ownTexts[id] ?? (item && at ? textOfItem(drawn[id] ?? item, at, typed) : undefined)
+          if (!f) continue
+          const k = keptIdOf(id)
+          frames[k] = { ...f, id: k }
+          // a running head or a page number keeps its item's type and grows with its words (M249)
+          const base = bases[id] ?? (item ? f : undefined)
+          if (base) froms[k] = { ...base, id: k }
+        }
+        const rest = <T,>(r: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(r).filter(([id]) => !stay.has(id)))
+        setOwnTexts({ ...rest(ownTexts), ...frames })
+        setBases({ ...rest(bases), ...froms })
+        setKept(new Set([...kept, ...Object.keys(frames), ...(stay.has(GUIDE) ? [GUIDE] : [])]))
         setChanges({})
         setLetter(next)
         setSelected(null)
-        if (stay.size === 0) return
+        // the master toast standing is no longer true: the next master change takes it away at once (M253)
+        const standing = queue.visible.some((t) => t.key === UNDO_KEY && t.text === masterToast.current)
+        masterToast.current = null
+        if (stay.size === 0) {
+          if (standing) queue.close(UNDO_KEY)
+          return
+        }
+        const text = keptSentence(SPREAD.pages, next, stay.size)
+        masterToast.current = text
         queue.add({
-          text: keptSentence(SPREAD.pages, next, stay.size),
+          text,
           action: {
             label: "Undo",
             onAction: () => {
               setChanges(was.changes)
               setKept(was.kept)
               setLetter(was.letter)
+              setOwnTexts(was.ownTexts)
+              setBases(was.bases)
             },
           },
         })
       },
-      [changes, kept, letter, queue],
+      [changes, kept, letter, ownTexts, bases, drawn, typed, queue],
     )
 
     /** The guide's Override (M15): the spread's own where it stands, nothing selected; its sentence once. */
@@ -688,8 +731,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         own,
         lined,
         drawn,
-        // the list's scenarios: the tag reads the spread's master; a kept item is the spread's own frame, untagged
-        tagOf: sample ? (item) => (kept.has(item.id) ? null : item.tag.replace(/A$/, master)) : undefined,
+        // the list's scenarios: the tag reads the spread's master (a kept frame is a text of the spread's own, M251)
+        tagOf: sample ? (item) => item.tag.replace(/A$/, master) : undefined,
         under,
         onSay: () => say(clickSentence(master)),
         onMenu: (item, x, y) => setMenu({ item, x, y }),
@@ -704,7 +747,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         },
         onEdit: edit,
       }),
-      [gone, own, lined, drawn, kept, master, say, toOwn, itemToText, selected, edit],
+      [gone, own, lined, drawn, master, say, toOwn, itemToText, selected, edit],
     )
 
     const act = (command: ItemMenuCommand) => {
@@ -783,6 +826,8 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
                 }}
                 own={ownOf(pickedText)}
                 kept={kept.has(pickedText.id)}
+                photos={kept.has(pickedText.id) ? PHOTOS : undefined}
+                onFrom={(from) => placeText(pickedText.id, { from })}
                 box={pickedText}
                 pages={SPREAD.pages}
                 master={master}
