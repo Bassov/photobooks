@@ -19,7 +19,7 @@ import { aligned, distributed, layersWord, withMm } from "./inspector"
 import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
 import { bookSpread } from "./spreads"
 import { StartCamera } from "./StartCamera"
-import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useState } from "react"
 import { MasterItemContext } from "../MasterItem/live"
 import { opened } from "./fill"
 import { useFill } from "./useFill"
@@ -348,7 +348,14 @@ function SpreadDemo({
   const view = viewsFrom(views)
   const guides = useGuides(start, spread, history.push)
   const lock = useLock(start, sel.selected, sel.setFrames, sel.frames, history.push)
-  const made = useRef(0)
+  /** An id for a frame Design makes (`frame-N`, `text-N`): N past the highest of the spread's frames, so a drawn
+   *  frame never takes the id of the walk's frames (`frame-1` …, `demo/book.ts` `frameIds`) and joins them as the
+   *  next slot (rd-demo-1 4.7); it holds after a remount and an Undo, as it reads the frames shown. */
+  const freeId = (kind: "frame" | "text") => {
+    const ns = sel.frames.map((f) => (f.id.startsWith(`${kind}-`) ? Number(f.id.slice(kind.length + 1)) : 0))
+    const n = Math.max(0, ...ns.filter(Number.isInteger)) + 1
+    return `${kind}-${String(n)}`
+  }
   /** New frames join the spread on top, selected, as one step of Undo (`name`); its undo takes them away and lets
    *  go of the selection. */
   const add = (name: string, added: readonly DesignFrame[]) => {
@@ -401,14 +408,12 @@ function SpreadDemo({
     frames: sel.frames,
     guides: guides.guides,
     onDrawn: (box) => {
-      made.current += 1
       if (tool === "text") addText(box)
-      else add("New frame", [{ id: `frame-${String(made.current)}`, kind: "empty", ...box }])
+      else add("New frame", [{ id: freeId("frame"), kind: "empty", ...box }])
       setTool("select")
     },
     onClick: (at) => {
       if (tool !== "text") return
-      made.current += 1
       addText(clickedTextBox(at))
       setTool("select")
     },
@@ -423,7 +428,7 @@ function SpreadDemo({
   })
   /** A text frame the Text tool makes (D16): Body, selected, the caret in it. */
   const addText = (box: Frame) => {
-    const id = `text-${String(made.current)}`
+    const id = freeId("text")
     add("New text frame", [{ id, kind: "text", textStyle: "body", lines: [], ...box }])
     typing.setTyping({ id, caret: 0 })
   }
