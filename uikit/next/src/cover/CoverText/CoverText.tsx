@@ -17,8 +17,8 @@ export interface CoverTextProps {
   light: boolean
   /** The place starts under the pointer (a scenario's still); the real pointer takes over. */
   defaultHover?: boolean
-  /** Words at the text's end picked when the place starts typed (a scenario's still), the caret at their start. */
-  defaultPicked?: string
+  /** The text's last letters picked when the place starts typed (a scenario's still), the caret at their start. */
+  defaultPicked?: number
   onBegin: () => void
   onDraft: (text: string) => void
   onKeep: () => void
@@ -79,7 +79,7 @@ export function CoverText({
   typing,
   light,
   defaultHover = false,
-  defaultPicked = "",
+  defaultPicked = 0,
   onBegin,
   onDraft,
   onKeep,
@@ -138,14 +138,14 @@ export function CoverText({
     const el = input.current
     const picked = pick.current
     if (!typing || !el) {
-      pick.current = ""
+      pick.current = 0
       setSel(null)
       return
     }
     done.current = false
     el.focus()
     const end = el.value.length
-    const from = picked !== "" && el.value.endsWith(picked) ? end - picked.length : end
+    const from = Math.max(0, end - picked)
     el.setSelectionRange(from, end, "backward")
     setSel(selOf(el))
   }, [typing])

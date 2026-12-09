@@ -29,8 +29,8 @@ export const PLACES: Record<TypedPlace, { name: string; empty: string; step: str
 export interface TextStart {
   typing?: TypedPlace
   draft?: string
-  /** Words at the draft's end picked, the caret at their start (as after Shift ←; rd-design-2-1 4). */
-  picked?: string
+  /** The draft's last letters picked, the caret at their start (as after as many Shift ←; rd-design-2-1 2, 4). */
+  picked?: number
   hover?: TypedPlace
   empty?: boolean
 }
@@ -191,5 +191,6 @@ export function useCoverText(
     if (next) onCover(next)
   }
 
-  return { shown, typing, hover: start?.hover ?? null, picked: start?.picked ?? "", begin, draft, keep, restore, record, undo, bar }
+  const picked = start?.picked ?? 0
+  return { shown, typing, hover: start?.hover ?? null, picked, begin, draft, keep, restore, record, undo, bar }
 }

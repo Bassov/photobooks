@@ -20,6 +20,6 @@ export const scenarios: readonly CoverScenario[] = [
   {
     nn: 52,
     name: "Back text typed, words picked",
-    start: { view: "cover", text: { typing: "back", draft: "For Mum, who taught us to swim", picked: "o swim" } },
+    start: { view: "cover", text: { typing: "back", draft: "For Mum, who taught us to swim", picked: 6 } },
   },
 ]
