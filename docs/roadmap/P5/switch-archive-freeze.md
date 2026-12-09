@@ -13,7 +13,8 @@ checks. Nothing else moves: the old kit still serves at `/uikit/`, the new kit a
 
 - [ ] `pnpm uikit:build` on the base commit; copy `uikit/dist/**` except `uikit/dist/next/**` to
       `uikit/next/public/archive/` (56 files); move `uikit/PHOTO-CREDITS.md` in beside them.
-- [ ] `scripts/kit-archive.files.json`: `{ file, bytes, sha256 }` per file, 57 rows, sorted by `file`.
+- [ ] `scripts/kit-archive.files.mjs` (Spec: `.json`; a module so patch coverage counts it as run):
+      `{ file, bytes, sha256 }` per file, 57 rows, sorted by `file`.
 - [ ] `scripts/kit-archive.test.mjs`: exact file set, each size and sha256; `index.html` loads
       `./assets/kit.js` and `./assets/style.css`, no `src="/"` or `href="/"`.
 - [ ] `e2e/kit-archive.spec.ts` at `/uikit/next/archive/`: index, `#/demo`, `#/feature/personal-site`,

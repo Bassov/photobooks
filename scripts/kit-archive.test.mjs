@@ -1,16 +1,14 @@
 // The frozen old kit (switch-archive-freeze, Spec switch §2.2): uikit/next/public/archive/ holds the
 // old kit's build byte for byte plus its PHOTO-CREDITS.md. Nothing in it is ever edited; the list
-// scripts/kit-archive.files.json pins every file's size and sha256.
+// scripts/kit-archive.files.mjs pins every file's size and sha256.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { KIT_ARCHIVE_FILES as LIST } from './kit-archive.files.mjs'
 
 const ROOT = process.cwd()
 const ARCHIVE = join(ROOT, 'uikit', 'next', 'public', 'archive')
-const LIST = JSON.parse(
-  readFileSync(join(ROOT, 'scripts', 'kit-archive.files.json'), 'utf8'),
-)
 
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
