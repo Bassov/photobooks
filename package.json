@@ -15,7 +15,6 @@
     "uikit:build": "pnpm --filter photobooks-ui-kit build",
     "uikit:build:deploy": "pnpm --filter photobooks-ui-kit build --outDir ../dist/uikit --emptyOutDir",
     "uikit:typecheck": "pnpm --filter photobooks-ui-kit typecheck",
-    "uikit:qa:quick": "ts-rig-ci with-playwright-env pnpm --filter photobooks-ui-kit qa:quick",
     "assert:dist-clean": "node scripts/assert-dist-clean.mjs",
     "assert:no-uikit-in-app": "node scripts/assert-no-uikit-in-app-bundle.mjs",
     "assert:uikit-in-dist": "node scripts/assert-uikit-in-dist.mjs",
