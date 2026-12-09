@@ -52,6 +52,16 @@ async function openPrint(page: Page) {
   await expect(dialog(page)).toHaveAttribute('data-step', 'opts')
 }
 
+/**
+ * Export PDF once the Check block has its rows. The centred dialog grows when
+ * they land (rows + error note), moving Go ~32 px down: a click aimed while it
+ * reads "Checking the book…" hits the note and the dialog stays on Options.
+ */
+async function exportPdf(page: Page) {
+  await expect(check(page)).not.toHaveAttribute('data-state', 'checking')
+  await page.getByTestId('print-go').click()
+}
+
 /** Tops of the dialog parts below the title (px from the title's top). */
 async function offsets(page: Page, ids: string[]) {
   const scope = dialog(page)
@@ -260,7 +270,7 @@ test.describe('pdf-export dialog', () => {
     expect(optsLook.bg).toEqual(kitOptsLook.bg)
     expect(optsLook.ink).toEqual(kitOptsLook.ink)
 
-    await page.getByTestId('print-go').click()
+    await exportPdf(page)
     await expect(dialog(page)).toHaveAttribute('data-step', 'done', {
       timeout: 30_000,
     })
@@ -277,7 +287,7 @@ test.describe('pdf-export dialog', () => {
     await openPrintFixture(page, folder)
     await openPrint(page)
     await holdPdf(page)
-    await page.getByTestId('print-go').click()
+    await exportPdf(page)
 
     await expect(dialog(page)).toHaveAttribute('data-step', 'run')
     const runText = page.getByTestId('print-run-text')
@@ -394,7 +404,7 @@ test.describe('pdf-export dialog', () => {
     await toggleBleed(page)
     await denyNextWrite(page)
     await holdPdf(page)
-    await page.getByTestId('print-go').click()
+    await exportPdf(page)
     await page.getByTestId('print-hide').click()
     await releasePdf(page)
 
@@ -447,7 +457,7 @@ test.describe('booklet-imposition', () => {
         `PDF · ${String(run.pages)} pages on ${run.sheets} · bleed 3 mm`,
       )
       await assertDocumentFitsViewport(page)
-      await page.getByTestId('print-go').click()
+      await exportPdf(page)
       await expect(dialog(page)).toHaveAttribute('data-step', 'done', {
         timeout: 30_000,
       })
@@ -483,7 +493,7 @@ test.describe('booklet-imposition', () => {
     await openPrint(page)
     await dialog(page).getByRole('radio', { name: '2-up' }).check()
     await holdPdf(page)
-    await page.getByTestId('print-go').click()
+    await exportPdf(page)
     // 14 painted pages and the paint `done`.
     await releasePdf(page, 15)
     await expect(page.getByTestId('print-run-text')).toHaveText(
