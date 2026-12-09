@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-archive-page
+Status: done
 
 Item SW7 of the redesign program's stage `switch` (Designer Spec `shared/design/switch-1/spec.md`, addendum to
 `switch/spec.md`). Depends: SW1 `switch-archive-freeze` (#1003) merged. Kit only, the new tree; `Prod changes: none`.
