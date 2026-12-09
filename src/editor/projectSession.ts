@@ -47,6 +47,11 @@ import {
   subscribeEditorGesture,
 } from './editorGesture'
 import { setEditorStatus } from './editorStatus'
+import {
+  clearLeaveCopy,
+  readLeaveCopy,
+  writeLeaveCopy,
+} from './session/leaveCopy'
 import { clearThumbsAndDerivedCacheForTests } from './clearThumbsForTests'
 import { getBackgroundWarmStatsForTests } from './thumbBackgroundWarm'
 import {
@@ -144,6 +149,8 @@ export interface ProjectSessionDeps {
   requestReadwritePermission?: RequestReadwritePermission
   timers?: ProjectSessionTimers
   storageKey?: Storage
+  /** Leave copies of unsaved edits (`localStorage`). */
+  leaveCopyStorage?: Storage
   nowId?: () => string
   autosaveDebounceMs?: number
 }
@@ -158,6 +165,10 @@ let requestReadwritePermission: RequestReadwritePermission =
 let storageKey: Storage | null =
   typeof sessionStorage === 'undefined' ? null : sessionStorage
 let nowId: () => string = () => crypto.randomUUID()
+/** Where leave copies go (`localStorage` in the browser). */
+let leaveCopyStore: Storage | null = null
+/** Edit generation the newest leave copy holds; a save from it on clears it. */
+let leaveCopyGeneration = 0
 
 let storage: LibraryStorage | null = null
 
@@ -438,7 +449,10 @@ function buildLibraryActivationHost(): LibraryActivationHost {
       preferredLibraryId = id
     },
     defaultLibraryId: () => DEFAULT_LIBRARY_ID,
-    onBookActivated: () => restorePhotoFolderForActiveBook(),
+    onBookActivated: () => {
+      recoverLeaveCopy()
+      return restorePhotoFolderForActiveBook()
+    },
   }
 }
 
@@ -834,6 +848,9 @@ export function configureProjectSession(deps: ProjectSessionDeps): void {
   if (deps.storageKey) {
     storageKey = deps.storageKey
   }
+  if (deps.leaveCopyStorage) {
+    leaveCopyStore = deps.leaveCopyStorage
+  }
   if (deps.nowId) {
     nowId = deps.nowId
   }
@@ -865,6 +882,9 @@ export function resetProjectSessionForTests(): void {
   status = { kind: 'idle' }
   dirty = false
   editGeneration = 0
+  leaveSaveGeneration = -1
+  leaveCopyStore = null
+  leaveCopyGeneration = 0
   ignoreBookStoreDirty = false
   accessPhase = 'idle'
   saveEpoch = 0
@@ -1230,6 +1250,9 @@ async function persistBookSnapshot(
     bookId,
   })
   setEditorStatus('Book saved')
+  if (leaveCopyStore !== null && generationAtStart >= leaveCopyGeneration) {
+    clearLeaveCopy(leaveCopyStore, bookId)
+  }
   if (editGeneration === generationAtStart) {
     dirty = false
     autosave.settleAfterPersist(false)
@@ -1260,6 +1283,61 @@ export function saveBookNow(): void {
     return
   }
   runSave()
+}
+
+/** Edit generation whose leave-save is in flight (one per generation). */
+let leaveSaveGeneration = -1
+
+/**
+ * The page is being hidden or closed with edits not on disk: keep a leave
+ * copy (synchronous, it outlives the page) and start the save now (no
+ * debounce, no background queue). True when the edits could still be lost,
+ * so closing should ask first.
+ */
+export function saveBeforePageLeave(): boolean {
+  const phase = autosave.getSavePhase()
+  if (
+    bookId === null ||
+    accessPhase === 'locked-elsewhere' ||
+    (!dirty && phase !== 'pending' && phase !== 'saving' && phase !== 'error')
+  ) {
+    return false
+  }
+  const kept =
+    leaveCopyStore !== null &&
+    writeLeaveCopy(leaveCopyStore, getBookStoreSnapshot().book)
+  if (kept) {
+    leaveCopyGeneration = editGeneration
+  }
+  if (phase !== 'error' && leaveSaveGeneration !== editGeneration) {
+    leaveSaveGeneration = editGeneration
+    void flushPendingSaveBeforeRelease()
+  }
+  return !kept || phase === 'error'
+}
+
+/**
+ * A just-opened book left with unsaved edits last time: take its leave copy
+ * and save it (the copy goes once that save lands).
+ */
+function recoverLeaveCopy(): void {
+  if (bookId === null || leaveCopyStore === null) {
+    return
+  }
+  const copy = readLeaveCopy(leaveCopyStore, bookId)
+  if (copy === null) {
+    return
+  }
+  withoutDirtyTracking(() => {
+    resetBookStore({
+      book: copy,
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+  leaveCopyGeneration = editGeneration + 1
+  markDirtyFromUserEdit()
 }
 
 /**

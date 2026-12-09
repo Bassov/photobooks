@@ -59,7 +59,10 @@ import {
   undoBook,
 } from './bookStore'
 import { installEditorHistoryShortcut } from './installEditorHistoryShortcut'
-import { installEditorSaveShortcut } from './installEditorSaveShortcut'
+import {
+  installEditorLeaveSave,
+  installEditorSaveShortcut,
+} from './installEditorSaveShortcut'
 import {
   getProjectSessionSnapshot,
   leaveEditorForLibrary,
@@ -308,6 +311,8 @@ export function EditorTopBar({
   )
 
   useEffect(() => installEditorHistoryShortcut(), [])
+
+  useEffect(() => installEditorLeaveSave(), [])
 
   // The section Settings opens on (Publish → Hosting), `null` while closed.
   const [settingsSection, setSettingsSection] =

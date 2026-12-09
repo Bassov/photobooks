@@ -14,6 +14,11 @@ interface TextEdit {
    * later. A keyed frame left empty goes away.
    */
   addKey: string | undefined
+  /**
+   * The session's history key once the draft was flushed mid-edit, so the
+   * flush and the final commit stay one step.
+   */
+  flushKey: string | undefined
 }
 
 /** What the edit overlay holds: the text and the whole-line height it needs. */
@@ -64,7 +69,12 @@ export function startTextEdit(
   addKey?: string,
 ): void {
   commitTextEdit()
-  current = { spreadId: target.spreadId, frameId: target.frameId, addKey }
+  current = {
+    spreadId: target.spreadId,
+    frameId: target.frameId,
+    addKey,
+    flushKey: undefined,
+  }
   emit()
 }
 
@@ -92,16 +102,8 @@ export function getTextEditSource(): string | undefined {
   return current === null ? undefined : frameText(current)
 }
 
-/**
- * Leave edit mode: the draft lands as one `editText`, and an empty frame made
- * in this session is removed (its create step is taken back, no new step).
- */
-export function commitTextEdit(): void {
-  const edit = current
-  if (edit === null) {
-    return
-  }
-  current = null
+/** The overlay's draft into the book as `editText` (only when it differs). */
+function writeDraft(edit: TextEdit, historyKey: string | undefined): void {
   const draft = readDraft?.()
   // Only a content edit grows the box: leaving untouched text writes nothing.
   if (draft !== undefined && draft.text !== frameText(edit)) {
@@ -113,9 +115,35 @@ export function commitTextEdit(): void {
         text: draft.text,
         fitHeightMm: draft.fitHeightMm,
       },
-      edit.addKey,
+      historyKey,
     )
   }
+}
+
+/**
+ * Put the text being typed into the book and stay in edit mode (save, page
+ * hide or close). The later commit joins the same history step.
+ */
+export function flushTextEdit(): void {
+  const edit = current
+  if (edit === null) {
+    return
+  }
+  edit.flushKey ??= edit.addKey ?? nextEditKey('txt', edit.frameId)
+  writeDraft(edit, edit.flushKey)
+}
+
+/**
+ * Leave edit mode: the draft lands as one `editText`, and an empty frame made
+ * in this session is removed (its create step is taken back, no new step).
+ */
+export function commitTextEdit(): void {
+  const edit = current
+  if (edit === null) {
+    return
+  }
+  current = null
+  writeDraft(edit, edit.flushKey ?? edit.addKey)
   if (edit.addKey !== undefined && frameText(edit) === '') {
     const selected = getFrameSource()
     if (!discardStep(edit.addKey)) {

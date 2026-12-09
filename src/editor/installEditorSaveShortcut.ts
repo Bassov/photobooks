@@ -1,6 +1,10 @@
-import { saveBookNow } from './projectSession'
+import { saveBeforePageLeave, saveBookNow } from './projectSession'
+import { flushTextEdit } from './textEditStore'
 
-/** Ctrl/Cmd+S → save when a library is open. */
+/**
+ * Ctrl/Cmd+S → save when a library is open. Capture phase: the text box
+ * stops its keys from bubbling, and its draft is saved too.
+ */
 export function installEditorSaveShortcut(libraryOpen: boolean): () => void {
   const onKeyDown = (event: KeyboardEvent): void => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
@@ -10,10 +14,41 @@ export function installEditorSaveShortcut(libraryOpen: boolean): () => void {
       return
     }
     event.preventDefault()
+    flushTextEdit()
     saveBookNow()
   }
-  window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('keydown', onKeyDown, true)
   return () => {
-    window.removeEventListener('keydown', onKeyDown)
+    window.removeEventListener('keydown', onKeyDown, true)
+  }
+}
+
+/**
+ * Hiding or closing the page saves the last edits (the open text box too)
+ * right away; closing asks first while they are not on disk yet.
+ */
+export function installEditorLeaveSave(): () => void {
+  const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    flushTextEdit()
+    if (saveBeforePageLeave()) {
+      event.preventDefault()
+    }
+  }
+  const onHide = (): void => {
+    flushTextEdit()
+    saveBeforePageLeave()
+  }
+  const onVisibility = (): void => {
+    if (document.visibilityState === 'hidden') {
+      onHide()
+    }
+  }
+  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('pagehide', onHide)
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => {
+    window.removeEventListener('beforeunload', onBeforeUnload)
+    window.removeEventListener('pagehide', onHide)
+    document.removeEventListener('visibilitychange', onVisibility)
   }
 }
