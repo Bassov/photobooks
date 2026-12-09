@@ -38,6 +38,15 @@ export interface TextPress {
 const at = (id: string, { caret, from }: TypingAt): Typing =>
   from === undefined || from === caret ? { id, caret } : { id, caret, from }
 
+/** The inspector's Text field (`TextSection`). */
+const FIELD = ".pk-insp-area"
+
+/** A node inside the Text field. */
+function inField(n: Node | null): boolean {
+  const el = n instanceof Element ? n : (n?.parentElement ?? null)
+  return el?.closest(FIELD) instanceof Element
+}
+
 /** The Ctrl/⌘ letter a key is (by its place on the keyboard, so any layout): `a`, `c`, `x`, `v`, else null. */
 const ctrlLetter = (code: string) => /^Key([ACXV])$/.exec(code)?.[1]?.toLowerCase() ?? null
 
@@ -110,6 +119,28 @@ export function useTyping({ start, frames, setFrames, selected, locked, held: si
       window.removeEventListener("keydown", key, { capture: true })
     }
   }, [typing, frames, setFrames, selected, locked, sizing])
+
+  // the Text field and the page take turns (rd-design-2-1 1.6): focus going into the field ends typing on the page
+  // (the frame stays selected); `Insert`'s buttons take no focus, so they end nothing
+  useEffect(() => {
+    const into = (e: FocusEvent) => {
+      if (e.target instanceof Element && e.target.closest(FIELD)) setTyping(null)
+    }
+    window.addEventListener("focusin", into, { capture: true })
+    return () => {
+      window.removeEventListener("focusin", into, { capture: true })
+    }
+  }, [])
+
+  // typing starting on the page takes the browser's selection (and the focus) out of the field
+  const typingId = typing?.id ?? null
+  useEffect(() => {
+    if (typingId === null) return
+    const sel = window.getSelection()
+    if (sel && inField(sel.anchorNode)) sel.removeAllRanges()
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active.closest(FIELD)) active.blur()
+  }, [typingId])
 
   // a drag cut short by the page going away lets go of its listeners
   useEffect(

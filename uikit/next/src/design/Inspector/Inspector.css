@@ -188,6 +188,14 @@
 .pk-insp-chip {
   display: inline-block; padding: 4px 7px; border-radius: 4px; background: rgba(18, 19, 17, 0.09);
   font: 500 11.5px/1 var(--font-ui); color: var(--ink); vertical-align: 1px; white-space: nowrap; cursor: default;
+  position: relative;
+}
+/* the field's own pick (rd-design-2-1 1.6, `64` 2.3): words under ink 16 %; a chip wholly picked (`data-picked`) gets
+   the ground over it, 3 px taller than the chip (2 above, 0.5 under), not the browser's own */
+.pk-insp-area::selection, .pk-insp-area *::selection { background: rgba(18, 19, 17, 0.16); color: var(--ink); }
+.pk-insp-chip::selection { background: transparent; }
+.pk-insp-chip[data-picked]::after {
+  content: ""; position: absolute; inset: -2px 0 -0.5px; background: rgba(18, 19, 17, 0.16); pointer-events: none;
 }
 /* Insert: the parts from x 100, 5 apart, wrapping; each 23.5 tall */
 .pk-insp-tokens-row { align-items: flex-start; }
