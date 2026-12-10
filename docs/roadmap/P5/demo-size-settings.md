@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] Owner 2026-12-10 (demo review, code-read line 48, "Other controls" item 1; kit only, `uikit/next/`): in
+- [x] Owner 2026-12-10 (demo review, code-read line 48, "Other controls" item 1; kit only, `uikit/next/`): in
       `#/demo` the top bar's size button does nothing, because `frame/SizeButton` opens Book settings only under a
       `SizePopoverContext` and the demo gives none. The product's window (`demo/Product.tsx`) provides one built from
       the session (`demo/sizePopover.tsx`): `cover/BookSettings` on the open book's W × H and pages, at every place
