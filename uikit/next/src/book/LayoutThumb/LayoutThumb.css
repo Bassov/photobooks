@@ -5,6 +5,12 @@
   transition: left 240ms var(--ease-spring), top 240ms var(--ease-spring), width 240ms var(--ease-spring),
     height 240ms var(--ease-spring);
 }
+/* The spread's own arrangement (rd-book-1 2.3): pressed and first, it keeps its place and its 2 px line under the
+   pointer; its name still shows above it. */
+.pk-lay[data-own]:is([data-hovered], [data-force~="hover"]) {
+  transform: none;
+  box-shadow: 0 0 0 2px var(--ink);
+}
 @media (prefers-reduced-motion: reduce) {
   .pk-lays-move[data-moving] .pk-slot { transition: none; }
 }

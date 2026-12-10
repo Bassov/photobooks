@@ -50,7 +50,9 @@ import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { bookFill, bookFillOff } from "./bookFill"
 import { fillWords } from "../../design/demo/fill"
-import { clearOfText, cropsOf, paperOf } from "./paper"
+import { customOf, goneWords } from "./custom"
+import type { Layout } from "./layouts"
+import { clearOfText, cropsOf, paperOf, relaid } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
@@ -71,6 +73,9 @@ import { PreviewHost } from "../../frame/Preview/PreviewHost"
 import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { SessionPreview } from "./SessionPreview"
 
+/** The key of the toast that says the spread's own arrangement is gone (rd-book-1 2.4). */
+const LAYOUT_GONE = "layout-gone"
+
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
  *  in its frame (CR02); `hovered` a layout drawn under the pointer (LS01); `book` another sample book (LS02, WB09);
@@ -88,6 +93,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   window?: 1024 | { width: 1280; height: 800 }
   under?: number
   menuAt?: number
+  /** A layout taken once as the scenario opens (rd-book-1 `Custom, a layout taken`). */
+  taken?: string
   /** The spread with the keyboard's focus as the scenario opens (WB04). */
   focusAt?: number
   op?: BookOpStart
@@ -240,9 +247,39 @@ function BookFrame({
   const arrange = s.mode === "arrange"
   // the layout kept (the bar's, Shuffle's, the sheet's) is Arrange's: each change one step of Undo
   const keptLayout = a.state.chosen ?? spread.layout
+  // a spread with an arrangement of its own (rd-book-1 2.1) while nothing took its place
+  const custom = useMemo(() => customOf(spread), [spread])
+  const ownNow = custom !== null && a.state.chosen === undefined && a.state.layout === undefined
+  // a layout taken (the bar, Shuffle, the sheet): one step of Undo; in place of the spread's own arrangement a toast
+  // says it is gone, with Undo (rd-book-1 2.4); the next change, or Undo, closes it
+  const take = (l: Layout, step: string) => {
+    if (l.id === keptLayout.id) return
+    queue.close(LAYOUT_GONE)
+    a.choose(l, step)
+    if (ownNow && l.id !== spread.layout.id)
+      queue.add({
+        key: LAYOUT_GONE,
+        text: goneWords(spread.pages, l),
+        action: { label: "Undo", onAction: a.undo },
+      })
+  }
+  useEffect(() => {
+    if (ownNow) queue.close(LAYOUT_GONE)
+  }, [ownNow, queue])
   const lay = useLayouts(spread, arrange && s.view === "spread", start, keptLayout, (l, how) =>
-    a.choose(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
+    take(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
   )
+  // the scenario's layout taken as it opens (`Custom, a layout taken`)
+  const keepRef = useRef(lay.keep)
+  useEffect(() => {
+    keepRef.current = lay.keep
+  })
+  const takenRef = useRef(start.taken)
+  useEffect(() => {
+    const id = takenRef.current
+    takenRef.current = undefined
+    if (id) keepRef.current(id)
+  }, [])
   // the Layouts sheet beside the table (rd-book B11): `All layouts` opens and closes it
   const sheet = useSheet(
     spread.layout,
@@ -250,7 +287,7 @@ function BookFrame({
     (toast) => {
       queue.add({ text: toast.text, action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined })
     },
-    { layout: keptLayout, keep: (l) => a.choose(l, "Change the layout") },
+    { layout: keptLayout, keep: (l) => take(l, "Change the layout") },
   )
   const tableRef = useRef<HTMLElement>(null)
   // Esc or Close: the sheet closes and the keyboard is back on `All layouts`
@@ -279,7 +316,13 @@ function BookFrame({
   const picked = lay.previewing ? lay.shown : sheet.shown
   const raw = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
   // its frames stay clear of the spread's text frames (the photo starts under the title)
-  const shown = useMemo(() => clearOfText(raw, spread.made), [raw, spread.made])
+  // (a Custom spread's own frames are the person's, as Design left them)
+  const shown = useMemo(
+    () => (custom && raw.id === spread.layout.id ? raw : clearOfText(raw, spread.made)),
+    [custom, raw, spread.layout.id, spread.made],
+  )
+  // a Custom spread on a layout: the layout's frames, level and unstyled; its text and the master's items stay
+  const relay = custom !== null && shown.id !== spread.layout.id
   const order = useMemo(
     () =>
       shown.id === spread.layout.id
@@ -297,9 +340,15 @@ function BookFrame({
     return fix({
       ...opsBook,
       title,
-      spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)),
+      spreads: opsBook.spreads.map((x, i) =>
+        i !== live
+          ? x
+          : relay && x.made
+            ? { ...x, layout: shown, photos, made: relaid(x.made, shown.frames.length) }
+            : { ...x, layout: shown, photos },
+      ),
     })
-  }, [opsBook, title, shown, order, a.state.photos, live, fix])
+  }, [opsBook, title, shown, order, a.state.photos, live, fix, relay])
   // the session's book follows every change of the spreads and pages (not the one it opened with)
   const firstSpreads = useRef(book.spreads)
   useEffect(() => {
@@ -356,7 +405,13 @@ function BookFrame({
       onSelectionChange={(k) => lay.keep(String(k))}
     >
       {lay.fitting.map((l) => (
-        <LayoutThumb key={l.id} layout={l} forced={lay.forced === l.id} onHover={lay.hover} />
+        <LayoutThumb
+          key={l.id}
+          layout={l}
+          forced={lay.forced === l.id}
+          own={ownNow && l.id === spread.layout.id}
+          onHover={lay.hover}
+        />
       ))}
     </LayoutPicker>
   )

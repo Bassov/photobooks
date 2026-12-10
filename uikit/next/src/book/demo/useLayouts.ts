@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Spread } from "./book"
+import { customOf } from "./custom"
 import { type Frame, type Layout, LAYOUTS } from "./layouts"
 
 /* The layouts in the bar under the spread, live (hand-off 4.6, `33` row 3; Designer spec rd-book §6 B10): the
@@ -46,6 +47,26 @@ export function fittingFor(layout: Layout): readonly Layout[] {
   return [layout, ...same].slice(0, 3)
 }
 
+/** The layouts that suit `photos` photographs (Designer spec rd-book-1 2.2, by their count): none for none; the
+ *  sample's family for four; else up to three of the ten with exactly as many frames, in the sheet's order. */
+export function suiting(photos: number): readonly Layout[] {
+  if (photos === 0) return []
+  if (photos === 4) return (FAMILIES[0] ?? []).map(byId)
+  return LAYOUTS.filter((l) => l.frames.length === photos).slice(0, 3)
+}
+
+/** The bar's row for `spread` with `kept` (rd-book-1 2.2). A Custom spread with nothing taken: its own arrangement
+ *  first (pressed), two layouts that suit beside it; a layout taken: that layout and the ones that suit, no
+ *  `Custom` tile (Undo is the way back). A spread that is not Custom: `fittingFor`, as accepted. */
+export function rowFor(spread: Spread, kept: Layout): readonly Layout[] {
+  const custom = customOf(spread)
+  if (!custom) return fittingFor(spread.layout)
+  const fit = suiting(spread.photos.filter((p) => p !== null).length)
+  if (kept.id === spread.layout.id) return [custom, ...fit.slice(0, 2)]
+  if (fit.some((l) => l.id === kept.id) || kept.id.startsWith("contact-")) return fit
+  return [kept, ...fit].slice(0, 3)
+}
+
 /** How long the photos take to their new frames after Shuffle (hand-off 4.6). */
 export const MOVE_MS = 240
 
@@ -66,7 +87,7 @@ export function useLayouts(
   kept: Layout,
   onKeep: (layout: Layout, how: "keep" | "shuffle") => void,
 ) {
-  const fitting = useMemo(() => fittingFor(spread.layout), [spread.layout])
+  const fitting = useMemo(() => rowFor(spread, kept), [spread, kept])
   const [preview, setPreview] = useState<string | null>(start.hovered ?? null)
   const [forced, setForced] = useState(start.hovered ?? null)
   const [moving, setMoving] = useState(false)
