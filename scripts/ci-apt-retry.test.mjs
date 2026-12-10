@@ -5,15 +5,48 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  APT_LISTS_DIR,
   APT_RETRIES_FILE,
   APT_RETRIES_LINE,
+  APT_SOURCES_DIR,
+  DISABLED_SUFFIX,
+  FALLBACK_SOURCES_FILE,
   MAX_ATTEMPTS,
+  failingSourceFiles,
+  failingSourceKeys,
+  fallbackSources,
+  listAptSources,
   main,
+  readCodename,
+  readTextFile,
+  runCapture,
   runCommand,
   sleepSync,
 } from './ci-apt-retry.mjs'
 
 const cli = path.join(import.meta.dirname, 'ci-apt-retry.mjs')
+
+const OS_RELEASE =
+  'NAME="Ubuntu"\nVERSION_CODENAME=resolute\nUBUNTU_CODENAME=resolute\n'
+
+// Seen on main run 48525252554 (ubuntu-26.04 runner, e2e shards 1 + 9).
+const MS_403_UPDATE = [
+  'Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]',
+  'Err:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease',
+  '  403  Forbidden [IP: 13.107.246.57 443]',
+  'Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease',
+  'E: Failed to fetch https://packages.microsoft.com/ubuntu/26.04/prod/dists/resolute/InRelease  403  Forbidden [IP: 13.107.246.57 443]',
+  "E: The repository 'https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' is no longer signed.",
+].join('\n')
+
+const UBUNTU_SOURCES = {
+  path: `${APT_SOURCES_DIR}/ubuntu.sources`,
+  text: 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: resolute\n',
+}
+const MS_SOURCES = {
+  path: `${APT_SOURCES_DIR}/microsoft-prod.list`,
+  text: 'deb [arch=amd64] https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n',
+}
 
 /** Fake deps: `statuses` are the exit codes of successive attempts of the wrapped command. */
 const fakeDeps = ({
@@ -21,6 +54,9 @@ const fakeDeps = ({
   env = {},
   aptDir = true,
   sudo = 0,
+  update = { status: 0, output: '' },
+  osRelease = OS_RELEASE,
+  sources = [UBUNTU_SOURCES, MS_SOURCES],
 } = {}) => {
   const calls = []
   const sleeps = []
@@ -37,6 +73,12 @@ const fakeDeps = ({
         calls.push({ cmd, args, input })
         return cmd === 'sudo' ? sudo : (queue.shift() ?? 1)
       },
+      capture: (cmd, args) => {
+        calls.push({ cmd, args, input: undefined, captured: true })
+        return update
+      },
+      readFile: () => osRelease,
+      listSources: () => sources,
       sleep: (ms) => sleeps.push(ms),
       error: (msg) => errors.push(msg),
     },
@@ -45,6 +87,15 @@ const fakeDeps = ({
 
 const install = ['pnpm', 'exec', 'playwright', 'install-deps', 'chromium']
 const commandCalls = (calls) => calls.filter((c) => c.cmd !== 'sudo')
+const lines = (calls) => calls.map((c) => [c.cmd, ...c.args].join(' '))
+const gha = { GITHUB_ACTIONS: 'true' }
+const repair = (disabled = []) => [
+  'sudo apt-get update',
+  `sudo tee ${FALLBACK_SOURCES_FILE}`,
+  ...disabled.map((f) => `sudo mv ${f} ${f}${DISABLED_SUFFIX}`),
+  `sudo find ${APT_LISTS_DIR} -type f -delete`,
+  'sudo apt-get update',
+]
 
 describe('ci-apt-retry main', () => {
   it('runs a passing command once without sleeping', () => {
@@ -84,38 +135,107 @@ describe('ci-apt-retry main', () => {
     expect(f.errors.at(-1)).toContain('failed (exit 7) after 3 attempts')
   })
 
-  it('runs sudo apt-get update between tries on GitHub Actions, not before the first', () => {
-    const f = fakeDeps({
-      statuses: [100, 100, 0],
-      env: { GITHUB_ACTIONS: 'true' },
-    })
+  it('repairs apt sources between tries on GitHub Actions, not before the first', () => {
+    const f = fakeDeps({ statuses: [100, 100, 0], env: gha })
 
     const code = main({ argv: install, ...f.deps })
 
     expect(code).toBe(0)
-    expect(f.calls.map((c) => [c.cmd, ...c.args].join(' '))).toEqual([
+    expect(lines(f.calls)).toEqual([
       `sudo tee ${APT_RETRIES_FILE}`,
       install.join(' '),
-      'sudo apt-get update',
+      ...repair(),
       install.join(' '),
-      'sudo apt-get update',
+      ...repair(),
       install.join(' '),
     ])
   })
 
-  it('still retries when sudo apt-get update fails', () => {
+  it('locate failure: adds the main Ubuntu archive with universe, then the retry succeeds', () => {
+    // main run 48554914671 (uikit): apt-get update exits 0 but only fetches
+    // packages.microsoft.com, so every font package is "Unable to locate".
     const f = fakeDeps({
-      statuses: [100, 0],
-      env: { GITHUB_ACTIONS: 'true' },
-      sudo: 1,
+      statuses: [1, 0],
+      env: gha,
+      update: {
+        status: 0,
+        output:
+          'Hit:1 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease\n',
+      },
+      sources: [MS_SOURCES],
     })
 
     const code = main({ argv: install, ...f.deps })
 
     expect(code).toBe(0)
     expect(commandCalls(f.calls)).toHaveLength(2)
+    const tee = f.calls.find((c) => c.args[1] === FALLBACK_SOURCES_FILE)
+    expect(tee.input).toBe(fallbackSources('resolute'))
+    expect(tee.input).toContain('URIs: http://archive.ubuntu.com/ubuntu')
+    expect(tee.input).toContain(
+      'Suites: resolute resolute-updates resolute-backports',
+    )
+    expect(tee.input).toContain('Suites: resolute-security')
+    expect(tee.input).toContain(
+      'Components: main restricted universe multiverse',
+    )
+    expect(f.calls.some((c) => c.cmd === 'sudo' && c.args[0] === 'mv')).toBe(
+      false,
+    )
+  })
+
+  it('update failure: moves the failing third-party source aside, keeps Ubuntu, retries', () => {
+    const f = fakeDeps({
+      statuses: [1, 0],
+      env: gha,
+      update: { status: 100, output: MS_403_UPDATE },
+    })
+
+    const code = main({ argv: install, ...f.deps })
+
+    expect(code).toBe(0)
+    expect(lines(f.calls)).toEqual([
+      `sudo tee ${APT_RETRIES_FILE}`,
+      install.join(' '),
+      ...repair([MS_SOURCES.path]),
+      install.join(' '),
+    ])
     expect(f.errors).toContain(
-      "ci-apt-retry: 'sudo apt-get update' failed (exit 1)",
+      "ci-apt-retry: 'sudo apt-get update' failed (exit 100)",
+    )
+    expect(f.errors).toContain(
+      `ci-apt-retry: disabling failing apt source ${MS_SOURCES.path}`,
+    )
+  })
+
+  it('still retries when every sudo call fails, and skips the archive without a codename', () => {
+    const f = fakeDeps({
+      statuses: [100, 0],
+      env: gha,
+      sudo: 1,
+      osRelease: null,
+    })
+
+    const code = main({ argv: install, ...f.deps })
+
+    expect(code).toBe(0)
+    expect(commandCalls(f.calls)).toHaveLength(2)
+    expect(f.calls.some((c) => c.args[1] === FALLBACK_SOURCES_FILE)).toBe(false)
+    expect(f.errors).toContain(
+      'ci-apt-retry: no Ubuntu codename in /etc/os-release',
+    )
+    expect(f.errors).toContain(
+      "ci-apt-retry: 'sudo apt-get update' still fails (exit 1)",
+    )
+  })
+
+  it('reports a failed write of the fallback archive source', () => {
+    const f = fakeDeps({ statuses: [100, 0], env: gha, sudo: 1 })
+
+    main({ argv: install, ...f.deps })
+
+    expect(f.errors).toContain(
+      `ci-apt-retry: could not write ${FALLBACK_SOURCES_FILE} (exit 1)`,
     )
   })
 
@@ -168,7 +288,80 @@ describe('ci-apt-retry main', () => {
   })
 })
 
+describe('ci-apt-retry apt output parsing', () => {
+  it('readCodename prefers UBUNTU_CODENAME, falls back to VERSION_CODENAME, else null', () => {
+    expect(
+      readCodename('VERSION_CODENAME=trixie\nUBUNTU_CODENAME="noble"\n'),
+    ).toBe('noble')
+    expect(readCodename('ID=ubuntu\nVERSION_CODENAME=resolute\n')).toBe(
+      'resolute',
+    )
+    expect(readCodename('ID=alpine\n')).toBeNull()
+  })
+
+  it('failingSourceKeys lists the hosts of Err: and Failed to fetch lines once', () => {
+    expect(failingSourceKeys(MS_403_UPDATE)).toEqual(['packages.microsoft.com'])
+    expect(
+      failingSourceKeys(
+        'Err:2 mirror+file:/etc/apt/apt-mirrors.txt resolute InRelease\nHit:3 http://x.org/ok\n',
+      ),
+    ).toEqual(['mirror+file:/etc/apt/apt-mirrors.txt'])
+    expect(
+      failingSourceKeys('Hit:1 http://archive.ubuntu.com/ubuntu\n'),
+    ).toEqual([])
+  })
+
+  it('failingSourceFiles maps a failing Ubuntu mirror host to the mirror+file source, never to the fallback', () => {
+    const fallback = {
+      path: FALLBACK_SOURCES_FILE,
+      text: fallbackSources('resolute'),
+    }
+    const output =
+      'E: Failed to fetch http://azure.archive.ubuntu.com/ubuntu/dists/resolute/InRelease  Hash Sum mismatch\n'
+
+    expect(
+      failingSourceFiles(output, [UBUNTU_SOURCES, MS_SOURCES, fallback]),
+    ).toEqual([UBUNTU_SOURCES.path])
+    expect(
+      failingSourceFiles(MS_403_UPDATE, [UBUNTU_SOURCES, MS_SOURCES, fallback]),
+    ).toEqual([MS_SOURCES.path])
+  })
+})
+
 describe('ci-apt-retry runtime helpers', () => {
+  it('runCapture returns the exit code and stdout + stderr, 1 when the binary is missing', () => {
+    const r = runCapture(process.execPath, [
+      '-e',
+      'process.stdout.write("out;");process.stderr.write("err");process.exit(4)',
+    ])
+
+    expect(r).toEqual({ status: 4, output: 'out;err' })
+    expect(runCapture('ci-apt-retry-no-such-binary', [])).toEqual({
+      status: 1,
+      output: '',
+    })
+  })
+
+  it('listAptSources reads .list / .sources files only; [] for a missing dir; readTextFile null when missing', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-apt-sources-'))
+    try {
+      fs.writeFileSync(path.join(dir, 'a.list'), 'deb http://a/ x main\n')
+      fs.writeFileSync(path.join(dir, 'b.sources'), 'URIs: http://b/\n')
+      fs.writeFileSync(path.join(dir, `c.list${DISABLED_SUFFIX}`), 'x')
+
+      expect(
+        listAptSources(dir).sort((x, y) => x.path.localeCompare(y.path)),
+      ).toEqual([
+        { path: `${dir}/a.list`, text: 'deb http://a/ x main\n' },
+        { path: `${dir}/b.sources`, text: 'URIs: http://b/\n' },
+      ])
+      expect(listAptSources(path.join(dir, 'missing'))).toEqual([])
+      expect(readTextFile(path.join(dir, 'missing'))).toBeNull()
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('runCommand returns the exit code, and 1 when the binary is missing', () => {
     expect(runCommand(process.execPath, ['-e', 'process.exit(3)'])).toBe(3)
     expect(runCommand(process.execPath, ['-e', ''], 'stdin')).toBe(0)
