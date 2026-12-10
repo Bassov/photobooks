@@ -46,6 +46,8 @@ export interface SlotProps {
   styledId?: string | undefined
   /** Draw the photo from its tray tile, not its full-size file: a cell of the whole book, all 38 photos at once. */
   tile?: boolean | undefined
+  /** `contain` shows the whole photo inside the frame (Design's `Fit`); it covers the frame by default. */
+  fit?: "cover" | "contain" | undefined
 }
 
 /** The photo turned a quarter: its box is the frame's turned, so the turned photo covers the frame again. */
@@ -66,7 +68,7 @@ function turned(frame: Frame, turn: number): CSSProperties | undefined {
 
 /** One frame of a spread (Studio engine.js `renderSpread`'s `.pb-slot`, `slotImg`): the photo covers it from its
  *  focus point, or the frame stands empty. A crop zooms, moves and turns the photo under the frame. */
-export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId, tile }: SlotProps) {
+export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId, tile, fit }: SlotProps) {
   const at = box ?? frame
   const kind = !photo ? "empty" : photo.missing ? "missing" : "photo"
   const style: CSSProperties = {
@@ -81,7 +83,7 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
     // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
     <Icon name="tri" />
   ) : (
-    <SlotPhoto photo={photo} frame={at} crop={crop} tile={tile === true} />
+    <SlotPhoto photo={photo} frame={at} crop={crop} tile={tile === true} contain={fit === "contain"} />
   )
   return (
     <div
@@ -92,6 +94,7 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
       data-line={look && look.line > 0 ? "" : undefined}
       data-style={look ? styleKey : undefined}
       data-styled={look ? styledId : undefined}
+      data-fit={fit === "contain" ? "contain" : undefined}
       style={style}
     >
       {look ? <div className="pk-slot-in pk-styled-photo">{inner}</div> : inner}
@@ -108,14 +111,27 @@ const lookVars = (look: StyleLook) =>
     "--pk-mat-color": look.mat > 0 ? MAT_COLOR : "transparent",
   }) as CSSProperties
 
-/** The photo covering its frame from its focus point; a crop zooms, moves and turns it under the frame. */
-function SlotPhoto({ photo, frame, crop, tile }: { photo: Photo; frame: Frame; crop: Crop | undefined; tile: boolean }) {
+interface SlotPhotoProps {
+  photo: Photo
+  frame: Frame
+  crop: Crop | undefined
+  tile: boolean
+  contain: boolean
+}
+
+/** The photo covering its frame from its focus point (or whole inside it, `contain`); a crop zooms, moves and turns
+ *  it under the frame. */
+function SlotPhoto({ photo, frame, crop, tile, contain }: SlotPhotoProps) {
   const img = (
     <img
       src={tile ? photo.src : paperSrc(photo.src)}
       alt={photo.alt}
       draggable={false}
-      style={{ objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`, ...turned(frame, crop?.turn ?? 0) }}
+      style={{
+        objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`,
+        ...(contain ? { objectFit: "contain" } : {}),
+        ...turned(frame, crop?.turn ?? 0),
+      }}
     />
   )
   return crop ? (

@@ -1,7 +1,7 @@
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
-import { Table } from "../../frame/Table/Table"
+import { Table, type TableStatus } from "../../frame/Table/Table"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
@@ -39,9 +39,12 @@ import {
   type DesignTool,
   isTool,
   lockToggled,
+  NO_LOOKS,
+  type PhotoLooks,
   type Styles,
   TOOL_KEYS,
   viewsFrom,
+  withPhoto,
 } from "./state"
 import { NONE } from "./styles"
 import { useDrag } from "./useDrag"
@@ -298,6 +301,9 @@ interface SpreadDemoProps {
   onLeave?: (to: "book" | "arrange", left: Left) => void
 }
 
+/** The status line over a ruler with no button down (demo-behaviour 3.4); its own id, so it comes in afresh. */
+const RULER_HINT: TableStatus = { text: "Drag from a ruler to make a guide", id: -1 }
+
 /** Design on one spread (see `DesignDemo`). */
 function SpreadDemo({
   start,
@@ -343,7 +349,13 @@ function SpreadDemo({
   const history = useHistory(book.title)
   const sel = useSelection(start, spread, history.push)
   const view = viewsFrom(views)
-  const guides = useGuides(start, spread, history.push)
+  // a guide pulled out of a ruler with Guides off turns them on at the first move (demo-behaviour 3.4)
+  const guides = useGuides(start, spread, history.push, () => {
+    setViews((s) => (s.has("guides") ? s : new Set(s).add("guides")))
+  })
+  // the pointer over a ruler with no button down: the status line says what a ruler is for (last in its chain)
+  const [overRuler, setOverRuler] = useState(false)
+  if (overRuler && !view.has("rulers")) setOverRuler(false)
   const lock = useLock(start, sel.selected, sel.setFrames, sel.frames, history.push)
   /** An id for a frame Design makes (`frame-N`, `text-N`): N past the highest of the spread's frames, so a drawn
    *  frame never takes the id of the walk's frames (`frame-1` …, `demo/book.ts` `frameIds`) and joins them as the
@@ -466,6 +478,8 @@ function SpreadDemo({
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
   const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
+  // the Photo and Caption sections' Fill / Fit and captions, on the page (rd-design 4.7)
+  const [looks, setLooks] = useState<PhotoLooks>(NO_LOOKS)
   /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
   const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
     turn.setAngles((a) => {
@@ -665,7 +679,7 @@ function SpreadDemo({
           onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
           typing={typing.typing?.id ?? null}
           onText={typing.click}
-          onGuide={view.has("guides") ? guides.grab : undefined}
+          onGuide={guides.grab}
           hand={guides.hand}
           turn={tool === "select" && !typing.typing ? turn : undefined}
           tool={tool}
@@ -686,11 +700,27 @@ function SpreadDemo({
               lay.status ??
               clip.status ??
               lock.status ??
-              guides.status
+              guides.status ??
+              (overRuler ? RULER_HINT : null)
             }
             bars={
               <>
-                {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
+                {rulers ? (
+                  <div
+                    style={{ display: "contents" }}
+                    onPointerMove={(e) => {
+                      setOverRuler(e.buttons === 0 && e.target instanceof Element && !!e.target.closest("[data-ruler]"))
+                    }}
+                    onPointerLeave={() => {
+                      setOverRuler(false)
+                    }}
+                    onPointerDown={() => {
+                      setOverRuler(false)
+                    }}
+                  >
+                    <Rulers spreadW={DESIGN_SIZE.w} />
+                  </div>
+                ) : null}
                 {/* the bar's Tools group follows the tool here (the bar keeps no tool of its own); its view switches
                     keep their own keys, which win over these */}
                 <ToggleButtonGroupContext.Provider
@@ -747,6 +777,7 @@ function SpreadDemo({
               marquee={drag.marquee}
               typing={typing.typing}
               crop={crop}
+              looks={looks}
               moving={lay.moving}
             />
             {menu.at && menuKind ? (
@@ -770,7 +801,28 @@ function SpreadDemo({
       tray={tray}
       inspector={
         one?.kind === "photo" || one?.kind === "empty" ? (
-          <FramePanel onPlace={pick.begin} spread={spread} frame={one} {...oneSection(one.id)} />
+          <FramePanel
+            onPlace={pick.begin}
+            spread={spread}
+            frame={one}
+            {...oneSection(one.id)}
+            crop={crop}
+            looks={looks}
+            setLooks={setLooks}
+            onRemove={() => {
+              const { id, photo } = one
+              const take = () => {
+                sel.setFrames((fs) => withPhoto(fs, id, undefined))
+              }
+              take()
+              history.push("Remove from frame", {
+                undo: () => {
+                  sel.setFrames((fs) => withPhoto(fs, id, photo))
+                },
+                redo: take,
+              })
+            }}
+          />
         ) : one?.kind === "text" ? (
           <TextPanel spread={spread} sel={sel} typing={typing} start={start} frameSection={oneSection(one.id)} />
         ) : several.length > 1 ? (
