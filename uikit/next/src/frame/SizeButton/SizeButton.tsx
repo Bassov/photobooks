@@ -25,7 +25,7 @@ export function SizeButton({ size, pages, onPress, tip = "Book settings" }: Size
     <TooltipTrigger>
       <AriaButton ref={ref} className="pk-size" aria-haspopup="dialog" onPress={onPress}>
         <span className="pk-size-parts">
-          <span>{size}</span>
+          <span>{pop?.size ?? size}</span>
           {pages ? <span>{pages}</span> : null}
         </span>
         <Icon name="down" />
