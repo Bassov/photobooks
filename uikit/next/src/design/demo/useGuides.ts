@@ -27,8 +27,10 @@ const sentence = (g: Pick<DesignGuide, "axis" | "at">): ReactNode => {
  *  does not move: a drag shows `Guide locked` for 2.5 s. Esc, a lost pointer and the window's blur give the guide
  *  back. Nothing snaps here (D5). Each gesture let go is one step of Undo (spec 4.10): a guide pulled out stays as
  *  `Add guide`, one moved as `Move guide`, one let go over its ruler or outside the table as `Delete guide`; a new
- *  guide let go at once over its ruler was never there and is no step. */
-export function useGuides(start: DesignStart, spread: DesignSpread, push: Push) {
+ *  guide let go at once over its ruler was never there and is no step. A guide pulled out of a ruler calls `show` at
+ *  the first move of the pull, so the guides are on while it is carried (demo-behaviour 3.4); that switch is not part
+ *  of the `Add guide` step. */
+export function useGuides(start: DesignStart, spread: DesignSpread, push: Push, show?: () => void) {
   const [guides, setGuides] = useState<DesignGuide[]>(() => [...spread.guides, ...(start.guides ?? [])])
   const [hand, setHand] = useState<DesignGuide["axis"] | null>(null)
   const [status, setStatus] = useState<(TableStatus & { id: number }) | null>(null)
@@ -134,7 +136,12 @@ export function useGuides(start: DesignStart, spread: DesignSpread, push: Push) 
       setGuides((gs) => (from === null ? gs.filter((g) => g.id !== id) : gs.map((g) => (g.id === id ? { ...g, at: from } : g))))
       end()
     }
+    let carried = false
     const move = (e: PointerEvent) => {
+      if (from === null && !carried) {
+        carried = true
+        show?.()
+      }
       if (!started) {
         if (Math.hypot(e.clientX - x0, e.clientY - y0) < DRAG_START_PX) return
         started = true

@@ -1,3 +1,4 @@
+import type { Photo } from "../../book/demo/book"
 import type { Frame } from "../../book/demo/layouts"
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
@@ -112,6 +113,29 @@ export interface DesignStart {
   frameStyles?: Styles
   /** The spread's stack at the start, the back first (the paper's layer order); `demo/order.ts`'s when not named. */
   stack?: readonly string[]
+}
+
+/** How a photo sits in its frame (the Photo section's `Fill` / `Fit`, rd-design 4.7): it covers the frame, or the
+ *  whole photo shows inside it. */
+export type PhotoFit = "fill" | "fit"
+
+/** What the Photo and Caption sections put on the page, by frame id (rd-design 4.7): a photo shown whole (`Fit`;
+ *  `Fill` when not named) and the caption printed under it (none when empty). */
+export interface PhotoLooks {
+  fits: Readonly<Record<string, PhotoFit>>
+  captions: Readonly<Record<string, string>>
+}
+
+/** No photo shown whole, no caption. */
+export const NO_LOOKS: PhotoLooks = { fits: {}, captions: {} }
+
+/** A frame's photo put in (`Undo` of `Remove from frame`) or taken out (`undefined`: the frame left empty). */
+export function withPhoto(frames: readonly DesignFrame[], id: string, photo: Photo | undefined): DesignFrame[] {
+  return frames.map((f) => {
+    if (f.id !== id) return f
+    const { photo: _was, ...rest } = f
+    return photo ? { ...rest, kind: "photo", photo } : { ...rest, kind: "empty" }
+  })
 }
 
 /** Frames' styles, by id (the inspector's Frame section). */
