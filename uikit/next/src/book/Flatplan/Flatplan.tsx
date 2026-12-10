@@ -19,7 +19,7 @@ import { Icon } from "../../ui/Icon/Icon"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { BOOK_COLOR, type SampleBook } from "../demo/book"
 import type { Gap } from "../demo/dropPlaces"
-import { fittingFor, MOVE_MS } from "../demo/useLayouts"
+import { MOVE_MS, rowFor } from "../demo/useLayouts"
 import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 // the table's Shuffle move (`.pk-lays-move[data-moving]`), which a cell's photos take too (hand-off 4.6)
 import "../LayoutThumb/LayoutThumb.css"
@@ -198,7 +198,8 @@ export function Flatplan({
   useEffect(() => () => window.clearTimeout(moveTimer.current), [])
   const shuffleOff = (i: number) => {
     const s = book.spreads[i]
-    return !s || fittingFor(s.layout).length < 2
+    // a spread with an arrangement of its own: its Custom row (rd-book-1 2.6)
+    return !s || rowFor(s, s.layout).length < 2
   }
   const cellActions: SpreadActions | undefined = actions && {
     ...actions,
