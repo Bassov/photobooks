@@ -72,6 +72,19 @@ const PLACES: Place[] = [
     },
     { scope: '.pk-pbar' },
   ),
+  // the sheet `All layouts` opens: a press that changes the page reopens the place, so its controls are a place
+  at(
+    'Spread',
+    'Spread, the Layouts sheet',
+    async (page) => {
+      await part(page)
+        .locator('.pk-spreadbar')
+        .getByRole('button', { name: 'All layouts', exact: true })
+        .click()
+      await expect(part(page).locator('.pk-lsheet')).toBeVisible()
+    },
+    { scope: '.pk-lsheet' },
+  ),
   at('Design', DESIGN),
   at('Design', PHOTO, pick('hero')),
   at(
@@ -218,6 +231,9 @@ const AT_REST: Listed[] = [
   ...rows([DESIGN, PHOTO, TEXT, MASTER], [ZOOM_FIT], {
     why: 'the spread is fitted already',
   }),
+  ...rows(['Spread, the Layouts sheet'], ['Margin', 'Gap'], {
+    why: 'they set the grid `Contact sheet` lays out next',
+  }),
   ...rows(['Design, a photo frame’s Adjust'], ['Reset adjustments'], {
     why: 'the three are at 0',
   }),
@@ -258,9 +274,10 @@ test.describe('#/demo: every control of every place does something', () => {
         ...stale.map((description) => ({ type: 'stale', description })),
       )
       expect(done.length).toBeGreaterThan(0)
-      expect(unlisted, `controls in ${place.name} that change nothing`).toEqual(
-        [],
-      )
+      expect(
+        unlisted,
+        `controls in ${place.name} that change nothing or break the place`,
+      ).toEqual([])
     })
   }
 })

@@ -21,8 +21,10 @@ export interface Control {
 }
 
 /** `dead`: nothing changes. `self`: only the control's own widget changes. `blocked`: it cannot be pressed.
- *  `current`: a toggle that is on and stays on (the chosen one of a set). */
-export type Outcome = 'alive' | 'dead' | 'self' | 'blocked' | 'current'
+ *  `current`: a toggle that is on and stays on (the chosen one of a set). `broken`: after it the place has no
+ *  content (the demo blanked) or the page logged an error; no list excuses it. */
+export type Outcome =
+  'alive' | 'dead' | 'self' | 'blocked' | 'current' | 'broken'
 
 export interface Pressed {
   role: string
@@ -30,6 +32,8 @@ export interface Pressed {
   /** The menu or select the row was opened from, or '' for a control of the place itself. */
   from: string
   outcome: Outcome
+  /** What broke, for `broken`. */
+  error?: string
 }
 
 /** A place of the walk: how to stand in it on a fresh page. */
@@ -44,6 +48,7 @@ export interface Place {
   scope?: string
 }
 
+const PART = '.pk-demo-product > .pk-demo-part'
 const STRIP = 'header.pk-demo-strip, .pk-demo-layer'
 const POPUPS = '[role=menu], [role=listbox]'
 const QUIET = 120
@@ -58,7 +63,7 @@ export async function freshDemo(page: Page, scenario: string): Promise<void> {
   await page.goto(
     `${NEXT}#/demo?scenario=${encodeURIComponent(scenario)}&still=1`,
   )
-  await expect(page.locator('.pk-demo-product > .pk-demo-part')).toHaveCount(1)
+  await expect(page.locator(PART)).toHaveCount(1)
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -251,12 +256,56 @@ async function press(page: Page, i: number, kind: Kind): Promise<boolean> {
   }
 }
 
+/** Console errors and uncaught page errors since the last `health` check. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console.error: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => {
+    errors.push(`pageerror: ${e.message}`)
+  })
+  return errors
+}
+
+/** What is wrong with the place now, or '': no place body, an empty one, or an error logged since the last
+ *  check (the log is drained). A blanked demo (React #185 unmounts the root) changes the page too, so a
+ *  change alone does not say a control works. */
+async function health(page: Page, errors: string[]): Promise<string> {
+  const blank = await page
+    .evaluate((sel) => {
+      const parts = [...document.querySelectorAll(sel)]
+      if (parts.length === 0) return 'the place has no body'
+      const full = parts.some((e) => {
+        const box = e.getBoundingClientRect()
+        return e.childElementCount > 0 && box.width >= 1 && box.height >= 1
+      })
+      return full ? '' : 'the place body is empty'
+    }, PART)
+    .catch((e: unknown) => `the page is gone: ${String(e)}`)
+  return [blank, ...errors.splice(0).map((e) => e.slice(0, 300))]
+    .filter(Boolean)
+    .join('; ')
+}
+
+/** The press as found, or `broken` when the place broke after it (`alive` waits one beat for a late crash). */
+async function checked(
+  page: Page,
+  errors: string[],
+  done: Pressed,
+): Promise<Pressed> {
+  if (done.outcome === 'alive') await sleep(QUIET)
+  const error = await health(page, errors)
+  return error ? { ...done, outcome: 'broken', error } : done
+}
+
 /** Presses control `i` of the page as it stands; the page is compared before and after. */
 async function pressAt(
   page: Page,
   i: number,
   c: Control,
   from: string,
+  errors: string[],
 ): Promise<Pressed> {
   const own = c.kind === 'self' || c.kind === 'slider' ? i : -1
   if (c.kind !== 'slider') {
@@ -268,11 +317,15 @@ async function pressAt(
   const outside = await settled(page, own)
   const whole = own < 0 ? outside : await snap(page, -1)
   const done = { role: c.role, name: c.name, from }
-  if (!(await press(page, i, c.kind))) return { ...done, outcome: 'blocked' }
-  if (await changed(page, outside, own)) return { ...done, outcome: 'alive' }
-  if (own < 0 || !(await changed(page, whole, -1)))
-    return { ...done, outcome: c.on ? 'current' : 'dead' }
-  return { ...done, outcome: 'self' }
+  errors.splice(0)
+  const outcome = async (): Promise<Outcome> => {
+    if (!(await press(page, i, c.kind))) return 'blocked'
+    if (await changed(page, outside, own)) return 'alive'
+    if (own < 0 || !(await changed(page, whole, -1)))
+      return c.on ? 'current' : 'dead'
+    return 'self'
+  }
+  return checked(page, errors, { ...done, outcome: await outcome() })
 }
 
 /** Opens the menu (a control's, or the place's own) and presses its row `row`; compared with the place at rest. */
@@ -281,22 +334,23 @@ async function pressRow(
   open: () => Promise<void>,
   row: number,
   from: string,
+  errors: string[],
 ): Promise<Pressed | null> {
   const before = await settled(page, -1)
+  errors.splice(0)
   await open()
   await expect(page.locator(POPUPS).first()).toBeVisible()
   const r = (await tag(page, POPUPS, ''))[row]
   if (!r) return null
   await settled(page, -1)
   const done = { role: r.role, name: r.name, from }
-  if (!(await press(page, row, r.kind))) return { ...done, outcome: 'blocked' }
+  if (!(await press(page, row, r.kind)))
+    return checked(page, errors, { ...done, outcome: 'blocked' })
   await expect(page.locator(POPUPS))
     .toHaveCount(0, { timeout: 2000 })
     .catch(() => undefined)
-  return {
-    ...done,
-    outcome: (await changed(page, before, -1)) ? 'alive' : 'dead',
-  }
+  const outcome = (await changed(page, before, -1)) ? 'alive' : 'dead'
+  return checked(page, errors, { ...done, outcome })
 }
 
 /** A menu trigger's name with its numbers left out: menus of the same kind (each book's `More`) are walked once. */
@@ -307,15 +361,31 @@ export async function walk(place: Place, page: Page): Promise<Pressed[]> {
   const out: Pressed[] = []
   const keep = place.keep ?? ''
   const scope = place.scope ?? 'body'
+  const errors = watchErrors(page)
   let fresh = false
+  let opened = false
   const at = async () => {
-    if (!fresh) await place.open(page)
+    if (!fresh) {
+      errors.splice(0)
+      await place.open(page)
+      const error = await health(page, errors)
+      // a place that opens broken is named once
+      if (error && !opened)
+        out.push({
+          role: 'place',
+          name: 'opening the place',
+          from: '',
+          outcome: 'broken',
+          error,
+        })
+      opened = true
+    }
     fresh = false
   }
   const rows = async (open: () => Promise<void>, from: string) => {
     for (let row = 0; ; row += 1) {
       await at()
-      const r = await pressRow(page, open, row, from)
+      const r = await pressRow(page, open, row, from, errors)
       if (!r) return
       out.push(r)
     }
@@ -330,7 +400,7 @@ export async function walk(place: Place, page: Page): Promise<Pressed[]> {
     await at()
     const c = (await tag(page, scope, keep))[i]
     if (!c) return out
-    const p = await pressAt(page, i, c, '')
+    const p = await pressAt(page, i, c, '', errors)
     out.push(p)
     fresh = p.outcome === 'dead' || p.outcome === 'current'
     if (
@@ -372,7 +442,8 @@ export const rows = (
   )
 
 /** What the walk of `place` found against the list: quiet controls the list does not name (each a new dead
- *  control), and listed ones that now change something (to be dropped from the list). */
+ *  control) and every broken one (blanked the place or logged an error; no list excuses it), and listed ones
+ *  that now change something (to be dropped from the list). */
 export function sortOut(
   place: string,
   done: readonly Pressed[],
@@ -384,8 +455,13 @@ export function sortOut(
   )
   return {
     unlisted: quiet
-      .filter((p) => !mine.some((l) => l.control === labelOf(p)))
-      .map((p) => `${labelOf(p)}: ${p.outcome}`),
+      .filter(
+        (p) =>
+          p.outcome === 'broken' || !mine.some((l) => l.control === labelOf(p)),
+      )
+      .map(
+        (p) => `${labelOf(p)}: ${p.outcome}${p.error ? ` (${p.error})` : ''}`,
+      ),
     stale: mine
       .filter((l) => !quiet.some((p) => labelOf(p) === l.control))
       .map((l) => l.control),
