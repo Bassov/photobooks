@@ -57,6 +57,11 @@ import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
 import { type LayoutsStart, useLayouts } from "./useLayouts"
+import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
+import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
+
+/** The Layouts sheet as the frame opens: closed until `All layouts`. */
+const SHEET_CLOSED: SheetStart = { open: false }
 import { type SpreadCarryStart, useSpreadCarry } from "./useSpreadCarry"
 import { CarriedSpread } from "../CarriedSpread/CarriedSpread"
 import { useWalk } from "../../demo/walk"
@@ -87,6 +92,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
    *  rd-frame's stand-in. */
   wholeBook?: boolean
+  /** A demo beside the frame (SheetDemo) opens the Layouts sheet with `All layouts`, not this frame. */
+  sheetBeside?: boolean
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
@@ -228,10 +235,46 @@ function BookFrame({
   const live = ops.keys.indexOf(start.spread)
   const trayH = useTrayHeight(s.mode)
   const arrange = s.mode === "arrange"
-  const lay = useLayouts(spread, arrange && s.view === "spread", start, a.letGo)
+  // the layout kept (the bar's, Shuffle's, the sheet's) is Arrange's: each change one step of Undo
+  const keptLayout = a.state.chosen ?? spread.layout
+  const lay = useLayouts(spread, arrange && s.view === "spread", start, keptLayout, (l, how) =>
+    a.choose(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
+  )
+  // the Layouts sheet beside the table (rd-book B11): `All layouts` opens and closes it
+  const sheet = useSheet(
+    spread.layout,
+    SHEET_CLOSED,
+    (toast) => {
+      queue.add({ text: toast.text, action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined })
+    },
+    { layout: keptLayout, keep: (l) => a.choose(l, "Change the layout") },
+  )
+  const tableRef = useRef<HTMLElement>(null)
+  // Esc or Close: the sheet closes and the keyboard is back on `All layouts`
+  const closeSheet = () => {
+    sheet.close()
+    tableRef.current?.querySelector<HTMLElement>(".pk-spreadbar button[aria-pressed]")?.focus()
+  }
+  const closeRef = useRef(closeSheet)
+  useEffect(() => {
+    closeRef.current = closeSheet
+  })
+  const sheetOn = sheet.open && !start.sheetBeside && arrange && s.view === "spread"
+  useEffect(() => {
+    if (!sheetOn) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      const t = e.target instanceof Element ? e.target : null
+      if (t && t !== document.body && !t.closest(".pk-lsheet, .pk-spreadbar")) return
+      closeRef.current()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [sheetOn])
   // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order. Photos
-  // dropped on a white page laid it out again (B6) until a layout of the bar is kept or shown
-  const shown = a.state.layout && lay.shown.id === spread.layout.id ? a.state.layout : lay.shown
+  // dropped on a white page laid it out again (B6) until a layout of the bar or the sheet is kept or shown
+  const picked = lay.previewing ? lay.shown : sheet.shown
+  const shown = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
   const order = useMemo(
     () =>
       shown.id === spread.layout.id
@@ -448,6 +491,8 @@ function BookFrame({
       {withPreview(<EditorFrame
         mode={s.mode}
         view={s.view}
+        tableRef={tableRef}
+        beside={sheetOn ? <LayoutsSheet sheet={{ ...sheet, close: closeSheet }} /> : null}
         bar={
           <BarStartContext.Provider value={{ saving: a.bar.version ? "unsaved" : "saved", history: a.bar.history }}>
             <TopBar
@@ -491,10 +536,17 @@ function BookFrame({
                   onShuffle={lay.shuffle}
                   shuffleOff={lay.fitting.length < 2}
                   layouts={layouts}
+                  onAllLayouts={start.sheetBeside ? undefined : sheet.toggle}
+                  allLayoutsOn={sheetOn}
                 />
               }
             >
-              <div className="pk-lays-move" data-moving={lay.moving ? "" : undefined} onPointerDown={onPressFrame}>
+              <div
+                className="pk-lays-move"
+                data-moving={lay.moving ? "" : undefined}
+                onPointerDown={onPressFrame}
+                style={sheet.background === BACKGROUNDS[0] ? undefined : ({ "--page": sheet.background } as CSSProperties)}
+              >
                 <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
                   {sel !== null && photo && selFrame ? (
                     <PhotoInFrame

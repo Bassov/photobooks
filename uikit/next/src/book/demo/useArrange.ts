@@ -21,6 +21,9 @@ export interface ArrangeState {
   captions: readonly string[]
   placed: Readonly<Record<string, boolean>>
   layout?: Layout
+  /** The layout kept in the bar, by Shuffle or in the Layouts sheet (none: the spread's own); its frames take the
+   *  photos in order. */
+  chosen?: Layout
 }
 
 /** Where Arrange starts: the photo selected, the crops of the frames, the captions, Caption or Replace on and,
@@ -116,6 +119,13 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     setState(after)
   }
 
+  /** A layout kept (the bar's, Shuffle's, the sheet's): one step of Undo; the selected photo is let go. */
+  const choose = (layout: Layout, name: string) => {
+    if (layout.id === (state.chosen ?? spread.layout).id) return
+    commit(name, { ...state, chosen: layout })
+    select(null)
+  }
+
   /** Replace (hand-off 4.5): the photo chosen in the tray takes the selected frame (`withPhoto`). Replace goes
    *  off, the frame stays selected. */
   const replace = (photo: Photo, placedElsewhere: boolean) => {
@@ -163,6 +173,7 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
       captions: all.map((x) => x.caption),
       placed,
       layout: relaid(all.length),
+      chosen: state.chosen,
     })
     return fresh.length
   }
@@ -269,6 +280,7 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
     swap,
     takeOut,
     caption,
+    choose,
     undo,
   }
 }
