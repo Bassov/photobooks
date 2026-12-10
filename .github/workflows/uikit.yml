@@ -22,7 +22,7 @@ jobs:
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.24
 
       - name: Install Chromium for uikit qa
-        run: pnpm --filter photobooks-ui-kit exec playwright-core install --with-deps chromium
+        run: node scripts/ci-apt-retry.mjs pnpm --filter photobooks-ui-kit exec playwright-core install --with-deps chromium
 
       - name: Uikit typecheck
         run: pnpm uikit:typecheck

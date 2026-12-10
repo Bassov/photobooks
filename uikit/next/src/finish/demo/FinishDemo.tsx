@@ -10,7 +10,8 @@ import { FinishSheet } from "../FinishSheet/FinishSheet"
 import { viewOf, type Shown } from "./check"
 import { FinishCards } from "./FinishCards"
 import { DONE_TOAST_MS, finishOf, type HiddenEnd, pdfEnd, publishEnd, SHOW, siteEnd, TOAST_KEY } from "./hidden"
-import { PDF_MS, useRunClock } from "./run"
+import type { SayKey } from "../../demo/say"
+import { DEMO_PDF_MS, PDF_MS, useRunClock } from "./run"
 import { closed, opened, PDF_RUN, pdfStepped, type FinishStart } from "./state"
 import { useUploads } from "./UploadsHost"
 import { FACTS, WORDS } from "./words"
@@ -31,6 +32,16 @@ function useEndToast(toasts: FinishToasts, key: string, end: HiddenEnd, show: ()
     if (at === "done") toasts.addFor({ key, text, mark: "tick", action }, DONE_TOAST_MS)
     else toasts.add({ key, text, more, mark: "triangle", action })
   }, [at, text, more, key, show, toasts])
+}
+
+/** A run that goes from running to done says `key` once (the demo's strip, Owner 2026-12-10); a card that starts
+ *  done (a scenario) says nothing. */
+function useEndNote(at: string, key: SayKey, say: (key: SayKey) => void) {
+  const was = useRef(at)
+  useEffect(() => {
+    if (was.current === "run" && at === "done") say(key)
+    was.current = at
+  }, [at, key, say])
 }
 
 /** rd-frame's frame, live (whole book, Arrange), with the Finish sheet over it (Designer spec rd-finish 5). While
@@ -73,11 +84,18 @@ export function FinishDemo({
     walkRef.current?.keepFinish({ options: s.options, pdf: s.pdf })
   }, [s.options, s.pdf])
   // The PDF's run goes on with the sheet open or closed (a hidden run, N7's button).
-  useRunClock(s.pdf.at === "run" ? s.pdf : null, PDF_MS, () => {
+  useRunClock(s.pdf.at === "run" ? s.pdf : null, walk === null ? PDF_MS : DEMO_PDF_MS, () => {
     setS((x) => ({ ...x, pdf: pdfStepped(x.pdf) }))
   })
   // Publish's and the website's runs (`UploadsHost`): started on the sheet or by the scenario, they go on hidden.
   const { uploads, shown: uploadsShown } = useUploads()
+  // in the demo a run that ends says on the strip that nothing was written or uploaded
+  const say = useCallback((key: SayKey) => {
+    walkRef.current?.say(key)
+  }, [])
+  useEndNote(s.pdf.at, "saved", say)
+  useEndNote(uploads.publish.at, "published", say)
+  useEndNote(uploads.site.at, "written", say)
   const [toasts] = useState(() => new FinishToasts())
   const open = useCallback(() => {
     setS(opened)

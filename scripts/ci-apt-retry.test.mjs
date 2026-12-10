@@ -66,11 +66,11 @@ describe('ci-apt-retry main', () => {
 
     expect(code).toBe(0)
     expect(commandCalls(f.calls)).toHaveLength(2)
-    expect(f.sleeps).toEqual([10_000])
+    expect(f.sleeps).toEqual([15_000])
     expect(f.errors.join('\n')).toContain('attempt 1/3')
   })
 
-  it('fails with the last exit code after 3 attempts, doubling the backoff', () => {
+  it('fails with the last exit code after 3 attempts, waiting a fixed delay', () => {
     const f = fakeDeps({
       statuses: [100, 100, 7],
       env: { CI_RETRY_DELAY_MS: '5' },
@@ -80,8 +80,43 @@ describe('ci-apt-retry main', () => {
 
     expect(code).toBe(7)
     expect(commandCalls(f.calls)).toHaveLength(MAX_ATTEMPTS)
-    expect(f.sleeps).toEqual([5, 10])
+    expect(f.sleeps).toEqual([5, 5])
     expect(f.errors.at(-1)).toContain('failed (exit 7) after 3 attempts')
+  })
+
+  it('runs sudo apt-get update between tries on GitHub Actions, not before the first', () => {
+    const f = fakeDeps({
+      statuses: [100, 100, 0],
+      env: { GITHUB_ACTIONS: 'true' },
+    })
+
+    const code = main({ argv: install, ...f.deps })
+
+    expect(code).toBe(0)
+    expect(f.calls.map((c) => [c.cmd, ...c.args].join(' '))).toEqual([
+      `sudo tee ${APT_RETRIES_FILE}`,
+      install.join(' '),
+      'sudo apt-get update',
+      install.join(' '),
+      'sudo apt-get update',
+      install.join(' '),
+    ])
+  })
+
+  it('still retries when sudo apt-get update fails', () => {
+    const f = fakeDeps({
+      statuses: [100, 0],
+      env: { GITHUB_ACTIONS: 'true' },
+      sudo: 1,
+    })
+
+    const code = main({ argv: install, ...f.deps })
+
+    expect(code).toBe(0)
+    expect(commandCalls(f.calls)).toHaveLength(2)
+    expect(f.errors).toContain(
+      "ci-apt-retry: 'sudo apt-get update' failed (exit 1)",
+    )
   })
 
   it('exits 2 with usage when no command is given', () => {
@@ -118,8 +153,12 @@ describe('ci-apt-retry main', () => {
   })
 
   it('leaves apt alone off GitHub Actions or without apt', () => {
-    const local = fakeDeps()
-    const noApt = fakeDeps({ env: { GITHUB_ACTIONS: 'true' }, aptDir: false })
+    const local = fakeDeps({ statuses: [100, 0] })
+    const noApt = fakeDeps({
+      statuses: [100, 0],
+      env: { GITHUB_ACTIONS: 'true' },
+      aptDir: false,
+    })
 
     main({ argv: install, ...local.deps })
     main({ argv: install, ...noApt.deps })

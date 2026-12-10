@@ -21,9 +21,9 @@ import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
    at the table's right, so the table narrows to 1084 and the spread to 1028 beside it; `All layouts` in the bar
    opens and closes it and is pressed while it is open; Close closes it. The spread shows the sheet's layout: the
    tile under the pointer, the tile kept, or `Contact sheet`; Background is the pages' ground.
-   BookDemo (open beside this item) has no slot for the sheet yet, so this demo finds the frame's body, the paper
-   and `All layouts` in what BookDemo drew and stands the sheet and the sheet's layout there. A follow-up moves
-   the sheet's state into BookDemo (its `table` and `SpreadBar`) and drops this. */
+   This demo finds the frame's body, the paper and `All layouts` in what BookDemo drew and stands the sheet and the
+   sheet's layout there, as the scenarios open it (`sheetStart`); BookDemo's own sheet (the walk's, `#/demo`) is
+   left off here (`sheetBeside`). */
 
 interface Targets {
   body: Element | null
@@ -127,7 +127,7 @@ export function sheetDemo(sheetStart: SheetStart) {
         onClickCapture={onClick}
         onKeyUpCapture={onKeyUp}
       >
-        <BookDemo start={start} />
+        <BookDemo start={{ ...start, sheetBeside: true }} />
         {t.body && sheet.open ? createPortal(<LayoutsSheet sheet={sheet} />, t.body) : null}
         <ToastRegion queue={queue} style={region} />
         {t.paper && over

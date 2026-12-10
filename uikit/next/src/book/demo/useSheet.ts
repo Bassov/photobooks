@@ -47,10 +47,22 @@ export interface SheetToast {
   undo?: () => void
 }
 
+/** The layout the spread has, held outside the sheet (Arrange's, with Undo), and how the sheet keeps another. */
+export interface SheetHeld {
+  layout: Layout
+  keep: (layout: Layout) => void
+}
+
 const photosOf = (chip: SheetChip) => (chip === "any" ? null : chip === "4+" ? 4 : Number(chip))
 
-/** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). */
-export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetToast) => void = () => undefined) {
+/** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). `held`: the layout kept is held
+ *  outside (a tile or `Apply` goes to `held.keep`); without it the sheet keeps its own. */
+export function useSheet(
+  own: Layout,
+  start: SheetStart,
+  notify: (toast: SheetToast) => void = () => undefined,
+  held?: SheetHeld,
+) {
   const [open, setOpen] = useState(start.open ?? true)
   const [tab, setTab] = useState<SheetTab>(start.tab ?? "all")
   const [chip, setChip] = useState<SheetChip>(start.chip ?? "any")
@@ -62,19 +74,22 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
     made.current += 1
     return `template-new-${String(made.current)}`
   }
-  const [kept, setKept] = useState(own.id)
+  const [ownKept, setKept] = useState(own.id)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [contactOn, setContactOn] = useState(start.contact !== undefined)
+  const [ownContact, setContactOn] = useState(start.contact !== undefined)
   const [cols, setCols] = useState(start.contact?.cols ?? 3)
   const [rows, setRows] = useState(start.contact?.rows ?? 2)
   const [margin, setMargin] = useState(18)
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
 
-  const all = [...LAYOUTS, ...templates]
-  const byId = (id: string) => all.find((l) => l.id === id) ?? own
   const photos = photosOf(chip)
   const contact = contactSheet(cols, rows, margin, gap)
+  const all = [...LAYOUTS, ...templates]
+  const kept = held ? held.layout.id : ownKept
+  // held: `Contact sheet` kept stays on as its steppers and sliders change the grid
+  const contactOn = held ? held.layout.id.startsWith("contact-") : ownContact
+  const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
 
   const remove = (id: string) => {
@@ -98,8 +113,15 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
 
   return {
     open,
-    toggle: () => setOpen((o) => !o),
-    close: () => setOpen(false),
+    // a tile under the pointer as the sheet closes is not shown any more
+    toggle: () => {
+      setOpen((o) => !o)
+      setHovered(null)
+    },
+    close: () => {
+      setOpen(false)
+      setHovered(null)
+    },
     tab,
     setTab,
     chip,
@@ -127,11 +149,15 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
     /** The pressed tile: none while `Contact sheet` lays the spread out. */
     pressed: contactOn ? null : kept,
     keep: (id: string) => {
+      if (held) {
+        held.keep(byId(id))
+        return
+      }
       setKept(id)
       setContactOn(false)
     },
     hover: (id: string, on: boolean) => setHovered((h) => (on ? id : h === id ? null : h)),
-    applyContact: () => setContactOn(true),
+    applyContact: () => (held ? held.keep(contact) : setContactOn(true)),
     cols,
     rows,
     setCols,
