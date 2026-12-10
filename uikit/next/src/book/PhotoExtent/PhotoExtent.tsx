@@ -1,6 +1,6 @@
-import { type CSSProperties, useEffect, useState } from "react"
+import { type CSSProperties, type PointerEvent, useEffect, useState } from "react"
 import type { Frame } from "../demo/layouts"
-import { type Extent, extentOf, type PannedPhoto } from "../PhotoInFrame/PhotoInFrame"
+import { type Extent, extentOf, type PannedPhoto, type PhotoCorner } from "../PhotoInFrame/PhotoInFrame"
 import type { Crop } from "../SpreadPaper/SpreadPaper"
 import "./PhotoExtent.css"
 
@@ -64,6 +64,55 @@ function paleLook(e: Extent, crop: Crop, aspect: number): CSSProperties {
     ...(flip ? { scale: flip } : {}),
     ...(filter ? { filter } : {}),
   }
+}
+
+const CORNERS: readonly PhotoCorner[] = ["nw", "ne", "se", "sw"]
+/** A corner's hit reaches 7.5 screen px out of the extent and as far in, or a quarter of a side under 30 px. */
+const REACH = 7.5
+const px = (n: number) => `calc(${String(n)} * var(--pk-px, 1px))`
+
+/** Where a corner's hit stands in the extent's box and where its circle stands in the hit. */
+function cornerLook(c: PhotoCorner, inX: number, inY: number): { hit: CSSProperties; dot: CSSProperties } {
+  const [east, south] = [c === "ne" || c === "se", c === "se" || c === "sw"]
+  return {
+    hit: {
+      [east ? "right" : "left"]: px(-REACH),
+      [south ? "bottom" : "top"]: px(-REACH),
+      width: px(REACH + inX),
+      height: px(REACH + inY),
+    },
+    dot: { left: px(east ? inX : REACH), top: px(south ? inY : REACH) },
+  }
+}
+
+export interface ExtentCornersProps {
+  /** The extent's sides on the screen, px: a side under 30 px keeps its hits a quarter of it inside. */
+  sides: { w: number; h: number }
+  /** A corner pressed (its hit's `pointerdown`). */
+  onPress: (corner: PhotoCorner, e: PointerEvent<HTMLDivElement>) => void
+}
+
+/** The extent's four corners (Designer spec rd-design-3 3.1, 3.2): 9 × 9 round handles on its corners, each in a
+ *  15 × 15 screen px hit. Put in a box of the extent's own place (`extentPlace`), last over the frame. */
+export function ExtentCorners({ sides, onPress }: ExtentCornersProps) {
+  const inX = Math.min(REACH, sides.w / 4)
+  const inY = Math.min(REACH, sides.h / 4)
+  return CORNERS.map((c) => {
+    const look = cornerLook(c, inX, inY)
+    return (
+      <div
+        key={c}
+        className="pk-extent-hit"
+        data-photo-corner={c}
+        style={look.hit}
+        onPointerDown={(e) => {
+          onPress(c, e)
+        }}
+      >
+        <div className="pk-extent-corner" style={look.dot} />
+      </div>
+    )
+  })
 }
 
 export interface PhotoExtentProps {

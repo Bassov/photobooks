@@ -12,6 +12,18 @@
   position: absolute; display: block; max-width: none; opacity: 0.3;
   object-fit: fill; user-select: none; pointer-events: none;
 }
+/* the corners (3.1, 3.2): `Handles.css`'s `.pk-handle`, round, each in a 15 × 15 hit; the cursor by its place */
+.pk-extent-hit { position: absolute; pointer-events: auto; touch-action: none; }
+.pk-extent-hit[data-photo-corner="nw"], .pk-extent-hit[data-photo-corner="se"] { cursor: nwse-resize; }
+.pk-extent-hit[data-photo-corner="ne"], .pk-extent-hit[data-photo-corner="sw"] { cursor: nesw-resize; }
+.pk-extent-corner {
+  position: absolute; pointer-events: none;
+  width: calc(9 * var(--pk-px, 1px)); height: calc(9 * var(--pk-px, 1px));
+  translate: -50% -50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 calc(1.5 * var(--pk-px, 1px)) var(--ink);
+  border-radius: 50%;
+}
 .pk-extent-line {
   position: absolute; pointer-events: none;
   box-shadow: 0 0 0 var(--pk-px, 1px) var(--ink);

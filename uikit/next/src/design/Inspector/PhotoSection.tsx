@@ -212,7 +212,8 @@ export function PhotoSection(props: PhotoSectionProps) {
           minValue={ZOOM_MIN}
           maxValue={ZOOM_MAX}
           step={ZOOM_STEP}
-          value={crop.zoom}
+          // a corner keeps the zoom to 0.01 %; the field shows it whole, live (rd-design-3 3.3)
+          value={Math.round(crop.zoom)}
           onChange={(zoom) => {
             change((c) => clampCrop({ ...c, zoom }))
           }}
