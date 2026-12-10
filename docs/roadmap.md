@@ -334,6 +334,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [demo-layouts-fix](roadmap/P5/demo-layouts-fix.md) — Bug: /next-roadmap-item demo-layouts-fix
 - [ ] [feature] [demo-master-list](roadmap/P5/demo-master-list.md) — Bug: /next-roadmap-item demo-master-list
 - [ ] [lite] [demo-rulers-on](roadmap/P5/demo-rulers-on.md) — Bug: /next-roadmap-item demo-rulers-on
+- [ ] [feature] [rd-book-custom-bar](roadmap/P5/rd-book-custom-bar.md) — Bug: /next-roadmap-item rd-book-custom-bar
 - [ ] [feature] [demo-all-layouts](roadmap/P5/demo-all-layouts.md) — Bug: /next-roadmap-item demo-all-layouts
 - [ ] [lite] [print-booklet-go-flake](roadmap/P5/print-booklet-go-flake.md) — Bug: /next-roadmap-item print-booklet-go-flake
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
