@@ -13,6 +13,7 @@ import { SavingWord } from "../SavingWord/SavingWord"
 import { ShortcutsSheet } from "../ShortcutsSheet/ShortcutsSheet"
 import { SizeButton } from "../SizeButton/SizeButton"
 import { useBarDemo } from "./barDemo"
+import { useBarJoins } from "./barJoins"
 import { HistoryButton } from "./HistoryButton"
 import { useFrameNarrow } from "./useFrameNarrow"
 import "./TopBar.css"
@@ -71,16 +72,29 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
     }
     wasOpen.current = d.shortcuts
   })
-  // the demo's walk (rd-demo X10): the menu's Settings opens Settings › Library, its way back the book
+  // the demo's walk (rd-demo X10): the menu's Settings opens Settings › Library, its way back the book; where the
+  // bar's stage runs under no walk inside the demo (Design, Masters, a master), its joins (`BarJoinsContext`)
   const walk = useWalk()
+  const joins = useBarJoins()
+  const leave = () => {
+    onBack?.()
+  }
   const onMore = (action: MoreAction) => {
     if (action === "shortcuts") d.openShortcuts(moreButton())
-    if (action === "settings") walk?.toSettings("Library", "book")
+    if (action === "settings") {
+      if (walk) walk.toSettings("Library", "book")
+      else joins?.toSettings(leave)
+    }
   }
+  const onBackPress = joins && view === "book" ? () => joins.toBooks(leave) : onBack
+  const joinedMode = joins?.mode
+  const onModePress = joinedMode ? (m: FrameMode) => joinedMode(m, leave) : onMode
+  const finishWith = finish ?? (joins ? { state: "rest" as const, onPress: () => joins.finish(leave) } : undefined)
+  const preview = joins?.preview
   return (
     <header className="pk-topbar" ref={ref}>
       <div className="pk-topbar-l">
-        <BackButton to={view === "book" ? "books" : "book"} onPress={onBack} short={narrow.under900} />
+        <BackButton to={view === "book" ? "books" : "book"} onPress={onBackPress} short={narrow.under900} />
         <BookTitle value={d.title} onRename={d.rename} defaultEditing={d.renaming} />
         <SizeButton
           size={d.size}
@@ -89,7 +103,7 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
         />
         <SavingWord state={d.saving} onShowWhy={d.showWhy} />
       </div>
-      <ModeSwitch mode={mode} onChange={onMode} isDisabled={d.making} />
+      <ModeSwitch mode={mode} onChange={onModePress} isDisabled={d.making} />
       <div className="pk-topbar-r">
         {/* Skip (hand-off 4.1, spec 4.0): a standalone command as Preview, 6 px before Undo */}
         {d.making && making ? (
@@ -105,10 +119,20 @@ export function TopBar({ view, mode, title, size, pages, onBack, onMode, finish,
           defaultOpen={d.menuOpen}
           onAction={onMore}
         />
-        <Button className="pk-topbar-preview" isDisabled={d.making}>
+        <Button
+          className="pk-topbar-preview"
+          isDisabled={d.making}
+          onPress={
+            preview
+              ? () => {
+                  preview(leave)
+                }
+              : undefined
+          }
+        >
           Preview
         </Button>
-        <FinishButton {...finish} state={d.making ? "off" : (finish?.state ?? "rest")} />
+        <FinishButton {...finishWith} state={d.making ? "off" : (finishWith?.state ?? "rest")} />
       </div>
       {d.ownToasts ? <ToastRegion queue={d.toasts} /> : null}
       {d.shortcuts && holder ? <ShortcutsSheet holder={holder} onClose={d.closeShortcuts} /> : null}
