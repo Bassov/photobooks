@@ -134,8 +134,10 @@ function cut(f: Frame, t: Frame): Frame {
 }
 
 /** `layout` on a spread with these text frames: each frame that runs under one is cut clear of it (the photo
- *  starts under the title), as `Hero + grid` leaves pages 7–8's title clear. The same layout when none does. */
+ *  starts under the title), as `Hero + grid` leaves pages 7–8's title clear. The same layout when none does, and
+ *  for `Contact sheet`: its grid is equal frames inside the margins (rd-book 4.6, LS05) and is kept as it is. */
 export function clearOf(layout: Layout, texts: readonly Frame[]): Layout {
+  if (gridOf(layout.id)) return layout
   let changed = false
   const frames = layout.frames.map((f) => {
     let out = f

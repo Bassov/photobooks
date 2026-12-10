@@ -37,6 +37,13 @@ describe("clearOf", () => {
     expect(out).toEqual({ x: 0.2 + 5 / 560, y: 0.1, w: 0.5 - 0.2 - 5 / 560, h: 0.5 })
   })
 
+  it("keeps Contact sheet's grid of equal frames as it is, under a text frame too", () => {
+    const contact = contactSheet(3, 2, 18, 5)
+    expect(contact.frames.some((f) => overlaps(f, TITLE_BOX))).toBe(true)
+    expect(clearOf(contact, [TITLE_BOX])).toBe(contact)
+    expect(clearOfText(contact, MADE_7_8)).toBe(contact)
+  })
+
   it("leaves a frame inside a text frame as it is (nothing is left of it)", () => {
     const f: Frame = { x: 0.4, y: 0.4, w: 0.1, h: 0.1 }
     const layout = { id: "a", name: "A", frames: [f] }
@@ -46,7 +53,7 @@ describe("clearOf", () => {
   it("clears every layout of the bar and the sheet from pages 7–8's text frames", () => {
     for (const made of [MADE_7_8, MADE_SAMPLE]) {
       const texts = made.layers.flatMap((l) => (l.kind === "text" ? [l.box] : []))
-      for (const l of [...MORE_LAYOUTS, contactSheet(3, 2, 18, 5), layoutById("one-per-page")]) {
+      for (const l of [...MORE_LAYOUTS, layoutById("one-per-page"), layoutById("landscape-two-portraits")]) {
         const out = clearOfText(l, made)
         expect(out.frames).toHaveLength(l.frames.length)
         for (const f of out.frames) for (const t of texts) expect(overlaps(f, t)).toBe(false)
