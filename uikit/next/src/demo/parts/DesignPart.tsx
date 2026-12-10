@@ -7,8 +7,10 @@ import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { FOCUS } from "../../book/demo/book"
 import { masterAt } from "../../book/demo/paper"
 import { type DesignBook, DesignDemo } from "../../design/demo/DesignDemo"
+import { EditMasterContext } from "../../design/demo/editMaster"
 import { ALL_VIEWS, type DesignLeft } from "../../design/demo/state"
 import { editDemo, type MastersWalk } from "../../masters/demo/EditDemo"
+import { openFromSpread, type SpreadHostProps } from "../../masters/demo/OpenFromSpread"
 import { FIRST } from "../../masters/demo/masterOps"
 import { DEFAULT_MASTER } from "../../masters/demo/masters"
 import { tagsOf } from "../../masters/demo/state"
@@ -76,10 +78,20 @@ export function DesignPart({ s, spread }: { s: Session; spread: number }) {
     },
   }))
   // the demo's Design starts with Rulers on (demo-behaviour 3.4): a guide is pulled out of a ruler; the feature
-  // pages, the stills and Masters keep DEFAULT_VIEWS
+  // pages, the stills and Masters keep DEFAULT_VIEWS. The Spread panel's `Edit master` opens the spread's master on
+  // the table (`openFromSpread`: Design stays mounted out of sight, `Done` or Esc come back to it as it was left)
+  const [Host] = useState(() =>
+    openFromSpread(function DesignHost({ onEdit }: SpreadHostProps) {
+      return (
+        <EditMasterContext.Provider value={onEdit}>
+          <DesignDemo start={{ spread, views: ALL_VIEWS }} book={book} />
+        </EditMasterContext.Provider>
+      )
+    }),
+  )
   return (
     <Own s={s} joins={joins}>
-      <DesignDemo start={{ spread, views: ALL_VIEWS }} book={book} />
+      <Host start={{ mode: "design", view: "spread", spread }} />
     </Own>
   )
 }

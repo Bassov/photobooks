@@ -1,4 +1,5 @@
-import { type Dispatch, type SetStateAction, useState } from "react"
+import { type Dispatch, type SetStateAction, useContext, useState } from "react"
+import { EditMasterContext } from "./editMaster"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
@@ -242,11 +243,20 @@ export interface SpreadPanelProps {
 export function SpreadPanel({ spread, panel, setPanel }: SpreadPanelProps) {
   const shown = gridShown(panel)
   const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
+  const editMaster = useContext(EditMasterContext)
+  const master = panel.master
   return (
     <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
       <MasterSection
         masters={MASTERS}
-        master={panel.master}
+        master={master}
+        {...(editMaster && master !== null
+          ? {
+              onEdit: () => {
+                editMaster(master)
+              },
+            }
+          : {})}
         onMaster={(m) => {
           setPanel((p) => withMaster(p, m))
         }}
