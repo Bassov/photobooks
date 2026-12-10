@@ -344,7 +344,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-design-menu-spread](roadmap/P5/demo-design-menu-spread.md) — Bug: /next-roadmap-item demo-design-menu-spread
 - [ ] [feature] [demo-photo-move](roadmap/P5/demo-photo-move.md) — Bug: /next-roadmap-item demo-photo-move
 - [ ] [lite] [demo-photo-section](roadmap/P5/demo-photo-section.md) — Bug: /next-roadmap-item demo-photo-section
-- [ ] [feature] [demo-photo-values](roadmap/P5/demo-photo-values.md) — Bug: /next-roadmap-item demo-photo-values
+- [ ] [lite] [demo-photo-values](roadmap/P5/demo-photo-values.md) — Bug: /next-roadmap-item demo-photo-values
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
