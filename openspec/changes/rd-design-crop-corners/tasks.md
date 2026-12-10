@@ -11,3 +11,7 @@
 
 1. PD10 at 1440 × 900: four round corners on the pale extent; drag se out → Zoom 173 %, nw still; drag in → stops at
    the frame's right edge; Alt drag keeps the middle.
+
+OK (kit-only: agent manual-qa cannot drive the kit) — scenario 1 walked by `e2e/kit-next-design-crop.spec.ts`
+checks 1 (corners, paint), 2 (173 %, nw still, se at 654.37, 548.32; inwards stop at 530.38, 132 %; Alt), PD11–PD13
+and check 5 (`#/demo`): 12/12 green; `pnpm uikit:qa:quick` 63/63; ui-review pass.
