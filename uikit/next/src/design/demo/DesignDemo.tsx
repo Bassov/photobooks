@@ -16,7 +16,16 @@ import {
 import { Rulers } from "../Rulers/Rulers"
 import { FramePanel, type OneFrameProps, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
 import { aligned, distributed, layersWord, withMm } from "./inspector"
-import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
+import {
+  BACKGROUNDS,
+  gridShown,
+  type InspectorStart,
+  panelStart,
+  type SpreadPanelState,
+  withMaster,
+} from "./spreadPanel"
+import { masterItemsOf, withPanels } from "../../demo/book"
+import { getSession, update } from "../../demo/session"
 import { bookSpread } from "./spreads"
 import { StartCamera } from "./StartCamera"
 import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useState } from "react"
@@ -29,7 +38,7 @@ import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { designTray, type KeptFrames, type PhotoPlace, placeOf, placeWords } from "./photos"
 import { usePhotosShown, usePicking } from "./usePhotos"
 import { ToggleButtonGroupContext } from "react-aria-components"
-import type { DesignFrame, DesignSpread } from "./spreads"
+import type { DesignFrame, DesignSpread, MasterItemData } from "./spreads"
 import {
   type Angles,
   angleOf,
@@ -126,6 +135,23 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
         }
       : {}
   const spreadOf = (index: number) => book?.spreads[index]?.spread ?? bookSpread(index)
+  // each spread's Spread panel (Master, Grid, Background) once changed, kept while Design shows other spreads; in
+  // the walk the book's own (`OpenBook.panels`), given back to it on leaving (rd-design 4.7)
+  const [panels, setPanels] = useState<Readonly<Record<number, SpreadPanelState>>>(() =>
+    book ? (getSession().open?.panels ?? {}) : {},
+  )
+  const [changed, setChanged] = useState<Readonly<Record<number, SpreadPanelState>>>({})
+  const onPanel = (index: number, panel: SpreadPanelState) => {
+    setPanels((p) => ({ ...p, [index]: panel }))
+    setChanged((p) => ({ ...p, [index]: panel }))
+  }
+  // master A's items on a spread of the walk's book that opened with none (`None`, then `A` again)
+  const itemsOf = book
+    ? (index: number) => {
+        const open = getSession().open
+        return open ? masterItemsOf(open, index) : []
+      }
+    : undefined
   const [shown, setShownNow] = usePhotosShown(start, memo)
   // the tray's run (40 ↔ 98) after `Show photos` or `Hide photos`; none as the scenario opens
   const [run, setRun] = useState<"rise" | "fold" | null>(null)
@@ -192,6 +218,9 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
         kept={kept}
         setKept={setKept}
         spreadOf={spreadOf}
+        panelKept={panels[at.start.spread]}
+        onPanel={onPanel}
+        masterItemsOf={itemsOf}
         bar={book ?? SAMPLE_BOOK}
         onGo={(to, left) => {
           const next = keep(left)
@@ -218,6 +247,9 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
         onLeave={
           book
             ? (to, left) => {
+                // the panels changed here reach the book first: each spread's master on every screen
+                if (Object.keys(changed).length > 0)
+                  update((s) => (s.open ? { ...s, open: withPanels(s.open, changed) } : s))
                 book.onLeave(to, {
                   spread: left.index,
                   frames: { ...kept, [left.index]: left.frames },
@@ -291,6 +323,12 @@ interface SpreadDemoProps {
   setKept: Dispatch<SetStateAction<KeptFrames>>
   /** A spread of the book by its index, as Design draws it. */
   spreadOf: (index: number) => DesignSpread
+  /** The spread's Spread panel as Design last left it (none: as the scenario starts it). */
+  panelKept?: SpreadPanelState
+  /** The Spread panel changed (Master, Grid, Background): Design keeps it for the spread. */
+  onPanel: (index: number, panel: SpreadPanelState) => void
+  /** Master A's items on a spread that opened with no master (the walk's book). */
+  masterItemsOf?: (index: number) => readonly MasterItemData[]
   /** What the top bar reads: the book's title, size and pages. */
   bar: { title: string; size: string; pages: number }
   /** A placed photo's click on another spread: its place, and this spread as it is left. */
@@ -314,6 +352,9 @@ function SpreadDemo({
   kept,
   setKept,
   spreadOf,
+  panelKept,
+  onPanel,
+  masterItemsOf,
   bar,
   onGo,
   onPage,
@@ -329,20 +370,30 @@ function SpreadDemo({
   // scenario starts it), the spread is drawn with them: `None` takes the master's items away
   // the panel's part of the start (GS03: a spread with no master) rides on the scenario's `InspectorStart`
   const panelAt = (start as InspectorStart).panel
-  const [panel, setPanelNow] = useState<SpreadPanelState>(() => panelStart(base, panelAt))
-  const [panelSet, setPanelSet] = useState(panelAt !== undefined)
+  // a panel Design kept for the spread opens again as it was left, on the master the book now gives it (Masters may
+  // have changed it since)
+  const [panel, setPanelNow] = useState<SpreadPanelState>(() =>
+    panelKept ? withMaster(panelKept, base.master) : panelStart(base, panelAt),
+  )
+  const [panelSet, setPanelSet] = useState(panelAt !== undefined || panelKept !== undefined)
   const setPanel = (f: (p: SpreadPanelState) => SpreadPanelState) => {
-    setPanelNow(f)
+    const next = f(panel)
+    setPanelNow(next)
     setPanelSet(true)
+    onPanel(base.index, next)
   }
   const spread: DesignSpread = panelSet
     ? {
         ...base,
-        master: panel.master === null ? null : base.master,
-        items: panel.master === null ? [] : base.items,
+        master: panel.master === null ? null : masterItemsOf ? "A" : base.master,
+        items:
+          panel.master === null ? [] : base.master === null && masterItemsOf ? masterItemsOf(base.index) : base.items,
         grid: gridShown(panel),
       }
     : base
+  // the chosen background is the paper's colour (`--page`, which `.pk-spread` paints); White leaves the kit's paper
+  const paperColour = panel.background > 0 ? BACKGROUNDS[panel.background]?.color : undefined
+  const paperStyle = { display: "contents", ...(paperColour ? { "--page": paperColour } : {}) } as CSSProperties
   const book = { ...SAMPLE_BOOK, ...bar }
   // each frame's style (the inspector's Frame section), kept while the frame is not selected
   const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
@@ -571,7 +622,30 @@ function SpreadDemo({
     else if (c === "edit" && one && typing.edit(one.id)) sel.setSelected([one.id])
     else if (c === "cut" || c === "copy" || c === "paste" || c === "duplicate" || c === "delete") clip.run(c)
     else if (c === "place" || c === "replace") pick.begin()
-    // the photo's other commands are other items': no-ops here
+    // the photo's own rows (rd-design 4.4 "every row acts"): as the Photo section's `Remove from frame` and `Fit`
+    else if (c === "remove" && one) removePhoto(one)
+    else if (c === "fit" && one) setLooks((l) => ({ ...l, fits: { ...l.fits, [one.id]: "fit" } }))
+    else if (c === "crop" && one) startCrop(one.id)
+  }
+  /** `Remove photo`, `Remove from frame`: the frame left empty on the page, as one step of Undo. */
+  const removePhoto = (frame: DesignFrame) => {
+    const { id, photo } = frame
+    const take = () => {
+      sel.setFrames((fs) => withPhoto(fs, id, undefined))
+    }
+    take()
+    history.push("Remove from frame", {
+      undo: () => {
+        sel.setFrames((fs) => withPhoto(fs, id, photo))
+      },
+      redo: take,
+    })
+  }
+  /** `Crop`: the frame in crop as its double click starts it (`useCrop`, which keeps the crop's own state). */
+  const startCrop = (id: string) => {
+    document
+      .querySelector(`.pk-design-table .pk-design-over [data-frame="${CSS.escape(id)}"]`)
+      ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
   }
   const pick = usePicking({
     start,
@@ -750,6 +824,7 @@ function SpreadDemo({
             }
           >
             {start.zoom ? <StartCamera to={start.zoom} /> : null}
+            <div style={paperStyle}>
             <DesignSurface
               spread={spread}
               view={view}
@@ -780,6 +855,7 @@ function SpreadDemo({
               looks={looks}
               moving={lay.moving}
             />
+            </div>
             {menu.at && menuKind ? (
               <FrameMenu
                 kind={menuKind}
@@ -810,17 +886,7 @@ function SpreadDemo({
             looks={looks}
             setLooks={setLooks}
             onRemove={() => {
-              const { id, photo } = one
-              const take = () => {
-                sel.setFrames((fs) => withPhoto(fs, id, undefined))
-              }
-              take()
-              history.push("Remove from frame", {
-                undo: () => {
-                  sel.setFrames((fs) => withPhoto(fs, id, photo))
-                },
-                redo: take,
-              })
+              removePhoto(one)
             }}
           />
         ) : one?.kind === "text" ? (

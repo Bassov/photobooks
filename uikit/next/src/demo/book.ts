@@ -1,6 +1,7 @@
 import { BOOK, type Photo, type SampleBook, type Spread } from "../book/demo/book"
 import type { Frame } from "../book/demo/layouts"
-import { masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
+import { masterAt, masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
+import type { SpreadPanelState } from "../design/demo/spreadPanel"
 import { COVER, type Cover } from "../cover/demo/cover"
 import {
   bookSpread,
@@ -46,6 +47,26 @@ export interface OpenBook {
   /** The book's masters as edited through Masters (names, grids, texts, page numbers); each spread's master is
    *  `masters`. What Design made on a spread is the spread's `made` (spec rd-demo-1 4.7). */
   masterList: readonly Master[]
+  /** Design's Spread panel (Master, Grid, Background) of each spread Design changed, by index: Design opens the
+   *  spread with it again. Its master is the spread's `masters` entry too. */
+  panels?: Readonly<Record<number, SpreadPanelState>>
+}
+
+/** The open book with the Spread panels Design left (rd-design 4.7, item demo-design-menu-spread): each changed
+ *  spread's master goes into `masters`, which every screen draws (Arrange, the whole book, Preview, the site); the
+ *  panel is kept for Design's next visit. */
+export function withPanels(open: OpenBook, panels: Readonly<Record<number, SpreadPanelState>>): OpenBook {
+  const paper = paperBookOf(open)
+  const masters = open.spreads.map((_, i) => {
+    const panel = panels[i]
+    return panel ? panel.master : masterAt(paper, i, DEFAULT_MASTER)
+  })
+  return { ...open, masters, panels: { ...open.panels, ...panels } }
+}
+
+/** Master A's items on spread `index` of the open book, as Design draws them when its panel picks master A. */
+export function masterItemsOf(open: OpenBook, index: number): readonly MasterItemData[] {
+  return designSpreadOf(paperBookOf(open), index, DEFAULT_MASTER).spread.items
 }
 
 /** The sample book the demo opens (`Oahu, February 2026`): rd-book's spreads, rd-cover's cover, rd-masters' start. */
