@@ -11,7 +11,8 @@ import type { Frame } from "../../book/demo/layouts"
 import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import { type Angles, angleOf, type DesignTool, type DesignView, type PhotoLooks, type TurnPointer } from "../demo/state"
+import { type Angles, angleOf, type DesignTool, type DesignView, type PhotoLooks, type Styles, type TurnPointer } from "../demo/state"
+import type { FrameStyle } from "../demo/styles"
 import { handleOut, turnImage, turnPoint } from "../demo/turn"
 import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
@@ -87,6 +88,17 @@ export interface DesignSurfaceProps {
   /** The Photo and Caption sections' marks on the page (rd-design 4.7): a photo shown whole (`Fit`) and the caption
    *  printed under its frame, in the book's type. */
   looks?: PhotoLooks | null
+  /** Each frame's style (the Inspector's Frame section, rd-design 4.10): a photo or empty frame with one is drawn
+   *  with its look, as Arrange, the whole book and Preview draw it. */
+  styles?: Styles | null
+}
+
+/** The look a frame is drawn with, as the book's paper takes it (`madeSpreadOf`): any style but None, or None with
+ *  numbers typed by hand. */
+function lookOf(style: FrameStyle | undefined): FrameStyle | undefined {
+  if (!style) return undefined
+  const { mat, line, corners } = style.look
+  return style.key !== "none" || mat || line || corners ? style : undefined
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -145,6 +157,7 @@ export function DesignSurface({
   crop = null,
   moving = false,
   looks = null,
+  styles = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -203,6 +216,7 @@ export function DesignSurface({
                 )}
               </Turned>
             )
+          const style = lookOf(styles?.[f.id])
           return (
             <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
               {(box) => (
@@ -211,6 +225,9 @@ export function DesignSurface({
                   photo={f.photo ?? null}
                   crop={crop?.crops[f.id]}
                   fit={looks?.fits[f.id] === "fit" ? "contain" : "cover"}
+                  look={style?.look}
+                  styleKey={style && style.key !== "none" && style.key !== "custom" ? style.key : undefined}
+                  styledId={style ? f.id : undefined}
                 />
               )}
             </Turned>
