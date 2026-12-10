@@ -22,6 +22,7 @@ import {
   emptyFrames,
   factsOf,
   madeSpreadOf,
+  masterItemsOf,
   paperBookOf,
   sampleOpen,
   secondTitle,
@@ -218,6 +219,14 @@ describe("Design of a spread of the book (rd-demo 4.5 designSpreadOf, rd-demo-1 
     ])
     const none = designSpreadOf(book, 0, null).spread
     expect([none.master, none.items]).toEqual([null, []])
+    // master B keeps its letter (Design's panel opens on it); rd-book's paper draws no item of B's
+    const onB = designSpreadOf(book, 0, "B").spread
+    expect([onB.master, onB.items]).toEqual(["B", []])
+    // Design's panel picking a master on the open book: A's items by default, none for B
+    const open = sampleOpen()
+    expect(masterItemsOf(open, 0).map((i) => i.id)).toEqual(["head-l", "head-r", "number-l", "number-r"])
+    expect(masterItemsOf(open, 0, "A")).toEqual(masterItemsOf(open, 0))
+    expect(masterItemsOf(open, 0, "B")).toEqual([])
     // past the book's end Design's own pages 7–8 (`bookSpread`)
     expect(designSpreadOf(book, 99, "A").spread.pages).toBe("7–8")
   })
