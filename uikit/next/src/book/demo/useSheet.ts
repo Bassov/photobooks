@@ -40,7 +40,8 @@ export interface SheetStart {
   menu?: string
   naming?: string
   /** The spread's own arrangement (rd-book-1 2.5, `Layouts sheet, custom`): no tile pressed, the line of
-   *  `Save as template` starts with it. */
+   *  `Save as template` starts with it. SheetDemo holds it (`SheetHeld`) as BookDemo holds a drawn spread's: a
+   *  layout taken says it is gone, with Undo. */
   custom?: Layout
 }
 
@@ -97,9 +98,6 @@ export function useSheet(
   const [margin, setMargin] = useState(18)
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
-  // without `held`: the scenario's own arrangement until it is saved, then the template it was saved as
-  const [ownCustom, setOwnCustom] = useState<Layout | null>(start.custom ?? null)
-  const [ownTied, setOwnTied] = useState<string | null>(null)
 
   const photos = photosOf(chip)
   // held: `Contact sheet` kept stays on, its grid the one kept (Undo brings the steppers back with it)
@@ -119,8 +117,9 @@ export function useSheet(
   }
   const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
-  const custom = held ? (held.custom ?? null) : ownCustom
-  const tiedId = held ? (held.tied ?? null) : ownTied
+  // the spread's own arrangement and its template are held outside (BookDemo's Arrange, SheetDemo's `custom`)
+  const custom = held?.custom ?? null
+  const tiedId = held?.tied ?? null
   // the spread's tie lives as long as its template does
   const tied = tiedId === null ? null : (templates.find((l) => l.id === tiedId) ?? null)
 
@@ -143,12 +142,7 @@ export function useSheet(
     setTab("mine")
     if (layoutsFor(photos, [t]).length === 0) setChip("any")
     setNaming(t.id)
-    if (!custom) return
-    if (held) held.own?.(t)
-    else {
-      setOwnCustom(null)
-      setOwnTied(t.id)
-    }
+    if (custom) held?.own?.(t)
   }
 
   return {
@@ -202,7 +196,6 @@ export function useSheet(
       }
       setKept(id)
       setContactOn(false)
-      setOwnTied(null)
     },
     hover: (id: string, on: boolean) => setHovered((h) => (on ? id : h === id ? null : h)),
     applyContact: () => (held ? held.keep(contact) : setContactOn(true)),
