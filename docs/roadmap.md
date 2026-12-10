@@ -330,6 +330,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick
+- [ ] [feature] [demo-cover-master-bar](roadmap/P5/demo-cover-master-bar.md) — Bug: /next-roadmap-item demo-cover-master-bar
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
