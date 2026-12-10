@@ -11,7 +11,9 @@
   font: 400 11px/1 var(--font-mono); color: var(--ink-3);
   pointer-events: auto;
 }
-.pk-ruler svg { position: absolute; left: 0; top: 0; stroke: none; fill: none; }
+/* `width` / `height: auto` hand the size back to the svg's own attributes (the band's length × 22): base.css sizes
+   every svg 16 × 16, which cut the band to one tick and no figure. */
+.pk-ruler svg { position: absolute; left: 0; top: 0; width: auto; height: auto; stroke: none; fill: none; }
 .pk-ruler text { font: 400 11px var(--font-code); fill: var(--ink-3); stroke: none; }
 .pk-ruler line { stroke: rgba(18, 19, 17, 0.34); stroke-width: 1; }
 .pk-ruler .pk-ruler-spine { fill: var(--ink); }

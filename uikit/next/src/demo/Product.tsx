@@ -6,7 +6,9 @@ import { SettingsPart } from "./parts/SettingsPart"
 import { SitePart } from "./parts/SitePart"
 import { StartPart } from "./parts/StartPart"
 import { UnsupportedPart } from "./parts/UnsupportedPart"
+import { SizePopoverContext } from "../frame/SizeButton/sizePopover"
 import { useSession, type Session } from "./session"
+import { sizePopoverOf } from "./sizePopover"
 import { WalkContext } from "./walk"
 import "./Product.css"
 
@@ -63,8 +65,11 @@ export function Product() {
   const parts = leaving ? [leaving, shown] : [shown]
   // the stages' demos in the window call the walk's joins instead of their stubs (spec 4.5)
   const walk = useMemo(() => walkOf(s), [s])
+  // the size button opens Book settings on the session's book at every place that shows the top bar
+  const pop = useMemo(() => sizePopoverOf(s), [s])
   return (
     <WalkContext.Provider value={walk}>
+    <SizePopoverContext.Provider value={pop}>
     <div className="pk-demo-product">
       {parts.map((p) => {
         const old = p === leaving
@@ -82,6 +87,7 @@ export function Product() {
         )
       })}
     </div>
+    </SizePopoverContext.Provider>
     </WalkContext.Provider>
   )
 }

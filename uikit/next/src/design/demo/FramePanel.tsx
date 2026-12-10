@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react"
+import { type Dispatch, type SetStateAction, useState } from "react"
 import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
 import { NO_CROP } from "../../book/SpreadPaper/SpreadPaper"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
@@ -43,7 +43,9 @@ import type { DesignFrame, DesignSpread } from "./spreads"
 import { cropOf } from "./crop"
 import type { DesignStart, PhotoLooks } from "./state"
 import type { CropState } from "./useCrop"
-import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
+import { saveOwnStyle, useOwnStyles } from "./photoActions"
+import { chosenStyle, type FrameStyle, nameInUse, proposedName, withLook } from "./styles"
+import { SaveStyleDialog } from "../SaveStyleDialog/SaveStyleDialog"
 import { hasPart, linesOf, liveValues, partChar, pickOf, textOf, type Typing } from "./typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
@@ -78,7 +80,8 @@ export interface FramePanelProps {
 /** The inspector of Design's demo for one selected photo frame (Designer spec rd-design 4.7; `05g`): Photo, Frame
  *  and Caption as the Inspector demo composes them. X, Y, W, H and Angle read the demo's state, so a move or a turn
  *  on the page runs in the fields, and so does the stack the frame menu moves. Zoom, Fill / Fit, `Reset crop`,
- *  `Remove from frame` and the caption change the frame's photo on the page. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
+ *  `Remove from frame` and the caption change the frame's photo on the page; a missing file's `Review missing files`
+ *  opens the review. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
 export function FramePanel({
   spread,
   stack,
@@ -133,6 +136,10 @@ export function FramePanel({
             crop.move(id, () => NO_CROP)
           }}
           onRemove={onRemove}
+          // a file gone from the folder: its name, `Not in <folder>`, `Review missing files` and `Remove from frame`
+          state={frame.photo.missing ? "missing" : "photo"}
+          folder={SAMPLE_BOOK.folder}
+          where={pageWord(spread.pages, frame)}
         />
       ) : (
         <PhotoSection key={frame.id} state="empty" onPlace={onPlace} />
@@ -168,15 +175,20 @@ export type OneFrameProps = Pick<
   "stack" | "onOrder" | "frame" | "angle" | "onAngle" | "onMm" | "locked" | "onLocked" | "style" | "onStyle"
 >
 
-/** The Frame section of one frame (X, Y, W, H, Angle, Style, Order, Lock), the fields running with the page. */
+/** The Frame section of one frame (X, Y, W, H, Angle, Style, Order, Lock), the fields running with the page.
+ *  `Save as a style…` opens the dialog (rd-design 4.10); the style saved is listed under `Your own` and the frame's. */
 function OneFrameSection(p: OneFrameProps) {
   const { frame, style, onStyle, stack } = p
+  const own = useOwnStyles()
+  /** The name the open dialog proposed; `null` while it is closed. */
+  const [saving, setSaving] = useState<string | null>(null)
   const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
     FrameKey,
     { min: number; max: number }
   >
   return (
-    <FrameSection
+    <>
+      <FrameSection
       mm={frameMm(frame)}
       ranges={ranges}
       onMm={p.onMm}
@@ -184,15 +196,15 @@ function OneFrameSection(p: OneFrameProps) {
       onAngle={p.onAngle}
       style={style.key}
       onStyle={(k) => {
-        onStyle(chosenStyle(k, SAMPLE_OWN))
+        onStyle(chosenStyle(k, own))
       }}
-      own={SAMPLE_OWN}
+      own={own}
       look={style.look}
       onLook={(k, v) => {
         onStyle(withLook(style, k, v))
       }}
       onSaveAs={() => {
-        /* The dialog is D11's (its inspector demo); here the choice stays as it was. */
+        setSaving(proposedName(style.key, own))
       }}
       layer={layerOf(stack, frame.id)}
       atBack={atBack(stack, [frame.id])}
@@ -201,6 +213,20 @@ function OneFrameSection(p: OneFrameProps) {
       locked={p.locked}
       onLocked={p.onLocked}
     />
+      <SaveStyleDialog
+        key={saving ?? "closed"}
+        isOpen={saving !== null}
+        initialName={saving ?? ""}
+        inUse={(name) => nameInUse(name, own)}
+        onSave={(name) => {
+          onStyle(saveOwnStyle(name, style.look))
+          setSaving(null)
+        }}
+        onCancel={() => {
+          setSaving(null)
+        }}
+      />
+    </>
   )
 }
 

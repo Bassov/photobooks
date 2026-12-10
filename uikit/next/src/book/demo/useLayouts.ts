@@ -57,36 +57,36 @@ export interface LayoutsStart {
   hovered?: string
 }
 
-/** `live`: the keys work (Arrange, the spread on the table). `onChange`: a layout was kept or shuffled to. */
-export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, onChange: () => void) {
+/** `live`: the keys work (Arrange, the spread on the table). `kept`: the layout the spread has (Arrange keeps it,
+ *  with Undo). `onKeep`: a layout of the bar kept (`keep`) or shuffled to (`shuffle`). */
+export function useLayouts(
+  spread: Spread,
+  live: boolean,
+  start: LayoutsStart,
+  kept: Layout,
+  onKeep: (layout: Layout, how: "keep" | "shuffle") => void,
+) {
   const fitting = useMemo(() => fittingFor(spread.layout), [spread.layout])
-  const [kept, setKept] = useState(spread.layout.id)
   const [preview, setPreview] = useState<string | null>(start.hovered ?? null)
   const [forced, setForced] = useState(start.hovered ?? null)
   const [moving, setMoving] = useState(false)
   const timer = useRef(0)
-  const changed = useRef(onChange)
-  useEffect(() => {
-    changed.current = onChange
-  })
+  const find = (id: string) => fitting.find((l) => l.id === id) ?? byId(id)
 
   const keep = (id: string) => {
-    if (id === kept) return
-    setKept(id)
-    changed.current()
+    if (id !== kept.id) onKeep(find(id), "keep")
   }
   const step = (by: 1 | -1) => {
     const n = fitting.length
     if (n < 2) return
-    setKept((k) => {
-      const i = fitting.findIndex((l) => l.id === k)
-      return fitting[(i + by + n) % n]?.id ?? k
-    })
+    const i = fitting.findIndex((l) => l.id === kept.id)
+    const next = fitting[(i + by + n) % n]
+    if (!next) return
     setPreview(null)
     setMoving(true)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMoving(false), MOVE_MS)
-    changed.current()
+    onKeep(next, "shuffle")
   }
   const hover = (id: string, on: boolean) => setPreview((p) => (on ? id : p === id ? null : p))
 
@@ -122,7 +122,6 @@ export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, o
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   // a spread as the engine planned it has a layout of its own, not one of the sheet's
-  const shownId = preview ?? kept
-  const shown = shownId === spread.layout.id ? spread.layout : byId(shownId)
-  return { fitting, kept, shown, forced, moving, keep, hover, shuffle: () => step(1) }
+  const shown = preview === null ? kept : preview === spread.layout.id ? spread.layout : find(preview)
+  return { fitting, kept: kept.id, previewing: preview !== null, shown, forced, moving, keep, hover, shuffle: () => step(1) }
 }
