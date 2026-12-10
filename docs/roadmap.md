@@ -344,7 +344,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-book-custom-sheet](roadmap/P5/rd-book-custom-sheet.md) — Bug: /next-roadmap-item rd-book-custom-sheet
 - [ ] [lite] [design-r85-custom-sheet-take](roadmap/P5/design-r85-custom-sheet-take.md) — Bug: /next-roadmap-item design-r85-custom-sheet-take
 - [ ] [lite] [design-r86-custom-sheet-history](roadmap/P5/design-r86-custom-sheet-history.md) — Bug: /next-roadmap-item design-r86-custom-sheet-history
-- [ ] [feature] [kit-keys-wrap](roadmap/P5/kit-keys-wrap.md) — Bug: /next-roadmap-item kit-keys-wrap
+- [ ] [lite] [kit-keys-wrap](roadmap/P5/kit-keys-wrap.md) — Bug: /next-roadmap-item kit-keys-wrap
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
 - [ ] [feature] [demo-finish-site](roadmap/P5/demo-finish-site.md) — Bug: /next-roadmap-item demo-finish-site
 - [ ] [lite] [demo-fold-light](roadmap/P5/demo-fold-light.md) — Bug: /next-roadmap-item demo-fold-light
