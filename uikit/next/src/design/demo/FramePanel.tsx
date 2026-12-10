@@ -1,6 +1,8 @@
 import { type Dispatch, type SetStateAction, useContext, useState } from "react"
 import { EditMasterContext } from "./editMaster"
+import { getSession } from "../../demo/session"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { MASTERS } from "../../masters/demo/masters"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
@@ -30,7 +32,7 @@ import {
   type GridKey,
   gridShown,
   gridValue,
-  MASTERS,
+  masterChoices,
   type SpreadPanelState,
   spreadSub,
   withGrid,
@@ -245,10 +247,12 @@ export function SpreadPanel({ spread, panel, setPanel }: SpreadPanelProps) {
   const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
   const editMaster = useContext(EditMasterContext)
   const master = panel.master
+  // the book's masters as the Masters place keeps them (the sample's A and B outside the walk)
+  const [masters] = useState(() => masterChoices(getSession().open?.masterList ?? MASTERS))
   return (
     <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
       <MasterSection
-        masters={MASTERS}
+        masters={masters}
         master={master}
         {...(editMaster && master !== null
           ? {

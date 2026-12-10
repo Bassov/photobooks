@@ -65,7 +65,8 @@ export interface DesignSpread {
   index: number
   pages: string
   frames: readonly DesignFrame[]
-  master: "A" | null
+  /** The spread's master's letter (`A`, `B` …), `null` for none. */
+  master: string | null
   items: readonly MasterItemData[]
   grid: DesignGrid
   /** The spread's own guides. */
