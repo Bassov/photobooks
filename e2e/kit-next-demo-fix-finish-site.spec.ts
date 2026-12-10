@@ -138,11 +138,17 @@ test.describe('demo-finish-site: Finish runs as if done, the site is reachable a
   })
 })
 
-/** What the page shows: the demo's markup (numbers aside, so a clock's tick is no change), the place, full screen. */
+/** What the page shows: the demo's markup (numbers aside, so a clock's tick is no change; react-aria's hover, focus
+ *  and press marks aside, so a click alone is no change), the place, full screen. */
 const shown = (page: Page) =>
   page.evaluate(() => {
     const main = document.querySelector('main[data-page="demo"]')
-    const html = (main?.innerHTML ?? '').replace(/\d+(\.\d+)?/g, '')
+    const html = (main?.innerHTML ?? '')
+      .replace(
+        / data-(hovered|focused|focus-visible|focus-within|pressed)="[^"]*"/g,
+        '',
+      )
+      .replace(/\d+(\.\d+)?/g, '')
     return `${String(document.fullscreenElement !== null)}|${html}`
   })
 
@@ -225,6 +231,7 @@ async function deadIn(page: Page, row: Row): Promise<string[]> {
   const dead: string[] = []
   for (const c of all.filter((x) => !x.off)) {
     await row.go(page)
+    await page.mouse.move(c.x, c.y)
     await page.clock.runFor(500)
     const before = await shown(page)
     await page.mouse.click(c.x, c.y)
