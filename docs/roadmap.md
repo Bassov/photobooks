@@ -333,6 +333,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-fold-light](roadmap/P5/demo-fold-light.md) — Bug: /next-roadmap-item demo-fold-light
 - [ ] [lite] [demo-guide-shows](roadmap/P5/demo-guide-shows.md) — Bug: /next-roadmap-item demo-guide-shows
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
+- [ ] [feature] [ci-install-deps-retry](roadmap/P5/ci-install-deps-retry.md) — Bug: /next-roadmap-item ci-install-deps-retry
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick
 - [ ] [lite] [demo-cover-master-bar](roadmap/P5/demo-cover-master-bar.md) — Bug: /next-roadmap-item demo-cover-master-bar
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
