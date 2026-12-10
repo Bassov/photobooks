@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] Owner 2026-12-10 (demo review `TASKS.md` "The traps" and the addendum; talk on 11 Dec 2026): a check that
+- [x] Owner 2026-12-10 (demo review `TASKS.md` "The traps" and the addendum; talk on 11 Dec 2026): a check that
       walks every place of the new kit's `#/demo` and presses every enabled control there (buttons, menu and select
       rows, switches, segmented controls, sliders, tabs, the top bar's `…` rows and the frame menu's rows). A
       control is alive when the page outside its own widget changes (DOM, aria state, the place, a field's
