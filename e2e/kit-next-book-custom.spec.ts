@@ -305,9 +305,12 @@ test.describe('M259 Layouts sheet, custom: a layout taken from the sheet', () =>
     await expect(sheet.locator('.pk-lsheet-own')).toHaveCount(0)
     await expect(line.locator('.pk-lsheet-ownname')).toHaveCount(0)
     near((await box(save)).x, (await box(line)).x + 18, 'Save x')
-    // the bar: no Custom tile, the layout's tile pressed
+    // the bar: no Custom tile, the layout's tile pressed (none for `Contact sheet`, M260: as on `#/demo`)
     await expect.poll(() => names(page)).not.toContain('Custom, 10 frames')
-    await expect(thumbs(page).first()).toHaveAttribute('aria-checked', 'true')
+    await expect(thumbs(page).first()).toHaveAttribute(
+      'aria-checked',
+      String(pressed !== null),
+    )
     // the toast 12 px above the bar; its region is the window's, as on `#/demo` (the sheet narrows the table)
     await expect(toast(page)).toHaveText(`${GONE(what)}Undo`)
     await expect(toast(page)).not.toHaveAttribute('data-entering', /.*/)
@@ -380,6 +383,142 @@ test.describe('M259 Layouts sheet, custom: a layout taken from the sheet', () =>
     await sheetOf(page).getByRole('button', { name: 'Contact sheet' }).click()
     await expectTaken(page, null, 6, 'a contact sheet')
     await undo(page)
+  })
+})
+
+// M260 + M261 (round 86): the sheet's layout is a step of the frame's history, as on `#/demo` (hand-off
+// rd-book-1 4.3): the bar shows the taken layout pressed and two more, Shuffle on; the toast's Undo, the top
+// bar's Undo and Ctrl Z each take one step back to the Custom row and the sheet's Custom line (`04c`), also once
+// the toast is gone.
+test.describe('M260/M261 Layouts sheet, custom: the bar and Undo after a take', () => {
+  const sheetOf = (page: Page) =>
+    page.getByRole('complementary', { name: 'Layouts' })
+  const tile = (page: Page, name: string) =>
+    sheetOf(page).locator(`.pk-lsheet-tile[aria-label="${name}"]`)
+  const topUndo = (page: Page) =>
+    page.locator('.pk-topbar button[aria-label="Undo"]')
+  const BAR_W = 650.38
+
+  /** The ten frames, the Custom row pressed, the sheet's Custom line at `04c`'s x, no toast. */
+  async function expectBack(page: Page) {
+    const sheet = sheetOf(page)
+    await page.mouse.move(720, 60)
+    await expect(slots(page)).toHaveCount(10)
+    await expect.poll(() => names(page)).toEqual(CUSTOM_ROW)
+    await expect(thumbs(page).first()).toHaveAttribute('aria-checked', 'true')
+    await expect(toast(page)).toHaveCount(0)
+    await expect(sheet.locator('.pk-lsheet-acts[data-own]')).toHaveCount(1)
+    await expect(sheet.locator('.pk-lsheet-tile[data-selected]')).toHaveCount(0)
+    near((await box(sheet.locator('.pk-lsheet-own'))).x, 1102, 'Custom tile x')
+    near(
+      (await box(sheet.locator('.pk-lsheet-ownname'))).x,
+      1187,
+      'Custom name x',
+    )
+    const save = await box(
+      sheet.getByRole('button', { name: 'Save as template' }),
+    )
+    near(save.x, 1297, 'Save left')
+    near(save.x + save.width, 1422, 'Save right')
+  }
+
+  /** The bar after a take: `row` its tiles, `pressed` the one pressed (or none), Shuffle on, 650.38 wide. */
+  async function expectBar(page: Page, row: string[], pressed: string | null) {
+    await page.mouse.move(720, 60)
+    await expect.poll(() => names(page)).toEqual(row)
+    const on = thumbs(page).and(page.locator('[aria-checked="true"]'))
+    if (pressed === null) await expect(on).toHaveCount(0)
+    else await expect(on).toHaveAttribute('aria-label', pressed)
+    await expect(shuffle(page)).not.toHaveAttribute('aria-disabled', 'true')
+    near((await box(bar(page))).width, BAR_W, 'bar width')
+  }
+
+  const takes: [
+    string,
+    (page: Page) => Promise<void>,
+    string[],
+    string | null,
+  ][] = [
+    [
+      'Hero + grid',
+      (page) => tile(page, 'Hero + grid').click(),
+      FAMILY,
+      'Hero + grid',
+    ],
+    [
+      'a template',
+      async (page) => {
+        await sheetOf(page)
+          .getByRole('radiogroup', { name: 'Layouts or my templates' })
+          .getByRole('radio', { name: /^My templates/ })
+          .click()
+        await tile(page, 'Wave and two').click()
+      },
+      ['Wave and two', 'Hero + grid', 'Three and one'],
+      'Wave and two',
+    ],
+    [
+      'Contact sheet',
+      (page) =>
+        sheetOf(page).getByRole('button', { name: 'Contact sheet' }).click(),
+      FAMILY,
+      null,
+    ],
+    [
+      'Panorama',
+      (page) => tile(page, 'Panorama').click(),
+      ['Panorama', 'Hero + grid', 'Three and one'],
+      'Panorama',
+    ],
+  ]
+
+  for (const [what, take, row, pressed] of takes) {
+    test(`${what}: the bar, then Ctrl Z, the top bar's Undo and the toast's Undo`, async ({
+      page,
+    }) => {
+      await open(page, 'Layouts sheet, custom')
+      await expectBack(page)
+      await take(page)
+      await expectBar(page, row, pressed)
+      await expect(toast(page)).toHaveCount(1)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expectBack(page)
+
+      await take(page)
+      await expectBar(page, row, pressed)
+      await topUndo(page).click()
+      await expectBack(page)
+
+      await take(page)
+      await expectBar(page, row, pressed)
+      await toast(page).getByRole('button', { name: 'Undo' }).click()
+      await expectBack(page)
+    })
+  }
+
+  test('once a second layout took the toast away, each Undo is one step back to the ten frames', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    await tile(page, 'Hero + grid').click()
+    await tile(page, 'Three across').click()
+    await page.mouse.move(720, 60)
+    await expect(slots(page)).toHaveCount(3)
+    await expect(toast(page)).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(slots(page)).toHaveCount(5)
+    await expect(tile(page, 'Hero + grid')).toHaveAttribute(
+      'data-selected',
+      /.*/,
+    )
+    await page.keyboard.press('ControlOrMeta+z')
+    await expectBack(page)
+
+    await tile(page, 'Hero + grid').click()
+    await tile(page, 'Three across').click()
+    await topUndo(page).click()
+    await topUndo(page).click()
+    await expectBack(page)
   })
 })
 

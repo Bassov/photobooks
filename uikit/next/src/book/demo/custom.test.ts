@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest"
 import { CUSTOM_BOOK } from "../scenarios/layouts-shuffle/09-custom"
 import { BOOK, FOCUS, type Spread } from "./book"
 import { customName, customOf, framesWord, goneWords, ownFrames } from "./custom"
-import { contactSheet, LAYOUTS, SPREAD_MM, TEMPLATES } from "./layouts"
+import { contactSheet, type Layout, LAYOUTS, SPREAD_MM, TEMPLATES } from "./layouts"
 import { MADE_7_8, MADE_SAMPLE } from "./paper"
-import { takenBook } from "./SheetDemo"
 import { fittingFor, rowFor, suiting } from "./useLayouts"
 import { savedFrames } from "./useSheet"
 
@@ -123,34 +122,17 @@ describe("Save as template on a Custom spread (rd-book-1 2.5)", () => {
   })
 })
 
-describe("takenBook: a sheet's layout in place of the Custom arrangement (M259, hand-off rd-book-1 4.3)", () => {
-  const sheet = contactSheet(3, 2, 18, 5)
-  const texts = (s: Spread) => (s.made?.layers ?? []).filter((l) => l.kind === "text")
+describe("rowFor: a sheet's layout taken in place of the Custom arrangement (M260, hand-off rd-book-1 4.3)", () => {
+  const panorama = LAYOUTS.find((l) => l.id === "panorama")!
+  const names = (kept: Layout) => rowFor(custom, kept).map((l) => l.name)
 
   it.each([
-    ["Hero + grid", heroGrid],
-    ["a template", TEMPLATES[0]!],
-    ["Contact sheet", sheet],
-  ])("puts %s on pages 7–8: no Custom left, the photos in order, the text kept", (_, l) => {
-    const book = takenBook(CUSTOM_BOOK, FOCUS, l)
-    const s = book.spreads[FOCUS]!
-    expect(s.layout).toBe(l)
-    expect(customOf(s)).toBeNull()
-    expect(rowFor(s, l)[0]?.name).not.toMatch(/^Custom/)
-    const have = custom.photos.filter((p) => p !== null)
-    expect(s.photos).toEqual(l.frames.map((_, n) => have[n] ?? null))
-    expect(s.photos.filter((p) => p !== null)).toEqual(have.slice(0, l.frames.length))
-    expect((s.made?.layers ?? []).some((x) => x.kind === "frame")).toBe(false)
-    expect(texts(s)).toEqual(texts(custom))
-    expect(texts(s).length).toBeGreaterThan(0)
-    expect(book.spreads.filter((_, i) => i !== FOCUS)).toEqual(CUSTOM_BOOK.spreads.filter((_, i) => i !== FOCUS))
-  })
-
-  it("fills the frames past the photos with none, and leaves a spread without Design's work without it", () => {
-    const ten = takenBook(CUSTOM_BOOK, FOCUS, customOf(custom)!).spreads[FOCUS]!
-    const have = custom.photos.filter((p) => p !== null).length
-    expect(ten.photos.slice(have).every((p) => p === null)).toBe(true)
-    expect(takenBook(BOOK, 0, heroGrid).spreads[0]?.made).toBeUndefined()
+    ["Hero + grid", heroGrid, ["Hero + grid", "Three and one", "Four on a line"]],
+    ["a template", TEMPLATES[0]!, ["Wave and two", "Hero + grid", "Three and one"]],
+    ["Contact sheet", contactSheet(3, 2, 18, 5), ["Hero + grid", "Three and one", "Four on a line"]],
+    ["Panorama", panorama, ["Panorama", "Hero + grid", "Three and one"]],
+  ])("%s: three tiles, no Custom", (_, kept, row) => {
+    expect(names(kept)).toEqual(row)
   })
 })
 
