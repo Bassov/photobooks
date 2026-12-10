@@ -115,13 +115,16 @@ export function MastersPart({ s }: { s: Session }) {
       : undefined
     return { start, masters }
   })
-  // the mode switch of the whole book in Design and of a master: Arrange is the whole book in Arrange
+  // the mode switch of the whole book in Design: Arrange is the whole book in Arrange; of a master (kept by `leave`):
+  // the first spread that takes it, in Arrange (the whole book when none does), as the master's own bar has it
   const [joins] = useState<BarJoins>(() => ({
     ...joinsOf(walk),
     mode: (m, leave) => {
       if (m !== "arrange") return
+      const here = getSession().at
       leave()
-      walk.current?.at({ view: "book" })
+      const spread = here.view === "master" ? (getSession().open?.masters.indexOf(here.letter) ?? -1) : -1
+      walk.current?.at(spread >= 0 ? { view: "spread", mode: "arrange", spread } : { view: "book" })
     },
   }))
   return (

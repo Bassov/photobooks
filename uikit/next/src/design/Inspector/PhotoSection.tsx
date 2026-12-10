@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { Button as AriaButton, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
+import { Button as AriaButton, DialogTrigger, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
 import type { Photo } from "../../book/demo/book"
+import { MissingReview } from "../../book/MissingReview/MissingReview"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
@@ -35,6 +36,8 @@ export interface PhotoSectionProps {
   ppi?: number
   /** The book's folder (`missing`: `Not in 2026-02 Oahu`). */
   folder?: string
+  /** Where the frame is (`missing`: the review's row, `Page 7`); `this frame` when left out. */
+  where?: string
   /** Adjust starts opened. */
   defaultAdjustOpen?: boolean
   /** The three adjustments at the start (`38`: +12, 0, −8). */
@@ -116,6 +119,35 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
   )
 }
 
+/** `Review missing files` (rd-book hand-off 4.8): rd-book's review of the frame's file over the link. Its cross takes
+ *  the photo out of the frame (`Remove from frame`); looking in another folder or checking it again finds nothing in
+ *  the kit, so they close the review, as Stop and Relink do. */
+function Review({ photo, file, folder, where, onRemove }: PhotoSectionProps) {
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    setOpen(false)
+  }
+  const files = photo ? [{ id: photo.id, file: file?.name ?? "", where: where ?? "this frame" }] : []
+  return (
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+      <Link>Review missing files</Link>
+      <MissingReview
+        folder={folder ?? ""}
+        files={files}
+        state="rest"
+        onLook={close}
+        onCheck={close}
+        onStop={close}
+        onRelink={close}
+        onRemove={() => {
+          close()
+          onRemove?.()
+        }}
+      />
+    </DialogTrigger>
+  )
+}
+
 export function PhotoSection(props: PhotoSectionProps) {
   const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove, onFit, onZoom, onResetCrop } = props
   const [ownFit, setOwnFit] = useState<PhotoFit>("fill")
@@ -149,7 +181,7 @@ export function PhotoSection(props: PhotoSectionProps) {
       <Section title="Photo">
         <FileRow {...props} />
         <div className="pk-insp-links">
-          <Link>Review missing files</Link>
+          <Review {...props} />
           <Link onPress={onRemove}>Remove from frame</Link>
         </div>
       </Section>

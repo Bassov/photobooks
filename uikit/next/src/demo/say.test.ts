@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { PLACES } from "./places"
-import { COMMAND, hostOf, kindOf, SAY, standingAt, textOf, type SayKey } from "./say"
+import { COMMAND, hostOf, kindOf, RUN_ENDS, SAY, standingAt, textOf, type SayKey } from "./say"
 
 /* Studio `editor/full/screens/_demo.js` `SAY`, copied by hand: the kit's texts must equal it letter for letter. */
 const STUDIO_SAY = {
@@ -19,15 +19,22 @@ const STUDIO_SAY = {
 }
 
 describe("say", () => {
-  it("has the twelve texts of the Studio's SAY, letter for letter and in its order", () => {
-    expect(Object.entries(SAY)).toEqual(Object.entries(STUDIO_SAY))
-    for (const key of Object.keys(STUDIO_SAY) as SayKey[]) expect(textOf(key)).toBe(STUDIO_SAY[key])
+  it("has the twelve texts of the Studio's SAY, letter for letter and in its order, then the run ends", () => {
+    expect(Object.entries(SAY).slice(0, 12)).toEqual(Object.entries(STUDIO_SAY))
+    expect(Object.keys(SAY).slice(12)).toEqual([...RUN_ENDS])
+    for (const key of Object.keys(STUDIO_SAY) as (keyof typeof STUDIO_SAY)[]) expect(textOf(key)).toBe(STUDIO_SAY[key])
   })
 
-  it("makes site and unsupported standing lines and the other ten notes", () => {
+  it("says a run's end without saving or uploading anything", () => {
+    expect(textOf("saved")).toMatch(/^The demo wrote no PDF\./)
+    expect(textOf("published")).toMatch(/^The demo uploaded nothing\./)
+    expect(textOf("written")).toMatch(/^The demo wrote no files\./)
+  })
+
+  it("makes site and unsupported standing lines and the other thirteen notes", () => {
     const keys = Object.keys(SAY) as SayKey[]
     expect(keys.filter((k) => kindOf(k) === "stand")).toEqual(["site", "unsupported"])
-    expect(keys.filter((k) => kindOf(k) === "note")).toHaveLength(10)
+    expect(keys.filter((k) => kindOf(k) === "note")).toHaveLength(13)
     expect(COMMAND).toEqual({ site: "Back to Polka" })
   })
 

@@ -132,11 +132,16 @@
 }
 .pk-master-item[data-kind="number"] { font: 400 1.1cqw/1 var(--font-mono); }
 /* the fold: light falls from the left, so the left page darkens into the gutter and the right page starts in shade.
-   Over everything on the paper (Designer spec rd-demo-1 4.3), a frame lit by a carry (`z-index: 2`) too */
+   Over everything on the paper (Designer spec rd-demo-1 4.3), a frame lit by a carry (`z-index: 2`) too.
+   In front of the ink, a white light edge just right of the fold (Designer spec demo-behaviour 3.5): invisible on
+   paper, it keeps the fold's step on a dark photo as strong as on a light one */
 .pk-spread-gutter {
   position: absolute; top: 0; bottom: 0; left: 46%; width: 8%;
   z-index: 3; pointer-events: none;
-  background: linear-gradient(90deg,
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 51%, rgba(255,255,255,0.12) 56%,
+      rgba(255,255,255,0.04) 72%, rgba(255,255,255,0) 92%),
+    linear-gradient(90deg,
     rgba(18,19,17,0) 0%, rgba(18,19,17,0.05) 38%, rgba(18,19,17,0.16) 49.6%,
     rgba(18,19,17,0.22) 50%, rgba(18,19,17,0.07) 53%, rgba(18,19,17,0) 70%);
 }
