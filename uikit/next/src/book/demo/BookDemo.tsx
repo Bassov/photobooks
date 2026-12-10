@@ -103,6 +103,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   wholeBook?: boolean
   /** A demo beside the frame (SheetDemo) opens the Layouts sheet with `All layouts`, not this frame. */
   sheetBeside?: boolean
+  /** That demo's template the spread's own arrangement was saved as: the bar's own tile is named after it. */
+  ownName?: string
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
@@ -250,13 +252,18 @@ function BookFrame({
   // a spread with an arrangement of its own (rd-book-1 2.1) while nothing took its place
   const custom = useMemo(() => customOf(spread), [spread])
   const ownNow = custom !== null && a.state.chosen === undefined && a.state.layout === undefined
+  // the template the spread's own arrangement was saved as in the sheet (rd-book-1 2.5): the spread has it until
+  // the template goes or the spread leaves Arrange
+  const [tie, setTie] = useState<string | null>(null)
+  const tiedRef = useRef(false)
   // a layout taken (the bar, Shuffle, the sheet): one step of Undo; in place of the spread's own arrangement a toast
-  // says it is gone, with Undo (rd-book-1 2.4); the next change, or Undo, closes it
+  // says it is gone, with Undo (rd-book-1 2.4); the next change, or Undo, closes it. Saved as a template, the
+  // arrangement is kept: no toast
   const take = (l: Layout, step: string) => {
     if (l.id === keptLayout.id) return
     queue.close(LAYOUT_GONE)
     a.choose(l, step)
-    if (ownNow && l.id !== spread.layout.id)
+    if (ownNow && !tiedRef.current && l.id !== spread.layout.id)
       queue.add({
         key: LAYOUT_GONE,
         text: goneWords(spread.pages, l),
@@ -287,8 +294,19 @@ function BookFrame({
     (toast) => {
       queue.add({ text: toast.text, action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined })
     },
-    { layout: keptLayout, keep: (l) => take(l, "Change the layout") },
+    {
+      layout: keptLayout,
+      keep: (l) => take(l, "Change the layout"),
+      custom: ownNow && tie === null ? custom : null,
+      tied: ownNow ? tie : null,
+      own: (t) => setTie(t.id),
+    },
   )
+  useEffect(() => {
+    tiedRef.current = sheet.tied !== null
+  })
+  // the bar's own tile: `Custom, N frames`, or the template it was saved as (a rename renames it)
+  const ownName = start.ownName ?? sheet.tied?.name
   const tableRef = useRef<HTMLElement>(null)
   // Esc or Close: the sheet closes and the keyboard is back on `All layouts`
   const closeSheet = () => {
@@ -404,15 +422,18 @@ function BookFrame({
       selectedKey={lay.kept}
       onSelectionChange={(k) => lay.keep(String(k))}
     >
-      {lay.fitting.map((l) => (
-        <LayoutThumb
-          key={l.id}
-          layout={l}
-          forced={lay.forced === l.id}
-          own={ownNow && l.id === spread.layout.id}
-          onHover={lay.hover}
-        />
-      ))}
+      {lay.fitting.map((l) => {
+        const own = ownNow && l.id === spread.layout.id
+        return (
+          <LayoutThumb
+            key={l.id}
+            layout={own && ownName ? { ...l, name: ownName } : l}
+            forced={lay.forced === l.id}
+            own={own}
+            onHover={lay.hover}
+          />
+        )
+      })}
     </LayoutPicker>
   )
 
@@ -595,7 +616,11 @@ function BookFrame({
                 if (walk && s.view === "book") walk.toBooks()
                 else setS(back)
               }}
-              onMode={(m) => setS((x) => withMode(x, m))}
+              onMode={(m) => {
+                // leaving Arrange (to Design) ends the spread's tie to its template (rd-book-1 2.5)
+                if (m !== "arrange") setTie(null)
+                setS((x) => withMode(x, m))
+              }}
               onTitle={walk ? onTitle : undefined}
               finish={finish}
             />

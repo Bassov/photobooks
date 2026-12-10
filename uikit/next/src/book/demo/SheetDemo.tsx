@@ -130,7 +130,7 @@ export function sheetDemo(sheetStart: SheetStart) {
         onClickCapture={onClick}
         onKeyUpCapture={onKeyUp}
       >
-        <BookDemo start={{ ...start, sheetBeside: true }} />
+        <BookDemo start={{ ...start, sheetBeside: true, ownName: sheet.tied?.name }} />
         {t.body && sheet.open ? createPortal(<LayoutsSheet sheet={sheet} />, t.body) : null}
         <ToastRegion queue={queue} style={region} />
         {t.paper && over

@@ -39,6 +39,9 @@ export interface SheetStart {
   templates?: readonly Layout[]
   menu?: string
   naming?: string
+  /** The spread's own arrangement (rd-book-1 2.5, `Layouts sheet, custom`): no tile pressed, the line of
+   *  `Save as template` starts with it. */
+  custom?: Layout
 }
 
 /** A toast the sheet asks for: its words and, for `Delete`, what `Undo` does. */
@@ -51,6 +54,18 @@ export interface SheetToast {
 export interface SheetHeld {
   layout: Layout
   keep: (layout: Layout) => void
+  /** The spread's own arrangement while nothing took its place and it is no template yet (rd-book-1 2.5). */
+  custom?: Layout | null
+  /** The template that arrangement was saved as: pressed on My templates while the spread has it. */
+  tied?: string | null
+  /** `Save as template` on that arrangement: the spread has the new template now. */
+  own?: (template: Layout) => void
+}
+
+/** The frames `Save as template` keeps: the spread's own arrangement (its real boxes) when it has one, else what
+ *  the spread shows. */
+export function savedFrames(custom: Layout | null, shown: Layout): Layout["frames"] {
+  return custom ? custom.frames : shown.frames
 }
 
 const photosOf = (chip: SheetChip) => (chip === "any" ? null : chip === "4+" ? 4 : Number(chip))
@@ -82,6 +97,9 @@ export function useSheet(
   const [margin, setMargin] = useState(18)
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
+  // without `held`: the scenario's own arrangement until it is saved, then the template it was saved as
+  const [ownCustom, setOwnCustom] = useState<Layout | null>(start.custom ?? null)
+  const [ownTied, setOwnTied] = useState<string | null>(null)
 
   const photos = photosOf(chip)
   // held: `Contact sheet` kept stays on, its grid the one kept (Undo brings the steppers back with it)
@@ -101,6 +119,10 @@ export function useSheet(
   }
   const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
+  const custom = held ? (held.custom ?? null) : ownCustom
+  const tiedId = held ? (held.tied ?? null) : ownTied
+  // the spread's tie lives as long as its template does
+  const tied = tiedId === null ? null : (templates.find((l) => l.id === tiedId) ?? null)
 
   const remove = (id: string) => {
     const { list, removed } = removeTemplate(templates, id)
@@ -112,13 +134,21 @@ export function useSheet(
       undo: () => setTemplates((now) => restoreTemplate(now, removed.template, removed.at)),
     })
   }
-  /** `Save as template`: what the spread shows, as `Template N` on My templates, its name open for typing. */
+  /** `Save as template`: what the spread shows (its own arrangement's real boxes when it has one), as
+   *  `Template N` on My templates, its name open for typing. Its own arrangement: the spread has the template now,
+   *  pressed, and nothing on the paper moves (rd-book-1 2.5). */
   const save = () => {
-    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: shown.frames }
+    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: savedFrames(custom, shown) }
     setTemplates((now) => [...now, t])
     setTab("mine")
     if (layoutsFor(photos, [t]).length === 0) setChip("any")
     setNaming(t.id)
+    if (!custom) return
+    if (held) held.own?.(t)
+    else {
+      setOwnCustom(null)
+      setOwnTied(t.id)
+    }
   }
 
   return {
@@ -156,8 +186,15 @@ export function useSheet(
     duplicate: (id: string) => setTemplates((now) => duplicateTemplate(now, id, newId())),
     remove,
     save,
-    /** The pressed tile: none while `Contact sheet` lays the spread out. */
-    pressed: contactOn ? null : kept,
+    /** The pressed tile: none while `Contact sheet` lays the spread out or the spread has its own arrangement;
+     *  the template that arrangement was saved as while the spread has it. */
+    pressed: custom || contactOn ? null : (tied?.id ?? kept),
+    /** The spread's own arrangement (the line of `Save as template` starts with it), or null. */
+    custom,
+    /** The template the spread's own arrangement was saved as, while the spread has it. */
+    tied,
+    /** The book's templates (My templates, not narrowed by the chip). */
+    templates,
     keep: (id: string) => {
       if (held) {
         held.keep(byId(id))
@@ -165,6 +202,7 @@ export function useSheet(
       }
       setKept(id)
       setContactOn(false)
+      setOwnTied(null)
     },
     hover: (id: string, on: boolean) => setHovered((h) => (on ? id : h === id ? null : h)),
     applyContact: () => (held ? held.keep(contact) : setContactOn(true)),

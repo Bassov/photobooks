@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { CUSTOM_BOOK } from "../scenarios/layouts-shuffle/09-custom"
 import { BOOK, FOCUS, type Spread } from "./book"
-import { customName, customOf, goneWords, ownFrames } from "./custom"
+import { customName, customOf, framesWord, goneWords, ownFrames } from "./custom"
 import { contactSheet, LAYOUTS, SPREAD_MM } from "./layouts"
 import { MADE_7_8, MADE_SAMPLE } from "./paper"
 import { fittingFor, rowFor, suiting } from "./useLayouts"
+import { savedFrames } from "./useSheet"
 
 const focus = BOOK.spreads[FOCUS] as Spread
 const custom = CUSTOM_BOOK.spreads[FOCUS] as Spread
@@ -88,6 +89,36 @@ describe("rowFor (rd-book-1 2.2)", () => {
 
   it("is fittingFor for a spread that is not Custom", () => {
     for (const s of BOOK.spreads) expect(rowFor(s, s.layout)).toEqual(fittingFor(s.layout))
+  })
+})
+
+describe("Save as template on a Custom spread (rd-book-1 2.5)", () => {
+  it("keeps the spread's real frame boxes, not its layout's", () => {
+    const spread = moved(0.6)
+    const own = customOf(spread)!
+    const frames = savedFrames(own, focus.layout)
+    const boxes = new Map(
+      (spread.made?.layers ?? []).flatMap((l) => (l.kind === "frame" && l.box ? [[l.slot, l.box] as const] : [])),
+    )
+    expect(boxes.size).toBe(1)
+    for (const [slot, b] of boxes) expect(frames[slot]).toEqual(b)
+    expect(frames[0]).not.toEqual(focus.layout.frames[0])
+    expect(frames.slice(1)).toEqual(focus.layout.frames.slice(1))
+  })
+
+  it("keeps all ten drawn frames of pages 7–8", () => {
+    const own = customOf(custom)!
+    expect(savedFrames(own, heroGrid)).toEqual(own.frames)
+    expect(savedFrames(own, heroGrid)).toHaveLength(10)
+  })
+
+  it("keeps what the spread shows when it is not Custom", () => {
+    expect(savedFrames(null, heroGrid)).toBe(heroGrid.frames)
+  })
+
+  it("names the line's count: one frame and many", () => {
+    expect(framesWord(1)).toBe("1 frame")
+    expect(framesWord(10)).toBe("10 frames")
   })
 })
 
