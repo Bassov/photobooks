@@ -853,6 +853,7 @@ function SpreadDemo({
               typing={typing.typing}
               crop={crop}
               looks={looks}
+              styles={styles}
               moving={lay.moving}
             />
             </div>
