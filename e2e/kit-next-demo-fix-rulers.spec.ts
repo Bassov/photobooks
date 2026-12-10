@@ -3,7 +3,7 @@ import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer spec rd-design 3, row Rulers: 22 px bands along the Design table's top and left, a tick every 5 mm and a
-// figure every 50 mm (11 px, `--ink-3`). On `#/demo` Design with Rulers on, and on the feature page that starts with
+// figure every 50 mm (11 px, `--ink-3`). On `#/demo` Design (Rulers on from the start), and on the feature page that starts with
 // them on, each band's svg spans the band and its figures paint (the kit's base `svg` rule had sized it 16 × 16).
 
 const NEXT = '/uikit/next/'
@@ -78,11 +78,12 @@ test('#/demo Design: Rulers on, both bands paint their ticks and figures', async
     'Design',
   )
   await page.evaluate(() => document.fonts.ready)
-  await expect(page.locator('.pk-rulers')).toHaveCount(0)
-  await page
-    .getByRole('toolbar', { name: 'Spread' })
-    .getByRole('button', { name: 'Rulers', exact: true })
-    .click()
+  // demo-rulers-on: Design starts with Rulers on, the bands paint without a click
+  await expect(
+    page
+      .getByRole('toolbar', { name: 'Spread' })
+      .getByRole('button', { name: 'Rulers', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await expect(ruler(page, 'h')).toBeVisible()
   const top = await box(ruler(page, 'h').locator('svg'))
   expect(top.width).toBeGreaterThanOrEqual((await box(spread(page))).width)
