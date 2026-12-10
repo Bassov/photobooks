@@ -13,6 +13,8 @@ import { onSpread } from "../../design/demo/useSelection"
 import { useTyping } from "../../design/demo/useTyping"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import type { FrameMode } from "../../frame/demo/state"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import { Table, useTableCamera } from "../../frame/Table/Table"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { EditBand } from "../EditBand/EditBand"
@@ -88,6 +90,11 @@ export interface MasterSurfaceProps {
   frameTip?: boolean
   /** A text selected, typed in or zoomed as the scenario opens. */
   item?: MasterItemStart
+  /** The bar's mode switch in the demo's walk: Arrange, or a press on the standing Design, leaves the master for that
+   *  mode of the book. None on the kit's pages (the switch only shows Design). */
+  onMode?: (mode: FrameMode) => void
+  /** The bar's Finish in the demo's walk. */
+  finish?: FinishProps
 }
 
 const NO_LOCKS: ReadonlySet<string> = new Set()
@@ -148,6 +155,8 @@ export function MasterSurface({
   inspector,
   frameTip,
   item,
+  onMode,
+  finish,
 }: MasterSurfaceProps) {
   const [views, setViews] = useState<Iterable<Key>>(() => new Set<Key>(DEFAULT_VIEWS))
   const root = useRef<HTMLDivElement>(null)
@@ -285,7 +294,16 @@ export function MasterSurface({
   }
   const stack = texts.map((f) => f.id)
   return (
-    <div ref={root} className="pk-master-edit" data-master={master}>
+    <div
+      ref={root}
+      className="pk-master-edit"
+      data-master={master}
+      onClickCapture={(e) => {
+        // the switch stands on Design (a master is designed): a press on it there picks nothing, so it is caught here
+        if (onMode && e.target instanceof Element && e.target.closest('.pk-mode [role="radio"][aria-checked="true"]'))
+          onMode("design")
+      }}
+    >
       <EditorFrame
         mode="design"
         view="spread"
@@ -333,6 +351,8 @@ export function MasterSurface({
             size={book.size}
             pages={book.pages}
             onBack={onWholeBook}
+            onMode={onMode}
+            finish={finish}
           />
         }
         table={
