@@ -2,7 +2,7 @@ import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, use
 import { PhotoBar, ZOOM_MAX, ZOOM_MIN, type PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import { levelBox, placePhotoBar, type Box, type PhotoBarPlace } from "../../frame/PhotoBar/placePhotoBar"
 import type { Frame } from "../demo/layouts"
-import type { Crop } from "../SpreadPaper/SpreadPaper"
+import { type Crop, straightenScale } from "../SpreadPaper/SpreadPaper"
 import "./PhotoInFrame.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -13,7 +13,82 @@ export function clampCrop(c: Crop): Crop {
   const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, c.zoom))
   const room = (zoom / 100 - 1) / 2
   const keep = (v: number) => Math.max(-room, Math.min(room, v))
-  return { zoom, x: keep(c.x), y: keep(c.y), turn: c.turn }
+  return { ...c, zoom, x: keep(c.x), y: keep(c.y) }
+}
+
+/** The wheel's gain: 100 px of wheel zoom the photo 10 % of itself, in or out. */
+const WHEEL_GAIN = 1.1
+const WHEEL_PX = 100
+
+/** The zoom after a wheel of `deltaY` px (down zooms out), in whole per cent, 100–400. */
+export const wheelZoom = (zoom: number, deltaY: number): number =>
+  Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(zoom * WHEEL_GAIN ** (-deltaY / WHEEL_PX))))
+
+/** The drawn photo under a pan: its file's width over height and the point it shows (`object-position`). */
+export interface PannedPhoto {
+  ratio: number
+  focus: { x: number; y: number }
+}
+
+/** Below this slack (of the frame) an axis has nothing to move. */
+const NO_SLACK = 0.005
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+/** The photo dragged `dxPx`, `dyPx` screen px over its frame `box` (screen px) turned `angle` (Designer spec
+ *  demo-behaviour 3.2): the move first uses the room the zoom gives, the rest moves the photo's focus point over
+ *  the slack its cover leaves. `photo` null: the room alone. */
+export function panned(
+  from: Crop,
+  dxPx: number,
+  dyPx: number,
+  box: { w: number; h: number },
+  angle: number,
+  photo: PannedPhoto | null,
+): Crop {
+  const { dx: u, dy: v } = alongFrame(dxPx, dyPx, angle)
+  const want = { x: from.x + u / box.w, y: from.y + v / box.h }
+  const { x, y } = clampCrop({ ...from, x: want.x, y: want.y })
+  const [rx, ry] = [(want.x - x) * box.w, (want.y - y) * box.h]
+  if (!photo || (rx === 0 && ry === 0)) return { ...from, x, y }
+  const s = ((from.straighten ?? 0) * Math.PI) / 180
+  let p = rx * Math.cos(s) + ry * Math.sin(s)
+  let q = -rx * Math.sin(s) + ry * Math.cos(s)
+  const t = ((from.turn % 4) + 4) % 4
+  ;[p, q] = [
+    [p, q],
+    [q, -p],
+    [-p, -q],
+    [-q, p],
+  ][t] as [number, number]
+  if (from.flipH) p = -p
+  if (from.flipV) q = -q
+  const [bw, bh] = t % 2 === 1 ? [box.h, box.w] : [box.w, box.h]
+  const cx = Math.max(1, (photo.ratio * bh) / bw)
+  const cy = Math.max(1, bw / (photo.ratio * bh))
+  const zk = (from.zoom / 100) * straightenScale(from.straighten ?? 0, box.w / box.h)
+  const f = from.focus ?? photo.focus
+  const focus = {
+    x: cx - 1 >= NO_SLACK ? clamp01(f.x - p / ((cx - 1) * bw * zk)) : f.x,
+    y: cy - 1 >= NO_SLACK ? clamp01(f.y - q / ((cy - 1) * bh * zk)) : f.y,
+  }
+  return { ...from, x, y, focus }
+}
+
+/** The photo drawn under the screen point (`.pk-slot img`), as `panned` reads it; none, or shown whole (`Fit`):
+ *  `null`. */
+export function photoUnder(px: number, py: number): PannedPhoto | null {
+  const img = document.elementsFromPoint(px, py).find((e) => e.matches(".pk-slot img"))
+  if (!(img instanceof HTMLImageElement) || img.naturalWidth === 0 || img.naturalHeight === 0) return null
+  const cs = getComputedStyle(img)
+  if (cs.objectFit === "contain") return null
+  const [fx, fy] = cs.objectPosition.split(" ").map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : 0.5))
+  return { ratio: img.naturalWidth / img.naturalHeight, focus: { x: fx ?? 0.5, y: fy ?? 0.5 } }
+}
+
+/** The middle of an element's box on the screen. */
+export const middleOf = (el: Element): { x: number; y: number } => {
+  const r = el.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
 }
 
 export interface PhotoInFrameProps {
@@ -56,6 +131,8 @@ interface Drag {
   y: number
   from: Crop
   moved: boolean
+  /** The drawn photo under the ring at the press (`photoUnder`). */
+  photo: PannedPhoto | null
 }
 
 /** A photo selected in its frame in Arrange (spec rd-book 3 `PhotoInFrame`, hand-off 4.4; Studio kit.css `.k-sel`,
@@ -121,10 +198,27 @@ export function PhotoInFrame({
     return () => window.removeEventListener("keydown", onKey)
   }, [on, onLetGo, onOnChange])
 
+  // a wheel over the photo zooms it (spec demo-behaviour 3.2; Ctrl / ⌘ + wheel stays the camera's)
+  const zoom = crop.zoom
+  useEffect(() => {
+    const el = ring.current
+    if (!el || missing) return
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      onZoom(wheelZoom(zoom, e.deltaY))
+    }
+    el.addEventListener("wheel", wheel, { passive: false })
+    return () => el.removeEventListener("wheel", wheel)
+  }, [missing, onZoom, zoom])
+
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || missing) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, moved: false }
+    const m = middleOf(e.currentTarget)
+    const photo = photoUnder(m.x, m.y)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, moved: false, photo }
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -138,9 +232,9 @@ export function PhotoInFrame({
     }
     // the frame's own size (its fractions of the paper, as it lies level) and the move along its own axes
     const pp = rect(paper)
-    const { dx, dy } = alongFrame(e.clientX - d.x, e.clientY - d.y, angle)
+    const box = { w: frame.w * pp.width, h: frame.h * pp.height }
     onGesture("move")
-    onMove(clampCrop({ ...d.from, x: d.from.x + dx / (frame.w * pp.width), y: d.from.y + dy / (frame.h * pp.height) }))
+    onMove(panned(d.from, e.clientX - d.x, e.clientY - d.y, box, angle, d.photo))
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
