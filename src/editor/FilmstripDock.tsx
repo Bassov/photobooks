@@ -259,7 +259,7 @@ export function FilmstripDock({
       <ThumbResizer height={thumbHeight} max={thumbMaxPx} />
       <div className="editor-dock-head flex h-10 items-center gap-3 px-3">
         <span
-          className="editor-dock-meta text-sm tabular-nums"
+          className="editor-dock-meta shrink-0 text-sm whitespace-nowrap tabular-nums"
           data-testid="film-head"
         >
           <span data-testid="placed-count">
@@ -275,9 +275,11 @@ export function FilmstripDock({
           ) : null}
         </span>
         {/* In the fixed-height head: the transient status never resizes the
-            dock, so the chips stay put when an import ends. */}
+            dock, so the chips stay put when an import ends. Only the status
+            shrinks (min-width 0, ellipsis): a late " · N low-res" used to
+            overflow the row and squeeze the chips for a frame. */}
         <FilmstripStatus />
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <FillBookButton sort={sort} />
           <ToggleButton
             size="sm"
