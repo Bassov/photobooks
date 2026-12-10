@@ -17,6 +17,8 @@ export interface Run {
 export const STAND_MS = 3000
 /** The PDF's whole run. */
 export const PDF_MS = 12_000
+/** The PDF's whole run inside `#/demo` (a walk): done well within the 10 s a live demo waits (Owner 2026-12-10). */
+export const DEMO_PDF_MS = 8000
 /** Publishing's whole run. */
 export const PUBLISH_MS = 10_000
 /** Saving the website's whole run. */

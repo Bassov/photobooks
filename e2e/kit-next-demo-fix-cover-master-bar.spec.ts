@@ -120,6 +120,8 @@ for (const [name, reach] of Object.entries(SCREENS)) {
     await reach(page)
     await expect(layer(page)).toHaveCount(0)
     await previewButton(page).click()
+    // one press is one Preview, though a walk's host sits inside the place's
+    await expect(layer(page)).toHaveCount(1)
     await expectOnTop(layer(page))
     // the session's book in the hand, as Preview from Arrange shows it
     await expect(layer(page).locator('.pk-preview-top')).toBeVisible()
