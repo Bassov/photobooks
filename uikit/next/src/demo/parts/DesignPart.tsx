@@ -7,7 +7,7 @@ import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { FOCUS } from "../../book/demo/book"
 import { masterAt } from "../../book/demo/paper"
 import { type DesignBook, DesignDemo } from "../../design/demo/DesignDemo"
-import { DEFAULT_VIEWS, type DesignLeft } from "../../design/demo/state"
+import { ALL_VIEWS, type DesignLeft } from "../../design/demo/state"
 import { editDemo, type MastersWalk } from "../../masters/demo/EditDemo"
 import { FIRST } from "../../masters/demo/masterOps"
 import { DEFAULT_MASTER } from "../../masters/demo/masters"
@@ -73,9 +73,11 @@ export function DesignPart({ s, spread }: { s: Session; spread: number }) {
       stay(walk, leave)
     },
   }))
+  // the demo's Design starts with Rulers on (demo-behaviour 3.4): a guide is pulled out of a ruler; the feature
+  // pages, the stills and Masters keep DEFAULT_VIEWS
   return (
     <Own s={s} joins={joins}>
-      <DesignDemo start={{ spread, views: DEFAULT_VIEWS }} book={book} />
+      <DesignDemo start={{ spread, views: ALL_VIEWS }} book={book} />
     </Own>
   )
 }

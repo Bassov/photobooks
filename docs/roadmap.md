@@ -328,7 +328,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-walk-joins](roadmap/P5/demo-walk-joins.md) — Bug: /next-roadmap-item demo-walk-joins
 - [ ] [feature] [demo-photo-panel](roadmap/P5/demo-photo-panel.md) — Bug: /next-roadmap-item demo-photo-panel
 - [ ] [lite] [demo-draw-id](roadmap/P5/demo-draw-id.md) — Bug: /next-roadmap-item demo-draw-id
-- [ ] [feature] [demo-rulers-on](roadmap/P5/demo-rulers-on.md) — Bug: /next-roadmap-item demo-rulers-on
+- [ ] [lite] [demo-rulers-on](roadmap/P5/demo-rulers-on.md) — Bug: /next-roadmap-item demo-rulers-on
 - [ ] [lite] [print-booklet-go-flake](roadmap/P5/print-booklet-go-flake.md) — Bug: /next-roadmap-item print-booklet-go-flake
 - [ ] [lite] [rd-design-clipboard-lock-flake](roadmap/P5/rd-design-clipboard-lock-flake.md) — Bug: /next-roadmap-item rd-design-clipboard-lock-flake
 - [ ] [lite] [demo-guide-shows](roadmap/P5/demo-guide-shows.md) — Bug: /next-roadmap-item demo-guide-shows
