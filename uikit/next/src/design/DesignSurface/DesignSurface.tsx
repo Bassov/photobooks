@@ -11,7 +11,7 @@ import type { Frame } from "../../book/demo/layouts"
 import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import { type Angles, angleOf, type DesignTool, type DesignView, type TurnPointer } from "../demo/state"
+import { type Angles, angleOf, type DesignTool, type DesignView, type PhotoLooks, type TurnPointer } from "../demo/state"
 import { handleOut, turnImage, turnPoint } from "../demo/turn"
 import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
@@ -84,6 +84,9 @@ export interface DesignSurfaceProps {
   crop?: CropState | null
   /** A layout stepped to by key (D19): the frames, their photos and lines move to their new places in 240 ms. */
   moving?: boolean
+  /** The Photo and Caption sections' marks on the page (rd-design 4.7): a photo shown whole (`Fit`) and the caption
+   *  printed under its frame, in the book's type. */
+  looks?: PhotoLooks | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -93,6 +96,12 @@ const NO_POINTERS: readonly TurnPointer[] = []
 const POINTER_OUT = 11
 /** The whole of a turned box: what stands in it is placed on it as on the frame. */
 const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
+
+/** A caption's place, as `SpreadPaper` prints it: its first letter under the frame's left edge, a little under it. */
+function captionAt(f: Frame): CSSProperties {
+  const under = place({ ...f, y: f.y + f.h })
+  return { left: under.left, top: `calc(${String(under.top)} + 0.65cqw)` }
+}
 
 /** The turn of a box about its middle (D6; addendum rd-design-1 7: the state's angle at every change, never a
  *  transition, so photo, line and handles turn in the same frame). */
@@ -135,6 +144,7 @@ export function DesignSurface({
   typing = null,
   crop = null,
   moving = false,
+  looks = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -195,10 +205,30 @@ export function DesignSurface({
             )
           return (
             <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
-              {(box) => <Slot frame={box} photo={f.photo ?? null} crop={crop?.crops[f.id]} />}
+              {(box) => (
+                <Slot
+                  frame={box}
+                  photo={f.photo ?? null}
+                  crop={crop?.crops[f.id]}
+                  fit={looks?.fits[f.id] === "fit" ? "contain" : "cover"}
+                />
+              )}
             </Turned>
           )
         })}
+        {frames.map((f) =>
+          f.kind === "photo" && f.photo && looks?.captions[f.id] ? (
+            // as the book prints it (`SpreadPaper`'s `.pk-caption`): under the photo's left edge
+            <p
+              key={`caption-${f.id}`}
+              className="pk-caption"
+              data-frame={f.id}
+              style={captionAt(f)}
+            >
+              {looks.captions[f.id]}
+            </p>
+          ) : null,
+        )}
         <div className="pk-spread-gutter" />
       </div>
       <div className="pk-design-over">
