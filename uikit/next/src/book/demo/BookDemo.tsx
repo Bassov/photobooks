@@ -50,7 +50,7 @@ import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { bookFill, bookFillOff } from "./bookFill"
 import { fillWords } from "../../design/demo/fill"
-import { cropsOf, paperOf } from "./paper"
+import { clearOfText, cropsOf, paperOf } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
@@ -277,7 +277,9 @@ function BookFrame({
   // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order. Photos
   // dropped on a white page laid it out again (B6) until a layout of the bar or the sheet is kept or shown
   const picked = lay.previewing ? lay.shown : sheet.shown
-  const shown = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
+  const raw = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
+  // its frames stay clear of the spread's text frames (the photo starts under the title)
+  const shown = useMemo(() => clearOfText(raw, spread.made), [raw, spread.made])
   const order = useMemo(
     () =>
       shown.id === spread.layout.id

@@ -15,6 +15,7 @@ import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { BOOK, type SampleBook, type Spread } from "./book"
 import { BookDemo, type BookStart } from "./BookDemo"
+import { clearOfText } from "./paper"
 import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
 
 /* rd-book B11: the stage's demo with the Layouts sheet (hand-off 4.6, `04`). The sheet stands in the frame's body
@@ -105,7 +106,9 @@ export function sheetDemo(sheetStart: SheetStart) {
       return {
         ...base,
         spreads: base.spreads.map((x, i) =>
-          i === start.spread ? { ...x, layout: shown, photos: shown.frames.map((_, k) => photos[k] ?? null) } : x,
+          i === start.spread
+            ? { ...x, layout: clearOfText(shown, x.made), photos: shown.frames.map((_, k) => photos[k] ?? null) }
+            : x,
         ),
       }
     }, [base, spread, shown, start.spread])
