@@ -211,6 +211,10 @@ describe('FilmstripDock', () => {
         screen.getByTestId('film-head'),
       )
       expect(status.nextElementSibling?.className).toContain('ml-auto')
+      // Only the status gives way when the row overflows; the count and the
+      // chips keep their width (fill-book-gap-flake).
+      expect(status.nextElementSibling?.className).toContain('shrink-0')
+      expect(screen.getByTestId('film-head').className).toContain('shrink-0')
       expect(screen.getByTestId('import-progress').textContent).toBe(
         'Importing 11 / 12…',
       )
