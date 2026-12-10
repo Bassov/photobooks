@@ -1,5 +1,5 @@
 import { FOCUS } from "../../book/demo/book"
-import { contactSheet, type Layout, layoutById, TEMPLATES } from "../../book/demo/layouts"
+import { clearOf, contactSheet, type Layout, layoutById, TEMPLATES } from "../../book/demo/layouts"
 import { MORE_LAYOUTS } from "../../book/demo/useLayouts"
 import { FOCUS_IDS, type DesignFrame } from "./spreads"
 
@@ -35,7 +35,11 @@ export function fittingLayouts(spread: number, frames: readonly DesignFrame[]): 
  *  stay where they are. */
 export function relaid(frames: readonly DesignFrame[], layout: Layout): DesignFrame[] {
   const photos = frames.flatMap((f) => (f.kind === "photo" && f.photo ? [f.photo] : []))
-  const slots = layout.frames.map((box, i): DesignFrame => {
+  // the layout's frames stay clear of the text frames (the photo starts under the title)
+  const slots = clearOf(
+    layout,
+    frames.filter((f) => f.kind === "text"),
+  ).frames.map((box, i): DesignFrame => {
     const photo = photos[i]
     const id = FOCUS_IDS[i] ?? `slot-${String(i + 1)}`
     return photo ? { ...box, id, kind: "photo", photo } : { ...box, id, kind: "empty" }

@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { contactSheet, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
+import { useMemo, useRef, useState } from "react"
+import { contactSheet, gridOf, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
 import {
   deletedWords,
   duplicateTemplate,
@@ -77,18 +77,28 @@ export function useSheet(
   const [ownKept, setKept] = useState(own.id)
   const [hovered, setHovered] = useState<string | null>(null)
   const [ownContact, setContactOn] = useState(start.contact !== undefined)
-  const [cols, setCols] = useState(start.contact?.cols ?? 3)
-  const [rows, setRows] = useState(start.contact?.rows ?? 2)
+  const [ownCols, setOwnCols] = useState(start.contact?.cols ?? 3)
+  const [ownRows, setOwnRows] = useState(start.contact?.rows ?? 2)
   const [margin, setMargin] = useState(18)
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
 
   const photos = photosOf(chip)
-  const contact = contactSheet(cols, rows, margin, gap)
+  // held: `Contact sheet` kept stays on, its grid the one kept (Undo brings the steppers back with it)
+  const heldGrid = held ? gridOf(held.layout.id) : null
+  const cols = heldGrid?.cols ?? ownCols
+  const rows = heldGrid?.rows ?? ownRows
+  // one layout a grid: a new one each render would lay the spread out again each render (React #185)
+  const contact = useMemo(() => contactSheet(cols, rows, margin, gap), [cols, rows, margin, gap])
   const all = [...LAYOUTS, ...templates]
   const kept = held ? held.layout.id : ownKept
-  // held: `Contact sheet` kept stays on as its steppers and sliders change the grid
-  const contactOn = held ? held.layout.id.startsWith("contact-") : ownContact
+  const contactOn = held ? heldGrid !== null : ownContact
+  /** A stepper moved: held, the grid on the spread is kept anew (one step of Undo); the steppers keep it too. */
+  const setGrid = (c: number, r: number) => {
+    setOwnCols(c)
+    setOwnRows(r)
+    if (held && heldGrid && (c !== cols || r !== rows)) held.keep(contactSheet(c, r, margin, gap))
+  }
   const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
 
@@ -160,8 +170,8 @@ export function useSheet(
     applyContact: () => (held ? held.keep(contact) : setContactOn(true)),
     cols,
     rows,
-    setCols,
-    setRows,
+    setCols: (c: number) => setGrid(c, rows),
+    setRows: (r: number) => setGrid(cols, r),
     margin,
     gap,
     setMargin,

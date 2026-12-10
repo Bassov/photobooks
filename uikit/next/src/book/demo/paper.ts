@@ -1,5 +1,5 @@
 import type { Photo, SampleBook, Spread } from "./book"
-import type { Frame } from "./layouts"
+import { clearOf, type Frame, type Layout } from "./layouts"
 
 /** How a photo sits in its frame: the shape of `SpreadPaper`'s `Crop`, spelled out here because this module is
  *  read by the root build, which does not compile the `.tsx` that declares it. */
@@ -158,6 +158,13 @@ export const MADE_SAMPLE: Made = {
 export function relaid(made: Made, n: number): Made {
   const texts = made.layers.filter((l) => l.kind === "text")
   return { ...made, layers: [...levelFrames(n), ...texts] }
+}
+
+/** `layout` on a spread with `made`: its frames cut clear of `made`'s text frames (`clearOf`); the same layout
+ *  when it has none or none runs under them. */
+export function clearOfText(layout: Layout, made: Made | undefined): Layout {
+  const texts = made ? made.layers.flatMap((l) => (l.kind === "text" ? [l.box] : [])) : []
+  return texts.length ? clearOf(layout, texts) : layout
 }
 
 /** Whether `made`'s frame layers are the layout's `n` frames, each once. */

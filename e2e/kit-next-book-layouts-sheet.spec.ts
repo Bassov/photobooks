@@ -385,16 +385,18 @@ test.describe('LS05 Contact sheet 3 × 2 applied', () => {
     for (const t of await tiles(page).all())
       await expect(t).toHaveAttribute('aria-checked', 'false')
 
-    // the grid: 18 mm margins, 5 mm gaps on a 560 × 210 mm spread at 1028 × 385.5
+    // the grid: 18 mm margins, 5 mm gaps on a 560 × 210 mm spread at 1028 × 385.5; its rows start 5 mm under
+    // the title (18 + 39.75 + 5 = 62.75 mm), so no frame lies under it
     const s = PAPER_OPEN.width / 560
-    const [w, h] = [((560 - 36 - 10) / 3) * s, ((210 - 36 - 5) / 2) * s]
+    const rowMm = (210 - 18 - 62.75 - 5) / 2
+    const [w, h] = [((560 - 36 - 10) / 3) * s, rowMm * s]
     for (let i = 0; i < 6; i++) {
       const [c, r] = [i % 3, Math.floor(i / 3)]
       await nearBox(
         slots.nth(i),
         {
           x: PAPER_OPEN.x + (18 + c * ((560 - 36 - 10) / 3 + 5)) * s,
-          y: PAPER_OPEN.y + (18 + r * 89.5) * s,
+          y: PAPER_OPEN.y + (62.75 + r * (rowMm + 5)) * s,
           width: w,
           height: h,
         },
