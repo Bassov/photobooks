@@ -17,7 +17,14 @@ export const SAY = {
   over: "Started over. The library is empty again.",
   site: "The published site, as a visitor gets it at photos.example.com.",
   unsupported: "Shown in place of Polka where it cannot run. Its three texts are on its page in the kit.",
+  // the demo's own, after the Studio's twelve (Owner 2026-12-10): a run of the Finish sheet ends as if done
+  saved: "The demo wrote no PDF. Polka saves it to the folder you choose.",
+  published: "The demo uploaded nothing. Open site shows the site as a visitor gets it.",
+  written: "The demo wrote no files. Polka writes the website to the folder you chose.",
 } as const
+
+/** The keys the Studio's `SAY` has not: the notes of a Finish run that ended (rd-demo addendum, Owner 2026-12-10). */
+export const RUN_ENDS = ["saved", "published", "written"] as const satisfies readonly SayKey[]
 
 export type SayKey = keyof typeof SAY
 

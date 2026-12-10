@@ -142,10 +142,12 @@ export function show(to: string): void {
 }
 
 /** Finish's `Open site` (X11), shown once the book is published: the published site, opened from Finish (its
- *  `Back to Polka` is the book with the sheet open), the open book published and first, in the hand. */
+ *  `Back to Polka` is the book with the sheet open), the open book published and first, in the hand. A note still
+ *  standing (Publish's `published`) gives way to the site's standing line. */
 export function toSite(): void {
   update((s) => ({
     ...s,
+    line: null,
     screen: "site",
     site: { from: "finish" },
     open: s.open ? { ...s.open, published: true } : null,
