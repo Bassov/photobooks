@@ -6,6 +6,8 @@ import { createContext, type ReactElement } from "react"
 export interface SizePopover {
   popover: ReactElement
   defaultOpen?: boolean
+  /** The size the button reads instead of the top bar's: a demo whose frame was started before the size changed. */
+  size?: string
 }
 
 export const SizePopoverContext = createContext<SizePopover | null>(null)

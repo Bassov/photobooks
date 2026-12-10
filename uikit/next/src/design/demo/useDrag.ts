@@ -247,7 +247,7 @@ export function useDrag({
       : []
     const copyId = (id: string) => made.find((c) => c.from === id)?.copy.id ?? id
     const targets = snapTargets(spread, frames, carry ? [] : ids, views, guides)
-    const targetsY = snapTargetsY(views, guides)
+    const targetsY = snapTargetsY(spread, frames, carry ? [] : ids, views, guides)
     const others = views.has("snap") ? frames.filter((f) => carry || !ids.includes(f.id)) : []
     const reach = SNAP_PX / paper.width
     const reachY = SNAP_PX / paper.height

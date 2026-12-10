@@ -2,6 +2,13 @@
    line (hand-off 4.4: no tray), so the table runs to the window's foot (1140 × 844 at 1440 × 900). */
 .pk-master-edit { height: 100%; }
 .pk-master-edit .pk-frame-tray { display: none; }
+/* `Rulers` on a master: rd-design's rulers (Rulers.css as it is) stand under the band's 40 px. Their root keeps the
+   table's box, so the camera's numbers hold; the top ruler and the corner come down 40, the left ruler starts under
+   the corner and its marks go back up 40 to stay where they measure. */
+.pk-master-edit .pk-ruler[data-ruler="h"],
+.pk-master-edit .pk-ruler-corner { top: 40px; }
+.pk-master-edit .pk-ruler[data-ruler="v"] { top: 62px; }
+.pk-master-edit .pk-ruler[data-ruler="v"] svg { top: -40px; }
 /* the whole book of the masters demo: a holder for its clicks only (EditDemo), no box of its own */
 .pk-master-book { display: contents; }
 

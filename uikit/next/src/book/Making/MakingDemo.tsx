@@ -9,7 +9,9 @@ import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { Flatplan } from "../Flatplan/Flatplan"
 import type { BookStart } from "../demo/BookDemo"
-import { BOOK } from "../demo/book"
+import { BOOK, type SampleBook } from "../demo/book"
+import { bookFill, bookFillOff } from "../demo/bookFill"
+import { bookId } from "../demo/missing"
 import {
   cellsOf,
   dateOrder,
@@ -180,6 +182,23 @@ export function makingDemo(at: MakingStart) {
       wasMaking.current = m.making
     }, [m.making, onMade])
     const run = m.making && m.phase !== "fly" ? { kind: "read" as const, done: m.read, all: ALL, step: READ_MS } : null
+    // the book made: the tray's `Fill empty frames` fills its empty frames (`bookFill.ts`); while it is made the
+    // tray's button stays off as before
+    const [made, setMade] = useState<SampleBook>(BOOK)
+    const photos = useMemo(() => {
+      if (made === BOOK) return SAMPLE_PHOTOS
+      const ids = new Set(made.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
+      return SAMPLE_PHOTOS.map((p) => (ids.has(bookId(p.id)) ? { ...p, placed: true } : p))
+    }, [made])
+    const fill = m.making
+      ? undefined
+      : {
+          off: bookFillOff(made, photos),
+          onFill: () => {
+            const done = bookFill(made, photos)
+            setMade((b) => ({ ...b, spreads: b.spreads.map((x, i) => ({ ...x, photos: done.spreads[i] ?? x.photos })) }))
+          },
+        }
     return (
       <EditorFrame
         mode={s.mode}
@@ -214,16 +233,16 @@ export function makingDemo(at: MakingStart) {
               />
             </Table>
           ) : s.view === "book" ? (
-            <Flatplan book={BOOK} onOpen={() => undefined} />
+            <Flatplan book={made} onOpen={() => undefined} />
           ) : (
             <TableStandIn view={s.view} />
           )
         }
         tray={
           s.mode === "arrange" ? (
-            <Tray photos={SAMPLE_PHOTOS} folder={SAMPLE_BOOK.folder} run={run} placing={m.placing} />
+            <Tray photos={photos} folder={SAMPLE_BOOK.folder} run={run} placing={m.placing} fill={fill} />
           ) : (
-            <TrayLine photos={SAMPLE_PHOTOS} run={run} onShow={() => setS((x) => withMode(x, "arrange"))} />
+            <TrayLine photos={photos} run={run} onShow={() => setS((x) => withMode(x, "arrange"))} />
           )
         }
       />

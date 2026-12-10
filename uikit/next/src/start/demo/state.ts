@@ -39,7 +39,8 @@ export function makeBook(): void {
 }
 
 /** The bar's "…" in the demo (Designer spec rd-demo 4.5): `Settings` opens Settings › Library, its back leading to
- *  Books. Outside the demo nothing: `Shortcuts` and `Settings` stay inert on Start. */
+ *  Books; `Shortcuts` opens the Shortcuts sheet (`StartBar` does it once it has a handler). Outside the demo nothing:
+ *  `Shortcuts` and `Settings` stay inert on Start. */
 export const barMenuOf = (walk: Walk | null): ((a: MoreAction) => void) | undefined =>
   walk
     ? (a) => {
