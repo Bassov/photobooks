@@ -9,3 +9,5 @@
 
 1. `#/demo` → Books → Open Ruby → Arrange spread: All layouts opens the sheet, a tile changes the spread, Esc closes, focus on All layouts.
 2. Shuffle, then top bar Undo: the previous layout is back; Redo takes it on.
+
+- OK 1–2 by `e2e/kit-next-demo-fix-all-layouts.spec.ts` (4 passed) walking `#/demo` with the product's own controls; agent manual-qa does not drive the kit (harness limit), kit `uikit:qa:quick` 63 passed. ui-review: reused `LayoutsSheet`, `aria-pressed` on All layouts, Esc/Close return focus, no new tokens.
