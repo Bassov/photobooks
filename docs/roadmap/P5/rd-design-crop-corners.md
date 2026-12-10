@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item rd-design-crop-corners
+Status: done
 
 ## Scope
 
@@ -20,9 +21,9 @@ Not here: Arrange (`PhotoInFrame` render path, `PhotoBar` rounding, its Undo ste
       a corner drag sizes the photo (`CropBox`), the opposite corner stays, Alt the middle; `data-sizing` on the table
       carries the corner's cursor while held; not an Undo step
 - [ ] The inspector's Zoom field shows `Math.round(crop.zoom)` live; the status line reads `The photo moves inside its
-  frame. Drag a corner to size it`
+frame. Drag a corner to size it`
 - [ ] `photos-in-design` gains PD11 `The photo sized by a corner`, PD12 `A fitted photo in crop`, PD13 `A turned frame
-  in crop`
+in crop`
 - **Browser check:** `/uikit/next/#/full/photos-in-design?scenario=The%20photo%20moved%20in%20its%20frame` at
   1440 × 900: four round corners stand on the pale extent's corners; dragging the lower-right one out grows the photo
   with the upper-left corner still and Zoom reading 173 % at (+100, +66.69); dragging it in stops when the extent's
