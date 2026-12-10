@@ -48,6 +48,8 @@ import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
+import { bookFill, bookFillOff } from "./bookFill"
+import { fillWords } from "../../design/demo/fill"
 import { paperOf } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
@@ -449,6 +451,34 @@ function BookFrame({
     if (e.pointerType === "mouse") e.preventDefault()
     carry.press(e, { kind: "frame", frame: Number(slot.dataset.slot) }, slot)
   }
+  // the tray's `Fill empty frames` (Design's fill, `bookFill.ts`): on a spread its empty frames, on the whole book
+  // the book's. The spread on the table takes its photos as one step of Arrange's Undo, another spread as a change
+  // of the book with the toast's Undo
+  const fillAt = s.view === "spread" ? live : undefined
+  const fill = {
+    off: bookFillOff(book, tray, fillAt),
+    onFill: () => {
+      const done = bookFill(book, tray, fillAt)
+      if (done.placed === 0) return
+      const text = fillWords(done)
+      let told = false
+      for (const [key, photos] of Object.entries(done.spreads)) {
+        const i = Number(key)
+        const x = book.spreads[i]
+        if (i === live || !x) continue
+        ops.change(i, { ...x, photos }, text)
+        told = true
+      }
+      const here = done.put.filter((p) => p.at.spread === live)
+      const first = here[0]
+      if (!first) return
+      a.place(
+        indexOf(first.at.frame),
+        here.map((p) => ({ photo: p.photo, placedElsewhere: false })),
+      )
+      if (!told) queue.add({ text, action: { label: "Undo", onAction: a.undo } })
+    },
+  }
   const hand = carry.hand
   // a spread carried by its label row in the whole book (B7): a drop in a gap moves it there, one Undo step
   const spreadCarry = useSpreadCarry(start.spreadCarry, ops.moveSpread)
@@ -660,6 +690,7 @@ function BookFrame({
               missingReview={<MissingReview {...rev.review(book)} />}
               missingOpen={rev.open}
               onMissingOpen={rev.setOpen}
+              fill={fill}
             />
           ) : (
             <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
