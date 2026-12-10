@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest"
+import { CUSTOM_BOOK } from "../scenarios/layouts-shuffle/09-custom"
+import { BOOK, FOCUS, type Spread } from "./book"
+import { customName, customOf, goneWords, ownFrames } from "./custom"
+import { contactSheet, LAYOUTS, SPREAD_MM } from "./layouts"
+import { MADE_7_8, MADE_SAMPLE } from "./paper"
+import { fittingFor, rowFor, suiting } from "./useLayouts"
+
+const focus = BOOK.spreads[FOCUS] as Spread
+const custom = CUSTOM_BOOK.spreads[FOCUS] as Spread
+const heroGrid = LAYOUTS.find((l) => l.id === "hero-grid")!
+const layout = (id: string) => [...LAYOUTS, ...suiting(4)].find((l) => l.id === id)!
+const names = (row: readonly { name: string }[]) => row.map((l) => l.name)
+
+/** Pages 7–8 with frame 0 moved `mm` millimetres to the right by Design. */
+const moved = (mm: number): Spread => {
+  const f = focus.layout.frames[0]!
+  return {
+    ...focus,
+    made: {
+      ...MADE_7_8,
+      layers: MADE_7_8.layers.map((l) =>
+        l.kind === "frame" && l.slot === 0 ? { ...l, box: { ...f, x: f.x + mm / SPREAD_MM.w } } : l,
+      ),
+    },
+  }
+}
+
+describe("customOf (rd-book-1 2.1)", () => {
+  it("is null for every spread of the sample book and for turns, styles, order and text only", () => {
+    for (const s of BOOK.spreads) expect(customOf(s)).toBeNull()
+    expect(customOf({ ...focus, made: MADE_SAMPLE })).toBeNull()
+  })
+
+  it("is the spread's own for a frame moved 0.6 mm, the layout's for exactly 0.5 mm", () => {
+    const own = customOf(moved(0.6))
+    expect(own?.id).toBe("hero-grid")
+    expect(own?.name).toBe("Custom, 5 frames")
+    expect(own?.frames[0]?.x).toBeCloseTo(focus.layout.frames[0]!.x + 0.6 / SPREAD_MM.w, 12)
+    expect(customOf(moved(0.5))).toBeNull()
+  })
+
+  it("draws ten frames in slot order for the drawn pages 7–8", () => {
+    const own = customOf(custom)
+    expect(own?.id).toBe("hero-grid~designed")
+    expect(own?.name).toBe("Custom, 10 frames")
+    expect(own?.frames).toEqual(ownFrames(custom))
+    expect(own?.frames.slice(0, 4)).toEqual(heroGrid.frames.slice(0, 4))
+    expect(own?.frames[9]).toEqual({ x: 301 / 560, y: 107.5 / 210, w: 77 / 560, h: 84.5 / 210 })
+  })
+
+  it("is null for a drawn layout whose boxes are all back on the base", () => {
+    const back: Spread = { ...focus, layout: { ...heroGrid, id: "hero-grid~designed" }, made: MADE_7_8 }
+    expect(customOf(back)).toBeNull()
+  })
+
+  it("names one frame and many", () => {
+    expect(customName(1)).toBe("Custom, 1 frame")
+    expect(customName(10)).toBe("Custom, 10 frames")
+  })
+})
+
+describe("suiting (rd-book-1 2.2)", () => {
+  it("is by the photographs' count, the sample's family for four", () => {
+    expect(suiting(0)).toEqual([])
+    expect(names(suiting(1))).toEqual(["Full bleed", "Panorama", "Framed single"])
+    expect(names(suiting(4))).toEqual(["Hero + grid", "Three and one", "Four on a line"])
+    expect(suiting(6)).toEqual([])
+  })
+})
+
+describe("rowFor (rd-book-1 2.2)", () => {
+  it("puts the Custom tile first and two that suit beside it", () => {
+    expect(names(rowFor(custom, custom.layout))).toEqual(["Custom, 10 frames", "Hero + grid", "Three and one"])
+  })
+
+  it("after a layout is taken has no Custom tile", () => {
+    const family = ["Hero + grid", "Three and one", "Four on a line"]
+    expect(names(rowFor(custom, layout("hero-grid")))).toEqual(family)
+    expect(names(rowFor(custom, layout("full-bleed")))).toEqual(["Full bleed", "Hero + grid", "Three and one"])
+    expect(names(rowFor(custom, contactSheet(3, 2, 18, 5)))).toEqual(family)
+  })
+
+  it("holds the Custom tile alone with no photographs", () => {
+    const empty = { ...custom, photos: custom.photos.map(() => null) }
+    expect(names(rowFor(empty, empty.layout))).toEqual(["Custom, 10 frames"])
+  })
+
+  it("is fittingFor for a spread that is not Custom", () => {
+    for (const s of BOOK.spreads) expect(rowFor(s, s.layout)).toEqual(fittingFor(s.layout))
+  })
+})
+
+describe("goneWords (rd-book-1 2.1)", () => {
+  it("names the layout, or a contact sheet", () => {
+    expect(goneWords("7–8", heroGrid)).toBe("Pages 7–8 use Hero + grid. The arrangement you made is gone")
+    expect(goneWords("7–8", contactSheet(3, 2, 18, 5))).toBe(
+      "Pages 7–8 use a contact sheet. The arrangement you made is gone",
+    )
+  })
+})
