@@ -109,6 +109,74 @@ export function extentOf(crop: Crop, aspect: number, photo: PannedPhoto, contain
   return { cx: crop.x + (z * rx) / aspect, cy: crop.y + z * ry, w: (z * sw) / aspect, h: z * sh, turn: s }
 }
 
+/** A corner of the photo's extent as seen. */
+export type PhotoCorner = "nw" | "ne" | "se" | "sw"
+
+const CORNER_SIGN: Readonly<Record<PhotoCorner, readonly [number, number]>> = {
+  nw: [-1, -1],
+  ne: [1, -1],
+  se: [1, 1],
+  sw: [-1, 1],
+}
+
+/** How far a kept corner may stray, in screen px, and how many halvings find the limit. */
+const HOLD_PX = 0.25
+const HALVINGS = 12
+
+/** The photo sized by a corner of its extent dragged `dxPx`, `dyPx` screen px (Designer spec rd-design-3 2.2): the
+ *  opposite corner stays (`alt`: the middle), the zoom follows the drag along the corner's diagonal, kept to 0.01 %
+ *  within 100–400; where the room (or the photo's slack) ends before the zoom does, the corner stops there. `box` is
+ *  the photo box in screen px, `angle` the frame's turn; `from` is the crop at the press. */
+export function sized(
+  from: Crop,
+  corner: PhotoCorner,
+  dxPx: number,
+  dyPx: number,
+  box: { w: number; h: number },
+  angle: number,
+  photo: PannedPhoto,
+  contain: boolean,
+  alt: boolean,
+): Crop {
+  const aspect = box.w / box.h
+  const e = extentOf(from, aspect, photo, contain)
+  const [sx, sy] = CORNER_SIGN[corner]
+  const f = alongFrame(dxPx, dyPx, angle)
+  const { dx: u, dy: v } = alongFrame(f.dx, f.dy, e.turn)
+  const k = alt ? 0.5 : 1
+  const [ax, ay] = [sx * k * e.w * box.w, sy * k * e.h * box.h]
+  const q = ((ax + u) * ax + (ay + v) * ay) / (ax * ax + ay * ay)
+  const wanted = Math.round(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, from.zoom * q)) * 100) / 100
+  // the kept point (the opposite corner, or the middle) of a crop's extent, in the frame's axes, px
+  const anchor = (c: Crop) => {
+    const x = extentOf(c, aspect, photo, contain)
+    const [ox, oy] = alt ? [0, 0] : [(-sx * x.w * box.w) / 2, (-sy * x.h * box.h) / 2]
+    const a = (x.turn * Math.PI) / 180
+    return {
+      x: x.cx * box.w + ox * Math.cos(a) - oy * Math.sin(a),
+      y: x.cy * box.h + ox * Math.sin(a) + oy * Math.cos(a),
+    }
+  }
+  const kept = anchor(from)
+  const at = (z: number) => {
+    const p = anchor({ ...from, zoom: z })
+    return panned({ ...from, zoom: z }, kept.x - p.x, kept.y - p.y, box, 0, contain ? null : photo)
+  }
+  const holds = (c: Crop) => {
+    const p = anchor(c)
+    return Math.abs(p.x - kept.x) <= HOLD_PX && Math.abs(p.y - kept.y) <= HOLD_PX
+  }
+  const whole = at(wanted)
+  if (holds(whole)) return whole
+  let [lo, hi] = [from.zoom, wanted]
+  for (let i = 0; i < HALVINGS; i++) {
+    const mid = (lo + hi) / 2
+    if (holds(at(mid))) lo = mid
+    else hi = mid
+  }
+  return at(lo)
+}
+
 /** The photo drawn under the screen point (`.pk-slot img`), as `panned` reads it; none, or shown whole (`Fit`):
  *  `null`. */
 export function photoUnder(px: number, py: number): PannedPhoto | null {

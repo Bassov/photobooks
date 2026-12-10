@@ -18,7 +18,7 @@ const HERO = {
   height: 84.5 * MM,
 }
 const PD10 = 'The photo moved in its frame'
-const MOVING = 'The photo moves inside its frame. The frame stays where it is'
+const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -233,6 +233,181 @@ test('rd-design-3 check 3: a press on the pale part moves the photo, a press bey
     () => (window as unknown as { __seen: string[] }).__seen,
   )
   expect(seen.filter((s) => s === '10' || s === '01')).toEqual([])
+})
+
+/** The scenario opened again (a `goto` of the same hash keeps the screen). */
+async function reopen(page: Page) {
+  await page.reload()
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+const corner = (page: Page, c: 'nw' | 'ne' | 'se' | 'sw') =>
+  page.locator(`.pk-extent-hit[data-photo-corner="${c}"]`)
+const middle = (b: {
+  x: number
+  y: number
+  width: number
+  height: number
+}) => ({
+  x: b.x + b.width / 2,
+  y: b.y + b.height / 2,
+})
+/** The Zoom field of the inspector's Photo section. */
+const zoomField = (page: Page) =>
+  page
+    .getByRole('complementary', { name: 'Inspector' })
+    .getByRole('group', { name: 'Zoom' })
+
+/** A corner of the extent dragged by (dx, dy) screen px in steps, Alt held when asked; left held on return. */
+async function dragCorner(
+  page: Page,
+  c: 'nw' | 'ne' | 'se' | 'sw',
+  dx: number,
+  dy: number,
+  alt = false,
+) {
+  const at = middle(await box(corner(page, c)))
+  await page.mouse.move(at.x, at.y)
+  if (alt) await page.keyboard.down('Alt')
+  await page.mouse.down()
+  for (const k of [0.25, 0.5, 0.75, 1])
+    await page.mouse.move(at.x + dx * k, at.y + dy * k)
+}
+
+test('rd-design-3 check 1 (corners): PD10 has four round 9 × 9 corners on the extent`s corners, 15 × 15 hits, the status line (paint)', async ({
+  page,
+}) => {
+  await open(page, PD10)
+  await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
+  const want = {
+    nw: { x: EXTENT.x, y: EXTENT.y },
+    ne: { x: EXTENT.x + EXTENT.width, y: EXTENT.y },
+    se: { x: EXTENT.x + EXTENT.width, y: EXTENT.y + EXTENT.height },
+    sw: { x: EXTENT.x, y: EXTENT.y + EXTENT.height },
+  }
+  for (const [c, p] of Object.entries(want) as [
+    'nw',
+    { x: number; y: number },
+  ][]) {
+    const dot = corner(page, c).locator('.pk-extent-corner')
+    await expectBox(dot, { x: p.x - 4.5, y: p.y - 4.5, width: 9, height: 9 })
+    await expect(dot).toHaveCSS('border-radius', '50%')
+    await expectBox(corner(page, c), {
+      x: p.x - 7.5,
+      y: p.y - 7.5,
+      width: 15,
+      height: 15,
+    })
+  }
+  await expect(corner(page, 'nw')).toHaveCSS('cursor', 'nwse-resize')
+  await expect(corner(page, 'ne')).toHaveCSS('cursor', 'nesw-resize')
+  await expect(handles(page)).toHaveCount(0)
+  await expect(status(page)).toHaveText(MOVING)
+
+  // painted: the ring of each corner is ink over the pale photo, gone when the corners are hidden
+  const rings = Object.values(want).map((p) => ({ x: p.x + 3.7, y: p.y + 3.7 }))
+  const shown = await paintAt(page, rings)
+  await page.locator('.pk-extent-hit').evaluateAll((els) => {
+    for (const el of els) (el as HTMLElement).style.visibility = 'hidden'
+  })
+  const hidden = await paintAt(page, rings)
+  rings.forEach((p, i) => {
+    expect(
+      far(shown[i] ?? [], hidden[i] ?? []),
+      `corner ring at ${String(p.x)}, ${String(p.y)}`,
+    ).toBeGreaterThan(40)
+  })
+})
+
+test('rd-design-3 check 2: a corner sizes the photo, the opposite corner stays; at the room`s end it stops; Alt keeps the middle', async ({
+  page,
+}) => {
+  await open(page, PD10)
+  await expect(zoomField(page)).toContainText('140 %')
+  await dragCorner(page, 'se', 100, 66.69)
+  await expect(page.locator('.pk-design-table')).toHaveAttribute(
+    'data-sizing',
+    'se',
+  )
+  await expect(cropBox(page)).toHaveCSS('cursor', 'nwse-resize')
+  // live: the field reads the rounded zoom while the corner is held
+  await expect(zoomField(page)).toContainText('173 %')
+  await page.mouse.up()
+  await expect(page.locator('.pk-design-table')).not.toHaveAttribute(
+    'data-sizing',
+    /.*/,
+  )
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('173')
+  await expectBox(corner(page, 'nw').locator('.pk-extent-corner'), {
+    x: 134.62 - 4.5,
+    y: 201.71 - 4.5,
+  })
+  await expectBox(corner(page, 'se').locator('.pk-extent-corner'), {
+    x: 654.37 - 4.5,
+    y: 548.32 - 4.5,
+  })
+  await expectBox(frame(page, 'hero'), HERO)
+  await expect(cropBox(page)).toHaveCount(1)
+  await expect(status(page)).toHaveText(MOVING)
+
+  // from PD10 inwards: the extent's right edge stops on the frame's (the same hash: a reload starts PD10 again)
+  await reopen(page)
+  await dragCorner(page, 'se', -200, -133.4)
+  await page.mouse.up()
+  const p = await box(palePhoto(page))
+  expect(Math.abs(p.x + p.width - 530.38)).toBeLessThanOrEqual(0.5)
+  await expectBox(paleLine(page), { x: EXTENT.x, y: EXTENT.y })
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('132')
+  await expectCovers(page)
+
+  // Alt: the middle stays
+  await reopen(page)
+  const was = middle(await box(paleLine(page)))
+  await dragCorner(page, 'se', 30, 20, true)
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  const now = await box(paleLine(page))
+  expect(now.width).toBeGreaterThan(EXTENT.width + 50)
+  expect(Math.abs(middle(now).x - was.x)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(middle(now).y - was.y)).toBeLessThanOrEqual(0.5)
+})
+
+test('rd-design-3 PD11–PD13: sized by a corner, a fitted photo, a turned frame, each in crop with its corners', async ({
+  page,
+}) => {
+  await open(page, 'The photo sized by a corner')
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('173')
+  await expectBox(paleLine(page), { x: 134.62, y: 201.71 })
+  await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
+
+  await open(page, 'A fitted photo in crop')
+  await expectBox(paleLine(page), {
+    x: 258.45,
+    y: 256.93,
+    width: 238.93,
+    height: 159.34,
+  })
+  await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
+
+  await open(page, 'A turned frame in crop')
+  await expect(cropBox(page)).toHaveCount(1)
+  await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('130')
+})
+
+test('rd-design-3 check 5 (Design): in #/demo a double click on a photo shows its extent and four corners', async ({
+  page,
+}) => {
+  await page.goto(`${NEXT}#/demo?scenario=Design&still=1`)
+  await expect(page.locator('.pk-demo')).toHaveAttribute('data-place', 'Design')
+  const over = page.locator('.pk-design-over [data-frame="hero"]')
+  await over.click()
+  await over.dblclick()
+  await expect(cropBox(page)).toHaveCount(1)
+  await expect(palePhoto(page)).toHaveCount(1)
+  await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
+  await expect(status(page)).toHaveText(MOVING)
 })
 
 test('D20: Enter on the selected photo frame enters crop, Esc ends it with the frame selected', async ({

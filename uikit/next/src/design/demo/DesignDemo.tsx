@@ -552,7 +552,7 @@ function SpreadDemo({
   const menu = useMenu(start, sel.selected, sel.setSelected)
   const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
   // the Photo and Caption sections' Fill / Fit and captions, on the page (rd-design 4.7)
-  const [looks, setLooks] = useState<PhotoLooks>(NO_LOOKS)
+  const [looks, setLooks] = useState<PhotoLooks>(() => (start.fits ? { ...NO_LOOKS, fits: start.fits } : NO_LOOKS))
   /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
   const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
     turn.setAngles((a) => {

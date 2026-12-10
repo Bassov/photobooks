@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const RING = `${INK} 0px 0px 0px 2px`
-const MOVING = 'The photo moves inside its frame. The frame stays where it is'
+const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
 
 /** Pages 7–8 on the table at 1440 × 900: the paper 1384 wide at (28, 133); the spread is 560 × 210 mm. */
 const PAPER = { x: 28, y: 133, width: 1384 }

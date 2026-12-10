@@ -114,6 +114,8 @@ export interface DesignStart {
   frameStyles?: Styles
   /** The photos' crops at the start, by frame id (the paper's, rd-demo-1 4.7); none when not named. */
   crops?: Crops
+  /** The photos shown whole (`Fit`) at the start, by frame id (rd-design-3 PD12); `Fill` when not named. */
+  fits?: Readonly<Record<string, PhotoFit>>
   /** The spread's stack at the start, the back first (the paper's layer order); `demo/order.ts`'s when not named. */
   stack?: readonly string[]
 }

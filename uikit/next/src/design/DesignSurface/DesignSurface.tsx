@@ -210,7 +210,8 @@ export function DesignSurface({
           const photo = { src: paleSrc, ratio, focus: pale.focus }
           const c = cropOf(crop.crops, cropped.id)
           const contain = looks?.fits[cropped.id] === "fit"
-          return { at, photo, crop: c, contain, place: extentPlace(extentOf(c, at.aspect, photo, contain)) }
+          const e = extentOf(c, at.aspect, photo, contain)
+          return { at, photo, crop: c, contain, place: extentPlace(e), size: { w: e.w, h: e.h } }
         })()
       : undefined
   const setOf = (f: Frame) => handles ?? handleSet(screen(f).w, screen(f).h).mode
@@ -335,7 +336,17 @@ export function DesignSurface({
                 crop={cropOf(crop.crops, cropped.id)}
                 screen={screen(cropped)}
                 angle={angleOf(angles, cropped.id)}
-                extent={extent ? { box: inside(WHOLE, extent.at), place: extent.place } : undefined}
+                extent={
+                  extent
+                    ? {
+                        box: inside(WHOLE, extent.at),
+                        place: extent.place,
+                        size: extent.size,
+                        photo: extent.photo,
+                        contain: extent.contain,
+                      }
+                    : undefined
+                }
                 onMove={(change) => {
                   crop.move(cropped.id, change)
                 }}

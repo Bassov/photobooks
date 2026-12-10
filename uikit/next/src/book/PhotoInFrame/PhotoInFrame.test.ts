@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { type Crop, NO_CROP, straightenScale } from "../SpreadPaper/SpreadPaper"
-import { alongFrame, clampCrop, extentOf, panned, wheelZoom } from "./PhotoInFrame"
+import { alongFrame, clampCrop, extentOf, panned, sized, wheelZoom } from "./PhotoInFrame"
 
 const PHOTO = { ratio: 1.5, focus: { x: 0.5, y: 0.5 } }
 const SQUARE = { w: 300, h: 300 }
@@ -201,5 +201,70 @@ describe("extentOf (Designer spec rd-design-3 2.1)", () => {
     expect(e.h).toBeCloseTo(1, 9)
     expect(e.w).toBeCloseTo(1.5 / (299.82 / 159.34), 9)
     sameCorners(extentCorners(NO_CROP, 1.88, PHOTO, true), cssCorners(NO_CROP, 1.88, PHOTO, true))
+  })
+})
+
+describe("sized (Designer spec rd-design-3 2.2)", () => {
+  const BOX = { w: 299.82, h: 159.34 }
+  const PD10_PHOTO = { ratio: 1600 / 1067, focus: { x: 0.458, y: 0.579 } }
+  const PD10: Crop = { zoom: 140, x: -0.12, y: 0.06, turn: 0 }
+  /** The extent's corners and middle in screen px from the photo box's middle (straighten 0). */
+  const pointsOf = (c: Crop, photo = PD10_PHOTO, contain = false) => {
+    const e = extentOf(c, BOX.w / BOX.h, photo, contain)
+    const [x, y, w, h] = [e.cx * BOX.w, e.cy * BOX.h, e.w * BOX.w, e.h * BOX.h]
+    return { nw: { x: x - w / 2, y: y - h / 2 }, se: { x: x + w / 2, y: y + h / 2 }, mid: { x, y }, w }
+  }
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }, px: number) => {
+    expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(px)
+    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(px)
+  }
+
+  it("se by (+100, +66.69) on PD10 zooms to 173.35, the nw corner stays, the se corner follows the pointer", () => {
+    const c = sized(PD10, "se", 100, 66.69, BOX, 0, PD10_PHOTO, false, false)
+    expect(c.zoom).toBeCloseTo(173.35, 1)
+    // PD11's crop (Spec 4)
+    expect(c.x).toBeCloseTo(0.0468, 3)
+    expect(c.y).toBeCloseTo(0.276, 3)
+    near(pointsOf(c).nw, pointsOf(PD10).nw, 0.25)
+    near(pointsOf(c).se, { x: pointsOf(PD10).se.x + 100, y: pointsOf(PD10).se.y + 66.69 }, 0.5)
+  })
+
+  it("se by (−200, −133.4) stops where the extent's right edge meets the frame's: about 132 %", () => {
+    const c = sized(PD10, "se", -200, -133.4, BOX, 0, PD10_PHOTO, false, false)
+    expect(Math.abs(c.zoom - 132)).toBeLessThanOrEqual(0.2)
+    near(pointsOf(c).nw, pointsOf(PD10).nw, 0.25)
+    expect(pointsOf(c).se.x).toBeCloseTo(BOX.w / 2, 0)
+    expect(clampCrop(c)).toEqual(c)
+  })
+
+  it("Alt keeps the middle and sizes from it: the same drag doubles the change", () => {
+    const c = sized(PD10, "se", 50, 33.345, BOX, 0, PD10_PHOTO, false, true)
+    near(pointsOf(c).mid, pointsOf(PD10).mid, 0.25)
+    expect(c.zoom).toBeCloseTo(173.35, 1)
+    const nw = sized(PD10, "nw", -50, -33.345, BOX, 0, PD10_PHOTO, false, true)
+    expect(nw.zoom).toBeCloseTo(c.zoom, 6)
+  })
+
+  it("the zoom is kept to 0.01 % and within 100–400", () => {
+    const c = sized(PD10, "se", 3.333, 1, BOX, 0, PD10_PHOTO, false, false)
+    expect(Math.round(c.zoom * 100) / 100).toBeCloseTo(c.zoom, 9)
+    expect(sized(PD10, "se", 5000, 5000, BOX, 0, PD10_PHOTO, false, true).zoom).toBeLessThanOrEqual(400)
+  })
+
+  it("a drag in a turned frame is read along the frame: the nw corner of a turned frame still stays", () => {
+    const a = (30 * Math.PI) / 180
+    const [dx, dy] = [100 * Math.cos(a) - 66.69 * Math.sin(a), 100 * Math.sin(a) + 66.69 * Math.cos(a)]
+    const c = sized(PD10, "se", dx, dy, BOX, 30, PD10_PHOTO, false, false)
+    expect(c.zoom).toBeCloseTo(173.35, 1)
+    near(pointsOf(c).nw, pointsOf(PD10).nw, 0.25)
+  })
+
+  it("contain at 100 % grows with its room, and never goes under 100", () => {
+    const fit = { ...NO_CROP }
+    const grown = sized(fit, "ne", 40, -20, BOX, 0, PD10_PHOTO, true, false)
+    expect(grown.zoom).toBeGreaterThan(100)
+    const shrunk = sized(fit, "se", -60, -40, BOX, 0, PD10_PHOTO, true, false)
+    expect(shrunk.zoom).toBe(100)
+    expect(shrunk).toEqual(fit)
   })
 })

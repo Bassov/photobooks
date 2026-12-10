@@ -125,7 +125,7 @@ interface BookDemoFinish {
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
-export const MOVING = "The photo moves inside its frame. The frame stays where it is"
+export const MOVING = "The photo moves inside its frame. Drag a corner to size it"
 const MOVING_LINE = [MOVING] as const
 
 /** The status line while Replace is on (rd-frame hand-off 4.1, Studio `03e`). */
