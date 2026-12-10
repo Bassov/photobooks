@@ -22,7 +22,7 @@ describe("say", () => {
   it("has the twelve texts of the Studio's SAY, letter for letter and in its order, then the run ends", () => {
     expect(Object.entries(SAY).slice(0, 12)).toEqual(Object.entries(STUDIO_SAY))
     expect(Object.keys(SAY).slice(12)).toEqual([...RUN_ENDS])
-    for (const key of Object.keys(STUDIO_SAY) as SayKey[]) expect(textOf(key)).toBe(STUDIO_SAY[key])
+    for (const key of Object.keys(STUDIO_SAY) as (keyof typeof STUDIO_SAY)[]) expect(textOf(key)).toBe(STUDIO_SAY[key])
   })
 
   it("says a run's end without saving or uploading anything", () => {
