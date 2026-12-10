@@ -65,9 +65,10 @@ export function withPanels(open: OpenBook, panels: Readonly<Record<number, Sprea
   return { ...open, masters, panels: { ...open.panels, ...panels } }
 }
 
-/** Master A's items on spread `index` of the open book, as Design draws them when its panel picks master A. */
-export function masterItemsOf(open: OpenBook, index: number): readonly MasterItemData[] {
-  return designSpreadOf(paperBookOf(open), index, DEFAULT_MASTER).spread.items
+/** A master's items on spread `index` of the open book (A's by default), as Design draws them when its panel picks
+ *  that master: rd-book's paper draws A's, none for another master. */
+export function masterItemsOf(open: OpenBook, index: number, master: string = DEFAULT_MASTER): readonly MasterItemData[] {
+  return designSpreadOf(paperBookOf(open), index, master).spread.items
 }
 
 /** The sample book the demo opens (`Oahu, February 2026`): rd-book's spreads, rd-cover's cover, rd-masters' start. */
@@ -147,7 +148,7 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
       index,
       pages: spread.pages,
       frames,
-      master: master === "A" ? "A" : null,
+      master,
       items,
       grid: own?.grid ?? GRID_A,
       guides: own?.guides ?? [],

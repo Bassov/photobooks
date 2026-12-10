@@ -19,7 +19,9 @@ export interface MasterChoice {
   name: string
 }
 
-export const MASTERS: readonly MasterChoice[] = [{ id: "A", letter: "A", name: "Default" }]
+/** The select's rows from the book's masters (the list the Masters place and the tag menu show), in their order. */
+export const masterChoices = (list: readonly { letter: string; name: string }[]): MasterChoice[] =>
+  list.map(({ letter, name }) => ({ id: letter, letter, name }))
 
 /** What a spread changed of its master (`Changed on this spread`): the thing, then how. rd-masters M14 feeds these
  *  from its own `masters/demo/changes.ts`; the kit's sample has the two of `06`. */
@@ -29,9 +31,11 @@ export interface MasterChange {
   how: string
 }
 
-/** Master A's grid (`06c`'s numbers: 6 × 4, gutters 5, margins 18). */
+/** The sample masters' grids: A's (`06c`'s numbers: 6 × 4, gutters 5, margins 18) and B's (three rows under a deep
+ *  top margin, 76 mm); the numbers of `masters/demo/masters.ts` `GRID_A`, `GRID_B` (that module reads this one). */
 export const MASTER_GRID: Readonly<Record<string, DesignGrid>> = {
   A: { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 18, outside: 18 } },
+  B: { cols: 6, rows: 3, gutter: 5, rowGap: 5, margins: { top: 76, bottom: 18, inside: 18, outside: 18 } },
 }
 
 /** The book's grid, where a spread with no master starts (`38`: the same numbers as master A). */

@@ -153,11 +153,11 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
     setPanels((p) => ({ ...p, [index]: panel }))
     setChanged((p) => ({ ...p, [index]: panel }))
   }
-  // master A's items on a spread of the walk's book that opened with none (`None`, then `A` again)
+  // a master's items on a spread of the walk's book whose panel picks another master (`None`, then `A`; `B`)
   const itemsOf = book
-    ? (index: number) => {
+    ? (index: number, master: string) => {
         const open = getSession().open
-        return open ? masterItemsOf(open, index) : []
+        return open ? masterItemsOf(open, index, master) : []
       }
     : undefined
   const [shown, setShownNow] = usePhotosShown(start, memo)
@@ -338,8 +338,8 @@ interface SpreadDemoProps {
   panelKept?: SpreadPanelState
   /** The Spread panel changed (Master, Grid, Background): Design keeps it for the spread. */
   onPanel: (index: number, panel: SpreadPanelState) => void
-  /** Master A's items on a spread that opened with no master (the walk's book). */
-  masterItemsOf?: (index: number) => readonly MasterItemData[]
+  /** A master's items on a spread whose panel picks another master than it opened with (the walk's book). */
+  masterItemsOf?: (index: number, master: string) => readonly MasterItemData[]
   /** What the top bar reads: the book's title, size and pages. */
   bar: { title: string; size: string; pages: number }
   /** A placed photo's click on another spread: its place, and this spread as it is left. */
@@ -396,9 +396,13 @@ function SpreadDemo({
   const spread: DesignSpread = panelSet
     ? {
         ...base,
-        master: panel.master === null ? null : masterItemsOf ? "A" : base.master,
+        master: panel.master === null ? null : masterItemsOf ? panel.master : base.master,
         items:
-          panel.master === null ? [] : base.master === null && masterItemsOf ? masterItemsOf(base.index) : base.items,
+          panel.master === null
+            ? []
+            : panel.master !== base.master && masterItemsOf
+              ? masterItemsOf(base.index, panel.master)
+              : base.items,
         grid: gridShown(panel),
       }
     : base
