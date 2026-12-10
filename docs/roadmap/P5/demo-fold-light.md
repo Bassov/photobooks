@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-fold-light
+Status: done
 
 The fold reads on a dark photo as on a light one (Designer Spec demo-behaviour item B2, §1 "Fold", §3.5). Today
 `.pk-spread-gutter` is ink only: the step at the fold on a dark photo is 5.7 luminance levels vs 28.5 on a light one.
