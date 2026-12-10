@@ -37,6 +37,19 @@
 
 .pk-lsheet-acts { display: flex; align-items: center; gap: 8px; padding: 0 18px 6px; }
 .pk-lsheet-acts .pk-btn { flex: none; }
+/* A spread with its own arrangement (rd-book-1 2.5, `04c`): the line starts with its picture and name, the button
+   at the line's right. Without one the line is as accepted. */
+.pk-lsheet-acts[data-own] { gap: 10px; }
+.pk-lsheet-acts[data-own] .pk-btn { margin-left: auto; }
+.pk-lsheet-own {
+  position: relative; flex: none; width: 75px; height: 28px; border-radius: 3px;
+  background: var(--surface); box-shadow: 0 0 0 2px var(--ink);
+}
+.pk-lsheet-own i { position: absolute; background: var(--ink); border-radius: 1px; }
+.pk-lsheet-own::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--hair); }
+.pk-lsheet-ownname { display: grid; gap: 4px; min-width: 0; }
+.pk-lsheet-ownname b { font-weight: 600; font-size: 12.5px; line-height: 1; color: var(--ink); }
+.pk-lsheet-ownname span { font: 400 11px/1 var(--font-mono); color: var(--ink-2); }
 .pk-lsheet-times { font: 400 12px/1 var(--font-mono); color: var(--ink-2); }
 
 .pk-lsheet .pk-sec { padding: 0 18px; margin-top: 4px; }

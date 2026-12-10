@@ -8,6 +8,7 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { Stepper } from "../../ui/Stepper/Stepper"
+import { customName, framesWord } from "../demo/custom"
 import type { Layout } from "../demo/layouts"
 import { TemplateCell } from "../TemplateCell/TemplateCell"
 import {
@@ -52,6 +53,24 @@ function Tile({ layout, onHover }: { layout: Layout; onHover: (id: string, on: b
         {layout.name}
       </span>
     </div>
+  )
+}
+
+/** The spread's own arrangement before `Save as template` (rd-book-1 2.5, `04c`): a picture of what the spread has,
+ *  not a button (a press could do nothing), and its name, `Custom` over `10 frames`. */
+function OwnLine({ layout }: { layout: Layout }) {
+  return (
+    <>
+      <div className="pk-lsheet-own" role="img" aria-label={customName(layout.frames.length)}>
+        {layout.frames.map((f, i) => (
+          <i key={i} style={{ left: pct(f.x), top: pct(f.y), width: pct(f.w), height: pct(f.h) }} />
+        ))}
+      </div>
+      <div className="pk-lsheet-ownname" aria-hidden="true">
+        <b>Custom</b>
+        <span>{framesWord(layout.frames.length)}</span>
+      </div>
+    </>
   )
 }
 
@@ -133,7 +152,8 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
                 ))}
           </ToggleButtonGroup>
         )}
-        <div className="pk-lsheet-acts">
+        <div className="pk-lsheet-acts" data-own={sheet.custom ? "" : undefined}>
+          {sheet.custom ? <OwnLine layout={sheet.custom} /> : null}
           <Button size={28} onPress={sheet.save}>
             Save as template
           </Button>

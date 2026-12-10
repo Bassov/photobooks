@@ -163,6 +163,89 @@ test.describe('Custom arrangement', () => {
     await expect(toast(page)).toHaveCount(0)
   })
 
+  test('Layouts sheet, custom: no tile pressed, the Custom line, Save as template ties the spread', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    const sheet = page.getByRole('complementary', { name: 'Layouts' })
+    const tab = (name: RegExp) =>
+      sheet
+        .getByRole('radiogroup', { name: 'Layouts or my templates' })
+        .getByRole('radio', { name })
+    const tiles = sheet.locator('.pk-lsheet-tile')
+    const line = sheet.locator('.pk-lsheet-acts').first()
+    const own = line.locator('.pk-lsheet-own')
+    const save = sheet.getByRole('button', { name: 'Save as template' })
+
+    // no tile pressed on either tab
+    await expect(tiles.first()).toBeVisible()
+    await expect(sheet.locator('.pk-lsheet-tile[data-selected]')).toHaveCount(0)
+    await tab(/^My templates/).click()
+    await expect(tiles).toHaveCount(2)
+    await expect(sheet.locator('.pk-lsheet-tile[data-selected]')).toHaveCount(0)
+
+    // the line: the Custom picture, its name 10 px after it, the button at the line's right
+    await expect(line).toHaveAttribute('data-own', '')
+    expect(await css(line, 'column-gap')).toBe('10px')
+    await expect(own).toHaveAttribute('role', 'img')
+    await expect(own).toHaveAttribute('aria-label', 'Custom, 10 frames')
+    await expect(sheet.getByRole('button', { name: /Custom/ })).toHaveCount(0)
+    await expect(own.locator('i')).toHaveCount(10)
+    expect(await css(own, 'box-shadow')).toBe(ON)
+    expect(await css(own, 'border-top-left-radius')).toBe('3px')
+    expect(await css(own.locator('i').first(), 'background-color')).toBe(INK)
+    const [lb, ob, sb] = [await box(line), await box(own), await box(save)]
+    near(ob.width, 75, 'tile width')
+    near(ob.height, 28, 'tile height')
+    near(ob.x, lb.x + 18, 'tile x')
+    near(ob.y, lb.y, 'tile top')
+    near(sb.x + sb.width, lb.x + lb.width - 18, 'button right edge')
+    near(sb.width, 125, 'button width')
+    near(sb.height, 28, 'button height')
+    const word = line.locator('.pk-lsheet-ownname b')
+    const count = line.locator('.pk-lsheet-ownname span')
+    await expect(word).toHaveText('Custom')
+    await expect(count).toHaveText('10 frames')
+    const nb = await box(line.locator('.pk-lsheet-ownname'))
+    near(nb.x, ob.x + ob.width + 10, 'name x')
+    expect(await css(word, 'font-weight')).toBe('600')
+    expect(await css(word, 'font-size')).toBe('12.5px')
+    expect(await css(word, 'color')).toBe(INK)
+    expect(await css(count, 'font-weight')).toBe('400')
+    expect(await css(count, 'font-size')).toBe('11px')
+    expect(await css(count, 'color')).toBe('rgb(91, 95, 89)')
+    // var(--font-mono), as the Contact sheet line's `×`
+    expect(await css(count, 'font-family')).toBe(
+      await css(sheet.locator('.pk-lsheet-times'), 'font-family'),
+    )
+    const [wb, cb] = [await box(word), await box(count)]
+    near(cb.y - (wb.y + wb.height), 4, 'gap between the lines')
+
+    // Save as template: Template 3 pressed on My templates, the line holds the button alone
+    await save.click()
+    await expect(tab(/^My templates/)).toHaveText('My templates3')
+    const field = sheet.getByRole('textbox', { name: 'Template name' })
+    await expect(field).toHaveValue('Template 3')
+    const t3 = sheet.locator('.pk-tcell').nth(2).locator('.pk-lsheet-tile')
+    await expect(t3.locator('i')).toHaveCount(10)
+    await expect(t3).toHaveAttribute('data-selected', /.*/)
+    await expect(line).not.toHaveAttribute('data-own', /.*/)
+    await expect(own).toHaveCount(0)
+    near((await box(save)).x, lb.x + 18, 'button alone at the left')
+    await expect(thumbs(page).first()).toHaveAttribute(
+      'aria-label',
+      'Template 3',
+    )
+    await expect(slots(page)).toHaveCount(10)
+    await expect(page.locator('.pk-toast')).toHaveCount(0)
+
+    // a rename renames the bar's tile
+    await page.keyboard.type('Waimea')
+    await page.keyboard.press('Enter')
+    await expect(thumbs(page).first()).toHaveAttribute('aria-label', 'Waimea')
+    await expect(page.locator('.pk-toast')).toHaveCount(0)
+  })
+
   test('no layout suits: the Custom tile alone, Shuffle off', async ({
     page,
   }) => {
@@ -237,5 +320,27 @@ test.describe('#/demo (hand-off rd-book-1 4.6)', () => {
     await expect(onTable(page)).toHaveCount(n)
     await expect(thumbs(page).first()).toHaveAttribute('aria-label', own)
     await expect(toast(page)).toHaveCount(0)
+
+    // the sheet (rd-book-1 2.5): no tile pressed, the Custom line; Save as template ties the spread, no toast
+    await bar(page).getByRole('button', { name: 'All layouts' }).click()
+    const sheet = page.getByRole('complementary', { name: 'Layouts' })
+    await expect(sheet.locator('.pk-lsheet-tile').first()).toBeVisible()
+    await expect(sheet.locator('.pk-lsheet-tile[data-selected]')).toHaveCount(0)
+    const line = sheet.locator('.pk-lsheet-acts[data-own]')
+    await expect(line.locator('.pk-lsheet-own')).toHaveAttribute(
+      'aria-label',
+      own,
+    )
+    await line.getByRole('button', { name: 'Save as template' }).click()
+    await expect(sheet.locator('.pk-lsheet-own')).toHaveCount(0)
+    await expect(
+      sheet.locator('.pk-tcell .pk-lsheet-tile[data-selected] i'),
+    ).toHaveCount(n)
+    await expect(thumbs(page).first()).toHaveAttribute(
+      'aria-label',
+      'Template 3',
+    )
+    await expect(onTable(page)).toHaveCount(n)
+    await expect(page.locator('.pk-toast')).toHaveCount(0)
   })
 })
