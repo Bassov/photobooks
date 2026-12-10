@@ -332,6 +332,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-draw-id](roadmap/P5/demo-draw-id.md) — Bug: /next-roadmap-item demo-draw-id
 - [ ] [lite] [demo-walk-every-control](roadmap/P5/demo-walk-every-control.md) — Bug: /next-roadmap-item demo-walk-every-control
 - [ ] [lite] [demo-dark-paper-type](roadmap/P5/demo-dark-paper-type.md) — Bug: /next-roadmap-item demo-dark-paper-type
+- [ ] [feature] [ci-apt-sources](roadmap/P5/ci-apt-sources.md) — Bug: /next-roadmap-item ci-apt-sources
 - [ ] [feature] [demo-layouts-fix](roadmap/P5/demo-layouts-fix.md) — Bug: /next-roadmap-item demo-layouts-fix
 - [ ] [feature] [demo-master-list](roadmap/P5/demo-master-list.md) — Bug: /next-roadmap-item demo-master-list
 - [ ] [lite] [demo-rulers-on](roadmap/P5/demo-rulers-on.md) — Bug: /next-roadmap-item demo-rulers-on
