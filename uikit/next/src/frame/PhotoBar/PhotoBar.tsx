@@ -1,4 +1,4 @@
-import { forwardRef, type CSSProperties, type KeyboardEvent } from "react"
+import { forwardRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react"
 import { Button as AriaButton, ToggleButton } from "react-aria-components"
 import { Slider } from "../../ui/Slider/Slider"
 import type { PhotoBarPlace } from "./placePhotoBar"
@@ -55,6 +55,10 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
   { zoom, onZoomChange, on, onOnChange, onLetGo, onRotate, onRemove, place, style, force = {}, missing, caption = true, edge = false },
   ref,
 ) {
+  // a double click on Zoom returns the photo to 100 % (spec demo-behaviour 3.3)
+  function onDoubleClick(e: MouseEvent<HTMLDivElement>) {
+    if (e.target instanceof Element && e.target.closest(".pk-pbar-zoom")) onZoomChange(ZOOM_MIN)
+  }
   // Shift + arrows step 25 (RAC's page step for 100–400 is 30).
   function onKeyDownCapture(e: KeyboardEvent<HTMLDivElement>) {
     if (!e.shiftKey || !(e.target instanceof HTMLInputElement) || e.target.type !== "range") return
@@ -92,6 +96,7 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
       style={style}
       onKeyDownCapture={onKeyDownCapture}
       onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
     >
       {missing ? null : <>
       <Slider
