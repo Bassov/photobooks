@@ -1,0 +1,18 @@
+/* PhotoExtent: Designer spec rd-design-3 3.1 (hand-off rd-design-3 4.1). The photo's whole extent in Crop, in a
+   box of its photo box's place: the pale photo everywhere but the box itself (the frame's own photo shows through
+   at full strength whatever the order), and the 1 px ink line round the extent, not clipped. No transition: the
+   layer comes and goes in the frame Crop does. Lengths are screen px at the camera's zoom (`--pk-px`). */
+.pk-extent { position: absolute; pointer-events: none; }
+.pk-extent-pale {
+  position: absolute; inset: 0; pointer-events: none;
+  clip-path: polygon(evenodd, -99999px -99999px, 99999px -99999px, 99999px 99999px, -99999px 99999px,
+    -99999px -99999px, 0 0, 0 100%, 100% 100%, 100% 0, 0 0);
+}
+.pk-extent-photo {
+  position: absolute; display: block; max-width: none; opacity: 0.3;
+  object-fit: fill; user-select: none; pointer-events: none;
+}
+.pk-extent-line {
+  position: absolute; pointer-events: none;
+  box-shadow: 0 0 0 var(--pk-px, 1px) var(--ink);
+}

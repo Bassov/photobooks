@@ -1,6 +1,6 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
 import type { Frame } from "../../book/demo/layouts"
-import { middleOf, type PannedPhoto, photoUnder } from "../../book/PhotoInFrame/PhotoInFrame"
+import { alongFrame, middleOf, type PannedPhoto, photoUnder } from "../../book/PhotoInFrame/PhotoInFrame"
 import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
 import { dragged, wheeled } from "../demo/crop"
 import { place } from "../demo/place"
@@ -22,31 +22,39 @@ export interface CropBoxProps {
   /** The frame's size on the screen and its turn, to read a drag in the frame's own axes. */
   screen: { w: number; h: number }
   angle: number
+  /** The photo's whole extent (Designer spec rd-design-3 3.2): its photo box in the frame's fractions and the
+   *  extent's place in that box (`extentPlace`). A press on it moves the photo as a press on the frame does. */
+  extent?: { box: Frame; place: CSSProperties } | undefined
   /** The photo moves or zooms: the change is given the crop as it stands. */
   onMove: (change: (c: Crop) => Crop) => void
 }
 
 /** The photo of a frame in crop (hand-off rd-design 4.5 *Crop*; Designer spec rd-design 4.5; D20): a press box over
  *  the frame, the open hand over it and the closed one while a drag moves the photo under the frame, which stays; a
- *  wheel zooms it (Ctrl + wheel stays the camera's). Its press is its own: the table's drag never starts. */
-export function CropBox({ frame, crop, screen, angle, onMove }: CropBoxProps) {
+ *  wheel zooms it (Ctrl + wheel stays the camera's). Its press is its own: the table's drag never starts.
+ *  The photo's extent (rd-design-3 3.2) is a second press box in it, so a press there is the frame's own (`[data-crop]`
+ *  holds it) and reads the photo at the frame's middle; a wheel over the extent but off the frame is the camera's. */
+export function CropBox({ frame, crop, screen, angle, extent, onMove }: CropBoxProps) {
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [moving, setMoving] = useState(false)
 
-  // the wheel needs a listener that may stop the page's scroll and the camera's pan
+  // the wheel needs a listener that may stop the page's scroll and the camera's pan; on the frame's own box only
   useEffect(() => {
     const el = box.current
     if (!el) return
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return
+      const m = middleOf(el)
+      const { dx, dy } = alongFrame(e.clientX - m.x, e.clientY - m.y, angle)
+      if (Math.abs(dx) > screen.w / 2 || Math.abs(dy) > screen.h / 2) return
       e.preventDefault()
       e.stopPropagation()
       onMove((c) => wheeled(c, e.deltaY))
     }
     el.addEventListener("wheel", wheel, { passive: false })
     return () => el.removeEventListener("wheel", wheel)
-  }, [onMove])
+  }, [onMove, angle, screen.w, screen.h])
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -78,6 +86,12 @@ export function CropBox({ frame, crop, screen, angle, onMove }: CropBoxProps) {
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-    />
+    >
+      {extent ? (
+        <div className="pk-design-crop-at" style={place(extent.box)}>
+          <div className="pk-design-crop-extent" style={extent.place} />
+        </div>
+      ) : null}
+    </div>
   )
 }
