@@ -325,6 +325,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-r84-grid-source](roadmap/P5/rd-masters-r84-grid-source.md) — Bug: /next-roadmap-item rd-masters-r84-grid-source
 - [ ] [lite] [switch-archive-freeze](roadmap/P5/switch-archive-freeze.md) — Bug: /next-roadmap-item switch-archive-freeze
 - [ ] [feature] [switch-archive-page](roadmap/P5/switch-archive-page.md) — Bug: /next-roadmap-item switch-archive-page
+- [ ] [lite] [demo-rulers](roadmap/P5/demo-rulers.md) — Bug: /next-roadmap-item demo-rulers
 - [ ] [lite] [demo-walk-joins](roadmap/P5/demo-walk-joins.md) — Bug: /next-roadmap-item demo-walk-joins
 - [ ] [feature] [demo-photo-panel](roadmap/P5/demo-photo-panel.md) — Bug: /next-roadmap-item demo-photo-panel
 - [ ] [lite] [demo-draw-id](roadmap/P5/demo-draw-id.md) — Bug: /next-roadmap-item demo-draw-id
