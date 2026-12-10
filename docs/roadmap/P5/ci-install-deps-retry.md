@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item ci-install-deps-retry
+Status: done
 
 CI e2e shards fail at "Install Playwright system deps" on runner apt hiccups (`playwright install-deps chromium`
 exit 100; runs 48430131987, 48444432411, 48453072287). Every such step already runs through
