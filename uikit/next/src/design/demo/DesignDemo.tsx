@@ -39,9 +39,12 @@ import {
   type DesignTool,
   isTool,
   lockToggled,
+  NO_LOOKS,
+  type PhotoLooks,
   type Styles,
   TOOL_KEYS,
   viewsFrom,
+  withPhoto,
 } from "./state"
 import { NONE } from "./styles"
 import { useDrag } from "./useDrag"
@@ -475,6 +478,8 @@ function SpreadDemo({
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
   const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
+  // the Photo and Caption sections' Fill / Fit and captions, on the page (rd-design 4.7)
+  const [looks, setLooks] = useState<PhotoLooks>(NO_LOOKS)
   /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
   const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
     turn.setAngles((a) => {
@@ -772,6 +777,7 @@ function SpreadDemo({
               marquee={drag.marquee}
               typing={typing.typing}
               crop={crop}
+              looks={looks}
               moving={lay.moving}
             />
             {menu.at && menuKind ? (
@@ -795,7 +801,28 @@ function SpreadDemo({
       tray={tray}
       inspector={
         one?.kind === "photo" || one?.kind === "empty" ? (
-          <FramePanel onPlace={pick.begin} spread={spread} frame={one} {...oneSection(one.id)} />
+          <FramePanel
+            onPlace={pick.begin}
+            spread={spread}
+            frame={one}
+            {...oneSection(one.id)}
+            crop={crop}
+            looks={looks}
+            setLooks={setLooks}
+            onRemove={() => {
+              const { id, photo } = one
+              const take = () => {
+                sel.setFrames((fs) => withPhoto(fs, id, undefined))
+              }
+              take()
+              history.push("Remove from frame", {
+                undo: () => {
+                  sel.setFrames((fs) => withPhoto(fs, id, photo))
+                },
+                redo: take,
+              })
+            }}
+          />
         ) : one?.kind === "text" ? (
           <TextPanel spread={spread} sel={sel} typing={typing} start={start} frameSection={oneSection(one.id)} />
         ) : several.length > 1 ? (

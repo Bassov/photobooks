@@ -1,4 +1,6 @@
-import { type Dispatch, type SetStateAction, useState } from "react"
+import type { Dispatch, SetStateAction } from "react"
+import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
+import { NO_CROP } from "../../book/SpreadPaper/SpreadPaper"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
@@ -38,7 +40,9 @@ import {
   withSource,
 } from "./spreadPanel"
 import type { DesignFrame, DesignSpread } from "./spreads"
-import type { DesignStart } from "./state"
+import { cropOf } from "./crop"
+import type { DesignStart, PhotoLooks } from "./state"
+import type { CropState } from "./useCrop"
 import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
 import { hasPart, linesOf, liveValues, partChar, pickOf, textOf, type Typing } from "./typing"
 
@@ -62,12 +66,19 @@ export interface FramePanelProps {
   /** The frame's style as Design holds it (rd-demo-1 4.7: it goes onto the paper), and its change. */
   style: FrameStyle
   onStyle: (next: FrameStyle) => void
+  /** The photos' crops as Design holds them (D20, `useCrop`): Zoom and `Reset crop` change the frame's. */
+  crop: Pick<CropState, "crops" | "move">
+  /** Fill / Fit and the captions as Design holds them: the page shows them. */
+  looks: PhotoLooks
+  setLooks: Dispatch<SetStateAction<PhotoLooks>>
+  /** `Remove from frame`: the frame left empty on the page. */
+  onRemove: () => void
 }
 
 /** The inspector of Design's demo for one selected photo frame (Designer spec rd-design 4.7; `05g`): Photo, Frame
  *  and Caption as the Inspector demo composes them. X, Y, W, H and Angle read the demo's state, so a move or a turn
- *  on the page runs in the fields, and so does the stack the frame menu moves; the style and the caption are this
- *  panel's own. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
+ *  on the page runs in the fields, and so does the stack the frame menu moves. Zoom, Fill / Fit, `Reset crop`,
+ *  `Remove from frame` and the caption change the frame's photo on the page. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
 export function FramePanel({
   spread,
   stack,
@@ -81,12 +92,19 @@ export function FramePanel({
   onPlace,
   style,
   onStyle,
+  crop,
+  looks,
+  setLooks,
+  onRemove,
 }: FramePanelProps) {
-  const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
   if (frame.kind !== "photo" && frame.kind !== "empty") return null
+  const id = frame.id
   const mm = frameMm(frame)
   const file = frame.photo ? photoFile(frame.photo) : undefined
   const sub = frameSub(spread, frame, locked)
+  const look = <K extends keyof PhotoLooks>(key: K, value: PhotoLooks[K][string]) => {
+    setLooks((l) => ({ ...l, [key]: { ...l[key], [id]: value } }))
+  }
   return (
     <Inspector
       header={
@@ -98,7 +116,24 @@ export function FramePanel({
       }
     >
       {frame.photo && file ? (
-        <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
+        <PhotoSection
+          key={id}
+          photo={frame.photo}
+          file={file}
+          ppi={ppiOf(file, mm.w)}
+          fit={looks.fits[id] ?? "fill"}
+          onFit={(fit) => {
+            look("fits", fit)
+          }}
+          zoom={cropOf(crop.crops, id).zoom}
+          onZoom={(zoom) => {
+            crop.move(id, (c) => clampCrop({ ...c, zoom }))
+          }}
+          onResetCrop={() => {
+            crop.move(id, () => NO_CROP)
+          }}
+          onRemove={onRemove}
+        />
       ) : (
         <PhotoSection key={frame.id} state="empty" onPlace={onPlace} />
       )}
@@ -116,9 +151,9 @@ export function FramePanel({
       />
       {frame.photo ? (
         <CaptionSection
-          value={captions[frame.id] ?? ""}
+          value={looks.captions[id] ?? ""}
           onChange={(v) => {
-            setCaptions((c) => ({ ...c, [frame.id]: v }))
+            look("captions", v)
           }}
         />
       ) : null}
