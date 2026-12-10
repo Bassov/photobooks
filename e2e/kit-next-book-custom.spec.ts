@@ -259,6 +259,130 @@ test.describe('Custom arrangement', () => {
   })
 })
 
+// M259 (round 85): on the scenario `Layouts sheet, custom` a layout taken from the sheet works as on `#/demo`
+// (hand-off rd-book-1 4.3, 4.4): the tile pressed, the Save line the button alone, the bar on the layout, the
+// toast with Undo; Undo brings the ten frames, the bar's Custom tile and the sheet's Custom line back.
+test.describe('M259 Layouts sheet, custom: a layout taken from the sheet', () => {
+  const sheetOf = (page: Page) =>
+    page.getByRole('complementary', { name: 'Layouts' })
+  const tile = (page: Page, name: string) =>
+    sheetOf(page).locator(`.pk-lsheet-tile[aria-label="${name}"]`)
+
+  async function expectOwn(page: Page) {
+    const sheet = sheetOf(page)
+    await expect(slots(page)).toHaveCount(10)
+    await expect(thumbs(page).first()).toHaveAttribute(
+      'aria-label',
+      'Custom, 10 frames',
+    )
+    await expect(thumbs(page).first()).toHaveAttribute('aria-checked', 'true')
+    await expect(sheet.locator('.pk-lsheet-acts[data-own]')).toHaveCount(1)
+    await expect(sheet.locator('.pk-lsheet-own')).toHaveAttribute(
+      'aria-label',
+      'Custom, 10 frames',
+    )
+    await expect(sheet.locator('.pk-lsheet-tile[data-selected]')).toHaveCount(0)
+    await expect(toast(page)).toHaveCount(0)
+  }
+
+  /** Taken: `pressed` the sheet's tile pressed (none for `Contact sheet`), `frames` on the paper, the words. */
+  async function expectTaken(
+    page: Page,
+    pressed: string | null,
+    frames: number,
+    what: string,
+  ) {
+    const sheet = sheetOf(page)
+    const line = sheet.locator('.pk-lsheet-acts').first()
+    const save = sheet.getByRole('button', { name: 'Save as template' })
+    await page.mouse.move(720, 60)
+    await expect(slots(page)).toHaveCount(frames)
+    const on = sheet.locator('.pk-lsheet-tile[data-selected]')
+    if (pressed === null) await expect(on).toHaveCount(0)
+    else await expect(on).toHaveAttribute('aria-label', pressed)
+    // the Save line: the button alone at the line's left
+    await expect(line).not.toHaveAttribute('data-own', /.*/)
+    await expect(sheet.locator('.pk-lsheet-own')).toHaveCount(0)
+    await expect(line.locator('.pk-lsheet-ownname')).toHaveCount(0)
+    near((await box(save)).x, (await box(line)).x + 18, 'Save x')
+    // the bar: no Custom tile, the layout's tile pressed
+    await expect.poll(() => names(page)).not.toContain('Custom, 10 frames')
+    await expect(thumbs(page).first()).toHaveAttribute('aria-checked', 'true')
+    // the toast 12 px above the bar; its region is the window's, as on `#/demo` (the sheet narrows the table)
+    await expect(toast(page)).toHaveText(`${GONE(what)}Undo`)
+    await expect(toast(page)).not.toHaveAttribute('data-entering', /.*/)
+    const [gb, bb] = [await box(toast(page)), await box(bar(page))]
+    near(gb.height, 36, 'toast height')
+    near(bb.y - (gb.y + gb.height), 12, 'toast gap above the bar')
+    // the toast is painted: its middle is the toast's, not something over it
+    const tb = await box(toast(page))
+    const hit = await page.evaluate(
+      ([x, y]) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest('.pk-toast')
+          ?.getAttribute('data-key') ?? null,
+      [tb.x + tb.width / 2, tb.y + tb.height / 2] as const,
+    )
+    expect(hit).toBe('layout-gone')
+  }
+
+  async function undo(page: Page) {
+    await toast(page).getByRole('button', { name: 'Undo' }).click()
+    await expectOwn(page)
+  }
+
+  test('Hero + grid: pressed in the sheet and the bar, the toast, Undo', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    await expectOwn(page)
+    await tile(page, 'Hero + grid').click()
+    await expectTaken(page, 'Hero + grid', 5, 'Hero + grid')
+    await expect.poll(() => names(page)).toEqual(FAMILY)
+    await expect(thumbs(page).first()).toHaveAttribute(
+      'aria-label',
+      'Hero + grid',
+    )
+    await undo(page)
+
+    // a second layout closes the standing toast and says nothing more
+    await tile(page, 'Hero + grid').click()
+    await expectTaken(page, 'Hero + grid', 5, 'Hero + grid')
+    await tile(page, 'Three across').click()
+    await page.mouse.move(720, 60)
+    await expect(tile(page, 'Three across')).toHaveAttribute(
+      'data-selected',
+      /.*/,
+    )
+    await expect(slots(page)).toHaveCount(3)
+    await expect(toast(page)).toHaveCount(0)
+  })
+
+  test('a template: pressed on My templates, its name in the toast, Undo', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    const sheet = sheetOf(page)
+    await sheet
+      .getByRole('radiogroup', { name: 'Layouts or my templates' })
+      .getByRole('radio', { name: /^My templates/ })
+      .click()
+    await tile(page, 'Wave and two').click()
+    await expectTaken(page, 'Wave and two', 4, 'Wave and two')
+    await undo(page)
+  })
+
+  test('Contact sheet: no tile pressed, a contact sheet in the toast, Undo', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    await sheetOf(page).getByRole('button', { name: 'Contact sheet' }).click()
+    await expectTaken(page, null, 6, 'a contact sheet')
+    await undo(page)
+  })
+})
+
 test.describe('#/demo (hand-off rd-book-1 4.6)', () => {
   const topbar = (page: Page) => page.locator('.pk-demo-part header.pk-topbar')
   const mode = (page: Page, name: 'Design' | 'Arrange') =>
