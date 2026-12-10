@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import type { SampleBook, Spread } from "./book"
 import { layoutById } from "./layouts"
-import { relaid } from "./paper"
+import { clearOfText, relaid } from "./paper"
 import { fittingFor } from "./useLayouts"
 
 /* The whole book's operations on its spreads (Designer spec rd-book 7 B3; hand-off 4.7): add a spread after one,
@@ -121,7 +121,8 @@ export function moveTo(state: BookCells, index: number, at: number): { state: Bo
 export function shuffled(spread: Spread): Spread {
   const fitting = fittingFor(spread.layout)
   const at = fitting.findIndex((l) => l.id === spread.layout.id)
-  const layout = fitting[(at + 1) % fitting.length] ?? spread.layout
+  // its frames stay clear of the spread's text frames
+  const layout = clearOfText(fitting[(at + 1) % fitting.length] ?? spread.layout, spread.made)
   const photos = spread.photos.filter((p) => p !== null)
   // what Design made keeps its text and the master's items; the frames are the new layout's, level (rd-demo-1 2)
   const made = spread.made ? relaid(spread.made, layout.frames.length) : undefined
