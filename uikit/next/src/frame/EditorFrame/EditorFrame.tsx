@@ -11,6 +11,8 @@ export interface EditorFrameProps {
   table?: ReactNode
   /** Design only: the inspector, 300 wide at the right of the table. */
   inspector?: ReactNode
+  /** What stands beside the table at its right, in the body (Arrange's Layouts sheet); the table narrows. */
+  beside?: ReactNode
   /** The photo tray: full (98) in Arrange, one line (40) in Design. */
   tray?: ReactNode
   /** The table's landmark (`main`): what is placed by its box (the toasts) reads it. */
@@ -20,7 +22,7 @@ export interface EditorFrameProps {
 /** The editor's frame (Studio editor.css `.app`, kit.css `.screen .app`, `.k-body`, `.k-insp`, `.tray`,
  *  `.k-trayline`): the top bar, the table with the inspector in Design, the tray. It fills its holder; its
  *  width rules are container queries on its own root (`editor`). Later stages fill the slots. */
-export function EditorFrame({ mode, view, bar, table, inspector, tray, tableRef }: EditorFrameProps) {
+export function EditorFrame({ mode, view, bar, table, inspector, beside, tray, tableRef }: EditorFrameProps) {
   return (
     <div className="pk-frame" data-mode={mode} data-view={view}>
       {bar}
@@ -28,6 +30,7 @@ export function EditorFrame({ mode, view, bar, table, inspector, tray, tableRef 
         <main ref={tableRef} className="pk-frame-table" aria-label="Table">
           {table}
         </main>
+        {beside}
         {mode === "design" ? (
           <aside className="pk-frame-insp" aria-label="Inspector">
             {inspector}
