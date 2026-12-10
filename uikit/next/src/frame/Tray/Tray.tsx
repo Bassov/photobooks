@@ -26,6 +26,7 @@ import { ChipTrigger } from "../../ui/Chip/Chip"
 import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
+import { TrayFolder } from "./TrayFolder"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
@@ -85,8 +86,10 @@ export interface TrayProps extends TrayStart {
   onLeftOutOpen?: (open: boolean) => void
   /** The list changed: a file taken off, or cleared (`[]`). */
   onLeftOut?: (files: readonly LeftOutFile[]) => void
-  /** The folder menu's `Check for new photos`. */
+  /** The folder menu's `Check for new photos`; without it the tray notes `No new photos in <folder>` itself. */
   onCheck?: () => void
+  /** The folder menu's `Change photo folder…`; without it the tray asks and takes the other sample folder. */
+  onChangeFolder?: () => void
   /** Replace is on (rd-book hand-off 4.5): a click on a tile, placed or not, chooses it instead of picking it;
    *  the tiles show no cross meanwhile (`data-choose`). */
   onChoose?: (id: string) => void
@@ -155,6 +158,7 @@ export function Tray({
   onLeftOutOpen,
   onLeftOut,
   onCheck,
+  onChangeFolder,
   onChoose,
   onCarry,
   sources,
@@ -474,26 +478,7 @@ export function Tray({
           Fill empty frames
         </Button>
       )}
-      <MenuTrigger>
-        <Button form="field" className="pk-tray-folder">
-          <Icon name="folder" className="pk-tray-folder-icon" />
-          <span>{folder}</span>
-        </Button>
-        <Menu
-          placement="top end"
-          width={216}
-          onAction={(key) => {
-            if (key === "check" && !run) onCheck?.()
-          }}
-        >
-          <MenuItem id="check" mark="reset">
-            Check for new photos
-          </MenuItem>
-          <MenuItem id="change" mark="folder">
-            Change photo folder…
-          </MenuItem>
-        </Menu>
-      </MenuTrigger>
+      <TrayFolder folder={folder} busy={run !== null} onCheck={onCheck} onChangeFolder={onChangeFolder} />
       {onHide ? (
         <AriaButton className="pk-trayline-show pk-tray-hide" onPress={onHide}>
           <span>Hide photos</span>
