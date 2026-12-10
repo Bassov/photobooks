@@ -40,7 +40,7 @@ export interface SheetStart {
   menu?: string
   naming?: string
   /** The spread's own arrangement (rd-book-1 2.5, `Layouts sheet, custom`): no tile pressed, the line of
-   *  `Save as template` starts with it. SheetDemo holds it (`SheetHeld`) as BookDemo holds a drawn spread's: a
+   *  `Save as template` starts with it. BookDemo's own sheet holds it (`SheetHeld`, `BookStart.sheet`) as it holds a drawn spread's: a
    *  layout taken says it is gone, with Undo. */
   custom?: Layout
 }

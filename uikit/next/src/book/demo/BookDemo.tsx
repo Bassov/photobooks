@@ -103,8 +103,9 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   wholeBook?: boolean
   /** A demo beside the frame (SheetDemo) opens the Layouts sheet with `All layouts`, not this frame. */
   sheetBeside?: boolean
-  /** That demo's template the spread's own arrangement was saved as: the bar's own tile is named after it. */
-  ownName?: string
+  /** This frame's own Layouts sheet as the scenario opens it (`Layouts sheet, custom`): what the sheet takes is
+   *  Arrange's, one step of Undo, as on `#/demo` (rd-book-1 4.3). Not given: closed. */
+  sheet?: SheetStart
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
@@ -290,7 +291,7 @@ function BookFrame({
   // the Layouts sheet beside the table (rd-book B11): `All layouts` opens and closes it
   const sheet = useSheet(
     spread.layout,
-    SHEET_CLOSED,
+    start.sheet ?? SHEET_CLOSED,
     (toast) => {
       queue.add({ text: toast.text, action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined })
     },
@@ -306,7 +307,7 @@ function BookFrame({
     tiedRef.current = sheet.tied !== null
   })
   // the bar's own tile: `Custom, N frames`, or the template it was saved as (a rename renames it)
-  const ownName = start.ownName ?? sheet.tied?.name
+  const ownName = sheet.tied?.name
   const tableRef = useRef<HTMLElement>(null)
   // Esc or Close: the sheet closes and the keyboard is back on `All layouts`
   const closeSheet = () => {
