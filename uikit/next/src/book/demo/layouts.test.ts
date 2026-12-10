@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { clearOf, contactSheet, type Frame, gridOf, layoutById } from "./layouts"
-import { clearOfText, MADE_7_8, MADE_SAMPLE, TITLE_BOX } from "./paper"
+import { BODY_BOX, clearOfText, MADE_7_8, MADE_SAMPLE, TITLE_BOX } from "./paper"
 import { MORE_LAYOUTS } from "./useLayouts"
 
 const overlaps = (a: Frame, b: Frame) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -37,11 +37,35 @@ describe("clearOf", () => {
     expect(out).toEqual({ x: 0.2 + 5 / 560, y: 0.1, w: 0.5 - 0.2 - 5 / 560, h: 0.5 })
   })
 
-  it("keeps Contact sheet's grid of equal frames as it is, under a text frame too", () => {
+  it("lays Contact sheet's grid of equal frames out below the title, inside the margins", () => {
     const contact = contactSheet(3, 2, 18, 5)
     expect(contact.frames.some((f) => overlaps(f, TITLE_BOX))).toBe(true)
-    expect(clearOf(contact, [TITLE_BOX])).toBe(contact)
-    expect(clearOfText(contact, MADE_7_8)).toBe(contact)
+    const out = clearOfText(contact, MADE_7_8)
+    expect(out.id).toBe("contact-3x2")
+    expect(gridOf(out.id)).toEqual({ cols: 3, rows: 2 })
+    expect(out.frames).toHaveLength(6)
+    for (const f of out.frames) expect(overlaps(f, TITLE_BOX)).toBe(false)
+    // equal frames: the columns as before, the rows from 5 mm under the title (62.75 mm) to the bottom margin
+    const h = (210 - 18 - 62.75 - 5) / 2 / 210
+    out.frames.forEach((f, i) => {
+      const was = contact.frames[i]
+      expect(f.x).toBe(was?.x)
+      expect(f.w).toBe(was?.w)
+      expect(f.h).toBeCloseTo(h, 9)
+      expect(f.y).toBeCloseTo((62.75 + Math.floor(i / 3) * (h * 210 + 5)) / 210, 9)
+    })
+    // a grid with no text frame across its top band stays as it is
+    expect(clearOf(contact, [])).toBe(contact)
+    // the Body frame lower down: the frames under it are cut clear of it, none meets a text frame
+    const sample = clearOfText(contact, MADE_SAMPLE)
+    expect(sample.id).toBe("contact-3x2")
+    for (const f of sample.frames) for (const t of [TITLE_BOX, BODY_BOX]) expect(overlaps(f, t)).toBe(false)
+  })
+
+  it("keeps the grid when a text frame across its top band leaves no room under it", () => {
+    const contact = contactSheet(2, 2, 18, 5)
+    const tall: Frame = { x: 0, y: 0, w: 1, h: 0.99 }
+    expect(clearOf(contact, [tall])).toBe(contact)
   })
 
   it("leaves a frame inside a text frame as it is (nothing is left of it)", () => {

@@ -133,13 +133,37 @@ function cut(f: Frame, t: Frame): Frame {
   return best ?? f
 }
 
+/** A `Contact sheet` grid laid out anew below the text frames across its top band (those that start at or above
+ *  its top, as pages 7–8's title): the same cols × rows equal frames and gaps, from a gutter under the lowest such
+ *  text frame down to the grid's bottom. The same layout when no text frame lies across its top band or no room
+ *  is left under it. */
+function gridBelow(layout: Layout, grid: { cols: number; rows: number }, texts: readonly Frame[]): Layout {
+  const fs = layout.frames
+  const first = fs[0]
+  const last = fs[fs.length - 1]
+  if (!first || !last) return layout
+  const box = { x: first.x, y: first.y, w: last.x + last.w - first.x, h: last.y + last.h - first.y }
+  let top = box.y
+  for (const t of texts) {
+    if (t.y <= box.y && overlaps(t, box)) top = Math.max(top, t.y + t.h + CLEAR.y)
+  }
+  const gy = grid.rows > 1 ? (fs[grid.cols]?.y ?? 0) - first.y - first.h : 0
+  const h = (box.y + box.h - top - (grid.rows - 1) * gy) / grid.rows
+  if (top === box.y || h <= 0) return layout
+  const frames = fs.map((f, i) => ({ ...f, y: top + Math.floor(i / grid.cols) * (h + gy), h }))
+  return { ...layout, frames }
+}
+
 /** `layout` on a spread with these text frames: each frame that runs under one is cut clear of it (the photo
- *  starts under the title), as `Hero + grid` leaves pages 7–8's title clear. The same layout when none does, and
- *  for `Contact sheet`: its grid is equal frames inside the margins (rd-book 4.6, LS05) and is kept as it is. */
+ *  starts under the title), as `Hero + grid` leaves pages 7–8's title clear. `Contact sheet` keeps its grid of
+ *  equal frames inside the margins (rd-book 4.6): it is laid out below a text frame across its top band first,
+ *  and only a frame still under a text frame (a Body frame lower down) is cut. The same layout when none runs
+ *  under a text frame. */
 export function clearOf(layout: Layout, texts: readonly Frame[]): Layout {
-  if (gridOf(layout.id)) return layout
-  let changed = false
-  const frames = layout.frames.map((f) => {
+  const grid = gridOf(layout.id)
+  const base = grid ? gridBelow(layout, grid, texts) : layout
+  let changed = base !== layout
+  const frames = base.frames.map((f) => {
     let out = f
     for (const t of texts) {
       if (overlaps(out, t)) out = cut(out, t)

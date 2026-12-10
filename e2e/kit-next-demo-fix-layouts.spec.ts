@@ -42,12 +42,31 @@ async function reach(page: Page) {
   await expect(paper(page).locator('.pk-text-frame').first()).toBeVisible()
 }
 
-/** The place still draws the spread with `n` frames and nothing went wrong. */
+/** How many of the spread's frames meet the title's rect, as the layout's 240 ms move leaves them (polled). */
+const clearOfTitle = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(() => {
+        const p = document.querySelector('.pk-demo-part .pk-ontable-paper')
+        const t = p?.querySelector('.pk-text-frame')?.getBoundingClientRect()
+        if (!p || !t) return -1
+        return [...p.querySelectorAll('.pk-slot')].filter((s) => {
+          const r = s.getBoundingClientRect()
+          return (
+            r.x < t.right && t.x < r.right && r.y < t.bottom && t.y < r.bottom
+          )
+        }).length
+      }),
+    )
+    .toBe(0)
+
+/** The place still draws the spread with `n` frames, none under the title, and nothing went wrong. */
 async function laidOut(page: Page, n: number) {
   await expect(part(page)).toHaveCount(1)
   await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
   await expect(slots(page)).toHaveCount(n)
   await expect(paper(page)).toBeVisible()
+  await clearOfTitle(page)
   expect(errors).toEqual([])
 }
 
@@ -104,22 +123,7 @@ test('Three and one starts its photo under the title on pages 7–8', async ({
   await expect(slots(page)).toHaveCount(4)
   const title = paper(page).locator('.pk-text-frame').first()
   await expect(title).toBeVisible()
-  // the frames as the layout's 240 ms move leaves them
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const p = document.querySelector('.pk-demo-part .pk-ontable-paper')
-        const t = p?.querySelector('.pk-text-frame')?.getBoundingClientRect()
-        if (!p || !t) return -1
-        return [...p.querySelectorAll('.pk-slot')].filter((s) => {
-          const r = s.getBoundingClientRect()
-          return (
-            r.x < t.right && t.x < r.right && r.y < t.bottom && t.y < r.bottom
-          )
-        }).length
-      }),
-    )
-    .toBe(0)
+  await clearOfTitle(page)
   // paint: at the title's middle and its corners no photo is drawn, the bare paper is on top (the title's type
   // takes no pointer in Arrange, so the stack starts at the paper under it)
   const stacks = await title.evaluate((el) => {
