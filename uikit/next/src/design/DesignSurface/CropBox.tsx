@@ -1,5 +1,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import type { Frame } from "../../book/demo/layouts"
+import { middleOf, type PannedPhoto, photoUnder } from "../../book/PhotoInFrame/PhotoInFrame"
 import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
 import { dragged, wheeled } from "../demo/crop"
 import { place } from "../demo/place"
@@ -9,6 +10,8 @@ interface Drag {
   x: number
   y: number
   from: Crop
+  /** The drawn photo under the box at the press (`photoUnder`). */
+  photo: PannedPhoto | null
 }
 
 export interface CropBoxProps {
@@ -49,14 +52,15 @@ export function CropBox({ frame, crop, screen, angle, onMove }: CropBoxProps) {
     if (e.button !== 0) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop }
+    const m = middleOf(e.currentTarget)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, photo: photoUnder(m.x, m.y) }
     setMoving(true)
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (d?.id !== e.pointerId) return
     const [dx, dy] = [e.clientX - d.x, e.clientY - d.y]
-    onMove(() => dragged(d.from, dx, dy, screen.w, screen.h, angle))
+    onMove(() => dragged(d.from, dx, dy, screen.w, screen.h, angle, d.photo))
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== e.pointerId) return

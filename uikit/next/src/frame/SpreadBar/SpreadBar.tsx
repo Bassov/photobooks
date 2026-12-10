@@ -31,6 +31,9 @@ export interface SpreadBarProps {
   onShuffle?: () => void
   /** Only one layout suits: Shuffle is off (`--ink-3`, `aria-disabled`), still in the Tab order. */
   shuffleOff?: boolean
+  /** Arrange's `All layouts`: opens and closes the Layouts sheet; pressed (`aria-pressed`) while it is open. */
+  onAllLayouts?: () => void
+  allLayoutsOn?: boolean
 }
 
 const DEFAULT_VIEWS = ["grid", "guides", "snap"]
@@ -50,6 +53,8 @@ export function SpreadBar({
   layouts,
   onShuffle,
   shuffleOff,
+  onAllLayouts,
+  allLayoutsOn,
 }: SpreadBarProps) {
   return (
     <div className="pk-spreadbar" data-mode={mode}>
@@ -82,7 +87,13 @@ export function SpreadBar({
               </LayoutPicker>
             )}
             <ToolbarRule />
-            <Button form="bar">All layouts</Button>
+            <Button
+              form="bar"
+              onPress={onAllLayouts}
+              aria-pressed={onAllLayouts ? (allLayoutsOn ?? false) : undefined}
+            >
+              All layouts
+            </Button>
           </>
         ) : (
           <>

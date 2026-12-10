@@ -15,7 +15,7 @@ const EMPTY = [238, 240, 236]
 const LIFTED =
   'rgba(18, 19, 17, 0.14) 0px 2px 2px 0px, rgba(18, 19, 17, 0.36) 0px 30px 50px -16px'
 const GUTTER =
-  'linear-gradient(90deg, rgba(18, 19, 17, 0) 0%, rgba(18, 19, 17, 0.05) 38%, rgba(18, 19, 17, 0.16) 49.6%, rgba(18, 19, 17, 0.22) 50%, rgba(18, 19, 17, 0.07) 53%, rgba(18, 19, 17, 0) 70%)'
+  'linear-gradient(90deg, rgba(255, 255, 255, 0) 51%, rgba(255, 255, 255, 0.12) 56%, rgba(255, 255, 255, 0.04) 72%, rgba(255, 255, 255, 0) 92%), linear-gradient(90deg, rgba(18, 19, 17, 0) 0%, rgba(18, 19, 17, 0.05) 38%, rgba(18, 19, 17, 0.16) 49.6%, rgba(18, 19, 17, 0.22) 50%, rgba(18, 19, 17, 0.07) 53%, rgba(18, 19, 17, 0) 70%)'
 
 /** Pages 7–8 in millimetres of the 560 × 210 spread (kit.js `F`: hero, s1, s2, tall, the empty frame). */
 const PAGES_7_8_MM = [
