@@ -2,6 +2,8 @@ import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, use
 import { PhotoBar, ZOOM_MAX, ZOOM_MIN, type PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import { levelBox, placePhotoBar, type Box, type PhotoBarPlace } from "../../frame/PhotoBar/placePhotoBar"
 import type { Frame } from "../demo/layouts"
+import { ExtentCorners, extentPlace, PhotoExtent, usePhotoRatio } from "../PhotoExtent/PhotoExtent"
+import { paperSrc } from "../SpreadPaper/paperSrc"
 import { type Crop, straightenScale } from "../SpreadPaper/SpreadPaper"
 import "./PhotoInFrame.css"
 
@@ -214,6 +216,9 @@ export interface PhotoInFrameProps {
   /** The photo's file is missing (rd-book Spec 4.8): the ring, and a bar of `Replace` and `Remove` only; nothing
    *  to move. */
   missing?: boolean
+  /** The photo's file and its own focus: while selected its whole extent shows pale past the frame, its corners
+   *  size it (Designer spec rd-design-3 3.5). None, or `missing`: no extent. */
+  photo?: { src: string; focus: { x: number; y: number } } | undefined
   /** The frame's turn in degrees about its middle (Designer spec rd-demo-1 4.3; Design alone sets it): the ring
    *  turns with the frame, the bar stays level by the frame's level box, a drag moves the photo along the frame's
    *  own axes. */
@@ -238,11 +243,28 @@ interface Drag {
   photo: PannedPhoto | null
 }
 
+/** A corner of the extent held (rd-design-3 3.2, 3.5): the crop at the press, the file read, moved or not. */
+interface Sizing {
+  id: number
+  x: number
+  y: number
+  from: Crop
+  corner: PhotoCorner
+  photo: PannedPhoto
+  moved: boolean
+}
+
+/** The whole photo box, for the extent drawn in a box of the frame's own place. */
+const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
+
 /** A photo selected in its frame in Arrange (spec rd-book 3 `PhotoInFrame`, hand-off 4.4; Studio kit.css `.k-sel`,
  *  `03`, `03d`): a 2 px ink ring around the frame and rd-frame's `PhotoBar` centred on the photo, its lower edge
  *  10 px inside the photo's (`placePhotoBar`). Zoom in the bar, then a drag moves the photo under its frame, which
  *  stays; the open hand over it, the closed hand while it moves. Esc lets it go (first Caption or Replace off).
- *  Stands in the paper's box, over the spread. */
+ *  Stands in the paper's box, over the spread.
+ *  With its file there (Designer spec rd-design-3 3.5) the photo's whole extent shows as in Design's Crop: pale past
+ *  the frame, under the ring, over the table past the paper; a press on it is the ring's (it never reaches the
+ *  paper), its four corners size the photo (`sized`), one drag one step of Undo. */
 export function PhotoInFrame({
   frame,
   crop,
@@ -257,13 +279,25 @@ export function PhotoInFrame({
   onRemove,
   onLetGo,
   missing,
+  photo,
   angle = 0,
 }: PhotoInFrameProps) {
   const ring = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
+  const sizing = useRef<Sizing | null>(null)
   const [moving, setMoving] = useState(false)
   const [pos, setPos] = useState<{ x: number; y: number; place: PhotoBarPlace } | null>(null)
+  // the paper's size on the screen: the frame's own size (its aspect, the extent's sides) follows from it
+  const [paperPx, setPaperPx] = useState<{ w: number; h: number } | null>(null)
+
+  // the photo's whole extent (rd-design-3 3.5): its file, read once, and where the crop puts it in the frame
+  const src = photo && !missing ? paperSrc(photo.src) : null
+  const ratio = usePhotoRatio(src)
+  const boxPx = paperPx ? { w: frame.w * paperPx.w, h: frame.h * paperPx.h } : null
+  const file = photo && src !== null && ratio !== null ? { src, ratio, focus: photo.focus } : null
+  const aspect = boxPx && boxPx.h > 0 ? boxPx.w / boxPx.h : null
+  const extent = file && aspect ? extentOf(crop, aspect, file, false) : null
 
   // the bar's place on the table (clear of the bar under the spread), in the paper's box: by the frame's level box
   // (its fractions on the paper's rect), never by the turned ring's bounding box
@@ -274,6 +308,7 @@ export function PhotoInFrame({
     if (!r || !b || !paper || !table) return
     const under = r.closest(".pk-table")?.querySelector(".pk-spreadbar")
     const [t, pp] = [rect(table), rect(paper)]
+    setPaperPx((was) => (was?.w === pp.width && was.h === pp.height ? was : { w: pp.width, h: pp.height }))
     const p = placePhotoBar(
       levelBox(frame, pp, angle),
       t,
@@ -301,20 +336,24 @@ export function PhotoInFrame({
     return () => window.removeEventListener("keydown", onKey)
   }, [on, onLetGo, onOnChange])
 
-  // a wheel over the photo zooms it (spec demo-behaviour 3.2; Ctrl / ⌘ + wheel stays the camera's)
+  // a wheel over the photo zooms it (spec demo-behaviour 3.2; Ctrl / ⌘ + wheel stays the camera's); over the pale
+  // part off the frame it is the page's (rd-design-3 3.2)
   const zoom = crop.zoom
   useEffect(() => {
     const el = ring.current
     if (!el || missing) return
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return
+      const m = middleOf(el)
+      const { dx, dy } = alongFrame(e.clientX - m.x, e.clientY - m.y, angle)
+      if (Math.abs(dx) > el.offsetWidth / 2 || Math.abs(dy) > el.offsetHeight / 2) return
       e.preventDefault()
       e.stopPropagation()
       onZoom(wheelZoom(zoom, e.deltaY))
     }
     el.addEventListener("wheel", wheel, { passive: false })
     return () => el.removeEventListener("wheel", wheel)
-  }, [missing, onZoom, zoom])
+  }, [missing, onZoom, zoom, angle])
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || missing) return
@@ -323,7 +362,25 @@ export function PhotoInFrame({
     const photo = photoUnder(m.x, m.y)
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, moved: false, photo }
   }
+  // a corner of the extent pressed (rd-design-3 3.2): it sizes the photo, the opposite corner kept (Alt the middle)
+  const press = (corner: PhotoCorner, e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !file) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    sizing.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: crop, corner, photo: file, moved: false }
+  }
   const move = (e: PointerEvent<HTMLDivElement>) => {
+    const s = sizing.current
+    if (s?.id === e.pointerId) {
+      const paper = e.currentTarget.parentElement
+      if (!paper || (e.clientX === s.x && e.clientY === s.y && !s.moved)) return
+      s.moved = true
+      const pp = rect(paper)
+      const box = { w: frame.w * pp.width, h: frame.h * pp.height }
+      onGesture("move")
+      onMove(sized(s.from, s.corner, e.clientX - s.x, e.clientY - s.y, box, angle, s.photo, false, e.altKey))
+      return
+    }
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     const paper = e.currentTarget.parentElement
@@ -340,6 +397,14 @@ export function PhotoInFrame({
     onMove(panned(d.from, e.clientX - d.x, e.clientY - d.y, box, angle, d.photo))
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
+    const s = sizing.current
+    if (s?.id === e.pointerId) {
+      sizing.current = null
+      if (!s.moved) return
+      onGesture("end")
+      onMoved(s.from)
+      return
+    }
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     drag.current = null
@@ -349,8 +414,16 @@ export function PhotoInFrame({
     onMoved(d.from)
   }
 
+  const turn = angle ? { rotate: `${String(angle)}deg` } : {}
+  const spot = { left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h), ...turn }
   return (
     <>
+      {file && aspect && extent ? (
+        // under the ring (z-index 1): the pale photo and its 1 px line, over the paper and the table past it
+        <div className="pk-pif-extent" style={spot}>
+          <PhotoExtent frame={WHOLE} photo={file} crop={crop} contain={false} aspect={aspect} />
+        </div>
+      ) : null}
       <div
         ref={ring}
         className="pk-pif"
@@ -358,21 +431,22 @@ export function PhotoInFrame({
         aria-label={`${label}, selected`}
         data-moving={moving ? "" : undefined}
         data-missing={missing ? "" : undefined}
-        style={{
-          left: pct(frame.x),
-          top: pct(frame.y),
-          width: pct(frame.w),
-          height: pct(frame.h),
-          ...(angle ? { rotate: `${String(angle)}deg` } : {}),
-        }}
+        style={spot}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
-      />
+      >
+        {extent && boxPx ? (
+          // the extent's press box (the ring's own press, so its click never reaches the paper) and its corners
+          <div className="pk-pif-at" style={extentPlace(extent)}>
+            <ExtentCorners sides={{ w: extent.w * boxPx.w, h: extent.h * boxPx.h }} onPress={press} />
+          </div>
+        ) : null}
+      </div>
       <PhotoBar
         ref={bar}
-        zoom={crop.zoom}
+        zoom={Math.round(crop.zoom)}
         onZoomChange={onZoom}
         on={on}
         onOnChange={onOnChange}
