@@ -23,6 +23,49 @@ export interface Crop {
   x: number
   y: number
   turn: number
+  /** The photo's point kept in view (0–1 each); absent: the photo's own focus (Designer spec demo-behaviour 3.1). */
+  focus?: { x: number; y: number }
+  /** Degrees, clockwise positive, −45…45. */
+  straighten?: number
+  /** Mirrored in the photo's own axes. */
+  flipH?: boolean
+  flipV?: boolean
+  /** −100…100 each. */
+  adjust?: { Brightness: number; Contrast: number; Saturation: number }
+}
+
+/** The least scale at which a photo turned `deg` still covers a frame `aspect` wide over high (spec demo-behaviour
+ *  3.1): `cos|a| + max(A, 1/A) · sin|a|`; 1 when level. */
+export function straightenScale(deg: number, aspect: number): number {
+  const a = (Math.abs(deg) * Math.PI) / 180
+  return Math.cos(a) + Math.max(aspect, 1 / aspect) * Math.sin(a)
+}
+
+const FLIP: Readonly<Record<string, string>> = { "10": "-1 1", "01": "1 -1", "11": "-1 -1" }
+
+/** The crop's own drawing on the `img`: its focus, a flip, Adjust (the product's formula, src/render/frameLookCss). */
+function cropLook(crop: Crop | undefined): CSSProperties {
+  if (!crop) return {}
+  const flip = FLIP[`${crop.flipH ? "1" : "0"}${crop.flipV ? "1" : "0"}`]
+  const a = crop.adjust
+  const filter =
+    a && (a.Brightness !== 0 || a.Contrast !== 0 || a.Saturation !== 0)
+      ? `brightness(${String(1 + a.Brightness / 100)}) contrast(${String(1 + a.Contrast / 100)}) saturate(${String(1 + a.Saturation / 100)})`
+      : undefined
+  return {
+    ...(crop.focus ? { objectPosition: `${pct(crop.focus.x)} ${pct(crop.focus.y)}` } : {}),
+    ...(flip ? { scale: flip } : {}),
+    ...(filter ? { filter } : {}),
+  }
+}
+
+/** The crop wrapper's transform: moved, straightened, zoomed (with straighten 0, today's string). */
+function cropTransform(crop: Crop, frame: Frame): string {
+  const s = crop.straighten ?? 0
+  const move = `translate(${pct(crop.x)}, ${pct(crop.y)})`
+  if (s === 0) return `${move} scale(${String(crop.zoom / 100)})`
+  const k = straightenScale(s, (frame.w * SPREAD_ASPECT) / frame.h)
+  return `${move} rotate(${String(s)}deg) scale(${String((crop.zoom / 100) * k)})`
 }
 
 export const NO_CROP: Crop = { zoom: 100, x: 0, y: 0, turn: 0 }
@@ -131,14 +174,12 @@ function SlotPhoto({ photo, frame, crop, tile, contain }: SlotPhotoProps) {
         objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`,
         ...(contain ? { objectFit: "contain" } : {}),
         ...turned(frame, crop?.turn ?? 0),
+        ...cropLook(crop),
       }}
     />
   )
   return crop ? (
-    <span
-      className="pk-slot-crop"
-      style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
-    >
+    <span className="pk-slot-crop" style={{ transform: cropTransform(crop, frame) }}>
       {img}
     </span>
   ) : (
