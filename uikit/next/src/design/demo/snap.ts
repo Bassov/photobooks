@@ -5,8 +5,9 @@ import type { DesignView } from "./state"
 
 /* Snapping a moved or sized frame (Designer spec rd-design 4.5, hand-off rd-design 4.5, `05`, `37` row 3). Pure.
    One line an axis at most: the upright one catches the margins, the columns, the frames' edges, the pages' middles
-   and the upright guides (D4, D5); the lying one catches the lying guides (D5). Equal gaps are looked for across
-   when nothing else caught there (D5). */
+   and the upright guides (D4, D5); the lying one catches the top and bottom margins, the rows, the frames' top and
+   bottom edges and the lying guides (rd-design 4.5). Equal gaps are looked for across when nothing else caught
+   there (D5). */
 
 /** A moved or sized edge, or a moved frame's middle, catches within 6 px on the screen. */
 export const SNAP_PX = 6
@@ -18,8 +19,15 @@ export const LINE_PAST = 0.02
 export const LABEL_ROOM_PX = 60
 
 /** What an edge catches, in order at the same distance. */
-export type SnapKind = "guide" | "margin" | "column" | "frame edge" | "page middle"
-const RANK: Readonly<Record<SnapKind, number>> = { guide: 0, margin: 1, column: 2, "frame edge": 3, "page middle": 4 }
+export type SnapKind = "guide" | "margin" | "column" | "row" | "frame edge" | "page middle"
+const RANK: Readonly<Record<SnapKind, number>> = {
+  guide: 0,
+  margin: 1,
+  column: 2,
+  row: 2,
+  "frame edge": 3,
+  "page middle": 4,
+}
 
 /** A place an edge can catch, along its axis (a fraction of the spread's width or height), with its line's label. */
 export interface SnapTarget {
@@ -98,10 +106,35 @@ export function snapTargets(
   return out
 }
 
-/** Where an edge can catch down the spread: the lying guides, with `Snap` and `Guides` on. */
-export function snapTargetsY(views: ReadonlySet<DesignView>, guides: readonly DesignGuide[]): SnapTarget[] {
-  if (!guidesOn(views)) return []
-  return guides.filter((g) => g.axis === "h").map((g) => ({ at: g.at, kind: "guide", label: "guide" }))
+/** Where the frames not being moved, the page and the lying guides let an edge catch down the spread. Nothing with
+ *  `Snap` off; the top and bottom margins and the rows only with `Grid` on, the guides only with `Guides` on.
+ *  `row n` counts the rows from the top (rd-design 4.5). */
+export function snapTargetsY(
+  spread: DesignSpread,
+  frames: readonly DesignFrame[],
+  moving: readonly string[],
+  views: ReadonlySet<DesignView>,
+  guides: readonly DesignGuide[] = spread.guides,
+): SnapTarget[] {
+  if (!views.has("snap")) return []
+  const out: SnapTarget[] = []
+  if (guidesOn(views))
+    for (const g of guides) if (g.axis === "h") out.push({ at: g.at, kind: "guide", label: "guide" })
+  if (views.has("grid")) {
+    const g = gridOf(spread.grid)
+    // both pages share the top and bottom margins and the rows
+    const box = g.box(0)
+    out.push({ at: box.y, kind: "margin", label: "margin" }, { at: box.y + box.h, kind: "margin", label: "margin" })
+    for (let r = 0; r < spread.grid.rows; r++) {
+      const label = `row ${String(r + 1)}`
+      const y = g.rowY(r)
+      out.push({ at: y, kind: "row", label }, { at: y + g.rowH, kind: "row", label })
+    }
+  }
+  for (const f of frames)
+    if (!moving.includes(f.id))
+      out.push({ at: f.y, kind: "frame edge", label: "frame edge" }, { at: f.y + f.h, kind: "frame edge", label: "frame edge" })
+  return out
 }
 
 /** Floating-point slack for "the same distance". */
@@ -219,7 +252,7 @@ export function caughtAt(
   const f = frames.find((fr) => fr.id === id)
   if (!f) return null
   if (isAcross(edge)) {
-    const hit = catchAt(movedEdgesY(f).filter((e) => e.edge === edge), snapTargetsY(views, guides), SAME)
+    const hit = catchAt(movedEdgesY(f).filter((e) => e.edge === edge), snapTargetsY(spread, frames, [id], views, guides), SAME)
     return hit ? lyingLineOf(hit.target, f, edge, id) : null
   }
   const hit = catchAt(movedEdges(f).filter((e) => e.edge === edge), snapTargets(spread, frames, [id], views, guides), SAME)

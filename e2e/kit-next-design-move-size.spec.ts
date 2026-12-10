@@ -28,9 +28,10 @@ const LINE = {
 const MAGENTA = 'rgb(229, 0, 126)'
 const INK: readonly number[] = [18, 19, 17]
 
-/** Each handle (where on the frame) dragged outwards by 17 × 8 px, away from column and frame edges, and how the
- *  frame's box changes: the handle's edges follow, the others stay. */
-const D = { x: 17, y: 8 }
+/** Each handle (where on the frame) dragged outwards by 17 px across and 8 px up or 18 px down, away from column,
+ *  row, margin and frame edges (the hero's bottom stands 5 mm over `s1`), and how the frame's box changes: the
+ *  handle's edges follow, the others stay. */
+const D = { x: 17, up: 8, down: 18 }
 const SIZING = (
   [
     [0, 0],
@@ -45,12 +46,15 @@ const SIZING = (
 ).map(([fx, fy]) => ({
   fx,
   fy,
-  drag: { x: (fx === 0 ? -1 : 1) * D.x, y: (fy === 0 ? -1 : 1) * D.y },
+  drag: {
+    x: (fx === 0 ? -1 : 1) * D.x,
+    y: fy === 1 ? D.down : fy === 0 ? -D.up : D.up,
+  },
   grow: {
     x: fx === 0 ? -D.x : 0,
-    y: fy === 0 ? -D.y : 0,
+    y: fy === 0 ? -D.up : 0,
     width: fx === 0.5 ? 0 : D.x,
-    height: fy === 0.5 ? 0 : D.y,
+    height: fy === 0.5 ? 0 : fy === 0 ? D.up : D.down,
   },
 }))
 
@@ -207,12 +211,13 @@ test.describe('FH04 Moving a frame', () => {
     await drag(page, mid, { x: 2, y: 0 })
     await expect(snapLine(page)).toHaveCount(0)
     await expectBox(selectedLine(page), HERO)
-    await drag(page, mid, { x: 20, y: 15 }, true)
+    // 20 px down keeps its top, middle and bottom clear of the rows, the margins and `s1`'s top
+    await drag(page, mid, { x: 20, y: 20 }, true)
     await expect(
       page.locator('.pk-frame-outline[data-state="hover"]'),
     ).toHaveCount(0)
     await page.mouse.up()
-    const moved = { ...HERO, x: HERO.x + 20, y: HERO.y + 15 }
+    const moved = { ...HERO, x: HERO.x + 20, y: HERO.y + 20 }
     await expectBox(selectedLine(page), moved)
     await expectBox(page.locator('[data-frame="hero"]'), moved)
     await expect(page.locator('[data-frame="hero"]')).toHaveAttribute(
@@ -270,24 +275,25 @@ test.describe('A 5 × 5 mm frame while dragging', () => {
     await open(page, 'frame-selection-handles', 'Small frame, four corners')
     const small = page.locator('[data-frame="small"]')
     const b = await box(small)
+    // 25 px up and then its bottom 30 px down keep its edges clear of the top margin (it stands on it)
     await drag(
       page,
       { x: b.x + b.width / 2, y: b.y + b.height / 2 },
-      { x: -20, y: -15 },
+      { x: -20, y: -25 },
     )
     await expectBox(small, {
       x: b.x - 20,
-      y: b.y - 15,
+      y: b.y - 25,
       width: b.width,
       height: b.height,
     })
-    const c = { x: b.x - 20 + b.width, y: b.y - 15 + b.height }
-    await drag(page, { x: c.x + 3, y: c.y + 3 }, { x: 40, y: 15 })
+    const c = { x: b.x - 20 + b.width, y: b.y - 25 + b.height }
+    await drag(page, { x: c.x + 3, y: c.y + 3 }, { x: 40, y: 30 })
     await expectBox(small, {
       x: b.x - 20,
-      y: b.y - 15,
+      y: b.y - 25,
       width: b.width + 40,
-      height: b.height + 15,
+      height: b.height + 30,
     })
   })
 })

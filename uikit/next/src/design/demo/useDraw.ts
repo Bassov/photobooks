@@ -105,7 +105,7 @@ export function useDraw({ start, spread, views, frames, guides, onDrawn, onClick
     })
     const a = at(x0, y0)
     const targets = snapTargets(spread, frames, [], views, guides)
-    const targetsY = snapTargetsY(views, guides)
+    const targetsY = snapTargetsY(spread, frames, [], views, guides)
     const reach = { x: SNAP_PX / paper.width, y: SNAP_PX / paper.height }
     const ac = new AbortController()
     running.current = ac
