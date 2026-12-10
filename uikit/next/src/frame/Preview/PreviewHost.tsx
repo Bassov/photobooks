@@ -95,6 +95,8 @@ export function PreviewHost({
     if (phase !== "closed") return
     const b = (e.target as Element).closest(PREVIEW_BUTTON)
     if (!shown(b) || b.getAttribute("aria-disabled") === "true") return
+    // hosts nest (a walk's host inside a place's): the one nearest the button opens, so one press is one Preview
+    if (b.closest(".pk-preview-host") !== e.currentTarget) return
     open(b)
   }
   const door = useMemo(() => ({ open }), [open])
