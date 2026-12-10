@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { type Crop, NO_CROP, straightenScale } from "../SpreadPaper/SpreadPaper"
-import { alongFrame, clampCrop, panned, wheelZoom } from "./PhotoInFrame"
+import { alongFrame, clampCrop, extentOf, panned, wheelZoom } from "./PhotoInFrame"
 
 const PHOTO = { ratio: 1.5, focus: { x: 0.5, y: 0.5 } }
 const SQUARE = { w: 300, h: 300 }
@@ -107,5 +107,99 @@ describe("alongFrame (Designer spec rd-demo-1 4.3)", () => {
     close(alongFrame(40, 0, 60), 40 * Math.cos(a), -40 * Math.sin(a))
     close(alongFrame(40, 0, -90), 0, 40)
     close(alongFrame(40, 10, 180), -40, -10)
+  })
+})
+
+/** SlotPhoto's drawing as the browser composes it, in px of a box `aspect` × 1 about its middle: the `img` box
+ *  (turned a quarter: the box turned), its `object-fit` content placed by `object-position`, the img's `rotate` and
+ *  flip `scale`, then the crop span's `translate`, `rotate` and `scale`. The content's four corners on the box. */
+function cssCorners(crop: Crop, aspect: number, photo: typeof PHOTO, contain: boolean): [number, number][] {
+  const t = ((crop.turn % 4) + 4) % 4
+  const [ew, eh] = t % 2 === 1 ? [1, aspect] : [aspect, 1]
+  const ch = (contain ? Math.min : Math.max)(eh, ew / photo.ratio)
+  const cw = ch * photo.ratio
+  const f = crop.focus ?? photo.focus
+  const [mx, my] = [(ew - cw) * (f.x - 0.5), (eh - ch) * (f.y - 0.5)]
+  const s = crop.straighten ?? 0
+  const z = (crop.zoom / 100) * (s ? straightenScale(s, aspect) : 1)
+  const turnBy = (deg: number, [x, y]: [number, number]): [number, number] => {
+    const a = (deg * Math.PI) / 180
+    return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
+  }
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([sx = 0, sy = 0]) => {
+    const own: [number, number] = [(mx + (sx * cw) / 2) * (crop.flipH ? -1 : 1), (my + (sy * ch) / 2) * (crop.flipV ? -1 : 1)]
+    const [x, y] = turnBy(s, turnBy(t * 90, own))
+    return [crop.x * aspect + z * x, crop.y + z * y]
+  })
+}
+
+/** The extent's own four corners (turned `turn` about its middle), in the same px. */
+function extentCorners(crop: Crop, aspect: number, photo: typeof PHOTO, contain: boolean): [number, number][] {
+  const e = extentOf(crop, aspect, photo, contain)
+  const a = (e.turn * Math.PI) / 180
+  const [w, h] = [e.w * aspect, e.h]
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([sx = 0, sy = 0]) => {
+    const [x, y] = [(sx * w) / 2, (sy * h) / 2]
+    return [e.cx * aspect + x * Math.cos(a) - y * Math.sin(a), e.cy + x * Math.sin(a) + y * Math.cos(a)]
+  })
+}
+
+/** The same set of corners, whatever the order the turn and the flips put them in. */
+function sameCorners(a: [number, number][], b: [number, number][]) {
+  const key = (p: [number, number]) => p.map((v) => v.toFixed(6)).join(",")
+  expect(a.map(key).sort()).toEqual(b.map(key).sort())
+}
+
+describe("extentOf (Designer spec rd-design-3 2.1)", () => {
+  const PD10_ASPECT = 299.82 / 159.34
+  const PD10_PHOTO = { ratio: 1600 / 1067, focus: { x: 0.458, y: 0.579 } }
+
+  it("gives PD10's whole extent: w 1.4000, h 1.7568, middle (−0.1200, 0.0318)", () => {
+    const e = extentOf({ zoom: 140, x: -0.12, y: 0.06, turn: 0 }, PD10_ASPECT, PD10_PHOTO, false)
+    expect(e.w).toBeCloseTo(1.4, 4)
+    expect(e.h).toBeCloseTo(1.7568, 3)
+    expect(e.cx).toBeCloseTo(-0.12, 4)
+    expect(e.cy).toBeCloseTo(0.0318, 4)
+    expect(e.turn).toBe(0)
+  })
+
+  it("a quarter-turned photo with its own focus stands where SlotPhoto's CSS draws it", () => {
+    const crop: Crop = { zoom: 150, x: 0.1, y: -0.05, turn: 1, focus: { x: 0.3, y: 0.8 } }
+    sameCorners(extentCorners(crop, 1.6, PHOTO, false), cssCorners(crop, 1.6, PHOTO, false))
+    const three: Crop = { ...crop, turn: -1, flipH: true }
+    sameCorners(extentCorners(three, 0.7, PHOTO, false), cssCorners(three, 0.7, PHOTO, false))
+  })
+
+  it("a flipped photo stands where SlotPhoto's CSS draws it; the flip mirrors its focus's offset", () => {
+    const crop: Crop = { zoom: 120, x: 0, y: 0, turn: 0, focus: { x: 0.2, y: 0.9 }, flipH: true, flipV: true }
+    sameCorners(extentCorners(crop, 0.8, PHOTO, false), cssCorners(crop, 0.8, PHOTO, false))
+    const plain = extentOf({ ...crop, flipH: false, flipV: false }, 0.8, PHOTO, false)
+    const flipped = extentOf(crop, 0.8, PHOTO, false)
+    expect(flipped.cx).toBeCloseTo(-plain.cx, 9)
+    expect(flipped.w).toBeCloseTo(plain.w, 9)
+    expect(plain.cx).not.toBeCloseTo(0, 3)
+  })
+
+  it("a straightened photo turns with its extent about the crop's middle", () => {
+    const crop: Crop = { zoom: 130, x: 0.05, y: -0.04, turn: 2, straighten: 8, focus: { x: 0.7, y: 0.4 } }
+    sameCorners(extentCorners(crop, 1.88, PHOTO, false), cssCorners(crop, 1.88, PHOTO, false))
+    expect(extentOf(crop, 1.88, PHOTO, false).turn).toBe(8)
+  })
+
+  it("Fit (contain) at 100 % lies inside the box: the whole photo, its short side on the box's", () => {
+    const e = extentOf(NO_CROP, 299.82 / 159.34, PHOTO, true)
+    expect(e.h).toBeCloseTo(1, 9)
+    expect(e.w).toBeCloseTo(1.5 / (299.82 / 159.34), 9)
+    sameCorners(extentCorners(NO_CROP, 1.88, PHOTO, true), cssCorners(NO_CROP, 1.88, PHOTO, true))
   })
 })

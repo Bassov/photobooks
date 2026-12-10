@@ -78,6 +78,34 @@ async function expectCovers(page: Page) {
 
 const center = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
 
+/** PD10's whole photo (Designer spec rd-design-3 1, 4 check 1): 95.9 px of it left of the frame, 55.2 above. */
+const EXTENT = { x: 134.62, y: 201.71, width: 419.75, height: 279.92 }
+const palePhoto = (page: Page) => page.locator('.pk-extent-photo')
+const paleLine = (page: Page) => page.locator('.pk-extent-line')
+/** The camera's zoom at Fit: the 1224 px spread drawn 1056 px wide. */
+const FIT_ZOOM = 1056 / 1224
+
+/** A box shadow's colour and its spread in screen px (the layer's px are the camera's). */
+async function shadowOf(loc: Locator) {
+  const s = await loc.evaluate((el) => getComputedStyle(el).boxShadow)
+  const m = /^(rgb\([^)]*\)) 0px 0px 0px ([\d.]+)px$/.exec(s)
+  return { color: m?.[1], px: Number(m?.[2] ?? NaN) * FIT_ZOOM }
+}
+
+/** Paint of the table at window points (RGBA each). */
+async function paintAt(page: Page, points: { x: number; y: number }[]) {
+  const table = page.locator('.pk-design-table')
+  const t = await box(table)
+  return pixelsAt(
+    table,
+    points.map((p) => ({ x: p.x - t.x, y: p.y - t.y })),
+  )
+}
+
+/** The largest difference of R, G or B between two pixels. */
+const far = (a: readonly number[], c: readonly number[]) =>
+  Math.max(...a.slice(0, 3).map((v, i) => Math.abs(v - (c[i] ?? 0))))
+
 test('PD10: the hero in crop, no handles, its photo moved and zoomed, the status line', async ({
   page,
 }) => {
@@ -92,6 +120,119 @@ test('PD10: the hero in crop, no handles, its photo moved and zoomed, the status
   await expect(cropBox(page)).toHaveCSS('cursor', 'grab')
   await expectBox(photo(page), photoAt(140, -0.12, 0.06))
   await expect(status(page)).toHaveText(MOVING)
+})
+
+test('rd-design-3 check 1: PD10 shows the whole photo pale outside its frame, a 1 px ink line round it, the frame untouched (paint)', async ({
+  page,
+}) => {
+  await open(page, PD10)
+  await expect(palePhoto(page)).toHaveCount(1)
+  await expectBox(palePhoto(page), EXTENT)
+  await expect(palePhoto(page)).toHaveCSS('opacity', '0.3')
+  await expectBox(paleLine(page), EXTENT)
+  const line = await shadowOf(paleLine(page))
+  expect(line.color).toBe('rgb(18, 19, 17)')
+  expect(line.px).toBeCloseTo(1, 2)
+  const outline = await shadowOf(
+    page.locator('.pk-frame-outline[data-state="selected"]'),
+  )
+  expect(outline.px).toBeCloseTo(2, 2)
+  await expect(handles(page)).toHaveCount(0)
+  // the pale photo is not the frame's: the photo read for a drag stays the frame's own
+  await expect(page.locator('.pk-slot .pk-extent-photo')).toHaveCount(0)
+
+  // the table above the paper and the paper over `s1` show it; inside the frame it changes nothing (the hole)
+  const probes = [
+    { x: 180, y: 215 },
+    { x: 300, y: 450 },
+  ]
+  const inner = [0.15, 0.5, 0.85].flatMap((u) =>
+    [0.15, 0.5, 0.85].map((v) => ({
+      x: HERO.x + u * HERO.width,
+      y: HERO.y + v * HERO.height,
+    })),
+  )
+  const withLayer = await paintAt(page, [...probes, ...inner])
+  const layer = page.locator('.pk-extent')
+  await layer.evaluate((el) => {
+    el.style.visibility = 'hidden'
+  })
+  const without = await paintAt(page, inner)
+  await layer.evaluate((el) => {
+    el.style.visibility = ''
+  })
+  inner.forEach((p, i) => {
+    expect(
+      far(withLayer[probes.length + i] ?? [], without[i] ?? []),
+      `frame inside at ${String(p.x)}, ${String(p.y)}`,
+    ).toBeLessThanOrEqual(1)
+  })
+  await page.keyboard.press('Escape')
+  await expect(cropBox(page)).toHaveCount(0)
+  await expect(palePhoto(page)).toHaveCount(0)
+  const after = await paintAt(page, probes)
+  probes.forEach((p, i) => {
+    expect(
+      far(withLayer[i] ?? [], after[i] ?? []),
+      `pale photo at ${String(p.x)}, ${String(p.y)}`,
+    ).toBeGreaterThan(4)
+  })
+})
+
+test('rd-design-3 check 3: a press on the pale part moves the photo, a press beyond ends crop, a wheel there leaves the zoom', async ({
+  page,
+}) => {
+  await open(page, PD10)
+  const before = await box(photo(page))
+  // the pale part left of the frame, over the paper
+  await page.mouse.move(180, 300)
+  await page.mouse.down()
+  await page.mouse.move(190, 300)
+  await expect(cropBox(page)).toHaveCSS('cursor', 'grabbing')
+  await page.mouse.move(200, 300)
+  await page.mouse.up()
+  await expectBox(photo(page), { ...before, x: before.x + 20 })
+  await expectBox(palePhoto(page), { ...EXTENT, x: EXTENT.x + 20 })
+  await expectBox(frame(page, 'hero'), HERO)
+  await expect(cropBox(page)).toHaveCount(1)
+  await expect(handles(page)).toHaveCount(0)
+
+  // a wheel over the pale part is the camera's: the photo keeps its size on its frame
+  const zoomOf = async () =>
+    (await box(photo(page))).width / (await box(frame(page, 'hero'))).width
+  await page.mouse.move(180, 300)
+  await page.mouse.wheel(0, -200)
+  // two frames for the wheel's render
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  )
+  expect(await zoomOf()).toBeCloseTo(1.4, 3)
+  await expect(cropBox(page)).toHaveCount(1)
+
+  // a press beyond the extent ends crop with the hero selected; the layer leaves in the same frame as the press box
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __seen: string[] }).__seen = seen
+    const look = () => {
+      const crop = document.querySelectorAll('[data-crop]').length
+      const pale = document.querySelectorAll('.pk-extent').length
+      seen.push(`${String(crop)}${String(pale)}`)
+      if (seen.length < 30) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.mouse.click(700, 500)
+  await expect(cropBox(page)).toHaveCount(0)
+  await expect(palePhoto(page)).toHaveCount(0)
+  await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
+  await expect(handles(page)).toHaveCount(8)
+  const seen = await page.evaluate(
+    () => (window as unknown as { __seen: string[] }).__seen,
+  )
+  expect(seen.filter((s) => s === '10' || s === '01')).toEqual([])
 })
 
 test('D20: Enter on the selected photo frame enters crop, Esc ends it with the frame selected', async ({
@@ -177,7 +318,7 @@ test('D20: a wheel over the photo zooms it, 100 % at the least, kept inside', as
   await expectBox(frame(page, 'hero'), HERO)
 })
 
-test('D20: a press elsewhere ends crop with the frame selected; no paper shows and nothing is drawn outside (paint)', async ({
+test('D20: a press elsewhere ends crop with the frame selected; no paper shows inside, the pale photo outside leaves with crop (paint)', async ({
   page,
 }) => {
   const table = page.locator('.pk-design-table')
@@ -226,12 +367,10 @@ test('D20: a press elsewhere ends crop with the frame selected; no paper shows a
   await img.evaluate((el) => {
     el.style.visibility = ''
   })
-  const far = (a: readonly number[], c: readonly number[]) =>
-    Math.max(...a.slice(0, 3).map((v, i) => Math.abs(v - (c[i] ?? 0))))
-  expect(
-    far(out ?? [], paper ?? []),
-    'nothing of the photo outside',
-  ).toBeLessThanOrEqual(2)
+  // outside the frame the whole photo shows pale (rd-design-3 3.1) while crop lasts
+  expect(far(out ?? [], paper ?? []), 'the pale photo outside').toBeGreaterThan(
+    2,
+  )
   // paper showing along an edge would match the bare paint at nearly every point of it
   edges.forEach((_, e) => {
     const unlike = Array.from({ length: N }, (_, i) => e * N + i).filter(
@@ -247,4 +386,10 @@ test('D20: a press elsewhere ends crop with the frame selected; no paper shows a
   await expect(cropBox(page)).toHaveCount(0)
   await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
   await expect(handles(page)).toHaveCount(8)
+  // and the pale photo leaves with it: beside the frame the paper again
+  const [left] = await at([beside])
+  expect(
+    far(left ?? [], paper ?? []),
+    'nothing outside after crop',
+  ).toBeLessThanOrEqual(2)
 })

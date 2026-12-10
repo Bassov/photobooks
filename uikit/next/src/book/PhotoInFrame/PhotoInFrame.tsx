@@ -74,6 +74,41 @@ export function panned(
   return { ...from, x, y, focus }
 }
 
+/** The photo's whole extent: its middle from the photo box's middle and its size, as fractions of the box's own
+ *  width and height, and its straighten turn in degrees. */
+export interface Extent {
+  cx: number
+  cy: number
+  w: number
+  h: number
+  turn: number
+}
+
+/** The photo's whole extent as `SlotPhoto` draws it (Designer spec rd-design-3 2.1), in a photo box `aspect` wide
+ *  over high: its file's cover (or `contain`) size from its focus, flipped and turned in its own axes, then moved,
+ *  straightened and zoomed by the crop. */
+export function extentOf(crop: Crop, aspect: number, photo: PannedPhoto, contain: boolean): Extent {
+  const t = ((crop.turn % 4) + 4) % 4
+  const odd = t % 2 === 1
+  const [bw, bh] = odd ? [1, aspect] : [aspect, 1]
+  const fit = contain ? Math.min : Math.max
+  const kx = fit(1, (photo.ratio * bh) / bw)
+  const ky = fit(1, bw / (photo.ratio * bh))
+  const [pw, ph] = [kx * bw, ky * bh]
+  const f = crop.focus ?? photo.focus
+  let ox = (1 - kx) * bw * (f.x - 0.5)
+  let oy = (1 - ky) * bh * (f.y - 0.5)
+  if (crop.flipH) ox = -ox
+  if (crop.flipV) oy = -oy
+  for (let i = 0; i < t; i++) [ox, oy] = [-oy, ox]
+  const [sw, sh] = odd ? [ph, pw] : [pw, ph]
+  const s = crop.straighten ?? 0
+  const z = (crop.zoom / 100) * (s ? straightenScale(s, aspect) : 1)
+  const a = (s * Math.PI) / 180
+  const [rx, ry] = [ox * Math.cos(a) - oy * Math.sin(a), ox * Math.sin(a) + oy * Math.cos(a)]
+  return { cx: crop.x + (z * rx) / aspect, cy: crop.y + z * ry, w: (z * sw) / aspect, h: z * sh, turn: s }
+}
+
 /** The photo drawn under the screen point (`.pk-slot img`), as `panned` reads it; none, or shown whole (`Fit`):
  *  `null`. */
 export function photoUnder(px: number, py: number): PannedPhoto | null {
