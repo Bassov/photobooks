@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import type { BookSettingsValue } from "../cover/demo/settings"
 import { OPTIONS_AT_REST, type PdfOptionsValue } from "../finish/demo/options"
 import { PDF_AT_REST, type PdfCard } from "../finish/demo/state"
 import type { Uploads } from "../finish/demo/uploads"
@@ -54,6 +55,14 @@ export interface Session {
   line: Said | null
   /** How many jumps (and starts over) were taken: the product's window mounts the place's screen afresh on each. */
   jumps: number
+  /** Book settings as the size button's popover left them (its size is the open book's `size`); none at rest. */
+  bookSettings: KeptSettings | null
+}
+
+/** Book settings kept for the book `slug`. */
+export interface KeptSettings {
+  slug: string
+  value: BookSettingsValue
 }
 
 const HOSTING_NONE: HostingStart = { phase: "none", way: "keys" }
@@ -79,6 +88,7 @@ export function firstRun(): Session {
     site: null,
     line: null,
     jumps: 0,
+    bookSettings: null,
   }
 }
 

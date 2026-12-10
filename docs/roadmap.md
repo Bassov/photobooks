@@ -325,6 +325,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-masters-r84-grid-source](roadmap/P5/rd-masters-r84-grid-source.md) — Bug: /next-roadmap-item rd-masters-r84-grid-source
 - [ ] [lite] [switch-archive-freeze](roadmap/P5/switch-archive-freeze.md) — Bug: /next-roadmap-item switch-archive-freeze
 - [ ] [feature] [switch-archive-page](roadmap/P5/switch-archive-page.md) — Bug: /next-roadmap-item switch-archive-page
+- [ ] [lite] [demo-snap-axis](roadmap/P5/demo-snap-axis.md) — Bug: /next-roadmap-item demo-snap-axis
 - [ ] [lite] [demo-rulers](roadmap/P5/demo-rulers.md) — Bug: /next-roadmap-item demo-rulers
 - [ ] [lite] [demo-walk-joins](roadmap/P5/demo-walk-joins.md) — Bug: /next-roadmap-item demo-walk-joins
 - [ ] [feature] [demo-photo-panel](roadmap/P5/demo-photo-panel.md) — Bug: /next-roadmap-item demo-photo-panel
@@ -342,16 +343,19 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-design-styled](roadmap/P5/demo-design-styled.md) — Bug: /next-roadmap-item demo-design-styled
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
+- [ ] [lite] [demo-size-settings](roadmap/P5/demo-size-settings.md) — Bug: /next-roadmap-item demo-size-settings
 - [ ] [lite] [demo-design-menu-spread](roadmap/P5/demo-design-menu-spread.md) — Bug: /next-roadmap-item demo-design-menu-spread
 - [ ] [feature] [demo-photo-move](roadmap/P5/demo-photo-move.md) — Bug: /next-roadmap-item demo-photo-move
 - [ ] [lite] [demo-photo-section](roadmap/P5/demo-photo-section.md) — Bug: /next-roadmap-item demo-photo-section
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
+- [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
 - [ ] [lite] [demo-start-shortcuts](roadmap/P5/demo-start-shortcuts.md) — Bug: /next-roadmap-item demo-start-shortcuts
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
 - [ ] [lite] [demo-master-preview-twice](roadmap/P5/demo-master-preview-twice.md) — Bug: /next-roadmap-item demo-master-preview-twice
 - [ ] [feature] [review-f1-publish-scope](roadmap/P5/review-f1-publish-scope.md) — Bug: /next-roadmap-item review-f1-publish-scope
+- [ ] [lite] [demo-fill-empty](roadmap/P5/demo-fill-empty.md) — Bug: /next-roadmap-item demo-fill-empty
 - [ ] [feature] [review-f7-unsaved-edits](roadmap/P5/review-f7-unsaved-edits.md) — Bug: /next-roadmap-item review-f7-unsaved-edits
 - [ ] [lite] [review-f2-photo-ids](roadmap/P5/review-f2-photo-ids.md) — Bug: /next-roadmap-item review-f2-photo-ids
 - [ ] [lite] [rd-demo-r69-preview](roadmap/P5/rd-demo-r69-preview.md) — Bug: /next-roadmap-item rd-demo-r69-preview

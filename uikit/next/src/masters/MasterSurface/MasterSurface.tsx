@@ -1,11 +1,13 @@
 import { type Dispatch, type ReactNode, type SetStateAction, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import type { Frame } from "../../book/demo/layouts"
-import { DesignSurface, DesignTable, sizeOnly } from "../../design/DesignSurface/DesignSurface"
+import { DESIGN_SIZE, DesignSurface, DesignTable, sizeOnly } from "../../design/DesignSurface/DesignSurface"
 import { reorder, withMm } from "../../design/demo/inspector"
 import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "../../design/demo/selection"
 import { type DesignFrame, type DesignSpread, SPREAD_MM } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, type DesignStart, viewsFrom } from "../../design/demo/state"
+import { RULER_PX } from "../../design/demo/guides"
+import { Rulers } from "../../design/Rulers/Rulers"
 import { clickedTextBox, liveValues, textOf } from "../../design/demo/typing"
 import { useDrag } from "../../design/demo/useDrag"
 import { NEW_FRAME_ID, useDraw } from "../../design/demo/useDraw"
@@ -29,7 +31,15 @@ import "./MasterSurface.css"
  *  centred above the bar's 76): at 1440 × 900 the spread is 1056 × 396 at 42, 262 of the window, the table 1140 ×
  *  844 with no photos line. The top is the band's 40 and the 18 that centring in the Studio's shorter canvas leaves. */
 export const MASTER_INSETS = { top: 58, right: 42, bottom: 94, left: 42 } as const
-/** The status line stands 12 px under the band (Spec 4.4; rd-frame `Table` `statusTop`). */
+/** With `Rulers` on, the room their 22 px take along the top and the left, as Design's `RULER_INSETS` keeps it. */
+export const MASTER_RULER_INSETS = {
+  top: MASTER_INSETS.top + RULER_PX,
+  right: 30,
+  bottom: MASTER_INSETS.bottom,
+  left: 54,
+} as const
+/** The status line stands 12 px under the band (Spec 4.4; rd-frame `Table` `statusTop`), under the top ruler with
+ *  `Rulers` on. */
 const STATUS_TOP = 52
 
 const MX = 18 / SPREAD_MM.w
@@ -165,6 +175,7 @@ export function MasterSurface({
   const it = masters[at] ?? { letter: master, name: "" }
   const spread = masterSpread(it)
   const view = viewsFrom(views)
+  const rulers = view.has("rulers")
   const [start] = useState<DesignStart>(() => {
     const id = item?.selected
     const f = texts.find((x) => x.id === id)
@@ -375,11 +386,13 @@ export function MasterSurface({
             }}
           >
             <Table
-              insets={MASTER_INSETS}
-              statusTop={STATUS_TOP}
+              insets={rulers ? MASTER_RULER_INSETS : MASTER_INSETS}
+              statusTop={STATUS_TOP + (rulers ? RULER_PX : 0)}
               status={draw.status ?? undefined}
               bars={
                 <>
+                  {/* rd-design's rulers as Design shows them, under the band (MasterSurface.css) */}
+                  {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
                   <EditBand master={master} used={used} onDone={onDone} />
                   <MasterBar
                     pager={`Master ${master}`}

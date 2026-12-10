@@ -15,8 +15,16 @@ export interface EmptyFrame {
   pages: string
 }
 
+/** A frame's box on its spread, in fractions of the spread (Design's frames and the layouts' frames alike). */
+export interface FrameBox {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 /** The page a frame stands on: the left or the right page by its middle, both when it crosses the fold. */
-function pagesOf(f: DesignFrame, pages: string): string {
+export function pagesOf(f: FrameBox, pages: string): string {
   const [left, right] = pages.split("–")
   if (right === undefined || left === undefined) return pages
   if (f.x < 0.5 && f.x + f.w > 0.5) return pages
@@ -24,8 +32,8 @@ function pagesOf(f: DesignFrame, pages: string): string {
 }
 
 /** Reading order on a spread: the left page first, then from the top, then from the left. */
-function reading(a: DesignFrame, b: DesignFrame): number {
-  const side = (f: DesignFrame) => (f.x + f.w / 2 < 0.5 ? 0 : 1)
+export function reading(a: FrameBox, b: FrameBox): number {
+  const side = (f: FrameBox) => (f.x + f.w / 2 < 0.5 ? 0 : 1)
   return side(a) - side(b) || a.y - b.y || a.x - b.x
 }
 
@@ -42,9 +50,25 @@ export function emptyFrames(book: KeptFrames): EmptyFrame[] {
 
 /** Why `Fill empty frames` is off (its tooltip), or `null` when it is on: no empty frame comes first. */
 export function fillOff(book: KeptFrames, tray: readonly TrayPhoto[]): string | null {
-  if (emptyFrames(book).length === 0) return "No empty frames in the book"
+  return fillOffOf(emptyFrames(book).length, tray)
+}
+
+/** Why a fill of `empty` frames from `tray` is off, or `null`: no empty frame (`where` they are looked for) comes
+ *  first, then no unplaced photo. */
+export function fillOffOf(empty: number, tray: readonly TrayPhoto[], where = "in the book"): string | null {
+  if (empty === 0) return `No empty frames ${where}`
   if (!tray.some((p) => !p.placed)) return "Every photo is placed"
   return null
+}
+
+/** The fill's pairs: the unplaced photos of `tray`, in its order, against `frames` (in page order), as many as
+ *  both have. */
+export function pairUp<F>(frames: readonly F[], tray: readonly TrayPhoto[]): { frame: F; photo: TrayPhoto }[] {
+  const photos = tray.filter((p) => !p.placed)
+  return frames.slice(0, photos.length).flatMap((frame, k) => {
+    const photo = photos[k]
+    return photo ? [{ frame, photo }] : []
+  })
 }
 
 /** The fill's result: the frames of every spread it changed, how many photos went in, how many frames stay
@@ -59,17 +83,15 @@ export interface Filled {
 /** The unplaced photos of `tray`, in its order, into the book's empty frames, in page order. */
 export function fill(book: KeptFrames, tray: readonly TrayPhoto[]): Filled {
   const frames = emptyFrames(book)
-  const photos = tray.filter((p) => !p.placed)
-  const n = Math.min(frames.length, photos.length)
+  const pairs = pairUp(frames, tray)
   const next: Record<number, DesignFrame[]> = {}
-  for (let k = 0; k < n; k++) {
-    const at = frames[k]
-    const photo = trayPhoto(photos[k]?.id ?? "")
-    if (!at || !photo) continue
+  for (const { frame: at, photo: tile } of pairs) {
+    const photo = trayPhoto(tile.id)
+    if (!photo) continue
     const list = next[at.spread] ?? [...(book[at.spread] ?? bookSpread(at.spread).frames)]
     next[at.spread] = list.map((f) => (f.id === at.id ? { ...f, kind: "photo", photo } : f))
   }
-  return { book: next, placed: n, left: frames.length - n, first: frames[0] ?? null }
+  return { book: next, placed: pairs.length, left: frames.length - pairs.length, first: frames[0] ?? null }
 }
 
 /** A scenario's book as it opens (D19): pages 7–8 on the layout it names, the frames it names empty on Design's
@@ -92,7 +114,7 @@ export function opened(start: DesignStart): { start: DesignStart; kept: KeptFram
 const photosWord = (n: number) => `${String(n)} ${n === 1 ? "photo" : "photos"}`
 
 /** The toast's sentence (hand-off 4.8): one photo names its page; frames left over are counted. */
-export function fillWords({ placed, left, first }: Filled): string {
+export function fillWords({ placed, left, first }: Pick<Filled, "placed" | "left" | "first">): string {
   if (left > 0) return `${photosWord(placed)} placed. ${String(left)} ${left === 1 ? "frame is" : "frames are"} still empty`
   if (placed === 1 && first) {
     const page = first.pages.includes("–") ? `pages ${first.pages}` : `page ${first.pages}`
