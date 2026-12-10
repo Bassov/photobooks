@@ -80,6 +80,9 @@ test('a size picked in Book settings is the size button’s afterwards', async (
   await expect(pop.getByRole('textbox', { name: 'Width' })).toHaveValue('297')
   await expect(sizeWords(page)).toHaveText('29.7 × 21 cm')
 
+  // the Select's list fades out on top of the overlay stack; an Esc during the fade is the list's, not the dialog's
+  await expect(page.locator('.pk-select-pop')).toHaveCount(0)
+  await expect(pop.getByRole('button', { name: /Page size/ })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('.pk-bs')).toHaveCount(0)
   await expect(sizeWords(page)).toHaveText('29.7 × 21 cm')
