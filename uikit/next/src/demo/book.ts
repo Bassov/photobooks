@@ -10,7 +10,8 @@ import {
   type MasterItemData,
   SPREADS,
 } from "../design/demo/spreads"
-import type { Angles, DesignOpen, Styles } from "../design/demo/state"
+import type { Crop } from "../book/SpreadPaper/SpreadPaper"
+import type { Angles, Crops, DesignOpen, Styles } from "../design/demo/state"
 import type { FrameStyle } from "../design/demo/styles"
 import { pagesWord, SAMPLE_BOOK } from "../frame/demo/sampleBook"
 import type { CheckRow } from "../finish/demo/check"
@@ -118,6 +119,7 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
   const ids = frameIds(spread, index)
   const angles: Record<string, number> = {}
   const styles: Record<string, FrameStyle> = {}
+  const crops: Record<string, Crop> = {}
   const frames = paper.layers.map((layer): DesignFrame => {
     if (layer.kind === "text") {
       if (layer.angle) angles[layer.id] = layer.angle
@@ -129,6 +131,7 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
     if (layer.angle) angles[id] = layer.angle
     const style = styleOf(layer)
     if (style) styles[id] = style
+    if (layer.crop) crops[id] = layer.crop
     return { id, kind: photo ? "photo" : "empty", x: box.x, y: box.y, w: box.w, h: box.h, photo }
   })
   const own = SPREADS[index]
@@ -151,8 +154,21 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
     },
     angles,
     styles,
+    crops,
   }
 }
+
+/** A crop that changes nothing (`SpreadPaper`'s `NO_CROP`): not written on the paper. */
+const asPlaced = (c: Crop) =>
+  c.zoom === 100 &&
+  c.x === 0 &&
+  c.y === 0 &&
+  c.turn === 0 &&
+  !c.focus &&
+  !c.straighten &&
+  !c.flipH &&
+  !c.flipV &&
+  (!c.adjust || Object.values(c.adjust).every((v) => v === 0))
 
 const sameBox = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
@@ -160,14 +176,17 @@ const sameBox = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.
  *  `frames` in the stack's order (the back first), their turns and styles. The photo frames that were the layout's
  *  keep their slots in order, a frame Design made takes the next one (the layout then is the spread's own, its id
  *  `~designed`); each slot's photograph is its frame's. `made` holds the layers in that order with a box only where
- *  Design moved or sized the frame, the turns, the styles and the text frames; the master's items stay as the
- *  spread had them. A spread with level frames in the layout's order, no text and no items of its own has none. */
+ *  Design moved or sized the frame, the turns, the styles, each photo's crop (`crops` by frame id: pan, zoom,
+ *  Straighten, turn, flips, Adjust; one that changes nothing is not written) and the text frames; the master's items
+ *  stay as the spread had them. A spread with level frames in the layout's order, no crop, no text and no items of
+ *  its own has none. */
 export function madeSpreadOf(
   was: Spread,
   index: number,
   frames: readonly DesignFrame[],
   angles: Angles,
   styles: Styles,
+  crops: Crops = {},
 ): Spread {
   const ids = frameIds(was, index)
   const photos = frames.filter((f) => f.kind !== "text")
@@ -198,6 +217,7 @@ export function madeSpreadOf(
     const slot = slots.indexOf(f)
     const style = styles[f.id]
     const look = style && (style.key !== "none" || style.look.mat || style.look.line || style.look.corners)
+    const crop = f.kind === "photo" ? crops[f.id] : undefined
     return {
       kind: "frame",
       slot,
@@ -205,6 +225,7 @@ export function madeSpreadOf(
       ...(angle ? { angle } : {}),
       ...(look ? { look: style.look } : {}),
       ...(look && style.key !== "none" && style.key !== "custom" ? { styleKey: style.key } : {}),
+      ...(crop && !asPlaced(crop) ? { crop } : {}),
     }
   })
   const items = was.made?.items

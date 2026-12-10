@@ -1,5 +1,7 @@
-import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { DialogTrigger } from "react-aria-components"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
+import { SizePopoverContext } from "../../frame/SizeButton/sizePopover"
 import { clampGrid, type GridKey, gridValue } from "../../design/demo/spreadPanel"
 import { Link } from "../../ui/Link/Link"
 import { NumberField } from "../../ui/NumberField/NumberField"
@@ -139,6 +141,32 @@ function NameField({ name, picked, onRename }: { name: string; picked: boolean; 
   )
 }
 
+/** `Change in Book settings`: where the demo gives the size button its Book settings (`SizePopoverContext`), the
+ *  link opens that same popover with its Page numbers group scrolled into view; Esc or a click outside closes it and
+ *  the master stays open. Without one (a specimen) the link goes nowhere. */
+function BookSettingsLink() {
+  const pop = useContext(SizePopoverContext)
+  if (!pop) return <Link onPress={() => undefined}>Change in Book settings</Link>
+  return (
+    <DialogTrigger
+      onOpenChange={(open) => {
+        if (open) requestAnimationFrame(showNumbers)
+      }}
+    >
+      <Link>Change in Book settings</Link>
+      {pop.popover}
+    </DialogTrigger>
+  )
+}
+
+/** The open Book settings' `Page numbers` group, scrolled into its popover's view. */
+function showNumbers() {
+  const group = [...document.querySelectorAll(".pk-bs .pk-bs-grp")].find(
+    (g) => g.querySelector(".pk-bs-h")?.textContent === "Page numbers",
+  )
+  group?.scrollIntoView({ block: "nearest" })
+}
+
 export function MasterInspector({
   master,
   used,
@@ -203,8 +231,7 @@ export function MasterInspector({
           <>
             <p className="pk-mi-note">In the outer corners, as 1, 2, 3</p>
             <div className="pk-insp-links">
-              {/* Book settings is rd-settings' (not in this kit stage yet): the link goes nowhere here */}
-              <Link onPress={() => undefined}>Change in Book settings</Link>
+              <BookSettingsLink />
             </div>
           </>
         ) : (
