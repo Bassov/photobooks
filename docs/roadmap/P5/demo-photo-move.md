@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-photo-move
+Status: done
 
 ## Scope
 
