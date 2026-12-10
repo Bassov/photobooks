@@ -68,6 +68,7 @@ import { useViews } from "./useViews"
 import { useTyping } from "./useTyping"
 import { clickedTextBox } from "./typing"
 import type { Frame } from "../../book/demo/layouts"
+import { paperTypeVars } from "../../book/SpreadPaper/paperTone"
 import { FrameMenu } from "../FrameMenu/FrameMenu"
 import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
 import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
@@ -408,7 +409,12 @@ function SpreadDemo({
     : base
   // the chosen background is the paper's colour (`--page`, which `.pk-spread` paints); White leaves the kit's paper
   const paperColour = panel.background > 0 ? BACKGROUNDS[panel.background]?.color : undefined
-  const paperStyle = { display: "contents", ...(paperColour ? { "--page": paperColour } : {}) } as CSSProperties
+  // its type follows the cover's tone rule: light on a dark paper, ink on a light one (`paperTone.ts`)
+  const paperStyle = {
+    display: "contents",
+    ...(paperColour ? { "--page": paperColour } : {}),
+    ...paperTypeVars(paperColour),
+  } as CSSProperties
   const book = { ...SAMPLE_BOOK, ...bar }
   // each frame's style (the inspector's Frame section), kept while the frame is not selected
   const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
