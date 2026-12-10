@@ -33,11 +33,14 @@ const MODIFIERS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta
 /** The photo moved inside its frame in Design (hand-off rd-design 4.5 *Crop*; Designer spec rd-design 4.5; D20):
  *  Enter or a double click on the one selected photo frame starts it; Esc, Enter, a press elsewhere on the table or
  *  any other key end it, the frame still selected. In crop the arrows move the photo 1 % of the frame, Shift 10 %,
- *  and nothing else hears them; the drag and the wheel are `CropBox`'s. The scenario's `crop` is live. */
+ *  and nothing else hears them; the drag and the wheel are `CropBox`'s. The start's `crops` (the walk's book) are
+ *  the photos' crops; the scenario's `crop` is live. */
 export function useCrop({ start, frames, selected }: CropDeps): CropState {
   const [crops, setCrops] = useState<Readonly<Record<string, Crop>>>(() => {
+    // the book's crops (the walk: what Design gave the photos before), then the scenario's frame in crop
     const c = start.crop
-    return c ? { [c.id]: clampCrop({ zoom: c.zoom, x: c.x, y: c.y, turn: 0 }) } : {}
+    const kept = start.crops ?? {}
+    return c ? { ...kept, [c.id]: clampCrop({ zoom: c.zoom, x: c.x, y: c.y, turn: 0 }) } : kept
   })
   const [held, setCropping] = useState<string | null>(() => start.crop?.id ?? null)
   // a frame no longer the one selected (taken away, Undo) is out of crop

@@ -50,7 +50,7 @@ import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
 import { bookFill, bookFillOff } from "./bookFill"
 import { fillWords } from "../../design/demo/fill"
-import { paperOf } from "./paper"
+import { cropsOf, paperOf } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
@@ -189,7 +189,8 @@ function BookFrame({
     walkRef.current?.keepBook({ title: t })
   }, [])
   const spread = base.spreads[start.spread]
-  const a = useArrange(spread, base.title, start)
+  // the photos' crops as Design left them on the paper (demo-photo-kept), unless the scenario names its own
+  const a = useArrange(spread, base.title, start.crops ? start : { ...start, crops: cropsOf(spread) })
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => toasts ?? new ToastQueue())
   // the review of missing files (B14): what is relinked and removed, and the review open
