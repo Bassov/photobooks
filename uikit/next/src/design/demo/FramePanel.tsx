@@ -1,6 +1,4 @@
 import { type Dispatch, type SetStateAction, useState } from "react"
-import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
-import { NO_CROP } from "../../book/SpreadPaper/SpreadPaper"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
@@ -128,12 +126,9 @@ export function FramePanel({
           onFit={(fit) => {
             look("fits", fit)
           }}
-          zoom={cropOf(crop.crops, id).zoom}
-          onZoom={(zoom) => {
-            crop.move(id, (c) => clampCrop({ ...c, zoom }))
-          }}
-          onResetCrop={() => {
-            crop.move(id, () => NO_CROP)
+          crop={cropOf(crop.crops, id)}
+          onCrop={(change) => {
+            crop.move(id, change)
           }}
           onRemove={onRemove}
           // a file gone from the folder: its name, `Not in <folder>`, `Review missing files` and `Remove from frame`
