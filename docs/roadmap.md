@@ -326,6 +326,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [switch-archive-freeze](roadmap/P5/switch-archive-freeze.md) — Bug: /next-roadmap-item switch-archive-freeze
 - [ ] [feature] [switch-archive-page](roadmap/P5/switch-archive-page.md) — Bug: /next-roadmap-item switch-archive-page
 - [ ] [lite] [demo-snap-axis](roadmap/P5/demo-snap-axis.md) — Bug: /next-roadmap-item demo-snap-axis
+- [ ] [lite] [demo-walk-joins](roadmap/P5/demo-walk-joins.md) — Bug: /next-roadmap-item demo-walk-joins
 - [ ] [feature] [demo-photo-panel](roadmap/P5/demo-photo-panel.md) — Bug: /next-roadmap-item demo-photo-panel
 - [ ] [lite] [demo-draw-id](roadmap/P5/demo-draw-id.md) — Bug: /next-roadmap-item demo-draw-id
 - [ ] [lite] [print-booklet-go-flake](roadmap/P5/print-booklet-go-flake.md) — Bug: /next-roadmap-item print-booklet-go-flake
@@ -333,6 +334,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-guide-shows](roadmap/P5/demo-guide-shows.md) — Bug: /next-roadmap-item demo-guide-shows
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick
+- [ ] [lite] [demo-cover-master-bar](roadmap/P5/demo-cover-master-bar.md) — Bug: /next-roadmap-item demo-cover-master-bar
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
