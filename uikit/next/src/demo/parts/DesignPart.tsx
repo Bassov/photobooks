@@ -37,7 +37,9 @@ function useWalkRef(): WalkRef {
 function written(open: OpenBook, left: DesignLeft): OpenBook["spreads"] {
   return open.spreads.map((spread, i) => {
     const frames = left.frames[i]
-    return frames ? madeSpreadOf(spread, i, frames, left.angles[i] ?? {}, left.styles[i] ?? {}) : spread
+    return frames
+      ? madeSpreadOf(spread, i, frames, left.angles[i] ?? {}, left.styles[i] ?? {}, left.crops?.[i] ?? {})
+      : spread
   })
 }
 

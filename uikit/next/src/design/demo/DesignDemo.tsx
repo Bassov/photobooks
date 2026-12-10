@@ -41,6 +41,7 @@ import { ToggleButtonGroupContext } from "react-aria-components"
 import type { DesignFrame, DesignSpread, MasterItemData } from "./spreads"
 import {
   type Angles,
+  type Crops,
   angleOf,
   type DesignLeft,
   type DesignOpen,
@@ -117,20 +118,27 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
   const [keptStyles, setKeptStyles] = useState<Readonly<Record<number, Styles>>>(() =>
     book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.styles])) : {},
   )
-  /** A spread left for another one: its frames, turns and styles kept; the frames of the book as they now stand. */
+  // the photos' crops of each spread as Design left them (demo-photo-kept: they leave with the book)
+  const [keptCrops, setKeptCrops] = useState<Readonly<Record<number, Crops>>>(() =>
+    book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.crops ?? {}])) : {},
+  )
+  /** A spread left for another one: its frames, turns, styles and crops kept; the frames of the book as they now
+   *  stand. */
   const keep = (left: Left): KeptFrames => {
     const next = { ...kept, [left.index]: left.frames }
     setKept(next)
     setKeptAngles((a) => ({ ...a, [left.index]: left.angles }))
     setKeptStyles((s) => ({ ...s, [left.index]: left.styles }))
+    setKeptCrops((c) => ({ ...c, [left.index]: left.crops }))
     return next
   }
-  /** In the walk a spread opens with its turns, styles and stack as they were left. */
+  /** In the walk a spread opens with its turns, styles, crops and stack as they were left. */
   const keptOn = (spread: number, frames: KeptFrames): Partial<DesignStart> =>
     book
       ? {
           angles: keptAngles[spread],
           frameStyles: keptStyles[spread],
+          crops: keptCrops[spread],
           stack: frames[spread]?.map((f) => f.id),
         }
       : {}
@@ -255,6 +263,7 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
                   frames: { ...kept, [left.index]: left.frames },
                   angles: { ...keptAngles, [left.index]: left.angles },
                   styles: { ...keptStyles, [left.index]: left.styles },
+                  crops: { ...keptCrops, [left.index]: left.crops },
                 })
               }
             : undefined
@@ -299,16 +308,18 @@ function openOn(start: DesignStart, book: DesignBook): DesignStart {
     frames: o.spread.frames,
     angles: o.angles,
     frameStyles: o.styles,
+    ...(o.crops ? { crops: o.crops } : {}),
     stack: o.spread.frames.map((f) => f.id),
   }
 }
 
-/** A spread as it is left: its index, frames in the stack's order, turns and styles. */
+/** A spread as it is left: its index, frames in the stack's order, turns, styles and photos' crops. */
 interface Left {
   index: number
   frames: readonly DesignFrame[]
   angles: Angles
   styles: Styles
+  crops: Crops
 }
 
 interface SpreadDemoProps {
@@ -523,6 +534,7 @@ function SpreadDemo({
     frames: onLeave ? stacked(sel.frames, stack) : sel.frames,
     angles: turn.angles,
     styles,
+    crops: crop.crops,
   })
   const order = (ids: readonly string[], move: StackMove) => {
     setStack((s) => moved(stackOf(s, sel.frames), ids, move))

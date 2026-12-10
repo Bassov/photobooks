@@ -25,6 +25,7 @@ import { FlatplanCell } from "../FlatplanCell/FlatplanCell"
 import "../LayoutThumb/LayoutThumb.css"
 import { InsertLine } from "../InsertLine/InsertLine"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
+import { cropsOf } from "../demo/paper"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { FlatplanTakeContext } from "./take"
 import { useBookKeys } from "./useBookKeys"
@@ -339,7 +340,7 @@ export function Flatplan({
               }}
             >
               <div className="pk-lays-move" data-moving={moving !== null && moving === keys[i] ? "" : undefined}>
-                <SpreadPaper book={book} index={i} dropSize="cell" />
+                <SpreadPaper book={book} index={i} crops={cropsOf(book.spreads[i])} dropSize="cell" />
               </div>
             </FlatplanCell>
           ))}

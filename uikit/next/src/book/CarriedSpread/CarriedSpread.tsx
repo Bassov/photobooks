@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react"
 import type { CarriedBox } from "../Carried/Carried"
 import type { SampleBook } from "../demo/book"
+import { cropsOf } from "../demo/paper"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import "./CarriedSpread.css"
 
@@ -73,7 +74,7 @@ export function CarriedSpread({ book, index, x, y, width, height, back = null, o
       data-back={back ? "" : undefined}
       style={{ left: x, top: y, width, height }}
     >
-      <SpreadPaper book={book} index={index} width={width} />
+      <SpreadPaper book={book} index={index} width={width} crops={cropsOf(book.spreads[index])} />
     </div>
   )
 }

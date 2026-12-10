@@ -1,6 +1,20 @@
 import type { Photo, SampleBook, Spread } from "./book"
 import type { Frame } from "./layouts"
 
+/** How a photo sits in its frame: the shape of `SpreadPaper`'s `Crop`, spelled out here because this module is
+ *  read by the root build, which does not compile the `.tsx` that declares it. */
+export interface Crop {
+  zoom: number
+  x: number
+  y: number
+  turn: number
+  focus?: { x: number; y: number }
+  straighten?: number
+  flipH?: boolean
+  flipV?: boolean
+  adjust?: { Brightness: number; Contrast: number; Saturation: number }
+}
+
 /* One paper (Designer spec rd-demo-1 2; hand-off rd-demo-1 4.1): what a spread's paper holds wherever it is drawn
    outside Design (the whole book's cell, the spread in Arrange). From the bottom: the master's items (running heads,
    page numbers), then the layers Design set: photo frames by their place in the layout, text frames among them.
@@ -47,9 +61,9 @@ export interface PaperItem {
 
 /** A layer of the paper: a photo frame (`slot`: its place in `spread.layout.frames` and `spread.photos`; `box` only
  *  when Design moved or sized it; `angle` its turn in degrees about its middle; `look` its style's numbers, `styleKey`
- *  the style's key) or a text frame. */
+ *  the style's key; `crop` what Design gave its photo: pan, zoom, Straighten, turn, flips, Adjust) or a text frame. */
 export type PaperLayer =
-  | { kind: "frame"; slot: number; box?: Frame; angle?: number; look?: StyleLook; styleKey?: string }
+  | { kind: "frame"; slot: number; box?: Frame; angle?: number; look?: StyleLook; styleKey?: string; crop?: Crop }
   | {
       kind: "text"
       id: string
@@ -174,6 +188,22 @@ export function paperOf(book: SampleBook, index: number, master: string | null):
           .filter((i) => numbers || i.kind !== "number")
           .map((i) => numbered(i, index))
   return { items, layers, photos: spread.photos }
+}
+
+/** The crop of each frame of `spread` by slot, as Design left them on its paper (rd-demo-1 4.7: the paper carries
+ *  frames with their crop), for `SpreadPaper`'s and Arrange's `crops`; none when no frame holds one (a slot without
+ *  one: as placed, `SpreadPaper`'s `NO_CROP`, kept here as a value to keep this module free of its imports). */
+export function cropsOf(spread: Spread | undefined): readonly Crop[] | undefined {
+  const made = spread?.made
+  if (!made || !fits(made, spread.layout.frames.length)) return undefined
+  const crops: Crop[] = spread.layout.frames.map(() => ({ zoom: 100, x: 0, y: 0, turn: 0 }))
+  let any = false
+  for (const l of made.layers)
+    if (l.kind === "frame" && l.crop) {
+      crops[l.slot] = l.crop
+      any = true
+    }
+  return any ? crops : undefined
 }
 
 /** The master of spread `index` as the book keeps it (`masters`); `fallback` (the sample's) when the book keeps
