@@ -9,6 +9,11 @@ import {
   useState,
 } from "react"
 import type { BookStart } from "../../book/demo/BookDemo"
+import { WalkPreview } from "../../cover/demo/CoverDemo"
+import { at, finish } from "../../demo/joins"
+import { getSession } from "../../demo/session"
+import type { FrameMode } from "../../frame/demo/state"
+import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import type { DesignFrame } from "../../design/demo/spreads"
 import { MasterInspector } from "../MasterInspector/MasterInspector"
 import { type MasterItemStart, MasterSurface } from "../MasterSurface/MasterSurface"
@@ -225,7 +230,7 @@ export function editDemo({
         </div>
       )
     }
-    return (
+    const editor = (
       <MasterEditor
         open={open}
         setOpen={setOpen}
@@ -235,8 +240,31 @@ export function editDemo({
         onMaster={(letter) => walk?.onChange(open.book, letter)}
         onDone={onDone}
         onWholeBook={onWholeBook}
+        {...(walk ? walkBar(walk, open) : {})}
       />
     )
+    return walk ? <WalkPreview title={getSession().open?.title ?? ""}>{editor}</WalkPreview> : editor
+  }
+}
+
+/** A master's bar in the demo's walk (rd-demo 4.5): the master is kept in the book first (`onChange`), then Finish
+ *  opens the demo's Finish sheet over the book, and the mode switch leaves for the first spread that takes the
+ *  master in that mode (the whole book in Arrange, or Masters, when none does). Preview is `WalkPreview`'s. */
+function walkBar(walk: MastersWalk, open: Open): Pick<MasterEditorProps, "onMode" | "finish"> {
+  return {
+    onMode: (mode) => {
+      walk.onChange(open.book, null)
+      const spread = open.book.of.indexOf(open.letter)
+      if (spread >= 0) at({ view: "spread", mode, spread })
+      else at(mode === "arrange" ? { view: "book" } : { view: "masters" })
+    },
+    finish: {
+      state: "rest",
+      onPress: () => {
+        walk.onChange(open.book, open.letter)
+        finish(true)
+      },
+    },
   }
 }
 
@@ -255,12 +283,26 @@ export interface MasterEditorProps {
   onMaster?: (letter: string) => void
   onDone: () => void
   onWholeBook: () => void
+  /** The bar's mode switch and Finish in the demo's walk (`MasterSurface`). */
+  onMode?: (mode: FrameMode) => void
+  finish?: FinishProps
 }
 
 /** The open master on the table (`MasterSurface`) with its panel (`MasterInspector`), the book keeping what its
  *  panel and its texts change (rd-masters 4.4): opened from the row, a tag's menu (`editDemo`) or the Spread panel's
  *  `Edit master` (`openFromSpread`). */
-export function MasterEditor({ open, setOpen, used, item, frameTip, onMaster, onDone, onWholeBook }: MasterEditorProps) {
+export function MasterEditor({
+  open,
+  setOpen,
+  used,
+  item,
+  frameTip,
+  onMaster,
+  onDone,
+  onWholeBook,
+  onMode,
+  finish,
+}: MasterEditorProps) {
   const master = open.book.list.find((m) => m.letter === open.letter)
   const change = (fn: (m: Master) => Master) => {
     setOpen({ ...open, book: withMaster(open.book, open.letter, fn) })
@@ -294,6 +336,8 @@ export function MasterEditor({ open, setOpen, used, item, frameTip, onMaster, on
       }}
       onDone={onDone}
       onWholeBook={onWholeBook}
+      onMode={onMode}
+      finish={finish}
       frameTip={frameTip}
       inspector={
         master ? (
