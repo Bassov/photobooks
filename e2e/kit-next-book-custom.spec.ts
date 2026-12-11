@@ -397,7 +397,8 @@ test.describe('M260/M261 Layouts sheet, custom: the bar and Undo after a take', 
     sheetOf(page).locator(`.pk-lsheet-tile[aria-label="${name}"]`)
   const topUndo = (page: Page) =>
     page.locator('.pk-topbar button[aria-label="Undo"]')
-  const BAR_W = 650.38
+  // 650.38 on the book of 26 pages; the pager's "7–8 / 110" is one digit (0.995) wider (rd-demo-book 4)
+  const BAR_W = 651.375
 
   /** The ten frames, the Custom row pressed, the sheet's Custom line at `04c`'s x, no toast. */
   async function expectBack(page: Page) {

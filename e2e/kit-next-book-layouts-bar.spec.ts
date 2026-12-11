@@ -15,10 +15,11 @@ const ON = `${INK} 0px 0px 0px 2px`
 const INK_3 = 'rgb(142, 146, 139)'
 const LIFTED = 'matrix(1, 0, 0, 1, 0, -2)'
 const PAPER = { x: 28, y: 133, width: 1384, height: 519 }
-/* The one-layout bar is 462.38 in the Studio (`33` row 3.2). Its pager label "1–2 / 26" draws the Studio's wide
-   dash between digits (`ui/NumRange`, kit.css `.k-nd`; rd-frame-digit-dash): 56.38, Shuffle 137.38 from the left. */
-const LABEL_1_2 = 56.38
-const BAR_ONE = 462.38
+/* The one-layout bar is 462.38 in the Studio (`33` row 3.2) on its book of 26 pages. Its pager label draws the
+   Studio's wide dash between digits (`ui/NumRange`, kit.css `.k-nd`; rd-frame-digit-dash): "1–2 / 26" 56.38; on the
+   Thailand book "1–2 / 110" is one digit (0.995) wider, so the label and the bar grow by it (rd-demo-book 4). */
+const LABEL_1_2 = 57.375
+const BAR_ONE = 463.375
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

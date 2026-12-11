@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  memo,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -149,6 +150,20 @@ function useCloseUp(grid: RefObject<HTMLDivElement | null>, keys: readonly numbe
 }
 
 /** An endpaper as the whole book shows it (kit.js `flatplan`'s `endpaper`): two leaves of the book's tint, the fold. */
+/** A cell's paper, drawn again only when its own spread or the book's masters change (the only parts of `book`
+ *  `SpreadPaper` reads): on the Thailand book's 59 cells a change to one spread must not redraw the other 58, or
+ *  its Shuffle move starts late (rd-book R68 M224, 240 ms). */
+const CellPaper = memo(
+  function CellPaper({ book, index }: { book: SampleBook; index: number }) {
+    return <SpreadPaper book={book} index={index} crops={cropsOf(book.spreads[index])} dropSize="cell" />
+  },
+  (a, b) =>
+    a.index === b.index &&
+    a.book.spreads[a.index] === b.book.spreads[b.index] &&
+    a.book.masters === b.book.masters &&
+    a.book.masterList === b.book.masterList,
+)
+
 const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
   <div
     className="pk-fp-endpaper"
@@ -341,7 +356,7 @@ export function Flatplan({
               }}
             >
               <div className="pk-lays-move" data-moving={moving !== null && moving === keys[i] ? "" : undefined}>
-                <SpreadPaper book={book} index={i} crops={cropsOf(book.spreads[i])} dropSize="cell" />
+                <CellPaper book={book} index={i} />
               </div>
             </FlatplanCell>
           ))}
