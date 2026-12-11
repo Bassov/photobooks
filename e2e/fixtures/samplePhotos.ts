@@ -69,6 +69,83 @@ export function standInPng(
   ])
 }
 
+/** Which pictures a `photoNet` call is about: `(id, width) => boolean`; none given = every picture. */
+export type PhotoMatch = (id: string, width: number) => boolean
+
+/** The sample host's network for one test (Designer Spec rd-demo-book-1 6): `hold` (the route does not answer),
+ *  `release` (held and later requests answer), `fail` (the route aborts), `ok` (every picture answers again). The
+ *  last call that matches a picture decides; a held request is decided again on every call. */
+export interface PhotoNet {
+  hold(match?: PhotoMatch): void
+  release(match?: PhotoMatch): void
+  fail(match?: PhotoMatch): void
+  ok(): void
+}
+
+/** A `PhotoNet` with the hook the sample-host route calls for each picture of `PHOTOS` × `WIDTHS`. */
+export interface PhotoNetHost extends PhotoNet {
+  /** Answers `url` now (`answer` / `abort`), or keeps it until a later call decides. */
+  handle(
+    url: string,
+    answer: () => Promise<void>,
+    abort: () => Promise<void>,
+  ): Promise<void>
+}
+
+type NetKind = 'hold' | 'release' | 'fail'
+
+export function createPhotoNet(): PhotoNetHost {
+  const all: PhotoMatch = () => true
+  let rules: { kind: NetKind; match: PhotoMatch }[] = []
+  let held: {
+    id: string
+    width: number
+    answer: () => Promise<void>
+    abort: () => Promise<void>
+  }[] = []
+  const decide = (id: string, width: number): NetKind =>
+    rules.findLast((r) => r.match(id, width))?.kind ?? 'release'
+  /* A held request may outlive its page; its late answer has nobody to reach. */
+  const quiet = (p: Promise<void>) => void p.catch(() => undefined)
+  const settle = () => {
+    const keep: typeof held = []
+    for (const h of held) {
+      const kind = decide(h.id, h.width)
+      if (kind === 'hold') keep.push(h)
+      else quiet(kind === 'fail' ? h.abort() : h.answer())
+    }
+    held = keep
+  }
+  const add = (kind: NetKind, match: PhotoMatch = all) => {
+    rules.push({ kind, match })
+    settle()
+  }
+  return {
+    hold: (match) => {
+      add('hold', match)
+    },
+    release: (match) => {
+      add('release', match)
+    },
+    fail: (match) => {
+      add('fail', match)
+    },
+    ok: () => {
+      rules = []
+      settle()
+    },
+    handle: (url, answer, abort) => {
+      const at = sampleOf(url)
+      const kind = at ? decide(at.id, at.width) : 'release'
+      if (at && kind === 'hold') {
+        held.push({ id: at.id, width: at.width, answer, abort })
+        return Promise.resolve()
+      }
+      return kind === 'fail' ? abort() : answer()
+    },
+  }
+}
+
 const cache = new Map<string, Buffer>()
 
 /** The stand-in for an address of `PHOTOS` × `WIDTHS` on the host, or null for any other address. */
