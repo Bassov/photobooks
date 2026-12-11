@@ -21,21 +21,19 @@ export const photoSrc = (id: string, width: SampleWidth): string => `${BASE}${id
 const FILE = /^(\d{2})-(\d+)\.webp$/
 
 /** The id and width of an address of this host, or null for any other source. */
-const parse = (src: string): { id: string; width: SampleWidth } | null => {
+export const sampleOf = (src: string): { id: string; width: SampleWidth } | null => {
   if (!src.startsWith(BASE)) return null
-  const m = FILE.exec(src.slice(BASE.length))
-  const id = m?.[1]
-  if (id === undefined || !BY_ID.has(id)) return null
-  const width = Number(m?.[2])
-  return (WIDTHS as readonly number[]).includes(width) ? { id, width: width as SampleWidth } : null
+  const [, id = "", w] = FILE.exec(src.slice(BASE.length)) ?? []
+  const width = Number(w)
+  return BY_ID.has(id) && (WIDTHS as readonly number[]).includes(width) ? { id, width: width as SampleWidth } : null
 }
 
 /** Whether `src` is a picture of the sample book on its host. */
-export const isSample = (src: string): boolean => parse(src) !== null
+export const isSample = (src: string): boolean => sampleOf(src) !== null
 
 /** The same picture at `width` for an address of this host; any other source unchanged. */
 export const atWidth = (src: string, width: SampleWidth): string => {
-  const at = parse(src)
+  const at = sampleOf(src)
   return at ? photoSrc(at.id, width) : src
 }
 
