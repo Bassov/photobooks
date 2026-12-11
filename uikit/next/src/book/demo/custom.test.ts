@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest"
 import { CUSTOM_BOOK } from "../scenarios/layouts-shuffle/09-custom"
-import { BOOK, FOCUS, type Spread } from "./book"
+import { BOOK, FOCUS, samplePhoto, type Spread } from "./book"
 import { customName, customOf, framesWord, goneWords, ownFrames } from "./custom"
 import { contactSheet, type Layout, LAYOUTS, SPREAD_MM, TEMPLATES } from "./layouts"
 import { MADE_7_8, MADE_SAMPLE } from "./paper"
 import { fittingFor, rowFor, suiting } from "./useLayouts"
 import { savedFrames } from "./useSheet"
 
-const focus = BOOK.spreads[FOCUS] as Spread
-const custom = CUSTOM_BOOK.spreads[FOCUS] as Spread
 const heroGrid = LAYOUTS.find((l) => l.id === "hero-grid")!
+/** Four of the sample's photographs: the family of `Hero + grid`. */
+const FOUR = ["05", "06", "07", "08"].map(samplePhoto)
+/** Pages 7–8 on `Hero + grid` with four photographs and the fifth frame empty (a spread a layout made). */
+const focus: Spread = { pages: "7–8", layout: heroGrid, photos: [...FOUR, null] }
+/** The Custom scenario's ten frames, the four photographs in the first four. */
+const drawn = CUSTOM_BOOK.spreads[FOCUS] as Spread
+const custom: Spread = { ...drawn, photos: drawn.layout.frames.map((_, k) => FOUR[k] ?? null) }
 const layout = (id: string) => [...LAYOUTS, ...suiting(4)].find((l) => l.id === id)!
 const names = (row: readonly { name: string }[]) => row.map((l) => l.name)
 
@@ -28,9 +33,15 @@ const moved = (mm: number): Spread => {
 }
 
 describe("customOf (rd-book-1 2.1)", () => {
-  it("is null for every spread of the sample book and for turns, styles, order and text only", () => {
-    for (const s of BOOK.spreads) expect(customOf(s)).toBeNull()
-    expect(customOf({ ...focus, made: MADE_SAMPLE })).toBeNull()
+  it("is null for a layout's spread, the sample's text spreads and for turns, styles, order and text only", () => {
+    expect(customOf(focus)).toBeNull()
+    expect(customOf(BOOK.spreads[0] as Spread)).toBeNull()
+    expect(customOf(BOOK.spreads.at(-1) as Spread)).toBeNull()
+    expect(customOf({ ...focus, made: { ...MADE_SAMPLE, layers: [...MADE_SAMPLE.layers, { kind: "frame", slot: 2 }] } })).toBeNull()
+  })
+
+  it("is the sample's own for each picture spread (Designer Spec rd-demo-book 1.4)", () => {
+    expect(customOf(BOOK.spreads[FOCUS] as Spread)?.name).toBe("Custom, 2 frames")
   })
 
   it("is the spread's own for a frame moved 0.6 mm, the layout's for exactly 0.5 mm", () => {
@@ -88,7 +99,7 @@ describe("rowFor (rd-book-1 2.2)", () => {
   })
 
   it("is fittingFor for a spread that is not Custom", () => {
-    for (const s of BOOK.spreads) expect(rowFor(s, s.layout)).toEqual(fittingFor(s.layout))
+    for (const s of [focus, BOOK.spreads[0] as Spread]) expect(rowFor(s, s.layout)).toEqual(fittingFor(s.layout))
   })
 })
 
