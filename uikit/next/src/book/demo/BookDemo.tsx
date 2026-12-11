@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  startTransition,
   useCallback,
   useContext,
   useDeferredValue,
@@ -765,7 +766,12 @@ function BookFrame({
                 },
                 onDelete: (i) => {
                   const x = book.spreads[i]
-                  if (x) ops.remove(i, x)
+                  // in one commit with the tray its photos go back to (a transition takes the tray at once,
+                  // not deferred): drawn after it, the tray would land in the cells' 240 ms close-up (B3)
+                  if (x)
+                    startTransition(() => {
+                      ops.remove(i, x)
+                    })
                 },
               }}
               onOpen={(i) => {
