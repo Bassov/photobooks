@@ -205,7 +205,7 @@ test('TG04: a spread with no master: 96 tall, the tick on None, no rule, no Edit
 }) => {
   await open(page, TG04)
   await expect(menu(page)).toBeVisible()
-  await underTag(page, '15–16', 96)
+  await underTag(page, '109–110', 96)
   const items = menu(page).getByRole('menuitem')
   await expect(items).toHaveText(['A Default', 'B Chapter opener', 'None✓'])
   await expect(menu(page).locator('.pk-msep')).toHaveCount(0)

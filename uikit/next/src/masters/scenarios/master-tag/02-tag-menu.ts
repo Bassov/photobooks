@@ -10,6 +10,8 @@ const P78 = spreadAt("7–8")
 const P910 = spreadAt("9–10")
 const P1516 = spreadAt("15–16")
 const P34 = spreadAt("3–4")
+/** The sample's spread with no master (the list of plates and the colophon). */
+const P109110 = spreadAt("109–110")
 
 const start = { mode: "design", view: "book", spread: FOCUS, tags: tagsOf() } as const
 
@@ -28,7 +30,12 @@ export const scenarios: readonly BookScenario[] = [
     }),
   },
   { nn: 3, name: "Tag menu", start, demo: tagEditDemo({ row: true, open: P78 }) },
-  { nn: 4, name: "A spread with no master", start, demo: tagEditDemo({ row: true, open: P1516 }) },
+  {
+    nn: 4,
+    name: "A spread with no master",
+    start,
+    demo: tagEditDemo({ row: true, open: P109110, reveal: "109–110" }),
+  },
   {
     nn: 5,
     name: "Another master, nothing changed",

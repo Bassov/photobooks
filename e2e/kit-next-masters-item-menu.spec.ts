@@ -93,13 +93,14 @@ function ringsItem(l: Awaited<ReturnType<typeof line>>) {
   near(l.w, l.item.w)
   near(l.h, l.item.h)
   near(l.h, 16.2)
-  expect(Math.abs(l.w - 150.2)).toBeLessThan(3)
+  // the book's title `Thailand, summer 2026` in the head's type: 166.6 at Fit (the run's own measure)
+  expect(Math.abs(l.w - 166.6)).toBeLessThan(3)
 }
 
 test('MI01 at rest: the master items drawn, no line', async ({ page }) => {
   await open(page, 'At rest')
-  await expect(items(page)).toHaveCount(3)
-  for (const id of ['head-l', 'head-r', 'number-l']) {
+  await expect(items(page)).toHaveCount(4)
+  for (const id of ['head-l', 'head-r', 'number-l', 'number-r']) {
     await expect(item(page, id)).toHaveAttribute('data-live', '')
     expect((await line(item(page, id))).content).toBe('none')
   }
@@ -246,7 +247,7 @@ test('MI08 Hide: the item gone, the toast, Undo brings it back', async ({
     .getByRole('menuitem', { name: 'Hide on this spread' })
     .click()
   await expect(head).toHaveCount(0)
-  await expect(items(page)).toHaveCount(2)
+  await expect(items(page)).toHaveCount(3)
   const toast = page.getByText('Running head hidden on pages 7–8')
   await expect(toast).toBeVisible()
   await page.locator('.pk-toast-act', { hasText: 'Undo' }).click()

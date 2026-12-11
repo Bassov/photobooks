@@ -24,8 +24,9 @@ export const FIRST: MastersBook = {
   list: SCENE_MASTERS,
   def: DEFAULT_MASTER,
   of: START,
-  // the sample's changed items: the page numbers each spread hides (Designer Spec rd-demo-book 1.3; pages 63–64 at rest)
-  changed: BOOK.spreads.map((_, i) => SPREADS[i]?.hiddenNumbers.length ?? 0),
+  // the sample's changed items: the page numbers each spread hides (Designer Spec rd-demo-book 1.3; pages 63–64 at
+  // rest), and on pages 7–8 the scenarios' two (R2: the left head moved, the right number hidden)
+  changed: BOOK.spreads.map((s, i) => (SPREADS[i]?.hiddenNumbers.length ?? 0) + (s.pages === "7–8" ? 2 : 0)),
   own: BOOK.spreads.map(() => 0),
 }
 
