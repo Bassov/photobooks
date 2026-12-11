@@ -35,7 +35,8 @@ const FULL: Command[] = [
   { name: 'Exit full screen', x: 1424 - 147, w: 147 },
 ]
 const BAR = { x: 0, y: 0, w: 1440, h: 60 }
-const TITLE = { x: 643.5, y: 19.8, w: 153, h: 20.39 }
+// the title of the book Preview shows (`Thailand, summer 2026`), in the middle of the bar
+const TITLE = { x: 636, y: 19.8, w: 168, h: 20.39 }
 const BOOK = { x: 65, y: 188.5, w: 1310, h: 491 }
 const LAYER = { x: 0, y: 0, w: 1440, h: 900 }
 
@@ -224,7 +225,7 @@ test('PV02 In the hand: the pointer on the book opens it ajar; leaving shuts it;
   await reading(page)
   await expect(front(page).locator('.ps-rd-tab').first()).toHaveClass(/\bon\b/)
   await expect(front(page).locator('.ps-rd-title')).toHaveText(
-    'Oahu, February 2026',
+    'Thailand, summer 2026',
   )
 })
 
@@ -244,7 +245,7 @@ test('PV03 Spread 2: Close the book, three commands, no Copy link; Esc returns t
   ).toHaveCount(0)
   near(await boxIn(page, front(page).locator('.ps-rd-title')), TITLE, 'title')
   near(await boxIn(page, front(page).locator('.ps-rd-book')), BOOK, 'book')
-  await expect(front(page).locator('.ps-rd-num')).toHaveText('3–4 / 30')
+  await expect(front(page).locator('.ps-rd-num')).toHaveText('3–4 / 110')
   // the reader's bar stands over the Preview's strip
   const [onBar = []] = await pixelsAt(layer(page), [{ x: 720, y: 5 }])
   expect(Math.max(...onBar.slice(0, 3)), `bar ${onBar.join(',')}`).toBeLessThan(

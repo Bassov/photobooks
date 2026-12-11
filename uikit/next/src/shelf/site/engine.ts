@@ -3,6 +3,8 @@
 // helpers the renderers need (`pct`, `el`). Classes carry the site's prefix `ps-` (spec rd-shelf 2).
 // Planning functions are pure and never touch the DOM; renderers create elements when called.
 
+import { paperTypeVars } from "../../book/SpreadPaper/paperTone"
+
 /* ───────────────────────── types ───────────────────────── */
 
 export type Format = "landscape" | "square" | "portrait"
@@ -94,7 +96,7 @@ export interface SlotLook {
  *  style; `under`: how many of the spread's slots are drawn before it (`slots` stand in layer order). */
 export interface SpreadText extends Box {
   lines: string[]
-  style: "title" | "body"
+  style: "title" | "body" | "caption"
   angle?: number
   under: number
 }
@@ -129,6 +131,8 @@ export interface Spread {
   texts?: SpreadText[]
   /** The master's items as Design left them; given, the engine's own folios are not drawn on this spread. */
   items?: SpreadItem[]
+  /** The paper's colour as the book sets it (`#111111` Black; Designer Spec rd-demo-book 1.4); none: the site's page. */
+  ground?: string
 }
 export interface Cover {
   design: CoverDesign
@@ -816,7 +820,7 @@ export const inkOn = (hex: string) => (luminance(hex) > 0.36 ? "#121311" : "#fff
 // Book cloth: the photo's colour brought into the range real book cloth comes in.
 export const clothFrom = (hex: string) => tune(hex, { sMax: 0.48, lMin: 0.24, lMax: 0.42 })
 // Pale tint of a cloth colour for blind-stamped type on it.
-const stampOn = (hex: string) => (luminance(hex) > 0.36 ? tune(hex, { l: 0.16, sMax: 0.4 }) : tune(hex, { l: 0.9, sMax: 0.35 }))
+export const stampOn = (hex: string) => (luminance(hex) > 0.36 ? tune(hex, { l: 0.16, sMax: 0.4 }) : tune(hex, { l: 0.9, sMax: 0.35 }))
 
 /* ───────────────────────── the book ───────────────────────── */
 
@@ -1156,6 +1160,12 @@ export function renderSpread(book: Book, spreadIndex: number, { photosById, res 
   root.dataset.spread = sp.id
   root.dataset.layout = sp.layout
   root.dataset.cls = sp.cls
+  // the book's own paper colour, and its type in the kit's tone on a dark one (`SpreadPaper`'s `paperTypeVars`)
+  if (sp.ground) {
+    root.dataset.ground = sp.ground
+    root.style.setProperty("--page", sp.ground)
+    for (const [k, v] of Object.entries(paperTypeVars(sp.ground))) root.style.setProperty(k, v)
+  }
   root.append(el("div", "ps-pb-paper ps-pb-paper-l"), el("div", "ps-pb-paper ps-pb-paper-r"))
   // the master's items under everything Design laid (Designer spec rd-demo-1 4.6)
   for (const it of sp.items ?? []) root.append(itemEl(it))

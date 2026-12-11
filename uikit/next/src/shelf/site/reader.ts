@@ -6,7 +6,7 @@
 // root and reads its box, never the window's; keys are heard on the root. The Preview's form (item H10, `form:
 // "preview"`, spec rd-shelf 4.7): the way back reads `Close the book` and there is no `Copy link`.
 import "./reader.css"
-import { renderViewSide, viewLabel, viewsOf, type View } from "./book3d"
+import { renderViewSide, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
 import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
 import { createPlay } from "./play"
@@ -313,6 +313,8 @@ export function createReader(
     allowed: () => isOpen && revealed && gridEl.hidden && seq.length > 0 && seq[Math.round(q.t)].v !== views.length - 1,
     onStart() {
       play.stop()
+      // the pages in view are drawn at 1600; zoomed, their pictures are asked at 3840 where the file is there
+      zoomFiles(cam)
       // a second finger on the book: the page in the hand goes back where it was
       const d = drag
       drag = null
