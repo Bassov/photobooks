@@ -36,12 +36,11 @@ import {
   ppiOf,
   rangeOf,
   reorder,
-  SMALL_FILE,
   withMm,
 } from "./inspector"
 import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
 import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
-import { type DesignFrame, type DesignSpread, spreadAt } from "./spreads"
+import { bookSpread, type DesignFrame, type DesignSpread } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
 import {
   chosenStyle,
@@ -264,8 +263,7 @@ function PanelFor({
   const sub = frameSub(spread, frame, s.locked.has(frame.id))
   const photo = frame.kind === "photo" ? frame.photo : undefined
   const named = photo ? photoFile(photo) : undefined
-  // the scenario's small file stands in the frame it selected (IN04, IN06: `38`'s 760 × 507)
-  const file = named && photoStart?.small === true && frame.id === startId ? { ...named, ...SMALL_FILE } : named
+  const file = named
   const ppi = file ? ppiOf(file, mm.w) : 0
   const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
     FrameKey,
@@ -365,7 +363,7 @@ function StyledFrames({ frames, styles }: { frames: readonly DesignFrame[]; styl
  *  items away. A frame's style shows on the page (D11). */
 export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
-  const base = spreadAt(start.spread)
+  const base = bookSpread(start.spread)
   const [panel, setPanel] = useState<SpreadPanelState>(() => panelStart(base, start.panel))
   const spread: DesignSpread = {
     ...base,

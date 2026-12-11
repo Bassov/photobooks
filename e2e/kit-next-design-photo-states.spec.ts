@@ -71,8 +71,8 @@ const headings = (page: Page) =>
   panel(page).getByRole('heading', { level: 3 }).allTextContents()
 /** The hero on page 7 (no rulers): 05, the whole page, 280 × 210 mm of the paper at 42, 223, 1056 / 560 px a mm. */
 const HERO = { x: 42, y: 223, width: 528, height: 396 }
-/** `38`'s small picture, 760 × 507 px, over the hero's 280 mm: 69 ppi, under the shop's 150. */
-const LOW = '69 ppi, low at this size'
+/** The book's low photo: 87, 3024 × 1134 px, across pages 107–108's 560 mm: 137 ppi, under the shop's 150. */
+const LOW = '137 ppi, low at this size'
 /** rd-book's frames of a kind on the spread's paper. */
 const onPaper = (page: Page, kind: string) =>
   page.locator(`.pk-design-paper .pk-slot[data-kind="${kind}"]`)
@@ -123,18 +123,20 @@ test.describe('IN03 Empty frame', () => {
 })
 
 test.describe('IN04 A small file', () => {
-  test('D10: the ppi chip with the 11 px triangle, `69 ppi, low at this size`, row 53', async ({
+  test('D10: the ppi chip with the 11 px triangle, `137 ppi, low at this size`, row 53', async ({
     page,
   }) => {
     await open(page, 'A small file')
     const photo = section(page, 'Photo')
-    await expect(photo.locator('.pk-insp-file-px')).toHaveText('760 × 507 px')
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('87.webp')
+    await expect(photo.locator('.pk-insp-file-px')).toHaveText('3024 × 1134 px')
     const row = photo.locator('.pk-insp-file-row')
     await expectBox(row, { x: LEFT + 16, y: IN + 34, width: 268, height: 53 })
     const chip = photo.locator('.pk-insp-ppi')
     await expect(chip).toHaveText(LOW)
     await expectBox(chip, { x: LEFT + 88, height: 19 })
-    expect(Math.abs((await box(chip)).width - 148)).toBeLessThanOrEqual(0.5)
+    // `137 ppi, low at this size` with its triangle: 2 px wider than `69 ppi…`
+    expect(Math.abs((await box(chip)).width - 150)).toBeLessThanOrEqual(0.5)
     expect(await style(chip, 'font-weight')).toBe('500')
     expect(await style(chip, 'font-size')).toBe('11px')
     const tri = chip.locator('svg')

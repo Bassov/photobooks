@@ -5,14 +5,14 @@ import type { DesignScenario } from "../../scenarios"
 /* D21 rd-design-cover-narrow (Designer spec rd-design 4.10, 5 `inspector`):
    IN12 Hidden with I: pages 7–8 with the hero selected and the inspector's slot closed by `I`: the table takes the
      window's width; `I` opens it again;
-   IN13 A short window: `38`'s panel (the small file, Adjust opened) in a 1024 × 768 window: its header stays while
-     its sections scroll inside the slot. */
+   IN13 A short window: IN06's panel (the book's low photo 87 on pages 107–108, Adjust opened) in a 1024 × 768
+     window: its header stays while its sections scroll inside the slot. */
 const short: DesignStart & { photo: PhotoStart } = {
-  spread: 3,
+  spread: 53,
   views: DEFAULT_VIEWS,
-  selected: ["hero"],
+  selected: ["frame-1"],
   window: { width: 1024, height: 768 },
-  photo: { small: true, adjust: { Brightness: 12, Contrast: 0, Saturation: -8 } },
+  photo: { adjust: { Brightness: 12, Contrast: 0, Saturation: -8 } },
 }
 
 export const scenarios: readonly DesignScenario[] = [
