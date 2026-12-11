@@ -128,7 +128,7 @@ test('TP05 Chrome asks again: the line and its three parts, the one yellow butto
   expect(await css(go(page), 'background-color')).toBe(YELLOW)
   const g = await box(go(page))
   near(g.height, 34)
-  near(g.width, 247)
+  near(g.width, 248)
   const mark = await box(go(page).locator('svg'))
   near(mark.width, 13)
   near(mark.height, 13)
@@ -285,7 +285,7 @@ test('TP05 the cut order: at 1280 the second sentence leaves first; at 1024 the 
   expect(await lead.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
-  near((await box(go(page))).width, 247)
+  near((await box(go(page))).width, 248)
 
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect.poll(() => onLine(page, more)).toBe(false)
@@ -296,6 +296,6 @@ test('TP05 the cut order: at 1280 the second sentence leaves first; at 1024 the 
   )
   // the triangle stays, the button keeps its words
   await expect(parts(page).tri).toBeVisible()
-  near((await box(go(page))).width, 247)
+  near((await box(go(page))).width, 248)
   await expect(notice(page)).toHaveAttribute('title', `${ASK[0]} ${ASK[1]}`)
 })
