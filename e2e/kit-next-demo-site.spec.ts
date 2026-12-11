@@ -173,7 +173,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     await publishAndOpenSite(page)
     await expect(line(page)).toHaveAttribute('data-key', 'site')
     await expect(line(page)).toHaveAttribute('data-kind', 'stand')
-    await expect(inHand(page)).toHaveText('Oahu, February 2026')
+    await expect(inHand(page)).toHaveText('Thailand, summer 2026')
     // the session's nine books, the open one first
     await expect(site(page).locator('.ps-count')).toContainText('9 books')
     await expect(site(page).locator('.ps-b3d').first()).toHaveAttribute(
@@ -192,7 +192,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
       .click()
     await expectAt(page, 'Published site')
     await siteReady(page)
-    await expect(inHand(page)).toHaveText('Oahu, February 2026')
+    await expect(inHand(page)).toHaveText('Thailand, summer 2026')
   })
 
   test('toStartFromSite: Make your own is Start as the session has it, note make; each tile opens its own book', async ({
@@ -244,10 +244,10 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     await expect(swatch(page, BLUE)).toHaveAttribute('aria-pressed', 'true')
     await backTo(page, 'Whole book').click()
     await expectAt(page, 'Whole book')
-    await rename(page, 'Oahu in February')
+    await rename(page, 'Thailand in summer')
     await publishAndOpenSite(page)
 
-    await expect(inHand(page)).toHaveText('Oahu in February')
+    await expect(inHand(page)).toHaveText('Thailand in summer')
     const hand = site(page).locator('.ps-b3d[data-slug="salt-water"]')
     await expect
       .poll(() =>
@@ -263,7 +263,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
       /\bis-on\b/,
     )
     await expect(site(page).locator('.ps-rd-title')).toHaveText(
-      'Oahu in February',
+      'Thailand in summer',
     )
     const tab = site(page).locator('.ps-rd-tab[data-v="4"]')
     const id =

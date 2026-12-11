@@ -156,10 +156,10 @@ const PLACES: Place[] = [
   }),
 ]
 
-const SIZE = '28 × 21 cm26 pages'
+const SIZE = '28 × 21 cm110 pages'
 const FOLDER = [
-  '2026-02 Oahu › Check for new photos',
-  '2026-02 Oahu › Change photo folder…',
+  'Thailand 2026 › Check for new photos',
+  'Thailand 2026 › Change photo folder…',
 ]
 const ZOOM_FIT = 'Zoom, 86 % › Fit spreadCtrl 0'
 

@@ -190,10 +190,12 @@ test('Review missing files opens the review of the frame’s file; its cross emp
   await photo.getByRole('link', { name: 'Review missing files' }).click()
   const review = page.getByRole('dialog', { name: 'Missing files' })
   await expect(review).toBeVisible()
-  await expect(review.getByText('1 photo is not in 2026-02 Oahu')).toBeVisible()
+  await expect(
+    review.getByText('1 photo is not in Thailand 2026'),
+  ).toBeVisible()
   await expect(review.getByRole('listitem')).toHaveCount(1)
   // painted over the page, not hidden: the review is what the point under its title hits
-  const t = await boxOf(review.getByText('1 photo is not in 2026-02 Oahu'))
+  const t = await boxOf(review.getByText('1 photo is not in Thailand 2026'))
   const hit = await page.evaluate(
     ([x, y]) =>
       document.elementFromPoint(x, y)?.closest('[role="dialog"]')?.ariaLabel ??

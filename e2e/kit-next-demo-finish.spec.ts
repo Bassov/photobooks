@@ -183,7 +183,7 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
     page,
   }) => {
     await open(page, 'Finish')
-    await expect(row(page, '26 pages, within Generic')).toHaveCount(1)
+    await expect(row(page, '110 pages, within Generic')).toHaveCount(1)
     const empty = row(page, '1 empty frame on page 8')
     await expect(empty).toHaveCount(1)
     await empty
@@ -211,16 +211,16 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
     page,
   }) => {
     await open(page, 'Whole book')
-    await rename(page, 'Oahu in February')
+    await rename(page, 'Thailand in summer')
     await openSheet(page)
     await expect(sheet(page).locator('.pk-finish-title + *')).toContainText(
-      'Oahu in February',
+      'Thailand in summer',
     )
     await expect(sheet(page).locator('.pk-finish-book')).toContainText(
-      'Oahu in February',
+      'Thailand in summer',
     )
     await expect(facts(page)).toContainText('28 × 21 cm')
-    await expect(facts(page)).toContainText('26 pages')
+    await expect(facts(page)).toContainText('110 pages')
     await expect(facts(page)).toContainText('Generic print shop')
   })
 
