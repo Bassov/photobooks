@@ -131,9 +131,7 @@ const topClassAt = (page: Page, x: number, y: number) =>
 async function toLastRow(page: Page) {
   await page.mouse.wheel(0, 4000)
   const last = cell(page, '109–110')
-  await expect
-    .poll(async () => (await last.boundingBox())?.y ?? 0)
-    .toBeLessThan(900 - 143.75)
+  await expect(last).toBeInViewport({ ratio: 1 })
   await animationsSettled(page.locator('.pk-fp-grid'))
   return (await resting(last)).y
 }
