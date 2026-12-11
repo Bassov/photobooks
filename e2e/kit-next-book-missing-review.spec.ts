@@ -20,11 +20,11 @@ const MF05 = 'Relinked'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = [250, 251, 248] as const
-const TITLE = '2 photos are not in 2026-02 Oahu'
+const TITLE = '2 photos are not in Thailand 2026'
 const HELP =
   'The files were moved, renamed or deleted. Their frames print empty until the photos are back.'
 const FOUND_HELP =
-  'Found by name, size and date. Relink puts the photo back in its frame and reads it from Oahu selects from now on.'
+  'Found by name, size and date. Relink puts the photo back in its frame and reads it from Thailand selects from now on.'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -82,7 +82,7 @@ test('MF02: the review on the tray link, as 02h: box, title, help, rows, foot, p
   const l = await box(link(page, 2))
   near(p.width, 344, 'width')
   near(p.height, 190.14, 'height')
-  near(p.x, 228, 'x')
+  near(p.x, 222, 'x')
   near(p.y, 627, 'y')
   near(l.y - (p.y + p.height), 10, 'gap above the link')
   near(p.x, l.x, 'left edges together')
@@ -109,7 +109,7 @@ test('MF02: the review on the tray link, as 02h: box, title, help, rows, foot, p
   await expect(rows(page)).toHaveCount(2)
   const names = await files(page)
   expect(names).toHaveLength(2)
-  const wheres = ['pages 1–2', 'pages 5–6']
+  const wheres = ['pages 7–8', 'pages 13–14']
   for (let i = 0; i < 2; i++) {
     const row = rows(page).nth(i)
     const r = await box(row)
@@ -171,10 +171,10 @@ test('MF03: Looking: the progress row with Stop stands where the foot was; Stop 
   const prog = foot.locator('.pk-prog')
   await expect(prog).toHaveAttribute('data-state', 'wait')
   await expect(prog.locator('.pk-prog-h > span[id]')).toHaveText(
-    'Looking through Oahu selects…',
+    'Looking through Thailand selects…',
   )
   const bar = review(page).getByRole('progressbar', {
-    name: 'Looking through Oahu selects…',
+    name: 'Looking through Thailand selects…',
   })
   await expect(bar).toBeVisible()
   expect(await bar.getAttribute('aria-valuenow')).toBeNull()
@@ -216,7 +216,7 @@ test('MF04: one found: tick and Found in, no cross; the title counts; Relink 1 p
   const found = rows(page).nth(0)
   await expect(found).toHaveAttribute('data-found', '')
   const where = found.locator('.pk-missrow-where')
-  await expect(where).toHaveText('Found in Oahu selects')
+  await expect(where).toHaveText('Found in Thailand selects')
   expect(await css(where, 'font-weight')).toBe('500')
   expect(await css(where, 'color')).toBe(INK)
   expect(await css(where, 'font-size')).toBe('11.5px')
@@ -253,9 +253,11 @@ test('MF05: relinked: the plain toast, one row left, the link counts one, one mi
   ).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page).locator('.pk-missrow-where')).toHaveText('pages 5–6')
+  await expect(rows(page).locator('.pk-missrow-where')).toHaveText(
+    'pages 13–14',
+  )
   await expect(pop(page).locator('.pk-leftout-title')).toHaveText(
-    '1 photo is not in 2026-02 Oahu',
+    '1 photo is not in Thailand 2026',
   )
   await expect(link(page, 1)).toBeVisible()
   await expect(missingSlots(page)).toHaveCount(1)
@@ -323,7 +325,7 @@ test('the review opens from the toast and from the link; focus order and return;
   await cross(page, names[1] ?? '').click()
   const ask = page.getByRole('alertdialog')
   await expect(ask).toContainText('Remove this photo from the book?')
-  await expect(ask).toContainText('It is in a frame on pages 5–6.')
+  await expect(ask).toContainText('It is in a frame on pages 13–14.')
   await ask.getByRole('button', { name: 'Cancel' }).click()
   await expect(ask).toHaveCount(0)
   await expect(rows(page)).toHaveCount(1)
@@ -352,12 +354,12 @@ test('Check the folder again reads the book folder and finds nothing', async ({
     .getByRole('link', { name: 'Check the folder again' })
     .click()
   await expect(pop(page).locator('.pk-prog-h > span[id]')).toHaveText(
-    'Looking through 2026-02 Oahu…',
+    'Looking through Thailand 2026…',
   )
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: 'The files are still not in 2026-02 Oahu' }),
+      .filter({ hasText: 'The files are still not in Thailand 2026' }),
   ).toBeVisible({ timeout: 5000 })
   await expect(rows(page)).toHaveCount(2)
   await expect(pop(page).locator('[data-found]')).toHaveCount(0)

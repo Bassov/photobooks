@@ -3,6 +3,7 @@ import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import type { RemovedPhoto } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { BOOK, type SampleBook } from "./book"
+import { bookId } from "./missing"
 
 /* rd-book B15: removing photos from the tray in the demo (hand-off 4.9, spec 4.9). The tray and the book are the
    demo's own copy; removing is outside the undo history, so the toast has no Undo. */
@@ -23,16 +24,9 @@ export const LEAVE_MS = 240
 export const removedToast = (n: number) =>
   n === 1 ? "1 photo removed from the book" : `${String(n)} photos removed from the book`
 
-/** The book's id of a tray photo: the sample tray numbers the series `salt-water`. */
-const bookId = (trayId: string) => `salt-water/${trayId}`
-
-/** salt-water/11, the tall photo, has no 160 px rendition: 12 stands in for it on pages 7–8 (`book.ts`). */
-const STANDS_IN: Readonly<Record<string, string>> = { "11": "12" }
-
 /** The pages of the spread whose frame holds a tray photo, or `null` when it is in no frame. */
 function pagesOf(book: SampleBook, id: string): string | null {
-  const ids = [bookId(id), ...(STANDS_IN[id] ? [bookId(STANDS_IN[id])] : [])]
-  return book.spreads.find((s) => s.photos.some((p) => p !== null && ids.includes(p.id)))?.pages ?? null
+  return book.spreads.find((s) => s.photos.some((p) => p?.id === bookId(id)))?.pages ?? null
 }
 
 /** The book without those photos: their frames empty. */

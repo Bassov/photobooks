@@ -59,6 +59,8 @@ export function suiting(photos: number): readonly Layout[] {
  *  first (pressed), two layouts that suit beside it; a layout taken: that layout and the ones that suit, no
  *  `Custom` tile (Undo is the way back). A spread that is not Custom: `fittingFor`, as accepted. */
 export function rowFor(spread: Spread, kept: Layout): readonly Layout[] {
+  // a spread with no photo frame (the sample's 1–2, 109–110): no tile, Shuffle off, `All layouts` (rd-demo-book 4)
+  if (spread.layout.frames.length === 0) return []
   const custom = customOf(spread)
   if (!custom) return fittingFor(spread.layout)
   const fit = suiting(spread.photos.filter((p) => p !== null).length)

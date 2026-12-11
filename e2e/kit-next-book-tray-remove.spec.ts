@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { photoOf } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting, restingBoxes } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
@@ -13,17 +14,12 @@ const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const INK_78 = 'rgba(18, 19, 17, 0.78)'
 const ON_INK = 'rgb(244, 245, 241)'
-const FOLDER = '2026-02 Oahu'
+const FOLDER = 'Thailand 2026'
 
-/** Tray tiles by what they show (sample tray, `salt-water`). */
-const TILE = {
-  '02': 'Lone surfer carrying a board across a wide empty beach',
-  '04': 'Green ridge trail above the Oʻahu coast in haze',
-  '08': 'Big wave curling with spray blowing off the top',
-  '22': 'Offshore wave seen across the dune grass',
-  '29': 'Surfer lying on a board waiting on grey water',
-  '38': 'Orange horizon over dark blue rippled water',
-} as const
+/** Tray tiles by what they show (the sample book: 02 on pages 3–4, 04 on 5–6; 88, 89, 90 unplaced). */
+const TILE = Object.fromEntries(
+  ['02', '04', '88', '89', '90'].map((id) => [id, photoOf(id).alt]),
+) as Record<'02' | '04' | '88' | '89' | '90', string>
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -86,10 +82,10 @@ test('TP01: the tile under the pointer is lifted 3 px with its cross and the too
   page,
 }) => {
   await open(page, 'Tile under the pointer')
-  const t = tile(page, '22')
+  const t = tile(page, '89')
   await expect(t).toHaveAttribute('data-force', 'hover')
   expect(await css(t, 'transform')).toBe('matrix(1, 0, 0, 1, 0, -3)')
-  await expectCrossOn(page, '22')
+  await expectCrossOn(page, '89')
   expect(await css(cross(page), 'background-color')).toBe(INK_78)
   await expect(tip(page)).toBeVisible()
   await expect(tip(page)).toHaveText('Remove from the bookDel')
@@ -109,14 +105,14 @@ test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on t
   page,
 }) => {
   await open(page, 'Tile under the pointer')
-  const t = tile(page, '08')
+  const t = tile(page, '88')
   expect(await css(t, 'transition')).toContain('transform 0.12s')
   const b = await resting(t)
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await expect(t).toHaveAttribute('data-hovered', 'true')
-  await expect(tile(page, '22')).not.toHaveAttribute('data-force', 'hover')
+  await expect(tile(page, '89')).not.toHaveAttribute('data-force', 'hover')
   await expect.poll(() => css(t, 'transform')).toBe('matrix(1, 0, 0, 1, 0, -3)')
-  await expectCrossOn(page, '08')
+  await expectCrossOn(page, '88')
   expect(await css(cross(page), 'background-color')).toBe(INK_78)
   // on the cross: ink, its own tooltip with the key (not the file's name)
   const c = await resting(cross(page))
@@ -124,9 +120,9 @@ test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on t
   await expect.poll(() => css(cross(page), 'background-color')).toBe(INK)
   await expect(tip(page)).toHaveText('Remove from the bookDel')
   // another tile takes the cross; off the strip there is none
-  const o = await resting(tile(page, '29'))
+  const o = await resting(tile(page, '90'))
   await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2)
-  await expectCrossOn(page, '29')
+  await expectCrossOn(page, '90')
   await page.mouse.move(720, 300)
   await expect(cross(page)).toHaveCount(0)
 })
@@ -135,10 +131,10 @@ test('the cross removes a photo in no frame: the tile closes up in 240 ms, the t
   page,
 }) => {
   await open(page, 'Tile under the pointer', { clock: true })
-  const t = tile(page, '08')
+  const t = tile(page, '88')
   const b = await resting(t)
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
-  await expectCrossOn(page, '08')
+  await expectCrossOn(page, '88')
   await cross(page).click()
   // its press is the cross's own: nothing picked, no dialog
   await expect(tray(page).locator('.pk-tray-picked')).toHaveCount(0)
@@ -162,17 +158,17 @@ test('the cross removes a photo in no frame: the tile closes up in 240 ms, the t
   await expect(t).toHaveCount(1)
   await page.clock.runFor(2)
   await expect(t).toHaveCount(0)
-  await expect(placed(page)).toHaveText('34 of 37 placed')
+  await expect(placed(page)).toHaveText('88 of 90 placed')
 })
 
 test('TP02: three unplaced photos removed: their tiles gone, the toast counts them, no Undo', async ({
   page,
 }) => {
   await open(page, 'Unplaced photos removed')
-  for (const id of ['22', '29', '38'] as const)
+  for (const id of ['89', '90', '88'] as const)
     await expect(tile(page, id)).toHaveCount(0)
-  await expect(tile(page, '08')).toHaveCount(1)
-  await expect(placed(page)).toHaveText('34 of 35 placed')
+  await expect(tile(page, '02')).toHaveCount(1)
+  await expect(placed(page)).toHaveText('88 of 88 placed')
   await expect(toast(page)).toHaveText('3 photos removed from the book')
   await expect(toast(page).getByRole('button')).toHaveCount(0)
 })
@@ -181,7 +177,7 @@ test('Del on three picked tiles, two in frames: the dialog asks; Cancel changes 
   page,
 }) => {
   await open(page, 'Tile under the pointer', { clock: true })
-  await tile(page, '22').click()
+  await tile(page, '89').click()
   await tile(page, '02').click({ modifiers: ['ControlOrMeta'] })
   await tile(page, '04').click({ modifiers: ['ControlOrMeta'] })
   await expect(tray(page).locator('.pk-tray-picked')).toHaveText('3 selected')
@@ -191,28 +187,28 @@ test('Del on three picked tiles, two in frames: the dialog asks; Cancel changes 
     'Remove 3 photos from the book?',
   )
   await expect(dialog(page).locator('.pk-dlg-mid')).toHaveText(
-    `2 of them are in frames, on pages 1–2 and 3–4. Those frames will be empty. The files stay in ${FOLDER}.`,
+    `2 of them are in frames, on pages 3–4 and 5–6. Those frames will be empty. The files stay in ${FOLDER}.`,
   )
   await dialog(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(tray(page).locator('.pk-tray-picked')).toHaveText('3 selected')
   await expect(toast(page)).toHaveCount(0)
-  await expect(placed(page)).toHaveText('34 of 38 placed')
-  await expect(slots(page, '1–2', 'empty')).toHaveCount(0)
+  await expect(placed(page)).toHaveText('88 of 91 placed')
   await expect(slots(page, '3–4', 'empty')).toHaveCount(0)
+  await expect(slots(page, '5–6', 'empty')).toHaveCount(0)
 
   await tile(page, '04').focus()
   await page.keyboard.press('Delete')
   await dialog(page).getByRole('button', { name: 'Remove photos' }).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(slots(page, '1–2', 'empty')).toHaveCount(1)
   await expect(slots(page, '3–4', 'empty')).toHaveCount(1)
+  await expect(slots(page, '5–6', 'empty')).toHaveCount(1)
   await expect(toast(page)).toHaveText('3 photos removed from the book')
   await expect(toast(page).getByRole('button')).toHaveCount(0)
   await page.clock.runFor(241)
-  for (const id of ['22', '02', '04'] as const)
+  for (const id of ['89', '02', '04'] as const)
     await expect(tile(page, id)).toHaveCount(0)
-  await expect(placed(page)).toHaveText('32 of 35 placed')
+  await expect(placed(page)).toHaveText('86 of 88 placed')
   await expect(tray(page).locator('.pk-tray-picked')).toHaveCount(0)
 })
 
@@ -227,7 +223,7 @@ test('TP03: the dialog for three photos: 400 wide, its words, Cancel 76 × 34, R
     'Remove 3 photos from the book?',
   )
   await expect(d.locator('.pk-dlg-mid')).toHaveText(
-    `2 of them are in frames, on pages 1–2 and 3–4. Those frames will be empty. The files stay in ${FOLDER}.`,
+    `2 of them are in frames, on pages 3–4 and 5–6. Those frames will be empty. The files stay in ${FOLDER}.`,
   )
   const cancel = d.getByRole('button', { name: 'Cancel' })
   const confirm = d.getByRole('button', { name: 'Remove photos' })
@@ -242,7 +238,7 @@ test('TP03: the dialog for three photos: 400 wide, its words, Cancel 76 × 34, R
   await page.keyboard.press('Escape')
   await expect(d).toHaveCount(0)
   await expect(tray(page).locator('.pk-tray-picked')).toHaveText('3 selected')
-  await expect(placed(page)).toHaveText('34 of 38 placed')
+  await expect(placed(page)).toHaveText('88 of 91 placed')
   await expect(toast(page)).toHaveCount(0)
 })
 
@@ -257,7 +253,7 @@ test('TP04: one photo in a frame: the one-photo words and Remove photo', async (
     'Remove this photo from the book?',
   )
   await expect(d.locator('.pk-dlg-mid')).toHaveText(
-    `It is in a frame on pages 1–2. That frame will be empty. The file stays in ${FOLDER}.`,
+    `It is in a frame on pages 3–4. That frame will be empty. The file stays in ${FOLDER}.`,
   )
   await expect(
     d.getByRole('button', { name: 'Remove photo', exact: true }),
@@ -269,6 +265,6 @@ test('TP04: one photo in a frame: the one-photo words and Remove photo', async (
     ),
   ).toBe(INK)
   await d.getByRole('button', { name: 'Remove photo', exact: true }).click()
-  await expect(slots(page, '1–2', 'empty')).toHaveCount(1)
+  await expect(slots(page, '3–4', 'empty')).toHaveCount(1)
   await expect(toast(page)).toHaveText('1 photo removed from the book')
 })

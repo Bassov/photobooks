@@ -125,7 +125,7 @@ test('M202: the remove dialog sentence draws the wide dash in both ranges', asyn
   const text = page.getByRole('alertdialog').locator('.pk-dlg-mid p')
   await expectRun(
     text,
-    '2 of them are in frames, on pages 1–2 and 3–4. Those frames will be empty. The files stay in 2026-02 Oahu.',
+    '2 of them are in frames, on pages 1–2 and 3–4. Those frames will be empty. The files stay in Thailand 2026.',
     2,
   )
   // The dialog rises in (`pk-dlg-rise`, 420 ms, scale 0.985 → 1 on a spring): a Range rect taken

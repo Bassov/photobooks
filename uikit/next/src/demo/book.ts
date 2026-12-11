@@ -20,6 +20,7 @@ import { DEFAULT_MASTER, type Master, MASTER_OF, MASTERS } from "../masters/demo
 import type { MasterState } from "../masters/demo/state"
 import { photosById, sets } from "../shelf/demo/books"
 import { siteSpreadOf } from "../shelf/demo/designed"
+import { COVER_DESIGN } from "../sample/book"
 import { FORMATS, type Book, type Format, type Point, type Spread as SiteSpread } from "../shelf/site/engine"
 import type { SampleBook as StartBook } from "../start/demo/library"
 
@@ -402,17 +403,28 @@ export function siteBookOf(open: OpenBook): Book {
     return folios
   })
   const format = formatOf(open.size) ?? base.format
+  // The sample book wears its own cover photograph (91, the lotus) and its own line, not the shelf hero's (Oahu).
+  const shot = photosById[open.cover.photo.id]
+  const coverId = shot ? open.cover.photo.id : base.cover.photoId
+  if (shot && !photos[coverId]) photos[coverId] = { ratio: shot.ratio, focus: { ...shot.focus }, span: shot.gutterSafe }
   return {
     ...base,
     slug: siteSlug(open.slug),
     title: open.title,
+    note: seriesOf(open.slug) === OAHU ? COVER_DESIGN.back : base.note,
     format,
     page: { ...FORMATS[format] },
     photos,
     spreads,
     pageCount: open.pages,
     color: open.cover.colour,
-    cover: { ...base.cover, title: open.title, color: open.cover.colour },
+    cover: {
+      ...base.cover,
+      photoId: coverId,
+      onPhoto: shot ? open.cover.photo.onPhoto : base.cover.onPhoto,
+      title: open.title,
+      color: open.cover.colour,
+    },
   }
 }
 

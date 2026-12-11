@@ -12,7 +12,7 @@ const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'
 /** --yellow-off: --yellow 36 % in --surface (#fafbf8), as painted. */
 const YELLOW_OFF = [252, 237, 159]
-const FOLDER = '2026-02 Oahu'
+const FOLDER = 'Thailand 2026'
 const ASK = [
   `Chrome asks again before Polka can read ${FOLDER}.`,
   'The pages are shown from saved previews.',
@@ -54,7 +54,10 @@ async function box(loc: Locator) {
 }
 
 const near = (got: number, want: number) => {
-  expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(got - want),
+    `${String(got)}, want ${String(want)}`,
+  ).toBeLessThanOrEqual(0.5)
 }
 
 /** The pixel matches the colour within 2 per channel (the screenshot's rounding). */
@@ -125,7 +128,7 @@ test('TP05 Chrome asks again: the line and its three parts, the one yellow butto
   expect(await css(go(page), 'background-color')).toBe(YELLOW)
   const g = await box(go(page))
   near(g.height, 34)
-  near(g.width, 247)
+  near(g.width, 248)
   const mark = await box(go(page).locator('svg'))
   near(mark.width, 13)
   near(mark.height, 13)
@@ -147,7 +150,7 @@ test('TP05 Chrome asks again: the line and its three parts, the one yellow butto
   await expect(sort(page)).toBeDisabled()
   await expect(
     tray(page).locator('.pk-tray-l1 > span.pk-tray-mono'),
-  ).toHaveText('34 of 38 placed')
+  ).toHaveText('88 of 91 placed')
   await expect(
     tray(page).getByRole('button', { name: '3 low-res' }),
   ).toBeVisible()
@@ -282,7 +285,7 @@ test('TP05 the cut order: at 1280 the second sentence leaves first; at 1024 the 
   expect(await lead.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
-  near((await box(go(page))).width, 247)
+  near((await box(go(page))).width, 248)
 
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect.poll(() => onLine(page, more)).toBe(false)
@@ -293,6 +296,6 @@ test('TP05 the cut order: at 1280 the second sentence leaves first; at 1024 the 
   )
   // the triangle stays, the button keeps its words
   await expect(parts(page).tri).toBeVisible()
-  near((await box(go(page))).width, 247)
+  near((await box(go(page))).width, 248)
   await expect(notice(page)).toHaveAttribute('title', `${ASK[0]} ${ASK[1]}`)
 })
