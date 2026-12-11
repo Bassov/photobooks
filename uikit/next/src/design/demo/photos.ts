@@ -8,8 +8,8 @@ import { bookSpread, type DesignFrame } from "./spreads"
    tooltip says. The book is the sample's: Design's drawing of a spread, else the engine's plan, with the frames of
    the spreads Design has shown as they were left. Kit only. */
 
-/** salt-water/11, the tall photo, is not among the kit's renditions: 12 stands in for it (`book/demo/book.ts`). */
-const STANDS_IN: Readonly<Record<string, string>> = { "11": "12" }
+/** A photo another stands in for in the book (none: every picture of the sample book is on its host). */
+const STANDS_IN: Readonly<Record<string, string>> = {}
 
 /** The frames of each spread Design has shown, as they were left, by the spread's index. */
 export type KeptFrames = Readonly<Record<number, readonly DesignFrame[]>>

@@ -1,3 +1,5 @@
+import { samplePhoto } from "../../../book/demo/book"
+import { MORE_PHOTOS } from "../../demo/more78"
 import { DEFAULT_VIEWS } from "../../demo/state"
 import { type DesignFrame, SPREAD_MM } from "../../demo/spreads"
 import type { DesignScenario } from "../../scenarios"
@@ -39,7 +41,7 @@ export const scenarios: readonly DesignScenario[] = [
         {
           ...at("short", 40, 16),
           kind: "photo",
-          photo: { id: "salt-water/05", src: "./tiles/salt-water-05.webp", alt: "A turtle over the sand", focus: { x: 0.5, y: 0.5 } },
+          photo: samplePhoto(MORE_PHOTOS.spare),
         },
       ],
     },

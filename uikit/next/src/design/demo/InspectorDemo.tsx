@@ -91,7 +91,9 @@ function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
   const [selected, setSelected] = useState<Selection>(start.selected ?? [])
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
   const [layers, setLayers] = useState<readonly string[]>(() =>
-    spread.index === 3 ? [...LAYERS_7_8, ...(start.extra ?? []).map((f) => f.id)] : frames.map((f) => f.id),
+    spread.index === 3
+      ? [...LAYERS_7_8, ...(start.extra ?? []).map((f) => f.id).filter((id) => !LAYERS_7_8.includes(id))]
+      : frames.map((f) => f.id),
   )
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked))
   const [angles, setAngles] = useState<Readonly<Record<string, number>>>(() => ({ ...start.angles }))

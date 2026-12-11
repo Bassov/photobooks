@@ -1,4 +1,6 @@
-import { type DesignFrame, SPREAD_MM, spreadAt } from "../../demo/spreads"
+import { samplePhoto } from "../../../book/demo/book"
+import { MORE_7_8, MORE_PHOTOS } from "../../demo/more78"
+import { type DesignFrame, SPREAD_MM } from "../../demo/spreads"
 import { DEFAULT_VIEWS, type DesignView } from "../../demo/state"
 import type { DesignScenario } from "../../scenarios"
 
@@ -10,23 +12,20 @@ import type { DesignScenario } from "../../scenarios"
    Pages 7–8 at Fit, a still of the drag until the first press. */
 const NO_GRID: readonly DesignView[] = ["guides", "snap"]
 
-const s1 = spreadAt(3).frames.find((f) => f.id === "s1")
-/** The third photo, two columns wide, 5 mm left of `s1`. */
-const loose: DesignFrame[] = s1
+const s2 = MORE_7_8.find((f) => f.id === "s2")
+/** The row of page 7 (rule R2: pages 7–8 have one picture there): an empty frame two columns wide at the margin
+ *  and the third photo (the tray's spare, 89) between it and `s2`, 5 mm from each. */
+const loose: DesignFrame[] = s2
   ? [
+      { id: "row", kind: "empty", x: s2.x - 2 * (5 + 77) / SPREAD_MM.w, y: s2.y, w: 77 / SPREAD_MM.w, h: s2.h },
       {
         id: "loose",
         kind: "photo",
-        x: s1.x - (5 + 77) / SPREAD_MM.w,
-        y: s1.y,
+        x: s2.x - (5 + 77) / SPREAD_MM.w,
+        y: s2.y,
         w: 77 / SPREAD_MM.w,
-        h: s1.h,
-        photo: {
-          id: "salt-water/21",
-          src: "./tiles/salt-water-21.webp",
-          alt: "A wave breaking",
-          focus: { x: 0.5, y: 0.5 },
-        },
+        h: s2.h,
+        photo: samplePhoto(MORE_PHOTOS.spare),
       },
     ]
   : []
