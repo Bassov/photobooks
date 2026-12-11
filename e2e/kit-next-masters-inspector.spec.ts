@@ -60,13 +60,14 @@ async function heights(page: Page) {
 
 /** The grid's column edges, by paint: a scan across the left page of `under` (rd-design `GridUnder`, inset 0 on
  *  the paper) at `y` (a fraction of its height) counts the runs of the columns' 1 px cyan lines (`rgba(0, 163, 224,
- *  .4)`; the margin box's lines fall on the outer ones). Two runs a column. */
-async function columnEdges(under: Locator, y: number) {
+ *  .4)`; the margin box's lines fall on the outer ones). Two runs a column. `side` `r`: the right page instead. */
+async function columnEdges(under: Locator, y: number, side: 'l' | 'r' = 'l') {
   const b = await box(under)
   const at = Math.round(b.height * y)
+  const from = side === 'l' ? 1 : Math.ceil(b.width / 2) + 1
   const xs = Array.from(
     { length: Math.floor(b.width / 2) - 2 },
-    (_, i) => i + 1,
+    (_, i) => from + i,
   )
   const px = await pixelsAt(
     under,
@@ -202,13 +203,14 @@ test('A Columns change redraws the master, its picture in the row and a spread t
   expect(await columnEdges(a, 0.37), 'row picture of A').toBe(8)
   expect(await columnEdges(b, 0.6), 'row picture of B').toBe(12)
 
-  // pages 11–12 take A's grid: opened in Design they draw four columns a page (under the photos, read below them)
+  // pages 11–12 take A's grid: opened in Design they draw four columns a page (under the photos, read below them:
+  // the Thailand book bleeds 09 over all of page 11, so page 12 under 10, whose bottom is at 0.878)
   await spreadCell(page, 5).locator('.pk-fp-paper').click()
   const taking = page.locator('.pk-master-taking')
   await expect(taking).toHaveAttribute('data-spread', '11–12')
   const under = taking.locator('.pk-grid-under')
   await expect(under.locator('.pk-grid-col')).toHaveCount(8)
-  expect(await columnEdges(under, 0.85), 'pages 11–12').toBe(8)
+  expect(await columnEdges(under, 0.9, 'r'), 'pages 11–12').toBe(8)
 
   // back to the whole book: the change is kept
   await page.getByRole('button', { name: 'Whole book' }).click()

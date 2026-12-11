@@ -248,7 +248,9 @@ test('MF10: the folded triangle`s tooltip after 300 ms, 5.5 px under the row, ce
   await expect(tip(page)).toHaveAttribute('data-plain', '')
   const b = await box(tip(page))
   near(b.height, 28, 'tooltip height')
-  near(b.y - (l.y + l.height), 5.5, 'tooltip under the label row')
+  // the tooltip lands on a whole pixel; the row's own sub-pixel place sets the gap: 101–102's label row of the
+  // Thailand book stands at y .25 at 1280 × 800 (the grid's row offset, the scroll whole), so 4.75 (Spec 5.5 at .5)
+  near(b.y - (l.y + l.height), 4.75, 'tooltip under the label row')
   near(b.x + b.width / 2, t.x + t.width / 2, 'tooltip centred on the triangle')
   expect(await tipPainted(page), 'tooltip painted on top').toBe(true)
   // the name does not change with it
