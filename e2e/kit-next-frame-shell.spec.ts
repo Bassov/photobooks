@@ -5,16 +5,18 @@ import { expect, test } from './fixtures/coverage'
 // The editor's frame at rest in the new kit (redesign stage rd-frame, item R1): spec `rd-frame` 3 (EditorFrame,
 // TopBar, BackButton, BookTitle, SizeButton, ModeSwitch, SpreadBar, the table's stand-in), 5 (scenarios A01–A03)
 // and its R1 check line. Numbers are the Studio's measured mock-ups (`out-measure.txt` 30, 03, 05), ≤ 0.5 px;
-// colours exact (computed). The pager's "7–8 / 26" draws the Studio's wide dash between digits (`ui/NumRange`,
-// kit.css `.k-nd`), so its label is the Studio's 58.38 and the bar its 650.38 / 491.38 (rd-frame-digit-dash, M175).
+// colours exact (computed). The pager's "7–8 / 110" draws the Studio's wide dash between digits (`ui/NumRange`,
+// kit.css `.k-nd`); on the Studio's "7–8 / 26" its label was 58.38 and the bar 650.38 / 491.38 (rd-frame-digit-dash,
+// M175). The book `Thailand, summer 2026` (rd-demo-book) has 110 pages: the label is 59.38 and the bar 651.38 /
+// 492.38, measured.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const YELLOW = 'rgb(255, 212, 0)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'
-const BAR_ARRANGE = 650.38
-const BAR_DESIGN = 491.38
+const BAR_ARRANGE = 651.38
+const BAR_DESIGN = 492.38
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -91,7 +93,7 @@ test('A01 Whole book: Books, the title at 100, the switch on Arrange, the full t
   await open(page, 'Whole book')
   await expectTopBarRight(page)
   await expectBox(btn(page, 'Books'), { x: 16, width: 74 })
-  await expectBox(btn(page, 'Oahu, February 2026'), { x: 100, height: 35 })
+  await expectBox(btn(page, 'Thailand, summer 2026'), { x: 100, height: 35 })
   await expectBox(bar(page).getByRole('button', { name: /28 × 21 cm/ }), {
     height: 30,
     y: 13,
@@ -117,7 +119,7 @@ test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arra
   await open(page, 'Spread')
   await expectTopBarRight(page)
   await expectBox(btn(page, 'Whole book'), { x: 16, width: 110 })
-  await expectBox(btn(page, 'Oahu, February 2026'), { x: 136 })
+  await expectBox(btn(page, 'Thailand, summer 2026'), { x: 136 })
   await expectBox(modeSwitch(page), { x: 639, width: 162, height: 34 })
   await expectBox(table(page), { x: 0, y: 56, width: 1440, height: 746 })
   await expectBox(tray(page), { y: 802, height: 98 })
@@ -129,7 +131,7 @@ test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arra
     height: 48,
   })
   await expectBox(spreadBar(page).locator('.pk-pager-label'), {
-    width: 58.38,
+    width: 59.38,
   })
   // the Studio's parts: the layouts 283 (3 × 85, gaps 8, padding 6)
   await expectBox(
@@ -139,7 +141,7 @@ test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arra
   await expect(
     spreadBar(page).getByRole('button', { name: 'Shuffle' }),
   ).toBeVisible()
-  await expect(spreadBar(page)).toContainText('7–8 / 26')
+  await expect(spreadBar(page)).toContainText('7–8 / 110')
   expect(await css(spreadBar(page), 'background-color')).toBe(SURFACE)
   await expect(page.getByRole('img', { name: 'A blank spread' })).toBeVisible()
 })
@@ -150,7 +152,7 @@ test('A03 Design: the inspector slot 300, table 1140 × 804, the one-line tray, 
   await open(page, 'Design')
   await expectTopBarRight(page)
   await expectBox(btn(page, 'Whole book'), { x: 16 })
-  await expectBox(btn(page, 'Oahu, February 2026'), { x: 136 })
+  await expectBox(btn(page, 'Thailand, summer 2026'), { x: 136 })
   // Design (600) is a pixel wider than Arrange: the Studio's row 3 reads 163 at 638.5
   await expectBox(modeSwitch(page), { x: 638.5, width: 163, height: 34 })
   await expect(
@@ -207,7 +209,7 @@ test('the switch changes the mode and the layout; Back goes to the whole book', 
   await btn(page, 'Whole book').click()
   await expect(btn(page, 'Books')).toBeVisible()
   await expect(spreadBar(page)).toHaveCount(0)
-  await expectBox(btn(page, 'Oahu, February 2026'), { x: 100 })
+  await expectBox(btn(page, 'Thailand, summer 2026'), { x: 100 })
 })
 
 test('the frame in the demo card is painted: the top bar, Finish, the tray', async ({

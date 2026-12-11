@@ -8,8 +8,8 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'editor-chrome-toolbar'
-const FOLDER = '2026-02 Oahu'
-const MAKING = `38 photos from ${FOLDER}`
+const FOLDER = 'Thailand 2026'
+const MAKING = `91 photos from ${FOLDER}`
 const LOST = 'Polka lost the library folder'
 const NONE = `No new photos in ${FOLDER}`
 
@@ -62,13 +62,16 @@ async function expectAboveTray(page: Page, t: Locator, above: number) {
     `toast bottom ${String(bottom)}, tray top ${String(top)}`,
   ).toBeLessThanOrEqual(0.5)
   const mid = b.x + b.width / 2
+  // the tile nearest the toast's middle: on this book's strip the middle of a 1024 window falls in the gap of
+  // the divider between the unplaced and the placed (x 706.6–731.6)
   const painted = await page
     .locator('.pk-tray-strip [role="row"]')
     .evaluateAll((els, x) => {
-      const tile = els.find((el) => {
+      const off = (el: Element) => {
         const r = el.getBoundingClientRect()
-        return r.left <= x && x <= r.right
-      })
+        return Math.max(0, r.left - x, x - r.right)
+      }
+      const tile = [...els].sort((a, b) => off(a) - off(b))[0]
       if (!tile) return 'no tile under the toast'
       const r = tile.getBoundingClientRect()
       const hit = document.elementsFromPoint(
