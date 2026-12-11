@@ -9,11 +9,11 @@ Item L1 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/s
 
 ## Scope
 
-- [ ] `tone` (Spec 1): `uikit/scripts/demo-book-data.mjs` carries `tone` right after `dominant` and fails on a photo with none; `thailand.data.ts` generated again (diff adds only `tone`, its type field and the source's sha256); `SamplePhoto` gains `tone?: string`
-- [ ] `uikit/next/src/core/arrival.ts` (Spec 2.1, plain TS, no imports): `note`, `stateOf`, `subscribe`, `failedCount`, `round`, `under`, `retry` (also on `online`), `fades`, the hold rule
-- [ ] `uikit/next/src/ui/Picture/` (Spec 2.2–2.3): `Picture` (`data-pic` `wait` / `there` / `failed`, `data-still`, the under picture, `data-force="mid"`), `PictureHold`, `groundOf`; used by no place yet
-- [ ] Fixtures (Spec 6): `e2e/fixtures/coverage.ts` sets `window.__pkStillPictures = true` in kit specs unless `test.use({ pictureFade: true })`; `photoNet` (`hold` / `release` / `fail` / `ok`, `match(id, width)`) from `e2e/fixtures/samplePhotos.ts`
-- [ ] Unit tests: `core/arrival.test.ts` (`under`, `retry`, failed count), `ui/Picture/Picture.test.ts` (three states, no fade when there, the under picture comes and goes)
+- [x] `tone` (Spec 1): `uikit/scripts/demo-book-data.mjs` carries `tone` right after `dominant` and fails on a photo with none; `thailand.data.ts` generated again (diff adds only `tone`, its type field and the source's sha256); `SamplePhoto` gains `tone?: string`
+- [x] `uikit/next/src/core/arrival.ts` (Spec 2.1, plain TS, no imports): `note`, `stateOf`, `subscribe`, `failedCount`, `round`, `under`, `retry` (also on `online`), `fades`, the hold rule
+- [x] `uikit/next/src/ui/Picture/` (Spec 2.2–2.3): `Picture` (`data-pic` `wait` / `there` / `failed`, `data-still`, the under picture, `data-force="mid"`), `PictureHold`, `groundOf`; used by no place yet
+- [x] Fixtures (Spec 6): `e2e/fixtures/coverage.ts` sets `window.__pkStillPictures = true` in kit specs unless `test.use({ pictureFade: true })`; `photoNet` (`hold` / `release` / `fail` / `ok`, `match(id, width)`) from `e2e/fixtures/samplePhotos.ts`
+- [x] Unit tests: `core/arrival.test.ts` (`under`, `retry`, failed count), `ui/Picture/Picture.test.ts` (three states, no fade when there, the under picture comes and goes)
 - **Browser check:** none of its own (shows nothing); existing kit specs that read pixels stay unchanged under the fixture default
 
 ## Done when
