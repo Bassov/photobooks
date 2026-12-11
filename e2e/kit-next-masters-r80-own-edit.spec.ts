@@ -277,7 +277,7 @@ test('M250 A’s left head kept when the spread took B is selected as the spread
   // the kept frame stands for no master's item: an id of its own (M251)
   const kept = keptFrame(page)
   await expect(kept).toHaveCount(1)
-  await expect(kept).toHaveText('Oahu, February 2026')
+  await expect(kept).toHaveText('Thailand, summer 2026')
   await expect(thing(page, 'head-l')).toHaveCount(0)
   const at = await onItem(kept)
   await page.mouse.click(at.x, at.y)

@@ -3,7 +3,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's master panel (redesign stage rd-masters, item M9): Designer spec `rd-masters` 3 (`MasterInspector`:
-// header 65.9 `Master A` `Default, used on 11 spreads`; `Name` 77, field 268 × 28; `Grid` 336.2 with no `From
+// header 65.9 `Master A` `Default, used on 53 spreads`; `Name` 77, field 268 × 28; `Grid` 336.2 with no `From
 // master` / `Custom`, two blocks and `Same on all sides`; `Page numbers` 131.1, the note and `Change in Book
 // settings`, 101.1 with the switch off), 4.4 (what changes on a master shows at once in its picture in the row and
 // on the spreads that take it; page numbers off: the `#` chips leave), 5 (ME01, ME02 the panel, ME09), 6 (M9);
@@ -93,7 +93,7 @@ test('ME01: the panel beside the band: header 65.9, Name 77, Grid 336.2, Page nu
   near(h.y, 56, 'header y')
   near(h.height, 65.9, 'header height')
   await expect(header(page)).toContainText('Master A')
-  await expect(header(page)).toContainText('Default, used on 11 spreads')
+  await expect(header(page)).toContainText('Default, used on 53 spreads')
 
   await expect(sections(page)).toHaveCount(3)
   await expect(sections(page).nth(0)).toContainText('Name')

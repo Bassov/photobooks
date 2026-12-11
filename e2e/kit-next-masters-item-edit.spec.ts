@@ -183,7 +183,7 @@ test('ME08: the left running head selected at Fit: sides, four handles outside i
   await sides(page, head)
   await headPanel(page)
   // the head says the book's title, in the running head's type
-  await expect(texts(page).first()).toHaveText('Oahu, February 2026')
+  await expect(texts(page).first()).toHaveText('Thailand, summer 2026')
   await expect(texts(page).first().locator('.pk-text-frame-box')).toHaveCSS(
     'text-transform',
     'uppercase',
@@ -272,7 +272,7 @@ test('ME08: Insert Spread reads the first spread that takes the master; Esc lets
 }) => {
   await open(page, 'Item selected at Fit')
   await insert(page).nth(1).click()
-  await expect(texts(page).first()).toHaveText('Oahu, February 2026Pages 3–4')
+  await expect(texts(page).first()).toHaveText('Thailand, summer 2026Pages 3–4')
   await table(page).focus()
   await page.keyboard.press('Escape')
   await expect(picked(page)).toHaveCount(0)
@@ -282,7 +282,7 @@ test('ME08: Insert Spread reads the first spread that takes the master; Esc lets
   // the row's picture of A says it too
   await expect(
     rowPaper(page, 'A').locator('.pk-text-frame').first(),
-  ).toHaveText('Oahu, February 2026Pages 3–4')
+  ).toHaveText('Thailand, summer 2026Pages 3–4')
 })
 
 test('ME06: Chapter title typed in: typing changes B on the page and its picture in the row', async ({

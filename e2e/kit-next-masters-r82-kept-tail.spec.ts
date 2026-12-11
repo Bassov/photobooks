@@ -222,7 +222,9 @@ test('M255 B then A again: A’s guide is drawn at 14 mm, locked, beside the kep
 // ---- M256: the scenario's kept head
 
 const keptHead = (page: Page) =>
-  paper(page).locator('.pk-master-text[data-kept]').filter({ hasText: 'Oahu' })
+  paper(page)
+    .locator('.pk-master-text[data-kept]')
+    .filter({ hasText: 'Thailand' })
 const field = (page: Page, name: string) =>
   panel(page).getByRole('textbox', { name, exact: true })
 
