@@ -12,7 +12,7 @@ const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'
 /** --yellow-off: --yellow 36 % in --surface (#fafbf8), as painted. */
 const YELLOW_OFF = [252, 237, 159]
-const FOLDER = '2026-02 Oahu'
+const FOLDER = 'Thailand 2026'
 const ASK = [
   `Chrome asks again before Polka can read ${FOLDER}.`,
   'The pages are shown from saved previews.',
@@ -54,7 +54,10 @@ async function box(loc: Locator) {
 }
 
 const near = (got: number, want: number) => {
-  expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(got - want),
+    `${String(got)}, want ${String(want)}`,
+  ).toBeLessThanOrEqual(0.5)
 }
 
 /** The pixel matches the colour within 2 per channel (the screenshot's rounding). */
@@ -147,7 +150,7 @@ test('TP05 Chrome asks again: the line and its three parts, the one yellow butto
   await expect(sort(page)).toBeDisabled()
   await expect(
     tray(page).locator('.pk-tray-l1 > span.pk-tray-mono'),
-  ).toHaveText('34 of 38 placed')
+  ).toHaveText('88 of 91 placed')
   await expect(
     tray(page).getByRole('button', { name: '3 low-res' }),
   ).toBeVisible()
