@@ -7,7 +7,8 @@
 
 export type Format = "landscape" | "square" | "portrait"
 export type CoverDesign = "A" | "B" | "C" | "D"
-export type PhotoSize = 160 | 640 | 1600
+/** 3840 is the sample book's reader zoom (spec rd-demo-book 2). */
+export type PhotoSize = 160 | 640 | 1600 | 3840
 export type Page = "L" | "R" | "both"
 type Cls = "bleed" | "airy" | "pair" | "dense"
 
