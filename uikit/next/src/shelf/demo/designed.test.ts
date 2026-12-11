@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { BODY_BOX, LOOKS, NOTES, type Paper, TITLE_BOX, TITLE_LINES, TURN } from "../../book/demo/paper"
-import { sets } from "./books"
+import { photosById, sets } from "./books"
 import { designedHero, siteSpreadOf } from "./designed"
 
 describe("designedHero", () => {
@@ -21,6 +21,8 @@ describe("designedHero", () => {
     // layers: the sample's photographs 05 and 06 on pages 7–8
     expect(sp.slots.map((s) => s.photoId)).toEqual(["thailand/05", "thailand/06"])
     expect(sp.photoIds).toEqual(sp.slots.map((s) => s.photoId))
+    // the site reads every printed photo from the library table: no frame without its photo (the site's blank page)
+    for (const s of sp.slots) expect(photosById[s.photoId ?? ""]?.dominant).toMatch(/^#[0-9a-f]{6}$/)
     expect(sp.slots.map((s) => s.look)).toEqual([LOOKS.hairline, LOOKS["own-1"]])
     expect(sp.slots.map((s) => s.angle)).toEqual([undefined, TURN])
     const frames = BOOK.spreads[FOCUS].layout.frames
