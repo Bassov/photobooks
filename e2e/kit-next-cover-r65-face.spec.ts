@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { standInPng } from './fixtures/samplePhotos'
 
 // rd-cover Round 65 (Designer parity 2026-12-08, M205, M206, M209): the cover's front and the endpaper drawn from
 // the photos' full-size files, the front title's box as the Studio's (`.pb-cover-low` with its empty year line), and
@@ -57,39 +58,65 @@ async function natural(img: Locator) {
   })
 }
 
-/** Detail painted across a row of the image's box: the mean step between neighbouring pixels (a 160 px tile blown
- *  up to the face is smooth). */
-async function detail(img: Locator, row: number) {
+/* The e2e stand-ins (`fixtures/samplePhotos.ts`) are flat: the dominant colour with a dark corner. 91's and 06's
+   corner is 7 levels off their ground, and the endpaper's cover crop hides 88's corner, so the sharpness checks route
+   their one picture to a high-contrast stand-in of the sheet's own shape (registered on the page, it wins over the
+   fixture's context route): light ground, `STAND_IN_CORNER` in the top-left eighth, `w × h` at 1600, a tenth at 160. */
+const LIGHT = '#e8e8e8'
+async function routeSharp(page: Page, id: string, w: number, h: number) {
+  await page.route(`${HOST}${id}-*.webp`, (route) => {
+    const full = route.request().url().endsWith('-1600.webp')
+    return route.fulfill({
+      contentType: 'image/png',
+      body: full
+        ? standInPng(w, h, LIGHT)
+        : standInPng(Math.round(w / 10), Math.round(h / 10), LIGHT),
+    })
+  })
+}
+
+/** How many pixels the corner's right edge spreads over, on a row through the corner (a 160 px file blown up to the
+ *  face blurs it over several; the full file draws it crisp). */
+async function edgeSpread(img: Locator) {
   const r = await img.evaluate((el) => {
     const b = el.getBoundingClientRect()
     return { w: b.width, h: b.height }
   })
-  const pts = Array.from({ length: 240 }, (_, i) => ({
-    x: r.w * 0.2 + i,
-    y: r.h * row,
+  const from = Math.round(r.w / 16)
+  const pts = Array.from({ length: Math.round(r.w / 8) }, (_, i) => ({
+    x: from + i,
+    y: r.h / 16,
   }))
   const px = await pixelsAt(img, pts)
-  let sum = 0
-  for (let i = 1; i < px.length; i++)
-    for (let c = 0; c < 3; c++)
-      sum += Math.abs((px[i]?.[c] ?? 0) - (px[i - 1]?.[c] ?? 0))
-  return sum / (px.length - 1)
+  const sum = (p: number[] | undefined) =>
+    (p?.[0] ?? 0) + (p?.[1] ?? 0) + (p?.[2] ?? 0)
+  const lo = sum(px[0])
+  const hi = sum(px[px.length - 1])
+  expect(
+    hi - lo,
+    `corner ${String(px[0])} vs ground ${String(px.at(-1))}`,
+  ).toBeGreaterThan(400)
+  return px.filter((p) => sum(p) > lo + 60 && sum(p) < hi - 60).length
 }
 
-/** The image drawn now, then the same box with the tray's tile swapped in: the full file paints more detail, read
- *  on a row of the box (35 % down; 70 % for 88, whose flat dusk sky lies at 35 % and its boats lower). */
-async function expectSharperThanTile(img: Locator, tile: string, row = 0.35) {
-  const full = await detail(img, row)
+/** The image drawn now, then the same box with the tray's tile swapped in: the full file draws the corner's edge
+ *  crisp (≤ 2 px), the tile spreads it wider. */
+async function expectSharperThanTile(img: Locator, tile: string) {
+  const full = await edgeSpread(img)
   await img.evaluate((el, src) => {
     const i = el as HTMLImageElement
     i.src = src
     return i.decode()
   }, tile)
-  const blurred = await detail(img, row)
+  const blurred = await edgeSpread(img)
   expect(
     full,
-    `detail full ${String(full)} vs tile ${String(blurred)}`,
-  ).toBeGreaterThan(blurred * 1.3)
+    `edge full ${String(full)} vs tile ${String(blurred)}`,
+  ).toBeLessThanOrEqual(2)
+  expect(
+    blurred,
+    `edge full ${String(full)} vs tile ${String(blurred)}`,
+  ).toBeGreaterThanOrEqual(full + 2)
 }
 
 /** Every Cover-view scenario of `cover-editor` whose front draws the sample's photo. */
@@ -133,6 +160,7 @@ test.describe('M205: the full-size files', () => {
   test('cover-editor 120 pages by paint: the front is sharper than the tile', async ({
     page,
   }) => {
+    await routeSharp(page, '91', 1600, 1200)
     await open(page, 'cover-editor', '120 pages')
     await natural(frontImg(page))
     await expectSharperThanTile(frontImg(page), `${HOST}91-160.webp`)
@@ -166,11 +194,13 @@ test.describe('M205: the full-size files', () => {
     test(`endpapers ${name}: the sheet draws photo 88 at 1600, sharper than the tile`, async ({
       page,
     }) => {
+      // the sheet's shape, 1384 × 519, so its cover crop keeps the stand-in's corner
+      await routeSharp(page, '88', 1600, 600)
       await open(page, 'endpapers', name)
       const got = await natural(endImg(page))
       expect(got.w, got.src).toBeGreaterThanOrEqual(1600)
       expect(got.src).toBe(`${HOST}88-1600.webp`)
-      await expectSharperThanTile(endImg(page), `${HOST}88-160.webp`, 0.7)
+      await expectSharperThanTile(endImg(page), `${HOST}88-160.webp`)
     })
 })
 

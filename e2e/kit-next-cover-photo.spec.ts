@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { photoOf } from '../uikit/next/src/sample/photos'
 
 /* C7 rd-cover-photo (redesign stage rd-cover): the cover's photo selected on the Cover screen. Designer spec
    rd-cover 3 `CoverPhoto`, 4.2, 4.3, 6 "C7:"; rd-cover-2 3 (`CoverPhoto` light, `PhotoBar` `edge`), 4.10.1, 4.10.3,
@@ -155,13 +156,18 @@ test('CV05: Zoom 160 % then a drag moves the photo inside the front; the ring an
   expect(after.x).toBeLessThanOrEqual(f.x + 0.5)
   expect(after.x + after.width).toBeGreaterThanOrEqual(f.x + f.width - 0.5)
 
-  // paint: the photo under the probe moved; the ring is ink just outside the front's left edge
-  const [moved] = await pixelsAt(face(page), [probe])
-  const diff = (still ?? []).reduce(
-    (s, v, i) => s + Math.abs(v - (moved?.[i] ?? 0)),
-    0,
+  // paint: the moved photo (91's e2e stand-in, flat in its dominant colour here) still paints the front's middle and
+  // its top-left corner, where the move drew it 60 px right and 30 px down (the cloth would show through a gap); the
+  // ring is ink just outside the front's left edge
+  const picture = [1, 3, 5].map((i) =>
+    parseInt(photoOf('91').dominant.slice(i, i + 2), 16),
   )
-  expect(diff).toBeGreaterThan(30)
+  const [moved, corner] = await pixelsAt(face(page), [probe, { x: 2, y: 2 }])
+  for (const p of [still, moved, corner])
+    expect(
+      picture.every((v, i) => Math.abs((p?.[i] ?? 0) - v) <= 6),
+      `photo pixel ${String(p)}`,
+    ).toBe(true)
   const [edge] = await pixelsAt(page.locator('.pk-coverset-faces'), [
     {
       x: Math.round(

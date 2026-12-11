@@ -1,6 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { STAND_IN_CORNER } from './fixtures/samplePhotos'
+import { photoOf } from '../uikit/next/src/sample/photos'
+
+/** A `#rrggbb` as [r, g, b]. */
+const rgbOf = (h: string) =>
+  [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 import {
   COVER,
   DESIGNS,
@@ -150,9 +156,16 @@ test('CV19 by paint: the cover`s photo and title in the Cover cell, the cloth in
   const cover = paperOf(cell(page, 'Cover'))
   const pts = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 18, y: 30 }))
   const px = await pixelsAt(cover, pts)
-  // the photo: neither the paper's white nor one flat colour
+  // the photo: neither the paper's white nor the cloth, but 91's picture (its e2e stand-in: the dominant colour, the
+  // stand-in's dark corner at the top left)
   expect(px.every((p) => p.slice(0, 3).join() !== '255,255,255')).toBe(true)
-  expect(new Set(px.map((p) => p.slice(0, 3).join())).size).toBeGreaterThan(2)
+  const picture = [photoOf('91').dominant, STAND_IN_CORNER].map(rgbOf)
+  expect(
+    px.every((p) =>
+      picture.some((c) => c.every((v, i) => Math.abs((p[i] ?? 0) - v) <= 6)),
+    ),
+    `cover cell ${JSON.stringify(px)}`,
+  ).toBe(true)
   // the title paints white inside its box: its line is far lighter than the photo's line 4 px above it
   const t = await box(cover.locator('.pk-cover-title'))
   const c = await box(cover)

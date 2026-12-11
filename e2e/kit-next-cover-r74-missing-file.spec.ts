@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { photoOf } from '../uikit/next/src/sample/photos'
 
 /* Round 74 of rd-cover (Designer parity p4 2026-12-08): M237 the cover's missing file is the file's, not the
    cover's. On the sample book (Designer Spec rd-demo-book 4, R2: the missing-files scenarios' `06.webp`) the cover's
@@ -75,14 +76,20 @@ async function paintsNoPhoto(slot: Locator) {
   ).toBe(0)
 }
 
-/** A photo is painted: the grid holds many colours, most of them not the missing frame's ground. */
+/** Photo 06 (the relinked file) is painted: most of the grid is off the missing frame's ground and is 06's picture
+ *  (its e2e stand-in: the dominant colour; the stand-in's corner lies within `close` of it). */
 async function paintsPhoto(loc: Locator) {
   await expect(loc).toBeVisible()
   const px = await grid(loc)
   const off = px.filter((p) => !close(p, GROUND))
-  const colours = new Set(px.map((p) => p.slice(0, 3).join(',')))
+  const six = [1, 3, 5].map((i) =>
+    parseInt(photoOf('06').dominant.slice(i, i + 2), 16),
+  )
+  const picture = px.filter((p) => close(p, six))
   expect(off.length, 'pixels off the missing ground').toBeGreaterThan(30)
-  expect(colours.size, 'distinct colours').toBeGreaterThan(10)
+  expect(picture.length, `06's pixels: ${JSON.stringify(px)}`).toBeGreaterThan(
+    30,
+  )
 }
 
 /** While missing: the 7–8 frame is the missing frame, painted; its label `7–8` ▲ `1 missing`, no empty frame. */
@@ -192,7 +199,9 @@ for (const scenario of WHOLE) {
     const c = cell(page, 'Pages 7–8')
     await expect(c).toBeVisible()
     await expect(missingSlot(book(page))).toHaveCount(0)
-    await paintsPhoto(c.locator('.pk-slot').first())
+    await paintsPhoto(
+      c.locator('.pk-slot').filter({ has: page.locator('img[src*="/06-"]') }),
+    )
     const front = coverCell(page).locator('.pk-cover.pk-face-front')
     await expect(front).not.toHaveAttribute('data-photo', /.+/)
     await expect(coverCell(page).locator('.pk-cover-miss')).toHaveCount(0)
@@ -237,5 +246,7 @@ test('M237: `File missing` (Cover screen) — the whole book shows the 7–8 fra
   await expect(missingSlot(book(page))).toHaveCount(0)
   await expect(anyLink(page)).toHaveCount(0)
   await expect(tiles(page)).toHaveCount(ALL)
-  await paintsPhoto(c.locator('.pk-slot').first())
+  await paintsPhoto(
+    c.locator('.pk-slot').filter({ has: page.locator('img[src*="/06-"]') }),
+  )
 })

@@ -7,6 +7,7 @@ import {
   spineType,
 } from '../uikit/next/src/cover/CoverSet/layout'
 import { COVER, titleSize } from '../uikit/next/src/cover/demo/cover'
+import { photoOf } from '../uikit/next/src/sample/photos'
 import { GENERIC } from '../uikit/next/src/cover/demo/shops'
 import { spineMm } from '../uikit/next/src/cover/demo/spine'
 
@@ -360,8 +361,17 @@ test('CV01 by paint: the cover view shows the photo on the front, the cloth on t
       y: f.height / 3,
     })),
   )
-  // the photo: not the table's ground, not one flat colour
-  expect(new Set(px.map((p) => p.slice(0, 3).join())).size).toBeGreaterThan(3)
+  // the photo: not the table's ground nor the cloth, but 91's picture across the front (its e2e stand-in's dominant
+  // colour, a third down, below the stand-in's corner)
+  const [dr, dg, db] = [1, 3, 5].map((i) =>
+    parseInt(photoOf('91').dominant.slice(i, i + 2), 16),
+  )
+  expect(
+    px.every((p) =>
+      [dr, dg, db].every((v, i) => Math.abs((p[i] ?? 0) - (v ?? 0)) <= 6),
+    ),
+    `front ${JSON.stringify(px)}`,
+  ).toBe(true)
   const cloth = CLOTH_RGB.join()
   const sw = (await box(face(page, 'spine'))).width
   const [spine] = await pixelsAt(face(page, 'spine'), [{ x: sw / 2, y: 470 }])

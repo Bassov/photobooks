@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { photoOf } from '../uikit/next/src/sample/photos'
 
 // Book settings' pages and page numbers (redesign stage rd-cover, item C13): spec rd-cover 4.6 (the endpaper cells
 // leave and return in 240 ms), 4.7 (Pages 20 to 120 in twos, the three toast forms with Undo), 6 (C13), scenarios
@@ -272,11 +273,16 @@ test('BS05, C13: endpapers off: the two cells leave in 240 ms and come back with
       y: fb.height * 0.5,
     })),
   )
-  // the photo is no flat tint: the probes differ
+  // the photo, not the tint: every probe is 88's picture (its e2e stand-in's dominant colour, half way down)
+  const [dr = 0, dg = 0, db = 0] = [1, 3, 5].map((i) =>
+    parseInt(photoOf('88').dominant.slice(i, i + 2), 16),
+  )
   expect(
-    new Set(px.map((p) => p.slice(0, 3).join(','))).size,
-    `endpaper photo pixels ${JSON.stringify(px)}`,
-  ).toBeGreaterThanOrEqual(3)
+    px.every((p) =>
+      [dr, dg, db].every((v, i) => Math.abs((p[i] ?? 0) - v) <= 6),
+    ),
+    `endpaper photo pixels ${JSON.stringify(px)} vs tint ${tint}`,
+  ).toBe(true)
 
   // off: they leave in 240 ms (a copy fades where each stood) while the others close up
   await openPop(page)
