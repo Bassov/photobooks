@@ -1,0 +1,14 @@
+/* Picture: a place's picture on its way (Designer Spec rd-demo-book-1 2.2). The place draws its own ground; the
+   picture waits and fails at opacity 0 and fades in when it is there. */
+.pk-pic { opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
+.pk-pic[data-pic="there"] { opacity: 1; }
+.pk-pic[data-still] { transition: none; }
+.pk-pic[data-force~="mid"] { opacity: 0.5; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-pic { transition: none; }
+}
+
+/* Larger over smaller: the narrower file lies under the main picture, in the same box; zero specificity, so a
+   place's own positioning wins. */
+:where(.pk-pic-under) { position: absolute; inset: 0; }
+:where(.pk-pic[data-over]) { position: relative; }

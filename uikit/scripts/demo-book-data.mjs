@@ -27,6 +27,8 @@ const fail = (msg) => {
 }
 if (book.photos.length !== 91) fail(`expected 91 photos, got ${book.photos.length}`)
 if (book.spreads.length !== 53) fail(`expected 53 spreads, got ${book.spreads.length}`)
+const toneless = book.photos.filter((p) => !/^#[0-9a-f]{6}$/.test(p.tone ?? "")).map((p) => p.id)
+if (toneless.length > 0) fail(`photos with no tone: ${toneless.join(", ")}`)
 
 const widths = [...book.widths].sort((a, b) => a - b)
 const photos = book.photos.map((p) => ({
@@ -35,6 +37,7 @@ const photos = book.photos.map((p) => ({
   h: p.height,
   alt: p.alt,
   dominant: p.dominant,
+  tone: p.tone,
   month: p.month,
   place: p.place,
 }))
@@ -56,6 +59,8 @@ export interface SamplePhoto {
   readonly h: number
   readonly alt: string
   readonly dominant: string
+  /** The colour of the picture's place while it is on its way (Designer Spec rd-demo-book-1 1). */
+  readonly tone?: string
   /** \`YYYY-MM\`. */
   readonly month: string
   readonly place: string
