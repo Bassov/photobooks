@@ -38,7 +38,7 @@ New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capabi
 | `pnpm stryker:diff`           | B + CI mutation (not in check:fast / pre-push)                                        |
 | `pnpm test:lhci`              | Lighthouse budgets                                                                    |
 | `pnpm audit:ci`               | high-severity **production** dependency audit                                         |
-| `pnpm uikit:*`                | kit typecheck / build / qa:quick / solo `/uikit/`                                     |
+| `pnpm uikit:*`                | kit typecheck / build / solo `/uikit/`                                                |
 
 ## Security surface
 

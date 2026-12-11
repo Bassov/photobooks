@@ -222,17 +222,14 @@ npm i
 npm run dev          # http://127.0.0.1:5173
 npm run build        # → dist/ (single classic bundle, base "./", hash routing; open dist/index.html directly)
 npm run typecheck    # tsc -b
-npm run qa           # headless checks on dist/ (build first); writes qa-report.txt, exits non-zero on failure
-npm run qa:quick     # same, without the per-page layout probe at two viewports
-npm run shots -- shots all b 1440x900 full   # screenshots: <outdir> [slugs|all] [b|b-dark] [WxH] [full]
 ```
 
-`qa` and `shots` drive a locally installed Chrome or Chromium through
-`playwright-core`. No browser gets downloaded. The scripts look in common
-install locations; to point them at a specific binary, set
-`CHROME_PATH=/path/to/chrome`.
-
-What `qa` checks:
+This kit is frozen as an archive (`next/public/archive/`, pinned by `scripts/kit-archive.files.mjs`
+at the repo root). Its old browser checks (`scripts/qa.mjs`, the demo capture/diff scripts)
+were removed in `switch-drop-old-checks` and live in git history; the old-kit
+`e2e/kit-*.spec.ts` specs stay. `scripts/shots.mjs` (with its `chrome.mjs`) stays as a file
+only, because the kept `e2e/kit-tokens.spec.ts` reads it; it has no package script. What `qa`
+used to check:
 - The page manifest and the demo registry agree: no missing or orphaned demos.
 - Every feature sits on exactly one known screen, and every screen has a demo.
 - Index links (features and screens) are valid, the index groups match the
@@ -406,7 +403,7 @@ v0.4.1 fixes the design audit of v0.4.0 (`research/uikit-audit/uikit-audit.html`
 (book ink, placeholders, parent-spread accents, DPI badges) uses its own theme-invariant tokens
 (`ink`, `placeholder*`, `parent*`, `dpi-*`), because paper is light in both themes.
 
-**Rules enforced by qa:** `scripts/qa.mjs` fails on `text-[Npx]`, `shadow-[…]`, `rounded-[Npx]`
+**Rules the old qa enforced (removed with `scripts/qa.mjs`):** it failed on `text-[Npx]`, `shadow-[…]`, `rounded-[Npx]`
 and `transition-all` anywhere in `src/` (4 lint checks; 87 checks in total).
 
 **Conventions:** one primary per view; the editor top bar is always status · Fit · Preview ·
@@ -425,7 +422,7 @@ coverage globs, and treat it as a separate package.
 ## Possible next steps (CI)
 
 - Add a CI job that runs `npm ci && npm run typecheck && npm run build` in
-  `uikit/`, and optionally `npm run qa:quick` against a preinstalled Chrome.
+  `uikit/` (the repo's `uikit` workflow does this).
 - Optionally, publish `uikit/dist` as a build artifact so reviewers can open the
   `UI ref:` links.
 
