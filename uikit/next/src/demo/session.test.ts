@@ -10,7 +10,7 @@ describe("the demo's session", () => {
     const s = getSession()
     expect(s.library).toEqual({ name: "Polka", parent: "Pictures", books: s.books.map((b) => b.slug) })
     expect(s.books).toHaveLength(9)
-    expect(s.open).toMatchObject({ title: "Oahu, February 2026", published: true, kept: true })
+    expect(s.open).toMatchObject({ title: "Thailand, summer 2026", published: true, kept: true })
     expect(s.finish.uploads).toMatchObject({ hosting: true, online: true, folder: false })
     expect(s.settings.hosting).toMatchObject({ phase: "connected" })
   })
