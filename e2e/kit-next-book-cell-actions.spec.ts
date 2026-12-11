@@ -97,7 +97,7 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
   }) => {
     await open(page, 'Spread under the pointer')
     const c = cell(page, 'Pages 23–24')
-    await expectBox(c, { x: 871, y: 427.5, width: 266 })
+    await expectBox(c, { x: 871, y: 367.5, width: 266 })
     const paper = paperOf(c)
     await expect
       .poll(() => css(paper, 'transform'))
@@ -106,8 +106,8 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
     const shuffle = shuffleOf(c)
     const more = moreOf(c)
     await expect(shuffle).toHaveText('Shuffle')
-    await expectBox(shuffle, { x: 1038, y: 528.25, width: 72, height: 22 })
-    await expectBox(more, { x: 1112, y: 528.25, width: 24, height: 22 })
+    await expectBox(shuffle, { x: 1038, y: 468.25, width: 72, height: 22 })
+    await expectBox(more, { x: 1112, y: 468.25, width: 24, height: 22 })
     for (const b of [shuffle, more]) {
       expect(await css(b, 'border-radius')).toBe('6px')
       expect(await css(b, 'color')).toBe(INK)
@@ -169,7 +169,7 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
     // the cell is drawn as under the pointer while its menu is open (`02`)
     expect(await css(paperOf(c), 'box-shadow')).toBe(HOVER)
     // 6 + 3 rows of 28 + the rule (1 + 5 + 5) + 6 = 107; at 1136 − 188 = 948, 550.25 + 6 under the "…"
-    await expectBox(menu(page), { x: 948, y: 556, width: 188, height: 107 })
+    await expectBox(menu(page), { x: 948, y: 496, width: 188, height: 107 })
     await expect(menu(page).getByRole('menuitem')).toHaveText([
       'Add spread after',
       'Duplicate',
@@ -247,12 +247,12 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
     page,
   }) => {
     await open(page, 'Spread added')
-    await expect(spreads(page)).toHaveCount(14)
+    await expect(spreads(page)).toHaveCount(56)
     const list = await names(page)
     expect(list[6]).toBe('Pages 13–14, 2 empty')
     expect(list[5]).toBe('Pages 11–12')
     expect(list[7]).toBe('Pages 15–16')
-    expect(list.at(-1)).toBe('Pages 27–28')
+    expect(list.at(-1)).toBe('Pages 111–112')
     const added = cell(page, 'Pages 13–14, 2 empty')
     await expect(added.locator('.pk-fp-quiet')).toHaveText('2 empty')
     await expect(added.locator('.pk-slot[data-kind="empty"]')).toHaveCount(2)
@@ -272,29 +272,27 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
   }) => {
     await open(page, 'Book')
     await act(page, cell(page, 'Pages 23–24'), 'Add spread after')
-    await expect(spreads(page)).toHaveCount(14)
-    expect((await names(page)).slice(11)).toEqual([
+    await expect(spreads(page)).toHaveCount(56)
+    expect((await names(page)).slice(11, 14)).toEqual([
       'Pages 23–24',
       'Pages 25–26, 2 empty',
       'Pages 27–28',
     ])
-    // Duplicate of pages 7–8: a copy with its layout and photos after it (its empty frame too)
-    await act(page, cell(page, 'Pages 7–8, 1 empty'), 'Duplicate')
-    await expect(spreads(page)).toHaveCount(15)
+    // Duplicate of pages 7–8: a copy with its layout and photos after it
+    await act(page, cell(page, 'Pages 7–8'), 'Duplicate')
+    await expect(spreads(page)).toHaveCount(57)
     expect((await names(page)).slice(3, 6)).toEqual([
-      'Pages 7–8, 1 empty',
-      'Pages 9–10, 1 empty',
+      'Pages 7–8',
+      'Pages 9–10',
       'Pages 11–12',
     ])
     const srcs = (name: string) =>
       cell(page, name)
         .locator('img')
         .evaluateAll((els) => els.map((e) => e.getAttribute('src')))
-    expect(await srcs('Pages 9–10, 1 empty')).toEqual(
-      await srcs('Pages 7–8, 1 empty'),
-    )
+    expect(await srcs('Pages 9–10')).toEqual(await srcs('Pages 7–8'))
     // the cells after a delete glide to their new places in 240 ms
-    await act(page, cell(page, 'Pages 9–10, 1 empty'), 'Delete')
+    await act(page, cell(page, 'Pages 9–10'), 'Delete')
     const moved = cell(page, 'Pages 9–10')
     const timing = await moved.evaluate((el) =>
       el
@@ -308,22 +306,22 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
     page,
   }) => {
     await open(page, 'Spread deleted')
-    await expect(spreads(page)).toHaveCount(12)
+    await expect(spreads(page)).toHaveCount(54)
     await expect(toast(page)).toHaveCount(1)
     await expect(toast(page)).toContainText(
       'Spread deleted. Its 2 photos are back in the tray.',
     )
-    await expect(page.locator('.pk-tray-l1')).toContainText('32 of 38 placed')
+    await expect(page.locator('.pk-tray-l1')).toContainText('86 of 91 placed')
     // the spreads after it count back by two
-    expect((await names(page)).at(-1)).toBe('Pages 23–24')
+    expect((await names(page)).at(-1)).toBe('Pages 107–108')
     await toast(page).getByRole('button', { name: 'Undo' }).click()
     await expect(toast(page)).toHaveCount(0)
-    await expect(spreads(page)).toHaveCount(13)
+    await expect(spreads(page)).toHaveCount(55)
     const list = await names(page)
-    expect(list.at(-1)).toBe('Pages 25–26')
-    await expect(page.locator('.pk-tray-l1')).toContainText('34 of 38 placed')
+    expect(list.at(-1)).toBe('Pages 109–110')
+    await expect(page.locator('.pk-tray-l1')).toContainText('88 of 91 placed')
     // the spread is back in its place, with its photos
-    await expectBox(cell(page, 'Pages 23–24'), { x: 871, y: 427.5 })
+    await expectBox(cell(page, 'Pages 23–24'), { x: 871, y: 367.5 })
     await expect(
       cell(page, 'Pages 23–24').locator('.pk-slot[data-kind="photo"]'),
     ).toHaveCount(2)
@@ -351,8 +349,8 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
   }) => {
     test.slow()
     await open(page, 'Book')
-    // the first spread each time (pages 7–8 comes first in the end, with its `1 empty`)
-    for (let n = 13; n > 1; n--) {
+    // the first spread each time
+    for (let n = 55; n > 1; n--) {
       await act(page, spreads(page).first(), 'Delete')
       await expect(spreads(page)).toHaveCount(n - 1)
     }

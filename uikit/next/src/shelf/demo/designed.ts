@@ -24,7 +24,9 @@ export function siteSpreadOf(paper: Paper, base: Spread, frames: readonly Frame[
   for (const layer of kept.layers) {
     if (layer.kind === "text") {
       const { x, y, w, h } = layer.box
-      texts.push({ x, y, w, h, lines: [...layer.lines], style: layer.textStyle, angle: layer.angle, under: slots.length })
+      // the engine's text styles are the title and body; a Caption text frame is set as body until the site takes it
+      const style = layer.textStyle === "caption" ? "body" : layer.textStyle
+      texts.push({ x, y, w, h, lines: [...layer.lines], style, angle: layer.angle, under: slots.length })
       continue
     }
     const photo = kept.photos[layer.slot]

@@ -350,8 +350,11 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [rd-design-crop-extent](roadmap/P5/rd-design-crop-extent.md) — Bug: /next-roadmap-item rd-design-crop-extent
 - [ ] [feature] [rd-design-crop-corners](roadmap/P5/rd-design-crop-corners.md) — Bug: /next-roadmap-item rd-design-crop-corners
 - [ ] [feature] [rd-book-photo-extent](roadmap/P5/rd-book-photo-extent.md) — Bug: /next-roadmap-item rd-book-photo-extent
+- [ ] [lite] [demo-book-data](roadmap/P5/demo-book-data.md) — Bug: /next-roadmap-item demo-book-data
+- [ ] [lite] [demo-book-flip](roadmap/P5/demo-book-flip.md) — Bug: /next-roadmap-item demo-book-flip
 - [ ] [lite] [demo-fold-light](roadmap/P5/demo-fold-light.md) — Bug: /next-roadmap-item demo-fold-light
 - [ ] [lite] [demo-guide-shows](roadmap/P5/demo-guide-shows.md) — Bug: /next-roadmap-item demo-guide-shows
+- [ ] [lite] [demo-book-book](roadmap/P5/demo-book-book.md) — Bug: /next-roadmap-item demo-book-book
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [ci-install-deps-retry](roadmap/P5/ci-install-deps-retry.md) — Bug: /next-roadmap-item ci-install-deps-retry
 - [ ] [feature] [demo-talk](roadmap/P5/demo-talk.md) — Bug: /next-roadmap-item demo-talk

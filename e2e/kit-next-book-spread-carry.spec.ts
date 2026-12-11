@@ -20,10 +20,10 @@ const LIFTED =
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// the whole book at 1440 × 900 (spec 4.11): columns at 19 + 284 k, rows at 140 + 143.75 k; paper 266 × 99.75,
-// label row 24 under it
+// the whole book at 1440 × 900 (spec 4.11): columns at 19 + 284 k, rows at 80 + 143.75 k (the sample book's twelve
+// rows scroll: 24 above); paper 266 × 99.75, label row 24 under it
 const COL = (k: number) => 19 + 284 * k
-const ROW = (k: number) => 140 + 143.75 * k
+const ROW = (k: number) => 80 + 143.75 * k
 const PAPER_H = 99.75
 /** The middle of a row's label row, and the middle of the 18 px gap after column `k`. */
 const LABEL_Y = (row: number) => ROW(row) + PAPER_H + 12

@@ -16,16 +16,20 @@ const OBJECT =
   'rgba(18, 19, 17, 0.16) 0px 1px 1px 0px, rgba(18, 19, 17, 0.28) 0px 14px 28px -10px'
 const HOVER =
   'rgba(18, 19, 17, 0.42) 0px 0px 0px 1px, rgba(18, 19, 17, 0.16) 0px 3px 6px 0px, rgba(18, 19, 17, 0.5) 0px 22px 36px -12px'
+/** The sample book `Thailand, summer 2026` (rd-demo-book 4): 55 spreads, no count at rest; 59 cells. */
 const LABELS = [
   'Cover',
   'Endpaper',
   ...Array.from(
-    { length: 13 },
+    { length: 55 },
     (_, i) => `Pages ${String(2 * i + 1)}–${String(2 * i + 2)}`,
   ),
   'Endpaper',
   'Back cover',
-].map((l) => (l === 'Pages 7–8' ? 'Pages 7–8, 1 empty' : l))
+]
+const CELLS = LABELS.length
+/** The label row's count needs an empty frame: 06 out of pages 7–8 (R2). */
+const ONE_EMPTY = 'Book, a frame empty'
 
 async function open(page: Page, scenario: string) {
   await page.goto(
@@ -105,8 +109,9 @@ test('WB01: 02 at 1440 × 900, grid at 19, 140, five cells of 266, gaps 18 / 20,
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'Book')
   await expectBox(table(page), { x: 0, y: 56, width: 1440, height: 746 })
-  await expectBox(grid(page), { x: 19, y: 140, width: 1402, height: 555 })
-  await expect(cells(page)).toHaveCount(17)
+  // twelve rows: the grid starts 24 under the table's top and the book scrolls (rd-demo-book 4)
+  await expectBox(grid(page), { x: 19, y: 80, width: 1402, height: 1705 })
+  await expect(cells(page)).toHaveCount(CELLS)
   // the cover, the endpapers, the spreads and the back cover in reading order; the count is in the cell's name
   const names = await cells(page).evaluateAll((els) =>
     els.map((e) => e.getAttribute('aria-label')),
@@ -116,13 +121,13 @@ test('WB01: 02 at 1440 × 900, grid at 19, 140, five cells of 266, gaps 18 / 20,
     const [col, row] = [i % 5, Math.floor(i / 5)]
     await expectBox(cells(page).nth(i), {
       x: 19 + col * (266 + 18),
-      y: 140 + row * (123.75 + 20),
+      y: 80 + row * (123.75 + 20),
       width: 266,
       height: 123.75,
     })
     await expectBox(cells(page).nth(i).locator('.pk-fp-label'), {
       x: 19 + col * 284,
-      y: 140 + row * 143.75 + 99.75,
+      y: 80 + row * 143.75 + 99.75,
       width: 266,
       height: 24,
     })
@@ -130,18 +135,19 @@ test('WB01: 02 at 1440 × 900, grid at 19, 140, five cells of 266, gaps 18 / 20,
   // the cover and the back cover are one page: the right and the left half of their cells
   await expectBox(paperOf(cell(page, 'Cover')), {
     x: 152,
-    y: 140,
+    y: 80,
     width: 133,
     height: 99.75,
   })
+  // the back cover is cell 58: column 3 of row 11
   await expectBox(paperOf(cell(page, 'Back cover')), {
-    x: 303,
-    y: 571.25,
+    x: 871,
+    y: 80 + 11 * 143.75,
     width: 133,
     height: 99.75,
   })
-  const spread = paperOf(cell(page, 'Pages 7–8, 1 empty'))
-  await expectBox(spread, { x: 19, y: 283.75, width: 266, height: 99.75 })
+  const spread = paperOf(cell(page, 'Pages 7–8'))
+  await expectBox(spread, { x: 19, y: 223.75, width: 266, height: 99.75 })
   expect(await css(spread, 'box-shadow')).toBe(OBJECT)
   expect(await css(spread, 'background-color')).toBe(PAGE)
   expect(await css(spread, 'border-radius')).toBe('2px')
@@ -151,7 +157,7 @@ test('WB01: the label row of rd-cover-3 4.10.4: notes, the count`s box with `1 e
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'Book')
+  await open(page, ONE_EMPTY)
   const c = cell(page, 'Pages 7–8, 1 empty')
   const label = c.locator('.pk-fp-label')
   const notes = label.locator('.pk-fp-notes')
@@ -189,7 +195,7 @@ test('WB01: the label row of rd-cover-3 4.10.4: notes, the count`s box with `1 e
   }
   expect(await css(notes, 'font-family')).toContain('Schibsted Grotesk')
   // every spread keeps the count's box, empty without a count; the cover's name starts half a cell + 1 in
-  await expect(grid(page).locator('.pk-fp-quiet')).toHaveCount(17)
+  await expect(grid(page).locator('.pk-fp-quiet')).toHaveCount(CELLS)
   await expect(
     cell(page, 'Pages 1–2').locator('.pk-fp-quiet > span'),
   ).toHaveCount(0)
@@ -206,7 +212,7 @@ test('WB01 by paint: white paper, the endpaper`s tint, the count`s ink in the la
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await open(page, 'Book')
+  await open(page, ONE_EMPTY)
   const endpaper = paperOf(cells(page).nth(1))
   const tint = await endpaper.locator('.pk-fp-endpaper').evaluate((el) => {
     const c = document.createElement('canvas').getContext('2d')
@@ -262,28 +268,28 @@ test('WB01: a click opens the spread, Whole book returns; another spread opens o
   await paperOf(cell(page, 'Cover')).click()
   await paperOf(cells(page).nth(1)).click()
   await expect(onTable(page)).toHaveCount(0)
-  await expect(cells(page)).toHaveCount(17)
+  await expect(cells(page)).toHaveCount(CELLS)
 
-  await paperOf(cell(page, 'Pages 7–8, 1 empty')).click()
+  await paperOf(cell(page, 'Pages 7–8')).click()
   await expectBox(onTable(page), { x: 28, y: 133, width: 1384, height: 519 })
-  await expect(page.locator('.pk-pager-label')).toHaveText('7–8 / 26')
+  await expect(page.locator('.pk-pager-label')).toHaveText('7–8 / 110')
   await expect(book(page)).toHaveCount(0)
   const back = page
     .locator('header.pk-topbar')
     .getByRole('button', { name: 'Whole book', exact: true })
   await back.click()
   await expect(onTable(page)).toHaveCount(0)
-  await expect(cells(page)).toHaveCount(17)
-  await expectBox(grid(page), { x: 19, y: 140 })
+  await expect(cells(page)).toHaveCount(CELLS)
+  await expectBox(grid(page), { x: 19, y: 80 })
   await expect(
     page.locator('header.pk-topbar').getByRole('button', { name: 'Books' }),
   ).toBeVisible()
 
   await paperOf(cell(page, 'Pages 13–14')).click()
-  await expect(page.locator('.pk-pager-label')).toHaveText('13–14 / 26')
+  await expect(page.locator('.pk-pager-label')).toHaveText('13–14 / 110')
   await expect(page.getByRole('group', { name: 'Pages 13–14' })).toBeVisible()
   await back.click()
-  await expect(cells(page)).toHaveCount(17)
+  await expect(cells(page)).toHaveCount(CELLS)
 })
 
 const WINDOWS = [
@@ -294,9 +300,9 @@ const WINDOWS = [
     cols: 5,
     cellW: 266,
     paper: [266, 99.75],
-    top: 84,
-    gridH: 555,
-    scrolls: false,
+    top: 24,
+    gridH: 1705,
+    scrolls: true,
   },
   {
     vw: 1280,
@@ -305,9 +311,9 @@ const WINDOWS = [
     cols: 5,
     cellW: 234,
     paper: [234, 87.75],
-    top: 61,
-    gridH: 507,
-    scrolls: false,
+    top: 24,
+    gridH: 1561,
+    scrolls: true,
   },
   {
     vw: 1024,
@@ -317,7 +323,7 @@ const WINDOWS = [
     cellW: 233,
     paper: [233, 87.38],
     top: 24,
-    gridH: 636.88,
+    gridH: 1950.63,
     scrolls: true,
   },
   {
@@ -328,7 +334,7 @@ const WINDOWS = [
     cellW: 268.66,
     paper: [268.66, 100.73],
     top: 24,
-    gridH: 848.5,
+    gridH: 2875,
     scrolls: true,
   },
   {
@@ -338,9 +344,9 @@ const WINDOWS = [
     cols: 5,
     cellW: 362,
     paper: [362, 135.75],
-    top: 100,
-    gridH: 699,
-    scrolls: false,
+    top: 24,
+    gridH: 2137,
+    scrolls: true,
   },
 ] as const
 
@@ -384,7 +390,7 @@ test('4.11: the whole book at its five windows, the cells shared, the room above
     await page.setViewportSize({ width: w.vw, height: w.vh })
     await open(page, 'Book')
     await expect(async () => {
-      expectWindow(await measure(page), w, 17)
+      expectWindow(await measure(page), w, CELLS)
     }).toPass()
   }
 })
@@ -394,10 +400,10 @@ test('4.11: a window resized live re-sets the columns and the room above', async
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'Book')
-  await expectBox(grid(page), { y: 140 })
+  await expectBox(grid(page), { y: 80 })
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(async () => {
-    expectWindow(await measure(page), WINDOWS[1], 17)
+    expectWindow(await measure(page), WINDOWS[1], CELLS)
   }).toPass()
 })
 
@@ -427,7 +433,7 @@ test('WB08: the window 1024 × 768 on the stage: four columns of 233, the book s
   await open(page, 'Window 1024')
   await expectBox(page.locator('.pk-frame-win'), { width: 1024, height: 768 })
   const m = await measure(page)
-  expectWindow(m, WINDOWS[2], 17)
+  expectWindow(m, WINDOWS[2], CELLS)
 })
 
 test('the manifest: Whole book is built by its scenario file, no edit of pages/rd-book.ts', async ({

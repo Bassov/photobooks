@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest"
 import { CUSTOM_BOOK } from "../scenarios/layouts-shuffle/09-custom"
-import { BOOK, FOCUS, type Spread } from "./book"
+import { BOOK, FOCUS, samplePhoto, type SampleBook, type Spread } from "./book"
 import { cellsOf, shuffleAt, shuffled } from "./bookOps"
+import { layoutById } from "./layouts"
 import { fittingFor } from "./useLayouts"
 
 /* The whole book's cell of a spread with an arrangement of its own (Designer spec rd-book-1 2.6, B24). */
 
-const custom = CUSTOM_BOOK.spreads[FOCUS] as Spread
+/** Four of the sample's photographs: the family of `Hero + grid`. */
+const FOUR = ["05", "06", "07", "08"].map(samplePhoto)
+const at = (spread: Spread): SampleBook => ({
+  ...BOOK,
+  spreads: BOOK.spreads.map((s, i) => (i === FOCUS ? spread : s)),
+})
+/** The Custom scenario's ten frames, four photographs in the first four. */
+const drawn = CUSTOM_BOOK.spreads[FOCUS] as Spread
+const custom: Spread = { ...drawn, photos: drawn.layout.frames.map((_, k) => FOUR[k] ?? null) }
+const CUSTOM = at(custom)
+/** Pages 7–8 as a layout made them: `Hero + grid`, the fifth frame empty. */
+const PLAIN = at({ pages: "7–8", layout: layoutById("hero-grid"), photos: [...FOUR, null] })
 const frameLayers = (s: Spread) => (s.made?.layers ?? []).filter((l) => l.kind === "frame")
 const otherLayers = (s: Spread) => (s.made?.layers ?? []).filter((l) => l.kind !== "frame")
 
@@ -33,7 +45,7 @@ describe("shuffled on a Custom spread (rd-book-1 2.6)", () => {
 
 describe("shuffleAt (rd-book-1 2.6)", () => {
   it("tells that the arrangement is gone, by the cell's pages", () => {
-    const state = cellsOf(CUSTOM_BOOK)
+    const state = cellsOf(CUSTOM)
 
     const { state: next, gone } = shuffleAt(state, FOCUS)
 
@@ -44,8 +56,8 @@ describe("shuffleAt (rd-book-1 2.6)", () => {
   })
 
   it("a spread that is not Custom: the next of its family, as accepted, no toast", () => {
-    const state = cellsOf(BOOK)
-    const spread = BOOK.spreads[FOCUS] as Spread
+    const state = cellsOf(PLAIN)
+    const spread = PLAIN.spreads[FOCUS] as Spread
     const fitting = fittingFor(spread.layout)
     const at = fitting.findIndex((l) => l.id === spread.layout.id)
 

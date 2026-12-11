@@ -9,7 +9,7 @@ import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { Flatplan } from "../Flatplan/Flatplan"
 import type { BookStart } from "../demo/BookDemo"
-import { BOOK, type SampleBook } from "../demo/book"
+import { BOOK, type SampleBook, trayPhotoId } from "../demo/book"
 import { bookFill, bookFillOff } from "../demo/bookFill"
 import { bookId } from "../demo/missing"
 import {
@@ -56,7 +56,7 @@ const LAYING_OUT = {
 
 /** The flights: the book's frames hold the sheet's photos (the sample book's ids carry the series' folder). */
 const FLIGHTS = flightPlan(
-  BOOK.spreads.map((s) => s.layout.frames.map((_, i) => s.photos[i]?.id.replace(/^salt-water\//, "") ?? null)),
+  BOOK.spreads.map((s) => s.layout.frames.map((_, i) => (s.photos[i] ? trayPhotoId(s.photos[i].id) : null))),
   SAMPLE_PHOTOS.filter((p) => p.placed).map((p) => p.id),
 )
 const FLOWN = new Set(FLIGHTS.map((f) => f.photo))

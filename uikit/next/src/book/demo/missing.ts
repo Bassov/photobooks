@@ -1,11 +1,11 @@
 import type { ToastContent } from "../../ui/ToastRegion/toastQueue"
-import type { SampleBook } from "./book"
+import { bookPhotoId, type SampleBook } from "./book"
 
 /* Missing files in the sample book (rd-book hand-off 4.8, Spec B13): photos whose files left the folder keep their
    frames, marked `missing`; a book that opens with some says so in a toast. Sample data. */
 
-/** The book's id of a tray photo: the sample tray numbers the series `salt-water`. */
-export const bookId = (trayId: string) => `salt-water/${trayId}`
+/** The book's id of a tray photo: the tray numbers the sample's pictures bare (`book.ts` `bookPhotoId`). */
+export const bookId = bookPhotoId
 
 /** `book` with the photos of the tray ids `gone` marked missing (the same book when none is). */
 export function withMissing(book: SampleBook, gone: readonly string[] | undefined): SampleBook {
