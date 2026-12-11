@@ -248,7 +248,7 @@ const AT_REST: Listed[] = [
     [
       'Master of pages 1–2: B Chapter opener › B Chapter opener',
       'Master of pages 3–4: A Default › A Default',
-      'Master of pages 15–16: none › None',
+      'Master of pages 109–110: none › None',
     ],
     { why: 'the spread’s own master' },
   ),

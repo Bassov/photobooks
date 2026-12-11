@@ -60,7 +60,7 @@ async function pick(page: Page, name: string) {
 test('check 5: the sample book`s facts on every screen of #/demo, one session', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   await page.goto(`${NEXT}#/demo`)
   await expect(demo(page)).toHaveAttribute('data-place', 'First run')
   // a mark a page load would clear: every place below is reached in this one session
@@ -73,7 +73,10 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(line(page)).toHaveText(
     'The sample book was laid out by hand, not by Polka: 91 photographs of one summer.',
   )
-  await expect(part(page)).toContainText('Laying out 110 pages')
+  // the making reads the 91 photos first (one tile after another), then lays the book out
+  await expect(part(page)).toContainText('Laying out 110 pages', {
+    timeout: 90_000,
+  })
   await expect(part(page)).toContainText('Sorted by date taken')
   await bar(page).getByRole('button', { name: 'Skip', exact: true }).click()
 

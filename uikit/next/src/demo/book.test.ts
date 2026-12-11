@@ -146,10 +146,14 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
     expect(book.spreads.map((s) => s.photoIds)).toEqual(
       open.spreads.map((s) => s.photos.flatMap((p) => (p ? [p.id] : []))),
     )
-    // the site knows a photo's ratio by the shelf's photographs; the shelf moves to Thailand in B9 (demo-book-site),
-    // then every photo of the book is known again
-    for (const id of book.spreads.flatMap((s) => s.photoIds))
-      if (id) expect(book.photos[id]).toEqual(photosById[id] ? expect.objectContaining({ ratio: photosById[id].ratio }) : undefined)
+    // every photo of the book is one the site's engine draws (Preview and the site look it up in `photosById`), with
+    // its ratio and the dominant colour under it
+    const ids = book.spreads.flatMap((s) => s.photoIds).filter((id) => id !== null)
+    expect(ids.length).toBeGreaterThan(80)
+    for (const id of ids) {
+      expect(photosById[id]).toMatchObject({ id, dominant: expect.stringMatching(/^#/) })
+      expect(book.photos[id]).toEqual(expect.objectContaining({ ratio: photosById[id]?.ratio }))
+    }
   })
 
   it("draws pages 7–8 as the paper prints: no empty frame, the 7 and the 8 with no running head; the Title on 1–2", () => {

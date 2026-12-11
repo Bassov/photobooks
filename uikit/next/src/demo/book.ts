@@ -1,4 +1,4 @@
-import { BOOK, type Photo, type SampleBook, type Spread } from "../book/demo/book"
+import { BOOK, bookPhotoId, type Photo, type SampleBook, type Spread } from "../book/demo/book"
 import type { Frame } from "../book/demo/layouts"
 import { masterAt, masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
 import type { SpreadPanelState } from "../design/demo/spreadPanel"
@@ -23,6 +23,23 @@ import { siteSpreadOf } from "../shelf/demo/designed"
 import { FORMATS, type Book, type Format, type Point, type Spread as SiteSpread } from "../shelf/site/engine"
 import type { SampleBook as StartBook } from "../start/demo/library"
 import { FACTS as SAMPLE_FACTS, SPREADS as SAMPLE_SPREADS } from "../sample/book"
+import { photoSrc } from "../sample/photos"
+import { PHOTOS } from "../sample/thailand.data"
+
+/* The sample book's photographs as the site's engine reads them, in the shelf's one table (`photosById`), so that
+   Preview and the site draw the session's spreads (`thailand/05` …); the hero's own book from the module is B9's. */
+for (const p of PHOTOS) {
+  const id = bookPhotoId(p.id)
+  photosById[id] ??= {
+    id,
+    ratio: p.w / p.h,
+    src: { 160: photoSrc(p.id, 160), 640: photoSrc(p.id, 640), 1600: photoSrc(p.id, 1600), 3840: photoSrc(p.id, 3840) },
+    dominant: p.dominant,
+    palette: [p.dominant],
+    focus: { x: 0.5, y: 0.5 },
+    description: p.alt,
+  }
+}
 
 /* The demo's one book (Designer spec rd-demo 4.1, 4.5): what must be the same on every screen that shows it, the
    title, size, pages, cover, each spread's layout and photographs, the empty frames, the print shop, the folder.

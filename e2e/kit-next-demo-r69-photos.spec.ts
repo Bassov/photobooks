@@ -2,10 +2,13 @@ import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 import { previewLayer, readerAt } from './fixtures/previewReader'
+import { photoSrc } from '../uikit/next/src/sample/photos'
+import { BASE } from '../uikit/next/src/sample/thailand.data'
 
 // Item rd-demo-r69-photos (Designer parity rd-demo 2026-12-08, review M226, tracker M229): photographs on the paper
 // are drawn from their full-size files, not the tray's 160 px tiles (Studio `03`, `03g`, `06c`, `57b` use
-// `salt-water/<nn>-1600.webp`). The demo's spread in Arrange, in Design and in Preview, and the stage pages
+// `salt-water/<nn>-1600.webp`; the Thailand book's host has the same files as `<BASE><nn>-1600.webp`, its tiles as
+// `<BASE><nn>-160.webp`). The demo's spread in Arrange, in Design and in Preview, and the stage pages
 // `pasteboard-workspace` and `designed-spread`; the tray keeps its tiles.
 
 const NEXT = '/uikit/next/'
@@ -102,8 +105,9 @@ async function detail(img: Locator) {
 /** By paint: the photo as drawn, then the same box with its tray tile swapped in; the full file paints more detail. */
 async function expectSharperThanTile(img: Locator) {
   const src = await img.getAttribute('src')
-  const nn = /salt-water\/(\d+)-1600\.webp$/.exec(src ?? '')?.[1]
-  expect(nn, `a salt-water photo: ${String(src)}`).toBeTruthy()
+  const nn = /\/(\d{2})-1600\.webp$/.exec(src ?? '')?.[1]
+  expect(src?.startsWith(BASE), `a sample photo: ${String(src)}`).toBe(true)
+  expect(nn, `a sample photo: ${String(src)}`).toBeTruthy()
   const full = await detail(img)
   await img.evaluate(
     (el, tile) => {
@@ -111,7 +115,7 @@ async function expectSharperThanTile(img: Locator) {
       i.src = tile
       return i.decode()
     },
-    `./tiles/salt-water-${String(nn)}.webp`,
+    photoSrc(String(nn), 160),
   )
   const tile = await detail(img)
   expect(
@@ -133,7 +137,8 @@ test.describe('M229: the paper draws the full-size files', () => {
     const tiles = page.locator('.pk-tray-strip img')
     await expect(tiles.first()).toBeVisible()
     const tile = await natural(tiles.first())
-    expect(tile.src).toMatch(/\/tiles\/salt-water-\d+\.webp$/)
+    expect(tile.src.startsWith(BASE)).toBe(true)
+    expect(tile.src).toMatch(/\/\d{2}-160\.webp$/)
     expect(tile.w).toBe(160)
 
     await bar(page)
@@ -186,8 +191,10 @@ test.describe('M229: the paper draws the full-size files', () => {
       els.map((e) => e.getAttribute('src') ?? ''),
     )
     expect(srcs.length).toBeGreaterThan(10)
-    for (const src of srcs)
-      expect(src).toMatch(/^\.\/tiles\/salt-water-\d+\.webp$/)
+    for (const src of srcs) {
+      expect(src.startsWith(BASE)).toBe(true)
+      expect(src).toMatch(/\/\d{2}-160\.webp$/)
+    }
     expect((await natural(imgs.first())).w).toBe(160)
   })
 })
