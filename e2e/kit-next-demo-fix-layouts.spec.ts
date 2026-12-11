@@ -3,8 +3,8 @@ import { expect, test } from './fixtures/coverage'
 
 // Two layout faults of the new kit's `#/demo` (roadmap demo-layouts-fix): the Layouts sheet's `Contact sheet` lays
 // the spread out as the steppers' grid instead of blanking the demo (React #185), each stepper one step of Undo;
-// and a layout's frames stay clear of the spread's text frames (`Three and one` on pages 7–8 starts its photo under
-// the title, as `Hero + grid` does).
+// and a layout's frames stay clear of the spread's text frames (`Three and one` starts its photo under the title, as
+// `Hero + grid` does). The Thailand book's one title is on pages 1–2 (Spec rd-demo-book §4); pages 7–8 have none.
 
 const NEXT = '/uikit/next/'
 
@@ -33,12 +33,32 @@ test.beforeEach(({ page }) => {
   })
 })
 
-/** Place `Spread`: the sample book's pages 7–8, with their title, on the table in Arrange. */
+/** Place `Spread`: the sample book's pages 7–8 on the table in Arrange. */
 async function reach(page: Page) {
   await page.goto(`${NEXT}#/demo?scenario=Spread&still=1`)
   await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
   await expect(part(page)).toHaveCount(1)
   await expect(slots(page).first()).toBeVisible()
+}
+
+/** Pages 1–2, the spread with the book's title, on the table in Arrange (by its cell in the whole book). */
+async function reachTitle(page: Page) {
+  await page.goto(
+    `${NEXT}#/demo?scenario=${encodeURIComponent('Whole book')}&still=1`,
+  )
+  await expect(demo(page)).toHaveAttribute('data-place', 'Whole book')
+  await page
+    .locator('.pk-demo-part')
+    .getByRole('region', { name: 'Whole book' })
+    .getByRole('list')
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('group', { name: 'Pages 1–2', exact: true }),
+    })
+    .locator('.pk-spread')
+    .click()
+  await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
+  await expect(paper(page)).toHaveAttribute('aria-label', 'Pages 1–2')
   await expect(paper(page).locator('.pk-text-frame').first()).toBeVisible()
 }
 
@@ -49,7 +69,9 @@ const clearOfTitle = (page: Page) =>
       page.evaluate(() => {
         const p = document.querySelector('.pk-demo-part .pk-ontable-paper')
         const t = p?.querySelector('.pk-text-frame')?.getBoundingClientRect()
-        if (!p || !t) return -1
+        if (!p) return -1
+        // a spread with no text frame: nothing for a frame to meet
+        if (!t) return 0
         return [...p.querySelectorAll('.pk-slot')].filter((s) => {
           const r = s.getBoundingClientRect()
           return (
@@ -115,10 +137,10 @@ test('Contact sheet lays the spread out as the steppers say; Fewer, More and Und
   await laidOut(page, before)
 })
 
-test('Three and one starts its photo under the title on pages 7–8', async ({
+test('Three and one starts its photo under the title on pages 1–2', async ({
   page,
 }) => {
-  await reach(page)
+  await reachTitle(page)
   await page.locator('[data-layout-thumb="three-and-one"]').click()
   await expect(slots(page)).toHaveCount(4)
   const title = paper(page).locator('.pk-text-frame').first()

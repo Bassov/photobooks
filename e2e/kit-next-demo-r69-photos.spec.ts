@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test'
-import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 import { previewLayer, readerAt } from './fixtures/previewReader'
 import { photoSrc } from '../uikit/next/src/sample/photos'
@@ -82,46 +81,28 @@ async function expectFull(imgs: Locator, where: string) {
   }
 }
 
-/** Detail painted across a row of the image's box: the mean step between neighbouring pixels (a 160 px tile blown
- *  up to the paper is smooth). */
-async function detail(img: Locator) {
-  const r = await img.evaluate((el) => {
-    const b = el.getBoundingClientRect()
-    return { w: b.width, h: b.height }
-  })
-  const n = Math.min(240, Math.floor(r.w * 0.6))
-  const pts = Array.from({ length: n }, (_, i) => ({
-    x: r.w * 0.2 + i,
-    y: r.h * 0.4,
-  }))
-  const px = await pixelsAt(img, pts)
-  let sum = 0
-  for (let i = 1; i < px.length; i++)
-    for (let c = 0; c < 3; c++)
-      sum += Math.abs((px[i]?.[c] ?? 0) - (px[i - 1]?.[c] ?? 0))
-  return sum / (px.length - 1)
-}
-
-/** By paint: the photo as drawn, then the same box with its tray tile swapped in; the full file paints more detail. */
+/** The photo as drawn is the full file, its tray tile another, smaller one. The stand-ins of the host (Spec
+ *  rd-demo-book §3) are two flat colours at the file's own size, so the sharper file is told by its size, not by
+ *  painted detail. */
 async function expectSharperThanTile(img: Locator) {
   const src = await img.getAttribute('src')
   const nn = /\/(\d{2})-1600\.webp$/.exec(src ?? '')?.[1]
   expect(src?.startsWith(BASE), `a sample photo: ${String(src)}`).toBe(true)
   expect(nn, `a sample photo: ${String(src)}`).toBeTruthy()
-  const full = await detail(img)
-  await img.evaluate(
-    (el, tile) => {
-      const i = el as HTMLImageElement
-      i.src = tile
-      return i.decode()
+  const full = (await natural(img)).w
+  const tile = await img.evaluate(
+    async (_el, at) => {
+      const i = new Image()
+      i.src = at
+      await i.decode()
+      return Math.max(i.naturalWidth, i.naturalHeight)
     },
     photoSrc(String(nn), 160),
   )
-  const tile = await detail(img)
-  expect(
-    full,
-    `detail full ${String(full)} vs tile ${String(tile)}`,
-  ).toBeGreaterThan(tile * 1.3)
+  expect(tile).toBe(160)
+  expect(full, `full ${String(full)} vs tile ${String(tile)}`).toBeGreaterThan(
+    tile * 1.3,
+  )
 }
 
 test.describe('M229: the paper draws the full-size files', () => {
@@ -191,10 +172,9 @@ test.describe('M229: the paper draws the full-size files', () => {
       els.map((e) => e.getAttribute('src') ?? ''),
     )
     expect(srcs.length).toBeGreaterThan(10)
-    for (const src of srcs) {
-      expect(src.startsWith(BASE)).toBe(true)
-      expect(src).toMatch(/\/\d{2}-160\.webp$/)
-    }
+    // a tile: the host's 160 px file, or the stage's own tile until its page reads the sample (B4)
+    for (const src of srcs)
+      expect(src).toMatch(/(^\.\/tiles\/[\w-]+|\/\d{2}-160)\.webp$/)
     expect((await natural(imgs.first())).w).toBe(160)
   })
 })
