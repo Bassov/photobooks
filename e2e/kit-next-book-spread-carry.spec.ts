@@ -333,26 +333,36 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
     const was = await looks(page)
     // the way back is read in the page the moment `data-back` lands: the whole book's 59 cells load their pictures
     // meanwhile, and a poll from here can come after the 240 ms are over
-    const back = page.evaluate(
-      () =>
-        new Promise<number[]>((done) => {
-          new MutationObserver(() => {
-            const el = document.querySelector('.pk-spreadhand[data-back]')
-            if (el)
-              done(
-                el
-                  .getAnimations()
-                  .map((a) => Number(a.effect?.getTiming().duration)),
-              )
-          }).observe(document.body, {
-            attributes: true,
-            attributeFilter: ['data-back'],
-            subtree: true,
-          })
-        }),
-    )
+    // the observer is installed (first evaluate returns) before Escape; the second evaluate awaits its promise
+    await page.evaluate(() => {
+      const w = window as unknown as { __back?: Promise<number[]> }
+      w.__back = new Promise<number[]>((done) => {
+        const read = () => {
+          const el = document.querySelector('.pk-spreadhand[data-back]')
+          if (!el) return false
+          done(
+            el
+              .getAnimations()
+              .map((a) => Number(a.effect?.getTiming().duration)),
+          )
+          return true
+        }
+        if (read()) return
+        const mo = new MutationObserver(() => {
+          if (read()) mo.disconnect()
+        })
+        mo.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['data-back'],
+          childList: true,
+          subtree: true,
+        })
+      })
+    })
     await page.keyboard.press('Escape')
-    const timing = await back
+    const timing = await page.evaluate(
+      () => (window as unknown as { __back: Promise<number[]> }).__back,
+    )
     expect(timing).toContain(240)
     await expect(line(page)).toHaveCount(0)
     await expect(hand(page)).toHaveCount(0)

@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -596,6 +597,27 @@ function BookFrame({
     ) : (
       frame
     )
+  const trayNow = arrange ? (
+    <Tray
+      photos={tray}
+      folder={SAMPLE_BOOK.folder}
+      onChoose={on === "replace" ? choose : undefined}
+      onCarry={(e, ids, tile) => {
+        carry.press(e, { kind: "tray", ids }, tile)
+      }}
+      sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
+      missingReview={<MissingReview {...rev.review(book)} />}
+      missingOpen={rev.open}
+      onMissingOpen={rev.setOpen}
+      fill={fill}
+    />
+  ) : (
+    <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
+  )
+  // on the whole book the tray is drawn again after the book's frame is painted: its photos (a React Aria
+  // collection) must not hold up a cell's Shuffle move, 240 ms from the press (rd-book R68 M224)
+  const trayLater = useDeferredValue(trayNow)
+  const bookView = wholeBook && s.view === "book"
   return (
     <DropsContext.Provider value={drops}>
       {withPreview(<EditorFrame
@@ -762,25 +784,7 @@ function BookFrame({
             <TableStandIn view={s.view} />
           )
         }
-        tray={
-          arrange ? (
-            <Tray
-              photos={tray}
-              folder={SAMPLE_BOOK.folder}
-              onChoose={on === "replace" ? choose : undefined}
-              onCarry={(e, ids, tile) => {
-                carry.press(e, { kind: "tray", ids }, tile)
-              }}
-              sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
-              missingReview={<MissingReview {...rev.review(book)} />}
-              missingOpen={rev.open}
-              onMissingOpen={rev.setOpen}
-              fill={fill}
-            />
-          ) : (
-            <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
-          )
-        }
+        tray={bookView ? trayLater : trayNow}
       />)}
       <ToastRegion queue={queue} style={region} />
       <RemovePhotosDialog {...rev.dialog(book)} />
