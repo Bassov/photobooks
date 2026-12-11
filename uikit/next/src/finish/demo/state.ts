@@ -1,4 +1,4 @@
-import { ROWS_13, type CheckList } from "./check"
+import { ROWS_13, ROWS_13B, type CheckList } from "./check"
 import { OPTIONS_AT_REST, type PdfOptionsValue } from "./options"
 import { nextPct, type Run } from "./run"
 
@@ -71,9 +71,10 @@ export const withUploads = (
 /** FS01 with another check list (the pdf-export page's scenarios). */
 export const withCheck = (check: CheckList): FinishStart => ({ ...AT_REST, check })
 
-/** FS01 with Options open on a setting (PE06–PE09). */
+/** FS01 with Options open on a setting (PE06–PE09, FS02), over the four rows of `13b` (R3: the sheet grows as drawn). */
 export const withOptions = (options: Omit<PdfOptionsValue, "open">): FinishStart => ({
   ...AT_REST,
+  check: ROWS_13B,
   options: { ...options, open: true },
 })
 

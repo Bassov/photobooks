@@ -104,7 +104,7 @@ test('FS01 At rest: the sheet, its title, the book, the cross at 1440 × 900 (13
     'background-color': SCRIM,
   })
   await expect(sheet(page)).toHaveAttribute('aria-modal', 'true')
-  await expect(sheet(page)).toHaveAccessibleDescription('Oahu, February 2026')
+  await expect(sheet(page)).toHaveAccessibleDescription('Thailand, summer 2026')
   await expectBox(sheet(page), { x: 200, y: 140, width: 1040, height: 620 })
   expect(
     await css(sheet(page), ['background-color', 'border-radius', 'box-shadow']),
@@ -134,7 +134,7 @@ test('FS01 At rest: the sheet, its title, the book, the cross at 1440 × 900 (13
   })
   expect((await css(h2, ['font-family']))['font-family']).toContain(FONT)
   const lede = sheet(page).locator('.pk-finish-lede')
-  await expect(lede).toHaveText('Oahu, February 2026')
+  await expect(lede).toHaveText('Thailand, summer 2026')
   await expectBox(lede, { x: 636, y: 208.52, width: 568, height: 20.3 })
   expect(
     await css(lede, ['font-size', 'font-weight', 'line-height', 'color']),
@@ -158,7 +158,7 @@ test('FS01 At rest: the sheet, its title, the book, the cross at 1440 × 900 (13
   const facts = side.locator('.pk-finish-book-facts')
   await expect(facts.locator('span')).toHaveText([
     '28 × 21 cm',
-    '26 pages',
+    '110 pages',
     'Generic print shop',
   ])
   await expectBox(facts, { y: 314.75 + 225 + 34, height: 11.5 })
@@ -184,10 +184,11 @@ test('FS01 At rest: three cards with the rows of 13; IP02 and SE01 copy', async 
 }) => {
   await open(page, 'finish-sheet', 'At rest')
   await expect(cards(page)).toHaveCount(3)
+  // the PDF card holds the sample's two rows (Designer Spec rd-demo-book 4): 60 shorter than the four of 13
   const want = [
-    { y: 248.81, height: 265, title: 'Print-ready PDF', tw: 532 },
-    { y: 523.81, height: 73.5, title: 'Publish online', tw: 440 },
-    { y: 607.31, height: 73.5, title: 'Save website to a folder', tw: 388 },
+    { y: 248.81, height: 205, title: 'Print-ready PDF', tw: 532 },
+    { y: 463.81, height: 73.5, title: 'Publish online', tw: 440 },
+    { y: 547.31, height: 73.5, title: 'Save website to a folder', tw: 388 },
   ]
   for (const [i, w] of want.entries()) {
     const card = cards(page).nth(i)
@@ -213,12 +214,10 @@ test('FS01 At rest: three cards with the rows of 13; IP02 and SE01 copy', async 
   const rows = pdf.getByRole('list', { name: 'Check' }).locator('li')
   // each row starts with its hidden word (N2 rd-finish-check)
   await expect(rows).toHaveText([
-    "Fine: 26 pages, within Generic's 20–120",
-    /^To look at: 3 photos under 150 ppi\s*Show$/,
-    /^To look at: 1 empty frame on page 8\s*Show$/,
-    /^To look at: Text overflows on page 8\s*Show$/,
+    "Fine: 110 pages, within Generic's 20–120",
+    /^To look at: 1 photo under 150 ppi\s*Show$/,
   ])
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     const row = rows.nth(i)
     await expectBox(row, { x: 654, y: 297.81 + 30 * i, width: 532, height: 30 })
     expect(
@@ -242,7 +241,7 @@ test('FS01 At rest: three cards with the rows of 13; IP02 and SE01 copy', async 
   }
   await expect(rows.nth(0).locator('svg')).toHaveAttribute('data-icon', 'tick')
   await expect(rows.nth(1).locator('svg')).toHaveAttribute('data-icon', 'tri')
-  for (let i = 1; i < 4; i++)
+  for (let i = 1; i < 2; i++)
     await expectBox(rows.nth(i).getByRole('link', { name: /^Show: / }), {
       x: 1153,
       y: 304.56 + 30 * i,
@@ -251,36 +250,36 @@ test('FS01 At rest: three cards with the rows of 13; IP02 and SE01 copy', async 
     })
   // Options closed: 32 between the hairlines, its summary at the right
   const opts = pdf.locator('.pk-finish-opts')
-  await expectBox(opts, { x: 654, y: 417.81, width: 532, height: 32 })
+  await expectBox(opts, { x: 654, y: 357.81, width: 532, height: 32 })
   const sum = opts.locator('.pk-disc-sum')
   await expect(sum).toHaveText('Pages and cover, crop marks, no booklet')
-  await expectBox(sum, { x: 967, y: 428.06, width: 219, height: 11.5 })
+  await expectBox(sum, { x: 967, y: 368.06, width: 219, height: 11.5 })
   expect(await css(sum, ['font-size', 'color'])).toEqual({
     'font-size': '11.5px',
     color: INK_2,
   })
   // Save PDF: the sheet's one yellow button, 14 under Options
   const save = pdf.getByRole('button', { name: 'Save PDF' })
-  await expectBox(save, { x: 654, y: 463.81, width: 93, height: 34 })
+  await expectBox(save, { x: 654, y: 403.81, width: 93, height: 34 })
   await expect(save).toHaveAttribute('data-form', 'main')
   await expect(sheet(page).locator('[data-form="main"]')).toHaveCount(1)
   // IP02 and SE01: the line 3 under the title, the button centred at the right
   const lines = [
     {
       card: cards(page).nth(1),
-      text: '“Oahu, February 2026” goes to photos.example.com',
-      y: 563.81,
+      text: '“Thailand, summer 2026” goes to photos.example.com',
+      y: 503.81,
       w: 440,
       button: 'Publish',
-      b: { x: 1108, y: 543.56, width: 78, height: 34 },
+      b: { x: 1108, y: 483.56, width: 78, height: 34 },
     },
     {
       card: cards(page).nth(2),
       text: 'Nothing is uploaded.',
-      y: 647.31,
+      y: 587.31,
       w: 388,
       button: 'Choose folder…',
-      b: { x: 1056, y: 627.06, width: 130, height: 34 },
+      b: { x: 1056, y: 567.06, width: 130, height: 34 },
     },
   ]
   for (const l of lines) {
@@ -309,7 +308,7 @@ test('FS01 At rest: the cards are painted over the scrim', async ({ page }) => {
   const [paper, ground, yellow, ring, photo] = await pixelsAt(sheet(page), [
     { x: 20, y: 600 },
     { x: 420, y: 600 },
-    { x: 654 - 200 + 4, y: 463.81 - 140 + 17 },
+    { x: 654 - 200 + 4, y: 403.81 - 140 + 17 },
     { x: 635 - 200, y: 560 - 140 },
     { x: 200, y: 314.75 - 140 + 100 },
   ])
@@ -333,7 +332,7 @@ test('the top edge stands at max(16, H / 2 − 310): 1440 × 700 and the short w
     x: 250,
     y: 144.75,
   })
-  await expectBox(cards(page).nth(0), { x: 636, y: 124.81, height: 265 })
+  await expectBox(cards(page).nth(0), { x: 636, y: 124.81, height: 205 })
 })
 
 test('focus on opening, the frame inert; Esc, the cross and the scrim close and focus returns to Finish', async ({

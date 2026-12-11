@@ -2,6 +2,7 @@
    `cases.js` LONG; Designer spec rd-finish 4.2): the rows' kinds, their sentences and pages, their order, and where
    `Show` goes. Kit only: the product's check reads the book. */
 
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import type { FrameView } from "../../frame/demo/state"
 
 /** A row's kind: `fine` (the tick), `look` (the triangle: to look at), `refuse` (the triangle, the sentence in 600:
@@ -91,17 +92,28 @@ export function ordered(rows: readonly CheckRow[]): CheckRow[] {
 /** The line under the list stands when a row may refuse. */
 export const needsNote = (rows: readonly CheckRow[]) => rows.some((r) => r.kind === "refuse")
 
-/** The rows of screen 13 (PE03, FS01): drawn with no pages at the right. */
+/** The sample book's pages within the shop's range: the tick of every list that has one. */
+const PAGES_FINE = { kind: "fine", text: `${String(SAMPLE_BOOK.pages)} pages, within Generic's 20–120` } as const
+
+/** The list at rest (screen 13, PE03, FS01; Designer Spec rd-demo-book 4, hand-off 4.8): the sample book's real
+ *  check, the tick and its one low-res photo (87 across pages 107–108, 137 ppi); no empty frame, no overflow. */
 export const ROWS_13: readonly CheckRow[] = [
-  { kind: "fine", text: "26 pages, within Generic's 20–120" },
-  { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
+  PAGES_FINE,
+  { kind: "look", text: "1 photo under 150 ppi", shows: "spread:107" },
+]
+
+/** The four rows of the Studio's screen 13 (`13b`), kept for the scenarios with Options open (PE06–PE09, FS02): a list
+ *  of warnings (rule R3 of Designer Spec rd-demo-book 4), the list at rest and two more rows, so the sheet grows as
+ *  `13b` draws it. */
+export const ROWS_13B: readonly CheckRow[] = [
+  ...ROWS_13,
   { kind: "look", text: "1 empty frame on page 8", shows: "spread:8" },
   { kind: "look", text: "Text overflows on page 8", shows: "spread:8" },
 ]
 
 /** Nothing found: ticks only (`45` fig 2; PE02). */
 export const ROWS_CLEAN: readonly CheckRow[] = [
-  { kind: "fine", text: "26 pages, within Generic's 20–120" },
+  PAGES_FINE,
   { kind: "fine", text: "Nothing to look at in the photos, the text and the cover" },
 ]
 

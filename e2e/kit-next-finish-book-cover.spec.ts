@@ -1,4 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
+import { COVER } from '../uikit/next/src/sample/thailand.data'
+import { photoSrc } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -6,11 +8,10 @@ import { expect, test } from './fixtures/coverage'
 // M164: the book on the sheet is the cover of the Studio's screen 13, drawn by rd-cover's CoverFace: the title in
 // ink, 10.5 / 600 / 13.125, letter-spacing 1.68 px, at 275.5, 499.94; the photo the 640 px rendition.
 // M165: an en dash between two digits is drawn the Studio way (kit.css `.k-nd`): 1.45× wide, 0.1em at each side;
-// the check row `26 pages, within Generic's 20–120` is 215.69 wide, its dash 10.15. Sizes ≤ 0.5 px, colours exact.
+// the check row `110 pages, within Generic's 20–120` is 217.69 wide, its dash 10.15. Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
-const INK = 'rgb(18, 19, 17)'
-const ROW = "26 pages, within Generic's 20–120"
+const ROW = "110 pages, within Generic's 20–120"
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 
@@ -56,6 +57,10 @@ const grid = (w: number, h: number) =>
 const dark = (p: number[] | undefined) =>
   p !== undefined && Math.max(p[0] ?? 255, p[1] ?? 255, p[2] ?? 255) < 90
 
+/** A painted point that is white: the title's type on the sample's cover. */
+const white = (p: number[] | undefined) =>
+  p !== undefined && Math.min(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0) > 200
+
 // every scenario with the book's side: FS01 and one of each other page
 const WITH_BOOK = [
   ['finish-sheet', 'At rest'],
@@ -79,9 +84,7 @@ for (const [slug, scenario] of WITH_BOOK)
     const photo = face.locator('img')
     await expect(photo).toHaveCount(1)
     await expect(photo).toHaveJSProperty('complete', true)
-    expect(await photo.getAttribute('src')).toBe(
-      './shelf/salt-water/07-640.webp',
-    )
+    expect(await photo.getAttribute('src')).toBe(photoSrc(COVER, 640))
     expect(await photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(
       640,
     )
@@ -89,7 +92,7 @@ for (const [slug, scenario] of WITH_BOOK)
     await expect(sheet(page).locator('img[src*="covers/"]')).toHaveCount(0)
     // the title: ink, 10.5 / 600 / 13.125, 1.68 px, uppercase, set low at 275.5, 499.94
     const title = face.locator('.pk-cover-title')
-    await expect(title).toHaveText('Oahu, February 2026')
+    await expect(title).toHaveText('Thailand, summer 2026')
     await expectBox(title, { x: 275.5, y: 499.94, height: 13.125 })
     expect(
       await css(title, [
@@ -101,7 +104,8 @@ for (const [slug, scenario] of WITH_BOOK)
         'text-transform',
       ]),
     ).toEqual({
-      color: INK,
+      // the sample's title is white (Designer Spec rd-demo-book 1.3)
+      color: 'rgb(255, 255, 255)',
       'font-size': '10.5px',
       'font-weight': '600',
       'line-height': '13.125px',
@@ -113,15 +117,16 @@ for (const [slug, scenario] of WITH_BOOK)
     )
   })
 
-test('M164 FS01: the title is painted in ink over the photo', async ({
+test('M164 FS01: the title is painted in white over the photo', async ({
   page,
 }) => {
   await open(page, 'finish-sheet', 'At rest')
   const face = sheet(page).locator('.pk-finish-book-cover .pk-cover')
   await expect(face.locator('img')).toHaveJSProperty('complete', true)
-  // the title's line, 160 × 13 from its left edge: its capitals are dark (the stand-in's were white)
+  // the title's line, 160 × 13 from its left edge: its capitals are white (the sample's cover, Designer Spec
+  // rd-demo-book 1.3), over the photo's dark stand-in
   const pixels = await pixelsAt(face.locator('.pk-cover-title'), grid(160, 13))
-  expect(pixels.filter(dark).length).toBeGreaterThan(150)
+  expect(pixels.filter(white).length).toBeGreaterThan(150)
 })
 
 for (const [slug, scenario] of [
@@ -138,7 +143,7 @@ for (const [slug, scenario] of [
       .locator('.pk-finish-check li', { hasText: ROW })
     // the words read and copy unchanged
     await expect(row.locator('.pk-finish-check-t')).toHaveText(ROW)
-    await expectBox(row.locator('.pk-finish-check-t'), { width: 215.69 })
+    await expectBox(row.locator('.pk-finish-check-t'), { width: 217.69 })
     const dash = row.locator('.pk-nd')
     await expect(dash).toHaveCount(1)
     await expect(dash).toHaveText('–')

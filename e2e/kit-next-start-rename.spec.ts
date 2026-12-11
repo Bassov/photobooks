@@ -18,7 +18,7 @@ const FIELD = { x: 1106.19, y: 341.39, width: 193.81, height: 26 }
 
 /** The nine under `Last edited` (the Studio's 01-start). */
 const NINE = [
-  'Oahu, February 2026',
+  'Thailand, summer 2026',
   'Japan, in the rain',
   'Ruby',
   'Utah, by Beetle',
@@ -362,7 +362,7 @@ test.describe('Duplicate', () => {
     page,
   }) => {
     await open(page, B01)
-    const oahu = tile(page, 'Oahu, February 2026')
+    const oahu = tile(page, 'Thailand, summer 2026')
     const from = await box(oahu)
     // record the tiles' animations as they start (the move is over before a later look could see it)
     await page.evaluate(() => {

@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/next/'
 const B01 = 'full/recents-home?scenario=Books&still=1'
 const MENU = 'full/recents-home?scenario=Tile%20menu&still=1'
-const OAHU = 'Oahu, February 2026'
+const OAHU = 'Thailand, summer 2026'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -72,10 +72,11 @@ test('M184: the tile title and its line are in Schibsted Grotesk at the Studioâ€
   const t = await box(tile)
   const tb = await textBox(title)
   const lb = await textBox(line)
-  near(tb.width, 137.34, 'title width')
+  // `Thailand, summer 2026` (Designer Spec rd-demo-book 4)
+  near(tb.width, 154.06, 'title width')
   near(tb.height, 18, 'title height')
   near(tb.y - t.y, 171.75, 'title y in the tile')
-  near(lb.width, 150, 'line width')
+  near(lb.width, 140, 'line width')
   near(lb.y - t.y, 194.34, 'line y in the tile')
 })
 

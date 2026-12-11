@@ -19,13 +19,13 @@ const X = 636
 const IN = X + 18
 const RIGHT = X + 568 - 18
 /** Publish's card under the PDF card at rest (265). */
-const PUBLISH_Y = 248.81 + 265 + 10
+const PUBLISH_Y = 248.81 + 205 + 10
 /** A row card's block in a state: 16 + the 21 px title + 9 (10 for a failure). */
 const BLOCK = 16 + 21 + 9
 
-const ADDRESS = 'photos.example.com/books/oahu-february-2026/'
+const ADDRESS = 'photos.example.com/books/thailand-summer-2026/'
 const ONLINE =
-  '“Oahu, February 2026” is at photos.example.com. Publishing again sends what changed.'
+  '“Thailand, summer 2026” is at photos.example.com. Publishing again sends what changed.'
 const PUBLISH_WAITS = 'Publishing waits until the website is saved'
 const SITE_WAITS = 'Saving the website waits until the book is published'
 
@@ -279,7 +279,7 @@ test.describe('kit next: Publish online and Save website to a folder (rd-finish 
     const text = line.locator('.pk-cline-t')
     await expect(text).toHaveText(ADDRESS)
     await expect(text).toHaveAttribute('title', ADDRESS)
-    await expectBox(text, { x: IN + 12, y: PUBLISH_Y + 93.91, width: 298 })
+    await expectBox(text, { x: IN + 12, y: PUBLISH_Y + 93.91, width: 315 })
     const link = line.getByRole('link', { name: 'Copy link' })
     const word = link.locator('span').first()
     await expectBox(word, {
@@ -379,7 +379,8 @@ test.describe('kit next: Publish online and Save website to a folder (rd-finish 
     page,
   }) => {
     await open(page, 'in-app-publish', 'Failed, the key')
-    // 13f: 120.25, Open Hosting settings 172; the website card under it at 654.06
+    // 13f: 120.25, Open Hosting settings 172; the website card under it at 654.06 less the 60 of the
+    // sample's two rows (Designer Spec rd-demo-book 4)
     await expectRow(publish(page), PUBLISH_Y, 120.25, { width: 172, dy: 17 })
     await expectBox(publish(page).getByRole('alert'), {
       x: IN,
@@ -390,7 +391,7 @@ test.describe('kit next: Publish online and Save website to a folder (rd-finish 
     await expect(publish(page).getByRole('alert')).toContainText(
       'Cloudflare does not recognise the key. It may have been deleted or replaced.',
     )
-    await expectRow(site(page), 654.06, 73.5, { width: 130, dy: 19.75 })
+    await expectRow(site(page), 594.06, 73.5, { width: 130, dy: 19.75 })
     await action(publish(page)).click()
     await expect(sheet(page)).toHaveCount(0)
     await expect(page.locator('.pk-frame')).toHaveAttribute(
@@ -464,7 +465,7 @@ test.describe('kit next: Publish online and Save website to a folder (rd-finish 
     const lines = site(page).locator('.pk-out-line')
     await expect(lines).toHaveText([
       'Goes into Sites/dist and replaces the website saved there.',
-      '“Oahu, February 2026” as it is now, with 2 books saved there before: Ruby, The garden year.',
+      '“Thailand, summer 2026” as it is now, with 2 books saved there before: Ruby, The garden year.',
       'Change folder…',
     ])
     await expectBox(lines.nth(0), {
@@ -680,7 +681,7 @@ test.describe('kit next: Publish online and Save website to a folder (rd-finish 
     })
     await expect(bar(card(page, 0), 'Print-ready PDF')).toHaveAttribute(
       'aria-valuetext',
-      'Page 14 of 26, 46 %',
+      'Page 59 of 110, 46 %',
     )
     await expect(bar(publish(page), 'Publish online')).toHaveAttribute(
       'aria-valuetext',

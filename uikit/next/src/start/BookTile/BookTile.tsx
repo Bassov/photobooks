@@ -5,6 +5,9 @@ import {
   type TooltipTriggerState,
   TooltipTriggerStateContext,
 } from "react-aria-components"
+import { CoverFace } from "../../cover/CoverFace/CoverFace"
+import { COVER } from "../../cover/demo/cover"
+import { isSample } from "../../sample/photos"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
@@ -25,7 +28,7 @@ export interface TileBook {
 
 export interface BookTileProps {
   book: TileBook
-  /** The line under the title: `26 pages, edited 2 days ago`. */
+  /** The line under the title: `110 pages, edited 2 days ago`. */
   line: string
   onOpen: () => void
   /** A new title typed in the field over the title (trimmed, never empty, never the same). */
@@ -107,7 +110,13 @@ export function BookTile({
         onPress={onOpen}
         style={{ width: book.coverW, aspectRatio: `${String(book.page.w)} / ${String(book.page.h)}` }}
       >
-        <img src={book.cover} alt="" draggable={false} />
+        {isSample(book.cover) ? (
+          // the sample book's tile is drawn (Designer Spec rd-demo-book 2): its cover photo at 640 filling the
+          // tile and the title in the cover's own front face, at the tile's size
+          <CoverFace cover={{ ...COVER, title: book.title, photo: { ...COVER.photo, src: book.cover } }} face="front" />
+        ) : (
+          <img src={book.cover} alt="" draggable={false} />
+        )}
       </AriaButton>
       <div className="pk-book-t">
         <div className="pk-book-words">

@@ -46,7 +46,7 @@ export function editedWhen(edited: number, now: number): string {
   return `in ${String(year)}`
 }
 
-/** `26 pages, edited 2 days ago`; `1 page, …`. */
+/** `110 pages, edited 2 days ago`; `1 page, …`. */
 export function bookLine(pages: number, edited: number, now: number): string {
   return `${String(pages)} ${pages === 1 ? "page" : "pages"}, edited ${editedWhen(edited, now)}`
 }
