@@ -228,8 +228,8 @@ test('MI04 Override from the menu and by Ctrl Shift click: the spread’s own, s
   await expect(status(page)).toHaveText(
     'This page number is the spread’s own now. Master A no longer changes it',
   )
-  // the two overridden are the spread's own texts now (rd-masters M249), the third still the master's item
-  await expect(items(page)).toHaveCount(1)
+  // the two overridden are the spread's own texts now (rd-masters M249), the other two still the master's items
+  await expect(items(page)).toHaveCount(2)
   await expect(page.locator('.pk-design-paper .pk-master-text')).toHaveCount(2)
 })
 
@@ -252,6 +252,6 @@ test('MI08 Hide: the item gone, the toast, Undo brings it back', async ({
   await expect(toast).toBeVisible()
   await page.locator('.pk-toast-act', { hasText: 'Undo' }).click()
   await expect(head).toHaveCount(1)
-  await expect(items(page)).toHaveCount(3)
+  await expect(items(page)).toHaveCount(4)
   await expect(head).toHaveAttribute('data-live', '')
 })

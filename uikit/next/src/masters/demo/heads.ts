@@ -1,5 +1,6 @@
+import { bookPhotoId, FOCUS } from "../../book/demo/book"
 import { HEAD } from "../../book/demo/paper"
-import type { MasterItemData } from "../../design/demo/spreads"
+import { type DesignFrame, type MasterItemData, spreadAt } from "../../design/demo/spreads"
 import { type Master, MASTERS, RUNNING_HEADS } from "./masters"
 
 /* The running heads the masters' scenarios type on master A (Designer Spec rd-demo-book 4, R2; hand-off rd-demo-book
@@ -22,3 +23,14 @@ export const SCENE_MASTERS: readonly Master[] = MASTERS.map((m) => (m.letter ===
 
 /** A master of the scenarios by its letter, or undefined. */
 export const sceneMasterOf = (letter: string | null) => SCENE_MASTERS.find((m) => m.letter === letter)
+
+const FRAMES_78 = spreadAt(FOCUS).frames
+const BOX_06 = FRAMES_78.find((f) => f.photo?.id === bookPhotoId("06"))
+
+/** Pages 7–8 with photo 05's frame set to 06's size, from page 7's middle (R2, the scenarios' edit; Designer Spec
+ *  rd-demo-book 4): on the real spread 05 bleeds over all of page 7, under it B's title, the left head, the left
+ *  number and the guide's 14 mm line. So set it lies over the title's right end only (a photograph keeps its own
+ *  there), the heads, numbers, guide and the title's middle on paper. 06 and the rest stay as the book has them. */
+export const FRAMES_05_AS_06: readonly DesignFrame[] = FRAMES_78.map((f) =>
+  f.photo?.id === bookPhotoId("05") && BOX_06 ? { ...f, x: 0.25, y: BOX_06.y, w: BOX_06.w, h: BOX_06.h } : f,
+)

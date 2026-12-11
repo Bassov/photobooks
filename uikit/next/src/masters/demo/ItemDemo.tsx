@@ -106,6 +106,9 @@ export interface ItemDemoStart {
   /** With `changes`: the spread's master open as the scenario opens, as from the Spread panel's `Edit master`
    *  (MI17, M236): `Done` and Esc come back to this spread, `Whole book` goes to the whole book. */
   opened?: string
+  /** The spread's frames as the scenario opens (R2, a scenario's named edit: `heads.ts` `FRAMES_05_AS_06`); else
+   *  the book's own. */
+  frames?: readonly DesignFrame[]
 }
 
 const SPREAD = spreadAt(FOCUS)
@@ -254,6 +257,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
   const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide, opened } = start
+  const design: DesignStart = start.frames ? { ...DESIGN, frames: start.frames } : DESIGN
   return openFromSpread(function ItemDemo({ masters, onMaster, onEdit }: SpreadHostProps) {
     // the spread's master; `null` for None (the list's select, MI12)
     const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
@@ -806,7 +810,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
     return (
       <MasterItemContext.Provider value={live}>
-        <DesignDemo start={DESIGN} />
+        <DesignDemo start={design} />
         {menu && keptMenu !== undefined && kept.has(keptMenu) ? (
           <FrameMenu
             kind="text"
@@ -890,7 +894,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
               insp,
             )
           : null}
-        {paper ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
+        {paper
+          ? EXTRA.filter((item) => !gone.has(item.id)).map((item) =>
+              createPortal(<MasterItem key={item.id} item={item} />, paper, item.id),
+            )
+          : null}
         {paper
           ? texts.flatMap((t) => {
               const f = t.own ?? t.master
