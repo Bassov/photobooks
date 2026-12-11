@@ -15,11 +15,12 @@ const piece = (id: string): PiecePhoto => ({
   alt: SAMPLE.find((p) => p.id === id)?.alt ?? "",
 })
 
-/** The sample photographs, from the book `Thailand, summer 2026` (Designer Spec rd-demo-book): 05 and 06 of
- *  pages 7–8 (06 is the narrow one), and 08. The keys stay as the components page names them. */
+/** The sample photographs, from the book `Thailand, summer 2026` (Designer Spec rd-demo-book §2: only photos
+ *  with nobody in them): 02 (a 4:3 landscape), 11 (a 2:3 portrait, the narrow one) and 08. The keys stay as
+ *  the components page names them. */
 export const PHOTOS = {
-  coast: piece("05"),
-  wave: piece("06"),
+  coast: piece("02"),
+  wave: piece("11"),
   bay: piece("08"),
 } as const satisfies Record<string, PiecePhoto>
 
