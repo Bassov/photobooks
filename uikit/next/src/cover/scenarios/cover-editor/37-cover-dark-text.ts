@@ -1,14 +1,12 @@
 import { type CoverAt, SUNSET } from "../../demo/cover"
 import type { CoverScenario } from "../../scenarios"
+import { DRAFT } from "./13-cover-text"
 
 const at = (cover: CoverAt) => cover
 
 /** The near-black and the blue of the bar (rd-cover-2 5). */
 const NEAR_BLACK = "#1d1d1f"
 const BLUE = "#1f5a73"
-
-/** The back's sentence typed, without its full stop (as CV15, CV36). */
-const DRAFT = "For Mum, who taught us to swim"
 
 /* rd-cover-2 5 CV37–CV43 (Round 65, M209; hand-off rd-cover-2 `41`): the dark marks of the text places. The typing
    box on the blue (37), the title typed on the cloth (38), on a photograph with a white title (39: the sunset from
