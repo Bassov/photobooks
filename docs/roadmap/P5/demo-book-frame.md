@@ -5,7 +5,7 @@ Milestone: P5
 Title: Bug: /next-roadmap-item demo-book-frame
 Status: done
 
-Item B3 of stage `rd-demo-book` (Designer Spec `shared/design/rd-demo-book/spec.md` §4, §5, §6 B3; hand-off `rd-demo-book.md`, Q-42). Kit only, new tree (`uikit/next/src/frame`); stacks on `demo-book-flip` (B2). rd-frame's pages show the book `Thailand, summer 2026`.
+Item B3 of stage `rd-demo-book` (Designer Spec `shared/design/rd-demo-book/spec.md` §4, §5, §6 B3; hand-off `rd-demo-book.md`, Q-42). Kit only, new tree (`uikit/next/src/frame`). rd-frame's pages show the book `Thailand, summer 2026`.
 
 ## Scope
 
