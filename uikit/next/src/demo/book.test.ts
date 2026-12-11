@@ -15,6 +15,8 @@ import {
   TURN,
 } from "../book/demo/paper"
 import { GRID_A, SPREADS } from "../design/demo/spreads"
+import { BOOK } from "../book/demo/book"
+import { pagesWord, SAMPLE_BOOK } from "../frame/demo/sampleBook"
 import {
   bookOfSeries,
   checkOf,
@@ -30,26 +32,40 @@ import {
   siteBooksOf,
 } from "./book"
 
+/** Pages 7–8 with its last frame emptied (a frame on page 8), and a photograph to fill frames with. */
+const focusOf = () => {
+  const open = sampleOpen()
+  const focus = open.spreads[3]
+  const last = focus.layout.frames.length - 1
+  const photo = open.spreads.flatMap((s) => s.photos).find((p) => p !== null) ?? null
+  return { open, focus, last, photo, one: { ...focus, photos: focus.photos.map((p, k) => (k === last ? null : p)) } }
+}
+
 describe("the demo's book", () => {
-  it("opens the Oahu book with one empty frame, on page 8", () => {
+  it("opens the sample book, kept and published, on the stage tables' spreads", () => {
     const open = sampleOpen()
-    expect(open).toMatchObject({ slug: "my", title: "Oahu, February 2026", pages: 26, kept: true, published: true })
-    expect(open.spreads).toHaveLength(13)
-    expect(emptyFrames(open)).toEqual([{ spread: 3, frame: 4, page: 8 }])
+    expect(open).toMatchObject({
+      slug: "my",
+      title: SAMPLE_BOOK.title,
+      size: SAMPLE_BOOK.size,
+      pages: SAMPLE_BOOK.pages,
+      folder: SAMPLE_BOOK.folder,
+      kept: true,
+      published: true,
+    })
+    expect(open.spreads).toBe(BOOK.spreads)
   })
 
   it("counts a frame on the left page by its centre, and none once every frame has a photo", () => {
-    const open = sampleOpen()
-    const focus = open.spreads[3]
-    const photo = open.spreads[0].photos[0]
-    const left = { ...focus.layout, frames: focus.layout.frames.map((f, k) => (k === 4 ? { ...f, x: 0.1 } : f)) }
-    expect(emptyFrames({ spreads: [focus, { ...focus, layout: left }] }).map((e) => e.page)).toEqual([2, 3])
+    const { open, one, last, photo } = focusOf()
+    const left = { ...one.layout, frames: one.layout.frames.map((f, k) => (k === last ? { ...f, x: 0.1 } : f)) }
+    expect(emptyFrames({ spreads: [one, { ...one, layout: left }] }).map((e) => e.page)).toEqual([2, 3])
     const filled = open.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => p ?? photo) }))
     expect(emptyFrames({ spreads: filled })).toEqual([])
   })
 
   it("reads the facts under the cover from the book", () => {
-    expect(factsOf(sampleOpen())).toEqual(["28 × 21 cm", "26 pages", "Generic print shop"])
+    expect(factsOf(sampleOpen())).toEqual([SAMPLE_BOOK.size, pagesWord(SAMPLE_BOOK.pages), "Generic print shop"])
     expect(factsOf({ size: "21 × 21 cm", pages: 1, shop: "Lulu Photo book" })).toEqual([
       "21 × 21 cm",
       "1 page",
@@ -57,34 +73,29 @@ describe("the demo's book", () => {
     ])
   })
 
-  it("checks the book as Finish lists it: the pages and the empty frames counted, gone at 0", () => {
-    const open = sampleOpen()
-    expect(checkOf(open)).toEqual([
-      { kind: "fine", text: "26 pages, within Generic's 20–120" },
-      { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
-      { kind: "look", text: "1 empty frame on page 8", shows: "spread:8" },
-      { kind: "look", text: "Text overflows on page 8", shows: "spread:8" },
+  it("checks the book as Finish lists it at rest: the tick and the one low-res photo on pages 107–108, no overflow", () => {
+    const { open, focus, one, last, photo } = focusOf()
+    const filled = open.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => p ?? photo) }))
+    // hand-off rd-demo-book 4.8: 87 across pages 107–108 is the one photo under Generic's 150 ppi
+    expect(checkOf({ spreads: filled, pages: 110 })).toEqual([
+      { kind: "fine", text: "110 pages, within Generic's 20–120" },
+      { kind: "look", text: "1 photo under 150 ppi", shows: "spread:107" },
     ])
-    const focus = open.spreads[3]
-    const photo = open.spreads[0].photos[0]
-    const two = { ...focus, photos: focus.photos.map((p, k) => (k === 0 ? null : p)) }
+    expect(checkOf({ spreads: [one], pages: 2 })).toContainEqual({ kind: "look", text: "1 empty frame on page 2", shows: "spread:2" })
+    const two = { ...focus, photos: focus.photos.map((p, k) => (k === 0 || k === last ? null : p)) }
     expect(checkOf({ spreads: [two], pages: 2 }).map((r) => r.text)).toEqual([
       "2 pages, within Generic's 20–120",
-      "3 photos under 150 ppi",
+      "1 photo under 150 ppi",
       "2 empty frames on pages 1, 2",
-      "Text overflows on page 8",
     ])
     expect(checkOf({ spreads: [two], pages: 2 })[2]?.shows).toBe("book:1")
-    const filled = open.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => p ?? photo) }))
-    expect(checkOf({ spreads: filled, pages: 26 }).map((r) => r.text)).not.toContain("1 empty frame on page 8")
-    expect(checkOf({ spreads: filled, pages: 26 })).toHaveLength(3)
   })
 
   it("titles a second book from the same folder (2), then (3)", () => {
-    const title = "Oahu, February 2026"
+    const title = "Thailand, summer 2026"
     expect(secondTitle(title, ["Ruby"])).toBe(title)
-    expect(secondTitle(title, [title, "Ruby"])).toBe("Oahu, February 2026 (2)")
-    expect(secondTitle(title, [title, "Oahu, February 2026 (2)"])).toBe("Oahu, February 2026 (3)")
+    expect(secondTitle(title, [title, "Ruby"])).toBe("Thailand, summer 2026 (2)")
+    expect(secondTitle(title, [title, "Thailand, summer 2026 (2)"])).toBe("Thailand, summer 2026 (3)")
   })
 })
 
@@ -129,10 +140,10 @@ describe("each tile's own book (rd-demo 4.5 openBook, X11)", () => {
 
 describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
   it("is the open book: its title, colour, pages and every spread as the editor draws it", () => {
-    const open = { ...sampleOpen(), title: "Oahu in February", cover: { ...sampleOpen().cover, colour: "#1f5a73" } }
+    const open = { ...sampleOpen(), title: "Thailand in summer", cover: { ...sampleOpen().cover, colour: "#1f5a73" } }
     const book = siteBookOf(open)
-    expect(book).toMatchObject({ slug: "salt-water", title: "Oahu in February", color: "#1f5a73", pageCount: 26 })
-    expect(book.cover).toMatchObject({ title: "Oahu in February", color: "#1f5a73" })
+    expect(book).toMatchObject({ slug: sets.hero()[0]?.slug, title: "Thailand in summer", color: "#1f5a73", pageCount: SAMPLE_BOOK.pages })
+    expect(book.cover).toMatchObject({ title: "Thailand in summer", color: "#1f5a73" })
     expect(book.spreads).toHaveLength(open.spreads.length)
     expect(book.spreads.map((s) => s.photoIds)).toEqual(
       open.spreads.map((s) => s.photos.flatMap((p) => (p ? [p.id] : []))),

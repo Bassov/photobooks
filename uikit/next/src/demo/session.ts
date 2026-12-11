@@ -93,7 +93,8 @@ export function firstRun(): Session {
 }
 
 /** What a jump starts from (hand-off 4.2): the library `Pictures / Polka` with its nine books, all published,
- *  hosting connected, no website folder, the book `Oahu, February 2026` open on the whole book. */
+ *  hosting connected, no website folder, the sample book `Thailand, summer 2026` open on the whole book, as it is at
+ *  rest (no empty frame, no missing file: never a state the scenarios make, hand-off rd-demo-book 3). */
 export function sample(): Session {
   const s = firstRun()
   return {

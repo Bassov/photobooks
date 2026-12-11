@@ -30,8 +30,8 @@ function freeSlug(base: string, taken: readonly string[]): string {
   return `${base}-${String(n)}`
 }
 
-/** A book made from a chosen folder (note `photos`), a dropped one (`drop`) or the sample trip (none): the Oahu
- *  book, kept in the library when there is one (else it leaves on the way back), titled `(2)` when the folder
+/** A book made from a chosen folder (note `photos`), a dropped one (`drop`) or the sample trip (`sample`): the
+ *  sample book `Thailand, summer 2026`, kept in the library when there is one (else it leaves on the way back), titled `(2)` when the folder
  *  already made one, with the shop Settings names `For new books` (X10). The book opens on its making. */
 export function makeBook(from: "folder" | "drop" | "sample"): void {
   update((s) => {
@@ -49,6 +49,7 @@ export function makeBook(from: "folder" | "drop" | "sample"): void {
   })
   if (from === "folder") say("photos")
   else if (from === "drop") say("drop")
+  else say("sample")
 }
 
 /** A tile on Start: that book's whole book. The open book stays itself when it is the tile's; any other tile opens
@@ -70,11 +71,11 @@ export function keepBooks(books: readonly StartBook[]): void {
   })
 }
 
-/** The tile of a book Start has never shown: the Oahu tile's page and cover under the book's slug. */
+/** The tile of a book Start has never shown: the sample book's tile's page and cover under the book's slug. */
 function newTile(open: OpenBook): StartBook {
-  const oahu = BOOKS.find((b) => b.slug === "my") ?? BOOKS[0]
-  if (!oahu) throw new Error("the sample library has no book")
-  return { ...oahu, slug: open.slug, created: SAMPLE_NOW }
+  const mine = BOOKS.find((b) => b.slug === "my") ?? BOOKS[0]
+  if (!mine) throw new Error("the sample library has no book")
+  return { ...mine, slug: open.slug, created: SAMPLE_NOW }
 }
 
 /** `‹ Books` from the whole book: Start with the book's tile first, `edited just now`. A book not kept (the sample
