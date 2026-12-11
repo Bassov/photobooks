@@ -89,6 +89,12 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   const photos = part(page).getByRole('region', { name: 'Photos' })
   await expect(photos).toContainText('1 low-res')
   await expect(photos).toContainText('3 unplaced')
+  // nothing to fill at rest: the tray's Fill empty frames is off
+  await expect(
+    part(page)
+      .locator('footer.pk-frame-tray')
+      .getByRole('button', { name: 'Fill empty frames' }),
+  ).toHaveAttribute('aria-disabled', 'true')
   await expect(
     cells(page)
       .filter({ has: page.locator('.pk-fp-paper') })
@@ -112,11 +118,29 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await pick(page, 'Design')
   await expect(part(page)).toContainText('Pages 7–8')
   await expect(part(page)).toContainText('A Default')
+  // the number 8 on page 8 (the 7 lies under the photo that fills page 7)
+  await expect(
+    part(page)
+      .locator('.pk-design-paper .pk-master-item[data-kind="number"]')
+      .filter({ hasText: /^8$/ }),
+  ).toBeVisible()
 
   // Masters: A on the 53 picture spreads, B on the title spread
   await pick(page, 'Masters')
   await expect(part(page)).toContainText('used on 53 spreads')
   await expect(part(page)).toContainText('used on 1 spread')
+  // the tags: B on the title spread, none on the last spread
+  const tag = (pages: string) =>
+    part(page).getByRole('button', {
+      name: new RegExp(`^Master of pages ${pages}: `),
+    })
+  await expect(tag('1–2')).toHaveAccessibleName(
+    'Master of pages 1–2: B Chapter opener',
+  )
+  await expect(tag('1–2')).toHaveText('B')
+  await expect(tag('109–110')).toHaveAccessibleName(
+    'Master of pages 109–110: none',
+  )
 
   // Cover: the spine of 110 pages
   await pick(page, 'Cover')
@@ -131,6 +155,10 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(rows(page).filter({ hasText: 'pages, within' })).toHaveText([
     /110 pages, within Generic's 20–120/,
   ])
+  await expect(sheet(page)).toContainText('thailand-summer-2026')
+  await expect(sheet(page)).toContainText(
+    '“Thailand, summer 2026” goes to photos.example.com',
+  )
   const ppi = rows(page).filter({ hasText: '1 photo under 150 ppi' })
   await expect(ppi).toHaveCount(1)
   await expect(
