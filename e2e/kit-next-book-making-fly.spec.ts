@@ -10,8 +10,8 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'book-making'
-const TOAST = '38 photos from 2026-02 Oahu'
-const CELLS = 17
+const TOAST = '91 photos from Thailand 2026'
+const CELLS = 59
 const STEP = Math.max(50, Math.min(120, 1500 / CELLS))
 const STILL_AT = 900
 const FLY_MS = 520
@@ -45,7 +45,7 @@ const trayTile = (page: Page, id: string) =>
   tray(page).locator(`.pk-tray-strip [data-photo="${id}"]`)
 const toast = (page: Page, text: string) =>
   page.locator('.pk-toast').filter({ hasText: text })
-const UNUSED = ['08', '22', '29', '38']
+const UNUSED = ['88', '89', '90']
 
 async function box(loc: Locator) {
   const b = await loc.boundingBox()
@@ -74,7 +74,7 @@ async function expectBookMade(page: Page) {
   await expect(btn(page, 'Skip')).toHaveCount(0)
   await expect(btn(page, 'Finish')).toBeEnabled()
   await expect(toast(page, TOAST)).toBeVisible()
-  await expect(count(page)).toHaveText('34 of 38 placed')
+  await expect(count(page)).toHaveText('88 of 91 placed')
   // nothing of the flight stays on the whole book
   const left = await page
     .locator('.pk-flatplan')
@@ -148,9 +148,9 @@ test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from
   await expect(page.locator('.pk-making[data-phase="fly"]')).toHaveCount(1)
   await expect(btn(page, 'Skip')).toBeVisible()
   await expect(status(page)).toHaveText(
-    'Sorted by date taken. Laying out 26 pages',
+    'Sorted by date taken. Laying out 110 pages',
   )
-  expect(Math.round(STEP)).toBe(88)
+  expect(Math.round(STEP)).toBe(50)
   await expect(page.locator('.pk-mk-air .pk-mk-fly').first()).toBeAttached()
 
   const check = async () => {
@@ -462,9 +462,9 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
     await expect(trayTile(page, id)).toHaveAttribute('data-status', 'ready')
   }
   // the count runs with the photos, one landing at a time, from the still's 5 to 34
-  const n = got.counts.map((c) => Number(/^(\d+) of 38 placed$/.exec(c)?.[1]))
+  const n = got.counts.map((c) => Number(/^(\d+) of 91 placed$/.exec(c)?.[1]))
   expect(n[0]).toBe(5)
-  expect(n.at(-1)).toBe(34)
+  expect(n.at(-1)).toBe(88)
   expect(n.length).toBeGreaterThan(10)
   for (let i = 1; i < n.length; i++)
     expect(n[i]).toBeGreaterThan(n[i - 1] ?? 99)
@@ -514,9 +514,9 @@ test('BM02 Sorting plays on into the flight: from 0 of 38 placed with `Laying ou
         })
       }),
   )
-  expect(got.status).toBe('Sorted by date taken. Laying out 26 pages')
-  expect(got.count).toBe('0 of 38 placed')
-  expect(TOTAL).toBe(2120)
+  expect(got.status).toBe('Sorted by date taken. Laying out 110 pages')
+  expect(got.count).toBe('0 of 91 placed')
+  expect(TOTAL).toBe(3570)
   expect(Math.abs(got.end - got.start - TOTAL)).toBeLessThanOrEqual(50)
   await expectBookMade(page)
 })
@@ -578,7 +578,7 @@ const sampleReduced = (page: Page) =>
 function expectReduced(got: Awaited<ReturnType<typeof sampleReduced>>) {
   // nothing flies and nothing changes its transform
   expect(got.flights).toBe(0)
-  expect(Object.keys(got.transforms).length).toBeGreaterThan(38 + CELLS)
+  expect(Object.keys(got.transforms).length).toBeGreaterThan(91 + CELLS)
   for (const [k, v] of Object.entries(got.transforms))
     expect(v, k).toHaveLength(1)
   // the sheet cross-fades to the whole book in 240 ms
@@ -596,14 +596,14 @@ test('BM04 Reduced motion (`?hold=1`): the sorted sheet over the whole book, whi
   await open(page, 'Reduced motion', true)
   await expect(page.locator('.pk-making[data-phase="fly"]')).toHaveCount(1)
   await expect(status(page)).toHaveText(
-    'Sorted by date taken. Laying out 26 pages',
+    'Sorted by date taken. Laying out 110 pages',
   )
-  await expect(page.locator('.pk-making .pk-mk-tile')).toHaveCount(38)
+  await expect(page.locator('.pk-making .pk-mk-tile')).toHaveCount(91)
   const check = async () => {
     await expect(making(page)).toHaveCSS('opacity', '1')
     await expect(page.locator('.pk-flatplan')).toHaveCSS('opacity', '0')
     await expect(page.locator('.pk-mk-fly')).toHaveCount(0)
-    await expect(count(page)).toHaveText('0 of 38 placed')
+    await expect(count(page)).toHaveText('0 of 91 placed')
   }
   await check()
   await pastTheStill(page)

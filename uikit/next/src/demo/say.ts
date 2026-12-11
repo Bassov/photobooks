@@ -2,12 +2,13 @@
    letter for letter). A note stands where the demo stood in for something outside Polka; a standing line stays for
    as long as its place does. */
 
+import { FACTS, FOLDER } from "../sample/book"
 import type { Place } from "./places"
 
 export const SAY = {
   library: "Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.",
-  photos: "Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.",
-  drop: "The demo does not read your folder. It made the book from 38 sample photographs.",
+  photos: `Chrome asks for a folder here. The demo took ${FOLDER}, ${String(FACTS.photographs)} sample photographs.`,
+  drop: `The demo does not read your folder. It made the book from ${String(FACTS.photographs)} sample photographs.`,
   allow: "Chrome asks for permission here. The demo answered Allow.",
   pdf: "The demo saves no file, so there is no PDF to open.",
   folder: "Chrome asks for a folder here. The demo took Sites and writes nothing to it.",

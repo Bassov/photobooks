@@ -5,8 +5,9 @@ import { COMMAND, hostOf, kindOf, RUN_ENDS, SAY, standingAt, textOf, type SayKey
 /* Studio `editor/full/screens/_demo.js` `SAY`, copied by hand: the kit's texts must equal it letter for letter. */
 const STUDIO_SAY = {
   library: "Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.",
-  photos: "Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.",
-  drop: "The demo does not read your folder. It made the book from 38 sample photographs.",
+  // the sample book Thailand, summer 2026 (Designer Spec rd-demo-book): its folder and its 91 photographs
+  photos: "Chrome asks for a folder here. The demo took Thailand 2026, 91 sample photographs.",
+  drop: "The demo does not read your folder. It made the book from 91 sample photographs.",
   allow: "Chrome asks for permission here. The demo answered Allow.",
   pdf: "The demo saves no file, so there is no PDF to open.",
   folder: "Chrome asks for a folder here. The demo took Sites and writes nothing to it.",

@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useWalk } from "../../demo/walk"
+import { COVER_DESIGN } from "../../sample/book"
+import { photoSrc } from "../../sample/photos"
 import type { FinishProps } from "../../frame/FinishButton/FinishButton"
 import { FinishToasts } from "../../frame/FinishButton/finishToasts"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
@@ -17,8 +19,8 @@ import { useUploads } from "./UploadsHost"
 import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
 
-/** The sample book's cover photograph (the Oahu series' cover, see Credits). */
-const COVER = "./shelf/salt-water/07-640.webp"
+/** The sample book's cover photograph (`Thailand, summer 2026`, Designer Spec rd-demo-book 4.8). */
+const COVER = photoSrc(COVER_DESIGN.photo, 640)
 
 /** A card's end reached with the sheet closed, told once by its toast (hand-off 4.5): done with the tick for 8 s,
  *  failed with the triangle and the reason until the sheet opens; `Show` opens the sheet with the result. */

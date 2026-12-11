@@ -96,10 +96,10 @@ test('WB04: pages 11–12 has the focus: the ring 2 px ink 4 px away, radius 3, 
   const c = cell(page, 'Pages 11–12')
   await expect(c).toBeFocused()
   expect(await c.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
-  // the sixth spread: row 2, column 3 of `02` (19 + 2 × 284, 140 + 143.75), 266 × 123.75
+  // the sixth spread: row 2, column 3 of `02` (19 + 2 × 284, 80 + 143.75: the book scrolls, 24 above), 266 × 123.75
   const b = await box(c)
   near(b.x, 587, 'cell x')
-  near(b.y, 283.75, 'cell y')
+  near(b.y, 223.75, 'cell y')
   near(b.width, 266, 'cell width')
   near(b.height, 123.75, 'cell height')
   expect(await css(c, 'outline-style')).toBe('solid')
@@ -201,9 +201,8 @@ test('← → walk in reading order, ↑ ↓ keep the column, Home and End the f
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   expect(await focusName(page)).toBe(all[at + 5])
-  // no cell below in the column: the focus stays
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
+  // no cell below in the column: the focus stays (twelve rows: nine more to the last)
+  for (let k = 0; k < 9; k++) await page.keyboard.press('ArrowDown')
   const low = await focusName(page)
   await page.keyboard.press('ArrowDown')
   expect(await focusName(page)).toBe(low)

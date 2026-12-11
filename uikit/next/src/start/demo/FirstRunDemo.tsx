@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useWalk } from "../../demo/walk"
+import { FACTS } from "../../sample/book"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
@@ -189,7 +190,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
           </Steps>
           <SampleLine>
             <Link onPress={making("sample")}>Try the sample trip</Link>
-            <span>38 photos, nothing is saved</span>
+            <span>{`${String(FACTS.photographs)} photos, nothing is saved`}</span>
           </SampleLine>
         </div>
       </FirstRun>

@@ -94,21 +94,21 @@ test('MF01: the book opens with two files gone: the frames, the labels, the toas
   page,
 }) => {
   await open(page, MF01)
-  // two frames in the whole book, on pages 1–2 and 5–6 (rd-frame's two missing photos), 11 px triangles
+  // two frames in the whole book, on pages 7–8 and 13–14 (rd-frame's two missing photos), 11 px triangles
   const slots = missingSlots(book(page))
   await expect(slots).toHaveCount(2)
-  for (const name of ['Pages 1–2, 1 missing', 'Pages 5–6, 1 missing']) {
+  for (const name of ['Pages 7–8, 1 missing', 'Pages 13–14, 1 missing']) {
     const c = cell(page, name)
     await expect(c).toBeVisible()
     await expectMissingSlot(missingSlots(c), 11)
   }
-  await expectTrianglePainted(missingSlots(cell(page, 'Pages 1–2, 1 missing')))
+  await expectTrianglePainted(missingSlots(cell(page, 'Pages 7–8, 1 missing')))
 
   // the label: `1–2`, then the warning 12 px after it: the 11 px triangle, 4 px, `1 missing`, ink 11 / 400
-  const label = cell(page, 'Pages 1–2, 1 missing').locator('.pk-fp-label')
+  const label = cell(page, 'Pages 7–8, 1 missing').locator('.pk-fp-label')
   const numbers = label.locator('.pk-fp-notes > span').first()
   const warn = label.locator('.pk-fp-warn')
-  await expect(numbers).toHaveText('1–2')
+  await expect(numbers).toHaveText('7–8')
   await expect(warn).toHaveText('1 missing')
   const n = await box(numbers)
   const w = await box(warn)
@@ -124,15 +124,13 @@ test('MF01: the book opens with two files gone: the frames, the labels, the toas
   expect(await css(warn, 'font-size')).toBe('11px')
   expect(await css(warn, 'font-weight')).toBe('400')
   // a spread with no missing frame has no warning
-  await expect(
-    cell(page, 'Pages 7–8, 1 empty').locator('.pk-fp-warn'),
-  ).toHaveCount(0)
+  await expect(cell(page, 'Pages 9–10').locator('.pk-fp-warn')).toHaveCount(0)
 
   // the toast: the triangle, two lines and `Review` (hand-off 4.8; Studio `33` row 2)
   const toast = page.getByRole('alert')
   await expect(toast).toHaveCount(1)
   await expect(toast.locator('b')).toHaveText(
-    '2 photos are not in 2026-02 Oahu',
+    '2 photos are not in Thailand 2026',
   )
   await expect(toast.locator('.pk-toast-words > span')).toHaveText(
     'Their frames are empty until the files are found.',
@@ -155,8 +153,8 @@ test('MF01: the order of the label row: page numbers, the warning, then the quie
   page,
 }) => {
   await open(page, MF01)
-  // pages 1–2 on the table: its missing frame at the spread's size, 18 px
-  await paperOf(cell(page, 'Pages 1–2, 1 missing')).click()
+  // pages 7–8 on the table: its missing frame at the spread's size, 18 px
+  await paperOf(cell(page, 'Pages 7–8, 1 missing')).click()
   const paper = page.locator('.pk-ontable-paper')
   await expect(paper).toBeVisible()
   await expectMissingSlot(missingSlots(paper), 18)
@@ -170,7 +168,7 @@ test('MF01: the order of the label row: page numbers, the warning, then the quie
     .locator('header.pk-topbar')
     .getByRole('button', { name: 'Whole book', exact: true })
     .click()
-  const c = cell(page, 'Pages 1–2, 1 missing, 1 empty')
+  const c = cell(page, 'Pages 7–8, 1 missing, 1 empty')
   await expect(c).toBeVisible()
   const label = c.locator('.pk-fp-label')
   const n = await box(label.locator('.pk-fp-notes > span').first())

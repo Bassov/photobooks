@@ -77,13 +77,13 @@ test('M203 Reading plays on: the page count joins the size as the photos fly int
   await open(page, 'Reading', false)
   await expect(making(page, 'read')).toHaveCount(1)
   await expect(sizeParts(page)).toHaveText(['28 × 21 cm'])
-  await expect(making(page, 'sort')).toHaveCount(1, { timeout: 10_000 })
+  await expect(making(page, 'sort')).toHaveCount(1, { timeout: 20_000 })
   await expect(sizeParts(page)).toHaveText(['28 × 21 cm'])
-  await expect(making(page, 'fly')).toHaveCount(1, { timeout: 10_000 })
-  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '26 pages'])
-  await expect(page.locator('.pk-making')).toHaveCount(0, { timeout: 10_000 })
-  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '26 pages'])
-  expect(await paintedParts(page)).toEqual(['28 × 21 cm', '26 pages'])
+  await expect(making(page, 'fly')).toHaveCount(1, { timeout: 20_000 })
+  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '110 pages'])
+  await expect(page.locator('.pk-making')).toHaveCount(0, { timeout: 20_000 })
+  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '110 pages'])
+  expect(await paintedParts(page)).toEqual(['28 × 21 cm', '110 pages'])
 })
 
 test('M203 Into the book (`?hold=1`): the size and the page count', async ({
@@ -91,7 +91,7 @@ test('M203 Into the book (`?hold=1`): the size and the page count', async ({
 }) => {
   await open(page, 'Into the book', true)
   await expect(making(page, 'fly')).toHaveCount(1)
-  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '26 pages'])
+  await expect(sizeParts(page)).toHaveText(['28 × 21 cm', '110 pages'])
 })
 
 test('M204 Into the book (`?hold=1`): `Sorted by date taken.` then `Laying out 26 pages` in 600, 275 × 28 at x 582.5', async ({
@@ -100,15 +100,16 @@ test('M204 Into the book (`?hold=1`): `Sorted by date taken.` then `Laying out 2
   await open(page, 'Into the book', true)
   await expect(making(page, 'fly')).toHaveCount(1)
   const line = status(page)
-  await expect(line).toHaveText('Sorted by date taken. Laying out 26 pages')
+  await expect(line).toHaveText('Sorted by date taken. Laying out 110 pages')
   const plan = line.locator('b')
-  await expect(plan).toHaveText('Laying out 26 pages')
+  await expect(plan).toHaveText('Laying out 110 pages')
   await expect(plan).toHaveCSS('font-weight', '600')
   await expect(line).toHaveCSS('font-weight', '500')
   const box = await boxOf(line)
-  expect(Math.abs(box.width - 275)).toBeLessThanOrEqual(1)
+  // `110 pages`: one figure more than the Studio's `26 pages` (rd-demo-book 4)
+  expect(Math.abs(box.width - 278)).toBeLessThanOrEqual(1)
   expect(Math.abs(box.height - 28)).toBeLessThanOrEqual(1)
-  expect(Math.abs(box.x - 582.5)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.x - 581)).toBeLessThanOrEqual(1)
   // painted: both sentences put dark glyph pixels on the line's mid row
   const at = await boxOf(plan)
   const split = at.x - box.x

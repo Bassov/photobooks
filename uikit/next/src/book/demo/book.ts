@@ -1,11 +1,20 @@
-import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
-import { layoutById, type Layout } from "./layouts"
-import { MADE_7_8, type Made } from "./paper"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import {
+  type BookSpread,
+  type BookTextFrame,
+  COVER_DESIGN,
+  FOCUS as SAMPLE_FOCUS,
+  PAGES,
+  SPREADS,
+} from "../../sample/book"
+import { photoOf, photoSrc } from "../../sample/photos"
+import type { Layout } from "./layouts"
+import type { Made, PaperItem, PaperLayer } from "./paper"
 
-/* The sample book of stage rd-book (Studio kit.js `BOOK`): rd-frame's sample book (title, size, 26 pages) with
-   its spreads. Pages 7–8 are the Studio's, as its engine plans them (salt-water/07, 09, 10, 11 with their focus
-   points) on the frames of `Hero + grid`, the fifth frame empty. The other spreads are the engine's plan (B2, the
-   whole book). Sample data. */
+/* The sample book of stage rd-book: `Thailand, summer 2026` (Designer Spec rd-demo-book 1.3, 1.4), its 55 spreads
+   read from the `sample/` module in the shape the kit's components take. No engine plan: every picture spread is
+   the Studio's own arrangement (a `~designed` layout, so Arrange names it `Custom, N frames`); the title spread and
+   the last one hold text frames only. Sample data. */
 
 export interface Photo {
   id: string
@@ -26,6 +35,10 @@ export interface Spread {
   /** What Design made on it (`paper.ts`): its layers and the master's items as it changed them; none: the layout's
    *  frames, level, and the master's own items. */
   made?: Made
+  /** The paper's colour (`#ffffff` White, `#111111` Black); none: the kit's paper. */
+  ground?: string
+  /** The caption each frame starts with, by slot (`""`: none); Arrange's and Design's captions start from them. */
+  captions?: readonly string[]
 }
 
 export interface SampleBook {
@@ -41,103 +54,93 @@ export interface SampleBook {
   masterList?: readonly { letter: string; numbers?: boolean }[]
 }
 
-/* The kit's 160 px renditions (public/tiles, credits there). salt-water/11, the tall photo, is not among them:
-   12 stands in until the photographs come at full size with the tray's (R5). */
-const photo = (nn: string, alt: string, x: number, y: number): Photo => ({
-  id: `salt-water/${nn}`,
-  src: `./tiles/salt-water-${nn}.webp`,
-  alt,
-  focus: { x, y },
+/** The book's id of the sample's picture `nn` ("05" → `thailand/05`); the tray numbers them bare. */
+export const bookPhotoId = (nn: string) => `thailand/${nn}`
+
+/** The tray's number of a book id (`thailand/05` → "05"). */
+export const trayPhotoId = (id: string) => id.replace(/^thailand\//, "")
+
+/** Picture `nn` as a frame holds it: at 160 (the kit asks the width each place needs), centred. */
+export const samplePhoto = (nn: string): Photo => ({
+  id: bookPhotoId(nn),
+  src: photoSrc(nn, 160),
+  alt: photoOf(nn).alt,
+  focus: { x: 0.5, y: 0.5 },
 })
 
 const pagesOf = (i: number) => `${String(i * 2 + 1)}–${String(i * 2 + 2)}`
 
-/** Pages 7–8: the spread every spread-level scenario shows (kit.js `FOCUS`). */
-export const FOCUS = 3
+/** Pages 7–8: the spread every spread-level scenario shows. */
+export const FOCUS = SAMPLE_FOCUS
 
-const focusSpread: Spread = {
-  pages: pagesOf(FOCUS),
-  layout: layoutById("hero-grid"),
-  photos: [
-    photo("07", "Surfer inside a green barrel", 0.458, 0.579),
-    photo("09", "Inside a breaking wave", 0.606, 0.553),
-    photo("10", "Turquoise wave tube", 0.466, 0.573),
-    photo("12", "Sunburst seen from underwater", 0.469, 0.48),
-    null,
-  ],
-  // as accepted `02` and `03` draw it: the Title over the frames, the left head moved, no `8`
-  made: MADE_7_8,
+/** A spread in mm → the kit's fraction frame. */
+const frameOf = ([x, y, w, h]: readonly [number, number, number, number]) => ({ x, y, w, h })
+
+/** The master's page numbers of spread `i` (master A has no running heads), the hidden ones left out; heads at none.
+ *  Kept free of `paper.ts`'s values (it imports this module). */
+function numbersOf(i: number, hidden: BookSpread["hiddenNumbers"]): PaperItem[] {
+  const mx = 18 / 560
+  const yB = 1 - (18 / 210) * 0.52
+  return [
+    { id: "number-l", kind: "number" as const, x: mx, y: yB, side: "l" as const, text: String(i * 2 + 1) },
+    { id: "number-r", kind: "number" as const, x: 1 - mx, y: yB, side: "r" as const, text: String(i * 2 + 2) },
+  ].filter((n) => !hidden.includes(n.side === "l" ? "left" : "right"))
 }
 
-/** A frame as the engine planned it: the photo's number in the series, the frame (fractions of the spread), the
- *  photo's focus point. */
-type Planned = readonly [nn: string, x: number, y: number, w: number, h: number, fx: number, fy: number]
+const textLayer = (t: BookTextFrame, k: number): PaperLayer => ({
+  kind: "text",
+  id: `text-${String(k + 1)}`,
+  box: frameOf(t.box),
+  lines: t.lines,
+  textStyle: t.style,
+})
 
-/* The Studio's engine plan of the sample folder (kit.js `PLAN`: `planBook` of the 34 photos, seed and cover of
-   `HERO_BOOK`), printed once and copied: the frames of each spread as the engine lays them out (its own layouts,
-   not the Layouts sheet's ten), to 4 places. Pages 7–8 (index 3) are `focusSpread` above. */
-const PLAN: readonly (readonly Planned[])[] = [
-  [["01", 0, 0, 0.5, 1, 0.518, 0.7], ["02", 0.5375, 0.1177, 0.43, 0.7646, 0.535, 0.663]],
-  [["03", 0.0408, 0.0867, 0.4133, 0.8267, 0.493, 0.421], ["04", 0.5375, 0.1177, 0.43, 0.7646, 0.424, 0.567]],
-  [["05", 0, 0, 0.5, 1, 0.366, 0.549], ["06", 0.5975, 0.2037, 0.31, 0.5512, 0.646, 0.475]],
-  [],
-  [
-    ["12", 0, 0, 0.5, 1, 0.488, 0.373],
-    ["13", 0.6187, 0.0912, 0.2675, 0.5351, 0.577, 0.554],
-    ["14", 0.6187, 0.6503, 0.1293, 0.2586, 0.626, 0.518],
-    ["15", 0.757, 0.6503, 0.1293, 0.2586, 0.488, 0.563],
-  ],
-  [["16", 0.0925, 0.1693, 0.31, 0.62, 0.395, 0.545], ["17", 0.5432, 0.0867, 0.4187, 0.8267, 0.49, 0.391]],
-  [["18", 0, 0, 0.5, 1, 0.498, 0.375], ["19", 0.5375, 0.3817, 0.2666, 0.4741, 0.392, 0.697]],
-  [["20", 0.0325, 0.1776, 0.3059, 0.6117, 0.43, 0.636], ["21", 0.6235, 0.1776, 0.344, 0.6117, 0.54, 0.7]],
-  [
-    ["23", 0.1346, 0.0867, 0.2257, 0.4013, 0.415, 0.689],
-    ["24", 0.1346, 0.512, 0.2257, 0.4013, 0.481, 0.416],
-    ["25", 0.6396, 0.0867, 0.2257, 0.4013, 0.497, 0.474],
-    ["26", 0.6396, 0.512, 0.2257, 0.4013, 0.506, 0.566],
-  ],
-  [
-    ["28", 0.0325, 0.1177, 0.43, 0.7646, 0.527, 0.7],
-    ["30", 0.602, 0.0907, 0.3009, 0.5351, 0.462, 0.3],
-    ["31", 0.602, 0.6498, 0.146, 0.2596, 0.552, 0.386],
-    ["32", 0.757, 0.6498, 0.146, 0.2596, 0.427, 0.522],
-  ],
-  [["33", 0.1959, 0.3817, 0.2666, 0.4741, 0.451, 0.435], ["34", 0.5, 0, 0.5, 1, 0.49, 0.508]],
-  [["35", 0, 0, 0.25, 1, 0.489, 0.491], ["36", 0.5975, 0.2037, 0.31, 0.5512, 0.614, 0.433]],
-  [["37", 0.0325, 0.1177, 0.43, 0.7646, 0.421, 0.369], ["39", 0.5, 0, 0.5, 1, 0.611, 0.481]],
-]
-
-const altOf = (nn: string) => SAMPLE_PHOTOS.find((p) => p.id === nn)?.alt ?? ""
-
-/** The spread at `i` with the frames and photos the engine planned for `plan`'s spread `from`. */
-function planned(i: number, from: number): Spread {
-  if (from === FOCUS) return { ...focusSpread, pages: pagesOf(i) }
-  const frames = PLAN[from] ?? []
+/** The sample's spread as the kit's: a picture spread on its own `~designed` layout, its frames level; text frames
+ *  and hidden page numbers as Design's `made`. */
+function spreadOf(s: BookSpread): Spread {
+  const n = s.frames.length
+  const layout: Layout =
+    n > 0
+      ? { id: `plate-${String(s.i)}~designed`, name: "As made", frames: s.frames.map((f) => frameOf(f.box)) }
+      : { id: `text-${String(s.i)}`, name: "Text only", frames: [] }
+  const levels: PaperLayer[] = Array.from({ length: n }, (_, slot) => ({ kind: "frame", slot }))
+  const own = s.texts.length > 0 || s.hiddenNumbers.length > 0
+  const captions = s.frames.map((f) => s.captions.find((c) => c.photo === f.photo)?.text ?? "")
   return {
-    pages: pagesOf(i),
-    layout: { id: `planned-${String(from)}`, name: "As planned", frames: frames.map(([, x, y, w, h]) => ({ x, y, w, h })) },
-    photos: frames.map(([nn, , , , , fx, fy]) => photo(nn, altOf(nn), fx, fy)),
+    pages: pagesOf(s.i),
+    layout,
+    photos: s.frames.map((f) => samplePhoto(f.photo)),
+    ...(own ? { made: { layers: [...levels, ...s.texts.map(textLayer)], items: numbersOf(s.i, s.hiddenNumbers) } } : {}),
+    ground: s.ground,
+    ...(captions.some((c) => c !== "") ? { captions } : {}),
   }
 }
 
-/** A sample book of `pages` pages: the planned spreads in order, again from the start past the 26th page (the
- *  Designer's mock-up of a 78-page book repeats them, so only pages 7–8 have an empty frame). */
+/** The book's 55 spreads. */
+const SPREADS_OF: readonly Spread[] = SPREADS.map(spreadOf)
+
+/** A sample book of `pages` pages: up to 110 the book's first `pages / 2` spreads; over 110 the 55, then the picture
+ *  spreads again from pages 3–4 (the thick book of 120 pages). */
 export function bookOf(pages: number): SampleBook {
+  const pictures = SPREADS_OF.slice(1, -1)
   return {
     title: SAMPLE_BOOK.title,
     size: SAMPLE_BOOK.size,
     pages,
-    spreads: Array.from({ length: pages / 2 }, (_, i) => {
-      const from = i % PLAN.length
-      return planned(i, i >= PLAN.length && from === FOCUS ? FOCUS + 1 : from)
+    spreads: Array.from({ length: pages / 2 }, (_, i): Spread => {
+      const own = SPREADS_OF[i]
+      if (own) return own
+      // a repeated picture spread keeps its frames and ground; the page numbers are its own place's
+      const { made: _made, ...again } = pictures[(i - SPREADS_OF.length) % pictures.length] as Spread
+      return { ...again, pages: pagesOf(i) }
     }),
   }
 }
 
-export const BOOK: SampleBook = bookOf(SAMPLE_BOOK.pages)
+export const BOOK: SampleBook = bookOf(PAGES)
 
-/** The cover's photo (the engine's `cover.photoId`) and the book's colour (`HERO_BOOK.color`, the cover's
- *  `color`): the endpapers are the colour at 72 % on white, the back cover the cover's colour. */
-export const COVER_PHOTO: Photo = photo("07", "Surfer inside a green barrel", 0.458, 0.579)
-export const BOOK_COLOR = "#528478"
-export const COVER_COLOR = "#4a776c"
+/** The cover's photo (91, centred) and the book's colours: the endpapers are the book colour at 72 % on white, the
+ *  back cover the cover's colour (hand-off rd-demo-book 4.8). */
+export const COVER_PHOTO: Photo = samplePhoto(COVER_DESIGN.photo)
+export const BOOK_COLOR: string = COVER_DESIGN.bookColor
+export const COVER_COLOR: string = COVER_DESIGN.coverColor

@@ -45,7 +45,8 @@ export function useArrange(spread: Spread, title: string, start: ArrangeStart) {
   const [state, setState] = useState<ArrangeState>(() => ({
     photos: spread.photos,
     crops: spread.photos.map((_, i) => start.crops?.[i] ?? NO_CROP),
-    captions: spread.photos.map((_, i) => start.captions?.[i] ?? ""),
+    // the scenario's captions, else the ones the spread starts with (`Spread.captions`)
+    captions: spread.photos.map((_, i) => start.captions?.[i] ?? spread.captions?.[i] ?? ""),
     placed: {},
   }))
   const [selected, setSelected] = useState<number | null>(start.selected ?? null)
