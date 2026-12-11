@@ -58,7 +58,11 @@ async function reachTitle(page: Page) {
     .locator('.pk-spread')
     .click()
   await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
-  await expect(paper(page)).toHaveAttribute('aria-label', 'Pages 1–2')
+  // the spread on the paper carries the pages' name (the paper itself has none)
+  await expect(paper(page).locator('.pk-spread')).toHaveAttribute(
+    'aria-label',
+    'Pages 1–2',
+  )
   await expect(paper(page).locator('.pk-text-frame').first()).toBeVisible()
 }
 
@@ -141,6 +145,49 @@ test('Three and one starts its photo under the title on pages 1–2', async ({
   page,
 }) => {
   await reachTitle(page)
+  // R2: pages 1–2 are `Text only` in the Thailand book (no photo), and the bar's strip offers `Three and one` only
+  // in the family of `Hero + grid`. The spec makes that spread: the tray's first four tiles picked and carried onto
+  // page 2's white (`Add here`), which lays them out on it, then `Hero + grid` from the sheet
+  const tiles = page
+    .locator('.pk-demo-part')
+    .getByRole('region', { name: 'Photos' })
+    .getByRole('row')
+  await tiles.nth(0).click()
+  for (let i = 1; i < 4; i += 1)
+    await tiles.nth(i).click({ modifiers: ['ControlOrMeta'] })
+  const t = await tiles.nth(0).boundingBox()
+  expect(t).not.toBeNull()
+  const [tx, ty] = [
+    (t?.x ?? 0) + (t?.width ?? 0) / 2,
+    (t?.y ?? 0) + (t?.height ?? 0) / 2,
+  ]
+  await page.mouse.move(tx, ty)
+  await page.mouse.down()
+  await page.mouse.move(tx, ty - 3)
+  await page.mouse.move(tx, ty - 12, { steps: 2 })
+  await expect(page.locator('.pk-carried')).toHaveCount(1)
+  const drop = paper(page).locator('.pk-pagedrop[data-page="R"]')
+  await expect(drop).toBeVisible()
+  const b = await drop.boundingBox()
+  expect(b).not.toBeNull()
+  await page.mouse.move(
+    (b?.x ?? 0) + (b?.width ?? 0) / 2,
+    (b?.y ?? 0) + (b?.height ?? 0) / 2,
+    { steps: 8 },
+  )
+  await page.mouse.up()
+  await expect(filled(page)).toHaveCount(4)
+  // the sheet's `Hero + grid` (checked clear of the title too): its strip holds `Three and one`
+  await page
+    .locator('.pk-demo-part .pk-spreadbar')
+    .getByRole('button', { name: 'All layouts', exact: true })
+    .click()
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Layouts', exact: true })
+    .getByRole('radio', { name: 'Hero + grid', exact: true })
+    .click()
+  await clearOfTitle(page)
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('[data-layout-thumb="three-and-one"]').click()
   await expect(slots(page)).toHaveCount(4)
   const title = paper(page).locator('.pk-text-frame').first()

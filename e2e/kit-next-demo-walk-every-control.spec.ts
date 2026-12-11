@@ -38,6 +38,17 @@ const pick = (id: string) => async (page: Page) => {
   await over(page, id).click()
   await expect(over(page, id)).toHaveAttribute('data-selected', '')
 }
+/** A text frame the spec makes on pages 7–8 (they have none in the Thailand book): the Text tool's click at page 7's
+ *  margin box corner (60 × 14 mm, Body), a word typed, Esc: `text-1`, selected, the caret out. */
+const addText = async (page: Page) => {
+  const m = await part(page).locator('.pk-grid-margin').first().boundingBox()
+  expect(m).not.toBeNull()
+  await page.locator('body').press('t')
+  await page.mouse.click((m?.x ?? 0) + 4, (m?.y ?? 0) + 4)
+  await page.keyboard.type('Thailand')
+  await page.keyboard.press('Escape')
+  await expect(over(page, 'text-1')).toHaveAttribute('data-selected', '')
+}
 const siteReady = async (page: Page) => {
   await expect(part(page).locator('.pk-site .ps-app')).toHaveClass(
     /\bis-ready\b/,
@@ -98,14 +109,18 @@ const PLACES: Place[] = [
     },
     { scope: '.pk-insp-fold-b' },
   ),
-  at('Design', TEXT, pick('text')),
-  ...['hero', 'text'].map((id) =>
-    at('Design', `Design, the ${id} frame’s menu`, undefined, {
-      menu: async (page) => {
-        await over(page, id).click({ button: 'right' })
-      },
-    }),
-  ),
+  // R2: the Thailand pages 7–8 have no text frame (Spec rd-demo-book §4); the two text places make one first
+  at('Design', TEXT, addText),
+  at('Design', 'Design, the hero frame’s menu', undefined, {
+    menu: async (page) => {
+      await over(page, 'hero').click({ button: 'right' })
+    },
+  }),
+  at('Design', 'Design, the text frame’s menu', addText, {
+    menu: async (page) => {
+      await over(page, 'text-1').click({ button: 'right' })
+    },
+  }),
   at('Masters'),
   at('Masters', MASTER, async (page) => {
     await part(page).locator('.pk-mcell[data-letter="A"]').dblclick()

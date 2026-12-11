@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { darkBlock } from './fixtures/standInCorner'
 
 // Owner demo fix B1 (Designer spec demo-behaviour 3.1, 3.2): in `#/demo` a photo at 100 % moves inside its frame
 // over the slack its cover leaves (its focus point, `object-position`), in Arrange and in Design; the other axis has
@@ -59,17 +60,14 @@ async function slackAxis(slot: Locator): Promise<'x' | 'y'> {
   return r > aspect ? 'x' : 'y'
 }
 
-/** What the frame shows: its img's `object-position`, its crop's transform, and RGB at its middle and inner
- *  corners (window px). */
+/** What the frame shows: its img's `object-position`, its crop's transform, the stand-in's dark top-left block as
+ *  painted (its edges move with the photo; the rest of a stand-in is one flat colour) and RGB at its inner corners
+ *  (window px). */
 async function shown(paper: Locator, slot: Locator) {
   const img = slot.locator('img')
   const b = await boxOf(slot)
   const p = await boxOf(paper)
   const at = [
-    ...[-0.2, 0, 0.2].map((f) => ({
-      x: b.x + b.width * (0.5 + f),
-      y: b.y + b.height * (0.5 - f),
-    })),
     // inside the corner handles Design draws on a selected frame
     { x: b.x + IN, y: b.y + IN },
     { x: b.x + b.width - IN, y: b.y + IN },
@@ -88,8 +86,8 @@ async function shown(paper: Locator, slot: Locator) {
       const m = t ? getComputedStyle(t).transform : 'none'
       return m === 'matrix(1, 0, 0, 1, 0, 0)' ? 'none' : m
     }),
-    middle: rgb.slice(0, 3).map((c) => c.slice(0, 3)),
-    corners: rgb.slice(3).map((c) => c.slice(0, 3)),
+    dark: await darkBlock(slot),
+    corners: rgb.map((c) => c.slice(0, 3)),
   }
 }
 
@@ -133,6 +131,7 @@ async function expectMoves(
   const across = await shown(paper, slot)
   expect(across.pos).toBe(before.pos)
   expect(across.transform).toBe(before.transform)
+  expect(across.dark).toEqual(before.dark)
 
   // along it: the focus and the pixels move; the crop stays at 100 % with no shift, so no paper shows
   await drag(page, c, axis === 'x' ? 60 : 0, axis === 'x' ? 0 : 60)
@@ -144,7 +143,18 @@ async function expectMoves(
   if (axis === 'x') expect(ax).toBeLessThan(bx ?? 0)
   else expect(ay).toBeLessThan(by ?? 0)
   expect(along.transform).toBe(before.transform)
-  expect(along.middle).not.toEqual(before.middle)
+  // the pixels move: the dark block's far edge along the slack comes forward with the photo, its other edge stays
+  // on the frame's edge
+  const [was, now] = [before.dark, along.dark]
+  expect(was).not.toBeNull()
+  expect(now).not.toBeNull()
+  if (axis === 'x') {
+    expect(now?.x1 ?? 0).toBeGreaterThan((was?.x1 ?? 0) + 4)
+    expect(now?.y1).toBe(was?.y1)
+  } else {
+    expect(now?.y1 ?? 0).toBeGreaterThan((was?.y1 ?? 0) + 4)
+    expect(now?.x1).toBe(was?.x1)
+  }
   for (const k of along.corners) expect(k).not.toEqual(paperRgb)
 }
 

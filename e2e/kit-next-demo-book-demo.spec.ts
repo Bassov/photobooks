@@ -90,6 +90,14 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(photos).toContainText('1 low-res')
   // the 3 unplaced are 91 less the 88 placed (the tray's Unplaced tab carries no count)
   await expect(photos).toContainText('Unplaced')
+  // the cover's mark on 91: placed only on the cover (88 placed = 87 on pages and 91), its tile is among the placed
+  // with the placed mark (the ink disc and tick)
+  const cover91 = photos
+    .getByRole('rowgroup', { name: 'Placed' })
+    .locator('[data-photo="91"]')
+  await cover91.scrollIntoViewIfNeeded()
+  await expect(cover91).toHaveAttribute('data-placed', '')
+  await expect(cover91.locator('.pk-tile-mark')).toBeVisible()
   // nothing to fill at rest: the tray's Fill empty frames is off
   await expect(
     part(page)

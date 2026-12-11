@@ -77,8 +77,10 @@ const HERO = '0'
 const COLS = 8
 const ROWS = 6
 
-/** What the slot paints: one clipped screenshot of its middle 70 % (clear of its line and of Design's handles),
- *  its file decoded, scaled down in the page to an 8 × 6 grid of RGB. Each place draws the slot at its own size. */
+/** What the slot paints: one clipped screenshot of its top-left part (from 3 % in, clear of its line and the
+ *  bleed, to 33 %), its file decoded, scaled down in the page to an 8 × 6 grid of RGB. Each place draws the slot at
+ *  its own size. The top left, as the sample's stand-in is one flat colour but for the dark block in its top-left
+ *  eighth (`samplePhotos.ts`): a pan or a turn shows there. */
 async function paintOf(slotLoc: Locator): Promise<number[]> {
   const img = slotLoc.locator('img')
   await expect
@@ -93,10 +95,10 @@ async function paintOf(slotLoc: Locator): Promise<number[]> {
   await slotLoc.scrollIntoViewIfNeeded()
   const b = await boxOf(slotLoc)
   const clip = {
-    x: b.x + b.width * 0.15,
-    y: b.y + b.height * 0.15,
-    width: b.width * 0.7,
-    height: b.height * 0.7,
+    x: b.x + b.width * 0.03,
+    y: b.y + b.height * 0.03,
+    width: b.width * 0.3,
+    height: b.height * 0.3,
   }
   const page = slotLoc.page()
   const png = (await page.screenshot({ clip, scale: 'css' })).toString('base64')

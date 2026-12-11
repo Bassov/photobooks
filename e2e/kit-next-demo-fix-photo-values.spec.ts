@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { darkBlock } from './fixtures/standInCorner'
 
 // Owner demo fix B3 (Designer spec demo-behaviour 3.3): in `#/demo` Design, the Photo section's Straighten, Rotate,
 // Flip, Adjust, Reset crop and the double click on the Zoom and Straighten rows change the selected frame's photo.
@@ -15,7 +16,8 @@ const panel = (page: Page) =>
   page.getByRole('complementary', { name: 'Inspector' })
 const paper = (page: Page) => page.locator('.pk-design-paper')
 // s1: 06 on page 8, inside the page with paper around it (Spec rd-demo-book §4); the hero (05) bleeds off page 7
-const over = (page: Page) => page.locator('.pk-design-over [data-frame="s1"]')
+const over = (page: Page, id = 's1') =>
+  page.locator(`.pk-design-over [data-frame="${id}"]`)
 const row = (page: Page, name: string) =>
   panel(page).getByRole('group', { name, exact: true })
 
@@ -47,8 +49,8 @@ async function boxOf(loc: Locator) {
 }
 
 /** The slot painted under the middle of the frame's box (elementsFromPoint, not the DOM order). */
-async function heroSlot(page: Page) {
-  const b = await boxOf(over(page))
+async function heroSlot(page: Page, id = 's1') {
+  const b = await boxOf(over(page, id))
   const i = await page.evaluate(
     ([x, y]) => {
       const slot = document
@@ -152,24 +154,26 @@ test('Flip horizontal swaps the left and right halves; Rotate right turns it a q
   page,
 }) => {
   const slot = await heroSlot(page)
-  const left = [
-    [0.2, 0.3],
-    [0.3, 0.5],
-    [0.15, 0.7],
-  ] as const
-  const right = left.map(([x, y]) => [1 - x, y] as const)
-  const before = await rgbAt(slot, [...left, ...right])
-  // the halves differ, so the swap is seen
-  expect(before.slice(0, 3).some((c, i) => !near(c, before[i + 3], 12))).toBe(
-    true,
-  )
+  // the stand-in is one flat colour but for its dark top-left block (`samplePhotos.ts`): the halves differ there
+  const was = await darkBlock(slot)
+  expect(was).not.toBeNull()
+  const w = was?.w ?? 0
+  const [x0, x1] = [was?.x0 ?? 0, was?.x1 ?? 0]
+  expect(x1).toBeLessThan(w / 2)
   await panel(page).getByRole('button', { name: 'Flip horizontal' }).click()
   await expect.poll(async () => (await imgStyle(slot)).scale).toBe('-1 1')
-  const after = await rgbAt(slot, [...left, ...right])
-  for (let i = 0; i < 3; i += 1) {
-    expect(near(after[i], before[i + 3], 16)).toBe(true)
-    expect(near(after[i + 3], before[i], 16)).toBe(true)
-  }
+  // the block goes to the other side, mirrored about the frame's middle (within 1 px: the frame's width is not
+  // whole), at the same height
+  const mirrored = [w - x1, w - x0, was?.y0 ?? 0, was?.y1 ?? 0]
+  await expect
+    .poll(async () => {
+      const now = await darkBlock(slot)
+      const got = [now?.x0, now?.x1, now?.y0, now?.y1]
+      return Math.max(
+        ...got.map((v, i) => Math.abs((v ?? -99) - (mirrored[i] ?? 0))),
+      )
+    })
+    .toBeLessThanOrEqual(1)
 
   await panel(page).getByRole('button', { name: 'Rotate right' }).click()
   await expect.poll(async () => (await imgStyle(slot)).rotate).toBe('90deg')
@@ -180,7 +184,9 @@ test('Flip horizontal swaps the left and right halves; Rotate right turns it a q
 test('Brightness +50 lights the photo; Reset adjustments takes it back', async ({
   page,
 }) => {
-  const slot = await heroSlot(page)
+  // the hero (05): its stand-in's light `#b89868` has room to brighten (06 on page 8 is near black)
+  await over(page, 'hero').click()
+  const slot = await heroSlot(page, 'hero')
   const grid = [0.25, 0.5, 0.75].flatMap((x) =>
     [0.25, 0.5, 0.75].map((y) => [x, y] as const),
   )
