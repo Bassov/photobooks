@@ -11,8 +11,8 @@ const NEXT = '/uikit/next/'
 const SLUG = 'inspector'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560
-/** The hero on page 7 at Fit (D3's numbers). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
+/** The hero on page 7 at Fit: the Thailand book's 05, the whole page (0, 0, 280 × 210 mm; the spread at 42, 223). */
+const HERO = { x: 42.03, y: 222.96, width: 280 * MM, height: 210 * MM }
 const WHITE: readonly number[] = [255, 255, 255]
 
 test.use({ viewport: { width: 1440, height: 900 } })

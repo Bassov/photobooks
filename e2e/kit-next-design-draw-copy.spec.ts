@@ -383,12 +383,11 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     })
     await expect(handles(page)).toHaveCount(8)
 
-    // Esc while carrying: the copy is dropped, the frame stays selected
+    // Esc while carrying: the copy is dropped, the frame stays selected (the press on the hero's strip left of
+    // the copy, which lies over the rest of it)
+    const strip = { x: HERO.x + 20, y: HERO_MIDDLE.y }
     await page.keyboard.down('Alt')
-    await dragTo(page, HERO_MIDDLE, {
-      x: HERO_MIDDLE.x - 30,
-      y: HERO_MIDDLE.y + 100,
-    })
+    await dragTo(page, strip, { x: strip.x + 30, y: strip.y + 100 })
     await expect(copies(page)).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(copies(page)).toHaveCount(0)

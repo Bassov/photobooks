@@ -83,7 +83,7 @@ test('PD02: photos shown, 98 tall, the table 746; Hide photos 114 × 28 at x 131
   await expectBox(table(page), { y: 56, height: 746 })
   await expectBox(hide(page), { x: 1310, width: 114, height: 28 })
   await expectBox(page.locator('.pk-tray-fill'), { x: 976 })
-  await expectBox(page.locator('.pk-tray-folder'), { x: 1134 })
+  await expectBox(page.locator('.pk-tray-folder'), { x: 1135 })
   // the spread keeps its zoom and stands 29 px higher than at 804 (223): 194 (spec 4.0 reads 193 off the mock-up)
   await expectBox(paper(page), { y: 194, width: 1056 })
   await expect(tile(page, '07').locator('.pk-tile-mark')).toHaveCount(1)

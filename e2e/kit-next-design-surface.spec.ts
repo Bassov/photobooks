@@ -215,14 +215,13 @@ test('GR01: the master items dashed, their tags 17 tall beside them; paint once'
   page,
 }) => {
   await open(page, 'Grid on')
-  // pages 7–8: both running heads (the left one moved to column 3) and page 7's number; page 8's is hidden
-  await expect(items(page)).toHaveCount(3)
-  await expect(tags(page)).toHaveText(['from master A', 'A', 'A'])
-  await expectBox(items(page).nth(0), { x: FIT.x + 100 * MM, height: 16.2 })
+  // pages 7–8: master A has no running head (Designer Spec rd-demo-book 4): page 7's number and page 8's
+  await expect(items(page)).toHaveCount(2)
+  await expect(tags(page)).toHaveText(['A', 'A'])
+  await expectBox(items(page).nth(0), { x: FIT.x + 18 * MM })
   await expectBox(items(page).nth(1), {
     x: FIT.x + FIT.width - 18 * MM - (await box(items(page).nth(1))).width,
   })
-  await expectBox(items(page).nth(2), { x: FIT.x + 18 * MM })
   const outline = await css(
     items(page).first(),
     ['outline-style', 'outline-color', 'outline-width'],
@@ -248,7 +247,7 @@ test('GR01: the master items dashed, their tags 17 tall beside them; paint once'
   )
 
   // the tags: mono 11 / 500 --ink-2 on --surface, ring ink 28 %, 17 tall; 11.1 px beside the item, on its middle line
-  for (const [i, width] of [87, 18, 18].entries()) {
+  for (const [i, width] of [18, 18].entries()) {
     const item = await box(items(page).nth(i))
     const tag = await box(tags(page).nth(i))
     expect(Math.abs(tag.height - 17)).toBeLessThanOrEqual(0.5)
@@ -300,8 +299,9 @@ test('GR01: the master items dashed, their tags 17 tall beside them; paint once'
 
   // paint (one clipped screenshot): the column's cyan wash and its edge, the paper between columns, a tag's ground
   const s = await box(spread(page))
-  const col = await box(cols(page).first())
-  const tag = await box(tags(page).nth(2))
+  // page 8's first column (301 mm): 120 px down it lies between the Title and `hand-1` (05 covers page 7's)
+  const col = await box(cols(page).nth(6))
+  const tag = await box(tags(page).nth(1))
   const y = Math.round(col.y + 120 - s.y)
   const px = await pixelsAt(spread(page), [
     { x: Math.round(col.x + col.width / 2 - s.x), y },
@@ -329,7 +329,7 @@ test("the grid follows the bar's Grid switch; lines and tags keep their screen s
   await expect(cols(page)).toHaveCount(0)
   await expect(margins(page)).toHaveCount(0)
   // the master's items are Design, not a view: they stay
-  await expect(tags(page)).toHaveCount(3)
+  await expect(tags(page)).toHaveCount(2)
   await grid.click()
   await expect(cols(page)).toHaveCount(12)
 
@@ -341,6 +341,6 @@ test("the grid follows the bar's Grid switch; lines and tags keep their screen s
       .getByRole('button', { name: /^Zoom, / }),
   ).toHaveText('108 %')
   await expectBox(spread(page), { width: 1056 * 1.25 })
-  await expectBox(tags(page).nth(2), { height: 17, width: 18 })
+  await expectBox(tags(page).nth(1), { height: 17, width: 18 })
   await expectBox(rowLines(page).first(), { height: 1 })
 })

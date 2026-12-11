@@ -414,8 +414,29 @@ test.describe('D28: picked words and their ground (rd-design-2-1 1.1–1.3, 2)',
       height: 9.71,
     })
     await expectOverWords(page, 'text-clicked', [['June']])
-    // the paper beside `June` is read 1.5 px out: 3 px out lies on the comma before it
-    await expectGroundPaint(page, 'text-clicked', 1.5)
+    // the small frame lies over 05 (pages 7–8's left page), whose picture changes from pixel to pixel: the
+    // ground's paint is read on its top row, mid word, against the same pixel once → has let the pick go
+    const id = 'text-clicked'
+    await expect(picks(page).first()).toHaveCSS('background-color', GROUND)
+    const g = await box(picks(page).first())
+    const at = async () => {
+      const f = await box(words(page, id))
+      const [px = []] = await pixelsAt(words(page, id), [
+        { x: g.x - f.x + g.width / 2, y: g.y - f.y + 0.5 },
+      ])
+      return px
+    }
+    const grounded = await at()
+    await page.keyboard.press('ArrowRight')
+    await expect(picks(page)).toHaveCount(0)
+    const bare = await at()
+    // paper × 0.84 + ink (18, 19, 17) × 0.16, each channel ± 3
+    for (const c of [0, 1, 2]) {
+      const ink = [18, 19, 17][c] ?? 0
+      expect(
+        Math.abs((grounded[c] ?? 0) - (bare[c] ?? 0) * 0.84 - ink * 0.16),
+      ).toBeLessThanOrEqual(3)
+    }
   })
 
   test("parent-spreads nn 12 Item's words picked: the running head grounded whole", async ({
