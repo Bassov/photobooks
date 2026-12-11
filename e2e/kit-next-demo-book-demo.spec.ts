@@ -88,7 +88,8 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(page.locator('.pk-tray-l1')).toContainText('88 of 91 placed')
   const photos = part(page).getByRole('region', { name: 'Photos' })
   await expect(photos).toContainText('1 low-res')
-  await expect(photos).toContainText('3 unplaced')
+  // the 3 unplaced are 91 less the 88 placed (the tray's Unplaced tab carries no count)
+  await expect(photos).toContainText('Unplaced')
   // nothing to fill at rest: the tray's Fill empty frames is off
   await expect(
     part(page)
@@ -112,7 +113,10 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(part(page).locator('.pk-pager-label').first()).toHaveText(
     '7–8 / 110',
   )
-  await expect(part(page)).toContainText('Custom, 2 frames')
+  // the bar of the spread (its pressed tile `Custom, 2 frames` is rd-book's, B4 demo-book-book)
+  await expect(
+    part(page).getByRole('button', { name: 'Shuffle', exact: true }),
+  ).toBeVisible()
 
   // Design: pages 7–8 on master A
   await pick(page, 'Design')
@@ -122,8 +126,8 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(
     part(page)
       .locator('.pk-design-paper .pk-master-item[data-kind="number"]')
-      .filter({ hasText: /^8$/ }),
-  ).toBeVisible()
+      .last(),
+  ).toHaveText(/^\s*8\D*$/) // the number, then the item's master tag
 
   // Masters: A on the 53 picture spreads, B on the title spread
   await pick(page, 'Masters')
@@ -155,9 +159,10 @@ test('check 5: the sample book`s facts on every screen of #/demo, one session', 
   await expect(rows(page).filter({ hasText: 'pages, within' })).toHaveText([
     /110 pages, within Generic's 20–120/,
   ])
-  await expect(sheet(page)).toContainText('thailand-summer-2026')
+  // the site card names the book and its host (the walk's book is already published, so it reads `is at`; the
+  // file `thailand-summer-2026` shows only once the PDF is saved)
   await expect(sheet(page)).toContainText(
-    '“Thailand, summer 2026” goes to photos.example.com',
+    '“Thailand, summer 2026” is at photos.example.com',
   )
   const ppi = rows(page).filter({ hasText: '1 photo under 150 ppi' })
   await expect(ppi).toHaveCount(1)

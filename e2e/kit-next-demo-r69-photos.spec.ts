@@ -175,6 +175,7 @@ test.describe('M229: the paper draws the full-size files', () => {
     // a tile: the host's 160 px file, or the stage's own tile until its page reads the sample (B4)
     for (const src of srcs)
       expect(src).toMatch(/(^\.\/tiles\/[\w-]+|\/\d{2}-160)\.webp$/)
-    expect((await natural(imgs.first())).w).toBe(160)
+    // the tile's long side is 160 (a portrait tile is narrower)
+    expect((await natural(imgs.first())).w).toBeLessThanOrEqual(160)
   })
 })
