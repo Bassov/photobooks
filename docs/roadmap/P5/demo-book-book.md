@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-book-book
+Status: done
 
 Item B4 of stage `rd-demo-book` (Designer Spec `shared/design/rd-demo-book/spec.md` 4, 5 and 6 B4; hand-off `rd-demo-book.md`, Q-42). Kit only, new tree (`uikit/next/src`); stacks on `demo-book-flip` (B2). rd-book's pages show the sample book `Thailand, summer 2026`.
 
