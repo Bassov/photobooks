@@ -134,6 +134,7 @@ const TITLE_SPREAD: BookSpread = {
 
 const plateSpread = (i: number): BookSpread => {
   const plate = PLATES[i - 1]
+  if (!plate) throw new Error(`no plate for spread ${i}`)
   return {
     i,
     pages: pagesOf(i),
@@ -142,7 +143,10 @@ const plateSpread = (i: number): BookSpread => {
     ground: GROUND[plate.paper],
     frames: plate.frames.map((f) => ({ ...f, zoom: 100, focus: [0.5, 0.5] as const })),
     texts: [],
-    captions: plate.frames.flatMap((f) => (CAPTIONS[f.photo] ? [{ photo: f.photo, text: CAPTIONS[f.photo] }] : [])),
+    captions: plate.frames.flatMap((f) => {
+      const text = CAPTIONS[f.photo]
+      return text ? [{ photo: f.photo, text }] : []
+    }),
     hiddenNumbers: hiddenOf(i),
     note: plate.note,
   }

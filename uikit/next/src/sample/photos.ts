@@ -24,9 +24,10 @@ const FILE = /^(\d{2})-(\d+)\.webp$/
 const parse = (src: string): { id: string; width: SampleWidth } | null => {
   if (!src.startsWith(BASE)) return null
   const m = FILE.exec(src.slice(BASE.length))
-  if (!m || !BY_ID.has(m[1])) return null
+  const id = m?.[1]
+  if (!m || !id || !BY_ID.has(id)) return null
   const width = Number(m[2])
-  return (WIDTHS as readonly number[]).includes(width) ? { id: m[1], width: width as SampleWidth } : null
+  return (WIDTHS as readonly number[]).includes(width) ? { id, width: width as SampleWidth } : null
 }
 
 /** Whether `src` is a picture of the sample book on its host. */
