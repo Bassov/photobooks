@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-core
+Status: done
 
 Item L1 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/spec.md`, hand-off `rd-demo-book-1.md`; addendum to `rd-demo-book`). Kit only, new tree (`uikit/next/src`); shows nothing: the core under a picture's loading state, consumed by L2–L6.
 
