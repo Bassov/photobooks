@@ -326,10 +326,10 @@ test.describe('kit next: Design, text frames (rd-design D16)', () => {
     expect(await turnAt(page, out.x, out.y)).toBeNull()
     // keys type at the caret; arrows move the caret, not the frame
     await page.keyboard.type('!')
-    await expect(texts(page).first()).toContainText('Waimea.! 9 February')
+    await expect(texts(page).first()).toContainText('Bangkok.! June')
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('Backspace')
-    await expect(texts(page).first()).toContainText('Waimea! 9 February')
+    await expect(texts(page).first()).toContainText('Bangkok! June')
     await expectBox(outline(page, 'selected'), TEXT)
     // Esc ends typing; the frame stays selected with its handles and its turn place
     await page.keyboard.press('Escape')

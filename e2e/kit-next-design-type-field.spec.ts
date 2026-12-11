@@ -223,7 +223,7 @@ test.describe('D30: the page and the Text field (rd-design-2-1 1.6)', () => {
     expect((await fieldSelection(page)).where).toBe('field')
 
     // a frame not typed in takes the caret by a double click (Spec 1.4)
-    const r = await wordRect(page, 'break')
+    const r = await wordRect(page, 'night')
     await page.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2)
     await expect(caret(page)).toHaveCount(1)
     await expect(field(page)).not.toBeFocused()

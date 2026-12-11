@@ -16,9 +16,10 @@ const Y = (mm: number) => 223 + mm * MM
 const GUIDE_Y = Y(102.5)
 /** Page 8's lower left photo (`hand-1`), moved 5 mm up onto the guide: columns 1–2 of the right page. */
 const HAND = { x: X(301), y: GUIDE_Y, width: 77 * MM, height: 84.5 * MM }
-/** GR05's row on page 7: the third photo, then `s1` and `s2`, 5 mm apart. */
+/** GR05's row on page 7 (over 05): the empty `row` at 18 mm, the third photo (89) at 100 mm, `s2` at 182 mm, 5 mm
+ *  apart. */
 const ROW = { y: Y(107.5), height: 84.5 * MM }
-const LOOSE = { x: X(18), ...ROW, width: 77 * MM }
+const LOOSE = { x: X(100), ...ROW, width: 77 * MM }
 const GAPS = [
   [X(95), X(100)],
   [X(177), X(182)],

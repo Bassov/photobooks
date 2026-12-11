@@ -15,7 +15,7 @@ const CQW = 1224 / 100
 const INK = 'rgb(18, 19, 17)'
 const SURFACE = [250, 251, 248]
 const INK_RGB = [18, 19, 17]
-const DATE = '9 February 2026'
+const DATE = 'June 2026'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -187,7 +187,7 @@ test.describe('kit next: Design, the Text section (rd-design D17)', () => {
     // on the page: plain text, Body 400 0.92cqw / 1.45
     const f = textFrame(page)
     expect((await frameText(f)).replace(/\s+/g, ' ')).toBe(
-      `Under the break at Waimea. ${DATE}`,
+      `Rain at night, Bangkok. ${DATE}`,
     )
     const t = await typeOf(f)
     expect(t.weight).toBe('400')
@@ -321,13 +321,13 @@ test.describe('kit next: Design, the Text section (rd-design D17)', () => {
     const list = page.getByRole('listbox')
     await expect(list).toBeVisible()
     const rows = list.getByRole('option')
-    // page 7: the hero, then the two small ones left to right; page 8: the tall one (the frame under the title is
-    // empty, so it is not named)
+    // page 7: the hero (05), then the small one (88); page 8: 06, then the tall one (90) left to right (the empty
+    // frame is not named)
     await expect(rows).toHaveText([
       'Photo on page 7',
       'Photo 2 on page 7',
-      'Photo 3 on page 7',
       'Photo on page 8',
+      'Photo 2 on page 8',
     ])
     await expectBox(list, { x: INSP + 100, width: 184 })
 

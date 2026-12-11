@@ -9,11 +9,17 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-context-menu'
-/** The hero on page 7. */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
-/** The hero's lower left corner on whole pixels (as the mock-ups round a menu's place): x 231, y 416. */
+/** The paper at Fit: its top left corner and px a mm (1056 / 560). */
+const PAPER = { x: 42.03, y: 222.96 }
+const PX_MM = 1056 / 560
+/** The hero on page 7: 05, the whole page (0, 0, 280 × 210 mm). */
+const HERO = { x: PAPER.x, y: PAPER.y, width: 280 * PX_MM, height: 210 * PX_MM }
+/** The hero's lower left corner on whole pixels (as the mock-ups round a menu's place): x 42, y 619. */
 const CORNER_X = Math.round(HERO.x)
 const CORNER_Y = Math.round(HERO.y + HERO.height)
+/** The menu's top there: 448 tall, it has no room under y 619 in the 900 px window, so it stands above the corner,
+ *  its foot on it (y 171). */
+const MENU_AT_CORNER_Y = CORNER_Y - 448
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
 const EDGE = 8
@@ -84,10 +90,10 @@ test.describe('FM01 Photo frame', () => {
   }) => {
     await open(page, 'Photo frame')
     await expect(menu(page)).toBeVisible()
-    // `05c`: 12 px left of the frame, 6 px over its top; the window's 8 px keep it in
+    // `05c`: 12 px left of the frame, 6 px over its top (the paper's top: 217); the window's 8 px keep it in
     await expectBox(menu(page), {
       x: EDGE,
-      y: 251,
+      y: Math.round(HERO.y - 6),
       width: 214,
       height: 448,
     })
@@ -173,7 +179,7 @@ test.describe('FM01 Photo frame', () => {
     await expect(menu(page)).toBeVisible()
     await expectBox(menu(page), {
       x: CORNER_X,
-      y: CORNER_Y,
+      y: MENU_AT_CORNER_Y,
       width: 214,
       height: 448,
     })
@@ -254,14 +260,14 @@ test.describe('FM02–FM05 the other kinds', () => {
   }) => {
     await open(page, 'Three frames')
     await expect(row(page, 'Delete 3 frames Del')).toBeVisible()
-    const bottoms = await Promise.all(
-      ['s1', 's2', 'hand-1'].map(async (id) => {
-        const b = await box(frame(page, id))
-        return b.y + b.height
-      }),
+    const boxes = await Promise.all(
+      ['s1', 's2', 'hand-1'].map((id) => box(frame(page, id))),
     )
+    const bottoms = boxes.map((b) => b.y + b.height)
+    // `08`: 10 px left of the group (its left: `s2`, 182 mm), 214 wide
+    const left = Math.min(...boxes.map((b) => b.x))
     const m = await box(menu(page))
-    expect(m.x).toBeCloseTo(EDGE, 0)
+    expect(m.x).toBeCloseTo(Math.max(EDGE, Math.round(left - 10 - 214)), 0)
     expect(
       Math.abs(m.y + m.height - Math.round(Math.max(...bottoms) + 2)),
     ).toBeLessThanOrEqual(0.5)
@@ -281,7 +287,7 @@ test.describe('FM06 From the keyboard and the pointer', () => {
     await expect(menu(page)).toBeVisible()
     await expectBox(menu(page), {
       x: CORNER_X,
-      y: CORNER_Y,
+      y: MENU_AT_CORNER_Y,
       width: 214,
       height: 448,
     })
@@ -303,8 +309,10 @@ test.describe('FM06 From the keyboard and the pointer', () => {
     await expectBox(menu(page), { x, y, width: 214, height: 448 })
     await page.keyboard.press('Escape')
     await expect(menu(page)).toHaveCount(0)
-    // the paper under the hero's top margin: no frame there
-    await page.mouse.click(HERO.x + 20, HERO.y - 12, { button: 'right' })
+    // the paper in page 8's lower right corner (550, 200 mm): no frame there
+    await page.mouse.click(PAPER.x + 550 * PX_MM, PAPER.y + 200 * PX_MM, {
+      button: 'right',
+    })
     await expect(menu(page)).toHaveCount(0)
   })
 })

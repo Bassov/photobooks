@@ -10,8 +10,11 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-selection-handles'
-/** The hero on page 7 (FH01, FH05). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
+/** The paper's top left corner at Fit and px a mm (1056 / 560). */
+const PAPER = { x: 42.03, y: 222.96 }
+const PX_MM = 1056 / 560
+/** The hero on page 7 (FH01, FH05): 05, the whole page (0, 0, 280 × 210 mm). */
+const HERO = { x: PAPER.x, y: PAPER.y, width: 280 * PX_MM, height: 210 * PX_MM }
 /** FH17's photo, 40 × 16 mm at X 18, Y 18 mm of the spread (FH18, FH19). */
 const SHORT = { x: 75.94, y: 256.94, width: 75.43, height: 30.17 }
 const INK: readonly number[] = [18, 19, 17]

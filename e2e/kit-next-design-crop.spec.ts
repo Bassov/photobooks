@@ -10,12 +10,12 @@ const NEXT = '/uikit/next/'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }
-/** The hero on page 7: columns 3–6, rows 1–2 (kit.js `F.hero`). */
+/** The hero on page 7: the sample book's 05, the whole page (0, 0, 280 × 210 mm). */
 const HERO = {
-  x: SPREAD.x + 100 * MM,
-  y: SPREAD.y + 18 * MM,
-  width: 159 * MM,
-  height: 84.5 * MM,
+  x: SPREAD.x,
+  y: 256.9 - 18 * MM,
+  width: 280 * MM,
+  height: 210 * MM,
 }
 const PD10 = 'The photo moved in its frame'
 const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
@@ -78,8 +78,9 @@ async function expectCovers(page: Page) {
 
 const center = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
 
-/** PD10's whole photo (Designer spec rd-design-3 1, 4 check 1): 95.9 px of it left of the frame, 55.2 above. */
-const EXTENT = { x: 134.62, y: 201.71, width: 419.75, height: 279.92 }
+/** PD10's whole photo (Designer spec rd-design-3 1, 4 check 1): 05 is 4 : 3 as its frame, so the whole photo is the
+ *  photo's own box at 140 %, moved −0.12, 0.06 of the frame. */
+const EXTENT = photoAt(140, -0.12, 0.06)
 const palePhoto = (page: Page) => page.locator('.pk-extent-photo')
 const paleLine = (page: Page) => page.locator('.pk-extent-line')
 /** The camera's zoom at Fit: the 1224 px spread drawn 1056 px wide. */
@@ -378,16 +379,12 @@ test('rd-design-3 PD11–PD13: sized by a corner, a fitted photo, a turned frame
 }) => {
   await open(page, 'The photo sized by a corner')
   await expect(zoomField(page).getByRole('slider')).toHaveValue('173')
-  await expectBox(paleLine(page), { x: 134.62, y: 201.71 })
+  await expectBox(paleLine(page), { x: EXTENT.x, y: EXTENT.y })
   await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
 
+  // 05 is 4 : 3 as its frame: fitted, the whole photo is the frame
   await open(page, 'A fitted photo in crop')
-  await expectBox(paleLine(page), {
-    x: 258.45,
-    y: 256.93,
-    width: 238.93,
-    height: 159.34,
-  })
+  await expectBox(paleLine(page), HERO)
   await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
 
   await open(page, 'A turned frame in crop')

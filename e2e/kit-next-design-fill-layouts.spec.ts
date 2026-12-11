@@ -9,8 +9,10 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const ONE = '1 photo placed in the empty frame on page 8'
-const FOUR = '4 photos placed in empty frames'
-const LEFT_OVER = '4 photos placed. 2 frames are still empty'
+// The sample book leaves three photos unplaced (88, 89, 90); the scenarios draw 88 and 90 on pages 7–8 (rule R2), so
+// one, 89, is left for a fill of the spread as it stands
+const FOUR = '1 photo placed. 3 frames are still empty'
+const LEFT_OVER = '3 photos placed. 3 frames are still empty'
 const NO_FRAMES = 'No empty frames in the book'
 const ALL_PLACED = 'Every photo is placed'
 
@@ -48,11 +50,9 @@ const toast = (page: Page) => page.locator('.pk-toast')
 const undo = (page: Page) => toast(page).getByRole('button', { name: 'Undo' })
 const tip = (page: Page) => page.getByRole('tooltip')
 const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`)
-/** A photo drawn on the spread, by its number: its tile or its full-size file (rd-demo M229). */
+/** A photo drawn on the spread, by its number: the sample book's file at any width (`…/NN-160.webp`). */
 const placed = (page: Page, nn: string) =>
-  page.locator(
-    `.pk-design-paper img[src*="salt-water-${nn}."], .pk-design-paper img[src*="salt-water/${nn}-"]`,
-  )
+  page.locator(`.pk-design-paper img[src*="/${nn}-"]`)
 const status = (page: Page) => page.locator('.pk-table-status')
 
 /** Off: rd-frame's off look, still focusable, its tooltip says why under the pointer. */
@@ -113,15 +113,16 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await expect(toast(page)).toContainText(ONE)
     await expectBox(toast(page), { x: 543.5, y: 690, width: 353, height: 36 })
     await expect(undo(page)).toBeVisible()
-    await expect(placed(page, '08')).toHaveCount(1)
-    await expect(tray(page)).toContainText('35 of 38 placed')
-    await expectBox(fill(page), { x: 975, y: 833.5, width: 143, height: 34 })
+    await expect(placed(page, '89')).toHaveCount(1)
+    await expect(tray(page)).toContainText('91 of 91 placed')
+    // beside the folder button `Thailand 2026` (159 wide): at 976
+    await expectBox(fill(page), { x: 976, y: 833.5, width: 143, height: 34 })
     await expectOff(page, NO_FRAMES)
     // Undo empties the frame again and the button is on
     await undo(page).click()
     await expect(toast(page)).toHaveCount(0)
-    await expect(placed(page, '08')).toHaveCount(0)
-    await expect(tray(page)).toContainText('34 of 38 placed')
+    await expect(placed(page, '89')).toHaveCount(0)
+    await expect(tray(page)).toContainText('90 of 91 placed')
     await expect(fill(page)).not.toHaveAttribute('aria-disabled', 'true')
   })
 
@@ -159,15 +160,15 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await expect(tip(page)).toHaveCount(0)
     await fill(page).click()
     await expect(toast(page)).toContainText(ONE)
-    await expect(placed(page, '08')).toHaveCount(1)
+    await expect(placed(page, '89')).toHaveCount(1)
     // Ctrl Z takes the fill back as one step
     await page.locator('.pk-design-table').focus()
     await page.keyboard.press('Control+z')
-    await expect(placed(page, '08')).toHaveCount(0)
+    await expect(placed(page, '89')).toHaveCount(0)
     await expect(fill(page)).not.toHaveAttribute('aria-disabled', 'true')
   })
 
-  test('four empty frames: the four photos go in and the toast says so', async ({
+  test('four empty frames: the unplaced photos go in and the toast says so', async ({
     page,
   }) => {
     await open(page, 'Photos shown')
@@ -190,9 +191,8 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     ).toHaveCount(4)
     await fill(page).click()
     await expect(toast(page)).toContainText(FOUR)
-    for (const nn of ['08', '22', '29', '38'])
-      await expect(placed(page, nn)).toHaveCount(1)
-    await expect(tray(page)).toContainText('38 of 38 placed')
+    await expect(placed(page, '89')).toHaveCount(1)
+    await expect(tray(page)).toContainText('91 of 91 placed')
   })
 
   test('PD07 Fill, frames left over: the toast counts the frames left; off: every photo is placed', async ({
@@ -202,12 +202,12 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await expect(toast(page)).toContainText(LEFT_OVER)
     await expectBox(toast(page), { x: 553.5, y: 690, width: 333, height: 36 })
     await expect(undo(page)).toBeVisible()
-    await expect(tray(page)).toContainText('38 of 38 placed')
-    for (const nn of ['08', '22', '29', '38'])
+    await expect(tray(page)).toContainText('91 of 91 placed')
+    for (const nn of ['88', '89', '90'])
       await expect(placed(page, nn)).toHaveCount(1)
     await expectOff(page, ALL_PLACED)
     await undo(page).click()
-    await expect(placed(page, '08')).toHaveCount(0)
+    await expect(placed(page, '89')).toHaveCount(0)
     await expect(
       page.locator('.pk-design-paper .pk-slot[data-kind="empty"]'),
     ).toHaveCount(4)
@@ -219,7 +219,8 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await open(page, 'Fill off')
     await expect(fill(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(tip(page)).toHaveText(NO_FRAMES)
-    await expectBox(tip(page), { x: 952, y: 790, width: 189, height: 28 })
+    // the button stands beside the folder button `Thailand 2026` (at 976): its tooltip at 953
+    await expectBox(tip(page), { x: 953, y: 790, width: 189, height: 28 })
     // off does nothing
     await fill(page).click({ force: true })
     await expect(toast(page)).toHaveCount(0)
@@ -251,7 +252,8 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await page.keyboard.press('Shift+BracketLeft')
     await expect(status(page)).toHaveText('Layout 1 of 5, Three and one')
     await expect(frame(page, 'hand-1')).toHaveCount(0)
-    await expect(placed(page, '07')).toHaveCount(1)
+    // the hero's photo, the sample book's 05
+    await expect(placed(page, '05')).toHaveCount(1)
     await expect.poll(stood, { timeout: 5000 }).toBeGreaterThan(0)
     const ms = await stood()
     expect(ms).toBeGreaterThanOrEqual(2450)
