@@ -5,8 +5,9 @@ import { type Point, pixelsAt } from './fixtures/paintProbe'
 
 // `#/demo` › Design of the new kit, nothing selected (Owner review 2026-12-10, addendum 2 item 2): the Spread panel's
 // `Master` lists every master of the book (A and B, as the Masters place has them), and `B` applies to the spread as
-// the whole book's tag menu does: A's running heads leave the paper, the whole book's tag reads B, Design opens the
-// spread on B again; `A` brings the heads back.
+// the whole book's tag menu does: A's page numbers leave the paper (master A of the Thailand book has no running head,
+// B no page number; Spec rd-demo-book §4), the whole book's tag reads B, Design opens the spread on B again; `A`
+// brings the numbers back.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -16,7 +17,7 @@ const select = (page: Page) =>
   panel(page).getByRole('button', { name: /Master$/ })
 const paper = (page: Page) => page.locator('.pk-design-paper')
 const heads = (page: Page) =>
-  paper(page).locator('.pk-master-item[data-kind="head"]')
+  paper(page).locator('.pk-master-item[data-kind="number"]')
 const bar = (page: Page) => page.locator('.pk-demo-part header.pk-topbar')
 const wholeBook = (page: Page) =>
   page.locator('.pk-demo-part').getByRole('region', { name: 'Whole book' })
@@ -63,7 +64,7 @@ async function ink(loc: Locator, pts: Point[]) {
   return rgba.filter(([r = 255, g = 255, b = 255]) => r + g + b < 450).length
 }
 
-test('Master lists A, B and None with their names; B takes A’s running heads off, A brings them back', async ({
+test('Master lists A, B and None with their names; B takes A’s page numbers off, A brings them back', async ({
   page,
 }) => {
   await expect(paper(page)).toHaveAttribute('aria-label', 'Pages 7–8')
@@ -77,9 +78,9 @@ test('Master lists A, B and None with their names; B takes A’s running heads o
   await page.keyboard.press('Escape')
   await expect(page.getByRole('listbox')).toHaveCount(0)
 
-  // the left running head's box, painted with ink while on A
-  await expect(heads(page)).toHaveCount(2)
-  const pts = await pointsOf(paper(page), heads(page).first())
+  // page 8's number (the 8; the 7 lies under the photo on page 7), its box painted with ink while on A
+  await expect(heads(page)).not.toHaveCount(0)
+  const pts = await pointsOf(paper(page), heads(page).last())
   const onA = await ink(paper(page), pts)
   expect(onA).toBeGreaterThan(10)
 
@@ -113,6 +114,6 @@ test('Master lists A, B and None with their names; B takes A’s running heads o
   await expect(heads(page)).toHaveCount(0)
 
   await pick(page, 'A Default')
-  await expect(heads(page)).toHaveCount(2)
+  await expect(heads(page)).not.toHaveCount(0)
   await expect.poll(() => ink(paper(page), pts)).toBeGreaterThan(onA / 2)
 })

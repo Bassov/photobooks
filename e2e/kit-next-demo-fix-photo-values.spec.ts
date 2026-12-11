@@ -14,7 +14,8 @@ test.use({ viewport: { width: 1440, height: 900 } })
 const panel = (page: Page) =>
   page.getByRole('complementary', { name: 'Inspector' })
 const paper = (page: Page) => page.locator('.pk-design-paper')
-const over = (page: Page) => page.locator('.pk-design-over [data-frame="hero"]')
+// s1: 06 on page 8, inside the page with paper around it (Spec rd-demo-book §4); the hero (05) bleeds off page 7
+const over = (page: Page) => page.locator('.pk-design-over [data-frame="s1"]')
 const row = (page: Page, name: string) =>
   panel(page).getByRole('group', { name, exact: true })
 
@@ -45,7 +46,7 @@ async function boxOf(loc: Locator) {
   return b
 }
 
-/** The slot painted under the middle of the hero's box (elementsFromPoint, not the DOM order). */
+/** The slot painted under the middle of the frame's box (elementsFromPoint, not the DOM order). */
 async function heroSlot(page: Page) {
   const b = await boxOf(over(page))
   const i = await page.evaluate(

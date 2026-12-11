@@ -154,7 +154,8 @@ test.describe('demo-photo-move: the photo moves inside its frame at 100 %', () =
   }) => {
     await openDemo(page, 'Spread')
     const paper = page.locator('.pk-ontable-paper')
-    const slot = paper.locator('.pk-slot[data-kind="photo"]').first()
+    // 06 on page 8, trimmed 11 % in its frame (Spec rd-demo-book §4); 05 fills page 7 at its own ratio, no slack
+    const slot = paper.locator('.pk-slot[data-kind="photo"]').last()
     await page.mouse.click(mid(await boxOf(slot)).x, mid(await boxOf(slot)).y)
     const ring = page.locator('.pk-pif')
     await expect(ring).toBeVisible()
@@ -192,7 +193,8 @@ test.describe('demo-photo-move: the photo moves inside its frame at 100 %', () =
     await openDemo(page, 'Design')
     const paper = page.locator('.pk-design-paper')
     await expect(paper).toHaveAttribute('aria-label', 'Pages 7–8')
-    const over = page.locator('.pk-design-over [data-frame="hero"]')
+    // s1 is 06 on page 8, trimmed 11 % (the hero, 05, fills page 7 at its own ratio)
+    const over = page.locator('.pk-design-over [data-frame="s1"]')
     await over.click()
     await over.dblclick()
     const box = page.locator('[data-crop]')

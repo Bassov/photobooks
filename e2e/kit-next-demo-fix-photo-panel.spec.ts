@@ -58,8 +58,8 @@ async function slotUnder(page: Page, id: string) {
   )
 }
 
-async function heroSlot(page: Page) {
-  const i = await slotUnder(page, 'hero')
+async function heroSlot(page: Page, id = 'hero') {
+  const i = await slotUnder(page, id)
   expect(i).toBeGreaterThanOrEqual(0)
   return paper(page).locator('.pk-slot').nth(i)
 }
@@ -70,8 +70,8 @@ async function photoBox(page: Page) {
 }
 
 /** The slot's painted pixels, as a PNG. */
-async function shot(page: Page) {
-  const slot = await heroSlot(page)
+async function shot(page: Page, id = 'hero') {
+  const slot = await heroSlot(page, id)
   await expect(slot.locator('img')).toHaveJSProperty('complete', true)
   return slot.screenshot({ animations: 'disabled' })
 }
@@ -108,12 +108,18 @@ test('Zoom 100 → 150 grows the photo on the page; Reset crop gives it back', a
 })
 
 test('Fill ↔ Fit changes the photo painted in the frame', async ({ page }) => {
-  const fill = await shot(page)
+  // s1 (06 on page 8) is trimmed 11 % in its frame; the hero (05) fills page 7 at its own ratio, Fit changes nothing
+  await over(page, 's1').click()
+  const fill = await shot(page, 's1')
   const fitFill = panel(page).getByRole('radiogroup', { name: 'Fill or fit' })
   await fitFill.getByRole('radio', { name: 'Fit' }).click()
-  await expect.poll(async () => (await shot(page)).equals(fill)).toBe(false)
+  await expect
+    .poll(async () => (await shot(page, 's1')).equals(fill))
+    .toBe(false)
   await fitFill.getByRole('radio', { name: 'Fill' }).click()
-  await expect.poll(async () => (await shot(page)).equals(fill)).toBe(true)
+  await expect
+    .poll(async () => (await shot(page, 's1')).equals(fill))
+    .toBe(true)
 })
 
 test('Remove from frame empties the frame on the page', async ({ page }) => {

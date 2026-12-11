@@ -17,11 +17,9 @@ const swatch = (page: Page, name: string) =>
     .getByRole('radio', { name: `Background ${name}` })
     .or(panel(page).getByRole('button', { name: `Background ${name}` }))
 
+// pages 7–8 of the Thailand book carry no title and master A no running head (Spec rd-demo-book §4): the paper's
+// type there is its page number, the 8
 const texts = (page: Page) => ({
-  title: paper(page)
-    .locator('.pk-text-frame[data-style="title"] .pk-text-frame-box')
-    .first(),
-  head: paper(page).locator('.pk-master-item[data-kind="head"]').first(),
   number: paper(page).locator('.pk-master-item[data-kind="number"]').first(),
 })
 
@@ -91,11 +89,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const dark of ['Charcoal', 'Black']) {
-  test(`${dark} turns the title, running head and page number light; Cream gives the ink back`, async ({
+  test(`${dark} turns the page number light; Cream gives the ink back`, async ({
     page,
   }) => {
     const ink = await contrasts(page)
-    const title = texts(page).title
+    const title = texts(page).number
     const inkTitle = await title.evaluate((el) => getComputedStyle(el).color)
 
     await swatch(page, dark).click()

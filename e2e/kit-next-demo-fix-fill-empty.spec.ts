@@ -42,6 +42,42 @@ async function open(page: Page, place: string) {
   await expect(fillButton(page)).toBeVisible()
 }
 
+const bar = (page: Page) => page.locator('.pk-demo-part header.pk-topbar')
+const mode = (page: Page, name: 'Design' | 'Arrange') =>
+  bar(page)
+    .getByRole('radiogroup', { name: 'Mode' })
+    .getByRole('radio', { name })
+
+/** R2 (Spec rd-demo-book §4): the Thailand book has no empty frame at rest, so the scenario makes one, the photo on
+ *  page 8 of pages 7–8 removed in Design by its frame menu; back in Arrange on that spread. */
+async function emptyPage8(page: Page) {
+  await mode(page, 'Design').click()
+  const paper = page.locator('.pk-design-paper')
+  await expect(paper).toHaveAttribute('aria-label', 'Pages 7–8')
+  const p = await paper.boundingBox()
+  if (!p) throw new Error('no paper')
+  const frames = page.locator('.pk-design-over [data-frame]')
+  const onPage8 = await frames.evaluateAll(
+    (els, x) =>
+      els.findIndex((e) => {
+        const b = e.getBoundingClientRect()
+        return b.left > x && b.width > 20
+      }),
+    p.x + p.width / 2,
+  )
+  expect(onPage8).toBeGreaterThanOrEqual(0)
+  await frames.nth(onPage8).click()
+  await frames.nth(onPage8).click({ button: 'right' })
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: 'Remove photo' })
+    .click()
+  await mode(page, 'Arrange').click()
+  await expect(
+    page.locator('.pk-demo-part .pk-ontable-paper .pk-slot[data-kind="empty"]'),
+  ).toHaveCount(1)
+}
+
 /** The tray's unplaced count: all the photos less the placed ones of `N of M placed`. */
 async function unplacedCount(page: Page): Promise<number> {
   const text = (await placedLine(page).textContent()) ?? ''
@@ -114,6 +150,7 @@ test('Spread: Fill empty frames fills the spread’s empty frames from the tray'
   page,
 }) => {
   await open(page, 'Spread')
+  await emptyPage8(page)
   await fillsEveryEmptyFrame(
     page,
     page.locator('.pk-demo-part .pk-ontable-paper .pk-slot'),
@@ -126,7 +163,15 @@ test('Spread: Fill empty frames fills the spread’s empty frames from the tray'
 test('Whole book: Fill empty frames fills the book’s empty frames from the tray', async ({
   page,
 }) => {
-  await open(page, 'Whole book')
+  await open(page, 'Spread')
+  await emptyPage8(page)
+  await bar(page)
+    .getByRole('button', { name: 'Whole book', exact: true })
+    .click()
+  await expect(page.locator('main[data-page="demo"] .pk-demo')).toHaveAttribute(
+    'data-place',
+    'Whole book',
+  )
   await fillsEveryEmptyFrame(
     page,
     page.getByRole('region', { name: 'Whole book' }).locator('.pk-slot'),
