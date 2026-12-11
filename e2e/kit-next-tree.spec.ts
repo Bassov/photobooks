@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 
 // The new kit's tree (redesign stage rd-foundation, item F1; spec section 7 `kit-next-tree`):
 // `uikit/next/` built by the second Vite build into dist/uikit/next/ beside the old kit.
@@ -168,9 +169,13 @@ test('no request leaves the origin on any kit page', async ({ page }) => {
   await page.evaluate(() =>
     Promise.all([...document.fonts].map((f) => f.load())),
   )
+  // The sample book's host (rd-demo-book 2) is answered inside the context by the
+  // `sampleHost` fixture (rd-demo-book 3), which fails on any address it cannot answer.
   const origin = new URL(page.url()).origin
   const off = urls.filter(
-    (u) => !/^(data|blob):/.test(u) && new URL(u).origin !== origin,
+    (u) =>
+      !/^(data|blob):/.test(u) &&
+      ![origin, SAMPLE_ORIGIN].includes(new URL(u).origin),
   )
   expect(urls.length).toBeGreaterThan(5)
   expect(off).toEqual([])

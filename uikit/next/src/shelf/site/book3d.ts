@@ -2,6 +2,7 @@
 // core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged. Classes carry the
 // site's prefix `ps-` (spec rd-shelf 2). CSS 3D transforms only. Faces come from engine.ts; motion is
 // spring-driven and interruptible. Styles: book3d.css.
+import { isSample } from "../../sample/photos"
 import { logoInline } from "./brand"
 import { renderCover, renderPage, spineWidthCm, type Book, type PhotosById, type PhotoSize } from "./engine"
 
@@ -138,9 +139,14 @@ const endColor = (book: Book) => book.color || book.cover.color
 
 // Which larger files exist. The kit holds 1600 files for three books only (spec rd-shelf 2): "a photo without a
 // 1600 file is asked at 640", so the sample library tells the object which ones there are.
+// The sample book's host has every picture at 160, 640, 1600 and 3840 (spec rd-demo-book 2): yes for those addresses.
 let hasFile: (url: string) => boolean = () => true
+export const withSampleFiles =
+  (fn: (url: string) => boolean) =>
+  (url: string): boolean =>
+    isSample(url) || fn(url)
 export function knowFiles(fn: (url: string) => boolean) {
-  hasFile = fn
+  hasFile = withSampleFiles(fn)
 }
 // swap a face's images for a larger file once the small one is no longer enough for the size it is shown at
 const upgrade = (root: ParentNode, res: PhotoSize) => {
