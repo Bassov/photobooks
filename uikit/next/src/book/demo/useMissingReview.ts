@@ -3,11 +3,11 @@ import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import type { MissingFile, MissingReviewProps, ReviewState } from "../MissingReview/MissingReview"
 import type { RemovePhotosDialogProps } from "../RemovePhotosDialog/RemovePhotosDialog"
-import type { SampleBook } from "./book"
+import { bookPhotoId, type SampleBook } from "./book"
 import { removedToast } from "./useTrayRemove"
 
 /* rd-book B14: the review of missing files in the demo (hand-off 4.8, Spec MF02–MF05). The sample's other folder,
-   `Oahu selects`, holds the first missing file: `Look in another folder…` looks through it (the folder picker is
+   `Thailand selects`, holds the first missing file: `Look in another folder…` looks through it (the folder picker is
    the browser's, so the demo goes straight to the search) and finds that one; `Check the folder again` reads the
    book's own folder and finds nothing. Relink puts the found photos back; a row's cross removes its photo from the
    book after B15's question. Neither is in the undo history (as removing from the tray, spec 4.9). */
@@ -17,7 +17,7 @@ import { removedToast } from "./useTrayRemove"
 export type ReviewStart = "open" | "looking" | "found" | "relinked"
 
 /** The sample's other folder, where the first missing file is (Studio `33` row 2). */
-export const OTHER_FOLDER = "Oahu selects"
+export const OTHER_FOLDER = "Thailand selects"
 
 /** A search runs this long in the demo before it says what it found. */
 export const LOOK_MS = 1600
@@ -28,7 +28,7 @@ export const relinkedToast = (n: number) => (n === 1 ? "1 photo relinked" : `${S
 /** The plain toast when the book's own folder still lacks them. */
 export const stillMissingToast = (folder: string) => `The files are still not in ${folder}`
 
-const fileOf = (id: string) => SAMPLE_PHOTOS.find((p) => `salt-water/${p.id}` === id)?.file ?? id
+const fileOf = (id: string) => SAMPLE_PHOTOS.find((p) => bookPhotoId(p.id) === id)?.file ?? id
 
 /** The row of the cover's missing file: its own id, so a frame holding the same photo keeps its row. */
 export const COVER_ROW = "cover"

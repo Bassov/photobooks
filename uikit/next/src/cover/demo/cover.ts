@@ -1,5 +1,7 @@
 import { COVER_PHOTO, type Photo } from "../../book/demo/book"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { COVER_DESIGN } from "../../sample/book"
+import { photoOf } from "../../sample/photos"
 import { fullSizeOf } from "../CoverPhoto/fullSize"
 import type { AddedFont } from "./fonts"
 
@@ -19,10 +21,10 @@ export const DESIGNS: readonly { id: CoverDesign; name: string }[] = [
   { id: "D", name: "Photo with a title band" },
 ]
 
-/** The bar's six colours (spec 3 `CoverBar`): the book's own first. */
-export const COLOURS = ["#4a776c", "#1f5a73", "#829394", "#cdb88f", "#eee6df", "#1d1d1f"] as const
+/** The bar's six colours (spec 3 `CoverBar`): the book's own first (`#324249`, hand-off rd-demo-book 4.8). */
+export const COLOURS = [COVER_DESIGN.coverColor, "#1f5a73", "#829394", "#cdb88f", "#eee6df", "#1d1d1f"] as const
 
-/** The cover's photo: the sample book's photo 07 and its 3 : 2 frame (the plate of *Cloth with a photo*). */
+/** The cover's photo: the sample book's photo 91 and its ratio. */
 export interface CoverPhoto extends Photo {
   ratio: number
   /** The title's colour over this photo where it lies under the title (engine `onPhoto`). */
@@ -121,21 +123,20 @@ export const fontOf = (cover: Cover) => cover.font ?? designFont(cover.design)
 /** The sample book's page, 28 × 21 cm: a face's width over its height. */
 export const ASPECT = 280 / 210
 
-export const BACK_TEXT ="For Mum, who taught us to swim."
+export const BACK_TEXT: string = COVER_DESIGN.back
 
-/** The cover's photo, drawn from its full-size file (M205). */
-export const PHOTO: CoverPhoto = { ...COVER_PHOTO, src: fullSizeOf(COVER_PHOTO.src), ratio: 1.5, onPhoto: "ink" }
+const coverPicture = photoOf(COVER_DESIGN.photo)
 
-/** The sunset from the tray (salt-water 38) as the cover's photo: the Studio's engine sets a white title on it
- *  (rd-cover-2 hand-off 6, `41` row 3; its manifest's lum and tex: not busy, the low left dark). CV39. */
-export const SUNSET: CoverPhoto = {
-  id: "salt-water/38",
-  src: fullSizeOf("./tiles/salt-water-38.webp"),
-  alt: "Orange horizon over dark blue rippled water",
-  focus: { x: 0.468, y: 0.522 },
-  ratio: 1.5,
+/** The cover's photo, 91, drawn from its full-size file (M205); its title white (hand-off rd-demo-book 4.8). */
+export const PHOTO: CoverPhoto = {
+  ...COVER_PHOTO,
+  src: fullSizeOf(COVER_PHOTO.src),
+  ratio: coverPicture.w / coverPicture.h,
   onPhoto: "white",
 }
+
+/** A cover photo the engine sets a white title on (CV39): the sample's own cover photo, 91. */
+export const SUNSET: CoverPhoto = PHOTO
 
 const INK = "#121311"
 const WHITE = "#ffffff"

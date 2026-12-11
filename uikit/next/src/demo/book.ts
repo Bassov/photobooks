@@ -214,7 +214,7 @@ export function madeSpreadOf(
         id: f.id,
         box,
         lines: f.lines ?? [],
-        textStyle: f.textStyle === "title" || f.textStyle === undefined ? "title" : "body",
+        textStyle: f.textStyle ?? "title",
         ...(angle ? { angle } : {}),
       }
     const slot = slots.indexOf(f)

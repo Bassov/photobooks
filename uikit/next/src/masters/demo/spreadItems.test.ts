@@ -2,15 +2,24 @@ import { describe, expect, it } from "vitest"
 import { type DesignFrame, spreadAt } from "../../design/demo/spreads"
 import { partChar } from "../../design/demo/typing"
 import { changedWord, hiddenSentence, pageWord, rowsOf, sideOf, thingOf } from "./changes"
-import { MASTERS, textsOf } from "./masters"
+import { HEAD } from "../../book/demo/paper"
+import { MASTERS, RUNNING_HEADS, textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
 
 /* rd-masters M243, M245, M246: a spread draws the items of the master it takes as the book holds it: their place,
    words and alignment; the master's other texts are listed as `Text`. */
 
-const ITEMS = spreadAt(5).items
+/* The sample's master A has no running head (Designer Spec rd-demo-book 4); these take A with the two heads of
+   `RUNNING_HEADS`, and pages 11–12's items with the heads it draws (the book's title, 18 mm in, on the top margin). */
+const MY = 18 / 210
+const HEADS = [
+  { id: "head-l", kind: "head" as const, x: 18 / 560, y: MY * 0.52, side: "l" as const, text: HEAD, tag: "A" },
+  { id: "head-r", kind: "head" as const, x: 1 - 18 / 560, y: MY * 0.52, side: "r" as const, text: HEAD, tag: "A" },
+]
+const ITEMS = [...HEADS, ...spreadAt(5).items]
 const PAGES = "7–8"
-const [A, B] = MASTERS as [(typeof MASTERS)[number], (typeof MASTERS)[number]]
+const [SAMPLE_A, B] = MASTERS as [(typeof MASTERS)[number], (typeof MASTERS)[number]]
+const A = { ...SAMPLE_A, texts: RUNNING_HEADS }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
 const headR = () => ITEMS.find((i) => i.id === "head-r")
 const withHeadR = (change: Partial<DesignFrame>) =>
@@ -125,7 +134,7 @@ describe("a master's text on the spread (M245)", () => {
 // since (rd-masters M249).
 describe("a master's item made the spread's own (M249)", () => {
   const head = ITEMS.find((i) => i.id === "head-l")
-  const from: DesignFrame = { id: "head-l", kind: "text", textStyle: "caption", lines: ["Oahu"], x: 0.125, y: 0, w: 0.25, h: 0.0625 }
+  const from: DesignFrame = { id: "head-l", kind: "text", textStyle: "caption", lines: ["Bangkok"], x: 0.125, y: 0, w: 0.25, h: 0.0625 }
   const word = (own: DesignFrame) =>
     rowsOf(head ? [head] : [], { "head-l": "changed" }, PAGES, undefined, [{ id: "head-l", kind: "head", own, from }])
       .map((r) => `${r.what} ${r.how}`)
@@ -134,14 +143,16 @@ describe("a master's item made the spread's own (M249)", () => {
     expect(word(from)).toEqual(["Running head, left changed"])
     expect(word({ ...from, x: 0.25 })).toEqual(["Running head, left moved"])
     expect(word({ ...from, w: 0.375 })).toEqual(["Running head, left moved"])
-    expect(word({ ...from, lines: ["Oahu x"] })).toEqual(["Running head, left edited"])
-    expect(word({ ...from, y: 0.125, lines: ["Oahu x"] })).toEqual(["Running head, left moved, edited"])
+    expect(word({ ...from, lines: ["Bangkok x"] })).toEqual(["Running head, left edited"])
+    expect(word({ ...from, y: 0.125, lines: ["Bangkok x"] })).toEqual(["Running head, left moved, edited"])
   })
 
-  it("keeps the word the item had before it was made the spread's own (the sample's moved head)", () => {
-    const moved = head ? { ...head, x: head.x + 0.125 } : undefined
-    const texts = [{ id: "head-l", kind: "head" as const, own: { ...from, lines: ["Oahu x"] }, from }]
-    const rows = rowsOf(moved ? [moved] : [], { "head-l": "changed" }, PAGES, undefined, texts)
+  it("keeps the word the item had before it was made the spread's own (a moved page number)", () => {
+    const number = ITEMS.find((i) => i.id === "number-l")
+    const moved = number ? { ...number, x: number.x + 0.125 } : undefined
+    const was = { ...from, id: "number-l", lines: ["7"] }
+    const texts = [{ id: "number-l", kind: "number" as const, own: { ...was, lines: ["7 x"] }, from: was }]
+    const rows = rowsOf(moved ? [moved] : [], { "number-l": "changed" }, PAGES, undefined, texts)
     expect(rows.map((r) => r.how)).toEqual(["moved, edited"])
   })
 
