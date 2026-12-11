@@ -678,6 +678,7 @@ function BookFrame({
                     onRemove={a.remove}
                     onLetGo={a.letGo}
                     missing={photo.missing}
+                    photo={photo}
                     angle={selTurn?.angle}
                   />
                 ) : null}

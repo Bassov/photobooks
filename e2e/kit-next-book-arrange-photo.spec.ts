@@ -108,6 +108,42 @@ async function paint(page: Page, pts: { x: number; y: number }[]) {
   return rgba.map((c) => c.slice(0, 3))
 }
 
+/** The photo's whole extent while selected (Designer spec rd-design-3 3.5): pale photo, line, corners' hits. */
+const palePhoto = (page: Page) =>
+  page.locator('.pk-pif-extent .pk-extent-photo')
+const paleLine = (page: Page) => page.locator('.pk-pif-extent .pk-extent-line')
+const corner = (page: Page, c: string) =>
+  page.locator(`.pk-pif .pk-extent-hit[data-photo-corner="${c}"]`)
+/** CR02's extent (spec rd-design-3 §1, check 4). */
+const CR02_EXTENT = { x: 192.62, y: 88.49, width: 628.72, height: 419.28 }
+
+/** RGB painted at points of the window, read from one clipped shot of the whole table (past the paper). */
+async function tablePaint(page: Page, pts: { x: number; y: number }[]) {
+  const table = page.locator('.pk-ontable')
+  const t = await box(table)
+  const rgba = await pixelsAt(
+    table,
+    pts.map((p) => ({ x: p.x - t.x, y: p.y - t.y })),
+  )
+  return rgba.map((c) => c.slice(0, 3))
+}
+
+/** The photos of pages 7–8 under the hero, on its left page (the lower-left photo). */
+async function photosBelowHero(page: Page) {
+  const boxes = await Promise.all([1, 2, 3].map((i) => box(slot(page, i))))
+  return boxes.filter((b) => b.y > HERO.y + HERO.height && b.x <= HERO.x + 0.5)
+}
+
+/** Drag a corner of the extent by (dx, dy) from its middle with the real pointer; the button stays down. */
+async function dragCorner(page: Page, c: string, dx: number, dy: number) {
+  const b = await box(corner(page, c).locator('.pk-extent-corner'))
+  const m = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  await page.mouse.move(m.x, m.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 4; i++)
+    await page.mouse.move(m.x + (dx * i) / 4, m.y + (dy * i) / 4)
+}
+
 /** Drag the selected photo by (dx, dy) with the real pointer, in steps. */
 async function dragPhoto(page: Page, dx: number, dy: number) {
   const c = centre(HERO)
@@ -176,6 +212,11 @@ test.describe('crop-in-frame', () => {
       'Remove',
     ])
 
+    // the photo's whole extent (rd-design-3 3.5): the pale photo, its line, four corners; the ring over them
+    await expect(palePhoto(page)).toHaveCount(1)
+    await expect(paleLine(page)).toHaveCount(1)
+    await expect(page.locator('.pk-pif .pk-extent-corner')).toHaveCount(4)
+
     // paint: the ring is ink 1 px outside the frame's left and top edges, midway along them
     const [left, top] = await paint(page, [
       { x: Math.floor(HERO.x) - 1, y: Math.round(centre(HERO).y - 30) },
@@ -185,7 +226,7 @@ test.describe('crop-in-frame', () => {
     expect(top).toEqual([18, 19, 17])
   })
 
-  test('CR01 → Zoom 160 %, drag: the photo moves under its frame, nothing outside it, no paper; one Undo step', async ({
+  test('CR01 → Zoom 160 %, drag: the photo moves under its frame, only its pale extent outside it, no paper; one Undo step', async ({
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
@@ -214,10 +255,17 @@ test.describe('crop-in-frame', () => {
     expect(await css(ring(page), 'cursor')).toBe('grab')
     await expect(status(page)).toHaveCount(0)
 
-    // the frame stays; the photo is clipped by it: the white under the frame is still white
+    // the frame stays; the photo is clipped by it: outside it only the pale extent shows (rd-design-3 3.5), and
+    // the white comes back when the photo is let go
     await expectBox(ring(page), HERO)
     await expectBox(slot(page, 0), HERO)
+    const [pale] = await paint(page, [gap])
+    expect(pale).not.toEqual([255, 255, 255])
+    expect(Math.min(...(pale ?? []))).toBeGreaterThan(150)
+    await page.keyboard.press('Escape')
     expect(await paint(page, [gap])).toEqual([[255, 255, 255]])
+    await page.mouse.click(centre(HERO).x, centre(HERO).y)
+    await expectBox(ring(page), HERO)
 
     // far past the photo's room: it stops where its edge meets the frame's, no paper shows
     await dragPhoto(page, 400, 400)
@@ -323,5 +371,130 @@ test.describe('crop-in-frame', () => {
     expect(b.y).toBeLessThanOrEqual(HERO.y + 0.5)
     expect(b.x + b.width).toBeGreaterThanOrEqual(HERO.x + HERO.width - 0.5)
     expect(b.y + b.height).toBeGreaterThanOrEqual(HERO.y + HERO.height - 0.5)
+  })
+})
+
+test.describe('crop-in-frame: the whole photo while selected (rd-design-3 3.5)', () => {
+  test('check 4: CR02 extent 628.72 × 419.28 at (192.62, 88.49), painted over the table past the paper', async ({
+    page,
+  }) => {
+    await open(page, 'crop-in-frame', 'Photo moved')
+    await expectBox(palePhoto(page), CR02_EXTENT)
+    await expectBox(paleLine(page), CR02_EXTENT)
+    expect(await css(palePhoto(page), 'opacity')).toBe('0.3')
+    expect(await css(paleLine(page), 'box-shadow')).toBe(
+      `${INK} 0px 0px 0px 1px`,
+    )
+    // four round corners on the extent's corners, under the ring's stacking (z-index 1 < 2 < the bar's 30)
+    for (const [c, x, y] of [
+      ['nw', CR02_EXTENT.x, CR02_EXTENT.y],
+      ['ne', CR02_EXTENT.x + CR02_EXTENT.width, CR02_EXTENT.y],
+      [
+        'se',
+        CR02_EXTENT.x + CR02_EXTENT.width,
+        CR02_EXTENT.y + CR02_EXTENT.height,
+      ],
+      ['sw', CR02_EXTENT.x, CR02_EXTENT.y + CR02_EXTENT.height],
+    ] as const) {
+      await expectBox(corner(page, c), { width: 15, height: 15 })
+      const d = await box(corner(page, c).locator('.pk-extent-corner'))
+      expect(d.width).toBeCloseTo(9, 1)
+      expect(Math.abs(d.x + d.width / 2 - x)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(d.y + d.height / 2 - y)).toBeLessThanOrEqual(0.5)
+    }
+    expect(await css(page.locator('.pk-pif-extent'), 'z-index')).toBe('1')
+    await expect(page.locator('.pk-handle')).toHaveCount(0)
+
+    // paint: a table pixel above the paper shows the pale photo, and goes back to the table when let go
+    const at = { x: 400, y: 110 }
+    expect(at.y).toBeLessThan(PAPER.y)
+    const [shown] = await tablePaint(page, [at])
+    await page.keyboard.press('Escape')
+    await expect(ring(page)).toHaveCount(0)
+    await expect(palePhoto(page)).toHaveCount(0)
+    const [table] = await tablePaint(page, [at])
+    expect(shown).not.toEqual(table)
+  })
+
+  test('check 4: a corner sizes the photo, the bar reads the rounded zoom, one Ctrl Z returns it; the words', async ({
+    page,
+  }) => {
+    await open(page, 'crop-in-frame', 'Photo moved')
+    const before = await cropMatrix(page)
+    await dragCorner(page, 'se', 60, 40)
+    // the opposite corner stays; the photo grows; the status line names the corner
+    await expect(status(page)).toHaveText(MOVING)
+    const nw = await box(corner(page, 'nw').locator('.pk-extent-corner'))
+    expect(Math.abs(nw.x + nw.width / 2 - CR02_EXTENT.x)).toBeLessThanOrEqual(
+      0.5,
+    )
+    expect(Math.abs(nw.y + nw.height / 2 - CR02_EXTENT.y)).toBeLessThanOrEqual(
+      0.5,
+    )
+    const p = await box(palePhoto(page))
+    expect(p.width).toBeGreaterThan(CR02_EXTENT.width + 30)
+    const z = Number(await zoom(page).inputValue())
+    expect(Number.isInteger(z)).toBe(true)
+    expect(z).toBeGreaterThan(160)
+    await expect(bar(page).locator('.pk-slider-value')).toHaveText(
+      `${String(z)} %`,
+    )
+    await page.mouse.up()
+    await expect(status(page)).toHaveCount(0)
+    const after = await cropMatrix(page)
+    expect(after[0]).toBeGreaterThan(1.6)
+
+    // one gesture, one step of Undo
+    await page.keyboard.press('Control+z')
+    const back = await cropMatrix(page)
+    expect(back[0]).toBeCloseTo(before[0], 5)
+    expect(Math.abs(back[1] - before[1])).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(back[2] - before[2])).toBeLessThanOrEqual(0.5)
+    await expect(zoom(page)).toHaveValue('160')
+    await expectBox(palePhoto(page), CR02_EXTENT)
+  })
+
+  test('check 4: a click on the pale part over the lower-left photo keeps the hero; a click at (1000, 300) lets go', async ({
+    page,
+  }) => {
+    await open(page, 'crop-in-frame', 'Photo moved')
+    // the photo under the pale part, below the hero
+    const below = await photosBelowHero(page)
+    expect(below).toHaveLength(1)
+    const [lower] = below as [Awaited<ReturnType<typeof box>>]
+    const at = { x: Math.max(lower.x, CR02_EXTENT.x) + 20, y: lower.y + 15 }
+    expect(at.y).toBeLessThan(CR02_EXTENT.y + CR02_EXTENT.height - 10)
+    await page.mouse.click(at.x, at.y)
+    await expectBox(ring(page), HERO)
+    await expect(palePhoto(page)).toHaveCount(1)
+
+    await page.mouse.click(1000, 300)
+    await expect(ring(page)).toHaveCount(0)
+    await expect(bar(page)).toHaveCount(0)
+    await expect(palePhoto(page)).toHaveCount(0)
+  })
+
+  test('check 5: #/demo Arrange, a photo selected shows its extent and four corners', async ({
+    page,
+  }) => {
+    await page.goto(`${NEXT}#/demo?scenario=Spread&still=1`)
+    await expect(page.locator('.pk-demo')).toHaveAttribute(
+      'data-place',
+      'Spread',
+    )
+    await expect(page.locator('.pk-pif-extent')).toHaveCount(0)
+    const s = page
+      .locator('.pk-ontable-paper .pk-slot[data-kind="photo"]')
+      .first()
+    const c = centre(await box(s))
+    await page.mouse.click(c.x, c.y)
+    await expect(ring(page)).toBeVisible()
+    await expect(palePhoto(page)).toBeVisible()
+    await expect(paleLine(page)).toBeVisible()
+    await expect(page.locator('.pk-pif .pk-extent-corner')).toHaveCount(4)
+    // the line stands round the photo's whole extent: no smaller than the frame
+    const [l, f] = [await box(paleLine(page)), await box(s)]
+    expect(l.width).toBeGreaterThanOrEqual(f.width - 0.5)
+    expect(l.height).toBeGreaterThanOrEqual(f.height - 0.5)
   })
 })
