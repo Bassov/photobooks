@@ -19,6 +19,15 @@
 /* a photo in crop (D20, Designer spec rd-design 4.5): the open hand over it, the closed one while it moves */
 .pk-design-crop { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; }
 .pk-design-crop[data-moving] { cursor: grabbing; }
+/* the photo's whole extent (Designer spec rd-design-3 3.2): a press on it is the frame's own, with the same hands */
+.pk-design-crop-at { position: absolute; pointer-events: none; }
+/* a corner of the photo held (rd-design-3 3.2): its cursor over everything, as `.pk-turning` */
+.pk-design-table[data-sizing="nw"], .pk-design-table[data-sizing="nw"] *,
+.pk-design-table[data-sizing="se"], .pk-design-table[data-sizing="se"] * { cursor: nwse-resize !important; }
+.pk-design-table[data-sizing="ne"], .pk-design-table[data-sizing="ne"] *,
+.pk-design-table[data-sizing="sw"], .pk-design-table[data-sizing="sw"] * { cursor: nesw-resize !important; }
+.pk-design-crop-extent { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; }
+.pk-design-crop[data-moving] .pk-design-crop-extent { cursor: grabbing; }
 /* turning from the page (D23, addendum rd-design-1 4.1, 4.2): beside a corner the image of the place; while the
    frame turns the image holds over everything, the bar, the rulers and the inspector too */
 .pk-design-table[data-turn], .pk-design-table[data-turn] * { cursor: var(--pk-turn-cursor); }

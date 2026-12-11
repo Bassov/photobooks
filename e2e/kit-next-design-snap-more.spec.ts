@@ -160,26 +160,29 @@ test.describe('GR04 Snap on a guide', () => {
   }) => {
     await open(page, 'Snap on a guide')
     const mid = { x: HAND.x + HAND.width / 2, y: HAND.y + HAND.height / 2 }
-    // 30 px across keeps every upright edge clear of a column, a frame and the page's middle
+    // 30 px across keeps every upright edge clear of a column, a frame and the page's middle; 28 px down every lying
+    // edge clear of a row, a margin and a frame's edge. Its middle stands 4.7 px over row 3's end with its top on
+    // the guide, so 2 px under the guide the top is the nearer
     await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
-    await page.mouse.move(mid.x + 30, mid.y + 20, { steps: 6 })
+    await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
     await expect(snapLine(page)).toHaveCount(0)
-    await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y + 20 })
-    await page.mouse.move(mid.x + 30, mid.y + 4, { steps: 4 })
+    await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y + 28 })
+    await page.mouse.move(mid.x + 30, mid.y + 2, { steps: 4 })
     await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y })
     await expectGuideLine(page, HAND.x + 30 + HAND.width)
     await page.mouse.up()
     await expect(snapLine(page)).toHaveCount(0)
     await expect(snapLabel(page)).toHaveCount(0)
 
+    // Guides off: the guide catches nothing; row 2's end, under it, still does (rd-design 4.5)
     await toggle(page, 'Guides').click()
     await page.mouse.move(mid.x + 30, mid.y)
     await page.mouse.down()
-    await page.mouse.move(mid.x + 30, mid.y + 20, { steps: 6 })
-    await page.mouse.move(mid.x + 30, mid.y + 4, { steps: 4 })
-    await expectBox(selectedLine(page), { y: HAND.y + 4 })
-    await expect(snapLine(page)).toHaveCount(0)
+    await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
+    await page.mouse.move(mid.x + 30, mid.y + 2, { steps: 4 })
+    await expectBox(selectedLine(page), { y: HAND.y })
+    await expect(snapLabel(page)).toHaveText('row 2')
     await page.mouse.up()
   })
 })
@@ -239,7 +242,10 @@ test.describe('GR05 Equal gaps', () => {
     await page.mouse.move(mid.x - 4, mid.y, { steps: 4 })
     await expectBox(selectedLine(page), LOOSE)
     await expect(gapMarks(page)).toHaveCount(2)
-    await expect(snapLabel(page)).toHaveText('equal gaps, 5 mm')
+    // its top also stands on its neighbours' (a lying line, rd-design 4.5)
+    await expect(snapLabel(page).filter({ hasText: /^equal gaps/ })).toHaveText(
+      'equal gaps, 5 mm',
+    )
     await page.mouse.up()
     await expect(gapMarks(page)).toHaveCount(0)
     await expect(snapLabel(page)).toHaveCount(0)

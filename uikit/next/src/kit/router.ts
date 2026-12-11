@@ -2,12 +2,13 @@ import { useSyncExternalStore } from "react"
 
 /* Hash routing, so the kit opens from file://. The old kit's grammar, so every reference stays valid
    after the switch: #/ · #/screen/<id> · #/feature/<slug> (alias #/f/<slug>) · #/full/<id> ·
-   #/components[/<section>] · #/credits · #/demo. A query after the path belongs to the page
+   #/components[/<section>] · #/credits · #/archive · #/demo. A query after the path belongs to the page
    (`?scenario=<name>`). Any other path is the unknown-page state. */
 export type Route =
   | { name: "index" }
   | { name: "components"; section?: string }
   | { name: "credits" }
+  | { name: "archive" }
   | { name: "demo"; scenario?: string }
   | { name: "feature"; slug: string; scenario?: string }
   | { name: "screen"; id: string; scenario?: string }
@@ -30,6 +31,7 @@ export function parse(hash: string): Route {
   if (path === "") return { name: "index" }
   if (path === "components") return { name: "components" }
   if (path === "credits") return { name: "credits" }
+  if (path === "archive") return { name: "archive" }
   if (path === "demo") return { name: "demo", scenario }
   const m = /^(feature|f|screen|full|components)\/(.+)$/.exec(path)
   if (!m) return { name: "unknown", path: decode(path) }
@@ -57,6 +59,8 @@ export const href = {
   feature: (slug: string) => `#/feature/${slug}`,
   screen: (id: string) => `#/screen/${id}`,
   full: (id: string) => `#/full/${id}`,
-  // Until the switch the archive lives in the old kit, one folder up. No walkthrough in phase K (D10).
-  archive: "../index.html#/",
+  // The Archive page (Designer spec switch-1 3.1); the frozen kit is `./archive/`. No walkthrough in phase K (D10).
+  archive: "#/archive",
+  /** A page of the frozen kit, relative, so it holds before and after the switch's move. */
+  frozen: (to: string) => "./archive/index.html" + to,
 }

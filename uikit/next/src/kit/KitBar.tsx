@@ -8,12 +8,12 @@ import { Menu, MenuItem, MenuTrigger } from "../ui/Menu/Menu"
 import { href, parse } from "./router"
 import "./KitBar.css"
 
-export type KitNav = "Screens" | "Components" | null
+export type KitNav = "Screens" | "Components" | "Archive" | null
 
 const NAV: readonly { label: string; to: string; key: KitNav }[] = [
   { label: "Screens", to: href.index, key: "Screens" },
   { label: "Components", to: href.components(), key: "Components" },
-  { label: "Archive", to: href.archive, key: null },
+  { label: "Archive", to: href.archive, key: "Archive" },
 ]
 
 /** Under 720 the nav has no room: one button reads the current entry and opens the three as a

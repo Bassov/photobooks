@@ -170,7 +170,7 @@ test.describe('the bar under 720', () => {
     await expect(items.nth(0).locator('.pk-mi-tick')).toBeVisible()
     await expect(menu.locator('.pk-mi-tick')).toHaveCount(1)
     expect(await onTop(items.nth(0))).toBe(true)
-    await expect(items.nth(2)).toHaveAttribute('href', '../index.html#/')
+    await expect(items.nth(2)).toHaveAttribute('href', '#/archive')
     await expect(items.nth(1)).toHaveAttribute('href', '#/components')
 
     await items.nth(1).click()

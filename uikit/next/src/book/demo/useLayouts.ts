@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Spread } from "./book"
+import { customOf } from "./custom"
 import { type Frame, type Layout, LAYOUTS } from "./layouts"
 
 /* The layouts in the bar under the spread, live (hand-off 4.6, `33` row 3; Designer spec rd-book §6 B10): the
@@ -46,6 +47,26 @@ export function fittingFor(layout: Layout): readonly Layout[] {
   return [layout, ...same].slice(0, 3)
 }
 
+/** The layouts that suit `photos` photographs (Designer spec rd-book-1 2.2, by their count): none for none; the
+ *  sample's family for four; else up to three of the ten with exactly as many frames, in the sheet's order. */
+export function suiting(photos: number): readonly Layout[] {
+  if (photos === 0) return []
+  if (photos === 4) return (FAMILIES[0] ?? []).map(byId)
+  return LAYOUTS.filter((l) => l.frames.length === photos).slice(0, 3)
+}
+
+/** The bar's row for `spread` with `kept` (rd-book-1 2.2). A Custom spread with nothing taken: its own arrangement
+ *  first (pressed), two layouts that suit beside it; a layout taken: that layout and the ones that suit, no
+ *  `Custom` tile (Undo is the way back). A spread that is not Custom: `fittingFor`, as accepted. */
+export function rowFor(spread: Spread, kept: Layout): readonly Layout[] {
+  const custom = customOf(spread)
+  if (!custom) return fittingFor(spread.layout)
+  const fit = suiting(spread.photos.filter((p) => p !== null).length)
+  if (kept.id === spread.layout.id) return [custom, ...fit.slice(0, 2)]
+  if (fit.some((l) => l.id === kept.id) || kept.id.startsWith("contact-")) return fit
+  return [kept, ...fit].slice(0, 3)
+}
+
 /** How long the photos take to their new frames after Shuffle (hand-off 4.6). */
 export const MOVE_MS = 240
 
@@ -57,36 +78,36 @@ export interface LayoutsStart {
   hovered?: string
 }
 
-/** `live`: the keys work (Arrange, the spread on the table). `onChange`: a layout was kept or shuffled to. */
-export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, onChange: () => void) {
-  const fitting = useMemo(() => fittingFor(spread.layout), [spread.layout])
-  const [kept, setKept] = useState(spread.layout.id)
+/** `live`: the keys work (Arrange, the spread on the table). `kept`: the layout the spread has (Arrange keeps it,
+ *  with Undo). `onKeep`: a layout of the bar kept (`keep`) or shuffled to (`shuffle`). */
+export function useLayouts(
+  spread: Spread,
+  live: boolean,
+  start: LayoutsStart,
+  kept: Layout,
+  onKeep: (layout: Layout, how: "keep" | "shuffle") => void,
+) {
+  const fitting = useMemo(() => rowFor(spread, kept), [spread, kept])
   const [preview, setPreview] = useState<string | null>(start.hovered ?? null)
   const [forced, setForced] = useState(start.hovered ?? null)
   const [moving, setMoving] = useState(false)
   const timer = useRef(0)
-  const changed = useRef(onChange)
-  useEffect(() => {
-    changed.current = onChange
-  })
+  const find = (id: string) => fitting.find((l) => l.id === id) ?? byId(id)
 
   const keep = (id: string) => {
-    if (id === kept) return
-    setKept(id)
-    changed.current()
+    if (id !== kept.id) onKeep(find(id), "keep")
   }
   const step = (by: 1 | -1) => {
     const n = fitting.length
     if (n < 2) return
-    setKept((k) => {
-      const i = fitting.findIndex((l) => l.id === k)
-      return fitting[(i + by + n) % n]?.id ?? k
-    })
+    const i = fitting.findIndex((l) => l.id === kept.id)
+    const next = fitting[(i + by + n) % n]
+    if (!next) return
     setPreview(null)
     setMoving(true)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMoving(false), MOVE_MS)
-    changed.current()
+    onKeep(next, "shuffle")
   }
   const hover = (id: string, on: boolean) => setPreview((p) => (on ? id : p === id ? null : p))
 
@@ -122,7 +143,6 @@ export function useLayouts(spread: Spread, live: boolean, start: LayoutsStart, o
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   // a spread as the engine planned it has a layout of its own, not one of the sheet's
-  const shownId = preview ?? kept
-  const shown = shownId === spread.layout.id ? spread.layout : byId(shownId)
-  return { fitting, kept, shown, forced, moving, keep, hover, shuffle: () => step(1) }
+  const shown = preview === null ? kept : preview === spread.layout.id ? spread.layout : find(preview)
+  return { fitting, kept: kept.id, previewing: preview !== null, shown, forced, moving, keep, hover, shuffle: () => step(1) }
 }

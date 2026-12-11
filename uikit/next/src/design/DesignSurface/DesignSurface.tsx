@@ -1,4 +1,8 @@
 import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useCallback, useRef, useState } from "react"
+import type { StyleLook } from "../../book/demo/paper"
+import { extentPlace, PhotoExtent, usePhotoRatio } from "../../book/PhotoExtent/PhotoExtent"
+import { extentOf } from "../../book/PhotoInFrame/PhotoInFrame"
+import { paperSrc } from "../../book/SpreadPaper/paperSrc"
 import { Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { useTableCamera } from "../../frame/Table/Table"
 import { GapMeasure } from "../GapMeasure/GapMeasure"
@@ -11,7 +15,8 @@ import type { Frame } from "../../book/demo/layouts"
 import { HANDLES, type HandleId, type HandleMode, handleSet, type Selection } from "../demo/selection"
 import { LABEL_ROOM_PX, type SnapState } from "../demo/snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "../demo/spreads"
-import { type Angles, angleOf, type DesignTool, type DesignView, type TurnPointer } from "../demo/state"
+import { type Angles, angleOf, type DesignTool, type DesignView, type PhotoLooks, type Styles, type TurnPointer } from "../demo/state"
+import type { FrameStyle } from "../demo/styles"
 import { handleOut, turnImage, turnPoint } from "../demo/turn"
 import type { TurnPlace } from "../demo/useTurn"
 import { TurnCursor } from "../TurnCursor/TurnCursor"
@@ -84,6 +89,20 @@ export interface DesignSurfaceProps {
   crop?: CropState | null
   /** A layout stepped to by key (D19): the frames, their photos and lines move to their new places in 240 ms. */
   moving?: boolean
+  /** The Photo and Caption sections' marks on the page (rd-design 4.7): a photo shown whole (`Fit`) and the caption
+   *  printed under its frame, in the book's type. */
+  looks?: PhotoLooks | null
+  /** Each frame's style (the Inspector's Frame section, rd-design 4.10): a photo or empty frame with one is drawn
+   *  with its look, as Arrange, the whole book and Preview draw it. */
+  styles?: Styles | null
+}
+
+/** The look a frame is drawn with, as the book's paper takes it (`madeSpreadOf`): any style but None, or None with
+ *  numbers typed by hand. */
+function lookOf(style: FrameStyle | undefined): FrameStyle | undefined {
+  if (!style) return undefined
+  const { mat, line, corners } = style.look
+  return style.key !== "none" || mat || line || corners ? style : undefined
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -93,6 +112,32 @@ const NO_POINTERS: readonly TurnPointer[] = []
 const POINTER_OUT = 11
 /** The whole of a turned box: what stands in it is placed on it as on the frame. */
 const WHOLE: Frame = { x: 0, y: 0, w: 1, h: 1 }
+
+/** A paper mm in the stage's px (SpreadPaper.css `--pk-mm`: 100cqw / 560). */
+const MM = DESIGN_SIZE.w / 560
+
+/** A frame's photo box (Designer spec rd-design-3 3.1): a styled frame's is `.pk-slot-in`'s, inside its mat and line
+ *  (SpreadPaper.css: `mat · mm + lw`, the line never under 1 screen px); its inset as fractions of the frame and its
+ *  width over its height. */
+function photoBoxOf(f: Frame, look: StyleLook | undefined, zoom: number) {
+  const [w, h] = [f.w * DESIGN_SIZE.w, f.h * DESIGN_SIZE.h]
+  const i = look ? look.mat * MM + (look.line > 0 ? Math.max(1 / zoom, look.line * MM) : 0) : 0
+  return { x: i / w, y: i / h, aspect: (w - 2 * i) / (h - 2 * i) }
+}
+
+/** A box less an inset (fractions of the box) on each side. */
+const inside = (box: Frame, inset: { x: number; y: number }): Frame => ({
+  x: box.x + inset.x * box.w,
+  y: box.y + inset.y * box.h,
+  w: box.w * (1 - 2 * inset.x),
+  h: box.h * (1 - 2 * inset.y),
+})
+
+/** A caption's place, as `SpreadPaper` prints it: its first letter under the frame's left edge, a little under it. */
+function captionAt(f: Frame): CSSProperties {
+  const under = place({ ...f, y: f.y + f.h })
+  return { left: under.left, top: `calc(${String(under.top)} + 0.65cqw)` }
+}
 
 /** The turn of a box about its middle (D6; addendum rd-design-1 7: the state's angle at every change, never a
  *  transition, so photo, line and handles turn in the same frame). */
@@ -135,6 +180,8 @@ export function DesignSurface({
   typing = null,
   crop = null,
   moving = false,
+  looks = null,
+  styles = null,
 }: DesignSurfaceProps) {
   const cam = useTableCamera()
   const zoom = cam?.zoom ?? 1
@@ -152,6 +199,21 @@ export function DesignSurface({
   // (07, 07b; M233 withdrew rd-design 4.6 "the handles leave"), so its `+` stands clear of the corner handle
   const shown = one !== undefined && !locked.has(one.id) && crop?.cropping !== one.id
   const cropped = crop?.cropping ? frames.find((f) => f.id === crop.cropping) : undefined
+  // the photo's whole extent in crop (rd-design-3 3.1): its file, its photo box and where the crop puts it
+  const pale = cropped?.kind === "photo" && cropped.photo && !cropped.photo.missing ? cropped.photo : undefined
+  const paleSrc = pale ? paperSrc(pale.src) : null
+  const ratio = usePhotoRatio(paleSrc)
+  const extent =
+    crop && cropped && pale && paleSrc && ratio !== null
+      ? (() => {
+          const at = photoBoxOf(cropped, lookOf(styles?.[cropped.id])?.look, zoom)
+          const photo = { src: paleSrc, ratio, focus: pale.focus }
+          const c = cropOf(crop.crops, cropped.id)
+          const contain = looks?.fits[cropped.id] === "fit"
+          const e = extentOf(c, at.aspect, photo, contain)
+          return { at, photo, crop: c, contain, place: extentPlace(e), size: { w: e.w, h: e.h } }
+        })()
+      : undefined
   const setOf = (f: Frame) => handles ?? handleSet(screen(f).w, screen(f).h).mode
   // the text frames whose text is left out (TextFrame measures them): their `+` on this layer, over the line
   const [overs, setOvers] = useState<ReadonlySet<string>>(NONE)
@@ -193,15 +255,53 @@ export function DesignSurface({
                 )}
               </Turned>
             )
+          const style = lookOf(styles?.[f.id])
           return (
             <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
-              {(box) => <Slot frame={box} photo={f.photo ?? null} crop={crop?.crops[f.id]} />}
+              {(box) => (
+                <Slot
+                  frame={box}
+                  photo={f.photo ?? null}
+                  crop={crop?.crops[f.id]}
+                  fit={looks?.fits[f.id] === "fit" ? "contain" : "cover"}
+                  look={style?.look}
+                  styleKey={style && style.key !== "none" && style.key !== "custom" ? style.key : undefined}
+                  styledId={style ? f.id : undefined}
+                />
+              )}
             </Turned>
           )
         })}
+        {frames.map((f) =>
+          f.kind === "photo" && f.photo && looks?.captions[f.id] ? (
+            // as the book prints it (`SpreadPaper`'s `.pk-caption`): under the photo's left edge
+            <p
+              key={`caption-${f.id}`}
+              className="pk-caption"
+              data-frame={f.id}
+              style={captionAt(f)}
+            >
+              {looks.captions[f.id]}
+            </p>
+          ) : null,
+        )}
         <div className="pk-spread-gutter" />
       </div>
       <div className="pk-design-over">
+        {cropped && extent ? (
+          // first, under the frames' boxes, guides and lines: the pale photo and its 1 px line
+          <Turned frame={cropped} id={cropped.id} angle={angleOf(angles, cropped.id)}>
+            {(box) => (
+              <PhotoExtent
+                frame={inside(box, extent.at)}
+                photo={extent.photo}
+                crop={extent.crop}
+                contain={extent.contain}
+                aspect={extent.at.aspect}
+              />
+            )}
+          </Turned>
+        ) : null}
         {frames.map((f) => (
           <div
             key={f.id}
@@ -236,6 +336,17 @@ export function DesignSurface({
                 crop={cropOf(crop.crops, cropped.id)}
                 screen={screen(cropped)}
                 angle={angleOf(angles, cropped.id)}
+                extent={
+                  extent
+                    ? {
+                        box: inside(WHOLE, extent.at),
+                        place: extent.place,
+                        size: extent.size,
+                        photo: extent.photo,
+                        contain: extent.contain,
+                      }
+                    : undefined
+                }
                 onMove={(change) => {
                   crop.move(cropped.id, change)
                 }}

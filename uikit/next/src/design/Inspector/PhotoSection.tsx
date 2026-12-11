@@ -1,7 +1,9 @@
 import { useState } from "react"
-import { Button as AriaButton, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
+import { Button as AriaButton, DialogTrigger, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
 import type { Photo } from "../../book/demo/book"
-import { Slot } from "../../book/SpreadPaper/SpreadPaper"
+import { MissingReview } from "../../book/MissingReview/MissingReview"
+import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
+import { type Crop, NO_CROP, Slot } from "../../book/SpreadPaper/SpreadPaper"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
@@ -9,7 +11,9 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "../demo/inspector"
+import { cropReset, flipped, rotated } from "../demo/crop"
 import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "../demo/limits"
+import type { PhotoFit } from "../demo/state"
 import { IconGroup } from "./Inspector"
 
 /* The Photo section of a frame (Designer spec rd-design 3 row PhotoSection, 4.7; Studio `_insp.js` `photo`,
@@ -21,7 +25,8 @@ import { IconGroup } from "./Inspector"
    - missing (126 tall, 127 with the section's hairline): rd-book's missing frame as the place, the name,
      `Not in <folder>`, `Review missing files` and `Remove from frame`;
    - empty (133 tall): the empty frame's ground, `No photo`, `Drag one here from Photos`, `Place photo…`.
-   Kit only: the settings live in the section. */
+   Kit only: the settings live in the section, but Fill / Fit and Zoom are the frame's when it gives them (Design's
+   demo: the page follows). */
 
 export interface PhotoSectionProps {
   /** Default `photo`. */
@@ -33,10 +38,20 @@ export interface PhotoSectionProps {
   ppi?: number
   /** The book's folder (`missing`: `Not in 2026-02 Oahu`). */
   folder?: string
+  /** Where the frame is (`missing`: the review's row, `Page 7`); `this frame` when left out. */
+  where?: string
   /** Adjust starts opened. */
   defaultAdjustOpen?: boolean
   /** The three adjustments at the start (`38`: +12, 0, −8). */
   defaultAdjust?: Adjust
+  /** `Fill` / `Fit` as the frame holds it, and its change (rd-design 4.7: the page follows); the section's own when
+   *  left out. */
+  fit?: PhotoFit
+  onFit?: (fit: PhotoFit) => void
+  /** The frame's crop (Zoom, Straighten, the turn and flips, Adjust) and its change (Designer spec demo-behaviour
+   *  3.3: the page follows); the section's own when left out. */
+  crop?: Crop
+  onCrop?: (change: (c: Crop) => Crop) => void
   /** `Remove from frame`: the frame is left empty. */
   onRemove?: () => void
   /** `empty`: `Place photo…` shows the photos and starts picking (rd-design D18). */
@@ -105,12 +120,59 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
   )
 }
 
+/** `Review missing files` (rd-book hand-off 4.8): rd-book's review of the frame's file over the link. Its cross takes
+ *  the photo out of the frame (`Remove from frame`); looking in another folder or checking it again finds nothing in
+ *  the kit, so they close the review, as Stop and Relink do. */
+function Review({ photo, file, folder, where, onRemove }: PhotoSectionProps) {
+  const [open, setOpen] = useState(false)
+  const close = () => {
+    setOpen(false)
+  }
+  const files = photo ? [{ id: photo.id, file: file?.name ?? "", where: where ?? "this frame" }] : []
+  return (
+    <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+      <Link>Review missing files</Link>
+      <MissingReview
+        folder={folder ?? ""}
+        files={files}
+        state="rest"
+        onLook={close}
+        onCheck={close}
+        onStop={close}
+        onRelink={close}
+        onRemove={() => {
+          close()
+          onRemove?.()
+        }}
+      />
+    </DialogTrigger>
+  )
+}
+
 export function PhotoSection(props: PhotoSectionProps) {
-  const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove } = props
-  const [fit, setFit] = useState<Key>("fill")
-  const [zoom, setZoom] = useState(ZOOM_MIN)
-  const [straighten, setStraighten] = useState(0)
-  const [adjust, setAdjust] = useState<Adjust>(defaultAdjust ?? NO_ADJUST)
+  const { state = "photo", defaultAdjustOpen, defaultAdjust, onRemove, onFit, onCrop } = props
+  const [ownFit, setOwnFit] = useState<PhotoFit>("fill")
+  const [ownCrop, setOwnCrop] = useState<Crop>(() => ({ ...NO_CROP, adjust: defaultAdjust ?? NO_ADJUST }))
+  const fit = props.fit ?? ownFit
+  const crop = props.crop ?? ownCrop
+  const adjust = crop.adjust ?? NO_ADJUST
+  const setFit = (k: Key) => {
+    const next: PhotoFit = k === "fit" ? "fit" : "fill"
+    setOwnFit(next)
+    onFit?.(next)
+  }
+  // every control is one change of the crop: the frame's when given, else the section's own (not an Undo step, no
+  // status sentence: the photo changing is the answer, spec demo-behaviour 3.3)
+  const change = (f: (c: Crop) => Crop) => {
+    setOwnCrop(f)
+    onCrop?.(f)
+  }
+  const setAdjust = (f: (a: Adjust) => Adjust) => {
+    change((c) => ({ ...c, adjust: f(c.adjust ?? NO_ADJUST) }))
+  }
+  const turn = (id: Key) => {
+    change((c) => (id === "rotR" ? rotated(c, 1) : id === "rotL" ? rotated(c, 3) : flipped(c, id === "flipH" ? "h" : "v")))
+  }
   if (state === "empty")
     return (
       <Section title="Photo">
@@ -127,7 +189,7 @@ export function PhotoSection(props: PhotoSectionProps) {
       <Section title="Photo">
         <FileRow {...props} />
         <div className="pk-insp-links">
-          <Link>Review missing files</Link>
+          <Review {...props} />
           <Link onPress={onRemove}>Remove from frame</Link>
         </div>
       </Section>
@@ -138,26 +200,46 @@ export function PhotoSection(props: PhotoSectionProps) {
       <div className="pk-insp-wide">
         <Segmented aria-label="Fill or fit" items={FILL_FIT} selectedKey={fit} onSelectionChange={setFit} />
       </div>
-      <Slider
-        label="Zoom"
-        minValue={ZOOM_MIN}
-        maxValue={ZOOM_MAX}
-        step={ZOOM_STEP}
-        value={zoom}
-        onChange={setZoom}
-        format={(v) => `${String(v)} %`}
-      />
-      <Slider
-        label="Straighten"
-        isCentered
-        minValue={-STRAIGHTEN_LIMIT}
-        maxValue={STRAIGHTEN_LIMIT}
-        step={STRAIGHTEN_STEP}
-        value={straighten}
-        onChange={setStraighten}
-        format={degrees}
-      />
-      <IconGroup aria-label="Turn and flip" commands={TURNS} />
+      {/* a double click on a row puts it back: Zoom 100 %, Straighten 0° (spec demo-behaviour 3.3) */}
+      <div
+        className="pk-insp-dbl"
+        onDoubleClick={() => {
+          change((c) => clampCrop({ ...c, zoom: ZOOM_MIN }))
+        }}
+      >
+        <Slider
+          label="Zoom"
+          minValue={ZOOM_MIN}
+          maxValue={ZOOM_MAX}
+          step={ZOOM_STEP}
+          // a corner keeps the zoom to 0.01 %; the field shows it whole, live (rd-design-3 3.3)
+          value={Math.round(crop.zoom)}
+          onChange={(zoom) => {
+            change((c) => clampCrop({ ...c, zoom }))
+          }}
+          format={(v) => `${String(v)} %`}
+        />
+      </div>
+      <div
+        className="pk-insp-dbl"
+        onDoubleClick={() => {
+          change((c) => ({ ...c, straighten: 0 }))
+        }}
+      >
+        <Slider
+          label="Straighten"
+          isCentered
+          minValue={-STRAIGHTEN_LIMIT}
+          maxValue={STRAIGHTEN_LIMIT}
+          step={STRAIGHTEN_STEP}
+          value={crop.straighten ?? 0}
+          onChange={(straighten) => {
+            change((c) => ({ ...c, straighten }))
+          }}
+          format={degrees}
+        />
+      </div>
+      <IconGroup aria-label="Turn and flip" commands={TURNS} onCommand={turn} />
       <Disclosure className="pk-insp-fold" defaultExpanded={defaultAdjustOpen}>
         {({ isExpanded }) => (
           <>
@@ -200,7 +282,7 @@ export function PhotoSection(props: PhotoSectionProps) {
               <div className="pk-insp-links">
                 <Link
                   onPress={() => {
-                    setAdjust(NO_ADJUST)
+                    setAdjust(() => NO_ADJUST)
                   }}
                 >
                   Reset adjustments
@@ -213,8 +295,7 @@ export function PhotoSection(props: PhotoSectionProps) {
       <div className="pk-insp-links">
         <Link
           onPress={() => {
-            setZoom(ZOOM_MIN)
-            setStraighten(0)
+            change(cropReset)
           }}
         >
           Reset crop

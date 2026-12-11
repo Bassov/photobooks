@@ -107,12 +107,37 @@ test('the dock head stays put while the import status shows', async ({
         observer.observe(document.body, { childList: true, subtree: true })
       }),
   )
+  // fill-book-gap-flake: a late " · N low-res" overflowed the head for a
+  // frame and flex-shrank every chip. Sample the chips each frame.
+  await page.evaluate(() => {
+    const seenRects = new Set<string>()
+    Object.assign(window, { chipRects: seenRects })
+    const tick = (): void => {
+      const ids = ['film-fill-book', 'film-unplaced-only', 'film-sort']
+      seenRects.add(
+        ids
+          .map((id) => {
+            const r = document
+              .querySelector(`[data-testid="${id}"]`)
+              ?.getBoundingClientRect()
+            return r ? `${String(r.x)}+${String(r.width)}` : '-'
+          })
+          .join(' '),
+      )
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
   await choosePhotoFolder(page, twelvePhotos())
   const { chip: during, status } = await seen
   await expect(page.getByTestId('filmstrip-status')).toHaveCount(0, {
     timeout: 60_000,
   })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  const chipRects = await page.evaluate(() => [
+    ...(window as unknown as { chipRects: Set<string> }).chipRects,
+  ])
+  expect(chipRects).toHaveLength(1)
   const after = await boxOf(chip(page))
   expect(after).toEqual({
     x: during.x,

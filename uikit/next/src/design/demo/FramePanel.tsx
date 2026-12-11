@@ -1,5 +1,8 @@
-import { type Dispatch, type SetStateAction, useState } from "react"
+import { type Dispatch, type SetStateAction, useContext, useState } from "react"
+import { EditMasterContext } from "./editMaster"
+import { getSession } from "../../demo/session"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { MASTERS } from "../../masters/demo/masters"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
 import { Inspector, InspectorHeader } from "../Inspector/Inspector"
@@ -29,7 +32,7 @@ import {
   type GridKey,
   gridShown,
   gridValue,
-  MASTERS,
+  masterChoices,
   type SpreadPanelState,
   spreadSub,
   withGrid,
@@ -38,8 +41,12 @@ import {
   withSource,
 } from "./spreadPanel"
 import type { DesignFrame, DesignSpread } from "./spreads"
-import type { DesignStart } from "./state"
-import { chosenStyle, type FrameStyle, SAMPLE_OWN, withLook } from "./styles"
+import { cropOf } from "./crop"
+import type { DesignStart, PhotoLooks } from "./state"
+import type { CropState } from "./useCrop"
+import { saveOwnStyle, useOwnStyles } from "./photoActions"
+import { chosenStyle, type FrameStyle, nameInUse, proposedName, withLook } from "./styles"
+import { SaveStyleDialog } from "../SaveStyleDialog/SaveStyleDialog"
 import { hasPart, linesOf, liveValues, partChar, pickOf, textOf, type Typing } from "./typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
@@ -62,12 +69,20 @@ export interface FramePanelProps {
   /** The frame's style as Design holds it (rd-demo-1 4.7: it goes onto the paper), and its change. */
   style: FrameStyle
   onStyle: (next: FrameStyle) => void
+  /** The photos' crops as Design holds them (D20, `useCrop`): Zoom and `Reset crop` change the frame's. */
+  crop: Pick<CropState, "crops" | "move">
+  /** Fill / Fit and the captions as Design holds them: the page shows them. */
+  looks: PhotoLooks
+  setLooks: Dispatch<SetStateAction<PhotoLooks>>
+  /** `Remove from frame`: the frame left empty on the page. */
+  onRemove: () => void
 }
 
 /** The inspector of Design's demo for one selected photo frame (Designer spec rd-design 4.7; `05g`): Photo, Frame
  *  and Caption as the Inspector demo composes them. X, Y, W, H and Angle read the demo's state, so a move or a turn
- *  on the page runs in the fields, and so does the stack the frame menu moves; the style and the caption are this
- *  panel's own. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
+ *  on the page runs in the fields, and so does the stack the frame menu moves. Zoom, Fill / Fit, `Reset crop`,
+ *  `Remove from frame` and the caption change the frame's photo on the page; a missing file's `Review missing files`
+ *  opens the review. An empty frame (`05e`, D18): `Empty frame`, its page, the Photo section's `Place photo…`, Frame. */
 export function FramePanel({
   spread,
   stack,
@@ -81,12 +96,19 @@ export function FramePanel({
   onPlace,
   style,
   onStyle,
+  crop,
+  looks,
+  setLooks,
+  onRemove,
 }: FramePanelProps) {
-  const [captions, setCaptions] = useState<Readonly<Record<string, string>>>({})
   if (frame.kind !== "photo" && frame.kind !== "empty") return null
+  const id = frame.id
   const mm = frameMm(frame)
   const file = frame.photo ? photoFile(frame.photo) : undefined
   const sub = frameSub(spread, frame, locked)
+  const look = <K extends keyof PhotoLooks>(key: K, value: PhotoLooks[K][string]) => {
+    setLooks((l) => ({ ...l, [key]: { ...l[key], [id]: value } }))
+  }
   return (
     <Inspector
       header={
@@ -98,7 +120,25 @@ export function FramePanel({
       }
     >
       {frame.photo && file ? (
-        <PhotoSection key={frame.id} photo={frame.photo} file={file} ppi={ppiOf(file, mm.w)} />
+        <PhotoSection
+          key={id}
+          photo={frame.photo}
+          file={file}
+          ppi={ppiOf(file, mm.w)}
+          fit={looks.fits[id] ?? "fill"}
+          onFit={(fit) => {
+            look("fits", fit)
+          }}
+          crop={cropOf(crop.crops, id)}
+          onCrop={(change) => {
+            crop.move(id, change)
+          }}
+          onRemove={onRemove}
+          // a file gone from the folder: its name, `Not in <folder>`, `Review missing files` and `Remove from frame`
+          state={frame.photo.missing ? "missing" : "photo"}
+          folder={SAMPLE_BOOK.folder}
+          where={pageWord(spread.pages, frame)}
+        />
       ) : (
         <PhotoSection key={frame.id} state="empty" onPlace={onPlace} />
       )}
@@ -116,9 +156,9 @@ export function FramePanel({
       />
       {frame.photo ? (
         <CaptionSection
-          value={captions[frame.id] ?? ""}
+          value={looks.captions[id] ?? ""}
           onChange={(v) => {
-            setCaptions((c) => ({ ...c, [frame.id]: v }))
+            look("captions", v)
           }}
         />
       ) : null}
@@ -133,15 +173,20 @@ export type OneFrameProps = Pick<
   "stack" | "onOrder" | "frame" | "angle" | "onAngle" | "onMm" | "locked" | "onLocked" | "style" | "onStyle"
 >
 
-/** The Frame section of one frame (X, Y, W, H, Angle, Style, Order, Lock), the fields running with the page. */
+/** The Frame section of one frame (X, Y, W, H, Angle, Style, Order, Lock), the fields running with the page.
+ *  `Save as a style…` opens the dialog (rd-design 4.10); the style saved is listed under `Your own` and the frame's. */
 function OneFrameSection(p: OneFrameProps) {
   const { frame, style, onStyle, stack } = p
+  const own = useOwnStyles()
+  /** The name the open dialog proposed; `null` while it is closed. */
+  const [saving, setSaving] = useState<string | null>(null)
   const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
     FrameKey,
     { min: number; max: number }
   >
   return (
-    <FrameSection
+    <>
+      <FrameSection
       mm={frameMm(frame)}
       ranges={ranges}
       onMm={p.onMm}
@@ -149,15 +194,15 @@ function OneFrameSection(p: OneFrameProps) {
       onAngle={p.onAngle}
       style={style.key}
       onStyle={(k) => {
-        onStyle(chosenStyle(k, SAMPLE_OWN))
+        onStyle(chosenStyle(k, own))
       }}
-      own={SAMPLE_OWN}
+      own={own}
       look={style.look}
       onLook={(k, v) => {
         onStyle(withLook(style, k, v))
       }}
       onSaveAs={() => {
-        /* The dialog is D11's (its inspector demo); here the choice stays as it was. */
+        setSaving(proposedName(style.key, own))
       }}
       layer={layerOf(stack, frame.id)}
       atBack={atBack(stack, [frame.id])}
@@ -166,6 +211,20 @@ function OneFrameSection(p: OneFrameProps) {
       locked={p.locked}
       onLocked={p.onLocked}
     />
+      <SaveStyleDialog
+        key={saving ?? "closed"}
+        isOpen={saving !== null}
+        initialName={saving ?? ""}
+        inUse={(name) => nameInUse(name, own)}
+        onSave={(name) => {
+          onStyle(saveOwnStyle(name, style.look))
+          setSaving(null)
+        }}
+        onCancel={() => {
+          setSaving(null)
+        }}
+      />
+    </>
   )
 }
 
@@ -186,11 +245,22 @@ export interface SpreadPanelProps {
 export function SpreadPanel({ spread, panel, setPanel }: SpreadPanelProps) {
   const shown = gridShown(panel)
   const values = Object.fromEntries(GRID_KEYS.map((k) => [k, gridValue(shown, k)])) as Record<GridKey, number>
+  const editMaster = useContext(EditMasterContext)
+  const master = panel.master
+  // the book's masters as the Masters place keeps them (the sample's A and B outside the walk)
+  const [masters] = useState(() => masterChoices(getSession().open?.masterList ?? MASTERS))
   return (
     <Inspector header={<InspectorHeader icon="spread" title="Spread" sub={spreadSub(spread)} />}>
       <MasterSection
-        masters={MASTERS}
-        master={panel.master}
+        masters={masters}
+        master={master}
+        {...(editMaster && master !== null
+          ? {
+              onEdit: () => {
+                editMaster(master)
+              },
+            }
+          : {})}
         onMaster={(m) => {
           setPanel((p) => withMaster(p, m))
         }}

@@ -15,15 +15,18 @@ import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { BOOK, type SampleBook, type Spread } from "./book"
 import { BookDemo, type BookStart } from "./BookDemo"
+import { clearOfText } from "./paper"
 import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
 
 /* rd-book B11: the stage's demo with the Layouts sheet (hand-off 4.6, `04`). The sheet stands in the frame's body
    at the table's right, so the table narrows to 1084 and the spread to 1028 beside it; `All layouts` in the bar
    opens and closes it and is pressed while it is open; Close closes it. The spread shows the sheet's layout: the
    tile under the pointer, the tile kept, or `Contact sheet`; Background is the pages' ground.
-   BookDemo (open beside this item) has no slot for the sheet yet, so this demo finds the frame's body, the paper
-   and `All layouts` in what BookDemo drew and stands the sheet and the sheet's layout there. A follow-up moves
-   the sheet's state into BookDemo (its `table` and `SpreadBar`) and drops this. */
+   This demo finds the frame's body, the paper and `All layouts` in what BookDemo drew and stands the sheet and the
+   sheet's layout there, as the scenarios open it (`sheetStart`); BookDemo's own sheet (the walk's, `#/demo`) is
+   left off here (`sheetBeside`). A spread with an arrangement of its own (`Layouts sheet, custom`) opens
+   BookDemo's own sheet instead: a layout taken there is Arrange's, so the bar, Ctrl Z, the top bar's Undo and the
+   toast's Undo hold it as `#/demo` does (rd-book-1 4.3, M260/M261). */
 
 interface Targets {
   body: Element | null
@@ -57,14 +60,19 @@ const same = (a: Targets, b: Targets) => a.body === b.body && a.paper === b.pape
 
 /** The demo of a scenario that opens with the sheet as `sheetStart` says. */
 export function sheetDemo(sheetStart: SheetStart) {
+  // the spread's own arrangement (rd-book-1 2.5): BookDemo's sheet, whose layouts are steps of Arrange's Undo
+  if (sheetStart.custom)
+    return function CustomSheetDemo({ start }: { start: BookStart }) {
+      return <BookDemo start={{ ...start, sheet: sheetStart }} />
+    }
   return function LayoutsSheetDemo({ start }: { start: BookStart }) {
-    const base = start.book ?? BOOK
-    const spread = spreadAt(base, start.spread)
+    const opened = start.book ?? BOOK
+    const onTable = spreadAt(opened, start.spread)
     // the sheet's toasts (`Delete`'s, with `Undo`) where BookDemo's stand: above the tray
     const [queue] = useState(() => new ToastQueue())
     const trayH = useTrayHeight(start.mode)
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[start.view])}px` } as CSSProperties
-    const sheet = useSheet(spread.layout, sheetStart, (toast) => {
+    const sheet = useSheet(onTable.layout, sheetStart, (toast) => {
       queue.add({
         text: toast.text,
         action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined,
@@ -100,15 +108,17 @@ export function sheetDemo(sheetStart: SheetStart) {
     // the sheet's layout on the spread: the photos fill its frames in order, as Shuffle fills them
     const shown = sheet.shown
     const over = useMemo<SampleBook | null>(() => {
-      if (shown.id === spread.layout.id) return null
-      const photos = spread.photos.filter((p) => p !== null)
+      if (shown.id === onTable.layout.id) return null
+      const photos = onTable.photos.filter((p) => p !== null)
       return {
-        ...base,
-        spreads: base.spreads.map((x, i) =>
-          i === start.spread ? { ...x, layout: shown, photos: shown.frames.map((_, k) => photos[k] ?? null) } : x,
+        ...opened,
+        spreads: opened.spreads.map((x, i) =>
+          i === start.spread
+            ? { ...x, layout: clearOfText(shown, x.made), photos: shown.frames.map((_, k) => photos[k] ?? null) }
+            : x,
         ),
       }
-    }, [base, spread, shown, start.spread])
+    }, [opened, onTable, shown, start.spread])
 
     // `All layouts` is pressed by a click, or by Enter or Space (React Aria fires no click for a key)
     const onAll = (target: EventTarget) => t.all !== null && target instanceof Node && t.all.contains(target)
@@ -127,7 +137,7 @@ export function sheetDemo(sheetStart: SheetStart) {
         onClickCapture={onClick}
         onKeyUpCapture={onKeyUp}
       >
-        <BookDemo start={start} />
+        <BookDemo start={{ ...start, sheetBeside: true }} />
         {t.body && sheet.open ? createPortal(<LayoutsSheet sheet={sheet} />, t.body) : null}
         <ToastRegion queue={queue} style={region} />
         {t.paper && over

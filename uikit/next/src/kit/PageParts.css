@@ -41,7 +41,11 @@
 .pk-pg-nr { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 10px; padding: 4px 0; }
 .pk-pg-nr-l { font-size: 12.5px; color: var(--ink-2); }
 .pk-pg-keys { display: grid; gap: 7px; align-content: start; }
-.pk-pg-keys > div { display: flex; align-items: center; gap: 9px; font-size: 12.5px; white-space: nowrap; }
+/* a long key line wraps in its column; the cap stays one line, whole, at the first line of text
+   (18 px cap in an 18.1 px line: the short rows sit as they did centred) */
+.pk-pg-keys > div { display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; }
+.pk-pg-keys > div > .pk-keys { flex: none; white-space: nowrap; }
+.pk-pg-keys > div > span:last-child { min-width: 0; }
 .pk-pg-edges { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 12.5px; }
 .pk-pg-edges li { position: relative; padding-left: 13px; }
 .pk-pg-edges li::before { content: "–"; position: absolute; left: 0; color: var(--ink-3); }
@@ -101,7 +105,6 @@
   .pk-pg-on { flex: 1 1 100%; }
   .pk-pg-notes-b { padding: 0 16px 14px; }
   .pk-pg-nr { grid-template-columns: 52px minmax(0, 1fr); }
-  .pk-pg-keys > div { white-space: normal; }
   /* the strip: the select fills, the size label goes, Full view at the right end */
   .pk-pg-strip { padding-left: 12px; gap: 10px; }
   .pk-pg-select { flex: 1 1 0; }

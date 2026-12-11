@@ -13,6 +13,7 @@ import {
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { CoverContext, KeepCoverContext, useOpeningToast } from "../../cover/demo/coverContext"
 import { type CoverPhoto, coverFixed } from "../../cover/demo/cover"
+import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import {
   DropsContext,
@@ -47,7 +48,11 @@ import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
-import { paperOf } from "./paper"
+import { bookFill, bookFillOff } from "./bookFill"
+import { fillWords } from "../../design/demo/fill"
+import { customOf, goneWords } from "./custom"
+import type { Layout } from "./layouts"
+import { clearOfText, cropsOf, paperOf, relaid } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
@@ -56,12 +61,20 @@ import { Carried } from "../Carried/Carried"
 import { type ArrangeStart, useArrange } from "./useArrange"
 import { type CarryFrom, type CarryStart, type CarryTarget, useCarry } from "./useCarry"
 import { type LayoutsStart, useLayouts } from "./useLayouts"
+import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
+import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
+
+/** The Layouts sheet as the frame opens: closed until `All layouts`. */
+const SHEET_CLOSED: SheetStart = { open: false }
 import { type SpreadCarryStart, useSpreadCarry } from "./useSpreadCarry"
 import { CarriedSpread } from "../CarriedSpread/CarriedSpread"
 import { useWalk } from "../../demo/walk"
 import { PreviewHost } from "../../frame/Preview/PreviewHost"
 import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { SessionPreview } from "./SessionPreview"
+
+/** The key of the toast that says the spread's own arrangement is gone (rd-book-1 2.4). */
+const LAYOUT_GONE = "layout-gone"
 
 /** Where a scenario of the stage starts: rd-frame's mode and view, the spread on the table and, in Arrange, the
  *  photo selected, the crops and captions, Caption or Replace on; `moving` holds the status line of a photo moved
@@ -80,12 +93,19 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   window?: 1024 | { width: 1280; height: 800 }
   under?: number
   menuAt?: number
+  /** A layout taken once as the scenario opens (rd-book-1 `Custom, a layout taken`). */
+  taken?: string
   /** The spread with the keyboard's focus as the scenario opens (WB04). */
   focusAt?: number
   op?: BookOpStart
   /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
    *  rd-frame's stand-in. */
   wholeBook?: boolean
+  /** A demo beside the frame (SheetDemo) opens the Layouts sheet with `All layouts`, not this frame. */
+  sheetBeside?: boolean
+  /** This frame's own Layouts sheet as the scenario opens it (`Layouts sheet, custom`): what the sheet takes is
+   *  Arrange's, one step of Undo, as on `#/demo` (rd-book-1 4.3). Not given: closed. */
+  sheet?: SheetStart
   /** The tray ids of the photos whose files left the folder (MF01, MF06): their frames, labels and tiles say so;
    *  a book that opens on the whole book with them shows the toast with `Review`. */
   missing?: readonly string[]
@@ -105,7 +125,7 @@ interface BookDemoFinish {
 }
 
 /** The status line while a photo moves in its frame (hand-off 4.4). */
-export const MOVING = "The photo moves inside its frame. The frame stays where it is"
+export const MOVING = "The photo moves inside its frame. Drag a corner to size it"
 const MOVING_LINE = [MOVING] as const
 
 /** The status line while Replace is on (rd-frame hand-off 4.1, Studio `03e`). */
@@ -150,6 +170,9 @@ function BookFrame({
   // as this frame opened on it; a later change of it is this frame's own (`coverFix`, `removed`)
   const outerCover = useContext(CoverContext)
   const keepOuter = useContext(KeepCoverContext)
+  // the pager runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper (rd-cover 4.5) where the Cover stage
+  // holds the frame; without it the arrows stop at the first and the last spread
+  const ends = useContext(EndpaperOpenContext)
   const [startCover] = useState(outerCover)
   const base = useMemo(
     () =>
@@ -176,7 +199,8 @@ function BookFrame({
     walkRef.current?.keepBook({ title: t })
   }, [])
   const spread = base.spreads[start.spread]
-  const a = useArrange(spread, base.title, start)
+  // the photos' crops as Design left them on the paper (demo-photo-kept), unless the scenario names its own
+  const a = useArrange(spread, base.title, start.crops ? start : { ...start, crops: cropsOf(spread) })
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => toasts ?? new ToastQueue())
   // the review of missing files (B14): what is relinked and removed, and the review open
@@ -224,10 +248,100 @@ function BookFrame({
   const live = ops.keys.indexOf(start.spread)
   const trayH = useTrayHeight(s.mode)
   const arrange = s.mode === "arrange"
-  const lay = useLayouts(spread, arrange && s.view === "spread", start, a.letGo)
+  // the layout kept (the bar's, Shuffle's, the sheet's) is Arrange's: each change one step of Undo
+  const keptLayout = a.state.chosen ?? spread.layout
+  // a spread with an arrangement of its own (rd-book-1 2.1) while nothing took its place
+  const custom = useMemo(() => customOf(spread), [spread])
+  const ownNow = custom !== null && a.state.chosen === undefined && a.state.layout === undefined
+  // the template the spread's own arrangement was saved as in the sheet (rd-book-1 2.5): the spread has it until
+  // the template goes or the spread leaves Arrange
+  const [tie, setTie] = useState<string | null>(null)
+  const tiedRef = useRef(false)
+  // a layout taken (the bar, Shuffle, the sheet): one step of Undo; in place of the spread's own arrangement a toast
+  // says it is gone, with Undo (rd-book-1 2.4); the next change, or Undo, closes it. Saved as a template, the
+  // arrangement is kept: no toast
+  const take = (l: Layout, step: string) => {
+    if (l.id === keptLayout.id) return
+    queue.close(LAYOUT_GONE)
+    a.choose(l, step)
+    if (ownNow && !tiedRef.current && l.id !== spread.layout.id)
+      queue.add({
+        key: LAYOUT_GONE,
+        text: goneWords(spread.pages, l),
+        action: { label: "Undo", onAction: a.undo },
+      })
+  }
+  useEffect(() => {
+    if (ownNow) queue.close(LAYOUT_GONE)
+  }, [ownNow, queue])
+  const lay = useLayouts(spread, arrange && s.view === "spread", start, keptLayout, (l, how) =>
+    take(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
+  )
+  // the scenario's layout taken as it opens (`Custom, a layout taken`)
+  const keepRef = useRef(lay.keep)
+  useEffect(() => {
+    keepRef.current = lay.keep
+  })
+  const takenRef = useRef(start.taken)
+  useEffect(() => {
+    const id = takenRef.current
+    takenRef.current = undefined
+    if (id) keepRef.current(id)
+  }, [])
+  // the Layouts sheet beside the table (rd-book B11): `All layouts` opens and closes it
+  const sheet = useSheet(
+    spread.layout,
+    start.sheet ?? SHEET_CLOSED,
+    (toast) => {
+      queue.add({ text: toast.text, action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined })
+    },
+    {
+      layout: keptLayout,
+      keep: (l) => take(l, "Change the layout"),
+      custom: ownNow && tie === null ? custom : null,
+      tied: ownNow ? tie : null,
+      own: (t) => setTie(t.id),
+    },
+  )
+  useEffect(() => {
+    tiedRef.current = sheet.tied !== null
+  })
+  // the bar's own tile: `Custom, N frames`, or the template it was saved as (a rename renames it)
+  const ownName = sheet.tied?.name
+  const tableRef = useRef<HTMLElement>(null)
+  // Esc or Close: the sheet closes and the keyboard is back on `All layouts`
+  const closeSheet = () => {
+    sheet.close()
+    tableRef.current?.querySelector<HTMLElement>(".pk-spreadbar button[aria-pressed]")?.focus()
+  }
+  const closeRef = useRef(closeSheet)
+  useEffect(() => {
+    closeRef.current = closeSheet
+  })
+  const sheetOn = sheet.open && !start.sheetBeside && arrange && s.view === "spread"
+  useEffect(() => {
+    if (!sheetOn) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      const t = e.target instanceof Element ? e.target : null
+      if (t && t !== document.body && !t.closest(".pk-lsheet, .pk-spreadbar")) return
+      closeRef.current()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [sheetOn])
   // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order. Photos
-  // dropped on a white page laid it out again (B6) until a layout of the bar is kept or shown
-  const shown = a.state.layout && lay.shown.id === spread.layout.id ? a.state.layout : lay.shown
+  // dropped on a white page laid it out again (B6) until a layout of the bar or the sheet is kept or shown
+  const picked = lay.previewing ? lay.shown : sheet.shown
+  const raw = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
+  // its frames stay clear of the spread's text frames (the photo starts under the title)
+  // (a Custom spread's own frames are the person's, as Design left them)
+  const shown = useMemo(
+    () => (custom && raw.id === spread.layout.id ? raw : clearOfText(raw, spread.made)),
+    [custom, raw, spread.layout.id, spread.made],
+  )
+  // a Custom spread on a layout: the layout's frames, level and unstyled; its text and the master's items stay
+  const relay = custom !== null && shown.id !== spread.layout.id
   const order = useMemo(
     () =>
       shown.id === spread.layout.id
@@ -245,9 +359,15 @@ function BookFrame({
     return fix({
       ...opsBook,
       title,
-      spreads: opsBook.spreads.map((x, i) => (i === live ? { ...x, layout: shown, photos } : x)),
+      spreads: opsBook.spreads.map((x, i) =>
+        i !== live
+          ? x
+          : relay && x.made
+            ? { ...x, layout: shown, photos, made: relaid(x.made, shown.frames.length) }
+            : { ...x, layout: shown, photos },
+      ),
     })
-  }, [opsBook, title, shown, order, a.state.photos, live, fix])
+  }, [opsBook, title, shown, order, a.state.photos, live, fix, relay])
   // the session's book follows every change of the spreads and pages (not the one it opened with)
   const firstSpreads = useRef(book.spreads)
   useEffect(() => {
@@ -303,9 +423,18 @@ function BookFrame({
       selectedKey={lay.kept}
       onSelectionChange={(k) => lay.keep(String(k))}
     >
-      {lay.fitting.map((l) => (
-        <LayoutThumb key={l.id} layout={l} forced={lay.forced === l.id} onHover={lay.hover} />
-      ))}
+      {lay.fitting.map((l) => {
+        const own = ownNow && l.id === spread.layout.id
+        return (
+          <LayoutThumb
+            key={l.id}
+            layout={own && ownName ? { ...l, name: ownName } : l}
+            forced={lay.forced === l.id}
+            own={own}
+            onHover={lay.hover}
+          />
+        )
+      })}
     </LayoutPicker>
   )
 
@@ -402,6 +531,34 @@ function BookFrame({
     if (e.pointerType === "mouse") e.preventDefault()
     carry.press(e, { kind: "frame", frame: Number(slot.dataset.slot) }, slot)
   }
+  // the tray's `Fill empty frames` (Design's fill, `bookFill.ts`): on a spread its empty frames, on the whole book
+  // the book's. The spread on the table takes its photos as one step of Arrange's Undo, another spread as a change
+  // of the book with the toast's Undo
+  const fillAt = s.view === "spread" ? live : undefined
+  const fill = {
+    off: bookFillOff(book, tray, fillAt),
+    onFill: () => {
+      const done = bookFill(book, tray, fillAt)
+      if (done.placed === 0) return
+      const text = fillWords(done)
+      let told = false
+      for (const [key, photos] of Object.entries(done.spreads)) {
+        const i = Number(key)
+        const x = book.spreads[i]
+        if (i === live || !x) continue
+        ops.change(i, { ...x, photos }, text)
+        told = true
+      }
+      const here = done.put.filter((p) => p.at.spread === live)
+      const first = here[0]
+      if (!first) return
+      a.place(
+        indexOf(first.at.frame),
+        here.map((p) => ({ photo: p.photo, placedElsewhere: false })),
+      )
+      if (!told) queue.add({ text, action: { label: "Undo", onAction: a.undo } })
+    },
+  }
   const hand = carry.hand
   // a spread carried by its label row in the whole book (B7): a drop in a gap moves it there, one Undo step
   const spreadCarry = useSpreadCarry(start.spreadCarry, ops.moveSpread)
@@ -444,6 +601,8 @@ function BookFrame({
       {withPreview(<EditorFrame
         mode={s.mode}
         view={s.view}
+        tableRef={tableRef}
+        beside={sheetOn ? <LayoutsSheet sheet={{ ...sheet, close: closeSheet }} /> : null}
         bar={
           <BarStartContext.Provider value={{ saving: a.bar.version ? "unsaved" : "saved", history: a.bar.history }}>
             <TopBar
@@ -458,7 +617,11 @@ function BookFrame({
                 if (walk && s.view === "book") walk.toBooks()
                 else setS(back)
               }}
-              onMode={(m) => setS((x) => withMode(x, m))}
+              onMode={(m) => {
+                // leaving Arrange (to Design) ends the spread's tie to its template (rd-book-1 2.5)
+                if (m !== "arrange") setTie(null)
+                setS((x) => withMode(x, m))
+              }}
               onTitle={walk ? onTitle : undefined}
               finish={finish}
             />
@@ -474,13 +637,30 @@ function BookFrame({
                 <SpreadBar
                   mode={s.mode}
                   pager={pagerLabel(book.spreads[live]?.pages ?? spread.pages, book.pages)}
+                  onPrevious={() => {
+                    if (live > 0) onOpen(live - 1, book)
+                    else ends?.open("front")
+                  }}
+                  onNext={() => {
+                    if (live < book.spreads.length - 1) onOpen(live + 1, book)
+                    else ends?.open("back")
+                  }}
+                  isFirst={live === 0 && !ends}
+                  isLast={live === book.spreads.length - 1 && !ends}
                   onShuffle={lay.shuffle}
                   shuffleOff={lay.fitting.length < 2}
                   layouts={layouts}
+                  onAllLayouts={start.sheetBeside ? undefined : sheet.toggle}
+                  allLayoutsOn={sheetOn}
                 />
               }
             >
-              <div className="pk-lays-move" data-moving={lay.moving ? "" : undefined} onPointerDown={onPressFrame}>
+              <div
+                className="pk-lays-move"
+                data-moving={lay.moving ? "" : undefined}
+                onPointerDown={onPressFrame}
+                style={sheet.background === BACKGROUNDS[0] ? undefined : ({ "--page": sheet.background } as CSSProperties)}
+              >
                 <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
                   {sel !== null && photo && selFrame ? (
                     <PhotoInFrame
@@ -498,6 +678,7 @@ function BookFrame({
                     onRemove={a.remove}
                     onLetGo={a.letGo}
                     missing={photo.missing}
+                    photo={photo}
                     angle={selTurn?.angle}
                   />
                 ) : null}
@@ -594,6 +775,7 @@ function BookFrame({
               missingReview={<MissingReview {...rev.review(book)} />}
               missingOpen={rev.open}
               onMissingOpen={rev.setOpen}
+              fill={fill}
             />
           ) : (
             <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />

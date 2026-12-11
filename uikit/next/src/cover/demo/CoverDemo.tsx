@@ -1,5 +1,9 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BookDemo, type BookStart } from "../../book/demo/BookDemo"
+import { SessionPreview } from "../../book/demo/SessionPreview"
+import { PreviewHost } from "../../frame/Preview/PreviewHost"
+import type { PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
+import { getSession } from "../../demo/session"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
 import { bookId, coverGone, withMissingCover } from "../../book/demo/missing"
@@ -11,6 +15,7 @@ import { CoverOpenContext } from "../../book/FlatplanCell/coverOpen"
 import { CoverTipContext } from "../../book/FlatplanCell/coverTip"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import type { FinishProps } from "../../frame/FinishButton/FinishButton"
+import type { FrameMode } from "../../frame/demo/state"
 import "../../frame/Table/Table.css"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
@@ -176,6 +181,10 @@ interface CoverFrameProps {
   carry?: CarryStart
   focus?: TextPlace
   onNext: () => void
+  /** The bar's Finish as the demo's Finish sheet holds it (rd-demo X9); none outside the demo. */
+  finish?: FinishProps
+  /** The bar's mode switch in the demo's walk (`designOf`); none outside the demo. */
+  onMode?: (mode: FrameMode) => void
 }
 
 /** The Cover screen in rd-frame's frame: the top bar with `Whole book`, the cover and its bar on the table, the
@@ -183,7 +192,7 @@ interface CoverFrameProps {
  *  or a colour picked keeps the title font; a colour keeps the design (the Studio's `E.setCover`). A tray photo
  *  carried over the front lights it and, dropped, is the cover's photo (C8); *Type only* takes none. */
 function CoverFrame(props: CoverFrameProps) {
-  const { book, cover, onCover, fontList, onBack, onNext, text, fonts, photo, focus } = props
+  const { book, cover, onCover, fontList, onBack, onNext, text, fonts, photo, focus, finish, onMode } = props
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   // the scenario's keyboard focus on a text place (CV43), once, as a Tab would leave it; the set is laid out from the
   // table's measure, so the place comes a few frames after the frame
@@ -317,6 +326,8 @@ function CoverFrame(props: CoverFrameProps) {
             size={book.size}
             pages={book.pages}
             onBack={onBack}
+            onMode={onMode}
+            finish={finish}
           />
         </BarStartContext.Provider>
       }
@@ -414,6 +425,10 @@ interface EndpaperFrameProps {
   onBack: () => void
   onPrevious: () => void
   onNext?: () => void
+  /** The bar's Finish as the demo's Finish sheet holds it (rd-demo X9); none outside the demo. */
+  finish?: FinishProps
+  /** The bar's mode switch in the demo's walk (`designOf`); none outside the demo. */
+  onMode?: (mode: FrameMode) => void
 }
 
 /** An Endpaper screen in rd-frame's frame (Studio `34`, `34b`; hand-off rd-cover 4.5): a spread-level screen with
@@ -421,7 +436,7 @@ interface EndpaperFrameProps {
  *  its own notes and the switch's words; while the switch is on it shows the front's sheet. A tray photo carried
  *  over the sheet lights it and lies across it when dropped (C10); a click selects it (`34b`). */
 function EndpaperFrame(props: EndpaperFrameProps) {
-  const { side, book, colour, ends, onEnds, onBack, onPrevious, onNext } = props
+  const { side, book, colour, ends, onEnds, onBack, onPrevious, onNext, finish, onMode } = props
   const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
@@ -460,6 +475,8 @@ function EndpaperFrame(props: EndpaperFrameProps) {
           size={book.size}
           pages={book.pages}
           onBack={onBack}
+          onMode={onMode}
+          finish={finish}
         />
       }
       table={
@@ -520,6 +537,22 @@ function EndpaperFrame(props: EndpaperFrameProps) {
         />
       }
     />
+  )
+}
+
+/** A frame of the demo's walk whose bar's Preview opens rd-shelf's Preview book of the session's book over it, its
+ *  `Open the book` the reader (as rd-book's frame has it, rd-demo 4.3, M228): the Cover and Endpaper screens and an
+ *  open master. */
+export function WalkPreview({ title, children }: { title: string; children: ReactNode }) {
+  const preview = useRef<PreviewBookHandle>(null)
+  return (
+    <PreviewHost
+      title={title}
+      book={<SessionPreview open={getSession().open} ref={preview} />}
+      onOpenBook={() => preview.current?.open()}
+    >
+      {children}
+    </PreviewHost>
   )
 }
 
@@ -609,6 +642,14 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
     setOpening(false)
     setScreen({ view: "endpaper", side })
   }
+  // in the walk the Cover and Endpaper bars' `Design` opens the spread next to the screen in Design (the cover in
+  // Design has no frame and no inspector, rd-design 4.9); that spread's `Arrange` is the walk's. Outside, no switch
+  const designOf = (spread: number) =>
+    walk
+      ? (mode: FrameMode) => {
+          if (mode === "design") walk.at({ view: "spread", mode: "design", spread })
+        }
+      : undefined
   let frame: ReactNode
   if (screen.view === "cover") {
     frame = (
@@ -628,6 +669,8 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
         onNext={() => {
           toEndpaper("front")
         }}
+        onMode={designOf(0)}
+        finish={finish}
       />
     )
   } else if (screen.view === "endpaper") {
@@ -656,6 +699,8 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
               }
             : undefined
         }
+        onMode={designOf(front ? 0 : spreads - 1)}
+        finish={finish}
       />
     )
   } else {
@@ -689,6 +734,9 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
       </CoverContext.Provider>
     )
   }
+  // in the walk the Cover and Endpaper bars' Preview opens the session's book over the frame, as Arrange's does
+  // (the whole book's frame, rd-book's, has its own host)
+  if (walk && screen.view !== "book") frame = <WalkPreview title={facts.title}>{frame}</WalkPreview>
   const win = start.view === "cover" ? start.window : undefined
   if (!win) return frame
   return (

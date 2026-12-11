@@ -73,6 +73,8 @@
 .pk-insp-fold[data-expanded] { display: grid; gap: 8px; }
 .pk-insp-fold[data-expanded] > .pk-insp-fold-h { padding-bottom: 0; }
 .pk-insp-adj { display: contents; }
+/* Zoom's and Straighten's rows: the wrapper only catches the double click (no box, so no size moves) */
+.pk-insp-dbl { display: contents; }
 
 /* The Photo section's states (D10; Studio kit.css 1281–1286): an empty frame's place in its ground; a missing
    file's place is rd-book's missing frame with the 14 px triangle; `No photo` in the UI face; the ppi chip that

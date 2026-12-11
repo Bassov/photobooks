@@ -104,6 +104,76 @@ export function contactSheet(cols: number, rows: number, margin: number, gap: nu
   return { id: `contact-${String(cols)}x${String(rows)}`, name: "Contact sheet", frames }
 }
 
+/** The columns × rows of a `Contact sheet` layout by its id (`contact-3x2`); null for any other layout. */
+export function gridOf(id: string): { cols: number; rows: number } | null {
+  const m = /^contact-(\d+)x(\d+)$/.exec(id)
+  return m ? { cols: Number(m[1]), rows: Number(m[2]) } : null
+}
+
+/** The gutter kept between a layout's frame and a text frame: the grid's 5 mm. */
+const CLEAR = { x: 5 / SPREAD_MM.w, y: 5 / SPREAD_MM.h }
+
+const overlaps = (a: Frame, b: Frame) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/** `f` cut clear of the text frame `t`, a gutter away: the biggest of its parts below, above, right and left of
+ *  `t` (below first on a tie); `f` itself when `t` leaves none of it. */
+function cut(f: Frame, t: Frame): Frame {
+  const top = t.y + t.h + CLEAR.y
+  const side = t.x + t.w + CLEAR.x
+  const parts: Frame[] = [
+    { x: f.x, y: top, w: f.w, h: f.y + f.h - top },
+    { x: f.x, y: f.y, w: f.w, h: t.y - CLEAR.y - f.y },
+    { x: side, y: f.y, w: f.x + f.w - side, h: f.h },
+    { x: f.x, y: f.y, w: t.x - CLEAR.x - f.x, h: f.h },
+  ]
+  let best: Frame | null = null
+  for (const p of parts) {
+    if (p.w > 0 && p.h > 0 && (!best || p.w * p.h > best.w * best.h)) best = p
+  }
+  return best ?? f
+}
+
+/** A `Contact sheet` grid laid out anew below the text frames across its top band (those that start at or above
+ *  its top, as pages 7–8's title): the same cols × rows equal frames and gaps, from a gutter under the lowest such
+ *  text frame down to the grid's bottom. The same layout when no text frame lies across its top band or no room
+ *  is left under it. */
+function gridBelow(layout: Layout, grid: { cols: number; rows: number }, texts: readonly Frame[]): Layout {
+  const fs = layout.frames
+  const first = fs[0]
+  const last = fs[fs.length - 1]
+  if (!first || !last) return layout
+  const box = { x: first.x, y: first.y, w: last.x + last.w - first.x, h: last.y + last.h - first.y }
+  let top = box.y
+  for (const t of texts) {
+    if (t.y <= box.y && overlaps(t, box)) top = Math.max(top, t.y + t.h + CLEAR.y)
+  }
+  const gy = grid.rows > 1 ? (fs[grid.cols]?.y ?? 0) - first.y - first.h : 0
+  const h = (box.y + box.h - top - (grid.rows - 1) * gy) / grid.rows
+  if (top === box.y || h <= 0) return layout
+  const frames = fs.map((f, i) => ({ ...f, y: top + Math.floor(i / grid.cols) * (h + gy), h }))
+  return { ...layout, frames }
+}
+
+/** `layout` on a spread with these text frames: each frame that runs under one is cut clear of it (the photo
+ *  starts under the title), as `Hero + grid` leaves pages 7–8's title clear. `Contact sheet` keeps its grid of
+ *  equal frames inside the margins (rd-book 4.6): it is laid out below a text frame across its top band first,
+ *  and only a frame still under a text frame (a Body frame lower down) is cut. The same layout when none runs
+ *  under a text frame. */
+export function clearOf(layout: Layout, texts: readonly Frame[]): Layout {
+  const grid = gridOf(layout.id)
+  const base = grid ? gridBelow(layout, grid, texts) : layout
+  let changed = base !== layout
+  const frames = base.frames.map((f) => {
+    let out = f
+    for (const t of texts) {
+      if (overlaps(out, t)) out = cut(out, t)
+    }
+    if (out !== f) changed = true
+    return out
+  })
+  return changed ? { ...layout, frames } : layout
+}
+
 /** A layout by its id. */
 export function layoutById(id: string): Layout {
   const found = LAYOUTS.find((l) => l.id === id)

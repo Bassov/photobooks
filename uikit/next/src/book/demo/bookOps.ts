@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import type { SampleBook, Spread } from "./book"
 import { layoutById } from "./layouts"
-import { relaid } from "./paper"
-import { fittingFor } from "./useLayouts"
+import { clearOfText, relaid } from "./paper"
+import { customOf, goneWords } from "./custom"
+import { fittingFor, suiting } from "./useLayouts"
 
 /* The whole book's operations on its spreads (Designer spec rd-book 7 B3; hand-off 4.7): add a spread after one,
    duplicate one, delete one with Undo, Shuffle one; a book takes 2 to 120 pages. Pure functions over the book's
@@ -117,15 +118,33 @@ export function moveTo(state: BookCells, index: number, at: number): { state: Bo
   return { state: { ...state, cells }, said }
 }
 
-/** The next layout that suits the spread's photos (Shuffle, hand-off 4.6); the photos fill its frames in order. */
+/** The next layout that suits the spread's photos (Shuffle, hand-off 4.6); the photos fill its frames in order.
+ *  A spread with an arrangement of its own takes the first layout that suits its photos (rd-book-1 2.6); with none
+ *  that suits it stays as it is. */
 export function shuffled(spread: Spread): Spread {
-  const fitting = fittingFor(spread.layout)
-  const at = fitting.findIndex((l) => l.id === spread.layout.id)
-  const layout = fitting[(at + 1) % fitting.length] ?? spread.layout
   const photos = spread.photos.filter((p) => p !== null)
+  const own = customOf(spread) !== null
+  const fitting = own ? suiting(photos.length) : fittingFor(spread.layout)
+  if (fitting.length === 0) return spread
+  const at = own ? -1 : fitting.findIndex((l) => l.id === spread.layout.id)
+  // its frames stay clear of the spread's text frames
+  const layout = clearOfText(fitting[(at + 1) % fitting.length] ?? spread.layout, spread.made)
   // what Design made keeps its text and the master's items; the frames are the new layout's, level (rd-demo-1 2)
   const made = spread.made ? relaid(spread.made, layout.frames.length) : undefined
   return { ...spread, layout, photos: layout.frames.map((_, k) => photos[k] ?? null), ...(made ? { made } : {}) }
+}
+
+/** The key of the toast that says a layout took the place of a spread's own arrangement (rd-book-1 2.4, 2.6). */
+export const LAYOUT_GONE = "layout-gone"
+
+/** Shuffle on the whole book's cell at `index`: the cells after it, and the toast's words when a layout took the
+ *  place of the spread's own arrangement (rd-book-1 2.6: `Pages 7–8 use Hero + grid. …`), else null. */
+export function shuffleAt(state: BookCells, index: number): { state: BookCells; gone: string | null } {
+  const cell = state.cells[index]
+  if (!cell) return { state, gone: null }
+  const spread = shuffled(cell.spread)
+  const own = customOf(cell.spread) !== null && spread !== cell.spread
+  return { state: changeAt(state, index, spread), gone: own ? goneWords(pagesOf(index), spread.layout) : null }
 }
 
 /** The toast after a delete: the photos of the spread go back to the tray. */
@@ -186,10 +205,11 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
   )
   /** A change told by a toast whose `Undo` puts the cells back as they were before it (rd-book B6's drops). */
   const withUndo = useCallback(
-    (result: OpResult, text: string) => {
+    (result: OpResult, text: string, key?: string) => {
       const before = latest.current
       if (!apply(result)) return false
       queue.add({
+        ...(key ? { key } : {}),
         text,
         action: {
           label: "Undo",
@@ -213,12 +233,21 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
       withUndo(insertAt(latest.current, index, spread), text(pagesOf(index))),
     [withUndo],
   )
-  const shuffle = useCallback((index: number) => {
-    const now = latest.current
-    const next = { ...now, cells: now.cells.map((c, i) => (i === index ? { ...c, spread: shuffled(c.spread) } : c)) }
-    latest.current = next
-    setState(next)
-  }, [])
+  /** Shuffle on a cell; on a spread with an arrangement of its own one step told by the `layout-gone` toast, whose
+   *  `Undo` puts the cells back (rd-book-1 2.6); a standing one of an earlier change closes first. */
+  const shuffle = useCallback(
+    (index: number) => {
+      const { state: next, gone } = shuffleAt(latest.current, index)
+      if (gone === null) {
+        latest.current = next
+        setState(next)
+        return
+      }
+      queue.close(LAYOUT_GONE)
+      withUndo({ ok: true, state: next }, gone, LAYOUT_GONE)
+    },
+    [queue, withUndo],
+  )
   const move = useCallback((index: number, by: -1 | 1) => {
     const moved = moveBy(latest.current, index, by)
     if (!moved) return null

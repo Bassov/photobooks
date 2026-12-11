@@ -274,12 +274,9 @@ test('Archive cell, foot and the one yellow button', async ({ page }) => {
   await open(page)
   const arch = page.getByRole('region', { name: 'Archive' })
   const link = arch.getByRole('link', { name: 'Open the archive' })
-  await expect(link).toHaveAttribute('href', '../index.html#/')
-  expect(
-    await link.evaluate(
-      (a: HTMLAnchorElement) => new URL(a.href).pathname + new URL(a.href).hash,
-    ),
-  ).toBe('/uikit/index.html#/')
+  // the kit's Archive page, in the same tab (spec switch-1 3.1)
+  await expect(link).toHaveAttribute('href', '#/archive')
+  await expect(link).not.toHaveAttribute('target', /./)
   await expect(arch).toContainText('kept as a frozen copy')
   await expect(
     page.locator('.pk-idx-foot').getByRole('link', { name: 'Credits' }),

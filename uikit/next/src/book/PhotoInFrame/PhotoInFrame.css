@@ -8,3 +8,8 @@
 .pk-pif[data-moving] { cursor: grabbing; }
 /* a missing file's frame: nothing to move */
 .pk-pif[data-missing] { cursor: default; }
+/* the photo's whole extent while selected (Designer spec rd-design-3 3.5): the pale photo and its line in a box of
+   the frame's place, under the ring (z-index 1); the extent's press box in the ring, its hands the ring's, and the
+   corners over it */
+.pk-pif-extent { position: absolute; z-index: 1; pointer-events: none; }
+.pk-pif-at { position: absolute; }

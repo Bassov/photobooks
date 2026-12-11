@@ -663,7 +663,7 @@ test('the bar: links, the current entry', async ({ page }) => {
   )
   await expect(nav.getByRole('link', { name: 'Archive' })).toHaveAttribute(
     'href',
-    '../index.html#/',
+    '#/archive',
   )
   await nav.getByRole('link', { name: 'Components' }).click()
   await expect(page.locator('main')).toHaveAttribute('data-page', 'components')

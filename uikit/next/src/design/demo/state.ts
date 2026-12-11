@@ -1,4 +1,6 @@
+import type { Photo } from "../../book/demo/book"
 import type { Frame } from "../../book/demo/layouts"
+import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
 import type { FrameStyle } from "./styles"
@@ -110,28 +112,60 @@ export interface DesignStart {
   window?: { width: number; height: number }
   /** The frames' styles at the start, by id (the paper's, rd-demo-1 4.7); none when not named. */
   frameStyles?: Styles
+  /** The photos' crops at the start, by frame id (the paper's, rd-demo-1 4.7); none when not named. */
+  crops?: Crops
+  /** The photos shown whole (`Fit`) at the start, by frame id (rd-design-3 PD12); `Fill` when not named. */
+  fits?: Readonly<Record<string, PhotoFit>>
   /** The spread's stack at the start, the back first (the paper's layer order); `demo/order.ts`'s when not named. */
   stack?: readonly string[]
+}
+
+/** How a photo sits in its frame (the Photo section's `Fill` / `Fit`, rd-design 4.7): it covers the frame, or the
+ *  whole photo shows inside it. */
+export type PhotoFit = "fill" | "fit"
+
+/** What the Photo and Caption sections put on the page, by frame id (rd-design 4.7): a photo shown whole (`Fit`;
+ *  `Fill` when not named) and the caption printed under it (none when empty). */
+export interface PhotoLooks {
+  fits: Readonly<Record<string, PhotoFit>>
+  captions: Readonly<Record<string, string>>
+}
+
+/** No photo shown whole, no caption. */
+export const NO_LOOKS: PhotoLooks = { fits: {}, captions: {} }
+
+/** A frame's photo put in (`Undo` of `Remove from frame`) or taken out (`undefined`: the frame left empty). */
+export function withPhoto(frames: readonly DesignFrame[], id: string, photo: Photo | undefined): DesignFrame[] {
+  return frames.map((f) => {
+    if (f.id !== id) return f
+    const { photo: _was, ...rest } = f
+    return photo ? { ...rest, kind: "photo", photo } : { ...rest, kind: "empty" }
+  })
 }
 
 /** Frames' styles, by id (the inspector's Frame section). */
 export type Styles = Readonly<Record<string, FrameStyle>>
 
+/** Photos' crops, by frame id (pan / focus, zoom, Straighten, turn, flips, Adjust; a frame not named: as placed). */
+export type Crops = Readonly<Record<string, Crop>>
+
 /** A spread as Design opens it from a book (Designer spec rd-demo 4.5 `designSpreadOf`): its drawing, its frames
- *  in the paper's layer order (the back first), their turns and styles. */
+ *  in the paper's layer order (the back first), their turns, styles and photos' crops. */
 export interface DesignOpen {
   spread: DesignSpread
   angles: Angles
   styles: Styles
+  crops?: Crops
 }
 
 /** What Design gives back as it is left (rd-demo 4.5, rd-demo-1 4.7): the spread on the table, and each spread it
- *  holds, by index: its frames in the stack's order (the back first), their turns and styles. */
+ *  holds, by index: its frames in the stack's order (the back first), their turns, styles and photos' crops. */
 export interface DesignLeft {
   spread: number
   frames: Readonly<Record<number, readonly DesignFrame[]>>
   angles: Readonly<Record<number, Angles>>
   styles: Readonly<Record<number, Styles>>
+  crops?: Readonly<Record<number, Crops>>
 }
 
 /** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */

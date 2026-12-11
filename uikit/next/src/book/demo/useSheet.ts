@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { contactSheet, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
+import { useMemo, useRef, useState } from "react"
+import { contactSheet, gridOf, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
 import {
   deletedWords,
   duplicateTemplate,
@@ -39,6 +39,10 @@ export interface SheetStart {
   templates?: readonly Layout[]
   menu?: string
   naming?: string
+  /** The spread's own arrangement (rd-book-1 2.5, `Layouts sheet, custom`): no tile pressed, the line of
+   *  `Save as template` starts with it. BookDemo's own sheet holds it (`SheetHeld`, `BookStart.sheet`) as it holds a drawn spread's: a
+   *  layout taken says it is gone, with Undo. */
+  custom?: Layout
 }
 
 /** A toast the sheet asks for: its words and, for `Delete`, what `Undo` does. */
@@ -47,10 +51,34 @@ export interface SheetToast {
   undo?: () => void
 }
 
+/** The layout the spread has, held outside the sheet (Arrange's, with Undo), and how the sheet keeps another. */
+export interface SheetHeld {
+  layout: Layout
+  keep: (layout: Layout) => void
+  /** The spread's own arrangement while nothing took its place and it is no template yet (rd-book-1 2.5). */
+  custom?: Layout | null
+  /** The template that arrangement was saved as: pressed on My templates while the spread has it. */
+  tied?: string | null
+  /** `Save as template` on that arrangement: the spread has the new template now. */
+  own?: (template: Layout) => void
+}
+
+/** The frames `Save as template` keeps: the spread's own arrangement (its real boxes) when it has one, else what
+ *  the spread shows. */
+export function savedFrames(custom: Layout | null, shown: Layout): Layout["frames"] {
+  return custom ? custom.frames : shown.frames
+}
+
 const photosOf = (chip: SheetChip) => (chip === "any" ? null : chip === "4+" ? 4 : Number(chip))
 
-/** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). */
-export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetToast) => void = () => undefined) {
+/** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). `held`: the layout kept is held
+ *  outside (a tile or `Apply` goes to `held.keep`); without it the sheet keeps its own. */
+export function useSheet(
+  own: Layout,
+  start: SheetStart,
+  notify: (toast: SheetToast) => void = () => undefined,
+  held?: SheetHeld,
+) {
   const [open, setOpen] = useState(start.open ?? true)
   const [tab, setTab] = useState<SheetTab>(start.tab ?? "all")
   const [chip, setChip] = useState<SheetChip>(start.chip ?? "any")
@@ -62,20 +90,38 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
     made.current += 1
     return `template-new-${String(made.current)}`
   }
-  const [kept, setKept] = useState(own.id)
+  const [ownKept, setKept] = useState(own.id)
   const [hovered, setHovered] = useState<string | null>(null)
-  const [contactOn, setContactOn] = useState(start.contact !== undefined)
-  const [cols, setCols] = useState(start.contact?.cols ?? 3)
-  const [rows, setRows] = useState(start.contact?.rows ?? 2)
+  const [ownContact, setContactOn] = useState(start.contact !== undefined)
+  const [ownCols, setOwnCols] = useState(start.contact?.cols ?? 3)
+  const [ownRows, setOwnRows] = useState(start.contact?.rows ?? 2)
   const [margin, setMargin] = useState(18)
   const [gap, setGap] = useState(5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
 
-  const all = [...LAYOUTS, ...templates]
-  const byId = (id: string) => all.find((l) => l.id === id) ?? own
   const photos = photosOf(chip)
-  const contact = contactSheet(cols, rows, margin, gap)
+  // held: `Contact sheet` kept stays on, its grid the one kept (Undo brings the steppers back with it)
+  const heldGrid = held ? gridOf(held.layout.id) : null
+  const cols = heldGrid?.cols ?? ownCols
+  const rows = heldGrid?.rows ?? ownRows
+  // one layout a grid: a new one each render would lay the spread out again each render (React #185)
+  const contact = useMemo(() => contactSheet(cols, rows, margin, gap), [cols, rows, margin, gap])
+  const all = [...LAYOUTS, ...templates]
+  const kept = held ? held.layout.id : ownKept
+  const contactOn = held ? heldGrid !== null : ownContact
+  /** A stepper moved: held, the grid on the spread is kept anew (one step of Undo); the steppers keep it too. */
+  const setGrid = (c: number, r: number) => {
+    setOwnCols(c)
+    setOwnRows(r)
+    if (held && heldGrid && (c !== cols || r !== rows)) held.keep(contactSheet(c, r, margin, gap))
+  }
+  const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
   const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
+  // the spread's own arrangement and its template are held outside (BookDemo's Arrange, SheetDemo's `custom`)
+  const custom = held?.custom ?? null
+  const tiedId = held?.tied ?? null
+  // the spread's tie lives as long as its template does
+  const tied = tiedId === null ? null : (templates.find((l) => l.id === tiedId) ?? null)
 
   const remove = (id: string) => {
     const { list, removed } = removeTemplate(templates, id)
@@ -87,19 +133,29 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
       undo: () => setTemplates((now) => restoreTemplate(now, removed.template, removed.at)),
     })
   }
-  /** `Save as template`: what the spread shows, as `Template N` on My templates, its name open for typing. */
+  /** `Save as template`: what the spread shows (its own arrangement's real boxes when it has one), as
+   *  `Template N` on My templates, its name open for typing. Its own arrangement: the spread has the template now,
+   *  pressed, and nothing on the paper moves (rd-book-1 2.5). */
   const save = () => {
-    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: shown.frames }
+    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: savedFrames(custom, shown) }
     setTemplates((now) => [...now, t])
     setTab("mine")
     if (layoutsFor(photos, [t]).length === 0) setChip("any")
     setNaming(t.id)
+    if (custom) held?.own?.(t)
   }
 
   return {
     open,
-    toggle: () => setOpen((o) => !o),
-    close: () => setOpen(false),
+    // a tile under the pointer as the sheet closes is not shown any more
+    toggle: () => {
+      setOpen((o) => !o)
+      setHovered(null)
+    },
+    close: () => {
+      setOpen(false)
+      setHovered(null)
+    },
     tab,
     setTab,
     chip,
@@ -124,18 +180,29 @@ export function useSheet(own: Layout, start: SheetStart, notify: (toast: SheetTo
     duplicate: (id: string) => setTemplates((now) => duplicateTemplate(now, id, newId())),
     remove,
     save,
-    /** The pressed tile: none while `Contact sheet` lays the spread out. */
-    pressed: contactOn ? null : kept,
+    /** The pressed tile: none while `Contact sheet` lays the spread out or the spread has its own arrangement;
+     *  the template that arrangement was saved as while the spread has it. */
+    pressed: custom || contactOn ? null : (tied?.id ?? kept),
+    /** The spread's own arrangement (the line of `Save as template` starts with it), or null. */
+    custom,
+    /** The template the spread's own arrangement was saved as, while the spread has it. */
+    tied,
+    /** The book's templates (My templates, not narrowed by the chip). */
+    templates,
     keep: (id: string) => {
+      if (held) {
+        held.keep(byId(id))
+        return
+      }
       setKept(id)
       setContactOn(false)
     },
     hover: (id: string, on: boolean) => setHovered((h) => (on ? id : h === id ? null : h)),
-    applyContact: () => setContactOn(true),
+    applyContact: () => (held ? held.keep(contact) : setContactOn(true)),
     cols,
     rows,
-    setCols,
-    setRows,
+    setCols: (c: number) => setGrid(c, rows),
+    setRows: (r: number) => setGrid(cols, r),
     margin,
     gap,
     setMargin,

@@ -227,6 +227,7 @@ test('tab titles, the routes of the old grammar and ?scenario= reach the page', 
     ['#/components', 'Components, Polka UI kit', 'components'],
     ['#/components/colour', 'Components, Polka UI kit', 'components'],
     ['#/credits', 'Credits, Polka UI kit', 'credits'],
+    ['#/archive', 'Archive, Polka UI kit', 'archive'],
     ['#/feature/nope', 'No page, Polka UI kit', 'feature'],
     ['#/f/nope', 'No page, Polka UI kit', 'feature'],
     ['#/screen/nope', 'No page, Polka UI kit', 'screen'],
@@ -261,7 +262,7 @@ test('tab titles, the routes of the old grammar and ?scenario= reach the page', 
   ).toBeVisible()
 })
 
-test('the bar: logo and UI kit, three entries, Archive opens the old kit', async ({
+test('the bar: logo and UI kit, three entries, Archive opens the Archive page', async ({
   page,
   request,
 }) => {
@@ -281,16 +282,13 @@ test('the bar: logo and UI kit, three entries, Archive opens the old kit', async
   )
   const box = await bar.boundingBox()
   expect(box?.height).toBe(56)
-  const origin = new URL(page.url()).origin
   // No Walkthrough in phase K (Owner D10): no entry, no link to the old kit's #/guide.
   await expect(page.locator('a[href*="#/guide"]')).toHaveCount(0)
-  const old: [string, string][] = [['Archive', '/uikit/index.html#/']]
-  for (const [name, target] of old) {
-    const url = await nav
-      .getByRole('link', { name })
-      .evaluate((a) => (a as HTMLAnchorElement).href)
-    expect(url).toBe(`${origin}${target}`)
-  }
+  // Archive opens the kit's Archive page (spec switch-1 3.1); its doors lead into the frozen kit
+  await expect(nav.getByRole('link', { name: 'Archive' })).toHaveAttribute(
+    'href',
+    '#/archive',
+  )
   expect((await request.get('/uikit/index.html')).status()).toBe(200)
   await page.goto('/uikit/#/')
   await expect(page).toHaveTitle('Photobooks UI kit')

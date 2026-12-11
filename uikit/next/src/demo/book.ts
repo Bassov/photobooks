@@ -1,6 +1,7 @@
 import { BOOK, type Photo, type SampleBook, type Spread } from "../book/demo/book"
 import type { Frame } from "../book/demo/layouts"
-import { masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
+import { masterAt, masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
+import type { SpreadPanelState } from "../design/demo/spreadPanel"
 import { COVER, type Cover } from "../cover/demo/cover"
 import {
   bookSpread,
@@ -9,7 +10,8 @@ import {
   type MasterItemData,
   SPREADS,
 } from "../design/demo/spreads"
-import type { Angles, DesignOpen, Styles } from "../design/demo/state"
+import type { Crop } from "../book/SpreadPaper/SpreadPaper"
+import type { Angles, Crops, DesignOpen, Styles } from "../design/demo/state"
 import type { FrameStyle } from "../design/demo/styles"
 import { pagesWord, SAMPLE_BOOK } from "../frame/demo/sampleBook"
 import type { CheckRow } from "../finish/demo/check"
@@ -46,6 +48,27 @@ export interface OpenBook {
   /** The book's masters as edited through Masters (names, grids, texts, page numbers); each spread's master is
    *  `masters`. What Design made on a spread is the spread's `made` (spec rd-demo-1 4.7). */
   masterList: readonly Master[]
+  /** Design's Spread panel (Master, Grid, Background) of each spread Design changed, by index: Design opens the
+   *  spread with it again. Its master is the spread's `masters` entry too. */
+  panels?: Readonly<Record<number, SpreadPanelState>>
+}
+
+/** The open book with the Spread panels Design left (rd-design 4.7, item demo-design-menu-spread): each changed
+ *  spread's master goes into `masters`, which every screen draws (Arrange, the whole book, Preview, the site); the
+ *  panel is kept for Design's next visit. */
+export function withPanels(open: OpenBook, panels: Readonly<Record<number, SpreadPanelState>>): OpenBook {
+  const paper = paperBookOf(open)
+  const masters = open.spreads.map((_, i) => {
+    const panel = panels[i]
+    return panel ? panel.master : masterAt(paper, i, DEFAULT_MASTER)
+  })
+  return { ...open, masters, panels: { ...open.panels, ...panels } }
+}
+
+/** A master's items on spread `index` of the open book (A's by default), as Design draws them when its panel picks
+ *  that master: rd-book's paper draws A's, none for another master. */
+export function masterItemsOf(open: OpenBook, index: number, master: string = DEFAULT_MASTER): readonly MasterItemData[] {
+  return designSpreadOf(paperBookOf(open), index, master).spread.items
 }
 
 /** The sample book the demo opens (`Oahu, February 2026`): rd-book's spreads, rd-cover's cover, rd-masters' start. */
@@ -97,6 +120,7 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
   const ids = frameIds(spread, index)
   const angles: Record<string, number> = {}
   const styles: Record<string, FrameStyle> = {}
+  const crops: Record<string, Crop> = {}
   const frames = paper.layers.map((layer): DesignFrame => {
     if (layer.kind === "text") {
       if (layer.angle) angles[layer.id] = layer.angle
@@ -108,6 +132,7 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
     if (layer.angle) angles[id] = layer.angle
     const style = styleOf(layer)
     if (style) styles[id] = style
+    if (layer.crop) crops[id] = layer.crop
     return { id, kind: photo ? "photo" : "empty", x: box.x, y: box.y, w: box.w, h: box.h, photo }
   })
   const own = SPREADS[index]
@@ -123,15 +148,28 @@ export function designSpreadOf(book: SampleBook, index: number, master: string |
       index,
       pages: spread.pages,
       frames,
-      master: master === "A" ? "A" : null,
+      master,
       items,
       grid: own?.grid ?? GRID_A,
       guides: own?.guides ?? [],
     },
     angles,
     styles,
+    crops,
   }
 }
+
+/** A crop that changes nothing (`SpreadPaper`'s `NO_CROP`): not written on the paper. */
+const asPlaced = (c: Crop) =>
+  c.zoom === 100 &&
+  c.x === 0 &&
+  c.y === 0 &&
+  c.turn === 0 &&
+  !c.focus &&
+  !c.straighten &&
+  !c.flipH &&
+  !c.flipV &&
+  (!c.adjust || Object.values(c.adjust).every((v) => v === 0))
 
 const sameBox = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
@@ -139,14 +177,17 @@ const sameBox = (a: Frame, b: Frame) => a.x === b.x && a.y === b.y && a.w === b.
  *  `frames` in the stack's order (the back first), their turns and styles. The photo frames that were the layout's
  *  keep their slots in order, a frame Design made takes the next one (the layout then is the spread's own, its id
  *  `~designed`); each slot's photograph is its frame's. `made` holds the layers in that order with a box only where
- *  Design moved or sized the frame, the turns, the styles and the text frames; the master's items stay as the
- *  spread had them. A spread with level frames in the layout's order, no text and no items of its own has none. */
+ *  Design moved or sized the frame, the turns, the styles, each photo's crop (`crops` by frame id: pan, zoom,
+ *  Straighten, turn, flips, Adjust; one that changes nothing is not written) and the text frames; the master's items
+ *  stay as the spread had them. A spread with level frames in the layout's order, no crop, no text and no items of
+ *  its own has none. */
 export function madeSpreadOf(
   was: Spread,
   index: number,
   frames: readonly DesignFrame[],
   angles: Angles,
   styles: Styles,
+  crops: Crops = {},
 ): Spread {
   const ids = frameIds(was, index)
   const photos = frames.filter((f) => f.kind !== "text")
@@ -177,6 +218,7 @@ export function madeSpreadOf(
     const slot = slots.indexOf(f)
     const style = styles[f.id]
     const look = style && (style.key !== "none" || style.look.mat || style.look.line || style.look.corners)
+    const crop = f.kind === "photo" ? crops[f.id] : undefined
     return {
       kind: "frame",
       slot,
@@ -184,6 +226,7 @@ export function madeSpreadOf(
       ...(angle ? { angle } : {}),
       ...(look ? { look: style.look } : {}),
       ...(look && style.key !== "none" && style.key !== "custom" ? { styleKey: style.key } : {}),
+      ...(crop && !asPlaced(crop) ? { crop } : {}),
     }
   })
   const items = was.made?.items

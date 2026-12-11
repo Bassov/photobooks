@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react"
 import { logo } from "../../core/brand.js"
 import { type MoreAction, MoreMenu } from "../../frame/MoreMenu/MoreMenu"
+import { ShortcutsSheet } from "../../frame/ShortcutsSheet/ShortcutsSheet"
 import { scenarioOf } from "../scenarios"
 import "./StartBar.css"
 
@@ -13,7 +15,8 @@ export interface StartBarProps {
   menu?: boolean
   /** The "…" menu open from the start. Absent: the current scenario's `barMenu` (see `scenarioBarMenu`). */
   menuOpen?: boolean
-  /** A row of the menu chosen; `Shortcuts` and `Settings` are inert on Start until their screens come. */
+  /** A row of the menu chosen. Given (the demo): `Shortcuts` also opens the Shortcuts sheet over Start, as a
+   *  book's bar does. Absent: the rows stay inert. */
   onMenu?: (action: MoreAction) => void
 }
 
@@ -29,17 +32,34 @@ export function scenarioBarMenu(hash: string = location.hash): boolean {
 }
 
 /** Start's bar (spec rd-start 3, 4.2): the logo at the left, the "…" at the right with rd-frame's `MoreMenu`
- *  (`Shortcuts`, `Settings`; no `Preview` on Start); no ground, no hairline. */
+ *  (`Shortcuts`, `Settings`; no `Preview` on Start); no ground, no hairline. `Shortcuts` opens rd-frame's
+ *  `ShortcutsSheet` over the Start screen (`.pk-start`); Esc or × close it and the focus goes back to the "…". */
 export function StartBar({ menu = true, menuOpen, onMenu }: StartBarProps) {
+  const bar = useRef<HTMLElement>(null)
+  // the sheet's holder while it is open: the Start screen the bar stands in
+  const [holder, setHolder] = useState<HTMLElement | null>(null)
+  const choose = onMenu
+    ? (a: MoreAction) => {
+        if (a === "shortcuts") setHolder(bar.current?.closest<HTMLElement>(".pk-start") ?? null)
+        onMenu(a)
+      }
+    : undefined
+  // closed: the focus goes back to the "…"
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (wasOpen.current && !holder) bar.current?.querySelector<HTMLElement>('[aria-label="More"]')?.focus()
+    wasOpen.current = holder !== null
+  }, [holder])
   return (
-    <header className="pk-startbar">
+    <header className="pk-startbar" ref={bar}>
       {/* Constant drawing from core/brand.js, never user data. */}
       <span className="pk-startbar-logo" dangerouslySetInnerHTML={{ __html: logo("17px") }} />
       {menu ? (
         <div className="pk-startbar-r">
-          <MoreMenu defaultOpen={menuOpen ?? scenarioBarMenu()} onAction={onMenu} />
+          <MoreMenu defaultOpen={menuOpen ?? scenarioBarMenu()} onAction={choose} />
         </div>
       ) : null}
+      {holder ? <ShortcutsSheet holder={holder} onClose={() => setHolder(null)} /> : null}
     </header>
   )
 }

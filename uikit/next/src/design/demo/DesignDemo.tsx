@@ -1,7 +1,7 @@
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
-import { Table } from "../../frame/Table/Table"
+import { Table, type TableStatus } from "../../frame/Table/Table"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { ZoomItem } from "../../frame/ZoomItem/ZoomItem"
@@ -16,10 +16,19 @@ import {
 import { Rulers } from "../Rulers/Rulers"
 import { FramePanel, type OneFrameProps, SeveralPanel, SpreadPanel, TextPanel } from "./FramePanel"
 import { aligned, distributed, layersWord, withMm } from "./inspector"
-import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
+import {
+  BACKGROUNDS,
+  gridShown,
+  type InspectorStart,
+  panelStart,
+  type SpreadPanelState,
+  withMaster,
+} from "./spreadPanel"
+import { masterItemsOf, withPanels } from "../../demo/book"
+import { getSession, update } from "../../demo/session"
 import { bookSpread } from "./spreads"
 import { StartCamera } from "./StartCamera"
-import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useState } from "react"
 import { MasterItemContext } from "../MasterItem/live"
 import { opened } from "./fill"
 import { useFill } from "./useFill"
@@ -29,9 +38,10 @@ import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { designTray, type KeptFrames, type PhotoPlace, placeOf, placeWords } from "./photos"
 import { usePhotosShown, usePicking } from "./usePhotos"
 import { ToggleButtonGroupContext } from "react-aria-components"
-import type { DesignFrame, DesignSpread } from "./spreads"
+import type { DesignFrame, DesignSpread, MasterItemData } from "./spreads"
 import {
   type Angles,
+  type Crops,
   angleOf,
   type DesignLeft,
   type DesignOpen,
@@ -39,9 +49,12 @@ import {
   type DesignTool,
   isTool,
   lockToggled,
+  NO_LOOKS,
+  type PhotoLooks,
   type Styles,
   TOOL_KEYS,
   viewsFrom,
+  withPhoto,
 } from "./state"
 import { NONE } from "./styles"
 import { useDrag } from "./useDrag"
@@ -55,6 +68,7 @@ import { useViews } from "./useViews"
 import { useTyping } from "./useTyping"
 import { clickedTextBox } from "./typing"
 import type { Frame } from "../../book/demo/layouts"
+import { paperTypeVars } from "../../book/SpreadPaper/paperTone"
 import { FrameMenu } from "../FrameMenu/FrameMenu"
 import type { FrameMenuCommand, FrameMenuKind } from "../FrameMenu/rows"
 import { atBack, atFront, moved, stacked, stackOf, startStack, type StackMove } from "./order"
@@ -105,24 +119,48 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
   const [keptStyles, setKeptStyles] = useState<Readonly<Record<number, Styles>>>(() =>
     book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.styles])) : {},
   )
-  /** A spread left for another one: its frames, turns and styles kept; the frames of the book as they now stand. */
+  // the photos' crops of each spread as Design left them (demo-photo-kept: they leave with the book)
+  const [keptCrops, setKeptCrops] = useState<Readonly<Record<number, Crops>>>(() =>
+    book ? Object.fromEntries(book.spreads.map((o, i) => [i, o.crops ?? {}])) : {},
+  )
+  /** A spread left for another one: its frames, turns, styles and crops kept; the frames of the book as they now
+   *  stand. */
   const keep = (left: Left): KeptFrames => {
     const next = { ...kept, [left.index]: left.frames }
     setKept(next)
     setKeptAngles((a) => ({ ...a, [left.index]: left.angles }))
     setKeptStyles((s) => ({ ...s, [left.index]: left.styles }))
+    setKeptCrops((c) => ({ ...c, [left.index]: left.crops }))
     return next
   }
-  /** In the walk a spread opens with its turns, styles and stack as they were left. */
+  /** In the walk a spread opens with its turns, styles, crops and stack as they were left. */
   const keptOn = (spread: number, frames: KeptFrames): Partial<DesignStart> =>
     book
       ? {
           angles: keptAngles[spread],
           frameStyles: keptStyles[spread],
+          crops: keptCrops[spread],
           stack: frames[spread]?.map((f) => f.id),
         }
       : {}
   const spreadOf = (index: number) => book?.spreads[index]?.spread ?? bookSpread(index)
+  // each spread's Spread panel (Master, Grid, Background) once changed, kept while Design shows other spreads; in
+  // the walk the book's own (`OpenBook.panels`), given back to it on leaving (rd-design 4.7)
+  const [panels, setPanels] = useState<Readonly<Record<number, SpreadPanelState>>>(() =>
+    book ? (getSession().open?.panels ?? {}) : {},
+  )
+  const [changed, setChanged] = useState<Readonly<Record<number, SpreadPanelState>>>({})
+  const onPanel = (index: number, panel: SpreadPanelState) => {
+    setPanels((p) => ({ ...p, [index]: panel }))
+    setChanged((p) => ({ ...p, [index]: panel }))
+  }
+  // a master's items on a spread of the walk's book whose panel picks another master (`None`, then `A`; `B`)
+  const itemsOf = book
+    ? (index: number, master: string) => {
+        const open = getSession().open
+        return open ? masterItemsOf(open, index, master) : []
+      }
+    : undefined
   const [shown, setShownNow] = usePhotosShown(start, memo)
   // the tray's run (40 ↔ 98) after `Show photos` or `Hide photos`; none as the scenario opens
   const [run, setRun] = useState<"rise" | "fold" | null>(null)
@@ -189,6 +227,9 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
         kept={kept}
         setKept={setKept}
         spreadOf={spreadOf}
+        panelKept={panels[at.start.spread]}
+        onPanel={onPanel}
+        masterItemsOf={itemsOf}
         bar={book ?? SAMPLE_BOOK}
         onGo={(to, left) => {
           const next = keep(left)
@@ -215,11 +256,15 @@ export function DesignDemo({ start, memo, book }: { start: DesignStart; memo?: s
         onLeave={
           book
             ? (to, left) => {
+                // the panels changed here reach the book first: each spread's master on every screen
+                if (Object.keys(changed).length > 0)
+                  update((s) => (s.open ? { ...s, open: withPanels(s.open, changed) } : s))
                 book.onLeave(to, {
                   spread: left.index,
                   frames: { ...kept, [left.index]: left.frames },
                   angles: { ...keptAngles, [left.index]: left.angles },
                   styles: { ...keptStyles, [left.index]: left.styles },
+                  crops: { ...keptCrops, [left.index]: left.crops },
                 })
               }
             : undefined
@@ -264,16 +309,18 @@ function openOn(start: DesignStart, book: DesignBook): DesignStart {
     frames: o.spread.frames,
     angles: o.angles,
     frameStyles: o.styles,
+    ...(o.crops ? { crops: o.crops } : {}),
     stack: o.spread.frames.map((f) => f.id),
   }
 }
 
-/** A spread as it is left: its index, frames in the stack's order, turns and styles. */
+/** A spread as it is left: its index, frames in the stack's order, turns, styles and photos' crops. */
 interface Left {
   index: number
   frames: readonly DesignFrame[]
   angles: Angles
   styles: Styles
+  crops: Crops
 }
 
 interface SpreadDemoProps {
@@ -288,6 +335,12 @@ interface SpreadDemoProps {
   setKept: Dispatch<SetStateAction<KeptFrames>>
   /** A spread of the book by its index, as Design draws it. */
   spreadOf: (index: number) => DesignSpread
+  /** The spread's Spread panel as Design last left it (none: as the scenario starts it). */
+  panelKept?: SpreadPanelState
+  /** The Spread panel changed (Master, Grid, Background): Design keeps it for the spread. */
+  onPanel: (index: number, panel: SpreadPanelState) => void
+  /** A master's items on a spread whose panel picks another master than it opened with (the walk's book). */
+  masterItemsOf?: (index: number, master: string) => readonly MasterItemData[]
   /** What the top bar reads: the book's title, size and pages. */
   bar: { title: string; size: string; pages: number }
   /** A placed photo's click on another spread: its place, and this spread as it is left. */
@@ -297,6 +350,9 @@ interface SpreadDemoProps {
   /** The bar's Back and `Arrange` in the demo's walk; without it they do what they do on the kit's pages. */
   onLeave?: (to: "book" | "arrange", left: Left) => void
 }
+
+/** The status line over a ruler with no button down (demo-behaviour 3.4); its own id, so it comes in afresh. */
+const RULER_HINT: TableStatus = { text: "Drag from a ruler to make a guide", id: -1 }
 
 /** Design on one spread (see `DesignDemo`). */
 function SpreadDemo({
@@ -308,6 +364,9 @@ function SpreadDemo({
   kept,
   setKept,
   spreadOf,
+  panelKept,
+  onPanel,
+  masterItemsOf,
   bar,
   onGo,
   onPage,
@@ -323,29 +382,61 @@ function SpreadDemo({
   // scenario starts it), the spread is drawn with them: `None` takes the master's items away
   // the panel's part of the start (GS03: a spread with no master) rides on the scenario's `InspectorStart`
   const panelAt = (start as InspectorStart).panel
-  const [panel, setPanelNow] = useState<SpreadPanelState>(() => panelStart(base, panelAt))
-  const [panelSet, setPanelSet] = useState(panelAt !== undefined)
+  // a panel Design kept for the spread opens again as it was left, on the master the book now gives it (Masters may
+  // have changed it since)
+  const [panel, setPanelNow] = useState<SpreadPanelState>(() =>
+    panelKept ? withMaster(panelKept, base.master) : panelStart(base, panelAt),
+  )
+  const [panelSet, setPanelSet] = useState(panelAt !== undefined || panelKept !== undefined)
   const setPanel = (f: (p: SpreadPanelState) => SpreadPanelState) => {
-    setPanelNow(f)
+    const next = f(panel)
+    setPanelNow(next)
     setPanelSet(true)
+    onPanel(base.index, next)
   }
   const spread: DesignSpread = panelSet
     ? {
         ...base,
-        master: panel.master === null ? null : base.master,
-        items: panel.master === null ? [] : base.items,
+        master: panel.master === null ? null : masterItemsOf ? panel.master : base.master,
+        items:
+          panel.master === null
+            ? []
+            : panel.master !== base.master && masterItemsOf
+              ? masterItemsOf(base.index, panel.master)
+              : base.items,
         grid: gridShown(panel),
       }
     : base
+  // the chosen background is the paper's colour (`--page`, which `.pk-spread` paints); White leaves the kit's paper
+  const paperColour = panel.background > 0 ? BACKGROUNDS[panel.background]?.color : undefined
+  // its type follows the cover's tone rule: light on a dark paper, ink on a light one (`paperTone.ts`)
+  const paperStyle = {
+    display: "contents",
+    ...(paperColour ? { "--page": paperColour } : {}),
+    ...paperTypeVars(paperColour),
+  } as CSSProperties
   const book = { ...SAMPLE_BOOK, ...bar }
   // each frame's style (the inspector's Frame section), kept while the frame is not selected
   const [styles, setStyles] = useState<Styles>(() => ({ ...start.frameStyles }))
   const history = useHistory(book.title)
   const sel = useSelection(start, spread, history.push)
   const view = viewsFrom(views)
-  const guides = useGuides(start, spread, history.push)
+  // a guide pulled out of a ruler with Guides off turns them on at the first move (demo-behaviour 3.4)
+  const guides = useGuides(start, spread, history.push, () => {
+    setViews((s) => (s.has("guides") ? s : new Set(s).add("guides")))
+  })
+  // the pointer over a ruler with no button down: the status line says what a ruler is for (last in its chain)
+  const [overRuler, setOverRuler] = useState(false)
+  if (overRuler && !view.has("rulers")) setOverRuler(false)
   const lock = useLock(start, sel.selected, sel.setFrames, sel.frames, history.push)
-  const made = useRef(0)
+  /** An id for a frame Design makes (`frame-N`, `text-N`): N past the highest of the spread's frames, so a drawn
+   *  frame never takes the id of the walk's frames (`frame-1` …, `demo/book.ts` `frameIds`) and joins them as the
+   *  next slot (rd-demo-1 4.7); it holds after a remount and an Undo, as it reads the frames shown. */
+  const freeId = (kind: "frame" | "text") => {
+    const ns = sel.frames.map((f) => (f.id.startsWith(`${kind}-`) ? Number(f.id.slice(kind.length + 1)) : 0))
+    const n = Math.max(0, ...ns.filter(Number.isInteger)) + 1
+    return `${kind}-${String(n)}`
+  }
   /** New frames join the spread on top, selected, as one step of Undo (`name`); its undo takes them away and lets
    *  go of the selection. */
   const add = (name: string, added: readonly DesignFrame[]) => {
@@ -398,14 +489,12 @@ function SpreadDemo({
     frames: sel.frames,
     guides: guides.guides,
     onDrawn: (box) => {
-      made.current += 1
       if (tool === "text") addText(box)
-      else add("New frame", [{ id: `frame-${String(made.current)}`, kind: "empty", ...box }])
+      else add("New frame", [{ id: freeId("frame"), kind: "empty", ...box }])
       setTool("select")
     },
     onClick: (at) => {
       if (tool !== "text") return
-      made.current += 1
       addText(clickedTextBox(at))
       setTool("select")
     },
@@ -420,7 +509,7 @@ function SpreadDemo({
   })
   /** A text frame the Text tool makes (D16): Body, selected, the caret in it. */
   const addText = (box: Frame) => {
-    const id = `text-${String(made.current)}`
+    const id = freeId("text")
     add("New text frame", [{ id, kind: "text", textStyle: "body", lines: [], ...box }])
     typing.setTyping({ id, caret: 0 })
   }
@@ -455,12 +544,15 @@ function SpreadDemo({
     frames: onLeave ? stacked(sel.frames, stack) : sel.frames,
     angles: turn.angles,
     styles,
+    crops: crop.crops,
   })
   const order = (ids: readonly string[], move: StackMove) => {
     setStack((s) => moved(stackOf(s, sel.frames), ids, move))
   }
   const menu = useMenu(start, sel.selected, sel.setSelected)
   const crop = useCrop({ start, frames: sel.frames, selected: sel.selected })
+  // the Photo and Caption sections' Fill / Fit and captions, on the page (rd-design 4.7)
+  const [looks, setLooks] = useState<PhotoLooks>(() => (start.fits ? { ...NO_LOOKS, fits: start.fits } : NO_LOOKS))
   /** Copies (Paste, Duplicate: D15) join the spread with their turn, selected, as one step. */
   const addCopies = (name: string, copies: readonly CopiedFrame[]) => {
     turn.setAngles((a) => {
@@ -552,7 +644,30 @@ function SpreadDemo({
     else if (c === "edit" && one && typing.edit(one.id)) sel.setSelected([one.id])
     else if (c === "cut" || c === "copy" || c === "paste" || c === "duplicate" || c === "delete") clip.run(c)
     else if (c === "place" || c === "replace") pick.begin()
-    // the photo's other commands are other items': no-ops here
+    // the photo's own rows (rd-design 4.4 "every row acts"): as the Photo section's `Remove from frame` and `Fit`
+    else if (c === "remove" && one) removePhoto(one)
+    else if (c === "fit" && one) setLooks((l) => ({ ...l, fits: { ...l.fits, [one.id]: "fit" } }))
+    else if (c === "crop" && one) startCrop(one.id)
+  }
+  /** `Remove photo`, `Remove from frame`: the frame left empty on the page, as one step of Undo. */
+  const removePhoto = (frame: DesignFrame) => {
+    const { id, photo } = frame
+    const take = () => {
+      sel.setFrames((fs) => withPhoto(fs, id, undefined))
+    }
+    take()
+    history.push("Remove from frame", {
+      undo: () => {
+        sel.setFrames((fs) => withPhoto(fs, id, photo))
+      },
+      redo: take,
+    })
+  }
+  /** `Crop`: the frame in crop as its double click starts it (`useCrop`, which keeps the crop's own state). */
+  const startCrop = (id: string) => {
+    document
+      .querySelector(`.pk-design-table .pk-design-over [data-frame="${CSS.escape(id)}"]`)
+      ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
   }
   const pick = usePicking({
     start,
@@ -660,7 +775,7 @@ function SpreadDemo({
           onGrab={typing.typing ? sizeOnly(drag.grab) : drag.grab}
           typing={typing.typing?.id ?? null}
           onText={typing.click}
-          onGuide={view.has("guides") ? guides.grab : undefined}
+          onGuide={guides.grab}
           hand={guides.hand}
           turn={tool === "select" && !typing.typing ? turn : undefined}
           tool={tool}
@@ -681,11 +796,27 @@ function SpreadDemo({
               lay.status ??
               clip.status ??
               lock.status ??
-              guides.status
+              guides.status ??
+              (overRuler ? RULER_HINT : null)
             }
             bars={
               <>
-                {rulers ? <Rulers spreadW={DESIGN_SIZE.w} /> : null}
+                {rulers ? (
+                  <div
+                    style={{ display: "contents" }}
+                    onPointerMove={(e) => {
+                      setOverRuler(e.buttons === 0 && e.target instanceof Element && !!e.target.closest("[data-ruler]"))
+                    }}
+                    onPointerLeave={() => {
+                      setOverRuler(false)
+                    }}
+                    onPointerDown={() => {
+                      setOverRuler(false)
+                    }}
+                  >
+                    <Rulers spreadW={DESIGN_SIZE.w} />
+                  </div>
+                ) : null}
                 {/* the bar's Tools group follows the tool here (the bar keeps no tool of its own); its view switches
                     keep their own keys, which win over these */}
                 <ToggleButtonGroupContext.Provider
@@ -715,6 +846,7 @@ function SpreadDemo({
             }
           >
             {start.zoom ? <StartCamera to={start.zoom} /> : null}
+            <div style={paperStyle}>
             <DesignSurface
               spread={spread}
               view={view}
@@ -742,8 +874,11 @@ function SpreadDemo({
               marquee={drag.marquee}
               typing={typing.typing}
               crop={crop}
+              looks={looks}
+              styles={styles}
               moving={lay.moving}
             />
+            </div>
             {menu.at && menuKind ? (
               <FrameMenu
                 kind={menuKind}
@@ -765,7 +900,18 @@ function SpreadDemo({
       tray={tray}
       inspector={
         one?.kind === "photo" || one?.kind === "empty" ? (
-          <FramePanel onPlace={pick.begin} spread={spread} frame={one} {...oneSection(one.id)} />
+          <FramePanel
+            onPlace={pick.begin}
+            spread={spread}
+            frame={one}
+            {...oneSection(one.id)}
+            crop={crop}
+            looks={looks}
+            setLooks={setLooks}
+            onRemove={() => {
+              removePhoto(one)
+            }}
+          />
         ) : one?.kind === "text" ? (
           <TextPanel spread={spread} sel={sel} typing={typing} start={start} frameSection={oneSection(one.id)} />
         ) : several.length > 1 ? (
