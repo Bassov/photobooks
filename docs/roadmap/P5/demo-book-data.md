@@ -1,8 +1,9 @@
 # demo-book-data
 
-Tag: feature
+Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-book-data
+Status: done
 
 Item B1 of stage `rd-demo-book` (Designer Spec `shared/design/rd-demo-book/spec.md`, hand-off `rd-demo-book.md`, Q-42). Kit only, new tree (`uikit/next/src`); shows nothing new: the kit still shows the old sample book until `demo-book-flip`.
 
