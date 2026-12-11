@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { SPREADS } from '../uikit/next/src/sample/book'
 import { expect, test } from './fixtures/coverage'
+import { pixelsAt } from './fixtures/paintProbe'
 
 // The sample book `Thailand, summer 2026` on rd-book's pages (redesign stage rd-demo-book, item B4 demo-book-book;
 // Designer Spec rd-demo-book 1.3 and 5, checks 3 and 4). Check 3: the whole book's page numbers (62 shown, the
@@ -102,20 +103,47 @@ test('check 3: the whole book shows 62 page numbers, none on the eight hidden pa
   for (const p of HIDDEN) expect(shown, `page ${String(p)}`).not.toContain(p)
 })
 
+/** A point of the spread's top margin no frame or text of 1.3 covers, as fractions of the spread. */
+function freeMargin(pages: string) {
+  const s = SPREADS.find((x) => label(x) === pages)
+  const boxes = [...(s?.frames ?? []), ...(s?.texts ?? [])].map((f) => f.box)
+  const clear = (fx: number, fy: number) =>
+    boxes.every(
+      ([x, y, w, h]) =>
+        fx < x - 0.01 ||
+        fx > x + w + 0.01 ||
+        fy < y - 0.01 ||
+        fy > y + h + 0.01,
+    )
+  const fx = [0.97, 0.03, 0.75, 0.25].find((x) => clear(x, 0.03))
+  // a spread its photo bleeds over whole (107–108): the ground is read under it, the photos hidden for the read
+  return { fx: fx ?? 0.97, fy: 0.03, covered: fx === undefined }
+}
+
+/** The painted colour (a clipped screenshot) of the whole book's cell `pages` at its free top margin. */
+async function groundAt(page: Page, pages: string) {
+  const { fx, fy, covered } = freeMargin(pages)
+  const cell = book(page)
+    .getByRole('group', { name: `Pages ${pages}` })
+    .first()
+  await cell.scrollIntoViewIfNeeded()
+  await cell.evaluate((el, hide) => {
+    for (const img of el.querySelectorAll('img'))
+      img.style.visibility = hide ? 'hidden' : ''
+  }, covered)
+  const r = await rect(cell)
+  const [rgba = []] = await pixelsAt(cell, [{ x: fx * r.w, y: fy * r.h }])
+  return `rgb(${rgba.slice(0, 3).join(', ')})`
+}
+
 test('check 3: grounds White and Black: 21–22 and 107–108 are Black, 7–8 White', async ({
   page,
 }) => {
   await openBook(page)
-  const ground = (pages: string) =>
-    book(page)
-      .getByRole('group', { name: `Pages ${pages}` })
-      .first()
-      .evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(await ground('21–22')).toBe(BLACK)
-  expect(await ground('107–108')).toBe(BLACK)
-  expect(await ground('7–8')).toBe(WHITE)
+  expect(await groundAt(page, '21–22')).toBe(BLACK)
+  expect(await groundAt(page, '107–108')).toBe(BLACK)
+  expect(await groundAt(page, '7–8')).toBe(WHITE)
 })
-
 test('check 3: the title frame of 1–2 and the five frames of 109–110 at the table`s size', async ({
   page,
 }) => {
