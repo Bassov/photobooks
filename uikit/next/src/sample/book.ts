@@ -133,8 +133,7 @@ const TITLE_SPREAD: BookSpread = {
 }
 
 const plateSpread = (i: number): BookSpread => {
-  const plate = PLATES[i - 1]
-  if (!plate) throw new Error(`no plate for spread ${i}`)
+  const plate = PLATES[i - 1] as (typeof PLATES)[number]
   return {
     i,
     pages: pagesOf(i),

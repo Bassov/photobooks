@@ -7,8 +7,8 @@ Status: done
 
 ## Scope
 
-B2 of stage `rd-demo-book` (Designer Spec `rd-demo-book` 1.4 and 6; kit only, `uikit/next/src`), on top of B1
-`demo-book-data`.
+B2 of stage `rd-demo-book` (Designer Spec `rd-demo-book` 1.4 and 6; kit only, `uikit/next/src`), on top of B1 (the
+sample data module).
 
 - [x] The kit's hand tables of the sample book derive from the `sample/` module (`Thailand, summer 2026`, 110 pages,
       55 spreads, 91 photographs, 88 placed): `frame/demo/sampleBook.ts`, `book/demo/book.ts`, `book/demo/paper.ts`,

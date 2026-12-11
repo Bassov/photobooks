@@ -25,8 +25,8 @@ const parse = (src: string): { id: string; width: SampleWidth } | null => {
   if (!src.startsWith(BASE)) return null
   const m = FILE.exec(src.slice(BASE.length))
   const id = m?.[1]
-  if (!m || !id || !BY_ID.has(id)) return null
-  const width = Number(m[2])
+  if (id === undefined || !BY_ID.has(id)) return null
+  const width = Number(m?.[2])
   return (WIDTHS as readonly number[]).includes(width) ? { id, width: width as SampleWidth } : null
 }
 
