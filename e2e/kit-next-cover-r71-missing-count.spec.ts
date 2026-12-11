@@ -55,7 +55,7 @@ async function coverRow(page: Page) {
     has: page.locator('.pk-missrow-where', { hasText: /^cover$/ }),
   })
   await expect(row).toHaveCount(1)
-  await expect(row.locator('.pk-leftout-file')).toHaveText(/^IMG_\d+\.jpg$/)
+  await expect(row.locator('.pk-leftout-file')).toHaveText(/^\d{2}\.webp$/)
   const where = row.locator('.pk-missrow-where')
   await expect(where).toBeVisible()
   const style = await where.evaluate((el) => {

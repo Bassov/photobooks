@@ -6,13 +6,16 @@ import { fontNameOf } from '../uikit/next/src/cover/demo/fontName'
 import { LATO } from '../uikit/next/src/cover/demo/fonts'
 
 // A font file added to the book (redesign stage rd-cover, item C16): Designer spec rd-cover-1 2 (the sample font,
-// its licence, the Credits row), 3 (an added font's row), 4.9.0 (the title 23.29 px, the spine 17.3 px), 4.9.1 (one
+// its licence, the Credits row), 3 (an added font's row), 4.9.0 (the title 23.29 px, the spine 17.3 px on 26 pages; 22.63 and 22.6 on the sample book's 110), 4.9.1 (one
 // face, weight 400, nothing synthesised; the row's words; Undo), 6 C16: CV24, CV25. Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
 const FILL = 'rgba(18, 19, 17, 0.055)'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 const ADDED = LATO.family
+/** The title's size on the sample book's front (110 pages: 4.9.0's 23.29 px at the 26-page front 665.3, scaled to
+ *  the 646.69 front). */
+const TITLE = 22.63
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -126,15 +129,16 @@ test('CV24: the font added, its row last under In this book with the tick; the t
 
   // the title and the spine: the added face at the cover's sizes; the title's capitals and tracking as drawn
   await inAdded(title(page), 'title')
-  near(parseFloat(await css(title(page), 'font-size')), 23.29, 'title size')
+  near(parseFloat(await css(title(page), 'font-size')), TITLE, 'title size')
   near(
     parseFloat(await css(title(page), 'letter-spacing')),
-    0.16 * 23.29,
+    0.16 * TITLE,
     'title tracking',
   )
   expect(await css(title(page), 'text-transform')).toBe('uppercase')
   await inAdded(spineText(page), 'spine')
-  near(parseFloat(await css(spineText(page), 'font-size')), 17.3, 'spine size')
+  // the 30 mm spine of 110 pages takes the title's size (`spineType`: 4.9.0's 17.3 was the 26-page spine's)
+  near(parseFloat(await css(spineText(page), 'font-size')), 22.6, 'spine size')
 
   // the four designs in the bar
   const designs = bar(page)

@@ -16,7 +16,8 @@ import { spineMm } from '../uikit/next/src/cover/demo/spine'
 
 const NEXT = '/uikit/next/'
 const INK_2 = 'rgb(91, 95, 89)'
-const STAMP = 'rgb(224, 235, 233)'
+/** The spine's type on the sample book's cloth (engine `stampOn('#324249')`). */
+const STAMP = 'rgb(225, 231, 234)'
 const CYAN = 'rgb(0, 163, 224)'
 const LIFTED =
   'rgba(18, 19, 17, 0.14) 0px 2px 2px 0px, rgba(18, 19, 17, 0.36) 0px 30px 50px -16px'
@@ -61,20 +62,25 @@ const near = (got: number, want: number, what: string) => {
   ).toBeLessThanOrEqual(0.5)
 }
 
+/** The sample book's pages (Designer Spec rd-demo-book 1.3: `Thailand, summer 2026`, 110 pages, spine 30 mm). */
+const PAGES = 110
+const CLOTH = 'rgb(50, 66, 73)'
+const CLOTH_RGB = [50, 66, 73] as const
+
 // spec 4.1's table: window, scenario, table, faces high, front wide, spine wide, set at (x; under the table's top),
-// spine type
+// spine type. The `Cover` rows are the sample book's 110 pages (the rule of 4.1 at a 30 mm spine).
 const ROWS = [
   {
     w: 1440,
     h: 900,
     s: 'Cover',
     table: [1440, 746],
-    H: 499,
-    front: 665.3,
-    spine: 31.39,
+    H: 485,
+    front: 646.7,
+    spine: 69.3,
     x: 29,
-    y: 69,
-    type: 17.3,
+    y: 76,
+    type: 22.6,
   },
   {
     w: 1440,
@@ -95,22 +101,22 @@ const ROWS = [
     table: [1280, 566],
     H: 414,
     front: 552,
-    spine: 26,
-    x: 65,
+    spine: 59.1,
+    x: 49,
     y: 21,
-    type: 14.3,
+    type: 19.3,
   },
   {
     w: 1024,
     h: 768,
     s: 'Cover',
     table: [1024, 614],
-    H: 347,
-    front: 462.69,
-    spine: 21.8,
+    H: 337,
+    front: 449.3,
+    spine: 48.1,
     x: 29,
-    y: 79,
-    type: 12,
+    y: 84,
+    type: 15.7,
   },
   {
     w: 1024,
@@ -158,7 +164,11 @@ function rule(tableW: number, tableH: number, pages: number): Row {
 test('spec 4.1: the rule gives the table at its five rows', () => {
   for (const row of ROWS) {
     const what = `${String(row.w)}×${String(row.h)} ${row.s}`
-    const got = rule(row.table[0], row.table[1], row.s === 'Cover' ? 26 : 120)
+    const got = rule(
+      row.table[0],
+      row.table[1],
+      row.s === 'Cover' ? PAGES : 120,
+    )
     expect(got.H, `${what} faces high`).toBe(row.H)
     near(got.front, row.front, `${what} front wide`)
     near(got.spine, row.spine, `${what} spine wide`)
@@ -167,6 +177,7 @@ test('spec 4.1: the rule gives the table at its five rows', () => {
     near(got.type, row.type, `${what} spine type`)
   }
   expect(spineMm(GENERIC, 26)).toBe(13.2)
+  expect(spineMm(GENERIC, PAGES)).toBe(30)
   expect(spineMm(GENERIC, 120)).toBe(32)
 })
 
@@ -205,11 +216,11 @@ for (const row of ROWS.slice(0, 2)) {
     near(t.width, row.table[0], `${row.s} table width`)
     near(t.height, row.table[1], `${row.s} table height`)
     await expect(page.locator('.pk-topbar')).toContainText(
-      row.s === 'Cover' ? '26 pages' : '120 pages',
+      row.s === 'Cover' ? '110 pages' : '120 pages',
     )
     await expect(note(page)).toHaveText(
       row.s === 'Cover'
-        ? 'Spine 13.2 mm for 26 pages'
+        ? 'Spine 30 mm for 110 pages'
         : 'Spine 32 mm for 120 pages',
     )
   })
@@ -228,7 +239,7 @@ for (const row of ROWS.slice(2)) {
     near(t.width, row.table[0], `${row.s} table width`)
     await expectRow(
       page,
-      rule(t.width, t.height, row.s === 'Cover' ? 26 : 120),
+      rule(t.width, t.height, row.s === 'Cover' ? PAGES : 120),
       `${String(row.w)}×${String(row.h)} ${row.s}`,
     )
   })
@@ -248,7 +259,7 @@ test('CV20 and CV21: the frame in a 1024 × 768 and a 1280 × 720 window on the 
     near(win.height, h, `${scenario} window height`)
     const t = await box(table(page))
     near(t.width, w, `${scenario} table width`)
-    await expectRow(page, rule(t.width, t.height, 26), scenario)
+    await expectRow(page, rule(t.width, t.height, PAGES), scenario)
   }
 })
 
@@ -262,9 +273,7 @@ test('CV01: face shadows, safe frames, the spine`s text, the note and its tick',
     expect(await css(face(page, which), 'box-shadow'), which).toBe(LIFTED)
     expect(await css(face(page, which), 'border-radius'), which).toBe('2px')
   }
-  expect(await css(face(page, 'spine'), 'background-color')).toBe(
-    'rgb(74, 119, 108)',
-  )
+  expect(await css(face(page, 'spine'), 'background-color')).toBe(CLOTH)
 
   // safe frames: Generic's 5 mm on all four sides of the back and the front, 1 px dashed cyan, not read
   for (const which of ['back', 'front'] as const) {
@@ -286,20 +295,21 @@ test('CV01: face shadows, safe frames, the spine`s text, the note and its tick',
 
   // the spine's text: the cover's ink, 600, capitals, tracking 0.12 em, reading down from 5 % under the top
   const st = spineText(page)
-  await expect(st).toHaveText('Oahu, February 2026')
+  await expect(st).toHaveText('Thailand, summer 2026')
   expect(await css(st, 'color')).toBe(STAMP)
   expect(await css(st, 'font-weight')).toBe('600')
   expect(await css(st, 'text-transform')).toBe('uppercase')
   expect(await css(st, 'writing-mode')).toBe('vertical-rl')
   expect(await css(st, 'font-family')).toContain('Schibsted Grotesk')
+  const type = ROWS[0].type
   near(
     parseFloat(await css(st, 'letter-spacing')),
-    0.12 * 17.3,
+    0.12 * type,
     'spine tracking',
   )
   const s = await box(face(page, 'spine'))
   const sb = await box(st)
-  near(sb.width, 17.3, 'spine text box wide')
+  near(sb.width, type, 'spine text box wide')
   near(sb.x + sb.width / 2, s.x + s.width / 2, 'spine text centred')
   near(sb.y - s.y, 0.05 * s.height, 'spine text top')
 
@@ -314,7 +324,7 @@ test('CV01: face shadows, safe frames, the spine`s text, the note and its tick',
 
   // the note: 12 / 1 --ink-2, one line, centred on the spine, 14 px under the paper; the tick 1 × 7, 10 px above
   const n = note(page)
-  await expect(n).toHaveText('Spine 13.2 mm for 26 pages')
+  await expect(n).toHaveText('Spine 30 mm for 110 pages')
   expect(await css(n, 'font-size')).toBe('12px')
   expect(await css(n, 'color')).toBe(INK_2)
   expect(await css(n, 'white-space')).toBe('nowrap')
@@ -352,13 +362,14 @@ test('CV01 by paint: the cover view shows the photo on the front, the cloth on t
   )
   // the photo: not the table's ground, not one flat colour
   expect(new Set(px.map((p) => p.slice(0, 3).join())).size).toBeGreaterThan(3)
-  const cloth = '74,119,108'
+  const cloth = CLOTH_RGB.join()
   const sw = (await box(face(page, 'spine'))).width
   const [spine] = await pixelsAt(face(page, 'spine'), [{ x: sw / 2, y: 470 }])
   // the front's lifted shadow falls on the spine beside it (as in the Studio's `.k-coverset`): the cloth, a shade down
   const [r = 0, g = 0, b = 0] = spine ?? []
+  const [cr, cg, cb] = CLOTH_RGB
   expect(
-    [74 - r, 119 - g, 108 - b].every((d) => d >= 0 && d <= 6),
+    [cr - r, cg - g, cb - b].every((d) => d >= 0 && d <= 6),
     `spine ${String([r, g, b])}`,
   ).toBe(true)
   const [back] = await pixelsAt(face(page, 'back'), [{ x: 40, y: 40 }])

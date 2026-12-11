@@ -9,6 +9,9 @@ import { expect, test } from './fixtures/coverage'
 // Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
+/** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
+ *  Studio's x pins below (rd-demo-book 4). */
+const DX = 14.859375
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
@@ -69,7 +72,7 @@ async function expectBox(
 ) {
   const b = await box(loc)
   for (const [k, v] of Object.entries(want)) {
-    near(b[k as keyof typeof b], v, `${what} ${k}`)
+    near(b[k as keyof typeof b], k === 'x' ? v + DX : v, `${what} ${k}`)
   }
 }
 

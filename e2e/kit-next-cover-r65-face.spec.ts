@@ -10,6 +10,9 @@ const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const YELLOW = 'rgb(255, 212, 0)'
+/** The sample book's host (Designer Spec rd-demo-book 1.2): the cover's photo is 91, the endpaper's 88. */
+const HOST =
+  'https://polka-demo-photos.photobooks-bassov.workers.dev/4a13e4286770/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -56,14 +59,14 @@ async function natural(img: Locator) {
 
 /** Detail painted across a row of the image's box: the mean step between neighbouring pixels (a 160 px tile blown
  *  up to the face is smooth). */
-async function detail(img: Locator) {
+async function detail(img: Locator, row: number) {
   const r = await img.evaluate((el) => {
     const b = el.getBoundingClientRect()
     return { w: b.width, h: b.height }
   })
   const pts = Array.from({ length: 240 }, (_, i) => ({
     x: r.w * 0.2 + i,
-    y: r.h * 0.35,
+    y: r.h * row,
   }))
   const px = await pixelsAt(img, pts)
   let sum = 0
@@ -73,15 +76,16 @@ async function detail(img: Locator) {
   return sum / (px.length - 1)
 }
 
-/** The image drawn now, then the same box with the tray's tile swapped in: the full file paints more detail. */
-async function expectSharperThanTile(img: Locator, tile: string) {
-  const full = await detail(img)
+/** The image drawn now, then the same box with the tray's tile swapped in: the full file paints more detail, read
+ *  on a row of the box (35 % down; 70 % for 88, whose flat dusk sky lies at 35 % and its boats lower). */
+async function expectSharperThanTile(img: Locator, tile: string, row = 0.35) {
+  const full = await detail(img, row)
   await img.evaluate((el, src) => {
     const i = el as HTMLImageElement
     i.src = src
     return i.decode()
   }, tile)
-  const blurred = await detail(img)
+  const blurred = await detail(img, row)
   expect(
     full,
     `detail full ${String(full)} vs tile ${String(blurred)}`,
@@ -117,13 +121,13 @@ const COVER_VIEWS = [
 
 test.describe('M205: the full-size files', () => {
   for (const name of COVER_VIEWS)
-    test(`cover-editor ${name}: the front draws salt-water 07 at 1600`, async ({
+    test(`cover-editor ${name}: the front draws photo 91 at 1600`, async ({
       page,
     }) => {
       await open(page, 'cover-editor', name)
       const got = await natural(frontImg(page))
       expect(got.w, got.src).toBeGreaterThanOrEqual(1600)
-      expect(got.src).toContain('/shelf/salt-water/07-1600.webp')
+      expect(got.src).toBe(`${HOST}91-1600.webp`)
     })
 
   test('cover-editor 120 pages by paint: the front is sharper than the tile', async ({
@@ -131,16 +135,16 @@ test.describe('M205: the full-size files', () => {
   }) => {
     await open(page, 'cover-editor', '120 pages')
     await natural(frontImg(page))
-    await expectSharperThanTile(frontImg(page), './tiles/salt-water-07.webp')
+    await expectSharperThanTile(frontImg(page), `${HOST}91-160.webp`)
   })
 
-  test('cover-editor CV39: the sunset on the front at 1600', async ({
+  test('cover-editor CV39: the white-title photo (91) on the front at 1600', async ({
     page,
   }) => {
     await open(page, 'cover-editor', 'Dark colour: title typed on a photograph')
     const got = await natural(frontImg(page))
     expect(got.w).toBeGreaterThanOrEqual(1600)
-    expect(got.src).toContain('/shelf/salt-water/38-1600.webp')
+    expect(got.src).toBe(`${HOST}91-1600.webp`)
   })
 
   test('a photo dropped by Replace keeps the full size', async ({ page }) => {
@@ -153,18 +157,20 @@ test.describe('M205: the full-size files', () => {
     await expect
       .poll(async () => (await natural(frontImg(page))).src)
       .toContain('-1600.webp')
-    expect((await natural(frontImg(page))).w).toBeGreaterThanOrEqual(1600)
+    // a file's number is its long side (an upright photo is 1600 high)
+    const got = await natural(frontImg(page))
+    expect(Math.max(got.w, got.h)).toBeGreaterThanOrEqual(1600)
   })
 
   for (const name of ['With a photo', 'With a photo, selected'])
-    test(`endpapers ${name}: the sheet draws salt-water 38 at 1600, sharper than the tile`, async ({
+    test(`endpapers ${name}: the sheet draws photo 88 at 1600, sharper than the tile`, async ({
       page,
     }) => {
       await open(page, 'endpapers', name)
       const got = await natural(endImg(page))
       expect(got.w, got.src).toBeGreaterThanOrEqual(1600)
-      expect(got.src).toContain('/shelf/salt-water/38-1600.webp')
-      await expectSharperThanTile(endImg(page), './tiles/salt-water-38.webp')
+      expect(got.src).toBe(`${HOST}88-1600.webp`)
+      await expectSharperThanTile(endImg(page), `${HOST}88-160.webp`, 0.7)
     })
 })
 
@@ -232,7 +238,9 @@ test.describe('M209: CV37–CV43', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  test('CV39: the white title on the sunset, a light box', async ({ page }) => {
+  test('CV39: the white title on the photograph (91), a light box', async ({
+    page,
+  }) => {
     await open(page, 'cover-editor', 'Dark colour: title typed on a photograph')
     const title = place(page, 'title')
     await expect(title).toHaveAttribute('data-state', 'typed')

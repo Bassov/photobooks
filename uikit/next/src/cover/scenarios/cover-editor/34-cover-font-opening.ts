@@ -4,6 +4,7 @@ import type { CoverAt } from "../../demo/cover"
 import type { FontStart } from "../../demo/CoverDemo"
 import { LATO } from "../../demo/fonts"
 import type { CoverScenario } from "../../scenarios"
+import { MISSING_COVER } from "./03-cover-no-photo"
 
 /* C20 `rd-cover-font-opening` (Designer specs rd-cover-1 4.9.5, 5 and rd-cover-3 3.1, 4.10.1, 5; hand-offs rd-cover-1
    4.5, rd-cover-3 4.1): the whole book of a book whose title font did not load. CV34 (`40` 3.1): the book opens, the
@@ -29,6 +30,6 @@ export const scenarios: readonly CoverScenario[] = [
   {
     nn: 48,
     name: "Whole book: font missing, photo missing",
-    start: { ...book, ...at({ photoState: "missing" }), fonts: lost },
+    start: { ...book, ...at(MISSING_COVER), fonts: lost },
   },
 ]

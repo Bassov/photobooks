@@ -4,8 +4,8 @@ import { expect, test } from './fixtures/coverage'
 
 /* C7 rd-cover-photo (redesign stage rd-cover): the cover's photo selected on the Cover screen. Designer spec
    rd-cover 3 `CoverPhoto`, 4.2, 4.3, 6 "C7:"; rd-cover-2 3 (`CoverPhoto` light, `PhotoBar` `edge`), 4.10.1, 4.10.3,
-   6 "C7:". 1440 × 900, 26 pages: front 665.3 wide; the bar 308 × 36, 178.65 px from the front's left, 12 px under
-   its top (924.34 from the window's left). */
+   6 "C7:". 1440 × 900, the sample book's 110 pages: front 646.69 wide; the bar 308 × 36, 169.34 px from the front's
+   left, 12 px under its top (BAR_X from the window's left). */
 
 const NEXT = '/uikit/next/'
 const RING = 'rgb(18, 19, 17) 0px 0px 0px 2px'
@@ -14,7 +14,11 @@ const PAIR =
 const SHADOW = 'rgba(18, 19, 17, 0.6) 0px 10px 24px -10px'
 const EDGE = `rgba(244, 245, 241, 0.22) 0px 0px 0px 1px, ${SHADOW}`
 const NEAR_BLACK = '#1d1d1f'
-const GREEN = '#4a776c'
+/** A light swatch of the bar: the ink ring alone, no edge (the book's own first colour is dark). */
+const LIGHT = '#829394'
+/** The front's width on the sample book (110 pages, spine 30 mm). */
+const FRONT_W = 646.69
+const BAR_X = 934.33
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -71,7 +75,7 @@ async function expectRingAndBar(
 ) {
   await expect(ring(page)).toBeVisible()
   const f = await rect(face(page))
-  near(f.width, 665.3)
+  near(f.width, FRONT_W)
   const r = await rect(ring(page))
   for (const k of ['x', 'y', 'width', 'height'] as const) near(r[k], f[k])
   expect(await style(ring(page), 'box-shadow')).toBe(shadow)
@@ -80,10 +84,10 @@ async function expectRingAndBar(
   near(b.y - f.y, 12)
   if (missing) {
     // two buttons: centred on the front all the same
-    near(b.x + b.width / 2 - f.x, 665.3 / 2)
+    near(b.x + b.width / 2 - f.x, FRONT_W / 2)
   } else {
     near(b.width, 308)
-    near(b.x - f.x, 178.65)
+    near(b.x - f.x, (FRONT_W - 308) / 2)
   }
   expect(await style(photoBar(page), 'box-shadow')).toBe(barShadow)
 }
@@ -94,7 +98,7 @@ test('CV05 photo selected: the ring, the bar 308 × 36 at its place, no Caption'
   await open(page, 'Photo selected')
   await expectRingAndBar(page, RING, SHADOW)
   const b = await rect(photoBar(page))
-  near(b.x, 924.34)
+  near(b.x, BAR_X)
   expect(await style(photoBar(page), 'background-color')).toBe(
     'rgb(18, 19, 17)',
   )
@@ -130,8 +134,8 @@ test('CV05: Zoom 160 % then a drag moves the photo inside the front; the ring an
   near(before.width, f.width * 1.6)
   near(before.x + before.width / 2, f.x + f.width / 2)
 
-  // the paint before the move, in the front's middle
-  const probe = { x: Math.round(f.width / 2), y: Math.round(f.height / 3) }
+  // the paint before the move, in the front's middle (91's water drop, which the move carries away)
+  const probe = { x: Math.round(f.width / 2), y: Math.round(f.height / 2) }
   const [still] = await pixelsAt(face(page), [probe])
 
   // a drag of 60 px to the right and 30 px down (the crop starts after 4 px); the frame stays
@@ -205,10 +209,7 @@ test('CV06 Replace: on, a tile picked is the cover photo, Replace goes off', asy
     .nth(3)
   const src = await row.locator('img').getAttribute('src')
   // the front draws the tile's full-size file (Round 65, M205)
-  const full = (src ?? '').replace(
-    /^\.\/tiles\/salt-water-(\d+)\.webp$/,
-    './shelf/salt-water/$1-1600.webp',
-  )
+  const full = (src ?? '').replace(/-160\.webp$/, '-1600.webp')
   expect(full).toMatch(/-1600\.webp$/)
   expect(full).not.toBe(await img(page).getAttribute('src'))
   await row.click()
@@ -277,7 +278,7 @@ test("CV46 dark colour, photo selected: the pair around the front, the bar's edg
   // back to Cloth with a photo, then the green: ink ring alone, no edge
   await design(page, 'Cloth with a photo').click()
   await expectRingAndBar(page, PAIR, EDGE)
-  await colour(page, GREEN).click()
+  await colour(page, LIGHT).click()
   await expectRingAndBar(page, RING, SHADOW)
 })
 

@@ -10,11 +10,19 @@ const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const YELLOW = 'rgb(255, 212, 0)'
-/** The back's text on the book's green (engine `stampOn('#4a776c')`) and on the near-black. */
-const STAMP_GREEN = 'rgb(224, 235, 233)'
+const WHITE = 'rgb(255, 255, 255)'
+/** The back's text on the sample book's cloth (engine `stampOn('#324249')`, a dark cloth) and on the near-black. */
+const STAMP_BOOK = 'rgb(225, 231, 234)'
 const STAMP_DARK = 'rgb(229, 229, 230)'
-const DRAFT = 'For Mum, who taught us to swim'
-const DARK = new Set(['#1f5a73', '#1d1d1f'])
+/** The stamp on the bar's light grey-green `#829394`. */
+const STAMP_GREY = 'rgb(228, 231, 231)'
+/** The back's sentence being typed, its last word not yet typed (scenario `13-cover-text.ts`). */
+const DRAFT = 'Bangkok, Koh Samui, Ayutthaya and the'
+const TITLE = 'Thailand, summer 2026'
+/** The cloths with light marks: the sample book's own, the blue and the near-black. */
+const DARK = new Set(['#324249', '#1f5a73', '#1d1d1f'])
+/** The bar's grey-green: a light cloth, ink marks. */
+const GREEN = '#829394'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -91,40 +99,44 @@ test.describe('kit-next cover text (C5)', () => {
     const back = place(page, 'back')
     await expect(back).toHaveAttribute('data-state', 'hover')
     const p = await box(back)
-    near(p.width, 215, 'back text width')
+    near(p.width, 303, 'back text width')
     near(p.height, 23.19, 'back text height')
     await expectOut(back, 7, 12)
     expect(await css(mark(back), 'box-shadow')).toBe(
-      `${STAMP_GREEN} 0px 0px 0px 1px`,
+      `${STAMP_BOOK} 0px 0px 0px 1px`,
     )
     expect(await css(mark(back), 'opacity')).toBe('0.6')
     expect(await css(back, 'cursor')).toBe('text')
-    // the pointer leaves: the type alone; over the title: its line in the title's colour (ink over the photo)
+    // the pointer leaves: the type alone; over the title: its line in the title's colour (white over photo 91)
     const title = place(page, 'title')
     await title.hover()
     await expect(back).toHaveAttribute('data-state', 'rest')
     await expect(mark(back)).toHaveCount(0)
     await expect(title).toHaveAttribute('data-state', 'hover')
     await expectOut(title, 7, 12)
-    expect(await css(mark(title), 'box-shadow')).toBe(`${INK} 0px 0px 0px 1px`)
+    expect(await css(mark(title), 'box-shadow')).toBe(
+      `${WHITE} 0px 0px 0px 1px`,
+    )
   })
 
-  test('CV14: the title typed, the 2 px ink box 9 / 14 px out and the caret', async ({
+  test('CV14: the title typed, the 2 px box 9 / 14 px out and the caret (light over the photo)', async ({
     page,
   }) => {
     await open(page, 'Title typed')
     const title = place(page, 'title')
     await expect(title).toHaveAttribute('data-state', 'typed')
     await expectOut(title, 9, 14)
-    expect(await css(mark(title), 'box-shadow')).toBe(`${INK} 0px 0px 0px 2px`)
-    await expectCaret(title, INK)
+    expect(await css(mark(title), 'box-shadow')).toBe(
+      `${ON_INK} 0px 0px 0px 2px`,
+    )
+    await expectCaret(title, WHITE)
     // the box is the only mark: no ring around the place
     expect(await css(title, 'outline-style')).toBe('none')
     // letters typed show at once, the title and the spine follow
     await page.keyboard.type(' Hi')
-    await expect(title).toContainText('Oahu, February 2026 Hi')
+    await expect(title).toContainText(`${TITLE} Hi`)
     await expect(page.locator('.pk-coverset-spinetext')).toHaveText(
-      'Oahu, February 2026 Hi',
+      `${TITLE} Hi`,
     )
   })
 
@@ -136,9 +148,12 @@ test.describe('kit-next cover text (C5)', () => {
     await expect(back).toHaveAttribute('data-state', 'typed')
     await expect(back).toContainText(DRAFT)
     await expectOut(back, 9, 14)
-    expect(await css(mark(back), 'box-shadow')).toBe(`${INK} 0px 0px 0px 2px`)
-    await expectCaret(back, STAMP_GREEN)
-    // paint: the ink box's left line and the caret show on the green
+    // the sample book's cloth is dark: the light box (rd-cover-2 4.10.1)
+    expect(await css(mark(back), 'box-shadow')).toBe(
+      `${ON_INK} 0px 0px 0px 2px`,
+    )
+    await expectCaret(back, STAMP_BOOK)
+    // paint: the light box's left line and the caret show on the cloth
     const face = await box(backFace(page))
     const m = await box(mark(back))
     const c = await box(caret(back))
@@ -147,9 +162,9 @@ test.describe('kit-next cover text (C5)', () => {
       { x: c.x + c.width / 2 - face.x, y: c.y + c.height / 2 - face.y },
     ])
     expect(
-      Math.max(...line.slice(0, 3)),
+      Math.min(...line.slice(0, 3)),
       `box line ${String(line)}`,
-    ).toBeLessThan(60)
+    ).toBeGreaterThan(200)
     expect(
       Math.min(...tip.slice(0, 3)),
       `caret ${String(tip)}`,
@@ -210,8 +225,8 @@ test.describe('kit-next cover text (C5)', () => {
     await expect(back).toHaveText('Add text on the back')
     await expect(title).toHaveAccessibleName('Front title: Add a title')
     for (const [loc, colour] of [
-      [title, INK],
-      [back, STAMP_GREEN],
+      [title, WHITE],
+      [back, STAMP_BOOK],
     ] as const) {
       const words = loc.locator('.pk-covertext-empty')
       expect(await css(words, 'opacity')).toBe('0.55')
@@ -281,7 +296,7 @@ test.describe('kit-next cover text (C5)', () => {
     await page.keyboard.type('.')
     await expect(back).toContainText(`${DRAFT}.`)
 
-    // the keyboard's ring: yellow on the near-black, ink on the green, 2 px, 2 px away
+    // the keyboard's ring: yellow on the near-black, ink on the grey-green, 2 px, 2 px away
     await page.keyboard.press('Escape')
     await swatch(page, '#1d1d1f').click()
     // the ring is the keyboard's: a key, then the focus (Shift + Tab from the spine, which stands between the back
@@ -296,7 +311,7 @@ test.describe('kit-next cover text (C5)', () => {
     })
     expect(await css(back, 'outline-offset')).toBe('2px')
     expect(await css(back, 'border-radius')).toBe('2px')
-    await swatch(page, COLOURS[0]).click()
+    await swatch(page, GREEN).click()
     await page.locator('.pk-coverset .pk-spine').focus()
     await page.keyboard.press('Shift+Tab')
     await expect(back).toBeFocused()
@@ -341,11 +356,12 @@ const nearBox = (
 const luma = (p: number[]) => (p[0] ?? 0) + (p[1] ?? 0) + (p[2] ?? 0)
 
 test.describe('kit-next cover text: words picked (C23, rd-design-2-1 4)', () => {
+  // the first on the bar's light grey-green (the ink ground), the second on the near-black (the light ground)
   for (const [scenario, colour, stamp, darker] of [
     [
       'Back text typed, words picked',
       'rgba(18, 19, 17, 0.16)',
-      STAMP_GREEN,
+      STAMP_GREY,
       true,
     ],
     [
@@ -355,7 +371,7 @@ test.describe('kit-next cover text: words picked (C23, rd-design-2-1 4)', () => 
       false,
     ],
   ] as const)
-    test(`${scenario}: the line-high ground under "o swim", the caret at its start`, async ({
+    test(`${scenario}: the line-high ground under "nd the", the caret at its start`, async ({
       page,
     }) => {
       await open(page, scenario)
@@ -364,14 +380,14 @@ test.describe('kit-next cover text: words picked (C23, rd-design-2-1 4)', () => 
       await expect(back).toContainText(DRAFT)
       expect(await css(back, 'isolation')).toBe('isolate')
       const g = await ground(back)
-      expect(g.words).toBe('o swim')
-      nearBox(g, [422.42, 333.98, 45, 23.19], 'ground')
+      expect(g.words).toBe('nd the')
+      nearBox(g, [444.63, 335.09, 40, 23.19], 'ground')
       expect(g.colour).toBe(colour)
       expect(g.zIndex).toBe('-1')
       expect(g.own).toBe('rgba(0, 0, 0, 0)')
       // the caret: unchanged, in the text's colour, before the picked words
       await expectCaret(back, stamp)
-      nearBox(await box(caret(back)), [421.39, 335.81, 1.5, 16], 'caret')
+      nearBox(await box(caret(back)), [443.59, 336.92, 1.5, 16], 'caret')
 
       // paint: the ground's top above the letters differs from the cloth just above it
       const face = await box(backFace(page))
@@ -388,21 +404,22 @@ test.describe('kit-next cover text: words picked (C23, rd-design-2-1 4)', () => 
 
       // typing goes in place of the pick
       await page.keyboard.type('i')
-      await expect(back).toContainText('For Mum, who taught us ti')
+      await expect(back).toContainText('Bangkok, Koh Samui, Ayutthaya ai')
       await expect(back.locator('.pk-covertext-sel')).toHaveCount(0)
     })
 
-  test('Title typed: six Shift ← pick "y 2026", the title line high', async ({
+  test('Title typed: six Shift ← pick "r 2026", the title line high', async ({
     page,
   }) => {
     await open(page, 'Title typed')
     const title = place(page, 'title')
     await expect(title).toHaveAttribute('data-state', 'typed')
     for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft')
-    await expect(title.locator('.pk-covertext-sel')).toHaveText('y 2026')
+    await expect(title.locator('.pk-covertext-sel')).toHaveText('r 2026')
     const g = await ground(title)
-    nearBox(g, [1037.8, 535.66, 99.36, 29.09], 'ground')
-    expect(g.colour).toBe('rgba(18, 19, 17, 0.16)')
+    // the white title over photo 91: the light ground
+    nearBox(g, [1089.42, 531.02, 95.73, 28.28], 'ground')
+    expect(g.colour).toBe('rgba(244, 245, 241, 0.24)')
   })
 
   test('Spine typed: six Shift ← pick in the field; the spine draws no pick of its own', async ({

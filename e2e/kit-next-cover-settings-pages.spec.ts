@@ -8,6 +8,9 @@ import { expect, test } from './fixtures/coverage'
 // .k-sw.is-off, .k-pop .k-msg). The popover at (276, 51): the Pages stepper at (404, 244), `Start at` at (404, 429).
 
 const NEXT = '/uikit/next/'
+/** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
+ *  Studio's x pins below (rd-demo-book 4). */
+const DX = 14.859375
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
@@ -86,7 +89,7 @@ async function expectBox(
 ) {
   const b = await box(loc)
   for (const [k, v] of Object.entries(want)) {
-    near(b[k as keyof typeof b], v, `${what} ${k}`)
+    near(b[k as keyof typeof b], k === 'x' ? v + DX : v, `${what} ${k}`)
   }
 }
 
@@ -269,7 +272,7 @@ test('BS05, C13: endpapers off: the two cells leave in 240 ms and come back with
       y: fb.height * 0.5,
     })),
   )
-  // the photo (salt water) is no flat tint: the probes differ
+  // the photo is no flat tint: the probes differ
   expect(
     new Set(px.map((p) => p.slice(0, 3).join(','))).size,
     `endpaper photo pixels ${JSON.stringify(px)}`,
@@ -377,7 +380,7 @@ test('C13: Start at takes 1 to 999: a wrong number, its line under the row; Esc 
   // in the control column (112 px in), under the field; 12 / 500 ink, the 13 px triangle
   const f = await box(startAt(page).locator('xpath=..'))
   const l = await box(line)
-  near(l.x, 404, 'line x')
+  near(l.x, 404 + DX, 'line x')
   expect(l.y).toBeGreaterThanOrEqual(f.y + f.height)
   expect(await css(line, 'font-size')).toBe('12px')
   expect(await css(line, 'font-weight')).toBe('500')

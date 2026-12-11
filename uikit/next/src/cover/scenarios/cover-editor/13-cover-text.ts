@@ -21,10 +21,11 @@ export const scenarios: readonly CoverScenario[] = [
     name: "Dark colour: text typed",
     start: { view: "cover", colour: "#1d1d1f", text: { typing: "back", draft: DRAFT } },
   },
-  // C23 `rd-cover-text-pick` (spec rd-design-2-1 4): six letters picked, the line-high ground under them
+  // C23 `rd-cover-text-pick` (spec rd-design-2-1 4): six letters picked, the line-high ground under them. On the
+  // bar's light grey-green (R2: the sample's own cloth is dark, as scenario 53's), so the ink ground stays drawn.
   {
     nn: 52,
     name: "Back text typed, words picked",
-    start: { view: "cover", text: { typing: "back", draft: DRAFT, picked: 6 } },
+    start: { view: "cover", colour: "#829394", text: { typing: "back", draft: DRAFT, picked: 6 } },
   },
 ]
