@@ -162,6 +162,16 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
     expect(book.spreads[0]?.texts?.map((t) => [t.style, ...t.lines])).toEqual([["title", "Thailand,", "summer 2026"]])
   })
 
+  it("wears the sample's own cover photograph (91, the lotus) and line, not the shelf hero's Oahu ones", () => {
+    const book = siteBookOf(sampleOpen())
+    expect(book.cover.photoId).toBe("thailand/91")
+    expect(book.photos["thailand/91"]).toEqual(expect.objectContaining({ ratio: photosById["thailand/91"]?.ratio }))
+    expect(book.note).toBe("Bangkok, Koh Samui, Ayutthaya and the north")
+    const ruby = siteBookOf(bookOfSeries(tileOf("ruby-the-spaniel")))
+    expect(ruby.cover.photoId).toBe("ruby-the-spaniel/09")
+    expect(ruby.note).toMatch(/^Her first year/)
+  })
+
   it("keeps the engine's folios where the spread has no master item (master B, none)", () => {
     const book = siteBookOf(sampleOpen())
     expect(book.spreads[0]?.items).toBeUndefined()
