@@ -1,4 +1,4 @@
-import { COVER, PHOTOS, PLATES, type SampleFrame, TRAY } from "./thailand.data"
+import { COVER, PHOTOS, PLATES, type SampleFrame, type SamplePlate, TRAY } from "./thailand.data"
 
 /* The sample book `Thailand, summer 2026`, by hand: everything hand-off rd-demo-book 4 states and nothing else
    (Designer Spec rd-demo-book 1.3). Lengths are mm of the spread (560 × 210); a box is the fraction (x / 560, y / 210,
@@ -132,8 +132,7 @@ const TITLE_SPREAD: BookSpread = {
   hiddenNumbers: hiddenOf(0),
 }
 
-const plateSpread = (i: number): BookSpread => {
-  const plate = PLATES[i - 1]
+const plateSpread = (plate: SamplePlate, i: number): BookSpread => {
   return {
     i,
     pages: pagesOf(i),
@@ -142,7 +141,10 @@ const plateSpread = (i: number): BookSpread => {
     ground: GROUND[plate.paper],
     frames: plate.frames.map((f) => ({ ...f, zoom: 100, focus: [0.5, 0.5] as const })),
     texts: [],
-    captions: plate.frames.flatMap((f) => (CAPTIONS[f.photo] ? [{ photo: f.photo, text: CAPTIONS[f.photo] }] : [])),
+    captions: plate.frames.flatMap((f) => {
+      const text = CAPTIONS[f.photo]
+      return text ? [{ photo: f.photo, text }] : []
+    }),
     hiddenNumbers: hiddenOf(i),
     note: plate.note,
   }
@@ -183,7 +185,7 @@ const LAST_SPREAD: BookSpread = {
 /** The 55 spreads: the title, the 53 plates of `book.json` in order, the list of plates and the colophon. */
 export const SPREADS: readonly BookSpread[] = [
   TITLE_SPREAD,
-  ...PLATES.map((_, k) => plateSpread(k + 1)),
+  ...PLATES.map((plate, k) => plateSpread(plate, k + 1)),
   LAST_SPREAD,
 ]
 

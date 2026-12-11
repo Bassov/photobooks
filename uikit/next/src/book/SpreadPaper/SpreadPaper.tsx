@@ -10,6 +10,10 @@ import { PaperItem } from "./PaperItem"
 import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
 import { paperTypeVars } from "./paperTone"
+import { atWidth } from "../../sample/photos"
+
+/** The width a cell of the whole book asks of the sample's host (Designer Spec rd-demo-book 2). */
+const CELL_WIDTH = 640
 import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -88,7 +92,8 @@ export interface SlotProps {
   box?: Frame | undefined
   /** Design's id of the styled frame (`data-styled`). */
   styledId?: string | undefined
-  /** Draw the photo from its tray tile, not its full-size file: a cell of the whole book, all 38 photos at once. */
+  /** Draw the photo as a cell of the whole book: the sample's picture at 640, loaded lazily (Designer Spec
+   *  rd-demo-book 2); any other source as given. */
   tile?: boolean | undefined
   /** `contain` shows the whole photo inside the frame (Design's `Fit`); it covers the frame by default. */
   fit?: "cover" | "contain" | undefined
@@ -168,7 +173,9 @@ interface SlotPhotoProps {
 function SlotPhoto({ photo, frame, crop, tile, contain }: SlotPhotoProps) {
   const img = (
     <img
-      src={tile ? photo.src : paperSrc(photo.src)}
+      src={tile ? atWidth(photo.src, CELL_WIDTH) : paperSrc(photo.src)}
+      // a cell below the window's edge loads when it comes near it (Designer Spec rd-demo-book 2)
+      loading={tile ? "lazy" : undefined}
       alt={photo.alt}
       draggable={false}
       style={{
@@ -244,7 +251,8 @@ export function SpreadPaper({
   const made = paperOf(
     book,
     index,
-    master === undefined ? masterAt(book, index, MASTER_OF[index] ?? DEFAULT_MASTER) : master,
+    // a spread the sample gives no master (`null`, pages 109–110) draws none; one past the sample's end takes A
+    master === undefined ? masterAt(book, index, index < MASTER_OF.length ? (MASTER_OF[index] ?? null) : DEFAULT_MASTER) : master,
   )
   const paper = as === "print" ? printed(made) : made
   // the captions given, else the ones the spread starts with (`Spread.captions`)
