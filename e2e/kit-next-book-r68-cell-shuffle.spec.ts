@@ -5,17 +5,22 @@ import { expect, test } from './fixtures/coverage'
 // The new kit's Shuffle in a flatplan cell (redesign stage rd-book, Round 68 M224 and M225; hand-off 4.6): the
 // photos move to their new frames in 240 ms on the spring, the table's move; with one layout that suits the
 // spread's photos (pages 9–10) the button takes the table's off state (--ink-3, aria-disabled) and `S` does
-// nothing. Scenarios `Book` and `Keyboard focus` on `#/full/spread-list-panel`.
+// nothing. Scenarios `Book` and `Keyboard focus` on `#/full/spread-list-panel`. On the Thailand book (rd-demo-book
+// 4): the move on pages 7–8 under the R2 `Hero + grid` (`Book, a layout pressed`), the off state on 1–2 (no photo
+// frame).
 
 const NEXT = '/uikit/next/'
 const SLUG = 'spread-list-panel'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
-/** Pages 9–10, the fifth spread: one layout suits its photos (four frames, as the engine planned; none of the
- *  sheet's ten has four), so the table's Shuffle is off on it too. */
-const OFF = 4
-/** The spreads with one fitting layout, by index: 9–10, and 17–18 and 19–20 for the same reason. */
-const OFF_ALL: readonly number[] = [OFF, 8, 9]
+/** On the Thailand book (rd-demo-book 4): pages 1–2, the first spread, have no photo frame, so no layout suits
+ *  them and the table's Shuffle is off on it too. */
+const OFF = 0
+/** The spreads with no layout that suits, by index: 1–2 and 109–110 (no photo frame). */
+const OFF_ALL: readonly number[] = [OFF, 54]
+/** Pages 7–8: Shuffle on. In `Book, a layout pressed` (R2: `Hero + grid` pressed on them, not Custom) its photos
+ *  move; the sample's own spreads are Custom, whose Shuffle takes a layout instead. */
+const ON = 3
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -120,7 +125,7 @@ const between = (v: number, a: number, b: number) =>
 function expectFlight(start: Rect, s: Sample[]) {
   const end = s.at(-1)?.r
   if (!end) throw new Error('no samples')
-  // the frame changes size: 101 × 68 → 82 × 48 on cell 1–2 (M224)
+  // the frame changes size: 75.5 × 40.1 → 101.1 × 23.9 on cell 7–8 of the R2 `Hero + grid` (M224)
   expect(Math.abs(end.width - start.width)).toBeGreaterThan(5)
   const early = s.filter((x) => x.t <= 120)
   const mid = early.find(
@@ -166,8 +171,8 @@ async function darkest(button: Locator) {
 test('M224: Shuffle on cell 1–2 by the button moves the photo to its new frame in 240 ms', async ({
   page,
 }) => {
-  await open(page, 'Book')
-  const c = spreads(page).first()
+  await open(page, 'Book, a layout pressed')
+  const c = spreads(page).nth(ON)
   await c.hover()
   const button = shuffleOf(c)
   await expect(button).toBeVisible()
@@ -185,9 +190,10 @@ test('M224: Shuffle on cell 1–2 by the button moves the photo to its new frame
 test('M224: S on cell 1–2 from keyboard focus moves the photo the same way', async ({
   page,
 }) => {
-  await open(page, 'Keyboard focus')
+  await open(page, 'Keyboard focus, a layout pressed')
   await page.keyboard.press('Home')
-  const c = spreads(page).first()
+  for (let i = 0; i < ON; i++) await page.keyboard.press('ArrowRight')
+  const c = spreads(page).nth(ON)
   await expect(c).toBeFocused()
   const start = await slotsOf(c)
     .first()
@@ -206,7 +212,7 @@ test('M225: Shuffle on 9–10 is off (--ink-3, aria-disabled); the others keep i
 }) => {
   await open(page, 'Book')
   const all = spreads(page)
-  await expect(all).toHaveCount(13)
+  await expect(all).toHaveCount(55)
   const states = await all.evaluateAll((els) =>
     els.map((el) => {
       const b = el.querySelector('.pk-fp-end .pk-shuffle')
@@ -216,7 +222,7 @@ test('M225: Shuffle on 9–10 is off (--ink-3, aria-disabled); the others keep i
     }),
   )
   expect(states).toEqual(
-    Array.from({ length: 13 }, (_, i) =>
+    Array.from({ length: 55 }, (_, i) =>
       OFF_ALL.includes(i) ? `${INK_3} true` : `${INK} -`,
     ),
   )
@@ -225,7 +231,7 @@ test('M225: Shuffle on 9–10 is off (--ink-3, aria-disabled); the others keep i
   await off.hover()
   // text rendering draws glyph cores a little darker than the colour (--ink-3 sums 427; seen 337); ink sums 54
   expect(await darkest(shuffleOf(off))).toBeGreaterThan(250)
-  const on = all.nth(OFF - 1)
+  const on = all.nth(ON)
   await on.hover()
   expect(await darkest(shuffleOf(on))).toBeLessThan(150)
 })
@@ -235,7 +241,7 @@ test('M225: click and S on 9–10 leave its frames unchanged', async ({
 }) => {
   await open(page, 'Book')
   const c = spreads(page).nth(OFF)
-  await expect(c).toHaveAccessibleName(/^Pages 9–10/)
+  await expect(c).toHaveAccessibleName(/^Pages 1–2/)
   // the paper lifts under the pointer: measure once it stands
   await c.hover()
   await past(page, 400)

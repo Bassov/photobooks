@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { photoOf, photoSrc } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -28,11 +29,12 @@ const TALL = frameBox(424, 18, 118, 174)
 /** `03f`: the caption field under the tall photo (spec 6 B9). */
 const FIELD = { x: 1067.88, y: 616.52, width: 164.75, height: 25.55 }
 
-/** Tray tiles by what they show (sample tray, `salt-water`). */
+/** Tray tiles by what they show (the Thailand book, R2 `Hero + grid` on 7–8: 05 the hero, 89 in the second small
+ *  frame, 90 unplaced). */
 const TILE = {
-  '07': 'Surfer crouched inside a green barrel wave',
-  '08': 'Big wave curling with spray blowing off the top',
-  '10': 'Turquoise wave tube curling over the camera',
+  '05': photoOf('05').alt,
+  '90': photoOf('90').alt,
+  '89': photoOf('89').alt,
 } as const
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -89,7 +91,7 @@ const toast = (page: Page, text: string) =>
 const expectPhoto = (page: Page, i: number, nn: keyof typeof TILE) =>
   expect(slot(page, i).locator('img')).toHaveAttribute(
     'src',
-    `./shelf/salt-water/${nn}-1600.webp`,
+    photoSrc(nn, 1600),
   )
 
 /** A colour over another at an alpha, as the screen paints it. */
@@ -128,7 +130,7 @@ test.describe('drag-place-replace', () => {
       ).toBeLessThanOrEqual(1.5)
 
     // the tile under the pointer: up 3 px over 120 ms, no cross
-    const t = tile(page, '08')
+    const t = tile(page, '90')
     await t.scrollIntoViewIfNeeded()
     const rest = await box(t)
     await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2)
@@ -143,12 +145,12 @@ test.describe('drag-place-replace', () => {
     page,
   }) => {
     await open(page, 'drag-place-replace', 'Replace')
-    await expectPhoto(page, 0, '07')
-    await expect(tile(page, '08')).not.toHaveAttribute('data-placed', '')
-    await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
+    await expectPhoto(page, 0, '05')
+    await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, '05')).toHaveAttribute('data-placed', '')
 
-    await tile(page, '08').click()
-    await expectPhoto(page, 0, '08')
+    await tile(page, '90').click()
+    await expectPhoto(page, 0, '90')
     await expect(toggle(page, 'Replace')).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -156,18 +158,18 @@ test.describe('drag-place-replace', () => {
     await expect(status(page)).toHaveCount(0)
     // the photo stays selected; the one it replaced goes back to the tray
     await expectBox(ring(page), HERO)
-    await expect(tile(page, '08')).toHaveAttribute('data-placed', '')
-    await expect(tile(page, '07')).not.toHaveAttribute('data-placed', '')
-    await expect(page.locator('.pk-tray-l1')).toContainText('34 of 38 placed')
+    await expect(tile(page, '90')).toHaveAttribute('data-placed', '')
+    await expect(tile(page, '05')).not.toHaveAttribute('data-placed', '')
+    await expect(page.locator('.pk-tray-l1')).toContainText('90 of 91 placed')
 
     // Replace off: a click on a tile picks it and the frame keeps its photo
-    await tile(page, '07').click()
-    await expectPhoto(page, 0, '08')
+    await tile(page, '05').click()
+    await expectPhoto(page, 0, '90')
 
     // one step of Undo
     await page.keyboard.press('Control+z')
-    await expectPhoto(page, 0, '07')
-    await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
+    await expectPhoto(page, 0, '05')
+    await expect(tile(page, '05')).toHaveAttribute('data-placed', '')
 
     // a placed tile: the two photos swap frames
     await toggle(page, 'Replace').click()
@@ -175,9 +177,9 @@ test.describe('drag-place-replace', () => {
       'aria-pressed',
       'true',
     )
-    await tile(page, '10').click()
-    await expectPhoto(page, 0, '10')
-    await expectPhoto(page, 2, '07')
+    await tile(page, '89').click()
+    await expectPhoto(page, 0, '89')
+    await expectPhoto(page, 2, '05')
     await expect(toggle(page, 'Replace')).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -191,7 +193,7 @@ test.describe('drag-place-replace', () => {
       'aria-pressed',
       'false',
     )
-    await expectPhoto(page, 0, '10')
+    await expectPhoto(page, 0, '89')
     await expect(ring(page)).toHaveCount(1)
   })
 })

@@ -265,7 +265,7 @@ test.describe('LS02 One fitting layout', () => {
     page,
   }) => {
     await open(page, 'One fitting layout')
-    await expect(bar(page).locator('.pk-pager-label')).toHaveText('1–2 / 26')
+    await expect(bar(page).locator('.pk-pager-label')).toHaveText('1–2 / 110')
     await expect(thumbs(page)).toHaveCount(1)
     await expect(thumbs(page)).toHaveAttribute('aria-label', 'Full page + one')
     await expect(thumbs(page)).toHaveAttribute('aria-checked', 'true')

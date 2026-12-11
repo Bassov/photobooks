@@ -312,7 +312,8 @@ test.describe('WB02 and WB05 unchanged', () => {
     }) => {
       await page.setViewportSize(vw)
       for (const [scenario, name, count] of [
-        ['Spread under the pointer', 'Pages 7–8, 1 empty', '1 empty'],
+        // R2 (rd-demo-book 4): 06 out of its frame on pages 7–8 (spread-list-panel nn 10)
+        ['Book, a frame empty', 'Pages 7–8, 1 empty', '1 empty'],
         ['Spread added', 'Pages 13–14, 2 empty', '2 empty'],
       ] as const) {
         await open(page, 'spread-list-panel', scenario)

@@ -152,7 +152,7 @@ test('TP05 Chrome asks again: the line and its three parts, the one yellow butto
     tray(page).locator('.pk-tray-l1 > span.pk-tray-mono'),
   ).toHaveText('88 of 91 placed')
   await expect(
-    tray(page).getByRole('button', { name: '3 low-res' }),
+    tray(page).getByRole('button', { name: '1 low-res' }),
   ).toBeVisible()
   // the tray keeps its height without the strip: 98 with the footer's hairline
   near((await box(page.locator('.pk-frame-tray'))).height, 98)

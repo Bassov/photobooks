@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { sampleOf } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -137,9 +138,10 @@ const ghostsNow = (page: Page) =>
       }),
   )
 
-// a tray tile (`tiles/salt-water-08.webp`) or the paper's full-size file (`shelf/salt-water/08-1600.webp`)
-const idOf = (src: string) =>
-  /salt-water[-/](\d+)(?:-1600)?\.webp/.exec(src)?.[1] ?? ''
+// the sample picture an address shows, at any width (a tray tile at 160, a cell at 640, the paper at 1600)
+const idOf = (src: string) => sampleOf(src)?.id ?? ''
+/** The photos that have landed by the still (900 ms: `leaves(s, k)` + 520 ≤ 900 on this book, 50 ms a cell). */
+const LANDED = ['01', '02', '03', '04', '05', '06', '07']
 
 test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from 0.94, waiting frames ink 7 %, photos in flight on `--shadow-lifted`, the tray at 5 of 38; it holds', async ({
   page,
@@ -192,8 +194,8 @@ test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from
           expect(slot.img).toBe('hidden')
         }
       })
-    expect(landed).toBe(5)
-    expect(waiting).toBe(29)
+    expect(landed).toBe(LANDED.length)
+    expect(waiting).toBe(87 - LANDED.length)
     // the photos in flight: each one left before 900 ms and lands after it, on the lifted shadow, in 520 ms
     let inFlight = 0
     for (let s = 0; s < CELLS - 4; s++)
@@ -209,8 +211,10 @@ test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from
       expect(g.duration).toBe(FLY_MS)
     }
     // the tray: the count runs with them; a landed photo's tile at 70 % with the tick, the others at 22 % without
-    await expect(count(page)).toHaveText('5 of 38 placed')
-    expect(landedIds.sort()).toEqual(['01', '02', '03', '04', '05'])
+    await expect(count(page)).toHaveText(
+      `${String(LANDED.length)} of 91 placed`,
+    )
+    expect(landedIds.sort()).toEqual(LANDED)
     for (const id of landedIds) {
       await expect(trayTile(page, id)).toHaveCSS('opacity', '0.7')
       await expect(trayTile(page, id).locator('.pk-tile-mark')).toHaveCSS(
@@ -218,8 +222,9 @@ test('BM03 Into the book (`?hold=1`): 900 ms in, cells in order 88 ms apart from
         '1',
       )
     }
-    await expect(trayTile(page, '06')).toHaveCSS('opacity', '0.22')
-    await expect(trayTile(page, '06').locator('.pk-tile-mark')).toHaveCSS(
+    // the first photo still to land
+    await expect(trayTile(page, '08')).toHaveCSS('opacity', '0.22')
+    await expect(trayTile(page, '08').locator('.pk-tile-mark')).toHaveCSS(
       'opacity',
       '0',
     )
@@ -306,8 +311,11 @@ test('BM03 paint: the landed frames show their photos where the sheet has left t
 test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the count runs to 34 of 38, the unused fly to the tray after the last cell in 480 ms, then the whole book and the toast', async ({
   page,
 }) => {
-  await open(page, 'Into the book', false)
-  const shadow = await lifted(page)
+  // the sampling starts as the page loads: the still stands 1.2 s, and the whole book's 59 cells (13 before) can
+  // take the fonts' wait of `open` past it
+  await page.goto(
+    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Into the book')}`,
+  )
   const got = await page.evaluate(
     () =>
       new Promise<{
@@ -343,12 +351,16 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
         const tile: { opacity: string; mark: string }[] = []
         const px = (v: unknown) => Number.parseFloat(String(v))
         const times: number[] = []
+        // from the frame the sheet first stands (the kit may still be mounting) to the frame it is gone
+        let seen = false
         const tick = (now: number) => {
           const root = document.querySelector('.pk-making')
           if (!root) {
-            resolve({ flights, sheet, counts, tile, times })
+            if (seen) resolve({ flights, sheet, counts, tile, times })
+            else requestAnimationFrame(tick)
             return
           }
+          seen = true
           times.push(now)
           for (const el of root.querySelectorAll<HTMLElement>('.pk-mk-tile')) {
             const id = el.dataset.photo ?? ''
@@ -361,7 +373,8 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
               '.pk-frame-tray .pk-tray-l1 span.pk-tray-mono',
             )?.textContent ?? ''
           if (counts.at(-1) !== c) counts.push(c)
-          const t06 = document.querySelector('.pk-frame-tray [data-photo="06"]')
+          // the first tile still to land at the still (08 on this book)
+          const t06 = document.querySelector('.pk-frame-tray [data-photo="08"]')
           if (t06)
             tile.push({
               opacity: getComputedStyle(t06).opacity,
@@ -407,11 +420,12 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
       }),
   )
   await expectBookMade(page)
+  const shadow = await lifted(page)
 
   // into the frames: every photo that had not landed by the still, each from a photo of the sheet to its frame
   const toFrames = got.flights.filter((f) => f.duration === FLY_MS)
   const toTray = got.flights.filter((f) => f.duration === 480)
-  expect(toFrames).toHaveLength(34 - 5)
+  expect(toFrames).toHaveLength(87 - LANDED.length)
   expect(toTray).toHaveLength(UNUSED.length)
   const slots = await page
     .locator('.pk-flatplan .pk-slot[data-kind="photo"]')
@@ -463,8 +477,9 @@ test('BM03 plays on: each photo flies 520 ms from the sheet to its frame, the co
   }
   // the count runs with the photos, one landing at a time, from the still's 5 to 34
   const n = got.counts.map((c) => Number(/^(\d+) of 91 placed$/.exec(c)?.[1]))
-  expect(n[0]).toBe(5)
-  expect(n.at(-1)).toBe(88)
+  expect(n[0]).toBe(LANDED.length)
+  // the 87 photos of the pages land; the cover's 91 is counted with the made book (`88 of 91 placed` above)
+  expect(n.at(-1)).toBe(87)
   expect(n.length).toBeGreaterThan(10)
   for (let i = 1; i < n.length; i++)
     expect(n[i]).toBeGreaterThan(n[i - 1] ?? 99)
@@ -544,12 +559,19 @@ const sampleReduced = (page: Page) =>
         const book: number[] = []
         let flights = 0
         let fades: number[] = []
+        // from the frame the sheet first stands (the kit may still be mounting) to the frame it is gone
+        let seen = false
         const tick = () => {
           const root = document.querySelector<HTMLElement>('.pk-making')
           if (!root) {
+            if (!seen) {
+              requestAnimationFrame(tick)
+              return
+            }
             resolve({ transforms, sheet, book, flights, fades })
             return
           }
+          seen = true
           const fp = document.querySelector<HTMLElement>('.pk-flatplan')
           flights += document.querySelectorAll('.pk-mk-fly').length
           if (fades.length === 0 && fp)
@@ -613,7 +635,11 @@ test('BM04 Reduced motion (`?hold=1`): the sorted sheet over the whole book, whi
 test('BM04 plays on: no flight and no transform changes, a 240 ms cross-fade, then the whole book', async ({
   page,
 }) => {
-  await open(page, 'Reduced motion', false)
+  // the sampling starts as the page loads: the sheet stands 1.2 s, and the whole book's 59 cells (13 before) can
+  // take the fonts' wait of `open` past it
+  await page.goto(
+    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Reduced motion')}`,
+  )
   expectReduced(await sampleReduced(page))
   await expectBookMade(page)
 })
@@ -622,7 +648,9 @@ test('the system’s reduced motion: Into the book takes the reduced path', asyn
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await open(page, 'Into the book', false)
+  await page.goto(
+    `${NEXT}#/full/${SLUG}?scenario=${encodeURIComponent('Into the book')}`,
+  )
   expectReduced(await sampleReduced(page))
   await expectBookMade(page)
 })

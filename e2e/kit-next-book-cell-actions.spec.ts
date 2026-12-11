@@ -129,7 +129,8 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
   test('rd-cover-3 B3: the right end takes no room while away; the pointer shows it on any spread, never on the cover', async ({
     page,
   }) => {
-    await open(page, 'Book')
+    // R2 (rd-demo-book 4): 06 out of its frame on pages 7–8, so the row has its count
+    await open(page, 'Book, a frame empty')
     const c = cell(page, 'Pages 7–8, 1 empty')
     const quiet = c.locator('.pk-fp-quiet')
     const end = c.locator('.pk-fp-end')
@@ -270,7 +271,8 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
   test('Add spread after and Duplicate from the menu: the new spread after it, the cells after it close up in 240 ms', async ({
     page,
   }) => {
-    await open(page, 'Book')
+    // R2 (rd-demo-book 4): 06 out of its frame on pages 7–8, so the copy shows it keeps its empty frame
+    await open(page, 'Book, a frame empty')
     await act(page, cell(page, 'Pages 23–24'), 'Add spread after')
     await expect(spreads(page)).toHaveCount(56)
     expect((await names(page)).slice(11, 14)).toEqual([
@@ -278,21 +280,23 @@ test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / del
       'Pages 25–26, 2 empty',
       'Pages 27–28',
     ])
-    // Duplicate of pages 7–8: a copy with its layout and photos after it
-    await act(page, cell(page, 'Pages 7–8'), 'Duplicate')
+    // Duplicate of pages 7–8: a copy with its layout and photos after it (its empty frame too)
+    await act(page, cell(page, 'Pages 7–8, 1 empty'), 'Duplicate')
     await expect(spreads(page)).toHaveCount(57)
     expect((await names(page)).slice(3, 6)).toEqual([
-      'Pages 7–8',
-      'Pages 9–10',
+      'Pages 7–8, 1 empty',
+      'Pages 9–10, 1 empty',
       'Pages 11–12',
     ])
     const srcs = (name: string) =>
       cell(page, name)
         .locator('img')
         .evaluateAll((els) => els.map((e) => e.getAttribute('src')))
-    expect(await srcs('Pages 9–10')).toEqual(await srcs('Pages 7–8'))
+    expect(await srcs('Pages 9–10, 1 empty')).toEqual(
+      await srcs('Pages 7–8, 1 empty'),
+    )
     // the cells after a delete glide to their new places in 240 ms
-    await act(page, cell(page, 'Pages 9–10'), 'Delete')
+    await act(page, cell(page, 'Pages 9–10, 1 empty'), 'Delete')
     const moved = cell(page, 'Pages 9–10')
     const timing = await moved.evaluate((el) =>
       el

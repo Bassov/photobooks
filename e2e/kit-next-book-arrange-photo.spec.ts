@@ -114,8 +114,9 @@ const palePhoto = (page: Page) =>
 const paleLine = (page: Page) => page.locator('.pk-pif-extent .pk-extent-line')
 const corner = (page: Page, c: string) =>
   page.locator(`.pk-pif .pk-extent-hit[data-photo-corner="${c}"]`)
-/** CR02's extent (spec rd-design-3 §1, check 4). */
-const CR02_EXTENT = { x: 192.62, y: 88.49, width: 628.72, height: 419.28 }
+/** CR02's extent (spec rd-design-3 §1, check 4) on the Thailand book: the hero 05 (3024 × 2268, centred) at 160 %
+ *  in `Hero + grid`'s hero frame, moved 9 % and 11 % of it (R2, rd-demo-book 4). */
+const CR02_EXTENT = { x: 192.62, y: 69.1, width: 628.73, height: 471.55 }
 
 /** RGB painted at points of the window, read from one clipped shot of the whole table (past the paper). */
 async function tablePaint(page: Page, pts: { x: number; y: number }[]) {
@@ -161,7 +162,7 @@ test.describe('drag-place-replace', () => {
     const s = spread(page, '13–14')
     await expect(s.locator('.pk-slot[data-kind="empty"]')).toHaveCount(2)
     await expect(s.locator('.pk-slot[data-kind="photo"]')).toHaveCount(0)
-    await expect(page.locator('.pk-pager-label')).toHaveText('13–14 / 26')
+    await expect(page.locator('.pk-pager-label')).toHaveText('13–14 / 110')
     // an empty frame takes no selection
     const empty = centre(await box(s.locator('.pk-slot').first()))
     await page.mouse.click(empty.x, empty.y)
@@ -375,7 +376,7 @@ test.describe('crop-in-frame', () => {
 })
 
 test.describe('crop-in-frame: the whole photo while selected (rd-design-3 3.5)', () => {
-  test('check 4: CR02 extent 628.72 × 419.28 at (192.62, 88.49), painted over the table past the paper', async ({
+  test('check 4: CR02 extent 628.73 × 471.55 at (192.62, 69.1), painted over the table past the paper', async ({
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo moved')
