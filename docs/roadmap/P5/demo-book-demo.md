@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-book-demo
+Status: done
 
 Item B10 of stage `rd-demo-book` (Designer Spec `shared/design/rd-demo-book/spec.md`, hand-off `rd-demo-book.md`, Q-42). Kit only, new tree (`uikit/next/src`). Stacks on B1 `demo-book-data` and B2 `demo-book-flip`; the whole-suite gate waits for B11.
 
