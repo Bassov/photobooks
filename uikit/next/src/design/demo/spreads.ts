@@ -2,12 +2,11 @@ import { BOOK, FOCUS, type Photo } from "../../book/demo/book"
 import type { Frame } from "../../book/demo/layouts"
 import { masterItems as paperItems } from "../../book/demo/paper"
 
-/* The spreads Design shows (Designer spec rd-design 2, 7 D1; Studio kit.js `G`, `F`, `GRID`, `masterInto`,
-   `TEXT_LINES`, screens `05-finetune-frame` and `06c-finetune-plain`). Everything is a fraction of the spread
-   (x, y from its top-left corner); the grid's numbers are millimetres of the 560 × 210 mm spread. Pages 7–8 are
-   rd-book's `Hero + grid` with its photos, the text frame and the grid on whole millimetres (18 outside, 21
-   inside, gutters 5), as the mock-ups draw them. Pages 11–12 take everything from master A (`06c`); their two
-   photos are read off its shot. Sample data. */
+/* The spreads Design shows (Designer spec rd-design 2, 7 D1; Designer Spec rd-demo-book 4). Everything is a
+   fraction of the spread (x, y from its top-left corner); the grid's numbers are millimetres of the 560 × 210 mm
+   spread. Every spread is the sample book's (`book/demo/book.ts`): its frames, its text frames, master A's page
+   numbers as the spread shows them. Pages 7–8 keep the grid on whole millimetres (18 outside, 21 inside, gutters 5)
+   and the guides on 06's edges. Sample data. */
 
 export const SPREAD_MM = { w: 560, h: 210 } as const
 
@@ -73,9 +72,6 @@ export interface DesignSpread {
   guides: readonly DesignGuide[]
 }
 
-/** The running head of master A (kit.js `HEAD`). */
-export { HEAD } from "../../book/demo/paper"
-
 /** Pages 7–8's grid (kit.js `G`, `GRID`): 6 × 4 a page in 18 mm outer, 21 mm inner margins, 5 mm gutters. */
 const GRID_7_8: DesignGrid = { cols: 6, rows: 4, gutter: 5, rowGap: 5, margins: { top: 18, bottom: 18, inside: 21, outside: 18 } }
 /** Master A's grid as pages 11–12 read it (`06c`'s inspector: 6 × 4, 5 mm, margins 18). */
@@ -109,66 +105,67 @@ export function gridOf(g: DesignGrid) {
   }
 }
 
-const g78 = gridOf(GRID_7_8)
-const focus = BOOK.spreads[FOCUS]
-/** Pages 7–8's photo frames in the layout's order (a layout stepped to by key keeps them: D19). */
+/** Pages 7–8's photo frames in the layout's order (a layout stepped to by key keeps them: D19): 05, 06, and the
+ *  frames a scenario draws more. */
 export const FOCUS_IDS: readonly string[] = ["hero", "s1", "s2", "tall", "hand-1"]
 
-/** The text frame on page 8: the title in the serif; two lines fit, the third is not drawn (kit.js `TEXT_LINES`). */
-export const TEXT_LINES = ["Under the break at", "Waimea. 9 February", "2026"] as const
+/** The Title a scenario adds on page 8 (`book/demo/paper.ts` `TITLE_LINES`): two lines fit, the third is not drawn. */
+export { TITLE_LINES as TEXT_LINES } from "../../book/demo/paper"
 
-/** The master's items on a spread (kit.js `masterInto`): heads at 0.52 of the top margin, numbers at 0.52 of the
- *  bottom one. On pages 7–8 the left head was moved to column 3 and the right page number is hidden. */
-function masterItems(index: number, headX: number | null): MasterItemData[] {
-  // the paper's items (`book/demo/paper.ts`) with Design's tags: the moved head spells its master out
-  return paperItems(index, headX).map((item) => ({
-    ...item,
-    tag: item.id === "head-l" && headX !== null ? "from master A" : "A",
-  }))
+/** The master's page numbers on a spread with Design's tag `A`, the ones the spread hides left out (master A has no
+ *  running head, Designer Spec rd-demo-book 4). */
+function masterItems(index: number): MasterItemData[] {
+  const made = BOOK.spreads[index]?.made?.items
+  const items = made
+    ? made.map((i) => ({ ...i, text: String(index * 2 + (i.side === "l" ? 1 : 2)) }))
+    : paperItems(index, null)
+  return items.map((item) => ({ ...item, tag: "A" }))
 }
 
+/** The master the sample book gives spread `index` (Designer Spec rd-demo-book 1.3): B on the title spread, none on
+ *  the last, A elsewhere. Kept here (not `masters.ts`, which imports this module). */
+const masterAt = (index: number): string | null =>
+  index === 0 ? "B" : index === BOOK.spreads.length - 1 ? null : "A"
+
+/** Spread `index` of the sample book as Design shows it: its photo frames (`ids`, else `frame-1`, `frame-2`…), its
+ *  text frames (`text-1`…) with their style, master A's numbers. */
+function designOf(index: number, ids: readonly string[] = []): DesignSpread | undefined {
+  const s = BOOK.spreads[index]
+  if (!s) return undefined
+  const master = masterAt(index)
+  const texts = (s.made?.layers ?? []).flatMap((l): DesignFrame[] =>
+    l.kind === "text" ? [{ ...l.box, id: l.id, kind: "text", lines: l.lines, textStyle: l.textStyle }] : [],
+  )
+  return {
+    index,
+    pages: s.pages,
+    frames: [
+      ...s.layout.frames.map((f, i): DesignFrame => {
+        const photo: Photo | undefined = s.photos[i] ?? undefined
+        return { ...f, id: ids[i] ?? `frame-${String(i + 1)}`, kind: photo ? "photo" : "empty", photo }
+      }),
+      ...texts,
+    ],
+    master,
+    items: master === "A" ? masterItems(index) : [],
+    grid: GRID_A,
+    guides: [],
+  }
+}
+
+/** Pages 7–8: 05 and 06, the number `8`; the guides on 06's edges (Designer Spec rd-demo-book 4: vertical at its
+ *  left, 362.6 mm; horizontal at its top, 18.9 mm). */
 const spread78: DesignSpread = {
-  index: FOCUS,
-  pages: focus.pages,
-  frames: [
-    ...focus.layout.frames.map(
-      (f, i): DesignFrame => {
-        const photo = focus.photos[i] ?? undefined
-        return { ...f, id: FOCUS_IDS[i] ?? `frame-${String(i)}`, kind: photo ? "photo" : "empty", photo }
-      },
-    ),
-    { id: "text", kind: "text", x: g78.colX(1, 0), y: g78.rowY(0), w: g78.spanW(3), h: g78.spanH(1), lines: TEXT_LINES },
-  ],
-  master: "A",
-  items: masterItems(FOCUS, g78.colX(0, 2)),
+  ...(designOf(FOCUS, FOCUS_IDS) as DesignSpread),
   grid: GRID_7_8,
-  // kit.js `GUIDES`: the tall photo's left edge, the hero's bottom (every mock-up of pages 7–8 draws them)
   guides: [
-    { id: "guide-v", axis: "v", at: g78.colX(1, 3) },
-    { id: "guide-h", axis: "h", at: g78.rowY(0) + g78.spanH(2) },
+    { id: "guide-v", axis: "v", at: 362.6 / SPREAD_MM.w },
+    { id: "guide-h", axis: "h", at: 18.9 / SPREAD_MM.h },
   ],
 }
 
-const photo = (nn: string, alt: string): Photo => ({
-  id: `salt-water/${nn}`,
-  src: `./tiles/salt-water-${nn}.webp`,
-  alt,
-  focus: { x: 0.5, y: 0.5 },
-})
-
-/** Pages 11–12 (`06c`): one photo a page as the engine lays them, read off the shot. */
-const spread1112: DesignSpread = {
-  index: 5,
-  pages: "11–12",
-  frames: [
-    { id: "p11", kind: "photo", x: 0.0928, y: 0.1692, w: 0.3097, h: 0.6212, photo: photo("05", "A turtle over the sand") },
-    { id: "p12", kind: "photo", x: 0.5436, y: 0.0859, w: 0.4186, h: 0.8283, photo: photo("13", "A diver going down") },
-  ],
-  master: "A",
-  items: masterItems(5, null),
-  grid: GRID_A,
-  guides: [],
-}
+/** Pages 11–12, as the book has them on master A. */
+const spread1112 = designOf(5) as DesignSpread
 
 /** The spreads Design has drawn, by their index in the book. */
 export const SPREADS: Readonly<Record<number, DesignSpread>> = { [FOCUS]: spread78, 5: spread1112 }
@@ -177,22 +174,7 @@ export const SPREADS: Readonly<Record<number, DesignSpread>> = { [FOCUS]: spread
 export const spreadAt = (index: number): DesignSpread => SPREADS[index] ?? spread78
 
 /** A spread of the sample book as Design shows it (D18: a placed photo's click goes there): Design's drawing, else
- *  the engine's plan of it (`book/demo/book.ts`) on master A, its frames `frame-1`, `frame-2`… in the plan's order;
- *  pages 7–8 past the book's end. */
+ *  the book's own (`book/demo/book.ts`), its frames `frame-1`, `frame-2`… in order; pages 7–8 past the book's end. */
 export function bookSpread(index: number): DesignSpread {
-  const drawn = SPREADS[index]
-  const s = BOOK.spreads[index]
-  if (drawn || !s) return drawn ?? spread78
-  return {
-    index,
-    pages: s.pages,
-    frames: s.layout.frames.map((f, i): DesignFrame => {
-      const photo = s.photos[i] ?? undefined
-      return { ...f, id: `frame-${String(i + 1)}`, kind: photo ? "photo" : "empty", photo }
-    }),
-    master: "A",
-    items: masterItems(index, null),
-    grid: GRID_A,
-    guides: [],
-  }
+  return SPREADS[index] ?? designOf(index) ?? spread78
 }
