@@ -11,10 +11,10 @@ import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
 import { paperTypeVars } from "./paperTone"
 import { atWidth } from "../../sample/photos"
+import "./SpreadPaper.css"
 
 /** The width a cell of the whole book asks of the sample's host (Designer Spec rd-demo-book 2). */
 const CELL_WIDTH = 640
-import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
 
