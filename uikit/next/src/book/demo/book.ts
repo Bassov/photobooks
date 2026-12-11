@@ -127,10 +127,11 @@ export function bookOf(pages: number): SampleBook {
     title: SAMPLE_BOOK.title,
     size: SAMPLE_BOOK.size,
     pages,
-    spreads: Array.from({ length: pages / 2 }, (_, i) => {
-      if (i < SPREADS_OF.length) return SPREADS_OF[i]
+    spreads: Array.from({ length: pages / 2 }, (_, i): Spread => {
+      const own = SPREADS_OF[i]
+      if (own) return own
       // a repeated picture spread keeps its frames and ground; the page numbers are its own place's
-      const { made: _made, ...again } = pictures[(i - SPREADS_OF.length) % pictures.length]
+      const { made: _made, ...again } = pictures[(i - SPREADS_OF.length) % pictures.length] as Spread
       return { ...again, pages: pagesOf(i) }
     }),
   }
