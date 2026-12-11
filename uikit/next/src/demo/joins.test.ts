@@ -35,12 +35,12 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s()).toMatchObject({ library: null, books: [] })
   })
 
-  it("makes the Oahu book from a folder (photos), a drop (drop) or the sample trip (no note)", () => {
+  it("makes the Thailand book from a folder (photos), a drop (drop) or the sample trip (no note)", () => {
     startOver()
     libraryChosen()
     makeBook("folder")
     expect(s()).toMatchObject({ screen: "book", making: "folder", at: { view: "book" } })
-    expect(s().open).toMatchObject({ slug: "my", title: "Oahu, February 2026", kept: true, published: false })
+    expect(s().open).toMatchObject({ slug: "my", title: "Thailand, summer 2026", kept: true, published: false })
     expect(s().line?.key).toBe("photos")
     // the making reads First run while the session has no book yet
     expect(placeOf(s())).toBe("First run")
@@ -58,7 +58,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
   it("makes a second book from the same folder as `(2)` with its own slug, and Books reads Whole book", () => {
     jump("Books")
     makeBook("folder")
-    expect(s().open).toMatchObject({ slug: "my-2", title: "Oahu, February 2026 (2)", kept: true })
+    expect(s().open).toMatchObject({ slug: "my-2", title: "Thailand, summer 2026 (2)", kept: true })
     expect(placeOf(s())).toBe("Whole book")
     made()
     expect(s()).toMatchObject({ making: null, at: { view: "book" } })
@@ -86,7 +86,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     const books = s().books.filter((b) => b.slug !== "ruby-the-spaniel")
     keepBooks(books)
     expect(s().books).toBe(books)
-    expect(s().open?.title).toBe("Oahu, February 2026")
+    expect(s().open?.title).toBe("Thailand, summer 2026")
     keepBooks([])
     expect(placeOf(s())).toBe("First run")
   })
@@ -109,7 +109,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     makeBook("folder")
     toBooks()
     expect(s().books.map((b) => [b.slug, b.title, b.pages, b.created])).toEqual([
-      ["my", "Oahu, February 2026", 26, SAMPLE_NOW],
+      ["my", "Thailand, summer 2026", 110, SAMPLE_NOW],
     ])
     expect(placeOf(s())).toBe("Books")
     startOver()

@@ -9,6 +9,7 @@ import { PageDrop } from "../PageDrop/PageDrop"
 import { PaperItem } from "./PaperItem"
 import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
+import { paperTypeVars } from "./paperTone"
 import "./SpreadPaper.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -187,6 +188,16 @@ function SlotPhoto({ photo, frame, crop, tile, contain }: SlotPhotoProps) {
   )
 }
 
+/** The spread's box: its width, and its paper's colour (`--page`, which `.pk-spread` paints) with the type that
+ *  reads on it (`paperTone.ts`); none for the kit's paper. */
+function groundStyle(ground: string | undefined, width: number | undefined): CSSProperties | undefined {
+  if (ground === undefined && width === undefined) return undefined
+  return {
+    ...(width === undefined ? {} : { width }),
+    ...(ground === undefined ? {} : { "--page": ground, ...paperTypeVars(ground) }),
+  } as CSSProperties
+}
+
 export interface SpreadPaperProps {
   book: SampleBook
   /** Which spread: 0 is pages 1–2. */
@@ -195,7 +206,7 @@ export interface SpreadPaperProps {
   width?: number
   /** The crop of each frame, in order (none: each photo as it was placed). */
   crops?: readonly Crop[]
-  /** The caption under each frame's photo, in order (`""` or none: no caption). */
+  /** The caption under each frame's photo, in order (`""`: no caption); the spread's own when left out. */
   captions?: readonly string[]
   /** The size of `Add here` on its white pages while tray photos are carried (rd-book B6): on the table, or in a cell
    *  of the whole book. */
@@ -236,6 +247,8 @@ export function SpreadPaper({
     master === undefined ? masterAt(book, index, MASTER_OF[index] ?? DEFAULT_MASTER) : master,
   )
   const paper = as === "print" ? printed(made) : made
+  // the captions given, else the ones the spread starts with (`Spread.captions`)
+  const shown = captions ?? spread.captions
   return (
     <div
       className="pk-spread"
@@ -243,7 +256,7 @@ export function SpreadPaper({
       aria-label={`Pages ${spread.pages}`}
       data-layout={spread.layout.id}
       data-full={full ? "" : undefined}
-      style={width === undefined ? undefined : { width }}
+      style={groundStyle(paper.ground, width)}
     >
       {paper.items.map((item) => (
         <PaperItem key={item.id} item={item} />
@@ -277,14 +290,14 @@ export function SpreadPaper({
         ) : null
       })}
       {spread.layout.frames.map((frame, i) =>
-        captions?.[i] && spread.photos[i] ? (
+        shown?.[i] && spread.photos[i] ? (
           <p
             key={`caption-${String(i)}`}
             className="pk-caption"
             data-slot={i}
             style={{ left: pct(frame.x), top: `calc(${pct(frame.y + frame.h)} + 0.65cqw)` }}
           >
-            {captions[i]}
+            {shown[i]}
           </p>
         ) : null,
       )}

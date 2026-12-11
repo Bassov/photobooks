@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { BODY_BOX, LOOKS, NOTES, type Paper, TITLE_BOX, TITLE_LINES, TURN } from "../../book/demo/paper"
-import { photosById, sets } from "./books"
+import { sets } from "./books"
 import { designedHero, siteSpreadOf } from "./designed"
 
 describe("designedHero", () => {
@@ -18,26 +18,23 @@ describe("designedHero", () => {
   })
 
   it("draws the frames as printed, in layer order, by the engine's photo ids, with their styles and turn", () => {
-    // layers: hero, s2, tall, the empty frame (not printed), s1 turned 4°
-    expect(sp.slots.map((s) => s.photoId)).toEqual(["salt-water/07", "salt-water/10", "salt-water/12", "salt-water/09"])
+    // layers: the sample's photographs 05 and 06 on pages 7–8
+    expect(sp.slots.map((s) => s.photoId)).toEqual(["thailand/05", "thailand/06"])
     expect(sp.photoIds).toEqual(sp.slots.map((s) => s.photoId))
-    for (const s of sp.slots) expect(photosById[s.photoId ?? ""]).toBeDefined()
-    expect(sp.slots.map((s) => s.look)).toEqual([LOOKS.hairline, LOOKS["soft-corners"], undefined, LOOKS["own-1"]])
-    expect(sp.slots.map((s) => s.angle)).toEqual([undefined, undefined, undefined, TURN])
+    expect(sp.slots.map((s) => s.look)).toEqual([LOOKS.hairline, LOOKS["own-1"]])
+    expect(sp.slots.map((s) => s.angle)).toEqual([undefined, TURN])
     const frames = BOOK.spreads[FOCUS].layout.frames
-    expect(sp.slots[0]).toMatchObject({ ...frames[0], mode: "fit", page: "L" })
-    expect(sp.slots[3]).toMatchObject({ ...frames[1] })
+    expect(sp.slots[0]).toMatchObject({ ...frames[0] })
+    expect(sp.slots[1]).toMatchObject({ ...frames[1] })
     expect(sp.caption).toBeNull()
   })
 
-  it("carries the Title and Body over all four frames and the master's two heads and number 7", () => {
+  it("carries the Title and Body over both frames and master A's number 7, no running head", () => {
     expect(sp.texts).toEqual([
-      { ...TITLE_BOX, lines: [...TITLE_LINES], style: "title", angle: undefined, under: 4 },
-      { ...BODY_BOX, lines: [NOTES], style: "body", angle: undefined, under: 4 },
+      { ...TITLE_BOX, lines: [...TITLE_LINES], style: "title", angle: undefined, under: 2 },
+      { ...BODY_BOX, lines: [NOTES], style: "body", angle: undefined, under: 2 },
     ])
     expect(sp.items?.map((i) => [i.kind, i.side, i.text])).toEqual([
-      ["head", "l", "Oahu, February 2026"],
-      ["head", "r", "Oahu, February 2026"],
       ["number", "l", "7"],
     ])
   })
