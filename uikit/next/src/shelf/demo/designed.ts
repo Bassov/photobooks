@@ -81,6 +81,9 @@ function sampleSpread(book: SampleBook, i: number): Spread {
   return { ...drawn, cls: clsOf(drawn.slots) }
 }
 
+/** The slug of the sample book on the shelf and the site: its title's. */
+export const SAMPLE_SLUG = "thailand-summer-2026"
+
 /** `Thailand, summer 2026` on the site (hand-off rd-demo-book 4.8, `72`): its 55 spreads as the kit's paper draws
  *  them, the cover `Photo all over` (the engine's design A) with picture 91, the title white, low left, no scrim;
  *  cover colour `#324249`, book colour `#577380`. */
@@ -88,9 +91,8 @@ function siteBookOf(book: SampleBook): Book {
   const cover = bookPhotoId(COVER_DESIGN.photo)
   const spreads = book.spreads.map((_, i) => sampleSpread(book, i))
   return {
-    // the slug of the series this book stands in for (the kit's credits find its cover by it) until the series
-    // leaves the kit (Designer Spec rd-demo-book 6, B11); its link is its title's, `thailand-summer-2026`
-    slug: "salt-water",
+    // its title's (the kit's credits find its cover by it, the site links it by it)
+    slug: SAMPLE_SLUG,
     title: TITLE,
     year: 2026,
     note: COVER_DESIGN.back,

@@ -432,7 +432,7 @@ export function siteBookOf(open: OpenBook): Book {
     return folios
   })
   const format = formatOf(open.size) ?? base.format
-  // The sample book wears its own cover photograph (91, the lotus) and its own line, not the shelf hero's (Oahu).
+  // The sample book wears its own cover photograph (91, the lotus); its line is the hero's own (`COVER_DESIGN.back`).
   const shot = photosById[open.cover.photo.id]
   const coverId = shot ? open.cover.photo.id : base.cover.photoId
   if (shot && !photos[coverId]) photos[coverId] = { ratio: shot.ratio, focus: { ...shot.focus }, span: shot.gutterSafe }
@@ -440,7 +440,6 @@ export function siteBookOf(open: OpenBook): Book {
     ...base,
     slug: siteSlug(open.slug),
     title: open.title,
-    note: seriesOf(open.slug) === OAHU ? COVER_DESIGN.back : base.note,
     format,
     page: { ...FORMATS[format] },
     photos,

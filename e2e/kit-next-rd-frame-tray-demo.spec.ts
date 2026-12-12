@@ -59,7 +59,7 @@ const tiles = (page: Page) => strip(page).getByRole('row')
 const fill = (page: Page) =>
   tray(page).getByRole('button', { name: 'Fill empty frames' })
 const folder = (page: Page) =>
-  tray(page).getByRole('button', { name: '2026-02 Oahu' })
+  tray(page).getByRole('button', { name: 'Thailand 2026' })
 const sortChip = (page: Page) =>
   tray(page).getByRole('button', { name: /^Sort: / })
 const prog = (page: Page) => tray(page).locator('.pk-prog')

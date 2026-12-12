@@ -209,7 +209,7 @@ test('the box at rest: 28 (text, number with a unit, select) and the 34 search (
   }
   // text: 12.5 / 400 ink; the empty field's words --ink-3
   const text = fld(page, 'Text', 'With a value').locator('input')
-  await expect(text).toHaveValue('Oahu, February 2026')
+  await expect(text).toHaveValue('Thailand, summer 2026')
   expect(await css(text, ['font-size', 'font-weight', 'color'])).toEqual({
     'font-size': '12.5px',
     'font-weight': '400',

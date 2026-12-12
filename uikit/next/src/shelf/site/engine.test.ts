@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { photosById, sets } from "../demo/books"
 import { type Book, renderPage, renderSpread, type Slot, type Spread } from "./engine"
 
-const A = "salt-water/07"
-const B = "salt-water/09"
+const A = "tyrol-in-march/07"
+const B = "tyrol-in-march/09"
 
 const slot = (id: string, photoId: string | null, extra: Partial<Slot> = {}): Slot => ({
   id,
@@ -52,7 +52,7 @@ describe("renderSpread", () => {
   it("draws items first, texts among the slots by `under`, and no folio when items are given", () => {
     const sp = spread({
       items: [
-        { kind: "head", x: 0.2, y: 0.05, side: "l", text: "Oahu" },
+        { kind: "head", x: 0.2, y: 0.05, side: "l", text: "Bangkok" },
         { kind: "number", x: 0.97, y: 0.95, side: "r", text: "8" },
       ],
       texts: [
@@ -76,7 +76,7 @@ describe("renderSpread", () => {
     }
     const root = renderSpread(bookWith(sp), 0, { photosById })
     const [head, num] = root.querySelectorAll<HTMLElement>(".ps-pb-item")
-    expect([head.dataset.kind, head.dataset.side, head.textContent]).toEqual(["head", "l", "Oahu"])
+    expect([head.dataset.kind, head.dataset.side, head.textContent]).toEqual(["head", "l", "Bangkok"])
     expect([num.dataset.kind, num.dataset.side, num.textContent]).toEqual(["number", "r", "8"])
     expect(head.style.left).toBe("20.000%")
     const [title, body] = root.querySelectorAll<HTMLElement>(".ps-pb-text")

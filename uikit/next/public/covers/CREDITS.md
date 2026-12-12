@@ -6,7 +6,6 @@ renditions of `assets/photos/<series>/<nn>.jpg`); the lines below are the Studio
 
 | File | Title | Author | Source page | Licence |
 |---|---|---|---|---|
-| salt-water/07.jpg | North Shore, Waialua, United States (Unsplash) | [Jeremy Bishop](https://unsplash.com/@tidesinourveins) | [Commons](https://commons.wikimedia.org/wiki/File:North_Shore,_Waialua,_United_States_%28Unsplash%29.jpg) · [original](https://unsplash.com/photos/zam3m6W2npM) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | ruby-the-spaniel/09.jpg | Andrew Branch 2017-05-25 (Unsplash G9sxkw0KyPk) | [Andrew Branch](https://unsplash.com/@denae_andrew) | [Commons](https://commons.wikimedia.org/wiki/File:Andrew_Branch_2017-05-25_%28Unsplash_G9sxkw0KyPk%29.jpg) · [original](https://unsplash.com/photos/G9sxkw0KyPk) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | tyrol-in-march/16.jpg | Blue mountain folds (Unsplash) | [Paul Gilmore](https://unsplash.com/@paulgilmore_) | [Commons](https://commons.wikimedia.org/wiki/File:Blue_mountain_folds_%28Unsplash%29.jpg) · [original](https://unsplash.com/photos/mqO0Rf-PUMs) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | tokyo-in-the-rain/02.jpg | Asakusa, Taito, Japan (Unsplash) | [Redd Angelo](https://unsplash.com/@reddangelo16) | [Commons](https://commons.wikimedia.org/wiki/File:Asakusa,_Taito,_Japan_%28Unsplash%29.jpg) · [original](https://unsplash.com/photos/Vwu5ZbjHe34) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

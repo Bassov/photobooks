@@ -362,8 +362,8 @@ test.describe('Duplicate', () => {
     page,
   }) => {
     await open(page, B01)
-    const oahu = tile(page, 'Thailand, summer 2026')
-    const from = await box(oahu)
+    const sample = tile(page, 'Thailand, summer 2026')
+    const from = await box(sample)
     // record the tiles' animations as they start (the move is over before a later look could see it)
     await page.evaluate(() => {
       const seen: {
@@ -410,13 +410,13 @@ test.describe('Duplicate', () => {
       expect(m.duration).toBe(240)
       expect(m.easing).toMatch(/^linear\(0, 0\.19 5%/)
     }
-    // Oahu starts from its old place, one column to the left of the new one
-    const oahuMove = moves.find((m) => m.title === NINE[0])
+    // the sample starts from its old place, one column to the left of the new one
+    const sampleMove = moves.find((m) => m.title === NINE[0])
     await expect
-      .poll(() => oahu.evaluate((el) => el.getAnimations().length))
+      .poll(() => sample.evaluate((el) => el.getAnimations().length))
       .toBe(0)
-    const to = await box(oahu)
-    const [dx, dy] = (oahuMove?.from ?? '').split(' ').map(parseFloat)
+    const to = await box(sample)
+    const [dx, dy] = (sampleMove?.from ?? '').split(' ').map(parseFloat)
     expect(Math.abs((dx ?? NaN) - (from.x - to.x))).toBeLessThanOrEqual(0.5)
     expect(dy).toBe(0)
     expect(to.x - from.x).toBeGreaterThan(200)

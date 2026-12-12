@@ -178,7 +178,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     await expect(site(page).locator('.ps-count')).toContainText('9 books')
     await expect(site(page).locator('.ps-b3d').first()).toHaveAttribute(
       'data-slug',
-      'salt-water',
+      'thailand-summer-2026',
     )
 
     await line(page).getByRole('link', { name: 'Back to Polka' }).click()
@@ -211,7 +211,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     expect(new URL(page.url()).hash).toBe('#/demo?still=1')
     await expect(tiles(page)).toHaveCount(9)
 
-    // Ruby: 14 pages, its own photographs, not the Oahu spreads under its title
+    // Ruby: 14 pages, its own photographs, not the sample's spreads under its title
     await openTile(page, 'Ruby')
     await expect(spreadCells(page)).toHaveCount(7)
     await expect(
@@ -248,7 +248,7 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     await publishAndOpenSite(page)
 
     await expect(inHand(page)).toHaveText('Thailand in summer')
-    const hand = site(page).locator('.ps-b3d[data-slug="salt-water"]')
+    const hand = site(page).locator('.ps-b3d[data-slug="thailand-summer-2026"]')
     await expect
       .poll(() =>
         hand.evaluate((el) =>

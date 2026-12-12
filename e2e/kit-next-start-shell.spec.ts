@@ -745,7 +745,10 @@ test.describe('the page and the tree', () => {
     }
     const credits = await request.get(`${NEXT}start/CREDITS.md`)
     expect(credits.status()).toBe(200)
-    expect(await credits.text()).toContain('salt-water/03.jpg')
+    // the covers' files are credited; the sample's tile and prints come from the sample host, not from files here
+    const words = await credits.text()
+    expect(words).toContain('`covers/<slug>.jpg`')
+    expect(words).toContain('`Thailand, summer 2026`')
   })
 
   test('Credits: the series rows and the note on Start', async ({ page }) => {
@@ -755,7 +758,7 @@ test.describe('the page and the tree', () => {
     })
     await expect(photos.getByRole('listitem')).toHaveCount(9)
     for (const name of [
-      'Oahu, February 2026',
+      'Thailand, summer 2026',
       'Japan, in the rain',
       'Ruby',
       'Utah, by Beetle',
@@ -769,7 +772,8 @@ test.describe('the page and the tree', () => {
         photos.getByRole('listitem').filter({ hasText: name }),
       ).toHaveCount(1)
     await expect(photos.locator('.pk-cred-note')).toHaveText([
-      "On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three loose prints beside the empty book are from Oahu, February 2026.",
+      "On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three loose prints beside the empty book are from Thailand, summer 2026.",
+      'The photographs of Thailand, summer 2026 are loaded from polka-demo-photos…workers.dev and are not in the repository.',
       'On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a photograph by Dietmar Rabich from Wikimedia Commons, CC BY-SA 4.0, cropped and resized. The two pictures are under the same licence.',
     ])
   })

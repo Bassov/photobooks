@@ -6,7 +6,7 @@ import { mountShelf, type Shelf, type ShelfOwner, type ShelfStart } from "../sit
 
 /** A sample set by name (spec rd-shelf 2), or a number: the first n (of the eight up to 8, else of the hundred).
  *  Named, not given, so that the sample library loads with the site and not with the kit's pages. */
-export type SiteBooks = "one" | "eight" | "hero" | "designed" | number
+export type SiteBooks = "one" | "eight" | "hero" | "designed" | "sample" | number
 
 export interface SiteProps {
   /** The books on the shelf, newest first: a sample set by name, or the books themselves (the demo's session,

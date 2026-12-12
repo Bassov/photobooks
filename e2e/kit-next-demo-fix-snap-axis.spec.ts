@@ -58,7 +58,7 @@ test('Design: a frame moved back up to 2 px under the top margin lands on it, it
     Math.abs((await boxOf(page.locator('.pk-grid-margin').first())).y - margin),
   ).toBeLessThanOrEqual(0.5)
 
-  // R2 (Spec rd-demo-book §4): the Thailand book has no Title on 7–8, so the spec draws one as the Oahu book had
+  // R2 (Spec rd-demo-book §4): the Thailand book has no Title on 7–8, so the spec draws one as the earlier book had
   // it: the Text tool dragged from page 7's margin box corner to row 1's end, 200 px wide (one row tall, on the top
   // margin and page 7's outside margin). A word in it, then Esc: the frame stays selected, the caret out.
   // Page 8's photo (s1) and the lying guide on its top stand 0.9 mm (1.7 px) under the margin and would catch the

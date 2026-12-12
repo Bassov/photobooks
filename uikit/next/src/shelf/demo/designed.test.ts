@@ -4,8 +4,8 @@ import { BODY_BOX, LOOKS, NOTES, type Paper, TITLE_BOX, TITLE_LINES, TURN } from
 import { CAPTIONS, COVER_DESIGN, FACTS, GROUND, PAGES, SPREAD_COUNT, TITLE } from "../../sample/book"
 import { photoSrc } from "../../sample/photos"
 import { WIDTHS } from "../../sample/thailand.data"
-import { photosById, sets } from "./books"
-import { siteSpreadOf } from "./designed"
+import { creditOf, photosById, seriesBySlug, sets } from "./books"
+import { SAMPLE_SLUG, siteSpreadOf } from "./designed"
 
 const nn = (id: string | null) => (id ?? "").replace(/^thailand\//, "")
 
@@ -159,5 +159,30 @@ describe("siteSpreadOf", () => {
     expect(siteSpreadOf({ ...paper, ground: "#111111" }, plain, frames).ground).toBe("#111111")
     const out = siteSpreadOf(paper, base, frames, ["", "empty", "missing", "Koh Samui"])
     expect(out.caption).toEqual({ text: "Koh Samui", page: "L", x: 0.3, y: 0.7 + 3.6 / 210, w: 0.4, under: true })
+  })
+})
+
+describe("the library without the series the sample replaced (Designer Spec rd-demo-book 2, B11)", () => {
+  it("knows the sample by its title's slug and credits its author", () => {
+    const [hero] = sets.hero()
+    expect(hero?.slug).toBe(SAMPLE_SLUG)
+    expect(hero && creditOf(hero)).toBe("Photographs by the author")
+    expect(Object.keys(seriesBySlug)).toHaveLength(8)
+    expect(Object.keys(seriesBySlug)).not.toContain(SAMPLE_SLUG)
+  })
+
+  it("holds the sample in hand, then the eight (the Shelf screen)", () => {
+    expect(sets.sample().map((b) => b.slug)).toEqual([SAMPLE_SLUG, ...sets.eight().map((b) => b.slug)])
+  })
+
+  it("makes the hundred's books by the sea from the sample's pictures", () => {
+    const krabi = sets.first(100).find((b) => b.title === "Krabi, February")
+    expect(krabi?.year).toBe(2026)
+    const ids = krabi ? [krabi.cover.photoId, ...krabi.spreads.flatMap((s) => s.photoIds.flatMap((x) => (x === null ? [] : [x])))] : []
+    expect(ids.length).toBeGreaterThan(1)
+    for (const id of ids) {
+      expect(id).toMatch(/^thailand\/\d{2}$/)
+      expect(photosById[id]?.src[640]).toBe(photoSrc(id.slice(-2), 640))
+    }
   })
 })

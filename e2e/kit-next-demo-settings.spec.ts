@@ -130,7 +130,7 @@ test.describe('Settings’ joins of the walk (rd-demo 4.5, X10)', () => {
     await sheet(page).getByRole('button', { name: 'Connect hosting' }).click()
     await expectAt(page, 'Settings')
     await field(page, 'Account ID').fill('0f3a9c51e2b74d0a8c66f1e9d3b241c2')
-    await field(page, 'Bucket').fill('oahu-books')
+    await field(page, 'Bucket').fill('thailand-books')
     await field(page, 'Access key ID').fill('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
     await field(page, 'Secret access key').fill('b'.repeat(64))
     await field(page, 'Site address').fill('photos.example.com')

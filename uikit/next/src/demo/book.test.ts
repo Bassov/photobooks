@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { photosById, sets } from "../shelf/demo/books"
+import { creditOf, photosById, sets } from "../shelf/demo/books"
 import { BOOKS } from "../start/demo/library"
 import {
   BODY_BOX,
@@ -90,10 +90,10 @@ describe("the demo's book", () => {
   })
 
   it("titles a second book from the same folder (2), then (3)", () => {
-    const title = "Oahu, February 2026"
+    const title = "Krabi, February 2026"
     expect(secondTitle(title, ["Ruby"])).toBe(title)
-    expect(secondTitle(title, [title, "Ruby"])).toBe("Oahu, February 2026 (2)")
-    expect(secondTitle(title, [title, "Oahu, February 2026 (2)"])).toBe("Oahu, February 2026 (3)")
+    expect(secondTitle(title, [title, "Ruby"])).toBe("Krabi, February 2026 (2)")
+    expect(secondTitle(title, [title, "Krabi, February 2026 (2)"])).toBe("Krabi, February 2026 (3)")
   })
 })
 
@@ -140,7 +140,7 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
   it("is the open book: its title, colour, pages and every spread as the editor draws it", () => {
     const open = { ...sampleOpen(), title: "Thailand in summer", cover: { ...sampleOpen().cover, colour: "#1f5a73" } }
     const book = siteBookOf(open)
-    expect(book).toMatchObject({ slug: "salt-water", title: "Thailand in summer", color: "#1f5a73", pageCount: 110 })
+    expect(book).toMatchObject({ slug: "thailand-summer-2026", title: "Thailand in summer", color: "#1f5a73", pageCount: 110 })
     expect(book.cover).toMatchObject({ title: "Thailand in summer", color: "#1f5a73" })
     expect(book.spreads).toHaveLength(open.spreads.length)
     expect(book.spreads.map((s) => s.photoIds)).toEqual(
@@ -167,11 +167,13 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
     expect(book.spreads[0]?.texts?.map((t) => [t.style, ...t.lines])).toEqual([["title", "Thailand,", "summer 2026"]])
   })
 
-  it("wears the sample's own cover photograph (91, the lotus) and line, not the shelf hero's Oahu ones", () => {
+  it("wears the sample's own cover photograph (91, the lotus), line and credit", () => {
     const book = siteBookOf(sampleOpen())
     expect(book.cover.photoId).toBe("thailand/91")
     expect(book.photos["thailand/91"]).toEqual(expect.objectContaining({ ratio: photosById["thailand/91"]?.ratio }))
     expect(book.note).toBe("Bangkok, Koh Samui, Ayutthaya and the north")
+    expect(creditOf(book)).toBe("Photographs by the author")
+    expect(creditOf(sets.hero()[0] ?? book)).toBe("Photographs by the author")
     const ruby = siteBookOf(bookOfSeries(tileOf("ruby-the-spaniel")))
     expect(ruby.cover.photoId).toBe("ruby-the-spaniel/09")
     expect(ruby.note).toMatch(/^Her first year/)

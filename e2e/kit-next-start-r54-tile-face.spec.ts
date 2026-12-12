@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/next/'
 const B01 = 'full/recents-home?scenario=Books&still=1'
 const MENU = 'full/recents-home?scenario=Tile%20menu&still=1'
-const OAHU = 'Thailand, summer 2026'
+const SAMPLE = 'Thailand, summer 2026'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -52,14 +52,14 @@ test('M184: the tile title and its line are in Schibsted Grotesk at the Studioâ€
   page,
 }) => {
   await open(page, B01)
-  const tile = page.locator('.pk-booktile').filter({ hasText: OAHU })
+  const tile = page.locator('.pk-booktile').filter({ hasText: SAMPLE })
   await expect(tile).toHaveCount(1)
   await animationsSettled(tile)
   // the tile no longer wears the book face's type role
   await expect(page.locator('.pk-bookgrid .pk-book')).toHaveCount(0)
   const title = tile.locator('.pk-book-title')
   const line = tile.locator('.pk-book-line')
-  await expect(title).toHaveText(OAHU)
+  await expect(title).toHaveText(SAMPLE)
 
   const tf = await fontOf(title)
   expect(tf.family).toMatch(/^"?Schibsted Grotesk/)

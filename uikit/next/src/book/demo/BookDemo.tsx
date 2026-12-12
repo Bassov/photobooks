@@ -50,7 +50,7 @@ import { PhotoInFrame } from "../PhotoInFrame/PhotoInFrame"
 import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
-import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
+import { type BookOpStart, bookFrom, useBookOps, withGrounds } from "./bookOps"
 import { bookFill, bookFillOff } from "./bookFill"
 import { fillWords } from "../../design/demo/fill"
 import { customOf, goneWords } from "./custom"
@@ -248,8 +248,20 @@ function BookFrame({
   // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
   // state follows it to its new place (and is away while it is deleted)
   const ops = useBookOps(base, queue, start.op)
-  const opsBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  // the Layouts sheet's Background sets a spread's ground, by the spread's key (`null`: back to the kit's paper), so a
+  // spread with its own ground (White, Black) takes the swatch too (Designer Spec rd-demo-book 6, B11)
+  const [grounds, setGrounds] = useState<ReadonlyMap<number, string | null>>(() => new Map())
+  const plainBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  const opsBook = useMemo(() => withGrounds(plainBook, ops.keys, grounds), [plainBook, ops.keys, grounds])
   const live = ops.keys.indexOf(start.spread)
+  const ownGround = plainBook.spreads[live]?.ground
+  const ground = {
+    value: opsBook.spreads[live]?.ground,
+    set: (colour: string) => {
+      const to = colour === BACKGROUNDS[0] && ownGround === undefined ? null : colour
+      setGrounds((m) => new Map(m).set(start.spread, to))
+    },
+  }
   const trayH = useTrayHeight(s.mode)
   const arrange = s.mode === "arrange"
   // the layout kept (the bar's, Shuffle's, the sheet's) is Arrange's: each change one step of Undo
@@ -305,6 +317,7 @@ function BookFrame({
       custom: ownNow && tie === null ? custom : null,
       tied: ownNow ? tie : null,
       own: (t) => setTie(t.id),
+      ground,
     },
   )
   useEffect(() => {
@@ -738,7 +751,6 @@ function BookFrame({
                 className="pk-lays-move"
                 data-moving={lay.moving ? "" : undefined}
                 onPointerDown={onPressFrame}
-                style={sheet.background === BACKGROUNDS[0] ? undefined : ({ "--page": sheet.background } as CSSProperties)}
               >
                 <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
                   {sel !== null && photo && selFrame ? (

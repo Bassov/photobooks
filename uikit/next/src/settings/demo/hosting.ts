@@ -94,7 +94,7 @@ export interface HostingStart {
 }
 
 /** The bucket of the samples (rd-finish's). */
-const BUCKET = "oahu-books"
+const BUCKET = "thailand-books"
 
 /** Every sentence of the keys way. */
 export const HOST = {
@@ -373,7 +373,7 @@ export const SAMPLE_SECRET = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 /** `50` fig 5: three values of the wrong shape. */
 export const WRONG_KEYS: KeyValues = {
   account: "0f3a9c51e2b74d0a8c66f1e9d3b",
-  bucket: "Oahu_Books",
+  bucket: "Thailand_Books",
   key: SAMPLE_KEYS.key,
   site: "https://pub-41c2a0.r2.dev",
 }

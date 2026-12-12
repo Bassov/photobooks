@@ -209,7 +209,7 @@ test.describe('kit-next settings keys (T6)', () => {
     await expect(field(page, 'Account ID')).toHaveValue(
       '0f3a9c51e2b74d0a8c66f1e9d3b241c2',
     )
-    await field(page, 'Bucket').fill('oahu-books')
+    await field(page, 'Bucket').fill('thailand-books')
     await field(page, 'Access key ID').fill('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
     await field(page, 'Secret access key').fill(SECRET)
     await expect(connect(page)).toBeDisabled()
@@ -431,7 +431,7 @@ test.describe('kit-next settings keys (T6)', () => {
   }) => {
     await open(page, 'Check failed, no bucket')
     await expect(failHead(page)).toHaveText(
-      'There is no bucket “oahu-books” in this account',
+      'There is no bucket “thailand-books” in this account',
     )
     await expect(page.locator('.pk-fail-r')).toHaveText(
       'Check the account ID and the bucket’s name.',
@@ -451,12 +451,12 @@ test.describe('kit-next settings keys (T6)', () => {
       ],
       [
         'denied',
-        'The key cannot write to “oahu-books”',
+        'The key cannot write to “thailand-books”',
         ['Access key ID', 'Secret access key'],
       ],
       [
         'bucket',
-        'There is no bucket “oahu-books” in this account',
+        'There is no bucket “thailand-books” in this account',
         ['Account ID', 'Bucket'],
       ],
       ['cors', 'Cloudflare blocked the upload from this page', []],

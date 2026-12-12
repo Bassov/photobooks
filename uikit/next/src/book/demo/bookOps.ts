@@ -43,6 +43,21 @@ export function bookFrom(base: SampleBook, state: BookCells): SampleBook {
   }
 }
 
+/** The book with the grounds the Layouts sheet's Background set, by the spreads' keys (in the cells' order): a colour,
+ *  or `null` for none (the kit's paper); a spread not in `grounds` keeps its own. */
+export function withGrounds(book: SampleBook, keys: readonly number[], grounds: ReadonlyMap<number, string | null>): SampleBook {
+  if (grounds.size === 0) return book
+  return {
+    ...book,
+    spreads: book.spreads.map((s, i) => {
+      const to = grounds.get(keys[i] ?? -1)
+      if (to === undefined) return s
+      const { ground: _own, ...rest } = s
+      return to === null ? rest : { ...rest, ground: to }
+    }),
+  }
+}
+
 /** What an operation gives: the cells after it, or the toast that says why nothing changed. */
 export type OpResult = { ok: true; state: BookCells } | { ok: false; refusal: string }
 

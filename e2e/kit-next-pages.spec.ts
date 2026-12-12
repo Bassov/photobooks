@@ -622,7 +622,7 @@ test.describe('credits', () => {
       .toBe(true)
     expect(await onTop(covers.first())).toBe(true)
     await expect(photos.getByRole('listitem').first()).toContainText(
-      'Jeremy Bishop, 39 photographs',
+      'the author, 91 photographs',
     )
   })
 

@@ -6,7 +6,7 @@ import { BASE } from '../uikit/next/src/sample/thailand.data'
 
 // Item rd-demo-r69-photos (Designer parity rd-demo 2026-12-08, review M226, tracker M229): photographs on the paper
 // are drawn from their full-size files, not the tray's 160 px tiles (Studio `03`, `03g`, `06c`, `57b` use
-// `salt-water/<nn>-1600.webp`; the Thailand book's host has the same files as `<BASE><nn>-1600.webp`, its tiles as
+// their series' `<nn>-1600.webp`; the Thailand book's host has the same files as `<BASE><nn>-1600.webp`, its tiles as
 // `<BASE><nn>-160.webp`). The demo's spread in Arrange, in Design and in Preview, and the stage pages
 // `pasteboard-workspace` and `designed-spread`; the tray keeps its tiles.
 
@@ -172,9 +172,8 @@ test.describe('M229: the paper draws the full-size files', () => {
       els.map((e) => e.getAttribute('src') ?? ''),
     )
     expect(srcs.length).toBeGreaterThan(10)
-    // a tile: the host's 160 px file, or the stage's own tile until its page reads the sample (B4)
-    for (const src of srcs)
-      expect(src).toMatch(/(^\.\/tiles\/[\w-]+|\/\d{2}-160)\.webp$/)
+    // a tile: the host's 160 px file
+    for (const src of srcs) expect(src).toMatch(/\/\d{2}-160\.webp$/)
     // the tile's long side is 160 (a portrait tile is narrower)
     expect((await natural(imgs.first())).w).toBeLessThanOrEqual(160)
   })

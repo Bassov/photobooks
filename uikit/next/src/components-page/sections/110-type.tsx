@@ -53,7 +53,7 @@ export default function Type() {
         <Role key={cls} role={role} cls={cls} text={text} />
       ))}
       <span className="pk-book pk-type-book" data-role="pk-book">
-        Oahu, February 2026
+        Thailand, summer 2026
       </span>
       <small>Newsreader, book pages only</small>
     </div>

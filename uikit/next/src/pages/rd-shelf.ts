@@ -1,3 +1,4 @@
+import { SampleShelf } from "../shelf/Site/SampleShelf"
 import { demoOf, scenariosOf } from "../shelf/scenarios"
 import type { KitFeature, KitNotes, KitScreen } from "./types"
 
@@ -175,6 +176,8 @@ export const screens: readonly KitScreen[] = [
     stage: "rd-shelf",
     shot: "./shots/shelf.webp",
     built: true,
+    // the whole screen live: the sample book in hand among the eight (Designer Spec rd-demo-book 6, B11)
+    demo: SampleShelf,
     features: [site, lightbox, preview],
   },
   {
