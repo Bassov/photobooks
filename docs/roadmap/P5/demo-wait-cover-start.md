@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-cover-start
+Status: done
 
 Item L3 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/spec.md` §3, §7, §8 check 6, §9 L3; hand-off `rd-demo-book-1.md`; addendum to `rd-demo-book`). Kit only, new tree (`uikit/next/src`), beside L2 and L5. Uses L1's `core/arrival.ts`, `ui/Picture/` and the fixtures as they are.
 
