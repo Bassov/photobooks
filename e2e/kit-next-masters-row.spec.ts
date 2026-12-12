@@ -96,10 +96,10 @@ test('MR01: the row above the whole book, two masters and New master', async ({
   near(nm.width, 180, 'New master width')
   near(nm.height, 135, 'New master height')
 
-  // the label: A 8 Default 8 used on 11 spreads (--ink-3)
+  // the label: A 8 Default 8 used on 53 spreads (--ink-3)
   const a = cells(page).first()
   await expect(a.locator('.pk-mcell-label')).toHaveText(
-    'ADefaultused on 11 spreads',
+    'ADefaultused on 53 spreads',
   )
   await expect(cells(page).nth(1).locator('.pk-mcell-count')).toHaveText(
     'used on 1 spread',

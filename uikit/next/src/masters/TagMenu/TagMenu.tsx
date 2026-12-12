@@ -48,6 +48,12 @@ export interface TagMenuProps extends Omit<MasterTagButtonProps, "ref"> {
  *  and Shift Tab back to the spread (Spec 4.2); Esc closes the menu and focus is back on the tag (React Aria). */
 export function TagMenu({ masters, menuOpen = false, onMenuClose, onPick, onEdit, ...tag }: TagMenuProps) {
   const [open, setOpen] = useState(menuOpen)
+  // a scenario may open it a few frames in (TG04: once its spread is scrolled into view)
+  const [askedOpen, setAskedOpen] = useState(menuOpen)
+  if (menuOpen !== askedOpen) {
+    setAskedOpen(menuOpen)
+    if (menuOpen) setOpen(true)
+  }
   const ref = useRef<HTMLButtonElement>(null)
   const on = tag.master?.letter ?? null
 

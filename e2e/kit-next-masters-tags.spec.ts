@@ -61,15 +61,15 @@ const LOOK = [
   'padding',
 ] as const
 
-/** Each spread's tag (Studio kit.js `MASTER_OF`): B on pages 1–2, `None` on 15–16, A elsewhere. */
+/** Each spread's tag (Studio kit.js `MASTER_OF`): B on pages 1–2, `None` on 109–110, A elsewhere. */
 const LETTER_LOOK = {
   color: INK,
   'background-color': SURFACE,
   'box-shadow': 'rgba(18, 19, 17, 0.26) 0px 0px 0px 1px inset',
 }
-const TAGS = Array.from({ length: 13 }, (_, i) => {
+const TAGS = Array.from({ length: 55 }, (_, i) => {
   const pages = `${String(2 * i + 1)}–${String(2 * i + 2)}`
-  if (pages === '15–16')
+  if (pages === '109–110')
     return {
       pages,
       text: 'None',
@@ -115,8 +115,8 @@ test('TG01: the whole book in Design, a tag at the right end of every spread', a
   near(below.y - (first.y + first.height), 16, 'row gap')
 
   const cellsOf = spreads(page)
-  await expect(cellsOf).toHaveCount(13)
-  await expect(grid(page).locator('.pk-mtag')).toHaveCount(13)
+  await expect(cellsOf).toHaveCount(55)
+  await expect(grid(page).locator('.pk-mtag')).toHaveCount(55)
   for (const [i, want] of TAGS.entries()) {
     const cell = cellsOf.nth(i)
     await expect(cell).toHaveAttribute(
@@ -144,7 +144,7 @@ test('TG01: the whole book in Design, a tag at the right end of every spread', a
       padding: '0px 5px',
     })
   }
-  expect(TAGS.filter((x) => x.width === 20)).toHaveLength(12)
+  expect(TAGS.filter((x) => x.width === 20)).toHaveLength(54)
 
   // the Cover, the endpapers and the back: no tag and no right end
   const others = grid(page).locator('.pk-fp-cell:not([data-kind="spread"])')
@@ -187,7 +187,7 @@ test('TG01: the whole book in Design, a tag at the right end of every spread', a
 
 test('TG01: Arrange shows no tag, its gaps as rd-book', async ({ page }) => {
   await open(page)
-  await expect(grid(page).locator('.pk-mtag')).toHaveCount(13)
+  await expect(grid(page).locator('.pk-mtag')).toHaveCount(55)
   await page
     .getByRole('radiogroup', { name: 'Mode' })
     .getByRole('radio', { name: 'Arrange' })
@@ -195,5 +195,5 @@ test('TG01: Arrange shows no tag, its gaps as rd-book', async ({ page }) => {
   await expect(grid(page)).not.toHaveAttribute('data-mode')
   await expect(grid(page).locator('.pk-mtag, .pk-fp-tag')).toHaveCount(0)
   expect(await css(grid(page), ['row-gap'])).toEqual({ 'row-gap': '20px' })
-  await expect(spreads(page)).toHaveCount(13)
+  await expect(spreads(page)).toHaveCount(55)
 })

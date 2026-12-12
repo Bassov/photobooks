@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // once on the next master change of the spread, its `Undo` with it (M253's rule, as the inspector's select does).
 // M255: a kept guide stands for no master's guide: back on A, A's guide is drawn at 14 mm, locked, beside the kept
 // one, which still moves. M256: the kept head `Master changed from the inspector` opens with is built as one kept
-// live: 148.85 wide, W 78.9.
+// live: 166.58 wide, W 88.3 (the Thailand book's title in the head).
 
 const NEXT = '/uikit/next/'
 const KEPT = 'Pages 7–8 use master B. 2 changed items stay as the spread’s own'
@@ -222,7 +222,9 @@ test('M255 B then A again: A’s guide is drawn at 14 mm, locked, beside the kep
 // ---- M256: the scenario's kept head
 
 const keptHead = (page: Page) =>
-  paper(page).locator('.pk-master-text[data-kept]').filter({ hasText: 'Oahu' })
+  paper(page)
+    .locator('.pk-master-text[data-kept]')
+    .filter({ hasText: 'Thailand' })
 const field = (page: Page, name: string) =>
   panel(page).getByRole('textbox', { name, exact: true })
 
@@ -240,7 +242,7 @@ async function keptHeadOnPaper(page: Page) {
   }
 }
 
-test('M256 the scenario’s kept head is built as one kept live: 148.85 × 16.24 at 188.55, 9.52, W 78.9', async ({
+test('M256 the scenario’s kept head is built as one kept live: 166.58 × 16.24 at 188.55, 9.52, W 88.3', async ({
   page,
 }) => {
   await open(page, 'master-items', ON_B)
@@ -248,9 +250,10 @@ test('M256 the scenario’s kept head is built as one kept live: 148.85 × 16.24
   const seeded = await keptHeadOnPaper(page)
   near(seeded.x, 188.55)
   near(seeded.y, 9.52)
-  near(seeded.width, 148.85)
+  // the book's title `Thailand, summer 2026` in the head's type (the run's own measure)
+  near(seeded.width, 166.58)
   near(seeded.height, 16.24)
-  expect(seeded.w).toBe('78.9')
+  expect(seeded.w).toBe('88.3')
 
   await open(page, 'master-items', LIST)
   await take(page, 'B Chapter opener')

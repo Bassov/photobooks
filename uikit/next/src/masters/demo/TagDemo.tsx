@@ -76,9 +76,9 @@ export interface TagDemoStart {
   carry?: MasterCarryStart
   /** The row folded (MR09). */
   folded?: boolean
-  /** Each spread's master when the scenario's book is not the sample (MF10: the 120-page book, `longBook.ts`). */
+  /** Each spread's master when the scenario's book is not the sample (MF10: the long book, `longBook.ts`). */
   of?: MasterState
-  /** A spread scrolled into the table's view as the scenario opens, by its pages (MF10: `109–110`, far down). */
+  /** A spread scrolled into the table's view as the scenario opens, by its pages (MF10: `101–102`, far down). */
   reveal?: string
 }
 
@@ -177,12 +177,26 @@ export function tagDemo({
         cancelAnimationFrame(id)
       }
     }, [backTo, scrolled, spreads])
-    // a spread far down the book in view as the scenario opens (MF10)
+    // the tag menu open as the scenario opens; with `reveal`, once the spread is in view (TG04: it anchors there)
+    const [openAt, setOpenAt] = useState(reveal ? undefined : open)
+    // a spread far down the book in view as the scenario opens (MF10, TG04): the grid fits its columns once observed,
+    // so the scroll is set again a frame later, and the menu opens the frame after that
     useEffect(() => {
       if (!reveal) return
-      document.querySelector(`.pk-fp-cell[aria-label^="Pages ${reveal},"]`)?.scrollIntoView({ block: "center" })
+      // the cell's name: `Pages 109–110`, or with its label's words after a comma (`Pages 101–102, 2 missing`)
+      const show = () =>
+        document
+          .querySelector(`.pk-fp-cell[aria-label="Pages ${reveal}"], .pk-fp-cell[aria-label^="Pages ${reveal},"]`)
+          ?.scrollIntoView({ block: "center" })
+      show()
+      let id = requestAnimationFrame(() => {
+        show()
+        id = requestAnimationFrame(() => setOpenAt(open))
+      })
+      return () => {
+        cancelAnimationFrame(id)
+      }
     }, [])
-    const [openAt, setOpenAt] = useState(open)
     const [queue] = useState(() => new ToastQueue())
     const masterToast = useMasterToast(queue)
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)

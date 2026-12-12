@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { TITLE } from "../../sample/book"
 import { changeRows, changeWord, guideName, guideWord, type ItemLook, itemName } from "./changeWord"
 
 /* rd-masters Spec 4.5 "The list" (Designer decision): place, size or angle → `moved`; text, style or alignment →
@@ -10,7 +11,7 @@ const HEAD: ItemLook = {
   w: 0.2682,
   h: 0.0773,
   angle: 0,
-  text: "Oahu, February 2026",
+  text: TITLE,
   style: "caption",
   align: "left",
 }
@@ -31,7 +32,7 @@ describe("changeWord", () => {
   })
 
   it.each<[string, Partial<ItemLook>]>([
-    ["its text differs", { text: "Oahu" }],
+    ["its text differs", { text: "Thailand" }],
     ["its style differs", { style: "body" }],
     ["its alignment differs", { align: "right" }],
   ])("reads `edited` when %s", (_, diff) => {
@@ -39,7 +40,7 @@ describe("changeWord", () => {
   })
 
   it("reads `moved, edited` when both differ", () => {
-    expect(changeWord(HEAD, { ...HEAD, x: 0.2, text: "Oahu" })).toBe("moved, edited")
+    expect(changeWord(HEAD, { ...HEAD, x: 0.2, text: "Thailand" })).toBe("moved, edited")
     expect(changeWord(HEAD, { ...HEAD, angle: -2, align: "center" })).toBe("moved, edited")
   })
 

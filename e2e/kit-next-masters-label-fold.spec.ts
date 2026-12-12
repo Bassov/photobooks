@@ -13,7 +13,7 @@ const MF09 = 'Label in Design'
 const MF10 = 'Three digits, narrow cell'
 const TG07 = 'Pages 7–8 under the pointer'
 const NAME_09 = 'Pages 7–8, 1 missing, 1 empty'
-const NAME_10 = 'Pages 109–110, 2 missing'
+const NAME_10 = 'Pages 101–102, 2 missing'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -189,7 +189,7 @@ test('MF10: at rest all in full; pointer: the triangle alone 11 × 11, the numbe
   await expect(c).not.toHaveAttribute('data-hovered')
   const r0 = await row(c)
   near(r0.cell.width, 234, 'cell width (1280 × 800)')
-  await expect(numbersOf(c)).toHaveText('109–110')
+  await expect(numbersOf(c)).toHaveText('101–102')
   await expect(wordsOf(c)).toHaveText('2 missing')
   near(r0.end.width, (await box(tagOf(c))).width, 'right end = the tag alone')
   const words = await wordsSpan(c)
@@ -244,11 +244,13 @@ test('MF10: the folded triangle`s tooltip after 300 ms, 5.5 px under the row, ce
   await expect(tip(page)).toHaveCount(0)
   await page.clock.runFor(100)
   await expect(tip(page)).toBeVisible()
-  await expect(tip(page)).toHaveText('2 photos are not in 2026-02 Oahu')
+  await expect(tip(page)).toHaveText('2 photos are not in Thailand 2026')
   await expect(tip(page)).toHaveAttribute('data-plain', '')
   const b = await box(tip(page))
   near(b.height, 28, 'tooltip height')
-  near(b.y - (l.y + l.height), 5.5, 'tooltip under the label row')
+  // the tooltip lands on a whole pixel; the row's own sub-pixel place sets the gap: 101–102's label row of the
+  // Thailand book stands at y .25 at 1280 × 800 (the grid's row offset, the scroll whole), so 4.75 (Spec 5.5 at .5)
+  near(b.y - (l.y + l.height), 4.75, 'tooltip under the label row')
   near(b.x + b.width / 2, t.x + t.width / 2, 'tooltip centred on the triangle')
   expect(await tipPainted(page), 'tooltip painted on top').toBe(true)
   // the name does not change with it

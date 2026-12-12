@@ -1,6 +1,8 @@
 import { BOOK } from "../../book/demo/book"
 import { nextLetter } from "../MastersRow/MastersRow"
-import { DEFAULT_MASTER, type Master, MASTERS } from "./masters"
+import { SPREADS } from "../../sample/book"
+import { SCENE_MASTERS } from "./heads"
+import { DEFAULT_MASTER, type Master } from "./masters"
 import { type MasterState, START } from "./state"
 
 /* What a master's menu does to the sample book (rd-masters M3; hand-off 4.1, Spec 4.1): the default moved, a master
@@ -18,14 +20,13 @@ export interface MastersBook {
   folded?: boolean
 }
 
-/** The sample's changed items: pages 7–8 have two of master A's items changed (rd-design's sample panel). */
-const CHANGED_ON: Readonly<Record<string, number>> = { "7–8": 2 }
-
 export const FIRST: MastersBook = {
-  list: MASTERS,
+  list: SCENE_MASTERS,
   def: DEFAULT_MASTER,
   of: START,
-  changed: BOOK.spreads.map((s) => CHANGED_ON[s.pages] ?? 0),
+  // the sample's changed items: the page numbers each spread hides (Designer Spec rd-demo-book 1.3; pages 63–64 at
+  // rest), and on pages 7–8 the scenarios' two (R2: the left head moved, the right number hidden)
+  changed: BOOK.spreads.map((s, i) => (SPREADS[i]?.hiddenNumbers.length ?? 0) + (s.pages === "7–8" ? 2 : 0)),
   own: BOOK.spreads.map(() => 0),
 }
 

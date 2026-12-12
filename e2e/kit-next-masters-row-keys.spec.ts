@@ -93,7 +93,7 @@ test('MR05: the name typed in place, 22 tall, at least 168, inset ink; the count
   expect(await css(field(page), 'font-size')).toBe('12.5px')
   expect(await css(field(page), 'padding-left')).toBe('7px')
   await expect(countOf(page, 'B')).toHaveCount(0)
-  await expect(countOf(page, 'A')).toHaveText('used on 11 spreads')
+  await expect(countOf(page, 'A')).toHaveText('used on 53 spreads')
   // the inset painted: ink in the left edge's first pixels (the 1.5 px meets the pixel grid anywhere), the surface
   // past it
   const [inside = [], ...edge] = await pixelsAt(field(page), [
@@ -176,7 +176,7 @@ test('MR10: C in focus, the ring 2 px ink 4 px off and painted; cells named', as
   await expect(page.locator('.pk-mrow-cells [tabindex="0"]')).toHaveCount(1)
   await expect(
     page.getByRole('group', { name: 'Masters' }).getByRole('button', {
-      name: 'Master A, Default, used on 11 spreads, default for new spreads',
+      name: 'Master A, Default, used on 53 spreads, default for new spreads',
       exact: true,
     }),
   ).toHaveCount(1)

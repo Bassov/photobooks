@@ -7,7 +7,14 @@ import type { BookStart } from "../../book/demo/BookDemo"
 import { DesignDemo } from "../../design/demo/DesignDemo"
 import { DRAG_START_PX } from "../../design/demo/drag"
 import { guideAt, guideWords } from "../../design/demo/guides"
-import { type DesignFrame, type MasterItemData, SPREAD_MM, spreadAt } from "../../design/demo/spreads"
+import {
+  type DesignFrame,
+  GRID_A,
+  gridOf,
+  type MasterItemData,
+  SPREAD_MM,
+  spreadAt,
+} from "../../design/demo/spreads"
 import { fromPhotos } from "../../design/demo/inspector"
 import { panelStart } from "../../design/demo/spreadPanel"
 import { DEFAULT_VIEWS, type DesignStart } from "../../design/demo/state"
@@ -42,7 +49,8 @@ import {
 import { MasterText } from "./MasterText"
 import { useMasterToast } from "./masterToast"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
-import { masterOf, textsOf } from "./masters"
+import { sceneMasterOf as masterOf } from "./heads"
+import { textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
 import { panelOnMaster, SpreadPanel } from "./SpreadPanel"
 import { keptSentence } from "./TagDemo"
@@ -98,14 +106,21 @@ export interface ItemDemoStart {
   /** With `changes`: the spread's master open as the scenario opens, as from the Spread panel's `Edit master`
    *  (MI17, M236): `Done` and Esc come back to this spread, `Whole book` goes to the whole book. */
   opened?: string
+  /** The spread's frames as the scenario opens (R2, a scenario's named edit: `heads.ts` `FRAMES_05_AS_06`); else
+   *  the book's own. */
+  frames?: readonly DesignFrame[]
 }
 
 const SPREAD = spreadAt(FOCUS)
-/** The master's items of pages 7–8 in its order: the sample's, and the ones the sample hides (the right page
- *  number of `06`), drawn here once they follow the master again. */
+/** Where the scenarios' left running head stands on pages 7–8 (R2, the scenario's edit; Studio `06`): moved to the
+ *  left page's column 3 of the spread's grid (inside 21). */
+const HEAD_X = gridOf({ ...GRID_A, margins: { ...GRID_A.margins, inside: 21 } }).colX(0, 2)
+/** The master's items of pages 7–8 in its order: the spread's own (its page numbers), and the running heads the
+ *  scenarios type on master A (`heads.ts`, the left one moved to column 3), drawn here. */
 const ITEMS: readonly MasterItemData[] = ["head-l", "head-r", "number-l", "number-r"].flatMap((id) => {
   const item = SPREAD.items.find((i) => i.id === id) ?? masterItemOf(id, SPREAD.pages)
-  return item ? [item] : []
+  if (!item) return []
+  return [item.id === "head-l" ? { ...item, x: HEAD_X } : item]
 })
 const EXTRA = ITEMS.filter((i) => !SPREAD.items.includes(i))
 /** The same items as their master gives them (the left head at the master's place, not the sample's column 3). */
@@ -242,6 +257,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
 }> {
   const { under, said: saidAt, menu: menuAt, hide: hideAt, own: ownAt, rest, zoom } = start
   const { changes: sample, row: rowAt, reset: resetAt, resetAll: resetAllAt, master: masterAt, guide, opened } = start
+  const design: DesignStart = start.frames ? { ...DESIGN, frames: start.frames } : DESIGN
   return openFromSpread(function ItemDemo({ masters, onMaster, onEdit }: SpreadHostProps) {
     // the spread's master; `null` for None (the list's select, MI12)
     const [letter, setLetter] = useState<string | null>(SPREAD.master ?? "A")
@@ -794,7 +810,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
     return (
       <MasterItemContext.Provider value={live}>
-        <DesignDemo start={DESIGN} />
+        <DesignDemo start={design} />
         {menu && keptMenu !== undefined && kept.has(keptMenu) ? (
           <FrameMenu
             kind="text"
@@ -878,7 +894,11 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
               insp,
             )
           : null}
-        {paper && sample ? EXTRA.map((item) => createPortal(<MasterItem key={item.id} item={item} />, paper, item.id)) : null}
+        {paper
+          ? EXTRA.filter((item) => !gone.has(item.id)).map((item) =>
+              createPortal(<MasterItem key={item.id} item={item} />, paper, item.id),
+            )
+          : null}
         {paper
           ? texts.flatMap((t) => {
               const f = t.own ?? t.master

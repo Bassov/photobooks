@@ -299,7 +299,7 @@ test('MI12 the select acts as the tag’s menu: the changed item kept, the toast
   // M251); the rest is master B's: its `Chapter title`, no head of A's, no numbers (rd-masters M243)
   const kept = page.locator('.pk-master-text[data-kept]')
   await expect(kept).toHaveAttribute('data-own', '')
-  await expect(kept).toHaveText('Oahu, February 2026')
+  await expect(kept).toHaveText('Thailand, summer 2026')
   await expect(kept.locator('.pk-master-tag')).toHaveCount(0)
   await expect(page.locator('.pk-master-item')).toHaveCount(0)
   await expect(page.locator('.pk-master-text .pk-master-tag')).toHaveText('B')
