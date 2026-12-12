@@ -55,7 +55,9 @@ function withHeld(lost: readonly string[], late: readonly string[]): PhotosById 
 /** The photographs of `book` first shown after view `after` (view v is spread v − 1; the title is view 0). */
 function lateAfterView(book: Book, after: number): string[] {
   const seen = new Set(book.spreads.slice(0, after).flatMap((s) => s.photoIds))
-  return [...new Set(book.spreads.slice(after).flatMap((s) => s.photoIds))].filter((id) => !seen.has(id))
+  return [...new Set(book.spreads.slice(after).flatMap((s) => s.photoIds))].filter(
+    (id): id is string => id !== null && !seen.has(id),
+  )
 }
 
 /** Where "Make your own" leads in the kit: the Start screen, where a book is begun. */
