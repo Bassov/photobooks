@@ -11,7 +11,7 @@ for (const [path, mod] of Object.entries(FILES)) {
   if (!m) continue
   const [, slug, nn] = m
   const list = byFeature.get(slug) ?? []
-  list.push({ nn: Number(nn), scenario: { name: mod.name, state: mod.state } })
+  list.push({ nn: Number(nn), scenario: { name: mod.name, state: mod.state, hold: mod.hold } })
   byFeature.set(slug, list)
 }
 

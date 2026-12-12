@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react"
+import { toneOf } from "../../cover/photoTone"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import { PRINTS } from "../demo/library"
 import "./EmptyBook.css"
 
@@ -39,7 +41,11 @@ export function EmptyBook({ lifted, className }: EmptyBookProps) {
             } as CSSProperties
           }
         >
-          <img src={p.src} alt="" />
+          {/* the print's photo in its tone until the picture arrives (Designer Spec rd-demo-book-1 3), inside the
+              print's white margin, which stays */}
+          <span className="pk-print-photo" style={groundOf(toneOf(p.src))}>
+            <Picture src={p.src} alt="" />
+          </span>
         </div>
       ))}
     </div>

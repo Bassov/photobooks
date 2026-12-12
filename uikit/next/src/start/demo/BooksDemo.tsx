@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useWalk } from "../../demo/walk"
+import { PictureHold } from "../../ui/Picture/Picture"
 import type { ToastContent } from "../../ui/ToastRegion/ToastRegion"
 import { BookGrid } from "../BookGrid/BookGrid"
 import { BookPlace } from "../BookPlace/BookPlace"
@@ -32,7 +33,15 @@ export function BooksDemo({ scenario }: { scenario: string }) {
   const s = scenarioOf(SLUG, scenario)
   // the files of this feature export a BooksState (start/scenarios/recents-home/)
   const state = (s?.state as BooksState | undefined) ?? { library: POLKA }
-  return <Live key={s?.name ?? ""} start={state} />
+  const live = <Live key={s?.name ?? ""} start={state} />
+  // a scenario's hold on its pictures (Designer Spec rd-demo-book-1 2.3): `Cover arriving` keeps 91 late
+  return s?.hold ? (
+    <PictureHold key={s.name} {...s.hold}>
+      {live}
+    </PictureHold>
+  ) : (
+    live
+  )
 }
 
 /** The books screen from a start of its own (the demo's window: the session's library and books). */

@@ -802,7 +802,8 @@ test.describe('the page', () => {
       'data-mode',
       'select',
     )
-    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 18')
+    // rd-demo-book-1 L3 (demo-wait-cover-start) Cover arriving
+    await expect(page.locator('.pk-pg-place')).toHaveText('1 of 19')
     await page.locator('.pk-pg-select .pk-select-btn').click()
     const list = page.getByRole('listbox')
     await expect(list.getByRole('option')).toHaveText([
@@ -824,6 +825,7 @@ test.describe('the page', () => {
       '1024 wide',
       '600 wide',
       'The “…” menu',
+      'Cover arriving',
     ])
     await page.keyboard.press('Escape')
     await expect(list).toHaveCount(0)
@@ -836,7 +838,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('18 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('19 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect

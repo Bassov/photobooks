@@ -19,7 +19,13 @@ import {
   SPRING,
   spreadCell,
 } from "../demo/making"
+import { toneOf } from "../../cover/photoTone"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import "./Making.css"
+
+/** A source picture's state as its place shows it (`Picture`'s `data-pic`); a bare `<img>` is there once decoded. */
+const pictureState = (img: HTMLImageElement): string =>
+  img.dataset.pic ?? (img.complete && img.naturalWidth > 0 ? "there" : "wait")
 
 /** The flight into the book (hand-off 4.1, `02f`): the whole book stands under the sheet on the same table. */
 export interface MakingFly {
@@ -114,11 +120,18 @@ function useFlight(
     }
     // the whole book lays out its room above the grid in its own layout pass: it is measured a frame later, unseen
     const veil = hold(book, { visibility: "hidden" }, 60_000)
-    const ghost = (src: string, pos: string, from: Box, to: Box, delay: number, ms: number) => {
+    const ghost = (source: HTMLImageElement, pos: string, from: Box, to: Box, delay: number, ms: number) => {
+      const src = source.currentSrc || source.src
       const g = document.createElement("div")
       g.className = "pk-mk-tile pk-mk-fly"
+      // the print in flight copies its source's ground and state (Designer Spec rd-demo-book-1 3): the photo's tone,
+      // and its picture shown only when the source's is there; it does not fade on the way
+      Object.assign(g.style, groundOf(toneOf(src)))
       const img = document.createElement("img")
-      img.src = src
+      img.className = "pk-pic"
+      img.dataset.pic = pictureState(source)
+      img.dataset.still = ""
+      if (src) img.src = src
       img.alt = ""
       img.style.objectPosition = pos
       g.append(img)
@@ -169,7 +182,7 @@ function useFlight(
         time(hold(w.slot, { backgroundColor: FLY.wait }, w.f.lands))
         time(hold(w.img, { visibility: "hidden" }, w.f.lands))
         time(hold(w.tile, { opacity: 0 }, 1, w.f.delay, "forwards"))
-        if (w.f.lands > fly.at) ghost(w.img.currentSrc || w.img.src, w.img.style.objectPosition, w.from, w.to, w.f.delay, FLY.ms)
+        if (w.f.lands > fly.at) ghost(w.img, w.img.style.objectPosition, w.from, w.to, w.f.delay, FLY.ms)
       }
       const last = n * step
       for (const w of home) time(hold(w.tile, { opacity: 0 }, 1, last, "forwards"))
@@ -178,7 +191,7 @@ function useFlight(
         if (gone) return
         for (const w of home) {
           const to = fly.tile(w.id)
-          if (to) ghost(w.img.currentSrc || w.img.src, "", w.from, boxOf(to), last, FLY.toTray)
+          if (to) ghost(w.img, "", w.from, boxOf(to), last, FLY.toTray)
         }
       })
     })
@@ -294,9 +307,9 @@ export function Making({ photos, read, still, sorted, held, fly = null }: Making
                 className="pk-mk-tile"
                 data-photo={p.id}
                 data-cell={cell}
-                style={{ width: b.w, height: b.h, transform: at(b) }}
+                style={{ ...groundOf(toneOf(p.src)), width: b.w, height: b.h, transform: at(b) }}
               >
-                <img src={p.src} alt="" draggable={false} />
+                <Picture src={p.src} alt="" draggable={false} />
               </div>
             )
           })
