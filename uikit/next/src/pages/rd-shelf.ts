@@ -124,6 +124,7 @@ const lightbox = feature("site-lightbox", "Reader, full screen and zoom", [
   "Phone, zoomed", // RD14
     "A photo that did not load", // RD15
     "A spread made in Design", // RD16 (Designer spec rd-demo-1 4.6)
+    "A photo arriving", // Designer Spec rd-demo-book-1 5, 7
   ],
   readerNotes,
 )

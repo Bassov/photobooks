@@ -17,6 +17,14 @@
 .pk-site .ps-pb-slot { position: absolute; overflow: hidden; }
 .pk-site .ps-pb-slot img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
 .pk-site .ps-pb-slot.is-empty { background: var(--table); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* a picture on its way (Designer Spec rd-demo-book-1 5, 2.2; `arrive.ts`): waiting and not arrived, the place's
+   colour shows; there, the picture fades in over it; a narrower file already there lies under a wider one */
+.pk-site .ps-pic { opacity: 0; transition: opacity var(--t-move) var(--ease-out); }
+.pk-site .ps-pic[data-pic="there"] { opacity: 1; }
+.pk-site .ps-pic[data-still] { transition: none; }
+.pk-site .ps-pic-under { position: absolute; inset: 0; }
+.pk-site :where(.ps-pic[data-over]) { position: relative; }
 .pk-site .ps-pb-caption {
   position: absolute;
   font: 400 0.8cqw/1.3 var(--font-mono);
