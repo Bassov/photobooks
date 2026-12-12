@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-site
+Status: done
 
 Item L5 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/spec.md` §5, §8 check 9, §9 L5; hand-off `rd-demo-book-1.md` 4.7; addendum to `rd-demo-book`). Kit only, new tree (`uikit/next/src`), lane `shelf/`: the site, the reader and the closed book hold a picture's colour until the picture arrives, on L1's `core/arrival.ts`.
 
