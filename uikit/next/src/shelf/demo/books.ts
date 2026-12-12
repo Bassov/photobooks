@@ -7,7 +7,7 @@ import { photoSrc } from "../../sample/photos"
 import { PHOTOS as SAMPLE_PHOTOS, WIDTHS as SAMPLE_WIDTHS } from "../../sample/thailand.data"
 import { knowFiles } from "../site/book3d"
 import { guessTitle, planBook, type Book, type CoverDesign, type Format, type PhotosById } from "../site/engine"
-import { designedHero } from "./designed"
+import { designedHero, sampleHero } from "./designed"
 import { MANIFEST } from "./manifest"
 import type { ManifestPhoto, ManifestSeries } from "./manifestTypes"
 
@@ -280,9 +280,11 @@ const all = once(() => {
   return books
 })
 const EIGHT = once(() => all().filter((b) => b.role !== "hero"))
-const HERO = once(() => all().find((b) => b.role === "hero") as Book)
-/** The hero with pages 7–8 as Design left them in the editor (Designer spec rd-demo-1 4.6: view 4 of `hero`). */
-const DESIGNED = once(() => designedHero(HERO()))
+/** The sample book `Thailand, summer 2026` at rest, every spread from the kit's paper (Designer Spec rd-demo-book 4). */
+const HERO = once(sampleHero)
+/** The hero with pages 7–8 as Design left them in the editor (Designer spec rd-demo-1 4.6: view 4; the R2 state of
+ *  `A spread made in Design`). */
+const DESIGNED = once(designedHero)
 
 /* ───────── _shelf-hundred.js: the eight at their years and ninety-two more from the same nine series ───────── */
 
@@ -365,9 +367,10 @@ export const sets = {
   eight: (): Book[] => EIGHT(),
   /** The first n of the eight (3, 6), or of the hundred (12, 30, 100). */
   first: (n: number): Book[] => (n <= 8 ? EIGHT().slice(0, n) : HUNDRED().slice(0, n)),
-  /** _shelf-hero.js: the book the editor is working on, "Oahu, February 2026", the book Preview shows;
-   *  its pages 7–8 as Design left them (Designer spec rd-demo-1 4.6). */
-  hero: (): Book[] => [DESIGNED()],
+  /** _shelf-hero.js: the book the editor is working on, "Thailand, summer 2026", the book Preview shows. */
+  hero: (): Book[] => [HERO()],
+  /** The hero with its pages 7–8 as Design left them (Designer spec rd-demo-1 4.6). */
+  designed: (): Book[] => [DESIGNED()],
 }
 
 /** The line under a book's colophon naming its photographs (the demo's `creditOf`, shelf/app.js). */

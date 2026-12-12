@@ -366,6 +366,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick
 - [ ] [lite] [demo-cover-master-bar](roadmap/P5/demo-cover-master-bar.md) — Bug: /next-roadmap-item demo-cover-master-bar
 - [ ] [feature] [demo-book-finish-start](roadmap/P5/demo-book-finish-start.md) — Bug: /next-roadmap-item demo-book-finish-start
+- [ ] [feature] [demo-book-site](roadmap/P5/demo-book-site.md) — Bug: /next-roadmap-item demo-book-site
 - [ ] [feature] [demo-wait-core](roadmap/P5/demo-wait-core.md) — Bug: /next-roadmap-item demo-wait-core
 - [ ] [lite] [demo-design-styled](roadmap/P5/demo-design-styled.md) — Bug: /next-roadmap-item demo-design-styled
 - [ ] [feature] [demo-book-clean](roadmap/P5/demo-book-clean.md) — Bug: /next-roadmap-item demo-book-clean
