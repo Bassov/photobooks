@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // `page.clock`.
 
 const NEXT = '/uikit/next/'
-const PDF_TIP = 'Saving the PDF, page 14 of 26'
+const PDF_TIP = 'Saving the PDF, page 59 of 110'
 const WHY =
   'Polka cannot write to “Polka”. Allow access to the folder and try again.'
 
@@ -137,7 +137,7 @@ test.describe('rd-finish N7: the Finish button', () => {
 
     await hover(page, finish(page))
     await expect(tip(page)).toHaveText(PDF_TIP)
-    await expectBox(tip(page), { x: 1236, y: 57, width: 188, height: 28 })
+    await expectBox(tip(page), { x: 1230, y: 57, width: 194, height: 28 })
 
     await finish(page).click()
     await expect(sheet(page)).toBeVisible()
@@ -158,7 +158,7 @@ test.describe('rd-finish N7: the Finish button', () => {
     await page.clock.runFor(600)
     await expectRunLayout(page, '5 %', 21)
     await expect(finish(page)).toHaveAccessibleName(
-      'Finish. Saving the PDF, page 2 of 26',
+      'Finish. Saving the PDF, page 7 of 110',
     )
     // the widest number: the clock stands still, so the label is set in place
     await pct(page).evaluate((el) => {

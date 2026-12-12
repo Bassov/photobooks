@@ -4,9 +4,10 @@ import { expect, test } from './fixtures/coverage'
 
 // Item P4 rd-paper-site (Designer spec rd-demo-1 4.2, 4.4, 4.6, 6 P4; accepted `57b`): the site's engine draws a
 // spread made in Design. PV06 Preview reading the hero at view 4, RD16 the published reader at view 4 with its strip
-// and `All pages`. Pages 7–8: no empty frame, the master's two heads and the number 7, the Title and Body, the
-// book's own style (6 / 0.5 / 0) turned 4°; the line never under 1 px and drawn at 40 % on a spread under 560 px;
-// the engine's own page numbers on every other page.
+// and `All pages`. The book is the sample `Thailand, summer 2026` (Designer Spec rd-demo-book 4, R2: pages 7–8 after
+// a visit to Design). Pages 7–8: its two frames (05, 06), no empty frame, master A's number 7 and no running head
+// (master A has none), the Title and Body, the book's own style (6 / 0.5 / 0) turned 4°; the line never under 1 px
+// and drawn at 40 % on a spread under 560 px; master A's page numbers on every other page (no engine folio).
 
 const NEXT = '/uikit/next/'
 const SCENARIO = 'A spread made in Design'
@@ -95,9 +96,9 @@ const drawn = (spread: Locator): Promise<Drawn> =>
 
 /** Pages 7–8 as printed, the own style's line and mat by the spread's width W (1 mm = W / 560). */
 function expectDesigned(d: Drawn) {
-  expect(d.slots).toBe(4)
+  expect(d.slots).toBe(2)
   expect(d.empty).toBe(0)
-  expect(d.heads).toBe(2)
+  expect(d.heads).toBe(0)
   expect(d.numbers).toEqual(['7'])
   expect(d.texts).toEqual(['title', 'body'])
   expect(d.folios).toBe(0)
@@ -146,10 +147,19 @@ async function checkReader(page: Page, site: Locator) {
     .toBe(true)
   await calm(page)
   const others = await book(site, id, true).evaluateAll((els) =>
-    els.map((e) => e.querySelectorAll('.ps-pb-folio').length),
+    els.map((e) => ({
+      folios: e.querySelectorAll('.ps-pb-folio').length,
+      numbers: [...e.querySelectorAll('.ps-pb-item[data-kind="number"]')].map(
+        (n) => n.textContent,
+      ),
+    })),
   )
   expect(others.length).toBeGreaterThan(0)
-  expect(others.some((n) => n > 0)).toBe(true)
+  expect(others.every((o) => o.folios === 0)).toBe(true)
+  // pages 9–10, now open: master A's two numbers
+  expect(others.flatMap((o) => o.numbers)).toEqual(
+    expect.arrayContaining(['9', '10']),
+  )
 
   // the strip's picture: under 160 px, the 40 % line, the Title at a quarter
   const strip = await drawn(tab)

@@ -4,7 +4,9 @@ import { expect, test } from './fixtures/coverage'
 
 // rd-frame-digit-dash (parity M175): the frame draws the Studio's wide dash between digits (kit.css `.k-nd`,
 // the shared `ui/NumRange`) in the pager under the spread and in Undo's tooltip. Numbers are the Studio's
-// (`rd-frame/p/static.txt` spreadbar, `live2.json` undo tip), ≤ 0.5 px, no allowance.
+// (`rd-frame/p/static.txt` spreadbar, `live2.json` undo tip), ≤ 0.5 px, no allowance. The sample book's pager
+// reads `7–8 / 110` (Designer Spec rd-demo-book 4): its `110` is 1 px wider than the Studio's `26`, so the label,
+// its text and the bar are 1 px wider and the bar's left edge 0.5 px further left; the dash is the Studio's.
 
 const NEXT = '/uikit/next/'
 const SLUG = 'editor-chrome-toolbar'
@@ -49,9 +51,9 @@ const tip = (page: Page) => page.getByRole('tooltip')
 
 /** Pager and bar against the Studio's, the bar centred on the table. */
 async function expectBar(page: Page, width: number, x: number) {
-  await expect(label(page)).toHaveText('7–8 / 26')
-  near((await box(label(page))).width, 58.38, 'pager label width')
-  near(await textWidth(label(page)), 46.38, 'pager text width')
+  await expect(label(page)).toHaveText('7–8 / 110')
+  near((await box(label(page))).width, 59.38, 'pager label width')
+  near(await textWidth(label(page)), 47.38, 'pager text width')
   const dash = label(page).locator('.pk-nd')
   await expect(dash).toHaveCount(1)
   await expect(dash).toHaveText('–')
@@ -61,11 +63,11 @@ async function expectBar(page: Page, width: number, x: number) {
   near(b.x - (await box(table(page))).x, x, 'bar x on the table')
 }
 
-test('the pager draws the wide dash: label 58.38, text 46.38, dash 8.7; Arrange 650.38 at 394.81', async ({
+test('the pager draws the wide dash: label 59.38, text 47.38, dash 8.7; Arrange 651.38 at 394.31', async ({
   page,
 }) => {
   await open(page, 'Spread')
-  await expectBar(page, 650.38, 394.81)
+  await expectBar(page, 651.38, 394.31)
   // paint: the ink of the dash spans more columns than the plain 6 px glyph (scaleX 1.45 → 8.7)
   const dash = label(page).locator('.pk-nd')
   const d = await box(dash)
@@ -85,16 +87,16 @@ test('the pager draws the wide dash: label 58.38, text 46.38, dash 8.7; Arrange 
   expect(inked.size, 'inked dash columns').toBeGreaterThanOrEqual(7)
 })
 
-test('Design: the bar 491.38 at 324.31 on the 1140 table', async ({ page }) => {
+test('Design: the bar 492.38 at 323.81 on the 1140 table', async ({ page }) => {
   await open(page, 'Design')
-  await expectBar(page, 491.38, 324.31)
+  await expectBar(page, 492.38, 323.81)
 })
 
-test('Window 1024: Arrange 650.38, centred on the 1024 table (186.81)', async ({
+test('Window 1024: Arrange 651.38, centred on the 1024 table (186.31)', async ({
   page,
 }) => {
   await open(page, 'Window 1024')
-  await expectBar(page, 650.38, (1024 - 650.38) / 2)
+  await expectBar(page, 651.38, (1024 - 651.38) / 2)
 })
 
 test('Undo tooltip `Undo Shuffle on pages 7–8`: text 158.5, tooltip 234.5 × 28', async ({

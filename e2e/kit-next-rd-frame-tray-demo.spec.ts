@@ -19,6 +19,11 @@ const LINE_TOP = 860
 const at = (board: number) => TOP + board + 0.5
 /** The window of `03b` stands at 208, 66 on the page, 1024 × 768; its tray at 670 in it. */
 const WIN = { x: 208, y: 66, width: 1024, top: 670 }
+/** The sample book's tray (Designer Spec rd-demo-book 1.4): 91 photographs, 88 placed (the cover's 91 counted),
+ *  3 unplaced; the reading row starts at `76 of 91` (15 to go, as the Studio's `23 of 38`). */
+const PHOTOS = 91
+const PLACED = '88 of 91 placed'
+const READ_FROM = '76 of 91'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -59,7 +64,7 @@ const tiles = (page: Page) => strip(page).getByRole('row')
 const fill = (page: Page) =>
   tray(page).getByRole('button', { name: 'Fill empty frames' })
 const folder = (page: Page) =>
-  tray(page).getByRole('button', { name: '2026-02 Oahu' })
+  tray(page).getByRole('button', { name: 'Thailand 2026' })
 const sortChip = (page: Page) =>
   tray(page).getByRole('button', { name: /^Sort: / })
 const prog = (page: Page) => tray(page).locator('.pk-prog')
@@ -90,10 +95,11 @@ async function expectFullTray(page: Page, x0: number, y0: number, w: number) {
   const l1 = tray(page).locator('.pk-tray-l1')
   const word = l1.getByText('Photos', { exact: true })
   await expectBox(word, { x: x0 + 16, y: y(21.05), width: 45, height: 18.89 })
-  const count = l1.getByText('34 of 38 placed', { exact: true })
-  await expectBox(count, { x: x0 + 71, y: y(26.05), width: 84, height: 11.5 })
-  const lowRes = tray(page).getByRole('button', { name: '3 low-res' })
-  await expectBox(lowRes, { x: x0 + 165, y: y(26.05), width: 53 })
+  const count = l1.getByText(PLACED, { exact: true })
+  // the Studio's `34 of 38 placed` was 84 wide, `3 low-res` at 165: the sample's words are 81, the button 10 on
+  await expectBox(count, { x: x0 + 71, y: y(26.05), width: 81, height: 11.5 })
+  const lowRes = tray(page).getByRole('button', { name: '1 low-res' })
+  await expectBox(lowRes, { x: x0 + 162, y: y(26.05), width: 50 })
   await expectBox(tray(page).locator('.pk-tray-switch'), {
     x: x0 + 16,
     y: y(52.94),
@@ -113,19 +119,20 @@ async function expectFullTray(page: Page, x0: number, y0: number, w: number) {
   await expectBox(strip(page), {
     x: x0 + 241,
     y: y0 + 10.5,
-    width: w - 241 - 351,
+    // the Studio's 351 at the right less 1: the sample's folder button (`Thailand 2026`) is 1 narrower
+    width: w - 241 - 350,
     height: 76,
   })
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(PHOTOS)
   await expectBox(tiles(page).first(), {
     x: x0 + 243,
     y: y(16.05),
     width: 95.83,
     height: 63.89,
   })
-  await expectBox(fill(page), { x: right(1105), y: y(31), width: 143 })
+  await expectBox(fill(page), { x: right(1106), y: y(31), width: 143 })
   await expect(fill(page)).toBeEnabled()
-  await expectBox(folder(page), { x: right(1264), y: y(31), width: 160 })
+  await expectBox(folder(page), { x: right(1265), y: y(31), width: 159 })
   // paint
   await expect(tiles(page).first().locator('img')).toHaveAttribute(
     'data-loaded',
@@ -188,14 +195,15 @@ test('Design (`05`): the one line with Show photos, painted; Show photos opens t
   await expect(word).toHaveText('Photos')
   await expectBox(word, { x: 16, y: LINE_TOP + 11.05, width: 45 })
   const counts = tray(page).locator('.pk-trayline-counts > span')
-  await expect(counts).toHaveText(['34 of 38 placed', '4 unplaced'])
+  await expect(counts).toHaveText([PLACED, '3 unplaced'])
   await expectBox(counts.first(), {
     x: 71,
     y: LINE_TOP + 14.75,
-    width: 84,
+    width: 81,
     height: 11.5,
   })
-  await expectBox(counts.nth(1), { x: 167, width: 60 })
+  // the Studio's `4 unplaced` stood at 167 behind its 84 wide count: 12 behind the count
+  await expectBox(counts.nth(1), { x: 164, width: 60 })
   const show = tray(page).getByRole('button', { name: 'Show photos' })
   await expectBox(show, {
     x: 1304,
@@ -228,17 +236,19 @@ test('Making the book (`30` / `31` row 1): the reading row from 23 of 38, painte
   await expectBox(prog(page), { x: 16, y: at(48.94), width: 272, height: 26 })
   const label = prog(page).getByText('Reading photos', { exact: true })
   await expectBox(label, { x: 16, y: at(49.03), width: 87, height: 16.8 })
-  await expect(prog(page).locator('code')).toHaveText(/^IMG_\d{4}\.jpg$/)
-  await expectBox(prog(page).locator('code'), { x: 111, width: 84 })
+  await expect(prog(page).locator('code')).toHaveText(/^\d{2}\.webp$/)
+  // the sample's file name (`77.webp`) is 49 wide where the Studio's `IMG_4844.jpg` was 84
+  await expectBox(prog(page).locator('code'), { x: 111, width: 49 })
   const count = prog(page).locator('.pk-prog-count')
-  await expect(count).toHaveText('23 of 38')
-  await expectBox(count, { x: 243, y: at(51.69), width: 45, height: 11.5 })
+  await expect(count).toHaveText(READ_FROM)
+  // right-aligned at 288 as the Studio's `23 of 38` (243 + 45): `76 of 91` is 41 wide
+  await expectBox(count, { x: 247, y: at(51.69), width: 41, height: 11.5 })
   const bar = prog(page).locator('.pk-prog-t')
   await expectBox(bar, { x: 16, y: at(71.94), width: 272, height: 3 })
-  await expectBox(strip(page), { x: 304, y: 812.5, width: 785, height: 76 })
+  await expectBox(strip(page), { x: 304, y: 812.5, width: 786, height: 76 })
   await expect(fill(page)).toBeDisabled()
-  await expectBox(fill(page), { x: 1105, width: 143, height: 34 })
-  await expectBox(folder(page), { x: 1264, width: 160 })
+  await expectBox(fill(page), { x: 1106, width: 143, height: 34 })
+  await expectBox(folder(page), { x: 1265, width: 159 })
   // paint: the words; the line ink where read (61 %), ink 12 % past it
   for (const loc of [label, count])
     expect(await darkest(page, loc)).toBeLessThan(400)
@@ -257,10 +267,10 @@ test('Making the book (`30` / `31` row 1): the reading row from 23 of 38, painte
     )
   // the folder is read as the book is made: 6 s, then the full tray at rest
   await page.clock.runFor(3000)
-  await expect(count).not.toHaveText('23 of 38')
+  await expect(count).not.toHaveText(READ_FROM)
   await page.clock.runFor(3100)
   await expect(prog(page)).toHaveCount(0)
   await expect(sortChip(page)).toHaveText('Added order')
   await expect(fill(page)).toBeEnabled()
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(PHOTOS)
 })

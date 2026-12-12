@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { photosById, sets } from "../demo/books"
 import { type Book, renderPage, renderSpread, type Slot, type Spread } from "./engine"
 
-const A = "salt-water/07"
-const B = "salt-water/09"
+const A = "tyrol-in-march/07"
+const B = "tyrol-in-march/09"
 
 const slot = (id: string, photoId: string | null, extra: Partial<Slot> = {}): Slot => ({
   id,
@@ -52,7 +52,7 @@ describe("renderSpread", () => {
   it("draws items first, texts among the slots by `under`, and no folio when items are given", () => {
     const sp = spread({
       items: [
-        { kind: "head", x: 0.2, y: 0.05, side: "l", text: "Oahu" },
+        { kind: "head", x: 0.2, y: 0.05, side: "l", text: "Bangkok" },
         { kind: "number", x: 0.97, y: 0.95, side: "r", text: "8" },
       ],
       texts: [
@@ -76,7 +76,7 @@ describe("renderSpread", () => {
     }
     const root = renderSpread(bookWith(sp), 0, { photosById })
     const [head, num] = root.querySelectorAll<HTMLElement>(".ps-pb-item")
-    expect([head.dataset.kind, head.dataset.side, head.textContent]).toEqual(["head", "l", "Oahu"])
+    expect([head.dataset.kind, head.dataset.side, head.textContent]).toEqual(["head", "l", "Bangkok"])
     expect([num.dataset.kind, num.dataset.side, num.textContent]).toEqual(["number", "r", "8"])
     expect(head.style.left).toBe("20.000%")
     const [title, body] = root.querySelectorAll<HTMLElement>(".ps-pb-text")
@@ -113,6 +113,27 @@ describe("renderSpread", () => {
     expect(inner?.classList.contains("is-empty")).toBe(true)
     expect(inner?.querySelector("img")).toBeNull()
     expect(own.classList.contains("is-empty")).toBe(false)
+  })
+
+  it("paints the book's ground under the spread and sets its type light on a dark one; none keeps the site's page", () => {
+    const plain = renderSpread(bookWith(spread()), 0, { photosById })
+    expect(plain.dataset.ground).toBeUndefined()
+    expect(plain.style.getPropertyValue("--page")).toBe("")
+    const white = renderSpread(bookWith(spread({ ground: "#ffffff" })), 0, { photosById })
+    expect(white.style.getPropertyValue("--page")).toBe("#ffffff")
+    expect(white.style.getPropertyValue("--pk-paper-type")).toBe("")
+    const black = renderSpread(bookWith(spread({ ground: "#111111" })), 0, { photosById })
+    expect(black.dataset.ground).toBe("#111111")
+    expect(black.style.getPropertyValue("--page")).toBe("#111111")
+    expect(black.style.getPropertyValue("--pk-paper-type")).toBe("#f4f5f1")
+    expect(black.style.getPropertyValue("--pk-paper-mark")).toMatch(/^#[0-9a-f]{6}$/)
+  })
+
+  it("draws a Caption text frame with its own style", () => {
+    const sp = spread({ texts: [{ x: 0.1, y: 0.6, w: 0.2, h: 0.2, lines: ["3–22", "23–52"], style: "caption", under: 0 }] })
+    const text = renderSpread(bookWith(sp), 0, { photosById }).querySelector<HTMLElement>(".ps-pb-text")
+    expect(text?.dataset.style).toBe("caption")
+    expect(text?.textContent).toBe("3–22\n23–52")
   })
 
   it("cuts a page out of the spread with its items and texts", () => {

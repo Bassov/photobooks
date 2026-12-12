@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  memo,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -108,15 +109,16 @@ const DESIGN_TOP = 12
 const CLOSE_UP_MS = 240
 const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)"
 
-/** Each spread cell's place in the grid, by key. */
+/** Each spread cell's place in the grid, by key: its layout place (`offsetLeft`, `offsetTop`), not where a running
+ *  close-up draws it. A commit that lands while the cells glide (the tray's deferred one) must not store their
+ *  old places, or the next Delete moves them onto where they already stand and none glides (rd-book cell-actions). */
 function placesOf(grid: HTMLElement, keys: readonly number[]) {
-  const g = grid.getBoundingClientRect()
   const places = new Map<number, { x: number; y: number }>()
   keys.forEach((k, i) => {
     const el = grid.children[i + 2]
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    places.set(k, { x: r.x - g.x, y: r.y - g.y })
+    if (!(el instanceof HTMLElement)) return
+    const own = el.offsetParent === grid
+    places.set(k, { x: el.offsetLeft - (own ? 0 : grid.offsetLeft), y: el.offsetTop - (own ? 0 : grid.offsetTop) })
   })
   return places
 }
@@ -157,6 +159,132 @@ const Endpaper = ({ colour, opens }: { colour: string; opens: boolean }) => (
   >
     <div className="pk-spread-gutter" />
   </div>
+)
+
+/** What a spread cell calls back, read at the moment of the event: the latest handlers, so the cell's props stay
+ *  the same across the book's renders. */
+interface CellCalls {
+  actions?: SpreadActions
+  onShuffle: (index: number) => void
+  onCarry?: (e: PointerEvent, index: number) => void
+  onOpen: (index: number) => void
+  onMenuClose: () => void
+}
+
+interface SpreadCellProps {
+  book: SampleBook
+  index: number
+  pages: string
+  warning?: string
+  count?: string
+  hovered: boolean
+  tabIndex: 0 | -1
+  aside?: "l" | "r"
+  source: boolean
+  carries: boolean
+  tag?: ReactNode
+  take?: ReactNode
+  withActions: boolean
+  off: boolean
+  menuOpen: boolean
+  moving: boolean
+  calls: RefObject<CellCalls>
+}
+
+/** One spread of the whole book, drawn again only when its own values change: of `book`, only its own spread and
+ *  the masters (all `SpreadPaper` reads). On the Thailand book's 59 cells a change to one spread must not redraw the
+ *  other 58, or its Shuffle move starts late (rd-book R68 M224, 240 ms). */
+const SpreadCell = memo(
+  function SpreadCell({
+    book,
+    index: i,
+    pages,
+    warning,
+    count,
+    hovered,
+    tabIndex,
+    aside,
+    source,
+    carries,
+    tag,
+    take,
+    withActions,
+    off,
+    menuOpen,
+    moving,
+    calls,
+  }: SpreadCellProps) {
+    return (
+      <FlatplanCell
+        kind="spread"
+        label={pages}
+        warning={warning}
+        count={count}
+        hovered={hovered}
+        tabIndex={tabIndex}
+        aside={aside}
+        source={source}
+        onCarry={
+          carries
+            ? (e) => {
+                calls.current.onCarry?.(e, i)
+              }
+            : undefined
+        }
+        tag={tag}
+        take={take}
+        end={
+          withActions ? (
+            <>
+              {/* out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it */}
+              <Button
+                form="bar"
+                size={22}
+                className="pk-shuffle"
+                excludeFromTabOrder
+                aria-label={`Shuffle pages ${pages}`}
+                aria-disabled={off ? "true" : undefined}
+                onPress={() => {
+                  calls.current.onShuffle(i)
+                }}
+              >
+                <Icon name="shuffle" />
+                Shuffle
+              </Button>
+              <SpreadMenu
+                name={`Pages ${pages}`}
+                menuOpen={menuOpen}
+                onMenuClose={() => {
+                  calls.current.onMenuClose()
+                }}
+                onAdd={() => {
+                  calls.current.actions?.onAdd(i)
+                }}
+                onDuplicate={() => {
+                  calls.current.actions?.onDuplicate(i)
+                }}
+                onDelete={() => {
+                  calls.current.actions?.onDelete(i)
+                }}
+              />
+            </>
+          ) : undefined
+        }
+        onOpen={() => {
+          calls.current.onOpen(i)
+        }}
+      >
+        <div className="pk-lays-move" data-moving={moving ? "" : undefined}>
+          <SpreadPaper book={book} index={i} crops={cropsOf(book.spreads[i])} dropSize="cell" />
+        </div>
+      </FlatplanCell>
+    )
+  },
+  (a, b) =>
+    (Object.keys(a) as (keyof SpreadCellProps)[]).every((k) => k === "book" || Object.is(a[k], b[k])) &&
+    a.book.spreads[a.index] === b.book.spreads[b.index] &&
+    a.book.masters === b.book.masters &&
+    a.book.masterList === b.book.masterList,
 )
 
 /** The whole book (Studio editor.css `.fp`, `.fp-grid`; kit.js `flatplan`): the cover, the front endpaper, the
@@ -228,6 +356,23 @@ export function Flatplan({
   const colour = ends?.colour ?? BOOK_COLOR
   // a master in the hand (rd-masters M5): the spread under the pointer that takes it
   const take = useContext(FlatplanTakeContext)
+  // the spread cells' handlers, the latest ones: the cells read them when an event comes (`SpreadCell`)
+  const calls = useRef<CellCalls>({ onShuffle: () => undefined, onOpen: () => undefined, onMenuClose: () => undefined })
+  useLayoutEffect(() => {
+    calls.current = {
+      actions,
+      onShuffle: (i) => {
+        cellActions?.onShuffle(i)
+      },
+      onCarry,
+      onOpen,
+      onMenuClose: () => {
+        setMenu(null)
+        setForced(null)
+        kb.onMenuClose()
+      },
+    }
+  })
   useLayoutEffect(() => {
     const r = root.current
     const g = grid.current
@@ -278,72 +423,26 @@ export function Flatplan({
             <Endpaper colour={colour} opens={ends !== null} />
           </FlatplanCell>
           {book.spreads.map((s, i) => (
-            <FlatplanCell
+            <SpreadCell
               key={keys[i] ?? `at-${String(i)}`}
-              kind="spread"
-              label={s.pages}
+              book={book}
+              index={i}
+              pages={s.pages}
               warning={missingCount(book, i)}
               count={emptyCount(book, i)}
               hovered={forced !== null && forced === keys[i]}
               tabIndex={kb.tabIndexAt(i + 2)}
               aside={aside(i + 2)}
               source={source === i}
-              onCarry={
-                onCarry
-                  ? (e) => {
-                      onCarry(e, i)
-                    }
-                  : undefined
-              }
+              carries={onCarry !== undefined}
               tag={design && tag ? tag(i, s.pages) : undefined}
               take={take?.at === i ? take.word : undefined}
-              end={
-                actions && cellActions ? (
-                  <>
-                    {/* out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it */}
-                    <Button
-                      form="bar"
-                      size={22}
-                      className="pk-shuffle"
-                      excludeFromTabOrder
-                      aria-label={`Shuffle pages ${s.pages}`}
-                      aria-disabled={shuffleOff(i) ? "true" : undefined}
-                      onPress={() => {
-                        cellActions.onShuffle(i)
-                      }}
-                    >
-                      <Icon name="shuffle" />
-                      Shuffle
-                    </Button>
-                    <SpreadMenu
-                      name={`Pages ${s.pages}`}
-                      menuOpen={menu !== null && menu === keys[i]}
-                      onMenuClose={() => {
-                        setMenu(null)
-                        setForced(null)
-                        kb.onMenuClose()
-                      }}
-                      onAdd={() => {
-                        actions.onAdd(i)
-                      }}
-                      onDuplicate={() => {
-                        actions.onDuplicate(i)
-                      }}
-                      onDelete={() => {
-                        actions.onDelete(i)
-                      }}
-                    />
-                  </>
-                ) : undefined
-              }
-              onOpen={() => {
-                onOpen(i)
-              }}
-            >
-              <div className="pk-lays-move" data-moving={moving !== null && moving === keys[i] ? "" : undefined}>
-                <SpreadPaper book={book} index={i} crops={cropsOf(book.spreads[i])} dropSize="cell" />
-              </div>
-            </FlatplanCell>
+              withActions={actions !== undefined}
+              off={shuffleOff(i)}
+              menuOpen={menu !== null && menu === keys[i]}
+              moving={moving !== null && moving === keys[i]}
+              calls={calls}
+            />
           ))}
           <FlatplanCell
             kind="endpaper"

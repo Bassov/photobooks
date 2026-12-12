@@ -63,7 +63,7 @@ const picked = (page: Page) =>
   strip(page).locator('[role="row"][aria-selected="true"]')
 const head = (page: Page) => tray(page).locator('.pk-tray-head')
 const lowRes = (page: Page) =>
-  tray(page).getByRole('button', { name: '3 low-res' })
+  tray(page).getByRole('button', { name: '1 low-res' })
 const unplaced = (page: Page) =>
   tray(page).getByRole('switch', { name: 'Unplaced' })
 /** The switch's label: what the pointer presses (the input itself is visually hidden). */
@@ -73,23 +73,25 @@ const sortChip = (page: Page) =>
 const fill = (page: Page) =>
   tray(page).getByRole('button', { name: 'Fill empty frames' })
 const folder = (page: Page) =>
-  tray(page).getByRole('button', { name: '2026-02 Oahu' })
+  tray(page).getByRole('button', { name: 'Thailand 2026' })
 const handle = (page: Page) =>
   page.getByRole('separator', { name: 'Tray height' })
 const count = (page: Page) =>
   tray(page).locator('.pk-tray-l1 .pk-tray-mono').first()
 
-/** The strip's photographs by their Studio number, in order. */
+/** The strip's photographs by their number in the book (`…/NN-160.webp`), in order. */
 const order = (page: Page) =>
   strip(page)
     .locator('.pk-tile img')
     .evaluateAll((imgs) =>
       imgs.map(
-        (i) => /salt-water-(\d+)/.exec(i.getAttribute('src') ?? '')?.[1] ?? '?',
+        (i) =>
+          /\/(\d{2})-160\.webp$/.exec(i.getAttribute('src') ?? '')?.[1] ?? '?',
       ),
     )
 
-const UNPLACED = ['08', '22', '29', '38']
+/** The book's three unplaced photographs (Spec rd-demo-book 4: `3 unplaced`). */
+const UNPLACED = ['88', '89', '90']
 
 test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', async ({
   page,
@@ -107,14 +109,15 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
     width: 45,
     height: 18.89,
   })
-  await expect(count(page)).toHaveText('34 of 38 placed')
-  await expectBox(count(page), { x: 71, y: at(26.05), width: 84, height: 11.5 })
+  await expect(count(page)).toHaveText('88 of 91 placed')
+  // the words of this book (rd-demo-book), measured: `88 of 91 placed` 81 wide, `1 low-res` 50
+  await expectBox(count(page), { x: 71, y: at(26.05), width: 81, height: 11.5 })
   expect(await css(count(page), 'color')).toBe(INK_2)
   expect(await css(count(page), 'font-size')).toBe('11.5px')
   await expectBox(lowRes(page), {
-    x: 165,
+    x: 162,
     y: at(26.05),
-    width: 53,
+    width: 50,
     height: 11.5,
   })
   await expect(lowRes(page)).toHaveAttribute('aria-pressed', 'false')
@@ -131,8 +134,8 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
     height: 26,
   })
   // the strip: 76 tall, tiles 63.89 (7.1vh), 8 apart; unplaced first, the divider, the placed faded
-  await expectBox(strip(page), { x: 241, y: 812.5, width: 848, height: 76 })
-  await expect(tiles(page)).toHaveCount(38)
+  await expectBox(strip(page), { x: 241, y: 812.5, width: 849, height: 76 })
+  await expect(tiles(page)).toHaveCount(91)
   await expectBox(tiles(page).first(), {
     x: 243,
     y: 818.55,
@@ -140,9 +143,9 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
     height: 63.89,
   })
   await expectBox(tiles(page).nth(1), { x: 243 + 95.83 + 8 })
-  expect((await order(page)).slice(0, 5)).toEqual([...UNPLACED, '01'])
+  expect((await order(page)).slice(0, 4)).toEqual([...UNPLACED, '01'])
   expect(await css(tiles(page).first(), 'opacity')).toBe('1')
-  expect(await css(tiles(page).nth(4), 'opacity')).toBe('0.38')
+  expect(await css(tiles(page).nth(3), 'opacity')).toBe('0.38')
   const placedPart = strip(page).getByRole('rowgroup', {
     name: 'Placed',
     exact: true,
@@ -152,8 +155,9 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
     return { w: s.width, h: s.height, bg: s.backgroundColor, ml: s.marginLeft }
   })
   expect(gap).toEqual({ w: '1px', h: '40px', bg: LINE, ml: '4px' })
-  // Studio row 5 (head 209): the divider at x 662.31; it is the placed part's ::before, 4 px in
-  await expectBox(placedPart, { x: 662.31 - 4 })
+  // Studio row 5 (head 209) drew the divider after four unplaced; this book has three (88, 89 3:2, 90 3:4): the
+  // divider at x 243 + 95.83 + 8 + 95.83 + 8 + 47.92 + 8 + 4 = 510.58; it is the placed part's ::before, 4 px in
+  await expectBox(placedPart, { x: 510.58 - 4 })
   // fade 36 px at the end with more
   expect(await css(strip(page), 'mask-image')).toContain('calc(100% - 36px)')
   await strip(page).evaluate((el) => {
@@ -165,11 +169,12 @@ test('B01 Photos placed: the tray at rest, numbers of spec 3 and the Studio', as
       /^linear-gradient\(90deg, rgba\(0, 0, 0, 0\), rgb\(0, 0, 0\) 36px\)$/,
     )
   // the two buttons
-  await expectBox(fill(page), { x: 1105, y: at(31), width: 143, height: 34 })
+  // the folder button fits `Thailand 2026` (159 wide): the buttons stand 1 px right of the Studio's
+  await expectBox(fill(page), { x: 1106, y: at(31), width: 143, height: 34 })
   expect(await css(fill(page), 'background-color')).toBe(
     'rgba(18, 19, 17, 0.07)',
   )
-  await expectBox(folder(page), { x: 1264, y: at(31), width: 160, height: 34 })
+  await expectBox(folder(page), { x: 1265, y: at(31), width: 159, height: 34 })
   expect(await css(folder(page), 'font-weight')).toBe('500')
 })
 
@@ -204,43 +209,43 @@ test('a tile’s tooltip is its file name', async ({ page }) => {
   await page.mouse.move(10, 10)
   await tiles(page).first().hover()
   const tip = page.locator('.pk-tip')
-  await expect(tip).toHaveText('IMG_4812.jpg')
+  await expect(tip).toHaveText('88.webp')
   // after the divider: the first placed photo (01, the folder's first file)
-  await tiles(page).nth(4).hover()
-  await expect(tip).toHaveText('IMG_4801.jpg')
+  await tiles(page).nth(3).hover()
+  await expect(tip).toHaveText('01.webp')
   await page.mouse.move(700, 300)
   await expect(tip).toHaveCount(0)
 })
 
-test('B04 Unplaced: the four unplaced photos, no divider, the count unchanged; off again shows all', async ({
+test('B04 Unplaced: the three unplaced photos, no divider, the count unchanged; off again shows all', async ({
   page,
 }) => {
   await open(page, 'Unplaced')
   await expect(unplaced(page)).toBeChecked()
-  await expect(tiles(page)).toHaveCount(4)
+  await expect(tiles(page)).toHaveCount(3)
   expect(await order(page)).toEqual(UNPLACED)
   await expect(strip(page).getByRole('rowgroup')).toHaveCount(1)
-  await expect(count(page)).toHaveText('34 of 38 placed')
-  await expectBox(strip(page), { x: 241, width: 848 })
+  await expect(count(page)).toHaveText('88 of 91 placed')
+  await expectBox(strip(page), { x: 241, width: 849 })
   await expectBox(tiles(page).first(), { x: 243 })
   // everything fits: no fade
   expect(await css(strip(page), 'mask-image')).toBe('none')
   await expect(fill(page)).toBeEnabled()
   await unplacedLabel(page).click()
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(91)
 })
 
 test('B05 Every photo placed: one line in the strip’s place, Fill off', async ({
   page,
 }) => {
   await open(page, 'Every photo placed')
-  await expect(count(page)).toHaveText('38 of 38 placed')
+  await expect(count(page)).toHaveText('91 of 91 placed')
   await expect(strip(page)).toHaveCount(0)
   const none = tray(page).locator('.pk-tray-none')
   await expect(none).toHaveText(
-    'Every photo is in the book.Switch Unplaced off to see all 38.',
+    'Every photo is in the book.Switch Unplaced off to see all 91.',
   )
-  await expectBox(none, { x: 241, y: at(38.91), width: 848, height: 18.19 })
+  await expectBox(none, { x: 241, y: at(38.91), width: 849, height: 18.19 })
   expect(await css(none, 'font-size')).toBe('13px')
   expect(await css(none, 'color')).toBe(INK_2)
   const b = none.locator('b')
@@ -251,10 +256,10 @@ test('B05 Every photo placed: one line in the strip’s place, Fill off', async 
   expect(await css(fill(page), 'background-color')).toBe(
     'rgba(18, 19, 17, 0.035)',
   )
-  await expectBox(fill(page), { x: 1105, width: 143 })
-  // off: all 38, each faded as placed
+  await expectBox(fill(page), { x: 1106, width: 143 })
+  // off: all 91, each faded as placed
   await unplacedLabel(page).click()
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(91)
 })
 
 test('B06 Three picked: the outline, `3 selected` in the link’s place', async ({
@@ -264,12 +269,12 @@ test('B06 Three picked: the outline, `3 selected` in the link’s place', async 
   await expect(picked(page)).toHaveCount(3)
   const sel = tray(page).locator('.pk-tray-picked')
   await expect(sel).toHaveText('3 selected')
-  await expectBox(sel, { x: 165, y: at(23.05), width: 57, height: 16.09 })
+  await expectBox(sel, { x: 162, y: at(23.05), width: 57, height: 16.09 })
   expect(await css(sel, 'color')).toBe(INK)
   expect(await css(sel, 'font-weight')).toBe('500')
   await expect(lowRes(page)).toHaveCount(0)
   await expectBox(head(page), { width: 209 })
-  await expectBox(strip(page), { x: 241, width: 848 })
+  await expectBox(strip(page), { x: 241, width: 849 })
   const first = picked(page).first()
   expect(await css(first, 'outline-style')).toBe('solid')
   expect(await css(first, 'outline-width')).toBe('2px')
@@ -326,7 +331,7 @@ test('picking by keys: one Tab stop, ← → Home End move, Shift extends, Ctrl 
   await expect(picked(page)).toHaveCount(2)
   await expect(tray(page).locator('.pk-tray-picked')).toHaveText('2 selected')
   await page.keyboard.press('End')
-  await isPicked(37)
+  await isPicked(90)
   await expect(picked(page)).toHaveCount(1)
   await page.keyboard.press('Home')
   await isPicked(0)
@@ -344,23 +349,24 @@ test('picking by keys: one Tab stop, ← → Home End move, Shift extends, Ctrl 
   await expect(picked(page)).toHaveCount(0)
 })
 
-test('B09 Low-res: the link pressed holds the three; with Unplaced the two narrow together', async ({
+test('B09 Low-res: the link pressed holds the one (87); with Unplaced the two narrow together', async ({
   page,
 }) => {
   await open(page, 'Low-res')
   await expect(lowRes(page)).toHaveAttribute('aria-pressed', 'true')
   expect(await css(lowRes(page), 'color')).toBe(INK)
   expect(await css(lowRes(page), 'text-decoration-color')).toBe(INK)
-  expect(await order(page)).toEqual(['38', '10', '35'])
+  expect(await order(page)).toEqual(['87'])
+  // 87 is placed: low-res and unplaced together hold none
   await unplacedLabel(page).click()
-  expect(await order(page)).toEqual(['38'])
+  await expect.poll(() => order(page)).toEqual([])
   await unplacedLabel(page).click()
   await lowRes(page).click()
   await expect(lowRes(page)).toHaveAttribute('aria-pressed', 'false')
   // the pointer off it: under the pointer a link goes to ink
   await page.mouse.move(700, 300)
   await expect.poll(() => css(lowRes(page), 'color')).toBe(INK_2)
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(91)
 })
 
 test('B10 Sort menu: Added order ticked; Date taken and File name reorder each part', async ({
@@ -385,14 +391,15 @@ test('B10 Sort menu: Added order ticked; Date taken and File name reorder each p
   expect(m.y + m.height).toBeLessThanOrEqual(c.y)
   await menu.getByRole('menuitemradio', { name: 'File name' }).click()
   await expect(sortChip(page)).toHaveText('File name')
-  expect((await order(page)).slice(0, 4)).toEqual(['08', '38', '22', '29'])
+  expect((await order(page)).slice(0, 4)).toEqual(['88', '89', '90', '01'])
   await sortChip(page).click()
   await expect(
     page.getByRole('menuitemradio', { name: 'File name' }),
   ).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('menuitemradio', { name: 'Date taken' }).click()
   await expect(sortChip(page)).toHaveText('Date taken')
-  expect((await order(page)).slice(0, 4)).toEqual(['08', '22', '38', '29'])
+  // month, then number: 88 and 90 of July, 89 of August; then 01 of June, the first placed
+  expect((await order(page)).slice(0, 4)).toEqual(['88', '90', '89', '01'])
 })
 
 test('B11 On the cover: no Fill empty frames; the strip takes its room', async ({
@@ -401,8 +408,8 @@ test('B11 On the cover: no Fill empty frames; the strip takes its room', async (
   await open(page, 'On the cover')
   await expect(fill(page)).toHaveCount(0)
   await expectBox(tray(page), { y: TOP, height: 98 })
-  await expectBox(strip(page), { x: 241, width: 1248 - 241 })
-  await expectBox(folder(page), { x: 1264, width: 160 })
+  await expectBox(strip(page), { x: 241, width: 1249 - 241 })
+  await expectBox(folder(page), { x: 1265, width: 159 })
 })
 
 test('the folder button opens its menu: Check for new photos, Change photo folder…', async ({
@@ -502,7 +509,7 @@ test('Design: the tray as one line, 40 tall; Show photos goes back to the full t
   await expect(word).toHaveText('Photos')
   await expectBox(word, { x: 16, y: 860 + 11.05, width: 45, height: 18.89 })
   const counts = tray(page).locator('.pk-trayline-counts > span')
-  await expect(counts).toHaveText(['34 of 38 placed', '4 unplaced'])
+  await expect(counts).toHaveText(['88 of 91 placed', '3 unplaced'])
   await expectBox(counts.first(), { x: 71, y: 860 + 14.75, height: 11.5 })
   expect(await css(counts.first(), 'color')).toBe(INK_2)
   const show = tray(page).getByRole('button', { name: 'Show photos' })

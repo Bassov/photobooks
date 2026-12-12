@@ -102,7 +102,7 @@ test.describe('the folder has no photos (BM05, BM06)', () => {
 
     const h1 = root.getByRole('heading', { level: 1 })
     await expect(h1).toHaveCount(1)
-    await expect(h1).toHaveText('No photos in 2026-02 Oahu.')
+    await expect(h1).toHaveText('No photos in Thailand 2026.')
     await expectBox(h1, { x: 227.19, y: 342.25, width: 442.42, height: 80.63 })
     expect(
       await css(h1, ['font-weight', 'font-size', 'line-height', 'color']),
@@ -213,7 +213,7 @@ test.describe('the folder has no photos (BM05, BM06)', () => {
     const root = start(page)
     await expect(page.locator('.pk-frame')).toHaveCount(0)
     await expect(root.getByRole('heading', { level: 1 })).toHaveText(
-      'No photos in 2026-02 Oahu.',
+      'No photos in Thailand 2026.',
     )
     const sub = root.locator('.pk-arrive-sub')
     await expect(sub).toHaveText('The folder is empty.')
@@ -262,11 +262,11 @@ test('Empty folder for a book with photos (BM07): the whole book stays, the plai
   await expect(page.locator('.pk-flatplan')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Start' })).toHaveCount(0)
   const toast = page.locator('.pk-toast', {
-    hasText: 'No photos in Scans. The book keeps 2026-02 Oahu.',
+    hasText: 'No photos in Scans. The book keeps Thailand 2026.',
   })
   await expect(toast).toHaveCount(1)
   await expect(toast).toHaveText(
-    'No photos in Scans. The book keeps 2026-02 Oahu.',
+    'No photos in Scans. The book keeps Thailand 2026.',
   )
   // the plain variant: no mark, no action
   await expect(toast.locator('svg')).toHaveCount(0)

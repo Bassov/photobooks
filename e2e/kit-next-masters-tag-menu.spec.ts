@@ -65,12 +65,18 @@ const tag = (page: Page, pages: string) =>
 const menu = (page: Page) => page.getByRole('menu')
 
 /** The menu under its tag: 208 wide, 6 px under it, right edges together. */
-async function underTag(page: Page, pages: string, height: number) {
+async function underTag(
+  page: Page,
+  pages: string,
+  height: number,
+  side: 'under' | 'over' = 'under',
+) {
   const t = await box(tag(page, pages))
   const m = await box(menu(page))
   near(m.width, 208, 'menu width')
   near(m.height, height, 'menu height')
-  near(m.y, t.y + t.height + 6, 'menu 6 px under the tag')
+  if (side === 'under') near(m.y, t.y + t.height + 6, 'menu 6 px under the tag')
+  else near(m.y + m.height, t.y - 6, 'menu 6 px over the tag (flipped)')
   near(m.x + m.width, t.x + t.width, 'right edges together')
 }
 
@@ -205,7 +211,10 @@ test('TG04: a spread with no master: 96 tall, the tick on None, no rule, no Edit
 }) => {
   await open(page, TG04)
   await expect(menu(page)).toBeVisible()
-  await underTag(page, '15–16', 96)
+  // 109–110 is the Thailand book's last spread: the grid's scroll stops with its row low in the 900 px window, so
+  // the 96 px menu has no room under the tag and flips over it, 6 px off as under
+  await expect(tag(page, '109–110')).toBeInViewport()
+  await underTag(page, '109–110', 96, 'over')
   const items = menu(page).getByRole('menuitem')
   await expect(items).toHaveText(['A Default', 'B Chapter opener', 'None✓'])
   await expect(menu(page).locator('.pk-msep')).toHaveCount(0)

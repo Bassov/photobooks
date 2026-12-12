@@ -12,7 +12,7 @@ const INK_2 = 'rgb(91, 95, 89)'
 const ON_INK = 'rgb(243, 244, 242)'
 const READ_ROWS = [
   ['Site address', 'photos.example.com'],
-  ['Bucket', 'oahu-books'],
+  ['Bucket', 'thailand-books'],
   ['Account ID', '0f3a9c51e2b74d0a8c66f1e9d3b241c2'],
   ['Access key ID', '…9f2c'],
   ['Secret access key', 'Kept on this computer, never shown'],
@@ -231,7 +231,7 @@ test.describe('kit-next settings connected (T7)', () => {
     await cmd(page, 'Check again').click()
     await page.clock.runFor(1500)
     await expect(stateFail(page).locator('.pk-fail-h')).toHaveText(
-      'There is no bucket “oahu-books” in this account',
+      'There is no bucket “thailand-books” in this account',
     )
     await expect(stateFail(page).locator('.pk-fail-r')).toHaveText(
       'It may have been deleted. Replace the key, or set hosting up again. Checked a minute ago.',
@@ -249,7 +249,7 @@ test.describe('kit-next settings connected (T7)', () => {
     await expect(field(page, 'Account ID')).toHaveValue(
       '0f3a9c51e2b74d0a8c66f1e9d3b241c2',
     )
-    await expect(field(page, 'Bucket')).toHaveValue('oahu-books')
+    await expect(field(page, 'Bucket')).toHaveValue('thailand-books')
     await expect(field(page, 'Site address')).toHaveValue(
       'https://photos.example.com',
     )

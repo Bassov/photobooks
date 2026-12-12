@@ -27,7 +27,7 @@ export const screens: readonly KitScreen[] = [
         scenarios: scenariosOf("open-save-project").map((s) => s.name),
         built: true,
         demo: FirstRunDemo,
-        credit: "The loose prints: Oahu, February 2026, Jeremy Bishop, CC0 1.0.",
+        credit: "The loose prints: Thailand, summer 2026, by the author, not licensed for reuse.",
         notes: {
           what: "The first run. The empty book is the screen: what Polka does on its left page, the way in on its right page as two steps, choose the library folder, then the photos of the first book. The sample trip needs neither.",
           where: "Start, before a library is chosen, and again when its last book is removed.",
@@ -79,7 +79,7 @@ export const screens: readonly KitScreen[] = [
         scenarios: scenariosOf("unsupported-browser").map((s) => s.name),
         built: true,
         demo: UnsupportedDemo,
-        credit: "The loose prints: Oahu, February 2026, Jeremy Bishop, CC0 1.0.",
+        credit: "The loose prints: Thailand, summer 2026, by the author, not licensed for reuse.",
         notes: {
           what: "The browser cannot run Polka. The first run's empty book with one message: the left page says what is in the way, the right page what to do, one line under the book. Three cases: another browser, folder access switched off, a phone or a tablet.",
           where: "Start, in place of everything else, when the browser has no folder dialog or the screen is a phone's or a tablet's.",

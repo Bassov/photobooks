@@ -173,6 +173,16 @@ test('Shuffle on the Custom cell, no Undo: the spread opens on the layout taken'
 test('Shuffle on a cell that is not Custom: no toast', async ({ page }) => {
   const made = await customThenWholeBook(page)
   const { other } = made
+  // every picture spread of the Thailand book is Custom (rd-demo-book 4): on the table 3–4 takes a layout of its bar
+  // (its toast) and then another (which closes it); in the whole book again it is a cell that is not Custom
+  await paperOf(page, other).click()
+  await thumbs(page).nth(1).click()
+  await expect(toast(page)).toBeVisible()
+  await thumbs(page).nth(1).click()
+  await expect(page.locator('.pk-toast')).toHaveCount(0)
+  await topbar(page).getByRole('button', { name: 'Whole book' }).click()
+  await expect(grid(page)).toBeVisible()
+  await expect(page.locator('.pk-toast')).toHaveCount(0)
   const shuffle = await shuffleOf(page, other)
   await expect(shuffle).not.toHaveAttribute('aria-disabled', 'true')
   const before = await paperOf(page, other).innerHTML()

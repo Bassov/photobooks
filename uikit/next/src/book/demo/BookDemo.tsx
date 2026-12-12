@@ -1,8 +1,11 @@
 import {
   type CSSProperties,
+  startTransition,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,7 +50,7 @@ import { PhotoInFrame } from "../PhotoInFrame/PhotoInFrame"
 import { NO_CROP } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
-import { type BookOpStart, bookFrom, useBookOps } from "./bookOps"
+import { type BookOpStart, bookFrom, useBookOps, withGrounds } from "./bookOps"
 import { bookFill, bookFillOff } from "./bookFill"
 import { fillWords } from "../../design/demo/fill"
 import { customOf, goneWords } from "./custom"
@@ -55,6 +58,7 @@ import type { Layout } from "./layouts"
 import { clearOfText, cropsOf, paperOf, relaid } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
+import { sameFields, useSame } from "./useSame"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
 import { Carried } from "../Carried/Carried"
@@ -244,8 +248,20 @@ function BookFrame({
   // the whole book's spreads as added, duplicated and deleted; the spread of the start keeps its key, so its live
   // state follows it to its new place (and is away while it is deleted)
   const ops = useBookOps(base, queue, start.op)
-  const opsBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  // the Layouts sheet's Background sets a spread's ground, by the spread's key (`null`: back to the kit's paper), so a
+  // spread with its own ground (White, Black) takes the swatch too (Designer Spec rd-demo-book 6, B11)
+  const [grounds, setGrounds] = useState<ReadonlyMap<number, string | null>>(() => new Map())
+  const plainBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  const opsBook = useMemo(() => withGrounds(plainBook, ops.keys, grounds), [plainBook, ops.keys, grounds])
   const live = ops.keys.indexOf(start.spread)
+  const ownGround = plainBook.spreads[live]?.ground
+  const ground = {
+    value: opsBook.spreads[live]?.ground,
+    set: (colour: string) => {
+      const to = colour === BACKGROUNDS[0] && ownGround === undefined ? null : colour
+      setGrounds((m) => new Map(m).set(start.spread, to))
+    },
+  }
   const trayH = useTrayHeight(s.mode)
   const arrange = s.mode === "arrange"
   // the layout kept (the bar's, Shuffle's, the sheet's) is Arrange's: each change one step of Undo
@@ -301,6 +317,7 @@ function BookFrame({
       custom: ownNow && tie === null ? custom : null,
       tied: ownNow ? tie : null,
       own: (t) => setTie(t.id),
+      ground,
     },
   )
   useEffect(() => {
@@ -381,7 +398,7 @@ function BookFrame({
   }, [spreadAt, s.mode])
   const gone = useMemo(() => missingIds(book, coverMissing), [book, coverMissing])
   // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
-  const tray = useMemo(() => {
+  const trayNew = useMemo(() => {
     const ids = (b: SampleBook) => new Set(b.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
     const was = ids(base)
     const now = ids(book)
@@ -398,6 +415,8 @@ function BookFrame({
       }
     })
   }, [base, book, a.state.placed, gone, removed, outerCover.removed])
+  // the same array while its photos read the same (a Shuffle changes the book, not the tray)
+  const tray = useSame(trayNew, (x, y) => x.length === y.length && x.every((p, i) => sameFields(p, y[i])))
   const sel = arrange && a.selected !== null ? a.selected : null
   const photo = sel === null ? null : a.state.photos[sel]
   const on = sel === null ? null : a.on
@@ -596,6 +615,79 @@ function BookFrame({
     ) : (
       frame
     )
+  // the tray's element is new only when what it shows changes; its handlers are read when called. A render of the
+  // book for something else (a toast, a menu closing) then neither redraws the tray nor queues a deferred redraw of
+  // it into a cell's move: a Shuffle's 240 ms (rd-book R68 M224) or the close-up after a Delete (B3)
+  const review = useSame(rev.review(book), (x, y) => JSON.stringify(x) === JSON.stringify(y))
+  const trayCalls = useRef({ choose, carry, review, fill, setOpen: rev.setOpen, setS })
+  useLayoutEffect(() => {
+    trayCalls.current = { choose, carry, review, fill, setOpen: rev.setOpen, setS }
+  })
+  const replacing = on === "replace"
+  const sources = hand?.from.kind === "tray" ? hand.from.ids : undefined
+  const fillOff = fill.off
+  const trayNow = useMemo(
+    () =>
+      arrange ? (
+        <Tray
+          photos={tray}
+          folder={SAMPLE_BOOK.folder}
+          onChoose={
+            replacing
+              ? (id) => {
+                  trayCalls.current.choose(id)
+                }
+              : undefined
+          }
+          onCarry={(e, ids, tile) => {
+            trayCalls.current.carry.press(e, { kind: "tray", ids }, tile)
+          }}
+          sources={sources}
+          missingReview={
+            <MissingReview
+              {...review}
+              onLook={() => {
+                trayCalls.current.review.onLook()
+              }}
+              onCheck={() => {
+                trayCalls.current.review.onCheck()
+              }}
+              onStop={() => {
+                trayCalls.current.review.onStop()
+              }}
+              onRelink={() => {
+                trayCalls.current.review.onRelink()
+              }}
+              onRemove={(id, e) => {
+                trayCalls.current.review.onRemove(id, e)
+              }}
+            />
+          }
+          missingOpen={rev.open}
+          onMissingOpen={(open) => {
+            trayCalls.current.setOpen(open)
+          }}
+          fill={{
+            off: fillOff,
+            onFill: () => {
+              trayCalls.current.fill.onFill()
+            },
+          }}
+        />
+      ) : (
+        <TrayLine
+          photos={tray}
+          onShow={() => {
+            trayCalls.current.setS((x) => withMode(x, "arrange"))
+          }}
+        />
+      ),
+    [arrange, tray, replacing, sources, review, rev.open, fillOff],
+  )
+  // on the whole book the tray is drawn again after the book's frame is painted: its photos (a React Aria
+  // collection) must not hold up a cell's Shuffle move, 240 ms from the press (rd-book R68 M224)
+  const trayLater = useDeferredValue(trayNow)
+  const bookView = wholeBook && s.view === "book"
   return (
     <DropsContext.Provider value={drops}>
       {withPreview(<EditorFrame
@@ -659,7 +751,6 @@ function BookFrame({
                 className="pk-lays-move"
                 data-moving={lay.moving ? "" : undefined}
                 onPointerDown={onPressFrame}
-                style={sheet.background === BACKGROUNDS[0] ? undefined : ({ "--page": sheet.background } as CSSProperties)}
               >
                 <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
                   {sel !== null && photo && selFrame ? (
@@ -743,7 +834,12 @@ function BookFrame({
                 },
                 onDelete: (i) => {
                   const x = book.spreads[i]
-                  if (x) ops.remove(i, x)
+                  // in one commit with the tray its photos go back to (a transition takes the tray at once,
+                  // not deferred): drawn after it, the tray would land in the cells' 240 ms close-up (B3)
+                  if (x)
+                    startTransition(() => {
+                      ops.remove(i, x)
+                    })
                 },
               }}
               onOpen={(i) => {
@@ -762,25 +858,7 @@ function BookFrame({
             <TableStandIn view={s.view} />
           )
         }
-        tray={
-          arrange ? (
-            <Tray
-              photos={tray}
-              folder={SAMPLE_BOOK.folder}
-              onChoose={on === "replace" ? choose : undefined}
-              onCarry={(e, ids, tile) => {
-                carry.press(e, { kind: "tray", ids }, tile)
-              }}
-              sources={hand?.from.kind === "tray" ? hand.from.ids : undefined}
-              missingReview={<MissingReview {...rev.review(book)} />}
-              missingOpen={rev.open}
-              onMissingOpen={rev.setOpen}
-              fill={fill}
-            />
-          ) : (
-            <TrayLine photos={tray} onShow={() => setS((x) => withMode(x, "arrange"))} />
-          )
-        }
+        tray={bookView ? trayLater : trayNow}
       />)}
       <ToastRegion queue={queue} style={region} />
       <RemovePhotosDialog {...rev.dialog(book)} />

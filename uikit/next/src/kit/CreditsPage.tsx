@@ -29,7 +29,8 @@ const CODE = [
 /* each row is named by the book whose cover it shows (shelf/demo/books.ts titles; Studio 23 names a row by its
    book and falls back to the series name only where there is none) */
 const SERIES = [
-  { slug: "salt-water", title: "Oahu, February 2026", who: "Jeremy Bishop", n: 39, licence: "CC0 1.0" },
+  // the sample book (hand-off rd-demo-book 4.9), in place of the series it replaced
+  { slug: "thailand-summer-2026", title: "Thailand, summer 2026", who: "the author", n: 91, licence: "Not licensed for reuse" },
   { slug: "tokyo-in-the-rain", title: "Japan, in the rain", who: "Redd Angelo", n: 16, licence: "CC0 1.0" },
   { slug: "ruby-the-spaniel", title: "Ruby", who: "Andrew Branch", n: 16, licence: "CC0 1.0" },
   { slug: "red-rock-road", title: "Utah, by Beetle", who: "Evan Kirby", n: 14, licence: "CC0 1.0" },
@@ -122,7 +123,11 @@ export function CreditsPage() {
           </div>
           <p className="pk-cred-note">
             On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three
-            loose prints beside the empty book are from Oahu, February 2026.
+            loose prints beside the empty book are from Thailand, summer 2026.
+          </p>
+          <p className="pk-cred-note">
+            The photographs of Thailand, summer 2026 are loaded from polka-demo-photos…workers.dev and are not in the
+            repository.
           </p>
           <p className="pk-cred-note">
             On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a

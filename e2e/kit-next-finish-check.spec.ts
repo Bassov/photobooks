@@ -280,7 +280,7 @@ test('PE02 No problems: two ticks, no Show, no line under the list', async ({
   await open(page, 'No problems')
   const r = rows(page)
   await expect(r).toHaveText([
-    "Fine: 26 pages, within Generic's 20–120",
+    "Fine: 110 pages, within Generic's 20–120",
     'Fine: Nothing to look at in the photos, the text and the cover',
   ])
   for (const i of [0, 1]) {
@@ -358,7 +358,7 @@ const SHOWN = [
     'book',
   ],
   ['May refuse', '1 empty text frame', 'spread:12', 'spread'],
-  ['To look at', 'Text overflows on page 8', 'spread:8', 'spread'],
+  ['To look at', '1 photo under 150 ppi', 'spread:107', 'spread'],
 ] as const
 
 for (const [scenario, text, shown, view] of SHOWN)

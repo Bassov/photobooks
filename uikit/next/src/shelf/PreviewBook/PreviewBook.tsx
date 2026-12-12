@@ -15,6 +15,8 @@ export interface PreviewBookHandle {
 export interface PreviewBookProps {
   /** A scenario's still: the book ajar in the hand (`hand`), or the reader open at a view. */
   start?: PreviewStart
+  /** `designed`: the sample book with its pages 7–8 as Design left them (a scenario's R2 state); none: at rest. */
+  designed?: boolean
   ref?: Ref<PreviewBookHandle>
 }
 
@@ -27,7 +29,7 @@ const OPEN_BUTTON = '.pk-preview-top .pk-btn[data-form="main"]'
  *  and turned 24° in the hand under the pointer, then open in the site's reader with `form="preview"`. It draws over
  *  the Preview's whole layer (the reader's bar takes the strip's place), and hears Esc before the layer does while
  *  the reader is open: zoom, full screen, the reader go first, one a press; in the hand Esc is the Preview's. */
-export function PreviewBook({ start, ref }: PreviewBookProps) {
+export function PreviewBook({ start, designed, ref }: PreviewBookProps) {
   const mark = useRef<HTMLSpanElement>(null)
   const api = useRef<PreviewBookApi | null>(null)
   const [layer, setLayer] = useState<HTMLElement | null>(null)
@@ -74,7 +76,7 @@ export function PreviewBook({ start, ref }: PreviewBookProps) {
 
   const book = (
     <Suspense fallback={null}>
-      <PreviewMount start={start} onApi={onApi} />
+      <PreviewMount start={start} book={designed ? "designed" : "hero"} onApi={onApi} />
     </Suspense>
   )
   return (

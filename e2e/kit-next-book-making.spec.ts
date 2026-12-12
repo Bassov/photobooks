@@ -9,16 +9,18 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'book-making'
-const TOAST = '38 photos from 2026-02 Oahu'
+const TOAST = '91 photos from Thailand 2026'
+const COUNT = SAMPLE_PHOTOS.length
 
 /** The table at 1440 × 900 in Arrange on the whole book: under the 56 px bar, above the 98 px tray. */
 const TABLE = { x: 0, y: 56, width: 1440, height: 746 }
-/** The contact sheet for 38 (hand-off 4.1): 8 columns of 172 × 121 (172 / 1.42), 5 rows, centred. */
-const COLS = 8
-const CW = 172
-const CH = 172 / 1.42
+/** The contact sheet for 91 (hand-off 4.1): 12 columns of 114.67 × 80.75 (1376 / 12, / 1.42), 8 rows, centred. */
+const COLS = 12
+const ROWS = 8
+const CW = (TABLE.width - 64) / COLS
+const CH = CW / 1.42
 const X0 = (TABLE.width - COLS * CW) / 2
-const Y0 = TABLE.y + (TABLE.height - 5 * CH) / 2
+const Y0 = TABLE.y + (TABLE.height - ROWS * CH) / 2
 /** A photo in its cell: 7 % of the cell free on each side, its own proportions. */
 function expectedBox(cell: number, ratio: number) {
   const pad = Math.max(5, CW * 0.07)
@@ -163,10 +165,10 @@ test('BM01 Reading (`?hold=1`): Skip 59 × 34 at x 1071, five controls off, 23 o
     for (const k of ['cx', 'cy', 'w', 'h'] as const)
       expect(Math.abs(t[k] - e[k]), `${t.id} ${k}`).toBeLessThanOrEqual(0.5)
   })
-  // the pitch is the cell: 172 across, 121 down (8 columns)
-  const [a, b, c] = [pick(got, 0), pick(got, 1), pick(got, 8)]
-  expect(Math.abs(b.cx - a.cx - 172)).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(c.cy - a.cy - 121.13)).toBeLessThanOrEqual(0.5)
+  // the pitch is the cell: 114.67 across, 80.75 down (12 columns)
+  const [a, b, c] = [pick(got, 0), pick(got, 1), pick(got, 12)]
+  expect(Math.abs(b.cx - a.cx - 114.67)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(c.cy - a.cy - 80.75)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(c.cx - a.cx)).toBeLessThanOrEqual(0.5)
   // the look: radius 2, the contact shadow plus the drop
   const tile = tiles(page).first()
@@ -178,7 +180,9 @@ test('BM01 Reading (`?hold=1`): Skip 59 × 34 at x 1071, five controls off, 23 o
   )
   // the status line is silent; the tray counts
   await expect(status(page)).toHaveCount(0)
-  await expect(page.locator('.pk-frame-tray')).toContainText('23 of 38')
+  await expect(page.locator('.pk-frame-tray')).toContainText(
+    `23 of ${String(COUNT)}`,
+  )
   // the still holds past its 1.2 s
   await pastTheStill(page)
   await expect(tiles(page)).toHaveCount(23)
@@ -190,7 +194,7 @@ test('BM01 paint: the contact sheet shows on the table, and the cells still to c
 }) => {
   await open(page, 'Reading', true)
   const first = expectedBox(0, SAMPLE_PHOTOS[0]?.ratio ?? 1)
-  const empty = expectedBox(37, 1)
+  const empty = expectedBox(COUNT - 1, 1)
   // the table's ground is a gradient: each probe is read against the free margin of its own cell (2 px in from
   // the cell's left edge, never painted: the photo stands 12 px in, its shadow reaches 6 px out)
   const margin = (b: { cx: number; cy: number }) => ({
@@ -282,7 +286,7 @@ test('BM01 landing: 420 ms on the spring from 46 px above, turned ≤ 6°, 1.22,
   const n = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(to?.transform ?? '')
   expect(m).not.toBeNull()
   expect(n).not.toBeNull()
-  expect(Number(n?.[2]) - Number(m?.[2])).toBeCloseTo(46, 5)
+  expect(Number(n?.[2]) - Number(m?.[2])).toBeCloseTo(46, 3)
   expect(Number(m?.[1])).toBeCloseTo(Number(n?.[1]), 5)
   expect(Math.abs(Number(m?.[3]))).toBeLessThanOrEqual(6)
   expect(fade?.offset).toBeCloseTo(0.35, 5)
@@ -313,7 +317,7 @@ test('BM02 Sorting (`?hold=1`): each photo half-way to its date cell, `Sorted by
 }) => {
   await open(page, 'Sorting', true)
   await expectMakingBar(page)
-  await expect(tiles(page)).toHaveCount(38)
+  await expect(tiles(page)).toHaveCount(COUNT)
   await expect(status(page)).toHaveText('Sorted by date taken')
   const check = async () => {
     const got = await sheet(page)

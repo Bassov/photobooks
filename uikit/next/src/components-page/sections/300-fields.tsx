@@ -18,7 +18,7 @@ export const card: CardMeta = {
 
 const STATES = ["With a value", "Empty", "Hover", "Open or typing", "Disabled", "Wrong"] as const
 
-const CAPTION = "Oahu, February 2026"
+const CAPTION = "Thailand, summer 2026"
 
 /** The print shops a specimen select chooses from. */
 function PrintShops() {

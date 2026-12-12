@@ -279,7 +279,7 @@ test.describe('many books (B15)', () => {
   }) => {
     await open(page, B15)
     await expect(tiles(page)).toHaveCount(23)
-    await expect(tiles(page).nth(9)).toContainText('Oahu, February 2026 2')
+    await expect(tiles(page).nth(9)).toContainText('Thailand, summer 2026 2')
     await expect(tiles(page).nth(22)).toContainText('Tyrol, March 3')
     const sc = scroller(page)
     expect(

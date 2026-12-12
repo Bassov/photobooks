@@ -3,8 +3,8 @@ import { expect, test } from './fixtures/coverage'
 
 // Two layout faults of the new kit's `#/demo` (roadmap demo-layouts-fix): the Layouts sheet's `Contact sheet` lays
 // the spread out as the steppers' grid instead of blanking the demo (React #185), each stepper one step of Undo;
-// and a layout's frames stay clear of the spread's text frames (`Three and one` on pages 7–8 starts its photo under
-// the title, as `Hero + grid` does).
+// and a layout's frames stay clear of the spread's text frames (`Three and one` starts its photo under the title, as
+// `Hero + grid` does). The Thailand book's one title is on pages 1–2 (Spec rd-demo-book §4); pages 7–8 have none.
 
 const NEXT = '/uikit/next/'
 
@@ -33,12 +33,36 @@ test.beforeEach(({ page }) => {
   })
 })
 
-/** Place `Spread`: the sample book's pages 7–8, with their title, on the table in Arrange. */
+/** Place `Spread`: the sample book's pages 7–8 on the table in Arrange. */
 async function reach(page: Page) {
   await page.goto(`${NEXT}#/demo?scenario=Spread&still=1`)
   await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
   await expect(part(page)).toHaveCount(1)
   await expect(slots(page).first()).toBeVisible()
+}
+
+/** Pages 1–2, the spread with the book's title, on the table in Arrange (by its cell in the whole book). */
+async function reachTitle(page: Page) {
+  await page.goto(
+    `${NEXT}#/demo?scenario=${encodeURIComponent('Whole book')}&still=1`,
+  )
+  await expect(demo(page)).toHaveAttribute('data-place', 'Whole book')
+  await page
+    .locator('.pk-demo-part')
+    .getByRole('region', { name: 'Whole book' })
+    .getByRole('list')
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('group', { name: 'Pages 1–2', exact: true }),
+    })
+    .locator('.pk-spread')
+    .click()
+  await expect(demo(page)).toHaveAttribute('data-place', 'Spread')
+  // the spread on the paper carries the pages' name (the paper itself has none)
+  await expect(paper(page).locator('.pk-spread')).toHaveAttribute(
+    'aria-label',
+    'Pages 1–2',
+  )
   await expect(paper(page).locator('.pk-text-frame').first()).toBeVisible()
 }
 
@@ -49,7 +73,9 @@ const clearOfTitle = (page: Page) =>
       page.evaluate(() => {
         const p = document.querySelector('.pk-demo-part .pk-ontable-paper')
         const t = p?.querySelector('.pk-text-frame')?.getBoundingClientRect()
-        if (!p || !t) return -1
+        if (!p) return -1
+        // a spread with no text frame: nothing for a frame to meet
+        if (!t) return 0
         return [...p.querySelectorAll('.pk-slot')].filter((s) => {
           const r = s.getBoundingClientRect()
           return (
@@ -115,10 +141,53 @@ test('Contact sheet lays the spread out as the steppers say; Fewer, More and Und
   await laidOut(page, before)
 })
 
-test('Three and one starts its photo under the title on pages 7–8', async ({
+test('Three and one starts its photo under the title on pages 1–2', async ({
   page,
 }) => {
-  await reach(page)
+  await reachTitle(page)
+  // R2: pages 1–2 are `Text only` in the Thailand book (no photo), and the bar's strip offers `Three and one` only
+  // in the family of `Hero + grid`. The spec makes that spread: the tray's first four tiles picked and carried onto
+  // page 2's white (`Add here`), which lays them out on it, then `Hero + grid` from the sheet
+  const tiles = page
+    .locator('.pk-demo-part')
+    .getByRole('region', { name: 'Photos' })
+    .getByRole('row')
+  await tiles.nth(0).click()
+  for (let i = 1; i < 4; i += 1)
+    await tiles.nth(i).click({ modifiers: ['ControlOrMeta'] })
+  const t = await tiles.nth(0).boundingBox()
+  expect(t).not.toBeNull()
+  const [tx, ty] = [
+    (t?.x ?? 0) + (t?.width ?? 0) / 2,
+    (t?.y ?? 0) + (t?.height ?? 0) / 2,
+  ]
+  await page.mouse.move(tx, ty)
+  await page.mouse.down()
+  await page.mouse.move(tx, ty - 3)
+  await page.mouse.move(tx, ty - 12, { steps: 2 })
+  await expect(page.locator('.pk-carried')).toHaveCount(1)
+  const drop = paper(page).locator('.pk-pagedrop[data-page="R"]')
+  await expect(drop).toBeVisible()
+  const b = await drop.boundingBox()
+  expect(b).not.toBeNull()
+  await page.mouse.move(
+    (b?.x ?? 0) + (b?.width ?? 0) / 2,
+    (b?.y ?? 0) + (b?.height ?? 0) / 2,
+    { steps: 8 },
+  )
+  await page.mouse.up()
+  await expect(filled(page)).toHaveCount(4)
+  // the sheet's `Hero + grid` (checked clear of the title too): its strip holds `Three and one`
+  await page
+    .locator('.pk-demo-part .pk-spreadbar')
+    .getByRole('button', { name: 'All layouts', exact: true })
+    .click()
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Layouts', exact: true })
+    .getByRole('radio', { name: 'Hero + grid', exact: true })
+    .click()
+  await clearOfTitle(page)
+  await sheet(page).getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('[data-layout-thumb="three-and-one"]').click()
   await expect(slots(page)).toHaveCount(4)
   const title = paper(page).locator('.pk-text-frame').first()

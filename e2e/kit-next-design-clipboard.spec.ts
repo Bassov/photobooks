@@ -10,10 +10,15 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-context-menu'
-/** The hero on page 7 (as the D14 spec reads it). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
-/** The spread at Fit: 1056 px for 560 × 210 mm. */
+/** The spread at Fit: 1056 px for 560 × 210 mm, its top left corner at 42, 222.96. */
 const PX_MM = 1056 / 560
+/** The hero on page 7: the sample book's 05, the whole page (0, 0, 280 × 210 mm). */
+const HERO = {
+  x: 42,
+  y: 256.9 - 18 * PX_MM,
+  width: 280 * PX_MM,
+  height: 210 * PX_MM,
+}
 const STEP = 5 * PX_MM
 const INK = 'rgb(18, 19, 17)'
 const GROUP = ['s1', 's2', 'hand-1'] as const
@@ -201,9 +206,10 @@ test.describe('kit-next design clipboard (D15)', () => {
     await row(page, 'Duplicate Ctrl D').click()
     await expect(copies(page)).toHaveCount(1)
     const copy = copies(page)
+    // the hero is the whole page 7, 210 mm tall: kept inside the spread, its copy moves right only
     await expectBox(copy, {
       x: HERO.x + STEP,
-      y: HERO.y + STEP,
+      y: HERO.y,
       width: HERO.width,
       height: HERO.height,
     })
@@ -216,7 +222,7 @@ test.describe('kit-next design clipboard (D15)', () => {
     await expect(copies(page)).toHaveCount(2)
     await expectBox(copies(page).last(), {
       x: HERO.x + 2 * STEP,
-      y: HERO.y + 2 * STEP,
+      y: HERO.y,
     })
   })
 

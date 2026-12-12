@@ -13,6 +13,10 @@ import { RunBlock } from "../RunBlock/RunBlock"
 import type { CheckList as CheckListData, Shown } from "./check"
 import { checkFor, sheetsOf, type PdfOptionsValue } from "./options"
 import { pdfStep, publishStep, siteStep } from "./run"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+
+/** The sample book's pages, as the PDF's files state them. */
+const PAGES = String(SAMPLE_BOOK.pages)
 import type { PdfCard as PdfCardState } from "./state"
 import { FIXED_IN_SETTINGS, publishWaits, siteWaits } from "./uploads"
 import { useUploads } from "./UploadsHost"
@@ -54,11 +58,16 @@ function useFocusOnState(at: string) {
 function pdfFiles(booklet: PdfOptionsValue["booklet"], skipped: number): readonly ResultRow[] {
   if (booklet !== "None") {
     return [
-      { kind: "fine", file: true, text: `${FILE}-booklet.pdf`, facts: `26 pages on ${String(sheetsOf(booklet))} sheets, 51.4 MB` },
+      {
+        kind: "fine",
+        file: true,
+        text: `${FILE}-booklet.pdf`,
+        facts: `${PAGES} pages on ${String(sheetsOf(booklet))} sheets, 51.4 MB`,
+      },
     ]
   }
   const files: ResultRow[] = [
-    { kind: "fine", file: true, text: `${FILE}.pdf`, facts: "26 pages, 49.9 MB" },
+    { kind: "fine", file: true, text: `${FILE}.pdf`, facts: `${PAGES} pages, 49.9 MB` },
     { kind: "fine", file: true, text: `${FILE}-cover.pdf`, facts: "cover, 2.9 MB" },
   ]
   if (skipped > 0)

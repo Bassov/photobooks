@@ -19,16 +19,17 @@ const SPREAD = { x: 42, y: 223 }
 /** Page 7's margin box's top left (18 mm in) and the right edge of its column 2 (18 + 77 mm). */
 const MARGIN = { x: SPREAD.x + 18 * PX, y: SPREAD.y + 18 * PX }
 const COLUMN_2_RIGHT = SPREAD.x + 95 * PX
-/** The hero (FH01): 300 × 159 at 230.56, 256.94, its upper right corner and middle. */
-const HERO = { x: 230.56, y: 256.94, width: 300, height: 159 }
-const HERO_NE = { x: 530.56, y: 256.94 }
-const HERO_MIDDLE = { x: 380.56, y: 336.44 }
-/** `s1`: 145 × 159 at 188.56, 202.7 of the spread. */
+/** The hero (FH01): the sample book's 05, the whole page 7 (528 × 396 at 42, 223), its upper right corner and
+ *  middle. */
+const HERO = { x: SPREAD.x, y: SPREAD.y, width: 280 * PX, height: 210 * PX }
+const HERO_NE = { x: HERO.x + HERO.width, y: HERO.y }
+const HERO_MIDDLE = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
+/** `s1`: the sample book's 06 on page 8, 114.8 × 172.2 mm at 362.6, 18.9 mm of the spread. */
 const S1 = {
-  x: SPREAD.x + 188.56,
-  y: SPREAD.y + 202.7,
-  width: 145,
-  height: 159,
+  x: SPREAD.x + 362.6 * PX,
+  y: SPREAD.y + 18.9 * PX,
+  width: 114.8 * PX,
+  height: 172.2 * PX,
 }
 const INK = 'rgb(18, 19, 17)'
 /** The empty frame's ground `#eef0ec`. */
@@ -273,7 +274,8 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     await expect(frames(page)).toHaveCount(before)
     // Esc while drawing: the box and the line go at once, nothing is made
     await dragTo(page, { x: 640, y: 560 }, { x: 720, y: 610 })
-    await expect(status(page)).toHaveText('New frame 42.4 × 26.5 mm')
+    // its right edge caught by 06's left edge (and the guide on it) at 362.6 mm, 5.7 px on
+    await expect(status(page)).toHaveText('New frame 45.5 × 26.5 mm')
     await page.keyboard.press('Escape')
     await expect(newFrame(page)).toHaveCount(0)
     await expect(status(page)).toHaveCount(0)
@@ -354,7 +356,8 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     await expectBox(frame(page, 'hero'), HERO)
     await expectBox(copies(page), {
       x: HERO.x + 40,
-      y: HERO.y + 120,
+      // the hero is the page's full 210 mm: kept on the spread, the copy goes across only
+      y: HERO.y,
       width: HERO.width,
       height: HERO.height,
     })
@@ -373,18 +376,18 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     await expect(copy).toHaveAttribute('data-frame', /^hero-copy-/)
     await expectBox(copy, {
       x: HERO.x + 40,
-      y: HERO.y + 120,
+      // the hero is the page's full 210 mm: kept on the spread, the copy goes across only
+      y: HERO.y,
       width: HERO.width,
       height: HERO.height,
     })
     await expect(handles(page)).toHaveCount(8)
 
-    // Esc while carrying: the copy is dropped, the frame stays selected
+    // Esc while carrying: the copy is dropped, the frame stays selected (the press on the hero's strip left of
+    // the copy, which lies over the rest of it)
+    const strip = { x: HERO.x + 20, y: HERO_MIDDLE.y }
     await page.keyboard.down('Alt')
-    await dragTo(page, HERO_MIDDLE, {
-      x: HERO_MIDDLE.x - 30,
-      y: HERO_MIDDLE.y + 100,
-    })
+    await dragTo(page, strip, { x: strip.x + 30, y: strip.y + 100 })
     await expect(copies(page)).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect(copies(page)).toHaveCount(0)

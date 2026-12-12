@@ -193,7 +193,7 @@ test('M172: the popover with words stands 264 × 87.14, its words on two lines',
 
 // Studio 23 (`23-kit-credits.js`, 1440): each series' book, its front cover 44 wide at its own shape
 const COVERS: [slug: string, h: number][] = [
-  ['salt-water', 33],
+  ['thailand-summer-2026', 33],
   ['tokyo-in-the-rain', 58.66],
   ['ruby-the-spaniel', 44],
   ['red-rock-road', 33],

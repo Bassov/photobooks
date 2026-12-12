@@ -83,7 +83,7 @@ test('M222: changed on this spread, the Text field holds the live part’s chip 
   const chip = field.locator('.pk-insp-chip')
   await expect(chip).toHaveCount(1)
   await expect(chip).toHaveText('Title')
-  await expect(field).not.toContainText('Oahu')
+  await expect(field).not.toContainText('Thailand')
   // `Title` reads no photo: no `From photo` row (`06e`)
   await expect(
     page.locator('.pk-frame-insp').getByRole('button', { name: /From photo/ }),

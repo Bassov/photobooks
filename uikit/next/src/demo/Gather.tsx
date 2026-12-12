@@ -48,7 +48,7 @@ export function gathers(s: Session): boolean {
   )
 }
 
-/** The book the Book3D shows: the hero (the Oahu series of `BookSide`'s photograph, 28 × 21 like its box) with the
+/** The book the Book3D shows: the shelf's hero (the sample book's series, 28 × 21 like `BookSide`'s box) with the
  *  session's title. */
 function bookOf(title: string | undefined): Book {
   const hero = sets.hero()[0]

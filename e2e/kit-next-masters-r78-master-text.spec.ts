@@ -224,7 +224,7 @@ test('M246 words typed into A’s heads on the master reach the spread; the head
   await open(page, 'The list, a row under the pointer')
   await expect
     .poll(() => words(head(page, 'head-r')))
-    .toBe('Oahu, February 2026')
+    .toBe('Thailand, summer 2026')
   await panel(page).getByRole('button', { name: 'Edit master' }).click()
   await expect(band(page).locator('b')).toHaveText('Editing master A')
   for (const id of ['head-r', 'head-l']) {
@@ -241,9 +241,9 @@ test('M246 words typed into A’s heads on the master reach the spread; the head
   // the right head follows its master: the master's words
   await expect
     .poll(() => words(head(page, 'head-r')))
-    .toBe('Oahu, February 2026 draft')
+    .toBe('Thailand, summer 2026 draft')
   // the left head is the spread's own (moved on pages 7–8): its own words
   await expect
     .poll(() => words(head(page, 'head-l')))
-    .toBe('Oahu, February 2026')
+    .toBe('Thailand, summer 2026')
 })

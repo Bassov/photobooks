@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
+import { tileOf } from "../sample"
 import type { CardMeta } from "../sections"
 import { Cell } from "../specimens"
 
@@ -29,19 +30,19 @@ export default function PhotoTilesCard() {
   return (
     <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: 12, paddingTop: 6 }}>
       <State label="Default">
-        <PhotoTile id="d" src="./tiles/salt-water-04.webp" ratio={1.5} alt="Green ridge trail above the coast" />
+        <PhotoTile id="d" {...tileOf("04")} />
       </State>
       <State label="Hover">
-        <PhotoTile id="h" src="./tiles/salt-water-06.webp" ratio={1.5} alt="Pier seen from the water" data-force="hover" />
+        <PhotoTile id="h" {...tileOf("01")} data-force="hover" />
       </State>
       <State label="Selected" selected="s">
-        <PhotoTile id="s" src="./tiles/salt-water-12.webp" ratio={1.333} alt="Sunburst seen from underwater" />
+        <PhotoTile id="s" {...tileOf("12")} />
       </State>
       <State label="Focus">
-        <PhotoTile id="f" src="./tiles/salt-water-07.webp" ratio={1.5} alt="Surfer inside a green barrel" data-force="focus" />
+        <PhotoTile id="f" {...tileOf("07")} data-force="focus" />
       </State>
       <State label="Placed">
-        <PhotoTile id="p" src="./tiles/salt-water-09.webp" ratio={1.333} alt="Inside a breaking wave" placed />
+        <PhotoTile id="p" {...tileOf("03")} placed />
       </State>
       <State label="Arriving">
         <PhotoTile id="a" status="arriving" ratio={0.75} alt="Photo 11, being read" />

@@ -234,7 +234,7 @@ test('MR07: Delete asks nothing; the three sentences; Undo brings it all back', 
   await expect(cells(page)).toHaveCount(1)
   await expect(tag(page, '1–2')).toHaveText('A')
   await expect(cellOf(page, 'A').locator('.pk-mcell-count')).toHaveText(
-    'used on 12 spreads',
+    'used on 54 spreads',
   )
   await toast(page).getByRole('button', { name: 'Undo' }).click()
   await expect(cells(page)).toHaveCount(2)

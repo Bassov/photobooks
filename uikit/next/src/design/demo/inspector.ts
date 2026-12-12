@@ -1,5 +1,6 @@
-import type { Photo } from "../../book/demo/book"
-import { SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
+import { type Photo, trayPhotoId } from "../../book/demo/book"
+import { fileName } from "../../sample/photos"
+import { PHOTOS } from "../../sample/thailand.data"
 import { KEEP_MM } from "./limits"
 import { type DesignFrame, SPREAD_MM } from "./spreads"
 
@@ -85,25 +86,18 @@ export function fromPhotos(pages: string, frames: readonly DesignFrame[]): { id:
   })
 }
 
-/** A photograph's file as the inspector names it: its name, its pixels. The hero is the Studio's `IMG_4821.jpg`
- *  (`05`); the others take the tray's name. The sample files are 2200 px on their long side (shots CREDITS). */
+/** A photograph's file as the inspector names it: its name, its pixels (`06.webp`, 2880 × 3840: the sample's data,
+ *  Designer Spec rd-demo-book 4). */
 export interface PhotoFile {
   name: string
   w: number
   h: number
 }
 
-const LONG_SIDE = 2200
-const NAMES: Readonly<Record<string, string>> = { "salt-water/07": "IMG_4821.jpg" }
-
 export function photoFile(photo: Photo): PhotoFile {
-  const nn = photo.id.replace("salt-water/", "")
-  const tray = SAMPLE_PHOTOS.find((p) => p.id === nn)
-  const ratio = tray?.ratio ?? 1.5
-  const name = NAMES[photo.id] ?? tray?.file ?? `${nn}.jpg`
-  return ratio >= 1
-    ? { name, w: LONG_SIDE, h: Math.round(LONG_SIDE / ratio) }
-    : { name, w: Math.round(LONG_SIDE * ratio), h: LONG_SIDE }
+  const nn = trayPhotoId(photo.id)
+  const p = PHOTOS.find((q) => q.id === nn)
+  return p ? { name: fileName(nn), w: p.w, h: p.h } : { name: `${nn}.jpg`, w: 2200, h: 1467 }
 }
 
 /** Pixels per inch at the frame's printed width (`photoSec`): 2200 px across 159 mm is 351 ppi. */
@@ -123,18 +117,15 @@ export function photoState(photo: Photo | undefined, ppi: number): PhotoState {
   return ppi < WARN_UNDER ? "low" : "photo"
 }
 
-/** The small file of `38`: the hero's picture at 760 × 507 px, 121 ppi across its 159 mm. */
-export const SMALL_FILE = { w: 760, h: 507 } as const
-
 /** Adjust's three sliders (hand-off 4.7), −100 to +100, 0 in the middle. */
 export const ADJUST = ["Brightness", "Contrast", "Saturation"] as const
 export type Adjust = Record<(typeof ADJUST)[number], number>
 export const NO_ADJUST: Adjust = { Brightness: 0, Contrast: 0, Saturation: 0 }
 
-/** A scenario's start for the selected frame's photo (IN04–IN06): a small file, the file gone from the folder,
- *  Adjust opened with its three numbers. */
+/** A scenario's start for the selected frame's photo (IN05, IN06): the file gone from the folder, Adjust opened with
+ *  its three numbers. The small file (IN04) is the book's own: 87 on pages 107–108, 137 ppi (Designer Spec
+ *  rd-demo-book 4). */
 export interface PhotoStart {
-  small?: boolean
   missing?: boolean
   adjust?: Adjust
 }

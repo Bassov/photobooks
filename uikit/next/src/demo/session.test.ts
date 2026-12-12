@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 import { backToPolka, firstRun, getSession, jump, say, startOver, subscribe, update, useSession } from "./session"
 import { useWalk, WalkContext, type Walk } from "./walk"
+import { SAMPLE_BOOK } from "../frame/demo/sampleBook"
 
 describe("the demo's session", () => {
   it("jumps from the sample state: Pictures / Polka with nine books, all published, hosting connected", () => {
@@ -10,7 +11,7 @@ describe("the demo's session", () => {
     const s = getSession()
     expect(s.library).toEqual({ name: "Polka", parent: "Pictures", books: s.books.map((b) => b.slug) })
     expect(s.books).toHaveLength(9)
-    expect(s.open).toMatchObject({ title: "Oahu, February 2026", published: true, kept: true })
+    expect(s.open).toMatchObject({ title: SAMPLE_BOOK.title, published: true, kept: true })
     expect(s.finish.uploads).toMatchObject({ hosting: true, online: true, folder: false })
     expect(s.settings.hosting).toMatchObject({ phase: "connected" })
   })

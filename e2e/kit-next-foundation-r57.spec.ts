@@ -72,7 +72,7 @@ test('M191 + M192: Credits rows named by their books, each note 14 under its lis
     name: 'Photographs, from Wikimedia Commons',
   })
   await expect(photos.locator('.pk-li-name')).toHaveText([
-    'Oahu, February 2026',
+    'Thailand, summer 2026',
     'Japan, in the rain',
     'Ruby',
     'Utah, by Beetle',
@@ -83,8 +83,9 @@ test('M191 + M192: Credits rows named by their books, each note 14 under its lis
     'Dublin, on foot',
   ])
   const notes = page.locator('.pk-cred-note')
-  // Photographs has two notes since switch-archive-page (spec switch-1 3.4): the second stands 14 under the first
-  await expect(notes).toHaveCount(4)
+  // Photographs has two notes since switch-archive-page (spec switch-1 3.4), three since demo-book-clean (the sample
+  // host's line, hand-off rd-demo-book 4.9): each stands 14 under the one before
+  await expect(notes).toHaveCount(5)
   await expect(photos.locator('.pk-cred-note').last()).toHaveText(
     'On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a photograph by Dietmar Rabich from Wikimedia Commons, CC BY-SA 4.0, cropped and resized. The two pictures are under the same licence.',
   )

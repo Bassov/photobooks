@@ -135,9 +135,9 @@ test.describe('rd-demo X8: Design and Masters in the walk', () => {
     await mode(page, 'Design').click()
     await expectAt(page, 'Design', '#/screen/design')
     await expect(designPaper(page)).toHaveAttribute('aria-label', 'Pages 7–8')
-    // the session's pages 7–8: its frames and the Title
+    // the session's pages 7–8: its two photo frames (the Thailand book has no text on this spread)
     await expect(frame(page, 'hero')).toBeVisible()
-    await expect(frame(page, 'text')).toBeVisible()
+    await expect(frame(page, 's1')).toBeVisible()
 
     // the hero 40 mm to the right, in Hairline
     await frame(page, 'hero').click()
@@ -282,9 +282,10 @@ test.describe('rd-demo X8: Design and Masters in the walk', () => {
     await expectAt(page, 'Spread', '#/screen/book')
     await expect(onTable(page)).toHaveAttribute('aria-label', 'Pages 3–4')
     await expect(numbers(onTable(page))).toHaveCount(0)
+    // master A of the Thailand book has no running head (Spec rd-demo-book §4): nothing else of A is drawn there
     await expect(
       onTable(page).locator('.pk-master-item[data-kind="head"]'),
-    ).toHaveCount(2)
+    ).toHaveCount(0)
     // and master A again: its switch is off as it was left
     await back(page, 'Whole book').click()
     await expect(numbers(cell(page, '3–4'))).toHaveCount(0)

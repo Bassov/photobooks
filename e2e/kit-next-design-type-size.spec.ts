@@ -160,12 +160,12 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
     await page.keyboard.press('Control+z')
     await expectBox(selected(page), TX01)
     await expect(field(page, 'W')).toHaveValue('118')
-    await expect(words).toContainText('Waimea. 9 February')
+    await expect(words).toContainText('Bangkok. June')
     await expectTyping(page)
 
     // typing goes on at the caret
     await page.keyboard.press('Z')
-    await expect(words).toContainText('Waimea.Z 9 February')
+    await expect(words).toContainText('Bangkok.Z June')
   })
 
   test('TX01: after the E drag the next key goes in at the caret', async ({
@@ -177,7 +177,7 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
     await expectBox(selected(page), { ...TX01, width: 452.65 })
     await page.keyboard.press('Z')
     await expect(page.locator('.pk-text-frame').first()).toContainText(
-      'Waimea.Z 9 February',
+      'Bangkok.Z June',
     )
     await expectTyping(page)
   })

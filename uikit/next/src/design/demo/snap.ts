@@ -194,10 +194,14 @@ export function lyingLineOf(target: SnapTarget, box: Frame, edge: SnapEdge, fram
 }
 
 /** Equal gaps for a box moved across among `others` (the frames not moved): the frames beside it on its height,
- *  in order; for two neighbours with a gap between them, the box at that gap left of them, right of them, or
+ *  in order (not a frame the box lies inside, its ground); for two neighbours with a gap between them, the box at that gap left of them, right of them, or
  *  centred between them. The nearest within `reach` (fractions of the width) wins: its shift and its measures. */
 export function catchGaps(box: Frame, others: readonly Frame[], reach: number): { shift: number; gaps: EqualGaps } | null {
-  const row = others.filter((f) => f.y < box.y + box.h && f.y + f.h > box.y).sort((a, b) => a.x - b.x)
+  // a frame the box lies inside on its height is the ground the row stands on (05 under page 7's row), not beside it
+  const ground = (f: Frame) => f.x <= box.x && f.x + f.w >= box.x + box.w && f.y <= box.y && f.y + f.h >= box.y + box.h
+  const row = others
+    .filter((f) => f.y < box.y + box.h && f.y + f.h > box.y && !ground(f))
+    .sort((a, b) => a.x - b.x)
   const clear = (l: number) =>
     row.every((f) => f.x >= l + box.w - SAME || f.x + f.w <= l + SAME)
   let best: { shift: number; gaps: EqualGaps } | null = null

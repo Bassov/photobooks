@@ -142,7 +142,7 @@ test("M235: master-tag's row: New master opens C Untitled, its name picked", asy
 /** Pages 7–8 in Design with its Spread panel: the pager and the inspector as the spread has them. */
 async function onTheSpread(page: Page) {
   await expect(band(page)).toHaveCount(0)
-  await expect(pager(page)).toHaveText(/^7–8\s*\/\s*26$/)
+  await expect(pager(page)).toHaveText(/^7–8\s*\/\s*110$/)
   await expect(header(page)).toContainText('Spread')
   await expect(header(page)).toContainText('Pages 7–8')
 }

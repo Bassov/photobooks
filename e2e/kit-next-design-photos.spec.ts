@@ -49,11 +49,11 @@ const paper = (page: Page) => page.locator('.pk-design-paper')
 const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`)
 const tile = (page: Page, id: string) =>
   page.locator(`.pk-tray-strip [data-photo="${id}"]`)
-/** A photo drawn on the spread, by its number: its tile or its full-size file (rd-demo M229). */
+/** A photo drawn on the spread, by its number, at any width of the sample book's host (`…/NN-160.webp`). */
 const placed = (page: Page, nn: string) =>
-  page.locator(
-    `.pk-design-paper img[src*="salt-water-${nn}."], .pk-design-paper img[src*="salt-water/${nn}-"]`,
-  )
+  page.locator(`.pk-design-paper img[src*="/${nn}-"]`)
+/** The tray's one unplaced photo in these scenarios (rule R2: 88 and 90 are on pages 7–8, 89 is left). */
+const SPARE = '89'
 const status = (page: Page) => page.locator('.pk-table-status')
 const show = (page: Page) => page.getByRole('button', { name: 'Show photos' })
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide photos' })
@@ -66,7 +66,8 @@ test('PD01: one line, 40 tall, the table 804; Show photos raises the tray', asyn
   await open(page, 'One line')
   await expectBox(tray(page), { y: 860, height: 40 })
   await expectBox(table(page), { y: 56, height: 804 })
-  await expect(tray(page)).toContainText('34 of 38 placed')
+  // the book's 88 and the scenario's 88 and 90 (rule R2)
+  await expect(tray(page)).toContainText('90 of 91 placed')
   await expect(hide(page)).toHaveCount(0)
   await show(page).click()
   await expectBox(tray(page), { y: 802, height: 98 })
@@ -81,8 +82,8 @@ test('PD02: photos shown, 98 tall, the table 746; Hide photos 114 × 28 at x 131
   await expectBox(tray(page), { y: 802, height: 98 })
   await expectBox(table(page), { y: 56, height: 746 })
   await expectBox(hide(page), { x: 1310, width: 114, height: 28 })
-  await expectBox(page.locator('.pk-tray-fill'), { x: 975 })
-  await expectBox(page.locator('.pk-tray-folder'), { x: 1134 })
+  await expectBox(page.locator('.pk-tray-fill'), { x: 976 })
+  await expectBox(page.locator('.pk-tray-folder'), { x: 1135 })
   // the spread keeps its zoom and stands 29 px higher than at 804 (223): 194 (spec 4.0 reads 193 off the mock-up)
   await expectBox(paper(page), { y: 194, width: 1056 })
   await expect(tile(page, '07').locator('.pk-tile-mark')).toHaveCount(1)
@@ -136,25 +137,25 @@ test('PD03: Place photo… picks; a click on a tile fills the frame and ends pic
   await open(page, 'Place photo…')
   await expect(status(page)).toHaveText(PLACING)
   await expect(page.locator('.pk-tray')).toHaveAttribute('data-choose', '')
-  await expect(placed(page, '08')).toHaveCount(0)
-  await tile(page, '08').click()
+  await expect(placed(page, SPARE)).toHaveCount(0)
+  await tile(page, SPARE).click()
   await expect(status(page)).toHaveCount(0)
   await expect(page.locator('.pk-tray')).not.toHaveAttribute('data-choose', '')
   // the photo in the empty frame's place
-  await expect(placed(page, '08')).toHaveCount(1)
+  await expect(placed(page, SPARE)).toHaveCount(1)
   const hand = await box(frame(page, 'hand-1'))
-  const img = await box(placed(page, '08'))
+  const img = await box(placed(page, SPARE))
   expect(img.x).toBeLessThanOrEqual(hand.x + 0.5)
   expect(img.x + img.width).toBeGreaterThanOrEqual(hand.x + hand.width - 0.5)
   await expect(head(page).getByRole('heading', { level: 2 })).toHaveText(
     'Photo',
   )
-  await expect(tile(page, '08').locator('.pk-tile-mark')).toHaveCount(1)
-  await expect(tray(page)).toContainText('35 of 38 placed')
+  await expect(tile(page, SPARE).locator('.pk-tile-mark')).toHaveCount(1)
+  await expect(tray(page)).toContainText('91 of 91 placed')
   // Undo gives the empty frame back
   await page.locator('.pk-design-table').focus()
   await page.keyboard.press('Control+z')
-  await expect(placed(page, '08')).toHaveCount(0)
+  await expect(placed(page, SPARE)).toHaveCount(0)
 })
 
 test('D18: from one line, Place photo… shows the photos; Esc ends picking and hides them again', async ({
@@ -175,16 +176,18 @@ test('D18: from one line, Place photo… shows the photos; Esc ends picking and 
   await expect(status(page)).toHaveText(REPLACING)
   await tile(page, '22').click()
   await expect(placed(page, '22')).toHaveCount(1)
-  await expect(placed(page, '09')).toHaveCount(0)
+  // 06, `s1`'s photo, gone from the spread
+  await expect(placed(page, '06')).toHaveCount(0)
   await expectBox(tray(page), { height: 40 })
 })
 
-test('PD04: a placed photo under the pointer: On pages 7–8', async ({
+test('PD04: a placed photo under the pointer: On pages 9–10', async ({
   page,
 }) => {
   await open(page, 'A placed photo under the pointer')
   const tip = page.getByRole('tooltip')
-  await expect(tip).toHaveText('On pages 7–8')
+  // 07 stands on pages 9–10 of the sample book
+  await expect(tip).toHaveText('On pages 9–10')
   const t = await box(tip)
   const b = await box(tile(page, '07'))
   expect(Math.abs(t.x + t.width / 2 - (b.x + b.width / 2))).toBeLessThanOrEqual(
@@ -192,18 +195,18 @@ test('PD04: a placed photo under the pointer: On pages 7–8', async ({
   )
   expect(t.y + t.height).toBeLessThan(b.y)
   // live: an unplaced photo keeps its file name, a placed one on another spread names those pages
-  await tile(page, '08').hover()
-  await expect(tip).toHaveText(/^IMG_\d+\.jpg$/)
+  await tile(page, SPARE).hover()
+  await expect(tip).toHaveText(`${SPARE}.webp`)
   await tile(page, '01').hover()
-  await expect(tip).toHaveText('On pages 1–2')
+  await expect(tip).toHaveText('On pages 3–4')
 })
 
-test('PD05: going to its place: pages 5–6 with the frame selected', async ({
+test('PD05: going to its place: 05 on pages 7–8, the hero selected', async ({
   page,
 }) => {
   await open(page, 'Going to its place')
-  await expect(pager(page)).toContainText('5–6 / 26')
-  await expect(frame(page, 'frame-1')).toHaveAttribute('data-selected', '')
+  await expect(pager(page)).toContainText('7–8 / 110')
+  await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
   await expect(page.locator('.pk-handle')).toHaveCount(8)
   await expectBox(tray(page), { height: 98 })
 })
@@ -213,18 +216,18 @@ test('D18: a click on a placed photo shows its spread with the frame selected, a
 }) => {
   await open(page, 'Photos shown')
   // on this spread: the frame is selected
-  await tile(page, '09').click()
+  await tile(page, '06').click()
   await expect(frame(page, 's1')).toHaveAttribute('data-selected', '')
-  // on another: that spread, its frame selected, the tray still shown
-  await tile(page, '13').click()
-  await expect(pager(page)).toContainText('9–10 / 26')
+  // on another: that spread, its frame selected, the tray still shown (10 on pages 11–12)
+  await tile(page, '10').click()
+  await expect(pager(page)).toContainText('11–12 / 110')
   await expect(frame(page, 'frame-2')).toHaveAttribute('data-selected', '')
   await expectBox(tray(page), { height: 98 })
   // an unplaced photo is picked, nothing moves
-  await tile(page, '08').click()
-  await expect(pager(page)).toContainText('9–10 / 26')
+  await tile(page, SPARE).click()
+  await expect(pager(page)).toContainText('11–12 / 110')
   // back to pages 7–8 by the hero's photo
-  await tile(page, '07').click()
-  await expect(pager(page)).toContainText('7–8 / 26')
+  await tile(page, '05').click()
+  await expect(pager(page)).toContainText('7–8 / 110')
   await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
 })

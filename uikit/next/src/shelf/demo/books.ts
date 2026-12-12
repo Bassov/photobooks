@@ -3,9 +3,11 @@
 // line. Nothing is planned on import: each set is planned by the ported planBook on first use, as the Studio does.
 // Sets: `one` (_shelf-one.js), `eight` (the demo), `first(n)` (of the eight up to 8, else of the hundred), `hero`
 // (_shelf-hero.js). Sample content: Nora Vale is not a real person.
+import { photoSrc } from "../../sample/photos"
+import { PHOTOS as SAMPLE_PHOTOS, WIDTHS as SAMPLE_WIDTHS } from "../../sample/thailand.data"
 import { knowFiles } from "../site/book3d"
-import { guessTitle, planBook, type Book, type CoverDesign, type Format, type PhotosById } from "../site/engine"
-import { designedHero } from "./designed"
+import { guessTitle, planBook, type Book, type CoverDesign, type Format, type Photo, type PhotosById } from "../site/engine"
+import { designedHero, SAMPLE_SLUG, sampleHero } from "./designed"
 import { MANIFEST } from "./manifest"
 import type { ManifestPhoto, ManifestSeries } from "./manifestTypes"
 
@@ -35,27 +37,8 @@ interface SeriesConfig {
 
 // Per-series book settings. `cover` is the photo number inside the series; captions are keyed the same way.
 // Anything missing falls back to the library's own title ideas and the engine's defaults.
+// The hero is the sample book `Thailand, summer 2026` (`designed.ts`), not a series of this library.
 const CONFIG: Record<string, SeriesConfig> = {
-  // The hero: the folder the editor is given and the reel opens on. Its title is what the editor
-  // guesses from the folder name, so all three pieces show the same book.
-  "salt-water": {
-    folder: "2026-02 Oahu",
-    // 27 is a pier with a ferris wheel in California: it does not belong to this trip
-    exclude: ["27"],
-    // Looked at one by one: these have nothing that matters on the centre line, so they may run across two pages.
-    // Every other photo of the hero stays on one page (a palm, a head or a boat would sit in the gutter).
-    gutterSafe: ["06", "08", "10", "20", "22", "23", "30", "32", "36", "38"],
-    // The editor's sample leaves these four out of its first plan, so its tray has photos waiting to be
-    // dragged in ("34 of 38 placed"). The book on the shelf and in the reel uses all 38.
-    spare: ["08", "22", "29", "38"],
-    format: "landscape",
-    coverDesign: "A",
-    cover: "07",
-    pages: 30,
-    seed: 5,
-    note: "Three weeks on the North Shore, and the drive down the coast after.",
-    captions: { "05": "Honu asleep at the tide line", "13": "Sharks Cove, first morning", "24": "The road to Kaʻena Point", "37": "Last paddle before the flight" },
-  },
   "ruby-the-spaniel": {
     title: "Ruby",
     year: 2026,
@@ -190,7 +173,34 @@ const SERIES: ManifestSeries[] = MANIFEST.series.map((s) => {
 })
 export const photosById: PhotosById = {}
 for (const s of SERIES) for (const p of s.photos) photosById[p.id] = p
+// The sample book `Thailand, summer 2026` (Designer Spec rd-demo-book): the hero's frames name its pictures
+// `thailand/NN`; the site reads them from the sample's host at its four widths, ground = the picture's dominant.
+const sampleAt = (p: (typeof SAMPLE_PHOTOS)[number]): Photo => ({
+  id: `thailand/${p.id}`,
+  ratio: Math.round((p.w / p.h) * 10000) / 10000,
+  src: Object.fromEntries(SAMPLE_WIDTHS.map((w) => [w, photoSrc(p.id, w)])),
+  dominant: p.dominant,
+  palette: [p.dominant],
+  focus: { x: 0.5, y: 0.5 },
+  description: p.alt,
+})
+for (const p of SAMPLE_PHOTOS) photosById[`thailand/${p.id}`] = sampleAt(p)
 export const seriesBySlug: Record<string, ManifestSeries> = Object.fromEntries(SERIES.map((s) => [s.slug, s]))
+
+/** Who took the sample book's pictures and on what terms (hand-off rd-demo-book 4.9 and its names default). */
+export const SAMPLE_AUTHOR = "the author"
+export const SAMPLE_LICENCE = "Not licensed for reuse"
+/** The sample book's pictures as one series of the library: the hundred's books by the sea are made from them, the
+ *  series they had left the kit (Designer Spec rd-demo-book 2). Not a book of the eight. */
+const SAMPLE_SERIES: ManifestSeries = {
+  slug: "thailand",
+  role: "shelf",
+  titleIdeas: [],
+  photographer: { name: SAMPLE_AUTHOR, profileUrl: "" },
+  licence: SAMPLE_LICENCE,
+  coverCandidates: [],
+  photos: SAMPLE_PHOTOS.map((p) => ({ ...sampleAt(p), w: p.w, h: p.h, author: SAMPLE_AUTHOR, licence: SAMPLE_LICENCE, pageUrl: "" })),
+}
 
 // The kit holds a 1600 file only for the photographs of three books: the object asks the others at 640.
 const BIG = new Set(MANIFEST.series.flatMap((s) => s.photos.flatMap((p) => (p.src[1600] ? [p.src[1600].replace(/^\.\//, "")] : []))))
@@ -265,16 +275,18 @@ const all = once(() => {
   return books
 })
 const EIGHT = once(() => all().filter((b) => b.role !== "hero"))
-const HERO = once(() => all().find((b) => b.role === "hero") as Book)
-/** The hero with pages 7–8 as Design left them in the editor (Designer spec rd-demo-1 4.6: view 4 of `hero`). */
-const DESIGNED = once(() => designedHero(HERO()))
+/** The sample book `Thailand, summer 2026` at rest, every spread from the kit's paper (Designer Spec rd-demo-book 4). */
+const HERO = once(sampleHero)
+/** The hero with pages 7–8 as Design left them in the editor (Designer spec rd-demo-1 4.6: view 4; the R2 state of
+ *  `A spread made in Design`). */
+const DESIGNED = once(designedHero)
 
 /* ───────── _shelf-hundred.js: the eight at their years and ninety-two more from the same nine series ───────── */
 
-const S: Record<string, string> = { d: "dublin-black-and-white", i: "iceland-by-defender", o: "october-by-the-lake", u: "red-rock-road", r: "ruby-the-spaniel", s: "salt-water", g: "the-garden-year", t: "tokyo-in-the-rain", y: "tyrol-in-march" }
+const S: Record<string, string> = { d: "dublin-black-and-white", i: "iceland-by-defender", o: "october-by-the-lake", u: "red-rock-road", r: "ruby-the-spaniel", s: SAMPLE_SERIES.slug, g: "the-garden-year", t: "tokyo-in-the-rain", y: "tyrol-in-march" }
 // year: [title, series] in the order they stand on the shelf, after that year's book from the demo if it has one
 const MORE: Record<number, [string, string][]> = {
-  2026: [["Oahu, February", "s"], ["Tom at forty", "u"], ["The allotment, spring", "g"]],
+  2026: [["Krabi, February", "s"], ["Tom at forty", "u"], ["The allotment, spring", "g"]],
   2025: [["Lisbon, four days", "d"], ["Lofoten in June", "i"], ["Ruby comes home", "r"], ["Mum at seventy", "g"], ["Kyoto, the second time", "t"]],
   2024: [["Skye, wet and windy", "i"], ["Porto by tram", "d"], ["Sardinia, late September", "s"], ["The orchard, picked", "g"], ["Christmas at the lake", "o"]],
   2023: [["Dolomites, hut to hut", "y"], ["Seoul, a week of neon", "t"], ["Cornwall with the cousins", "s"], ["Arizona, north rim", "u"], ["Hay week", "g"]],
@@ -307,7 +319,7 @@ const HUNDRED = once(() => {
   const eight = EIGHT()
   const taken = new Set(eight.map((b) => b.cover.photoId))
   function extra(title: string, key: string, year: number): Book {
-    const series = seriesBySlug[S[key]]
+    const series = S[key] === SAMPLE_SERIES.slug ? SAMPLE_SERIES : seriesBySlug[S[key]]
     const h = hash(title)
     const photos = series.photos
     const at = Math.max(
@@ -350,13 +362,18 @@ export const sets = {
   eight: (): Book[] => EIGHT(),
   /** The first n of the eight (3, 6), or of the hundred (12, 30, 100). */
   first: (n: number): Book[] => (n <= 8 ? EIGHT().slice(0, n) : HUNDRED().slice(0, n)),
-  /** _shelf-hero.js: the book the editor is working on, "Oahu, February 2026", the book Preview shows;
-   *  its pages 7–8 as Design left them (Designer spec rd-demo-1 4.6). */
-  hero: (): Book[] => [DESIGNED()],
+  /** _shelf-hero.js: the book the editor is working on, "Thailand, summer 2026", the book Preview shows. */
+  hero: (): Book[] => [HERO()],
+  /** The hero with its pages 7–8 as Design left them (Designer spec rd-demo-1 4.6). */
+  designed: (): Book[] => [DESIGNED()],
+  /** The sample book in hand, then the accepted demo's eight (hand-off rd-demo-book 3, `Published site`). */
+  sample: (): Book[] => [HERO(), ...EIGHT()],
 }
 
-/** The line under a book's colophon naming its photographs (the demo's `creditOf`, shelf/app.js). */
+/** The line under a book's colophon naming its photographs (the demo's `creditOf`, shelf/app.js); the sample book's
+ *  (and a book made from its folder on the site) names its author as the hand-off does (rd-demo-book 4.9). */
 export function creditOf(book: Book): string {
+  if (book.slug === SAMPLE_SLUG) return `Photographs by ${SAMPLE_AUTHOR}`
   const s = seriesBySlug[book.slug]
   const c = s && s.photographer
   if (!c) return ""

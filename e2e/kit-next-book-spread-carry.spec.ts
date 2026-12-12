@@ -20,10 +20,10 @@ const LIFTED =
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// the whole book at 1440 × 900 (spec 4.11): columns at 19 + 284 k, rows at 140 + 143.75 k; paper 266 × 99.75,
-// label row 24 under it
+// the whole book at 1440 × 900 (spec 4.11): columns at 19 + 284 k, rows at 80 + 143.75 k (the sample book's twelve
+// rows scroll: 24 above); paper 266 × 99.75, label row 24 under it
 const COL = (k: number) => 19 + 284 * k
-const ROW = (k: number) => 140 + 143.75 * k
+const ROW = (k: number) => 80 + 143.75 * k
 const PAPER_H = 99.75
 /** The middle of a row's label row, and the middle of the 18 px gap after column `k`. */
 const LABEL_Y = (row: number) => ROW(row) + PAPER_H + 12
@@ -125,6 +125,16 @@ const topClassAt = (page: Page, x: number, y: number) =>
     },
     [x, y] as const,
   )
+
+/** The sample book's last row (109–110, the back endpaper, the back cover: row 12) lies past the window: the real
+ *  wheel scrolls the whole book to its end, and the row's paper top is read back (the hand stays in the hand). */
+async function toLastRow(page: Page) {
+  await page.mouse.wheel(0, 4000)
+  const last = cell(page, '109–110')
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await animationsSettled(page.locator('.pk-fp-grid'))
+  return (await resting(last)).y
+}
 
 /** The pointer goes to a window point in two steps (so a held hand follows it). */
 async function to(page: Page, x: number, y: number) {
@@ -266,9 +276,6 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
     // between the cover and the front endpaper
     await to(page, GAP_X(0), LABEL_Y(0))
     await expect(line(page)).toHaveCount(0)
-    // between the back endpaper and the back cover
-    await to(page, GAP_X(0), LABEL_Y(3))
-    await expect(line(page)).toHaveCount(0)
     // beside its own place (17–18 | 19–20 | 21–22)
     await to(page, GAP_X(0), LABEL_Y(2))
     await expect(line(page)).toHaveCount(0)
@@ -281,10 +288,16 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
     await to(page, GAP_X(1), LABEL_Y(0))
     await expect(line(page)).toHaveCount(1)
     near((await resting(line(page))).x, COL(1) + 266 + 7.5, 'first line x')
-    // after the last spread (25–26 ends row 3)
-    await to(page, COL(4) + 266 + 9, LABEL_Y(2))
+    // the last row, scrolled into view: 109–110 (column 1), the back endpaper, the back cover
+    const top = await toLastRow(page)
+    const label = top + PAPER_H + 12
+    // between the back endpaper and the back cover
+    await to(page, GAP_X(2), label)
+    await expect(line(page)).toHaveCount(0)
+    // after the last spread (109–110)
+    await to(page, GAP_X(1), label)
     await expect(line(page)).toHaveCount(1)
-    near((await resting(line(page))).x, COL(4) + 266 + 7.5, 'last line x')
+    near((await resting(line(page))).x, COL(1) + 266 + 7.5, 'last line x')
     await expect(line(page).locator('.pk-dropword')).toHaveCount(0)
   })
 
@@ -303,7 +316,7 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
     await expect(hand(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
     await expect.poll(() => looks(page)).toEqual(moved(was, 9, 4))
-    await expect(spreads(page)).toHaveCount(13)
+    await expect(spreads(page)).toHaveCount(55)
     await expect(grid(page).locator('[data-source]')).toHaveCount(0)
     const t = toast(page, 'Pages 19–20 moved before 9–10')
     await expect(t).toBeVisible()
@@ -318,10 +331,37 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
     await open(page, 'Spread carried')
     await expect(hand(page)).toHaveCount(1)
     const was = await looks(page)
+    // the way back is read in the page the moment `data-back` lands: the whole book's 59 cells load their pictures
+    // meanwhile, and a poll from here can come after the 240 ms are over
+    // the observer is installed (first evaluate returns) before Escape; the second evaluate awaits its promise
+    await page.evaluate(() => {
+      const w = window as unknown as { __back?: Promise<number[]> }
+      w.__back = new Promise<number[]>((done) => {
+        const read = () => {
+          const el = document.querySelector('.pk-spreadhand[data-back]')
+          if (!el) return false
+          done(
+            el
+              .getAnimations()
+              .map((a) => Number(a.effect?.getTiming().duration)),
+          )
+          return true
+        }
+        if (read()) return
+        const mo = new MutationObserver(() => {
+          if (read()) mo.disconnect()
+        })
+        mo.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['data-back'],
+          childList: true,
+          subtree: true,
+        })
+      })
+    })
     await page.keyboard.press('Escape')
-    await expect(hand(page)).toHaveAttribute('data-back', '')
-    const timing = await hand(page).evaluate((el) =>
-      el.getAnimations().map((a) => a.effect?.getTiming().duration),
+    const timing = await page.evaluate(
+      () => (window as unknown as { __back: Promise<number[]> }).__back,
     )
     expect(timing).toContain(240)
     await expect(line(page)).toHaveCount(0)
@@ -354,12 +394,14 @@ test.describe('spread-list-panel: carried by the real pointer (WB01)', () => {
     const b = await handBox(page)
     near(b.x, COL(3) + 12, 'hand x')
     near(b.y, ROW(0) + 6, 'hand y')
-    await page.mouse.move(COL(4) + 266 + 9, LABEL_Y(2), { steps: 8 })
+    // the last spread (109–110) is on the twelfth row: the wheel brings it in while the hand is held
+    const top = await toLastRow(page)
+    await page.mouse.move(GAP_X(1), top + PAPER_H + 12, { steps: 8 })
     await expect(line(page)).toHaveCount(1)
     await page.mouse.up()
     await expect(hand(page)).toHaveCount(0)
-    await expect.poll(() => looks(page)).toEqual(moved(was, 1, 12))
-    await expect(toast(page, 'Pages 3–4 moved after 25–26')).toBeVisible()
+    await expect.poll(() => looks(page)).toEqual(moved(was, 1, 54))
+    await expect(toast(page, 'Pages 3–4 moved after 109–110')).toBeVisible()
   })
 
   test('a drop on a paper goes back and changes nothing; a press on Shuffle stays a click', async ({

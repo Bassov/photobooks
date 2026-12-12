@@ -27,7 +27,8 @@ const B09 = 'full/recents-home?scenario=Sort&still=1'
 
 /** `Last edited`, newest first: the Studio's 01-start. */
 const BY_EDITED = [
-  ['Oahu, February 2026', '26 pages, edited 2 days ago'],
+  // the sample: last opened as today (Designer Spec rd-demo-book 4)
+  ['Thailand, summer 2026', '110 pages, edited just now'],
   ['Japan, in the rain', '16 pages, edited 3 weeks ago'],
   ['Ruby', '14 pages, edited in May'],
   ['Utah, by Beetle', '12 pages, edited in March'],
@@ -41,19 +42,19 @@ const BY_TITLE = [
   'Dublin, on foot',
   'Iceland, ring road',
   'Japan, in the rain',
-  'Oahu, February 2026',
   'October',
   'Ruby',
+  'Thailand, summer 2026',
   'The garden year',
   'Tyrol, March',
   'Utah, by Beetle',
 ]
 const BY_CREATED = [
   'Japan, in the rain',
+  'Thailand, summer 2026',
   'Ruby',
   'Tyrol, March',
   'Utah, by Beetle',
-  'Oahu, February 2026',
   'Iceland, ring road',
   'October',
   'The garden year',
@@ -338,9 +339,9 @@ test.describe('Books (B01)', () => {
     )
 
     // the first tile: a 28 × 21 book, cover 213 × 159.75, standing on the row's line
-    const t1 = tile(page, 'Oahu, February 2026')
+    const t1 = tile(page, 'Thailand, summer 2026')
     await expectBox(t1, { x: 104, y: 172.84, width: 220.8, height: 207.84 })
-    const c1 = cover(page, 'Oahu, February 2026')
+    const c1 = cover(page, 'Thailand, summer 2026')
     await expectBox(c1, { x: 104, y: 172.84, width: 213, height: 159.75 })
     expect(
       await css(c1, ['box-shadow', 'border-radius', 'outline-style']),
@@ -397,7 +398,7 @@ test.describe('Books (B01)', () => {
     const described = await m1.getAttribute('aria-describedby')
     expect(described).toBeTruthy()
     await expect(page.locator(`[id="${String(described)}"]`)).toHaveText(
-      'Oahu, February 2026',
+      'Thailand, summer 2026',
     )
 
     // the fifth: 21 × 28, cover 120 × 160 at the row's top
@@ -528,7 +529,7 @@ test.describe('Books (B01)', () => {
       'Search books',
       'Sort: Last edited',
       'New book…',
-      'Open Oahu, February 2026',
+      'Open Thailand, summer 2026',
       'More',
       'Open Japan, in the rain',
       'More',
@@ -653,7 +654,7 @@ test.describe('Tile menu (B02)', () => {
     page,
   }) => {
     await open(page, B01)
-    const t1 = tile(page, 'Oahu, February 2026')
+    const t1 = tile(page, 'Thailand, summer 2026')
     await more(t1).click()
     const menu = page.getByRole('menu', { name: 'More' })
     const mb = await box(more(t1))

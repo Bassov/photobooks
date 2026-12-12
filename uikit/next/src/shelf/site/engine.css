@@ -21,7 +21,7 @@
   position: absolute;
   font: 400 0.8cqw/1.3 var(--font-mono);
   letter-spacing: 0;
-  color: var(--ink-2);
+  color: var(--pk-paper-mark, var(--ink-2));
   white-space: nowrap;
 }
 .pk-site .ps-pb-caption.is-end { text-align: right; }
@@ -67,7 +67,7 @@
 .pk-site .ps-pb-text > div {
   position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; white-space: pre;
   padding: 0.35cqw 0.4cqw;
-  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: #232220;
+  font: 500 2.2cqw/1.2 var(--font-book); letter-spacing: -0.01em; color: var(--pk-paper-type, #232220);
 }
 .pk-site .ps-pb-text > div > div { max-height: 2.4em; overflow: hidden; }
 .pk-site .ps-pb-text[data-style="body"] > div {
@@ -75,9 +75,14 @@
   font-variation-settings: "opsz" 12.73;
 }
 .pk-site .ps-pb-text[data-style="body"] > div > div { max-height: none; }
+/* a Caption text frame: the caption's type (SpreadPaper.css `.pk-text-frame[data-style="caption"]`), lines that wrap */
+.pk-site .ps-pb-text[data-style="caption"] > div {
+  font: 400 0.8cqw/1.3 var(--font-mono); letter-spacing: 0; color: var(--pk-paper-mark, var(--ink-2)); white-space: pre-wrap;
+}
+.pk-site .ps-pb-text[data-style="caption"] > div > div { max-height: none; }
 /* what the master adds: a running head or a page number in the book's type */
 .pk-site .ps-pb-item {
-  position: absolute; white-space: nowrap; color: #4a4d48; pointer-events: none;
+  position: absolute; white-space: nowrap; color: var(--pk-paper-mark, #4a4d48); pointer-events: none;
   padding: 0.25cqw 0.3cqw; translate: 0 -50%;
 }
 .pk-site .ps-pb-item[data-side="r"] { translate: -100% -50%; }

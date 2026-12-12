@@ -149,16 +149,21 @@ export function knowFiles(fn: (url: string) => boolean) {
   hasFile = withSampleFiles(fn)
 }
 // swap a face's images for a larger file once the small one is no longer enough for the size it is shown at
-const upgrade = (root: ParentNode, res: PhotoSize) => {
+const upgrade = (root: ParentNode, res: PhotoSize, from: PhotoSize) => {
+  const tail = `-${String(from)}.webp`
   for (const img of root.querySelectorAll("img")) {
-    const hi = img.src.replace(/-640\.webp$/, "-" + res + ".webp")
-    if (hi === img.src || img.dataset.hi || !hasFile(hi)) continue
+    if (!img.src.endsWith(tail) || img.dataset.hi) continue
+    const hi = img.src.slice(0, -tail.length) + "-" + String(res) + ".webp"
+    if (!hasFile(hi)) continue
     img.dataset.hi = String(res)
     const pre = new Image()
     pre.src = hi
     ;(pre.decode ? pre.decode() : Promise.resolve()).then(() => (img.src = hi)).catch(() => {})
   }
 }
+/** The reader's zoom (Designer Spec rd-demo-book 2): its pages' pictures asked at 3840 where that file is there (the
+ *  sample's host has it; the kit's own files stop at 1600), each swapped in once it has decoded. */
+export const zoomFiles = (root: ParentNode) => upgrade(root, 3840, 1600)
 
 export interface SideOptions {
   photosById: PhotosById
@@ -460,7 +465,7 @@ export class Book3D {
   sharpen(res: PhotoSize = 1600) {
     if (this._sharp) return
     this._sharp = true
-    upgrade(this.frontOut, res)
+    upgrade(this.frontOut, res, 640)
   }
   /* Sharpness. Every face is its own compositor layer, and a layer turned in perspective is not rasterised at the
      size the camera shows it. Chromium gives such a layer one texel per CSS pixel whatever the screen's pixel
@@ -506,7 +511,7 @@ export class Book3D {
     // a spine shows its photo over the book's whole height: a strip of the 640 file's short side is not enough
     if (!this._sharpSpine && this.H * px > 460) {
       this._sharpSpine = true
-      upgrade(this.spineFace, 1600)
+      upgrade(this.spineFace, 1600, 640)
     }
     if (out && this.W * px > 600) this.sharpen()
   }

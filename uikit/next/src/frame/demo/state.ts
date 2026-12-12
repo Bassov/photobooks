@@ -1,6 +1,9 @@
 /* The demo's state: which mode and which view the frame shows, the book's saving word and its sample history.
    Kit only: the product keeps its own. */
 
+import { FOLDER } from "../../sample/book"
+import { PHOTOS } from "../../sample/thailand.data"
+
 /** `arrange`: photos, layouts, captions; `design`: frames, grid, guides, masters. */
 export type FrameMode = "arrange" | "design"
 /** `book`: the whole book (the flatplan); `spread`: one spread on the table. */
@@ -39,13 +42,13 @@ export interface History {
 /** Map: 100 steps. */
 export const HISTORY_MAX = 100
 
-/** The title the sample book had before its rename step. */
-export const SAMPLE_FIRST_TITLE = "Oahu 2026"
+/** The title the sample book had before its rename step: its folder's name. */
+export const SAMPLE_FIRST_TITLE = FOLDER
 
 /** The demo's history of five steps (sample copy; spec 4.3: the form is fixed), all of them taken. */
 export function sampleHistory(title: string): History {
   const steps: Step[] = [
-    { name: "Place 34 photos" },
+    { name: "Place 88 photos" },
     { name: "Rename the book", rename: { from: SAMPLE_FIRST_TITLE, to: title } },
     { name: "Move a photo" },
     { name: "Change the layout on pages 3–4" },
@@ -95,5 +98,5 @@ export const SAVING_MS = 1000
 export const MAKING_MS = 6000
 /** The folder menu's `Check for new photos` runs this long and finds nothing new (spec 4.2; the tray page's 2 s). */
 export const CHECK_MS = 2000
-/** The sample folder's photos (the tray's `38`). */
-export const SAMPLE_PHOTOS = 38
+/** The sample folder's photos (the tray's `91`). */
+export const SAMPLE_PHOTOS = PHOTOS.length

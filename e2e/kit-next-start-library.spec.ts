@@ -436,6 +436,7 @@ test.describe('narrow', () => {
           width: img.width,
           button: read(pts.button),
           kinds: kinds.size,
+          mid: read([px0 + pw / 2, py0 + ph / 2]),
           right: read(pts.right),
         }
       },
@@ -450,8 +451,10 @@ test.describe('narrow', () => {
     )
     expect(px.width).toBe(390)
     expect(px.button).toEqual([255, 212, 0])
-    // a photograph, not a blank card
-    expect(px.kinds).toBeGreaterThan(20)
+    // a photograph, not a blank card: the sample's prints are dark stand-ins in e2e (the fixture's flat
+    // `dominant`), so the middle is the photograph's colour, not the card's white
+    expect(px.kinds).toBeGreaterThan(0)
+    expect(Math.max(...px.mid)).toBeLessThan(220)
     // no print at the right edge of the book's row (the other two are not shown): the ground, light
     expect(Math.min(...px.right)).toBeGreaterThan(220)
   })

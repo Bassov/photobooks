@@ -123,8 +123,8 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
     await skip.click()
     await expectAt(page, 'Whole book')
     await expect(wholeBook(page)).toBeVisible()
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeVisible()
-    await expect(barTitle(page)).toHaveText('Oahu, February 2026')
+    await expect(cell(page, 'Pages 7–8')).toBeVisible()
+    await expect(barTitle(page)).toHaveText('Thailand, summer 2026')
   })
 
   test('made with still=1: the making lands at once on the whole book', async ({
@@ -134,7 +134,7 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
     await page.getByRole('button', { name: 'New book…' }).click()
     await expectAt(page, 'Whole book')
     await expect(wholeBook(page)).toBeVisible()
-    await expect(barTitle(page)).toHaveText('Oahu, February 2026 (2)')
+    await expect(barTitle(page)).toHaveText('Thailand, summer 2026 (2)')
   })
 
   test('at: a spread opened is Spread, Back is the whole book again', async ({
@@ -152,7 +152,7 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
     await open(page, 'Spread')
     await expect(onTable(page)).toHaveAttribute('aria-label', 'Pages 7–8')
     await backTo(page, 'Whole book').click()
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeVisible()
+    await expect(cell(page, 'Pages 7–8')).toBeVisible()
     await expectAt(page, 'Whole book')
   })
 
@@ -175,24 +175,26 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
     page,
   }) => {
     await open(page, 'Whole book')
-    await rename(page, 'Oahu in February')
+    await rename(page, 'Thailand in summer')
     // an Arrange change after the rename keeps it (the bar starts again on each step)
-    await cell(page, 'Pages 7–8, 1 empty').locator('.pk-fp-paper').click()
+    await cell(page, 'Pages 7–8').locator('.pk-fp-paper').click()
     await page
       .locator('.pk-demo-part')
       .getByRole('button', { name: 'Shuffle', exact: true })
       .click()
-    await expect(barTitle(page)).toHaveText('Oahu in February')
+    await expect(barTitle(page)).toHaveText('Thailand in summer')
     await backTo(page, 'Whole book').click()
     await backTo(page, 'Books').click()
     await expectAt(page, 'Books')
     const first = tiles(page).first()
-    await expect(first.locator('.pk-book-title')).toHaveText('Oahu in February')
+    await expect(first.locator('.pk-book-title')).toHaveText(
+      'Thailand in summer',
+    )
     await first
-      .getByRole('button', { name: 'Open Oahu in February', exact: true })
+      .getByRole('button', { name: 'Open Thailand in summer', exact: true })
       .click()
     await expectAt(page, 'Whole book')
-    await expect(barTitle(page)).toHaveText('Oahu in February')
+    await expect(barTitle(page)).toHaveText('Thailand in summer')
   })
 
   test('keepBook + stays one: a spread added makes the tile`s pages', async ({
@@ -209,9 +211,9 @@ test.describe('rd-demo X6: the book`s joins of the walk', () => {
       .getByRole('menuitem', { name: 'Add spread after' })
       .click()
     await expect(cell(page, 'Pages 27–28, 2 empty')).toBeVisible()
-    await expect(bar(page)).toContainText('28 pages')
+    await expect(bar(page)).toContainText('112 pages')
     await backTo(page, 'Books').click()
-    await expect(tiles(page).first()).toContainText('28 pages')
+    await expect(tiles(page).first()).toContainText('112 pages')
   })
 
   test('keepBook + stays one: a layout shuffled in Arrange is the whole book`s cell and Preview`s paper', async ({

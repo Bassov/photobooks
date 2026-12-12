@@ -8,9 +8,6 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const GROUND = 'rgba(18, 19, 17, 0.16)'
-/** The plain title's second line right of `Waimea` stands this far from the Spec's numbers (as in
- *  `kit-next-design-type-caret`: the hinted runs split by the live caret's span). */
-const LINE2_SHIFT = -1.6
 /** TX14's frame, its box at 160 %. */
 const TX14_BOX = { x: 166.63, y: 162.93 }
 
@@ -172,12 +169,15 @@ async function expectGroundPaint(page: Page, id: string) {
     { x: g.x - f.x + 1, y },
     { x: g.x - f.x - 3, y },
   ])
-  // paper × 0.84 + ink (18, 19, 17) × 0.16, each channel ± 3
+  expectInked(inside, outside)
+}
+
+/** `inside` is `paper` × 0.84 + ink (18, 19, 17) × 0.16, each channel ± 3. */
+function expectInked(inside: number[], paper: number[]) {
   for (const c of [0, 1, 2]) {
-    const paper = outside[c] ?? 0
     const ink = [18, 19, 17][c] ?? 0
     expect(
-      Math.abs((inside[c] ?? 0) - (paper * 0.84 + ink * 0.16)),
+      Math.abs((inside[c] ?? 0) - (paper[c] ?? 0) * 0.84 - ink * 0.16),
     ).toBeLessThanOrEqual(3)
   }
 }
@@ -207,38 +207,39 @@ async function openTitleTyped(page: Page) {
 }
 
 test.describe('D29: words picked with the pointer (rd-design-2-1 1.5)', () => {
-  test('TX01: a double click on `break` picks the caption’s part whole; `X` takes its place', async ({
+  test('TX01: a double click on `night` picks the caption’s part whole; `X` takes its place', async ({
     page,
   }) => {
     await open(page, 'Typing')
-    const brk = await wordRect(page, 'text', 'break')
+    const brk = await wordRect(page, 'text', 'night')
     const at = middle(brk)
     await page.mouse.dblclick(at.x, at.y)
     await expect(picks(page)).toHaveCount(2)
     await expectBox(picks(page).nth(0), { x: 174.45 })
-    await expectOverWords(page, 'text', [['Under the break at'], ['Waimea']])
-    // TX13's grounds: the second ends inside the caret at 314.6 (2.58 wide), at `Waimea`'s right
+    await expectOverWords(page, 'text', [['Rain at night,'], ['Bangkok']])
+    // TX13's grounds: the second ends inside the caret, at `Bangkok`'s right
     await expectBox(picks(page).nth(1), {
       x: 174.45,
       y: 222.26,
-      width: 141.42,
+      width: 158.65,
       height: 51.68,
     })
-    await expectBox(caret(page), { x: 314.6, y: 221.45 })
+    await expectBox(caret(page), { x: 331.8, y: 221.45 })
     await expectGroundPaint(page, 'text')
 
     await page.keyboard.press('X')
-    await expect(words(page, 'text')).toContainText('X. 9 February')
-    await expect(words(page, 'text')).not.toContainText('Under')
+    await expect(words(page, 'text')).toContainText('X. June')
+    await expect(words(page, 'text')).not.toContainText('Rain')
     await expect(picks(page)).toHaveCount(0)
   })
 
-  test('TX14’s frame: a drag from `break` to `Waimea` picks TX14; no marquee, no hover line; under the frame → the text’s end', async ({
+  test('TX14’s frame: a drag from `night` to `Bangkok` picks TX14; no marquee, no hover line; under the frame → the text’s end', async ({
     page,
   }) => {
     await openTitleTyped(page)
-    const brk = await wordRect(page, 'text', 'break')
-    const ea = await wordRect(page, 'text', 'ea', 1)
+    const brk = await wordRect(page, 'text', 'night')
+    // `Bangkok`'s last letter and the comma after it
+    const ea = await wordRect(page, 'text', 'k,')
     // at 160 % the hero lies left of the screen: the drag crosses the photos beside (`tall`) and under (`hand-1`)
     // the title instead, each a frame that shows its hover line when the button is up
     const tall = middle(await box(page.locator('[data-frame="tall"]')))
@@ -249,25 +250,25 @@ test.describe('D29: words picked with the pointer (rd-design-2-1 1.5)', () => {
     await page.mouse.move(tall.x, tall.y, { steps: 10 })
     await expect(hovered(page)).toHaveCount(0)
     await expect(page.locator('.pk-marquee')).toHaveCount(0)
-    // the middle of `Waimea`'s last letter: its nearer gap is before the full stop (TX14's caret, 25)
-    await page.mouse.move(ea.x + ea.width * 0.75, ea.y + ea.height / 2, {
+    // right of the middle of `Bangkok`'s last letter: its nearer gap is before the comma (TX14's caret, 22)
+    await page.mouse.move(ea.x + ea.width * 0.45, ea.y + ea.height / 2, {
       steps: 10,
     })
     // TX14's two grounds and caret, the box where it was
     await expectBox(picks(page).nth(0), {
-      x: 362.13,
+      x: 308.65,
       y: 168.73,
-      width: 143.78,
-      height: 53.53,
+      width: 103.05,
+      height: 53.55,
     })
     await expectBox(picks(page).nth(1), {
       x: 174.45,
       y: 222.26,
-      width: 141.42,
+      width: 158.65,
       height: 51.68,
     })
-    await expectBox(caret(page), { x: 314.6, y: 221.45 })
-    await expectOverWords(page, 'text', [['break at'], ['Waimea']])
+    await expectBox(caret(page), { x: 331.8, y: 221.45 })
+    await expectOverWords(page, 'text', [['night,'], ['Bangkok']])
     await expectBox(selected(page), TX14_BOX)
     await expect(page.locator('.pk-marquee')).toHaveCount(0)
     await expect(hovered(page)).toHaveCount(0)
@@ -282,31 +283,31 @@ test.describe('D29: words picked with the pointer (rd-design-2-1 1.5)', () => {
     await page.mouse.move(under.x, under.y, { steps: 10 })
     await expectFrameUnder(page, under, 'hand-1')
     await expect(hovered(page)).toHaveCount(0)
-    await expectOverWords(page, 'text', [['break at'], ['Waimea. 9 February']])
+    await expectOverWords(page, 'text', [['night,'], ['Bangkok, June']])
     await page.mouse.up()
-    await expectOverWords(page, 'text', [['break at'], ['Waimea. 9 February']])
+    await expectOverWords(page, 'text', [['night,'], ['Bangkok, June']])
     await expectBox(selected(page), TX14_BOX)
     await expect(page.locator('.pk-marquee')).toHaveCount(0)
   })
 
-  test('TX14’s frame: a double click on `February` → TX15; on the space before it → the caret only; a triple click → both shown lines', async ({
+  test('TX14’s frame: a double click on `June` → TX15; on the space before it → the caret only; a triple click → both shown lines', async ({
     page,
   }) => {
     await openTitleTyped(page)
-    const feb = await wordRect(page, 'text', 'February')
-    const nine = await wordRect(page, 'text', '9')
+    const feb = await wordRect(page, 'text', 'June')
+    const nine = await wordRect(page, 'text', 'Bangkok,')
     await page.mouse.dblclick(feb.x + feb.width / 2, feb.y + feb.height / 2)
     await expectBox(picks(page).first(), {
-      x: LINE2_SHIFT + 368.58,
+      x: 348.2,
       y: 222.26,
-      width: 162.97,
+      width: 83.13,
       height: 51.68,
     })
-    await expectBox(caret(page), { x: LINE2_SHIFT + 530.26, y: 221.45 })
-    await expectOverWords(page, 'text', [['February']])
+    await expectBox(caret(page), { x: 430.03, y: 221.45 })
+    await expectOverWords(page, 'text', [['June']])
     await expectGroundPaint(page, 'text')
 
-    // the space between `9` and `February`
+    // the space between `Bangkok,` and `June`
     const space = (nine.x + nine.width + feb.x) / 2
     await page.mouse.dblclick(space, feb.y + feb.height / 2)
     await expect(picks(page)).toHaveCount(0)
@@ -315,35 +316,32 @@ test.describe('D29: words picked with the pointer (rd-design-2-1 1.5)', () => {
     expect(c.x).toBeGreaterThanOrEqual(nine.x + nine.width - 1.5)
     expect(c.x).toBeLessThanOrEqual(feb.x + 1.5)
 
-    const brk = await wordRect(page, 'text', 'break')
+    const brk = await wordRect(page, 'text', 'night')
     await page.mouse.click(brk.x + brk.width / 2, brk.y + brk.height / 2, {
       clickCount: 3,
     })
-    await expectOverWords(page, 'text', [
-      ['Under the break at'],
-      ['Waimea. 9 February'],
-    ])
+    await expectOverWords(page, 'text', [['Rain at night,'], ['Bangkok, June']])
   })
 
-  test('TX14’s frame: a click at the line’s end, Shift click before `9` → TX16', async ({
+  test('TX14’s frame: a click at the line’s end, Shift click before `Bangkok` → TX16', async ({
     page,
   }) => {
     await openTitleTyped(page)
-    const feb = await wordRect(page, 'text', 'February')
-    const nine = await wordRect(page, 'text', '9')
+    const feb = await wordRect(page, 'text', 'June')
+    const nine = await wordRect(page, 'text', 'Bangkok')
     await page.mouse.click(feb.x + feb.width + 12, feb.y + feb.height / 2)
     await expect(picks(page)).toHaveCount(0)
     await page.keyboard.down('Shift')
     await page.mouse.click(nine.x + 0.5, nine.y + nine.height / 2)
     await page.keyboard.up('Shift')
     await expectBox(picks(page).first(), {
-      x: LINE2_SHIFT + 334.22,
+      x: 174.47,
       y: 222.26,
-      width: 197.33,
+      width: 256.88,
       height: 51.68,
     })
-    await expectBox(caret(page), { x: LINE2_SHIFT + 332.93, y: 221.45 })
-    await expectOverWords(page, 'text', [['9 February']])
+    await expectBox(caret(page), { x: 173.18, y: 221.45 })
+    await expectOverWords(page, 'text', [['Bangkok, June']])
   })
 })
 
@@ -357,16 +355,28 @@ test.describe('D29: words picked with the keys (rd-design-2-1 1.4, 1.5)', () => 
     await expectBox(picks(page).first(), {
       x: 80.15,
       y: 260.04,
-      width: 94.04,
+      width: 68.08,
       height: 14.1,
     })
-    await expectOverWords(page, id, [['Waimea, 9 February']])
-    await expectGroundPaint(page, id)
+    await expectOverWords(page, id, [['Bangkok, June']])
+    // the small frame lies over 05 (pages 7–8's left page), whose picture changes from pixel to pixel: the
+    // ground's paint is read on its top row, mid line, against the same pixel once Ctrl X has taken it away
+    await expect(picks(page).first()).toHaveCSS('background-color', GROUND)
+    const g = await box(picks(page).first())
+    const at = async () => {
+      const f = await box(words(page, id))
+      const [px = []] = await pixelsAt(words(page, id), [
+        { x: g.x - f.x + g.width / 2, y: g.y - f.y + 0.5 },
+      ])
+      return px
+    }
+    const grounded = await at()
     await page.keyboard.press('Control+x')
     await expect(words(page, id)).toHaveText('')
     await expect(picks(page)).toHaveCount(0)
+    expectInked(grounded, await at())
     await page.keyboard.press('Control+v')
-    await expect(words(page, id)).toHaveText('Waimea, 9 February')
+    await expect(words(page, id)).toHaveText('Bangkok, June')
     await expect(picks(page)).toHaveCount(0)
     await expect(caret(page)).toHaveCount(1)
   })
@@ -381,9 +391,9 @@ test.describe('D29: words picked with the keys (rd-design-2-1 1.4, 1.5)', () => 
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
-    // now before the Enter after `February`: Shift Home picks the second line
+    // now before the Enter after `June`: Shift Home picks the second line
     await page.keyboard.press('Shift+Home')
-    await expectOverWords(page, 'text', [['Waimea. 9 February']])
+    await expectOverWords(page, 'text', [['Bangkok, June']])
     await page.keyboard.press('Shift+End')
     await expect(picks(page)).toHaveCount(0)
   })
@@ -401,7 +411,7 @@ test.describe('D29: words picked with the keys (rd-design-2-1 1.4, 1.5)', () => 
       'Date',
     ])
     await expect(textField(page)).toHaveText('Camera. Date')
-    await expect(words(page, 'text')).not.toContainText('Under')
+    await expect(words(page, 'text')).not.toContainText('Rain')
     await expect(picks(page)).toHaveCount(0)
   })
 })

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // renamed `Base` with its page numbers off, the spread's Master select reads `A Base`, and after `Whole book` the
 // row and the tag menu do too, the row's paper with no `#` chips. M239: back from a master opened from a tag (`Done`,
 // Esc, by keyboard) the whole book stands where it was, the tag focused and in view: `missing-files` / `Three
-// digits` (pages 109–110, far down) and the sample book in a 1440 × 600 window (pages 25–26). M240: the master's
+// digits` (pages 101–102, far down) and the sample book in a 1440 × 600 window (pages 107–108). M240: the master's
 // table is named `Master A`.
 
 const NEXT = '/uikit/next/'
@@ -47,7 +47,7 @@ test.describe('M238: a master opened from a spread is the book’s own', () => {
     await open(page, 'master-items', 'The list, a row under the pointer')
     await panel(page).getByRole('button', { name: 'Edit master' }).click()
     await editing(page, 'A')
-    await expect(band(page)).toContainText('Changes appear on 11 spreads')
+    await expect(band(page)).toContainText('Changes appear on 53 spreads')
     const name = panel(page).getByRole('textbox', { name: 'Name', exact: true })
     await name.fill('Base')
     await name.press('Tab')
@@ -70,7 +70,7 @@ test.describe('M238: a master opened from a spread is the book’s own', () => {
     // the whole book: the row's A reads Base, no page-number chips, the tag menu A Base
     await panel(page).getByRole('button', { name: 'Edit master' }).click()
     await editing(page, 'A')
-    await expect(panel(page)).toContainText('Base, used on 11 spreads')
+    await expect(panel(page)).toContainText('Base, used on 53 spreads')
     await page.getByRole('button', { name: 'Whole book' }).click()
     const a = row(page).locator('.pk-mcell[data-letter="A"]')
     await expect(a).toContainText('Base')
@@ -132,23 +132,25 @@ async function roundTrip(page: Page, pages: string, how: Back) {
 
 test.describe('M239: back from a tag’s master, the whole book stands where it was', () => {
   for (const how of BACKS) {
-    test(`missing-files / Three digits, pages 109–110: ${how}`, async ({
+    test(`missing-files / Three digits, pages 101–102: ${how}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       await open(page, 'missing-files', 'Three digits, narrow cell')
       await expect.poll(() => scrollTop(page)).toBeGreaterThan(500)
-      await roundTrip(page, '109–110', how)
+      await roundTrip(page, '101–102', how)
     })
 
-    test(`sample book at 1440 × 600, pages 25–26: ${how}`, async ({ page }) => {
+    test(`sample book at 1440 × 600, pages 107–108: ${how}`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1440, height: 600 })
       await open(page, 'master-tag', 'Tags in the whole book')
       await grid(page).evaluate((el) => {
         el.scrollTop = el.scrollHeight
       })
       await expect.poll(() => scrollTop(page)).toBeGreaterThan(40)
-      await roundTrip(page, '25–26', how)
+      await roundTrip(page, '107–108', how)
     })
   }
 

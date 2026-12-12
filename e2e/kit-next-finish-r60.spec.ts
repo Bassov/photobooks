@@ -144,15 +144,18 @@ test.describe('rd-finish r60 M196: the default line', () => {
       width: 1440,
       height: 900,
       cover: { x: 50, y: 174.75, width: 300, height: 225 },
-      text: [80, 320],
+      // `110 pages` (the sample, Designer Spec rd-demo-book 4) is 1 px wider than round 60's `26 pages`
+      text: [79.5, 320.5],
       y: 433.75,
+      cut: false,
     },
     {
       width: 1024,
       height: 768,
       cover: { x: 50, y: 192.75, width: 252, height: 189 },
-      text: [56, 296],
+      text: [55.5, 296.5],
       y: 415.75,
+      cut: false,
     },
     {
       width: 944,
@@ -160,6 +163,8 @@ test.describe('rd-finish r60 M196: the default line', () => {
       cover: { x: 50, y: 222.75, width: 172, height: 129 },
       text: [16, 256],
       y: 385.75,
+      // the line is 241 wide in a side of 240 less 32: the shop's name gives way by 1 px, cut, with its tooltip
+      cut: true,
     },
   ] as const
 
@@ -183,15 +188,17 @@ test.describe('rd-finish r60 M196: the default line', () => {
       )
       expect(m.name).toEqual({
         overflow: 'ellipsis',
-        cut: false,
-        focusable: false,
+        cut: b.cut,
+        focusable: b.cut,
         last: true,
       })
       await expect(shop(page)).toHaveText('Generic print shop')
-      // a whole name is plain text (CutText): no tooltip trigger, so resting on it opens none
-      await expect(shop(page)).not.toHaveAttribute('aria-describedby', /./)
+      // a whole name is plain text (CutText): no tooltip trigger, so resting on it opens none; a cut one has it
+      expect(
+        b.cut || (await shop(page).getAttribute('aria-describedby')) === null,
+      ).toBe(true)
       await hoverName(page)
-      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      await expect(page.getByRole('tooltip')).toHaveCount(b.cut ? 1 : 0)
     })
 
   test('at 912: the line stands 16 / 16', async ({ page }) => {

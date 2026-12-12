@@ -99,7 +99,7 @@ test('ME01: the band, Done, the spread at Fit, the pager, no photos line', async
   expect(await css(word, 'color')).toBe(PAPER)
   near((await box(word)).x, 16, 'name x')
   const said = band(page).locator('span')
-  await expect(said).toHaveText('Changes appear on 11 spreads')
+  await expect(said).toHaveText('Changes appear on 53 spreads')
   expect(await css(said, 'font-weight')).toBe('400')
   expect(await css(said, 'color')).toBe(PAPER_72)
   near(
@@ -212,7 +212,7 @@ test("a tag's Edit master A opens it; Done gives the tag its focus again", async
   await page.getByRole('menuitem', { name: 'Edit master A' }).click()
   await expect(band(page).locator('b')).toHaveText('Editing master A')
   await expect(band(page).locator('span')).toHaveText(
-    'Changes appear on 11 spreads',
+    'Changes appear on 53 spreads',
   )
   await done(page).click()
   await expect(band(page)).toHaveCount(0)

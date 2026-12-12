@@ -125,8 +125,9 @@ export type BookAt = BookStart & {
   tip?: true
 }
 
-/** The photo the scenarios lay across an endpaper (Studio `34b`, `35`: kit.js `UNPLACED[3]`, salt-water 38). */
-const SAMPLE_END = SAMPLE_PHOTOS.find((p) => p.id === "38")
+/** The photo the scenarios lay across an endpaper: the tray's first unplaced photo, 88 (Designer Spec rd-demo-book
+ *  1.3; Studio `34b`, `35` laid an unplaced one). */
+const SAMPLE_END = SAMPLE_PHOTOS.find((p) => p.id === "88")
 
 /** The endpapers a scenario starts with: the switch, and the sample photo where it lies. */
 function endsAt(start: CoverDemoStart): Endpapers {
@@ -154,8 +155,8 @@ const FRONT = '.pk-coverset-face[data-face="front"]'
 /** A selector nothing matches: *Type only* has no place, so a drop goes back to the tray. */
 const NOWHERE = ":not(*)"
 
-/** The sample photo carried in the scenarios (the endpaper's, salt-water 38). */
-const HELD: CarryStart = { from: { kind: "tray", ids: ["38"] }, over: "place" }
+/** The sample photo carried in the scenarios (the endpaper's, 88). */
+const HELD: CarryStart = { from: { kind: "tray", ids: ["88"] }, over: "place" }
 
 export type CoverDemoStart = BookAt | CoverStart | EndpaperStart
 

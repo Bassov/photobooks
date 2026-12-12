@@ -51,7 +51,7 @@ export function trayStrip(photos: readonly TrayPhoto[], f: TrayFilter) {
   }
 }
 
-/** The head's numbers: `34 of 38 placed`, `4 unplaced`, `3 low-res`. */
+/** The head's numbers: `88 of 91 placed`, `3 unplaced`, `1 low-res`. */
 export function trayCounts(photos: readonly TrayPhoto[]) {
   const placed = photos.filter((p) => p.placed).length
   return {
@@ -112,7 +112,7 @@ export function leftOutGroups(files: readonly LeftOutFile[]) {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${String(n)} ${many}`)
 
-/** The list's title: `3 files in 2026-02 Oahu were not added` (singular `1 file in … was not added`). */
+/** The list's title: `3 files in Thailand 2026 were not added` (singular `1 file in … was not added`). */
 export function leftOutTitle(k: number, folder: string): string {
   return k === 1 ? `1 file in ${folder} was not added` : `${String(k)} files in ${folder} were not added`
 }

@@ -1,4 +1,6 @@
-import { FOCUS } from "../../../book/demo/book"
+import { FOCUS, samplePhoto } from "../../../book/demo/book"
+import { photoOf } from "../../../sample/photos"
+import { coverSrcOf } from "../../CoverPhoto/fullSize"
 import type { CoverAt } from "../../demo/cover"
 import type { CoverScenario } from "../../scenarios"
 
@@ -7,9 +9,19 @@ import type { CoverScenario } from "../../scenarios"
    whole book's Cover cell with its note (CV18). The cover is spread into the start (`coverAt`). */
 const at = (cover: CoverAt) => cover
 
+const SIX = samplePhoto("06")
+const { w, h } = photoOf("06")
+
+/** A cover whose photo's file is missing (R2, Designer Spec rd-demo-book 4: the missing file is `06.webp`, the photo
+ *  of pages 7–8, so the frame there is missing too): the one edit is 06 on the cover in place of 91. */
+export const MISSING_COVER: CoverAt = {
+  photoState: "missing",
+  coverPhoto: { ...SIX, src: coverSrcOf(SIX.src), ratio: w / h, onPhoto: "ink" },
+}
+
 export const scenarios: readonly CoverScenario[] = [
   { nn: 3, name: "No photo", start: { view: "cover", ...at({ photoState: "none" }) } },
-  { nn: 9, name: "File missing", start: { view: "cover", ...at({ photoState: "missing" }) } },
+  { nn: 9, name: "File missing", start: { view: "cover", ...at(MISSING_COVER) } },
   {
     nn: 10,
     name: "Cloth with a photo, no photo",
@@ -27,6 +39,6 @@ export const scenarios: readonly CoverScenario[] = [
   {
     nn: 51,
     name: "Whole book: cover photo missing",
-    start: { mode: "arrange", view: "book", spread: FOCUS, ...at({ photoState: "missing" }) },
+    start: { mode: "arrange", view: "book", spread: FOCUS, ...at(MISSING_COVER) },
   },
 ]

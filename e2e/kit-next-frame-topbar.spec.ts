@@ -12,7 +12,9 @@ const SLUG = 'editor-chrome-toolbar'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 const SURFACE = 'rgb(250, 251, 248)'
-const TITLE = 'Oahu, February 2026'
+const TITLE = 'Thailand, summer 2026'
+/** The title before the history's rename step: the folder's name. */
+const FIRST_TITLE = 'Thailand 2026'
 const LONG =
   'Grandmother Vera’s ninetieth birthday at Lake Garda, September 2025'
 
@@ -126,7 +128,7 @@ test('A04 Making the book: no saving word, five controls off; after 6 s the whol
   await expect(
     modeSwitch(page).getByRole('radio', { name: 'Design' }),
   ).toBeEnabled()
-  await expect(toast(page, '38 photos from 2026-02 Oahu')).toBeVisible()
+  await expect(toast(page, '91 photos from Thailand 2026')).toBeVisible()
 })
 
 test('A05 Unsaved changes: the word, Undo names the step 12 px under, Redo off; then Saving… and Saved', async ({
@@ -175,8 +177,9 @@ test('A07 Not saved: the button; pressing it brings the toast, Allow access save
 }) => {
   await open(page, 'Not saved')
   await expect(word(page)).toHaveCount(0)
-  // the Studio's row 4: 26 tall at x 445.16 (size 276.16 + 159, gap 6, margin 4)
-  await expectBox(notSaved(page), { x: 445.16, y: 15, height: 26 })
+  // the Studio's row 4: 26 tall at x 445.16 (size 276.16 + 159, gap 6, margin 4) after `Oahu, February 2026`;
+  // the title `Thailand, summer 2026` (rd-demo-book) is 15.7 wider: 460.86, measured
+  await expectBox(notSaved(page), { x: 460.86, y: 15, height: 26 })
   expect(await css(notSaved(page), 'font-weight')).toBe('600')
   expect(await css(notSaved(page), 'font-size')).toBe('12.5px')
   expect(await css(notSaved(page), 'color')).toBe(INK)
@@ -208,13 +211,13 @@ test('Undo and Redo walk the sample history; the rename step puts the old title 
   await expect(btn(page, 'Redo')).toHaveAttribute('aria-disabled', 'true')
   for (let i = 0; i < 4; i++) await btn(page, 'Undo').click()
   await expectWordAfterSize(page, 'Unsaved changes')
-  await expect(btn(page, 'Oahu 2026')).toBeVisible()
+  await expect(btn(page, FIRST_TITLE)).toBeVisible()
   await btn(page, 'Undo').click()
   await expect(btn(page, 'Undo')).toHaveAttribute('aria-disabled', 'true')
   await hover(page, btn(page, 'Undo'))
   await expect(tip(page)).toHaveText('UndoCtrl Z')
   await hover(page, btn(page, 'Redo'))
-  await expect(tip(page)).toHaveText('Redo Place 34 photosCtrl Shift Z')
+  await expect(tip(page)).toHaveText('Redo Place 88 photosCtrl Shift Z')
   await page.mouse.move(700, 400)
   // the off Undo stays in the Tab order and does nothing
   await btn(page, 'Undo').focus()
@@ -225,7 +228,7 @@ test('Undo and Redo walk the sample history; the rename step puts the old title 
   await page.keyboard.press('Control+Shift+z')
   await expect(btn(page, TITLE)).toBeVisible()
   await page.keyboard.press('Control+z')
-  await expect(btn(page, 'Oahu 2026')).toBeVisible()
+  await expect(btn(page, FIRST_TITLE)).toBeVisible()
 })
 
 test('A08 Rename: the field 232 × 30 at x 101 with the title selected; Enter keeps, focus on the title', async ({

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import type { SampleBook, Spread } from "./book"
 import { layoutById } from "./layouts"
@@ -40,6 +40,21 @@ export function bookFrom(base: SampleBook, state: BookCells): SampleBook {
     ...base,
     pages: state.cells.length * 2,
     spreads: state.cells.map((c, i) => ({ ...c.spread, pages: pagesOf(i) })),
+  }
+}
+
+/** The book with the grounds the Layouts sheet's Background set, by the spreads' keys (in the cells' order): a colour,
+ *  or `null` for none (the kit's paper); a spread not in `grounds` keeps its own. */
+export function withGrounds(book: SampleBook, keys: readonly number[], grounds: ReadonlyMap<number, string | null>): SampleBook {
+  if (grounds.size === 0) return book
+  return {
+    ...book,
+    spreads: book.spreads.map((s, i) => {
+      const to = grounds.get(keys[i] ?? -1)
+      if (to === undefined) return s
+      const { ground: _own, ...rest } = s
+      return to === null ? rest : { ...rest, ground: to }
+    }),
   }
 }
 
@@ -272,5 +287,7 @@ export function useBookOps(base: SampleBook, queue: ToastQueue, op: BookOpStart 
     if (op.kind === "add") add(op.at)
     else if (spread) remove(op.at, spread)
   }, [op, add, remove])
-  return { state, keys: state.cells.map((c) => c.key), add, duplicate, remove, shuffle, move, moveSpread, change, insertSpread }
+  // the same array while the cells stay: the whole book's close-up measures only when the book changes
+  const keys = useMemo(() => state.cells.map((c) => c.key), [state.cells])
+  return { state, keys, add, duplicate, remove, shuffle, move, moveSpread, change, insertSpread }
 }

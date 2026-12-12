@@ -9,7 +9,7 @@ import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { Flatplan } from "../Flatplan/Flatplan"
 import type { BookStart } from "../demo/BookDemo"
-import { BOOK, type SampleBook } from "../demo/book"
+import { BOOK, type SampleBook, trayPhotoId } from "../demo/book"
 import { bookFill, bookFillOff } from "../demo/bookFill"
 import { bookId } from "../demo/missing"
 import {
@@ -56,11 +56,12 @@ const LAYING_OUT = {
 
 /** The flights: the book's frames hold the sheet's photos (the sample book's ids carry the series' folder). */
 const FLIGHTS = flightPlan(
-  BOOK.spreads.map((s) => s.layout.frames.map((_, i) => s.photos[i]?.id.replace(/^salt-water\//, "") ?? null)),
+  BOOK.spreads.map((s) => s.layout.frames.map((_, i) => (s.photos[i] ? trayPhotoId(s.photos[i].id) : null))),
   SAMPLE_PHOTOS.filter((p) => p.placed).map((p) => p.id),
 )
 const FLOWN = new Set(FLIGHTS.map((f) => f.photo))
-const UNUSED = PHOTOS.filter((p) => !FLOWN.has(p.id)).map((p) => p.id)
+/** The tray's unplaced photos fly back to it; the cover's photo (placed, on no page) stays with the sheet. */
+const UNUSED = SAMPLE_PHOTOS.filter((p) => !p.placed && !FLOWN.has(p.id)).map((p) => p.id)
 const CELLS = cellsOf(BOOK.spreads.length)
 /** The unused photos are in the tray: 480 ms after the last cell. */
 const UNUSED_IN = CELLS * flyStep(CELLS) + FLY.toTray

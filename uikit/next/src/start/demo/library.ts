@@ -3,6 +3,9 @@
    shadow: those are CSS), the two library folders and the three loose prints of the first run.
    Photographs: see Credits (`public/start/CREDITS.md`). */
 
+import { COVER_DESIGN, PAGES, TITLE } from "../../sample/book"
+import { photoOf, photoSrc } from "../../sample/photos"
+
 export interface SampleBook {
   slug: string
   title: string
@@ -47,7 +50,9 @@ const book = (
 /** The nine books, in the order of `Last edited` (Studio `_start.js` LIST, `covers/sample.json`). The
  *  dates give the Studio's lines under the titles; `created` gives the order of `Created`. */
 export const BOOKS: readonly SampleBook[] = [
-  book("my", "Oahu, February 2026", [28, 21], 26, [2026, 12, 3, 10], [2026, 2, 21]),
+  // the sample book: made 5 September 2026, last opened today (Designer Spec rd-demo-book 4)
+  // its cover is the sample's cover photograph (`Photo all over`) from the sample host, not a file of `covers/`
+  { ...book("my", TITLE, [28, 21], PAGES, [2026, 12, 5], [2026, 9, 5]), cover: photoSrc(COVER_DESIGN.photo, 640) },
   book("tokyo-in-the-rain", "Japan, in the rain", [21, 28], 16, [2026, 11, 12], [2026, 10, 28]),
   book("ruby-the-spaniel", "Ruby", [21, 21], 14, [2026, 5, 18], [2026, 4, 30]),
   book("red-rock-road", "Utah, by Beetle", [28, 21], 12, [2026, 3, 22], [2026, 3, 1]),
@@ -89,9 +94,12 @@ export interface Print {
   r: number
 }
 
-/** The three loose prints around the empty book. */
-export const PRINTS: readonly Print[] = [
-  { src: "./start/prints/salt-water-03.webp", ratio: 1.333, w: 17, x: -7, y: 74, r: -7 },
-  { src: "./start/prints/salt-water-11.webp", ratio: 0.75, w: 10, x: 91, y: -24, r: 6 },
-  { src: "./start/prints/salt-water-06.webp", ratio: 1.5, w: 15, x: 92, y: 78, r: 4 },
-]
+/** A print of the sample's picture `id` at 640, at its own ratio. */
+const print = (id: string, w: number, x: number, y: number, r: number): Print => {
+  const p = photoOf(id)
+  return { src: photoSrc(id, 640), ratio: Math.round((p.w / p.h) * 1000) / 1000, w, x, y, r }
+}
+
+/** The three loose prints around the empty book: 03 (4 : 3), 11 (2 : 3) and 08 (4 : 3), nobody in them (Designer
+ *  Spec rd-demo-book 4), in the places of the old 03, 11 and 06. */
+export const PRINTS: readonly Print[] = [print("03", 17, -7, 74, -7), print("11", 10, 91, -24, 6), print("08", 15, 92, 78, 4)]

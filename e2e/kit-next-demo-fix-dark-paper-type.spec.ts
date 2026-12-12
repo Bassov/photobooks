@@ -17,12 +17,10 @@ const swatch = (page: Page, name: string) =>
     .getByRole('radio', { name: `Background ${name}` })
     .or(panel(page).getByRole('button', { name: `Background ${name}` }))
 
+// pages 7–8 of the Thailand book carry no title and master A no running head (Spec rd-demo-book §4): the paper's
+// type there is its page number, the 8
 const texts = (page: Page) => ({
-  title: paper(page)
-    .locator('.pk-text-frame[data-style="title"] .pk-text-frame-box')
-    .first(),
-  head: paper(page).locator('.pk-master-item[data-kind="head"]').first(),
-  number: paper(page).locator('.pk-master-item[data-kind="number"]').first(),
+  number: paper(page).locator('.pk-master-item[data-kind="number"]').last(),
 })
 
 const linear = (c: number) => {
@@ -35,11 +33,14 @@ const contrast = (a: readonly number[], b: readonly number[]) =>
   (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
 const rgbOf = (css: string) => (css.match(/\d+/g) ?? []).slice(0, 3).map(Number)
 
-/** The bare paper's colour 6 px in from its left edge, half way down (a margin: no frame, no master item). */
+/** The bare paper's colour 6 px in from its right edge, half way down (a margin: no frame, no master item; page 7
+ *  of the Thailand book is one photo to its edges). */
 async function paperColour(page: Page) {
   const b = await paper(page).boundingBox()
   if (b === null) throw new Error('no paper')
-  const [rgba = []] = await pixelsAt(paper(page), [{ x: 6, y: b.height / 2 }])
+  const [rgba = []] = await pixelsAt(paper(page), [
+    { x: b.width - 6, y: b.height / 2 },
+  ])
   return rgba.slice(0, 3)
 }
 
@@ -91,11 +92,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const dark of ['Charcoal', 'Black']) {
-  test(`${dark} turns the title, running head and page number light; Cream gives the ink back`, async ({
+  test(`${dark} turns the page number light; Cream gives the ink back`, async ({
     page,
   }) => {
     const ink = await contrasts(page)
-    const title = texts(page).title
+    const title = texts(page).number
     const inkTitle = await title.evaluate((el) => getComputedStyle(el).color)
 
     await swatch(page, dark).click()

@@ -5,10 +5,6 @@ import { BASE } from "../../sample/thailand.data"
 import { paperSrc } from "./paperSrc"
 
 describe("paperSrc", () => {
-  it("draws a kit tile from its full-size file", () => {
-    expect(paperSrc("./tiles/salt-water-07.webp")).toBe("./shelf/salt-water/07-1600.webp")
-  })
-
   it("draws a shelf library photo from its 640 file", () => {
     expect(paperSrc("./shelf/ruby-the-spaniel/03-160.webp")).toBe("./shelf/ruby-the-spaniel/03-640.webp")
   })
@@ -19,12 +15,12 @@ describe("paperSrc", () => {
   })
 
   it.each([
-    "./shelf/salt-water/07-1600.webp",
+    "./shelf/ruby-the-spaniel/07-1600.webp",
     "./shelf/tyrol-in-march/05-640.webp",
     "blob:http://localhost/1234",
-    "./photo-bar/salt-water-04.webp",
-    "x./tiles/salt-water-07.webp",
-    "./shelf/salt-water/07-160.webp.png",
+    "./covers/ruby-the-spaniel.webp",
+    "x./shelf/ruby-the-spaniel/07-160.webp",
+    "./shelf/ruby-the-spaniel/07-160.webp.png",
     `${BASE}92-160.webp`,
     `${BASE}07-800.webp`,
   ])("keeps %s", (src) => {

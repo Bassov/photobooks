@@ -9,6 +9,7 @@ import {
   type ItemKind,
   type ItemLook,
 } from "./changeWord"
+import { HEAD_ITEMS } from "./heads"
 
 /* A spread's changes to its master's items (rd-masters Spec 4.5, M12): an item overridden is the spread's own
    (`changed`), an item hidden is not drawn there (`hidden`). Kit only: the product keeps its own
@@ -65,8 +66,9 @@ export const hiddenSentence = (item: { kind: ThingKind }, pages: string): string
 /** The toast after `Reset to master` under the list (hand-off 4.5): `Pages 7–8 follow master A again`. */
 export const followSentence = (pages: string, master: string): string => `Pages ${pages} follow master ${master} again`
 
-/** Master A's items as it has them: drawn on a spread that changes nothing of them (pages 11–12). */
-const MASTER_ITEMS = spreadAt(5).items
+/** Master A's items as the masters' scenarios have them: the running heads typed there (`heads.ts`) and the page
+ *  numbers drawn on a spread that changes nothing of them (pages 11–12). */
+const MASTER_ITEMS: readonly MasterItemData[] = [...HEAD_ITEMS, ...spreadAt(5).items]
 
 /** A master's item on a spread of `pages` as the master has it: its place, its words (a page number is the
  *  spread's own page, a live part). */

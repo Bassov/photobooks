@@ -1,6 +1,7 @@
 import { SAMPLE_BOOK } from "../../../frame/demo/sampleBook"
 import { fromPhotos } from "../../demo/inspector"
 import { DEFAULT_VIEWS, type StartZoom } from "../../demo/state"
+import { withMoreFrames } from "../../demo/more78"
 import { gridOf, SPREAD_MM, spreadAt, TEXT_LINES } from "../../demo/spreads"
 import { clickedTextBox, liveValues, partChar } from "../../demo/typing"
 import type { DesignScenario } from "../../scenarios"
@@ -27,10 +28,12 @@ const page8 = fromPhotos(spread.pages, spread.frames).find((p) => p.label === "P
 const LIVE_TITLE = `${partChar("Caption")}. ${partChar("Date")}`
 const said = {
   ...liveValues("hero", SAMPLE_BOOK.title, spread.pages),
-  Caption: `${TEXT_LINES[0]}\nWaimea`,
-  Date: `9 February\n${TEXT_LINES[2]}`,
+  Caption: `${TEXT_LINES[0]}\nBangkok`,
+  Date: `June\n${TEXT_LINES[2]}`,
 }
-const frames = spread.frames.map((f) => (f.id === "text" ? { ...f, lines: [LIVE_TITLE], from: page8, values: said } : f))
+const frames = withMoreFrames(spread.frames).map((f) =>
+  f.id === "text" ? { ...f, lines: [LIVE_TITLE], from: page8, values: said } : f,
+)
 
 /* D27 rd-design-type-lines (Designer spec rd-design-2 1.4, 2; `07c`, `63` 2.1–2.3): TX09 is `07` with the title's
    frame sized down to the guide while typed in (H 84.5 mm: its three lines show, no `+`); TX10 a click of the Text
@@ -43,7 +46,7 @@ const clicked = {
   lines: [],
   ...clickedTextBox({ x: 18 / SPREAD_MM.w, y: 18 / SPREAD_MM.h }),
 } as const
-const SMALL_LINE = "Waimea, 9 February"
+const SMALL_LINE = "Bangkok, June"
 const small = { ...clicked, lines: [SMALL_LINE] }
 
 /* D28 rd-design-type-caret (addendum rd-design-2-1 2; `07d`, `64`): picked words, their ground. TX13, TX17 are TX01
@@ -57,9 +60,10 @@ const typingStart = {
   zoom: TYPING_ZOOM,
 } as const
 const plainStart = { spread: 3, views: DEFAULT_VIEWS, selected: ["text"], zoom: TYPING_ZOOM } as const
+/** The spread's note (Designer Spec rd-demo-book 4: sample words are the spread's `note`) in two lines. */
 const BODY_LINES = [
-  "We were in the water before seven, with the bay to ourselves.",
-  "By ten the swell had come up and nobody got past the break.",
+  "Rain at night: riders come out of gold mist,",
+  "a pale poncho walks away. Same glow, opposite directions.",
 ]
 
 export const scenarios: readonly DesignScenario[] = [
@@ -153,20 +157,20 @@ export const scenarios: readonly DesignScenario[] = [
   {
     nn: 14,
     name: "Picked by a drag",
-    // `64` 1.1: the title's plain lines, `break at` to `Waimea` picked over the line's end
-    start: { ...plainStart, typing: { id: "text", caret: 25, from: 10 } },
+    // `64` 1.1: the title's plain lines, `night,` to `Bangkok` picked over the line's end
+    start: { ...plainStart, typing: { id: "text", caret: 22, from: 8 } },
   },
   {
     nn: 15,
     name: "Word picked",
-    // `64` 1.2: `February` picked
-    start: { ...plainStart, typing: { id: "text", caret: 37, from: 29 } },
+    // `64` 1.2: `June` picked
+    start: { ...plainStart, typing: { id: "text", caret: 28, from: 24 } },
   },
   {
     nn: 16,
     name: "Picked with Shift and the arrows",
-    // `64` 1.3: `9 February` picked backwards, the caret at its left end
-    start: { ...plainStart, typing: { id: "text", caret: 27, from: 37 } },
+    // `64` 1.3: `Bangkok, June` picked backwards, the caret at its left end
+    start: { ...plainStart, typing: { id: "text", caret: 15, from: 28 } },
   },
   {
     nn: 17,
@@ -177,13 +181,13 @@ export const scenarios: readonly DesignScenario[] = [
   {
     nn: 18,
     name: "Body: a picked Enter",
-    // `64` 3.1: TX02's frame with two typed lines, `the bay to ourselves.`, its Enter and `By ten the swell` picked
+    // `64` 3.1: TX02's frame with two typed lines, `gold mist,`, its Enter and `a pale poncho` picked
     start: {
       spread: 3,
       views: DEFAULT_VIEWS,
       extra: [{ ...fresh, lines: BODY_LINES }],
       selected: [fresh.id],
-      typing: { id: fresh.id, caret: 78, from: 40 },
+      typing: { id: fresh.id, caret: 58, from: 34 },
       zoom: NEW_ZOOM,
     },
   },
@@ -196,7 +200,7 @@ export const scenarios: readonly DesignScenario[] = [
       views: DEFAULT_VIEWS,
       extra: [small],
       selected: [small.id],
-      typing: { id: small.id, caret: SMALL_LINE.length, from: 10 },
+      typing: { id: small.id, caret: SMALL_LINE.length, from: 9 },
     },
   },
 ]

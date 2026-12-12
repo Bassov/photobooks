@@ -2,6 +2,7 @@ import { EmptyState } from "../../ui/EmptyState/EmptyState"
 import { Link } from "../../ui/Link/Link"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { Skeleton } from "../../ui/Skeleton/Skeleton"
+import { tileOf } from "../sample"
 import type { CardMeta } from "../sections"
 
 export const card: CardMeta = {
@@ -20,8 +21,8 @@ export default function LoadingEmpty() {
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <PhotoTiles aria-label="Photos being read" height={48}>
-        <PhotoTile id="t05" src="./tiles/salt-water-05.webp" ratio={1.5} alt="Sea turtle resting on wet sand" />
-        <PhotoTile id="t10" src="./tiles/salt-water-10.webp" ratio={1.333} alt="Turquoise wave tube" />
+        <PhotoTile id="t15" {...tileOf("15")} />
+        <PhotoTile id="t16" {...tileOf("16")} />
         <PhotoTile id="t03" status="arriving" ratio={1.333} alt="Photo 3, being read" />
         <PhotoTile id="t08" status="arriving" ratio={1.5} alt="Photo 8, being read" />
       </PhotoTiles>

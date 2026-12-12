@@ -61,6 +61,9 @@ export interface SheetHeld {
   tied?: string | null
   /** `Save as template` on that arrangement: the spread has the new template now. */
   own?: (template: Layout) => void
+  /** The spread's ground, held outside: `Background` shows it (none: White) and a swatch sets it, so a spread with
+   *  its own ground (White, Black) takes the swatch too (demo-book-clean). */
+  ground?: { value: string | undefined; set: (colour: string) => void }
 }
 
 /** The frames `Save as template` keeps: the spread's own arrangement (its real boxes) when it has one, else what
@@ -207,8 +210,8 @@ export function useSheet(
     gap,
     setMargin,
     setGap,
-    background,
-    setBackground,
+    background: held?.ground ? (held.ground.value ?? BACKGROUNDS[0]) : background,
+    setBackground: held?.ground ? held.ground.set : setBackground,
     /** What the spread shows: the tile under the pointer, else the contact sheet, else the layout kept. */
     shown,
   }

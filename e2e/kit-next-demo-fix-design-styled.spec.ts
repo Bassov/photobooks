@@ -82,8 +82,8 @@ async function setStyle(page: Page, id: string, name: string) {
   await page.getByRole('listbox').getByRole('option', { name }).click()
   await expect(page.getByRole('listbox')).toHaveCount(0)
   const dp = await boxOf(designPaper(page))
-  // the table above the paper: nothing selected
-  await page.mouse.click(dp.x + dp.width / 2, dp.y - 8)
+  // the table above the paper, clear of the handles of a frame that bleeds off its top: nothing selected
+  await page.mouse.click(dp.x + dp.width / 2, dp.y - 28)
   await expect(page.locator('.pk-design-over [data-selected]')).toHaveCount(0)
 }
 

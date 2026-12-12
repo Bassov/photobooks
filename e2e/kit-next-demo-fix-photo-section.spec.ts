@@ -47,8 +47,8 @@ async function boxOf(loc: Locator) {
 }
 
 /** The slot painted under the middle of the hero's box (elementsFromPoint, not the DOM order). */
-async function heroSlot(page: Page) {
-  const b = await boxOf(over(page, 'hero'))
+async function heroSlot(page: Page, id = 'hero') {
+  const b = await boxOf(over(page, id))
   const i = await page.evaluate(
     ([x, y]) => {
       const slot = document
@@ -68,16 +68,16 @@ async function heroSlot(page: Page) {
 }
 
 /** The slot's painted pixels, as a PNG. */
-async function shot(page: Page) {
-  const slot = await heroSlot(page)
+async function shot(page: Page, id = 'hero') {
+  const slot = await heroSlot(page, id)
   await expect(slot.locator('img')).toHaveJSProperty('complete', true)
   return slot.screenshot({ animations: 'disabled' })
 }
 
 /** The box the photo is drawn in, in px on the screen: the img's box (with the crop's scale) narrowed to the photo's
  *  shape when it is fitted (`object-fit: contain`). */
-async function drawnBox(page: Page) {
-  const img = (await heroSlot(page)).locator('img')
+async function drawnBox(page: Page, id = 'hero') {
+  const img = (await heroSlot(page, id)).locator('img')
   await expect(img).toHaveJSProperty('complete', true)
   return img.evaluate((el) => {
     const i = el as HTMLImageElement
@@ -147,16 +147,20 @@ test('Save as a style…: the named style is listed under Your own and is the fr
 
 test('Fill ↔ Fit changes the box the photo is drawn in', async ({ page }) => {
   await openHero(page)
-  const fill = await drawnBox(page)
-  const fillShot = await shot(page)
+  // s1 (06 on page 8) is trimmed 11 % in its frame; the hero (05) fills page 7 at its own ratio, Fit changes nothing
+  await over(page, 's1').click()
+  const fill = await drawnBox(page, 's1')
+  const fillShot = await shot(page, 's1')
   const fitFill = panel(page).getByRole('radiogroup', { name: 'Fill or fit' })
   await fitFill.getByRole('radio', { name: 'Fit' }).click()
   await expect
-    .poll(async () => near(await drawnBox(page)))
+    .poll(async () => near(await drawnBox(page, 's1')))
     .not.toEqual(near(fill))
-  expect((await shot(page)).equals(fillShot)).toBe(false)
+  expect((await shot(page, 's1')).equals(fillShot)).toBe(false)
   await fitFill.getByRole('radio', { name: 'Fill' }).click()
-  await expect.poll(async () => near(await drawnBox(page))).toEqual(near(fill))
+  await expect
+    .poll(async () => near(await drawnBox(page, 's1')))
+    .toEqual(near(fill))
 })
 
 test('Reset crop returns the drawn photo to its start box', async ({
@@ -190,10 +194,12 @@ test('Review missing files opens the review of the frame’s file; its cross emp
   await photo.getByRole('link', { name: 'Review missing files' }).click()
   const review = page.getByRole('dialog', { name: 'Missing files' })
   await expect(review).toBeVisible()
-  await expect(review.getByText('1 photo is not in 2026-02 Oahu')).toBeVisible()
+  await expect(
+    review.getByText('1 photo is not in Thailand 2026'),
+  ).toBeVisible()
   await expect(review.getByRole('listitem')).toHaveCount(1)
   // painted over the page, not hidden: the review is what the point under its title hits
-  const t = await boxOf(review.getByText('1 photo is not in 2026-02 Oahu'))
+  const t = await boxOf(review.getByText('1 photo is not in Thailand 2026'))
   const hit = await page.evaluate(
     ([x, y]) =>
       document.elementFromPoint(x, y)?.closest('[role="dialog"]')?.ariaLabel ??

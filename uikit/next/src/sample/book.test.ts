@@ -69,7 +69,7 @@ describe("sample photo addresses", () => {
 
   it("swaps the width of a sample address only", () => {
     for (const w of WIDTHS) expect(atWidth(photoSrc("12", 160), w)).toBe(photoSrc("12", w))
-    for (const other of ["./tiles/salt-water-04.webp", `${BASE}92-640.webp`, `${BASE}12-800.webp`, "blob:x"]) {
+    for (const other of ["./shelf/ruby-the-spaniel/04-160.webp",`${BASE}92-640.webp`, `${BASE}12-800.webp`, "blob:x"]) {
       expect(isSample(other)).toBe(false)
       expect(atWidth(other, 1600)).toBe(other)
     }

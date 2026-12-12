@@ -12,12 +12,14 @@ const RING = 'rgb(18, 19, 17) 0px 0px 0px 2px'
 const BAR_SHADOW = 'rgba(18, 19, 17, 0.6) 0px 10px 24px -10px'
 const YELLOW = 'rgb(255, 212, 0)'
 const NEAR_BLACK = '#1d1d1f'
-/** The green book's plain tint (`#4a776c` at 72 % on white). */
-const TINT = [125, 157, 149]
-/** The files a sheet draws: the photos' full sizes, not the tray's tiles (Round 65, M205). */
-const SAMPLE_SRC = './shelf/salt-water/38-1600.webp'
-const OTHER_SRC = './shelf/salt-water/08-1600.webp'
-const OTHER = 'Big wave curling with spray blowing off the top'
+/** The sample book's plain tint (`#324249` at 72 % on white). */
+const TINT = [107, 119, 124]
+/** The files a sheet draws: the photos' full sizes, not the tray's tiles (Round 65, M205); 88 and 89 are unplaced. */
+const HOST =
+  'https://polka-demo-photos.photobooks-bassov.workers.dev/4a13e4286770/'
+const SAMPLE_SRC = `${HOST}88-1600.webp`
+const OTHER_SRC = `${HOST}89-1600.webp`
+const OTHER = 'Dense mass of grey sculpted hands reaching upward'
 const REMOVED = 'Photo removed from the endpaper'
 const STATUS = 'Drop on the endpaper to lay the photo across it'
 const SHEET = { x: 28, y: 132, width: 1384, height: 519 }
@@ -136,7 +138,7 @@ test('EP03: the photo fills the 1384 × 519 sheet at its focus point, under the 
   expectRect(await rect(photo(page)), SHEET)
   await expect(photo(page)).toHaveAttribute('src', SAMPLE_SRC)
   expect(await style(photo(page), 'object-fit')).toBe('cover')
-  expect(await style(photo(page), 'object-position')).toBe('46.8% 52.2%')
+  expect(await style(photo(page), 'object-position')).toBe('50% 50%')
   await expect(words(page)).toHaveCount(0)
   // the fold is drawn after the photo and above it
   expect(await style(fold(page), 'z-index')).toBe('1')
@@ -255,7 +257,7 @@ test('EP08: both endpaper cells show the photo while the switch is on, one when 
     const img = cells.nth(i).locator('.pk-endphoto img')
     await expect(img).toHaveAttribute('src', SAMPLE_SRC)
     expectRect(await rect(img), await rect(paper))
-    expect(await style(img, 'object-position')).toBe('46.8% 52.2%')
+    expect(await style(img, 'object-position')).toBe('50% 50%')
   }
   // the back endpaper with the switch off keeps the photo as its own; removed there, the front keeps it
   await cells.nth(1).locator('.pk-fp-paper').click()
@@ -273,12 +275,13 @@ test('EP08: both endpaper cells show the photo while the switch is on, one when 
   const paper0 = cells.nth(0).locator('.pk-fp-paper')
   const paper1 = cells.nth(1).locator('.pk-fp-paper')
   const b = await rect(paper0)
+  // photo 88's lit sky round the low sun, far from the book's grey-blue tint (its dusk water is near the tint)
   const pts = [
-    { x: b.width * 0.2, y: b.height * 0.5 },
-    { x: b.width * 0.8, y: b.height * 0.3 },
+    { x: b.width * 0.3, y: b.height * 0.06 },
+    { x: b.width * 0.42, y: b.height * 0.06 },
   ]
   for (const px of await pixelsAt(paper0, pts))
-    expect(gap(px, TINT)).toBeGreaterThan(30)
+    expect(gap(px, TINT), String(px)).toBeGreaterThan(30)
   for (const px of await pixelsAt(paper1, pts))
     expect(gap(px, TINT)).toBeLessThanOrEqual(2)
 })

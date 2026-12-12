@@ -53,14 +53,32 @@ test('a kit page with the tray makes no request that leaves the machine', async 
   const sizes = await Promise.all(pictures.map((s) => loadPicture(page, s)))
   expect(sizes).toEqual([fileSize('01', 160), fileSize('87', 3840)])
 
+  // the tray's strip is one row: its tiles (the sample's at 160) load at once (Designer Spec rd-demo-book 2), so
+  // the host is asked for exactly what the page draws and the two pictures above
+  const imgs = page.locator('img')
+  await expect
+    .poll(() =>
+      imgs.evaluateAll((els) =>
+        els.every((e) => (e as HTMLImageElement).complete),
+      ),
+    )
+    .toBe(true)
+  const drawn = await imgs.evaluateAll((els) =>
+    els.map((e) => (e as HTMLImageElement).src),
+  )
   const remote = requests.filter((r) => !isLocal(r.url()))
-  expect(remote.map((r) => r.url())).toEqual(pictures)
+  const asked = [...new Set(remote.map((r) => r.url()))].sort()
+  const want = [
+    ...new Set([...drawn.filter((u) => !isLocal(u)), ...pictures]),
+  ].sort()
+  expect(want.length).toBeGreaterThan(pictures.length)
+  expect(asked).toEqual(want)
   const answered = await Promise.all(
     remote.map(
       async (r) => (await r.response())?.headers()['x-sample-stand-in'],
     ),
   )
-  expect(answered).toEqual(['1', '1'])
+  expect(answered.every((a) => a === '1')).toBe(true)
   expect(remote.every((r) => r.url().startsWith(SAMPLE_ORIGIN))).toBe(true)
 })
 

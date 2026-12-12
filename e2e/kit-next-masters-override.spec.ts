@@ -231,7 +231,7 @@ test('MI05 at Fit and at 130 %: four handles outside the line, the tag 19.1 from
   await expect(zoomItem(page)).toHaveText('86 %')
   const fit = await selectedHead(page)
   near(fit.height, 16.23)
-  expect(Math.abs(fit.width - 150.17)).toBeLessThan(3)
+  expect(Math.abs(fit.width - 166.58)).toBeLessThan(3)
   await painted(page)
 
   const fz = await zoomOf(page)

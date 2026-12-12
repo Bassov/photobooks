@@ -1,4 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
+import { BASE } from '../uikit/next/src/sample/thailand.data'
+import { photoSrc } from '../uikit/next/src/sample/photos'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's Start screen, first run (redesign stage rd-start, item S1): spec `rd-start` 3 (StartBar,
@@ -264,18 +266,19 @@ async function expectShell(page: Page) {
       height: 164.97,
       tf: 'matrix(0.992546, -0.121869, 0.121869, 0.992546, 0, 0)',
     },
+    // the sample's 11 (2 : 3) and 08 (4 : 3) at their own ratios (Designer Spec rd-demo-book 4)
     {
-      x: 1171.69,
-      y: 89.63,
-      width: 127,
-      height: 160.22,
+      x: 1170.72,
+      y: 89.68,
+      width: 128.94,
+      height: 178.69,
       tf: 'matrix(0.994522, 0.104528, -0.104528, 0.994522, 0, 0)',
     },
     {
-      x: 1186.69,
-      y: 529.98,
-      width: 175.4,
-      height: 123.45,
+      x: 1186.2,
+      y: 530,
+      width: 176.38,
+      height: 137.44,
       tf: 'matrix(0.997564, 0.0697565, -0.0697565, 0.997564, 0, 0)',
     },
   ]
@@ -414,7 +417,7 @@ test.describe('first run (A01)', () => {
       'align-items': 'baseline',
     })
     await expect(sample).toHaveText(
-      'Try the sample trip38 photos, nothing is saved',
+      'Try the sample trip91 photos, nothing is saved',
     )
     const link = sample.getByRole('link', { name: 'Try the sample trip' })
     await expectBox(link, { x: 824.8, y: 528.41, width: 109, height: 17.5 })
@@ -463,10 +466,11 @@ test.describe('first run (A01)', () => {
     ])
     expect(block.at[0]?.[0]).toBeLessThan(230)
     expect(block.at[0]?.[0]).toBeGreaterThan(180)
-    // each print: a white border round a photograph of many colours
+    // each print: a white border round a photograph (in e2e the fixture's two-colour stand-in of the sample's
+    // photo, scaled: its colour, its dark corner, the border and their edges)
     for (const p of await root.locator('.pk-print').all()) {
       const shot = await shotPixels(page, p, [[0.5, 0.5]])
-      expect(shot.kinds).toBeGreaterThan(40)
+      expect(shot.kinds).toBeGreaterThan(3)
       expect(shot.at[0]).not.toEqual([255, 255, 255])
     }
     // the prints lie over the book's corners: at a print's centre the print is above the book (the
@@ -708,8 +712,12 @@ test.describe('the page and the tree', () => {
       ),
     ).toBe(true)
     const origin = new URL(page.url()).origin
+    // the sample book's photographs come from its host (answered by the coverage fixture), nothing else leaves
     const off = urls.filter(
-      (u) => !/^(data|blob):/.test(u) && new URL(u).origin !== origin,
+      (u) =>
+        !/^(data|blob):/.test(u) &&
+        new URL(u).origin !== origin &&
+        !u.startsWith(BASE),
     )
     expect(urls.length).toBeGreaterThan(5)
     expect(off).toEqual([])
@@ -717,12 +725,9 @@ test.describe('the page and the tree', () => {
     expect(fonts.length).toBeGreaterThan(0)
     for (const f of fonts)
       expect(f.startsWith(`${origin}${NEXT}fonts/`), f).toBe(true)
-    for (const n of ['03', '11', '06'])
-      expect(urls).toContain(
-        `${origin}${NEXT}start/prints/salt-water-${n}.webp`,
-      )
+    // the three loose prints: the sample's 03, 11 and 08 at 640 (Designer Spec rd-demo-book 4)
+    for (const n of ['03', '11', '08']) expect(urls).toContain(photoSrc(n, 640))
     for (const slug of [
-      'my',
       'tokyo-in-the-rain',
       'ruby-the-spaniel',
       'red-rock-road',
@@ -740,7 +745,10 @@ test.describe('the page and the tree', () => {
     }
     const credits = await request.get(`${NEXT}start/CREDITS.md`)
     expect(credits.status()).toBe(200)
-    expect(await credits.text()).toContain('salt-water/03.jpg')
+    // the covers' files are credited; the sample's tile and prints come from the sample host, not from files here
+    const words = await credits.text()
+    expect(words).toContain('`covers/<slug>.jpg`')
+    expect(words).toContain('`Thailand, summer 2026`')
   })
 
   test('Credits: the series rows and the note on Start', async ({ page }) => {
@@ -750,7 +758,7 @@ test.describe('the page and the tree', () => {
     })
     await expect(photos.getByRole('listitem')).toHaveCount(9)
     for (const name of [
-      'Oahu, February 2026',
+      'Thailand, summer 2026',
       'Japan, in the rain',
       'Ruby',
       'Utah, by Beetle',
@@ -764,7 +772,8 @@ test.describe('the page and the tree', () => {
         photos.getByRole('listitem').filter({ hasText: name }),
       ).toHaveCount(1)
     await expect(photos.locator('.pk-cred-note')).toHaveText([
-      "On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three loose prints beside the empty book are from Oahu, February 2026.",
+      "On Start, each sample book's cover is its series' cover photograph with the book's title set on it; the three loose prints beside the empty book are from Thailand, summer 2026.",
+      'The photographs of Thailand, summer 2026 are loaded from polka-demo-photos…workers.dev and are not in the repository.',
       'On the Archive page, the pictures of the old demo and of the walkthrough show Bäume im Nebel (Dülmen, 2020), a photograph by Dietmar Rabich from Wikimedia Commons, CC BY-SA 4.0, cropped and resized. The two pictures are under the same licence.',
     ])
   })

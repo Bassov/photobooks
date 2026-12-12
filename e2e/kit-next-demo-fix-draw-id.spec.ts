@@ -105,16 +105,16 @@ async function nextSpread(page: Page): Promise<void> {
 test('a drawn frame removes no frame on any spread of the walk, and Undo takes only it', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(480_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openDemo(page, 'Design')
   const prev = page.getByRole('button', { name: 'Previous spread' })
   while (await prev.isEnabled()) await prev.click()
-  // the pager runs Cover, Front endpaper, the 13 spreads, Back endpaper (rd-cover 4.5)
+  // the pager runs Cover, Front endpaper, the Thailand book's 55 spreads, Back endpaper (rd-cover 4.5)
   await nextSpread(page)
   await nextSpread(page)
 
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 55; i++) {
     await drawTwiceAndUndo(page)
     await nextSpread(page)
   }

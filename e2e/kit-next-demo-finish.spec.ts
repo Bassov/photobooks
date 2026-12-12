@@ -112,17 +112,17 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
     page,
   }) => {
     await open(page, 'Whole book')
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeVisible()
+    await expect(cell(page, 'Pages 7–8')).toBeVisible()
     await openSheet(page)
     // the frame under it is the session's book (rd-book's whole book), not rd-frame's stand-in
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeAttached()
+    await expect(cell(page, 'Pages 7–8')).toBeAttached()
     await expect(
       page.locator('.pk-demo-part .pk-finish-under'),
     ).toHaveAttribute('inert', '')
     await closeSheet(page).click()
     await expect(sheet(page)).toHaveCount(0)
     await expectAt(page, 'Whole book')
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeVisible()
+    await expect(cell(page, 'Pages 7–8')).toBeVisible()
     await expect(finishButton(page)).toBeFocused()
   })
 
@@ -142,7 +142,7 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
   }) => {
     await open(page, 'Finish')
     await expect(sheet(page)).toBeVisible()
-    await expect(cell(page, 'Pages 7–8, 1 empty')).toBeAttached()
+    await expect(cell(page, 'Pages 7–8')).toBeAttached()
     // a cell's paper the sheet's panel leaves uncovered (the frame under the sheet is `inert`, so hit tests skip
     // it): the scrim is on top there, and the cell's paint shows through it
     const at = await page.evaluate(() => {
@@ -182,8 +182,31 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
   test('show + stays one: the empty frame`s row shows pages 7–8; filled there, Finish`s row is gone', async ({
     page,
   }) => {
-    await open(page, 'Finish')
-    await expect(row(page, '26 pages, within Generic')).toHaveCount(1)
+    // the Thailand book has no empty frame at rest (Spec rd-demo-book §4): the photo on page 8 is removed in Design
+    // first, by its frame menu, so Finish has an empty frame to show
+    await open(page, 'Design')
+    const paper = page.locator('.pk-design-paper')
+    await expect(paper).toHaveAttribute('aria-label', 'Pages 7–8')
+    const mid = await centreOf(paper)
+    const frames = page.locator('.pk-design-over [data-frame]')
+    const onPage8 = await frames.evaluateAll(
+      (els, x) =>
+        els.findIndex((e) => {
+          const b = e.getBoundingClientRect()
+          return b.left > x && b.width > 20
+        }),
+      mid.x,
+    )
+    expect(onPage8).toBeGreaterThanOrEqual(0)
+    const frame = frames.nth(onPage8)
+    await frame.click()
+    await frame.click({ button: 'right' })
+    await page
+      .getByRole('menu')
+      .getByRole('menuitem', { name: 'Remove photo' })
+      .click()
+    await openSheet(page)
+    await expect(row(page, '110 pages, within Generic')).toHaveCount(1)
     const empty = row(page, '1 empty frame on page 8')
     await expect(empty).toHaveCount(1)
     await empty
@@ -193,15 +216,20 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
     await expectAt(page, 'Spread')
     const s = spread(page, 'Pages 7–8')
     await expect(s).toBeVisible()
+    const hole = s.locator('.pk-slot[data-kind="empty"]')
+    await expect(hole).toHaveCount(1)
+    // filled from the tray (88, 89, 90 are its photos)
     await carry(
       page,
-      tile(page, 'Offshore wave seen across the dune grass'),
-      await centreOf(s.locator('.pk-slot[data-slot="4"]')),
+      tile(
+        page,
+        'Longtail boats and ferries scattered on darkening water at dusk',
+      ),
+      await centreOf(hole),
     )
-    await expect(s.locator('.pk-slot[data-slot="4"] img')).toHaveCount(1)
+    await expect(s.locator('.pk-slot[data-kind="empty"]')).toHaveCount(0)
     await openSheet(page)
     await expect(rows(page).filter({ hasText: 'empty frame' })).toHaveCount(0)
-    await expect(row(page, 'Text overflows on page 8')).toHaveCount(1)
     // and the whole book has no empty cell any more
     await closeSheet(page).click()
     await expectAt(page, 'Spread')
@@ -211,16 +239,16 @@ test.describe('rd-demo X9: Finish`s joins of the walk', () => {
     page,
   }) => {
     await open(page, 'Whole book')
-    await rename(page, 'Oahu in February')
+    await rename(page, 'Thailand in summer')
     await openSheet(page)
     await expect(sheet(page).locator('.pk-finish-title + *')).toContainText(
-      'Oahu in February',
+      'Thailand in summer',
     )
     await expect(sheet(page).locator('.pk-finish-book')).toContainText(
-      'Oahu in February',
+      'Thailand in summer',
     )
     await expect(facts(page)).toContainText('28 × 21 cm')
-    await expect(facts(page)).toContainText('26 pages')
+    await expect(facts(page)).toContainText('110 pages')
     await expect(facts(page)).toContainText('Generic print shop')
   })
 

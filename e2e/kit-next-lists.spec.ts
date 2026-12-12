@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import { tileOf } from '../uikit/next/src/components-page/sample'
 
 // The new kit's Loading and empty, Lists and Photo tiles cards (redesign stage rd-foundation, item
 // F7): spec `rd-foundation` sections 4, 5 and 7 for EmptyState, Skeleton, List / ListRow and
@@ -371,7 +372,8 @@ test('PhotoTile: rest, hover and focus (real = forced), selected, placed, arrivi
   // rest: the row's height, the photo's width, r 2, the contact shadow
   const b = await box(def)
   expect(b.height).toBeCloseTo(52, 0)
-  expect(b.width).toBeCloseTo(52 * 1.5, 0)
+  // the Default specimen is the sample's 04 (Designer Spec rd-demo-book 2), at its own ratio
+  expect(b.width).toBeCloseTo(52 * tileOf('04').ratio, 0)
   const restCss = await settled(def)
   expect(restCss).toMatchObject({
     'box-shadow': await resolved(page, 'box-shadow', 'var(--shadow-contact)'),

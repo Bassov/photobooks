@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
    spec rd-cover 3 ("Front as a target": `outline: 3px solid --yellow; outline-offset: 3px`), 4.2 (*Type only*: no
    outline, its sentence, the photo back in 240 ms), 5 CV08, 6 "C8:"; rd-cover-2 6 "C8, one line" (the near-black
    book's front keeps the same outline). Hand-off rd-cover 4.3 (the status sentence, the drop is the cover's photo).
-   1440 × 900, 26 pages. Colours exact, sizes ≤ 0.5 px. */
+   1440 × 900, the sample book's 110 pages. Colours exact, sizes ≤ 0.5 px. */
 
 const NEXT = '/uikit/next/'
 const YELLOW = 'rgb(255, 212, 0)'
@@ -14,9 +14,11 @@ const YELLOW_RGB = [255, 212, 0]
 const NEAR_BLACK = '#1d1d1f'
 const OVER_FRONT = 'Drop on the front to make it the cover’s photo'
 const TYPE_ONLY = 'Type only has no photo. Pick another design to add one'
-/** The tile carried (salt-water 38) and the file the front draws once dropped: its full size (Round 65, M205). */
-const CARRIED = 'Orange horizon over dark blue rippled water'
-const CARRIED_SRC = './shelf/salt-water/38-1600.webp'
+/** The tile carried (88, unplaced) and the file the front draws once dropped: its full size (Round 65, M205). */
+const CARRIED =
+  'Longtail boats and ferries scattered on darkening water at dusk'
+const CARRIED_SRC =
+  'https://polka-demo-photos.photobooks-bassov.workers.dev/4a13e4286770/88-1600.webp'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -255,15 +257,15 @@ test('Type only: no outline, its sentence; the photo goes back to the tray in 24
   await expect(img(page)).toHaveAttribute('src', oldSrc ?? '')
 })
 
-test('CV08 paint: the yellow band is 3 px wide and starts 3 px outside the front (665.3 × 499 at 26 pages)', async ({
+test('CV08 paint: the yellow band is 3 px wide and starts 3 px outside the front (646.7 × 485 at 110 pages)', async ({
   page,
 }) => {
   await open(page, 'Photo carried to the front')
   await expectFrontTarget(page)
   const f = await rect(face(page, 'front'))
-  // the face itself: rd-cover 4.1 at 26 pages
-  near(f.width, 665.3)
-  near(f.height, 499)
+  // the face itself: rd-cover 4.1 at 110 pages (the 30 mm spine takes its share of the table)
+  near(f.width, 646.7)
+  near(f.height, 485)
   const t = await rect(table(page))
   const y = f.y + f.height / 2 - t.y
   const right = f.x + f.width - t.x

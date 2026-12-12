@@ -1,3 +1,4 @@
+import { FOCUS, SPREADS, TITLE } from "../../sample/book"
 import type { Photo, SampleBook, Spread } from "./book"
 import { clearOf, type Frame, type Layout } from "./layouts"
 
@@ -45,11 +46,9 @@ export const LOOKS = {
   "own-1": { mat: 6, line: 0.5, corners: 0 },
 } as const satisfies Record<string, StyleLook>
 
-/** The running head of master A (kit.js `HEAD`). */
-export const HEAD = "Oahu, February 2026"
-
 /** Something the master adds to a spread (kit.js `masterInto`): the anchor is the left edge (the right one with
- *  `side: "r"`) and the item's middle line. */
+ *  `side: "r"`) and the item's middle line. The sample's master A has page numbers only (no running head, Designer
+ *  Spec rd-demo-book 4); `head` stays for a master that adds one. */
 export interface PaperItem {
   id: string
   kind: "head" | "number"
@@ -69,7 +68,7 @@ export type PaperLayer =
       id: string
       box: Frame
       lines: readonly string[]
-      textStyle: "title" | "body"
+      textStyle: "title" | "body" | "caption"
       angle?: number
     }
 
@@ -86,28 +85,42 @@ export interface Paper {
   items: readonly PaperItem[]
   layers: readonly PaperLayer[]
   photos: readonly (Photo | null)[]
+  /** The paper's colour (`Spread.ground`); none: the kit's paper. */
+  ground?: string
 }
 
-/** The master's items on spread `index` (kit.js `masterInto`): heads at 0.52 of the top margin, numbers at 0.52 of
- *  the bottom one, 18 mm in from the paper's edges. `headX` given (pages 7–8: column 3), the left head stands there
- *  and the right page number is hidden. */
-export function masterItems(index: number, headX: number | null): PaperItem[] {
+/** The text a running head says (the book's title), for a master that adds one; the sample's master A has none. */
+export const HEAD: string = TITLE
+
+/** A master's running heads (kit.js `masterInto`), for an R2 scenario that adds them to master A: `HEAD` at 0.52 of
+ *  the top margin, 18 mm in from the paper's edges; `headX` given, the left one stands there instead. */
+export function headItems(headX: number | null): PaperItem[] {
   const mx = 18 / MM.w
-  const my = 18 / MM.h
-  const yT = my * 0.52
-  const yB = 1 - my * 0.52
-  const items: PaperItem[] = [
+  const yT = (18 / MM.h) * 0.52
+  return [
     { id: "head-l", kind: "head", x: headX ?? mx, y: yT, side: "l", text: HEAD },
     { id: "head-r", kind: "head", x: 1 - mx, y: yT, side: "r", text: HEAD },
-    { id: "number-l", kind: "number", x: mx, y: yB, side: "l", text: String(index * 2 + 1) },
   ]
-  if (headX === null)
-    items.push({ id: "number-r", kind: "number", x: 1 - mx, y: yB, side: "r", text: String(index * 2 + 2) })
-  return items
 }
 
-/** Pages 7–8's Title (kit.js `TEXT_LINES`): two lines fit, the third is not drawn. */
-export const TITLE_LINES = ["Under the break at", "Waimea. 9 February", "2026"] as const
+/** A page number the spread hides: its odd page's (`left`) or its even page's (`right`). */
+export type HiddenNumber = "left" | "right"
+
+/** The master's items on spread `index` (kit.js `masterInto`): master A's page numbers at 0.52 of the bottom
+ *  margin, 18 mm in from the paper's edges; no running head (Designer Spec rd-demo-book 4). The numbers `hidden`
+ *  names (none when `null`) are left out. */
+export function masterItems(index: number, hidden: readonly HiddenNumber[] | null): PaperItem[] {
+  const mx = 18 / MM.w
+  const yB = 1 - (18 / MM.h) * 0.52
+  const items: PaperItem[] = [
+    { id: "number-l", kind: "number", x: mx, y: yB, side: "l", text: String(index * 2 + 1) },
+    { id: "number-r", kind: "number", x: 1 - mx, y: yB, side: "r", text: String(index * 2 + 2) },
+  ]
+  return items.filter((i) => !hidden?.includes(i.side === "l" ? "left" : "right"))
+}
+
+/** Pages 7–8's Title in the scenarios that add one (kit.js `TEXT_LINES`): two lines fit, the third is not drawn. */
+export const TITLE_LINES = ["Rain at night,", "Bangkok, June", "2026"] as const
 
 /** Its box: page 8's columns 1–3, row 1 (301, 18 mm; 118 × 39.75 mm). */
 export const TITLE_BOX: Frame = { x: 301 / MM.w, y: 18 / MM.h, w: 118 / MM.w, h: 39.75 / MM.h }
@@ -115,12 +128,13 @@ export const TITLE_BOX: Frame = { x: 301 / MM.w, y: 18 / MM.h, w: 118 / MM.w, h:
 /** Level frame layers for a layout of `n` frames, in its order. */
 const levelFrames = (n: number): PaperLayer[] => Array.from({ length: n }, (_, slot) => ({ kind: "frame", slot }))
 
-/** Pages 7–8 as the accepted `02` and `03` draw them: the five frames in the layout's order, the Title over them;
- *  the left head moved to column 3 (100 mm), the right head, the number `7`, no `8`. */
-const ITEMS_7_8 = masterItems(3, 100 / MM.w)
+/** Pages 7–8 with a Title added on page 8 over its frames (the scenarios that start from a text on a picture
+ *  spread, Designer Spec rd-demo-book 4 R2): the two frames in the layout's order, the Title over them; the number
+ *  `8` hidden under it. */
+const ITEMS_7_8 = masterItems(3, ["right"])
 export const MADE_7_8: Made = {
   layers: [
-    ...levelFrames(5),
+    ...levelFrames(2),
     { kind: "text", id: "text", box: TITLE_BOX, lines: TITLE_LINES, textStyle: "title" },
   ],
   items: ITEMS_7_8,
@@ -129,23 +143,19 @@ export const MADE_7_8: Made = {
 /** The Body frame of `MADE_SAMPLE` (`_paper.js` `BODY`): page 7's columns 1–2, rows 3–4 (18, 107.5 mm; 77 × 84.5 mm). */
 export const BODY_BOX: Frame = { x: 18 / MM.w, y: 107.5 / MM.h, w: 77 / MM.w, h: 84.5 / MM.h }
 
-/** Its text (`_paper.js` `NOTES`). */
-export const NOTES =
-  "We left Honolulu before five and reached Waimea as the first sets came in. Nobody paddled out until eight. By noon the bay was closing out, so we walked to the point and watched from the rocks."
+/** Its text: the Studio's note of pages 7–8 (`book.json`; Designer Spec rd-demo-book 4: sample words are the
+ *  spread's note). */
+export const NOTES: string = SPREADS[FOCUS]?.note ?? ""
 
 /** The turn of `MADE_SAMPLE`'s small photo (`_paper.js` `TURN`), degrees. */
 export const TURN = 4
 
-/** Pages 7–8 after a visit to Design (hand-off rd-demo-1 6, `_paper.js` `made`; accepted `02m`, `03g`): the hero
- *  (slot 0) in Hairline, s2 (slot 2) in Soft corners, s1 (slot 1) in the book's own `Wide mat, thin line` turned 4°
- *  and on top of the frames, a Body frame in page 7's free columns. Bottom to top: hero, s2, tall, the empty frame,
- *  s1, Title, Body; the items as `MADE_7_8`'s. */
+/** Pages 7–8 after a visit to Design (hand-off rd-demo-1 6, `_paper.js` `made`), on this book's two frames: 05
+ *  (slot 0) in Hairline, 06 (slot 1) in the book's own `Wide mat, thin line` turned 4°, a Body frame on page 7.
+ *  Bottom to top: 05, 06, Title, Body; the items as `MADE_7_8`'s. */
 export const MADE_SAMPLE: Made = {
   layers: [
     { kind: "frame", slot: 0, look: LOOKS.hairline, styleKey: "hairline" },
-    { kind: "frame", slot: 2, look: LOOKS["soft-corners"], styleKey: "soft-corners" },
-    { kind: "frame", slot: 3 },
-    { kind: "frame", slot: 4 },
     { kind: "frame", slot: 1, look: LOOKS["own-1"], styleKey: "own-1", angle: TURN },
     { kind: "text", id: "text", box: TITLE_BOX, lines: TITLE_LINES, textStyle: "title" },
     { kind: "text", id: "body", box: BODY_BOX, lines: [NOTES], textStyle: "body" },
@@ -194,7 +204,7 @@ export function paperOf(book: SampleBook, index: number, master: string | null):
       : (made?.items ?? masterItems(index, null))
           .filter((i) => numbers || i.kind !== "number")
           .map((i) => numbered(i, index))
-  return { items, layers, photos: spread.photos }
+  return { items, layers, photos: spread.photos, ...(spread.ground ? { ground: spread.ground } : {}) }
 }
 
 /** The crop of each frame of `spread` by slot, as Design left them on its paper (rd-demo-1 4.7: the paper carries

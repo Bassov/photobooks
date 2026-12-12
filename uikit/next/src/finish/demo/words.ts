@@ -12,7 +12,7 @@ export const SITE = "photos.example.com"
 export const FACTS = [SAMPLE_BOOK.size, `${String(SAMPLE_BOOK.pages)} pages`, "Generic print shop"] as const
 
 /** The book's name in file names and in its address. */
-export const FILE = "oahu-february-2026"
+export const FILE = "thailand-summer-2026"
 /** The library folder (Pictures / Polka on screen 01). */
 export const LIB = "Polka"
 /** The website's sample folder: `Choose folder…` puts it at once (no picker in the kit). */
@@ -75,8 +75,8 @@ export const WORDS = {
       other: "Cloudflare answered 503 SlowDown.",
       build: "Something went wrong while the site was prepared.",
       key: "Cloudflare does not recognise the key. It may have been deleted or replaced.",
-      denied: "The key cannot write to “oahu-books”. Give it Object Read and Write on this bucket.",
-      bucket: "There is no bucket “oahu-books” in this account.",
+      denied: "The key cannot write to “thailand-books”. Give it Object Read and Write on this bucket.",
+      bucket: "There is no bucket “thailand-books” in this account.",
       cors: "Cloudflare blocked the upload from this page. Check the CORS policy of the bucket.",
     },
   },

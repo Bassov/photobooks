@@ -94,11 +94,14 @@ async function lines(inner: Locator) {
 /** TX01 `Typing` at 160 %: the title frame, its S handle's centre, the caret's corner (`d-measure.txt`). */
 const TX01 = { x: 166.63, y: 162.93, width: 412.65, height: 139 }
 const S = { x: 372.95, y: 301.92 }
-const CARET = { x: 323.78, y: 221.45 }
-/** S dragged 155 to the guide: the box, the snap line and its label (Spec §3, `07c`). */
+/** The caret after `Bangkok.` (the caption's part and its full stop, on the sample book's Title). */
+const CARET = { x: 340.95, y: 221.45 }
+/** S dragged 155 to row 2's bottom (102.5 mm; the lying guide was there before it moved to 06's top, Designer Spec
+ *  rd-demo-book 4): the box, the snap line and its label `row 2` (Spec §3, `07c`). */
 const TALL = { ...TX01, height: 295.5 }
 const GUIDE = { x: 93.2, y: 457.45, width: 486.1, height: 1 }
-const GUIDE_LABEL = { x: 44.2, y: 448.45, width: 41, height: 19 }
+const GUIDE_LABEL = { x: 43.2, y: 448.45, width: 42, height: 19 }
+const CAUGHT = 'row 2'
 
 /** Dark ink (the Title's #232220) in the title's third line's band, y 285–315 of the window; x 174–360 leaves out
  *  the frame's line, its handles and the `+`. Read from one clipped screenshot of the selected frame. */
@@ -157,7 +160,7 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     expect(await thirdLineInk(page)).toBeGreaterThan(20)
     await expectHidden(page, 0)
     await expectBox(page.locator('.pk-snap-line'), GUIDE)
-    await expect(page.locator('.pk-snap-label')).toHaveText('guide')
+    await expect(page.locator('.pk-snap-label')).toHaveText(CAUGHT)
     await expectBox(caret(page), CARET)
     await page.mouse.up()
 
@@ -169,7 +172,7 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     await expectHidden(page, 1)
     await expect(lines(titleLines(page))).resolves.toEqual({ shown: 2, all: 3 })
     await expect(page.locator('.pk-text-frame').first()).toContainText(
-      'Waimea. 9 February',
+      'Bangkok. June',
     )
     await expect(caret(page)).toHaveCount(1)
     await expectBox(caret(page), CARET)
@@ -191,7 +194,7 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     await expectHidden(page, 0)
     await expectBox(page.locator('.pk-snap-line'), GUIDE)
     await expectBox(page.locator('.pk-snap-label'), GUIDE_LABEL)
-    await expect(page.locator('.pk-snap-label')).toHaveText('guide')
+    await expect(page.locator('.pk-snap-label')).toHaveText(CAUGHT)
     await expect(field(page, 'H')).toHaveValue('84.5')
   })
 
@@ -271,7 +274,7 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     })
     await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')
     const words = page.locator('.pk-text-frame[data-style="body"]').last()
-    await expect(words).toHaveText('Waimea, 9 February')
+    await expect(words).toHaveText('Bangkok, June')
     await expect(caret(page)).toHaveCount(1)
     const [c, w] = [
       await box(caret(page)),
@@ -309,8 +312,10 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
       height: 30.17,
     })
     await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')
+    // at the end of the head's `Thailand, summer 2026` (rd-demo-book: the sample's title; the Studio's shorter one
+    // put it at 429.53)
     await expectBox(caret(page), {
-      x: 429.53,
+      x: 462.51,
       y: 162.58,
       width: 1.48,
       height: 20.41,
@@ -341,7 +346,8 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
       ).toBeGreaterThan(5)
     })
 
-  test('the whole book’s cell of pages 7–8: the Title shows two lines', async ({
+  // the sample book's Title is on pages 1–2 (`Thailand,` / `summer 2026`); pages 7–8 have none at rest
+  test('the whole book’s cell of pages 1–2: the Title shows its two lines', async ({
     page,
   }) => {
     await open(page, 'Book', 'spread-list-panel')
@@ -350,12 +356,12 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
       .getByRole('list')
       .getByRole('listitem')
       .filter({
-        has: page.getByRole('group', { name: 'Pages 7–8', exact: true }),
+        has: page.getByRole('group', { name: 'Pages 1–2', exact: true }),
       })
       .locator('.pk-spread')
     await expect(lines(titleLines(paper))).resolves.toEqual({
       shown: 2,
-      all: 3,
+      all: 2,
     })
   })
 })

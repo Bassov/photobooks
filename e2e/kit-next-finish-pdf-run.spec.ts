@@ -104,7 +104,7 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
     })
     // the step 13.5 / 500 ink, the percent 12 / 400 ink at the right, the 3 px line, the note 12.5 / 1.45
     const head = pdf(page).locator('.pk-run .pk-prog-h')
-    await expect(head.locator('span').first()).toHaveText('Page 14 of 26')
+    await expect(head.locator('span').first()).toHaveText('Page 59 of 110')
     await expectBox(head, { x: IN, y: BLOCK, width: 532, height: 18.89 })
     expect(
       await css(head, ['font-size', 'font-weight', 'color', 'min-height']),
@@ -145,7 +145,7 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
     await expect(bar(page)).toHaveAttribute('aria-valuenow', '46')
     await expect(bar(page)).toHaveAttribute(
       'aria-valuetext',
-      'Page 14 of 26, 46 %',
+      'Page 59 of 110, 46 %',
     )
     await expect(status(page)).toHaveText('Saving the PDF')
 
@@ -182,17 +182,17 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
     await expect(status(page)).toHaveText('The PDF is ready')
   })
 
-  test('PE11 Imposing: a booklet, Sheet 3 of 7 at 72 %', async ({ page }) => {
+  test('PE11 Imposing: a booklet, Sheet 10 of 28 at 72 %', async ({ page }) => {
     await pausedClock(page)
     await open(page, 'Imposing')
     await expectBox(pdf(page), { height: 169.02 })
     await expect(pdf(page).locator('.pk-prog-h span').first()).toHaveText(
-      'Sheet 3 of 7',
+      'Sheet 10 of 28',
     )
     await expect(pdf(page).locator('.pk-prog-count')).toHaveText('72 %')
     await expect(bar(page)).toHaveAttribute(
       'aria-valuetext',
-      'Sheet 3 of 7, 72 %',
+      'Sheet 10 of 28, 72 %',
     )
     // the stand ends on 73; 22 steps more
     await page.clock.runFor(3000 + 22 * 120)
@@ -205,7 +205,7 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
       foot(page).getByRole('button', { name: 'Open PDF' }),
     ).toBeFocused()
     await expect(files(page)).toHaveText([
-      'Fine: oahu-february-2026-booklet.pdf26 pages on 7 sheets, 51.4 MB',
+      'Fine: thailand-summer-2026-booklet.pdf110 pages on 28 sheets, 51.4 MB',
     ])
   })
 
@@ -225,11 +225,11 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
     await expectBox(files(page).nth(1), { y: 327.81, height: 30 })
     const code = files(page).locator('code')
     await expect(code).toHaveText([
-      'oahu-february-2026.pdf',
-      'oahu-february-2026-cover.pdf',
+      'thailand-summer-2026.pdf',
+      'thailand-summer-2026-cover.pdf',
     ])
-    await expectBox(code.nth(0), { x: 678, width: 176 })
-    await expectBox(code.nth(1), { x: 678, width: 224 })
+    await expectBox(code.nth(0), { x: 678, width: 192 })
+    await expectBox(code.nth(1), { x: 678, width: 240 })
     expect(
       await css(code.nth(0), ['font-size', 'font-weight', 'color']),
     ).toEqual({
@@ -241,8 +241,8 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
       'Geist Mono',
     )
     const facts = files(page).locator('.pk-finish-check-pages')
-    await expect(facts).toHaveText(['26 pages, 49.9 MB', 'cover, 2.9 MB'])
-    await expectBox(facts.nth(0), { x: 1087, width: 99 })
+    await expect(facts).toHaveText(['110 pages, 49.9 MB', 'cover, 2.9 MB'])
+    await expectBox(facts.nth(0), { x: 1086, width: 100 })
     await expectBox(facts.nth(1), { x: 1113, width: 73 })
     expect(await css(facts.nth(0), ['font-size', 'color'])).toEqual({
       'font-size': '11.5px',
@@ -286,12 +286,12 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
       height: 31,
     })
     await expect(files(page).locator('code')).toHaveText(
-      'oahu-february-2026-booklet.pdf',
+      'thailand-summer-2026-booklet.pdf',
     )
-    await expectBox(files(page).locator('code'), { x: 678, width: 240 })
+    await expectBox(files(page).locator('code'), { x: 678, width: 256 })
     const fact = files(page).locator('.pk-finish-check-pages')
-    await expect(fact).toHaveText('26 pages on 7 sheets, 51.4 MB')
-    await expectBox(fact, { x: 1024, width: 162 })
+    await expect(fact).toHaveText('110 pages on 28 sheets, 51.4 MB')
+    await expectBox(fact, { x: 1015, width: 171 })
     await expect(note(page)).toHaveText(FOLD_2)
     await expectBox(note(page), { x: IN, y: 152 + dy, height: 36.25 })
     const openPdf = foot(page).getByRole('button', { name: 'Open PDF' })
@@ -395,7 +395,7 @@ test.describe('kit next: the PDF run, results and failure (rd-finish N5)', () =>
     await again.click()
     await expect(bar(page)).toHaveAttribute(
       'aria-valuetext',
-      'Page 1 of 26, 0 %',
+      'Page 1 of 110, 0 %',
     )
     const busy = foot(page).getByRole('button', { name: /Saving PDF…/ })
     await expect(busy).toBeFocused()

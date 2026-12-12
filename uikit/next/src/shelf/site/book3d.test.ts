@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest"
 import { photoSrc } from "../../sample/photos"
 import { BASE, WIDTHS } from "../../sample/thailand.data"
-import { withSampleFiles } from "./book3d"
+import { knowFiles, withSampleFiles, zoomFiles } from "./book3d"
+
+describe("zoomFiles", () => {
+  it("asks a sample picture drawn at 1600 at 3840, and leaves the kit's own files and other widths", () => {
+    knowFiles(() => false)
+    const root = document.createElement("div")
+    const srcs = [photoSrc("05", 1600), "./shelf/tyrol-in-march/05-1600.webp", photoSrc("06", 640)]
+    root.innerHTML = srcs.map((s) => `<img src="${s}">`).join("")
+    zoomFiles(root)
+    expect([...root.querySelectorAll("img")].map((i) => i.dataset.hi)).toEqual(["3840", undefined, undefined])
+  })
+})
 
 describe("withSampleFiles", () => {
   const none = withSampleFiles(() => false)

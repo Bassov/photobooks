@@ -1,4 +1,4 @@
-import { BOOK, type Photo, type SampleBook, type Spread } from "../book/demo/book"
+import { BOOK, bookPhotoId, type Photo, type SampleBook, type Spread } from "../book/demo/book"
 import type { Frame } from "../book/demo/layouts"
 import { masterAt, masterItems, type PaperLayer, paperOf, type StyleLook } from "../book/demo/paper"
 import type { SpreadPanelState } from "../design/demo/spreadPanel"
@@ -20,8 +20,27 @@ import { DEFAULT_MASTER, type Master, MASTER_OF, MASTERS } from "../masters/demo
 import type { MasterState } from "../masters/demo/state"
 import { photosById, sets } from "../shelf/demo/books"
 import { siteSpreadOf } from "../shelf/demo/designed"
+import { COVER_DESIGN } from "../sample/book"
 import { FORMATS, type Book, type Format, type Point, type Spread as SiteSpread } from "../shelf/site/engine"
 import type { SampleBook as StartBook } from "../start/demo/library"
+import { FACTS as SAMPLE_FACTS, SPREADS as SAMPLE_SPREADS } from "../sample/book"
+import { photoSrc } from "../sample/photos"
+import { PHOTOS } from "../sample/thailand.data"
+
+/* The sample book's photographs as the site's engine reads them, in the shelf's one table (`photosById`), so that
+   Preview and the site draw the session's spreads (`thailand/05` …); the hero's own book from the module is B9's. */
+for (const p of PHOTOS) {
+  const id = bookPhotoId(p.id)
+  photosById[id] ??= {
+    id,
+    ratio: p.w / p.h,
+    src: { 160: photoSrc(p.id, 160), 640: photoSrc(p.id, 640), 1600: photoSrc(p.id, 1600), 3840: photoSrc(p.id, 3840) },
+    dominant: p.dominant,
+    palette: [p.dominant],
+    focus: { x: 0.5, y: 0.5 },
+    description: p.alt,
+  }
+}
 
 /* The demo's one book (Designer spec rd-demo 4.1, 4.5): what must be the same on every screen that shows it, the
    title, size, pages, cover, each spread's layout and photographs, the empty frames, the print shop, the folder.
@@ -29,13 +48,13 @@ import type { SampleBook as StartBook } from "../start/demo/library"
 
 /** The book open in the demo. */
 export interface OpenBook {
-  /** The tile's slug on Start (`my` for the Oahu book). */
+  /** The tile's slug on Start (`my` for the sample book). */
   slug: string
   title: string
   /** As the size button reads it: `28 × 21 cm`. */
   size: string
   pages: number
-  /** The photo folder the book was made from: `2026-02 Oahu`. */
+  /** The photo folder the book was made from: `Thailand 2026`. */
   folder: string
   spreads: readonly Spread[]
   cover: Cover
@@ -71,7 +90,8 @@ export function masterItemsOf(open: OpenBook, index: number, master: string = DE
   return designSpreadOf(paperBookOf(open), index, master).spread.items
 }
 
-/** The sample book the demo opens (`Oahu, February 2026`): rd-book's spreads, rd-cover's cover, rd-masters' start. */
+/** The sample book the demo opens (`Thailand, summer 2026`, hand-off rd-demo-book 4): rd-book's spreads, rd-cover's
+ *  cover, rd-masters' start, each derived from `sample/`. */
 export function sampleOpen(): OpenBook {
   return {
     slug: "my",
@@ -212,7 +232,7 @@ export function madeSpreadOf(
         id: f.id,
         box,
         lines: f.lines ?? [],
-        textStyle: f.textStyle === "title" || f.textStyle === undefined ? "title" : "body",
+        textStyle: f.textStyle ?? "title",
         ...(angle ? { angle } : {}),
       }
     const slot = slots.indexOf(f)
@@ -255,8 +275,14 @@ export function emptyFrames(open: Pick<OpenBook, "spreads">): readonly EmptyFram
   )
 }
 
-/** Finish's check rows for the book (Designer spec rd-demo 4.5): screen 13's, with the pages and the empty frames
- *  counted from the book (`N empty frame(s) on page P`, gone at 0); the ppi and overflow rows are sample copy. */
+/** The sample book's low-res photographs and the first page of the spread the first lies on (87: pages 107–108). */
+const LOW_RES = SAMPLE_FACTS.lowRes.length
+const LOW_RES_PAGE =
+  SAMPLE_SPREADS.find((s) => s.frames.some((f) => f.photo === SAMPLE_FACTS.lowRes[0]))?.pages[0] ?? 1
+
+/** Finish's check rows for the book (Designer spec rd-demo 4.5, rd-demo-book 4.8): the pages and the empty frames
+ *  counted from the book (`N empty frame(s) on page P`, gone at 0); the ppi row is the sample book's (`1 photo under
+ *  150 ppi`, its `Show` opens pages 107–108). No overflow row: the book at rest has no text that overflows. */
 export function checkOf(open: Pick<OpenBook, "spreads" | "pages">): readonly CheckRow[] {
   const empty = emptyFrames(open)
   const pages = [...new Set(empty.map((e) => e.page))]
@@ -264,7 +290,11 @@ export function checkOf(open: Pick<OpenBook, "spreads" | "pages">): readonly Che
   const frames = `${String(n)} empty ${n === 1 ? "frame" : "frames"}`
   const rows: CheckRow[] = [
     { kind: "fine", text: `${String(open.pages)} pages, within Generic's 20–120` },
-    { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
+    {
+      kind: "look",
+      text: `${String(LOW_RES)} ${LOW_RES === 1 ? "photo" : "photos"} under 150 ppi`,
+      shows: `spread:${LOW_RES_PAGE}`,
+    },
   ]
   const [first] = pages
   if (first !== undefined)
@@ -273,7 +303,6 @@ export function checkOf(open: Pick<OpenBook, "spreads" | "pages">): readonly Che
         ? { kind: "look", text: `${frames} on page ${String(first)}`, shows: `spread:${first}` as const }
         : { kind: "look", text: `${frames} on pages ${pages.join(", ")}`, shows: `book:${first}` as const },
     )
-  rows.push({ kind: "look", text: "Text overflows on page 8", shows: "spread:8" })
   return rows
 }
 
@@ -283,7 +312,7 @@ export function factsOf(open: Pick<OpenBook, "size" | "pages" | "shop">): readon
 }
 
 /** The title of a book made from a folder another book already took (Designer decision, spec 4.5): the title when
- *  it is free, else `Oahu, February 2026 (2)`, then `(3)`. */
+ *  it is free, else `Thailand, summer 2026 (2)`, then `(3)`. */
 export function secondTitle(title: string, taken: readonly string[]): string {
   if (!taken.includes(title)) return title
   let n = 2
@@ -294,23 +323,24 @@ export function secondTitle(title: string, taken: readonly string[]): string {
 /** The page size as the size button reads it: `21 × 28 cm`. */
 const sizeOf = (tile: Pick<StartBook, "page">) => `${String(tile.page.w)} × ${String(tile.page.h)} cm`
 
-/** The shelf's series of the Oahu book (`my`, and `my-2`, … made again from its folder). */
-const OAHU = "salt-water"
-
-/** The series a tile's book is made from: its own slug, a duplicate's (`ruby-the-spaniel~9`) its original's, the
- *  Oahu book's and a book made from its folder `salt-water`. */
-function seriesOf(slug: string): string {
-  const own = slug.replace(/~\d+$/, "")
-  return /^my(-\d+)?$/.test(own) ? OAHU : own
-}
-
-/** The shelf's planned book of a series (rd-shelf's sample library: the eight, and the hero for Oahu). */
-function shelfBookOf(slug: string): Book {
-  const series = seriesOf(slug)
-  const own = series === OAHU ? undefined : sets.eight().find((b) => b.slug === series)
-  const book = own ?? sets.hero()[0]
+/** The shelf's hero: the series of the sample book (`my`, and `my-2`, … made again from its folder). */
+function heroBook(): Book {
+  const book = sets.hero()[0]
   if (!book) throw new Error("the shelf's sample library has no hero")
   return book
+}
+
+/** The series a tile's book is made from: its own slug, a duplicate's (`ruby-the-spaniel~9`) its original's, the
+ *  sample book's and a book made from its folder the hero's. */
+function seriesOf(slug: string): string {
+  const own = slug.replace(/~\d+$/, "")
+  return /^my(-\d+)?$/.test(own) ? heroBook().slug : own
+}
+
+/** The shelf's planned book of a series (rd-shelf's sample library: the eight, and the hero for the sample book). */
+function shelfBookOf(slug: string): Book {
+  const series = seriesOf(slug)
+  return sets.eight().find((b) => b.slug === series) ?? heroBook()
 }
 
 const pagesOf = (i: number) => `${String(i * 2 + 1)}–${String(i * 2 + 2)}`
@@ -332,12 +362,12 @@ function bookSpreadOf(sp: SiteSpread, i: number, slug: string): Spread {
 
 /** The book a tile on Start opens (Designer spec rd-demo 4.5 `openBook`, X11): the tile's title and size, and the
  *  book of its series as the shelf plans it, its spreads laid out from its own photographs, its cover (design,
- *  colour, photograph). The Oahu tile (and a book made from its folder) is the sample book. A series book has no
- *  master on any spread (master A's running head is the Oahu book's). */
+ *  colour, photograph). The sample book's tile (and a book made from its folder) is the sample book. A series book
+ *  has no master on any spread (master A is the sample book's). */
 export function bookOfSeries(tile: StartBook): OpenBook {
   const base = sampleOpen()
   const size = sizeOf(tile)
-  if (seriesOf(tile.slug) === OAHU) return { ...base, slug: tile.slug, title: tile.title, size }
+  if (seriesOf(tile.slug) === heroBook().slug) return { ...base, slug: tile.slug, title: tile.title, size }
   const book = shelfBookOf(tile.slug)
   const spreads = book.spreads.map((sp, i) => bookSpreadOf(sp, i, book.slug))
   const shot = photosById[book.cover.photoId]
@@ -375,7 +405,7 @@ function formatOf(size: string): Format | null {
 
 /** The slug the site knows a book by: the series' for the book of the series, the tile's own for any other. */
 function siteSlug(slug: string): string {
-  if (slug === "my") return OAHU
+  if (slug === "my") return heroBook().slug
   return slug.replace("~", "-")
 }
 
@@ -402,6 +432,10 @@ export function siteBookOf(open: OpenBook): Book {
     return folios
   })
   const format = formatOf(open.size) ?? base.format
+  // The sample book wears its own cover photograph (91, the lotus); its line is the hero's own (`COVER_DESIGN.back`).
+  const shot = photosById[open.cover.photo.id]
+  const coverId = shot ? open.cover.photo.id : base.cover.photoId
+  if (shot && !photos[coverId]) photos[coverId] = { ratio: shot.ratio, focus: { ...shot.focus }, span: shot.gutterSafe }
   return {
     ...base,
     slug: siteSlug(open.slug),
@@ -412,7 +446,13 @@ export function siteBookOf(open: OpenBook): Book {
     spreads,
     pageCount: open.pages,
     color: open.cover.colour,
-    cover: { ...base.cover, title: open.title, color: open.cover.colour },
+    cover: {
+      ...base.cover,
+      photoId: coverId,
+      onPhoto: shot ? open.cover.photo.onPhoto : base.cover.onPhoto,
+      title: open.title,
+      color: open.cover.colour,
+    },
   }
 }
 
