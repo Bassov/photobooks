@@ -72,7 +72,8 @@ const drawn = (spread: Locator): Promise<Drawn> =>
     return {
       w: parseFloat(cs(sp).width),
       slots: sp.querySelectorAll('.ps-pb-slot').length,
-      empty: sp.querySelectorAll('.is-empty').length,
+      // a lost photo: the empty look with no colour, a failed picture in its colour (Designer Spec rd-demo-book-1 5)
+      empty: sp.querySelectorAll('.is-empty, img[data-pic="failed"]').length,
       heads: sp.querySelectorAll('.ps-pb-item[data-kind="head"]').length,
       numbers: [...sp.querySelectorAll('.ps-pb-item[data-kind="number"]')].map(
         (e) => e.textContent,

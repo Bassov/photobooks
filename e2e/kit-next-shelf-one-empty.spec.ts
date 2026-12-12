@@ -225,7 +225,9 @@ test.describe('wide, 1440 × 900', () => {
     await expect(title(page)).toHaveText('Ruby')
   })
 
-  test('RD15 A photo that did not load: its frame in the empty-frame look, painted; nothing is said', async ({
+  // Designer Spec rd-demo-book-1 5 replaces RD15's empty-frame look for a photo whose colour is known: the frame
+  // keeps the photo's `dominant`, its picture stays (failed, not shown), no `is-empty`, no line
+  test('RD15 A photo that did not load: its frame keeps its colour, painted; nothing is said', async ({
     page,
   }) => {
     await open(page, 'site-lightbox', 'A photo that did not load')
@@ -241,30 +243,42 @@ test.describe('wide, 1440 × 900', () => {
     // (the open book holds each page on the leaf that shows it and on the one turning over it: every copy)
     const state = (els: Element[]) =>
       els.map((e) => [
-        e.classList.contains('is-empty'),
+        e.classList.contains('is-empty') ||
+          e.querySelector('.is-empty') !== null,
         e.querySelectorAll('img').length,
+        e.querySelector('img')?.getAttribute('data-pic') ?? null,
       ])
     const lostAll = await lost.evaluateAll(state)
     expect(lostAll.length).toBeGreaterThan(0)
-    expect(lostAll).toEqual(lostAll.map(() => [true, 0]))
+    expect(lostAll).toEqual(lostAll.map(() => [false, 1, 'failed']))
     const keptAll = await kept.evaluateAll(state)
     expect(keptAll.length).toBeGreaterThan(0)
-    expect(keptAll).toEqual(keptAll.map(() => [false, 1]))
+    expect(keptAll).toEqual(keptAll.map(() => [false, 1, 'there']))
     await expect(site(page).getByRole('status')).toBeHidden()
-    // paint, where the page stands in the site: the lost frame is the table's ground with a line inside its edge;
-    // the frame beside it is a photograph
+    // paint, where the page stands in the site: the lost frame is the photo's colour (its `dominant`, the ground's
+    // own colour) to its edge, no line; the frame beside it is a photograph
+    const ground = await lost
+      .first()
+      .evaluate((e) =>
+        (
+          getComputedStyle(
+            e.querySelector('.ps-pb-slot-in') ?? e,
+          ).backgroundColor.match(/\d+/g) ?? []
+        ).map(Number),
+      )
+    expect(far(ground, TABLE), 'not the empty-frame ground').toBeGreaterThan(8)
     const b = await boxIn(page, lost.first())
     const kb = await boxIn(page, kept.first())
     const [mid, edge, photo] = await pixelsAt(site(page), [
       { x: b.x + b.w / 2, y: b.y + b.h / 2 },
-      { x: b.x + b.w / 2, y: b.y + 0.5 },
+      { x: b.x + b.w / 2, y: b.y + 1.5 },
       { x: kb.x + kb.w / 2, y: kb.y + kb.h / 2 },
     ])
-    expect(far(mid, TABLE), `ground ${String(mid)}`).toBeLessThan(6)
+    expect(far(mid, ground), `ground ${String(mid)}`).toBeLessThan(6)
     expect(
-      far(TABLE, edge),
-      `line inside the edge ${String(edge)}`,
-    ).toBeGreaterThan(8)
+      far(edge, ground),
+      `no line inside the edge ${String(edge)}`,
+    ).toBeLessThan(6)
     expect(far(photo, TABLE), 'the photograph beside it').toBeGreaterThan(40)
   })
 })

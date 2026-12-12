@@ -6,6 +6,7 @@
 // root and reads its box, never the window's; keys are heard on the root. The Preview's form (item H10, `form:
 // "preview"`, spec rd-shelf 4.7): the way back reads `Close the book` and there is no `Copy link`.
 import "./reader.css"
+import { askAgain } from "./arrive"
 import { renderViewSide, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
 import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
@@ -649,6 +650,10 @@ export function createReader(
       // the end card goes away on a turn back: a focused command on it hands focus to the reader
       if (v !== views.length - 1 && endEl.contains(document.activeElement)) front.focus({ preventScroll: true })
       endEl.hidden = v !== views.length - 1
+      // a picture of this view that did not arrive is asked again now that the reader is on it; its place keeps its
+      // colour meanwhile (Designer Spec rd-demo-book-1 5)
+      askAgain(page(v, "L"))
+      askAgain(page(v, "R"))
       warm(v)
     }
   }

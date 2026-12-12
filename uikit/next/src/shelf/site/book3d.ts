@@ -152,7 +152,8 @@ export function knowFiles(fn: (url: string) => boolean) {
 const upgrade = (root: ParentNode, res: PhotoSize, from: PhotoSize) => {
   const tail = `-${String(from)}.webp`
   for (const img of root.querySelectorAll("img")) {
-    if (!img.src.endsWith(tail) || img.dataset.hi) continue
+    // a narrower file lying under a picture on its way goes when the picture arrives (`arrive.ts`): not swapped
+    if (!img.src.endsWith(tail) || img.dataset.hi || img.classList.contains("ps-pic-under")) continue
     const hi = img.src.slice(0, -tail.length) + "-" + String(res) + ".webp"
     if (!hasFile(hi)) continue
     img.dataset.hi = String(res)
