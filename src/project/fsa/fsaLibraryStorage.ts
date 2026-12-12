@@ -161,7 +161,7 @@ export function createFsaLibraryStorage(
         if (await bookDirectoryExists(root, book.id)) {
           return failure('already-exists')
         }
-        await writeBookJson(root, book, { rotateBak: false })
+        await writeBookJson(root, book)
         return success(structuredClone(book))
       })
     },
@@ -183,7 +183,7 @@ export function createFsaLibraryStorage(
         if (!(await bookDirectoryExists(root, book.id))) {
           return failure('not-found')
         }
-        await writeBookJson(root, book, { rotateBak: true })
+        await writeBookJson(root, book)
         return success(structuredClone(book))
       })
     },

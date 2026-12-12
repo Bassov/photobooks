@@ -11,7 +11,6 @@ import type { LibraryDirectoryHandle } from './handles'
 export const LIBRARY_JSON = 'library.json'
 export const BOOKS_DIR = 'books'
 export const BOOK_JSON = 'book.json'
-export const BOOK_JSON_BAK = 'book.json.bak'
 export const PUBLISHED_JSON = 'published.json'
 
 export async function readLibraryMeta(
@@ -105,24 +104,9 @@ export async function readBookJsonListing(
 export async function writeBookJson(
   root: LibraryDirectoryHandle,
   book: Book,
-  options: { rotateBak: boolean },
 ): Promise<void> {
   const bookDir = await getBookDirectory(root, book.id, true)
   const payload = JSON.stringify(serializeBook(book))
-
-  if (options.rotateBak) {
-    try {
-      const existing = await bookDir.getFile(BOOK_JSON)
-      const previous = await existing.getText()
-      const bak = await bookDir.getFile(BOOK_JSON_BAK, { create: true })
-      await bak.writeText(previous)
-    } catch (error) {
-      if (!isNotFoundError(error)) {
-        throw error
-      }
-    }
-  }
-
   const file = await bookDir.getFile(BOOK_JSON, { create: true })
   await file.writeText(payload)
 }

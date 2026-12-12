@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { makeBook } from '../../core/testing/fixtures'
 import {
   BOOK_JSON,
-  BOOK_JSON_BAK,
   BOOKS_DIR,
   LIBRARY_JSON,
   listBookIds,
@@ -13,6 +12,8 @@ import {
 } from './layout'
 import { createMemoryDirectory, readMemoryFileText } from './memoryDirectory'
 
+const BOOK_JSON_BAK = 'book.json.bak'
+
 const EMPTY_META = {
   books: {},
   templates: [],
@@ -21,11 +22,11 @@ const EMPTY_META = {
 }
 
 describe('fsa layout helpers', () => {
-  it('creates books/ on demand and rotates bak on overwrite', async () => {
+  it('creates books/ on demand and overwrites book.json without a bak', async () => {
     const root = createMemoryDirectory()
     const book = makeBook({ id: 'layout-book' })
 
-    await writeBookJson(root, book, { rotateBak: false })
+    await writeBookJson(root, book)
     expect(await listBookIds(root)).toEqual(['layout-book'])
     expect(
       await readMemoryFileText(root, [BOOKS_DIR, book.id, BOOK_JSON]),
@@ -35,7 +36,7 @@ describe('fsa layout helpers', () => {
       ...book,
       settings: { ...book.settings, bleedMm: 9 },
     }
-    await writeBookJson(root, updated, { rotateBak: true })
+    await writeBookJson(root, updated)
 
     const bak = await readMemoryFileText(root, [
       BOOKS_DIR,
@@ -47,7 +48,7 @@ describe('fsa layout helpers', () => {
       book.id,
       BOOK_JSON,
     ])
-    expect(bak).toContain('"bleedMm":3')
+    expect(bak).toBeUndefined()
     expect(current).toContain('"bleedMm":9')
   })
 

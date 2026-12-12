@@ -176,20 +176,19 @@ References: InDesign / Affinity Publisher (pasteboard, guides), Google Slides (s
   <library>/
     library.json            # library + site settings
     books/<bookId>/book.json
-    books/<bookId>/book.json.bak
     books/<bookId>/published.json   # frozen published revision
   ```
 
 - **Originals are referenced, not copied** by default (copying doubles a photo archive). A later "consolidate" command may copy them.
 - **Asset identity:** source-root id, relative path, size and mtime for matching, reuse, and DerivedCache keys (stable digest of those fields). Optional legacy `contentHash` may still appear in old book JSON but is not used for caching or import/reload/rescan.
-- **Writes:** `FileSystemWritableFileStream` already writes to a swap file and commits on `close()`; add `.bak` rotation, not a temp-file dance.
+- **Writes:** `FileSystemWritableFileStream` already writes to a swap file and commits on `close()`; that commit is the only write (no `.bak` copy, no temp-file dance).
 - **Single writer:** Web Locks API per book so two tabs cannot overwrite each other.
 - **Browser state is disposable:** IndexedDB (`idb-keyval`-level, no Dexie) for directory handles, recents and UI prefs; OPFS for thumbnail/derivative cache keyed by identity digest. Everything there must be rebuildable from the library folder.
 - **Open/save (editor):** `src/editor/projectSession.ts` wires create/open library, create book, Ctrl/Cmd+S, and restore when the remembered library handle is still granted. Open of an existing library with an empty editor loads a stored book (preferring contentful books over an empty `session-book` placeholder); create still adopts the in-memory book. Photo-folder `AssetSource` handles stay in-session; after reload, document + DerivedCache hydrate, full original reattach is `missing-assets-relink`.
 
 ### Storage boundaries
 
-The app depends on domain-level interfaces only; file layout, format, `.bak` rotation, atomic writes, schema migration on load, permissions and locks are adapter internals. Swapping JSON for another format must not touch code above `src/project/` / `src/assets/`.
+The app depends on domain-level interfaces only; file layout, format, atomic writes, schema migration on load, permissions and locks are adapter internals. Swapping JSON for another format must not touch code above `src/project/` / `src/assets/`.
 
 | Interface        | Owns                                                           | Lifecycle                   |
 | ---------------- | -------------------------------------------------------------- | --------------------------- |
