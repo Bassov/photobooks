@@ -6,6 +6,7 @@
 4. Check 8 is a node-only spec over tracked text files, using `salt-water|\boahu\b`. The word boundary skips base64 in the frozen archive css.
 5. The shots come from `shots.mjs` with `SHOTS_KIT=next`: it loads `dist/next`, waits for the real host's pictures and writes the 300×188 WebP. The old-kit path and the strings `kit-tokens` pins stay.
 6. UI: no token or primitive change. The swatch reuses `SpreadPaper`'s ground (`--page`, paper type). Skill `ui-review` runs before push.
+7. Train joins: book's "no photo frame, no tile" stands while nothing with frames is taken there; once a layout with frames is taken on such a spread (demo's Three and one on 1–2), its row is that layout's family. Cells keep book's 640 (Spec rd-demo-book 2); earlier specs read the sample's numbers.
 
 ## Touch-set & Test Plan
 
@@ -27,6 +28,10 @@
 | `uikit/next/src/components-page/sections/460-photo-tiles.tsx`   | sample photos                                |
 | `uikit/next/src/book/demo/useSheet.ts`                          | swatch                                       |
 | `uikit/next/src/book/demo/BookDemo.tsx`                         | swatch                                       |
+| `uikit/next/src/book/demo/bookOps.ts`                           | swatch (`withGrounds`)                       |
+| `uikit/next/src/book/demo/useLayouts.ts`                        | train join (`rowFor`)                        |
+| `uikit/next/src/shelf/Site/SiteMount.tsx`                       | `sample` set                                 |
+| `uikit/next/src/components-page/sample.ts`                      | sample tiles                                 |
 | `uikit/next/src/book/SpreadPaper/paperSrc.ts`                   | tiles rule gone                              |
 | `uikit/next/src/cover/CoverPhoto/fullSize.ts`                   | tiles rule gone                              |
 | `uikit/next/src/settings/demo/hosting.ts`                       | bucket name                                  |

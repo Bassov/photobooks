@@ -443,15 +443,17 @@ test.describe('D28: picked words and their ground (rd-design-2-1 1.1–1.3, 2)',
     page,
   }) => {
     await open(page, "Item's words picked", 'parent-spreads')
+    // the head's whole `Thailand, summer 2026` (rd-demo-book: the sample's title; the Studio's shorter one picked
+    // 265.11, its caret at 429.53)
     await expectBox(picks(page).first(), {
       x: 165.02,
       y: 162.69,
-      width: 265.11,
+      width: 297.98,
       height: 20.44,
     })
     await expect(picks(page)).toHaveCount(1)
     await expectBox(caret(page), {
-      x: 429.53,
+      x: 462.51,
       y: 162.58,
       width: 1.48,
       height: 20.41,

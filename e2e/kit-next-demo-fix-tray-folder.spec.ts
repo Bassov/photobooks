@@ -6,7 +6,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const NEXT = '/uikit/next/'
 const FOLDER = 'Thailand 2026'
-const OTHER = '2026-03 Kauai'
+// the other sample folder (`TRAY_FOLDERS[1]`, rd-demo-book: the sample's folder, a second copy)
+const OTHER = 'Thailand 2026 (2)'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

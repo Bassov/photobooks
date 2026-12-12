@@ -147,22 +147,23 @@ const onTop = (text: Locator) =>
     return hit !== undefined && el.contains(hit)
   })
 
-/** The text frame of `copies` that stands on top, and its type is painted: ink darker than the paper. */
-async function painted(copies: Locator) {
-  const shown: Locator[] = []
-  for (const c of await copies.all()) if (await onTop(c)) shown.push(c)
-  expect(shown).toHaveLength(1)
-  const [text] = shown
-  if (!text) throw new Error('no text frame on top')
-  const box = await text.boundingBox()
-  if (!box) throw new Error('text frame not laid out')
-  const points = []
-  for (let y = 1; y < box.height - 1; y += 2)
-    for (let x = 1; x < box.width - 1; x += 2) points.push({ x, y })
-  const lum = (await pixelsAt(text, points)).map(
-    ([r = 0, g = 0, b = 0]) => 0.2126 * r + 0.7152 * g + 0.0722 * b,
-  )
-  expect(Math.max(...lum) - Math.min(...lum)).toBeGreaterThan(60)
+/** The photo frames of `slots` that stand on top (each page is a clipped copy of the spread), with the darkest
+ *  luminance painted in the top-left quarter of each. */
+async function photosOnTop(slots: Locator): Promise<number[]> {
+  const out: number[] = []
+  for (const slot of await slots.all()) {
+    if (!(await onTop(slot))) continue
+    const b = await slot.boundingBox()
+    if (!b) throw new Error('slot not laid out')
+    const points = []
+    for (let y = 1; y < b.height / 2; y += 2)
+      for (let x = 1; x < b.width / 2; x += 2) points.push({ x, y })
+    const lum = (await pixelsAt(slot, points)).map(
+      ([r = 0, g = 0, bl = 0]) => 0.2126 * r + 0.7152 * g + 0.0722 * bl,
+    )
+    out.push(Math.min(...lum))
+  }
+  return out
 }
 
 test.describe('rd-demo X11: the site`s joins of the walk', () => {
@@ -296,17 +297,21 @@ test.describe('rd-demo X11: the site`s joins of the walk', () => {
     )
     await expect.poll(() => pages.count()).toBeGreaterThanOrEqual(1)
     for (const sp of await pages.all()) {
-      // the session's paper of 7–8 as it prints: the empty frame gone, the master's two heads and the 7, the
-      // Title (Design's Body, Hairline and turn come with X8)
+      // the session's paper of 7–8 as it prints: the Thailand book's two photographs (no empty frame), its
+      // master's numbers 7 and 8, no running head and no text frame (rd-demo-book: the sample's spread)
       expect(await drawn(sp)).toEqual({
-        slots: 4,
+        slots: 2,
         empty: 0,
-        heads: 2,
-        numbers: ['7'],
-        texts: ['title'],
+        heads: 0,
+        numbers: ['7', '8'],
+        texts: [],
         folios: 0,
       })
     }
-    await painted(pages.locator('.ps-pb-text[data-style="title"]'))
+    // painted: each of the two photographs stands on top on one copy, and its picture is drawn (the host's
+    // stand-in has its #111 block in the top-left eighth: a dark pixel no paper has)
+    const darkest = await photosOnTop(pages.locator('.ps-pb-slot'))
+    expect(darkest).toHaveLength(2)
+    for (const lum of darkest) expect(lum).toBeLessThan(60)
   })
 })

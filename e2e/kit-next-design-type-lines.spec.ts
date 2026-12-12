@@ -312,8 +312,10 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
       height: 30.17,
     })
     await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')
+    // at the end of the head's `Thailand, summer 2026` (rd-demo-book: the sample's title; the Studio's shorter one
+    // put it at 429.53)
     await expectBox(caret(page), {
-      x: 429.53,
+      x: 462.51,
       y: 162.58,
       width: 1.48,
       height: 20.41,

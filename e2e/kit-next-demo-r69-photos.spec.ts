@@ -172,9 +172,12 @@ test.describe('M229: the paper draws the full-size files', () => {
       els.map((e) => e.getAttribute('src') ?? ''),
     )
     expect(srcs.length).toBeGreaterThan(10)
-    // a tile: the host's 160 px file
-    for (const src of srcs) expect(src).toMatch(/\/\d{2}-160\.webp$/)
-    // the tile's long side is 160 (a portrait tile is narrower)
-    expect((await natural(imgs.first())).w).toBeLessThanOrEqual(160)
+    // a cell asks the host for its 640 px file (Designer Spec rd-demo-book 2, `CELL_WIDTH`), not the paper's 1600
+    for (const src of srcs) {
+      expect(src.startsWith(BASE), src).toBe(true)
+      expect(src).toMatch(/\/\d{2}-640\.webp$/)
+    }
+    // the file's long side is 640 (a portrait one is narrower)
+    expect((await natural(imgs.first())).w).toBeLessThanOrEqual(640)
   })
 })

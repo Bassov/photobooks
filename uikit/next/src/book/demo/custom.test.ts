@@ -105,6 +105,14 @@ describe("rowFor (rd-book-1 2.2)", () => {
   it("is empty for a spread with no photo frame (pages 1–2, 109–110: Shuffle off, no tile)", () => {
     for (const s of [BOOK.spreads[0], BOOK.spreads.at(-1)] as Spread[]) expect(rowFor(s, s.layout)).toEqual([])
   })
+
+  it("is the taken layout's family once one with frames is taken there (photos dropped on pages 1–2)", () => {
+    const s = BOOK.spreads[0] as Spread
+    expect(s.layout.frames).toHaveLength(0)
+    const row = rowFor(s, heroGrid)
+    expect(row).toEqual(fittingFor(heroGrid))
+    expect(row.map((l) => l.id)).toContain("three-and-one")
+  })
 })
 
 describe("Save as template on a Custom spread (rd-book-1 2.5)", () => {
