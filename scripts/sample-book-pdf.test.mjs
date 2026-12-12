@@ -17,6 +17,7 @@ import {
   PRINT,
   runCli,
   sampleCoreBook,
+  VIEW,
 } from './sample-book-pdf.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -181,6 +182,31 @@ describe('makeSampleBookPdf', () => {
     expect(new TextDecoder().decode(pdf.subarray(0, 5))).toBe('%PDF-')
     expect(new Set(asked)).toEqual(
       new Set(placedPhotoIds((await builtBook()).book)),
+    )
+  }, 60_000)
+
+  it('makes the view: the front cover alone, then the 55 kit spreads side by side at trim size', async () => {
+    const { deps, written } = await runDeps({ output: VIEW })
+    const { PDFDocument } = await import('@cantoo/pdf-lib')
+    const mm = (pt) => Math.round((pt * 25.4) / 72)
+
+    const made = await makeSampleBookPdf(deps)
+
+    expect([...written.keys()]).toEqual([
+      path.join('out', 'demo-book-thailand-view.pdf'),
+    ])
+    const doc = await PDFDocument.load(written.get(made.pdf))
+    const pages = doc.getPages()
+    expect(made).toMatchObject({ sheets: 56, photos: 88 })
+    expect(pages).toHaveLength(56)
+    const [cover, ...spreads] = pages.map((page) => {
+      const { width, height } = page.getSize()
+      const trim = page.getTrimBox()
+      return [mm(width), mm(height), mm(trim.width), mm(trim.height)]
+    })
+    expect(cover).toEqual([280, 210, 280, 210])
+    expect(new Set(spreads.map(String))).toEqual(
+      new Set([String([560, 210, 560, 210])]),
     )
   }, 60_000)
 
@@ -366,6 +392,24 @@ describe('cliOptions', () => {
       outDir: 'shared/out',
       output: PREVIEW,
     })
+  })
+
+  it('makes the view for --view, alone or with --preview', () => {
+    expect(cliOptions(['--view']).output).toBe(VIEW)
+    expect(cliOptions(['--preview', '--view', 'out'])).toEqual({
+      outDir: 'out',
+      output: VIEW,
+    })
+  })
+
+  it('reads the view from the preview photos under its own name', () => {
+    expect(VIEW).toMatchObject({
+      photoWidth: PREVIEW.photoWidth,
+      jpegQuality: PREVIEW.jpegQuality,
+      photosDir: PREVIEW.photosDir,
+      view: true,
+    })
+    expect([PRINT.pdf, PREVIEW.pdf]).not.toContain(VIEW.pdf)
   })
 
   it('refuses an option it does not know', () => {

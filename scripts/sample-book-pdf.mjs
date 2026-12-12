@@ -3,7 +3,9 @@
    and `demo-book-thailand-cover.pdf` (the cover sheet, a file of its own as Print makes it), with bleed and crop
    marks. Photographs come from the sample host at 3840 px, re-encoded as JPEG by Chromium (the painter embeds JPEG
    and PNG only), and are kept under `<outDir>/photos`. `--preview` makes the same pages from the host's 1600 px
-   files at a lower JPEG quality, a file small enough to send (`demo-book-thailand-preview*.pdf`, `photos-1600`). */
+   files at a lower JPEG quality, a file small enough to send (`demo-book-thailand-preview*.pdf`, `photos-1600`).
+   `--view` makes one reading file from those photos, `demo-book-thailand-view.pdf`: the front cover alone, then the
+   kit's 55 spreads, each two pages side by side, trimmed (no bleed, no marks). */
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,20 +26,31 @@ export const PREVIEW = {
   jpegQuality: 0.75,
   photosDir: 'photos-1600',
 }
+/** `--view` (alone or with `--preview`): the preview's photos as one file to read, spread by spread. */
+export const VIEW = {
+  ...PREVIEW,
+  pdf: 'demo-book-thailand-view.pdf',
+  cover: undefined,
+  view: true,
+}
 export const PDF_FILE = PRINT.pdf
 export const COVER_FILE = PRINT.cover
 export const PHOTO_WIDTH = PRINT.photoWidth
 
-/** The CLI arguments `[outDir] [--preview]` as `{ outDir, output }`; `outDir` is undefined when not given. */
+const OPTIONS = ['--preview', '--view']
+
+/** The CLI arguments `[outDir] [--preview] [--view]` as `{ outDir, output }`; `outDir` is undefined when not given. */
 export function cliOptions(args) {
   const unknown = args.filter(
-    (arg) => arg.startsWith('--') && arg !== '--preview',
+    (arg) => arg.startsWith('--') && !OPTIONS.includes(arg),
   )
   if (unknown.length > 0) throw new Error(`unknown option ${unknown[0]}`)
-  return {
-    outDir: args.find((arg) => !arg.startsWith('--')),
-    output: args.includes('--preview') ? PREVIEW : PRINT,
-  }
+  const output = args.includes('--view')
+    ? VIEW
+    : args.includes('--preview')
+      ? PREVIEW
+      : PRINT
+  return { outDir: args.find((arg) => !arg.startsWith('--')), output }
 }
 
 const PARENT_A = 'master-a'
@@ -55,6 +68,7 @@ export const SOURCES = {
     'src/core/printProfile.ts',
     'src/core/pdf/paintPdf.ts',
     'src/core/pdf/paintCoverPdf.ts',
+    'src/core/print/coverGeometry.ts',
   ],
 }
 
@@ -236,7 +250,8 @@ async function paintFile(paint, input) {
 }
 
 /**
- * Builds the sample book, paints its pages and cover with bleed and crop marks and writes both files to `outDir`.
+ * Builds the sample book, paints its pages and cover with bleed and crop marks and writes both files to `outDir`
+ * (with `output.view`: one reading file, `viewPdf`).
  * `importFile` loads a module (`loadSample`); `photos(id)` gives a photo's JPEG bytes; `readFont(file)` a book font.
  * A photo the painter leaves as paper fails the run: the file is for the Owner, with every picture in it.
  */
@@ -253,12 +268,15 @@ export async function makeSampleBookPdf({
   if (!parsed.ok)
     throw new Error(`sample book does not parse: ${JSON.stringify(parsed)}`)
   const { book } = parsed
+  const view = output.view === true
+  const profile = core.bookPrintProfile(book)
   const input = {
     book,
-    profile: core.bookPrintProfile(book),
+    // The view: the product's own "spreads" output, at trim size (no bleed, no marks).
+    profile: view ? { ...profile, output: 'spreads' } : profile,
     photos,
     fonts: readFont,
-    marks: true,
+    marks: !view,
   }
   const pages = await paintFile(core.paintBookPdf, input)
   const cover = await paintFile(core.paintCoverPdf, input)
@@ -266,6 +284,21 @@ export async function makeSampleBookPdf({
   if (skipped.length > 0)
     throw new Error(`photos left as paper: ${JSON.stringify(skipped)}`)
   const pdf = path.join(outDir, output.pdf)
+  const placed = placedPhotoIds(book).length
+  if (view) {
+    const { bytes, sheets } = await viewPdf(
+      pages.bytes,
+      cover.bytes,
+      core.coverGeometry(input.profile, book),
+    )
+    await writeFile(pdf, bytes)
+    return {
+      pdf,
+      sheets,
+      photos: placed,
+      bytes: bytes.length,
+    }
+  }
   const coverPdf = path.join(outDir, output.cover)
   await writeFile(pdf, pages.bytes)
   await writeFile(coverPdf, cover.bytes)
@@ -273,10 +306,37 @@ export async function makeSampleBookPdf({
     pdf,
     coverPdf,
     sheets: pages.result.sheets,
-    photos: placedPhotoIds(book).length,
+    photos: placed,
     bytes: pages.bytes.length,
     coverBytes: cover.bytes.length,
   }
+}
+
+const PT_PER_MM = 72 / 25.4
+
+/**
+ * The reading file: the trim-size spreads PDF without its two single blank pages (the first and last, which only
+ * keep the kit's pairs together in print), the front board of the trim-size cover sheet (`geometry`, mm from the
+ * sheet's top-left) in front. Returns the file's `bytes` and its page count, `sheets`.
+ */
+export async function viewPdf(pagesBytes, coverBytes, geometry) {
+  const lib = await import('@cantoo/pdf-lib')
+  const doc = await lib.PDFDocument.load(pagesBytes)
+  doc.removePage(doc.getPageCount() - 1)
+  doc.removePage(0)
+  const coverDoc = await lib.PDFDocument.load(coverBytes)
+  const { x, y, width, height } = geometry.rects.front
+  const bottom = geometry.sheetH - y - height
+  const front = await doc.embedPage(coverDoc.getPage(0), {
+    left: x * PT_PER_MM,
+    bottom: bottom * PT_PER_MM,
+    right: (x + width) * PT_PER_MM,
+    top: (bottom + height) * PT_PER_MM,
+  })
+  doc
+    .insertPage(0, [width * PT_PER_MM, height * PT_PER_MM])
+    .drawPage(front, { x: 0, y: 0 })
+  return { bytes: await doc.save(), sheets: doc.getPageCount() }
 }
 
 /** In a Chromium page: the WebP at `url` re-encoded as JPEG at `quality`, as base64. */
