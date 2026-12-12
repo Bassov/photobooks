@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-toast
+Status: done
 
 Item L4 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/spec.md` §4, §7, §8 check 7, §9 L4; hand-off `rd-demo-book-1.md` 4.6, `77`). Kit only, new tree (`uikit/next/src`): a picture that did not arrive keeps its place's colour and one toast says it, built on L1's `core/arrival.ts` and L2/L3's places.
 
