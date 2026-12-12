@@ -68,7 +68,7 @@ async function photoPoints(loc: Locator): Promise<Point[]> {
 
 /** The front waits: its picture `wait` at opacity 0, its paint the tone, flat. */
 async function expectWaiting(front: Locator) {
-  const pic = front.locator('img.pk-pic')
+  const pic = front.locator('img.pk-pic:not(.pk-pic-under)')
   await expect(pic).toHaveAttribute('data-pic', 'wait')
   expect(await css(pic, 'opacity')).toBe('0')
   expect(await css(front, 'background-color')).toBe(TONE)
@@ -99,15 +99,8 @@ test.describe('check 6: the cover photo arriving', () => {
   test('the Cover screen: the front 646.69 × 485 in the tone, the title white and in place, spine and back the cloth', async ({
     page,
   }) => {
-    // where the title stands when the photograph is there
-    await open(page, 'cover-editor', 'Cover')
-    const there = face(page, 'front').locator('.pk-cover')
-    await expect(there.locator('img.pk-pic')).toHaveAttribute(
-      'data-pic',
-      'there',
-    )
-    const titleThere = await box(there.locator('.pk-cover-title'))
-
+    // Opened first, on a fresh page: a visit where 91 is there first would leave a narrower file of it noted there
+    // (the tray's tile), which `Picture` lays under the waiting front (Spec 2.2).
     await open(page, 'cover-editor', 'Cover photo arriving')
     const front = face(page, 'front')
     const b = await box(front)
@@ -117,10 +110,6 @@ test.describe('check 6: the cover photo arriving', () => {
     await expectWaiting(cover)
     await expectTitle(cover)
     const title = await box(cover.locator('.pk-cover-title'))
-    near(title.x, titleThere.x, 'title x')
-    near(title.y, titleThere.y, 'title y')
-    near(title.width, titleThere.width, 'title width')
-    near(title.height, titleThere.height, 'title height')
 
     // the spine and the back are the cloth, drawn at once
     const cloths = [
@@ -140,6 +129,18 @@ test.describe('check 6: the cover photo arriving', () => {
         ).toBeLessThanOrEqual(3)
       })
     }
+
+    // the title stands where it stands when the photograph is there
+    await open(page, 'cover-editor', 'Cover')
+    const there = face(page, 'front').locator('.pk-cover')
+    await expect(
+      there.locator('img.pk-pic:not(.pk-pic-under)'),
+    ).toHaveAttribute('data-pic', 'there')
+    const titleThere = await box(there.locator('.pk-cover-title'))
+    near(title.x, titleThere.x, 'title x')
+    near(title.y, titleThere.y, 'title y')
+    near(title.width, titleThere.width, 'title width')
+    near(title.height, titleThere.height, 'title height')
   })
 
   test('the Whole book`s Cover cell: the same tone with the title', async ({
@@ -207,10 +208,9 @@ test.describe('check 3: no fade on these places', () => {
     page,
   }) => {
     await open(page, 'recents-home', 'Books')
-    await expect(bookTile(page).locator('img.pk-pic')).toHaveAttribute(
-      'data-pic',
-      'there',
-    )
+    await expect(
+      bookTile(page).locator('img.pk-pic:not(.pk-pic-under)'),
+    ).toHaveAttribute('data-pic', 'there')
     const search = page.getByRole('searchbox', { name: 'Search books' })
     await search.fill('Ruby')
     await expect(bookTile(page)).toHaveCount(0)
@@ -227,10 +227,9 @@ test.describe('check 3: no fade on these places', () => {
     page,
   }) => {
     await open(page, 'cover-editor', 'Cover')
-    await expect(face(page, 'front').locator('img.pk-pic')).toHaveAttribute(
-      'data-pic',
-      'there',
-    )
+    await expect(
+      face(page, 'front').locator('img.pk-pic:not(.pk-pic-under)'),
+    ).toHaveAttribute('data-pic', 'there')
     await watchInserted(page, '.pk-fp-paper')
     await page.getByRole('button', { name: 'Whole book' }).click()
     await expect(coverCell(page)).toBeVisible()
@@ -247,15 +246,21 @@ test.describe('check 3: no fade on these places', () => {
       page,
     }) => {
       await open(page, 'cover-editor', 'Cover photo arriving')
-      const pic = face(page, 'front').locator('img.pk-pic')
+      const pic = face(page, 'front').locator('img.pk-pic:not(.pk-pic-under)')
       expect(await css(pic, 'transition-duration')).toBe('0s')
       await page.getByRole('button', { name: 'Whole book' }).click()
       expect(
-        await css(coverCell(page).locator('img.pk-pic'), 'transition-duration'),
+        await css(
+          coverCell(page).locator('img.pk-pic:not(.pk-pic-under)'),
+          'transition-duration',
+        ),
       ).toBe('0s')
       await open(page, 'recents-home', 'Cover arriving')
       expect(
-        await css(bookTile(page).locator('img.pk-pic'), 'transition-duration'),
+        await css(
+          bookTile(page).locator('img.pk-pic:not(.pk-pic-under)'),
+          'transition-duration',
+        ),
       ).toBe('0s')
     })
   })
