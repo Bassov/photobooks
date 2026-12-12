@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-paper
+Status: done
 
 Item L2 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/spec.md` §3, §7, §8, §9 L2; hand-off `rd-demo-book-1.md` 4.2–4.5). Kit only, new tree (`uikit/next/src`): the picture-loading state on paper and photo places, built on L1's `core/arrival.ts` and `ui/Picture/`.
 
