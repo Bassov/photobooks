@@ -358,8 +358,10 @@ test('PhotoTile: rest, hover and focus (real = forced), selected, placed, arrivi
   const def = tile(page, 'Default')
   await def.scrollIntoViewIfNeeded()
 
-  // every photo read and faded in
-  for (const img of await page.locator('.pk-card .pk-tile img').all()) {
+  // every photo of this card read and faded in (`A picture on its way` holds some back on purpose)
+  for (const img of await page
+    .locator('#card-photo-tiles .pk-tile img')
+    .all()) {
     await expect(img).toHaveAttribute('data-pic', 'there')
     expect(
       await img.evaluate((i: HTMLImageElement) => i.naturalWidth),

@@ -17,7 +17,8 @@
 /* the picture waits, fades in and fails as `Picture` draws it (Designer Spec rd-demo-book-1 2.2) over the tile's
    ground: its `tone` (inline), else `--table` with no shadow until the picture is there (Spec 3) */
 .pk-tile img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.pk-tile:not([data-tone]):has(> .pk-pic:not([data-pic="there"])):not(:has(> .pk-pic[data-pic="there"])) { box-shadow: none; }
+/* (descendant, not child: React Aria's GridListItem draws its gridcell between the tile and the picture) */
+.pk-tile:not([data-tone]):has(.pk-pic:not([data-pic="there"])):not(:has(.pk-pic[data-pic="there"])) { box-shadow: none; }
 
 /* hover: up 3 px */
 .pk-tile:is([data-hovered], [data-force~="hover"]) { transform: translateY(-3px); }
