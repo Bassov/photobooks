@@ -55,9 +55,11 @@ async function shelfPainted(page: Page) {
   const hit = site(page).locator('.ps-hit.is-facing')
   const box = await hit.boundingBox()
   if (!box) throw new Error('the book in the hand is not laid out')
+  // a 5 % grid: the sample's picture is a flat stand-in in specs (fixtures/samplePhotos), so what is not one
+  // colour is the cover's title, drawn at 85 % of its height
   const points = []
-  for (let y = 0.2; y < 0.9; y += 0.1)
-    for (let x = 0.2; x < 0.9; x += 0.1)
+  for (let y = 0.2; y < 0.9; y += 0.05)
+    for (let x = 0.2; x < 0.9; x += 0.05)
       points.push({ x: box.width * x, y: box.height * y })
   const lum = (await pixelsAt(hit, points)).map(
     ([r = 0, g = 0, b = 0]) => 0.2126 * r + 0.7152 * g + 0.0722 * b,

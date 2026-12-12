@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { spreadAt } from "../../design/demo/spreads"
 import { GROUND, HIDDEN_NUMBER_PAGES, SPREADS } from "../../sample/book"
-import { MADE_BOOK } from "../scenarios/designed-spread/01-paper-styles-turn"
 import { BOOK, FOCUS, type SampleBook, type Spread } from "./book"
 import { shuffled } from "./bookOps"
+import { TITLE_AND_HEADS } from "./r2"
 import {
   BODY_BOX,
+  HEAD,
+  headItems,
   MADE_7_8,
   MADE_SAMPLE,
   type Made,
@@ -27,6 +29,9 @@ const bookWith = (index: number, spread: Spread): SampleBook => ({
   ...BOOK,
   spreads: BOOK.spreads.map((s, i) => (i === index ? spread : s)),
 })
+
+/** The sample book with pages 7–8 as `MADE_SAMPLE` (the shelf's designed book). */
+const MADE_BOOK = bookWith(FOCUS, { ...(BOOK.spreads[FOCUS] as Spread), made: MADE_SAMPLE })
 
 const texts = (made: Made) => made.layers.filter((l) => l.kind === "text")
 const slots = (made: Made) => made.layers.flatMap((l) => (l.kind === "frame" ? [l.slot] : []))
@@ -52,6 +57,37 @@ describe("the master's items on the paper", () => {
   it("carries no tag: Design adds its own", () => {
     expect(masterItems(0, null).every((i) => !("tag" in i))).toBe(true)
     expect(spreadAt(FOCUS).items.map((i) => i.tag)).toEqual(["A", "A"])
+  })
+
+  it("puts a running head, for a scenario that adds one, 18 mm in at half the top margin; the left one where asked", () => {
+    const heads = headItems(null)
+    expect(heads.map((i) => [i.id, i.kind, i.side, i.text])).toEqual([
+      ["head-l", "head", "l", HEAD],
+      ["head-r", "head", "r", HEAD],
+    ])
+    expect(HEAD).toBe("Thailand, summer 2026")
+    expect(mm(heads[0]?.x ?? 0)).toBeCloseTo(18, 9)
+    expect(mm(heads[1]?.x ?? 0)).toBeCloseTo(542, 9)
+    expect((heads[0]?.y ?? 0) * 210).toBeCloseTo(9.36, 9)
+    expect(mm(headItems(100 / 560)[0]?.x ?? 0)).toBeCloseTo(100, 9)
+  })
+})
+
+describe("TITLE_AND_HEADS (R2: a running head on master A, the Title on page 8)", () => {
+  it("draws both heads beside the numbers on master A, none on another master", () => {
+    expect(paperOf(TITLE_AND_HEADS, 1, "A").items.map((i) => i.text)).toEqual([HEAD, HEAD, "3", "4"])
+    expect(paperOf(TITLE_AND_HEADS, 0, "B").items).toEqual([])
+  })
+
+  it("puts the Title over the five frames of 7–8, the left head at 100 mm and no number 8", () => {
+    const paper = paperOf(TITLE_AND_HEADS, FOCUS, "A")
+    expect(paper.layers.map((l) => (l.kind === "frame" ? l.slot : l.id))).toEqual([0, 1, 2, 3, 4, "text"])
+    expect(paper.items.map((i) => [i.id, i.text])).toEqual([
+      ["head-l", HEAD],
+      ["head-r", HEAD],
+      ["number-l", "7"],
+    ])
+    expect(mm(paper.items[0]?.x ?? 0)).toBeCloseTo(100, 9)
   })
 })
 

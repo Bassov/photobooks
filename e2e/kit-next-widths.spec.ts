@@ -562,7 +562,7 @@ test.describe('rd-finish FS03–FS06 in the full view', () => {
     expect(await seenOfAll(page)).toEqual([620, 620])
     await expect(
       cards(page).nth(0).getByRole('progressbar', { name: 'Print-ready PDF' }),
-    ).toHaveAttribute('aria-valuetext', 'Page 14 of 26, 46 %')
+    ).toHaveAttribute('aria-valuetext', 'Page 59 of 110, 46 %')
     await expect(
       cards(page).nth(1).getByRole('progressbar', { name: 'Publish online' }),
     ).toHaveAttribute('aria-valuetext', 'Uploading changed files, 64 %')

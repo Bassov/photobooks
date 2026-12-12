@@ -92,6 +92,17 @@ export interface Paper {
 /** The text a running head says (the book's title), for a master that adds one; the sample's master A has none. */
 export const HEAD: string = TITLE
 
+/** A master's running heads (kit.js `masterInto`), for an R2 scenario that adds them to master A: `HEAD` at 0.52 of
+ *  the top margin, 18 mm in from the paper's edges; `headX` given, the left one stands there instead. */
+export function headItems(headX: number | null): PaperItem[] {
+  const mx = 18 / MM.w
+  const yT = (18 / MM.h) * 0.52
+  return [
+    { id: "head-l", kind: "head", x: headX ?? mx, y: yT, side: "l", text: HEAD },
+    { id: "head-r", kind: "head", x: 1 - mx, y: yT, side: "r", text: HEAD },
+  ]
+}
+
 /** A page number the spread hides: its odd page's (`left`) or its even page's (`right`). */
 export type HiddenNumber = "left" | "right"
 

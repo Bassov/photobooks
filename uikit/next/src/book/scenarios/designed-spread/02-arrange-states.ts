@@ -1,9 +1,9 @@
 import { FOCUS } from "../../demo/book"
 import { layoutById } from "../../demo/layouts"
-import { MADE_SAMPLE, type PaperLayer } from "../../demo/paper"
+import type { PaperLayer } from "../../demo/paper"
 import { NO_CROP } from "../../SpreadPaper/SpreadPaper"
 import type { BookScenario } from "../../scenarios"
-import { FOUR_STYLES, MADE_BOOK, madeBook } from "./01-paper-styles-turn"
+import { FOUR_STYLES, MADE_BOOK, MADE_HERO_GRID, madeBook } from "./01-paper-styles-turn"
 
 /* P3 rd-paper-arrange-states (Designer spec rd-demo-1 4.3, 5; hand-off rd-demo-1 4.3; accepted `03g`, `62` rows 1
    and 2): a spread made in Design in Arrange's states. DS03 the turned s1 selected (`03g`), DS05 a tray photo carried
@@ -14,7 +14,7 @@ import { FOUR_STYLES, MADE_BOOK, madeBook } from "./01-paper-styles-turn"
 const [HERO, S1, S2] = [0, 1, 2]
 const FRAMES = layoutById("hero-grid").frames
 
-/** `MADE_SAMPLE` with the frame layer of `slot` changed, the layer order kept. */
+/** A made spread's layers with the frame layer of `slot` changed, the layer order kept. */
 const withFrame = (layers: readonly PaperLayer[], slot: number, change: { angle: number; at?: { x: number; y: number } }) =>
   layers.map((l): PaperLayer => {
     if (l.kind !== "frame" || l.slot !== slot) return l
@@ -26,24 +26,24 @@ const withFrame = (layers: readonly PaperLayer[], slot: number, change: { angle:
 /** DS07: as the board, s1 at −8° moved to −9, 113.7 mm (over the paper's left edge), s2 at 5° moved to 241.4,
  *  107.5 mm (across the fold). */
 const OVER_THE_EDGE = madeBook({
-  ...MADE_SAMPLE,
-  layers: withFrame(withFrame(MADE_SAMPLE.layers, S1, { angle: -8, at: { x: -9, y: 113.7 } }), S2, {
+  ...MADE_HERO_GRID,
+  layers: withFrame(withFrame(MADE_HERO_GRID.layers, S1, { angle: -8, at: { x: -9, y: 113.7 } }), S2, {
     angle: 5,
     at: { x: 241.4, y: 107.5 },
   }),
 })
 
 /** DS08: s1 turned 60°. */
-const PAST_45 = madeBook({ ...MADE_SAMPLE, layers: withFrame(MADE_SAMPLE.layers, S1, { angle: 60 }) })
+const PAST_45 = madeBook({ ...MADE_HERO_GRID, layers: withFrame(MADE_HERO_GRID.layers, S1, { angle: 60 }) })
 
 /** DS10: the hero turned 6°, still the bottom layer: s1 and s2 lie over its corners. */
-const HERO_TURNED = madeBook({ ...MADE_SAMPLE, layers: withFrame(MADE_SAMPLE.layers, HERO, { angle: 6 }) })
+const HERO_TURNED = madeBook({ ...MADE_HERO_GRID, layers: withFrame(MADE_HERO_GRID.layers, HERO, { angle: 6 }) })
 
 /** s1 zoomed in, so a drag has room to move it (DS08). */
 const S1_ZOOMED = [undefined, { ...NO_CROP, zoom: 150 }]
 
-/** The first tile the sample book has not placed, carried into frame `over`. */
-const carried = (over: number) => ({ from: { kind: "tray" as const, ids: ["08"] }, over })
+/** The first tile `HERO_GRID` has not placed (90), carried into frame `over`. */
+const carried = (over: number) => ({ from: { kind: "tray" as const, ids: ["90"] }, over })
 
 export const scenarios: readonly BookScenario[] = [
   {

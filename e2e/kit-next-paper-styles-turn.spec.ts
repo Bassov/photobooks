@@ -181,7 +181,9 @@ test.describe('DS02 Spread: pages 7–8 in Arrange at W 1384', () => {
   }) => {
     const paper = onTable(page)
     const inner = body(paper)
-    await expect(inner).toHaveText(/^We left Honolulu before five/)
+    await expect(inner).toHaveText(
+      /^Rain at night: riders come out of gold mist/,
+    )
     expect(
       parseFloat(await inner.evaluate((el) => getComputedStyle(el).fontSize)),
     ).toBeCloseTo(12.73, 1)

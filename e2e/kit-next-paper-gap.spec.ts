@@ -5,7 +5,9 @@ import { expect, test } from './fixtures/coverage'
 // The paper outside Design (redesign stage rd-demo, item P1 `rd-paper-gap`): Designer spec `rd-demo-1` 4.4 and its
 // P1 check line. The whole book's cell and the spread in Arrange draw what accepted `02` and `03` draw: pages 7–8's
 // Title, the master's running heads and page numbers, Arrange's quiet `+`. Numbers are the Designer's measure of
-// `03` (`d/out/measure.json`, the spread 1384 px wide at 28, 133), sizes ≤ 0.5 px.
+// `03` (`d/out/measure.json`, the spread 1384 px wide at 28, 133), sizes ≤ 0.5 px. On the sample book (Designer
+// Spec rd-demo-book 4) the Title and the heads are R2: the scenarios `Book, Title and heads` and `Title and heads`
+// add them; the head's width is the sample title's.
 
 const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
@@ -82,7 +84,7 @@ const items = (paper: Locator, kind: 'head' | 'number') =>
 
 test.describe('P1: the whole book draws the paper', () => {
   test.beforeEach(async ({ page }) => {
-    await open(page, 'spread-list-panel', 'Book')
+    await open(page, 'spread-list-panel', 'Book, Title and heads')
   })
 
   test('cell 7–8 carries the Title, two heads and the number 7', async ({
@@ -93,7 +95,7 @@ test.describe('P1: the whole book draws the paper', () => {
     const inner = paper.locator(
       '.pk-text-frame[data-style="title"] .pk-text-frame-box > div',
     )
-    await expect(inner).toHaveText('Under the break atWaimea. 9 February2026')
+    await expect(inner).toHaveText('Rain at night,Bangkok, June2026')
     expect(await px(inner, 'font-size')).toBeCloseTo(11.7, 1)
     expect(await css(inner, 'transform')).toBe('matrix(0.5, 0, 0, 0.5, 0, 0)')
     const heads = items(paper, 'head')
@@ -120,15 +122,18 @@ test.describe('P1: the whole book draws the paper', () => {
     // a 2.77 px head is antialiased grey: painted, darker than the white page
     expect(await inked(items(paper, 'head').first(), 1, 230)).toBeGreaterThan(5)
     const first = cellPaper(page, '1–2')
-    await expect(first.locator('.pk-master-item, .pk-text-frame')).toHaveCount(
-      0,
-    )
+    await expect(first.locator('.pk-master-item')).toHaveCount(0)
+    // the sample's 1–2 carries its own title frame (Designer Spec rd-demo-book 1.3), not the Title of 7–8
+    await expect(first.locator('.pk-text-frame')).toHaveCount(1)
+    await expect(
+      first.locator('.pk-text-frame .pk-text-frame-box > div'),
+    ).toHaveText('Thailand,summer 2026')
   })
 })
 
 test.describe('P1: the spread in Arrange draws the paper', () => {
   test.beforeEach(async ({ page }) => {
-    await open(page, 'pasteboard-workspace', 'Spread')
+    await open(page, 'pasteboard-workspace', 'Title and heads')
   })
 
   test('the Title, the heads and the number at accepted 03’s boxes', async ({
@@ -151,7 +156,8 @@ test.describe('P1: the spread in Arrange draws the paper', () => {
     const heads = items(paper, 'head')
     await expectBox(
       heads.first(),
-      { x: 247.14, y: 12.48, width: 193.64, height: 21.3 },
+      // the head says the sample's title, `Thailand, summer 2026` (the Studio's `Oahu, February 2026` was 193.64)
+      { x: 247.14, y: 12.48, width: 217.52, height: 21.3 },
       paper,
     )
     await expectBox(
