@@ -109,15 +109,16 @@ const DESIGN_TOP = 12
 const CLOSE_UP_MS = 240
 const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)"
 
-/** Each spread cell's place in the grid, by key. */
+/** Each spread cell's place in the grid, by key: its layout place (`offsetLeft`, `offsetTop`), not where a running
+ *  close-up draws it. A commit that lands while the cells glide (the tray's deferred one) must not store their
+ *  old places, or the next Delete moves them onto where they already stand and none glides (rd-book cell-actions). */
 function placesOf(grid: HTMLElement, keys: readonly number[]) {
-  const g = grid.getBoundingClientRect()
   const places = new Map<number, { x: number; y: number }>()
   keys.forEach((k, i) => {
     const el = grid.children[i + 2]
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    places.set(k, { x: r.x - g.x, y: r.y - g.y })
+    if (!(el instanceof HTMLElement)) return
+    const own = el.offsetParent === grid
+    places.set(k, { x: el.offsetLeft - (own ? 0 : grid.offsetLeft), y: el.offsetTop - (own ? 0 : grid.offsetTop) })
   })
   return places
 }
