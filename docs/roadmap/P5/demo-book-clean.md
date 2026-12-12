@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-book-clean
+Status: done
 
 Item B11 (last) of stage `rd-demo-book` (Designer Spec `rd-demo-book` §2, §5 check 8, §6). Kit only, new tree
 (`uikit/next/src`, `uikit/next/public`). Lands the stacked train B2–B10 and the talk branch (#1049 #1056 #1051 #1052
