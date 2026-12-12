@@ -40,7 +40,7 @@ const idsOf = (index: number): string[] =>
 
 /** Pages 7–8: picture 05 waits in its tone (the board's spread on the table, Spec check 1). */
 const SEVEN = 3
-/** Pages 9–10: arriving and there (the board's first row); no tile of the page shows 09 or 10. */
+/** Pages 11–12 (pictures 09 and 10): arriving and there (the board's first row); no tile of the page shows them. */
 const NINE = 5
 /** The first spread on the kit's Black paper. */
 const BLACK = BOOK.spreads.findIndex((s) => s.ground === GROUND.dark && s.photos.length > 0)
