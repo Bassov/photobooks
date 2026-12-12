@@ -89,7 +89,7 @@ export interface ResultRow {
   text: string
   /** The text is a file's name. */
   file?: boolean
-  /** At the right, 11.5 `--ink-2`: `26 pages, 49.9 MB`, `pages 3, 12`. */
+  /** At the right, 11.5 `--ink-2`: `110 pages, 49.9 MB`, `pages 3, 12`. */
   facts?: string
 }
 

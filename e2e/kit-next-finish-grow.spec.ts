@@ -115,8 +115,9 @@ const ROWS: readonly Row[] = [
     slug: 'finish-sheet',
     scenario: 'Short window',
     sheet: { x: 200, y: 16, width: 1040, height: 528 },
-    // the content of 13 is 568.82 tall (measure.json `rest-640x700`, `rest-1440x399`: of 569)
-    seen: [528, 569],
+    // the content of 13 was 568.82 tall (measure.json `rest-640x700`); the sample's two rows (Designer Spec
+    // rd-demo-book 4) make it 60 shorter, within the 528
+    seen: [528, 528],
     form: 'full',
     book: { x: 250, y: 144.75 },
   },
@@ -175,9 +176,10 @@ const ROWS: readonly Row[] = [
     name: '1024 × 768 (13g, FS04)',
     slug: 'finish-sheet',
     scenario: 'Window 1024',
-    // the folder chosen (N8): the website card 130, the sheet 625.31 (measure.json `folder-1024x768`)
-    sheet: { x: 16, y: 74, width: 992, height: 625.31 },
-    seen: [625, 625],
+    // the folder chosen (N8): the website card 130, the sheet 625.31 (measure.json `folder-1024x768`) less the
+    // 60 of the sample's two rows: within the 620
+    sheet: { x: 16, y: 74, width: 992, height: 620 },
+    seen: [620, 620],
     form: 'narrow',
     side: 352,
     book: { x: 66, y: 266.75, width: 252, height: 189 },
@@ -297,7 +299,9 @@ test.describe('with motion', () => {
   test('the height moves in 240 ms; the right side is still while it moves, then scrolls', async ({
     page,
   }) => {
-    await open(page, 'finish-sheet', 'At rest')
+    // from `13b` (Options open over four rows), closing: the sample's list at rest is two rows, so opening
+    // Options from it no longer grows the sheet (Designer Spec rd-demo-book 4, R2)
+    await open(page, 'finish-sheet', 'Grows down')
     // the sheet's rise (420 ms) is over
     await sheet(page).evaluate((el) =>
       Promise.all(el.getAnimations().map((a) => a.finished)),
@@ -321,18 +325,19 @@ test.describe('with motion', () => {
     expect(still).toBeGreaterThanOrEqual(0)
     expect(end?.t).toBeGreaterThan(240)
     expect(end?.t).toBeLessThan(360)
-    expect(Math.abs((end?.h ?? 0) - 676.94)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs((end?.h ?? 0) - 620)).toBeLessThanOrEqual(0.5)
     await expect(right(page)).toHaveCSS('overflow-y', 'auto')
     await expect(sheet(page)).not.toHaveAttribute('data-moving')
   })
 })
 
 test('reduced motion: the height changes at once', async ({ page }) => {
-  await open(page, 'finish-sheet', 'At rest')
+  // from `13b`, closing Options (as the test with motion)
+  await open(page, 'finish-sheet', 'Grows down')
   await expect(sheet(page)).toHaveCSS('transition-duration', '0s')
   const frames = await sampleOpening(page, 100)
   // the first frame after the press already has the new height
-  expect(Math.abs((frames[0]?.h ?? 0) - 676.94)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs((frames[0]?.h ?? 0) - 620)).toBeLessThanOrEqual(0.5)
   for (const f of frames) expect(f.overflow).toBe('auto')
   await expect(sheet(page)).not.toHaveAttribute('data-moving')
 })
@@ -342,7 +347,9 @@ test('the right side takes Tab only while it scrolls; its ring is inside', async
 }) => {
   await open(page, 'finish-sheet', 'At rest')
   await expect(right(page)).not.toHaveAttribute('tabindex')
-  await open(page, 'finish-sheet', 'Short window')
+  // a short window over `13b` (the sample's list at rest fits 1440 × 560 now)
+  await page.setViewportSize({ width: 1440, height: 560 })
+  await open(page, 'finish-sheet', 'Grows down')
   await expect(right(page)).toHaveAttribute('tabindex', '0')
   await expect(right(page)).toHaveCSS('overscroll-behavior-y', 'contain')
   await expect(right(page)).toHaveCSS('scrollbar-width', 'thin')

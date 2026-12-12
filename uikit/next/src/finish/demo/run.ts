@@ -60,8 +60,8 @@ export function useRunClock(run: Run | null, ms: number, step: () => void): void
 
 const PAGES = SAMPLE_BOOK.pages
 
-/** The PDF's step at a percent (spec 4.4): `Page n of 26` to 86 %, `Cover` to 94 %, `Saving the files`. A
- *  booklet: the pages to 60 %, `Sheet k of 7` (`of 4` with 4 pages a side) to 95 %, `Saving the file`. */
+/** The PDF's step at a percent (spec 4.4): `Page n of 110` to 86 %, `Cover` to 94 %, `Saving the files`. A
+ *  booklet: the pages to 60 %, `Sheet k of 28` (`of 14` with 4 pages a side) to 95 %, `Saving the file`. */
 export function pdfStep(pct: number, booklet: Booklet): string {
   if (booklet === "None") {
     if (pct < 86) return `Page ${String(Math.min(PAGES, Math.floor((pct / 86) * PAGES) + 1))} of ${String(PAGES)}`
@@ -86,5 +86,5 @@ export const siteStep = (pct: number): string =>
 /** The percent as shown at the step's right: `46 %`. */
 export const pctWords = (pct: number): string => `${String(pct)} %`
 
-/** The progress bar's value text (spec 4.4 ARIA): `Page 14 of 26, 46 %`. */
+/** The progress bar's value text (spec 4.4 ARIA): `Page 59 of 110, 46 %`. */
 export const valueText = (step: string, pct: number): string => `${step}, ${pctWords(pct)}`

@@ -77,7 +77,13 @@ async function expectNoToast(page: Page) {
 
 /** The button running: the ring and the number, 69 × 34 in its place, its name and tooltip the run's sentence; the
  *  number painted in ink. */
-async function expectRunning(page: Page, label: string, says: string) {
+/** `tipSays`: the tooltip's words once the hover has moved the clock on (110 pages: a page every 94 ms). */
+async function expectRunning(
+  page: Page,
+  label: string,
+  says: string,
+  tipSays = says,
+) {
   await expect(finish(page)).toHaveAttribute('data-state', 'run')
   await expect(pct(page)).toHaveText(label)
   await expect(ring(page)).toHaveCount(1)
@@ -93,7 +99,7 @@ async function expectRunning(page: Page, label: string, says: string) {
     px.filter(([r = 255, g = 255, bl = 255]) => r + g + bl < 200).length,
   ).toBeGreaterThan(3)
   await hover(page, finish(page))
-  await expect(tip(page)).toHaveText(says)
+  await expect(tip(page)).toHaveText(tipSays)
   const t = await box(tip(page))
   expect(Math.abs(t.x + t.width - 1424)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(t.y - 57)).toBeLessThanOrEqual(0.5)
@@ -133,7 +139,7 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
     await expect(sheet(page)).toBeVisible()
     await expectNoToast(page)
     await expect(action(card(page, 1))).toHaveText('Open site')
-    await expectBox(card(page, 1), { x: X, y: TOP + 265 + 10, height: 163 })
+    await expectBox(card(page, 1), { x: X, y: TOP + 205 + 10, height: 163 })
 
     // shown once: closed and opened again, Publish is at rest and says where the book is
     await page.keyboard.press('Escape')
@@ -142,7 +148,7 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
     await finish(page).click()
     await expect(action(card(page, 1))).toHaveText('Publish')
     await expect(card(page, 1)).toContainText(
-      '“Oahu, February 2026” is at photos.example.com.',
+      '“Thailand, summer 2026” is at photos.example.com.',
     )
   })
 
@@ -187,7 +193,8 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
     await expectRunning(
       page,
       '10 %',
-      'Saving the PDF, page 4 of 26. Publishing, uploading changed files',
+      'Saving the PDF, page 13 of 110. Publishing, uploading changed files',
+      'Saving the PDF, page 17 of 110. Publishing, uploading changed files',
     )
   })
 
@@ -204,7 +211,7 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
     await expectBox(card(page, 2), { x: X, y: py + 136.14 + 10, height: 73.5 })
     await expect(bar(card(page, 0), 'Print-ready PDF')).toHaveAttribute(
       'aria-valuetext',
-      'Page 14 of 26, 46 %',
+      'Page 59 of 110, 46 %',
     )
     await expect(bar(card(page, 1), 'Publish online')).toHaveAttribute(
       'aria-valuetext',
@@ -218,7 +225,7 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
     await expect(sheet(page)).toHaveCount(0)
     await expect(pct(page)).toHaveText('46 %')
     await expect(finish(page)).toHaveAccessibleName(
-      'Finish. Saving the PDF, page 14 of 26. Publishing, uploading changed files',
+      'Finish. Saving the PDF, page 59 of 110. Publishing, uploading changed files',
     )
   })
 
@@ -264,7 +271,7 @@ test.describe('rd-finish hidden runs (M161–M163)', () => {
       await page.keyboard.press('Escape')
       await expect(sheet(page)).toHaveCount(0)
       await finish(page).click()
-      await expectBox(card(page, 0), { height: 265 })
+      await expectBox(card(page, 0), { height: 205 })
       await expect(
         card(page, 0).getByRole('button', { name: 'Save PDF' }),
       ).toBeVisible()

@@ -3,7 +3,7 @@
    shadow: those are CSS), the two library folders and the three loose prints of the first run.
    Photographs: see Credits (`public/start/CREDITS.md`). */
 
-import { PAGES, TITLE } from "../../sample/book"
+import { COVER_DESIGN, PAGES, TITLE } from "../../sample/book"
 import { photoOf, photoSrc } from "../../sample/photos"
 
 export interface SampleBook {
@@ -51,7 +51,8 @@ const book = (
  *  dates give the Studio's lines under the titles; `created` gives the order of `Created`. */
 export const BOOKS: readonly SampleBook[] = [
   // the sample book: made 5 September 2026, last opened today (Designer Spec rd-demo-book 4)
-  book("my", TITLE, [28, 21], PAGES, [2026, 12, 5], [2026, 9, 5]),
+  // its cover is the sample's cover photograph (`Photo all over`), not the Oahu render of `covers/my.jpg`
+  { ...book("my", TITLE, [28, 21], PAGES, [2026, 12, 5], [2026, 9, 5]), cover: photoSrc(COVER_DESIGN.photo, 640) },
   book("tokyo-in-the-rain", "Japan, in the rain", [21, 28], 16, [2026, 11, 12], [2026, 10, 28]),
   book("ruby-the-spaniel", "Ruby", [21, 21], 14, [2026, 5, 18], [2026, 4, 30]),
   book("red-rock-road", "Utah, by Beetle", [28, 21], 12, [2026, 3, 22], [2026, 3, 1]),

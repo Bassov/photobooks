@@ -362,8 +362,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [rd-shelf-r59-zoom-fit-focus](roadmap/P5/rd-shelf-r59-zoom-fit-focus.md) — Bug: /next-roadmap-item rd-shelf-r59-zoom-fit-focus
 - [ ] [lite] [ci-install-deps-retry](roadmap/P5/ci-install-deps-retry.md) — Bug: /next-roadmap-item ci-install-deps-retry
 - [ ] [lite] [demo-book-cover](roadmap/P5/demo-book-cover.md) — Bug: /next-roadmap-item demo-book-cover
+- [ ] [feature] [demo-talk](roadmap/P5/demo-talk.md) — Bug: /next-roadmap-item demo-talk
 - [ ] [lite] [rd-cover-text-pick](roadmap/P5/rd-cover-text-pick.md) — Bug: /next-roadmap-item rd-cover-text-pick
 - [ ] [lite] [demo-cover-master-bar](roadmap/P5/demo-cover-master-bar.md) — Bug: /next-roadmap-item demo-cover-master-bar
+- [ ] [feature] [demo-book-finish-start](roadmap/P5/demo-book-finish-start.md) — Bug: /next-roadmap-item demo-book-finish-start
 - [ ] [feature] [demo-wait-core](roadmap/P5/demo-wait-core.md) — Bug: /next-roadmap-item demo-wait-core
 - [ ] [lite] [demo-design-styled](roadmap/P5/demo-design-styled.md) — Bug: /next-roadmap-item demo-design-styled
 - [ ] [feature] [demo-book-clean](roadmap/P5/demo-book-clean.md) — Bug: /next-roadmap-item demo-book-clean

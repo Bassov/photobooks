@@ -87,7 +87,7 @@ test.describe('rd-finish r55', () => {
     const facts = sheet(page).locator('.pk-finish-book-facts')
     await expect(facts.locator('span')).toHaveText([
       '28 × 21 cm',
-      '26 pages',
+      '110 pages',
       'Generic print shop',
     ])
     const got = await facts.evaluate((el) => {

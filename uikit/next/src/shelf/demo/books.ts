@@ -3,6 +3,8 @@
 // line. Nothing is planned on import: each set is planned by the ported planBook on first use, as the Studio does.
 // Sets: `one` (_shelf-one.js), `eight` (the demo), `first(n)` (of the eight up to 8, else of the hundred), `hero`
 // (_shelf-hero.js). Sample content: Nora Vale is not a real person.
+import { photoSrc } from "../../sample/photos"
+import { PHOTOS as SAMPLE_PHOTOS, WIDTHS as SAMPLE_WIDTHS } from "../../sample/thailand.data"
 import { knowFiles } from "../site/book3d"
 import { guessTitle, planBook, type Book, type CoverDesign, type Format, type PhotosById } from "../site/engine"
 import { designedHero } from "./designed"
@@ -190,6 +192,19 @@ const SERIES: ManifestSeries[] = MANIFEST.series.map((s) => {
 })
 export const photosById: PhotosById = {}
 for (const s of SERIES) for (const p of s.photos) photosById[p.id] = p
+// The sample book `Thailand, summer 2026` (Designer Spec rd-demo-book): the hero's frames name its pictures
+// `thailand/NN`; the site reads them from the sample's host at its four widths, ground = the picture's dominant.
+for (const p of SAMPLE_PHOTOS) {
+  photosById[`thailand/${p.id}`] = {
+    id: `thailand/${p.id}`,
+    ratio: Math.round((p.w / p.h) * 10000) / 10000,
+    src: Object.fromEntries(SAMPLE_WIDTHS.map((w) => [w, photoSrc(p.id, w)])),
+    dominant: p.dominant,
+    palette: [p.dominant],
+    focus: { x: 0.5, y: 0.5 },
+    description: p.alt,
+  }
+}
 export const seriesBySlug: Record<string, ManifestSeries> = Object.fromEntries(SERIES.map((s) => [s.slug, s]))
 
 // The kit holds a 1600 file only for the photographs of three books: the object asks the others at 640.

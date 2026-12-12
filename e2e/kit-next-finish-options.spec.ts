@@ -15,10 +15,10 @@ const TOP = 417.81
 const BODY = TOP + 33
 
 const SENTENCE = {
-  none: '26 pages in one file. The cover in another, 59.8 × 24 cm with its spine.',
-  trim: '26 pages in one file, at the trim size. The cover in another, 59.8 × 24 cm with its spine.',
-  two: 'For a printer that prints both sides: 26 pages on 7 sheets, to fold and staple. No cover file.',
-  four: 'For a printer that prints both sides: 26 pages on 4 sheets, to cut, fold and staple. No cover file.',
+  none: '110 pages in one file. The cover in another, 62 × 24 cm with its spine.',
+  trim: '110 pages in one file, at the trim size. The cover in another, 62 × 24 cm with its spine.',
+  two: 'For a printer that prints both sides: 110 pages on 28 sheets, to fold and staple. No cover file.',
+  four: 'For a printer that prints both sides: 110 pages on 14 sheets, to cut, fold and staple. No cover file.',
 } as const
 
 const SUMMARY = {
@@ -269,7 +269,8 @@ test('picking: the summary and the line follow at once, the setting is kept thro
   await expect(opts(page).locator('.pk-disc-sum')).toHaveText(SUMMARY.none)
   await head(page).click()
   await expect(body(page)).toBeVisible()
-  await expectBox(body(page), { y: BODY, height: 106.13 })
+  // the list at rest is the sample's two rows, 60 shorter than the four of `13b`
+  await expectBox(body(page), { y: BODY - 60, height: 106.13 })
 
   await booklet(page).getByRole('radio', { name: '4 pages a side' }).click()
   await opts(page).getByText('Bleed and crop marks').click()

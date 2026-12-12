@@ -25,6 +25,8 @@
   object-fit: cover;
   border-radius: inherit;
 }
+/* the sample book's drawn cover (rd-cover's CoverFace) fills the tile */
+.pk-book-cover > .pk-cover { position: absolute; inset: 0; border-radius: inherit; }
 /* the gloss along the spine */
 .pk-book-cover::after {
   content: "";

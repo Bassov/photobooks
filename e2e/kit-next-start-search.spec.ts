@@ -17,7 +17,7 @@ const B14 = 'full/recents-home?scenario=One%20book&still=1'
 
 /** The nine under `Last edited` (the Studio's 01-start). */
 const NINE = [
-  'Oahu, February 2026',
+  'Thailand, summer 2026',
   'Japan, in the rain',
   'Ruby',
   'Utah, by Beetle',
@@ -152,7 +152,7 @@ test('it narrows on every keystroke, capitals and small letters alike, keeping t
     [
       'r',
       [
-        'Oahu, February 2026',
+        'Thailand, summer 2026',
         'Japan, in the rain',
         'Ruby',
         'Tyrol, March',

@@ -18,16 +18,16 @@ export interface PdfOptionsValue {
 /** The accepted setting (screen 13): closed, no booklet, bleed on. */
 export const OPTIONS_AT_REST: PdfOptionsValue = { open: false, booklet: "None", bleed: true }
 
-/** Sheets of a booklet: four pages on a sheet with 2 a side, eight with 4 a side (26 pages: 7, 4). */
+/** Sheets of a booklet: four pages on a sheet with 2 a side, eight with 4 a side (110 pages: 28, 14). */
 const SHEETS: Record<Exclude<Booklet, "None">, number> = {
   "2 pages a side": Math.ceil(SAMPLE_BOOK.pages / 4),
   "4 pages a side": Math.ceil(SAMPLE_BOOK.pages / 8),
 }
-/** A booklet's sheets (7 with 2 pages a side, 4 with 4). */
+/** A booklet's sheets (28 with 2 pages a side, 14 with 4). */
 export const sheetsOf = (booklet: Exclude<Booklet, "None">): number => SHEETS[booklet]
 
-/** The cover file: two 28 × 21 cm boards, the 8.4 mm spine of screen 11, 1.5 cm of wrap on every side. */
-const COVER = "59.8 × 24 cm"
+/** The cover file: two 28 × 21 cm boards, the 30 mm spine of 110 pages, 1.5 cm of wrap on every side. */
+const COVER = "62 × 24 cm"
 
 export const OPTIONS_WORDS = {
   title: "Options",
