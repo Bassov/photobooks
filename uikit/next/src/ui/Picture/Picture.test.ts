@@ -182,6 +182,21 @@ describe("PictureHold", () => {
     const src = `${host()}07-640.webp`
     const { container } = held(["05"], ["06"], src)
     expect(main(container).getAttribute("src")).toBe(src)
+    expect(main(container).hasAttribute("data-force")).toBe(false)
+  })
+
+  it("forces every picture inside half way, and the picture's own force wins", () => {
+    const src = `${host()}08-640.webp`
+    const { container } = render(
+      h(PictureHold, {
+        force: "mid",
+        children: [h(Picture, { key: "a", src, alt: "" }), h(Picture, { key: "b", src, alt: "", "data-force": "mid" })],
+      }),
+    )
+    const [a, b] = imgs(container)
+    expect(a?.dataset.force).toBe("mid")
+    expect(b?.dataset.force).toBe("mid")
+    expect(a?.getAttribute("src")).toBe(src)
   })
 })
 

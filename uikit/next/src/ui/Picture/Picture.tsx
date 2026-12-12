@@ -22,17 +22,25 @@ import {
 } from "../../core/arrival"
 import "./Picture.css"
 
-const HoldContext = createContext<HoldRule | undefined>(undefined)
+interface Hold extends HoldRule {
+  readonly force?: "mid"
+}
+
+const HoldContext = createContext<Hold | undefined>(undefined)
 
 export interface PictureHoldProps extends HoldRule {
+  /** A specimen's state for every picture inside (the components page's `A picture on its way`): `mid` holds each
+   *  one half faded in, as `data-force="mid"` on the picture itself. A place draws its `Picture` itself, so this is
+   *  how a specimen reaches it. */
+  force?: "mid"
   children: ReactNode
 }
 
 /** A scenario's hold (Designer Spec rd-demo-book-1 2.3) around the places it draws: a picture in `late` is never
  *  asked; a picture in `fail` (or every one, `"all"`) is noted failed without a request, once. Ids are the book's
  *  (`"05"`), any width. */
-export function PictureHold({ late, fail, children }: PictureHoldProps) {
-  return <HoldContext.Provider value={{ late, fail }}>{children}</HoldContext.Provider>
+export function PictureHold({ late, fail, force, children }: PictureHoldProps) {
+  return <HoldContext.Provider value={{ late, fail, force }}>{children}</HoldContext.Provider>
 }
 
 /** The ground of a place while its picture is on its way (Spec 1): the photo's `tone`, else the table. */
@@ -105,6 +113,7 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
       <img
         key={state === "failed" ? `f${roundText}` : "p"}
         {...rest}
+        data-force={rest["data-force"] ?? rule?.force}
         ref={ref}
         className={join("pk-pic", className)}
         style={style}
