@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { CoverContext, KeepCoverContext, useOpeningToast } from "../../cover/demo/coverContext"
 import { type CoverPhoto, coverFixed } from "../../cover/demo/cover"
 import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
@@ -207,6 +208,7 @@ function BookFrame({
   const a = useArrange(spread, base.title, start.crops ? start : { ...start, crops: cropsOf(spread) })
   const line = useStatus(start.moving ? MOVING : null, MOVING_LINE)
   const [queue] = useState(() => toasts ?? new ToastQueue())
+  usePhotoTrouble(queue)
   // the review of missing files (B14): what is relinked and removed, and the review open
   // the cover as the whole book has it: a photo dropped on it in the whole book becomes the cover's (hand-off 4.3);
   // its missing file relinked or removed in the review (M232) is the cover's photo back, or its place bare

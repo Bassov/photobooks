@@ -26,6 +26,7 @@ import { Tray } from "../../frame/Tray/Tray"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { CoverBar } from "../CoverBar/CoverBar"
 import type { CoverTextSlot } from "../CoverFace/CoverFace"
 import { CoverPhoto } from "../CoverPhoto/CoverPhoto"
@@ -233,6 +234,7 @@ function CoverFrame(props: CoverFrameProps) {
   // a font file refused after the list closed: a plain toast with the triangle, above the bar (C18); a still keeps
   // the scenario's toast standing
   const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+  usePhotoTrouble(queue)
   const toast = useCallback((text: string) => queue.add({ text, mark: "triangle" }), [queue])
   useEffect(() => {
     if (fonts?.toast) toast(fonts.toast)
@@ -439,6 +441,7 @@ interface EndpaperFrameProps {
 function EndpaperFrame(props: EndpaperFrameProps) {
   const { side, book, colour, ends, onEnds, onBack, onPrevious, onNext, finish, onMode } = props
   const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+  usePhotoTrouble(queue)
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
   const p = useEndpaperPhoto({ side, ends, onEnds, queue, start: props.photo })

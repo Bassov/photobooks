@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
 import type { FinishProps } from "../FinishButton/FinishButton"
 import { PreviewBook, type PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
@@ -45,6 +46,7 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
   const [s, setS] = useState(start)
   const [views, setViews] = useState<Set<Key>>(() => new Set(rulers ? [...VIEWS, "rulers"] : VIEWS))
   const [toasts] = useState(() => given ?? new ToastQueue())
+  usePhotoTrouble(toasts)
   const spread = s.view === "spread"
   const toastBottom = useToastBottom(s.mode, s.view)
   const line = useStatus(status?.held ?? null, status?.samples ?? NO_SAMPLES)

@@ -8,6 +8,7 @@ import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { TableStandIn } from "../../frame/TableStandIn/TableStandIn"
 import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { Flatplan } from "../Flatplan/Flatplan"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { TileCross } from "../TileCross/TileCross"
@@ -22,6 +23,7 @@ export function trayRemoveDemo(remove: RemoveStart) {
   return function TrayRemoveDemo({ start }: { start: BookStart }) {
     const [s, setS] = useState<FrameStart>(start)
     const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+    usePhotoTrouble(queue)
     const r = useTrayRemove(remove, queue)
     const trayH = useTrayHeight(s.mode)
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[s.view])}px` } as CSSProperties
