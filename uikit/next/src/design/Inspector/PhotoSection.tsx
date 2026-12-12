@@ -4,6 +4,8 @@ import type { Photo } from "../../book/demo/book"
 import { MissingReview } from "../../book/MissingReview/MissingReview"
 import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
 import { type Crop, NO_CROP, Slot } from "../../book/SpreadPaper/SpreadPaper"
+import { toneOf } from "../../frame/demo/sampleBook"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
@@ -105,7 +107,10 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
   const low = state === "low"
   return (
     <div className="pk-insp-file-row">
-      <span className="pk-insp-thumb">{photo ? <img src={photo.src} alt="" /> : null}</span>
+      {/* the thumb's own box is the photo's colour until its picture is there (Designer Spec rd-demo-book-1 3) */}
+      <span className="pk-insp-thumb" style={photo ? groundOf(toneOf(photo.src)) : undefined}>
+        {photo ? <Picture src={photo.src} alt="" /> : null}
+      </span>
       <div className="pk-insp-file">
         <b className="pk-insp-file-name">{name}</b>
         <span className="pk-insp-file-px">{`${String(file?.w ?? 0)} × ${String(file?.h ?? 0)} px`}</span>

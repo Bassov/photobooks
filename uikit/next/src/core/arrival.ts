@@ -21,10 +21,23 @@ const emit = () => {
   for (const fn of [...listeners]) fn()
 }
 
+const SIZED = /^(.*)-(\d+)\.webp$/
+
+/** The widths noted `there` of each sized picture, by the text before `-<width>`: every drawn place asks `under` on
+ *  every change, so it must not walk every address. */
+const thereByStem = new Map<string, Map<number, string>>()
+
 /** Notes what happened to `src`; listeners hear only a change. */
 export function note(src: string, state: Arrival): void {
   if (states.get(src) === state) return
   states.set(src, state)
+  const [, stem, w] = SIZED.exec(src) ?? []
+  if (stem !== undefined) {
+    const widths = thereByStem.get(stem) ?? new Map<number, string>()
+    if (state === "there") widths.set(Number(w), src)
+    else widths.delete(Number(w))
+    thereByStem.set(stem, widths)
+  }
   emit()
 }
 
@@ -49,8 +62,6 @@ export function failedCount(): number {
 /** How many times `retry()` ran; a failed picture's element is keyed by it. */
 export const round = (): number => rounds
 
-const SIZED = /^(.*)-(\d+)\.webp$/
-
 /** For an address ending `-<width>.webp`: the widest address of the same picture (the same text before `-<width>`)
  *  narrower than `src` and noted `there`; else `undefined`. */
 export function under(src: string): string | undefined {
@@ -59,11 +70,8 @@ export function under(src: string): string | undefined {
   const width = Number(w)
   let best: string | undefined
   let bestWidth = -1
-  for (const [other, state] of states) {
-    if (state !== "there") continue
-    const [, otherStem, ow] = SIZED.exec(other) ?? []
-    const otherWidth = Number(ow)
-    if (otherStem === stem && otherWidth < width && otherWidth > bestWidth) {
+  for (const [otherWidth, other] of thereByStem.get(stem) ?? []) {
+    if (otherWidth < width && otherWidth > bestWidth) {
       best = other
       bestWidth = otherWidth
     }

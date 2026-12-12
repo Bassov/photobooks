@@ -135,8 +135,8 @@ async function expectFullTray(page: Page, x0: number, y0: number, w: number) {
   await expectBox(folder(page), { x: right(1265), y: y(31), width: 159 })
   // paint
   await expect(tiles(page).first().locator('img')).toHaveAttribute(
-    'data-loaded',
-    '',
+    'data-pic',
+    'there',
   )
   const t = await box(tray(page))
   const tile = await box(tiles(page).first())

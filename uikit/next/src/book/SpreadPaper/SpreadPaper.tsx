@@ -11,6 +11,8 @@ import { paperSrc } from "./paperSrc"
 import { PaperText } from "./PaperText"
 import { paperTypeVars } from "./paperTone"
 import { atWidth } from "../../sample/photos"
+import { ratioOf, toneOf } from "../../frame/demo/sampleBook"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import "./SpreadPaper.css"
 
 /** The width a cell of the whole book asks of the sample's host (Designer Spec rd-demo-book 2). */
@@ -120,13 +122,17 @@ function turned(frame: Frame, turn: number): CSSProperties | undefined {
 export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, styledId, tile, fit }: SlotProps) {
   const at = box ?? frame
   const kind = !photo ? "empty" : photo.missing ? "missing" : "photo"
+  /* while its picture is on its way the frame is its photo's colour (Designer Spec rd-demo-book-1 3): on the frame,
+     or inside the mat and the line with a style; at `Fit` the picture's own box holds it (`FitGround`). Once the
+     picture is there the ground goes (SpreadPaper.css `[data-ground]`): the spread's own ground is under it again */
+  const ground = photo && !photo.missing && fit !== "contain" ? groundVars(toneOf(photo.src)) : undefined
   const style: CSSProperties = {
     left: pct(at.x),
     top: pct(at.y),
     width: pct(at.w),
     height: pct(at.h),
     ...(angle ? { rotate: `${String(angle)}deg` } : {}),
-    ...(look ? lookVars(look) : {}),
+    ...(look ? lookVars(look) : ground),
   }
   const inner = !photo ? null : photo.missing ? (
     // the file left the folder (hand-off 4.8): the frame keeps its place and shape, the triangle in its middle, no words
@@ -144,9 +150,16 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
       data-style={look ? styleKey : undefined}
       data-styled={look ? styledId : undefined}
       data-fit={fit === "contain" ? "contain" : undefined}
+      data-ground={ground && !look ? "" : undefined}
       style={style}
     >
-      {look ? <div className="pk-slot-in pk-styled-photo">{inner}</div> : inner}
+      {look ? (
+        <div className="pk-slot-in pk-styled-photo" data-ground={ground ? "" : undefined} style={ground}>
+          {inner}
+        </div>
+      ) : (
+        inner
+      )}
     </div>
   )
 }
@@ -168,30 +181,90 @@ interface SlotPhotoProps {
   contain: boolean
 }
 
+/** A frame's ground while its picture is on its way (`groundOf`) as the `--pk-ground` a `[data-ground]` paints. */
+const groundVars = (tone: string | undefined) =>
+  ({ "--pk-ground": groundOf(tone).backgroundColor }) as CSSProperties
+
 /** The photo covering its frame from its focus point (or whole inside it, `contain`); a crop zooms, moves and turns
  *  it under the frame. */
 function SlotPhoto({ photo, frame, crop, tile, contain }: SlotPhotoProps) {
+  const ratio = ratioOf(photo.src)
+  const look = cropLook(crop)
+  const box = turned(frame, crop?.turn ?? 0)
   const img = (
-    <img
+    <Picture
       src={tile ? atWidth(photo.src, CELL_WIDTH) : paperSrc(photo.src)}
       // a cell below the window's edge loads when it comes near it (Designer Spec rd-demo-book 2)
       loading={tile ? "lazy" : undefined}
       alt={photo.alt}
       draggable={false}
+      // the photo's ratio from the data: a pan reads it before the file has arrived (Designer Spec rd-demo-book-1 3)
+      data-ratio={ratio}
       style={{
         objectPosition: `${pct(photo.focus.x)} ${pct(photo.focus.y)}`,
         ...(contain ? { objectFit: "contain" } : {}),
-        ...turned(frame, crop?.turn ?? 0),
-        ...cropLook(crop),
+        ...box,
+        ...look,
       }}
     />
   )
+  const ground =
+    contain && ratio !== undefined ? (
+      <FitGround
+        ratio={ratio}
+        aspect={(frame.w * SPREAD_ASPECT) / frame.h}
+        turn={crop?.turn ?? 0}
+        focus={crop?.focus ?? photo.focus}
+        box={{ ...box, ...(look.scale === undefined ? {} : { scale: look.scale }) }}
+        tone={toneOf(photo.src)}
+      />
+    ) : null
   return crop ? (
     <span className="pk-slot-crop" style={{ transform: cropTransform(crop, frame) }}>
+      {ground}
       {img}
     </span>
   ) : (
-    img
+    <>
+      {ground}
+      {img}
+    </>
+  )
+}
+
+interface FitGroundProps {
+  /** The photo's width over its height (the data). */
+  ratio: number
+  /** The frame's width over its height. */
+  aspect: number
+  turn: number
+  focus: { x: number; y: number }
+  /** The picture element's own box: its quarter turn and its flip. */
+  box: CSSProperties
+  tone: string | undefined
+}
+
+/** The ground of a frame at `Fit` (Designer Spec rd-demo-book-1 3, Designer decision): the picture's own box, the
+ *  picture's element box fitted to the photo's ratio and placed by the focus point as `object-position` places it,
+ *  so the paper shows beside it before and after the picture arrives. */
+function FitGround({ ratio, aspect, turn, focus, box, tone }: FitGroundProps) {
+  // a quarter turn draws the picture in a box of the frame's sides swapped
+  const shape = turn % 2 === 0 ? aspect : 1 / aspect
+  const w = ratio > shape ? 1 : ratio / shape
+  const h = ratio > shape ? shape / ratio : 1
+  return (
+    <span className="pk-slot-fit" aria-hidden="true" style={box}>
+      <span
+        data-ground=""
+        style={{
+          left: pct((1 - w) * focus.x),
+          top: pct((1 - h) * focus.y),
+          width: pct(w),
+          height: pct(h),
+          ...groundVars(tone),
+        }}
+      />
+    </span>
   )
 }
 

@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useState } from "react"
+import type { CSSProperties } from "react"
 import {
   GridList,
   GridListItem,
@@ -6,6 +6,7 @@ import {
   type GridListProps,
 } from "react-aria-components"
 import { Icon } from "../Icon/Icon"
+import { groundOf, Picture } from "../Picture/Picture"
 import "./PhotoTile.css"
 
 export interface PhotoTilesProps<T extends object> extends Omit<GridListProps<T>, "className" | "style" | "layout"> {
@@ -45,6 +46,9 @@ export interface PhotoTileProps extends Omit<GridListItemProps, "children" | "cl
   ratio: number
   /** What the photo shows; the tile's name for assistive tech and type-ahead. */
   alt: string
+  /** The photo's colour while its picture is on its way (the data's `tone`); none: `--table`, no shadow until the
+   *  picture is there. */
+  tone?: string | undefined
   status?: PhotoTileStatus
   /** On a page already: faded to .38, a tick at the corner. */
   placed?: boolean
@@ -64,31 +68,21 @@ function PlacedMark() {
 }
 
 /** One photo at a fixed height and its own width (Studio editor.css `.tile`, kit.css Foundation
- *  states): hover lifts it 3 px; selected is 2 px of ink 2 px away. The photo fades in once read. */
-export function PhotoTile({ src, ratio, alt, status = "ready", placed, className, ...props }: PhotoTileProps) {
-  const [loaded, setLoaded] = useState(false)
-  const onImg = useCallback((img: HTMLImageElement | null) => {
-    if (img?.complete && img.naturalWidth > 0) setLoaded(true)
-  }, [])
+ *  states): hover lifts it 3 px; selected is 2 px of ink 2 px away. While its picture is on its way the tile is
+ *  its `tone` (Designer Spec rd-demo-book-1 3); the picture fades in over it (`Picture`, `data-pic`). */
+export function PhotoTile({ src, ratio, alt, tone, status = "ready", placed, className, ...props }: PhotoTileProps) {
+  const shown = status === "ready" && src !== undefined
   return (
     <GridListItem
       {...props}
       textValue={alt}
       className={className ? `pk-tile ${className}` : "pk-tile"}
-      style={{ aspectRatio: String(ratio) }}
+      style={{ aspectRatio: String(ratio), ...(shown && tone !== undefined ? groundOf(tone) : {}) }}
       data-status={status}
       data-placed={placed ? "" : undefined}
+      data-tone={shown && tone !== undefined ? "" : undefined}
     >
-      {status === "ready" && src !== undefined ? (
-        <img
-          ref={onImg}
-          src={src}
-          alt=""
-          draggable={false}
-          data-loaded={loaded ? "" : undefined}
-          onLoad={() => setLoaded(true)}
-        />
-      ) : null}
+      {shown ? <Picture src={src} alt="" draggable={false} /> : null}
       {status === "missing" ? <Icon name="tri" className="pk-tile-tri" /> : null}
       {placed && status === "ready" ? <PlacedMark /> : null}
     </GridListItem>

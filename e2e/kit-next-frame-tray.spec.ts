@@ -183,8 +183,8 @@ test('the tray is painted: surface, the tiles, Fill (one clipped screenshot)', a
 }) => {
   await open(page, 'Photos placed')
   await expect(tiles(page).first().locator('img')).toHaveAttribute(
-    'data-loaded',
-    '',
+    'data-pic',
+    'there',
   )
   const t = await box(tray(page))
   const tile = await box(tiles(page).first())

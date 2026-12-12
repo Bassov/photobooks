@@ -1,5 +1,5 @@
 import { FOLDER, PAGES, SIZE, TITLE } from "../../sample/book"
-import { fileName, photoSrc } from "../../sample/photos"
+import { fileName, photoOf, photoSrc, sampleOf } from "../../sample/photos"
 import { PHOTOS, TRAY } from "../../sample/thailand.data"
 
 /* The sample book of the frame's demo: `Thailand, summer 2026` (Designer Spec rd-demo-book 1.4), read from the
@@ -55,6 +55,23 @@ export const SAMPLE_PHOTOS: readonly SamplePhoto[] = PHOTOS.map((p) => ({
   alt: p.alt,
   src: photoSrc(p.id, 160),
 }))
+
+/** The colour of a place while the picture at `src` is on its way (Designer Spec rd-demo-book-1 1): the sample
+ *  picture's `tone` (all 91 have one; `dominant` is the colour of the site's other books only); `undefined` for any
+ *  other source (the place then takes `--table`). */
+export function toneOf(src: string): string | undefined {
+  const at = sampleOf(src)
+  return at ? photoOf(at.id).tone : undefined
+}
+
+/** The width over the height of the sample picture at `src`, from the data (its file need not have arrived);
+ *  `undefined` for any other source. */
+export function ratioOf(src: string): number | undefined {
+  const at = sampleOf(src)
+  if (!at) return undefined
+  const { w, h } = photoOf(at.id)
+  return w / h
+}
 
 /** The folder's files that were not added (Studio `02b`; sample copy): two HEIC photos and one that could not
  *  be read. */

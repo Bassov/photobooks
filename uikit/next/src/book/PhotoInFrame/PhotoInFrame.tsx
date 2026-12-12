@@ -183,11 +183,15 @@ export function sized(
  *  `null`. */
 export function photoUnder(px: number, py: number): PannedPhoto | null {
   const img = document.elementsFromPoint(px, py).find((e) => e.matches(".pk-slot img"))
-  if (!(img instanceof HTMLImageElement) || img.naturalWidth === 0 || img.naturalHeight === 0) return null
+  if (!(img instanceof HTMLImageElement)) return null
+  // the ratio from the data (a photo still on its way pans too: Designer Spec rd-demo-book-1 3); the file's own
+  // only where the data has none
+  const ratio = Number(img.dataset.ratio) || img.naturalWidth / img.naturalHeight
+  if (!(ratio > 0 && Number.isFinite(ratio))) return null
   const cs = getComputedStyle(img)
   if (cs.objectFit === "contain") return null
   const [fx, fy] = cs.objectPosition.split(" ").map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : 0.5))
-  return { ratio: img.naturalWidth / img.naturalHeight, focus: { x: fx ?? 0.5, y: fy ?? 0.5 } }
+  return { ratio, focus: { x: fx ?? 0.5, y: fy ?? 0.5 } }
 }
 
 /** The middle of an element's box on the screen. */
