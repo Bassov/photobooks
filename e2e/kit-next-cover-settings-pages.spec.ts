@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { photoOf } from '../uikit/next/src/sample/photos'
 
 // Book settings' pages and page numbers (redesign stage rd-cover, item C13): spec rd-cover 4.6 (the endpaper cells
 // leave and return in 240 ms), 4.7 (Pages 20 to 120 in twos, the three toast forms with Undo), 6 (C13), scenarios
@@ -8,6 +9,9 @@ import { expect, test } from './fixtures/coverage'
 // .k-sw.is-off, .k-pop .k-msg). The popover at (276, 51): the Pages stepper at (404, 244), `Start at` at (404, 429).
 
 const NEXT = '/uikit/next/'
+/** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
+ *  Studio's x pins below (rd-demo-book 4). */
+const DX = 14.859375
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
@@ -86,7 +90,7 @@ async function expectBox(
 ) {
   const b = await box(loc)
   for (const [k, v] of Object.entries(want)) {
-    near(b[k as keyof typeof b], v, `${what} ${k}`)
+    near(b[k as keyof typeof b], k === 'x' ? v + DX : v, `${what} ${k}`)
   }
 }
 
@@ -269,11 +273,16 @@ test('BS05, C13: endpapers off: the two cells leave in 240 ms and come back with
       y: fb.height * 0.5,
     })),
   )
-  // the photo (salt water) is no flat tint: the probes differ
+  // the photo, not the tint: every probe is 88's picture (its e2e stand-in's dominant colour, half way down)
+  const [dr = 0, dg = 0, db = 0] = [1, 3, 5].map((i) =>
+    parseInt(photoOf('88').dominant.slice(i, i + 2), 16),
+  )
   expect(
-    new Set(px.map((p) => p.slice(0, 3).join(','))).size,
-    `endpaper photo pixels ${JSON.stringify(px)}`,
-  ).toBeGreaterThanOrEqual(3)
+    px.every((p) =>
+      [dr, dg, db].every((v, i) => Math.abs((p[i] ?? 0) - v) <= 6),
+    ),
+    `endpaper photo pixels ${JSON.stringify(px)} vs tint ${tint}`,
+  ).toBe(true)
 
   // off: they leave in 240 ms (a copy fades where each stood) while the others close up
   await openPop(page)
@@ -377,7 +386,7 @@ test('C13: Start at takes 1 to 999: a wrong number, its line under the row; Esc 
   // in the control column (112 px in), under the field; 12 / 500 ink, the 13 px triangle
   const f = await box(startAt(page).locator('xpath=..'))
   const l = await box(line)
-  near(l.x, 404, 'line x')
+  near(l.x, 404 + DX, 'line x')
   expect(l.y).toBeGreaterThanOrEqual(f.y + f.height)
   expect(await css(line, 'font-size')).toBe('12px')
   expect(await css(line, 'font-weight')).toBe('500')

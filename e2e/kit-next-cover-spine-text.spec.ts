@@ -11,10 +11,15 @@ const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const PAGE = 'rgb(255, 255, 255)'
-/** The spine's type on the book's green and on the near-black (engine `stampOn`). */
-const STAMP_GREEN = 'rgb(224, 235, 233)'
+/** The spine's type on the bar's grey-green and on the near-black (engine `stampOn`). */
+const STAMP_GREEN = 'rgb(228, 231, 231)'
 const STAMP_DARK = 'rgb(229, 229, 230)'
-const TITLE = 'Oahu, February 2026'
+/** The bar's grey-green: light enough for the ink line alone (the sample book's own `#324249` is dark). */
+const GREEN = '#829394'
+const TITLE = 'Thailand, summer 2026'
+/** The spine at 110 pages (30 mm) and its type (spec 4.1's rule at 1440 × 900). */
+const SPINE_W = 69.3
+const SPINE_TYPE = '22.6px'
 const FIELD_SHADOW = `${INK} 0px 0px 0px 1px, rgba(18, 19, 17, 0.16) 0px 1px 1px 0px, rgba(18, 19, 17, 0.28) 0px 14px 28px -10px`
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -95,13 +100,16 @@ test.describe('kit-next cover: the spine typed (C6)', () => {
     const s = spine(page)
     await expect(s).toHaveAttribute('data-state', 'typed')
     await expectOnSpine(page)
-    expect(await css(mark(page), 'box-shadow')).toBe(`${INK} 0px 0px 0px 2px`)
+    // the sample book's `#324249` is a dark cloth: the pair of lines (rd-cover-2 4.10.3)
+    expect(await css(mark(page), 'box-shadow')).toBe(
+      `${INK} 0px 0px 0px 2px, ${ON_INK} 0px 0px 0px 2px inset`,
+    )
     expect(await css(mark(page), 'opacity')).toBe('1')
     expect(await css(mark(page), 'border-radius')).toBe('2px')
     await expectField(page)
-    // the spine at 26 pages and its type (spec 4.1)
-    near((await box(face(page, 'spine'))).width, 31.39, 'spine width')
-    expect(await css(spineText(page), 'font-size')).toBe('17.3px')
+    // the spine at 110 pages and its type (spec 4.1)
+    near((await box(face(page, 'spine'))).width, SPINE_W, 'spine width')
+    expect(await css(spineText(page), 'font-size')).toBe(SPINE_TYPE)
     await expect(field(page)).toHaveValue(TITLE)
 
     // letters appear on the spine as typed; Esc brings the old text back and the focus to the spine
@@ -229,13 +237,13 @@ test.describe('kit-next cover: the spine typed (C6)', () => {
       `${INK} 0px 0px 0px 2px, ${ON_INK} 0px 0px 0px 2px inset`,
     )
     expect(await css(mark(page), 'border-radius')).toBe('2px')
-    // 27.39 px between the light lines for the 17.3 px type
+    // 65.3 px between the light lines for the 22.6 px type
     near(
       (await box(face(page, 'spine'))).width - 4,
-      27.39,
+      SPINE_W - 4,
       'between the light lines',
     )
-    expect(await css(spineText(page), 'font-size')).toBe('17.3px')
+    expect(await css(spineText(page), 'font-size')).toBe(SPINE_TYPE)
     expect(await css(spineText(page), 'color')).toBe(STAMP_DARK)
     await expectField(page)
 
@@ -263,7 +271,8 @@ test.describe('kit-next cover: the spine typed (C6)', () => {
     ).toBeLessThan(45)
 
     // the green picked while typed: the field stays, the ink line alone, letters still go to the spine
-    await swatch(page, COLOURS[0]).click()
+    expect(COLOURS).toContain(GREEN)
+    await swatch(page, GREEN).click()
     await expect(s).toHaveAttribute('data-state', 'typed')
     await expect(field(page)).toBeFocused()
     expect(await css(mark(page), 'box-shadow')).toBe(`${INK} 0px 0px 0px 2px`)

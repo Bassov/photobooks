@@ -1,6 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { STAND_IN_CORNER } from './fixtures/samplePhotos'
+import { photoOf } from '../uikit/next/src/sample/photos'
+
+/** A `#rrggbb` as [r, g, b]. */
+const rgbOf = (h: string) =>
+  [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 import {
   COVER,
   DESIGNS,
@@ -14,9 +20,10 @@ import {
 // book), 5 (the manifest) and its C1 check line (CV19). 1440 × 900, colours exact, sizes ≤ 0.5 px.
 
 const NEXT = '/uikit/next/'
-const INK = 'rgb(18, 19, 17)'
-const STAMP = 'rgb(224, 235, 233)'
-const CLOTH = 'rgb(74, 119, 108)'
+/** The sample book's cover (Designer Spec rd-demo-book 1.3): a white title on photo 91, the cloth `#324249`. */
+const WHITE = 'rgb(255, 255, 255)'
+const STAMP = 'rgb(225, 231, 234)'
+const CLOTH = 'rgb(50, 66, 73)'
 const HOVER =
   'rgba(18, 19, 17, 0.42) 0px 0px 0px 1px, rgba(18, 19, 17, 0.16) 0px 3px 6px 0px, rgba(18, 19, 17, 0.5) 0px 22px 36px -12px'
 const LIFT = 'matrix(1, 0, 0, 1, 0, -4)'
@@ -65,9 +72,10 @@ const hex = (rgb: string) =>
 test('the four designs` fronts at 320 × 240: title size and colour of each', () => {
   // spec rd-cover 3 (`CoverFace`), measured on the Studio's board `35` row 2 and the bar's designs of `11`
   const want = {
-    A: { size: 11.2, colour: '#121311' },
-    B: { size: 25.248, colour: '#e0ebe9' },
-    C: { size: 55.104, colour: '#e0ebe9' },
+    // A: white on the book's photo 91; B, C: stamped on its cloth `#324249`
+    A: { size: 11.2, colour: '#ffffff' },
+    B: { size: 22.857, colour: '#e1e7ea' },
+    C: { size: 55.104, colour: '#e1e7ea' },
     D: { size: 16.64, colour: '#121311' },
   } as const
   expect(DESIGNS.map((d) => d.name)).toEqual([
@@ -81,8 +89,8 @@ test('the four designs` fronts at 320 × 240: title size and colour of each', ()
     near(titleSize(id, cover.title, 320, 240), want[id].size, `${id} title`)
     expect(titleColour(cover), id).toBe(want[id].colour)
   }
-  // the stamped type of the book's green, and of rd-cover-2's two dark colours
-  expect(stampOn('#4a776c')).toBe('#e0ebe9')
+  // the stamped type of the book's colour, and of rd-cover-2's two dark colours
+  expect(stampOn('#324249')).toBe('#e1e7ea')
   expect(stampOn('#1d1d1f')).toBe('#e5e5e6')
   expect(stampOn('#1f5a73')).toBe('#dde9ee')
 })
@@ -99,8 +107,8 @@ test('CV19: the Cover and Back cover cells draw CoverFace; the back`s text 4.2 p
   near(pb.width, 133, 'cover width')
   near(pb.height, 99.75, 'cover height')
   const title = front.locator('.pk-cover-title')
-  await expect(title).toHaveText('Oahu, February 2026')
-  expect(await css(title, 'color')).toBe(INK)
+  await expect(title).toHaveText('Thailand, summer 2026')
+  expect(await css(title, 'color')).toBe(WHITE)
   expect(await css(title, 'text-transform')).toBe('uppercase')
   expect(await css(title, 'font-weight')).toBe('600')
   near(parseFloat(await css(title, 'font-size')), 4.655, 'cell title size')
@@ -122,7 +130,7 @@ test('CV19: the Cover and Back cover cells draw CoverFace; the back`s text 4.2 p
   await expect(face).toHaveAttribute('data-face', 'back')
   expect(await css(face, 'background-color')).toBe(CLOTH)
   const text = face.locator('.pk-cover-backtext')
-  await expect(text).toHaveText('For Mum, who taught us to swim.')
+  await expect(text).toHaveText('Bangkok, Koh Samui, Ayutthaya and the north')
   near(parseFloat(await css(text, 'font-size')), 4.2, 'back text size')
   expect(await css(text, 'font-style')).toBe('italic')
   expect(await css(text, 'font-family')).toContain('Newsreader')
@@ -148,13 +156,20 @@ test('CV19 by paint: the cover`s photo and title in the Cover cell, the cloth in
   const cover = paperOf(cell(page, 'Cover'))
   const pts = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 18, y: 30 }))
   const px = await pixelsAt(cover, pts)
-  // the photo: neither the paper's white nor one flat colour
+  // the photo: neither the paper's white nor the cloth, but 91's picture (its e2e stand-in: the dominant colour, the
+  // stand-in's dark corner at the top left)
   expect(px.every((p) => p.slice(0, 3).join() !== '255,255,255')).toBe(true)
-  expect(new Set(px.map((p) => p.slice(0, 3).join())).size).toBeGreaterThan(2)
-  // the title paints ink inside its box: its line is far darker than the photo's line 4 px above it
+  const picture = [photoOf('91').dominant, STAND_IN_CORNER].map(rgbOf)
+  expect(
+    px.every((p) =>
+      picture.some((c) => c.every((v, i) => Math.abs((p[i] ?? 0) - v) <= 6)),
+    ),
+    `cover cell ${JSON.stringify(px)}`,
+  ).toBe(true)
+  // the title paints white inside its box: its line is far lighter than the photo's line 4 px above it
   const t = await box(cover.locator('.pk-cover-title'))
   const c = await box(cover)
-  const darkest = async (dy: number) => {
+  const lightest = async (dy: number) => {
     const px = await pixelsAt(
       cover,
       Array.from({ length: 160 }, (_, i) => ({
@@ -162,18 +177,16 @@ test('CV19 by paint: the cover`s photo and title in the Cover cell, the cloth in
         y: t.y - c.y + dy,
       })),
     )
-    return Math.min(
-      ...px.map((p) => (p[0] ?? 255) + (p[1] ?? 255) + (p[2] ?? 255)),
-    )
+    return Math.max(...px.map((p) => (p[0] ?? 0) + (p[1] ?? 0) + (p[2] ?? 0)))
   }
-  const onTitle = await darkest(t.height / 2)
-  const above = await darkest(-4)
-  expect(onTitle).toBeLessThan(above - 150)
+  const onTitle = await lightest(t.height / 2)
+  const above = await lightest(-4)
+  expect(onTitle).toBeGreaterThan(above + 150)
   // the back: the cloth's own colour away from the text and the dot
   const [b] = await pixelsAt(paperOf(cell(page, 'Back cover')), [
     { x: 10, y: 10 },
   ])
-  expect(hex(`rgb(${(b ?? []).slice(0, 3).join(',')})`)).toBe('#4a776c')
+  expect(hex(`rgb(${(b ?? []).slice(0, 3).join(',')})`)).toBe('#324249')
 })
 
 test('CV19: the cover, the endpapers and the back cover lift under the pointer, no Shuffle and no "…"', async ({
@@ -187,6 +200,8 @@ test('CV19: the cover, the endpapers and the back cover lift under the pointer, 
     cell(page, 'Back cover'),
   ]) {
     const paper = paperOf(at)
+    // the 110-page book's whole book scrolls: the back cover's cell lies below the first screen
+    await paper.scrollIntoViewIfNeeded()
     const b = await box(paper)
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await expect.poll(() => css(paper, 'transform')).toBe(LIFT)

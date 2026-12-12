@@ -6,3 +6,7 @@ import { atWidth, isSample } from "../../sample/photos"
  *  `atWidth` (spec rd-demo-book 2). Tiles stay for the tray; any other source is kept. */
 export const fullSizeOf = (src: string): string =>
   isSample(src) ? atWidth(src, 1600) : src.replace(/^\.\/tiles\/salt-water-(\d+)\.webp$/, "./shelf/salt-water/$1-1600.webp")
+
+/** The file the cover's front and an endpaper draw (Designer Spec rd-demo-book check 6: the cover front's
+ *  `91-1600`): the full size above. */
+export const coverSrcOf = fullSizeOf

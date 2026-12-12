@@ -14,9 +14,9 @@ const ON_INK = 'rgb(244, 245, 241)'
 const LIFTED =
   'rgba(18, 19, 17, 0.14) 0px 2px 2px 0px, rgba(18, 19, 17, 0.36) 0px 30px 50px -16px'
 const WORDS = 'Drop a photo here, or leave the endpaper plain'
-/** The tints (the book's colour at 72 % on white): the green, the near-black, the blue. */
+/** The tints (the book's colour at 72 % on white): the sample book's `#324249`, the near-black, the blue. */
 const TINT = {
-  green: [125, 157, 149],
+  book: [107, 119, 124],
   dark: [92, 92, 94],
   blue: [94, 136, 154],
 } as const
@@ -120,9 +120,9 @@ test('EP01: the plain front endpaper: sheet, tint, fold, words, notes at 25 % an
   near(f.x + f.width / 2, 28 + 1384 / 2, 'fold centre')
   near(f.height, 519, 'fold height')
 
-  // the words: ink at 62 % (the green's tint keeps 3 : 1)
+  // the words: light at full strength (ink at 62 % falls under 3 : 1 on the book's tint, light holds more than ink)
   await wordsInPlace(page)
-  await wordsTone(page, INK, '0.62')
+  await wordsTone(page, ON_INK, '1')
 
   // the notes: 12 px --ink-2, 14 px under the sheet, centred at 25 % and 75 %
   await expect(notes(page)).toHaveText([
@@ -165,7 +165,7 @@ test('EP01: the plain front endpaper: sheet, tint, fold, words, notes at 25 % an
   await expect(sw(page)).toBeChecked()
 })
 
-test('EP01 by paint: the sheet`s tint on both halves and the words drawn in ink on it', async ({
+test('EP01 by paint: the sheet`s tint on both halves and the words drawn light on it', async ({
   page,
 }) => {
   await open(page, 'Plain')
@@ -175,11 +175,11 @@ test('EP01 by paint: the sheet`s tint on both halves and the words drawn in ink 
     { x: 346, y: 400 },
     { x: 900, y: 450 },
   ])
-  for (const px of tint) expect(px.slice(0, 3)).toEqual([...TINT.green])
-  // ink at 62 % over the tint: the stems are far darker than the tint
+  for (const px of tint) expect(px.slice(0, 3)).toEqual([...TINT.book])
+  // light at full strength over the tint: the stems are far lighter than the tint
   const px = await wordPixels(page)
-  const reds = px.map((c) => c[0] ?? 0)
-  expect(Math.min(...reds)).toBeLessThan(90)
+  const greens = px.map((c) => c[1] ?? 0)
+  expect(Math.max(...greens)).toBeGreaterThan(180)
 })
 
 test('EP04: the back endpaper: its notes, the words in the right half, `Same as front endpaper`, the forward arrow off', async ({
@@ -194,7 +194,7 @@ test('EP04: the back endpaper: its notes, the words in the right half, `Same as 
     'Glued inside the back cover',
   ])
   await wordsInPlace(page)
-  await wordsTone(page, INK, '0.62')
+  await wordsTone(page, ON_INK, '1')
   await expect(pager(page).locator('.pk-pager-label')).toHaveText(
     'Back endpaper',
   )
@@ -296,20 +296,20 @@ test('EP09: a dark book: tint #5c5c5e, the words light at full strength in EP01`
   await wordsTone(page, ON_INK, '1')
 })
 
-test('EP09 live: the near-black picked in the Cover bar turns the endpaper`s words light; the green brings 62 % back', async ({
+test('EP09 live: the blue picked in the Cover bar turns the endpaper`s words ink; the book`s own colour brings them light again', async ({
   page,
 }) => {
   await open(page, 'Plain')
-  await wordsTone(page, INK, '0.62')
-  await bar(page).getByRole('button', { name: 'Previous spread' }).click()
-  const cover = page.getByRole('toolbar', { name: 'Cover' })
-  await cover.getByRole('button', { name: '#1d1d1f' }).click()
-  await cover.getByRole('button', { name: 'Next spread' }).click()
   await wordsTone(page, ON_INK, '1')
   await bar(page).getByRole('button', { name: 'Previous spread' }).click()
-  await cover.getByRole('button', { name: '#4a776c' }).click()
+  const cover = page.getByRole('toolbar', { name: 'Cover' })
+  await cover.getByRole('button', { name: '#1f5a73' }).click()
   await cover.getByRole('button', { name: 'Next spread' }).click()
-  await wordsTone(page, INK, '0.62')
+  await wordsTone(page, INK, '1')
+  await bar(page).getByRole('button', { name: 'Previous spread' }).click()
+  await cover.getByRole('button', { name: '#324249' }).click()
+  await cover.getByRole('button', { name: 'Next spread' }).click()
+  await wordsTone(page, ON_INK, '1')
 })
 
 test('EP10: the blue book: the words ink at full strength', async ({
@@ -336,7 +336,7 @@ test('EP11: the whole book of a dark book: the endpaper cells in the dark tint w
     expect(t?.slice(0, 3)).toEqual([...TINT.dark])
   }
   const text = cells(page, 'Back cover').locator('.pk-cover-backtext')
-  await expect(text).toHaveText('For Mum, who taught us to swim.')
+  await expect(text).toHaveText('Bangkok, Koh Samui, Ayutthaya and the north')
   expect(await css(text, 'color')).toBe('rgb(229, 229, 230)')
   near(parseFloat(await css(text, 'font-size')), 4.2, 'back text size')
 })

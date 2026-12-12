@@ -16,7 +16,7 @@ export type TextPlace = "title" | "back"
 /** A place whose text is typed: the two in place and the spine's (C6, in its field). */
 export type TypedPlace = TextPlace | "spine"
 
-/** Per place: its name (`Back text: For Mum…`, spec 4.8), the words of an empty place, the step a change makes. An
+/** Per place: its name (`Back text: Bangkok…`, spec 4.8), the words of an empty place, the step a change makes. An
  *  empty spine draws nothing (hand-off rd-cover 4.4): its words are its name's only. */
 export const PLACES: Record<TypedPlace, { name: string; empty: string; step: string }> = {
   title: { name: "Front title", empty: "Add a title", step: "Change the title" },

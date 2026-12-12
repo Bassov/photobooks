@@ -2,7 +2,7 @@ import { COVER_PHOTO, type Photo } from "../../book/demo/book"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { COVER_DESIGN } from "../../sample/book"
 import { photoOf } from "../../sample/photos"
-import { fullSizeOf } from "../CoverPhoto/fullSize"
+import { coverSrcOf } from "../CoverPhoto/fullSize"
 import type { AddedFont } from "./fonts"
 
 /* The cover of the kit's sample book (Designer spec rd-cover 2, 3; Studio engine.js `coverFrom`, `renderCover`,
@@ -130,7 +130,7 @@ const coverPicture = photoOf(COVER_DESIGN.photo)
 /** The cover's photo, 91, drawn from its full-size file (M205); its title white (hand-off rd-demo-book 4.8). */
 export const PHOTO: CoverPhoto = {
   ...COVER_PHOTO,
-  src: fullSizeOf(COVER_PHOTO.src),
+  src: coverSrcOf(COVER_PHOTO.src),
   ratio: coverPicture.w / coverPicture.h,
   onPhoto: "white",
 }

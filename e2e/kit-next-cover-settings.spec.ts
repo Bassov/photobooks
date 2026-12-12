@@ -7,6 +7,9 @@ import { expect, test } from './fixtures/coverage'
 // 348 × 677) and `mockup.png` (1440 × 760, three warnings: 701 tall, content 848). Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
+/** The popover hangs from the size button, which sits right of the title: the x pins below are the Studio's (for a
+ *  shorter title); `Thailand, summer 2026` moves the button and the whole popover this far right (rd-demo-book 4). */
+const DX = 14.859375
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const HAIR = 'rgba(18, 19, 17, 0.1)'
@@ -55,7 +58,7 @@ async function expectBox(
 ) {
   const b = await box(loc)
   for (const [k, v] of Object.entries(want)) {
-    near(b[k as keyof typeof b], v, `${what} ${k}`)
+    near(b[k as keyof typeof b], k === 'x' ? v + DX : v, `${what} ${k}`)
   }
 }
 
@@ -134,7 +137,7 @@ test('BS01: the popover from the size button, 348 × 677 at (276, 51), the four 
   for (const [name, top, h] of labels) {
     const l = label(name)
     const b = await box(l)
-    near(b.x, 292, `${name} label x`)
+    near(b.x, 292 + DX, `${name} label x`)
     near(b.y + b.height / 2, top + h / 2, `${name} label centred in its row`)
     expect(await css(l, 'font-size')).toBe('12.5px')
     expect(await css(l, 'font-weight')).toBe('400')

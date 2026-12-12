@@ -28,8 +28,8 @@ export interface SettingsStart {
   endpaperPhoto?: boolean
 }
 
-/** The photo both endpapers carry in BS05 (the endpapers feature's, salt-water 38). */
-const END_TILE = SAMPLE_PHOTOS.find((p) => p.id === "38")
+/** The photo both endpapers carry in BS05 (the endpapers feature's, 88). */
+const END_TILE = SAMPLE_PHOTOS.find((p) => p.id === "88")
 const END_PHOTOS = END_TILE ? { front: endpaperPhotoOf(END_TILE), back: endpaperPhotoOf(END_TILE) } : undefined
 
 const photosOn = (spreads: SampleBook["spreads"]) => spreads.reduce((n, s) => n + s.photos.filter(Boolean).length, 0)

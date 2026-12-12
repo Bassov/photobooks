@@ -8,6 +8,9 @@ import { expect, test } from './fixtures/coverage'
 // Size rows at y 93, 127, 163, the control column from x 404. Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
+/** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
+ *  Studio's x pins below (rd-demo-book 4). */
+const DX = 14.859375
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const HAIR = 'rgba(18, 19, 17, 0.1)'
@@ -68,7 +71,7 @@ async function expectBox(
 ) {
   const b = await box(loc)
   for (const [k, v] of Object.entries(want)) {
-    near(b[k as keyof typeof b], v, `${what} ${k}`)
+    near(b[k as keyof typeof b], k === 'x' ? v + DX : v, `${what} ${k}`)
   }
 }
 
@@ -305,7 +308,7 @@ test('BS04: a wrong number: the error field, the line under the row (painted); t
   await expectBox(tri, { x: 404, width: 13, height: 13 }, 'line triangle')
   near(
     (await box(m.locator('span'))).x,
-    404 + 13 + 6,
+    404 + DX + 13 + 6,
     "the line's words after the triangle",
   )
   // the field points at the line
@@ -318,7 +321,7 @@ test('BS04: a wrong number: the error field, the line under the row (painted); t
   const tb = await box(tri)
   const points = [0.3, 0.5, 0.7].flatMap((fx) =>
     [0.55, 0.75, 0.9].map((fy) => ({
-      x: tb.x - 292 + tb.width * fx,
+      x: tb.x - (292 + DX) + tb.width * fx,
       y: tb.y - 197 + tb.height * fy,
     })),
   )
