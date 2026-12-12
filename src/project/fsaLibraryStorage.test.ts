@@ -6,7 +6,6 @@ import { createFakeBrowserDirectory } from './fsa/browserDirectory.test-helpers'
 import { createFsaLibraryStorage } from './fsa/fsaLibraryStorage'
 import {
   BOOK_JSON,
-  BOOK_JSON_BAK,
   BOOKS_DIR,
   LIBRARY_JSON,
   writeLibraryMeta,
@@ -17,6 +16,8 @@ import {
   readMemoryFileText,
 } from './fsa/memoryDirectory'
 import { runLibraryStorageContract } from './libraryStorage.contract.test-helpers'
+
+const BOOK_JSON_BAK = 'book.json.bak'
 
 function createFsaHarness() {
   const root = createMemoryDirectory()
@@ -58,12 +59,6 @@ describe('FSA library storage layout', () => {
       settings: { ...book.settings, bleedMm: 8 },
     }
     await storage.saveBook(updated)
-    const bak = await readMemoryFileText(root, [
-      BOOKS_DIR,
-      book.id,
-      BOOK_JSON_BAK,
-    ])
-    expect(bak).toContain('"bleedMm":3')
 
     const loaded = await storage.loadBook(book.id)
     expect(loaded).toEqual({ ok: true, value: updated })
@@ -140,6 +135,28 @@ describe('FSA library storage layout', () => {
     const { root, storage } = createFsaHarness()
     const book = makeBook({ id: 'fsa-no-bak' })
     await storage.createBook(book)
+    expect(
+      await readMemoryFileText(root, [BOOKS_DIR, book.id, BOOK_JSON_BAK]),
+    ).toBeUndefined()
+  })
+
+  it('save of an existing book writes no book.json.bak', async () => {
+    const { root, storage } = createFsaHarness()
+    const book = makeBook({ id: 'fsa-save-no-bak' })
+    await storage.createBook(book)
+    const updated = {
+      ...book,
+      settings: { ...book.settings, bleedMm: 8 },
+    }
+
+    expect(await storage.saveBook(updated)).toEqual({
+      ok: true,
+      value: updated,
+    })
+
+    expect(
+      await readMemoryFileText(root, [BOOKS_DIR, book.id, BOOK_JSON]),
+    ).toContain('"bleedMm":8')
     expect(
       await readMemoryFileText(root, [BOOKS_DIR, book.id, BOOK_JSON_BAK]),
     ).toBeUndefined()
