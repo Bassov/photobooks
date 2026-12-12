@@ -13,3 +13,10 @@
 1. `#/feature/pasteboard-workspace?scenario=A photo arriving`: the frame of 05 flat in its tone, chrome drawn.
 2. `#/feature/spread-list-panel?scenario=Photos arriving`: cells in colour where held, pictures elsewhere.
 3. `#/feature/tray-photos?scenario=Photos arriving`: tiles in colour, placed at 0.38 with the tick.
+
+Kit-only change: `pnpm agent manual-qa` drives the prod editor, not `/uikit/next/`; each scenario is walked by
+`e2e/kit-next-demo-wait-paper.spec.ts` at 1440 × 900 with paint probes.
+
+- OK 1 (check 1: slot 692 × 519 `rgb(181, 158, 128)`, `data-pic="wait"`, page number, pager, `88 of 91 placed`)
+- OK 2 (check 5: cell 133 × 99.75 in tone, 06 there; the last cell lazy, waiting, not asked)
+- OK 3 (check 5: tile 03 `rgb(69, 66, 50)` at 0.38 with the 14 px tick and contact shadow; tile 90 `rgb(73, 76, 52)`; 88, 01 there)
