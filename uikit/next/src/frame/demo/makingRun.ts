@@ -4,11 +4,12 @@ import type { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { runToast, type TrayRun } from "../Tray/trayModel"
 import { CHECK_MS, MAKING_MS, SAMPLE_PHOTOS as PHOTO_COUNT } from "./state"
 
-/** Studio `31` row 1: the reading row stands at `23 of 38` when the book starts being made. */
-export const MAKING_READ_FROM = 23
+/** Studio `31` row 1: the reading row stands at `76 of 91` when the book starts being made (15 to go, as the
+ *  Studio's `23 of 38`). */
+export const MAKING_READ_FROM = 76
 
 /** The folder's reading while the book is made (A04, hand-off `30` row 1 with `31` row 1): the tray's reading row
- *  runs from `23 of 38` to the end in the bar's 6 s, then leaves with the making. Null when the scenario does not
+ *  runs from `76 of 91` to the end in the bar's 6 s, then leaves with the making. Null when the scenario does not
  *  make the book. */
 export function useMakingRun(): TrayRun | null {
   const making = useContext(BarStartContext)?.making ?? false
@@ -35,7 +36,7 @@ export function useMakingRun(): TrayRun | null {
 }
 
 /** The folder menu's `Check for new photos` (hand-off 4.2, "a folder with no new photos"): the tray's check row
- *  runs through the 38 in `CHECK_MS`, then leaves and one plain toast says `No new photos in <folder>`, as on the
+ *  runs through the 91 in `CHECK_MS`, then leaves and one plain toast says `No new photos in <folder>`, as on the
  *  tray page (rd-frame M189). `run` is null while no check runs. */
 export function useCheckRun(folder: string, toasts: ToastQueue) {
   const step = CHECK_MS / PHOTO_COUNT

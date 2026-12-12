@@ -173,7 +173,7 @@ test('A10 Window 1024: the numbers of 4.4, the size alone, no Saved', async ({
   await expect(bar(page).locator('.pk-saved')).toBeHidden()
   // the pages are in the size button's tooltip
   await hover(page, bar(page).locator('.pk-size'))
-  await expect(tip(page)).toHaveText('28 × 21 cm, 26 pages. Book settings')
+  await expect(tip(page)).toHaveText('28 × 21 cm, 110 pages. Book settings')
   // the menu has its two rows (Preview is in the bar)
   // after the clock has run, presses are keys (see the R2 spec)
   await page.mouse.move(700, 400)
@@ -268,7 +268,8 @@ test('A11 Window 880: the back arrow, the numbers of 4.4, Preview first in the m
   const back = btn(page, 'Whole book')
   await expectBox(back, { x: 16, y: 13, width: 30, height: 30 }, f)
   await expectBox(bar(page).locator('.pk-title'), { x: 56 }, f)
-  await expectBox(bar(page).locator('.pk-size'), { x: 232.16, width: 98 }, f)
+  // after the title `Thailand, summer 2026` (rd-demo-book; the Studio's 232.16 was after `Oahu, February 2026`)
+  await expectBox(bar(page).locator('.pk-size'), { x: 245, width: 98 }, f)
   await expectBox(modeSwitch(page), { x: 359 }, f)
   const right = bar(page).locator('.pk-topbar-r > button:visible')
   await expect(right).toHaveCount(4)

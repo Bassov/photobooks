@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { PhotoBar, type PhotoBarForce, type PhotoBarToggle } from "./PhotoBar"
 import { placePhotoBar, type Box, type PhotoBarPlace } from "./placePhotoBar"
+import { photoSrc } from "../../sample/photos"
+import { PHOTOS as SAMPLE } from "../../sample/thailand.data"
 import "./PhotoPiece.css"
 
 export interface PiecePhoto {
@@ -8,11 +10,18 @@ export interface PiecePhoto {
   alt: string
 }
 
-/** The sample photographs (`public/photo-bar/CREDITS.md`). */
+const piece = (id: string): PiecePhoto => ({
+  src: photoSrc(id, 640),
+  alt: SAMPLE.find((p) => p.id === id)?.alt ?? "",
+})
+
+/** The sample photographs, from the book `Thailand, summer 2026` (Designer Spec rd-demo-book §2: only photos
+ *  with nobody in them): 02 (a 4:3 landscape), 11 (a 2:3 portrait, the narrow one) and 08. The keys stay as
+ *  the components page names them. */
 export const PHOTOS = {
-  coast: { src: "./photo-bar/salt-water-04.webp", alt: "Coastal view from O'ahu" },
-  wave: { src: "./photo-bar/salt-water-09.webp", alt: "Inside a breaking wave" },
-  bay: { src: "./photo-bar/salt-water-10.webp", alt: "Turquoise wave tube" },
+  coast: piece("02"),
+  wave: piece("11"),
+  bay: piece("08"),
 } as const satisfies Record<string, PiecePhoto>
 
 export interface PhotoPieceProps {

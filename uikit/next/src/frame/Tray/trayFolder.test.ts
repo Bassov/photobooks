@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest"
 import { TRAY_FOLDERS, changeFolderWords, checkNote, nextTrayFolder } from "./trayFolder"
 
 describe("tray folder fallback", () => {
+  it("the first sample folder is the book's", () => {
+    expect(TRAY_FOLDERS[0]).toBe("Thailand 2026")
+  })
+
   it("Choose a folder… takes the other sample folder, and back", () => {
-    expect(nextTrayFolder("2026-02 Oahu")).toBe("2026-03 Kauai")
-    expect(nextTrayFolder("2026-03 Kauai")).toBe("2026-02 Oahu")
+    expect(nextTrayFolder("Thailand 2026")).toBe("Thailand 2026 (2)")
+    expect(nextTrayFolder("Thailand 2026 (2)")).toBe("Thailand 2026")
   })
 
   it("a folder outside the samples goes to the first sample", () => {
@@ -12,10 +16,10 @@ describe("tray folder fallback", () => {
   })
 
   it("Check for new photos notes that the folder has nothing new", () => {
-    expect(checkNote("2026-02 Oahu")).toBe("No new photos in 2026-02 Oahu")
+    expect(checkNote("Thailand 2026")).toBe("No new photos in Thailand 2026")
   })
 
   it("the question names the current folder", () => {
-    expect(changeFolderWords("2026-02 Oahu")).toContain("photos of 2026-02 Oahu")
+    expect(changeFolderWords("Thailand 2026")).toContain("photos of Thailand 2026")
   })
 })

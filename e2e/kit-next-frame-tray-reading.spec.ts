@@ -24,6 +24,8 @@ const at = (board: number) => TOP + board + 0.5
 /** B02: 15 photos still to read in 3 s; B08: 7 to check in 4 s. */
 const READ_STEP = 200
 const CHECK_STEP = 4000 / 7
+/** The book's folder (Spec rd-demo-book 1.3). */
+const FOLDER = 'Thailand 2026'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -107,56 +109,54 @@ test('B02 Reading photos: the progress row of `31` row 1 in line 2, places waiti
   expect(await css(label, 'font-size')).toBe('12px')
   expect(await css(label, 'font-weight')).toBe('500')
   expect(await css(label, 'color')).toBe(INK)
-  // the file in hand (the 24th of the folder) in mono, the count at the right
+  // the file in hand (the 77th of the folder) in mono, the count at the right
   const file = prog(page).locator('code')
-  await expect(file).toHaveText('IMG_4810.jpg')
-  await expectBox(file, { x: 111, y: at(51.69), width: 84, height: 11.5 })
+  await expect(file).toHaveText('77.webp')
+  await expectBox(file, { x: 111, y: at(51.69), width: 49, height: 11.5 })
   expect(await css(file, 'color')).toBe(INK_2)
   const count = prog(page).locator('.pk-prog-count')
-  await expect(count).toHaveText('23 of 38')
-  await expectBox(count, { x: 243, y: at(51.69), width: 45, height: 11.5 })
+  await expect(count).toHaveText('76 of 91')
+  await expectBox(count, { x: 247, y: at(51.69), width: 41, height: 11.5 })
   expect(await css(count, 'color')).toBe(INK_2)
-  // the 3 px line, ink on ink 12 %, 61 % done
+  // the 3 px line, ink on ink 12 %, 84 % done
   await expectBox(bar(page), { x: 16, y: at(71.94), width: 272, height: 3 })
   expect(await css(bar(page), 'background-color')).toBe(
     'rgba(18, 19, 17, 0.12)',
   )
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '61')
+  await expect(bar(page)).toHaveAttribute('aria-valuenow', '84')
   const done = parseFloat(await css(bar(page), 'width', '::after'))
-  expect(Math.abs(done - 0.61 * 272)).toBeLessThanOrEqual(0.5)
-  // the strip: 23 photos read, then six places of the table's colour, no shadow
-  await expectBox(strip(page), { x: 304, y: 812.5, width: 785, height: 76 })
+  expect(Math.abs(done - 0.84 * 272)).toBeLessThanOrEqual(0.5)
+  // the strip: 76 photos read, then six places of the table's colour, no shadow
+  await expectBox(strip(page), { x: 304, y: 812.5, width: 786, height: 76 })
   await expectBox(tiles(page).first(), {
     x: 306,
     y: at(16.05),
-    // the folder's first photograph, 01, is 4:3 (the Studio's board showed a later, 3:2 one)
-    width: 63.89 * 1.333,
+    // the folder's first photograph, 01, is 2:3
+    width: 63.89 * 0.667,
     height: 63.89,
   })
-  await expect(tiles(page)).toHaveCount(29)
+  await expect(tiles(page)).toHaveCount(82)
   await expect(places(page)).toHaveCount(6)
   expect(await css(places(page).first(), 'background-color')).toBe(TABLE)
   expect(await css(places(page).first(), 'box-shadow')).toBe('none')
   await expect(places(page).first().locator('img')).toHaveCount(0)
   // Fill empty frames off; the folder button works
   await expect(fill(page)).toBeDisabled()
-  await expectBox(fill(page), { x: 1105, width: 143, height: 34 })
+  await expectBox(fill(page), { x: 1106, width: 143, height: 34 })
   expect(await css(fill(page), 'color')).toBe(INK_3)
-  await expect(
-    tray(page).getByRole('button', { name: '2026-02 Oahu' }),
-  ).toBeEnabled()
+  await expect(tray(page).getByRole('button', { name: FOLDER })).toBeEnabled()
 })
 
 test('B02 Reading photos: tiles arrive with the pop, the row leaves, the two-line toast; Show opens the list', async ({
   page,
 }) => {
   await open(page, 'Reading photos', { clock: true })
-  await expect(tiles(page)).toHaveCount(29)
+  await expect(tiles(page)).toHaveCount(82)
   // one more photo read: it takes the first place, with the 320 ms pop
   await page.clock.runFor(READ_STEP)
-  await expect(prog(page).locator('.pk-prog-count')).toHaveText('24 of 38')
-  await expect(tiles(page)).toHaveCount(30)
-  const arrived = tiles(page).nth(23)
+  await expect(prog(page).locator('.pk-prog-count')).toHaveText('77 of 91')
+  await expect(tiles(page)).toHaveCount(83)
+  const arrived = tiles(page).nth(76)
   await expect(arrived).toHaveAttribute('data-status', 'ready')
   expect(await css(arrived, 'animation-name')).toBe('pk-tray-pop')
   expect(await css(arrived, 'animation-duration')).toBe('0.32s')
@@ -171,13 +171,13 @@ test('B02 Reading photos: tiles arrive with the pop, the row leaves, the two-lin
   await expect(fill(page)).toBeEnabled()
   await expect(
     tray(page).locator('.pk-tray-l1 .pk-tray-mono').first(),
-  ).toHaveText('34 of 38 placed')
+  ).toHaveText('88 of 91 placed')
   await expect(notAdded(page)).toBeVisible()
   await expect(toasts(page)).toHaveCount(1)
   const toast = toasts(page).first()
   await expect(toast).toHaveAttribute('role', 'alert')
   await expect(toast.locator('.pk-toast-words > b')).toHaveText(
-    '38 photos from 2026-02 Oahu',
+    `91 photos from ${FOLDER}`,
   )
   await expect(toast.locator('.pk-toast-words > span')).toHaveText(
     '3 files were not added.',
@@ -198,7 +198,7 @@ test('B03 Files not added: the link and the list of 02b, 10 px above, left edges
 }) => {
   await open(page, 'Files not added')
   const link = notAdded(page)
-  await expectBox(link, { x: 228, y: at(24.48), width: 82, height: 12 })
+  await expectBox(link, { x: 222, y: at(24.48), width: 82, height: 12 })
   expect(await css(link, 'color')).toBe(INK)
   expect(await css(link, 'font-weight')).toBe('500')
   expect(await css(link, 'font-size')).toBe('11.5px')
@@ -219,13 +219,13 @@ test('B03 Files not added: the link and the list of 02b, 10 px above, left edges
   await expectBox(pop(page), { width: 344, height: 261.64 })
   expect(await css(pop(page), 'padding')).toBe('14px 8px 8px')
   const title = pop(page).locator('.pk-leftout-title')
-  await expect(title).toHaveText('3 files in 2026-02 Oahu were not added')
+  await expect(title).toHaveText(`3 files in ${FOLDER} were not added`)
   await expectBox(title, { x: p.x + 8, y: p.y + 14, width: 328, height: 18.89 })
   expect(await css(title, 'font-size')).toBe('13.5px')
   expect(await css(title, 'font-weight')).toBe('600')
   const help = pop(page).locator('.pk-leftout-help')
   await expect(help).toHaveText(
-    'The other 38 are in the tray. Saved as JPEG, the HEIC photos come in with Check for new photos.',
+    'The other 91 are in the tray. Saved as JPEG, the HEIC photos come in with Check for new photos.',
   )
   await expectBox(help, { x: p.x + 8, y: p.y + 36.89, height: 36.25 })
   expect(await css(help, 'color')).toBe(INK_2)
@@ -296,16 +296,16 @@ test('B03: × takes a file off, focus goes on; the last off closes the list and 
   ])
   await expect(xOf(page, 'IMG_4862.HEIC')).toBeFocused()
   await expect(pop(page).locator('.pk-leftout-title')).toHaveText(
-    '2 files in 2026-02 Oahu were not added',
+    `2 files in ${FOLDER} were not added`,
   )
   await page.keyboard.press('Enter')
   await expect(xOf(page, 'IMG_4874.jpg')).toBeFocused()
   // no HEIC left: the help's second sentence goes; singular words
   await expect(pop(page).locator('.pk-leftout-help')).toHaveText(
-    'The other 38 are in the tray.',
+    'The other 91 are in the tray.',
   )
   await expect(pop(page).locator('.pk-leftout-title')).toHaveText(
-    '1 file in 2026-02 Oahu was not added',
+    `1 file in ${FOLDER} was not added`,
   )
   await expect(pop(page).locator('.pk-mh')).toHaveText(['Could not be read'])
   await page.keyboard.press('Enter')
@@ -340,22 +340,24 @@ test('B07 Two missing: two tiles keep their place with the triangle; the link `2
 }) => {
   await open(page, 'Two missing')
   const link = tray(page).getByRole('button', { name: '2 missing' })
-  await expectBox(link, { x: 228, y: at(24.48), width: 68, height: 12 })
+  await expectBox(link, { x: 222, y: at(24.48), width: 68, height: 12 })
   expect(await css(link, 'color')).toBe(INK)
   await expect(link).toHaveAttribute('aria-haspopup', 'dialog')
   // pressing it does nothing in the kit (the review is stage rd-book's)
   await link.click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expectBox(strip(page), { x: 312, width: 777 })
+  await expectBox(strip(page), { x: 306, width: 784 })
   const missing = strip(page).locator('[role="row"][data-status="missing"]')
   await expect(missing).toHaveCount(2)
-  // the second and the fifth placed photos (02, 05): after the four unplaced and 01
-  await expect(tiles(page).nth(5)).toHaveAttribute('data-status', 'missing')
+  // R2, the book after two files left the folder: 06 (pages 7–8) and 11 (pages 13–14), after the three
+  // unplaced and 01–05
   await expect(tiles(page).nth(8)).toHaveAttribute('data-status', 'missing')
+  await expect(tiles(page).nth(13)).toHaveAttribute('data-status', 'missing')
+  // 06 is 3:4
   await expectBox(missing.first(), {
-    x: 839.47,
+    x: 990.53,
     y: at(16.05),
-    width: 95.83,
+    width: 47.91,
     height: 63.89,
   })
   expect(await css(missing.first(), 'background-color')).toBe(FILL)
@@ -405,28 +407,28 @@ test('B08 Checking, one line: the words and the 120 × 3 line after the counts; 
   await open(page, 'Checking, one line', { clock: true })
   await expectBox(tray(page), { y: 860, height: 40 })
   const run = tray(page).locator('.pk-trayline-run')
-  await expect(run.locator('span')).toHaveText(['Checking photos', '31 of 38'])
-  await expectBox(run, { x: 251, y: 860 + 14.75, width: 145, height: 11.5 })
+  await expect(run.locator('span')).toHaveText(['Checking photos', '84 of 91'])
+  await expectBox(run, { x: 248, y: 860 + 14.75, width: 145, height: 11.5 })
   expect(await css(run, 'color')).toBe(INK_2)
   expect(await css(run, 'font-size')).toBe('11.5px')
-  await expectBox(bar(page), { x: 406, y: 860 + 19, width: 120, height: 3 })
+  await expectBox(bar(page), { x: 403, y: 860 + 19, width: 120, height: 3 })
   expect(await css(bar(page), 'background-color')).toBe(
     'rgba(18, 19, 17, 0.12)',
   )
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '82')
+  await expect(bar(page)).toHaveAttribute('aria-valuenow', '92')
   await expect(bar(page)).toHaveAccessibleName('Checking photos')
   const done = parseFloat(await css(bar(page), 'width', '::after'))
-  expect(Math.abs(done - 0.82 * 120)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(done - 0.92 * 120)).toBeLessThanOrEqual(0.5)
   await expectBox(tray(page).getByRole('button', { name: 'Show photos' }), {
     x: 1304,
   })
   // a step on, then the end: the words leave, one plain toast
   await page.clock.runFor(CHECK_STEP + 1)
-  await expect(run.locator('span').nth(1)).toHaveText('32 of 38')
+  await expect(run.locator('span').nth(1)).toHaveText('85 of 91')
   await page.clock.runFor(CHECK_STEP * 6)
   await expect(run).toHaveCount(0)
   await expect(bar(page)).toHaveCount(0)
-  await expect(toasts(page)).toHaveText(['No new photos in 2026-02 Oahu'])
+  await expect(toasts(page)).toHaveText([`No new photos in ${FOLDER}`])
   await expect(toasts(page).first()).toHaveAttribute('role', 'status')
   // above the one line: its 40 + 26
   const t = await box(toasts(page).first())
@@ -436,11 +438,11 @@ test('B08 Checking, one line: the words and the 120 × 3 line after the counts; 
   await expect(toasts(page)).toHaveCount(0)
 })
 
-test('the folder menu’s Check for new photos: Checking photos for 2 s, then `No new photos in 2026-02 Oahu`', async ({
+test('the folder menu’s Check for new photos: Checking photos for 2 s, then `No new photos in Thailand 2026`', async ({
   page,
 }) => {
   await open(page, 'Photos placed', { clock: true })
-  await tray(page).getByRole('button', { name: '2026-02 Oahu' }).click()
+  await tray(page).getByRole('button', { name: FOLDER }).click()
   await page.getByRole('menuitem', { name: 'Check for new photos' }).click()
   await page.clock.runFor(300)
   await expect(
@@ -451,12 +453,12 @@ test('the folder menu’s Check for new photos: Checking photos for 2 s, then `N
   // the line 1 keeps its counts while the book's folder is checked
   await expect(
     tray(page).locator('.pk-tray-l1 .pk-tray-mono').first(),
-  ).toHaveText('34 of 38 placed')
-  await expect(tiles(page)).toHaveCount(38)
+  ).toHaveText('88 of 91 placed')
+  await expect(tiles(page)).toHaveCount(91)
   await page.clock.runFor(2000)
   await expect(prog(page)).toHaveCount(0)
   await expect(fill(page)).toBeEnabled()
-  await expect(toasts(page)).toHaveText(['No new photos in 2026-02 Oahu'])
+  await expect(toasts(page)).toHaveText([`No new photos in ${FOLDER}`])
 })
 
 test('the registry: Photo tray with its eleven scenarios, in their order', async ({

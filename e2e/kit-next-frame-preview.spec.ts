@@ -97,7 +97,7 @@ test('A16 Preview: the layer covers the frame, the frame is inert, the strip and
   expect(Math.abs(t.y - f.y)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(t.height - 60)).toBeLessThanOrEqual(0.5)
   const title = layer(page).locator('.pk-preview-title')
-  await expect(title).toHaveText('Oahu, February 2026')
+  await expect(title).toHaveText('Thailand, summer 2026')
   await expect(title).toHaveCSS('font-weight', '600')
   await expect(title).toHaveCSS('font-size', '15px')
   await expect(title).toHaveCSS('color', INK)

@@ -1,7 +1,8 @@
+import { FOLDER } from "../../sample/book"
 import { runToast } from "./trayModel"
 
 /** The demo's photo folders: `Choose a folder…` takes the other one (the product opens Chrome's folder dialog). */
-export const TRAY_FOLDERS = ["2026-02 Oahu", "2026-03 Kauai"] as const
+export const TRAY_FOLDERS = [FOLDER, "Thailand 2026 (2)"] as const
 
 /** The folder `Choose a folder…` picks in the kit: the first sample folder that is not the current one. */
 export function nextTrayFolder(current: string): string {

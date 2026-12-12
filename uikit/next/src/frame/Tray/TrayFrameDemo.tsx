@@ -14,11 +14,11 @@ import { type LeftOutFile, runToast, type TrayRun } from "./trayModel"
 export interface TrayScenarioStart {
   frame: FrameStart
   tray?: TrayStart
-  /** Every photograph in a frame (`38 of 38 placed`). */
+  /** Every photograph in a frame (`91 of 91 placed`). */
   allPlaced?: boolean
   /** The cover is on the table: the tray has no `Fill empty frames`. */
   cover?: boolean
-  /** The folder being read or checked: `done` of the 38 so far, the rest in `ms`; `leftOut`: it ends with the
+  /** The folder being read or checked: `done` of the 91 so far, the rest in `ms`; `leftOut`: it ends with the
    *  sample's three files left out. */
   run?: { kind: TrayRun["kind"]; done: number; ms: number; leftOut?: boolean }
   /** The sample's three files left out, their list closed or open. */
