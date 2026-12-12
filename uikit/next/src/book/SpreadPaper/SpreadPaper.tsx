@@ -123,8 +123,9 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
   const at = box ?? frame
   const kind = !photo ? "empty" : photo.missing ? "missing" : "photo"
   /* while its picture is on its way the frame is its photo's colour (Designer Spec rd-demo-book-1 3): on the frame,
-     or inside the mat and the line with a style; at `Fit` the picture's own box holds it (`FitGround`) */
-  const ground = photo && !photo.missing && fit !== "contain" ? groundOf(toneOf(photo.src)) : undefined
+     or inside the mat and the line with a style; at `Fit` the picture's own box holds it (`FitGround`). Once the
+     picture is there the ground goes (SpreadPaper.css `[data-ground]`): the spread's own ground is under it again */
+  const ground = photo && !photo.missing && fit !== "contain" ? groundVars(toneOf(photo.src)) : undefined
   const style: CSSProperties = {
     left: pct(at.x),
     top: pct(at.y),
@@ -149,10 +150,11 @@ export function Slot({ frame, photo, index, crop, look, styleKey, angle, box, st
       data-style={look ? styleKey : undefined}
       data-styled={look ? styledId : undefined}
       data-fit={fit === "contain" ? "contain" : undefined}
+      data-ground={ground && !look ? "" : undefined}
       style={style}
     >
       {look ? (
-        <div className="pk-slot-in pk-styled-photo" style={ground}>
+        <div className="pk-slot-in pk-styled-photo" data-ground={ground ? "" : undefined} style={ground}>
           {inner}
         </div>
       ) : (
@@ -178,6 +180,10 @@ interface SlotPhotoProps {
   tile: boolean
   contain: boolean
 }
+
+/** A frame's ground while its picture is on its way (`groundOf`) as the `--pk-ground` a `[data-ground]` paints. */
+const groundVars = (tone: string | undefined) =>
+  ({ "--pk-ground": groundOf(tone).backgroundColor }) as CSSProperties
 
 /** The photo covering its frame from its focus point (or whole inside it, `contain`); a crop zooms, moves and turns
  *  it under the frame. */
@@ -249,12 +255,13 @@ function FitGround({ ratio, aspect, turn, focus, box, tone }: FitGroundProps) {
   return (
     <span className="pk-slot-fit" aria-hidden="true" style={box}>
       <span
+        data-ground=""
         style={{
           left: pct((1 - w) * focus.x),
           top: pct((1 - h) * focus.y),
           width: pct(w),
           height: pct(h),
-          ...groundOf(tone),
+          ...groundVars(tone),
         }}
       />
     </span>
