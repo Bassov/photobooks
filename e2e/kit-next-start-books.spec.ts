@@ -838,7 +838,7 @@ test.describe('the page', () => {
     await page.goto(`${NEXT}#/`)
     const row = page.locator('.pk-idx-row[href="#/feature/recents-home"]')
     await expect(row).toHaveAttribute('data-built', 'true')
-    await expect(row.locator('.pk-idx-row-cell')).toHaveText('18 scenarios')
+    await expect(row.locator('.pk-idx-row-cell')).toHaveText('19 scenarios')
     // the screen's index shot is B01
     const shot = page.locator('.pk-idx-shot[href="#/screen/start"] img')
     await expect
