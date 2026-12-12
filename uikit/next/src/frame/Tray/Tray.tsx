@@ -27,6 +27,7 @@ import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { TrayFolder } from "./TrayFolder"
+import { toneOf } from "../demo/sampleBook"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
@@ -432,6 +433,7 @@ export function Tray({
                     src={p.src}
                     ratio={p.ratio}
                     alt={p.alt}
+                    tone={toneOf(p.src)}
                     status={
                       p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"
                     }

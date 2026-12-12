@@ -360,7 +360,7 @@ test('PhotoTile: rest, hover and focus (real = forced), selected, placed, arrivi
 
   // every photo read and faded in
   for (const img of await page.locator('.pk-card .pk-tile img').all()) {
-    await expect(img).toHaveAttribute('data-loaded', '')
+    await expect(img).toHaveAttribute('data-pic', 'there')
     expect(
       await img.evaluate((i: HTMLImageElement) => i.naturalWidth),
     ).toBeGreaterThan(0)

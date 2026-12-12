@@ -14,11 +14,10 @@
   outline: none;
   transition: transform var(--t-state) var(--ease-out), opacity var(--t-move), box-shadow var(--t-state);
 }
-.pk-tile img {
-  display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
-  opacity: 0; transition: opacity var(--t-move) var(--ease-out);
-}
-.pk-tile img[data-loaded] { opacity: 1; }
+/* the picture waits, fades in and fails as `Picture` draws it (Designer Spec rd-demo-book-1 2.2) over the tile's
+   ground: its `tone` (inline), else `--table` with no shadow until the picture is there (Spec 3) */
+.pk-tile img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pk-tile:not([data-tone]):has(> .pk-pic:not([data-pic="there"])):not(:has(> .pk-pic[data-pic="there"])) { box-shadow: none; }
 
 /* hover: up 3 px */
 .pk-tile:is([data-hovered], [data-force~="hover"]) { transform: translateY(-3px); }
@@ -40,6 +39,6 @@
 .pk-tile-tri { width: 14px; height: 14px; color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
-  .pk-tile, .pk-tile img { transition: none; }
+  .pk-tile { transition: none; }
   .pk-tile:is([data-hovered], [data-force~="hover"]) { transform: none; }
 }

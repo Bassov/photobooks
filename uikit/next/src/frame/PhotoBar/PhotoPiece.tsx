@@ -3,6 +3,8 @@ import { PhotoBar, type PhotoBarForce, type PhotoBarToggle } from "./PhotoBar"
 import { placePhotoBar, type Box, type PhotoBarPlace } from "./placePhotoBar"
 import { photoSrc } from "../../sample/photos"
 import { PHOTOS as SAMPLE } from "../../sample/thailand.data"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
+import { toneOf } from "../demo/sampleBook"
 import "./PhotoPiece.css"
 
 export interface PiecePhoto {
@@ -114,8 +116,9 @@ export function PhotoPiece({
         onClick={live ? () => setSelected(true) : undefined}
         onKeyDown={live ? (e) => (e.key === "Enter" || e.key === " ") && setSelected(true) : undefined}
       >
-        <span className="pk-ppiece-crop">
-          <img src={photo.src} alt="" style={{ transform: `scale(${String(zoom / 100)})` }} />
+        {/* the piece's box is its photo's colour until its picture is there (Designer Spec rd-demo-book-1 3) */}
+        <span className="pk-ppiece-crop" style={groundOf(toneOf(photo.src))}>
+          <Picture src={photo.src} alt="" style={{ transform: `scale(${String(zoom / 100)})` }} />
         </span>
         {selected ? <i className="pk-ppiece-sel" /> : null}
       </div>

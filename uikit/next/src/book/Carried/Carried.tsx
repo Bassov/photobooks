@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from "react"
+import { Fragment, useLayoutEffect, useRef } from "react"
 import { useUNSAFE_PortalContext } from "react-aria"
 import { createPortal } from "react-dom"
+import { toneOf } from "../../frame/demo/sampleBook"
 import { winBox, winOf } from "../../kit/win"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import "./Carried.css"
 
 /** Where a carried photo springs from and goes back to, in window px. */
@@ -95,8 +97,15 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
       style={{ left: x - width / 2 - at.left, top: y - height / 2 - at.top, width, height }}
     >
       <div ref={stack} className="pk-carried-stack">
+        {/* each print's box is its photo's colour until its picture is there (Designer Spec rd-demo-book-1 3): a
+            ground under the print, in its box */}
         {drawn
-          .map((p, n) => <img key={n} src={p.src} alt="" draggable={false} data-n={n} />)
+          .map((p, n) => (
+            <Fragment key={n}>
+              <i className="pk-carried-ground" data-n={n} style={groundOf(toneOf(p.src))} />
+              <Picture src={p.src} alt="" draggable={false} data-n={n} />
+            </Fragment>
+          ))
           .reverse()}
       </div>
       {photos.length > 1 ? <b className="pk-carried-n">{photos.length}</b> : null}
