@@ -8,6 +8,7 @@ import { SizePopoverContext } from "../../frame/SizeButton/sizePopover"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { BookSettings, focusInside } from "../BookSettings/BookSettings"
 import type { WrongSides } from "../BookSettings/SizeGroup"
 import { endpaperPhotoOf } from "../EndpaperPhoto/useEndpaperPhoto"
@@ -76,6 +77,7 @@ export function SettingsDemo({ start }: { start: SettingsStart }) {
   // rd-book's frame keeps its spreads from its start: a change of pages starts it again on the new book
   const [drawn, setDrawn] = useState<Drawn>({ n: 0, open: false })
   const [queue] = useState(() => new ToastQueue(isStill() ? { timeout: Infinity } : {}))
+  usePhotoTrouble(queue)
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.book)}px` } as CSSProperties
   const flip = useRef<CellsBefore | null>(null)

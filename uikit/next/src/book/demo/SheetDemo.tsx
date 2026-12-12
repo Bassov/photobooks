@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { LayoutsSheet } from "../LayoutsSheet/LayoutsSheet"
 import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { BOOK, type SampleBook, type Spread } from "./book"
@@ -70,6 +71,7 @@ export function sheetDemo(sheetStart: SheetStart) {
     const onTable = spreadAt(opened, start.spread)
     // the sheet's toasts (`Delete`'s, with `Undo`) where BookDemo's stand: above the tray
     const [queue] = useState(() => new ToastQueue())
+    usePhotoTrouble(queue)
     const trayH = useTrayHeight(start.mode)
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[start.view])}px` } as CSSProperties
     const sheet = useSheet(onTable.layout, sheetStart, (toast) => {

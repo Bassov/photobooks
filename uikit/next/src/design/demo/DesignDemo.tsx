@@ -77,6 +77,7 @@ import { useCrop } from "./useCrop"
 import { type CopiedFrame, restacked } from "./clipboard"
 import { useClipboard } from "./useClipboard"
 import { ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import type { CSSProperties } from "react"
 import { BOOK } from "../../book/demo/book"
@@ -599,6 +600,7 @@ function SpreadDemo({
     remove,
     takeBack: history.takeBack,
   })
+  usePhotoTrouble(clip.queue)
   const toastAt = { "--pk-toast-bottom": `${String(useTrayHeight("design") + ABOVE_TRAY.spread)}px` } as CSSProperties
   const rulers = view.has("rulers")
   const one = sel.selected.length === 1 ? sel.frames.find((f) => f.id === sel.selected[0]) : undefined

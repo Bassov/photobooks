@@ -20,6 +20,7 @@ import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { CarriedMaster } from "../CarriedMaster/CarriedMaster"
 import { MastersRow } from "../MastersRow/MastersRow"
 import { TagMenu } from "../TagMenu/TagMenu"
@@ -198,6 +199,7 @@ export function tagDemo({
       }
     }, [])
     const [queue] = useState(() => new ToastQueue())
+    usePhotoTrouble(queue)
     const masterToast = useMasterToast(queue)
     // the status line stands where the whole book's own does (Flatplan's `pk-fp-status`: the table's top centre)
     const [said, setSaid] = useState<{ text: ReactNode; id: number; host: Element } | null>(null)

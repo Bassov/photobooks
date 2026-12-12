@@ -3,6 +3,7 @@ import type { HoldRule } from "../../core/arrival"
 import type { MoreAction } from "../../frame/MoreMenu/MoreMenu"
 import { useWalk, type Walk } from "../../demo/walk"
 import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { type FolderDrop, useFolderDrop } from "../useFolderDrop"
 import { MAKING_BOOK } from "./books"
 import type { LibraryFolder } from "./library"
@@ -117,6 +118,8 @@ export class StartToasts extends ToastQueue {
 /** Start's drop on the books screen (a library is open) and the toasts of that screen. */
 export function useBooksDrop(shown: boolean | undefined): { drop: FolderDrop; toasts: StartToasts } {
   const [toasts] = useState(() => new StartToasts())
+  // a cover photo that did not arrive (Designer Spec rd-demo-book-1 4)
+  usePhotoTrouble(toasts)
   const walk = useWalk()
   const drop = useFolderDrop({ library: true, onMakeBook: walk ? () => walk.makeBook("drop") : makeBook, toasts, shown })
   return { drop, toasts }

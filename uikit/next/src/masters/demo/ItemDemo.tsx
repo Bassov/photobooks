@@ -25,6 +25,7 @@ import { MasterItem } from "../../design/MasterItem/MasterItem"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { FrameMenu } from "../../design/FrameMenu/FrameMenu"
 import type { FrameMenuCommand } from "../../design/FrameMenu/rows"
 import { ItemMenu, type ItemMenuCommand } from "../ItemMenu/ItemMenu"
@@ -299,6 +300,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
     // the guides are shown (the bar's `Guides`, Ctrl ;): rd-design draws the spread's own then
     const [guidesOn, setGuidesOn] = useState(true)
     const [queue] = useState(() => new ToastQueue())
+    usePhotoTrouble(queue)
     const masterToast = useMasterToast(queue)
     // the status line stands where the Design table's own does (Table's `pk-table-status`: the table's top centre)
     const [said, setSaid] = useState<{ text: ReactNode; id: number; host: Element } | null>(null)

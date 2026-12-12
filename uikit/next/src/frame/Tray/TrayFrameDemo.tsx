@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useState } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_LEFT_OUT, SAMPLE_MISSING, SAMPLE_PHOTOS } from "../demo/sampleBook"
 import { back, withMode, type FrameStart } from "../demo/state"
@@ -55,6 +56,7 @@ export function TrayFrameDemo({ start }: { start: TrayScenarioStart }) {
   const [leftOut, setLeftOut] = useState<readonly LeftOutFile[]>(start.leftOut ? SAMPLE_LEFT_OUT : [])
   const [leftOutOpen, setLeftOutOpen] = useState(start.leftOut === "open")
   const [queue] = useState(() => new ToastQueue())
+  usePhotoTrouble(queue)
   const trayH = useTrayHeight(s.mode)
 
   // one more photo every `step` ms, all set when the run starts; at the end the row leaves and one toast says
