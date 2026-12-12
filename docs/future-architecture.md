@@ -188,7 +188,7 @@ References: InDesign / Affinity Publisher (pasteboard, guides), Google Slides (s
 
 ### Storage boundaries
 
-The app depends on domain-level interfaces only; file layout, format, `.bak` rotation, atomic writes, schema migration on load, permissions and locks are adapter internals. Swapping JSON for another format must not touch code above `src/project/` / `src/assets/`.
+The app depends on domain-level interfaces only; file layout, format, atomic writes, schema migration on load, permissions and locks are adapter internals. Swapping JSON for another format must not touch code above `src/project/` / `src/assets/`.
 
 | Interface        | Owns                                                           | Lifecycle                   |
 | ---------------- | -------------------------------------------------------------- | --------------------------- |
