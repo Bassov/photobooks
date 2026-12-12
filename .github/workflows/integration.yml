@@ -16,6 +16,8 @@ jobs:
   e2e-burn-in:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # A hang or an oversized target set ends red instead of running forever.
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -47,6 +49,21 @@ jobs:
           # Full depth: --depth=1 makes the base tip shallow (no merge base).
           git fetch --no-tags origin "${{ github.base_ref }}"
           TARGETS="$(pnpm exec ts-rig-gate e2e-burn-in-targets | tr '\n' ' ')"
+          # Cap: past BURN_IN_CAP specs, burn in the ones with the most changed
+          # lines (ties by path) and log the rest. 10 specs x 10 repeats at the
+          # ~19 s median spec (.github/e2e-shard-durations.json) is ~32 min,
+          # inside the job's timeout-minutes; 161 specs never finished.
+          BURN_IN_CAP=10
+          read -r -a ALL_TARGETS <<< "$TARGETS"
+          if [ "${#ALL_TARGETS[@]}" -gt "$BURN_IN_CAP" ]; then
+            BASE_SHA="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+            RANKED="$(for f in "${ALL_TARGETS[@]}"; do
+              printf '%s %s\n' "$(git diff --numstat "$BASE_SHA" HEAD -- "$f" | awk '{ s += $1 + $2 } END { print s + 0 }')" "$f"
+            done | sort -k1,1nr -k2,2)"
+            echo "Burn-in cap: ${#ALL_TARGETS[@]} targets > $BURN_IN_CAP; most changed lines first"
+            echo "$RANKED" | tail -n +"$((BURN_IN_CAP + 1))" | sed 's/^/  dropped: /'
+            TARGETS="$(echo "$RANKED" | head -n "$BURN_IN_CAP" | cut -d' ' -f2 | tr '\n' ' ')"
+          fi
           echo "targets=$TARGETS" >> "$GITHUB_OUTPUT"
           if [ -z "$(echo "$TARGETS" | tr -d '[:space:]')" ]; then
             echo "has_targets=false" >> "$GITHUB_OUTPUT"
@@ -75,6 +92,8 @@ jobs:
       - name: E2E burn-in
         if: steps.burn-in-targets.outputs.has_targets == 'true'
         id: burn-in
+        # Below the job limit, so finalize still writes outcome=failure.
+        timeout-minutes: 38
         run: >
           pnpm exec ts-rig-ci with-playwright-env pnpm exec playwright test
           --project=chromium
