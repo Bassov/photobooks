@@ -45,6 +45,8 @@
   transform: rotate(var(--r));
   transition: transform 420ms var(--ease-spring);
 }
+/* the photo's place inside the white margin: its tone until the picture arrives (rd-demo-book-1 3) */
+.pk-print-photo { display: block; position: relative; height: 100%; }
 .pk-print img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .pk-ebook[data-lifted] .pk-ebook-blank { transform: translateY(-6px) scale(1.012); }

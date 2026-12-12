@@ -1,4 +1,5 @@
 import { useState } from "react"
+import type { HoldRule } from "../../core/arrival"
 import type { MoreAction } from "../../frame/MoreMenu/MoreMenu"
 import { useWalk, type Walk } from "../../demo/walk"
 import { type ToastContent, ToastQueue } from "../../ui/ToastRegion/ToastRegion"
@@ -24,6 +25,8 @@ export interface StartState {
 export interface StartScenario {
   name: string
   state: StartState
+  /** The scenario's hold on its pictures (Designer Spec rd-demo-book-1 2.3): late ones are never asked. */
+  hold?: HoldRule
 }
 
 /** `&still=1` in the address keeps a scenario's starting state for the checks: no transitions,

@@ -2,6 +2,8 @@ import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
 import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
 import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
 import { PhotoBar } from "../../frame/PhotoBar/PhotoBar"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
+import { toneOf } from "../photoTone"
 import type { EndpaperPhoto as Photo, EndpaperPhotoState } from "./useEndpaperPhoto"
 import "./EndpaperPhoto.css"
 
@@ -21,15 +23,20 @@ function turned(turn: number): CSSProperties | undefined {
 
 /** The photo across an endpaper (Studio kit.css `.k-endphoto`, kit.js `endpaperEl`; hand-off rd-cover 4.5, 4.6):
  *  the whole sheet (or cell), `object-fit: cover` around its focus point; the sheet's crop zooms, moves and turns it
- *  under the sheet. It lies under the fold, which its sheet draws after it. */
+ *  under the sheet. It lies under the fold, which its sheet draws after it. While its picture is on its way the
+ *  photo's tone shows (Designer Spec rd-demo-book-1 3): on the crop's box, which the clamped crop keeps over the
+ *  whole sheet, so the Endpapers screen's sheet and the Whole book's cell (rd-book's) both take it. */
 export function EndpaperImage({ photo }: { photo: Photo }) {
   const { crop, focus } = photo
   return (
     <span
       className="pk-endphoto"
-      style={{ transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})` }}
+      style={{
+        ...groundOf(toneOf(photo.src)),
+        transform: `translate(${pct(crop.x)}, ${pct(crop.y)}) scale(${String(crop.zoom / 100)})`,
+      }}
     >
-      <img
+      <Picture
         src={photo.src}
         alt=""
         draggable={false}

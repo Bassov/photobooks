@@ -1,9 +1,11 @@
 import { type CSSProperties, type ReactNode, useContext } from "react"
 import { Icon } from "../../ui/Icon/Icon"
+import { groundOf, Picture } from "../../ui/Picture/Picture"
 import { CoverPhotoSlot } from "../CoverPhoto/slot"
 import { ASPECT, type Cover, setTitle, titleColour, titleCq, weaveOf } from "../demo/cover"
 import { titleFace } from "../demo/fonts"
 import { PLACES, type TextPlace } from "../demo/text"
+import { toneOf } from "../photoTone"
 import "./CoverFace.css"
 
 export type CoverFaceSide = "front" | "back"
@@ -58,13 +60,20 @@ function turned(turn: number): CSSProperties | undefined {
   return { position: "absolute", left: "50%", top: "50%", width: "100cqh", height: "100cqw", translate: "-50% -50%", rotate }
 }
 
+/** The ground of the photograph's area while its picture is on its way (Designer Spec rd-demo-book-1 3): the photo's
+ *  tone on the face (A), the plate (B) or the part above the band (D), never on the crop's own span; none on a bare
+ *  place, which keeps its own look. */
+const groundIn = (cover: Cover): CSSProperties | undefined =>
+  cover.photoState ? undefined : groundOf(toneOf(cover.photo.src))
+
 /** The cover's photo as the front shows it: cropped to its place around its focus point; none on a bare place. A
- *  crop (C7) zooms, moves and turns it under its place, as rd-book's frame does. */
+ *  crop (C7) zooms, moves and turns it under its place, as rd-book's frame does. It waits on its place's ground and
+ *  fades in when it arrives (`Picture`). */
 function Photo({ cover, className }: { cover: Cover; className?: string }) {
   if (cover.photoState) return null
   const { crop } = cover
   const img = (
-    <img
+    <Picture
       className={crop ? undefined : className}
       src={cover.photo.src}
       alt=""
@@ -114,6 +123,7 @@ function Front({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
           <div
             className="pk-cover-plate"
             style={{
+              ...groundIn(cover),
               aspectRatio: String(cover.photo.ratio),
               width: `min(${cover.photo.ratio < 1 ? "46" : "62"}cqw, ${(54 * cover.photo.ratio).toFixed(1)}cqh)`,
             }}
@@ -138,7 +148,7 @@ function Front({ cover, text }: { cover: Cover; text: CoverTextSlot }) {
     case "D":
       return (
         <>
-          <div className="pk-cover-top">
+          <div className="pk-cover-top" style={groundIn(cover)}>
             <Photo cover={cover} className="pk-cover-photo" />
           </div>
           <div className="pk-cover-band">
@@ -183,7 +193,7 @@ export function CoverFace({ cover, face, text = plain, words = false, mark = tru
       data-design={cover.design}
       data-face={face}
       data-photo={cover.photoState}
-      style={vars}
+      style={face === "front" && cover.design === "A" ? { ...vars, ...groundIn(cover) } : vars}
     >
       {wrap ? null : <div className="pk-cover-cloth" />}
       {face === "front" ? <Front cover={cover} text={text} /> : <Back cover={cover} text={text} />}
