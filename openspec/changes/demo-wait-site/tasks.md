@@ -11,3 +11,8 @@
 1. `#/full/site-lightbox?scenario=A photo arriving`: 06's frame in its tone; turn back and forth at once.
 2. `#/full/site-lightbox?scenario=A photo that did not load`: the lost frame in its `dominant`, no line, nothing said.
 3. `#/demo` Preview with 91 held: closed book's front in `rgb(30, 37, 38)` with the title.
+
+Kit-only change: agent manual-qa drives the prod editor, not `/uikit/next/`; the three scenarios are walked by
+`e2e/kit-next-demo-wait-site.spec.ts` with paint (1 OK, 2 OK, 3 OK in Preview and in Finish's gathering).
+ui-review: no findings (kit tokens `--t-move` / `--ease-out`; no fade under reduced motion; wait / there / failed
+covered; nothing said by colour alone).
