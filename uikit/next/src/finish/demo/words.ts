@@ -12,7 +12,7 @@ export const SITE = "photos.example.com"
 export const FACTS = [SAMPLE_BOOK.size, `${String(SAMPLE_BOOK.pages)} pages`, "Generic print shop"] as const
 
 /** The book's name in file names and in its address. */
-export const FILE = "oahu-february-2026"
+export const FILE = "thailand-summer-2026"
 /** The library folder (Pictures / Polka on screen 01). */
 export const LIB = "Polka"
 /** The website's sample folder: `Choose folder…` puts it at once (no picker in the kit). */
