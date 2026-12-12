@@ -69,8 +69,10 @@ const section = (page: Page, name: string) =>
     .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) })
 const headings = (page: Page) =>
   panel(page).getByRole('heading', { level: 3 }).allTextContents()
-/** The hero on page 7 (D9's numbers, no rulers). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
+/** The hero on page 7 (no rulers): 05, the whole page, 280 × 210 mm of the paper at 42, 223, 1056 / 560 px a mm. */
+const HERO = { x: 42, y: 223, width: 528, height: 396 }
+/** The book's low photo: 87, 3024 × 1134 px, across pages 107–108's 560 mm: 137 ppi, under the shop's 150. */
+const LOW = '137 ppi, low at this size'
 /** rd-book's frames of a kind on the spread's paper. */
 const onPaper = (page: Page, kind: string) =>
   page.locator(`.pk-design-paper .pk-slot[data-kind="${kind}"]`)
@@ -121,18 +123,20 @@ test.describe('IN03 Empty frame', () => {
 })
 
 test.describe('IN04 A small file', () => {
-  test('D10: the ppi chip with the 11 px triangle, `121 ppi, low at this size`, row 53', async ({
+  test('D10: the ppi chip with the 11 px triangle, `137 ppi, low at this size`, row 53', async ({
     page,
   }) => {
     await open(page, 'A small file')
     const photo = section(page, 'Photo')
-    await expect(photo.locator('.pk-insp-file-px')).toHaveText('760 × 507 px')
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('87.webp')
+    await expect(photo.locator('.pk-insp-file-px')).toHaveText('3024 × 1134 px')
     const row = photo.locator('.pk-insp-file-row')
     await expectBox(row, { x: LEFT + 16, y: IN + 34, width: 268, height: 53 })
     const chip = photo.locator('.pk-insp-ppi')
-    await expect(chip).toHaveText('121 ppi, low at this size')
+    await expect(chip).toHaveText(LOW)
     await expectBox(chip, { x: LEFT + 88, height: 19 })
-    expect(Math.abs((await box(chip)).width - 148)).toBeLessThanOrEqual(0.5)
+    // `137 ppi, low at this size` with its triangle: 2 px wider than `69 ppi…`
+    expect(Math.abs((await box(chip)).width - 150)).toBeLessThanOrEqual(0.5)
     expect(await style(chip, 'font-weight')).toBe('500')
     expect(await style(chip, 'font-size')).toBe('11px')
     const tri = chip.locator('svg')
@@ -171,7 +175,8 @@ test.describe('IN04 A small file', () => {
   test('a photo printed at its plain ppi has no triangle', async ({ page }) => {
     await open(page, 'Frame')
     const chip = section(page, 'Photo').locator('.pk-insp-ppi')
-    await expect(chip).toHaveText('351 ppi')
+    // 05: 3024 px over 280 mm
+    await expect(chip).toHaveText('274 ppi')
     await expect(chip.locator('svg')).toHaveCount(0)
     await expectBox(section(page, 'Photo').locator('.pk-insp-file-row'), {
       height: 52.5,
@@ -180,7 +185,7 @@ test.describe('IN04 A small file', () => {
 })
 
 test.describe('IN05 A missing file', () => {
-  test("D10: rd-book's missing place with the 14 px triangle, `Not in 2026-02 Oahu`, the two links; 126 tall", async ({
+  test("D10: rd-book's missing place with the 14 px triangle, `Not in Thailand 2026`, the two links; 126 tall", async ({
     page,
   }) => {
     await open(page, 'A missing file')
@@ -204,9 +209,9 @@ test.describe('IN05 A missing file', () => {
       width: 14,
       height: 14,
     })
-    await expect(photo.locator('.pk-insp-file-name')).toHaveText('IMG_4821.jpg')
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('05.webp')
     await expect(photo.locator('.pk-insp-file-px')).toHaveText(
-      'Not in 2026-02 Oahu',
+      'Not in Thailand 2026',
     )
     await expectBox(photo.getByRole('link', { name: 'Review missing files' }), {
       x: LEFT + 16,
@@ -265,9 +270,7 @@ test.describe('IN06 Adjust opened', () => {
       y: IN + 34,
       height: 53,
     })
-    await expect(photo.locator('.pk-insp-ppi')).toHaveText(
-      '121 ppi, low at this size',
-    )
+    await expect(photo.locator('.pk-insp-ppi')).toHaveText(LOW)
     const fold = photo.locator('.pk-insp-fold-h')
     await expectBox(fold, {
       x: LEFT + 16,

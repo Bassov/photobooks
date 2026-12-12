@@ -12,15 +12,17 @@ const SLUG = 'layout-grids-render-snap'
 const MM = 1056 / 560
 const X = (mm: number) => 42 + mm * MM
 const Y = (mm: number) => 223 + mm * MM
-/** The lying guide: the hero's bottom, 18 mm + two rows of 39.75 mm + the 5 mm row gap down. */
-const GUIDE_Y = Y(102.5)
-/** Page 8's lower left photo (`hand-1`), moved 5 mm up onto the guide: columns 1–2 of the right page. */
+/** The lying guide: 06's top, 18.9 mm down (Designer Spec rd-demo-book 4). */
+const GUIDE_Y = Y(18.9)
+/** Page 8's lower left frame (`hand-1`), moved up onto the guide (06's top, Designer Spec rd-demo-book 4): columns
+ *  1–2 of the right page. */
 const HAND = { x: X(301), y: GUIDE_Y, width: 77 * MM, height: 84.5 * MM }
-/** GR05's row on page 7: the third photo, then `s1` and `s2`, 5 mm apart. */
+/** GR05's row on page 7 (over 05): the empty `row` at 35 mm, the third photo (89, 60 mm wide, its middle clear of
+ *  the page's middle) at 117 mm, `s2` at 182 mm, 5 mm apart. */
 const ROW = { y: Y(107.5), height: 84.5 * MM }
-const LOOSE = { x: X(18), ...ROW, width: 77 * MM }
+const LOOSE = { x: X(117), ...ROW, width: 60 * MM }
 const GAPS = [
-  [X(95), X(100)],
+  [X(112), X(117)],
   [X(177), X(182)],
 ] as const
 const MAGENTA = 'rgb(229, 0, 126)'
@@ -161,28 +163,28 @@ test.describe('GR04 Snap on a guide', () => {
     await open(page, 'Snap on a guide')
     const mid = { x: HAND.x + HAND.width / 2, y: HAND.y + HAND.height / 2 }
     // 30 px across keeps every upright edge clear of a column, a frame and the page's middle; 28 px down every lying
-    // edge clear of a row, a margin and a frame's edge. Its middle stands 4.7 px over row 3's end with its top on
-    // the guide, so 2 px under the guide the top is the nearer
+    // edge clear of a row, a margin and a frame's edge. 1 px under the guide the top is the nearer to it (its middle
+    // is 2 px from row 2's top, the margin, 18 mm, 2.7 px from its top)
     await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
     await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
     await expect(snapLine(page)).toHaveCount(0)
     await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y + 28 })
-    await page.mouse.move(mid.x + 30, mid.y + 2, { steps: 4 })
+    await page.mouse.move(mid.x + 30, mid.y + 1, { steps: 4 })
     await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y })
     await expectGuideLine(page, HAND.x + 30 + HAND.width)
     await page.mouse.up()
     await expect(snapLine(page)).toHaveCount(0)
     await expect(snapLabel(page)).toHaveCount(0)
 
-    // Guides off: the guide catches nothing; row 2's end, under it, still does (rd-design 4.5)
+    // Guides off: the guide catches nothing; 06's top, under it, still does (rd-design 4.5)
     await toggle(page, 'Guides').click()
     await page.mouse.move(mid.x + 30, mid.y)
     await page.mouse.down()
     await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
-    await page.mouse.move(mid.x + 30, mid.y + 2, { steps: 4 })
+    await page.mouse.move(mid.x + 30, mid.y + 1, { steps: 4 })
     await expectBox(selectedLine(page), { y: HAND.y })
-    await expect(snapLabel(page)).toHaveText('row 2')
+    await expect(snapLabel(page)).toHaveText('frame edge')
     await page.mouse.up()
   })
 })
@@ -239,7 +241,9 @@ test.describe('GR05 Equal gaps', () => {
     await page.mouse.move(mid.x - 20, mid.y, { steps: 6 })
     await expect(gapMarks(page)).toHaveCount(0)
     await expectBox(selectedLine(page), { x: LOOSE.x - 20 })
-    await page.mouse.move(mid.x - 4, mid.y, { steps: 4 })
+    // 3 px off: a neighbour's edge is 5 mm (9.4 px) from the place, so within 6 px of the photo's edge only from 3.4
+    // px on, and an edge comes before equal gaps (rd-design 4.5)
+    await page.mouse.move(mid.x - 3, mid.y, { steps: 4 })
     await expectBox(selectedLine(page), LOOSE)
     await expect(gapMarks(page)).toHaveCount(2)
     // its top also stands on its neighbours' (a lying line, rd-design 4.5)

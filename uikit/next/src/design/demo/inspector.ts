@@ -117,18 +117,15 @@ export function photoState(photo: Photo | undefined, ppi: number): PhotoState {
   return ppi < WARN_UNDER ? "low" : "photo"
 }
 
-/** The small file of `38`: the hero's picture at 760 × 507 px, 121 ppi across its 159 mm. */
-export const SMALL_FILE = { w: 760, h: 507 } as const
-
 /** Adjust's three sliders (hand-off 4.7), −100 to +100, 0 in the middle. */
 export const ADJUST = ["Brightness", "Contrast", "Saturation"] as const
 export type Adjust = Record<(typeof ADJUST)[number], number>
 export const NO_ADJUST: Adjust = { Brightness: 0, Contrast: 0, Saturation: 0 }
 
-/** A scenario's start for the selected frame's photo (IN04–IN06): a small file, the file gone from the folder,
- *  Adjust opened with its three numbers. */
+/** A scenario's start for the selected frame's photo (IN05, IN06): the file gone from the folder, Adjust opened with
+ *  its three numbers. The small file (IN04) is the book's own: 87 on pages 107–108, 137 ppi (Designer Spec
+ *  rd-demo-book 4). */
 export interface PhotoStart {
-  small?: boolean
   missing?: boolean
   adjust?: Adjust
 }

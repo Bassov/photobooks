@@ -9,9 +9,10 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-selection-handles'
-/** A point on the small frame s1, and the guide lying 9.4 px over its upper edge (parity `live2.txt` c). */
-const S1 = { x: 303, y: 505 }
-const GUIDE_Y = 416.3
+/** A point on s1 (06 on the Thailand book's pages 7–8), and the lying guide on its upper edge (18.9 mm, the
+ *  guides' places of the Designer decision, Spec rd-demo-book 4). */
+const S1 = { x: 870, y: 450 }
+const GUIDE_Y = 259.1
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -93,8 +94,8 @@ test.describe('kit next design: round 66, the turn place over a guide and drags 
           .map((g) => g.getBoundingClientRect())
           .map((r) => ({ y: r.y, h: r.height })),
       )
-    // the guide's 7 px strip lies over the place 11 px out of the upper right corner
-    const place = { x: s1.x + s1.width + 11, y: s1.y - 11 }
+    // the guide's 7 px strip lies over the place 11 px out of the upper left corner (the guide runs on the top edge)
+    const place = { x: s1.x - 11, y: s1.y }
     expect(Math.abs(place.y - GUIDE_Y)).toBeLessThanOrEqual(3)
     expect(guides.some(({ y, h }) => place.y >= y && place.y <= y + h)).toBe(
       true,
@@ -102,13 +103,13 @@ test.describe('kit next design: round 66, the turn place over a guide and drags 
 
     const there = await at(page, place.x, place.y)
     expect(there.guide).toBe(true)
-    expect(there.place).toBe('ne')
+    expect(there.place).toBe('nw')
     expect(there.cursor).not.toBe('row-resize')
     expect(there.cursor.startsWith('url(')).toBe(true)
     expect(there.cursor).toBe(there.turn)
 
     // off the place, on the same guide: the guide's own cursor
-    const off = await at(page, place.x + 120, place.y)
+    const off = await at(page, place.x - 120, place.y)
     expect(off.guide).toBe(true)
     expect(off.place).toBeNull()
     expect(off.cursor).toBe('row-resize')

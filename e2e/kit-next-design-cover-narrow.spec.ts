@@ -157,7 +157,8 @@ test.describe('a narrow window (DV04, DV05, D21)', () => {
       const w = await box(win)
       await expectBox(inspector(page), { x: w.x + width - 300, width: 300 })
       await expectBox(table(page), { x: w.x, width: width - 300 })
-      await expectBox(designBar(page), { width: 491 })
+      // the pager reads `7–8 / 110` (the sample book's 110 pages): the bar is 492.4
+      await expectBox(designBar(page), { width: 492.4 })
       const t = await box(table(page))
       const b = await box(designBar(page))
       expect(b.x).toBeGreaterThanOrEqual(t.x)

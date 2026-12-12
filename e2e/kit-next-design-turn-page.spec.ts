@@ -17,11 +17,50 @@ import {
 
 const NEXT = '/uikit/next/'
 const SLUG = 'frame-selection-handles'
-/** The spread at Fit: 1056 × 396 at 42, 223 of the window. */
-const SPREAD = { x: 42, y: 223 }
-/** The hero's upper right corner (FH01) and its middle. */
-const NE = { x: 530.56, y: 256.94 }
-const MIDDLE = { x: 380.56, y: 336.44 }
+/** The spread at Fit: 1056 × 396 at 42, 223 of the window; 1 mm of the 560 × 210 mm spread. */
+const SPREAD = { x: 42.03, y: 222.96 }
+const MM = 1056 / 560
+/** The hero (05, the whole of page 7: 0, 0, 280 × 210 mm) and `s1` (06 on page 8: 362.6, 18.9, 114.8 × 172.2 mm),
+ *  the Thailand book's pages 7–8 (Designer Spec rd-demo-book 4). */
+const HERO = { x: SPREAD.x, y: SPREAD.y, width: 280 * MM, height: 210 * MM }
+const S1 = {
+  x: SPREAD.x + 362.6 * MM,
+  y: SPREAD.y + 18.9 * MM,
+  width: 114.8 * MM,
+  height: 172.2 * MM,
+}
+/** The hero's upper right corner (FH01), its lower left corner and its middle. */
+const NE = { x: HERO.x + HERO.width, y: HERO.y }
+const SW = { x: HERO.x, y: HERO.y + HERO.height }
+const MIDDLE = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
+/** `p` turned by `deg` (clockwise on the screen) about `c`. */
+function turnedBy(
+  c: { x: number; y: number },
+  p: { x: number; y: number },
+  deg: number,
+) {
+  const t = (deg * Math.PI) / 180
+  const [dx, dy] = [p.x - c.x, p.y - c.y]
+  return {
+    x: c.x + dx * Math.cos(t) - dy * Math.sin(t),
+    y: c.y + dx * Math.sin(t) + dy * Math.cos(t),
+  }
+}
+/** A press 11 px out of the hero's upper right corner, and where it lies turned by 6° and by 15°. */
+const FROM = { x: NE.x + 11, y: NE.y - 11 }
+const AT_6 = turnedBy(MIDDLE, FROM, 6)
+const AT_15 = turnedBy(MIDDLE, FROM, 15)
+/** 11 px out of the hero's upper left corner, and that turned by −8°. */
+const FROM_NW = { x: HERO.x - 11, y: HERO.y - 11 }
+const AT_NW_8 = turnedBy(MIDDLE, FROM_NW, -8)
+/** 11 px out of `s1`'s corners: upper right, lower right, lower left, upper left. */
+const S1_NE = { x: S1.x + S1.width + 11, y: S1.y - 11 }
+const S1_CORNERS = [
+  [S1_NE.x, S1_NE.y, 0],
+  [S1_NE.x, S1.y + S1.height + 11, 90],
+  [S1.x - 11, S1.y + S1.height + 11, 180],
+  [S1.x - 11, S1_NE.y, 270],
+] as const
 const TURN_6 = 'matrix(0.994522, 0.104528, -0.104528, 0.994522, 0, 0)'
 const TURN_15 = 'matrix(0.965926, 0.258819, -0.258819, 0.965926, 0, 0)'
 const WORD = 'rgb(91, 95, 89)'
@@ -207,7 +246,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     const inside = await at(page, NE.x - 10, NE.y + 6)
     expect(inside).toEqual(own)
     // the lower left corner: image 180
-    expect(await at(page, NE.x - 300 - 11, NE.y + 159 + 11)).toEqual({
+    expect(await at(page, SW.x - 11, SW.y + 11)).toEqual({
       cursor: TURN_CURSORS[12],
       turn: 'sw',
       image: '180',
@@ -219,7 +258,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     ).toBeNull()
   })
 
-  test('a click in the place acts on what lies under: the paper lets the hero go, the hero is taken over s1', async ({
+  test('a click in the place acts on what lies under: the paper lets the hero go, the hero is taken over s2', async ({
     page,
   }) => {
     await open(page, 'Frame selected')
@@ -227,17 +266,20 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await expect(selectedLine(page)).toHaveCount(0)
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
 
-    await open(page, 'Beside a corner')
-    // the hero's lower guide lies on that point too: with Guides off the hero is what lies under
+    // s2 (drawn on page 7 over the hero) selected: the place beside its upper right corner lies over the hero
+    await open(page, 'Frame selected')
+    const s2 = await box(frame(page, 's2'))
+    await page.mouse.click(s2.x + s2.width / 2, s2.y + s2.height / 2)
+    await expect(frame(page, 's2')).toHaveAttribute('data-selected', '')
+    // with Guides off nothing but the hero lies under that point
     await page
       .getByRole('toolbar', { name: 'Spread' })
       .getByRole('button', { name: 'Guides', exact: true })
       .click()
     await expect(page.locator('[data-guide]')).toHaveCount(0)
-    const s1 = await box(frame(page, 's1'))
-    await page.mouse.move(s1.x + s1.width + 11, s1.y - 11)
+    await page.mouse.move(s2.x + s2.width + 11, s2.y - 11)
     await expect(table(page)).toHaveAttribute('data-turn', 'ne')
-    await page.mouse.click(s1.x + s1.width + 11, s1.y - 11)
+    await page.mouse.click(s2.x + s2.width + 11, s2.y - 11)
     await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
     await expect(page.locator('[data-frame][data-selected]')).toHaveCount(1)
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
@@ -249,7 +291,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await open(page, 'Frame selected')
     const tooltip = page.getByRole('tooltip')
     const undo = page.getByRole('button', { name: 'Undo', exact: true })
-    await turnFrom(page, { x: 541.56, y: 245.94 }, { x: 550.14, y: 263.26 })
+    await turnFrom(page, FROM, AT_6)
     await expect(status(page)).toHaveText('Angle 6°')
     const line = status(page)
     await expect(line).toHaveCSS('color', WORD)
@@ -263,10 +305,10 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await expect(field(page, 'Angle')).toHaveValue('6°')
     await expect(field(page, 'Angle')).not.toBeFocused()
     for (const [name, value] of [
-      ['X', '100'],
-      ['Y', '18'],
-      ['W', '159'],
-      ['H', '84.5'],
+      ['X', '0'],
+      ['Y', '0'],
+      ['W', '280'],
+      ['H', '210'],
     ] as const)
       await expect(field(page, name)).toHaveValue(value)
     await expect(magenta(page)).toHaveCount(0)
@@ -277,15 +319,14 @@ test.describe('rd-design D23: turning a frame from the page', () => {
       ),
     ).toBe(true)
     // the image holds over everything, the inspector too, and follows the corner at the angle of the moment
-    const over = await page.evaluate(() => {
+    const over = await page.evaluate((p) => {
       const fld = document.querySelector('.pk-insp-xy') ?? document.body
       return [
-        getComputedStyle(
-          document.elementFromPoint(550.14, 263.26) ?? document.body,
-        ).cursor,
+        getComputedStyle(document.elementFromPoint(p.x, p.y) ?? document.body)
+          .cursor,
         getComputedStyle(fld).cursor,
       ]
-    })
+    }, AT_6)
     expect(over).toEqual([TURNING_CURSORS[0], TURNING_CURSORS[0]])
     expect(over[0]?.endsWith('grabbing')).toBe(true)
 
@@ -310,8 +351,8 @@ test.describe('rd-design D23: turning a frame from the page', () => {
 
   test('from the upper left corner: Angle −8°, image 255', async ({ page }) => {
     await open(page, 'Frame selected')
-    expect((await at(page, 219.56, 245.94)).image).toBe('270')
-    await turnFrom(page, { x: 219.56, y: 245.94 }, { x: 208.53, y: 269.23 })
+    expect((await at(page, FROM_NW.x, FROM_NW.y)).image).toBe('270')
+    await turnFrom(page, FROM_NW, AT_NW_8)
     await expect(status(page)).toHaveText('Angle −8°')
     const cursor = await page.evaluate(
       () => getComputedStyle(document.documentElement).cursor,
@@ -323,12 +364,12 @@ test.describe('rd-design D23: turning a frame from the page', () => {
 
   test('Shift: steps of 15°, read as it goes down and up', async ({ page }) => {
     await open(page, 'Frame selected')
-    await turnFrom(page, { x: 541.56, y: 245.94 }, { x: 550.14, y: 263.26 })
+    await turnFrom(page, FROM, AT_6)
     await page.keyboard.down('Shift')
-    await page.mouse.move(559.5, 290.69, { steps: 4 })
+    await page.mouse.move(AT_15.x, AT_15.y, { steps: 4 })
     await expect(status(page)).toHaveText('Angle 15°')
     await expectTurned(page, 'hero', TURN_15)
-    await page.mouse.move(550.14, 263.26, { steps: 4 })
+    await page.mouse.move(AT_6.x, AT_6.y, { steps: 4 })
     await expect(status(page)).toHaveText('Angle 0°')
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
     await page.keyboard.up('Shift')
@@ -351,7 +392,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     const was = await tooltip.textContent()
     await expect(redo).toHaveAttribute('aria-disabled', 'true')
     await page.mouse.move(700, 600)
-    await turnFrom(page, { x: 541.56, y: 245.94 }, { x: 550.14, y: 263.26 })
+    await turnFrom(page, FROM, AT_6)
     await expect(status(page)).toHaveText('Angle 6°')
     await page.keyboard.press('Escape')
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
@@ -376,8 +417,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     }
     await open(page, 'Frame selected')
     // Ctrl + wheel at the hero's lower left corner: the corner stays under the pointer, the hero grows to 200 %
-    const sw = { x: NE.x - 300, y: NE.y + 159 }
-    await page.mouse.move(sw.x, sw.y)
+    await page.mouse.move(SW.x, SW.y)
     await page.keyboard.down('Control')
     await page.mouse.wheel(0, -441)
     await page.mouse.wheel(0, -441)
@@ -397,7 +437,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await open(page, 'Locked')
     expect((await at(page, NE.x + 11, NE.y - 11)).turn).toBeNull()
     await page.mouse.down()
-    await page.mouse.move(550.14, 263.26, { steps: 6 })
+    await page.mouse.move(AT_6.x, AT_6.y, { steps: 6 })
     await page.mouse.up()
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
 
@@ -416,7 +456,7 @@ test.describe('rd-design D23: turning a frame from the page', () => {
   }) => {
     await open(page, 'Beside a corner')
     await expect(pictures(page)).toHaveCount(1)
-    await expectPicture(pictures(page), SPREAD.x + 344.8, SPREAD.y + 191.69, 0)
+    await expectPicture(pictures(page), S1_NE.x, S1_NE.y, 0)
     await expect(status(page)).toHaveCount(0)
     // the picture by paint: ink on its arc, the surface's edge just outside it
     const [ink, edge] = await pixelsAt(pictures(page), [
@@ -437,14 +477,14 @@ test.describe('rd-design D23: turning a frame from the page', () => {
   }) => {
     await open(page, 'Turning, 6°')
     await expectTurned(page, 'hero', TURN_6)
-    await expectPicture(pictures(page), 550.14, 263.26, 0)
+    await expectPicture(pictures(page), AT_6.x, AT_6.y, 0)
     await expect(status(page)).toHaveText('Angle 6°')
     await expectBox(status(page), { x: 532, y: 68, width: 76, height: 28 })
     for (const [name, value] of [
-      ['X', '100'],
-      ['Y', '18'],
-      ['W', '159'],
-      ['H', '84.5'],
+      ['X', '0'],
+      ['Y', '0'],
+      ['W', '280'],
+      ['H', '210'],
       ['Angle', '6°'],
     ] as const)
       await expect(field(page, name)).toHaveValue(value)
@@ -472,12 +512,12 @@ test.describe('rd-design D23: turning a frame from the page', () => {
   }) => {
     await open(page, 'Turning with Shift, 15°')
     await expectTurned(page, 's1', TURN_15)
-    await expectPicture(
-      pictures(page),
-      SPREAD.x + 365.39,
-      SPREAD.y + 216.39,
+    const s1At15 = turnedBy(
+      { x: S1.x + S1.width / 2, y: S1.y + S1.height / 2 },
+      S1_NE,
       15,
     )
+    await expectPicture(pictures(page), s1At15.x, s1At15.y, 15)
     await expect(status(page)).toHaveText('Angle 15°')
     await expectBox(status(page), {
       x: 570 - 40.5,
@@ -496,19 +536,8 @@ test.describe('rd-design D23: turning a frame from the page', () => {
   }) => {
     await open(page, 'The cursor at each corner')
     await expect(pictures(page)).toHaveCount(4)
-    const want = [
-      [344.8, 191.69, 0],
-      [344.8, 373.09, 90],
-      [177.59, 373.09, 180],
-      [177.59, 191.69, 270],
-    ] as const
-    for (const [i, [x, y, image]] of want.entries())
-      await expectPicture(
-        pictures(page).nth(i),
-        SPREAD.x + x,
-        SPREAD.y + y,
-        image,
-      )
+    for (const [i, [x, y, image]] of S1_CORNERS.entries())
+      await expectPicture(pictures(page).nth(i), x, y, image)
   })
 
   test('FH16, FH17 (rd-masters-1 D23): the place beside a small frame’s handles; none on one short side', async ({

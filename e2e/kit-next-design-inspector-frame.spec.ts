@@ -11,8 +11,8 @@ const NEXT = '/uikit/next/'
 const SLUG = 'inspector'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560
-/** The hero on page 7 (`05`'s frame, without rulers: D3's numbers). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
+/** The hero on page 7: the sample book's 05, the whole page (0, 0, 280 × 210 mm) from the paper's corner 42, 222.96. */
+const HERO = { x: 42, y: 256.9 - 18 * MM, width: 280 * MM, height: 210 * MM }
 /** The inspector's left edge: the window less its 300. */
 const LEFT = 1140
 const SURFACE: readonly number[] = [250, 251, 248]
@@ -130,16 +130,17 @@ test.describe('IN01 Frame', () => {
       width: 64,
       height: 48,
     })
-    await expect(photo.locator('.pk-insp-file-name')).toHaveText('IMG_4821.jpg')
+    // the sample book's 05: its file and pixels from the data, 3024 px over the page's 280 mm
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('05.webp')
     await expectBox(photo.locator('.pk-insp-file-name'), {
       x: LEFT + 88,
       height: 12,
     })
-    await expect(photo.locator('.pk-insp-file-px')).toHaveText('2200 × 1467 px')
-    await expect(photo.locator('.pk-insp-ppi')).toHaveText('351 ppi')
+    await expect(photo.locator('.pk-insp-file-px')).toHaveText('3024 × 2268 px')
+    await expect(photo.locator('.pk-insp-ppi')).toHaveText('274 ppi')
     await expectBox(photo.locator('.pk-insp-ppi'), {
       x: LEFT + 88,
-      width: 48,
+      width: 49,
       height: 19,
     })
     await expectBox(photo.locator('.pk-seg'), {
@@ -225,10 +226,10 @@ test.describe('IN01 Frame', () => {
       height: 28,
     })
     for (const [name, value] of [
-      ['X', '100'],
-      ['Y', '18'],
-      ['W', '159'],
-      ['H', '84.5'],
+      ['X', '0'],
+      ['Y', '0'],
+      ['W', '280'],
+      ['H', '210'],
       ['Angle', '0°'],
     ] as const)
       await expect(field(page, name)).toHaveValue(value)
@@ -305,15 +306,19 @@ test.describe('IN01 Frame', () => {
     await expectBox(hero, HERO)
     await field(page, 'X').fill('120')
     await field(page, 'X').press('Enter')
-    await expectBox(hero, { x: HERO.x + 20 * MM, y: HERO.y, width: HERO.width })
+    await expectBox(hero, {
+      x: HERO.x + 120 * MM,
+      y: HERO.y,
+      width: HERO.width,
+    })
     await field(page, 'W').fill('100')
     await field(page, 'W').press('Tab')
-    await expectBox(hero, { x: HERO.x + 20 * MM, width: 100 * MM })
+    await expectBox(hero, { x: HERO.x + 120 * MM, width: 100 * MM })
     // ↑ steps 1 mm, Shift ↑ 10 mm
     await field(page, 'Y').press('ArrowUp')
-    await expect(field(page, 'Y')).toHaveValue('19')
+    await expect(field(page, 'Y')).toHaveValue('1')
     await field(page, 'Y').press('Shift+ArrowUp')
-    await expect(field(page, 'Y')).toHaveValue('29')
+    await expect(field(page, 'Y')).toHaveValue('11')
     await expectBox(hero, { y: HERO.y + 11 * MM })
     // the arrows on the page move it and the field follows
     await page.locator('.pk-design-table').focus()
@@ -389,7 +394,7 @@ test.describe('IN01 Frame', () => {
     await expect(field(page, 'Angle')).toHaveValue('4°')
     await page.locator('[data-frame="s2"]').click()
     await expect(panel(page).locator('.pk-insp-file-name')).not.toHaveText(
-      'IMG_4821.jpg',
+      '05.webp',
     )
     await expect(field(page, 'Angle')).toHaveValue('0°')
     await page.locator('[data-frame="hero"]').click()

@@ -203,10 +203,10 @@ export function shownText(text: string, values: PartValues = {}): string {
   return out
 }
 
-/** The sample's facts (ordinary, Designer spec 4.6): the hero says `Under the break at Waimea`, taken
- *  `9 February 2026` like the rest of the day's photos; the book's title; the spread's pages. */
-const CAPTIONS: Readonly<Record<string, string>> = { hero: "Under the break at Waimea" }
-const DATE = "9 February 2026"
+/** The sample's facts (ordinary, Designer spec 4.6): the hero (05) says `Rain at night, Bangkok` (its spread's
+ *  note, its place), taken `June 2026` (its month); the book's title; the spread's pages. */
+const CAPTIONS: Readonly<Record<string, string>> = { hero: "Rain at night, Bangkok" }
+const DATE = "June 2026"
 const CAMERA = "Fujifilm X100V"
 
 /** What the parts say for the photo frame `from` (its id; none: only the book's and the spread's parts speak). */

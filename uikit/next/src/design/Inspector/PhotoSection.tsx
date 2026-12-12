@@ -36,7 +36,7 @@ export interface PhotoSectionProps {
   file?: PhotoFile
   /** Pixels per inch at the frame's printed width. */
   ppi?: number
-  /** The book's folder (`missing`: `Not in 2026-02 Oahu`). */
+  /** The book's folder (`missing`: `Not in <folder>`). */
   folder?: string
   /** Where the frame is (`missing`: the review's row, `Page 7`); `this frame` when left out. */
   where?: string

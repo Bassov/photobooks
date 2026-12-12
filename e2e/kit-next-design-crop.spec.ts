@@ -10,12 +10,12 @@ const NEXT = '/uikit/next/'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }
-/** The hero on page 7: columns 3–6, rows 1–2 (kit.js `F.hero`). */
+/** The hero on page 7: the sample book's 05, the whole page (0, 0, 280 × 210 mm). */
 const HERO = {
-  x: SPREAD.x + 100 * MM,
-  y: SPREAD.y + 18 * MM,
-  width: 159 * MM,
-  height: 84.5 * MM,
+  x: SPREAD.x,
+  y: 256.9 - 18 * MM,
+  width: 280 * MM,
+  height: 210 * MM,
 }
 const PD10 = 'The photo moved in its frame'
 const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
@@ -78,8 +78,14 @@ async function expectCovers(page: Page) {
 
 const center = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
 
-/** PD10's whole photo (Designer spec rd-design-3 1, 4 check 1): 95.9 px of it left of the frame, 55.2 above. */
-const EXTENT = { x: 134.62, y: 201.71, width: 419.75, height: 279.92 }
+/** PD10's whole photo (Designer spec rd-design-3 1, 4 check 1): 05 is 4 : 3 as its frame, so the whole photo is the
+ *  photo's own box at 140 %, moved 0.15, 0.17 of the frame: 26.4 px of it left of the frame (on the table), 11.9 px
+ *  above, the rest over page 8 and under the paper. */
+const EXTENT = photoAt(140, 0.15, 0.17)
+/** Page 8's paper by the spine (between it and the Title, `hand-1`), under PD10's pale photo. */
+const PAGE_8_INNER = { x: 590, y: 450 }
+/** The table under the paper, under PD10's pale photo. */
+const UNDER = { x: 300, y: 700 }
 const palePhoto = (page: Page) => page.locator('.pk-extent-photo')
 const paleLine = (page: Page) => page.locator('.pk-extent-line')
 /** The camera's zoom at Fit: the 1224 px spread drawn 1056 px wide. */
@@ -118,7 +124,7 @@ test('PD10: the hero in crop, no handles, its photo moved and zoomed, the status
   await expectBox(frame(page, 'hero'), HERO)
   await expectBox(cropBox(page), HERO)
   await expect(cropBox(page)).toHaveCSS('cursor', 'grab')
-  await expectBox(photo(page), photoAt(140, -0.12, 0.06))
+  await expectBox(photo(page), photoAt(140, 0.15, 0.17))
   await expect(status(page)).toHaveText(MOVING)
 })
 
@@ -141,11 +147,8 @@ test('rd-design-3 check 1: PD10 shows the whole photo pale outside its frame, a 
   // the pale photo is not the frame's: the photo read for a drag stays the frame's own
   await expect(page.locator('.pk-slot .pk-extent-photo')).toHaveCount(0)
 
-  // the table above the paper and the paper over `s1` show it; inside the frame it changes nothing (the hole)
-  const probes = [
-    { x: 180, y: 215 },
-    { x: 300, y: 450 },
-  ]
+  // the table under the paper and the paper of page 8 show it; inside the frame it changes nothing (the hole)
+  const probes = [UNDER, PAGE_8_INNER]
   const inner = [0.15, 0.5, 0.85].flatMap((u) =>
     [0.15, 0.5, 0.85].map((v) => ({
       x: HERO.x + u * HERO.width,
@@ -184,12 +187,12 @@ test('rd-design-3 check 3: a press on the pale part moves the photo, a press bey
 }) => {
   await open(page, PD10)
   const before = await box(photo(page))
-  // the pale part left of the frame, over the paper
-  await page.mouse.move(180, 300)
+  // the pale part under the frame, over the table
+  await page.mouse.move(UNDER.x, UNDER.y)
   await page.mouse.down()
-  await page.mouse.move(190, 300)
+  await page.mouse.move(UNDER.x + 10, UNDER.y)
   await expect(cropBox(page)).toHaveCSS('cursor', 'grabbing')
-  await page.mouse.move(200, 300)
+  await page.mouse.move(UNDER.x + 20, UNDER.y)
   await page.mouse.up()
   await expectBox(photo(page), { ...before, x: before.x + 20 })
   await expectBox(palePhoto(page), { ...EXTENT, x: EXTENT.x + 20 })
@@ -200,7 +203,7 @@ test('rd-design-3 check 3: a press on the pale part moves the photo, a press bey
   // a wheel over the pale part is the camera's: the photo keeps its size on its frame
   const zoomOf = async () =>
     (await box(photo(page))).width / (await box(frame(page, 'hero'))).width
-  await page.mouse.move(180, 300)
+  await page.mouse.move(UNDER.x, UNDER.y)
   await page.mouse.wheel(0, -200)
   // two frames for the wheel's render
   await page.evaluate(
@@ -224,7 +227,13 @@ test('rd-design-3 check 3: a press on the pale part moves the photo, a press bey
     }
     requestAnimationFrame(look)
   })
-  await page.mouse.click(700, 500)
+  // page 8's paper under `s1` (at 850, 600 at Fit), past the extent's right end: where it stands after the wheel
+  const paper = await box(page.locator('.pk-design-paper'))
+  const s = paper.width / 1056
+  await page.mouse.click(
+    paper.x + (850 - SPREAD.x) * s,
+    paper.y + (600 - SPREAD.y) * s,
+  )
   await expect(cropBox(page)).toHaveCount(0)
   await expect(palePhoto(page)).toHaveCount(0)
   await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
@@ -325,27 +334,28 @@ test('rd-design-3 check 2: a corner sizes the photo, the opposite corner stays; 
 }) => {
   await open(page, PD10)
   await expect(zoomField(page)).toContainText('140 %')
-  await dragCorner(page, 'se', 100, 66.69)
+  // 4 : 3 as the photo: 140 % × 779.2 / 739.2 = 147.6 %
+  await dragCorner(page, 'se', 40, 30)
   await expect(page.locator('.pk-design-table')).toHaveAttribute(
     'data-sizing',
     'se',
   )
   await expect(cropBox(page)).toHaveCSS('cursor', 'nwse-resize')
   // live: the field reads the rounded zoom while the corner is held
-  await expect(zoomField(page)).toContainText('173 %')
+  await expect(zoomField(page)).toContainText('148 %')
   await page.mouse.up()
   await expect(page.locator('.pk-design-table')).not.toHaveAttribute(
     'data-sizing',
     /.*/,
   )
-  await expect(zoomField(page).getByRole('slider')).toHaveValue('173')
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('148')
   await expectBox(corner(page, 'nw').locator('.pk-extent-corner'), {
-    x: 134.62 - 4.5,
-    y: 201.71 - 4.5,
+    x: EXTENT.x - 4.5,
+    y: EXTENT.y - 4.5,
   })
   await expectBox(corner(page, 'se').locator('.pk-extent-corner'), {
-    x: 654.37 - 4.5,
-    y: 548.32 - 4.5,
+    x: EXTENT.x + EXTENT.width + 40 - 4.5,
+    y: EXTENT.y + EXTENT.height + 30 - 4.5,
   })
   await expectBox(frame(page, 'hero'), HERO)
   await expect(cropBox(page)).toHaveCount(1)
@@ -353,12 +363,15 @@ test('rd-design-3 check 2: a corner sizes the photo, the opposite corner stays; 
 
   // from PD10 inwards: the extent's right edge stops on the frame's (the same hash: a reload starts PD10 again)
   await reopen(page)
-  await dragCorner(page, 'se', -200, -133.4)
+  await dragCorner(page, 'se', -200, -150)
   await page.mouse.up()
   const p = await box(palePhoto(page))
-  expect(Math.abs(p.x + p.width - 530.38)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(p.x + p.width - (HERO.x + HERO.width))).toBeLessThanOrEqual(
+    0.5,
+  )
   await expectBox(paleLine(page), { x: EXTENT.x, y: EXTENT.y })
-  await expect(zoomField(page).getByRole('slider')).toHaveValue('132')
+  // 140 % × 554.4 / 739.2
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('105')
   await expectCovers(page)
 
   // Alt: the middle stays
@@ -377,17 +390,13 @@ test('rd-design-3 PD11–PD13: sized by a corner, a fitted photo, a turned frame
   page,
 }) => {
   await open(page, 'The photo sized by a corner')
-  await expect(zoomField(page).getByRole('slider')).toHaveValue('173')
-  await expectBox(paleLine(page), { x: 134.62, y: 201.71 })
+  await expect(zoomField(page).getByRole('slider')).toHaveValue('148')
+  await expectBox(paleLine(page), { x: EXTENT.x, y: EXTENT.y })
   await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
 
+  // 05 is 4 : 3 as its frame: fitted, the whole photo is the frame
   await open(page, 'A fitted photo in crop')
-  await expectBox(paleLine(page), {
-    x: 258.45,
-    y: 256.93,
-    width: 238.93,
-    height: 159.34,
-  })
+  await expectBox(paleLine(page), HERO)
   await expect(page.locator('.pk-extent-corner')).toHaveCount(4)
 
   await open(page, 'A turned frame in crop')
@@ -466,11 +475,11 @@ test('D20: arrows move the photo 1 % and 10 % of the frame, kept inside; the fra
   await open(page, PD10)
   await page.locator('.pk-design-table').focus()
   await page.keyboard.press('ArrowRight')
-  await expectBox(photo(page), photoAt(140, -0.11, 0.06))
+  await expectBox(photo(page), photoAt(140, 0.16, 0.17))
   await page.keyboard.press('Shift+ArrowUp')
-  await expectBox(photo(page), photoAt(140, -0.11, -0.04))
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowRight')
-  await expectBox(photo(page), photoAt(140, 0.2, -0.04))
+  await expectBox(photo(page), photoAt(140, 0.16, 0.07))
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowLeft')
+  await expectBox(photo(page), photoAt(140, -0.2, 0.07))
   await expectCovers(page)
   await expectBox(frame(page, 'hero'), HERO)
   await expect(cropBox(page)).toHaveCount(1)
@@ -497,8 +506,9 @@ test('D20: a press elsewhere ends crop with the frame selected; no paper shows i
   page,
 }) => {
   const table = page.locator('.pk-design-table')
-  // beside the hero, 10 px right of its edge, a quarter down (clear of its handles): the paper of page 7's margin
-  const beside = { x: HERO.x + HERO.width + 10, y: HERO.y + HERO.height / 4 }
+  // beside the hero, 10 px left of its edge, a quarter down (clear of its handles): the table left of the paper
+  // (05 fills page 7 from the paper's edge)
+  const beside = { x: HERO.x - 10, y: HERO.y + HERO.height / 4 }
   // 24 points along each edge, 3 px inside the frame: where paper would show first
   const N = 24
   const along = (f: (t: number) => { x: number; y: number }) =>
@@ -525,11 +535,11 @@ test('D20: a press elsewhere ends crop with the frame selected; no paper shows i
   await open(page, 'Frame selected', 'frame-selection-handles')
   const [paper] = await at([beside])
   await open(page, PD10)
-  // the photo at 400 % pushed to the right: it reaches far past the frame's right edge under the frame's clip
+  // the photo at 400 % pushed to the left: it reaches far past the frame's left edge under the frame's clip
   await page.mouse.move(center.x, center.y)
   await page.mouse.wheel(0, -2000)
   await page.mouse.down()
-  await page.mouse.move(center.x + 900, center.y, { steps: 4 })
+  await page.mouse.move(center.x - 900, center.y, { steps: 4 })
   await page.mouse.up()
   await expectCovers(page)
   const [out, ...shown] = await at([beside, ...edges.flat()])
@@ -556,8 +566,9 @@ test('D20: a press elsewhere ends crop with the frame selected; no paper shows i
       `edge ${String(e)}: no paper inside the frame`,
     ).toBeGreaterThanOrEqual(N * 0.75)
   })
-  // a press on the paper ends crop and lets go of nothing
-  await page.mouse.click(SPREAD.x + 50 * MM, SPREAD.y + 40 * MM)
+  // a press on the paper (page 8's, by the spine: past the extent's right end, on the frame's) ends crop and lets
+  // go of nothing
+  await page.mouse.click(PAGE_8_INNER.x, PAGE_8_INNER.y)
   await expect(cropBox(page)).toHaveCount(0)
   await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
   await expect(handles(page)).toHaveCount(8)

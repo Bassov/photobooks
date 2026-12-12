@@ -90,10 +90,10 @@ test.describe('kit next: text frames, digit dash, Copied (rd-design r66)', () =>
     })
     await expect(from).toContainText('Photo on page 8')
     await expect(section(page, 'Text')).toContainText('From photo')
-    // the page says the parts: the caret after `Waimea.`
+    // the page says the parts: the caret after `Bangkok.`
     await page.keyboard.type('!')
     await expect(page.locator('.pk-text-frame').first()).toContainText(
-      'Waimea.!',
+      'Bangkok.!',
     )
   })
 
@@ -180,14 +180,15 @@ test.describe('kit next: text frames, digit dash, Copied (rd-design r66)', () =>
     expect(Math.abs((await box(layers)).width - 82.28)).toBeLessThanOrEqual(0.5)
   })
 
-  test('M215 the placed photo tooltip `On pages 7–8` 101.5 wide', async ({
+  test('M215 the placed photo tooltip `On pages 9–10` 108.5 wide', async ({
     page,
   }) => {
+    // 07, the tipped photo, lies on pages 9–10 of the Thailand book
     await open(page, 'photos-in-design', 'A placed photo under the pointer')
     const tip = page.getByRole('tooltip')
-    await expect(tip).toHaveText('On pages 7–8')
+    await expect(tip).toHaveText('On pages 9–10')
     await expect(tip.locator('.pk-nd')).toHaveCount(1)
-    expect(Math.abs((await box(tip)).width - 101.5)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs((await box(tip)).width - 108.5)).toBeLessThanOrEqual(0.5)
   })
 
   test('M216 Copied: `3 frames` 600 ink, 51 wide, then ` copied`', async ({

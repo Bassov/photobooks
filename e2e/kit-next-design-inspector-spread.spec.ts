@@ -85,9 +85,8 @@ test.describe('kit next: the inspector of a spread (rd-design D12)', () => {
     await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(
       'Spread',
     )
-    await expect(panel(page).locator('.pk-insp-sub')).toHaveText(
-      'Pages 7–8, 1 empty frame',
-    )
+    // the sample book at rest (Designer Spec rd-demo-book 4): pages 7–8 have no empty frame
+    await expect(panel(page).locator('.pk-insp-sub')).toHaveText('Pages 7–8')
     // Master: the select 170 × 28 at x 16, `Edit master` 90 × 28 at x 194
     const master = section(page, 'Master')
     await expectBox(master, { height: 199 })

@@ -1,4 +1,5 @@
 import { DEFAULT_VIEWS } from "../../demo/state"
+import { withMoreFrames } from "../../demo/more78"
 import { spreadAt } from "../../demo/spreads"
 import type { DesignScenario } from "../../scenarios"
 
@@ -9,7 +10,7 @@ import type { DesignScenario } from "../../scenarios"
    same with the empty frame locked: its lock, the group's box around the two photos, and the status line's
    `The locked frame stays where it is` (a still). */
 
-const frames = spreadAt(3).frames
+const frames = withMoreFrames(spreadAt(3).frames)
 const s1 = frames.find((f) => f.id === "s1")
 const s2 = frames.find((f) => f.id === "s2")
 /** Studio `08b`: from the table under the page (x −0.03, y 1.075) to 62 % across `s2`, a third down `s1`. */

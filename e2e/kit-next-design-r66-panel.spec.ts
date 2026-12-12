@@ -104,14 +104,19 @@ test.describe('kit next: one inspector on every Design page (rd-design r66)', ()
   })
 
   // nothing selected on each Design page (Esc lets go of a selection the scenario starts with)
-  for (const [slug, scenario] of [
-    ['frame-selection-handles', 'Under the pointer'],
-    ['frame-context-menu', 'Photo frame'],
-    ['layout-grids-render-snap', 'Grid on'],
-    ['text-frames', 'At rest'],
-    ['photos-in-design', 'One line'],
-    ['design-cover-narrow', '1024 wide'],
-    ['inspector', 'Frame'],
+  // `inspector` shows the Thailand book's pages 7–8 at rest (R1): two photo frames, both filled, so no empty frame
+  for (const [slug, scenario, words] of [
+    [
+      'frame-selection-handles',
+      'Under the pointer',
+      'Pages 7–8, 1 empty frame',
+    ],
+    ['frame-context-menu', 'Photo frame', 'Pages 7–8, 1 empty frame'],
+    ['layout-grids-render-snap', 'Grid on', 'Pages 7–8, 1 empty frame'],
+    ['text-frames', 'At rest', 'Pages 7–8, 1 empty frame'],
+    ['photos-in-design', 'One line', 'Pages 7–8, 1 empty frame'],
+    ['design-cover-narrow', '1024 wide', 'Pages 7–8, 1 empty frame'],
+    ['inspector', 'Frame', 'Pages 7–8'],
   ] as const)
     test(`M211 ${slug} / ${scenario}, nothing selected: Spread`, async ({
       page,
@@ -120,7 +125,7 @@ test.describe('kit next: one inspector on every Design page (rd-design r66)', ()
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await expectSpreadPanel(page)
-      await expect(sub(page)).toHaveText('Pages 7–8, 1 empty frame')
+      await expect(sub(page)).toHaveText(words)
       expect(await darkest(title(page))).toBeLessThan(120)
     })
 
@@ -129,7 +134,11 @@ test.describe('kit next: one inspector on every Design page (rd-design r66)', ()
   }) => {
     await open(page, 'frame-selection-handles', 'Frame selected')
     await expect(title(page)).toHaveText('Photo')
-    await page.locator('.pk-design-paper').click({ position: { x: 4, y: 4 } })
+    // 05 fills the left page to its corners: the paper (1056 × 396 at Fit) shows bare at the right page's lower
+    // right corner
+    await page
+      .locator('.pk-design-paper')
+      .click({ position: { x: 1052, y: 392 } })
     await expectSpreadPanel(page)
   })
 

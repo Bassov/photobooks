@@ -14,20 +14,35 @@ const INK = 'rgb(18, 19, 17)'
 const PX = 1056 / 560
 const X = (mm: number) => 42 + mm * PX
 const Y = (mm: number) => 223 + mm * PX
-/** `08`: s1, s2 and the empty frame of page 8 (`hand-1`), the group's box. */
-const GROUP3 = { x: 230.6, y: 425.7, width: 524.2, height: 159.3 }
-/** s1 and s2 alone: from s1's left (100 mm) to s2's right (259 mm). */
-const GROUP2 = { x: X(100), y: Y(107.5), width: 159 * PX, height: 84.5 * PX }
+/** `08`: s1 (06: 362.6, 18.9, 114.8 × 172.2 mm), s2 (182, 107.5, 77 × 84.5) and the empty frame of page 8
+ *  (`hand-1`: 301, 107.5, 77 × 84.5), the group's box: from s2's left to s1's right, s1's top to s2's bottom. */
+const GROUP3 = {
+  x: X(182),
+  y: Y(18.9),
+  width: (362.6 + 114.8 - 182) * PX,
+  height: (107.5 + 84.5 - 18.9) * PX,
+}
+/** s1 and s2 alone: the same box (hand-1 lies inside it). */
+const GROUP2 = GROUP3
+/** s1 and `tall` (482.4, 18.9, 59.6 × 172.2 mm), the two a marquee from the table right of page 8 picks. */
+const GROUP_TALL = {
+  x: X(362.6),
+  y: Y(18.9),
+  width: (482.4 + 59.6 - 362.6) * PX,
+  height: 172.2 * PX,
+}
 /** FH20: two 12 mm squares at X 18 and 35, Y 18 mm. */
 const SMALL = { x: 75.94, y: 256.94, width: 54.69, height: 22.63 }
 /** `08b`: from the table under page 7 to 62 % across s2, a third down s1. */
 const MARQUEE = {
   x: 42 - 0.03 * 1056,
-  y: Y(107.5 + 84.5 * 0.34),
+  y: Y(18.9 + 172.2 * 0.34),
   width: (182 + 77 * 0.62) * PX + 0.03 * 1056,
-  height: 223 + 1.075 * 396 - Y(107.5 + 84.5 * 0.34),
+  height: 223 + 1.075 * 396 - Y(18.9 + 172.2 * 0.34),
 }
 const LOCKED = 'The locked frame stays where it is'
+/** s1 and `tall` as `picked` reads them (the stack's order: `tall` is at the back). */
+const TALL_S1 = ['tall', 's1']
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -206,8 +221,9 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
     await expect(title(page)).toHaveText('2 frames')
     await expect(sub(page)).toHaveText('2 photos')
 
-    // the wash by paint: on the table left of page 7, ink 6 % over the table's own colour at the same height
-    const yIn = 160
+    // the wash by paint: on the table left of page 7, ink 6 % over the table's own colour at the same height (under
+    // the paper's bottom, clear of its shadow)
+    const yIn = 270
     const table = page.locator('.pk-design-table')
     const tb = await box(table)
     const m = await box(marquee(page))
@@ -228,14 +244,14 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
   }) => {
     await open(page, 'Frame selected')
     expect(await picked(page)).toEqual(['hero'])
-    // from the table under page 7, a third down s1
-    await drag(page, { x: 20, y: 660 }, { x: 300, y: 480 }, true)
+    // from the table under page 8's right, into `tall` (the hero fills page 7: a marquee there touches it)
+    await drag(page, { x: 1110, y: 660 }, { x: 1000, y: 480 }, true)
     await expect(marquee(page)).toHaveCount(1)
-    await expectBox(marquee(page), { x: 20, y: 480, width: 280, height: 180 })
-    expect(await picked(page)).toEqual(['s1'])
+    await expectBox(marquee(page), { x: 1000, y: 480, width: 110, height: 180 })
+    expect(await picked(page)).toEqual(['tall'])
     await expect(title(page)).toHaveText('Photo')
-    await page.mouse.move(470, 480, { steps: 4 })
-    expect(await picked(page)).toEqual(['s1', 's2'])
+    await page.mouse.move(900, 480, { steps: 4 })
+    expect(await picked(page)).toEqual(TALL_S1)
     await expect(selectedLines(page)).toHaveCount(2)
     await expect(title(page)).toHaveText('2 frames')
     await expect(sub(page)).toHaveText('2 photos')
@@ -244,9 +260,9 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
 
     await page.mouse.up()
     await expect(marquee(page)).toHaveCount(0)
-    await expectBox(group(page), GROUP2)
+    await expectBox(group(page), GROUP_TALL)
     await expect(handles(page)).toHaveCount(8)
-    expect(await picked(page)).toEqual(['s1', 's2'])
+    expect(await picked(page)).toEqual(TALL_S1)
 
     // Esc after it lets go
     await page.keyboard.press('Escape')
@@ -258,8 +274,8 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
     page,
   }) => {
     await open(page, 'Three frames')
-    await drag(page, { x: 20, y: 660 }, { x: 300, y: 480 }, true)
-    expect(await picked(page)).toEqual(['s1'])
+    await drag(page, { x: 1110, y: 660 }, { x: 1000, y: 480 }, true)
+    expect(await picked(page)).toEqual(['tall'])
     await page.keyboard.press('Escape')
     await expect(marquee(page)).toHaveCount(0)
     expect(await picked(page)).toEqual(['s1', 's2', 'hand-1'])
@@ -272,9 +288,9 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
     page,
   }) => {
     await open(page, 'Frame selected')
-    // from page 7's top margin, across the hero and s1
+    // from page 8's paper left of s1, between the title and the empty frame, into s1
     await page.keyboard.down('Shift')
-    await drag(page, { x: 60, y: 240 }, { x: 300, y: 450 })
+    await drag(page, { x: 580, y: 340 }, { x: 740, y: 410 })
     await page.keyboard.up('Shift')
     expect(await picked(page)).toEqual(['hero', 's1'])
     await expect(title(page)).toHaveText('2 frames')
@@ -299,13 +315,14 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
     await open(page, 'Three frames')
     const before = await boxesOf(page)
     const c = centreOf(before[0] ?? GROUP3)
-    await drag(page, c, { x: c.x + 3, y: c.y - 60 })
+    // to the left: s1's top and s2's bottom are under 20 mm from the spread's edges
+    await drag(page, c, { x: c.x - 60, y: c.y + 3 })
     const moved = await boxesOf(page)
-    const dy = (moved[0]?.y ?? 0) - (before[0]?.y ?? 0)
-    expect(dy).toBeLessThan(-40)
+    const dx = (moved[0]?.x ?? 0) - (before[0]?.x ?? 0)
+    expect(dx).toBeLessThan(-40)
     for (const [i, id] of THREE.entries())
       await expectBox(frame(page, id), {
-        y: (before[i]?.y ?? 0) + dy,
+        x: (before[i]?.x ?? 0) + dx,
         width: before[i]?.width ?? 0,
       })
   })
@@ -346,10 +363,10 @@ test.describe('kit next Design: several frames (rd-design D8)', () => {
     const locked = await box(frame(page, 'hand-1'))
     const s1 = await box(frame(page, 's1'))
     const c = centreOf(s1)
-    await drag(page, c, { x: c.x + 2, y: c.y - 70 })
+    await drag(page, c, { x: c.x - 70, y: c.y + 2 })
     await expect(status(page)).toHaveText(LOCKED)
     await expectBox(frame(page, 'hand-1'), locked)
-    expect((await box(frame(page, 's1'))).y).toBeLessThan(s1.y - 40)
+    expect((await box(frame(page, 's1'))).x).toBeLessThan(s1.x - 40)
   })
 
   test('FH20 Small group: the 1 px box 54.69 × 22.63, four handles at its sides; the set held while sized', async ({

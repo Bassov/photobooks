@@ -11,15 +11,24 @@ const NEXT = '/uikit/next/'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }
-/** The hero on page 7: columns 3–6, rows 1–2 (kit.js `F.hero`). */
-const HERO = {
-  x: 42 + 100 * MM,
-  y: 223 + 18 * MM,
-  width: 159 * MM,
+/** The hero on page 7: 05, the whole page (0, 0, 280 × 210 mm). */
+const HERO = { x: 42, y: 223, width: 280 * MM, height: 210 * MM }
+/** `s1` on page 8: 06 at 362.6, 18.9 mm, 114.8 × 172.2 mm; its left edge on the upright guide. */
+const S1 = {
+  x: 42 + 362.6 * MM,
+  y: 223 + 18.9 * MM,
+  width: 114.8 * MM,
+  height: 172.2 * MM,
+}
+/** The frame FH03 and GR03 size, its left edge caught by a column (rule R2's `s2`, 88, at 182 mm: `column 5`). */
+const S2 = {
+  x: 42 + 182 * MM,
+  y: 223 + 107.5 * MM,
+  width: 77 * MM,
   height: 84.5 * MM,
 }
-/** `s1` under it: columns 3–4, rows 3–4. */
-const S1 = { x: HERO.x, y: 223 + 107.5 * MM, width: 77 * MM, height: 84.5 * MM }
+/** Column 3 of page 7 (100 mm), where the hero's left handle is dragged to. */
+const COLUMN_3 = 42 + 100 * MM
 /** The upright snap line: the margin box (18 mm in, 174 mm tall) and 0.02 of the spread above and below: 344 px. */
 const LINE = {
   y: SPREAD.y + (18 / 210 - 0.02) * 396,
@@ -28,10 +37,10 @@ const LINE = {
 const MAGENTA = 'rgb(229, 0, 126)'
 const INK: readonly number[] = [18, 19, 17]
 
-/** Each handle (where on the frame) dragged outwards by 17 px across and 8 px up or 18 px down, away from column,
- *  row, margin and frame edges (the hero's bottom stands 5 mm over `s1`), and how the frame's box changes: the
- *  handle's edges follow, the others stay. */
-const D = { x: 17, up: 8, down: 18 }
+/** Each handle (where on the frame) dragged outwards by 17 px across and 8 px up or 10 px down, with `Snap` off (the
+ *  frames of pages 7–8 stand on columns, rows, margins and each other's edges), and how `s2`'s box changes: the
+ *  handle's edges follow, the others stay (three downs keep its foot on the paper). */
+const D = { x: 17, up: 8, down: 10 }
 const SIZING = (
   [
     [0, 0],
@@ -105,16 +114,21 @@ async function drag(
   if (!hold) await page.mouse.up()
 }
 
-/** The snap line on the left edge of a frame at `x`, with `column 3` 61 × 19 under it. */
-async function expectColumn3(page: Page, x: number) {
+/** The snap line on the left edge of a frame at `x`, with its label under it: `column n` 61 × 19, `guide` 41 × 19. */
+async function expectColumn3(
+  page: Page,
+  x: number,
+  words = 'column 3',
+  width = 61,
+) {
   await expect(snapLine(page)).toHaveCount(1)
   await expectBox(snapLine(page), { x: x - 1, width: 1, ...LINE })
   await expect(snapLine(page)).toHaveCSS('background-color', MAGENTA)
-  await expect(snapLabel(page)).toHaveText('column 3')
+  await expect(snapLabel(page)).toHaveText(words)
   await expectBox(snapLabel(page), {
-    x: x - 0.5 - 61 / 2,
+    x: x - 0.5 - width / 2,
     y: LINE.y + LINE.height,
-    width: 61,
+    width,
     height: 19,
   })
   const label = snapLabel(page)
@@ -152,42 +166,45 @@ async function expectPaintedOpen(page: Page, frame: Box) {
 }
 
 test.describe('FH03 Sizing, caught by a column', () => {
-  test('the hero’s left edge on column 3: a 1 px magenta line 344 tall, `column 3` 61 × 19 under it, the edge left open', async ({
+  test('`s2`’s left edge on column 5: a 1 px magenta line 344 tall, `column 5` 61 × 19 under it, the edge left open', async ({
     page,
   }) => {
     await open(page, 'frame-selection-handles', 'Sizing, caught by a column')
-    await expectBox(selectedLine(page), HERO)
-    await expectColumn3(page, HERO.x)
-    await expectPaintedOpen(page, HERO)
+    await expectBox(selectedLine(page), S2)
+    await expectColumn3(page, S2.x, 'column 5')
+    await expectPaintedOpen(page, S2)
   })
 
   test('the left handle dragged within 6 px of column 3 catches it; let go, the line goes', async ({
     page,
   }) => {
+    // the hero (05) fills page 7: its left handle on the paper's edge is pulled in to column 3 (100 mm)
     await open(page, 'frame-selection-handles', 'Frame selected')
     await expect(snapLine(page)).toHaveCount(0)
     const w = { x: HERO.x, y: HERO.y + HERO.height / 2 }
+    const right = HERO.x + HERO.width
     await page.mouse.move(w.x, w.y)
     await page.mouse.down()
-    await page.mouse.move(w.x - 30, w.y, { steps: 4 })
+    await page.mouse.move(COLUMN_3 - 30, w.y, { steps: 4 })
     await expect(snapLine(page)).toHaveCount(0)
     await expectBox(selectedLine(page), {
-      x: HERO.x - 30,
-      width: HERO.width + 30,
+      x: COLUMN_3 - 30,
+      width: right - (COLUMN_3 - 30),
     })
-    await page.mouse.move(w.x + 4, w.y, { steps: 4 })
-    await expectBox(selectedLine(page), HERO)
-    await expectColumn3(page, HERO.x)
+    await page.mouse.move(COLUMN_3 + 4, w.y, { steps: 4 })
+    const sized = { ...HERO, x: COLUMN_3, width: right - COLUMN_3 }
+    await expectBox(selectedLine(page), sized)
+    await expectColumn3(page, COLUMN_3)
     await page.mouse.up()
     await expect(snapLine(page)).toHaveCount(0)
     await expect(snapLabel(page)).toHaveCount(0)
-    await expectBox(selectedLine(page), HERO)
+    await expectBox(selectedLine(page), sized)
     await expect(selectedLine(page)).not.toHaveAttribute('data-open')
   })
 })
 
 test.describe('FH04 Moving a frame', () => {
-  test('`s1` travelling 12 mm down, its left edge held on column 3, the line and the handles with it', async ({
+  test('`s1` travelling 12 mm down, its left edge held on the guide, the line and the handles with it', async ({
     page,
   }) => {
     await open(page, 'frame-selection-handles', 'Moving a frame')
@@ -199,7 +216,8 @@ test.describe('FH04 Moving a frame', () => {
       x: s1.x - 4.5,
       y: s1.y - 4.5,
     })
-    await expectColumn3(page, s1.x)
+    // Designer Spec rd-demo-book 4: the upright guide stands on 06's left edge (362.6 mm)
+    await expectColumn3(page, s1.x, 'guide', 41)
   })
 
   test('a drag moves the hero after 3 px; the still goes at the press', async ({
@@ -211,13 +229,14 @@ test.describe('FH04 Moving a frame', () => {
     await drag(page, mid, { x: 2, y: 0 })
     await expect(snapLine(page)).toHaveCount(0)
     await expectBox(selectedLine(page), HERO)
-    // 20 px down keeps its top, middle and bottom clear of the rows, the margins and `s1`'s top
-    await drag(page, mid, { x: 20, y: 20 }, true)
+    // 20 px right keeps its edges and middle clear of the columns, margins, guides and frames (it fills the page's
+    // height, so the paper keeps it from moving down)
+    await drag(page, mid, { x: 20, y: 0 }, true)
     await expect(
       page.locator('.pk-frame-outline[data-state="hover"]'),
     ).toHaveCount(0)
     await page.mouse.up()
-    const moved = { ...HERO, x: HERO.x + 20, y: HERO.y + 20 }
+    const moved = { ...HERO, x: HERO.x + 20 }
     await expectBox(selectedLine(page), moved)
     await expectBox(page.locator('[data-frame="hero"]'), moved)
     await expect(page.locator('[data-frame="hero"]')).toHaveAttribute(
@@ -231,13 +250,14 @@ test.describe('FH04 Moving a frame', () => {
     page,
   }) => {
     await open(page, 'frame-selection-handles', 'Frame selected')
+    // 20 px right: the hero's left edge stays 14 px short of the 18 mm margin
     await drag(
       page,
       { x: HERO.x + 100, y: HERO.y + 50 },
-      { x: 30, y: 20 },
+      { x: 20, y: 20 },
       true,
     )
-    await expectBox(selectedLine(page), { x: HERO.x + 30 })
+    await expectBox(selectedLine(page), { x: HERO.x + 20 })
     await page.keyboard.press('Escape')
     await expectBox(selectedLine(page), HERO)
     await page.mouse.up()
@@ -251,15 +271,19 @@ test.describe('FH04 Moving a frame', () => {
   test('each of the eight handles sizes its edges, the others stay', async ({
     page,
   }) => {
-    await open(page, 'frame-selection-handles', 'Frame selected')
+    // `Snap` off; `s2` selected by a click (the hero fills page 7: its handles have no room outwards)
+    await open(page, 'layout-grids-render-snap', 'Snap off')
+    const s2 = page.locator('[data-frame="s2"]')
+    await page.mouse.click(S2.x + S2.width / 2, S2.y + S2.height / 2)
+    await expect(s2).toHaveAttribute('data-selected', '')
     for (const s of SIZING) {
-      const f = await box(page.locator('[data-frame="hero"]'))
+      const f = await box(s2)
       await drag(
         page,
         { x: f.x + s.fx * f.width, y: f.y + s.fy * f.height },
         s.drag,
       )
-      await expectBox(page.locator('[data-frame="hero"]'), {
+      await expectBox(s2, {
         x: f.x + s.grow.x,
         y: f.y + s.grow.y,
         width: f.width + s.grow.width,
@@ -275,10 +299,11 @@ test.describe('A 5 × 5 mm frame while dragging', () => {
     await open(page, 'frame-selection-handles', 'Small frame, four corners')
     const small = page.locator('[data-frame="small"]')
     const b = await box(small)
-    // 25 px up and then its bottom 30 px down keep its edges clear of the top margin (it stands on it)
+    // 25 px up and then its bottom 30 px down keep its edges clear of the top margin (it stands on it). Pressed
+    // under its middle: the lying guide (18.9 mm, 06's top) crosses it there and takes a press on it
     await drag(
       page,
-      { x: b.x + b.width / 2, y: b.y + b.height / 2 },
+      { x: b.x + b.width / 2, y: b.y + b.height * 0.85 },
       { x: -20, y: -25 },
     )
     await expectBox(small, {
@@ -299,11 +324,11 @@ test.describe('A 5 × 5 mm frame while dragging', () => {
 })
 
 test.describe('GR03 Snap to a column', () => {
-  test('the `05` picture: `column 3` under the line on the hero’s left edge', async ({
+  test('the `05` picture: `column 5` under the line on `s2`’s left edge', async ({
     page,
   }) => {
     await open(page, 'layout-grids-render-snap', 'Snap to a column')
-    await expectColumn3(page, HERO.x)
+    await expectColumn3(page, S2.x, 'column 5')
   })
 })
 
@@ -312,20 +337,21 @@ test.describe('GR06 Snap off', () => {
     page,
   }) => {
     await open(page, 'layout-grids-render-snap', 'Snap off')
+    // the hero's left handle (on the paper's edge) pulled in across column 3 (100 mm)
     const w = { x: HERO.x, y: HERO.y + HERO.height / 2 }
     await page.mouse.move(w.x, w.y)
     await page.mouse.down()
-    await page.mouse.move(w.x - 20, w.y, { steps: 4 })
+    await page.mouse.move(COLUMN_3 - 20, w.y, { steps: 4 })
     for (const dx of [-8, -4, 0, 4, 8, 20]) {
-      await page.mouse.move(w.x + dx, w.y)
+      await page.mouse.move(COLUMN_3 + dx, w.y)
       await expect(snapLine(page)).toHaveCount(0)
       await expect(snapLabel(page)).toHaveCount(0)
-      await expectBox(selectedLine(page), { x: HERO.x + dx })
+      await expectBox(selectedLine(page), { x: COLUMN_3 + dx })
     }
-    await page.mouse.move(w.x + 4, w.y)
+    await page.mouse.move(COLUMN_3 + 4, w.y)
     const t = await box(table(page))
     const points = []
-    for (let x = Math.floor(HERO.x) - 6; x <= Math.floor(HERO.x) + 6; x++)
+    for (let x = Math.floor(COLUMN_3) - 6; x <= Math.floor(COLUMN_3) + 6; x++)
       for (const y of [LINE.y + 2, w.y, LINE.y + LINE.height + 9])
         points.push({ x: x + 0.5 - t.x, y: Math.floor(y) + 0.5 - t.y })
     const px = await pixelsAt(table(page), points)

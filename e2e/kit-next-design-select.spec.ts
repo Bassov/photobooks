@@ -10,9 +10,17 @@ const NEXT = '/uikit/next/'
 const SLUG = 'frame-selection-handles'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560
-/** The hero on page 7 (`05c`'s `.k-sel`) and `s1` under it (`37` 1.1's `.k-hov`, `08`'s first frame). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
-const S1 = { x: 230.6, y: 425.7, width: 145.2, height: 159.3 }
+/** The paper's top left corner at Fit. */
+const PAPER = { x: 42.03, y: 222.96 }
+/** The hero (05, the whole of page 7: 0, 0, 280 × 210 mm) and `s1` (06 on page 8: 362.6, 18.9, 114.8 × 172.2 mm),
+ *  the Thailand book's pages 7–8 (Designer Spec rd-demo-book 4). */
+const HERO = { x: PAPER.x, y: PAPER.y, width: 280 * MM, height: 210 * MM }
+const S1 = {
+  x: PAPER.x + 362.6 * MM,
+  y: PAPER.y + 18.9 * MM,
+  width: 114.8 * MM,
+  height: 172.2 * MM,
+}
 const INK: readonly number[] = [18, 19, 17]
 const SURFACE: readonly number[] = [250, 251, 248]
 
@@ -159,18 +167,20 @@ test.describe('FH01 Frame selected', () => {
     await open(page, 'Frame selected')
     const table = page.locator('.pk-design-table')
     const t = await box(table)
+    // the hero fills page 7: its right edge (the spine) is the edge with paper beside it
+    const right = HERO.x + HERO.width
     const [line, inside, fill, ring] = await pixelsAt(table, [
-      // the top edge's line, 1 px above the edge, between two handles
-      { x: HERO.x + 80 - t.x, y: HERO.y - 1 - t.y },
-      // 3 px above the edge: no line (the paper's margin)
-      { x: HERO.x + 80 - t.x, y: HERO.y - 3.5 - t.y },
-      // the top-left handle's middle
-      { x: HERO.x - t.x, y: HERO.y - t.y },
-      // its ring, 0.75 px outside its left side
-      { x: HERO.x - 5.25 - t.x, y: HERO.y + 2 - t.y },
+      // the right edge's line, 1 px right of the edge, between two handles
+      { x: right + 1 - t.x, y: HERO.y + 80 - t.y },
+      // 3 px right of the edge: no line (page 8's paper)
+      { x: right + 3.5 - t.x, y: HERO.y + 80 - t.y },
+      // the right middle handle's middle
+      { x: right - t.x, y: HERO.y + HERO.height / 2 - t.y },
+      // its ring outside its left side (the probe's pixel lies whole inside the 1.5 px ring at this x)
+      { x: right - 5.75 - t.x, y: HERO.y + HERO.height / 2 + 2 - t.y },
     ])
     expectNear(line, INK)
-    // the margin's paper is light, far from ink
+    // page 8's paper is light, far from ink
     expect(inside?.[0] ?? 0).toBeGreaterThan(200)
     expectNear(fill, SURFACE)
     expectNear(ring, INK)
@@ -195,8 +205,8 @@ test.describe('FH01 Frame selected', () => {
     await expect(selected(page)).toHaveCount(1)
     await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
 
-    // the paper: the top-left corner of page 7, inside its margin
-    await page.mouse.click(42 + 10, 223 + 10)
+    // the paper: page 8 at 290, 100 mm, where no frame lies (05 fills page 7)
+    await page.mouse.click(PAPER.x + 290 * MM, PAPER.y + 100 * MM)
     await expect(selected(page)).toHaveCount(0)
     await expect(handles(page)).toHaveCount(0)
 
@@ -214,33 +224,37 @@ test.describe('FH01 Frame selected', () => {
 
   test('arrows move the selection 1 mm, with Shift 10 mm', async ({ page }) => {
     await open(page, 'Frame selected')
+    // the hero fills page 7's height, so the spread's edge stops it going down: s1 moves (a click selects it and
+    // gives the table the focus)
+    await frame(page, 's1').click()
+    await expect(page.locator('.pk-design-table')).toBeFocused()
     const sel = outline(page, 'selected')
     await page.keyboard.press('ArrowRight')
-    await expectBox(sel, { x: HERO.x + MM, y: HERO.y })
+    await expectBox(sel, { x: S1.x + MM, y: S1.y })
     await page.keyboard.press('Shift+ArrowRight')
-    await expectBox(sel, { x: HERO.x + 11 * MM, y: HERO.y })
+    await expectBox(sel, { x: S1.x + 11 * MM, y: S1.y })
     await page.keyboard.press('ArrowDown')
     await expectBox(sel, {
-      x: HERO.x + 11 * MM,
-      y: HERO.y + MM,
-      width: HERO.width,
-      height: HERO.height,
+      x: S1.x + 11 * MM,
+      y: S1.y + MM,
+      width: S1.width,
+      height: S1.height,
     })
-    // the photo moves with its frame, and the handles with the line (the hero paints second: layer 2 of 6, D14)
-    await expectBox(page.locator('.pk-slot').nth(1), {
-      x: HERO.x + 11 * MM,
-      y: HERO.y + MM,
+    // the photo moves with its frame, and the handles with the line (s1 paints third: layer 3 of 6, D14)
+    await expectBox(page.locator('.pk-slot').nth(2), {
+      x: S1.x + 11 * MM,
+      y: S1.y + MM,
     })
     await expectHandlesOn(page, {
-      ...HERO,
-      x: HERO.x + 11 * MM,
-      y: HERO.y + MM,
+      ...S1,
+      x: S1.x + 11 * MM,
+      y: S1.y + MM,
     })
-    // after a click the table has the focus and the arrows still move the frame
-    await frame(page, 'hero').click()
+    // after another click the arrows still move the frame
+    await frame(page, 's1').click()
     await expect(page.locator('.pk-design-table')).toBeFocused()
     await page.keyboard.press('Shift+ArrowLeft')
-    await expectBox(sel, { x: HERO.x + MM, y: HERO.y + MM })
+    await expectBox(sel, { x: S1.x + MM, y: S1.y + MM })
   })
 
   test('lines and handles stay screen pixels when the camera zooms', async ({

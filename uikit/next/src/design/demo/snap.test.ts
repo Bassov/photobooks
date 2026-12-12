@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { catchAt, movedEdges, movedEdgesY, snapTargets, snapTargetsY } from "./snap"
+import { catchAt, catchGaps, movedEdges, movedEdgesY, snapTargets, snapTargetsY } from "./snap"
 import { type DesignFrame, type DesignSpread, GRID_A, gridOf, SPREAD_MM, spreadAt } from "./spreads"
 import type { DesignView } from "./state"
 
@@ -60,5 +60,20 @@ describe("snap down the spread (rd-design 4.5)", () => {
     const targets = snapTargets(SPREAD, FRAMES, ["m"], VIEWS)
     expect(catchAt(movedEdges({ ...MOVED, y: G.box(0).y }), targets, REACH_X)).toBeNull()
     expect(targets.some((t) => t.kind === "row")).toBe(false)
+  })
+})
+
+describe("catchGaps over a frame under the row (Designer Spec rd-demo-book 4: page 7's row over 05)", () => {
+  const f = (x: number, w: number) => ({ x: x / SPREAD_MM.w, y: 107.5 / SPREAD_MM.h, w: w / SPREAD_MM.w, h: 84.5 / SPREAD_MM.h })
+  const hero = { x: 0, y: 0, w: 0.5, h: 1 }
+
+  it("takes the frame the box lies inside as its ground: the two beside it still hold it at equal gaps", () => {
+    const got = catchGaps(f(102, 77), [hero, f(18, 77), f(182, 77)], 6 / 1056 * 2)
+    expect(got?.gaps.label).toBe("equal gaps, 5 mm")
+    expect((got?.shift ?? 0) * SPREAD_MM.w).toBeCloseTo(-2, 9)
+  })
+
+  it("keeps a frame the box only overlaps in the row: the place beside it is not clear", () => {
+    expect(catchGaps(f(102, 77), [{ ...hero, w: 0.2 }, f(18, 77), f(182, 77)], 6 / 1056 * 2)).toBeNull()
   })
 })

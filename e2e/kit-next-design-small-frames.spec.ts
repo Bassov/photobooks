@@ -12,8 +12,13 @@ const SLUG = 'frame-selection-handles'
 /** FH16 and FH17 stand at X 18, Y 18 mm of the spread at Fit: 75.94, 256.94 of the window. */
 const TINY = { x: 75.94, y: 256.94, width: 9.43, height: 9.43 }
 const SHORT = { x: 75.94, y: 256.94, width: 75.43, height: 30.17 }
-/** The hero on page 7 (FH01). */
-const HERO = { x: 230.6, y: 256.9, width: 299.8, height: 159.3 }
+/** The hero on page 7 (FH01): 05, the whole page (0, 0, 280 × 210 mm; the paper at 42.03, 222.96). */
+const HERO = {
+  x: 42.03,
+  y: 222.96,
+  width: (280 * 1056) / 560,
+  height: (210 * 1056) / 560,
+}
 const INK: readonly number[] = [18, 19, 17]
 const SURFACE: readonly number[] = [250, 251, 248]
 
@@ -151,6 +156,12 @@ async function expectBodyFree(
     x: b.x + fx * b.width + (fx === 0 ? inset : -inset),
     y: b.y + fy * b.height + (fy === 0 ? inset : -inset),
   })
+  // the lying guide (06's top, 18.9 mm) crosses the frames at Y 18 mm and takes the pointer over them: Guides off
+  await page
+    .getByRole('toolbar', { name: 'Spread' })
+    .getByRole('button', { name: 'Guides', exact: true })
+    .click()
+  await expect(page.locator('.pk-guide')).toHaveCount(0)
   const four = [
     ['nw', 0, 0],
     ['ne', 1, 0],

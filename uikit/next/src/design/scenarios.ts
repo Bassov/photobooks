@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import type { KitDemo } from "../pages/types"
 import { DesignDemo } from "./demo/DesignDemo"
+import { withMore } from "./demo/more78"
 import type { DesignStart } from "./demo/state"
 
 /** A scenario of the stage (Designer spec rd-design 2, 5): its number in the feature, its name, Design's start. */
@@ -21,9 +22,8 @@ export const hasScenarios = (slug: string) => ofFeature(slug).length > 0
 
 /** The feature's scenarios, ordered by their number. */
 export function scenariosOf(slug: string): readonly DesignScenario[] {
-  return ofFeature(slug)
-    .flatMap((path) => FILES[path] ?? [])
-    .sort((a, b) => a.nn - b.nn)
+  // pages 7–8 with the frames the scenarios draw more (rule R2, `demo/more78.ts`)
+  return [...withMore(ofFeature(slug).flatMap((path) => FILES[path] ?? []))].sort((a, b) => a.nn - b.nn)
 }
 
 /** The feature's demo: Design from the scenario's start (the first when the name is unknown); the view switches are
