@@ -6,12 +6,15 @@ import { pagesOf } from '../src/core/pages'
 import { getSpreadPageCount } from '../src/core/geometry/spreadSize'
 import {
   cachedPhotos,
+  cliOptions,
   COVER_FILE,
   loadSample,
   makeSampleBookPdf,
   PDF_FILE,
   PHOTO_WIDTH,
   placedPhotoIds,
+  PREVIEW,
+  PRINT,
   runCli,
   sampleCoreBook,
 } from './sample-book-pdf.mjs'
@@ -287,6 +290,47 @@ describe('runCli', () => {
     expect(closed).toEqual(['browser', 'server'])
   }, 60_000)
 
+  it('makes the preview from the 1600 px files at a lower quality, kept apart, under its own names', async () => {
+    const { urls, chromium, createServer } = fakeBrowser({ ok: true })
+    const qualities = []
+    const { fs: files, written } = fakeFs()
+    const evaluating = chromium.launch
+    chromium.launch = async () => {
+      const browser = await evaluating()
+      const page = await browser.newPage()
+      return {
+        ...browser,
+        newPage: async () => ({
+          evaluate: (fn, arg) => {
+            qualities.push(arg.quality)
+            return page.evaluate(fn, arg)
+          },
+        }),
+      }
+    }
+
+    const made = await runCli({
+      outDir: 'out',
+      root,
+      createServer,
+      chromium,
+      fs: files,
+      log: vi.fn(),
+      output: PREVIEW,
+    })
+
+    expect(made.sheets).toBe(112)
+    expect(urls[0].endsWith('/01-1600.webp')).toBe(true)
+    expect(new Set(qualities)).toEqual(new Set([0.75]))
+    expect(written.has(path.join('out', 'photos-1600', '01.jpg'))).toBe(true)
+    expect(written.has(path.join('out', 'photos', '01.jpg'))).toBe(false)
+    expect(made.pdf).toBe(path.join('out', 'demo-book-thailand-preview.pdf'))
+    expect(made.coverPdf).toBe(
+      path.join('out', 'demo-book-thailand-preview-cover.pdf'),
+    )
+    expect(written.has(path.join('out', PDF_FILE))).toBe(false)
+  }, 60_000)
+
   it('stops on a photo the host does not serve, closing the browser and the server', async () => {
     const { closed, chromium, createServer } = fakeBrowser({
       ok: false,
@@ -306,6 +350,36 @@ describe('runCli', () => {
     ).rejects.toThrow(/01-3840\.webp: HTTP 404/)
     expect(closed).toEqual(['browser', 'server'])
   }, 60_000)
+})
+
+describe('cliOptions', () => {
+  it('prints at full quality into the default folder when given nothing', () => {
+    expect(cliOptions([])).toEqual({ outDir: undefined, output: PRINT })
+  })
+
+  it('takes the folder and --preview in either order', () => {
+    expect(cliOptions(['shared/out', '--preview'])).toEqual({
+      outDir: 'shared/out',
+      output: PREVIEW,
+    })
+    expect(cliOptions(['--preview', 'shared/out'])).toEqual({
+      outDir: 'shared/out',
+      output: PREVIEW,
+    })
+  })
+
+  it('refuses an option it does not know', () => {
+    expect(() => cliOptions(['--draft'])).toThrow(/unknown option --draft/)
+  })
+
+  it('keeps the preview smaller than print and its files apart', () => {
+    expect(PREVIEW.photoWidth).toBeLessThan(PRINT.photoWidth)
+    expect(PREVIEW.jpegQuality).toBeLessThan(PRINT.jpegQuality)
+    expect(
+      new Set([PREVIEW.pdf, PREVIEW.cover, PRINT.pdf, PRINT.cover]).size,
+    ).toBe(4)
+    expect(PREVIEW.photosDir).not.toBe(PRINT.photosDir)
+  })
 })
 
 describe('cachedPhotos', () => {

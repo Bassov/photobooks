@@ -2,16 +2,43 @@
    painter (`src/core/pdf`): `node scripts/sample-book-pdf.mjs [outDir]` writes `demo-book-thailand.pdf` (the pages)
    and `demo-book-thailand-cover.pdf` (the cover sheet, a file of its own as Print makes it), with bleed and crop
    marks. Photographs come from the sample host at 3840 px, re-encoded as JPEG by Chromium (the painter embeds JPEG
-   and PNG only), and are kept under `<outDir>/photos`. */
+   and PNG only), and are kept under `<outDir>/photos`. `--preview` makes the same pages from the host's 1600 px
+   files at a lower JPEG quality, a file small enough to send (`demo-book-thailand-preview*.pdf`, `photos-1600`). */
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const PDF_FILE = 'demo-book-thailand.pdf'
-export const COVER_FILE = 'demo-book-thailand-cover.pdf'
-/** The sample's largest file width: its long side, never enlarged. */
-export const PHOTO_WIDTH = 3840
-const JPEG_QUALITY = 0.9
+/** Print quality, the default: the sample's largest file width (its long side, never enlarged). */
+export const PRINT = {
+  pdf: 'demo-book-thailand.pdf',
+  cover: 'demo-book-thailand-cover.pdf',
+  photoWidth: 3840,
+  jpegQuality: 0.9,
+  photosDir: 'photos',
+}
+/** `--preview`: the same pages from the host's 1600 px files, small enough to send by messenger. */
+export const PREVIEW = {
+  pdf: 'demo-book-thailand-preview.pdf',
+  cover: 'demo-book-thailand-preview-cover.pdf',
+  photoWidth: 1600,
+  jpegQuality: 0.75,
+  photosDir: 'photos-1600',
+}
+export const PDF_FILE = PRINT.pdf
+export const COVER_FILE = PRINT.cover
+export const PHOTO_WIDTH = PRINT.photoWidth
+
+/** The CLI arguments `[outDir] [--preview]` as `{ outDir, output }`; `outDir` is undefined when not given. */
+export function cliOptions(args) {
+  const unknown = args.filter(
+    (arg) => arg.startsWith('--') && arg !== '--preview',
+  )
+  if (unknown.length > 0) throw new Error(`unknown option ${unknown[0]}`)
+  return {
+    outDir: args.find((arg) => !arg.startsWith('--')),
+    output: args.includes('--preview') ? PREVIEW : PRINT,
+  }
+}
 
 const PARENT_A = 'master-a'
 const PARENT_B = 'master-b'
@@ -219,6 +246,7 @@ export async function makeSampleBookPdf({
   photos,
   readFont,
   writeFile,
+  output = PRINT,
 }) {
   const { kit, data, core } = await loadSample(importFile)
   const parsed = core.parseBook(sampleCoreBook(kit, data, core))
@@ -237,8 +265,8 @@ export async function makeSampleBookPdf({
   const skipped = [...pages.result.skipped, ...cover.result.skipped]
   if (skipped.length > 0)
     throw new Error(`photos left as paper: ${JSON.stringify(skipped)}`)
-  const pdf = path.join(outDir, PDF_FILE)
-  const coverPdf = path.join(outDir, COVER_FILE)
+  const pdf = path.join(outDir, output.pdf)
+  const coverPdf = path.join(outDir, output.cover)
   await writeFile(pdf, pages.bytes)
   await writeFile(coverPdf, cover.bytes)
   return {
@@ -278,6 +306,7 @@ export async function runCli({
   chromium,
   fs,
   log,
+  output = PRINT,
 }) {
   const server = await createServer({
     root,
@@ -292,12 +321,15 @@ export async function runCli({
     const page = await browser.newPage()
     const importFile = (file) => server.ssrLoadModule(path.join(root, file))
     const { BASE } = await importFile(SOURCES.data[0])
-    const dir = path.join(outDir, 'photos')
+    const dir = path.join(outDir, output.photosDir)
     await fs.mkdir(dir, { recursive: true })
     const fetchJpeg = async (id) => {
-      const url = `${BASE}${id}-${String(PHOTO_WIDTH)}.webp`
+      const url = `${BASE}${id}-${String(output.photoWidth)}.webp`
       const bytes = Buffer.from(
-        await page.evaluate(webpToJpegInPage, { url, quality: JPEG_QUALITY }),
+        await page.evaluate(webpToJpegInPage, {
+          url,
+          quality: output.jpegQuality,
+        }),
         'base64',
       )
       log(`photo ${id}: ${String(Math.round(bytes.length / 1024))} KB`)
@@ -317,6 +349,7 @@ export async function runCli({
           await fs.readFile(path.join(root, 'public/fonts', file)),
         ),
       writeFile: fs.writeFile,
+      output,
     })
     log(JSON.stringify(made, null, 2))
     return made
@@ -329,8 +362,10 @@ export async function runCli({
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { createServer } = await import('vite')
   const { chromium } = await import('@playwright/test')
+  const { outDir, output } = cliOptions(process.argv.slice(2))
   await runCli({
-    outDir: path.resolve(process.argv[2] ?? '.cache/agent/sample-book-pdf'),
+    outDir: path.resolve(outDir ?? '.cache/agent/sample-book-pdf'),
+    output,
     root: path.resolve(import.meta.dirname, '..'),
     createServer,
     chromium,
