@@ -2,7 +2,22 @@
    built site may use it. The place holds its colour until the picture arrives, the picture fades in over it (240 ms,
    none under reduced motion or for a picture already there), a narrower file already there lies under a wider one
    that is still on its way, and a picture that did not arrive leaves the colour in its place. Nothing is said. */
-import { fades, note, stateOf, under } from "../../core/arrival"
+import { fades, note, stateOf } from "../../core/arrival"
+
+const SIZED = /^(.*)-(\d+)\.webp$/
+/** The widths the site's files come in, widest first (`PhotoSize`). */
+const WIDTHS = [3840, 1600, 640, 160]
+/** `arrival.under` for the site's own widths, without its walk over every address noted on the visit (a shelf of a
+ *  hundred books draws thousands of pictures): the widest narrower file of the same picture that is there. */
+function underOf(src: string): string | undefined {
+  const [, stem, w] = SIZED.exec(src) ?? []
+  if (stem === undefined) return undefined
+  for (const n of WIDTHS) {
+    const at = `${stem}-${String(n)}.webp`
+    if (n < Number(w) && stateOf(at) === "there") return at
+  }
+  return undefined
+}
 
 export interface Arrive {
   /** The element that clips the picture and holds its colour; the picture is appended to it. */
@@ -30,7 +45,7 @@ export function arrive(img: HTMLImageElement, a: Arrive): HTMLImageElement {
   const there = stateOf(a.src) === "there"
   if (there || !fades()) img.dataset.still = ""
   if (there) img.dataset.pic = "there"
-  const low = there ? undefined : under(a.src)
+  const low = there ? undefined : underOf(a.src)
   let below: HTMLImageElement | null = null
   const drop = () => {
     below?.remove()

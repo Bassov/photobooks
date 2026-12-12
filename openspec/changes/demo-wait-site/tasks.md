@@ -1,10 +1,10 @@
 ## Implementation
 
-- [ ] 1. `shelf/site/arrive.ts` + `engine.css` states + `arrive.test.ts`
-- [ ] 2. `engine.ts`: `Photo.tone` / `late`, `slotEl` and cover `img` through `arrive`; `engine.test.ts` failed keeps colour, no colour → `is-empty`
-- [ ] 3. `reader.ts` asks failed pictures again on landing; `book3d.ts` `upgrade` skips under pictures
-- [ ] 4. `books.ts` `tone`; `SiteMount` `late` / `lateAfter`; scenario `site-lightbox / A photo arriving`; RD15 comment
-- [ ] 5. `e2e/kit-next-demo-wait-site.spec.ts` (check 9); RD15 + `.is-empty` counts in the three site specs
+- [x] 1. `shelf/site/arrive.ts` + `engine.css` states + `arrive.test.ts` (2fc838d0; `arrive.test.ts` 7 tests)
+- [x] 2. `engine.ts`: `Photo.tone` / `late`, `slotEl` and cover `img` through `arrive`; `engine.test.ts` failed keeps colour, no colour → `is-empty` (2fc838d0)
+- [x] 3. `reader.ts` asks failed pictures again on landing; `book3d.ts` `upgrade` skips under pictures (2fc838d0; `arrive.test.ts` askAgain)
+- [x] 4. `books.ts` `tone`; `SiteMount` `late` / `lateAfter`; scenario `site-lightbox / A photo arriving` (+ its name in `pages/rd-shelf.ts`); RD15 comment (2fc838d0)
+- [x] 5. `e2e/kit-next-demo-wait-site.spec.ts` (check 9, 5 tests green); RD15 + `.is-empty` counts in the three site specs (green)
 
 ## Manual test scenarios
 

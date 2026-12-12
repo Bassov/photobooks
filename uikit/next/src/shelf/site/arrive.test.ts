@@ -59,6 +59,19 @@ describe("arrive", () => {
     expect(img.dataset.over).toBeUndefined()
   })
 
+  it("lays the widest narrower file there under the picture, none wider or of another picture", () => {
+    store.note(`${H}05-160.webp`, "there")
+    store.note(`${H}05-640.webp`, "there")
+    store.note(`${H}05-3840.webp`, "there")
+    store.note(`${H}06-1600.webp`, "there")
+    const ground = place()
+    site.arrive(pic(), { ground, colour: "#000", src: `${H}05-1600.webp` })
+    expect(ground.querySelector("img.ps-pic-under")?.getAttribute("src")).toBe(`${H}05-640.webp`)
+    const plain = place()
+    site.arrive(pic(), { ground: plain, colour: "#000", src: `${H}cover.jpg` })
+    expect(plain.querySelector("img.ps-pic-under")).toBeNull()
+  })
+
   it("keeps the colour of a picture that did not arrive; with no colour the place takes its empty look", () => {
     const ground = place()
     const img = site.arrive(pic(), { ground, colour: "#181818", src: `${H}07-640.webp`, lost: () => ground.classList.add("is-empty") })
