@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { photoOf, photoSrc } from '../uikit/next/src/sample/photos'
 import { animationsSettled } from './fixtures/animationsSettled'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
@@ -175,30 +176,23 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
     const img = (i: number) =>
       spread(page).locator(`.pk-slot[data-slot="${String(i)}"] img`)
     // the photo on the page it was dropped on: the left one
-    await expect(img(0)).toHaveAttribute(
-      'src',
-      './shelf/salt-water/38-1600.webp',
-    )
-    await expect(img(1)).toHaveAttribute(
-      'src',
-      './shelf/salt-water/17-1600.webp',
-    )
+    await expect(img(0)).toHaveAttribute('src', photoSrc('88', 1600))
+    await expect(img(1)).toHaveAttribute('src', photoSrc('10', 1600))
     await expect(spread(page).locator('.pk-pagedrop')).toHaveCount(0)
-    await expect(
-      tile(page, 'Orange horizon over dark blue rippled water'),
-    ).toHaveAttribute('data-placed', '')
+    await expect(tile(page, photoOf('88').alt)).toHaveAttribute(
+      'data-placed',
+      '',
+    )
     const t = toast(page, 'Added. The spread laid itself out again.')
     await expect(t).toBeVisible()
     await t.getByRole('button', { name: 'Undo' }).click()
     await expect(spread(page)).toHaveAttribute('data-layout', 'planned-5-right')
     await expect(spread(page).locator('img')).toHaveCount(1)
-    await expect(img(0)).toHaveAttribute(
-      'src',
-      './shelf/salt-water/17-1600.webp',
+    await expect(img(0)).toHaveAttribute('src', photoSrc('10', 1600))
+    await expect(tile(page, photoOf('88').alt)).not.toHaveAttribute(
+      'data-placed',
+      '',
     )
-    await expect(
-      tile(page, 'Orange horizon over dark blue rippled water'),
-    ).not.toHaveAttribute('data-placed', '')
   })
 })
 
@@ -261,24 +255,24 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await pointAt(page, cell(page, 'Pages 13–14'), { x: 275 / 266, y: 0.95 })
     await expect(line(page)).toHaveCount(1)
     const spreads = page.locator('.pk-fp-cell[data-kind="spread"]')
-    await expect(spreads).toHaveCount(13)
+    await expect(spreads).toHaveCount(55)
     await page.mouse.down()
     await page.mouse.up()
     await expect(carried(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
-    await expect(spreads).toHaveCount(14)
+    await expect(spreads).toHaveCount(56)
     const added = page.getByRole('group', { name: 'Pages 15–16', exact: true })
     await expect(added).toHaveAttribute('data-layout', 'hero-two')
     await expect(added.locator('img')).toHaveCount(3)
     // a cell of the whole book draws its photos from the tray tiles (rd-demo M229)
     await expect(added.locator('img').first()).toHaveAttribute(
       'src',
-      './tiles/salt-water-08.webp',
+      photoSrc('88', 640),
     )
     const t = toast(page, 'Pages 15–16 added with 3 photos.')
     await expect(t).toBeVisible()
     await t.getByRole('button', { name: 'Undo' }).click()
-    await expect(spreads).toHaveCount(13)
+    await expect(spreads).toHaveCount(55)
     await expect(
       page
         .getByRole('group', { name: 'Pages 15–16', exact: true })
@@ -310,7 +304,7 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await expect(paper).not.toHaveAttribute('data-target', '')
     await expect(paper.locator('img').first()).toHaveAttribute(
       'src',
-      './tiles/salt-water-08.webp',
+      photoSrc('88', 160),
     )
   })
 
@@ -325,7 +319,13 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await expect(page.locator('.pk-fp-status')).toHaveText(FROM_TRAY)
     // no place on the full spread; the white page of 11–12 is dashed meanwhile
     await expect(full.locator('.pk-pagedrop')).toHaveCount(0)
-    await expect(page.locator('.pk-pagedrop')).toHaveCount(1)
+    // the sample book's white pages, 11–12's left one among them (title and text pages, the single-page frames)
+    await expect(
+      page
+        .getByRole('group', { name: 'Pages 11–12', exact: true })
+        .locator('.pk-pagedrop'),
+    ).toHaveCount(1)
+    await expect(page.locator('.pk-pagedrop')).toHaveCount(12)
     await expect(page.locator('[data-target]')).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
     await page.mouse.down()
@@ -334,9 +334,10 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await expect(toast(page, FULL).getByRole('button')).toHaveCount(0)
     await expect(carried(page)).toHaveCount(0)
     await expect(full.locator('img')).toHaveCount(6)
-    await expect(
-      tile(page, 'Big wave curling with spray blowing off the top'),
-    ).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, photoOf('88').alt)).not.toHaveAttribute(
+      'data-placed',
+      '',
+    )
   })
 
   test('a white page in a cell of the whole book: Add here at the cell size; the drop lays the spread out again, Undo', async ({
@@ -360,11 +361,12 @@ test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
     await expect(white).toHaveAttribute('data-layout', 'one-per-page')
     await expect(white.locator('img').first()).toHaveAttribute(
       'src',
-      './tiles/salt-water-08.webp',
+      photoSrc('88', 640),
     )
-    await expect(
-      tile(page, 'Big wave curling with spray blowing off the top'),
-    ).toHaveAttribute('data-placed', '')
+    await expect(tile(page, photoOf('88').alt)).toHaveAttribute(
+      'data-placed',
+      '',
+    )
     const t = toast(page, 'Added. The spread laid itself out again.')
     await t.getByRole('button', { name: 'Undo' }).click()
     await expect(white).toHaveAttribute('data-layout', 'planned-5-right')

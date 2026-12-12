@@ -60,7 +60,8 @@ const FLIGHTS = flightPlan(
   SAMPLE_PHOTOS.filter((p) => p.placed).map((p) => p.id),
 )
 const FLOWN = new Set(FLIGHTS.map((f) => f.photo))
-const UNUSED = PHOTOS.filter((p) => !FLOWN.has(p.id)).map((p) => p.id)
+/** The tray's unplaced photos fly back to it; the cover's photo (placed, on no page) stays with the sheet. */
+const UNUSED = SAMPLE_PHOTOS.filter((p) => !p.placed && !FLOWN.has(p.id)).map((p) => p.id)
 const CELLS = cellsOf(BOOK.spreads.length)
 /** The unused photos are in the tray: 480 ms after the last cell. */
 const UNUSED_IN = CELLS * flyStep(CELLS) + FLY.toTray

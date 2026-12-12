@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { LAYOUTS, layoutsFor } from '../uikit/next/src/book/demo/layouts'
+import { photoOf } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
@@ -174,7 +175,7 @@ test('PW01 Spread: pages 7–8 on the table, 1384 × 519 at 28, 77 under the tab
   expect(await css(gutter, 'background-image')).toBe(GUTTER)
   // the bar under the spread keeps rd-frame's place, the spread stands above its zone
   const bar = page.getByRole('toolbar', { name: 'Spread' })
-  await expect(bar).toContainText('7–8 / 26')
+  await expect(bar).toContainText('7–8 / 110')
   expect((await box(paper(page))).y + 519).toBeLessThan((await box(bar)).y)
   // no page-level scroll
   const scroll = await page.evaluate(() => {
@@ -220,12 +221,13 @@ test('PW01 Spread: the frames of Hero + grid by layoutsFor, four photos and one 
     expect(await css(img, 'object-fit')).toBe('cover')
     await expectBox(img, await box(img.locator('..')))
   }
+  // R2 `Hero + grid` (rd-demo-book 4): the hero is 05, centred
   expect(await css(photos.first().locator('img'), 'object-position')).toBe(
-    '45.8% 57.9%',
+    '50% 50%',
   )
   await expect(photos.first().locator('img')).toHaveAttribute(
     'alt',
-    'Surfer inside a green barrel',
+    photoOf('05').alt,
   )
   // the empty frame on the table (kit.css `.k-cv .pb-slot.is-empty`)
   const empty = spread(page).locator('.pk-slot[data-kind="empty"]')

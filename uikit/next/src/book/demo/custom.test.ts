@@ -99,7 +99,11 @@ describe("rowFor (rd-book-1 2.2)", () => {
   })
 
   it("is fittingFor for a spread that is not Custom", () => {
-    for (const s of [focus, BOOK.spreads[0] as Spread]) expect(rowFor(s, s.layout)).toEqual(fittingFor(s.layout))
+    expect(rowFor(focus, focus.layout)).toEqual(fittingFor(focus.layout))
+  })
+
+  it("is empty for a spread with no photo frame (pages 1–2, 109–110: Shuffle off, no tile)", () => {
+    for (const s of [BOOK.spreads[0], BOOK.spreads.at(-1)] as Spread[]) expect(rowFor(s, s.layout)).toEqual([])
   })
 })
 

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { animationsSettled } from './fixtures/animationsSettled'
+import { photoOf, photoSrc, sampleOf } from '../uikit/next/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
@@ -43,13 +44,16 @@ const centre = (b: {
   y: b.y + b.height / 2,
 })
 
-/** Tray tiles by what they show (sample tray, `salt-water`). */
+/** Tray tiles by what they show (the Thailand book: 05 the hero of pages 7–8; 88, 89, 90 the tray's three
+ *  unplaced; on the R2 `Hero + grid` 7–8, 88 and 89 fill its small frames and 90 is the one left). */
 const TILE = {
-  '07': 'Surfer crouched inside a green barrel wave',
-  '08': 'Big wave curling with spray blowing off the top',
-  '22': 'Offshore wave seen across the dune grass',
-  '29': 'Surfer lying on a board waiting on grey water',
+  '05': photoOf('05').alt,
+  '88': photoOf('88').alt,
+  '89': photoOf('89').alt,
+  '90': photoOf('90').alt,
 } as const
+/** 90 is upright (2880 × 3840): the carried photo keeps its own ratio. */
+const RATIO_90 = 2880 / 3840
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -94,7 +98,7 @@ const tile = (page: Page, id: keyof typeof TILE) =>
   page
     .getByRole('region', { name: 'Photos' })
     .getByRole('row', { name: TILE[id], exact: true })
-const photoOf = (page: Page, i: number, pages?: string) =>
+const srcIn = (page: Page, i: number, pages?: string) =>
   slot(page, i, pages).locator('img').getAttribute('src')
 const expectPhoto = (
   page: Page,
@@ -162,25 +166,25 @@ test.describe('drag-place-replace: carrying', () => {
     await open(page, 'Photo carried to a frame')
     const c = carried(page)
     await expect(c).toBeVisible()
-    // the tile is 95.8 wide (tile 63.89 × 1.5): the carried photo is 110 wide at its own 1.5
+    // the upright tile is narrower than 110 at 1.5: the carried photo is 110 wide at its own 3 : 4
     const at = { x: TALL.x + TALL.width * 0.36, y: TALL.y + TALL.height * 0.6 }
     const b = await layout(c)
     near(b.width, 110, 'width')
-    near(b.height, 110 / 1.5, 'height')
+    near(b.height, 110 / RATIO_90, 'height')
     near(b.left + b.width / 2, at.x, 'centre x')
     near(b.top + b.height / 2, at.y, 'centre y')
     await expectMatrix(c, matrix(-2))
     expect(await css(c, 'pointer-events')).toBe('none')
     const img = c.locator('img')
     await expect(img).toHaveCount(1)
-    await expect(img).toHaveAttribute('src', './tiles/salt-water-08.webp')
+    await expect(img).toHaveAttribute('src', photoSrc('90', 160))
     expect(await css(img, 'border-radius')).toBe('2px')
     expect(await css(img, 'box-shadow')).toBe(LIFTED)
     expect(await css(img, 'object-fit')).toBe('cover')
     await expect(c.locator('.pk-carried-n')).toHaveCount(0)
 
-    await expect.poll(() => css(tile(page, '08'), 'opacity')).toBe('0.2')
-    expect(await css(tile(page, '08'), 'outline-style')).toBe('none')
+    await expect.poll(() => css(tile(page, '90'), 'opacity')).toBe('0.2')
+    expect(await css(tile(page, '90'), 'outline-style')).toBe('none')
     await expectTarget(page, 3)
     await expect(status(page)).toHaveText(FROM_TRAY)
     await expect(page.locator('.pk-pif')).toHaveCount(0)
@@ -208,21 +212,21 @@ test.describe('drag-place-replace: carrying', () => {
   }) => {
     await open(page, 'Photo carried to a frame')
     await expect(carried(page)).toBeVisible()
-    const tall = await photoOf(page, 3)
-    await expect(page.locator('.pk-tray-l1')).toContainText('34 of 38 placed')
+    const tall = await srcIn(page, 3)
+    await expect(page.locator('.pk-tray-l1')).toContainText('90 of 91 placed')
     await page.mouse.click(centre(TALL).x, centre(TALL).y)
     await expect(carried(page)).toHaveCount(0)
-    await expectPhoto(page, 3, './shelf/salt-water/08-1600.webp')
+    await expectPhoto(page, 3, photoSrc('90', 1600))
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
-    await expect(tile(page, '08')).toHaveAttribute('data-placed', '')
-    await expect.poll(() => css(tile(page, '08'), 'opacity')).toBe('0.38')
+    await expect(tile(page, '90')).toHaveAttribute('data-placed', '')
+    await expect.poll(() => css(tile(page, '90'), 'opacity')).toBe('0.38')
     // the photo that was there is unplaced now; the count holds
-    await expect(page.locator('.pk-tray-l1')).toContainText('34 of 38 placed')
+    await expect(page.locator('.pk-tray-l1')).toContainText('90 of 91 placed')
     // nothing is selected after a drop
     await expect(page.locator('.pk-pif')).toHaveCount(0)
     await page.keyboard.press('Control+z')
     await expectPhoto(page, 3, tall)
-    await expect(tile(page, '08')).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
   })
 
   test('DP03: Esc puts it back in 240 ms and nothing changes', async ({
@@ -230,8 +234,8 @@ test.describe('drag-place-replace: carrying', () => {
   }) => {
     await open(page, 'Photo carried to a frame')
     await expect(carried(page)).toBeVisible()
-    const tall = await photoOf(page, 3)
-    const t = await resting(tile(page, '08'))
+    const tall = await srcIn(page, 3)
+    const t = await resting(tile(page, '90'))
     // the 240 ms is pinned on the way back's animation itself (document timeline), and the
     // frames between the key and its start, and between its end and the photo gone, are counted:
     // wall-clock key → removal stretches on a loaded runner, the animation's own time does not.
@@ -336,10 +340,10 @@ test.describe('drag-place-replace: carrying', () => {
     near(tp, t.y, 'back top')
     near(w, t.width, 'back width')
     // what is left once the way back and the tile's return have run: DOM state, not a wall-clock wait
-    await animationsSettled(tile(page, '08'))
+    await animationsSettled(tile(page, '90'))
     await expectPhoto(page, 3, tall)
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
-    await expect.poll(() => css(tile(page, '08'), 'opacity')).toBe('1')
+    await expect.poll(() => css(tile(page, '90'), 'opacity')).toBe('1')
     await expect(status(page)).toHaveCount(0)
   })
 
@@ -347,8 +351,8 @@ test.describe('drag-place-replace: carrying', () => {
     page,
   }) => {
     await open(page, 'Photos placed')
-    const hero = await photoOf(page, 0)
-    await carryTile(page, '08', centre(HERO))
+    const hero = await srcIn(page, 0)
+    await carryTile(page, '90', centre(HERO))
     await expectTarget(page, 0)
     await expect(status(page)).toHaveText(FROM_TRAY)
     // centred on the pointer
@@ -362,34 +366,31 @@ test.describe('drag-place-replace: carrying', () => {
     await expect(carried(page)).toHaveAttribute('data-back', '')
     await expect(carried(page)).toHaveCount(0)
     await expectPhoto(page, 0, hero)
-    await expect(tile(page, '08')).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
 
     // carried again and dropped on the hero: replaced
-    await carryTile(page, '08', centre(HERO))
+    await carryTile(page, '90', centre(HERO))
     await page.mouse.up()
     await expect(carried(page)).toHaveCount(0)
-    await expectPhoto(page, 0, './shelf/salt-water/08-1600.webp')
-    await expect(tile(page, '07')).not.toHaveAttribute('data-placed', '')
+    await expectPhoto(page, 0, photoSrc('90', 1600))
+    await expect(tile(page, '05')).not.toHaveAttribute('data-placed', '')
   })
 
   test('three tiles picked: the fan and the count; the first takes the frame, the next the empty frame, the toast counts', async ({
     page,
   }) => {
     await open(page, 'Empty frames')
-    await tile(page, '08').click()
-    await tile(page, '22').click({ modifiers: ['ControlOrMeta'] })
-    await tile(page, '29').click({ modifiers: ['ControlOrMeta'] })
+    await tile(page, '88').click()
+    await tile(page, '89').click({ modifiers: ['ControlOrMeta'] })
+    await tile(page, '90').click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('.pk-tray-picked')).toHaveText('3 selected')
     const to = centre(await resting(slot(page, 0, 'Pages 13–14')))
-    await carryTile(page, '22', to)
+    await carryTile(page, '89', to)
     const c = carried(page)
     const imgs = c.locator('img')
     await expect(imgs).toHaveCount(3)
     // the pressed tile on top (last in paint order), the two behind fanned out
-    await expect(imgs.nth(2)).toHaveAttribute(
-      'src',
-      './tiles/salt-water-22.webp',
-    )
+    await expect(imgs.nth(2)).toHaveAttribute('src', photoSrc('89', 160))
     await expect(imgs.nth(1)).toHaveAttribute('data-n', '1')
     await expect(imgs.nth(0)).toHaveAttribute('data-n', '2')
     await expectMatrix(imgs.nth(1), matrix(5, 8, 7))
@@ -414,16 +415,16 @@ test.describe('drag-place-replace: carrying', () => {
     expect(await css(n, 'border-radius')).toBe('7px')
     expect(await css(n, 'padding-left')).toBe('6px')
     // all three tiles at 20 %
-    for (const id of ['08', '22', '29'] as const)
+    for (const id of ['88', '89', '90'] as const)
       await expect.poll(() => css(tile(page, id), 'opacity')).toBe('0.2')
     await expect(status(page)).toHaveText(IN_HAND)
     await expect(status(page).locator('b')).toHaveText('3 photos')
 
     await page.mouse.up()
     await expect(c).toHaveCount(0)
-    await expectPhoto(page, 0, './shelf/salt-water/22-1600.webp', 'Pages 13–14')
-    await expectPhoto(page, 1, './shelf/salt-water/08-1600.webp', 'Pages 13–14')
-    await expect(tile(page, '29')).not.toHaveAttribute('data-placed', '')
+    await expectPhoto(page, 0, photoSrc('89', 1600), 'Pages 13–14')
+    await expectPhoto(page, 1, photoSrc('88', 1600), 'Pages 13–14')
+    await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
     await expect(
       page.locator('.pk-toast', {
         hasText: '2 of 3 photos added. The rest stay in the tray',
@@ -445,13 +446,13 @@ test.describe('drag-place-replace: carrying', () => {
     expect(await css(slot(page, 0), 'opacity')).toBe('0.32')
     await expectTarget(page, 3)
     await expect(status(page)).toHaveText(FROM_FRAME)
-    const [hero, tall] = [await photoOf(page, 0), await photoOf(page, 3)]
+    const [hero, tall] = [await srcIn(page, 0), await srcIn(page, 3)]
     // the same photo: the paper draws its full-size file, the hand its tile (rd-demo M229)
-    const nn = /salt-water\/(\d+)-1600\.webp$/.exec(hero ?? '')?.[1] ?? ''
-    expect(nn).not.toBe('')
+    const drawn = sampleOf(hero ?? '')
+    expect(drawn?.width).toBe(1600)
     await expect(c.locator('img')).toHaveAttribute(
       'src',
-      `./tiles/salt-water-${nn}.webp`,
+      photoSrc(drawn?.id ?? '', 160),
     )
     await page.mouse.click(centre(TALL).x, centre(TALL).y)
     await expect(c).toHaveCount(0)
@@ -470,14 +471,14 @@ test.describe('drag-place-replace: carrying', () => {
     await open(page, 'Photo taken from a frame')
     await expect(carried(page)).toBeVisible()
     const tray = await resting(page.locator('.pk-frame-tray'))
-    await expect(tile(page, '07')).toHaveAttribute('data-placed', '')
+    await expect(tile(page, '05')).toHaveAttribute('data-placed', '')
     await page.mouse.move(tray.x + tray.width / 2, tray.y + 6, { steps: 4 })
     await expect(slot(page, 3)).not.toHaveAttribute('data-target', '')
     await page.mouse.down()
     await page.mouse.up()
     await expect(carried(page)).toHaveCount(0)
     await expect(slot(page, 0)).toHaveAttribute('data-kind', 'empty')
-    await expect(tile(page, '07')).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, '05')).not.toHaveAttribute('data-placed', '')
   })
 
   test('a frame photo dragged: the selected photo and its bar are away meanwhile; a drop swaps', async ({
@@ -486,7 +487,7 @@ test.describe('drag-place-replace: carrying', () => {
     await open(page, 'Photos placed')
     await page.mouse.click(centre(HERO).x, centre(HERO).y)
     await expect(page.getByRole('toolbar', { name: 'Photo' })).toBeVisible()
-    const [hero, tall] = [await photoOf(page, 0), await photoOf(page, 3)]
+    const [hero, tall] = [await srcIn(page, 0), await srcIn(page, 3)]
     const from = centre(TALL)
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()

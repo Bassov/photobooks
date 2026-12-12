@@ -1,6 +1,7 @@
 import { BOOK, FOCUS, type SampleBook } from "../../demo/book"
 import { type Frame, LAYOUTS, SPREAD_MM } from "../../demo/layouts"
 import { MADE_7_8, type PaperLayer } from "../../demo/paper"
+import { HERO_GRID_SPREAD } from "../../demo/r2"
 import type { BookScenario } from "../../scenarios"
 
 /* B22 rd-book-custom-bar (Designer spec rd-book-1 3, Studio `03h`, `03i`). Pages 7–8 with ten frames of their own
@@ -25,7 +26,8 @@ const DRAWN: readonly Frame[] = [
   mm(301, 107.5, 77, 84.5),
 ]
 const FRAMES = [...heroGrid.slice(0, 4), ...DRAWN]
-const four = (BOOK.spreads[FOCUS]?.photos ?? []).filter((p) => p !== null).slice(0, 4)
+// R2 (rd-demo-book 4): the four photos of the `Hero + grid` state (05, 88, 89, 06), as the one edit `HERO_GRID_SPREAD`
+const four = HERO_GRID_SPREAD.photos.filter((p) => p !== null).slice(0, 4)
 const title = MADE_7_8.layers.filter((l) => l.kind === "text")
 
 function customBook(photos: boolean): SampleBook {
