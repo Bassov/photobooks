@@ -25,6 +25,12 @@ export interface SiteProps {
   /** Photographs (ids) whose files do not load (spec rd-shelf 4.6, RD15): every size is asked at an address that
    *  fails, as a file gone from a real site's folder would. */
   lost?: readonly string[]
+  /** Photographs (ids) on their way for as long as the page is open (Designer Spec rd-demo-book-1 2.3, 5): never
+   *  asked, their places hold their colour. */
+  late?: readonly string[]
+  /** With `start.link`: every photograph of that book first shown after this view (`read`'s numbering) is late too
+   *  (the strip's and All pages' pictures past it). */
+  lateAfter?: number
   /** `Make your own` pressed (the demo's `toStartFromSite`, rd-demo X11): the link does not lead to its address.
    *  None: the link leads to the kit's Start screen. */
   onMake?: () => void
@@ -32,25 +38,38 @@ export interface SiteProps {
 
 // an image that cannot be decoded: it fails at once and asks no server
 const BROKEN = "data:image/webp;base64,AAAA"
-/** The sample library with `lost` photographs' files gone (the library itself is left as it is). */
-function withLost(lost: readonly string[]): PhotosById {
+/** The sample library with `lost` photographs' files gone and `late` ones held (the library itself is left as it is). */
+function withHeld(lost: readonly string[], late: readonly string[]): PhotosById {
+  if (!lost.length && !late.length) return photosById
   const out: PhotosById = { ...photosById }
   for (const id of lost) {
     const p = out[id]
     if (p) out[id] = { ...p, src: Object.fromEntries(Object.keys(p.src).map((k) => [k, BROKEN])) as typeof p.src }
   }
+  for (const id of late) {
+    const p = out[id]
+    if (p) out[id] = { ...p, late: true }
+  }
   return out
+}
+/** The photographs of `book` first shown after view `after` (view v is spread v − 1; the title is view 0). */
+function lateAfterView(book: Book, after: number): string[] {
+  const seen = new Set(book.spreads.slice(0, after).flatMap((s) => s.photoIds))
+  return [...new Set(book.spreads.slice(after).flatMap((s) => s.photoIds))].filter(
+    (id): id is string => id !== null && !seen.has(id),
+  )
 }
 
 /** Where "Make your own" leads in the kit: the Start screen, where a book is begun. */
 const MAKE = "#/screen/start"
 
 /** Mounts the shelf and the reader into their root and tears them down (spec rd-shelf 2, `Site/Site.tsx`). */
-export default function SiteMount({ books, owner = OWNER, start, read, hold, box, lost, onMake }: SiteProps) {
+export default function SiteMount({ books, owner = OWNER, start, read, hold, box, lost, late, lateAfter, onMake }: SiteProps) {
   const ref = useRef<HTMLDivElement>(null)
   const startKey = JSON.stringify(start ?? null)
   const readKey = JSON.stringify(read ?? null)
   const lostKey = JSON.stringify(lost ?? [])
+  const lateKey = JSON.stringify([late ?? [], lateAfter ?? null])
   // the latest handler, read at the press: a new one does not mount the shelf again
   const make = useRef(onMake)
   useEffect(() => {
@@ -76,7 +95,9 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
     const list = typeof books === "number" ? sets.first(books) : typeof books === "string" ? sets[books]() : [...books]
     const begin = JSON.parse(startKey) as ShelfStart | null
     const gone = JSON.parse(lostKey) as string[]
-    const photos = gone.length ? withLost(gone) : photosById
+    const [held, after] = JSON.parse(lateKey) as [string[], number | null]
+    const opened = list.find((b) => b.slug === begin?.link)
+    const photos = withHeld(gone, after !== null && opened ? [...held, ...lateAfterView(opened, after)] : held)
     let shelf: Shelf | null = null
     const reading = mountReading(host, {
       books: list,
@@ -103,6 +124,6 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
       shelf.destroy()
       reading.destroy()
     }
-  }, [books, owner, startKey, readKey, hold, lostKey])
+  }, [books, owner, startKey, readKey, hold, lostKey, lateKey])
   return <div ref={ref} className="pk-site" style={box ? { width: box.w, height: box.h } : { width: "100%", height: "100%" }} />
 }

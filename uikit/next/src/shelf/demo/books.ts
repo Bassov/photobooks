@@ -174,12 +174,13 @@ const SERIES: ManifestSeries[] = MANIFEST.series.map((s) => {
 export const photosById: PhotosById = {}
 for (const s of SERIES) for (const p of s.photos) photosById[p.id] = p
 // The sample book `Thailand, summer 2026` (Designer Spec rd-demo-book): the hero's frames name its pictures
-// `thailand/NN`; the site reads them from the sample's host at its four widths, ground = the picture's dominant.
+// `thailand/NN`; the site reads them from the sample's host at its four widths, ground = the picture's tone (Designer Spec rd-demo-book-1 1).
 const sampleAt = (p: (typeof SAMPLE_PHOTOS)[number]): Photo => ({
   id: `thailand/${p.id}`,
   ratio: Math.round((p.w / p.h) * 10000) / 10000,
   src: Object.fromEntries(SAMPLE_WIDTHS.map((w) => [w, photoSrc(p.id, w)])),
   dominant: p.dominant,
+  tone: p.tone,
   palette: [p.dominant],
   focus: { x: 0.5, y: 0.5 },
   description: p.alt,

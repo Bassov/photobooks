@@ -4,6 +4,7 @@
 // Planning functions are pure and never touch the DOM; renderers create elements when called.
 
 import { paperTypeVars } from "../../book/SpreadPaper/paperTone"
+import { arrive } from "./arrive"
 
 /* ───────────────────────── types ───────────────────────── */
 
@@ -24,6 +25,10 @@ export interface Photo {
   ratio: number
   src: Partial<Record<PhotoSize, string>>
   dominant: string
+  /** The colour its place holds until the picture arrives (Designer Spec rd-demo-book-1 1); none: `dominant`. */
+  tone?: string
+  /** A demo's hold (`Site`'s `late`): its files are never asked, its place keeps its colour. */
+  late?: boolean
   palette: string[]
   focus: Point
   lum?: number[]
@@ -1073,9 +1078,12 @@ export const photoUrl = (photo: Photo, res: PhotoSize = 640): string => {
   return u // the kit's files are addressed from the page (`./shelf/…`); blob: URLs pass as they are
 }
 
-function slotImg(slot: Slot, photo: Photo, res: PhotoSize): HTMLImageElement {
+/** The colour a photo's place holds until its picture arrives (Designer Spec rd-demo-book-1 1, 5): `tone`, else
+ *  `dominant`; none: a picture that does not arrive leaves the empty look. */
+export const colourOf = (photo: Photo): string | undefined => photo.tone || photo.dominant || undefined
+
+function slotImg(slot: Slot, photo: Photo): HTMLImageElement {
   const img = el("img") as HTMLImageElement
-  img.src = photoUrl(photo, res)
   img.alt = photo.description || ""
   img.draggable = false
   img.decoding = "async"
@@ -1108,20 +1116,19 @@ function slotEl(s: Slot, photo: Photo, photoId: string, res: PhotoSize): HTMLEle
   }
   const ground = look ? el("div", "ps-pb-slot-in") : d
   if (ground !== d) d.append(ground)
-  ground.style.backgroundColor = photo.dominant
-  const img = slotImg(s, photo, res)
-  // a photo that fails to load: its frame (inside the mat when it has a style) takes the empty-frame look and the
-  // image goes; nothing is said and nothing is asked again (spec rd-shelf 4.6)
-  img.addEventListener(
-    "error",
-    () => {
+  // the frame (inside the mat when it has a style) holds the photo's colour until the picture arrives, and keeps it
+  // when the picture does not; nothing is said (Designer Spec rd-demo-book-1 5). A photo with no colour that fails
+  // to load: its frame takes the empty-frame look and the image goes (spec rd-shelf 4.6)
+  arrive(slotImg(s, photo), {
+    ground,
+    colour: colourOf(photo),
+    src: photoUrl(photo, res),
+    late: photo.late,
+    lost: (img) => {
       img.remove()
-      ground.style.backgroundColor = ""
       ground.classList.add("is-empty")
     },
-    { once: true },
-  )
-  ground.append(img)
+  })
   return d
 }
 
@@ -1272,17 +1279,23 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   root.dataset.design = c.design
   root.dataset.face = face
   const wrap = c.design === "A" || c.design === "D"
-  const img = (cls: string, pos: string) => {
+  // the photograph, in its area (`into`: the front, design B's plate, design D's top, a wrapped spine's holder), which
+  // holds the photo's colour until the picture arrives and keeps it when it does not; the title is drawn at once
+  // (Designer Spec rd-demo-book-1 5). A cover whose photo has no colour and fails to load is drawn in the book's
+  // colour (the cover's own `--cloth` ground): the image goes, and with it design B's plate (spec rd-shelf 4.6)
+  const img = (into: HTMLElement, cls: string, pos: string) => {
     const i = el("img", cls) as HTMLImageElement
-    i.src = photoUrl(photo, res)
     i.alt = ""
     i.draggable = false
     i.decoding = "async"
     if (pos) i.style.objectPosition = pos
-    // a cover whose photo fails to load is drawn in the book's colour (the cover's own `--cloth` ground): the image
-    // goes, and with it design B's plate, which would stand empty (spec rd-shelf 4.6)
-    i.addEventListener("error", () => (i.parentElement?.classList.contains("ps-pb-cover-plate") ? i.parentElement : i).remove(), { once: true })
-    return i
+    arrive(i, {
+      ground: into,
+      colour: colourOf(photo),
+      src: photoUrl(photo, res),
+      late: photo.late,
+      lost: () => (into.classList.contains("ps-pb-cover-plate") ? into : i).remove(),
+    })
   }
   const titleLen = c.title.length
   // a title that already says the year does not get it printed again underneath
@@ -1290,7 +1303,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
 
   if (face === "front") {
     if (c.design === "A") {
-      root.append(img("ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`))
+      img(root, "ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`)
       const t = el("div", "ps-pb-cover-title")
       t.textContent = c.title
       const y = el("div", "ps-pb-cover-year")
@@ -1302,7 +1315,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
     } else if (c.design === "B") {
       const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${photo.ratio}`)
       plate.style.width = `min(${photo.ratio < 1 ? 46 : 62}cqw, ${(54 * photo.ratio).toFixed(1)}cqh)`
-      plate.append(img("", ""))
+      img(plate, "", "")
       const t = el("div", "ps-pb-cover-title")
       t.textContent = c.title
       t.style.fontSize = `${Math.max(4.8, Math.min(8.6, 150 / Math.max(10, titleLen))).toFixed(2)}cqw`
@@ -1329,7 +1342,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
       root.append(inner)
     } else {
       const top = el("div", "ps-pb-cover-top")
-      top.append(img("ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`))
+      img(top, "ps-pb-cover-photo", `${photo.focus.x * 100}% ${photo.focus.y * 100}%`)
       const band = el("div", "ps-pb-cover-band")
       const t = el("div", "ps-pb-cover-title")
       t.textContent = c.title
@@ -1344,7 +1357,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
     if (wrap) {
       const holder = el("div", "ps-pb-spine-photo")
       // the slice just left of the front cover, as if the photograph wrapped round
-      holder.append(img("", "4% 50%"))
+      img(holder, "", "4% 50%")
       root.append(holder)
       if (c.design === "D") root.append(el("div", "ps-pb-spine-band"))
     }

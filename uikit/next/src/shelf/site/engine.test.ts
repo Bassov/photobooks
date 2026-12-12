@@ -108,11 +108,32 @@ describe("renderSpread", () => {
     const inner = own.querySelector<HTMLElement>(":scope > .ps-pb-slot-in")
     expect(own.children).toHaveLength(1)
     expect(inner?.querySelector("img")?.getAttribute("src")).toBe(photosById[A].src[640])
-    // a photo that does not load: the ground inside the mat takes the empty look, the frame keeps its style
+    // the ground inside the mat holds the photo's colour; a photo that does not load keeps it, the frame its style
+    expect(inner?.style.backgroundColor).not.toBe("")
     inner?.querySelector("img")?.dispatchEvent(new Event("error"))
-    expect(inner?.classList.contains("is-empty")).toBe(true)
-    expect(inner?.querySelector("img")).toBeNull()
+    expect(inner?.classList.contains("is-empty")).toBe(false)
+    expect(inner?.querySelector("img")?.dataset.pic).toBe("failed")
+    expect(inner?.style.backgroundColor).not.toBe("")
     expect(own.classList.contains("is-empty")).toBe(false)
+  })
+
+  it("holds a photo's tone over its dominant; one with no colour that does not load takes the empty look", () => {
+    const toned = { ...photosById, [A]: { ...photosById[A], tone: "#41382c" } }
+    const held = renderSpread(bookWith(spread()), 0, { photosById: toned }).querySelector<HTMLElement>(`[data-photo="${A}"]`)
+    expect(held?.style.backgroundColor).toBe("#41382c")
+    expect(held?.querySelector("img")?.dataset.pic).toBe("wait")
+    const bare = { ...photosById, [A]: { ...photosById[A], dominant: "" } }
+    const frame = renderSpread(bookWith(spread()), 0, { photosById: bare }).querySelector<HTMLElement>(`[data-photo="${A}"]`)
+    frame?.querySelector("img")?.dispatchEvent(new Event("error"))
+    expect(frame?.classList.contains("is-empty")).toBe(true)
+    expect(frame?.querySelector("img")).toBeNull()
+  })
+
+  it("never asks a late photo: its place keeps its colour", () => {
+    const late = { ...photosById, [A]: { ...photosById[A], late: true } }
+    const img = renderSpread(bookWith(spread()), 0, { photosById: late }).querySelector<HTMLImageElement>(`[data-photo="${A}"] img`)
+    expect(img?.hasAttribute("src")).toBe(false)
+    expect(img?.dataset.pic).toBe("wait")
   })
 
   it("paints the book's ground under the spread and sets its type light on a dark one; none keeps the site's page", () => {
