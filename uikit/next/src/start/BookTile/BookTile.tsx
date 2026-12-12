@@ -10,6 +10,7 @@ import { COVER } from "../../cover/demo/cover"
 import { isSample } from "../../sample/photos"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
+import { Picture } from "../../ui/Picture/Picture"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
 import { UNDER } from "../float"
@@ -115,7 +116,9 @@ export function BookTile({
           // tile and the title in the cover's own front face, at the tile's size
           <CoverFace cover={{ ...COVER, title: book.title, photo: { ...COVER.photo, src: book.cover } }} face="front" />
         ) : (
-          <img src={book.cover} alt="" draggable={false} />
+          // another book's file has no tone: it waits on the cover's own ground, the table (Designer Spec
+          // rd-demo-book-1 3); the sample's front waits in its photo's tone (CoverFace)
+          <Picture src={book.cover} alt="" draggable={false} />
         )}
       </AriaButton>
       <div className="pk-book-t">
