@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { BOOKS, SAMPLE_NOW } from "../start/demo/library"
+import { SAMPLE_BOOK } from "../frame/demo/sampleBook"
 import { editedWhen } from "../start/BookTile/line"
 import {
   at,
@@ -35,12 +36,12 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s()).toMatchObject({ library: null, books: [] })
   })
 
-  it("makes the Thailand book from a folder (photos), a drop (drop) or the sample trip (no note)", () => {
+  it("makes the sample book from a folder (photos), a drop (drop) or the sample trip (sample)", () => {
     startOver()
     libraryChosen()
     makeBook("folder")
     expect(s()).toMatchObject({ screen: "book", making: "folder", at: { view: "book" } })
-    expect(s().open).toMatchObject({ slug: "my", title: "Thailand, summer 2026", kept: true, published: false })
+    expect(s().open).toMatchObject({ slug: "my", title: SAMPLE_BOOK.title, kept: true, published: false })
     expect(s().line?.key).toBe("photos")
     // the making reads First run while the session has no book yet
     expect(placeOf(s())).toBe("First run")
@@ -50,7 +51,8 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     startOver()
     const over = s().line
     makeBook("sample")
-    expect(s().line).toBe(over)
+    expect(s().line).not.toBe(over)
+    expect(s().line?.key).toBe("sample")
     expect(before?.key).toBe("drop")
     expect(s().open).toMatchObject({ kept: false })
   })
@@ -58,7 +60,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
   it("makes a second book from the same folder as `(2)` with its own slug, and Books reads Whole book", () => {
     jump("Books")
     makeBook("folder")
-    expect(s().open).toMatchObject({ slug: "my-2", title: "Thailand, summer 2026 (2)", kept: true })
+    expect(s().open).toMatchObject({ slug: "my-2", title: `${SAMPLE_BOOK.title} (2)`, kept: true })
     expect(placeOf(s())).toBe("Whole book")
     made()
     expect(s()).toMatchObject({ making: null, at: { view: "book" } })
@@ -71,11 +73,11 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     expect(s().open).toMatchObject({ slug: "tokyo-in-the-rain", title: "Japan, in the rain", size: "21 × 28 cm" })
     expect(placeOf(s())).toBe("Whole book")
     jump("Books")
-    keepBooks(s().books.map((b) => (b.slug === "my" ? { ...b, title: "Oahu" } : b)))
-    expect(s().open?.title).toBe("Oahu")
+    keepBooks(s().books.map((b) => (b.slug === "my" ? { ...b, title: "Thailand" } : b)))
+    expect(s().open?.title).toBe("Thailand")
     const open = s().open
     openBook("my")
-    expect(s().open).toEqual({ ...open, title: "Oahu" })
+    expect(s().open).toEqual({ ...open, title: "Thailand" })
     const was = s()
     openBook("no-such-book")
     expect(s()).toBe(was)
@@ -86,7 +88,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     const books = s().books.filter((b) => b.slug !== "ruby-the-spaniel")
     keepBooks(books)
     expect(s().books).toBe(books)
-    expect(s().open?.title).toBe("Thailand, summer 2026")
+    expect(s().open?.title).toBe(SAMPLE_BOOK.title)
     keepBooks([])
     expect(placeOf(s())).toBe("First run")
   })
@@ -109,7 +111,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
     makeBook("folder")
     toBooks()
     expect(s().books.map((b) => [b.slug, b.title, b.pages, b.created])).toEqual([
-      ["my", "Thailand, summer 2026", 110, SAMPLE_NOW],
+      ["my", SAMPLE_BOOK.title, SAMPLE_BOOK.pages, SAMPLE_NOW],
     ])
     expect(placeOf(s())).toBe("Books")
     startOver()
@@ -146,7 +148,7 @@ describe("Start's joins of the walk (rd-demo 4.5, X5)", () => {
 })
 
 describe("The site's joins of the walk (rd-demo 4.5, X11)", () => {
-  it("opens each tile's own book: Ruby's spreads, not the Oahu ones under its title", () => {
+  it("opens each tile's own book: Ruby's spreads, not the sample book's under its title", () => {
     jump("Books")
     openBook("ruby-the-spaniel")
     expect(s().open).toMatchObject({ slug: "ruby-the-spaniel", title: "Ruby", size: "21 × 21 cm", pages: 14 })
@@ -205,14 +207,14 @@ describe("The book's joins of the walk (rd-demo 4.5, X6)", () => {
   it("keeps the book's title, pages and spreads, and its tile's title and pages", () => {
     jump("Whole book")
     const spreads = s().open?.spreads.slice(0, 3) ?? []
-    keepBook({ title: "Oahu in February", pages: 6, spreads })
-    expect(s().open).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+    keepBook({ title: "Thailand in summer", pages: 6, spreads })
+    expect(s().open).toMatchObject({ slug: "my", title: "Thailand in summer", pages: 6 })
     expect(s().open?.spreads).toBe(spreads)
-    expect(s().books.find((b) => b.slug === "my")).toMatchObject({ title: "Oahu in February", pages: 6 })
+    expect(s().books.find((b) => b.slug === "my")).toMatchObject({ title: "Thailand in summer", pages: 6 })
     // the other tiles stay as they were
     expect(s().books.filter((b) => b.slug !== "my")).toEqual(BOOKS.filter((b) => b.slug !== "my"))
     toBooks()
-    expect(s().books[0]).toMatchObject({ slug: "my", title: "Oahu in February", pages: 6 })
+    expect(s().books[0]).toMatchObject({ slug: "my", title: "Thailand in summer", pages: 6 })
   })
 
   it("keeps a new book with no tile yet only in the session; with no open book nothing", () => {

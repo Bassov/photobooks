@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
  *  sample folder's name on the folder button. */
 
 const NEXT = '/uikit/next/'
-const FOLDER = '2026-02 Oahu'
+const FOLDER = 'Thailand 2026'
 const OTHER = '2026-03 Kauai'
 
 test.use({ viewport: { width: 1440, height: 900 } })

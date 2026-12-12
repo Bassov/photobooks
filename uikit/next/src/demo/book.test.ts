@@ -64,28 +64,29 @@ describe("the demo's book", () => {
     ])
   })
 
-  it("checks the book as Finish lists it: the pages and the empty frames counted, gone at 0", () => {
+  it("checks the book as Finish lists it: the pages, the one low-res photo on 107–108, the empty frames gone at 0", () => {
     const open = holed()
     expect(checkOf(open)).toEqual([
       { kind: "fine", text: "110 pages, within Generic's 20–120" },
-      { kind: "look", text: "3 photos under 150 ppi", shows: "book:2" },
+      // hand-off rd-demo-book 4.8: 87 across pages 107–108 is the one photo under Generic's 150 ppi; no overflow
+      { kind: "look", text: "1 photo under 150 ppi", shows: "spread:107" },
       { kind: "look", text: "1 empty frame on page 8", shows: "spread:8" },
-      { kind: "look", text: "Text overflows on page 8", shows: "spread:8" },
     ])
-    expect(checkOf(sampleOpen()).map((r) => r.text)).not.toContain("1 empty frame on page 8")
+    expect(checkOf(sampleOpen())).toEqual([
+      { kind: "fine", text: "110 pages, within Generic's 20–120" },
+      { kind: "look", text: "1 photo under 150 ppi", shows: "spread:107" },
+    ])
     const focus = open.spreads[3]
     const photo = open.spreads[1].photos[0]
     const two = { ...focus, photos: focus.photos.map((p, k) => (k === 0 ? null : p)) }
     expect(checkOf({ spreads: [two], pages: 2 }).map((r) => r.text)).toEqual([
       "2 pages, within Generic's 20–120",
-      "3 photos under 150 ppi",
+      "1 photo under 150 ppi",
       "2 empty frames on pages 1, 2",
-      "Text overflows on page 8",
     ])
     expect(checkOf({ spreads: [two], pages: 2 })[2]?.shows).toBe("book:1")
     const filled = open.spreads.map((s) => ({ ...s, photos: s.photos.map((p) => p ?? photo) }))
-    expect(checkOf({ spreads: filled, pages: 110 }).map((r) => r.text)).not.toContain("1 empty frame on page 8")
-    expect(checkOf({ spreads: filled, pages: 110 })).toHaveLength(3)
+    expect(checkOf({ spreads: filled, pages: 110 })).toHaveLength(2)
   })
 
   it("titles a second book from the same folder (2), then (3)", () => {
@@ -145,10 +146,14 @@ describe("the site's book (rd-demo 4.1, rd-demo-1 4.6, X11)", () => {
     expect(book.spreads.map((s) => s.photoIds)).toEqual(
       open.spreads.map((s) => s.photos.flatMap((p) => (p ? [p.id] : []))),
     )
-    // the site knows a photo's ratio by the shelf's photographs; the shelf moves to Thailand in B9 (demo-book-site),
-    // then every photo of the book is known again
-    for (const id of book.spreads.flatMap((s) => s.photoIds))
-      if (id) expect(book.photos[id]).toEqual(photosById[id] ? expect.objectContaining({ ratio: photosById[id].ratio }) : undefined)
+    // every photo of the book is one the site's engine draws (Preview and the site look it up in `photosById`), with
+    // its ratio and the dominant colour under it
+    const ids = book.spreads.flatMap((s) => s.photoIds).filter((id) => id !== null)
+    expect(ids.length).toBeGreaterThan(80)
+    for (const id of ids) {
+      expect(photosById[id]).toMatchObject({ id, dominant: expect.stringMatching(/^#/) })
+      expect(book.photos[id]).toEqual(expect.objectContaining({ ratio: photosById[id]?.ratio }))
+    }
   })
 
   it("draws pages 7–8 as the paper prints: no empty frame, the 7 and the 8 with no running head; the Title on 1–2", () => {
@@ -266,11 +271,11 @@ describe("Design of a spread of the book (rd-demo 4.5 designSpreadOf, rd-demo-1 
   })
 
   it("gives an untouched spread back as it was, every spread of the book and what Design made", () => {
-    // Design writes a caption text back as body: pages 109–110 (the plates list) wait for that (B10)
+    // pages 109–110 (the plates list) are caption texts: they come back as captions
     const captioned = (s: { made?: Made }) => s.made?.layers.some((l) => l.kind === "text" && l.textStyle === "caption")
+    expect(paper().spreads.some(captioned)).toBe(true)
     for (const book of [paper(), withMade(MADE_SAMPLE)])
       book.spreads.forEach((was, i) => {
-        if (captioned(was)) return
         const o = designSpreadOf(book, i, "A")
         expect(madeSpreadOf(was, i, o.spread.frames, o.angles, o.styles)).toEqual(was)
       })

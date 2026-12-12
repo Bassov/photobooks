@@ -41,7 +41,8 @@ test.afterEach(async ({ page }) => {
 async function paperSum(loc: Locator) {
   const b = await loc.boundingBox()
   if (b === null) throw new Error('no paper box')
-  const [rgba] = await pixelsAt(loc, [{ x: 6, y: b.height / 2 }])
+  // the right page's outer margin (page 7 of the Thailand book is one photo to its edges)
+  const [rgba] = await pixelsAt(loc, [{ x: b.width - 6, y: b.height / 2 }])
   const [r = 0, g = 0, bl = 0] = rgba ?? []
   return r + g + bl
 }

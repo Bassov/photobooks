@@ -119,7 +119,7 @@ test.describe('kit-next demo: Start', () => {
     await expectAt(page, 'First run', 'start')
   })
 
-  test('makeBook from a folder: the Oahu book opens, the note photos', async ({
+  test('makeBook from a folder: the sample book opens, the note photos', async ({
     page,
   }) => {
     await open(page)
@@ -127,11 +127,11 @@ test.describe('kit-next demo: Start', () => {
     await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
     await expect(demo(page)).toHaveAttribute('data-screen', 'book')
     await expect(part(page)).toHaveAttribute('data-screen', 'book')
-    await expect(bookTitle(page)).toHaveText('Oahu, February 2026')
+    await expect(bookTitle(page)).toHaveText('Thailand, summer 2026')
     await expectNote(
       page,
       'photos',
-      'Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.',
+      'Chrome asks for a folder here. The demo took Thailand 2026: 91 photographs, laid out by hand, not by Polka.',
     )
   })
 
@@ -142,22 +142,26 @@ test.describe('kit-next demo: Start', () => {
     await chooseLibrary(page)
     expect(await dropFolder(page)).toBe(true)
     await expect(demo(page)).toHaveAttribute('data-screen', 'book')
-    await expect(bookTitle(page)).toHaveText('Oahu, February 2026')
+    await expect(bookTitle(page)).toHaveText('Thailand, summer 2026')
     await expectNote(
       page,
       'drop',
-      'The demo does not read your folder. It made the book from 38 sample photographs.',
+      'The demo does not read your folder. It opened its sample book, laid out by hand from 91 photographs.',
     )
   })
 
-  test('makeBook from the sample trip: the same book, no note', async ({
+  test('makeBook from the sample trip: the same book, the note sample', async ({
     page,
   }) => {
     await open(page)
     await page.getByRole('link', { name: 'Try the sample trip' }).click()
     await expect(demo(page)).toHaveAttribute('data-screen', 'book')
-    await expect(bookTitle(page)).toHaveText('Oahu, February 2026')
-    await expect(line(page)).not.toHaveAttribute('data-key', /./)
+    await expect(bookTitle(page)).toHaveText('Thailand, summer 2026')
+    await expectNote(
+      page,
+      'sample',
+      'The sample book was laid out by hand, not by Polka: 91 photographs of one summer.',
+    )
     await expect(page).toHaveURL(/#\/demo\?still=1$/)
   })
 
@@ -168,11 +172,11 @@ test.describe('kit-next demo: Start', () => {
     await expectAt(page, 'Books', 'start')
     await page.getByRole('button', { name: 'New book…' }).click()
     await expectAt(page, 'Whole book', 'book')
-    await expect(bookTitle(page)).toHaveText('Oahu, February 2026 (2)')
+    await expect(bookTitle(page)).toHaveText('Thailand, summer 2026 (2)')
     await expectNote(
       page,
       'photos',
-      'Chrome asks for a folder here. The demo took 2026-02 Oahu, 38 sample photographs.',
+      'Chrome asks for a folder here. The demo took Thailand 2026: 91 photographs, laid out by hand, not by Polka.',
     )
   })
 

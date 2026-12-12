@@ -131,7 +131,8 @@ test('Crop puts the hero in crop: the photo takes the drag, the status line says
 /** The paper's colour 6 px in from its left edge, half way down (a margin: no frame, no master item). */
 async function marginColour(loc: Locator) {
   const b = await boxOf(loc)
-  const [rgba] = await pixelsAt(loc, [{ x: 6, y: b.height / 2 }])
+  // the right page's outer margin (page 7 of the Thailand book is one photo to its edges)
+  const [rgba] = await pixelsAt(loc, [{ x: b.width - 6, y: b.height / 2 }])
   return (rgba ?? []).slice(0, 3)
 }
 

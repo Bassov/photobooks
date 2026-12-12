@@ -38,6 +38,17 @@ const pick = (id: string) => async (page: Page) => {
   await over(page, id).click()
   await expect(over(page, id)).toHaveAttribute('data-selected', '')
 }
+/** A text frame the spec makes on pages 7–8 (they have none in the Thailand book): the Text tool's click at page 7's
+ *  margin box corner (60 × 14 mm, Body), a word typed, Esc: `text-1`, selected, the caret out. */
+const addText = async (page: Page) => {
+  const m = await part(page).locator('.pk-grid-margin').first().boundingBox()
+  expect(m).not.toBeNull()
+  await page.locator('body').press('t')
+  await page.mouse.click((m?.x ?? 0) + 4, (m?.y ?? 0) + 4)
+  await page.keyboard.type('Thailand')
+  await page.keyboard.press('Escape')
+  await expect(over(page, 'text-1')).toHaveAttribute('data-selected', '')
+}
 const siteReady = async (page: Page) => {
   await expect(part(page).locator('.pk-site .ps-app')).toHaveClass(
     /\bis-ready\b/,
@@ -98,14 +109,18 @@ const PLACES: Place[] = [
     },
     { scope: '.pk-insp-fold-b' },
   ),
-  at('Design', TEXT, pick('text')),
-  ...['hero', 'text'].map((id) =>
-    at('Design', `Design, the ${id} frame’s menu`, undefined, {
-      menu: async (page) => {
-        await over(page, id).click({ button: 'right' })
-      },
-    }),
-  ),
+  // R2: the Thailand pages 7–8 have no text frame (Spec rd-demo-book §4); the two text places make one first
+  at('Design', TEXT, addText),
+  at('Design', 'Design, the hero frame’s menu', undefined, {
+    menu: async (page) => {
+      await over(page, 'hero').click({ button: 'right' })
+    },
+  }),
+  at('Design', 'Design, the text frame’s menu', addText, {
+    menu: async (page) => {
+      await over(page, 'text-1').click({ button: 'right' })
+    },
+  }),
   at('Masters'),
   at('Masters', MASTER, async (page) => {
     await part(page).locator('.pk-mcell[data-letter="A"]').dblclick()
@@ -156,10 +171,10 @@ const PLACES: Place[] = [
   }),
 ]
 
-const SIZE = '28 × 21 cm26 pages'
+const SIZE = '28 × 21 cm110 pages'
 const FOLDER = [
-  '2026-02 Oahu › Check for new photos',
-  '2026-02 Oahu › Change photo folder…',
+  'Thailand 2026 › Check for new photos',
+  'Thailand 2026 › Change photo folder…',
 ]
 const ZOOM_FIT = 'Zoom, 86 % › Fit spreadCtrl 0'
 
@@ -248,7 +263,7 @@ const AT_REST: Listed[] = [
     [
       'Master of pages 1–2: B Chapter opener › B Chapter opener',
       'Master of pages 3–4: A Default › A Default',
-      'Master of pages 15–16: none › None',
+      'Master of pages 109–110: none › None',
     ],
     { why: 'the spread’s own master' },
   ),

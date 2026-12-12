@@ -138,9 +138,9 @@ test.describe('rd-demo X7: the cover`s joins of the walk', () => {
     await open(page, 'Whole book')
     await barTitle(page).click()
     const field = bar(page).getByRole('textbox', { name: 'Book title' })
-    await field.fill('Oahu in February')
+    await field.fill('Thailand in summer')
     await field.press('Enter')
-    await expect(barTitle(page)).toHaveText('Oahu in February')
+    await expect(barTitle(page)).toHaveText('Thailand in summer')
     const last = wholeBook(page)
       .getByRole('list')
       .getByRole('listitem', { name: 'Pages 25–26', exact: true })
@@ -152,12 +152,14 @@ test.describe('rd-demo X7: the cover`s joins of the walk', () => {
       .getByRole('menu')
       .getByRole('menuitem', { name: 'Add spread after' })
       .click()
-    await expect(bar(page)).toContainText('28 pages')
+    await expect(bar(page)).toContainText('112 pages')
     await coverCell(page, 'Cover').click()
     await expectAt(page, 'Cover')
-    await expect(barTitle(page)).toHaveText('Oahu in February')
-    await expect(bar(page)).toContainText('28 pages')
-    await expect(bar(page).locator('.pk-size')).toHaveText('28 × 21 cm28 pages')
+    await expect(barTitle(page)).toHaveText('Thailand in summer')
+    await expect(bar(page)).toContainText('112 pages')
+    await expect(bar(page).locator('.pk-size')).toHaveText(
+      '28 × 21 cm112 pages',
+    )
     // Back: the session's whole book with the spread added
     await backTo(page, 'Whole book').click()
     await expect(
@@ -187,10 +189,10 @@ test.describe('rd-demo X7: the cover`s joins of the walk', () => {
     await expectAt(page, 'Books')
     const first = tiles(page).first()
     await expect(first.locator('.pk-book-title')).toHaveText(
-      'Oahu, February 2026',
+      'Thailand, summer 2026',
     )
     await first
-      .getByRole('button', { name: 'Open Oahu, February 2026', exact: true })
+      .getByRole('button', { name: 'Open Thailand, summer 2026', exact: true })
       .click()
     await expectAt(page, 'Whole book')
     await expect.poll(() => clothVar(coverCell(page, 'Cover'))).toBe(BLUE)
