@@ -9,10 +9,10 @@ Item L4 of stage `rd-demo-book-1` (Designer Spec `shared/design/rd-demo-book-1/s
 
 ## Scope
 
-- [ ] `ui/Picture/usePhotoTrouble.ts` (+ unit test): one toast `photos-not-loaded` (triangle, `Photos did not load`, the second line, `Try again` → `retry`) while `failedCount() > 0`, closed at 0; a stack of hosts, only the newest mounted one shows it (Designer decision)
-- [ ] Hosts (Spec 4): FrameDemo, TrayFrameDemo, BookDemo, SheetDemo, TrayRemoveDemo, CoverDemo (cover frame and endpaper frame), cover SettingsDemo, DesignDemo (its clipboard queue), masters ItemDemo, TagDemo, Books (`useBooksDrop` in `start/demo/state.ts`); `#/demo`'s product window has its own queue (FinishDemo's `FinishToasts`) and hands it to FrameDemo / CoverDemo → BookDemo, which call the hook with it
-- [ ] Scenarios (Spec 7): `tray-photos` 09, `spread-list-panel` 15, `pasteboard-workspace` 07 `Photos did not load`; `cover-editor` 55 `Cover photo did not load`; `recents-home` 20 `Cover did not load`
-- [ ] Count pins: `e2e/kit-next-start-books.spec.ts` (recents-home `1 of 20`, its list, `20 scenarios`)
+- [x] `ui/Picture/usePhotoTrouble.ts` (+ unit test): one toast `photos-not-loaded` (triangle, `Photos did not load`, the second line, `Try again` → `retry`) while `failedCount() > 0`, closed at 0; a stack of hosts, only the newest mounted one shows it (Designer decision)
+- [x] Hosts (Spec 4): FrameDemo, TrayFrameDemo, BookDemo, SheetDemo, TrayRemoveDemo, CoverDemo (cover frame and endpaper frame), cover SettingsDemo, DesignDemo (its clipboard queue), masters ItemDemo, TagDemo, Books (`useBooksDrop` in `start/demo/state.ts`); `#/demo`'s product window has its own queue (FinishDemo's `FinishToasts`) and hands it to FrameDemo / CoverDemo → BookDemo, which call the hook with it
+- [x] Scenarios (Spec 7): `tray-photos` 09, `spread-list-panel` 15, `pasteboard-workspace` 07 `Photos did not load`; `cover-editor` 55 `Cover photo did not load`; `recents-home` 20 `Cover did not load`
+- [x] Count pins: `e2e/kit-next-start-books.spec.ts` (recents-home `1 of 20`, its list, `20 scenarios`)
 - **Browser check:** `/uikit/next/#/full/spread-list-panel?scenario=Photos did not load`: every cell in its colour, `88 of 91 placed`, one toast 380 × 101.19 at (530, 674.81) with `Try again`
 - **UI kit:** `uikit/next/src/ui/Picture/usePhotoTrouble.ts` (UI ref: uikit#/feature/spread-list-panel)
 
