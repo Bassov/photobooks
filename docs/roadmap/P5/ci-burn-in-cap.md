@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item ci-burn-in-cap
+Status: done
 
 ## Scope
 
