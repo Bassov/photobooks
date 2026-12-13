@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item review-f3-decode-fail-keeps-photo
+Status: done
 
 ## Scope
 
