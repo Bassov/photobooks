@@ -29,13 +29,22 @@ export interface Arrive {
   /** A demo's hold: the picture is never asked and waits for as long as the page is open. */
   late?: boolean
   /** A demo's forced failure (`Site`'s `lost`): the failure is noted on behalf of this set (`arrival.failHeld`), so
-   *  it is forgotten when the demo leaves (`arrival.forgetHeld`); a real failure stays by address (Spec 4). */
+   *  it is forgotten when the demo leaves (`leave`); a real failure stays by address (Spec 4). */
   forced?: Set<string>
   /** A picture with no colour that did not arrive (rd-shelf 4.6: the place takes its empty look). */
   lost?: (img: HTMLImageElement) => void
 }
 
 const asked = new WeakMap<HTMLImageElement, Arrive>()
+/** The demos' forced sets whose demo has left: a picture of theirs failing late notes nothing (M274). */
+const left = new WeakSet<Set<string>>()
+
+/** The demo that forced `forced` leaves: its failures are forgotten, and one that arrives after (a picture asked
+ *  before the leave whose `error` comes later) is not noted again, so it does not outlive the demo (M268, M274). */
+export function leave(forced: Set<string>): void {
+  left.add(forced)
+  forgetHeld(forced)
+}
 
 /** Draws `img` in its place (appended to `ground` unless it already has a parent) and follows it to its end. */
 export function arrive(img: HTMLImageElement, a: Arrive): HTMLImageElement {
@@ -80,7 +89,7 @@ export function arrive(img: HTMLImageElement, a: Arrive): HTMLImageElement {
     // a file swapped in by the reader's zoom that fails leaves the one that was there
     if (img.dataset.pic === "there") return
     if (!a.forced) note(a.src, "failed")
-    else if (stateOf(a.src) !== "failed") {
+    else if (!left.has(a.forced) && stateOf(a.src) !== "failed") {
       // asked again after a `retry()`, which forgot the failure: the demo fails it afresh
       forgetHeld(new Set([a.src]))
       failHeld(a.src, a.forced)
