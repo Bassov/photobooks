@@ -344,7 +344,7 @@ export function FilmstripDock({
       </div>
       {externalDrag ? (
         <div
-          className="pointer-events-none absolute inset-0 grid place-items-center rounded-lg bg-[var(--select)]/15 text-sm font-medium outline-2 -outline-offset-2 outline-dashed outline-[#8E8E8E]"
+          className="pointer-events-none absolute inset-0 grid place-items-center rounded-lg bg-[var(--select)]/15 text-sm font-medium outline-2 -outline-offset-2 outline-dashed outline-mark"
           data-testid="film-drop-overlay"
         >
           Drop a folder to add its photos

@@ -52,11 +52,11 @@ const FOOT = 'mt-3.5 flex items-center gap-4 @max-[480px]:flex-wrap'
 const NOTE = 'min-w-0 flex-1 text-xs leading-[16.8px] text-muted-foreground'
 const BTNS = 'flex shrink-0 gap-2 @max-[480px]:ml-auto'
 const LINK_BTN =
-  'inline-flex h-(--control-sm) items-center gap-1.5 rounded-md bg-field px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-[#CDCAC5]'
+  'inline-flex h-(--control-sm) items-center gap-1.5 rounded-md bg-field px-3 text-sm font-medium text-foreground no-underline shadow-xs hover:bg-accent'
 const TEXT_LINK =
   'inline-flex items-center gap-1 text-xs text-foreground underline decoration-foreground/35 underline-offset-4'
 const SELECT =
-  'h-8 min-w-0 appearance-none truncate rounded-md border-0 bg-field pr-8 pl-2.5 [font-family:inherit] text-sm text-foreground shadow-xs outline-none focus-visible:shadow-none focus-visible:ring-1 focus-visible:ring-[#535152] focus-visible:ring-inset'
+  'h-8 min-w-0 appearance-none truncate rounded-md border-0 bg-field pr-8 pl-2.5 [font-family:inherit] text-sm text-foreground shadow-xs outline-none focus-visible:shadow-none focus-visible:ring-1 focus-visible:ring-muted-foreground focus-visible:ring-inset'
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23535152' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`
 const SELECT_STYLE = {
   backgroundImage: CHEVRON,
@@ -90,9 +90,9 @@ function Ext({
 }
 
 const MARKER: Record<StepMark, string> = {
-  current: 'bg-[#232223] text-[#F2F2F2]',
-  done: 'bg-[#D8D6D2] text-[#393738] [&_svg]:stroke-[2.5]',
-  future: 'text-[#535152]',
+  current: 'bg-primary text-primary-foreground',
+  done: 'bg-field text-foreground [&_svg]:stroke-[2.5]',
+  future: 'text-muted-foreground',
 }
 const MARKER_STYLE: Record<StepMark, CSSProperties | undefined> = {
   current: undefined,
@@ -161,10 +161,7 @@ function StepHead({
         <Button
           variant="ghost"
           size="sm"
-          className={cn(
-            XS_GHOST,
-            'text-foreground! data-[hovered]:bg-[#CDCAC5]!',
-          )}
+          className={cn(XS_GHOST, 'text-foreground! data-[hovered]:bg-accent!')}
           onPress={onChange}
           data-testid={`hosting-step-${String(n)}-change`}
         >
