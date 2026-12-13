@@ -383,6 +383,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r89-inspector-photo](roadmap/P5/design-r89-inspector-photo.md) — Bug: /next-roadmap-item design-r89-inspector-photo
 - [ ] [feature] [fv2-no-book-bak](roadmap/P5/fv2-no-book-bak.md) — Bug: /next-roadmap-item fv2-no-book-bak
 - [ ] [lite] [demo-book-pdf](roadmap/P5/demo-book-pdf.md) — Bug: /next-roadmap-item demo-book-pdf
+- [ ] [feature] [design-r89-book-counts](roadmap/P5/design-r89-book-counts.md) — Bug: /next-roadmap-item design-r89-book-counts
 - [ ] [lite] [design-r87-demo-book-pic-pages](roadmap/P5/design-r87-demo-book-pic-pages.md) — Bug: /next-roadmap-item design-r87-demo-book-pic-pages
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [feature] [craft-flag-stores-a](roadmap/P5/craft-flag-stores-a.md) — Bug: /next-roadmap-item craft-flag-stores-a

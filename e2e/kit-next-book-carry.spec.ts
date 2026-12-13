@@ -384,7 +384,8 @@ test.describe('drag-place-replace: carrying', () => {
     await tile(page, '89').click({ modifiers: ['ControlOrMeta'] })
     await tile(page, '90').click({ modifiers: ['ControlOrMeta'] })
     await expect(page.locator('.pk-tray-picked')).toHaveText('3 selected')
-    const to = centre(await resting(slot(page, 0, 'Pages 13–14')))
+    // pages 7–8 after Remove on page 8 (rd-demo-book R2): 05's frame takes the first, page 8's empty frame the next
+    const to = centre(await resting(slot(page, 0)))
     await carryTile(page, '89', to)
     const c = carried(page)
     const imgs = c.locator('img')
@@ -422,9 +423,10 @@ test.describe('drag-place-replace: carrying', () => {
 
     await page.mouse.up()
     await expect(c).toHaveCount(0)
-    await expectPhoto(page, 0, photoSrc('89', 1600), 'Pages 13–14')
-    await expectPhoto(page, 1, photoSrc('88', 1600), 'Pages 13–14')
+    await expectPhoto(page, 0, photoSrc('89', 1600))
+    await expectPhoto(page, 1, photoSrc('88', 1600))
     await expect(tile(page, '90')).not.toHaveAttribute('data-placed', '')
+    await expect(tile(page, '05')).not.toHaveAttribute('data-placed', '')
     await expect(
       page.locator('.pk-toast', {
         hasText: '2 of 3 photos added. The rest stay in the tray',

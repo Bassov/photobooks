@@ -31,7 +31,7 @@ import {
 } from "./dropPlaces"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import type { FinishProps } from "../../frame/FinishButton/FinishButton"
-import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
+import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { back, withMode, type FrameStart } from "../../frame/demo/state"
 import { useStatus } from "../../frame/demo/useStatus"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
@@ -60,6 +60,7 @@ import { clearOfText, cropsOf, paperOf, relaid } from "./paper"
 import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFile, withoutFile } from "./missing"
 import { MissingReview } from "../MissingReview/MissingReview"
 import { sameFields, useSame } from "./useSame"
+import { coverOn, onPages, trayOf } from "./trayOf"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
 import { Carried } from "../Carried/Carried"
@@ -400,23 +401,27 @@ function BookFrame({
   }, [spreadAt, s.mode])
   const gone = useMemo(() => missingIds(book, coverMissing), [book, coverMissing])
   // a photo of the start's book on no spread any more (its spread deleted) is back in the tray
+  // placed as the book and the cover stand now (`trayOf`, hand-off rd-demo-book 4.8): a scenario's book with a photo
+  // taken off its pages starts with that photo in the tray
+  const coverId = coverOn(cover)
   const trayNew = useMemo(() => {
-    const ids = (b: SampleBook) => new Set(b.spreads.flatMap((x) => x.photos.flatMap((p) => (p ? [p.id] : []))))
-    const was = ids(base)
-    const now = ids(book)
+    const was = onPages(base)
+    const now = onPages(book)
     // a photo removed from the book in the review leaves the tray too
     // (and the cover's, removed on any screen: M237)
     const out = (id: string) => removed.has(id) || id === outerCover.removed
-    return SAMPLE_PHOTOS.filter((p) => !out(bookId(p.id))).map((p) => {
-      const id = bookId(p.id)
-      // and one on a spread that Arrange did not place or take out got there by a drop in the whole book (B6)
-      return {
-        ...p,
-        placed: was.has(id) && !now.has(id) ? false : (a.state.placed[id] ?? (now.has(id) || p.placed)),
-        missing: gone.has(id),
-      }
-    })
-  }, [base, book, a.state.placed, gone, removed, outerCover.removed])
+    return trayOf(book, coverId)
+      .filter((p) => !out(bookId(p.id)))
+      .map((p) => {
+        const id = bookId(p.id)
+        // and one on a spread that Arrange did not place or take out got there by a drop in the whole book (B6)
+        return {
+          ...p,
+          placed: was.has(id) && !now.has(id) ? id === coverId : (a.state.placed[id] ?? p.placed),
+          missing: gone.has(id),
+        }
+      })
+  }, [base, book, coverId, a.state.placed, gone, removed, outerCover.removed])
   // the same array while its photos read the same (a Shuffle changes the book, not the tray)
   const tray = useSame(trayNew, (x, y) => x.length === y.length && x.every((p, i) => sameFields(p, y[i])))
   const sel = arrange && a.selected !== null ? a.selected : null
