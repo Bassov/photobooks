@@ -7,7 +7,14 @@ import {
   resetScanWorker,
 } from '../assets'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
+import type { Book } from '../core'
+import { makeBook } from '../core/testing/fixtures'
+import * as assetSources from '../photo/assetSources'
 import { resetAssetSources } from '../photo/assetSources'
+import * as entryIndex from '../project/session/sourceRootEntryIndex'
+import * as bookStore from './bookStore'
+import { IMPORT_BODY_READ_CAP } from './importBodyReads'
+import * as importPhotos from './importPhotos'
 import {
   createMemoryLibraryStorage,
   createMemorySessionState,
@@ -190,5 +197,168 @@ describe('folder re-scan across a book switch', () => {
     await leaveEditorForLibrary()
     expect((await savedPaths(storage, bookA)).sort()).toEqual(expected)
     expect(await savedPaths(storage, bookB)).toEqual([])
+  })
+})
+
+function openStoreBook(id: string, book: Partial<Book> = {}): void {
+  resetBookStore({
+    book: makeBook({ id, ...book }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+}
+
+describe('startFolderRescan stops once another book is open', () => {
+  beforeEach(() => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    stubScanWorker()
+    resetBookStore()
+    clearRegisteredAssetSources()
+    resetAssetSources()
+    resetFolderRescanForTests()
+    resetPendingHashesForTests()
+  })
+
+  afterEach(() => {
+    resetFolderRescanForTests()
+    resetScanWorker()
+    clearRegisteredAssetSources()
+    resetAssetSources()
+    resetBookStore()
+    resetPendingHashesForTests()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function folderOfA(paths: readonly string[]) {
+    const tree = createMemoryAssetDirectory()
+    paths.forEach((path, i) => {
+      tree.putFile(path, new Uint8Array([i + 1]), i + 1)
+    })
+    const source = createFsaAssetSource({
+      rootId: ROOT_A,
+      directory: tree.root,
+    })
+    registerAssetSource(ROOT_A, source)
+    return { tree, source }
+  }
+
+  type Source = ReturnType<typeof createFsaAssetSource>
+  const switchToB = (): void => {
+    openStoreBook('book-b')
+  }
+  const openBDuringWalk = (source: Source): void => {
+    const realScan = source.scanRoot.bind(source)
+    vi.spyOn(source, 'scanRoot').mockImplementation(async (rootId) => {
+      const result = await realScan(rootId)
+      switchToB()
+      return result
+    })
+  }
+  const openBDuringPersist = (): void => {
+    const realPersist = entryIndex.persistScannedEntryIndex
+    vi.spyOn(entryIndex, 'persistScannedEntryIndex').mockImplementation(
+      async (...args) => {
+        const result = await realPersist(...args)
+        switchToB()
+        return result
+      },
+    )
+  }
+  const openBDuringFlush = (): void => {
+    const realFlush = bookStore.awaitPendingGalleryFlush
+    vi.spyOn(bookStore, 'awaitPendingGalleryFlush').mockImplementation(
+      async (...args) => {
+        await realFlush(...args)
+        switchToB()
+      },
+    )
+  }
+
+  it.each([
+    ['folder walk', openBDuringWalk],
+    ['manifest persist', openBDuringPersist],
+    ['gallery flush', openBDuringFlush],
+  ] as const)(
+    'book B opened during the %s gets no write from A',
+    async (_step, openBDuring) => {
+      const { tree, source } = folderOfA(['a-0.jpg', 'a-1.jpg'])
+      openStoreBook('book-a')
+      openBDuring(source)
+      const retainSpy = vi.spyOn(assetSources, 'retainAssetSource')
+
+      await startFolderRescan({
+        sourceRootId: ROOT_A,
+        directory: tree.root,
+        runLazy: true,
+      })
+      await awaitFolderRescanForTests()
+
+      expect(getBookStoreSnapshot().book.id).toBe('book-b')
+      expect(galleryPaths()).toEqual([])
+      expect(retainSpy).not.toHaveBeenCalled()
+      expect(photoRootSession.getFolderRescanProgress()).toBeNull()
+    },
+  )
+
+  // Gallery rows with the folder's path but no source root are not verified
+  // by the priority phase, so the lazy phase imports them in batches.
+  function bookWithUnrootedRows(id: string, count: number): void {
+    const paths = Array.from({ length: count }, (_, i) => `l-${String(i)}.jpg`)
+    openStoreBook(id, {
+      gallery: paths.map((_, i) => `row-${String(i)}`),
+      assets: Object.fromEntries(
+        paths.map((relativePath, i) => [`row-${String(i)}`, { relativePath }]),
+      ),
+    })
+  }
+
+  it('the lazy phase imports every batch while the book stays open', async () => {
+    const count = IMPORT_BODY_READ_CAP + 5
+    const { tree } = folderOfA(
+      Array.from({ length: count }, (_, i) => `l-${String(i)}.jpg`),
+    )
+    bookWithUnrootedRows('book-a', count)
+    const batchSizes: number[] = []
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) => {
+      batchSizes.push(files.length)
+      return Promise.resolve({ imported: files.length, errors: [], skipped: 0 })
+    })
+
+    await startFolderRescan({
+      sourceRootId: ROOT_A,
+      directory: tree.root,
+      runLazy: true,
+    })
+    await awaitFolderRescanForTests()
+
+    expect(batchSizes).toEqual([IMPORT_BODY_READ_CAP, 5])
+    expect(photoRootSession.getFolderRescanProgress()).toBeNull()
+  })
+
+  it('the lazy phase imports no batch after book B opens', async () => {
+    const count = IMPORT_BODY_READ_CAP + 5
+    const { tree } = folderOfA(
+      Array.from({ length: count }, (_, i) => `l-${String(i)}.jpg`),
+    )
+    bookWithUnrootedRows('book-a', count)
+    const batchSizes: number[] = []
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) => {
+      batchSizes.push(files.length)
+      openStoreBook('book-b')
+      return Promise.resolve({ imported: files.length, errors: [], skipped: 0 })
+    })
+
+    await startFolderRescan({
+      sourceRootId: ROOT_A,
+      directory: tree.root,
+      runLazy: true,
+    })
+    await awaitFolderRescanForTests()
+
+    expect(batchSizes).toEqual([IMPORT_BODY_READ_CAP])
+    expect(galleryPaths()).toEqual([])
+    expect(photoRootSession.getFolderRescanProgress()).toBeNull()
   })
 })
