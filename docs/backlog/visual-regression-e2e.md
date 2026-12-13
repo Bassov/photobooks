@@ -9,4 +9,4 @@ Deferred by owner until the M2.5 redesign settles; screenshot baselines would ch
 ## Scope
 
 - [ ] Playwright Docker parity, fixtures incl. EXIF-rotated and low-DPI photos, baseline spreads
-- [ ] `toHaveScreenshot` baselines for the `?specimen` page and editor empty / happy states; CI job; baseline update procedure in `docs/design.md`
+- [ ] `toHaveScreenshot` baselines for the `?specimen` page and editor empty / happy states; CI job; baseline update procedure in `docs/design-old.md`
