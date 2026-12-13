@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-tree-root
+Status: done
 
 Item SW5 of the redesign program's stage `switch` (Designer Spec `switch` §3 SW5, decisions D2, D3).
 The new kit's source moves from `uikit/next/` to `uikit/`. Renames and path strings only; no look or
