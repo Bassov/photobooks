@@ -8,8 +8,8 @@ import { expect, test } from './fixtures/coverage'
  * review-f6a-pdf-matches-screen: the print PDF prints what the editor shows.
  * The PDF worker's painter (`paintBookPdf`, its default OffscreenCanvas
  * rasterizer) runs in the page: a test-only IIFE (never shipped) bundles it
- * with a book whose red JPEG sits at Saturation −100 and whose second frame
- * holds a WebP photo. The test decodes the embedded images of the PDF.
+ * with a one-frame book: a red JPEG at Saturation −100, or a blue WebP. The
+ * test decodes the photo the PDF draws and samples its pixels.
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -29,26 +29,20 @@ async function encode(type, rgb) {
   return new Uint8Array(await blob.arrayBuffer())
 }
 
-window.__pdfHarness = async () => {
+window.__pdfHarness = async (assetId, adjust) => {
   const files = {
     red: await encode('image/jpeg', 'rgb(220, 40, 30)'),
     webp: await encode('image/webp', 'rgb(30, 90, 220)'),
   }
   const book = makeBook({
-    assets: { red: {}, webp: {} },
+    assets: { [assetId]: {} },
     spreads: [
       makeSpread({
         frames: [
           makeFrame({
-            id: 'grey',
-            assetId: 'red',
+            assetId,
             rect: { x: 10, y: 10, width: 100, height: 75 },
-            adjust: { brightness: 0, contrast: 0, saturation: -100 },
-          }),
-          makeFrame({
-            id: 'webp',
-            assetId: 'webp',
-            rect: { x: 10, y: 120, width: 100, height: 75 },
+            ...(adjust === undefined ? {} : { adjust }),
           }),
         ],
       }),
@@ -85,7 +79,10 @@ interface HarnessResult {
 declare global {
   interface Window {
     // Set by the injected bundle in `beforeEach`, before any evaluate.
-    __pdfHarness: () => Promise<HarnessResult>
+    __pdfHarness: (
+      assetId: 'red' | 'webp',
+      adjust?: { brightness: number; contrast: number; saturation: number },
+    ) => Promise<HarnessResult>
   }
 }
 
@@ -154,24 +151,38 @@ test.beforeEach(async ({ page }) => {
   await page.addScriptTag({ content: bundle })
 })
 
-test('Saturation −100 prints grey and a WebP photo prints, as on screen', async ({
+test('a red photo at Saturation −100 prints grey, as on screen', async ({
   page,
 }) => {
-  const painted = await page.evaluate(() => window.__pdfHarness())
-  expect(painted.webpHead).toBe('WEBP')
-  // The WebP frame is not left as paper.
+  const painted = await page.evaluate(() =>
+    window.__pdfHarness('red', {
+      brightness: 0,
+      contrast: 0,
+      saturation: -100,
+    }),
+  )
   expect(painted.skipped).toEqual([])
 
   const photos = await drawnPhotos(new Uint8Array(painted.pdf))
-  expect(photos).toHaveLength(2)
-  const [grey, blue] = photos.map(samples)
-  // Each painted photo is one of the two: the grey one is R = G = B (±2).
-  const isGrey = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb) <= 2
-  const greyPhoto = [grey, blue].find((px) => px?.every(isGrey))
-  const bluePhoto = [grey, blue].find((px) => px !== greyPhoto)
-  expect(greyPhoto, 'the Saturation −100 photo prints grey').toBeDefined()
-  for (const [r = 0, g = 0, b = 0] of bluePhoto ?? []) {
-    expect(b - r, 'the WebP photo keeps its blue').toBeGreaterThan(100)
+  expect(photos).toHaveLength(1)
+  for (const rgb of photos.flatMap(samples)) {
+    // R = G = B within 2: no colour left.
+    expect(
+      Math.max(...rgb) - Math.min(...rgb),
+      String(rgb),
+    ).toBeLessThanOrEqual(2)
+  }
+})
+
+test('a WebP photo prints instead of an empty frame', async ({ page }) => {
+  const painted = await page.evaluate(() => window.__pdfHarness('webp'))
+  expect(painted.webpHead).toBe('WEBP')
+  expect(painted.skipped).toEqual([])
+
+  const photos = await drawnPhotos(new Uint8Array(painted.pdf))
+  expect(photos).toHaveLength(1)
+  for (const [r = 0, g = 0, b = 0] of photos.flatMap(samples)) {
+    expect(b - r, 'the photo keeps its blue').toBeGreaterThan(100)
     expect(g).toBeLessThan(b)
   }
 })
