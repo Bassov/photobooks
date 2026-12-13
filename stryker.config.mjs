@@ -20,7 +20,6 @@ const config = {
     '!src/**/*.test-helpers.ts',
     '!src/core/testing/**',
     '!src/project/fsa/bookLoad.worker.ts',
-    '!src/App.tsx',
     '!src/editor/previewAspect.ts',
     '!src/editor/upgradeSessionAssets.ts',
     '!src/editor/usePasteboardCamera.ts',
