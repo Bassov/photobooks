@@ -847,6 +847,13 @@ export function setAssetSessionMeta(
   scheduleFlush()
 }
 
+/** Latest session meta: a queued write wins over the flushed state. */
+export function getLatestAssetSessionMeta(
+  assetId: string,
+): AssetSessionMeta | undefined {
+  return pendingMeta.get(assetId) ?? state.sessionMeta.get(assetId)
+}
+
 export function setImportRunning(running: boolean, expectedCount = 0): void {
   if (
     state.importRunning === running &&

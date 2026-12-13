@@ -1,30 +1,62 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import {
   getAssetAspectSnapshot,
+  getAssetPixelSizeSnapshot,
   getBookStoreSnapshot,
+  getSpreadPaintSnapshot,
   resetBookStore,
   setAssetSessionMeta,
 } from './bookStore'
+import { enqueueManifestGalleryList } from './enqueueScannedGalleryList'
 import {
+  restoreAspectFromDecode,
   restoreAspectFromImage,
   restoreAspectFromPreview,
 } from './previewAspect'
 
-/** Minimal JPEG with SOF0 width=200 height=100 (landscape). */
-function jpegLandscape200x100(): ArrayBuffer {
+/** Minimal JPEG with an SOF0 of the given size. */
+function jpegSof(width: number, height: number): ArrayBuffer {
   return new Uint8Array([
-    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xc8, 0x03,
-    0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xd9,
+    0xff,
+    0xd8,
+    0xff,
+    0xc0,
+    0x00,
+    0x11,
+    0x08,
+    height >> 8,
+    height & 0xff,
+    width >> 8,
+    width & 0xff,
+    0x03,
+    0x01,
+    0x11,
+    0x00,
+    0x02,
+    0x11,
+    0x00,
+    0x03,
+    0x11,
+    0x00,
+    0xff,
+    0xd9,
   ]).buffer
 }
 
+const syncFrames = () => {
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0)
+    return 1
+  })
+}
+
 describe('restoreAspectFromPreview', () => {
+  const meta = () => getBookStoreSnapshot().sessionMeta.get('a1')
+
   beforeEach(() => {
     resetBookStore()
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0)
-      return 1
-    })
+    syncFrames()
   })
 
   afterEach(() => {
@@ -32,24 +64,23 @@ describe('restoreAspectFromPreview', () => {
     vi.unstubAllGlobals()
   })
 
-  it('sets landscape aspect from JPEG SOF without a worker', () => {
-    restoreAspectFromPreview('a1', jpegLandscape200x100(), 'image/jpeg')
+  // Was: the thumb's SOF size (200×100) became the photo's corrected dims
+  // (review-f15). The thumbnail now restores only the aspect.
+  it('restores only the aspect from a JPEG thumb; the dims stay unknown', () => {
+    restoreAspectFromPreview('a1', jpegSof(200, 100), 'image/jpeg')
     expect(getAssetAspectSnapshot('a1')).toBe(2)
-    const meta = getBookStoreSnapshot().sessionMeta.get('a1')
-    expect(meta?.correctedWidth).toBe(200)
-    expect(meta?.correctedHeight).toBe(100)
+    expect(meta()).toMatchObject({ correctedWidth: 1, correctedHeight: 1 })
+    expect(getAssetPixelSizeSnapshot('a1')).toBeUndefined()
   })
 
   it('does not overwrite known corrected dimensions', () => {
-    restoreAspectFromPreview('a1', jpegLandscape200x100(), 'image/jpeg')
+    restoreAspectFromDecode('a1', 6000, 3000)
+    restoreAspectFromPreview('a1', jpegSof(50, 50), 'image/jpeg')
     expect(getAssetAspectSnapshot('a1')).toBe(2)
-
-    const square = new Uint8Array([
-      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x32, 0x00, 0x32, 0x03,
-      0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xd9,
-    ]).buffer
-    restoreAspectFromPreview('a1', square, 'image/jpeg')
-    expect(getAssetAspectSnapshot('a1')).toBe(2)
+    expect(getAssetPixelSizeSnapshot('a1')).toEqual({
+      widthPx: 6000,
+      heightPx: 3000,
+    })
   })
 })
 
@@ -58,10 +89,7 @@ describe('restoreAspectFromImage', () => {
 
   beforeEach(() => {
     resetBookStore()
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0)
-      return 1
-    })
+    syncFrames()
   })
 
   afterEach(() => {
@@ -102,7 +130,7 @@ describe('restoreAspectFromImage', () => {
   })
 
   it('keeps real decoded dims', () => {
-    restoreAspectFromPreview('a1', jpegLandscape200x100(), 'image/jpeg')
+    restoreAspectFromDecode('a1', 200, 100)
 
     restoreAspectFromImage('a1', 853, 1280)
 
@@ -125,5 +153,111 @@ describe('restoreAspectFromImage', () => {
     restoreAspectFromImage('a1', 1280, 0)
 
     expect(meta()).toBeUndefined()
+  })
+})
+
+describe('reload: thumbnail size never wins over the real size (review-f15)', () => {
+  /** Frames queued but not run, like a busy reload where meta drains later. */
+  let frames: FrameRequestCallback[] = []
+  const runFrames = () => {
+    for (let i = 0; i < 50 && frames.length > 0; i += 1) {
+      const due = frames
+      frames = []
+      for (const cb of due) {
+        cb(0)
+      }
+    }
+  }
+  const manifest = {
+    'big.jpg': { byteSize: 1, mtimeMs: 1, width: 6000, height: 4000 },
+  }
+  const lowDpi = () =>
+    getSpreadPaintSnapshot('spread-1')?.resolved.items[0]?.lowDpi
+
+  beforeEach(() => {
+    frames = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    // A reloaded book: the placed photo fills a 300 mm page; sessionMeta is empty.
+    resetBookStore({
+      book: makeBook({
+        assets: { a: { sourceRootId: 'root-1', relativePath: 'big.jpg' } },
+        gallery: ['a'],
+        spreads: [
+          makeSpread({
+            frames: [
+              makeFrame({
+                rect: { x: 0, y: 0, width: 300, height: 300 },
+                assetId: 'a',
+              }),
+            ],
+          }),
+        ],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+
+  afterEach(() => {
+    resetBookStore()
+    vi.unstubAllGlobals()
+  })
+
+  it('a cached thumb hydrating before the queued manifest flush keeps 6000×4000', () => {
+    enqueueManifestGalleryList('root-1', manifest)
+    restoreAspectFromPreview('a', jpegSof(320, 213), 'image/jpeg')
+    runFrames()
+
+    expect(getAssetPixelSizeSnapshot('a')).toEqual({
+      widthPx: 6000,
+      heightPx: 4000,
+    })
+    expect(lowDpi()).toBeUndefined()
+  })
+
+  it('a thumb aspect that flushed first is replaced by the manifest size', () => {
+    restoreAspectFromPreview('a', jpegSof(320, 213), 'image/jpeg')
+    runFrames()
+    enqueueManifestGalleryList('root-1', manifest)
+    runFrames()
+
+    expect(getAssetPixelSizeSnapshot('a')).toEqual({
+      widthPx: 6000,
+      heightPx: 4000,
+    })
+    expect(lowDpi()).toBeUndefined()
+  })
+
+  it('a photo known only by its thumb takes the real decode size; no low-res mark', () => {
+    restoreAspectFromPreview('a', jpegSof(320, 213), 'image/jpeg')
+    runFrames()
+    expect(getAssetPixelSizeSnapshot('a')).toBeUndefined()
+
+    restoreAspectFromDecode('a', 6000, 4000)
+    runFrames()
+
+    expect(getAssetPixelSizeSnapshot('a')).toEqual({
+      widthPx: 6000,
+      heightPx: 4000,
+    })
+    expect(lowDpi()).toBeUndefined()
+  })
+
+  it('a real decode stays: a later thumb or tier never replaces it', () => {
+    restoreAspectFromDecode('a', 6000, 4000)
+    restoreAspectFromPreview('a', jpegSof(320, 320), 'image/jpeg')
+    restoreAspectFromImage('a', 1280, 1280)
+    runFrames()
+
+    expect(getAssetPixelSizeSnapshot('a')).toEqual({
+      widthPx: 6000,
+      heightPx: 4000,
+    })
+    expect(getAssetAspectSnapshot('a')).toBe(1.5)
   })
 })
