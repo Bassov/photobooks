@@ -10,4 +10,4 @@ Roadmap: `docs/roadmap/P5/review-f6a-pdf-matches-screen.md` (scope / Done when /
 
 ### Delta / Risk
 
-- Adjusted / WebP photos are re-encoded as sRGB JPEG (q 0.95) in the PDF worker; a wide-gamut source loses its ICC on those frames only.
+- Adjusted / WebP photos become sRGB JPEG q 0.95 in the PDF worker; wide-gamut ICC is lost on those frames.

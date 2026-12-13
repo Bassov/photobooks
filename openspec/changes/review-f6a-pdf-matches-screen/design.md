@@ -19,6 +19,5 @@
 | `src/core/pdf/paintPdf.adjust.test.ts` | unit                    |
 | `e2e/pdf-matches-screen.spec.ts`       | repro                   |
 
-- Reuse: `adjustFilter`, `isAdjusted`, the `page-painter` IIFE harness pattern.
 - Unit: original bytes for unadjusted JPEG / PNG, filter passed, one read per asset, WebP raster, skip once.
 - e2e (fails on main): Saturation −100 → sampled pixels R = G = B ± 2; WebP → not skipped, blue image drawn.
