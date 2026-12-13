@@ -12,3 +12,6 @@
 2. `/uikit/#/full/layouts-shuffle?scenario=Custom%20arrangement`: ten frames, 05 and 06, `88 of 91 placed`.
 3. `/uikit/#/full/cover-editor?scenario=Photo%20selected`: Remove → `87 of 91 placed`, 91 unplaced; Undo → 88.
 4. `/uikit/#/full/book-settings?scenario=Pages%20taken%20away`: `87 of 91 placed`, no low-res; Undo → 88, `1 low-res`.
+
+OK 1–4 (and `#/demo` Cover Remove): walked by `e2e/kit-next-r89-book-counts.spec.ts`, 7/7 passed locally; agent
+manual-qa drives the prod editor only, so this kit-only change cites the spec.
