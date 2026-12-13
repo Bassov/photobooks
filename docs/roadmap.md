@@ -431,7 +431,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [craft-selection-union-b](roadmap/P5/craft-selection-union-b.md) — Bug: /next-roadmap-item craft-selection-union-b
 - [ ] [feature] [craft-interaction-mode](roadmap/P5/craft-interaction-mode.md) — Bug: /next-roadmap-item craft-interaction-mode
 - [ ] [feature] [craft-keymap-table](roadmap/P5/craft-keymap-table.md) — Bug: /next-roadmap-item craft-keymap-table
-- [ ] [feature] [principles-select-keys](roadmap/P5/principles-select-keys.md) — Bug: /next-roadmap-item principles-select-keys
+- [ ] [lite] [principles-select-keys](roadmap/P5/principles-select-keys.md) — Bug: /next-roadmap-item principles-select-keys
 - [ ] [feature] [craft-selection-masters](roadmap/P5/craft-selection-masters.md) — Masters tab context joins the editor selection union
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
 - [ ] [lite] [review-f12b-opfs-eviction](roadmap/P5/review-f12b-opfs-eviction.md) — Bug: /next-roadmap-item review-f12b-opfs-eviction
