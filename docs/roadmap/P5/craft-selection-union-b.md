@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-selection-union-b
+Status: done
 
 Craft review step 8, part b (comment 2, section 6 A; the verifier's "union is incomplete" note). Part a made `src/editor/editorSelection.ts` one tagged union `none | frames | cover | endpaper | book`. Here crop mode joins the union, the Inspector reads it through fewer subscriptions, and the caller clears part a left dead go.
 
