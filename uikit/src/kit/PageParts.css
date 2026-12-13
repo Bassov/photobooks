@@ -46,7 +46,8 @@
 .pk-pg-keys > div { display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; }
 .pk-pg-keys > div > .pk-keys { flex: none; white-space: nowrap; }
 .pk-pg-keys > div > span:last-child { min-width: 0; }
-.pk-pg-edges { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 12.5px; }
+/* each item as tall as its lines, from the top, even when the Keys column makes the row taller */
+.pk-pg-edges { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; align-content: start; font-size: 12.5px; }
 .pk-pg-edges li { position: relative; padding-left: 13px; }
 .pk-pg-edges li::before { content: "–"; position: absolute; left: 0; color: var(--ink-3); }
 
