@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-docs
+Status: done
 
 Item SW6 (last) of the redesign program's stage `switch` (Designer Spec `switch` §3 SW6, addendum `switch-1` §6;
 decisions D2, D3, D8, D9, D10). The documents describe the new kit (Polka); the old design language stays readable
