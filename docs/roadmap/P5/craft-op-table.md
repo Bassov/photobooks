@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-op-table
+Status: done
 
 Craft review step 2 (comment 5): every undoable document operation has an undo label, pinned by a test, and the per-op history facts in `bookHistory.ts` live in one exhaustive table, so a new op that forgets them fails to compile.
 
