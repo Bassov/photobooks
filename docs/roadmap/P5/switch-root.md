@@ -11,24 +11,24 @@ decisions D2, D3). The new kit builds and serves at `/uikit/`, the frozen old ki
 
 ## Scope
 
-- [ ] `uikit/scripts/build.mjs`: one build of the new kit's config into `<outDir>` with `emptyOutDir: true`; the
+- [x] `uikit/scripts/build.mjs`: one build of the new kit's config into `<outDir>` with `emptyOutDir: true`; the
       old kit's build call goes. `uikit/vite.next.config.ts`: `outDir` `dist`, `emptyOutDir: true`.
       `uikit/package.json`: `dev` runs the new config on 5173, `dev:next` goes.
-- [ ] New `uikit/next/public/next/index.html`: the forwarder (`location.replace("../index.html" + search + hash)`,
+- [x] New `uikit/next/public/next/index.html`: the forwarder (`location.replace("../index.html" + search + hash)`,
       `<noscript>` link, title `Polka UI kit`, no stylesheet, no bundle).
-- [ ] e2e: every `goto` of the old kit (`/uikit/…` outside `/uikit/next/`) → `/uikit/archive/…`, including the
+- [x] e2e: every `goto` of the old kit (`/uikit/…` outside `/uikit/next/`) → `/uikit/archive/…`, including the
       old-kit specs kept by Owner Q-40 (SW2); then one scripted replace of every `/uikit/next/` in `e2e/**` →
       `/uikit/` (own commit); by hand `kit-next-tree`'s build test ("the kit builds at the root, the archive under
       it") and the bar test's last two lines open `/uikit/archive/…`.
-- [ ] Two new tests in `kit-next-tree.spec.ts`: `/uikit/next/#/feature/kit-sample?scenario=x` ends at
+- [x] Two new tests in `kit-next-tree.spec.ts`: `/uikit/next/#/feature/kit-sample?scenario=x` ends at
       `/uikit/index.html#/feature/kit-sample?scenario=x`; `/uikit/next/#/archive` ends at
       `/uikit/index.html#/archive` and shows `h1` `Archive`.
-- [ ] `scripts/assert-uikit-in-dist.mjs` and its test: root loads `assets/kit.js` + `fonts/OFL-SchibstedGrotesk.txt`
+- [x] `scripts/assert-uikit-in-dist.mjs` and its test: root loads `assets/kit.js` + `fonts/OFL-SchibstedGrotesk.txt`
       exists; `archive/index.html` loads `assets/kit.js` and `archive/assets/kit.js` exists; `next/index.html`
       exists without `kit.js`.
-- [ ] `scripts/vite-uikit-middleware.mjs`: dev `/uikit/` mounts the new kit (`uikit/vite.next.config.ts`, root
+- [x] `scripts/vite-uikit-middleware.mjs`: dev `/uikit/` mounts the new kit (`uikit/vite.next.config.ts`, root
       `uikit/next`).
-- [ ] Every other reference to `/uikit/next/`, `dev:next` and the old build call in `scripts/`, `.github/`,
+- [x] Every other reference to `/uikit/next/`, `dev:next` and the old build call in `scripts/`, `.github/`,
       `package.json`, `playwright*.config.*`, `bin/` fixed, or listed in the PR body with a reason (docs wording is SW6).
 - **Browser check:** `/uikit/` opens Polka, `/uikit/next/#/…` forwards, `/uikit/#/archive` doors open
   `/uikit/archive/index.html#/…` (e2e `kit-next-tree`, `kit-next-archive`).
