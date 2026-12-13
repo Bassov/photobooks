@@ -4,6 +4,7 @@ import type { LibraryParseResult } from '../libraryDocument'
 import { parsePublished, type PublishedRevision } from '../publish'
 import type {
   BookSummary,
+  LibraryChange,
   LibraryMeta,
   LibraryStorage,
   StorageFailure,
@@ -26,6 +27,11 @@ import {
   writePublishedJson,
   writeRawBookJson,
 } from './layout'
+import {
+  createLibraryChangeChannel,
+  libraryLockName,
+  withLibraryLock,
+} from './libraryWriteLock'
 
 export type FsaLibraryStorage = LibraryStorage & {
   setPermissionRequired: (required: boolean) => void
@@ -43,6 +49,12 @@ export interface CreateFsaLibraryStorageOptions {
   loadBookText?: (text: string) => Promise<BookLoadResponse>
   /** Used when `loadBookText` is omitted; defaults to the Vite worker URL. */
   workerFactory?: () => Worker
+  /**
+   * Cross-tab lock / change channel of `library.json` (`libraryLockName`);
+   * defaults from a browser handle's folder name, none for a bare protocol
+   * root.
+   */
+  lockName?: string
 }
 
 function failure(code: StorageFailure['code']): StorageFailure {
@@ -87,6 +99,12 @@ export function createFsaLibraryStorage(
         : loadBookTextViaWorker(text, workerFactory))
   let permissionRequired = false
   let lockedElsewhere = false
+  const lockName =
+    options.lockName ??
+    (isLibraryDirectoryHandle(options.root)
+      ? undefined
+      : libraryLockName(options.root.name))
+  const changes = createLibraryChangeChannel(lockName)
 
   const gateRead = async <T>(
     run: () => Promise<StorageResult<T>>,
@@ -122,16 +140,22 @@ export function createFsaLibraryStorage(
     getLibrary() {
       return gateRead(async () => libraryResult(await readLibraryMeta(root)))
     },
-    updateLibrary(meta: LibraryMeta) {
-      return gateWrite(async () => {
-        const existing = await readLibraryMeta(root)
-        if (!existing.ok) {
-          return libraryResult(existing)
-        }
-        await writeLibraryMeta(root, meta)
-        return libraryResult(await readLibraryMeta(root))
-      })
+    updateLibrary(change: LibraryChange | LibraryMeta) {
+      return gateWrite(() =>
+        withLibraryLock(lockName, async () => {
+          const existing = await readLibraryMeta(root)
+          if (!existing.ok) {
+            return libraryResult(existing)
+          }
+          const next =
+            typeof change === 'function' ? change(existing.meta) : change
+          await writeLibraryMeta(root, next)
+          changes?.post()
+          return libraryResult(await readLibraryMeta(root))
+        }),
+      )
     },
+    ...(changes === null ? {} : { subscribeLibraryChanges: changes.subscribe }),
     listBooks() {
       return gateRead(async () => {
         const ids = await listBookIds(root)

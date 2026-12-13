@@ -38,7 +38,32 @@ function fieldStore(extra: Partial<LibraryFieldSpec<string>> = {}) {
     ...extra,
   })
   stores.push(store)
-  return store
+  // `commit(v)`: a change that sets the whole value.
+  return Object.assign(store, {
+    commit: (value: string) => {
+      store.update(() => value)
+    },
+  })
+}
+
+/** Another tab's write of the field, and its change notice. */
+function otherTab(library: Library) {
+  let notify = (): void => undefined
+  const off = vi.fn()
+  library.subscribeLibraryChanges = (listener) => {
+    notify = listener
+    return off
+  }
+  return {
+    off,
+    write: async (id: string) => {
+      await library.updateLibrary((meta) => ({
+        ...meta,
+        defaultPrintProfileId: id,
+      }))
+      notify()
+    },
+  }
 }
 
 const stores: { reset: () => void }[] = []
@@ -118,20 +143,80 @@ describe('library field store', () => {
     expect(getEditorStatus()).toBe('')
   })
 
-  it('a commit made while the library loads stays session-only; load passes it as pending', async () => {
+  it('a change made while the library loads applies over the loaded value and is written', async () => {
     const library = await libraryWith('stored')
-    const load = vi.fn((meta: LibraryMeta, pending: string) => ({
-      value: `${meta.defaultPrintProfileId ?? ''}+${pending}`,
-    }))
-    const store = fieldStore({ load })
-    const write = vi.spyOn(library, 'updateLibrary')
+    const store = fieldStore()
     const loading = store.bind(library)
-    store.commit('early')
+    store.update((value) => `${value}+early`)
+    expect(store.get()).toBe('empty+early')
     await loading
     await store.settled()
-    expect(load).toHaveBeenCalledWith(expect.anything(), 'early')
     expect(store.get()).toBe('stored+early')
-    expect(write).not.toHaveBeenCalled()
+    expect(await stored(library)).toMatchObject({
+      defaultPrintProfileId: 'stored+early',
+    })
+  })
+
+  it('a write applies its change to the field as stored, not to the stale value', async () => {
+    const library = await libraryWith('stored')
+    const store = fieldStore()
+    await store.bind(library)
+    // Another tab writes; this tab has not heard of it yet.
+    await library.updateLibrary((meta) => ({
+      ...meta,
+      defaultPrintProfileId: 'other',
+    }))
+    store.update((value) => `${value}!`)
+    expect(store.get()).toBe('stored!')
+    await store.settled()
+    expect(await stored(library)).toMatchObject({
+      defaultPrintProfileId: 'other!',
+      books: { b1: { status: 'published' } },
+    })
+    // After its last write the tab shows the field as stored.
+    expect(store.get()).toBe('other!')
+  })
+
+  it("re-reads the field on another tab's change notice; stops on rebind", async () => {
+    const library = await libraryWith('stored')
+    const tab = otherTab(library)
+    const store = fieldStore()
+    await store.bind(library)
+    const listener = vi.fn()
+    store.subscribe(listener)
+    await tab.write('from tab 2')
+    await store.settled()
+    expect(store.get()).toBe('from tab 2')
+    expect(listener).toHaveBeenCalledTimes(1)
+    await store.bind(null)
+    expect(tab.off).toHaveBeenCalledTimes(1)
+  })
+
+  it('a change notice waits for this tab’s queued writes, then shows both', async () => {
+    const library = await libraryWith('stored')
+    const tab = otherTab(library)
+    const store = fieldStore()
+    await store.bind(library)
+    const release = holdFirstWrite(library)
+    store.update((value) => `${value}+mine`)
+    // Let this tab's write start (and wait at the gate) first.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await tab.write('theirs')
+    expect(store.get()).toBe('stored+mine')
+    release()
+    await store.settled()
+    expect(store.get()).toBe('theirs+mine')
+  })
+
+  it('ignores a change notice for a library no longer bound', async () => {
+    const library = await libraryWith('stored')
+    const tab = otherTab(library)
+    const store = fieldStore()
+    await store.bind(library)
+    await store.bind(await libraryWith('second'))
+    await tab.write('late')
+    await store.settled()
+    expect(store.get()).toBe('second')
   })
 
   it('rewrites a loaded value when asked and runs onWritten after the write', async () => {
@@ -209,7 +294,7 @@ describe('library field store', () => {
     [
       'cannot read library.json',
       (library: Library) =>
-        vi.spyOn(library, 'getLibrary').mockResolvedValue({
+        vi.spyOn(library, 'updateLibrary').mockResolvedValue({
           ok: false,
           code: 'corrupted',
         }),
@@ -289,10 +374,12 @@ describe('library field store', () => {
     await store.bind(library)
     store.commit('changed')
     await store.settled()
-    vi.spyOn(library, 'getLibrary').mockReturnValue(
+    vi.spyOn(library, 'updateLibrary').mockReturnValue(
       new Promise(() => undefined),
     )
     store.commit('stuck')
+    // The write is now waiting on the never-settling updateLibrary.
+    await new Promise((resolve) => setTimeout(resolve, 0))
     store.reset()
     expect(store.get()).toBe('empty')
     vi.restoreAllMocks()

@@ -281,10 +281,10 @@ describe('print profiles store', () => {
     savePrintProfile(makeCustomPrintProfile())
     await printProfilesSettled()
     expect(getEditorStatus()).toBe('')
-    vi.spyOn(library, 'getLibrary').mockResolvedValue({
+    vi.spyOn(library, 'updateLibrary').mockResolvedValue({
       ok: false,
-      error: { kind: 'unknown' },
-    } as never)
+      code: 'corrupted',
+    })
     setDefaultPrintProfileId('generic-x')
     await printProfilesSettled()
     expect(getEditorStatus()).toBe(

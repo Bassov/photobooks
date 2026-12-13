@@ -225,15 +225,20 @@ export async function freezeForExport(
   if (!current.ok) {
     throw new Error(`Library unavailable: ${current.code}`)
   }
-  const { meta, revision } = publishBook(current.value, book, nowMs)
+  const { revision } = publishBook(current.value, book, nowMs)
   const saved = await storage.savePublished(revision)
   if (!saved.ok) {
     throw new Error(`published.json not saved: ${saved.code}`)
   }
-  const updated = await storage.updateLibrary(meta)
+  // The status lands on library.json as stored now (another tab may have
+  // written it since the read above).
+  const updated = await storage.updateLibrary(
+    (stored) => publishBook(stored, book, nowMs).meta,
+  )
   if (!updated.ok) {
     throw new Error(`library.json not saved: ${updated.code}`)
   }
+  const meta = updated.value
   const others = await otherPublishedRevisions(storage, meta, book.id)
   return { meta, revisions: [revision, ...others] }
 }

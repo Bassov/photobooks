@@ -83,11 +83,12 @@ describe('site settings store', () => {
     await bindSiteSettingsLibrary(library)
     const writes: LibraryMeta['site'][] = []
     const update = library.updateLibrary.bind(library)
-    vi.spyOn(library, 'updateLibrary').mockImplementation(async (meta) => {
+    vi.spyOn(library, 'updateLibrary').mockImplementation(async (change) => {
       // A slow first write must not let the second one read ahead of it.
       await new Promise((resolve) => setTimeout(resolve, writes.length ? 0 : 5))
-      writes.push(meta.site)
-      return update(meta)
+      const written = await update(change)
+      writes.push(written.ok ? written.value.site : undefined)
+      return written
     })
     setSiteSettings({ title: 'One' })
     setSiteSettings({ author: 'Ann' })
@@ -116,10 +117,10 @@ describe('site settings store', () => {
     setSiteSettings({ author: 'Ann' })
     await siteSettingsSettled()
     expect(getEditorStatus()).toBe('')
-    const read = vi.spyOn(library, 'getLibrary').mockResolvedValue({
+    const read = vi.spyOn(library, 'updateLibrary').mockResolvedValue({
       ok: false,
-      error: { kind: 'unknown' },
-    } as never)
+      code: 'corrupted',
+    })
     setSiteSettings({ author: 'Bea' })
     await siteSettingsSettled()
     expect(getEditorStatus()).toBe(FAILED)

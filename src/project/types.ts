@@ -74,9 +74,25 @@ export interface StorageSuccess<T> {
 
 export type StorageResult<T> = StorageSuccess<T> | StorageFailure
 
+/** `library.json` as it is on disk now → the file to write. */
+export type LibraryChange = (current: LibraryMeta) => LibraryMeta
+
 export interface LibraryStorage {
   getLibrary: () => Promise<StorageResult<LibraryMeta>>
-  updateLibrary: (meta: LibraryMeta) => Promise<StorageResult<LibraryMeta>>
+  /**
+   * Read-modify-write of `library.json`: `change` gets the file as read inside
+   * the write (FSA: under one cross-tab lock for the library), so another
+   * tab's write in between is never dropped. A plain `LibraryMeta` replaces
+   * the whole file (test seeds only; lint bans it in product code).
+   */
+  updateLibrary: (
+    change: LibraryChange | LibraryMeta,
+  ) => Promise<StorageResult<LibraryMeta>>
+  /**
+   * Calls `listener` when another tab wrote this library's `library.json`
+   * (adapters without other tabs omit it); returns the unsubscribe.
+   */
+  subscribeLibraryChanges?: (listener: () => void) => () => void
   listBooks: () => Promise<StorageResult<BookSummary[]>>
   createBook: (book: Book) => Promise<StorageResult<Book>>
   loadBook: (id: string) => Promise<StorageResult<Book>>

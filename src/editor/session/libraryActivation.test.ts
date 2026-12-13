@@ -731,14 +731,13 @@ describe('createLibraryActivation', () => {
     })
   })
 
-  it('createLibrary on an unreadable library.json still writes a fresh one', async () => {
+  it('createLibrary writes library.json as one change of the file as stored', async () => {
     const lib = createMemoryLibraryStorage()
-    lib.getLibrary = () => Promise.resolve(failure('not-found'))
     const written: unknown[] = []
     const update = lib.updateLibrary.bind(lib)
-    lib.updateLibrary = (meta) => {
-      written.push(meta)
-      return update(meta)
+    lib.updateLibrary = (change) => {
+      written.push(change)
+      return update(change)
     }
     const handle = createFakeBrowserDirectory({ name: 'CreateFresh' })
     storagesByHandle.set('CreateFresh', lib)
@@ -746,7 +745,10 @@ describe('createLibraryActivation', () => {
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
-    expect(written).toEqual([{}])
+    expect(written).toHaveLength(1)
+    const change = written[0] as (meta: object) => object
+    const stored = { books: { b: { status: 'draft' } } }
+    expect(change(stored)).toBe(stored)
   })
 
   it('openLibrary getLibrary failure sets homeError and status action', async () => {

@@ -99,6 +99,24 @@ export default tseslint.config(
     },
   },
   {
+    // Review finding 13: a whole LibraryMeta written from memory drops what
+    // another tab wrote meanwhile; product code passes a change of the file
+    // as read under the library lock (object form: test seeds only).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.test-helpers.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='updateLibrary'][arguments.0.type!='ArrowFunctionExpression']",
+          message:
+            'Pass updateLibrary a change of library.json as stored ((stored) => …), not a whole LibraryMeta.',
+        },
+      ],
+    },
+  },
+  {
     // The Cloudflare relay sees users' setup tokens: it logs nothing.
     files: ['src/worker/**/*.ts'],
     rules: { 'no-console': 'error' },
