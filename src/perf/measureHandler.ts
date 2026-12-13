@@ -7,13 +7,29 @@ function handlerMeasureName(label: string): string {
   return `${MEASURE_PREFIX}${label}`
 }
 
+/**
+ * Newest durations kept per label. Hot handlers (pointer move, drag-over,
+ * wheel) run all session long; the timeline entry is cleared at once and
+ * only this ring keeps the samples the perf gates read.
+ */
+export const HANDLER_SAMPLE_CAPACITY = 512
+
+const samples = new Map<string, number[]>()
+
 function endMeasure(name: string, startMark: string, endMark: string): void {
   performance.mark(endMark)
   try {
-    performance.measure(name, startMark, endMark)
+    const entry = performance.measure(name, startMark, endMark)
+    const ring = samples.get(name) ?? []
+    ring.push(entry.duration)
+    if (ring.length > HANDLER_SAMPLE_CAPACITY) {
+      ring.shift()
+    }
+    samples.set(name, ring)
   } catch {
     // Marks may be cleared by scenario clear; ignore measure failures.
   }
+  performance.clearMeasures(name)
   performance.clearMarks(startMark)
   performance.clearMarks(endMark)
 }
@@ -54,20 +70,15 @@ export async function measureHandler<T>(
 }
 
 export function getHandlerMeasureDurations(label: string): number[] {
-  const name = handlerMeasureName(label)
-  return performance.getEntriesByName(name, 'measure').map((e) => e.duration)
+  return [...(samples.get(handlerMeasureName(label)) ?? [])]
 }
 
 export function clearHandlerMeasures(label?: string): void {
   if (label) {
-    performance.clearMeasures(handlerMeasureName(label))
+    samples.delete(handlerMeasureName(label))
     return
   }
-  for (const entry of performance.getEntriesByType('measure')) {
-    if (entry.name.startsWith(MEASURE_PREFIX)) {
-      performance.clearMeasures(entry.name)
-    }
-  }
+  samples.clear()
 }
 
 export function assertHandlerP95WithinBudget(
