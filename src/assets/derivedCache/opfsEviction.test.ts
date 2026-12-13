@@ -317,6 +317,31 @@ describe('createOpfsDerivedCache eviction', () => {
     expect(await cache.has(hashFor(6), 'thumb')).toBe(true)
   })
 
+  it('ends a sweep that can remove nothing and retries on the next put', async () => {
+    const root = createFakeOpfsDirectory()
+    await seed(root, 4)
+    const removeEntry = vi
+      .spyOn(root, 'removeEntry')
+      .mockRejectedValue(
+        new DOMException('locked', 'NoModificationAllowedError'),
+      )
+    const values = vi.spyOn(root, 'values')
+    const cache = await createOpfsDerivedCache({
+      root,
+      budgetBytes: 2 * ENTRY_BYTES,
+      yieldBetween: timerYield,
+    })
+    await cache.whenEvictionIdle()
+    expect(values).toHaveBeenCalledTimes(1)
+
+    removeEntry.mockRestore()
+    await cache.put(hashFor(10), 'thumb', entryOf(10))
+    await cache.whenEvictionIdle()
+
+    expect(values).toHaveBeenCalledTimes(2)
+    expect(await measureDerivedCacheBytes({ root })).toBe(ENTRY_BYTES)
+  })
+
   it('stops sweeping after a failed sweep instead of retrying on every put', async () => {
     const root = createFakeOpfsDirectory()
     const realValues = root.values.bind(root)

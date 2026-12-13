@@ -86,9 +86,12 @@ export async function createOpfsDerivedCache(
       for (const name of result.removed) {
         writtenKeys.delete(name)
       }
-      // Puts during the listing may be counted twice; the next sweep re-measures.
+      // Puts during the listing (or rewrites of files from an earlier session)
+      // may be counted twice; the next sweep re-measures.
       storedBytes = result.storedBytes + bytesDuringSweep
-      if (storedBytes <= budgetBytes) {
+      // Nothing removable and nothing new: wait for the next put instead of spinning.
+      const stuck = result.removed.length === 0 && bytesDuringSweep === 0
+      if (storedBytes <= budgetBytes || stuck) {
         return
       }
     }
