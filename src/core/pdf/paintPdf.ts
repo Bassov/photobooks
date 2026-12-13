@@ -13,8 +13,10 @@ import type {
   ResolvedItem,
   ResolvedSpread,
 } from '../geometry/types'
+import { adjustFilter, isAdjusted } from '../ops/frameLook'
 import type { PrintProfile } from '../print/profileSchema'
 import type { Book } from '../schema'
+import { type PhotoRasterizer, rasterizePhoto } from './rasterizePhoto'
 import {
   type FrameLook,
   frameLook,
@@ -65,6 +67,11 @@ export interface PaintPdfInput {
   /** The book's effective print profile (`bookPrintProfile`). */
   profile: PrintProfile
   photos: PhotoByteSource
+  /**
+   * Re-encodes an adjusted photo or a file pdf-lib cannot embed (WebP);
+   * `rasterizePhoto` (OffscreenCanvas) when absent.
+   */
+  rasterize?: PhotoRasterizer
   /** The book font files; needed once the book prints any text. */
   fonts?: FontFileSource
   /**
@@ -121,24 +128,29 @@ export async function paintBookPdf(
   if (book.title !== undefined && book.title !== '') doc.setTitle(book.title)
   const stream = streamPdf(lib, doc.context, input.onChunk)
 
-  const assetIds = resolveAll(book)
+  const needs = resolveAll(book)
     .flatMap((spread) => spread.items)
-    .map((item) => item.assetId)
-    .filter((assetId) => assetId !== undefined)
+    .map(photoNeed)
+    .filter((need) => need !== undefined)
   const { embedded, skipped } = await embedPhotos(
     lib,
     doc,
     stream,
-    [...new Set(assetIds)],
+    needs,
     input,
   )
+  // Every print of an asset is upright at the same size: the first sets it.
+  const aspects = new Map<string, number>()
+  for (const need of needs) {
+    const photo = embedded.get(photoKey(need))
+    if (photo === undefined || aspects.has(need.assetId)) continue
+    aspects.set(
+      need.assetId,
+      orientedAspect(photo.width, photo.height, photo.orientation),
+    )
+  }
   const resolved = resolveAll(book, {
-    getAspectRatio: (assetId) => {
-      const photo = embedded.get(assetId)
-      return photo === undefined
-        ? 1
-        : orientedAspect(photo.width, photo.height, photo.orientation)
-    },
+    getAspectRatio: (assetId) => aspects.get(assetId) ?? 1,
   })
   const fonts = await loadPdfFonts(lib, doc, fontNeeds(resolved), input.fonts)
 
@@ -224,47 +236,118 @@ function addSheetPage(
   }
 }
 
-/** Embeds and writes each photo before the next one is read. */
+/** A photo as a frame prints it: its file through the frame's Adjust filter. */
+export interface PhotoNeed {
+  assetId: string
+  /** `adjustFilter` of an adjusted frame; undefined prints the file as is. */
+  filter?: string | undefined
+}
+
+/** The photo a resolved frame prints; undefined for a frame without one. */
+export function photoNeed(item: {
+  assetId?: string
+  adjust?: ResolvedItem['adjust']
+}): PhotoNeed | undefined {
+  if (item.assetId === undefined) return undefined
+  return {
+    assetId: item.assetId,
+    filter: isAdjusted(item.adjust) ? adjustFilter(item.adjust) : undefined,
+  }
+}
+
+/** Key of a `PhotoNeed` in the embedded map: the asset id when unadjusted. */
+export function photoKey(need: PhotoNeed | undefined): string | undefined {
+  if (need?.filter === undefined) return need?.assetId
+  return `${need.assetId}\n${need.filter}`
+}
+
+/**
+ * Embeds and writes each photo before the next one is read: each asset's
+ * file is read once, then embedded once per distinct filter.
+ */
 export async function embedPhotos(
   lib: PdfLib,
   doc: PDFDocument,
   stream: PdfStream,
-  assetIds: string[],
-  input: PaintPdfInput,
+  needs: PhotoNeed[],
+  input: Pick<PaintPdfInput, 'book' | 'photos' | 'rasterize'>,
 ): Promise<{
   embedded: Map<string | undefined, Embedded>
   skipped: SkippedPhoto[]
 }> {
+  const filtersOf = new Map<string, Set<string | undefined>>()
+  for (const { assetId, filter } of needs) {
+    filtersOf.set(assetId, (filtersOf.get(assetId) ?? new Set()).add(filter))
+  }
   const embedded = new Map<string | undefined, Embedded>()
   const skipped: SkippedPhoto[] = []
   const iccRefs = new Map<string, PDFRef>()
-  for (const assetId of assetIds) {
+  for (const [assetId, filters] of filtersOf) {
     const bytes = await input.photos(assetId)
     if (bytes === undefined) {
       skipped.push({ assetId, reason: 'missing' })
       continue
     }
-    // JPEG (0xFF…) goes in as its own bytes, anything else is tried as PNG;
-    // pdf-lib rejects broken or other files.
-    const jpeg = bytes[0] === 0xff
-    const image = await (
-      jpeg ? doc.embedJpg(bytes) : doc.embedPng(bytes)
-    ).catch(() => null)
-    if (image === null) {
-      skipped.push({ assetId, reason: 'unsupported' })
-      continue
+    let unsupported = false
+    for (const filter of filters) {
+      const photo = await embedPhoto(lib, doc, bytes, filter, input, iccRefs)
+      if (photo === undefined) {
+        unsupported = true
+        continue
+      }
+      stream.flush()
+      embedded.set(photoKey({ assetId, filter }), {
+        ...photo,
+        // The raw JPEG keeps its EXIF orientation; PDF viewers ignore it.
+        orientation: photo.raw
+          ? input.book.assets[assetId]?.orientation
+          : undefined,
+      })
     }
-    await tagColor(lib, doc, image, bytes, iccRefs)
-    stream.flush()
-    embedded.set(assetId, {
-      ref: image.ref,
-      width: image.width,
-      height: image.height,
-      // The raw JPEG keeps its EXIF orientation; PDF viewers ignore it.
-      orientation: jpeg ? input.book.assets[assetId]?.orientation : undefined,
-    })
+    if (unsupported) skipped.push({ assetId, reason: 'unsupported' })
   }
   return { embedded, skipped }
+}
+
+/**
+ * An unadjusted JPEG or PNG goes in as its own bytes (`raw`: a JPEG); an
+ * adjusted photo or another format (WebP) as the rasterizer's upright JPEG.
+ */
+async function embedPhoto(
+  lib: PdfLib,
+  doc: PDFDocument,
+  bytes: Uint8Array,
+  filter: string | undefined,
+  input: Pick<PaintPdfInput, 'rasterize'>,
+  iccRefs: Map<string, PDFRef>,
+): Promise<(Omit<Embedded, 'orientation'> & { raw: boolean }) | undefined> {
+  const original =
+    filter === undefined ? await embedImage(doc, bytes) : undefined
+  if (original !== undefined) {
+    await tagColor(lib, doc, original, bytes, iccRefs)
+    return embeddedSize(original, bytes[0] === 0xff)
+  }
+  const raster = await (input.rasterize ?? rasterizePhoto)(bytes, filter)
+  const image = raster === undefined ? undefined : await embedImage(doc, raster)
+  if (raster === undefined || image === undefined) return undefined
+  await tagColor(lib, doc, image, raster, iccRefs)
+  return embeddedSize(image, false)
+}
+
+function embeddedSize(image: PDFImage, raw: boolean) {
+  return { ref: image.ref, width: image.width, height: image.height, raw }
+}
+
+/**
+ * JPEG (0xFF…) as its own bytes, anything else tried as PNG; undefined when
+ * pdf-lib rejects the file (broken, or another format).
+ */
+async function embedImage(
+  doc: PDFDocument,
+  bytes: Uint8Array,
+): Promise<PDFImage | undefined> {
+  const embed = bytes[0] === 0xff ? doc.embedJpg(bytes) : doc.embedPng(bytes)
+  return embed.catch(() => undefined)
 }
 
 const DEVICE_CHANNELS: Readonly<Record<string, number>> = {
@@ -445,7 +528,7 @@ function paintSheet(
     // The other page of a spread is out of this sheet's bleed: skip it.
     if (!frameTouches(item, bleed)) continue
     const frame: PDFOperator[] = []
-    const photo = embedded.get(item.assetId)
+    const photo = embedded.get(photoKey(photoNeed(item)))
     if (photo !== undefined) {
       const name =
         names.get(photo.ref) ?? page.node.newXObject('Image', photo.ref)

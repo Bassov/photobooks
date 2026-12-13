@@ -28,13 +28,5 @@ export function frameStyleCss(
   }
 }
 
-/** CSS `filter` for kit Adjust: each −100…100 maps to 0…2 around 1. */
-export function adjustFilter(
-  adjust: ResolvedItem['adjust'],
-): string | undefined {
-  if (adjust === undefined) {
-    return undefined
-  }
-  const amount = (n: number): string => String(1 + n / 100)
-  return `brightness(${amount(adjust.brightness)}) contrast(${amount(adjust.contrast)}) saturate(${amount(adjust.saturation)})`
-}
+/** CSS `filter` for kit Adjust (shared with the print PDF, `src/core`). */
+export { adjustFilter } from '../core'
