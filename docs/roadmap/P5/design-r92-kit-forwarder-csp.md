@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r92-kit-forwarder-csp
+Status: done
 
 Round 92 M275 (Designer parity `switch` NOT PASS, Spec `switch` 2.1 row 4). On the deploy
 `/uikit/next/#/feature/kit-sample?scenario=x` shows a blank page instead of forwarding to `/uikit/`: the
