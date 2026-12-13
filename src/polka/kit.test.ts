@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import * as kit from './kit'
 
 // Every kit component module: uikit/src/ui/<Name>/<Name>.{ts,tsx}.
+// Kit tests stay out of the glob: eager-importing them would register their
+// suites inside this file.
 const modules = Object.fromEntries(
   Object.entries(
     import.meta.glob<Record<string, unknown>>(
-      '../../uikit/src/ui/*/*.{ts,tsx}',
+      ['../../uikit/src/ui/*/*.{ts,tsx}', '!**/*.test.{ts,tsx}'],
       {
         eager: true,
       },
