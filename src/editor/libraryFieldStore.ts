@@ -12,7 +12,7 @@ export interface LibraryFieldSpec<T> {
   load: (
     meta: LibraryMeta,
     pending: T,
-  ) => { value: T; rewrite?: boolean; onWritten?: () => void }
+  ) => { value: T; rewrite?: boolean; onWritten?: (() => void) | undefined }
   /** `library.json` with the field set to `value` (the rest kept). */
   store: (meta: LibraryMeta, value: T) => LibraryMeta
   /** Editor status when a write fails; the value stays for the session. */
