@@ -1,6 +1,8 @@
 import { resolveSpread, type Book } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { uiScale } from '../ui/uiScale'
+import { isTypingTarget } from './isTypingTarget'
 import {
   dispatchBookOp,
   getAssetDisplayName,
@@ -275,7 +277,7 @@ function sameFrame(a: FrameDragSource, b: FrameDragSource): boolean {
 
 function focusFrameButton(source: FrameDragSource): void {
   const spread = document.querySelector(
-    `[data-testid="spread-view"][data-spread-id="${CSS.escape(source.spreadId)}"]`,
+    `${SPREAD_SELECTOR}[data-spread-id="${CSS.escape(source.spreadId)}"]`,
   )
   const button = spread?.querySelector(
     `button[data-frame-id="${CSS.escape(source.frameId)}"]`,
@@ -630,13 +632,6 @@ export function installGalleryDrop(
     document.removeEventListener('dragend', end)
     end()
   }
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    target.closest('input, textarea, select, [contenteditable="true"]') !== null
-  )
 }
 
 /**

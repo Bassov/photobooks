@@ -15,6 +15,7 @@ import {
   wholeLinesHeightMm,
 } from '../render/textStyles'
 import { FrameGlyph } from '../render/SpreadView'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { ICON_GLYPHS } from '../ui/icons/glyphs'
 import {
   cancelTextEdit,
@@ -243,7 +244,7 @@ function OverflowChips({
   useEffect(() => {
     // Any measure reads the DOM as it is now, so a stale one is harmless.
     const measure = () => {
-      const view = ref.current?.closest('[data-testid="spread-view"]') ?? null
+      const view = ref.current?.closest(SPREAD_SELECTOR) ?? null
       if (view !== null) {
         setSpreadOverflow(spreadId, measureOverflow(view, textItems(resolved)))
       }

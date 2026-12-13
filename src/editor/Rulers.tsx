@@ -5,6 +5,7 @@ import {
   type RefObject,
 } from 'react'
 import { SPREAD_PX_PER_MM } from '../render/frameBox'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { effectiveDpr, uiScale } from '../ui/uiScale'
 import { getCommittedCamera, subscribeCommitted } from './cameraStore'
 import {
@@ -18,14 +19,13 @@ import type { GuideOrientation } from './guidesMath'
 import { drawRulerTicks } from './rulersPaint'
 import './Rulers.css'
 
-const ACTIVE_SPREAD =
-  '[data-pasteboard-slot][data-active="true"] [data-testid="spread-view"]'
+const ACTIVE_SPREAD = `[data-pasteboard-slot][data-active="true"] ${SPREAD_SELECTOR}`
 
 /** Active spread's on-screen box relative to the scroll area (null while nothing is mounted). */
 function measure(scroll: HTMLElement, pageMm: number, pxPerMm?: number) {
   const spread =
     scroll.querySelector<HTMLElement>(ACTIVE_SPREAD) ??
-    scroll.querySelector<HTMLElement>('[data-testid="spread-view"]')
+    scroll.querySelector<HTMLElement>(SPREAD_SELECTOR)
   if (spread === null || spread.offsetWidth === 0) return null
   // Rects are screen px; the canvas draws in app px (÷ interface scale).
   const s = uiScale()

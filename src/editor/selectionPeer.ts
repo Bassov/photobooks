@@ -1,10 +1,11 @@
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
+
 /**
  * A selected local copy paints in the parent layer, under own frames, so
  * SpreadView draws its ring and handles on a peer above every frame
  * (`[data-selection-for]`, Designer PO3). Live gesture writes on the copy's
  * button go to the peer too, so the chrome follows the drag.
  */
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 const PEER_SELECTOR = '[data-selection-for]'
 
 function byAttr(

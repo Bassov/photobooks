@@ -1,4 +1,5 @@
 import { editableSpread, getSpreadSizeMm } from '../core'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { getBookStoreSnapshot } from './bookStore'
 import {
   getFrameSelection,
@@ -8,7 +9,6 @@ import {
 import { pasteboardClickSpreadId } from './pasteboardView'
 import { buildFrameHitIndex, hitFrames, type FrameHitIndex } from './snapIndex'
 
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 const PORT_SELECTOR =
   '[data-testid="pasteboard-scroll"], [data-testid="masters-canvas"]'
 /** Presses on these own their gesture; a marquee starts only on bare paper or gray. */

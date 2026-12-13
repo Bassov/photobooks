@@ -59,6 +59,7 @@ import {
   undoBook,
 } from './bookStore'
 import { installEditorHistoryShortcut } from './installEditorHistoryShortcut'
+import { isTypingTarget } from './isTypingTarget'
 import {
   installEditorLeaveSave,
   installEditorSaveShortcut,
@@ -193,15 +194,7 @@ function ZoomChrome() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== '0' || !(event.ctrlKey || event.metaKey)) return
-      const target = event.target
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target instanceof HTMLInputElement ||
-          target instanceof HTMLTextAreaElement)
-      ) {
-        return
-      }
+      if (isTypingTarget(event.target)) return
       event.preventDefault()
       getCameraCommands()?.fitSpread()
     }

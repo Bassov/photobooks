@@ -10,6 +10,7 @@ import {
 import { cropWheelFactor, panCrop, zoomCrop, type FramePx } from './cropMath'
 import { cycledIndex, pinnedCropKey } from './cropKeys'
 import { exitCropMode, getCropTarget, type CropTarget } from './cropMode'
+import { isTypingTarget } from './isTypingTarget'
 import { editorKeysSuspended } from './editorKeysGate'
 import { setFrameSource } from './frameSelection'
 
@@ -301,10 +302,11 @@ export function installCropGesture(): () => void {
       event.stopPropagation()
       return
     }
+    // Any input keeps its keys too: the inspector's crop sliders use arrows.
     if (
       action === null ||
-      event.target instanceof HTMLInputElement ||
-      event.target instanceof HTMLTextAreaElement
+      isTypingTarget(event.target) ||
+      event.target instanceof HTMLInputElement
     ) {
       return
     }

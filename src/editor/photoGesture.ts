@@ -1,5 +1,6 @@
 import { COVER_CROP, findSpreadFrame, type Frame } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { dispatchBookOp, getAssetAspectSnapshot } from './bookStore'
 import { panCrop, scaleCrop, type PhotoCorner } from './cropMath'
 import { getCropTarget } from './cropMode'
@@ -9,7 +10,6 @@ import { photoBoxPainter, type PhotoBoxPainter } from './photoBoxPaint'
 
 type Crop = NonNullable<Frame['crop']>
 
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 /** Grabber and shown ghost (src/render/PhotoChrome.tsx). */
 const PAN_SELECTOR = '[data-photo-pan]'
 const HANDLE_SELECTOR = '[data-photo-handle]'

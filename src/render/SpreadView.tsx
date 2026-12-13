@@ -60,6 +60,7 @@ import {
   tierUnlessMissing,
 } from './spreadMissing'
 import { spreadFrameControlStyle } from './spreadChromeStyles'
+import { SPREAD_VIEW_TEST_ID } from './spreadViewSelector'
 import { PHOTO_CAPTION_SIZE_MM, textNodeStyle } from './textStyles'
 import { ICON_GLYPHS } from '../ui/icons/glyphs'
 import { PhotoChrome } from './PhotoChrome'
@@ -340,7 +341,7 @@ export function SpreadView({
   return (
     <div
       className={thumb ? 'spread-view spread-view--thumb' : 'spread-view'}
-      data-testid={thumb ? undefined : 'spread-view'}
+      data-testid={thumb ? undefined : SPREAD_VIEW_TEST_ID}
       data-spread-id={thumb ? undefined : spreadId}
       aria-hidden={thumb ? true : undefined}
       style={{

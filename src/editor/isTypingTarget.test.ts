@@ -27,6 +27,61 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget(div)).toBe(false)
   })
 
+  it.each([
+    ['text', true],
+    ['search', true],
+    ['number', true],
+    ['email', true],
+    ['tel', true],
+    ['password', true],
+    ['date', true],
+    ['button', false],
+    ['checkbox', false],
+    ['color', false],
+    ['file', false],
+    ['hidden', false],
+    ['image', false],
+    ['radio', false],
+    ['range', false],
+    ['reset', false],
+    ['submit', false],
+  ])('treats an input of type %s as typing: %s', (type, typing) => {
+    const input = document.createElement('input')
+    input.type = type
+    expect(isTypingTarget(input)).toBe(typing)
+  })
+
+  it('treats a select and its options as typing', () => {
+    const select = document.createElement('select')
+    const option = document.createElement('option')
+    select.append(option)
+    expect(isTypingTarget(select)).toBe(true)
+    expect(isTypingTarget(option)).toBe(true)
+  })
+
+  it('treats anything inside an editable host as typing', () => {
+    const host = document.createElement('div')
+    host.setAttribute('contenteditable', '')
+    const child = document.createElement('span')
+    const island = document.createElement('b')
+    island.setAttribute('contenteditable', 'false')
+    const inIsland = document.createElement('i')
+    island.append(inIsland)
+    host.append(child, island)
+    expect(isTypingTarget(host)).toBe(true)
+    expect(isTypingTarget(child)).toBe(true)
+    expect(isTypingTarget(island)).toBe(false)
+    expect(isTypingTarget(inIsland)).toBe(false)
+    host.setAttribute('contenteditable', 'plaintext-only')
+    expect(isTypingTarget(child)).toBe(true)
+  })
+
+  it('does not treat buttons or SVG as typing', () => {
+    expect(isTypingTarget(document.createElement('button'))).toBe(false)
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    expect(isTypingTarget(svg)).toBe(false)
+  })
+
   it('defers chrome Space pan for filmstrip and activatable controls', () => {
     expect(shouldDeferChromeSpacePan(null)).toBe(false)
     const text = document.createElement('input')

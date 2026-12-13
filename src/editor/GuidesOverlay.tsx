@@ -4,6 +4,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { editableSpread, viewGuides, type ResolvedGuide } from '../core'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { getBookStoreSnapshot, subscribeBookStore } from './bookStore'
 import { guideRuler, startGuideDrag } from './guideGesture'
 import { getGuidesVisible, subscribeGuidesVisible } from './guidesView'
@@ -36,7 +37,7 @@ function beginDrag(
   const spreadEl =
     lineEl
       .closest('.spread-stage')
-      ?.querySelector<HTMLElement>('[data-testid="spread-view"]') ?? null
+      ?.querySelector<HTMLElement>(SPREAD_SELECTOR) ?? null
   if (spreadEl === null) return
   event.preventDefault()
   event.stopPropagation()
