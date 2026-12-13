@@ -11,8 +11,9 @@ import {
   type EditorSelection,
 } from './editorSelection'
 
-const bookOf = (selection: EditorSelection): boolean =>
-  selection.kind === 'book'
+function bookOf(selection: EditorSelection): boolean {
+  return selection.kind === 'book'
+}
 
 export function isBookSettingsSelected(): boolean {
   return bookOf(getEditorSelection())

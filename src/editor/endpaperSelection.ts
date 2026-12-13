@@ -14,8 +14,9 @@ export type { EndpaperSide } from './editorSelection'
  * shows it on the canvas and the inspector shows its fill. Picking the cover,
  * a spread or a frame leaves it. A view over `editorSelection`.
  */
-const sideOf = (selection: EditorSelection): EndpaperSide | null =>
-  selection.kind === 'endpaper' ? selection.side : null
+function sideOf(selection: EditorSelection): EndpaperSide | null {
+  return selection.kind === 'endpaper' ? selection.side : null
+}
 
 export function getSelectedEndpaper(): EndpaperSide | null {
   return sideOf(getEditorSelection())

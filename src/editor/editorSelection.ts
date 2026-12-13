@@ -25,23 +25,17 @@ export type EditorSelectionKind = EditorSelection['kind']
 
 type Listener = () => void
 
-const NO_SELECTION: EditorSelection = { kind: 'none' }
-
-function sameSelection(a: EditorSelection, b: EditorSelection): boolean {
-  if (a.kind === 'endpaper' && b.kind === 'endpaper') {
-    return a.side === b.side
-  }
-  if (a.kind === 'frames' && b.kind === 'frames') {
-    return a.frames === b.frames
-  }
-  return a.kind === b.kind
+function noSelection(): EditorSelection {
+  return { kind: 'none' }
 }
 
-const store = createFlagStore<EditorSelection>(NO_SELECTION, sameSelection)
+// Each set stores a new object: listeners subscribe to slices
+// (`subscribeEditorSlice`, `useEditorSelection`), which skip equal values.
+const store = createFlagStore<EditorSelection>(noSelection())
 
 export const getEditorSelection = store.get
 
-/** Replaces the selection (an equal one is a no-op). */
+/** Replaces the selection, whatever kind it held. */
 export const setEditorSelection = store.set
 
 /** Clears the selection when its kind is one of `kinds`; another kind stays. */
@@ -49,7 +43,7 @@ export function clearEditorSelection(
   kinds: readonly EditorSelectionKind[],
 ): void {
   if (kinds.includes(store.get().kind)) {
-    store.set(NO_SELECTION)
+    store.set(noSelection())
   }
 }
 

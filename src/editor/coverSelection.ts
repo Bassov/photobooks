@@ -12,8 +12,9 @@ import {
  * spine · front and the inspector shows the cover. Picking a spread or a frame
  * leaves it. A view over `editorSelection`.
  */
-const coverOf = (selection: EditorSelection): boolean =>
-  selection.kind === 'cover'
+function coverOf(selection: EditorSelection): boolean {
+  return selection.kind === 'cover'
+}
 
 export function isCoverSelected(): boolean {
   return coverOf(getEditorSelection())

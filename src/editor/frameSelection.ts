@@ -18,8 +18,9 @@ export type { FrameSelection } from './editorSelection'
 type Listener = () => void
 
 /** The frames part of the editor selection (a view over `editorSelection`). */
-const framesOf = (current: EditorSelection): FrameSelection | null =>
-  current.kind === 'frames' ? current.frames : null
+function framesOf(current: EditorSelection): FrameSelection | null {
+  return current.kind === 'frames' ? current.frames : null
+}
 
 /** The selection `source` was derived from (one source per selection). */
 let sourceFor: FrameSelection | null = null
@@ -72,10 +73,14 @@ export function getFrameSelection(): FrameSelection | null {
 }
 
 function singleSource(next: FrameSelection | null): FrameSource | null {
-  const single = next?.frameIds.length === 1 ? next.frameIds[0] : undefined
-  return next === null || single === undefined
-    ? null
-    : { spreadId: next.spreadId, frameId: single }
+  if (next?.frameIds.length !== 1) {
+    return null
+  }
+  const [only] = next.frameIds.map((frameId) => ({
+    spreadId: next.spreadId,
+    frameId,
+  }))
+  return only ?? null
 }
 
 /**
