@@ -45,7 +45,7 @@ const store = createLibraryFieldStore<PrintProfilesState>({
   },
 })
 
-const commit = store.commit
+const update = store.update
 
 /** Binds the open library (`null`: session-only profiles); resolves once loaded. */
 export const bindPrintProfilesLibrary = store.bind
@@ -88,8 +88,7 @@ export function duplicatePrintProfile(
     name: copyName(source.name, taken),
     basedOn: source.name,
   }
-  const state = store.get()
-  commit({ ...state, customs: [...state.customs, copy] })
+  update((state) => ({ ...state, customs: [...state.customs, copy] }))
   return copy
 }
 
@@ -104,33 +103,29 @@ export function newPrintProfile(): PrintProfile {
  * snapshot refresh, not an undo step).
  */
 export function savePrintProfile(profile: PrintProfile): void {
-  const state = store.get()
-  const exists = state.customs.some((custom) => custom.id === profile.id)
-  commit({
+  update((state) => ({
     ...state,
-    customs: exists
+    customs: state.customs.some((custom) => custom.id === profile.id)
       ? state.customs.map((custom) =>
           custom.id === profile.id ? profile : custom,
         )
       : [...state.customs, profile],
-  })
+  }))
   dispatchBookOp({ type: 'refreshPrintProfile', profile })
 }
 
 /** Books keep their snapshot; a deleted default falls back to Generic. */
 export function deletePrintProfile(id: string): void {
-  const state = store.get()
-  commit({
+  update((state) => ({
     customs: state.customs.filter((custom) => custom.id !== id),
     defaultId:
       state.defaultId === id ? DEFAULT_PRINT_PROFILE_ID : state.defaultId,
-  })
+  }))
 }
 
 export function setDefaultPrintProfileId(id: string): void {
-  const state = store.get()
-  if (id !== state.defaultId) {
-    commit({ ...state, defaultId: id })
+  if (id !== store.get().defaultId) {
+    update((state) => ({ ...state, defaultId: id }))
   }
 }
 
@@ -165,9 +160,12 @@ export function seedPrintProfilesFromQuery(
     return
   }
   const sample = kitSampleProfile()
-  const state = store.get()
-  if (!state.customs.some((custom) => custom.id === sample.id)) {
-    commit({ ...state, customs: [...state.customs, sample] })
+  const has = (state: PrintProfilesState) =>
+    state.customs.some((custom) => custom.id === sample.id)
+  if (!has(store.get())) {
+    update((state) =>
+      has(state) ? state : { ...state, customs: [...state.customs, sample] },
+    )
   }
 }
 

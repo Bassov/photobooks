@@ -31,13 +31,12 @@ const EMPTY: readonly SavedTemplate[] = []
 
 const store = createLibraryFieldStore<readonly SavedTemplate[]>({
   empty: EMPTY,
-  load(meta, added) {
+  load(meta) {
     const stored = meta.templates ?? []
     const legacy = stored.length === 0 ? readLegacyTemplates() : []
-    // Saves made while the list was loading follow the stored ones.
     return {
-      value: [...(legacy.length > 0 ? legacy : stored), ...added],
-      rewrite: legacy.length > 0 || added.length > 0,
+      value: legacy.length > 0 ? legacy : stored,
+      rewrite: legacy.length > 0,
       // One-time import: the key goes only once library.json holds the list.
       onWritten: legacy.length > 0 ? removeLegacyTemplates : undefined,
     }
@@ -115,7 +114,7 @@ export function addSavedTemplate(
   pages: 1 | 2 = 2,
 ): SavedTemplate {
   const saved = { id: newId(), name, pages, slots }
-  store.commit([...getSavedTemplates(), saved])
+  store.update((list) => [...list, saved])
   // Designer spec `user-templates` UT3: every change is announced (live region).
   setEditorStatus(`Saved “${name}” to My templates`)
   return saved
@@ -128,8 +127,8 @@ export function renameSavedTemplate(id: string, name: string): void {
   if (next === '' || source === undefined || source.name === next) {
     return
   }
-  store.commit(
-    getSavedTemplates().map((t) => (t.id === id ? { ...t, name: next } : t)),
+  store.update((list) =>
+    list.map((t) => (t.id === id ? { ...t, name: next } : t)),
   )
   setEditorStatus(`Renamed to “${next}”`)
 }
@@ -148,7 +147,11 @@ export function duplicateSavedTemplate(id: string): SavedTemplate | undefined {
     name = `${source.name} copy ${String(k)}`
   }
   const copy = { ...source, id: newId(), name }
-  store.commit([...list.slice(0, index + 1), copy, ...list.slice(index + 1)])
+  store.update((current) => {
+    // Right after the source as stored now (gone elsewhere: at the end).
+    const at = current.findIndex((t) => t.id === id) + 1 || current.length
+    return [...current.slice(0, at), copy, ...current.slice(at)]
+  })
   setEditorStatus(`Duplicated as “${name}”`)
   return copy
 }
@@ -158,7 +161,7 @@ export function deleteSavedTemplate(id: string): void {
   if (source === undefined) {
     return
   }
-  store.commit(getSavedTemplates().filter((t) => t !== source))
+  store.update((list) => list.filter((t) => t.id !== id))
   setEditorStatus(`Deleted “${source.name}”`)
 }
 
@@ -203,10 +206,12 @@ export function seedSavedTemplatesFromQuery(
   if (new URLSearchParams(search).get('templates') !== 'kit') {
     return
   }
-  const have = new Set(getSavedTemplates().map((t) => t.id))
-  const missing = KIT_TEMPLATES.filter((t) => !have.has(t.id))
-  if (missing.length > 0) {
-    store.commit([...getSavedTemplates(), ...missing])
+  const missingFrom = (list: readonly SavedTemplate[]) => {
+    const have = new Set(list.map((t) => t.id))
+    return KIT_TEMPLATES.filter((t) => !have.has(t.id))
+  }
+  if (missingFrom(getSavedTemplates()).length > 0) {
+    store.update((list) => [...list, ...missingFrom(list)])
   }
 }
 

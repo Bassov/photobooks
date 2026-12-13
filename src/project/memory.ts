@@ -14,6 +14,7 @@ import {
 } from './publish'
 import type {
   BookSummary,
+  LibraryChange,
   LibraryMeta,
   LibraryStorage,
   StorageFailure,
@@ -93,9 +94,11 @@ export function createMemoryLibraryStorage(): MemoryLibraryStorage {
     getLibrary() {
       return Promise.resolve(gateRead(() => success(libraryMeta)))
     },
-    updateLibrary(meta: LibraryMeta) {
+    updateLibrary(change: LibraryChange | LibraryMeta) {
       return Promise.resolve(
         gateWrite(() => {
+          const meta =
+            typeof change === 'function' ? change(libraryMeta) : change
           // Same shape the FSA adapter reads back from library.json.
           libraryMeta = {
             books: structuredClone(meta.books ?? {}),

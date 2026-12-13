@@ -24,11 +24,15 @@ function sameSettings(a: SiteSettings, b: SiteSettings): boolean {
   return a.title === b.title && a.author === b.author && a.intro === b.intro
 }
 
-/** Normalises `next` and commits it unless it equals the stored settings. */
-function commit(next: unknown): void {
-  const settings = parseSiteSettings(next) ?? EMPTY
-  if (!sameSettings(settings, store.get())) {
-    store.commit(settings)
+/**
+ * Applies `patch` (normalised) over the settings unless that changes
+ * nothing here; the write applies it over the settings as stored.
+ */
+function commit(patch: object): void {
+  const apply = (current: SiteSettings) =>
+    parseSiteSettings({ ...current, ...patch }) ?? EMPTY
+  if (!sameSettings(apply(store.get()), store.get())) {
+    store.update(apply)
   }
 }
 
@@ -44,7 +48,7 @@ export const subscribeSiteSettings = store.subscribe
  * collapsed, clipped; no write when nothing changes.
  */
 export function setSiteSettings(patch: SiteSettingsPatch): void {
-  commit({ ...store.get(), ...patch })
+  commit(patch)
 }
 
 /**
@@ -63,7 +67,7 @@ export function seedSiteSettingsFromQuery(
     return
   }
   try {
-    commit({ ...store.get(), ...(JSON.parse(raw) as object) })
+    commit(JSON.parse(raw) as object)
   } catch {
     // Not JSON: no seed.
   }

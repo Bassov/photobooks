@@ -390,11 +390,9 @@ export function createLibraryActivation(
       }
       await releaseOpenBookForNewLibrary()
       const nextStorage = host.createStorageFromHandle(handle)
-      // An existing library.json keeps its publish statuses and templates.
-      const existing = await nextStorage.getLibrary()
-      const written = await nextStorage.updateLibrary(
-        existing.ok ? existing.value : {},
-      )
+      // An existing library.json keeps its publish statuses and templates
+      // (rewritten as read, under the library lock); a new one is created.
+      const written = await nextStorage.updateLibrary((stored) => stored)
       if (!written.ok) {
         const message = host.humanMessageForCode(
           written.code,

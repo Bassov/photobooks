@@ -433,10 +433,10 @@ describe('one-time import of the localStorage list', () => {
 
   it('keeps the key when library.json cannot be read back for the write', async () => {
     const library = createMemoryLibraryStorage()
-    const read = library.getLibrary.bind(library)
-    vi.spyOn(library, 'getLibrary')
-      .mockImplementationOnce(read)
-      .mockResolvedValue({ ok: false, code: 'permission-required' })
+    vi.spyOn(library, 'updateLibrary').mockResolvedValue({
+      ok: false,
+      code: 'permission-required',
+    })
     window.localStorage.setItem(LEGACY_KEY, JSON.stringify(legacy))
     await bindSavedTemplatesLibrary(library)
     expect(getSavedTemplates().map((t) => t.id)).toEqual(['user-a', 'user-b'])
