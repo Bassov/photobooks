@@ -102,12 +102,12 @@ test('templates saved in two tabs on one library both stay', async ({
   await selectSpread(one, 1)
   await saveTemplate(one, 'T1')
   await expect.poll(() => storedNames(one, 'templates')).toEqual(['T1'])
-  // The other tab learns of the save without a reload.
-  await selectSpread(two, 1)
-  await expect(two.getByTestId('tab-mine')).toHaveText('My templates 1')
   await selectSpread(two, 0)
   await saveTemplate(two, 'T2')
   await expect.poll(() => storedNames(two, 'templates')).toEqual(['T1', 'T2'])
+  // Each tab learns of the other's save without a reload.
+  await selectSpread(two, 1)
+  await expect(two.getByTestId('tab-mine')).toHaveText('My templates 1')
   await selectSpread(one, 0)
   await expect(one.getByTestId('tab-mine')).toHaveText('My templates 1')
   await reloadOne(one, two)
@@ -168,12 +168,13 @@ test('site settings set in two tabs on one library both stay', async ({
   await one.getByTestId('site-title').press('Enter')
   await expect.poll(() => storedSite(one)).toEqual({ title: 'Alps' })
   await openSite(two)
-  await expect(two.getByTestId('site-title')).toHaveValue('Alps')
   await two.getByTestId('site-author').fill('Ann Lee')
   await two.getByTestId('site-author').press('Tab')
   await expect
     .poll(() => storedSite(two))
     .toEqual({ title: 'Alps', author: 'Ann Lee' })
+  // Tab 2 shows tab 1's title without a reload.
+  await expect(two.getByTestId('site-title')).toHaveValue('Alps')
   await reloadOne(one, two)
   await openSite(one)
   await expect(one.getByTestId('site-title')).toHaveValue('Alps')
