@@ -243,6 +243,33 @@ describe('createPublishStore', () => {
     expect(store.getSnapshot()).toBe(PUBLISH_IDLE)
   })
 
+  it('runs again after a seen failure, through to the done expiry', () => {
+    const fake = fakeClock()
+    const store = createPublishStore(fake.clock)
+    const listener = vi.fn()
+    store.subscribe(listener)
+
+    store.dispatch({ type: 'start' })
+    store.dispatch({ type: 'failed', failure })
+    expect(store.dispatch({ type: 'start' })).toBe(true)
+    expect(store.getSnapshot()).toEqual({ kind: 'running', percent: 0 })
+    store.dispatch({ type: 'failed', failure })
+    expect(store.dispatch({ type: 'seen' })).toBe(true)
+
+    expect(store.dispatch({ type: 'start' })).toBe(true)
+    store.dispatch({ type: 'progress', percent: 70 })
+    fake.advance(PUBLISH_PROGRESS_MS)
+    fake.frame()
+    expect(store.getSnapshot()).toEqual({ kind: 'running', percent: 70 })
+    store.dispatch(done)
+    expect(fake.timers).toHaveLength(1)
+    fake.advance(PUBLISH_DONE_MS)
+
+    expect(store.getSnapshot()).toBe(PUBLISH_IDLE)
+    expect(fake.timers).toEqual([])
+    expect(listener).toHaveBeenCalledTimes(9)
+  })
+
   it('a new run cancels the pending done expiry', () => {
     const fake = fakeClock()
     const store = createPublishStore(fake.clock)

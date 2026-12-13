@@ -23,13 +23,15 @@ export const JOB_DONE_MS = 4000
  * Module store over a pure job reducer (Export site, Print). `progress` is
  * published at most every `JOB_PROGRESS_MS`, in an animation frame; other
  * events at once, each arming an `expire` after `JOB_DONE_MS` (the reducer
- * lets it end only a done job).
+ * lets it end only a done job). `expires` narrows the arming to the states
+ * it accepts (Publish: `done` only); by default every such change arms it.
  */
 export function createJobStore<S, E extends { type: string }>(
   // Only reducers that take `expire` fit: the store dispatches it.
   reduce: { type: 'expire' } extends E ? (state: S, event: E) => S : never,
   idle: S,
   clock: JobClock,
+  expires: (state: S) => boolean = () => true,
 ): JobStore<S, E> {
   const expire = { type: 'expire' } as E
   let state = idle
@@ -69,9 +71,11 @@ export function createJobStore<S, E extends { type: string }>(
     }
     // Every other change shows at once; only a done job reacts to the expiry.
     clock.clearTimer(expireTimer)
-    expireTimer = clock.setTimer(() => {
-      dispatch(expire)
-    }, JOB_DONE_MS)
+    expireTimer = expires(next)
+      ? clock.setTimer(() => {
+          dispatch(expire)
+        }, JOB_DONE_MS)
+      : undefined
     publish()
     return true
   }
