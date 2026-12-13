@@ -433,6 +433,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [lite] [demo-photo-kept](roadmap/P5/demo-photo-kept.md) — Bug: /next-roadmap-item demo-photo-kept
 - [ ] [lite] [demo-fill-empty](roadmap/P5/demo-fill-empty.md) — Bug: /next-roadmap-item demo-fill-empty
+- [ ] [feature] [principles-cover-delete-hidden](roadmap/P5/principles-cover-delete-hidden.md) — Bug: /next-roadmap-item principles-cover-delete-hidden
 - [ ] [feature] [review-f7-unsaved-edits](roadmap/P5/review-f7-unsaved-edits.md) — Bug: /next-roadmap-item review-f7-unsaved-edits
 - [ ] [lite] [review-f2-photo-ids](roadmap/P5/review-f2-photo-ids.md) — Bug: /next-roadmap-item review-f2-photo-ids
 - [ ] [lite] [rd-demo-r69-preview](roadmap/P5/rd-demo-r69-preview.md) — Bug: /next-roadmap-item rd-demo-r69-preview
