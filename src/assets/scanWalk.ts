@@ -107,7 +107,7 @@ async function pushScannedFiles(
           file,
         })
       } catch {
-        // Skip unreadable entries; readForHash surfaces corrupted.
+        // Skip unreadable entries silently: the scan drops them, nothing reports them.
       }
     }
   }
