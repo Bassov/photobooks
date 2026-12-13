@@ -3,6 +3,7 @@
 Tag: prep
 Milestone: P5
 Title: Polka: the product reads the kit in place (two doors in src/polka/, kit types pass the product's flags, polka tree checks)
+Status: done
 
 ## Scope
 
