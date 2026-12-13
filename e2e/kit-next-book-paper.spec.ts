@@ -280,8 +280,9 @@ test('PW01 Spread: Design keeps the spread, placed in the narrower table; Back i
     .click()
   await expect(paper(page)).toHaveCount(0)
   await expect(
-    table(page).getByText('The whole book: stage rd-book'),
+    table(page).getByRole('region', { name: 'Whole book' }),
   ).toBeVisible()
+  await expect(table(page)).not.toContainText('stage rd-book')
 })
 
 test('the manifest: nine features on the index, Spread on the table built; an unbuilt one keeps its page', async ({

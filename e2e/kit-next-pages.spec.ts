@@ -76,7 +76,8 @@ async function open(page: Page, path: string) {
 
 const demo = (page: Page) => page.getByRole('region', { name: 'Demo' })
 const stage = (page: Page) => page.locator('.pk-pg-stage')
-const pager = (page: Page) => page.getByRole('group', { name: 'Pages' })
+const pager = (page: Page) =>
+  page.getByRole('group', { name: 'Pages', exact: true })
 const seg = (page: Page) =>
   demo(page).locator('.pk-pg-switch > [role="radiogroup"]')
 const select = (page: Page) =>

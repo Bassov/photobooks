@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useRef, useState } from "react"
+import { type CSSProperties, Fragment, type ReactNode, useRef, useState } from "react"
 import type { Key } from "react-aria-components"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
@@ -7,8 +7,6 @@ import type { FinishProps } from "../FinishButton/FinishButton"
 import { PreviewBook, type PreviewBookHandle } from "../../shelf/PreviewBook/PreviewBook"
 import { PreviewHost } from "../Preview/PreviewHost"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
-import { Table } from "../Table/Table"
-import { STANDIN_INSETS, TableStandIn } from "../TableStandIn/TableStandIn"
 import { TopBar } from "../TopBar/TopBar"
 import { Tray } from "../Tray/Tray"
 import { TrayLine } from "../TrayLine/TrayLine"
@@ -18,6 +16,7 @@ import { pagerLabel, SAMPLE_BOOK, SAMPLE_PHOTOS } from "./sampleBook"
 import { back, withMode, type FrameStart } from "./state"
 import { FrameToasts, useToastBottom, useToastDoor } from "./toasts"
 import { useStatus } from "./useStatus"
+import { viewTable } from "./viewTable"
 
 export interface FrameDemoProps {
   start: FrameStart
@@ -39,7 +38,7 @@ const VIEWS = ["grid", "guides", "snap"]
 const NO_SAMPLES: readonly ReactNode[] = []
 
 /** The whole frame, live, from a scenario's starting state: the switch changes the mode, Back goes to the
- *  whole book, the camera zooms and pans the stand-in. The tray holds the sample folder: full in Arrange
+ *  whole book; the table shows what the view names (`viewTable`), the camera zooms and pans Design's spread. The tray holds the sample folder: full in Arrange
  *  (hand-off `02`, `03`, `03b`), one line in Design (`05`, `Show photos` goes back to Arrange), its reading row
  *  while the book is made (`30` / `31` row 1). */
 export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, finish, toasts: given }: FrameDemoProps) {
@@ -82,15 +81,14 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
             />
           }
           table={
-            <Table
-              key={s.view}
-              insets={STANDIN_INSETS}
-              camera={spread}
-              status={line.status}
-              statusTop={s.mode === "design" && views.has("rulers") ? 34 : 12}
-              onDrag={status ? line.onDrag : undefined}
-              bars={
-                spread ? (
+            <Fragment key={`${s.view} ${s.mode}`}>
+              {viewTable(s.view, s.mode, {
+                views,
+                onOpen: () => setS({ mode: "arrange", view: "spread" }),
+                status: line.status,
+                statusTop: s.mode === "design" && views.has("rulers") ? 34 : 12,
+                onDrag: status ? line.onDrag : undefined,
+                bars: spread ? (
                   <SpreadBar
                     mode={s.mode}
                     pager={pagerLabel(book.spread, book.pages)}
@@ -98,11 +96,9 @@ export function FrameDemo({ start, zoomMenuOpen, rulers, status, previewOpen, fi
                     views={views}
                     onViews={setViews}
                   />
-                ) : null
-              }
-            >
-              <TableStandIn view={s.view} />
-            </Table>
+                ) : null,
+              })}
+            </Fragment>
           }
           tray={
             s.mode === "design" ? (
