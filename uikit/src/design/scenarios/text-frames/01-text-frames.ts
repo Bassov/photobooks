@@ -1,8 +1,7 @@
 import { SAMPLE_BOOK } from "../../../frame/demo/sampleBook"
 import { fromPhotos } from "../../demo/inspector"
 import { DEFAULT_VIEWS, type StartZoom } from "../../demo/state"
-import { withMoreFrames } from "../../demo/more78"
-import { gridOf, SPREAD_MM, spreadAt, TEXT_LINES } from "../../demo/spreads"
+import { ARRANGED_7_8, gridOf, SPREAD_MM, TEXT_LINES } from "../../demo/spreads"
 import { clickedTextBox, liveValues, partChar } from "../../demo/typing"
 import type { DesignScenario } from "../../scenarios"
 
@@ -12,11 +11,11 @@ const TYPING_ZOOM: StartZoom = { zoom: 1.6, x: -886, y: 44 }
 const NEW_ZOOM: StartZoom = { zoom: 1.6, x: 64, y: 44 }
 
 /* D16 rd-design-text (Designer spec rd-design 5 `text-frames`, TX01–TX06; hand-off rd-design 4.6, `07`, `07b`, `37`
-   row 2). Pages 7–8 at Fit (Typing and the new frame at 160 %, r66 M213): the title frame on page 8 (its third line left out, so the `+` shows) and, for the new
-   and the empty frame, a Body frame on the two free columns of page 7 (`_design.js` `FREE.top`), the seventh frame
-   on the spread. */
+   row 2). Pages 7–8 at Fit (Typing and the new frame at 160 %, r66 M213) as Arrange shows them (`arranged`): the
+   title frame on page 8 (its third line left out, so the `+` shows) and, for the new and the empty frame, a Body
+   frame on the two free columns of page 7 (`_design.js` `FREE.top`), the seventh frame on the spread. */
 
-const spread = spreadAt(3)
+const spread = ARRANGED_7_8
 const g = gridOf(spread.grid)
 const FREE_TOP = { x: g.colX(0, 0), y: g.rowY(0), w: g.spanW(2), h: g.spanH(2) }
 const fresh = { id: "text-new", kind: "text", textStyle: "body", lines: [], ...FREE_TOP } as const
@@ -31,7 +30,7 @@ const said = {
   Caption: `${TEXT_LINES[0]}\nBangkok`,
   Date: `June\n${TEXT_LINES[2]}`,
 }
-const frames = withMoreFrames(spread.frames).map((f) =>
+const frames = spread.frames.map((f) =>
   f.id === "text" ? { ...f, lines: [LIVE_TITLE], from: page8, values: said } : f,
 )
 
@@ -53,13 +52,13 @@ const small = { ...clicked, lines: [SMALL_LINE] }
    with a pick; TX14–TX16 the title frame with its plain lines (`Under the break at` / `Waimea, 9 February` / `2026`)
    typed in at 160 %; TX18 TX02's Body frame with two typed lines; TX19 TX11 with a word picked. */
 const typingStart = {
-  spread: 3,
+  spread: 3, arranged: true,
   views: DEFAULT_VIEWS,
   frames,
   selected: ["text"],
   zoom: TYPING_ZOOM,
 } as const
-const plainStart = { spread: 3, views: DEFAULT_VIEWS, selected: ["text"], zoom: TYPING_ZOOM } as const
+const plainStart = { spread: 3, arranged: true, views: DEFAULT_VIEWS, selected: ["text"], zoom: TYPING_ZOOM } as const
 /** The spread's note (Designer Spec rd-demo-book 4: sample words are the spread's `note`) in two lines. */
 const BODY_LINES = [
   "Rain at night: riders come out of gold mist,",
@@ -72,7 +71,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Typing",
     // `07`: at 160 %, the caret after `Waimea.` (after the caption's part and its full stop)
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       frames,
       selected: ["text"],
@@ -85,7 +84,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "New text frame",
     // `07b`: at 160 %, the new frame's corner at the table's left
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [fresh],
       selected: [fresh.id],
@@ -93,16 +92,16 @@ export const scenarios: readonly DesignScenario[] = [
       zoom: NEW_ZOOM,
     },
   },
-  { nn: 3, name: "At rest", start: { spread: 3, views: DEFAULT_VIEWS } },
-  { nn: 4, name: "Under the pointer", start: { spread: 3, views: DEFAULT_VIEWS, hover: "text" } },
-  { nn: 5, name: "Selected", start: { spread: 3, views: DEFAULT_VIEWS, selected: ["text"] } },
-  { nn: 6, name: "Empty, at rest", start: { spread: 3, views: DEFAULT_VIEWS, extra: [fresh] } },
+  { nn: 3, name: "At rest", start: { spread: 3, arranged: true, views: DEFAULT_VIEWS } },
+  { nn: 4, name: "Under the pointer", start: { spread: 3, arranged: true, views: DEFAULT_VIEWS, hover: "text" } },
+  { nn: 5, name: "Selected", start: { spread: 3, arranged: true, views: DEFAULT_VIEWS, selected: ["text"] } },
+  { nn: 6, name: "Empty, at rest", start: { spread: 3, arranged: true, views: DEFAULT_VIEWS, extra: [fresh] } },
   {
     nn: 9,
     name: "Sized while typing",
     // `07c`: the S handle pulled to the guide while typed in, the bottom edge caught (the still goes at the first press)
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       frames: tall,
       selected: ["text"],
@@ -116,7 +115,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "A click of the Text tool",
     // `63` 2.1: at Fit, the Text tool's 60 × 14 mm Body frame, the caret in it
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [clicked],
       selected: [clicked.id],
@@ -128,7 +127,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Small frame, typing",
     // `63` 2.2: a line typed, the caret after its last letter
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [small],
       selected: [small.id],
@@ -140,7 +139,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Small frame at 160 %",
     // `63` 2.3: TX11 with the frame's corner at the table's left
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [small],
       selected: [small.id],
@@ -183,7 +182,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Body: a picked Enter",
     // `64` 3.1: TX02's frame with two typed lines, `gold mist,`, its Enter and `a pale poncho` picked
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [{ ...fresh, lines: BODY_LINES }],
       selected: [fresh.id],
@@ -196,7 +195,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Small frame, a word picked",
     // `64` 3.2: TX11 with `February` picked
     start: {
-      spread: 3,
+      spread: 3, arranged: true,
       views: DEFAULT_VIEWS,
       extra: [small],
       selected: [small.id],

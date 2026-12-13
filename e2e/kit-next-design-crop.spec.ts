@@ -422,7 +422,9 @@ test('rd-design-3 check 5 (Design): in #/demo a double click on a photo shows it
 test('D20: Enter on the selected photo frame enters crop, Esc ends it with the frame selected', async ({
   page,
 }) => {
-  await open(page, 'Frame selected', 'frame-selection-handles')
+  // pages 7–8 as Arrange shows them (an empty frame and a text frame there), the hero picked
+  await open(page, 'Three frames', 'frame-selection-handles')
+  await frame(page, 'hero').click()
   await expect(handles(page)).toHaveCount(8)
   await page.locator('.pk-design-table').focus()
   await page.keyboard.press('Enter')

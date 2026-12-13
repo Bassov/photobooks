@@ -266,11 +266,13 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await expect(selectedLine(page)).toHaveCount(0)
     await expect(page.locator('.pk-design-turned')).toHaveCount(0)
 
-    // s2 (drawn on page 7 over the hero) selected: the place beside its upper right corner lies over the hero
-    await open(page, 'Frame selected')
-    const s2 = await box(frame(page, 's2'))
+    // pages 7–8 as Arrange shows them (the title's s2 is now s1, 88 under the hero on page 7): s1 selected, the
+    // place beside its upper right corner lies over the hero
+    await open(page, 'Three frames')
+    await page.keyboard.press('Escape')
+    const s2 = await box(frame(page, 's1'))
     await page.mouse.click(s2.x + s2.width / 2, s2.y + s2.height / 2)
-    await expect(frame(page, 's2')).toHaveAttribute('data-selected', '')
+    await expect(frame(page, 's1')).toHaveAttribute('data-selected', '')
     // with Guides off nothing but the hero lies under that point
     await page
       .getByRole('toolbar', { name: 'Spread' })
@@ -491,7 +493,8 @@ test.describe('rd-design D23: turning a frame from the page', () => {
     await expect(fieldBox(page, 'Angle')).toHaveCount(1)
     await expectBox(fieldBox(page, 'Angle'), { width: 184, height: 28 })
     await expect(field(page, 'Angle')).not.toBeFocused()
-    await expect(panel(page)).toContainText('layer 2 of 6')
+    // pages 7–8 as the book has them: the hero under 06
+    await expect(panel(page)).toContainText('layer 1 of 2')
     // the held turn ends at the first key: the angle stays, the line leaves
     await table(page).focus()
     await page.keyboard.press('Shift')

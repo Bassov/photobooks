@@ -1,11 +1,11 @@
 import { samplePhoto } from "../../../book/demo/book"
-import { MORE_PHOTOS } from "../../demo/more78"
 import { DEFAULT_VIEWS } from "../../demo/state"
-import { type DesignFrame, SPREAD_MM } from "../../demo/spreads"
+import { type DesignFrame, SPARE_PHOTO, SPREAD_MM } from "../../demo/spreads"
 import type { DesignScenario } from "../../scenarios"
 
 /* D24 rd-design-small-handles (Designer spec rd-masters-1 5; Studio `53` row 2). A small frame selected on page 7 at
-   Fit, at X 18, Y 18 mm of the spread (75.94, 256.94 of the window), added through `extra`. FH16: an empty frame
+   Fit, at X 18, Y 18 mm of the spread (75.94, 256.94 of the window), added through `extra` on pages 7–8 as Arrange
+   shows them (`arranged`: page 7's first two columns are free there, the hero stands from column 3). FH16: an empty frame
    5 × 5 mm (9.43 px): both sides short, four handles outside its corners. FH17: a photo 40 × 16 mm (75.43 × 30.17):
    one side short, four handles outside the middles of its sides. */
 
@@ -23,6 +23,7 @@ export const scenarios: readonly DesignScenario[] = [
     name: "Small frame, four corners",
     start: {
       spread: 3,
+      arranged: true,
       views: DEFAULT_VIEWS,
       selected: ["small"],
       extra: [{ ...at("small", 5, 5), kind: "empty" }],
@@ -35,13 +36,14 @@ export const scenarios: readonly DesignScenario[] = [
     name: "One short side",
     start: {
       spread: 3,
+      arranged: true,
       views: DEFAULT_VIEWS,
       selected: ["short"],
       extra: [
         {
           ...at("short", 40, 16),
           kind: "photo",
-          photo: samplePhoto(MORE_PHOTOS.spare),
+          photo: samplePhoto(SPARE_PHOTO),
         },
       ],
     },

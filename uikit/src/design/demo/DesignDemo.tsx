@@ -26,7 +26,7 @@ import {
 } from "./spreadPanel"
 import { masterItemsOf, withPanels } from "../../demo/book"
 import { getSession, update } from "../../demo/session"
-import { bookSpread } from "./spreads"
+import { bookSpread, startSpread } from "./spreads"
 import { StartCamera } from "./StartCamera"
 import { type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useState } from "react"
 import { MasterItemContext } from "../MasterItem/live"
@@ -375,7 +375,7 @@ function SpreadDemo({
 }: SpreadDemoProps) {
   const [views, setViews] = useViews(start, memo)
   const [tool, setTool] = useState<DesignTool>(start.tool ?? "select")
-  const base = spreadOf(start.spread)
+  const base = start.arranged === true ? startSpread(start) : spreadOf(start.spread)
   // under rd-masters' items (`MasterItemContext`, the masters pages) the slot with none of these frames selected is
   // theirs: their Spread panel with `Changed on this spread`, or an overridden item's panel (rd-masters Spec 4.5)
   const mastersOwnSlot = useContext(MasterItemContext) !== null

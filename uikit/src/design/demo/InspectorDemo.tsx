@@ -40,7 +40,7 @@ import {
 } from "./inspector"
 import { ARROWS, nudge, pressFrame, type Selection, SHIFT_STEP } from "./selection"
 import { gridShown, type InspectorStart, panelStart, type SpreadPanelState } from "./spreadPanel"
-import { bookSpread, type DesignFrame, type DesignSpread } from "./spreads"
+import { type DesignFrame, type DesignSpread, startSpread } from "./spreads"
 import { type DesignStart, viewsFrom } from "./state"
 import {
   chosenStyle,
@@ -91,7 +91,11 @@ function useInspectorDemo(start: InspectorDemoStart, spread: DesignSpread) {
   const [hover, setHover] = useState<string | null>(start.hover ?? null)
   const [layers, setLayers] = useState<readonly string[]>(() =>
     spread.index === 3
-      ? [...LAYERS_7_8, ...(start.extra ?? []).map((f) => f.id).filter((id) => !LAYERS_7_8.includes(id))]
+      ? [
+          // the book's own spread has two of them
+          ...LAYERS_7_8.filter((id) => frames.some((f) => f.id === id)),
+          ...(start.extra ?? []).map((f) => f.id).filter((id) => !LAYERS_7_8.includes(id)),
+        ]
       : frames.map((f) => f.id),
   )
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set(start.locked))
@@ -363,7 +367,7 @@ function StyledFrames({ frames, styles }: { frames: readonly DesignFrame[]; styl
  *  items away. A frame's style shows on the page (D11). */
 export function InspectorDemo({ start }: { start: InspectorDemoStart }) {
   const [views, setViews] = useState<Set<Key>>(() => new Set(start.views))
-  const base = bookSpread(start.spread)
+  const base = startSpread(start)
   const [panel, setPanel] = useState<SpreadPanelState>(() => panelStart(base, start.panel))
   const spread: DesignSpread = {
     ...base,

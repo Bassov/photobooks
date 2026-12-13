@@ -240,8 +240,8 @@ test.describe('FH01 Frame selected', () => {
       width: S1.width,
       height: S1.height,
     })
-    // the photo moves with its frame, and the handles with the line (s1 paints third: layer 3 of 6, D14)
-    await expectBox(page.locator('.pk-slot').nth(2), {
+    // the photo moves with its frame, and the handles with the line (s1 paints second: layer 2 of 2, D14)
+    await expectBox(page.locator('.pk-slot').nth(1), {
       x: S1.x + 11 * MM,
       y: S1.y + MM,
     })
