@@ -3,28 +3,10 @@
  * book title opens it; it stays until another item (frame, spread, cover) is
  * picked, which calls `setCoverSelected`.
  */
-let selected = false
-const listeners = new Set<() => void>()
+import { createFlagStore } from './flagStore'
 
-export function isBookSettingsSelected(): boolean {
-  return selected
-}
+const selected = createFlagStore(false)
 
-export function subscribeBookSettingsSelection(
-  listener: () => void,
-): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export function setBookSettingsSelected(next: boolean): void {
-  if (next === selected) {
-    return
-  }
-  selected = next
-  for (const listener of listeners) {
-    listener()
-  }
-}
+export const isBookSettingsSelected = selected.get
+export const subscribeBookSettingsSelection = selected.subscribe
+export const setBookSettingsSelected = selected.set
