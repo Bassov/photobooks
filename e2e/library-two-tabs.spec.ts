@@ -47,7 +47,10 @@ async function reloadOne(one: Page, two: Page): Promise<void> {
   await saved(one)
 }
 
-/** `library.json` of the OPFS test library (`null` mid-save: poll again). */
+/**
+ * `library.json` of the OPFS test library. `null` mid-save (the file is being
+ * swapped in, or reads empty / cut short): the poll tries again.
+ */
 async function libraryJson(
   page: Page,
 ): Promise<Record<string, unknown> | null> {
@@ -55,9 +58,12 @@ async function libraryJson(
     'photobooks-e2e-library',
     'library.json',
   ])
-  return text === OPFS_MID_WRITE
-    ? null
-    : (JSON.parse(text) as Record<string, unknown>)
+  if (text === OPFS_MID_WRITE) return null
+  try {
+    return JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return null
+  }
 }
 
 async function storedNames(
