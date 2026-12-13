@@ -9,7 +9,7 @@ Round 89 of the redesign program (phase K, kit only, new tree `uikit/next/src`),
 
 ## Scope
 
-- [ ] M269: the `inspector` scenarios `Frame`, `A frame style, the list open`, `Save as a style`, `Locked` and `A missing file` (`uikit/next/src/design/scenarios/inspector/`) select 06's own frame on page 8 (`s1`) instead of the hero (05); the Photo section reads `06.webp`, `2880 × 3840 px` and `ppiOf`'s value; the missing file is 06
+- [x] M269: the `inspector` scenarios `Frame`, `A frame style, the list open`, `Save as a style`, `Locked` and `A missing file` (`uikit/next/src/design/scenarios/inspector/`) select 06's own frame on page 8 (`s1`) instead of the hero (05); the Photo section reads `06.webp`, `2880 × 3840 px` and `ppiOf`'s value; the missing file is 06
 - **Browser check:** `/uikit/#/full/inspector?scenario=Frame` (then the other four): the Photo section reads `06.webp`, `2880 × 3840 px`, `637 ppi`; `A missing file` reads `06.webp`, `Not in Thailand 2026`
 
 ## Done when
