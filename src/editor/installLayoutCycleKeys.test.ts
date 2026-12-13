@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
-import {
-  installLayoutCycleKeys,
-  layoutCycleKeyDir,
-} from './installLayoutCycleKeys'
+import { installLayoutCycleKeys } from './installLayoutCycleKeys'
 import { resetLeftPanelTabForTests, setLeftPanelTab } from './leftPanelTabStore'
 import {
   resetActiveSpreadIdForTests,
@@ -39,26 +36,6 @@ function seed(count: number): void {
     importExpectedCount: 0,
   })
 }
-
-describe('layoutCycleKeyDir', () => {
-  const plain = {
-    code: 'BracketRight',
-    shiftKey: true,
-    ctrlKey: false,
-    metaKey: false,
-    altKey: false,
-  }
-
-  it('maps Shift + physical brackets only', () => {
-    expect(layoutCycleKeyDir(plain)).toBe(1)
-    expect(layoutCycleKeyDir({ ...plain, code: 'BracketLeft' })).toBe(-1)
-    expect(layoutCycleKeyDir({ ...plain, code: 'KeyB' })).toBeNull()
-    expect(layoutCycleKeyDir({ ...plain, shiftKey: false })).toBeNull()
-    expect(layoutCycleKeyDir({ ...plain, ctrlKey: true })).toBeNull()
-    expect(layoutCycleKeyDir({ ...plain, metaKey: true })).toBeNull()
-    expect(layoutCycleKeyDir({ ...plain, altKey: true })).toBeNull()
-  })
-})
 
 describe('installLayoutCycleKeys', () => {
   let dispose: () => void = () => undefined

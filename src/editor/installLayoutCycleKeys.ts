@@ -1,27 +1,23 @@
-import { isTypingTarget } from './isTypingTarget'
+import {
+  EDITOR_SHORTCUT,
+  registerKeymap,
+  type KeymapEntry,
+} from './editorKeymap'
 import { cycleLayout, layoutCycleBlocked } from './layoutCycle'
 import { getActiveSpreadId } from './photoRootSession'
 
-/** ⇧[ previous, ⇧] next (physical brackets, D2); null for any other key. */
-export function layoutCycleKeyDir(event: {
-  code: string
-  shiftKey: boolean
-  ctrlKey: boolean
-  metaKey: boolean
-  altKey: boolean
-}): 1 | -1 | null {
-  if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
-    return null
-  }
-  if (event.code === 'BracketRight') {
-    return 1
-  }
-  return event.code === 'BracketLeft' ? -1 : null
-}
-
-// A layer over the editor (site Preview, dialogs) or a live marquee owns the keys.
-const MUTED =
-  '[aria-modal="true"], .editor-shell[inert], body > [data-testid="marquee"]'
+// ⇧] next, ⇧[ previous (physical brackets, D2). A layer over the editor
+// (site Preview, dialogs) or a live marquee owns the keys.
+const cycleEntry = (id: string, code: string, dir: 1 | -1): KeymapEntry => ({
+  id,
+  chords: [{ code, shift: true, repeat: true }],
+  off: [...EDITOR_SHORTCUT, 'layer-off'],
+  run: () => {
+    const spreadId = getActiveSpreadId()
+    if (spreadId === null || layoutCycleBlocked()) return false
+    return cycleLayout(spreadId, dir)
+  },
+})
 
 /**
  * Designer cycle-layouts: ⇧[ / ⇧] step the active spread through its layout
@@ -29,24 +25,8 @@ const MUTED =
  * cycles); the default is prevented only when a layout was applied.
  */
 export function installLayoutCycleKeys(): () => void {
-  const onKey = (event: KeyboardEvent): void => {
-    const dir = layoutCycleKeyDir(event)
-    const spreadId = getActiveSpreadId()
-    if (
-      dir === null ||
-      spreadId === null ||
-      isTypingTarget(event.target) ||
-      layoutCycleBlocked() ||
-      document.querySelector(MUTED) !== null
-    ) {
-      return
-    }
-    if (cycleLayout(spreadId, dir)) {
-      event.preventDefault()
-    }
-  }
-  window.addEventListener('keydown', onKey)
-  return () => {
-    window.removeEventListener('keydown', onKey)
-  }
+  return registerKeymap([
+    cycleEntry('cycle-layout-next', 'BracketRight', 1),
+    cycleEntry('cycle-layout-prev', 'BracketLeft', -1),
+  ])
 }
