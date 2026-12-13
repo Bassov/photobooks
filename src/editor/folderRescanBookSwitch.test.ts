@@ -287,6 +287,9 @@ describe('startFolderRescan stops once another book is open', () => {
       openStoreBook('book-a')
       openBDuring(source)
       const retainSpy = vi.spyOn(assetSources, 'retainAssetSource')
+      const importSpy = vi
+        .spyOn(importPhotos, 'importPhotoFiles')
+        .mockResolvedValue({ imported: 0, errors: [], skipped: 0 })
 
       await startFolderRescan({
         sourceRootId: ROOT_A,
@@ -298,6 +301,7 @@ describe('startFolderRescan stops once another book is open', () => {
       expect(getBookStoreSnapshot().book.id).toBe('book-b')
       expect(galleryPaths()).toEqual([])
       expect(retainSpy).not.toHaveBeenCalled()
+      expect(importSpy).not.toHaveBeenCalled()
       expect(photoRootSession.getFolderRescanProgress()).toBeNull()
     },
   )
