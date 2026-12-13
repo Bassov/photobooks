@@ -244,7 +244,7 @@ export interface PhotoNeed {
 }
 
 /** The photo a resolved frame prints; undefined for a frame without one. */
-export function photoNeed(item: {
+function photoNeed(item: {
   assetId?: string
   adjust?: ResolvedItem['adjust']
 }): PhotoNeed | undefined {
@@ -256,7 +256,7 @@ export function photoNeed(item: {
 }
 
 /** Key of a `PhotoNeed` in the embedded map: the asset id when unadjusted. */
-export function photoKey(need: PhotoNeed | undefined): string | undefined {
+function photoKey(need: PhotoNeed | undefined): string | undefined {
   if (need?.filter === undefined) return need?.assetId
   return `${need.assetId}\n${need.filter}`
 }
