@@ -49,6 +49,7 @@
     "src/project/index.ts": ["types", "exports"],
     "src/assets/index.ts": ["types", "exports"],
     "src/perf/exposePerf.ts": ["types"],
-    "src/photo/exifSchema.ts": ["types"]
+    "src/photo/exifSchema.ts": ["types"],
+    "uikit/src/ui/ToastRegion/ToastRegion.tsx": ["unlisted"]
   }
 }
