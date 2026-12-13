@@ -1,5 +1,10 @@
 import { sha256HexSync } from '../../assets/sha256Sync'
-import { pagesOf, resolveParentFrames, type Book } from '../../core'
+import {
+  pagesOf,
+  resolveParentFrames,
+  resolveTextContent,
+  type Book,
+} from '../../core'
 import { DERIVATIVE_PRESETS, resolvePresets } from '../../derivatives/plan'
 import {
   bookPublishStatus,
@@ -268,10 +273,28 @@ function shareImage(sources: Sources, prefix: string): string {
   return `${prefix}${found.src}`
 }
 
-/** The frozen book with asset records reduced to their ids (no paths, captions, GPS). */
+/**
+ * The frozen book with asset records reduced to their ids (no paths, captions,
+ * GPS). Live text frames are resolved to static text first, against the full
+ * records, so the site shows what the editor and the PDF show.
+ */
 function siteBook(book: Book): Book {
   return {
     ...book,
+    spreads: book.spreads.map((spread) => ({
+      ...spread,
+      frames: spread.frames.map((frame) =>
+        frame.content?.type === 'template'
+          ? {
+              ...frame,
+              content: {
+                type: 'static' as const,
+                text: resolveTextContent(book, spread, frame).text,
+              },
+            }
+          : frame,
+      ),
+    })),
     assets: Object.fromEntries(Object.keys(book.assets).map((id) => [id, {}])),
     gallery: [],
   }
