@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r91-site-late-error
+Status: done
 
 Round 91 M274 (Designer parity rd-demo-book-1 p3 NOT PASS; hand-off 4.6, 4.7). When the kit's `site-lightbox / A photo
 that did not load` is left within ~100 ms of opening, the lost pictures' `error` arrives after the site has left;
