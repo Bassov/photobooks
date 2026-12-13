@@ -57,6 +57,10 @@ export interface PictureProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 
   "data-force"?: "mid"
 }
 
+/** The address each `<img>` was first committed with while asked (`Picture`'s ref): the "complete before the first
+ *  paint" check runs once per element and address. */
+const checked = new WeakMap<HTMLImageElement, string>()
+
 const join = (base: string, extra: string | undefined) => (extra ? `${base} ${extra}` : base)
 
 /** The `<img class="pk-pic">` of a place (Spec 2.2): `data-pic` `wait` / `there` / `failed`; it fades in over
@@ -92,9 +96,13 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const below = pic === "there" && (cur.still || cur.faded) ? undefined : underText || undefined
 
   /* A picture complete before the first paint (the memory cache) shows without the fade: the attributes are written
-     on the element here, before the paint. */
+     on the element here, before the paint. Only at the element's first commit with this address: a later render can
+     land after the file is in (`complete`) but before its `load` task, and that picture has been waiting on screen,
+     so it fades. */
   const ref = (el: HTMLImageElement | null) => {
-    if (!el || !asked || stateOf(src) === "there") return
+    if (!el || !asked || checked.get(el) === src) return
+    checked.set(el, src)
+    if (stateOf(src) === "there") return
     if (el.complete && el.naturalWidth > 0) {
       el.dataset.pic = "there"
       el.dataset.still = ""
