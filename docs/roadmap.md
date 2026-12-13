@@ -380,6 +380,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [demo-wait-cover-start](roadmap/P5/demo-wait-cover-start.md) — Bug: /next-roadmap-item demo-wait-cover-start
 - [ ] [feature] [design-r87-demo-book-bar](roadmap/P5/design-r87-demo-book-bar.md) — Bug: /next-roadmap-item design-r87-demo-book-bar
 - [ ] [lite] [ci-burn-in-time-cap](roadmap/P5/ci-burn-in-time-cap.md) — Bug: /next-roadmap-item ci-burn-in-time-cap
+- [ ] [feature] [craft-publish-job-store](roadmap/P5/craft-publish-job-store.md) — Bug: /next-roadmap-item craft-publish-job-store
 - [ ] [feature] [design-r89-inspector-photo](roadmap/P5/design-r89-inspector-photo.md) — Bug: /next-roadmap-item design-r89-inspector-photo
 - [ ] [feature] [fv2-no-book-bak](roadmap/P5/fv2-no-book-bak.md) — Bug: /next-roadmap-item fv2-no-book-bak
 - [ ] [lite] [demo-book-pdf](roadmap/P5/demo-book-pdf.md) — Bug: /next-roadmap-item demo-book-pdf
