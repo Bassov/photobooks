@@ -17,7 +17,6 @@ import { measureHandlerSync } from '../perf/measureHandler'
 import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import { getCropTarget } from './cropMode'
-import { isSpacePanCode } from './editorChromePanels'
 import { getEditorTool, setEditorTool } from './editorToolStore'
 import {
   STATUS_FRAME_LOCKED,
@@ -49,6 +48,7 @@ import {
   type MarqueeSession,
 } from './marquee'
 import { setSnapHint } from './snapHint'
+import { installInteractionMode, isSpaceHeld } from './interactionMode'
 import { isTypingTarget } from './isTypingTarget'
 import { paintedOf } from './selectionPeer'
 import { nextEditKey, startTextEdit } from './textEditStore'
@@ -671,7 +671,7 @@ function frameButton(
 export function installFrameGesture(): () => void {
   let session: Session | null = null
   let swallowClick = false
-  let spaceDown = false
+  const uninstallMode = installInteractionMode()
   /** Hint for a plain press on a parent item, announced once its click ends. */
   let parentStatus: string | null = null
 
@@ -714,12 +714,12 @@ export function installFrameGesture(): () => void {
   const onDown = (event: PointerEvent): void => {
     if (
       session !== null ||
-      spaceDown ||
+      // Space-drag is the pasteboard pan; it never starts a frame gesture.
+      isSpaceHeld() ||
       event.button !== 0 ||
       !(event.target instanceof Element) ||
       isTypingTarget(event.target) ||
-      getCropTarget() !== null ||
-      document.querySelector('[data-panning]') !== null
+      getCropTarget() !== null
     ) {
       return
     }
@@ -1249,24 +1249,11 @@ export function installFrameGesture(): () => void {
     }
   }
 
-  // Space-drag is the pasteboard pan; it must never start a frame gesture.
-  const onSpace = (event: KeyboardEvent): void => {
-    if (isSpacePanCode(event.code)) {
-      spaceDown = event.type === 'keydown'
-    }
-  }
-  const clearSpace = (): void => {
-    spaceDown = false
-  }
-
   document.addEventListener('pointerdown', onDown, true)
   document.addEventListener('click', onClick, true)
   document.addEventListener('dragstart', onDragStart, true)
   document.addEventListener('selectstart', onDragStart, true)
   window.addEventListener('keydown', onKey, true)
-  window.addEventListener('keydown', onSpace, true)
-  window.addEventListener('keyup', onSpace, true)
-  window.addEventListener('blur', clearSpace)
   const stopAltCursor = installAltDuplicateCursor()
   return () => {
     finish()
@@ -1276,8 +1263,6 @@ export function installFrameGesture(): () => void {
     document.removeEventListener('dragstart', onDragStart, true)
     document.removeEventListener('selectstart', onDragStart, true)
     window.removeEventListener('keydown', onKey, true)
-    window.removeEventListener('keydown', onSpace, true)
-    window.removeEventListener('keyup', onSpace, true)
-    window.removeEventListener('blur', clearSpace)
+    uninstallMode()
   }
 }

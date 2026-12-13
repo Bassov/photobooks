@@ -28,6 +28,11 @@ import {
 } from './cameraStore'
 import { setEditorGestureActive } from './editorGesture'
 import { getEditorTool } from './editorToolStore'
+import {
+  isSpaceHeld,
+  subscribeSpaceHeld,
+  type SpaceChange,
+} from './interactionMode'
 import { pageLabelsFit } from './pageLabelsModel'
 import {
   beginDelayedFitFollow,
@@ -295,9 +300,7 @@ export function usePasteboardCamera({
   })
   const gestureRef = useRef<ActiveGesture | null>(null)
   const pointersRef = useRef(new Map<number, CameraPoint>())
-  /** True while Space is physically held (even off the pasteboard). */
-  const spaceHeldRef = useRef(false)
-  /** True when Space-pan is armed (held + pointer over pasteboard). */
+  /** True when Space-pan is armed (`isSpaceHeld()` + pointer over pasteboard). */
   const spaceRef = useRef(false)
   const pointerOverPasteboardRef = useRef(false)
   /** Last pointer client point for hover recovery when enter was missed. */
@@ -778,8 +781,7 @@ export function usePasteboardCamera({
     }
 
     const syncSpacePanArm = (): void => {
-      spaceRef.current =
-        spaceHeldRef.current && pointerOverPasteboardRef.current
+      spaceRef.current = isSpaceHeld() && pointerOverPasteboardRef.current
     }
 
     const setPointerOverPasteboard = (over: boolean): void => {
@@ -827,10 +829,7 @@ export function usePasteboardCamera({
         // Steal Space only while the pointer is over the pasteboard so keyboard
         // activation still works when the pointer is elsewhere. When stolen,
         // defer activation of the focused control until keyup unless a
-        // pasteboard Space-drag starts (PB-04b).
-        if (!event.repeat) {
-          spaceHeldRef.current = true
-        }
+        // pasteboard Space-drag starts (PB-04b). Held state: interactionMode.
         // Recover if pointerenter was missed (listeners attached under cursor).
         if (!pointerOverPasteboardRef.current) {
           refreshPointerOverFromLastPoint()
@@ -862,19 +861,25 @@ export function usePasteboardCamera({
       stepRef.current(direction)
     }
 
-    const onKeyUp = (event: KeyboardEvent): void => {
-      if (event.code === 'Space' || event.key === ' ') {
-        spaceHeldRef.current = false
-        spaceRef.current = false
-        if (panRef.current !== null) {
-          panRef.current = null
-          releasePanGesture()
-        }
-        const pending = pendingSpaceActivationRef.current
-        pendingSpaceActivationRef.current = null
-        if (pending !== null && document.contains(pending)) {
-          pending.click()
-        }
+    // A released Space ends the pan and runs the deferred activation; a
+    // window blur (keyup lost to another window) only ends the pan.
+    const onSpaceChange = (change: SpaceChange): void => {
+      if (isSpaceHeld()) {
+        return
+      }
+      spaceRef.current = false
+      if (panRef.current !== null) {
+        panRef.current = null
+        releasePanGesture()
+      }
+      const pending = pendingSpaceActivationRef.current
+      pendingSpaceActivationRef.current = null
+      if (
+        change === 'keyup' &&
+        pending !== null &&
+        document.contains(pending)
+      ) {
+        pending.click()
       }
     }
 
@@ -886,9 +891,10 @@ export function usePasteboardCamera({
     scroll.addEventListener('pointercancel', endPointer)
     scroll.addEventListener('pointerenter', onPointerEnterPasteboard)
     scroll.addEventListener('pointerleave', onPointerLeavePasteboard)
+    // Before the keydown listener, so the held Space is current in it.
+    const offSpace = subscribeSpaceHeld(onSpaceChange)
     // Capture so Space still arms before react-aria filmstrip rows handle it.
     window.addEventListener('keydown', onKeyDown, true)
-    window.addEventListener('keyup', onKeyUp)
     window.addEventListener('pointermove', onWindowPointerMove, {
       passive: true,
     })
@@ -902,7 +908,7 @@ export function usePasteboardCamera({
       scroll.removeEventListener('pointerenter', onPointerEnterPasteboard)
       scroll.removeEventListener('pointerleave', onPointerLeavePasteboard)
       window.removeEventListener('keydown', onKeyDown, true)
-      window.removeEventListener('keyup', onKeyUp)
+      offSpace()
       window.removeEventListener('pointermove', onWindowPointerMove)
       window.clearTimeout(settleRef.current)
       pendingWheel = null
