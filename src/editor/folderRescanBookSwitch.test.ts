@@ -306,6 +306,32 @@ describe('startFolderRescan stops once another book is open', () => {
     },
   )
 
+  it("adds other books' photos that left the folder to neither book", async () => {
+    const { tree } = folderOfA(['a-0.jpg'])
+    openStoreBook('book-a')
+
+    await startFolderRescan({
+      sourceRootId: ROOT_A,
+      directory: tree.root,
+      runLazy: false,
+      otherBookAssets: [
+        {
+          assetId: 'other-full',
+          relativePath: 'gone-full.jpg',
+          byteSize: 1,
+          mtimeMs: 1,
+          contentHash: 'b'.repeat(64),
+        },
+        { assetId: 'other-bare', relativePath: 'gone-bare.jpg' },
+      ],
+    })
+    await awaitFolderRescanForTests()
+
+    expect(galleryPaths()).toEqual(['a-0.jpg'])
+    expect(assetSources.getAssetSource('other-full')).toBeUndefined()
+    expect(assetSources.getAssetSource('other-bare')).toBeUndefined()
+  })
+
   // Gallery rows with the folder's path but no source root are not verified
   // by the priority phase, so the lazy phase imports them in batches.
   function bookWithUnrootedRows(id: string, count: number): void {

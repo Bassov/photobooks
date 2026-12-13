@@ -13,6 +13,8 @@ import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import {
   allowAccessPhotoFolderLabel,
   bindPhotoFolder,
+  clearBoundPhotoFolderForReplace,
+  getFolderRescanProgress,
   getPhotoRootSessionSnapshot,
   persistBoundPhotoFolder,
   photoFolderActionLabel,
@@ -20,6 +22,7 @@ import {
   regrantPhotoFolder,
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
+  setFolderRescanProgressForTests,
 } from './photoRootSession'
 
 function createMemoryIdb(): SessionIdb {
@@ -187,6 +190,93 @@ describe('photoRootSession bind/restore', () => {
       persistBoundPhotoFolder(sourceRootId, directory),
     ).resolves.toBe(false)
     expect(getPhotoRootSessionSnapshot().photoFolderLabel).toBe('Half')
+  })
+
+  function openBookWithAssets(
+    assets: Record<string, { sourceRootId: string; relativePath: string }>,
+  ): void {
+    const book = getBookStoreSnapshot().book
+    resetBookStore({
+      book: { ...book, gallery: Object.keys(assets), assets },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  }
+
+  it('Change folder drops the old folder tiles and binding and stops its re-scan', async () => {
+    const first = createFakeBrowserDirectory({ name: 'First' })
+    const { sourceRootId: firstRoot } = await bindPhotoFolder({
+      directory: first,
+    })
+    openBookWithAssets({
+      old: { sourceRootId: firstRoot, relativePath: 'old.jpg' },
+      kept: { sourceRootId: 'root-other', relativePath: 'kept.jpg' },
+    })
+    setFolderRescanProgressForTests({
+      total: 4,
+      completed: 1,
+      running: true,
+      phase: 'lazy',
+    })
+
+    const second = createFakeBrowserDirectory({ name: 'Second' })
+    const { sourceRootId: secondRoot } = await bindPhotoFolder({
+      directory: second,
+      replace: true,
+    })
+
+    expect(getFolderRescanProgress()).toBeNull()
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['kept'])
+    const binding = await sourceRootHandles.getBookPhotoRoot(
+      getBookStoreSnapshot().book.id,
+    )
+    expect(binding).toEqual({
+      ok: true,
+      value: { sourceRootId: secondRoot, label: 'Second' },
+    })
+    expect(getPhotoRootSessionSnapshot().photoFolderLabel).toBe('Second')
+  })
+
+  it('clearing after a reload uses the remembered binding of the book', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Remembered' })
+    const { sourceRootId } = await bindPhotoFolder({ directory })
+    openBookWithAssets({
+      old: { sourceRootId, relativePath: 'old.jpg' },
+    })
+    // Reload: no folder in memory, only the IDB binding.
+    resetPhotoRootSessionForTests()
+
+    await clearBoundPhotoFolderForReplace()
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+    const binding = await sourceRootHandles.getBookPhotoRoot(
+      getBookStoreSnapshot().book.id,
+    )
+    expect(binding.ok).toBe(false)
+    expect(getPhotoRootSessionSnapshot()).toMatchObject({
+      hasPhotoFolder: false,
+      photoFolderLabel: null,
+      photoAccessPhase: 'idle',
+    })
+  })
+
+  it('clearing a folder bound only in memory drops it without an IDB binding', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Unsaved' })
+    const { sourceRootId } = await bindPhotoFolder({
+      directory,
+      persist: false,
+    })
+    openBookWithAssets({
+      old: { sourceRootId, relativePath: 'old.jpg' },
+    })
+    const clearHandle = vi.spyOn(sourceRootHandles, 'clearSourceRootHandle')
+
+    await clearBoundPhotoFolderForReplace()
+
+    expect(clearHandle).toHaveBeenCalledWith(sourceRootId)
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+    expect(getPhotoRootSessionSnapshot().hasPhotoFolder).toBe(false)
   })
 
   it('restore with prompt then regrant rehydrates session files', async () => {
