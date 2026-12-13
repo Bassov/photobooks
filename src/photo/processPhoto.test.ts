@@ -163,6 +163,25 @@ describe('processPhotoRequest', () => {
     })
   })
 
+  it('flags a file body that cannot be read as readFailed, not bad data', async () => {
+    const file = samplePngFile()
+    vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+      new DOMException('The file could not be read', 'NotReadableError'),
+    )
+    const decode = vi.fn()
+    vi.stubGlobal('createImageBitmap', decode)
+
+    const result = await processPhotoRequest({ id: 'req-read', file })
+
+    expect(result).toEqual({
+      id: 'req-read',
+      ok: false,
+      error: 'The file could not be read',
+      readFailed: true,
+    })
+    expect(decode).not.toHaveBeenCalled()
+  })
+
   it('maps decode failure + HEIC signature to HEIC message', async () => {
     const size = 20
     const bytes = new Uint8Array(size)

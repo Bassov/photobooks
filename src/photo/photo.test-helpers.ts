@@ -61,7 +61,10 @@ export function mockWorkerSuccess(
   vi.stubGlobal('Worker', MockWorker)
 }
 
-export function mockWorkerFailure(error: string): void {
+export function mockWorkerFailure(
+  error: string,
+  extra: { readFailed?: true } = {},
+): void {
   class MockWorker {
     private listeners = new Map<string, Set<(event: MessageEvent) => void>>()
 
@@ -84,7 +87,7 @@ export function mockWorkerFailure(error: string): void {
     postMessage(data: { id: string }): void {
       queueMicrotask(() => {
         const event = {
-          data: { id: data.id, ok: false, error },
+          data: { id: data.id, ok: false, error, ...extra },
         } as MessageEvent
         for (const listener of this.listeners.get('message') ?? []) {
           listener(event)
