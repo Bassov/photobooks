@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BookOp } from '../core'
-import { coalesceKey, isUndoableOp, OP_HISTORY, opLabel } from './bookHistory'
+import { coalesceKey, isUndoableOp, opLabel } from './bookHistory'
 
 type OpType = BookOp['type']
 
@@ -28,9 +28,10 @@ const FIELDS: Partial<Record<OpType, Record<string, unknown>>> = {
 
 const sample = (type: OpType): BookOp => op(type, FIELDS[type])
 
-const types = Object.keys(OP_HISTORY) as OpType[]
-
-/** Undo label per op type; null = not a history step. */
+/**
+ * Undo label per op type; null = not a history step. A full record, so a new
+ * op type does not compile until this test names it.
+ */
 const LABELS: Record<OpType, string | null> = {
   addToGallery: null,
   removeFromGallery: null,
@@ -112,6 +113,8 @@ const LABELS: Record<OpType, string | null> = {
   setPageNumbering: 'Page numbering',
 }
 
+const types = Object.keys(LABELS) as OpType[]
+
 /** Coalesce key of each sample op; every other op type has none. */
 const KEYS: Partial<Record<OpType, string>> = {
   setCrop: 'crop:s:f',
@@ -129,7 +132,6 @@ const KEYS: Partial<Record<OpType, string>> = {
 describe('op history table', () => {
   it('covers all 78 op types', () => {
     expect(types).toHaveLength(78)
-    expect(types.toSorted()).toEqual(Object.keys(LABELS).toSorted())
   })
 
   it('names every undoable op; none falls back to Edit', () => {
