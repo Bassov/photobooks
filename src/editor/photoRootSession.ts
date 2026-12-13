@@ -20,6 +20,7 @@ import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
 import type { ImportPhotoResult, ImportProgress } from './importPhotos'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
+import { restorePlacedPixelSizes } from './restorePlacedDims'
 import {
   clearBookPhotoRoot,
   clearSourceRootHandle,
@@ -870,6 +871,8 @@ export async function startFolderRescan(options: {
         })
       }
     }
+    // Placed photos the manifest had no size for read it from the file.
+    void restorePlacedPixelSizes(isCancelled)
     // Drop gallery tiles whose paths disappeared from disk, are hidden
     // metadata (`._*`) or failed decode before (keep placed).
     {
