@@ -22,7 +22,7 @@ jobs:
       contents: read
     outputs:
       has_targets: ${{ steps.burn-in-targets.outputs.has_targets }}
-      count: ${{ steps.burn-in-count.outputs.count }}
+      count: ${{ steps.burn-in-targets.outputs.count || steps.burn-in-count.outputs.count }}
       outcome: ${{ steps.finalize.outputs.outcome }}
     steps:
       - uses: actions/checkout@v7
@@ -48,30 +48,21 @@ jobs:
         run: |
           # Full depth: --depth=1 makes the base tip shallow (no merge base).
           git fetch --no-tags origin "${{ github.base_ref }}"
-          TARGETS="$(pnpm exec ts-rig-gate e2e-burn-in-targets | tr '\n' ' ')"
-          # Cap: past BURN_IN_CAP specs, burn in the ones with the most changed
-          # lines (ties by path) and log the rest. 10 specs x 10 repeats at the
-          # ~19 s median spec (.github/e2e-shard-durations.json) is ~32 min,
-          # inside the job's timeout-minutes; 161 specs never finished.
-          BURN_IN_CAP=10
-          read -r -a ALL_TARGETS <<< "$TARGETS"
-          if [ "${#ALL_TARGETS[@]}" -gt "$BURN_IN_CAP" ]; then
-            BASE_SHA="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
-            RANKED="$(for f in "${ALL_TARGETS[@]}"; do
-              printf '%s %s\n' "$(git diff --numstat "$BASE_SHA" HEAD -- "$f" | awk '{ s += $1 + $2 } END { print s + 0 }')" "$f"
-            done | sort -k1,1nr -k2,2)"
-            echo "Burn-in cap: ${#ALL_TARGETS[@]} targets > $BURN_IN_CAP; most changed lines first"
-            echo "$RANKED" | tail -n +"$((BURN_IN_CAP + 1))" | sed 's/^/  dropped: /'
-            TARGETS="$(echo "$RANKED" | head -n "$BURN_IN_CAP" | cut -d' ' -f2 | tr '\n' ' ')"
-          fi
-          echo "targets=$TARGETS" >> "$GITHUB_OUTPUT"
-          if [ -z "$(echo "$TARGETS" | tr -d '[:space:]')" ]; then
-            echo "has_targets=false" >> "$GITHUB_OUTPUT"
-            echo "No burn-in targets"
-          else
-            echo "has_targets=true" >> "$GITHUB_OUTPUT"
-            echo "Burn-in targets: $TARGETS"
-          fi
+          read -r -a TARGETS <<< "$(pnpm exec ts-rig-gate e2e-burn-in-targets | tr '\n' ' ')"
+          BASE_SHA="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+          git diff --numstat --no-renames "$BASE_SHA" HEAD -- "${TARGETS[@]}" > "$RUNNER_TEMP/burn-in-numstat.txt"
+          # Time budget: keep specs (most changed lines first) while
+          # sum(spec seconds from .github/e2e-shard-durations.json) x count
+          # stays <= BURN_IN_BUDGET_S; the top spec alone over budget lowers
+          # the count (min 2). 1500 s leaves setup + finalize inside the
+          # 38-min step / 45-min job limits; #1073's 10-spec cap ran out.
+          BURN_IN_BUDGET_S=1500
+          node scripts/e2e-burn-in-select.mjs \
+            --count "${{ steps.burn-in-count.outputs.count }}" \
+            --budget "$BURN_IN_BUDGET_S" \
+            --numstat "$RUNNER_TEMP/burn-in-numstat.txt" \
+            --output "$GITHUB_OUTPUT" \
+            "${TARGETS[@]}"
 
       - name: Cache Playwright browsers
         if: steps.burn-in-targets.outputs.has_targets == 'true'
@@ -98,7 +89,7 @@ jobs:
           pnpm exec ts-rig-ci with-playwright-env pnpm exec playwright test
           --project=chromium
           ${{ steps.burn-in-targets.outputs.targets }}
-          --repeat-each=${{ steps.burn-in-count.outputs.count }}
+          --repeat-each=${{ steps.burn-in-targets.outputs.count }}
           --retries=0
           --workers=1
         env:
@@ -112,7 +103,7 @@ jobs:
         run: |
           mkdir -p burn-in-meta
           HAS="${{ steps.burn-in-targets.outputs.has_targets }}"
-          COUNT="${{ steps.burn-in-count.outputs.count }}"
+          COUNT="${{ steps.burn-in-targets.outputs.count || steps.burn-in-count.outputs.count }}"
           if [ "$HAS" = "true" ]; then
             OUTCOME="${{ steps.burn-in.outcome }}"
             printf '%s\n' "true" > burn-in-meta/has_targets.txt
