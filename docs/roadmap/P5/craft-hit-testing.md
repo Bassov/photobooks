@@ -8,8 +8,8 @@ Title: Bug: /next-roadmap-item craft-hit-testing
 
 Craft review step 10 (comments 4 and 10). Gestures read frame state back from the DOM (`data-filled`, `data-kind`, `data-crop-active`) although the book store and the crop/interaction-mode stores hold it.
 
-- [ ] One typed hit-test module (`src/editor/editorHit.ts`, beside `interactionMode.ts`): pointer target → tagged hit (`crop`, `pan`, `handle`, `frame{spreadId, frameId, own, filled, text}`, `paper`, `pasteboard`, `chrome`). Ids come from the target (event delegation); `filled` / `text` from the book store; `pan` from `isSpaceHeld()`; `crop` from `getCropTarget()`.
-- [ ] Move the starters onto it: `frameGesture` `onDown`, `galleryDrop` `installEditorKeys` (Delete on a focused frame), `cropGesture` pointerdown and wheel. Attributes stay for CSS and tests; no gesture logic reads them.
+- [x] One typed hit-test module (`src/editor/editorHit.ts`, beside `interactionMode.ts`): pointer target → tagged hit (`crop`, `pan`, `handle`, `frame{spreadId, frameId, own, filled, text}`, `paper`, `pasteboard`, `chrome`). Ids come from the target (event delegation); `filled` / `text` from the book store; `pan` from `isSpaceHeld()`; `crop` from `getCropTarget()`.
+- [x] Move the starters onto it: `frameGesture` `onDown`, `galleryDrop` `installEditorKeys` (Delete on a focused frame), `cropGesture` pointerdown and wheel. Attributes stay for CSS and tests; no gesture logic reads them.
 - Out: `frameHandleGesture` (reads only `data-handle` / ids, delegation), `FitCropSection` and `EditorTopBar` (no DOM state read in their pointer path), `frameClipboard` site-preview check and `cropGesture` `activeFrameElement` (element lookup), listed in the PR body as follow-ups.
 - **Browser check:** an empty frame moves by its body; a filled frame keeps the photo drag; Delete on a focused filled frame unplaces it; a crop drag pans the photo and a press outside ends crop; Space-drag pans the pasteboard.
 
