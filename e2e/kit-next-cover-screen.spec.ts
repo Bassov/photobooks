@@ -6,7 +6,6 @@ import {
   PAGE_MM,
   spineType,
 } from '../uikit/src/cover/CoverSet/layout'
-import { COVER, titleSize } from '../uikit/src/cover/demo/cover'
 import { photoOf } from '../uikit/src/sample/photos'
 import { GENERIC } from '../uikit/src/cover/demo/shops'
 import { spineMm } from '../uikit/src/cover/demo/spine'
@@ -142,7 +141,8 @@ interface Row {
   type: number
 }
 
-/** The rule of 4.1 for a table, the way the screen draws it (spine type to 0.1 px, title of *Photo all over*). */
+/** The rule of 4.1 for a table, the way the screen draws it (spine type to 0.1 px, before it is fitted to its run:
+ *  switch-accept C1's caps of the front's width and the cover's height, the same on all four designs). */
 function rule(tableW: number, tableH: number, pages: number): Row {
   const L = coverLayout(
     tableW,
@@ -151,14 +151,13 @@ function rule(tableW: number, tableH: number, pages: number): Row {
     PAGE_MM.h,
     spineMm(GENERIC, pages),
   )
-  const title = titleSize(COVER.design, COVER.title, L.face, L.height)
   return {
     H: L.height,
     front: L.face,
     spine: L.spine,
     x: L.left,
     y: L.top,
-    type: spineType(L.spine, title),
+    type: spineType(L.spine, L.face, L.height),
   }
 }
 

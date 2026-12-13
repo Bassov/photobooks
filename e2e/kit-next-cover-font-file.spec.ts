@@ -137,7 +137,8 @@ test('CV24: the font added, its row last under In this book with the tick; the t
   )
   expect(await css(title(page), 'text-transform')).toBe('uppercase')
   await inAdded(spineText(page), 'spine')
-  // the 30 mm spine of 110 pages takes the title's size (`spineType`: 4.9.0's 17.3 was the 26-page spine's)
+  // the 30 mm spine of 110 pages: `spineType`'s cap of 3.5 % of the front (switch-accept C1; 4.9.0's 17.3 was the
+  // 26-page spine's)
   near(parseFloat(await css(spineText(page), 'font-size')), 22.6, 'spine size')
 
   // the four designs in the bar

@@ -1,12 +1,20 @@
-import { type CSSProperties, type Ref, useLayoutEffect, useRef, useState } from "react"
+import {
+  type CSSProperties,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { CoverFace, type CoverTextSlot } from "../CoverFace/CoverFace"
-import { type Cover, spineText, titleSize } from "../demo/cover"
+import { type Cover, spineText } from "../demo/cover"
 import { titleFace } from "../demo/fonts"
 import type { Shop } from "../demo/shops"
 import { spineMm, spineNote } from "../demo/spine"
 import { Spine, type SpinePlace } from "../SpineField/Spine"
 import { TableNote } from "../TableNote/TableNote"
-import { coverLayout, GAP, PAGE_MM, spineType } from "./layout"
+import { coverLayout, fitSpineType, GAP, PAGE_MM, spineType } from "./layout"
 import "./CoverSet.css"
 
 export interface CoverSetProps {
@@ -29,6 +37,39 @@ function Safe({ shop, page }: { shop: Shop; page: { w: number; h: number } }) {
     inset: `${String((shop.safe / page.h) * 100)}% ${String((shop.safe / page.w) * 100)}%`,
   }
   return <div className="pk-coverset-safe" aria-hidden="true" style={style} />
+}
+
+/** The spine's type fitted to its run (Studio switch-accept C1): from `start`, measured on the spine's text itself
+ *  with its cut lifted, against 90 % of the spine's height (both on screen, so any zoom of the table cancels out);
+ *  again whenever `deps` change or a font finishes loading. Until measured, `start`. */
+function useSpineFit(spineRef: RefObject<HTMLDivElement | null>, start: number, deps: readonly unknown[]): number {
+  const [fonts, setFonts] = useState(0)
+  useEffect(() => {
+    const set = document.fonts
+    const loaded = () => {
+      setFonts((n) => n + 1)
+    }
+    set.addEventListener("loadingdone", loaded)
+    return () => {
+      set.removeEventListener("loadingdone", loaded)
+    }
+  }, [])
+  const key = JSON.stringify([start, fonts, ...deps])
+  const [fit, setFit] = useState<{ key: string; size: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = spineRef.current?.querySelector<HTMLElement>(".pk-coverset-spinetext")
+    if (!el || !spineRef.current || !start) return
+    const room = 0.9 * spineRef.current.getBoundingClientRect().height
+    el.style.maxHeight = "none"
+    const size = fitSpineType(start, room, (s) => {
+      el.style.fontSize = `${String(s)}px`
+      return el.getBoundingClientRect().height
+    })
+    el.style.maxHeight = ""
+    el.style.fontSize = `${String(size)}px`
+    setFit((f) => (f?.key === key && f.size === size ? f : { key, size }))
+  }, [spineRef, start, key])
+  return fit?.key === key ? fit.size : start
 }
 
 /** The closed cover on the table (Studio kit.css `.k-coverset`, `.k-safe`, `.k-spinetext`; `_cover.js` `coverSet`):
@@ -55,13 +96,17 @@ export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text, sp
   }, [])
   const mm = spineMm(shop, pages)
   const at = table ? coverLayout(table.w, table.h, page.w, page.h, mm) : null
-  const type: CSSProperties = at
-    ? {
-        fontSize: `${String(spineType(at.spine, titleSize(cover.design, cover.title, at.face, at.height)))}px`,
-        // the spine's text follows the Title font (hand-off rd-cover-1 7)
-        ...titleFace(cover),
-      }
-    : {}
+  // the spine's text follows the Title font (hand-off rd-cover-1 7)
+  const face = titleFace(cover)
+  const words = spineText(cover)
+  const spineRef = useRef<HTMLDivElement>(null)
+  const size = useSpineFit(spineRef, at ? spineType(at.spine, at.face, at.height) : 0, [
+    words,
+    face?.fontFamily,
+    face?.fontStyle,
+    at?.height,
+  ])
+  const type: CSSProperties = at ? { fontSize: `${String(size)}px`, ...face } : {}
   return (
     <div className="pk-coverset-table" ref={ref}>
       {at ? (
@@ -81,11 +126,16 @@ export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text, sp
               <CoverFace cover={cover} face="back" text={text} />
               <Safe shop={shop} page={page} />
             </div>
-            <div className="pk-coverset-face" data-face="spine" style={{ width: at.spine, background: cover.colour }}>
+            <div
+              className="pk-coverset-face"
+              data-face="spine"
+              ref={spineRef}
+              style={{ width: at.spine, background: cover.colour }}
+            >
               {spine ? (
                 <Spine
                   place={spine}
-                  text={spineText(cover)}
+                  text={words}
                   ink={cover.ink}
                   type={type}
                   front={{ left: at.spine + GAP, width: at.face }}
@@ -93,7 +143,7 @@ export function CoverSet({ cover, pages, shop, page = PAGE_MM, noteRef, text, sp
                 />
               ) : (
                 <div className="pk-coverset-spinetext" style={{ color: cover.ink, ...type }}>
-                  {spineText(cover)}
+                  {words}
                 </div>
               )}
             </div>
