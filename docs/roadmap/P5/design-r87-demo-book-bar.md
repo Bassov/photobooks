@@ -10,11 +10,11 @@ Kit-only, new tree (`uikit/next/src`); no old-kit edits.
 
 ## Scope
 
-- [ ] M262: the bar under a spread with no photo frame (pages 1–2, 109–110) equals the Studio's `68` / `69`: the
+- [x] M262: the bar under a spread with no photo frame (pages 1–2, 109–110) equals the Studio's `68` / `69`: the
       pager, a rule, `Shuffle` off, a rule, `All layouts`; no empty layouts box and no third rule.
-- [ ] M263: the `book-making` page note carries hand-off 4.9's line: the sample book was chosen and laid out by hand
+- [x] M263: the `book-making` page note carries hand-off 4.9's line: the sample book was chosen and laid out by hand
       in the studio, the making is played over it.
-- [ ] M265: `pasteboard-workspace` `Spread`, `Layouts open` and `crop-in-frame` `Photo selected`, `Photo moved`
+- [x] M265: `pasteboard-workspace` `Spread`, `Layouts open` and `crop-in-frame` `Photo selected`, `Photo moved`
       open on R1 (hand-off 3: the sample book as it is; crop-in-frame selects 06, Zoom from 100); the pins of the
       existing specs that named the old `Hero + grid` start move with them.
 - **Done when:** the bar on 1–2 and 109–110 matches the mock-up boxes within 0.5 px (same children, widths,
