@@ -1,37 +1,15 @@
+import { createFlagStore } from './flagStore'
+
 export type LeftPanelTab = 'pages' | 'masters'
 
-type Listener = () => void
-
-let tab: LeftPanelTab = 'pages'
+const tab = createFlagStore<LeftPanelTab>('pages')
 /** Parent picked in the Masters list; `null` → the first parent. */
-let pickedParentId: string | null = null
-const listeners = new Set<Listener>()
+const pickedParent = createFlagStore<string | null>(null)
 
-function emit(): void {
-  listeners.forEach((l) => {
-    l()
-  })
-}
-
-export function getLeftPanelTab(): LeftPanelTab {
-  return tab
-}
-
-export function setLeftPanelTab(next: LeftPanelTab): void {
-  if (next === tab) return
-  tab = next
-  emit()
-}
-
-export function getPickedParentId(): string | null {
-  return pickedParentId
-}
-
-export function setPickedParentId(id: string | null): void {
-  if (id === pickedParentId) return
-  pickedParentId = id
-  emit()
-}
+export const getLeftPanelTab = tab.get
+export const setLeftPanelTab = tab.set
+export const getPickedParentId = pickedParent.get
+export const setPickedParentId = pickedParent.set
 
 /** The parent Masters mode shows: the picked one while it exists, else the first. */
 export function shownParentId(
@@ -46,14 +24,17 @@ export function shownParentId(
   )
 }
 
-export function subscribeLeftPanelTab(listener: Listener): () => void {
-  listeners.add(listener)
+/** One listener hears both the tab and the parent pick. */
+export function subscribeLeftPanelTab(listener: () => void): () => void {
+  const offTab = tab.subscribe(listener)
+  const offPicked = pickedParent.subscribe(listener)
   return () => {
-    listeners.delete(listener)
+    offTab()
+    offPicked()
   }
 }
 
 export function resetLeftPanelTabForTests(): void {
-  tab = 'pages'
-  pickedParentId = null
+  tab.reset()
+  pickedParent.reset()
 }
