@@ -15,6 +15,8 @@ export interface HoldRule {
 const states = new Map<string, Arrival>()
 const listeners = new Set<() => void>()
 const heldFailed = new Set<string>()
+/** The addresses failed now by a scenario's rule alone, not by a request (`failHeld`). */
+const forced = new Set<string>()
 let rounds = 0
 
 const emit = () => {
@@ -29,6 +31,8 @@ const thereByStem = new Map<string, Map<number, string>>()
 
 /** Notes what happened to `src`; listeners hear only a change. */
 export function note(src: string, state: Arrival): void {
+  // a request answered: what it says is real, whatever a rule said before
+  forced.delete(src)
   if (states.get(src) === state) return
   states.set(src, state)
   const [, stem, w] = SIZED.exec(src) ?? []
@@ -82,6 +86,7 @@ export function under(src: string): string | undefined {
 /** Forgets every failure and adds 1 to `round`, so every failed picture that is drawn is asked again. */
 export function retry(): void {
   for (const [src, state] of states) if (state === "failed") states.delete(src)
+  forced.clear()
   rounds++
   emit()
 }
@@ -108,11 +113,31 @@ export function holdOf(src: string, rule: HoldRule | undefined): "late" | "fail"
   return undefined
 }
 
-/** Notes `src` failed for a scenario's `fail` rule; from now on `holdOf` lets it be asked. */
-export function failHeld(src: string): void {
+/** Notes `src` failed for a scenario's `fail` rule, on behalf of `by` (the hold's own set of the addresses it
+ *  failed); from now on `holdOf` lets it be asked. An address already failed by the network stays a real failure. */
+export function failHeld(src: string, by: Set<string>): void {
   if (heldFailed.has(src)) return
   heldFailed.add(src)
+  by.add(src)
+  if (states.get(src) === "failed") return
   note(src, "failed")
+  forced.add(src)
+}
+
+/** Designer decision (rd-demo-book-1 p1, M268): a failure forced by a scenario is forgotten when that scenario
+ *  leaves; a real failure stays by address (Spec 4). Forgets the addresses `by` failed: each may be held again, and
+ *  each still failed by the rule alone (no request has answered since) is waiting again. */
+export function forgetHeld(by: Set<string>): void {
+  let changed = false
+  for (const src of by) {
+    heldFailed.delete(src)
+    if (forced.delete(src) && states.get(src) === "failed") {
+      states.delete(src)
+      changed = true
+    }
+  }
+  by.clear()
+  if (changed) emit()
 }
 
 if (typeof window !== "undefined") window.addEventListener("online", retry)

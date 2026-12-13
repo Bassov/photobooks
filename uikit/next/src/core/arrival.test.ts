@@ -131,13 +131,60 @@ describe("holdOf / failHeld", () => {
   it("fails a fail id once: after failHeld and retry it is asked", () => {
     const src = `${H}05-640.webp`
     expect(a.holdOf(src, { fail: ["05"] })).toBe("fail")
-    a.failHeld(src)
-    a.failHeld(src)
+    a.failHeld(src, new Set())
+    a.failHeld(src, new Set())
     expect(a.stateOf(src)).toBe("failed")
     expect(a.failedCount()).toBe(1)
     a.retry()
     expect(a.holdOf(src, { fail: ["05"] })).toBeUndefined()
     expect(a.stateOf(src)).toBeUndefined()
+  })
+
+  it("forgetHeld forgets a forced failure: waiting again, held again, listeners told", () => {
+    const src = `${H}05-640.webp`
+    const by = new Set<string>()
+    a.failHeld(src, by)
+    expect(by).toEqual(new Set([src]))
+    const fn = vi.fn()
+    a.subscribe(fn)
+    a.forgetHeld(by)
+    expect(a.stateOf(src)).toBeUndefined()
+    expect(a.failedCount()).toBe(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(by.size).toBe(0)
+    expect(a.holdOf(src, { fail: ["05"] })).toBe("fail")
+  })
+
+  it("forgetHeld keeps a real failure that came after a retry let the address be asked", () => {
+    const after = `${H}06-640.webp`
+    const by = new Set<string>()
+    a.failHeld(after, by)
+    a.retry()
+    a.note(after, "failed")
+    const fn = vi.fn()
+    a.subscribe(fn)
+    a.forgetHeld(by)
+    expect(a.stateOf(after)).toBe("failed")
+    expect(fn).not.toHaveBeenCalled()
+    expect(a.holdOf(after, { fail: ["06"] })).toBe("fail")
+  })
+
+  it("forgetHeld keeps a forced address that arrived", () => {
+    const src = `${H}05-640.webp`
+    const by = new Set<string>()
+    a.failHeld(src, by)
+    a.note(src, "there")
+    a.forgetHeld(by)
+    expect(a.stateOf(src)).toBe("there")
+  })
+
+  it("a real failure noted first stays through a hold that leaves", () => {
+    const src = `${H}05-640.webp`
+    a.note(src, "failed")
+    const by = new Set<string>()
+    a.failHeld(src, by)
+    a.forgetHeld(by)
+    expect(a.stateOf(src)).toBe("failed")
   })
 
   it('"all" fails every picture', () => {
