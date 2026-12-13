@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { BASE } from '../uikit/next/src/sample/thailand.data'
-import { photoSrc } from '../uikit/next/src/sample/photos'
+import { BASE } from '../uikit/src/sample/thailand.data'
+import { photoSrc } from '../uikit/src/sample/photos'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's Start screen, first run (redesign stage rd-start, item S1): spec `rd-start` 3 (StartBar,

@@ -2,7 +2,7 @@ import { expect, test } from './fixtures/coverage'
 
 // The new kit opens a page or scenario in its state at once; only a state change after mount animates
 // (rd-settings-shop-edit-flake: PS03 read the wrong ring mid-transition on CI). The kit frame holds
-// `<html data-still>` while the scenario mounts (uikit/next/src/kit/still.ts).
+// `<html data-still>` while the scenario mounts (uikit/src/kit/still.ts).
 
 const NEXT = '/uikit/'
 const PS03 = `${NEXT}#/full/settings-print-shops?scenario=${encodeURIComponent('Wrong values')}`

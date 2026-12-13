@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { COLOURS, DESIGNS, FONTS } from '../uikit/next/src/cover/demo/cover'
+import { COLOURS, DESIGNS, FONTS } from '../uikit/src/cover/demo/cover'
 
 // The Cover bar (redesign stage rd-cover, item C3): spec rd-cover 3 (`CoverBar`, `FontButton`, `FontList`), 4.8
 // (one Tab stop a group, ← → inside), 6 (C3), scenario CV02; rd-cover-1 4.9.0 (the list's left edge is the rule

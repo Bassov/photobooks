@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 import { STAND_IN_CORNER } from './fixtures/samplePhotos'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { photoOf } from '../uikit/src/sample/photos'
 
 /** A `#rrggbb` as [r, g, b]. */
 const rgbOf = (h: string) =>
@@ -14,7 +14,7 @@ import {
   stampOn,
   titleColour,
   titleSize,
-} from '../uikit/next/src/cover/demo/cover'
+} from '../uikit/src/cover/demo/cover'
 
 // The cover's face (redesign stage rd-cover, item C1): spec rd-cover 3 (`CoverFace`, the cells of the whole
 // book), 5 (the manifest) and its C1 check line (CV19). 1440 × 900, colours exact, sizes ≤ 0.5 px.

@@ -3,7 +3,7 @@
    addresses. Prints each one's status, its pixel size against `fileSize`, and the three headers the kit relies on
    (ACAO `*`, an immutable cache, `noindex`). Run by hand and at parity, never in CI (CI never reaches the host).
    Usage: `node uikit/scripts/demo-photos-live.mjs` (Node 22.18+, which strips the data module's types). */
-import { BASE, PHOTOS, WIDTHS } from "../next/src/sample/thailand.data.ts"
+import { BASE, PHOTOS, WIDTHS } from "../src/sample/thailand.data.ts"
 
 /** As `fileSize` of `sample/photos.ts`: long side `min(width, max(w, h))`, the other by the ratio, rounded. */
 const expected = ({ w, h }, width) => {

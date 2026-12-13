@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
-import { tileOf } from '../uikit/next/src/components-page/sample'
+import { tileOf } from '../uikit/src/components-page/sample'
 
 // The new kit's Loading and empty, Lists and Photo tiles cards (redesign stage rd-foundation, item
 // F7): spec `rd-foundation` sections 4, 5 and 7 for EmptyState, Skeleton, List / ListRow and

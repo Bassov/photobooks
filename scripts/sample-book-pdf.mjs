@@ -1,4 +1,4 @@
-/* The kit's sample book `Thailand, summer 2026` (`uikit/next/src/sample`) as a print PDF, painted by the product's own
+/* The kit's sample book `Thailand, summer 2026` (`uikit/src/sample`) as a print PDF, painted by the product's own
    painter (`src/core/pdf`): `node scripts/sample-book-pdf.mjs [outDir]` writes `demo-book-thailand.pdf` (the pages)
    and `demo-book-thailand-cover.pdf` (the cover sheet, a file of its own as Print makes it), with bleed and crop
    marks. Photographs come from the sample host at 3840 px, re-encoded as JPEG by Chromium (the painter embeds JPEG
@@ -59,8 +59,8 @@ const CENTRE = { zoom: 1, center: { x: 0.5, y: 0.5 } }
 
 /** The modules the run reads, from the repository root: the kit's sample, then the core it paints with. */
 export const SOURCES = {
-  kit: ['uikit/next/src/sample/book.ts'],
-  data: ['uikit/next/src/sample/thailand.data.ts'],
+  kit: ['uikit/src/sample/book.ts'],
+  data: ['uikit/src/sample/thailand.data.ts'],
   core: [
     'src/core/schema.ts',
     'src/core/pageNumbers.ts',

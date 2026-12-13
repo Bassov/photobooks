@@ -5,11 +5,11 @@ import {
   coverLayout,
   PAGE_MM,
   spineType,
-} from '../uikit/next/src/cover/CoverSet/layout'
-import { COVER, titleSize } from '../uikit/next/src/cover/demo/cover'
-import { photoOf } from '../uikit/next/src/sample/photos'
-import { GENERIC } from '../uikit/next/src/cover/demo/shops'
-import { spineMm } from '../uikit/next/src/cover/demo/spine'
+} from '../uikit/src/cover/CoverSet/layout'
+import { COVER, titleSize } from '../uikit/src/cover/demo/cover'
+import { photoOf } from '../uikit/src/sample/photos'
+import { GENERIC } from '../uikit/src/cover/demo/shops'
+import { spineMm } from '../uikit/src/cover/demo/spine'
 
 // The Cover screen (redesign stage rd-cover, item C2): spec rd-cover 3 (`CoverSet`, `TableNote`, the spine's
 // text), 4.1 (the rule and its table at its five rows), 4.5 (Enter on the cells), 6 (C2), scenarios CV01, CV04,

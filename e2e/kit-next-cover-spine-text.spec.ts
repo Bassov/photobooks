@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { COLOURS } from '../uikit/next/src/cover/demo/cover'
+import { COLOURS } from '../uikit/src/cover/demo/cover'
 
 // The spine typed in its field (redesign stage rd-cover, item C6): spec rd-cover 3 (`Spine selected, SpineField`),
 // 4.4, 4.8, 6 (C6), scenario CV17; rd-cover-2 3, 4.10.1–4.10.3, 6 (C6), scenarios CV44, CV45. Colours exact, sizes

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { photoOf } from '../uikit/src/sample/photos'
 
 // Book settings' pages and page numbers (redesign stage rd-cover, item C13): spec rd-cover 4.6 (the endpaper cells
 // leave and return in 240 ms), 4.7 (Pages 20 to 120 in twos, the three toast forms with Undo), 6 (C13), scenarios

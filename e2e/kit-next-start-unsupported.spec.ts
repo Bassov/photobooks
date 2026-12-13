@@ -6,7 +6,7 @@ import {
   LINK_COPIED,
   plain,
   TEXTS,
-} from '../uikit/next/src/start/UnsupportedScreen/texts'
+} from '../uikit/src/start/UnsupportedScreen/texts'
 import { expect, test } from './fixtures/coverage'
 
 // The new kit's "The browser cannot run Polka" (redesign stage rd-start, item S9): spec `rd-start` 4.4

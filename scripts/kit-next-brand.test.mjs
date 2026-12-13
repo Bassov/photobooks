@@ -1,7 +1,7 @@
-// The new kit's logo helper (uikit/next/src/core/brand.js): mountLogo takes the height from the
+// The new kit's logo helper (uikit/src/core/brand.js): mountLogo takes the height from the
 // data-polka attribute as a style property, so the attribute's text never becomes markup.
 import { describe, expect, it } from 'vitest'
-import { mountLogo } from '../uikit/next/src/core/brand.js'
+import { mountLogo } from '../uikit/src/core/brand.js'
 
 function host(html) {
   const root = document.createElement('div')

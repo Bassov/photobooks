@@ -224,7 +224,7 @@ npm run build        # → dist/ (single classic bundle, base "./", hash routing
 npm run typecheck    # tsc -b
 ```
 
-This kit is frozen as an archive (`next/public/archive/`, pinned by `scripts/kit-archive.files.mjs`
+This kit is frozen as an archive (`public/archive/`, pinned by `scripts/kit-archive.files.mjs`
 at the repo root). Its old browser checks (`scripts/qa.mjs`, the demo capture/diff scripts)
 were removed in `switch-drop-old-checks` and live in git history; the old-kit
 `e2e/kit-*.spec.ts` specs stay. `scripts/shots.mjs` (with its `chrome.mjs`) stays as a file
@@ -287,7 +287,7 @@ used to check:
   - `app/` holds the app-density wrappers.
 - `scripts/file-protocol.ts` is a Vite plugin that emits a classic
   `<script defer>`, so `dist/index.html` works over `file://`.
-- `public/photos/` holds the CC0 demo photos (credits: `next/public/archive/PHOTO-CREDITS.md`,
+- `public/photos/` holds the CC0 demo photos (credits: `public/archive/PHOTO-CREDITS.md`,
   beside the frozen build's copy of the photos).
 
 ## Adding or changing a page

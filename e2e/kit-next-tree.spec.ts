@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 
 // The new kit's tree (redesign stage rd-foundation, item F1; spec section 7 `kit-next-tree`):
-// `uikit/next/` built into dist/uikit/ (switch SW3); the frozen old kit sits in dist/uikit/archive/,
+// `uikit/` built into dist/uikit/ (switch SW3, source at the kit's root since SW5); the frozen old kit sits in dist/uikit/archive/,
 // dist/uikit/next only forwards. The web server's `pnpm build` runs `uikit:build:deploy`.
 
 const NEXT = '/uikit/'
@@ -91,7 +91,7 @@ function expectedToken(name: string): string {
     .replace(/\s+/g, ' ')
 }
 
-const FONT_FILES = readdirSync(join('uikit', 'next', 'public', 'fonts'))
+const FONT_FILES = readdirSync(join('uikit', 'public', 'fonts'))
   .filter((f) => f.endsWith('.woff2'))
   .sort()
 
@@ -363,11 +363,11 @@ test('opens from file:// (dist/uikit/index.html)', async ({ page }) => {
   expect(urls.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([])
 })
 
-// ── the old kit's source tree is gone (switch SW4); its build lives on in the archive ──
-const NEW_SRC = resolve('uikit/next/src')
+// ── the kit's source sits at the kit's root (switch SW5); the old kit lives on in the archive ──
+const NEW_SRC = resolve('uikit/src')
 
-test('the old kit source uikit/src does not exist', () => {
-  expect(existsSync(resolve('uikit/src'))).toBe(false)
+test('the kit source is uikit/src; the next/ folder does not exist', () => {
+  expect(existsSync(resolve('uikit', 'next'))).toBe(false)
   expect(existsSync(NEW_SRC)).toBe(true)
 })
 

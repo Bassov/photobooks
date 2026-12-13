@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { previewLayer, readerAt } from './fixtures/previewReader'
-import { photoSrc } from '../uikit/next/src/sample/photos'
-import { BASE } from '../uikit/next/src/sample/thailand.data'
+import { photoSrc } from '../uikit/src/sample/photos'
+import { BASE } from '../uikit/src/sample/thailand.data'
 
 // Item rd-demo-r69-photos (Designer parity rd-demo 2026-12-08, review M226, tracker M229): photographs on the paper
 // are drawn from their full-size files, not the tray's 160 px tiles (Studio `03`, `03g`, `06c`, `57b` use

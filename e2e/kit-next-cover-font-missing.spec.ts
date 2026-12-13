@@ -7,7 +7,7 @@ import { pixelsAt, topAt } from './fixtures/paintProbe'
 // words, mending). Sizes ≤ 0.5 px.
 
 const NEXT = '/uikit/'
-const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
+const SAMPLE = 'uikit/public/fonts/sample/Lato-Regular.ttf'
 const ZIP = {
   name: 'Lato.zip',
   mimeType: 'application/zip',

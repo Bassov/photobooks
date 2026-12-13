@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Writes `uikit/next/src/sample/thailand.data.ts` from the Studio's `demo-book/book.json` (Designer Spec rd-demo-book
+/* Writes `uikit/src/sample/thailand.data.ts` from the Studio's `demo-book/book.json` (Designer Spec rd-demo-book
    1.1). Usage: `node uikit/scripts/demo-book-data.mjs <book.json> [out.ts]`. The output has no imports; its head names
    the source and its sha256. Not carried: the addresses (built by `photos.ts`), `layoutName`, `bleeds`,
    `crossesGutter`, `sections`, the drawn paper colours. */
@@ -15,7 +15,7 @@ if (!source) {
   console.error("usage: node uikit/scripts/demo-book-data.mjs <book.json> [out.ts]")
   process.exit(2)
 }
-const out = outArg ?? path.resolve(here, "../next/src/sample/thailand.data.ts")
+const out = outArg ?? path.resolve(here, "../src/sample/thailand.data.ts")
 
 const raw = readFileSync(source)
 const sha = createHash("sha256").update(raw).digest("hex")
