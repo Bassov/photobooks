@@ -18,16 +18,25 @@ function checkKit(kitDir) {
   return null
 }
 
-/** Both kits: the old one at dist/uikit/, the new one (redesign tree uikit/next/) at
- *  dist/uikit/next/ with its self-hosted fonts and their licence beside them. */
+/** The old new-kit address (dist/uikit/next) only forwards: an index, no bundle. */
+function checkForwarder(dir) {
+  const index = join(dir, 'index.html')
+  if (!existsSync(index)) return `missing ${index}`
+  if (readFileSync(index, 'utf8').includes('kit.js'))
+    return `${index} loads a kit bundle (it only forwards to ../index.html)`
+  return null
+}
+
+/** The kit (Polka) at dist/uikit/ with its self-hosted fonts and their licence, the frozen
+ *  old kit at dist/uikit/archive/, the forwarder at dist/uikit/next. */
 export function checkUikitInDist(distDir) {
   const kit = join(distDir, 'uikit')
-  const next = join(kit, 'next')
-  const licence = join(next, 'fonts', 'OFL-SchibstedGrotesk.txt')
+  const licence = join(kit, 'fonts', 'OFL-SchibstedGrotesk.txt')
   return (
     checkKit(kit) ??
-    checkKit(next) ??
-    (existsSync(licence) ? null : `missing ${licence}`)
+    (existsSync(licence) ? null : `missing ${licence}`) ??
+    checkKit(join(kit, 'archive')) ??
+    checkForwarder(join(kit, 'next'))
   )
 }
 

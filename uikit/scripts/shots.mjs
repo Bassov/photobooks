@@ -1,14 +1,14 @@
 // Screenshot kit pages over file:// and collect console errors per page.
 // node scripts/shots.mjs <outdir> [slugs comma-separated | all] [theme procreate-light] [WxH, default 1440x900] [full]
 //   "full" captures the whole page (header + notes + demo) instead of the viewport only.
-// SHOTS_KIT=next shoots the new kit (dist/next, `pnpm uikit:build`): it waits for every picture (the sample book's come
+// Without SHOTS_KIT it shoots the frozen old kit (dist/archive). SHOTS_KIT=next shoots the kit (dist, `pnpm uikit:build`): it waits for every picture (the sample book's come
 // from its host) and also writes <id without "screen-">.webp at SHOTS_THUMB (default 300x188), the index's shot size:
 //   SHOTS_KIT=next node uikit/scripts/shots.mjs uikit/next/public/shots screen-book,screen-cover,…
 import { chromium } from "playwright-core"
 import fs from "node:fs"
 import { chromePath } from "./chrome.mjs"
 const next = process.env.SHOTS_KIT === "next"
-const url = "file://" + new URL(next ? "../dist/next/index.html" : "../dist/index.html", import.meta.url).pathname
+const url = "file://" + new URL(next ? "../dist/index.html" : "../dist/archive/index.html", import.meta.url).pathname
 const [thumbW, thumbH] = (process.env.SHOTS_THUMB ?? "300x188").split("x").map(Number)
 const out = process.argv[2] ?? "shots"; fs.mkdirSync(out, { recursive: true })
 const pages = JSON.parse(fs.readFileSync(new URL("../src/kit/pages.json", import.meta.url)))

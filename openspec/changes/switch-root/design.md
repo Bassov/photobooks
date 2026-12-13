@@ -12,19 +12,20 @@ location.hash)` (relative target, no other input), `<noscript>` link, title `Pol
 
 ## Touch-set & Test Plan
 
-| File                                    | Why                                          |
-| --------------------------------------- | -------------------------------------------- |
-| `uikit/scripts/build.mjs`               | one build                                    |
-| `uikit/vite.next.config.ts`             | `outDir` `dist`, `emptyOutDir: true`         |
-| `uikit/package.json`                    | `dev` = new config on 5173, `dev:next` goes  |
-| `uikit/next/public/next/index.html`     | forwarder                                    |
-| `uikit/scripts/shots.mjs`               | paths                                        |
-| `scripts/vite-uikit-middleware.mjs`     | dev mount                                    |
-| `scripts/assert-uikit-in-dist.mjs`      | new layout                                   |
-| `scripts/assert-uikit-in-dist.test.mjs` | unit lock-in                                 |
-| `e2e/kit-next-tree.spec.ts`             | build test, bar test tail, 2 forwarder tests |
-| `e2e/kit-next-archive.spec.ts`          | doors at `/uikit/archive/index.html`         |
-| `e2e/kit-archive.spec.ts`               | archive at `/uikit/archive/`                 |
+| File                                     | Why                                          |
+| ---------------------------------------- | -------------------------------------------- |
+| `uikit/scripts/build.mjs`                | one build                                    |
+| `uikit/vite.next.config.ts`              | `outDir` `dist`, `emptyOutDir: true`         |
+| `uikit/package.json`                     | `dev` = new config on 5173, `dev:next` goes  |
+| `uikit/next/public/next/index.html`      | forwarder                                    |
+| `uikit/scripts/shots.mjs`                | paths                                        |
+| `scripts/vite-uikit-middleware.mjs`      | dev mount                                    |
+| `scripts/vite-uikit-middleware.test.mjs` | unit lock-in (new)                           |
+| `scripts/assert-uikit-in-dist.mjs`       | new layout                                   |
+| `scripts/assert-uikit-in-dist.test.mjs`  | unit lock-in                                 |
+| `e2e/kit-next-tree.spec.ts`              | build test, bar test tail, 2 forwarder tests |
+| `e2e/kit-next-archive.spec.ts`           | doors at `/uikit/archive/index.html`         |
+| `e2e/kit-archive.spec.ts`                | archive at `/uikit/archive/`                 |
 
 Plus the scripted address edits in `e2e/**` (decision 3).
 
