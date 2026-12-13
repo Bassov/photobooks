@@ -10,7 +10,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest'
 import { HostingSection } from '../editor/HostingSection'
-import { buildSiteTree } from '../site/export'
+import { buildSiteTree } from '../site/export/buildSiteTree'
 import {
   createMemorySiteDirectory,
   snapshotSiteDirectory,

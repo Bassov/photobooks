@@ -2,12 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { unpublishBook } from '../../project'
 import type { SitePageAssets, SitePageInput } from '../siteInput'
 import { siteMetaOf } from '../siteModel'
-import {
-  buildSiteTree,
-  SITE_MANIFEST_PATH,
-  type SiteExportInput,
-  type SiteTree,
-} from '.'
+import { buildSiteTree, SITE_MANIFEST_PATH } from './buildSiteTree'
+import type { SiteExportInput, SiteTree } from './types'
 import {
   allText,
   derivativesFor,

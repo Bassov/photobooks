@@ -1,6 +1,6 @@
 import { fc, test } from '@fast-check/vitest'
 import { describe, expect, it } from 'vitest'
-import { buildSiteTree } from '../site/export'
+import { buildSiteTree } from '../site/export/buildSiteTree'
 import {
   derivativesFor,
   makePhotoBook,
@@ -15,7 +15,7 @@ import {
   planUpload,
   type PublishFile,
   type UploadStep,
-} from '.'
+} from './uploadPlan'
 
 const PBT_RUNS = { numRuns: 300 }
 
