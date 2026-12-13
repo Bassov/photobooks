@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-selection-union
+Status: done
 
 Craft review step 8, part a (comment 2, section 6 A): "what is selected" in the editor becomes one tagged union in one store instead of singletons that clear each other by caller order. Cover with endpaper, Book settings with frames: unrepresentable after this item.
 
