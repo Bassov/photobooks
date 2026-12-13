@@ -80,7 +80,7 @@ export function SettingsScreen({
                 setSectionId(section.id)
               }}
               className={cn(
-                'flex items-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-left text-sm leading-[1.45] shadow-none outline-hidden hover:bg-[#D8D6D2] focus-visible:bg-[#D8D6D2]',
+                'flex items-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-left text-sm leading-[1.45] shadow-none outline-hidden hover:bg-field focus-visible:bg-field',
                 settingsNavActiveClass(current),
               )}
             >

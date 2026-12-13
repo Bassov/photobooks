@@ -1,13 +1,21 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
+import { TS_COLOUR_BASELINE } from './check-css-tokens.baseline.mjs'
 import {
   MUTED_FOREGROUND_LIGHT_AA,
+  TS_COLOUR_EXEMPT,
   checkCssTokens,
   checkMutedForegroundAa,
+  checkTsColours,
   findCssTokenViolations,
+  findTsColourHits,
+  isProductTsSource,
+  isTsColourExempt,
   readMutedForegroundLight,
+  staleTsColourBaseline,
 } from './check-css-tokens.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,8 +42,112 @@ describe('findCssTokenViolations', () => {
 })
 
 describe('checkCssTokens', () => {
-  it('reports no violations on the product tree', () => {
+  // Parses every product TS file: slow under a loaded pre-push.
+  it('reports no violations on the product tree', { timeout: 60_000 }, () => {
     expect(checkCssTokens(ROOT)).toEqual([])
+    expect(staleTsColourBaseline(ROOT, TS_COLOUR_BASELINE)).toEqual([])
+  })
+})
+
+describe('TS colour scan', () => {
+  it('flags raw colours in string and template literals', () => {
+    const src = [
+      "const a = '#123456'",
+      'const b = `color: rgb(1 2 3 / .5); ${x} border: 1px solid #abc`',
+      'const c = <div className="bg-[#ABCDEF]" />',
+    ].join('\n')
+    expect(findTsColourHits('src/editor/X.tsx', src)).toEqual([
+      '#123456',
+      'rgb(',
+      '#abc',
+      '#ABCDEF',
+    ])
+  })
+
+  it('passes tokens, ids and non-colour hashes', () => {
+    const src = [
+      "const a = 'var(--foreground)'",
+      "const b = 'bg-field text-muted-foreground'",
+      "const c = '#/feature/x' + '#title' + '&#x2014;'",
+    ].join('\n')
+    expect(findTsColourHits('src/editor/X.ts', src)).toEqual([])
+  })
+
+  it('ignores comments and identifiers', () => {
+    const src = [
+      '// old value #123456',
+      '/* rgb(0 0 0) */',
+      'const rgb = (r: number) => r',
+      'const v = rgb(1)',
+    ].join('\n')
+    expect(findTsColourHits('src/editor/X.ts', src)).toEqual([])
+  })
+
+  it('exempts book / output paths and skips tests', () => {
+    expect(isTsColourExempt('src/render/paintSpread.ts')).toBe(true)
+    expect(isTsColourExempt('src/core/cover.ts')).toBe(true)
+    expect(isTsColourExempt('src/core/coverExtra.ts')).toBe(false)
+    expect(isTsColourExempt('src/editor/editorChromeTokens.ts')).toBe(false)
+    for (const e of TS_COLOUR_EXEMPT) expect(e.reason.length).toBeGreaterThan(0)
+    expect(isProductTsSource('src/editor/A.tsx')).toBe(true)
+    expect(isProductTsSource('src/editor/A.test.tsx')).toBe(false)
+    expect(isProductTsSource('src/editor/a.test-helpers.ts')).toBe(false)
+    expect(isProductTsSource('src/core/testing/fixtures.ts')).toBe(false)
+    expect(isProductTsSource('src/vite-env.d.ts')).toBe(false)
+    expect(isProductTsSource('src/editor/A.css')).toBe(false)
+  })
+
+  describe('on a fixture tree', () => {
+    // Outside the repo so eslint / tsc never pick the fixture .ts files up.
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-colour-'))
+    afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+    const write = (rel, text) => {
+      const abs = path.join(tmp, rel)
+      fs.mkdirSync(path.dirname(abs), { recursive: true })
+      fs.writeFileSync(abs, text, 'utf8')
+    }
+    write(
+      'src/editor/chrome.ts',
+      "export const A = '#123456'\nexport const B = 'rgb(0 0 0)'\n",
+    )
+    write('src/render/paint.ts', "export const P = '#ffffff'\n")
+    write('src/editor/chrome.test.ts', "export const T = '#000000'\n")
+    write('src/editor/clean.ts', "export const C = 'var(--foreground)'\n")
+
+    it('fails a chrome file without a baseline and passes exempt / test files', () => {
+      const hits = checkTsColours(tmp, {})
+      expect(hits).toHaveLength(1)
+      expect(hits[0]).toMatchObject({
+        file: 'src/editor/chrome.ts',
+        rule: 'ts-colour',
+      })
+      expect(hits[0]?.match).toContain('#123456')
+    })
+
+    it('enforces the baseline as a ceiling', () => {
+      expect(checkTsColours(tmp, { 'src/editor/chrome.ts': 2 })).toEqual([])
+      expect(
+        checkTsColours(tmp, { 'src/editor/chrome.ts': 1 })[0]?.match,
+      ).toMatch(/^2 raw colours > baseline 1/)
+    })
+
+    it('reports baseline entries above the current count', () => {
+      expect(
+        staleTsColourBaseline(tmp, {
+          'src/editor/chrome.ts': 3,
+          'src/editor/clean.ts': 1,
+          'src/editor/gone.ts': 0,
+        }),
+      ).toEqual(['src/editor/chrome.ts: 2 < 3', 'src/editor/clean.ts: 0 < 1'])
+    })
+
+    it('feeds checkCssTokens', () => {
+      const rules = checkCssTokens(tmp, {}).map((v) => v.rule)
+      expect(rules).toContain('ts-colour')
+      expect(
+        checkCssTokens(tmp, { 'src/editor/chrome.ts': 2 }).map((v) => v.rule),
+      ).not.toContain('ts-colour')
+    })
   })
 })
 

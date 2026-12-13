@@ -8,7 +8,7 @@ export const BOX =
 export function ring(error: boolean): string {
   return error
     ? 'shadow-none ring-1 ring-inset ring-[#a8403a]'
-    : 'shadow-xs has-[input:focus-visible]:shadow-none has-[input:focus-visible]:ring-1 has-[input:focus-visible]:ring-inset has-[input:focus-visible]:ring-[#535152]'
+    : 'shadow-xs has-[input:focus-visible]:shadow-none has-[input:focus-visible]:ring-1 has-[input:focus-visible]:ring-inset has-[input:focus-visible]:ring-muted-foreground'
 }
 export const GHOST = 'px-3 text-sm'
 export const OUTLINE = 'px-3 text-sm shadow-xs'

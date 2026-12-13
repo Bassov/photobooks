@@ -11,7 +11,7 @@ const STYLE_TEXT = `
   color: var(--foreground);
 }
 .pb-library-main {
-  background: radial-gradient(1200px 800px at 50% 30%, #D6D6D6, #C9C7C3 75%);
+  background: radial-gradient(1200px 800px at 50% 30%, #D6D6D6, var(--t-bg) 75%);
 }
 .pb-lib-rise {
   animation: pb-lib-rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -70,7 +70,7 @@ const STYLE_TEXT = `
 .pb-lib-quiet {
   height: calc(var(--spacing) * 9);
   border-radius: var(--radius-full);
-  background: #D8D6D2;
+  background: var(--field);
   font-size: var(--text-sm);
   color: var(--foreground);
   border: 0;
@@ -127,7 +127,7 @@ const STYLE_TEXT = `
   transition: opacity 0.35s;
 }
 .pb-lib-book:focus-visible .pb-lib-obj {
-  outline: 2px solid #3A3839;
+  outline: 2px solid var(--ring);
   outline-offset: 4px;
   border-radius: 4px;
 }

@@ -31,8 +31,8 @@ export const EDITOR_CHROME_CSS = `
 .snap-line[data-axis=x] .snap-line-label { left: 4px; top: -22px }
 .snap-line[data-axis=y] .snap-line-label { left: -8px; top: 3px; transform: translateX(-100%) }
 .e7-ghost { color: ${T}; border: 0; outline: none; transition: background-color .15s; background: transparent; cursor: pointer }
-.e7-ghost:hover { background: rgb(57 55 56/.08) }
-.e7-ghost:focus-visible, .e7-item:focus-visible, .e7-title:focus-visible, .e7-canvas:focus-visible { outline: 2px solid #535152; outline-offset: 2px }
+.e7-ghost:hover { background: var(--t-tag) }
+.e7-ghost:focus-visible, .e7-item:focus-visible, .e7-title:focus-visible, .e7-canvas:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px }
 .e7-canvas[data-panning], .e7-canvas[data-panning]:focus-visible { outline: none }
 .e7-canvas[data-panning] .pasteboard-scroll { cursor: grab }
 .e7-canvas[data-panning] .pasteboard-scroll:active { cursor: grabbing }
@@ -48,13 +48,13 @@ export const EDITOR_CHROME_CSS = `
 .filmstrip-item { box-shadow: 0 0 0 1px rgb(0 0 0/.08) }
 .film-resizer-pill { background: rgb(0 0 0/.24) }
 .filmstrip-item[aria-selected=true] { background: ${SEL} }
-.filmstrip-item[aria-selected=true][data-focused] { background: ${SEL}; box-shadow: 0 0 0 2px #535152 }
+.filmstrip-item[aria-selected=true][data-focused] { background: ${SEL}; box-shadow: 0 0 0 2px var(--muted-foreground) }
 .filmstrip[data-picking] .filmstrip-item:hover, .filmstrip[data-picking] .filmstrip-item[data-focused] { background: ${SEL} }
 .filmstrip-placed { border-radius: 9999px; background: rgb(0 0 0/.55); color: #fff }
 .filmstrip-placed > .pb-icon[data-size] { width: 10px; height: 10px; stroke-width: 2 }
 .film-chip { color: ${SUB}; background: transparent; border: 0; border-radius: calc(infinity * var(--radius-full)); height: 28px; padding: 0 8px; font-size: var(--text-xs); box-shadow: none; transition: background-color .12s }
 .film-chip:hover, .film-chip[data-hovered], .film-chip[data-selected] { background: ${FIELD}; color: ${T} }
-.film-chip:focus-visible { outline: 2px solid #535152; outline-offset: 2px }
+.film-chip:focus-visible { outline: 2px solid var(--muted-foreground); outline-offset: 2px }
 .film-chip.film-add-folder, .film-chip.film-fill-book { color: ${T}; font-weight: 500; padding: 0 10px }
 .film-chip.film-add-folder[data-disabled], .film-chip.film-fill-book[data-disabled] { opacity: .5 }
 .film-chip.film-fill-book[data-disabled] { background: transparent }
@@ -62,8 +62,8 @@ export const EDITOR_CHROME_CSS = `
 .pb-segmented__segment input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer }
 .pb-segmented__segment input:disabled { cursor: wait }
 .e7-title { transition: background-color .12s; border: 0; background: transparent; cursor: pointer }
-.e7-title:hover { background: rgb(57 55 56/.08) }
-.e7-title:active { background: #CCC9C4 }
+.e7-title:hover { background: var(--t-tag) }
+.e7-title:active { background: var(--t-field-hover) }
 .e7-title[aria-pressed=true] { background: ${FIELD} }
 .e7-tog[aria-expanded=true] { background: ${FIELD} }
 .e7-pan { transition: width .18s cubic-bezier(.2,.7,.2,1), height .18s cubic-bezier(.2,.7,.2,1) }
