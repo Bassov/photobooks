@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r89-inspector-photo
+Status: done
 
 Round 89 of the redesign program (phase K, kit only, new tree `uikit/next/src`), from Designer parity rd-demo-book p2 (2026-12-13, NOT PASS): Must M269. Hand-off `rd-demo-book.md` 3 (row inspector) and Spec 4 "Inspector photo": the inspector's photo is `06.webp`, 2880 × 3840 px (from `PHOTOS`), ppi by the kit's `ppiOf`; the missing file of pages 7–8 is 06.
 
