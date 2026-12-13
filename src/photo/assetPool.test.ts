@@ -15,6 +15,7 @@ import {
   getQueuedDecodeAssetIds,
   getVisibleAssetIds,
   noteDecodePressure,
+  PhotoReadError,
   processAsset,
   resetAssetPool,
   runImportBatch,
@@ -337,6 +338,28 @@ describe('assetPool', () => {
     ).rejects.toThrow(/worker crashed|Photo worker failed/)
   })
 
+  it('a worker crash without a message rejects as a retryable PhotoReadError', async () => {
+    mockWorkerRuntimeError('')
+    warmAssetPool()
+    const file = new File([new Uint8Array([1])], 'a.jpg', {
+      type: 'image/jpeg',
+    })
+    const rejected = processAsset({ priority: 'visible', assetId: 'a1', file })
+    await expect(rejected).rejects.toBeInstanceOf(PhotoReadError)
+    await expect(rejected).rejects.toThrow('Photo worker failed')
+  })
+
+  it('rejects with PhotoReadError when the worker could not read the file', async () => {
+    mockWorkerFailure('could not read', { readFailed: true })
+    warmAssetPool()
+    const file = new File([new Uint8Array([1])], 'a.jpg', {
+      type: 'image/jpeg',
+    })
+    const rejected = processAsset({ priority: 'visible', assetId: 'a1', file })
+    await expect(rejected).rejects.toBeInstanceOf(PhotoReadError)
+    await expect(rejected).rejects.toThrow('could not read')
+  })
+
   it('continues a batch when one job fails', async () => {
     mockWorkerFailure('boom')
     const files = [
@@ -373,6 +396,105 @@ describe('assetPool', () => {
       }),
     )
     expect(progress.at(-1)?.completed).toBe(1)
+  })
+
+  it('a read failure in a batch is no import error: it parks a retry that publishes later', async () => {
+    let readable = false
+    class FlakyReadWorker {
+      private listeners = new Set<(event: MessageEvent) => void>()
+
+      addEventListener(
+        type: string,
+        listener: (event: MessageEvent) => void,
+      ): void {
+        if (type === 'message') {
+          this.listeners.add(listener)
+        }
+      }
+
+      removeEventListener(
+        _type: string,
+        listener: (event: MessageEvent) => void,
+      ): void {
+        this.listeners.delete(listener)
+      }
+
+      postMessage(data: { id: string }): void {
+        const reply = readable
+          ? {
+              id: data.id,
+              ok: true,
+              name: 'flaky.jpg',
+              mimeType: 'image/jpeg',
+              byteLength: 1,
+              width: 8,
+              height: 8,
+              correctedWidth: 8,
+              correctedHeight: 8,
+              orientation: 1,
+              previewBuffer: new Uint8Array([1]).buffer,
+              previewMimeType: 'image/jpeg',
+            }
+          : {
+              id: data.id,
+              ok: false,
+              error: 'could not read',
+              readFailed: true,
+            }
+        queueMicrotask(() => {
+          for (const listener of this.listeners) {
+            listener({ data: reply } as MessageEvent)
+          }
+        })
+      }
+
+      terminate(): void {
+        this.listeners.clear()
+      }
+    }
+    vi.stubGlobal('Worker', FlakyReadWorker)
+    const onError = vi.fn()
+    const onResult = vi.fn()
+    const file = new File([new Uint8Array([1])], 'flaky.jpg', {
+      type: 'image/jpeg',
+    })
+    const { results, errors } = await runImportBatch(
+      [{ assetId: 'flaky', file }],
+      { priority: 'visible', onError, onResult },
+    )
+    expect(results).toHaveLength(0)
+    expect(errors).toHaveLength(0)
+    expect(onError).not.toHaveBeenCalled()
+    expect(getPendingRetryAssetIdsForTests()).toContain('flaky')
+
+    // The drive is back: the tile entering view decodes it.
+    readable = true
+    setVisibleAssetIds(['flaky'])
+    await vi.waitFor(() => {
+      expect(onResult).toHaveBeenCalledWith(
+        expect.objectContaining({ assetId: 'flaky' }),
+      )
+    })
+    expect(getPendingRetryAssetIdsForTests()).not.toContain('flaky')
+  })
+
+  it('a worker crash in a batch parks a retry instead of an import error', async () => {
+    mockWorkerRuntimeError('worker crashed')
+    const onError = vi.fn()
+    const { errors } = await runImportBatch(
+      [
+        {
+          assetId: 'crash',
+          file: new File([new Uint8Array([1])], 'crash.jpg', {
+            type: 'image/jpeg',
+          }),
+        },
+      ],
+      { priority: 'visible', onError },
+    )
+    expect(errors).toHaveLength(0)
+    expect(onError).not.toHaveBeenCalled()
+    expect(getPendingRetryAssetIdsForTests()).toContain('crash')
   })
 
   it('imports a successful batch and invokes onResult', async () => {

@@ -67,6 +67,11 @@ export interface PhotoWorkerFailure {
   id: string
   ok: false
   error: string
+  /**
+   * The file body could not be read (drive gone, share hiccup, file changed
+   * since it was listed): an I/O failure to retry, not bad data.
+   */
+  readFailed?: true
 }
 
 export type PhotoWorkerResponse = PhotoWorkerSuccess | PhotoWorkerFailure
@@ -352,6 +357,10 @@ async function processWithBitmap(
     }
     const message =
       error instanceof Error ? error.message : 'Failed to load photo'
+    if (buffer === undefined) {
+      // `file.arrayBuffer()` threw (NotReadableError / NotFoundError).
+      return { id: request.id, ok: false, error: message, readFailed: true }
+    }
     return { id: request.id, ok: false, error: message }
   }
 }

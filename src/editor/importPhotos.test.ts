@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   getBookStoreSnapshot,
   getGalleryIdsSnapshot,
+  getHistorySnapshot,
   getPlacementCountSnapshot,
   resetBookStore,
   dispatchBookOp,
@@ -22,6 +23,7 @@ import {
 import { getAssetSource, resetAssetSources } from '../photo/assetSources'
 import { getThumbUrl, resetThumbCache } from './thumbCache'
 import type { ImportFileError } from '../photo/assetPool'
+import { mockWorkerFailure } from '../photo/photo.test-helpers'
 
 const runImportBatch = vi.hoisted(() => vi.fn())
 const seedWorkingPreview = vi.hoisted(() =>
@@ -631,7 +633,7 @@ describe('importPhotoFiles', () => {
     )
   })
 
-  it('onError removes a flushed id, placement, selection; move source clears via store', async () => {
+  it('onError keeps a placed bad-data photo in its frame, gallery and undo', async () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -681,17 +683,85 @@ describe('importPhotoFiles', () => {
       },
     )
 
-    const result = await importPhotoFiles([
-      new File([new Uint8Array([1])], 'late.jpg', { type: 'image/jpeg' }),
-    ])
+    const mark = vi.spyOn(folderManifestWrite, 'tryMarkManifestDecodeFailed')
+    const onDecodeError = vi.fn()
+    const result = await importPhotoFiles(
+      [new File([new Uint8Array([1])], 'late.jpg', { type: 'image/jpeg' })],
+      { onDecodeError },
+    )
     for (const cb of callbacks) {
       cb(0)
     }
-    expect(result.imported).toBe(0)
-    expect(getGalleryIdsSnapshot()).toEqual([])
-    expect(getSelectedAssetId()).toBeNull()
-    expect(getFrameSource()).toBeNull()
-    expect(getAssetSource(result.errors[0]?.assetId ?? '')).toBeUndefined()
+    const assetId = result.errors[0]?.assetId ?? ''
+    // Bad data is still reported and remembered, but a placed photo follows
+    // the rescan's "keep placed" rule: no unplacing, no undo wipe.
+    expect(onDecodeError).toHaveBeenCalledTimes(1)
+    expect(mark).toHaveBeenCalledTimes(1)
+    expect(getGalleryIdsSnapshot()).toEqual([assetId])
+    expect(getPlacementCountSnapshot(assetId)).toBe(1)
+    expect(getHistorySnapshot().canUndo).toBe(true)
+    expect(getFrameSource()).not.toBeNull()
+    expect(getAssetSource(assetId)).toBeDefined()
+  })
+
+  it('a placed new photo whose first decode fails to read stays placed, undoable and not blacklisted', async () => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        cb(0)
+        return 1
+      },
+    )
+    // The real pool: the worker could not read the file body (drive
+    // unplugged, share hiccup, file changed during the read).
+    mockWorkerFailure('The requested file could not be read', {
+      readFailed: true,
+    })
+    const actual =
+      await vi.importActual<typeof import('../photo/assetPool')>(
+        '../photo/assetPool',
+      )
+    runImportBatch.mockImplementation(
+      (
+        items: { assetId: string; file: File }[],
+        options: Parameters<typeof actual.runImportBatch>[1],
+      ) => {
+        // Fill book placed the photo before its first decode ran.
+        const item = items[0]
+        const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+        const frameId = getBookStoreSnapshot().book.spreads[0]?.frames[0]?.id
+        assert.ok(item)
+        assert.ok(spreadId)
+        assert.ok(frameId)
+        dispatchBookOp({
+          type: 'place',
+          spreadId,
+          frameId,
+          assetId: item.assetId,
+        })
+        return actual.runImportBatch(items, {
+          ...options,
+          priority: 'visible',
+        })
+      },
+    )
+    const mark = vi.spyOn(folderManifestWrite, 'tryMarkManifestDecodeFailed')
+    const onDecodeError = vi.fn()
+    try {
+      await importPhotoFiles(
+        [new File([new Uint8Array([1])], 'flaky.jpg', { type: 'image/jpeg' })],
+        { onDecodeError },
+      )
+      const assetId = getGalleryIdsSnapshot()[0] ?? ''
+      expect(assetId).not.toBe('')
+      expect(getPlacementCountSnapshot(assetId)).toBe(1)
+      expect(getHistorySnapshot().canUndo).toBe(true)
+      expect(getAssetSource(assetId)).toBeDefined()
+      expect(mark).not.toHaveBeenCalled()
+      expect(onDecodeError).not.toHaveBeenCalled()
+    } finally {
+      actual.resetAssetPool()
+    }
   })
 
   it('does not double-enqueue session gallery without listAlreadyEnqueued', async () => {

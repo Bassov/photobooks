@@ -63,6 +63,15 @@ export interface AssetProcessResult {
   sourceBuffer?: ArrayBuffer
 }
 
+/**
+ * A decode that failed for a passing reason — the worker could not read the
+ * file body, or the worker itself died — not because the bytes are bad.
+ * Import keeps the photo and retries it instead of discarding it.
+ */
+export class PhotoReadError extends Error {
+  override name = 'PhotoReadError'
+}
+
 export type ImportErrorReason = 'unsupported-type' | 'heic' | 'decode-failed'
 
 export interface ImportFileError {
@@ -665,7 +674,11 @@ function runDecodeOnSlot(slot: WorkerSlot, job: DecodeQueueItem): void {
     const response = event.data
     if (!response.ok) {
       finish(() => {
-        job.reject(new Error(response.error))
+        job.reject(
+          response.readFailed === true
+            ? new PhotoReadError(response.error)
+            : new Error(response.error),
+        )
       })
       return
     }
@@ -691,7 +704,7 @@ function runDecodeOnSlot(slot: WorkerSlot, job: DecodeQueueItem): void {
 
   const onError = (event: ErrorEvent) => {
     finish(() => {
-      job.reject(new Error(event.message || 'Photo worker failed'))
+      job.reject(new PhotoReadError(event.message || 'Photo worker failed'))
     })
   }
 
@@ -996,10 +1009,46 @@ export async function runImportBatch(
 
   const START_CHUNK = 16
   const priority = options.priority ?? 'prefetch'
+  const onFailure = (
+    error: unknown,
+    heic: boolean,
+    processOptions: ProcessAssetOptions,
+  ): void => {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return
+    }
+    if (error instanceof PhotoReadError) {
+      // Not an import error: the photo stays (tile, frames, undo) and decodes
+      // again when it next enters now, or on the next open.
+      registerRetryFromOptions(processOptions)
+      return
+    }
+    const importError = createImportFileError({
+      name: processOptions.file.name,
+      message:
+        error instanceof Error ? error.message : 'Failed to import photo',
+      reason: heic ? 'heic' : 'decode-failed',
+      assetId: processOptions.assetId,
+    })
+    errors.push(importError)
+    // Keep HEIC placeholder tiles (do not call onError discard).
+    if (!heic) {
+      notifyImportDecodeError(
+        options.onError,
+        processOptions.assetId,
+        importError,
+      )
+    }
+  }
   for (let offset = 0; offset < items.length; offset += START_CHUNK) {
     const slice = items.slice(offset, offset + START_CHUNK)
     await Promise.all(
       slice.map(async (item) => {
+        // The options a read-failure retry re-runs (filled below).
+        let retrySeed: ProcessAssetOptions = {
+          assetId: item.assetId,
+          file: item.file,
+        }
         try {
           if (!abortByAsset.has(item.assetId)) {
             abortByAsset.set(item.assetId, new AbortController())
@@ -1014,6 +1063,7 @@ export async function runImportBatch(
             // tile re-enters now publishes through the same result path.
             ...(options.onResult ? { onRetryResult: options.onResult } : {}),
           }
+          retrySeed = processOptions
           const signal = abortByAsset.get(item.assetId)?.signal
           if (signal) {
             processOptions.signal = signal
@@ -1033,31 +1083,7 @@ export async function runImportBatch(
                 options.onResult?.(result)
               })
               .catch((error: unknown) => {
-                if (
-                  error instanceof DOMException &&
-                  error.name === 'AbortError'
-                ) {
-                  return
-                }
-                const message =
-                  error instanceof Error
-                    ? error.message
-                    : 'Failed to import photo'
-                const importError = createImportFileError({
-                  name: item.file.name,
-                  message,
-                  reason: heic ? 'heic' : 'decode-failed',
-                  assetId: item.assetId,
-                })
-                errors.push(importError)
-                if (!heic) {
-                  notifyImportDecodeError(
-                    options.onError,
-                    item.assetId,
-                    importError,
-                  )
-                }
-                // Keep HEIC placeholder tiles (do not call onError discard).
+                onFailure(error, heic, processOptions)
               })
             return
           }
@@ -1065,22 +1091,7 @@ export async function runImportBatch(
           results.push(result)
           options.onResult?.(result)
         } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError') {
-            return
-          }
-          const message =
-            error instanceof Error ? error.message : 'Failed to import photo'
-          const heic = isKnownHeicFile(item.file)
-          const importError = createImportFileError({
-            name: item.file.name,
-            message,
-            reason: heic ? 'heic' : 'decode-failed',
-            assetId: item.assetId,
-          })
-          errors.push(importError)
-          if (!heic) {
-            notifyImportDecodeError(options.onError, item.assetId, importError)
-          }
+          onFailure(error, isKnownHeicFile(item.file), retrySeed)
         } finally {
           completed += 1
           emit(true)

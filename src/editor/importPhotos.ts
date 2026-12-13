@@ -23,6 +23,7 @@ import {
   getAssetCacheKey,
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
+  getPlacedAssetIdsSnapshot,
   mintAssetId,
   removeFailedImportAsset,
   setAssetSessionMeta,
@@ -229,6 +230,12 @@ function wantsSourceBytes(assetId: string): boolean {
 
 function discardFailedImport(assetId: string): void {
   tryMarkManifestDecodeFailed(getBookStoreSnapshot().book.assets[assetId])
+  // Placed before its first decode (Fill book, a strip drag): keep it, like
+  // the rescan's "keep placed" sweep. Removing would unplace it in every
+  // frame and wipe undo; the frame shows it as it can.
+  if (getPlacedAssetIdsSnapshot().has(assetId)) {
+    return
+  }
   const clearSelection = getSelectedAssetId() === assetId
   removeFailedImportAsset(assetId)
   releaseAssetSource(assetId)

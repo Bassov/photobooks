@@ -398,6 +398,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [review-f6b-site-live-captions](roadmap/P5/review-f6b-site-live-captions.md) — Bug: /next-roadmap-item review-f6b-site-live-captions
 - [ ] [lite] [demo-photo-values](roadmap/P5/demo-photo-values.md) — Bug: /next-roadmap-item demo-photo-values
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
+- [ ] [lite] [review-f3-decode-fail-keeps-photo](roadmap/P5/review-f3-decode-fail-keeps-photo.md) — Bug: /next-roadmap-item review-f3-decode-fail-keeps-photo
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
