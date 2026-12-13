@@ -1,3 +1,5 @@
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
+
 export const REVEAL_TRY_CEILING = 64
 
 export type RevealAttemptPlan =
@@ -265,7 +267,7 @@ function revealLaidOutFrame(
   if (insetPortSettled(scroll, box, PORT_INSET_PX)) {
     return true
   }
-  const view = slot.querySelector('[data-testid="spread-view"]')
+  const view = slot.querySelector(SPREAD_SELECTOR)
   const spread = (
     view instanceof HTMLElement ? view : slot
   ).getBoundingClientRect()
@@ -286,7 +288,7 @@ function revealHolds(
       insetPortSettled(scroll, frame.getBoundingClientRect(), PORT_INSET_PX)
     )
   }
-  const view = slot.querySelector('[data-testid="spread-view"]')
+  const view = slot.querySelector(SPREAD_SELECTOR)
   const target = view instanceof HTMLElement ? view : slot
   return spreadBoxRevealed(
     scroll.getBoundingClientRect(),
@@ -305,7 +307,7 @@ export function revealLaidOutSpread(
   if (frameId !== null) {
     return revealLaidOutFrame(scroll, slot, frameId)
   }
-  const view = slot.querySelector('[data-testid="spread-view"]')
+  const view = slot.querySelector(SPREAD_SELECTOR)
   const target = view instanceof HTMLElement ? view : slot
   const box = target.getBoundingClientRect()
   if (box.width < 1 || box.height < 1) {

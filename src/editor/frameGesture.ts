@@ -14,6 +14,7 @@ import {
   type Spread,
 } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import { getCropTarget } from './cropMode'
 import { isSpacePanCode } from './editorChromePanels'
@@ -62,7 +63,6 @@ import {
 
 /** Pointer travel (client px) below which a press on an empty frame is a click. */
 const MOVE_SLOP_PX = 3
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 
 export interface SpreadContext {
   spreadId: string

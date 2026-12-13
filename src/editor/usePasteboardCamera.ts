@@ -39,6 +39,7 @@ import {
   stopDelayedFitFollow,
 } from './pasteboardCameraFit'
 import { editorKeysSuspended } from './editorKeysGate'
+import { isTypingTarget } from './isTypingTarget'
 import { PASTEBOARD_PAD_PX, stackHeightFitZoom } from './pasteboardView'
 import { pasteboardStridePx } from './pasteboardWindow'
 
@@ -87,32 +88,6 @@ function blankFrame(): ZoomFrame {
     translateY: 0,
     scale: 1,
   }
-}
-
-function isTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  if (target.isContentEditable) {
-    return true
-  }
-  if (
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  ) {
-    return true
-  }
-  if (!(target instanceof HTMLInputElement)) {
-    return false
-  }
-  return (
-    target.type === 'text' ||
-    target.type === 'search' ||
-    target.type === 'number' ||
-    target.type === 'email' ||
-    target.type === 'url' ||
-    target.type === 'password'
-  )
 }
 
 function zoomDirection(event: KeyboardEvent): 1 | -1 | null {
@@ -844,7 +819,7 @@ export function usePasteboardCamera({
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isTextField(event.target) || editorKeysSuspended()) {
+      if (isTypingTarget(event.target) || editorKeysSuspended()) {
         return
       }
       if (event.code === 'Space' || event.key === ' ') {
@@ -872,7 +847,7 @@ export function usePasteboardCamera({
           // Only chrome outside the scrollport (filmstrip tiles, camera bar, …).
           pendingSpaceActivationRef.current =
             active instanceof HTMLElement &&
-            !isTextField(active) &&
+            !isTypingTarget(active) &&
             (port === null || (active !== port && !port.contains(active)))
               ? active
               : null

@@ -1,20 +1,31 @@
 import { editorKeysSuspended } from './editorKeysGate'
 
-/** True when Space should type into the focused control instead of arming pan. */
+/** Input types that take no typed text (buttons, toggles, pickers). */
+const NON_TYPING_INPUTS: ReadonlySet<string> = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+])
+
+/**
+ * The editor's one "keys belong to the focused field" check: a text-like
+ * input, anything in a textarea or select (they use arrows and letters), or
+ * anything inside an editable `contenteditable` host. Editor shortcuts and
+ * Space pan stand down for these.
+ */
 export function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
-  if (el instanceof HTMLTextAreaElement) return true
-  if (el.isContentEditable) return true
-  if (!(el instanceof HTMLInputElement)) return false
-  return ![
-    'file',
-    'checkbox',
-    'radio',
-    'range',
-    'button',
-    'submit',
-    'color',
-  ].includes(el.type)
+  if (el instanceof HTMLInputElement) return !NON_TYPING_INPUTS.has(el.type)
+  if (el.closest('textarea, select') !== null) return true
+  const host = el.closest('[contenteditable]')
+  return host !== null && host.getAttribute('contenteditable') !== 'false'
 }
 
 /**

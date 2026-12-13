@@ -7,6 +7,7 @@ import {
   type Frame,
 } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import {
   dispatchBookOp,
   getAssetAspectSnapshot,
@@ -46,7 +47,6 @@ import { isTypingTarget } from './isTypingTarget'
 import { photoBoxPainter, type PhotoBoxPainter } from './photoBoxPaint'
 import { handleOwner, paintedOf } from './selectionPeer'
 
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 const NUDGE_MM = 1
 const NUDGE_SHIFT_MM = 10
 /** Pointer travel (client px) before a handle press becomes a gesture. */

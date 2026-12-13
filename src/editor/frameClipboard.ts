@@ -42,11 +42,12 @@ const COPIED_STATUS_MS = 2000
 const EMPTY_PASTE_STATUS_MS = 4000
 
 /**
- * Where the keys belong to something else: fields, the spreads list (its
- * Ctrl+D duplicates the spread), the filmstrip dock and dialogs.
+ * Where the keys belong to something else besides typing targets: the
+ * spreads list (its Ctrl+D duplicates the spread), the filmstrip dock and
+ * dialogs.
  */
 const OWN_KEYS =
-  'input, textarea, select, [contenteditable="true"], [data-testid="spreads-panel"], [data-testid="dock"], [role="dialog"]'
+  '[data-testid="spreads-panel"], [data-testid="dock"], [role="dialog"]'
 
 let mirror: FramesPayload | null = null
 let lastDuplicate: LastDuplicate | null = null

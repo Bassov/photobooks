@@ -25,6 +25,7 @@ import {
   getBookStoreSnapshot,
   subscribeBookStore,
 } from './bookStore'
+import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { enterCropMode, exitCropMode } from './cropMode'
 import {
   deleteFramesOp,
@@ -91,8 +92,6 @@ function inAppPx(at: MenuAt): MenuAt {
   const s = uiScale()
   return { ...at, x: at.x / s, y: at.y / s }
 }
-
-const SPREAD_SELECTOR = '[data-testid="spread-view"]'
 
 function readBook() {
   return getBookStoreSnapshot().book
