@@ -1617,6 +1617,7 @@ export function exposeProjectSessionTestApi(
     restorePhotoFolderForActiveBook,
     regrantPhotoFolder,
     getPhotoRootSessionSnapshot,
+    getBookStoreSnapshot,
     setFolderRescanProgressForTests: () => undefined,
   }
   void import('./relink').then((relink) => {
@@ -1670,6 +1671,7 @@ declare global {
       restorePhotoFolderForActiveBook: typeof restorePhotoFolderForActiveBook
       regrantPhotoFolder: typeof regrantPhotoFolder
       getPhotoRootSessionSnapshot: typeof getPhotoRootSessionSnapshot
+      getBookStoreSnapshot: typeof getBookStoreSnapshot
       setFolderRescanProgressForTests: (
         state: {
           total: number

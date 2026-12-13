@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getBookStoreSnapshot, resetBookStore } from './bookStore'
+import {
+  getBookStoreSnapshot,
+  getLatestAssetSessionMeta,
+  resetBookStore,
+  setAssetSessionMeta,
+} from './bookStore'
 import {
   enqueueManifestGalleryList,
   enqueueScannedGalleryList,
@@ -172,6 +177,54 @@ describe('enqueueScannedGalleryList', () => {
     )
     expect(getBookStoreSnapshot().sessionMeta.get(id ?? '')?.aspect).toBe(3)
   })
+
+  it.each([
+    ['the 1×1 placeholder with a thumb aspect', 1, 1, 1.5],
+    ['a width-only placeholder', 1, 4000, 1.5],
+    ['a height-only placeholder', 6000, 1, 1.5],
+    ['real dims at the default aspect', 500, 500, 1],
+  ])(
+    'manifest dims replace %s on an already-present id',
+    (_label, correctedWidth, correctedHeight, aspect) => {
+      enqueueScannedGalleryList('root-1', [
+        { relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 },
+      ])
+      const id = getBookStoreSnapshot().book.gallery[0] ?? ''
+      setAssetSessionMeta(id, {
+        name: 'a.jpg',
+        correctedWidth,
+        correctedHeight,
+        orientation: 1,
+        aspect,
+      })
+
+      enqueueScannedGalleryList(
+        'root-1',
+        [{ relativePath: 'a.jpg', byteSize: 10, mtimeMs: 1 }],
+        {
+          markImportRunning: false,
+          dimsByPath: new Map([
+            [
+              'a.jpg',
+              {
+                byteSize: 10,
+                mtimeMs: 1,
+                width: 6000,
+                height: 3000,
+                orientation: 1,
+              },
+            ],
+          ]),
+        },
+      )
+
+      expect(getLatestAssetSessionMeta(id)).toMatchObject({
+        correctedWidth: 6000,
+        correctedHeight: 3000,
+        aspect: 2,
+      })
+    },
+  )
 
   it('uses default aspect when manifest dims omit width or height', () => {
     enqueueManifestGalleryList('root-1', {

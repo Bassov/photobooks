@@ -415,6 +415,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r92-kit-forwarder-csp](roadmap/P5/design-r92-kit-forwarder-csp.md) — Bug: /next-roadmap-item design-r92-kit-forwarder-csp
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
 - [ ] [lite] [review-f3-decode-fail-keeps-photo](roadmap/P5/review-f3-decode-fail-keeps-photo.md) — Bug: /next-roadmap-item review-f3-decode-fail-keeps-photo
+- [ ] [lite] [review-f15-reload-keeps-real-size](roadmap/P5/review-f15-reload-keeps-real-size.md) — Bug: /next-roadmap-item review-f15-reload-keeps-real-size
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
 - [ ] [feature] [craft-library-field-store](roadmap/P5/craft-library-field-store.md) — Bug: /next-roadmap-item craft-library-field-store
