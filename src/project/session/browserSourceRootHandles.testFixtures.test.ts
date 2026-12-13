@@ -112,6 +112,53 @@ describe('browserSourceRootHandles in the test-fixtures build', () => {
     })
   })
 
+  it('numbers refs upward from e2e-handle-1', async () => {
+    const { idb, raw } = createMemoryIdb()
+    const options = { sourceRootIdb: idb }
+    await rememberSourceRootHandle(
+      'root-a',
+      createFakeBrowserDirectory(),
+      options,
+    )
+    await rememberSourceRootHandle(
+      'root-b',
+      createFakeBrowserDirectory(),
+      options,
+    )
+
+    const seqs = ['root-a', 'root-b'].map((key) => {
+      const record = raw.get(key) as Record<string, string>
+      const ref = record[E2E_HANDLE_REF_KEY] ?? ''
+      return Number(/^e2e-handle-(\d+)$/.exec(ref)?.[1] ?? Number.NaN)
+    })
+    const first = seqs[0] ?? Number.NaN
+    expect(first).toBeGreaterThanOrEqual(1)
+    expect(seqs).toEqual([first, first + 1])
+  })
+
+  it('stores a native FileSystemHandle as itself, not as a ref', async () => {
+    class FakeFileSystemHandle {
+      kind = 'directory' as const
+      name = 'opfs'
+    }
+    vi.stubGlobal('FileSystemHandle', FakeFileSystemHandle)
+    try {
+      const { idb, raw } = createMemoryIdb()
+      const handle = new FakeFileSystemHandle()
+
+      await rememberSourceRootHandle('root-native', handle, {
+        sourceRootIdb: idb,
+      })
+
+      expect(raw.get('root-native')).toEqual({
+        kind: 'directory',
+        name: 'opfs',
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('reads not-found for a ref whose double is gone (as after a reload)', async () => {
     const { idb } = createMemoryIdb()
     await idb.set('root-1', { [E2E_HANDLE_REF_KEY]: 'e2e-handle-0' })

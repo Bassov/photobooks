@@ -8,18 +8,15 @@ import { loadPainterFixture } from './editor/bookStore'
 import { isPainterFixtureQuery } from './editor/painterFixtureQuery'
 import {
   attachOpfsTestLibrary,
+  enterUnsupportedSurface,
   exposeProjectSessionTestApi,
   getProjectSessionSnapshot,
-  setSurfaceForTests,
   startSessionEditor,
   subscribeProjectSession,
   tryRestore,
 } from './editor/projectSession'
 
 function isTestLibraryQuery(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
   return new URLSearchParams(window.location.search).has('testLibrary')
 }
 
@@ -50,7 +47,7 @@ function App() {
       return
     }
     if (!getBrowserSupport().supported) {
-      setSurfaceForTests('unsupported')
+      enterUnsupportedSurface()
       return
     }
     void tryRestore()

@@ -752,6 +752,13 @@ function enterEditorSurface(): void {
   emit()
 }
 
+/** Unsupported browser: block on the unsupported screen; nothing to restore. */
+export function enterUnsupportedSurface(): void {
+  surface = 'unsupported'
+  restorePending = false
+  emit()
+}
+
 function readPersistedIds(): {
   libraryId: string | null
   bookId: string | null
