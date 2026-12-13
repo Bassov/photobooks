@@ -12,12 +12,12 @@ Locally the e2e server sends no such header, so `e2e/kit-next-tree.spec.ts` pass
 
 ## Scope
 
-- [ ] `uikit/public/next/forward.js`: the one line `location.replace("../index.html" + location.search + location.hash)`.
-- [ ] `uikit/public/next/index.html`: the inline script becomes `<script src="./forward.js"></script>`; title and
+- [x] `uikit/public/next/forward.js`: the one line `location.replace("../index.html" + location.search + location.hash)`.
+- [x] `uikit/public/next/index.html`: the inline script becomes `<script src="./forward.js"></script>`; title and
       `<noscript>` stay.
-- [ ] `scripts/assert-uikit-in-dist.mjs` `checkForwarder`: no `<script>` without `src`, `next/forward.js` exists;
+- [x] `scripts/assert-uikit-in-dist.mjs` `checkForwarder`: no `<script>` without `src`, `next/forward.js` exists;
       unit tests in `scripts/assert-uikit-in-dist.test.mjs`.
-- [ ] e2e `e2e/kit-next-tree.spec.ts`: the forwarder tests serve `/uikit/` documents with the CSP line read from
+- [x] e2e `e2e/kit-next-tree.spec.ts`: the forwarder tests serve `/uikit/` documents with the CSP line read from
       `public/_headers` and expect no console error; three addresses, Back, `file://`.
 - **Browser check:** the e2e spec (Playwright, `/uikit/next/` with the deploy CSP).
 
