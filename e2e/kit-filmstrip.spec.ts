@@ -313,13 +313,17 @@ test('v0.9 §3 (#/demo): photo-folder and filmstrip events use the quiet status,
     `v0.9 §3 no new photos / filmstrip events stay out of toast region — toast="${bodyToasts2.slice(0, 80)}" status="${status2}"`,
   ).toBe(true)
   // source: chrome + demo must not toast photo-folder / filmstrip import events
+  // The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
   const folderSrc = [
-    'src/sandbox/chrome.tsx',
-    'src/features/demo.tsx',
-    'src/demo-parts/editor.tsx',
+    'sandbox/chrome.tsx',
+    'features/demo.tsx',
+    'demo-parts/editor.tsx',
   ]
     .map((f) =>
-      fs.readFileSync(path.resolve(process.cwd(), 'uikit', f), 'utf8'),
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'e2e', 'fixtures', 'kit-archive-src', f),
+        'utf8',
+      ),
     )
     .join('\n')
   // flag toast calls whose title/description are photo-folder / filmstrip import or remove-from-gallery notices
