@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // measured mock-ups (`out-measure.txt` `02c`, `03b`, `30` rows 7 and 8), ≤ 0.5 px, read against the frame's own
 // box (A10 and A11 stand the frame 1024 or 880 wide in the middle of the 1440 × 900 stage); colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'

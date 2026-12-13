@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // `56b-reader-playing`, `56c-reader-full-screen`, `56e-reader-phone` (±0.5 px); Play's wait is driven by the page
 // clock, never by the wall clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'site-lightbox'
 interface Box {
   x: number

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // step under 560 px), 4.4 (Body and its tiny steps), 5 (page `designed-spread`: DS01, DS02, DS04, DS09) and 6 P2.
 // `lw` is the line, `in` how far the photo's box is inside the frame's; ≤ 0.5 px unless named.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'designed-spread'
 const LINE = 'rgb(28, 27, 26)'
 const LINE_40 = 'rgba(28, 27, 26, 0.4)'

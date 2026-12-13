@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-design-1` 4.1 (a small frame's hits keep working while dragging). Numbers are the Studio's `05` at
 // 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }

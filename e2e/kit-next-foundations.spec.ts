@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // spec `rd-foundation-1` 1.4 (typeface facts one column under 1100; cards one column under 1100).
 // Swatches, type specimens, radii and shadows are compared with the real tokens read from the page.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 // `turn-cursor`: rd-design-1 3.3 (D23) adds the Turn cursor card to Foundations;
 // `small-frame`: rd-masters-1 3.4 (D25) adds the Small frame card after it
 const IDS = [

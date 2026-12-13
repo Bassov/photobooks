@@ -12,7 +12,7 @@ import { expect, test } from './fixtures/coverage'
 // (MI09–MI12). The four words: `uikit/next/src/masters/demo/changeWord.test.ts`. 1440 × 900, feature
 // `master-items`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'master-items'
 const INK = 'rgb(18, 19, 17)'
 const KEPT = 'Pages 7–8 use master B. 1 changed item stays as the spread’s own'

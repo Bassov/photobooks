@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Numbers are the Studio's `06`, `06c` and `38` as the Designer measured them (shared/design/rd-design/
 // out-measure.txt) at 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The inspector's left edge: the window less its 300. */
 const LEFT = 1140
 const SURFACE: readonly number[] = [250, 251, 248]

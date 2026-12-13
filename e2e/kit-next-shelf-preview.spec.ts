@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // fig 4 (±0.5 px); the book in the hand from the Studio's editor/preview.js `place()` sums. Motion settled by the
 // book's and the reader's own state, never by the wall clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'site-preview-mode'
 interface Box {
   x: number

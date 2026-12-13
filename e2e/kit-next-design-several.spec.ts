@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-masters-1` 4.1 (the set held while sized), 4.4 (the group's box), 5 FH20 and 6 D8. Hand-off rd-design 4.3
 // (`08`, `08b`, `08c`). Numbers at 1440 × 900 with the spread at Fit (1056 × 396 at 42, 223), ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 const INK = 'rgb(18, 19, 17)'
 /** mm of the 560 × 210 spread to window px at Fit. */

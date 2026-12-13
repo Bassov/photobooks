@@ -7,7 +7,7 @@ import { darkBlock } from './fixtures/standInCorner'
 // over the slack its cover leaves (its focus point, `object-position`), in Arrange and in Design; the other axis has
 // nothing to move. In Arrange a wheel over the photo zooms it and a double click on the bar's Zoom returns 100 %.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

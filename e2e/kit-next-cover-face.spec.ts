@@ -19,7 +19,7 @@ import {
 // The cover's face (redesign stage rd-cover, item C1): spec rd-cover 3 (`CoverFace`, the cells of the whole
 // book), 5 (the manifest) and its C1 check line (CV19). 1440 × 900, colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The sample book's cover (Designer Spec rd-demo-book 1.3): a white title on photo 91, the cloth `#324249`. */
 const WHITE = 'rgb(255, 255, 255)'
 const STAMP = 'rgb(225, 231, 234)'

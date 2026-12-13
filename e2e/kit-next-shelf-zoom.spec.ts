@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // `56d-reader-zoom` (±0.5 px); the wheel's end is driven by the page clock, eased moves are settled by their
 // transitions ending, never by the wall clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'site-lightbox'
 interface Box {
   x: number

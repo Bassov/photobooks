@@ -12,7 +12,7 @@ import { expect, test } from './fixtures/coverage'
 // own place, the drop is one step with an `Undo` toast. Scenario WB06 on `#/full/spread-list-panel` and the real
 // pointer on WB01; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'spread-list-panel'
 const YELLOW = 'rgb(255, 212, 0)'
 const LIFTED =

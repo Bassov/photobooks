@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // `shared/design/rd-foundation/p/live.txt` B and `shared/design/rd-settings/p/live.txt` "0 wrong field row":
 // sizes ≤ 0.5 px, colours and weights exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
 

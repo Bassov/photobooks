@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // M165: an en dash between two digits is drawn the Studio way (kit.css `.k-nd`): 1.45× wide, 0.1em at each side;
 // the check row `110 pages, within Generic's 20–120` is 217.69 wide, its dash 10.15. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const ROW = "110 pages, within Generic's 20–120"
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const ARCHIVE = '/uikit/next/archive/'
+const ARCHIVE = '/uikit/archive/'
 
 /** every response >= 400 and every page error, as text */
 function collectFailures(page: Page): string[] {

@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // Numbers are the Studio's measured mock-ups (rd-frame `p/static.txt`; the tray's own spec
 // kit-next-frame-tray*.spec.ts takes the same ones), ≤ 0.5 px; the paint is read from clipped screenshots.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = [250, 251, 248]
 const TABLE = [232, 234, 230]

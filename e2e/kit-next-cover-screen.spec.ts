@@ -15,7 +15,7 @@ import { spineMm } from '../uikit/next/src/cover/demo/spine'
 // text), 4.1 (the rule and its table at its five rows), 4.5 (Enter on the cells), 6 (C2), scenarios CV01, CV04,
 // CV20, CV21. Colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 /** The spine's type on the sample book's cloth (engine `stampOn('#324249')`). */
 const STAMP = 'rgb(225, 231, 234)'

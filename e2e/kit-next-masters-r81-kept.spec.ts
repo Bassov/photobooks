@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // chip `Title` and `From photo` naming the spread's photographs. M253: the next master change takes the standing
 // master toast away at once, its `Undo` with it.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LIST = 'The list, a row under the pointer'
 const ON_B = 'Master changed from the inspector'
 const TO_B = 'Pages 7–8 use master B. 1 changed item stays as the spread’s own'

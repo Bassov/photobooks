@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // is rd-start's (its S6 numbers: the Studio's `01e` at 1440 × 900, `kit-next-start-questions.spec.ts` B10); the
 // toast is rd-start's B11 toast, measured on Start in the same run. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const YELLOW = 'rgb(255, 212, 0)'
 const SURFACE = 'rgb(250, 251, 248)'

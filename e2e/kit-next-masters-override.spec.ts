@@ -11,7 +11,7 @@ import { expect, test } from './fixtures/coverage'
 // the `w` handle's ring, at Fit 150.17 × 16.23 and at 130 %). Hand-off rd-masters 4.5 (`06e`, `49`). 1440 × 900,
 // feature `master-items`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'master-items'
 const INK = 'rgb(18, 19, 17)'
 const OWN =

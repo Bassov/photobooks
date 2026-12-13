@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // out of the arrow order carries its sentence as its description), 5 (MR03, MR04, MR06, MR07), 6 (M3); hand-off
 // 4.1, Studio `09b`, `47`. 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MR03 = 'Master menu'
 const MR04 = 'The default master: Delete off'
 const MR06 = 'Default moved to B'

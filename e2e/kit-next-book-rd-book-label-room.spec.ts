@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // MF07, MF08 on `#/full/missing-files`; WB02, WB05 on `#/full/spread-list-panel`. Cell-relative x; sizes ≤ 0.5 px,
 // colours exact. The count's stepping out is read from the hit stack and the paint, not from styles alone.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 const NAME = 'Pages 7–8, 1 missing, 1 empty'

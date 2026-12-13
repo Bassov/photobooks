@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // selected: the Spread panel (`06`, `06c`, `38`); several frames: Align, Distribute, Order and Lock (`08`, `08b`,
 // `08c`); a locked frame: `Page 7, locked` (`05d`). At 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

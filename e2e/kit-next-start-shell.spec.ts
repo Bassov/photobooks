@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // headline is 800). Numbers are the Designer's measure of the Studio's 01-start-empty and 01-start-library
 // at 1440 × 900 (`out/measure.txt`), ≤ 0.5 px; colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'

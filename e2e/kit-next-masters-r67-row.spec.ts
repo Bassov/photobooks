@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // picture's column edges are `rgba(0, 163, 224, .3)` (Studio kit.css 110 `.is-mini .k-col`), in the row's cells
 // and on the carried picture. 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = [18, 19, 17] as const
 const MINI_EDGE = 'rgba(0, 163, 224, 0.3)'
 

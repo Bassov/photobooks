@@ -7,7 +7,7 @@ import { COLOURS, DESIGNS, FONTS } from '../uikit/next/src/cover/demo/cover'
 // (one Tab stop a group, ← → inside), 6 (C3), scenario CV02; rd-cover-1 4.9.0 (the list's left edge is the rule
 // from the spine's note, not a number); rd-cover-2 6 (the near-black picked). Colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'

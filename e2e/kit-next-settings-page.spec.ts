@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // T1 check line. Numbers are the Studio's `14b` and `14h` and the Designer's narrow cases in
 // `shared/design/rd-settings/out/measure.json`, sizes ≤ 0.5 px, colours exact. No Interface section (D8).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const FILL = 'rgba(18, 19, 17, 0.055)'

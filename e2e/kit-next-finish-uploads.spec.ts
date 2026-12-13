@@ -10,7 +10,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // the website saved and failed in another folder), moved to their card's place. Sizes ≤ 0.5 px, colours exact;
 // clocks with `page.clock`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
 const OFF = 'rgba(18, 19, 17, 0.035)'

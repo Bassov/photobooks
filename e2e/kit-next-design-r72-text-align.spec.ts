@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // `07b` (three lines, kit icons `tl`, `tc`, `tr`), not the frame-align ones (`alL`, `alC`, `alR`: a bar and two boxes),
 // which stay on the frames' Align (several frames). At 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

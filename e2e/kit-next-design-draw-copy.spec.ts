@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // 11 px out of a selected frame's corner the cursor is `crosshair`). Numbers at 1440 × 900, ≤ 0.5 px; colours
 // exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** Millimetres to px at Fit: the 560 mm spread is 1056 px wide (and 210 mm 396 px tall). */
 const PX = 1056 / 560

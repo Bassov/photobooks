@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // Endpaper screens works. `Design` opens the spread next to the screen in Design, with the Inspector; that view's
 // `Arrange` returns to Arrange.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // 13 at 1440 × 900 (the PDF card at 636, 248.81), and board `46` figs 1–3 (booklet done, photos not read, failed),
 // moved to that card's place. Sizes ≤ 0.5 px, colours exact; clocks with `page.clock`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'

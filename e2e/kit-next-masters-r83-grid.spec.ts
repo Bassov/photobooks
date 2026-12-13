@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // toast `Undo` gives it back as it was (b); a typed number stays (c). A spread that takes another master reads
 // `From master`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LIST = 'The list, a row under the pointer'
 const ON_B = 'Master changed from the inspector'
 

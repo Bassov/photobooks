@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // frame's axes; a carried photo's outline is the slot's), 5 (page `designed-spread`: DS03, DS05–DS10) and 6 P3.
 // Numbers from `03g` at 1440 × 900, ≤ 0.5 px unless named.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'designed-spread'
 /** `--yellow` (#ffd400). */
 const YELLOW = [255, 212, 0]

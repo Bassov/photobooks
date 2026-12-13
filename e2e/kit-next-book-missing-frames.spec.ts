@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // triangle, 4 px before its word, right after the page numbers and before the quiet count, 12 px each).
 // Scenarios MF01, MF06 on `#/full/missing-files`. Real pointer; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'missing-files'
 const MF01 = 'Book opens, two files gone'
 const MF06 = 'Missing photo on a spread, selected'

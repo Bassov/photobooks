@@ -6,7 +6,7 @@ import { BACK_TEXT, COLOURS } from '../uikit/next/src/cover/demo/cover'
 // The text places of the cover (redesign stage rd-cover, item C5): spec rd-cover 3 (`CoverText`), 4.4, 4.8, 6 (C5),
 // scenarios CV13–CV16; rd-cover-2 3, 4.10.1–4.10.3, 6 (C5), scenario CV36. Colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const YELLOW = 'rgb(255, 212, 0)'

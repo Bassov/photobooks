@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // `33` row 2 (Looking, found). Scenarios MF02–MF05 on `#/full/missing-files`, and the live review from MF01.
 // Real pointer and keys; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'missing-files'
 const MF01 = 'Book opens, two files gone'
 const MF02 = 'Review'

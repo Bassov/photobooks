@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // DesignSurface, GridUnder, MasterItem), 5 (GR01, with rulers since D2) and 6 D1; `rd-masters` 7 (the tag 11.1 px from
 // its item, its `changed` look). Numbers are the Studio's `05` and `06c` at 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'layout-grids-render-snap'
 /** The spread at Fit: 1056 × 396 at 42, 223 of the window, at 54, 233 with the rulers on (GR01 has them since D2,
  *  `kit-next-design-view.spec.ts`); 1 mm of the 560 × 210 mm spread is 1056 / 560 px. */

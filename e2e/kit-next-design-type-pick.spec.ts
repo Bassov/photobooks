@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // and its addendum `rd-design-2-1` 1.4 (Shift Home / End, Ctrl A C X V), 1.5 (a drag, a double, a triple and a Shift
 // click, `Insert` over a pick), section 2 (TX14–TX16 numbers) and section 3's D29 list. 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const GROUND = 'rgba(18, 19, 17, 0.16)'
 /** TX14's frame, its box at 160 %. */
 const TX14_BOX = { x: 166.63, y: 162.93 }

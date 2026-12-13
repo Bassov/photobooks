@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // the first row's facts on one line. M168 a menu row's leading icon 16 (words 36 px into the row)
 // on Menu and on the select's list; the key hint 11.5 / 400.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

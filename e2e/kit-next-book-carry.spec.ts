@@ -11,7 +11,7 @@ import { expect, test } from './fixtures/coverage'
 // and the hand-off 4.3; scenarios DP03, DP06 on `#/full/drag-place-replace`. Real pointer and keys; sizes ≤ 0.5 px,
 // colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const YELLOW = 'rgb(255, 212, 0)'
 const LIFTED =
   'rgba(18, 19, 17, 0.14) 0px 2px 2px 0px, rgba(18, 19, 17, 0.36) 0px 30px 50px -16px'

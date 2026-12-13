@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Studio kit.css 811, .ks-facts, .k-pop.is-info, .ks-cred .ks-cover). Geometry within 0.5 px,
 // colours exact; the marks (the ink words, the hairline, the cover) checked by paint too.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

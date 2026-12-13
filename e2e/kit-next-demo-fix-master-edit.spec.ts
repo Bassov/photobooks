@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // shows rulers over the master's table as in Design, and with `Same on all sides` off the four margin fields
 // (Top, Bottom, Inside, Outside) each move only their own edge of the master's margin guide.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

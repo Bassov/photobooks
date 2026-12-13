@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // --edge-hover edge), 4.1 (cells 18 apart, `New master` last; the next letter), 5 (MR01, MR02) and 6 (M2); Studio
 // `09`, `47`. 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MR01 = 'Masters row'
 const MR02 = 'Under the pointer'
 const INK = 'rgb(18, 19, 17)'

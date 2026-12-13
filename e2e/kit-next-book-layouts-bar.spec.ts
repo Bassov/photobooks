@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // rd-book §3 LayoutThumb, §6 B10; Studio hand-off 4.6, `33` row 3): scenarios LS01, LS02 on
 // `#/full/layouts-shuffle`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const CONTACT = 'rgba(18, 19, 17, 0.18) 0px 1px 1px 0px'
 const REST = `rgba(18, 19, 17, 0.1) 0px 0px 0px 1px, ${CONTACT}`

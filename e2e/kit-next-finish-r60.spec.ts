@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // name) is cut with an ellipsis and carries the whole name as its tooltip only when cut, and the book never moves
 // or changes size for the line. Boxes relative to the book's side (`.pk-finish-book`), ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LONG = 'Lindqvist & Søderberg Fine Art Book Printers of Gothenburg'
 
 test.use({ reducedMotion: 'reduce' })

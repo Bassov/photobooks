@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // and boards `50` (figs 1–3) and `51` (fig 1) as `shared/design/rd-settings/p/static.txt` reads them; sizes ≤ 0.5 px,
 // colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 const TINT = 'rgba(18, 19, 17, 0.07)'

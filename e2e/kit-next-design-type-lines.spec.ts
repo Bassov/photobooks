@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // during a handle drag), section 2 (TX09–TX12, `parent-spreads` nn 11), §3 D27. TX01, TX09, TX12 and nn 11 open at
 // 160 %, TX10, TX11 at Fit. 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

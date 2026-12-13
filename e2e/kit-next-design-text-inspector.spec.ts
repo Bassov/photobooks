@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-design` 3 (`TextSection`), 4.6 (live parts, `From photo`, the warning), 5 (TX01 panel, TX07, TX08), 6 D17;
 // Studio `07`, `07b` (measure.json). Numbers at 1440 × 900, ≤ 0.5 px; colours and weights exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'text-frames'
 /** The inspector's left edge: 1440 less its 300. */
 const INSP = 1140

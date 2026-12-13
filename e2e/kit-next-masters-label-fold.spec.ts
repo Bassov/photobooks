@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // rd-book's `#/full/missing-files`, TG07 on `#/full/master-tag`. Cell-relative x; sizes ≤ 0.5 px. The fold, the
 // tooltip and the count out are read from paint (ink on the row's text line, the hit stack), not from styles alone.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MF09 = 'Label in Design'
 const MF10 = 'Three digits, narrow cell'
 const TG07 = 'Pages 7–8 under the pointer'

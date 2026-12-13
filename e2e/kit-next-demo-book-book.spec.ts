@@ -9,7 +9,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // table's size, the White and Black grounds. Check 4: Arrange names every picture spread `Custom, N frames`; the
 // two spreads with no photo frame have Shuffle off. Positions ≤ 0.5 px, colours and words exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const WHITE = 'rgb(255, 255, 255)'
 const BLACK = 'rgb(17, 17, 17)'
 const HIDDEN = [50, 59, 63, 65, 79, 93, 104, 105]

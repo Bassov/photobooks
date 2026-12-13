@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // FrameOutline, Handles), 4.1, 5 (FH01, FH02) and 6 D3. A small frame's handles: `kit-next-design-small-frames.spec.ts`
 // (addendum `rd-masters-1`). Numbers are the Studio's `05c` and `37` at 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560

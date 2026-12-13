@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-design` 4.8, 5 (`photos-in-design` PD06–PD09), 6 D19; hand-off `rd-design` 4.8 (`39`). Pages 7–8,
 // 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const ONE = '1 photo placed in the empty frame on page 8'
 // The sample book leaves three photos unplaced (88, 89, 90); the scenarios draw 88 and 90 on pages 7–8 (rule R2), so
 // one, 89, is left for a fill of the spread as it stands

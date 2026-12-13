@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // `38` draws each panel without the section's top hairline (`.k-ipanel > .k-sec:first-child`); in the inspector the
 // hairline stands above the section, so a box there is the board's + 1 (`05e`: the empty frame's 133).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'inspector'
 /** The inspector's left edge: the window less its 300. */
 const LEFT = 1140

@@ -11,7 +11,7 @@ import { expect, test } from './fixtures/coverage'
 // book), 5 (MR08, MR09) and 6 (M5); hand-off 4.1 *Carried*, *Folded*; Studio `09c`, `09d`. 1440 × 900, ≤ 0.5 px,
 // colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MR01 = 'Masters row'
 const MR08 = 'Master carried'
 const MR09 = 'Row folded'

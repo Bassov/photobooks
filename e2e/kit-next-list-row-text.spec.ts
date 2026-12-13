@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // boxes stand where the Studio's `14` / `14g` draw them (`shared/design/rd-settings/p/static.txt`), ±0.2 px.
 // Text boxes are read as a Range over the text, as the parity reader does.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TOL = 0.2
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })

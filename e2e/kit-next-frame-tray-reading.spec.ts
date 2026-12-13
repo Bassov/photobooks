@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // every part stands 0.5 px lower (see kit-next-frame-tray), so board values are taken + 0.5. The runs are timed
 // with Playwright's clock, paused from the start: each step is run by hand.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-shell-filmstrip'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'

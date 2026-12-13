@@ -5,7 +5,7 @@ import { pixelsAt, type Point } from './fixtures/paintProbe'
 // demo-design-styled (Owner review 2026-12-10, code-read §Other 15): a frame's style (White mat, Hairline) is painted
 // on Design's own surface in `#/demo`, as Arrange paints it; a style changed in Design shows there at once.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

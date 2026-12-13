@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // not Newsreader: the tile's root is `.pk-booktile`, not the type role `.pk-book`. Numbers are the Designer's
 // measure of the Studio at 1440 × 900, ≤ 0.5 px. D8: one size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const B01 = 'full/recents-home?scenario=Books&still=1'
 const MENU = 'full/recents-home?scenario=Tile%20menu&still=1'
 const SAMPLE = 'Thailand, summer 2026'

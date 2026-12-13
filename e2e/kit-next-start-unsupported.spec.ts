@@ -15,7 +15,7 @@ import { expect, test } from './fixtures/coverage'
 // at 1440 × 900 are the Designer's measure of the Studio's `26-unsupported` (`out/measure.txt`). Sizes
 // ≤ 0.5 px, colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'

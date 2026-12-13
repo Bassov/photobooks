@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Finish has without the gathering; Esc mid-way goes straight to the open sheet. Reduced motion, `still=1`, a window
 // under 760 and a spread: the sheet's rise alone. No console error.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

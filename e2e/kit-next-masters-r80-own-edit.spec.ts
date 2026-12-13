@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // M250: an item kept as the spread's own when the spread takes another master is, selected, a text frame of the
 // spread's: no tag, the inspector's `Text` / `Page 7` with no way back to a master, a text frame's menu, Del removes.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

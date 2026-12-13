@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // Numbers are the Studio's `14e`, `14f` and board `50` (figs 2, 4, 6) in `shared/design/rd-settings/out/measure.json`;
 // sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const ON_INK = 'rgb(243, 244, 242)'

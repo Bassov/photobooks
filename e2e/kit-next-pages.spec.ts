@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // fold: D10; no interface size: D8), spec `rd-foundation-1` 1.3 and its F11 check line. Sizes
 // ≤ 0.5 px, colours exact (computed); what must be seen is also hit-tested.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1280, height: 800 },

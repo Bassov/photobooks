@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
    files (rd-cover 4.2, rd-cover-3 4.1, rd-book 4.8): the tray's line carries `1 missing` with the cover counted,
    and the review lists the cover's file as a row with `cover` where `pages 1–2` stands (11.5 `--ink-2`). */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 
 test.use({ viewport: { width: 1440, height: 900 } })

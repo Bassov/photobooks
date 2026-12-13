@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // the off field, chip and yellow button). Boxes of 4.3 are the Designer's measure of the mockup
 // (`out/mockup-measure.json`), relative to Start's root, ≤ 0.5 px; colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_3 = 'rgb(142, 146, 139)'
 const OFF = 'rgba(18, 19, 17, 0.035)'
 const HAIR = 'rgba(18, 19, 17, 0.1) 0px 0px 0px 1px inset'

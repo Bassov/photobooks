@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // at 160 % (paper 1958 wide, its top left where `07`, `07b` have it). M215: page and layer ranges, header, Order and
 // tooltip, draw the wide dash (Studio's widths). M216: `3 frames` is the status line's 600 part (`39`). 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

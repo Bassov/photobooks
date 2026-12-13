@@ -6,7 +6,7 @@ import { darkBlock } from './fixtures/standInCorner'
 // Owner demo fix B3 (Designer spec demo-behaviour 3.3): in `#/demo` Design, the Photo section's Straighten, Rotate,
 // Flip, Adjust, Reset crop and the double click on the Zoom and Straighten rows change the selected frame's photo.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** Inside the corner handles Design draws on a selected frame. */
 const IN = 12
 

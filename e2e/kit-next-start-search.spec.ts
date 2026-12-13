@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // search, `NoMatch`), 4.2 (Search), 5 (B07, B08, B14) and its S4 check line. Numbers are the Designer's
 // measure of the Studio's 01d at 1440 × 900 (`out/measure.txt`), ≤ 0.5 px; colours exact. D8: one size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = 'rgb(250, 251, 248)'

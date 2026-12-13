@@ -15,7 +15,7 @@ import {
 // addendum `rd-masters-1` 4.2 (`turnCorner` with the handle set) and its D23 line (FH16). Numbers are the
 // Designer's at 1440 × 900, ≤ 0.5 px; transforms and colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** The spread at Fit: 1056 × 396 at 42, 223 of the window; 1 mm of the 560 × 210 mm spread. */
 const SPREAD = { x: 42.03, y: 222.96 }

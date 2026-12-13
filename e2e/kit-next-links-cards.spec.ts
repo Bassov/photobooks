@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // end". Each forced specimen is compared with the live thing in its real state (pointer hover, Tab
 // focus, an open menu): computed colours exactly, boxes within 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

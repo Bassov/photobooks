@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
    wide digit dash (mock-ups `12`, `12b`, `36`); M231 the whole book's Cover cell with the cover photo's file missing
    (rd-cover-3, board `42` 1.2) has its own scenario: `Cover`, the 11 × 11 triangle, `missing`. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MISSING = 'Whole book: cover photo missing'
 
 test.use({ viewport: { width: 1440, height: 900 } })

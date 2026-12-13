@@ -8,7 +8,7 @@ import { tileOf } from '../uikit/next/src/components-page/sample'
 // PhotoTile. Every value is read from computed style: at rest, in the real state (pointer hover,
 // Tab focus, selected, disabled), and the forced specimen (data-force) equals the real state.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

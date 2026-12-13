@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // (kit.css .k-menu.is-measures, .k-mi, .k-msep, .k-fld.is-err, .k-pop .k-msg). The popover at (276, 51), its
 // Size rows at y 93, 127, 163, the control column from x 404. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
  *  Studio's x pins below (rd-demo-book 4). */
 const DX = 14.859375

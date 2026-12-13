@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // Finish while Chrome withholds the book's photo folder, TP05–TP07 on #/full/tray-photos. Sizes ≤ 0.5 px, colours
 // exact, a real pointer and the installed clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'

@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // name picked. M236: on `master-items` the Spread panel's `Edit master` opens the spread's master; `Done` and Esc
 // come back to pages 7–8 (the pager, the Spread panel), `Whole book` goes to the whole book. 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = [18, 19, 17] as const
 
 test.use({ viewport: { width: 1440, height: 900 } })

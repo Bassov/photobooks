@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // in, the 120 ms, a name already in the list), 4.9.2 (the list in its room), 4.9.3 (long names), 4.9.4 (the answer
 // while the list is closed), 4.9.6 (focus, the status line), 6 C17: CV22, CV23, CV26. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'

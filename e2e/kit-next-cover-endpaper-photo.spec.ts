@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
    (the ring and the bar on an endpaper under a photo are never light). Studio `34b`, `35` row 3. 1440 × 900: the
    sheet 1384 × 519 at (28, 132); the bar 308 × 36 at (566, 144). Colours exact, sizes ≤ 0.5 px. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const RING = 'rgb(18, 19, 17) 0px 0px 0px 2px'
 const BAR_SHADOW = 'rgba(18, 19, 17, 0.6) 0px 10px 24px -10px'
 const YELLOW = 'rgb(255, 212, 0)'

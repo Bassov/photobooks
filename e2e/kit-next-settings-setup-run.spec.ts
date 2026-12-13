@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // the page's column (x 388, the steps from y 183.13 under the two-line lead); sizes ≤ 0.5 px, colours exact. The
 // kit's clock: each of the six rows takes 1200 ms; a scenario opened in the run stands 3 s.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'

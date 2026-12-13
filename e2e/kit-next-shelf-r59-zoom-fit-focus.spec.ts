@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Preview (`site-preview-mode`, Esc by layers: zoom, the book, the Preview). Moves are settled by the reader's own
 // classes and the counter, never by the wall clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

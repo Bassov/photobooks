@@ -6,7 +6,7 @@ import { pixelsAt, topAt } from './fixtures/paintProbe'
 // (`FontButton` `wrong`, the unloaded row, the foot), 4.9.5, 4.9.6, 6 C19: CV31–CV33; hand-off rd-cover-1 4.5 (the
 // words, mending). Sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 const ZIP = {
   name: 'Lato.zip',

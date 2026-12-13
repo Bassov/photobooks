@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // box 8 px left of it, 25.55 tall), 6 (B9) and the hand-off 4.5; scenarios DP08 on `#/full/drag-place-replace`,
 // PW02, PW03 on `#/full/pasteboard-workspace`. Real pointer and keys; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const REPLACING = 'Click a photo in the tray for this frame. Esc keeps this one'

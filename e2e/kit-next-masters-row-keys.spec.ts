@@ -11,7 +11,7 @@ import { expect, test } from './fixtures/coverage'
 // five masters: row 385, three a line), 5 (MR05, MR10, MR11) and 6 (M4); hand-off 4.1, Studio `47`, `mockup.png`.
 // 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const MR05 = 'Rename'
 const MR10 = 'Three masters, one in focus'
 const MR11 = 'Five masters, a long name'

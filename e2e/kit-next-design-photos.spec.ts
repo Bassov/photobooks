@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // (`photos-in-design` PD01–PD05), 6 D18; hand-off `rd-design` 4.7 *An empty frame*, 4.8 (`05`, `05e`, `39`).
 // Pages 7–8, 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const PLACING = 'Click a photo in the tray for this frame. Esc leaves it empty'
 const REPLACING = 'Click a photo in the tray for this frame. Esc keeps this one'
 

@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // the header, the footer and the line, no count; RD08 the only book's end card, `Close the book` only; RD15 the
 // frame of a photo that did not load painted in the empty-frame look.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 interface Box {
   x: number
   y: number

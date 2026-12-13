@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // strip, measured at 1440, its forms, its menus) and 4.2 (the data-* hooks, the tab title). The window under it is
 // X3's (kit-next-demo-page.spec.ts). Numbers ±0.5 as the spec.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

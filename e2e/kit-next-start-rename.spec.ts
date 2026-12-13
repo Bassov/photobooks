@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // (`BookTile`, `TitleField`), 4.2 (Rename, Duplicate), 5 (B03, B05) and its S5 check line. Numbers are the
 // Designer's measure of the Studio's 01b at 1440 × 900 (`out/measure.txt`), ≤ 0.5 px; colours exact. D8: one size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const SURFACE = 'rgb(250, 251, 248)'
 const TYPING = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'

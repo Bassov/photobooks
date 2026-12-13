@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Studio's measured board `02d` (`out-measure.txt`; columns after the key check) and the Designer's mock-up of two
 // columns (`mockup.png` 2: 640 × 682.52), ≤ 0.5 px, read against the frame's own box; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const INK = 'rgb(18, 19, 17)'

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // 4.4 and its T6 check line. Numbers are the Studio's `14d` and board `50` (figs 3, 5) in
 // `shared/design/rd-settings/out/measure.json`, the card 392 wide (spec 0); sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'

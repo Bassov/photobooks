@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // row; the Studio's board `78`). Static specimens of the real places: a picture held back waits in its colour, one
 // half faded in stands at 0.5, one there is there. 1440 × 900 with the fade on; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TONE_05 = 'rgb(181, 158, 128)'
 const TONE_03 = 'rgb(69, 66, 50)'
 const TONE_90 = 'rgb(73, 76, 52)'

@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // tone with the title. (A picture with no colour keeping `is-empty` is pinned in `shelf/site/engine.test.ts`: every
 // photograph of the kit's library has a colour.)
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TONE_06 = [65, 56, 44] // #41382c
 const TONE_91 = 'rgb(30, 37, 38)' // #1e2526
 

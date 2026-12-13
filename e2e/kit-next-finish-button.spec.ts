@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // 6–10). At 1440 × 900 the button stands at x 1355 (16 px from the right), y 11; sizes ≤ 0.5 px; clocks with
 // `page.clock`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const PDF_TIP = 'Saving the PDF, page 59 of 110'
 const WHY =
   'Polka cannot write to “Polka”. Allow access to the folder and try again.'

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // 6.5 and 7; spec `rd-foundation-1` 1.2 and its F10 check line. Owner D10: search and counts only,
 // no kind or milestone filter, no fold. Numbers are the Studio's (15, 15b, 15d, 15e), ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 

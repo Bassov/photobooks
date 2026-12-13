@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // section 6 line "The card: four figures 300, 330, 400, 300 wide; figure 3's six frames show 8, 8, 4, 4, 4, 4
 // handles". Stages and captions as the Turn cursor card's (rd-design-1 3.3). Figure 3 holds the real `Handles`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const GROUND = [238, 240, 236, 255] // #eef0ec
 const SURFACE = [250, 251, 248, 255] // --surface #fafbf8
 const INK = [18, 19, 17, 255] // --ink

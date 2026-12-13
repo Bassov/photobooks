@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // mock-ups have them (out/measure.json `56-reader-tools`, `56e-reader-phone`, ±0.5 px); the open book's pages are
 // painted; the reader opens from the shelf's Open and closes back to it.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'site-lightbox'
 interface Box {
   x: number

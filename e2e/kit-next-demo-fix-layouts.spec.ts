@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // and a layout's frames stay clear of the spread's text frames (`Three and one` starts its photo under the title, as
 // `Hero + grid` does). The Thailand book's one title is on pages 1–2 (Spec rd-demo-book §4); pages 7–8 have none.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

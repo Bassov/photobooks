@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // (master A has none), the Title and Body, the book's own style (6 / 0.5 / 0) turned 4°; the line never under 1 px
 // and drawn at 40 % on a spread under 560 px; master A's page numbers on every other page (no engine folio).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SCENARIO = 'A spread made in Design'
 /** The reader's view of pages 7–8 (view 0 is the title). */
 const VIEW = '4'

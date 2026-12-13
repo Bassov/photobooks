@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // a list on the board stands at 626, 111 and the sheet's at 654, 297.81 (+28, +186.81). Sizes ≤ 0.5 px, colours
 // exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // hand-off 4.4; scenarios DP01, DP02 on `#/full/drag-place-replace`, CR01, CR02 on `#/full/crop-in-frame`.
 // Real pointer and keys; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const RING = `${INK} 0px 0px 0px 2px`
 const MOVING = 'The photo moves inside its frame. Drag a corner to size it'

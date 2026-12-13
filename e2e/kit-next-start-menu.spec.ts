@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `Preview` on Start), the box of rd-frame's 02c (188 wide, rows 28 tall inside 6 px, 8 px under the button, right
 // edges in line). The "…" stands 34 × 34 at x 1390, y 11 at 1440 × 900; ≤ 0.5 px; colours exact. D8: one size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SURFACE = 'rgb(250, 251, 248)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'
 const B01 = 'full/recents-home?scenario=Books&still=1'

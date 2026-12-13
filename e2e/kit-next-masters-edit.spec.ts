@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // the row and a tag's `Edit master A`; `Done` and Esc back to the opener; the pager's arrows off at the ends), 5
 // (ME01, ME02 the table) and 6 (M8); Studio `10`, `10b`. 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const PAPER = 'rgb(243, 244, 242)'
 const PAPER_72 = 'rgba(243, 244, 242, 0.72)'

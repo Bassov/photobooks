@@ -7,7 +7,7 @@ import { COLOURS } from '../uikit/next/src/cover/demo/cover'
 // 4.4, 4.8, 6 (C6), scenario CV17; rd-cover-2 3, 4.10.1–4.10.3, 6 (C6), scenarios CV44, CV45. Colours exact, sizes
 // ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const PAGE = 'rgb(255, 255, 255)'

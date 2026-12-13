@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // and the back; Arrange unchanged), 5 (TG01) and 6 (M1); Studio `09` without the menu. 1440 × 900, ≤ 0.5 px,
 // colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TG01 = 'Tags in the whole book'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'

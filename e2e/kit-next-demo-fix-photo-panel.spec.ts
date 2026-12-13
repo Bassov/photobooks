@@ -5,7 +5,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Owner demo fix (rd-design 4.7, `PhotoSection`): in `#/demo` Design the photo panel's Zoom, Fill / Fit,
 // Reset crop, Remove from frame and Caption reach the photograph on the page, not only the panel.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

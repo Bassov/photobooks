@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // rd-cover-r65-fraunces, its serif fallback was ≈80.27 wide); M208, Book settings' Page size measures at weight 400 (Studio `36`: `14.8 × 10.5 cm` 76, `29.7 × 21 cm` 67
 // wide). Widths ±1 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

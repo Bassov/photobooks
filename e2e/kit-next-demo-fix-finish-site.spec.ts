@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // (nothing written or uploaded); the site is reached from `Open site` and the select, and used (shelf, reader,
 // turning, the way back). The table presses each control of the sheet and the site once: it shows a change, or is off.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The PDF's run inside the demo (finish/demo/run.ts `DEMO_PDF_MS`), and Publish's (`PUBLISH_MS`). */
 const PDF_RUN = 8_000
 const PUBLISH_RUN = 10_000

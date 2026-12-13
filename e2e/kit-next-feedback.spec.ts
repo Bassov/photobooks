@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Undo) and section 4 (the card "Toasts, several at once"). Values are read from computed style; the
 // forced specimen (data-force) equals the real state; the toast clocks run on Playwright's clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const INK_2 = 'rgb(91, 95, 89)'

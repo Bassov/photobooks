@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // reads `7–8 / 110` (Designer Spec rd-demo-book 4): its `110` is 1 px wider than the Studio's `26`, so the label,
 // its text and the bar are 1 px wider and the bar's left edge 0.5 px further left; the dash is the Studio's.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 /** A pixel of ink: the dash is ink 12 px on the bar's surface. */
 const INKED = 160

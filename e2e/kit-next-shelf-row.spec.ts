@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // fit the box with no map; the keyboard ring, a link to a book, the paper before the shelf is whole and the credits
 // sheet; the books on the shelf are painted; every class the shelf writes is under `.pk-site`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'personal-site'
 // out/measure.json `demo-1440`: the demo of eight books in the 1440 × 900 window, Ruby in hand
 const SH01: Record<string, Box> = {

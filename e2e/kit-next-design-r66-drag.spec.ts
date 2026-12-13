@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // M218 (Designer spec rd-design 4.1): a move, a size, a turn and an arrow key's nudge are each one step of Undo,
 // Ctrl Z takes it back and Ctrl Shift Z does it again. 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** A point on s1 (06 on the Thailand book's pages 7–8), and the lying guide on its upper edge (18.9 mm, the
  *  guides' places of the Designer decision, Spec rd-demo-book 4). */

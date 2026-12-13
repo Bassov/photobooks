@@ -9,7 +9,7 @@ import { closeReader, readerAt } from './fixtures/previewReader'
 // on the Arrange spread (painted), the whole book's cell and Preview. Masters and a master open on the session's
 // masters; master A's page numbers switched off and `Done` reach every spread that takes A.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

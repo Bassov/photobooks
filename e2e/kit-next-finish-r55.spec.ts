@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // plain word, 69 × 34, no ring, no name beyond its word (hand-off 4.5 "with the sheet closed"; `13c`), and the ring
 // comes back as the sheet closes with a run going. 1440 × 900; sizes ≤ 0.5 px; clocks with `page.clock`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // and board `52` (figs 5–7) in `shared/design/rd-settings/out/measure.json`, the card 392 wide (spec 0); sizes
 // ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const SURFACE = 'rgb(250, 251, 248)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'

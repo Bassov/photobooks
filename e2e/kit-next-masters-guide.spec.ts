@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // `Guide at 14 mm, across` `moved`; hidden, `hidden`), 6 M15 (MI13). The words: `uikit/next/src/masters/demo/
 // changeWord.test.ts`. 1440 × 900, feature `master-items`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'master-items'
 const GUIDE = 'master-across'
 /** rd-design's guide colour (GuideLine.css, Studio kit.css `.k-guide`). */

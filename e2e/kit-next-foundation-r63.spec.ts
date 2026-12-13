@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `Pages 60–61` button 129.7 wide (143.69 while the dash was a flex item). M200: the Credits
 // typeface facts draw the wide dash. M201: the screen page's feature count has no letter-spacing.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-design` 4.5 (Crop), 5 (`photos-in-design` PD10) and 6 D20; hand-off `rd-design` 4.5 *Crop* (`37` row 3).
 // Pages 7–8 at Fit, 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }

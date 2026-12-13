@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // addendum `rd-design-1` (the Angle field reads the state). Numbers are the Studio's `05` as the Designer measured
 // it (shared/design/rd-design/out-measure.txt) at 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'inspector'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560

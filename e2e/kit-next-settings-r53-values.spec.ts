@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // Musts M179, M180 and M181 of `shared/design/rd-settings-parity.md`. Numbers are the Studio's `14c`, `14e`, `14f`
 // and boards `50` (figs 2, 4, 6) and `52` (fig 7) as `shared/design/rd-settings/p/static.txt` reads them.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 

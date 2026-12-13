@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // board `32` (`out-measure.txt` 32: the bar at x 15, y 102 in a 396 × 148 photo), ≤ 0.5 px; colours exact
 // (computed). Text is --on-ink (hand-off 4.7); the tints are on-ink rgba.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'photo-bar'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'

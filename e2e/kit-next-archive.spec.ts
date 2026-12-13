@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // The new kit's Archive page (item SW7 switch-archive-page): Designer spec switch-1 3 (route, page, boxes) and
 // its section 5 checks 1–10. Boxes are document px from the same Chromium run as the spec, each ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const REST_LINE = 'rgba(18, 19, 17, 0.35)'
 
@@ -253,7 +253,7 @@ test.describe('at 1440 × 900', () => {
           await a.evaluate(
             (el: HTMLAnchorElement) => new URL(el.href).pathname,
           ),
-        ).toBe('/uikit/next/archive/index.html')
+        ).toBe('/uikit/archive/index.html')
         expect(
           await a.evaluate((el: HTMLAnchorElement) => new URL(el.href).hash),
         ).toBe(d.to)
@@ -433,7 +433,7 @@ test.describe('at 1440 × 900', () => {
     ])
     await demo.waitForLoadState()
     expect(new URL(demo.url()).pathname + new URL(demo.url()).hash).toBe(
-      '/uikit/next/archive/index.html#/demo',
+      '/uikit/archive/index.html#/demo',
     )
     await expect
       .poll(() =>
@@ -453,7 +453,7 @@ test.describe('at 1440 × 900', () => {
     ])
     await kit.waitForLoadState()
     expect(new URL(kit.url()).pathname + new URL(kit.url()).hash).toBe(
-      '/uikit/next/archive/index.html#/',
+      '/uikit/archive/index.html#/',
     )
     await expect(kit).toHaveTitle('Photobooks UI kit')
   })

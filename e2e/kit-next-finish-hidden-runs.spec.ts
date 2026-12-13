@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // 1440 × 900 the button stands at x 1355, y 11, 69 × 34; the cards at x 636 from y 248.81. Sizes ≤ 0.5 px, texts
 // exact; clocks with `page.clock`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const X = 636
 const TOP = 248.81
 

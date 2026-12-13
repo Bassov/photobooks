@@ -6,7 +6,7 @@ import { expect } from './coverage'
 // the demo's Full view (`#/full/demo`, the product alone, same session) at W × (H − 36), key rects ±0.5. Shared by
 // rd-demo-window (X4) and the widths sweep (X13).
 
-export const NEXT = '/uikit/next/'
+export const NEXT = '/uikit/'
 export const STRIP_H = 36
 const TOLERANCE = 0.5
 

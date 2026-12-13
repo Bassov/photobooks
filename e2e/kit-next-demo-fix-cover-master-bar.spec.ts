@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // screen, the Endpaper screen and an open master works as Arrange's does. Finish opens the demo's Finish sheet,
 // Preview the session's book in the Preview layer; on a master the mode switch leaves it for that mode of the book.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

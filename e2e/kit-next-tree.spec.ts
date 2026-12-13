@@ -10,7 +10,7 @@ import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 // `uikit/next/` built by the second Vite build into dist/uikit/next/ beside the old kit.
 // The web server's `pnpm build` runs `uikit:build:deploy`, so dist/uikit/ holds both kits.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const DIST = resolve('dist/uikit')
 
 test.use({ viewport: { width: 1440, height: 900 } })

@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // digits` (pages 101–102, far down) and the sample book in a 1440 × 600 window (pages 107–108). M240: the master's
 // table is named `Master A`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 async function open(page: Page, slug: string, scenario: string) {
   await page.goto(

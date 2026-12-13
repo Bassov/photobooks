@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // SpreadOnTable), 5 (eight features) and its B1 check line; scenario PW01 on `#/full/pasteboard-workspace`.
 // Numbers are the Studio's (`03`, `04-layouts.js`, core/engine.css, kit.css), sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'pasteboard-workspace'
 const PAGE = 'rgb(255, 255, 255)'
 const INK_2 = 'rgb(91, 95, 89)'

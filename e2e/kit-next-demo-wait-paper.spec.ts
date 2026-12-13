@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // L2 demo-wait-paper: a picture on its way on paper and photo places (Designer Spec rd-demo-book-1 3, 7 and 8,
 // checks 1–5 and 8; hand-off `74`, `75`). 1440 × 900 with the fade on; positions ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TONE_05 = 'rgb(181, 158, 128)'
 const STAND_IN_05 = [184, 152, 104] // the stand-in keeps `dominant` (Spec 1, Designer decision)
 const TONE_03 = 'rgb(69, 66, 50)'

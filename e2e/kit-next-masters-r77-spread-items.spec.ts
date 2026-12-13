@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // moved stays; c. a spread that takes B draws B's `Chapter title` tagged `B`, no numbers, the kept head untagged.
 // Designer decision: the hidden `Page number, right` is not listed while A's numbers are off, and is back after.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
