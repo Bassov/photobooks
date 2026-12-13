@@ -12,29 +12,20 @@ import {
   subscribeBookStore,
 } from './bookStore'
 import { CoverSection } from './CoverSection'
-import { isCoverSelected, subscribeCoverSelection } from './coverSelection'
-import {
-  isBookSettingsSelected,
-  subscribeBookSettingsSelection,
-} from './bookSettingsSelection'
 import { BookSettingsSection } from './BookSettingsSection'
 import { EndpaperSection } from './EndpaperSection'
-import {
-  getSelectedEndpaper,
-  subscribeEndpaperSelection,
-  type EndpaperSide,
-} from './endpaperSelection'
+import type { EndpaperSide } from './endpaperSelection'
 import { getCropTarget, getCropTargetKey, subscribeCropMode } from './cropMode'
 import { SUB, T } from './editorChromeTokens'
 import { FitCropSection } from './FitCropSection'
 import { PhotoFrameSections } from './PhotoFrameSections'
 import { PhotoRotateSection } from './PhotoRotateSection'
 import {
-  getFrameSelection,
   getFrameSource,
   subscribeFrameSelection,
   type FrameSelection,
 } from './frameSelection'
+import { useEditorSelection, type EditorSelection } from './editorSelection'
 import { overrideCopyOf, overrideParentName } from './parentChanges'
 import { findSetFrames } from './frameArrange'
 import { MultiSections } from './MultiSections'
@@ -100,6 +91,31 @@ function mastersContext(
     : { kind: 'master', parentId }
 }
 
+const wholeSelection = (selection: EditorSelection): EditorSelection =>
+  selection
+
+/**
+ * The context the selected kind opens: cover, endpaper or Book settings; with
+ * frames or nothing selected, the crop / selected frame, else the panel.
+ */
+function selectedContext(
+  current: EditorSelection,
+  section: NonNullable<ReturnType<typeof getFrameSource>> | null,
+  panel: InspectorContext,
+): InspectorContext {
+  switch (current.kind) {
+    case 'cover':
+      return { kind: 'cover' }
+    case 'endpaper':
+      return { kind: 'endpaper', side: current.side }
+    case 'book':
+      return { kind: 'book' }
+    case 'frames':
+    case 'none':
+      return section === null ? panel : { kind: 'photo', target: section }
+  }
+}
+
 /** Kit META (context-inspector.tsx:26-29) for the contexts with a shell header. */
 const CONTEXT_HEADER: Partial<
   Record<InspectorContext['kind'], { title: string; icon: IconName }>
@@ -121,11 +137,9 @@ export function Inspector() {
       getFrameSource,
     ),
   )
-  const selection = useSyncExternalStore(
-    subscribeFrameSelection,
-    getFrameSelection,
-    getFrameSelection,
-  )
+  // One subscription for the selected kind (frames, cover, endpaper, book).
+  const current = useEditorSelection(wholeSelection)
+  const selection = current.kind === 'frames' ? current.frames : null
   const activeId = useSyncExternalStore(
     subscribeActiveSpreadId,
     getActiveSpreadId,
@@ -135,21 +149,6 @@ export function Inspector() {
     subscribeCropMode,
     getCropTargetKey,
     getCropTargetKey,
-  )
-  const coverSelected = useSyncExternalStore(
-    subscribeCoverSelection,
-    isCoverSelected,
-    isCoverSelected,
-  )
-  const bookSelected = useSyncExternalStore(
-    subscribeBookSettingsSelection,
-    isBookSettingsSelected,
-    isBookSettingsSelected,
-  )
-  const endpaperSide = useSyncExternalStore(
-    subscribeEndpaperSelection,
-    getSelectedEndpaper,
-    getSelectedEndpaper,
   )
   const leftTab = useSyncExternalStore(
     subscribeLeftPanelTab,
@@ -182,26 +181,12 @@ export function Inspector() {
   const panel = useSyncExternalStore(subscribeBookStore, readPanel, readPanel)
   // Crop mode keeps its frame (double-click drops the selection); else the
   // selected frame. Empty frames render nothing inside the section.
-  const section =
-    coverSelected || bookSelected || endpaperSide !== null
-      ? null
-      : (target ?? frameSource)
+  const section = target ?? frameSource
   // Masters mode opens Book settings from the master's page-number hint.
   const framed: InspectorContext =
-    leftTab === 'masters' && !bookSelected
-      ? mastersContext(
-          shownParentId(parents, pickedParentId),
-          target ?? frameSource,
-        )
-      : coverSelected
-        ? { kind: 'cover' }
-        : endpaperSide !== null
-          ? { kind: 'endpaper', side: endpaperSide }
-          : bookSelected
-            ? { kind: 'book' }
-            : section === null
-              ? panel
-              : { kind: 'photo', target: section }
+    leftTab === 'masters' && current.kind !== 'book'
+      ? mastersContext(shownParentId(parents, pickedParentId), section)
+      : selectedContext(current, section, panel)
   const framedTarget = framed.kind === 'photo' ? framed.target : null
   const readText = () => isTextFrameTarget(readBook(), framedTarget)
   const text = useSyncExternalStore(subscribeBookStore, readText, readText)
