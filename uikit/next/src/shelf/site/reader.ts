@@ -659,7 +659,9 @@ export function createReader(
   }
   function tick(now: number) {
     raf = 0
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
+    // a slow frame counts in full (the spring steps at 240 Hz, so it holds at any dt): the turn keeps its time on a busy
+    // machine; only a pause (a hidden tab) is cut short
+    const dt = Math.min(0.25, (now - last) / 1000 || 0.016)
     last = now
     if (!q.held) {
       const steps = Math.ceil(dt / (1 / 240))

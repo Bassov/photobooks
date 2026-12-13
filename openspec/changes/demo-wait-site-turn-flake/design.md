@@ -1,6 +1,6 @@
 ## Decisions
 
-1. Cause of the slow held turn: `reader.ts` `tick(now)` sets `last = now` and then re-arms through `kick()`, which sets `last = performance.now()` again, so every frame's own work is lost from the next `dt`; heavier frames (held) make a longer turn. Fix: `tick` re-arms `requestAnimationFrame` itself; `kick()` only starts from rest.
+1. Cause of the slow held turn: `reader.ts` `tick(now)` sets `last = now` and then re-arms through `kick()`, which sets `last = performance.now()` again, so every frame's own work is lost from the next `dt`; heavier frames (held) make a longer turn. Fix: `tick` re-arms `requestAnimationFrame` itself; `kick()` only starts from rest. The `dt` cap goes 0.05 → 0.25 s so a slow frame counts in full (240 Hz substeps keep the spring stable).
 2. Check 9 measures what Spec §9 asks (the turn's time); it now sets CPU throttle 4× on each run's page, as on CI, so the bug reproduces locally. No margin change, no retries.
 3. M273: reuse #1071's `failHeld` / `forgetHeld`. `SiteMount` makes one `Set` per mount, puts it on each `lost` photo (`Photo.failed`); `engine` passes it to `arrive` as `forced`; `arrive`'s `error` notes the failure by `failHeld` (after a `retry()` it is forced afresh); the unmount calls `forgetHeld(set)`. A real failure (`forced` absent) keeps `note`.
 
