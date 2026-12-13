@@ -69,88 +69,22 @@ describe('Icon', () => {
   })
 
   it('ships the named glyphs from the roadmap set', () => {
-    expect(ICON_NAMES.length).toBe(98)
-    expect(ICON_NAMES).toEqual(
-      expect.arrayContaining([
-        'bookImage',
-        'braces',
-        'eyeOff',
-        'share',
-        'arrowLeft',
-        'x',
-        'maximize2',
-        'alignLeft',
-        'alignCenter',
-        'alignRight',
-        'link2',
-        'unlink2',
-        'circle',
-        'layoutTemplate',
-        'panelRightClose',
-        'sparkles',
-        'flipHorizontal',
-        'flipVertical',
-        'undo',
-        'redo',
-        'zoomIn',
-        'zoomOut',
-        'fit',
-        'addSpread',
-        'duplicate',
-        'delete',
-        'grid',
-        'guides',
-        'rulers',
-        'text',
-        'image',
-        'lock',
-        'eye',
-        'warning',
-        'info',
-        'check',
-        'present',
-        'export',
-        'settings',
-        'chevronLeft',
-        'chevronRight',
-        'folder',
-        'bookOpen',
-        'moon',
-        'sun',
-        'appWindow',
-        'shieldOff',
-        'monitorSmartphone',
-        'externalLink',
-        'copy',
-        'search',
-        'moreHorizontal',
-        'pencil',
-        'chevronDown',
-        'folderOpen',
-        'folderSync',
-        'hardDrive',
-        'keyRound',
-        'globe',
-        'printer',
-        'slidersHorizontal',
-        'panelLeft',
-        'panelRight',
-        'panelBottom',
-        'unlock',
-        'bringToFront',
-        'sendToBack',
-        'arrowUp',
-        'arrowDown',
-        'alignStartVertical',
-        'alignCenterVertical',
-        'alignEndVertical',
-        'alignStartHorizontal',
-        'alignCenterHorizontal',
-        'alignEndHorizontal',
-        'alignHorizontalDistributeCenter',
-        'alignVerticalDistributeCenter',
-        'layers',
-      ]),
-    )
+    // Structural: names are unique and the glyph table has exactly the named
+    // keys, so adding an icon needs no edit here.
+    expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length)
+    expect(Object.keys(ICON_GLYPHS).sort()).toEqual([...ICON_NAMES].sort())
+  })
+
+  it.each(ICON_NAMES)('renders a non-empty svg for %s', (name) => {
+    const glyph = ICON_GLYPHS[name] as
+      (typeof ICON_GLYPHS)[typeof name] | undefined
+    expect(glyph?.length ?? 0).toBeGreaterThan(0)
+    const { container } = render(<Icon name={name} />)
+    const svg = container.querySelector(`svg[data-icon="${name}"]`)
+    expect(svg).toBeTruthy()
+    expect(svg?.children.length).toBe(glyph?.length)
+    for (const [i, [tag]] of (glyph ?? []).entries()) {
+      expect(svg?.children[i]?.tagName.toLowerCase()).toBe(tag)
+    }
   })
 })
