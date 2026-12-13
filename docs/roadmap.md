@@ -412,6 +412,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-photo-values](roadmap/P5/demo-photo-values.md) — Bug: /next-roadmap-item demo-photo-values
 - [ ] [lite] [demo-wait-paper-flake](roadmap/P5/demo-wait-paper-flake.md) — Bug: /next-roadmap-item demo-wait-paper-flake
 - [ ] [lite] [design-r92-kit-forwarder-csp](roadmap/P5/design-r92-kit-forwarder-csp.md) — Bug: /next-roadmap-item design-r92-kit-forwarder-csp
+- [ ] [feature] [design-r93-spine-fit](roadmap/P5/design-r93-spine-fit.md) — Bug: /next-roadmap-item design-r93-spine-fit
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
 - [ ] [lite] [review-f3-decode-fail-keeps-photo](roadmap/P5/review-f3-decode-fail-keeps-photo.md) — Bug: /next-roadmap-item review-f3-decode-fail-keeps-photo
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
