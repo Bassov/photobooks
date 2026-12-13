@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-paper-flake
+Status: done
 
 Bug from CI: `e2e/kit-next-demo-wait-paper.spec.ts` check 2 («the picture fades in over 240 ms and nothing moves») went red on unrelated PRs #1086 and #1094 (run 49097081487, e2e 5/16): every opacity sample was already `1`. Kit item #1064 demo-wait-paper.
 
