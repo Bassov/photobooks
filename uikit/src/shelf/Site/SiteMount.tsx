@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { forgetHeld } from "../../core/arrival"
+import { leave } from "../site/arrive"
 import { creditOf, OWNER, photosById, sets, seriesBySlug } from "../demo/books"
 import type { Book, PhotosById } from "../site/engine"
 import { mountReading, type ReaderStart } from "../site/reading"
@@ -127,7 +127,7 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
     return () => {
       shelf.destroy()
       reading.destroy()
-      forgetHeld(failed)
+      leave(failed)
     }
   }, [books, owner, startKey, readKey, hold, lostKey, lateKey])
   return <div ref={ref} className="pk-site" style={box ? { width: box.w, height: box.h } : { width: "100%", height: "100%" }} />

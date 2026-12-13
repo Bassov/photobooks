@@ -132,6 +132,23 @@ describe("a demo's forced failure (M268, M273)", () => {
     expect(store.failedCount()).toBe(0)
   })
 
+  it("notes nothing for a failure that arrives after the demo has left (M274)", () => {
+    const forced = new Set<string>()
+    const ground = place()
+    const lost = vi.fn()
+    const early = site.arrive(pic(), { ground: place(), colour: "#000", src: BROKEN, forced })
+    const late = site.arrive(pic(), { ground, src: BROKEN, forced, lost })
+    early.dispatchEvent(new Event("error"))
+    site.leave(forced)
+    late.dispatchEvent(new Event("error"))
+    expect([store.stateOf(BROKEN), store.failedCount(), forced.size]).toEqual([undefined, 0, 0])
+    expect(late.dataset.pic).toBe("failed")
+    expect(lost).toHaveBeenCalledWith(late)
+    const real = site.arrive(pic(), { ground: place(), colour: "#000", src: `${H}14-640.webp` })
+    real.dispatchEvent(new Event("error"))
+    expect(store.stateOf(`${H}14-640.webp`)).toBe("failed")
+  })
+
   it("leaves a real failure by address when the demo leaves", () => {
     const forced = new Set<string>()
     site.arrive(pic(), { ground: place(), colour: "#000", src: `${H}13-640.webp` }).dispatchEvent(new Event("error"))
