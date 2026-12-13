@@ -15,9 +15,15 @@ import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const UIKIT = path.resolve(process.cwd(), 'uikit')
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const OLD_SRC = path.resolve(
+  process.cwd(),
+  'e2e',
+  'fixtures',
+  'kit-archive-src',
+)
 const readKit = (f: string) =>
-  fs.readFileSync(path.join(UIKIT, 'src', 'kit', f), 'utf8')
+  fs.readFileSync(path.join(OLD_SRC, 'kit', f), 'utf8')
 const screenIds = (JSON.parse(readKit('screens.json')) as { id: string }[]).map(
   (s) => s.id,
 )
@@ -425,9 +431,9 @@ test("v7.1 P1 #3: ONE editor — every editor demo is the v7 frame, editor7.tsx 
   const bad = rs.map((r) => r.bad).filter(Boolean)
   const info = `${String(tried.length)} pages with an editor; bad=${bad.slice(0, 6).join(' ; ')}`
   expect(bad, info).toEqual([])
-  expect(
-    fs.existsSync(path.join(UIKIT, 'src', 'features', 'editor7.tsx')),
-  ).toBe(false)
+  expect(fs.existsSync(path.join(OLD_SRC, 'features', 'editor7.tsx'))).toBe(
+    false,
+  )
   expect(tried.length, info).toBeGreaterThan(10)
 })
 

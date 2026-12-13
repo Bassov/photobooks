@@ -193,9 +193,15 @@ test('frame-selection-handles: v6 selected frame: #393738 outline, no blue rende
 
 const DEMO = '[data-testid="demo"]'
 const E = (page: Page, s: string) => D(page, `[data-testid="editor7"] ${s}`)
-const UIKIT = path.resolve(process.cwd(), 'uikit')
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const OLD_SRC = path.resolve(
+  process.cwd(),
+  'e2e',
+  'fixtures',
+  'kit-archive-src',
+)
 const readSandbox = (f: string) =>
-  fs.readFileSync(path.join(UIKIT, 'src', 'sandbox', f), 'utf8')
+  fs.readFileSync(path.join(OLD_SRC, 'sandbox', f), 'utf8')
 
 const frames2 = () =>
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))

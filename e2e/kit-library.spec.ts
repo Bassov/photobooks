@@ -315,7 +315,8 @@ test('recents-home: v6.1 library still: Create book in header, Rename in card me
 
 // ───────── v7.1 / v8 / v0.9 / v0.9.1 / kit-sync W4 (uikit-qa-split-3) ─────────
 
-const SRC = path.resolve(process.cwd(), 'uikit', 'src')
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const SRC = path.resolve(process.cwd(), 'e2e', 'fixtures', 'kit-archive-src')
 const readSrc = (f: string) => fs.readFileSync(path.join(SRC, f), 'utf8')
 const A5 = { endp: true, endpSame: true, w: 14.8, h: 21, preset: 'A5' }
 

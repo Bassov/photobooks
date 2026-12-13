@@ -130,7 +130,7 @@ test('v6 PHOTO-CREDITS.md: a TASL row per bundled hi/ photo; files present, noth
     path.join(UIKIT, 'next', 'public', 'archive', 'PHOTO-CREDITS.md'),
     'utf8',
   )
-  const hi = path.join(UIKIT, 'public', 'photos', 'hi')
+  const hi = path.join(UIKIT, 'next', 'public', 'archive', 'photos', 'hi')
   const ids = [
     'c18',
     'c18b',

@@ -378,7 +378,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [switch-root](roadmap/P5/switch-root.md) — Bug: /next-roadmap-item switch-root
 - [ ] [feature] [demo-wait-site](roadmap/P5/demo-wait-site.md) — Bug: /next-roadmap-item demo-wait-site
 - [ ] [feature] [demo-wait-cover-start](roadmap/P5/demo-wait-cover-start.md) — Bug: /next-roadmap-item demo-wait-cover-start
-- [ ] [feature] [switch-drop-old-source](roadmap/P5/switch-drop-old-source.md) — Bug: /next-roadmap-item switch-drop-old-source
+- [ ] [lite] [switch-drop-old-source](roadmap/P5/switch-drop-old-source.md) — Bug: /next-roadmap-item switch-drop-old-source
 - [ ] [feature] [design-r87-demo-book-bar](roadmap/P5/design-r87-demo-book-bar.md) — Bug: /next-roadmap-item design-r87-demo-book-bar
 - [ ] [lite] [ci-burn-in-time-cap](roadmap/P5/ci-burn-in-time-cap.md) — Bug: /next-roadmap-item ci-burn-in-time-cap
 - [ ] [feature] [fv2-no-book-bak](roadmap/P5/fv2-no-book-bak.md) — Bug: /next-roadmap-item fv2-no-book-bak

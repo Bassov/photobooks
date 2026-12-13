@@ -9,5 +9,7 @@ playwright-report
 .lighthouseci
 .stryker-tmp
 uikit/**
+# The old kit's source, frozen for the old-kit e2e specs (Q-40): bytes as in the kit.
+e2e/fixtures/kit-archive-src/**
 # Vendored three r170: byte-identical to the kit's copy.
 src/site/book/gl/vendor/three.module.min.js

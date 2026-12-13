@@ -4,7 +4,7 @@ import {
   siteBookOf,
   siteBooksOf,
   spineInkOf,
-} from '../uikit/src/demo-parts/siteBooks'
+} from './fixtures/kit-archive-src/demo-parts/siteBooks'
 
 // personal-site D38 (K2): the kit #/demo session's books → the site's books. Pure adapter, no page.
 
