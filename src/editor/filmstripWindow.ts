@@ -1,3 +1,5 @@
+import { createFlagStore, type FlagStore } from './flagStore'
+
 /** Last published filmstrip window (view order + mounted range). */
 export interface FilmstripWindow {
   order: readonly string[]
@@ -9,32 +11,28 @@ export interface FilmstripWindow {
   direction: -1 | 0 | 1
 }
 
-type Listener = () => void
-
 const EMPTY: FilmstripWindow = { order: [], start: 0, end: 0, direction: 0 }
 
-let current: FilmstripWindow = EMPTY
-const listeners = new Set<Listener>()
+/** Every publish notifies, even the same window again. */
+function createWindowStore(): FlagStore<FilmstripWindow> {
+  return createFlagStore<FilmstripWindow>(EMPTY, () => false)
+}
+
+let store = createWindowStore()
 
 export function getFilmstripWindow(): FilmstripWindow {
-  return current
+  return store.get()
 }
 
 export function setFilmstripWindow(next: FilmstripWindow): void {
-  current = next
-  for (const listener of listeners) {
-    listener()
-  }
+  store.set(next)
 }
 
-export function subscribeFilmstripWindow(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+export function subscribeFilmstripWindow(listener: () => void): () => void {
+  return store.subscribe(listener)
 }
 
+/** Drops the window and every subscriber. */
 export function resetFilmstripWindowForTests(): void {
-  current = EMPTY
-  listeners.clear()
+  store = createWindowStore()
 }

@@ -1,4 +1,5 @@
 import type { Frame } from '../core'
+import { createFlagStore } from './flagStore'
 
 /**
  * Transient geometry of the frame under a drag (move / resize / rotate). The
@@ -12,35 +13,18 @@ export interface LiveGeometry {
   rotationDeg: number
 }
 
-type Listener = () => void
-
-const listeners = new Set<Listener>()
-let current: LiveGeometry | null = null
+/** Every flush notifies, even with the same values. */
+const current = createFlagStore<LiveGeometry | null>(null, () => false)
 let pending: LiveGeometry | null = null
 let frameHandle: number | null = null
 
-function emit(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
 function flush(): void {
   frameHandle = null
-  current = pending
-  emit()
+  current.set(pending)
 }
 
-export function subscribeLiveGeometry(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export function getLiveGeometry(): LiveGeometry | null {
-  return current
-}
+export const subscribeLiveGeometry = current.subscribe
+export const getLiveGeometry = current.get
 
 /** Latest values win; subscribers are notified at most once per frame. */
 export function publishLiveGeometry(next: LiveGeometry): void {
@@ -55,9 +39,8 @@ export function clearLiveGeometry(): void {
     cancelAnimationFrame(frameHandle)
     frameHandle = null
   }
-  if (current !== null) {
-    current = null
-    emit()
+  if (current.get() !== null) {
+    current.set(null)
   }
 }
 

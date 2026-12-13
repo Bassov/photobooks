@@ -1,3 +1,5 @@
+import { createFlagStore } from './flagStore'
+
 export type EditorTool = 'select' | 'frame' | 'text' | 'hand'
 
 export const EDITOR_TOOLS: readonly EditorTool[] = [
@@ -15,30 +17,9 @@ export const EDITOR_TOOL_KEYS: Readonly<Record<string, EditorTool>> = {
   h: 'hand',
 }
 
-type Listener = () => void
+const tool = createFlagStore<EditorTool>('select')
 
-let tool: EditorTool = 'select'
-const listeners = new Set<Listener>()
-
-export function getEditorTool(): EditorTool {
-  return tool
-}
-
-export function setEditorTool(next: EditorTool): void {
-  if (next === tool) return
-  tool = next
-  listeners.forEach((l) => {
-    l()
-  })
-}
-
-export function subscribeEditorTool(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export function resetEditorToolForTests(): void {
-  tool = 'select'
-}
+export const getEditorTool = tool.get
+export const setEditorTool = tool.set
+export const subscribeEditorTool = tool.subscribe
+export const resetEditorToolForTests = tool.reset
