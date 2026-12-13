@@ -405,6 +405,78 @@ describe('tierCache', () => {
     expect(new Uint8Array(stored.value.bytes)).toEqual(new Uint8Array([6]))
   })
 
+  it('keeps at most TIER_CACHE_CAPACITY tier buffers and re-produces an evicted one', async () => {
+    const callbacks: FrameRequestCallback[] = []
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      (cb: FrameRequestCallback): number => {
+        callbacks.push(cb)
+        return callbacks.length
+      },
+    )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:reproduced')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const cache = createMemoryDerivedCache()
+    setDerivedCacheForTests(cache)
+    const hashFor = (index: number): string =>
+      index.toString(16).padStart(64, '0')
+    const preset = tierPresetId(WORKING_PREVIEW_EDGE)
+    const count = TIER_CACHE_CAPACITY + 2
+    for (let index = 0; index < count; index += 1) {
+      await seedWorkingPreview(
+        `asset-${String(index)}`,
+        new Uint8Array([index]).buffer,
+        'image/jpeg',
+      )
+    }
+
+    let retained = 0
+    for (let index = 0; index < count; index += 1) {
+      await putCachedTierForHash(`asset-${String(index)}`, hashFor(index))
+      if ((await cache.get(hashFor(index), preset)).ok) {
+        retained += 1
+      }
+    }
+    expect(retained).toBe(TIER_CACHE_CAPACITY)
+    expect((await cache.get(hashFor(0), preset)).ok).toBe(false)
+    expect((await cache.get(hashFor(1), preset)).ok).toBe(false)
+    expect((await cache.get(hashFor(count - 1), preset)).ok).toBe(true)
+
+    mockWorkerSuccess({
+      ok: true,
+      name: 'asset-0.jpg',
+      mimeType: 'image/jpeg',
+      byteLength: 1,
+      width: 2,
+      height: 2,
+      correctedWidth: 2,
+      correctedHeight: 2,
+      orientation: 1,
+      previewBuffer: new Uint8Array([7]).buffer,
+      previewMimeType: 'image/jpeg',
+      workingBuffer: new Uint8Array([9]).buffer,
+      workingMimeType: 'image/webp',
+    })
+    retainAssetSource('asset-0', jpeg('asset-0.jpg'))
+    requestTier('asset-0', WORKING_PREVIEW_EDGE)
+    for (let step = 0; step < 10; step += 1) {
+      await Promise.resolve()
+      for (const callback of callbacks.splice(0)) {
+        callback(0)
+      }
+    }
+    expect(getTierUrl('asset-0', WORKING_PREVIEW_EDGE)).toBe('blob:reproduced')
+
+    await putCachedTierForHash('asset-0', hashFor(0))
+    const stored = await cache.get(hashFor(0), preset)
+    assert.equal(stored.ok, true)
+    expect(stored.value.mimeType).toBe('image/webp')
+    expect(new Uint8Array(stored.value.bytes)).toEqual(new Uint8Array([9]))
+    // The re-produced tier is the newest entry; the oldest survivor left.
+    await putCachedTierForHash('asset-2', hashFor(2) + 'x')
+    expect((await cache.get(hashFor(2) + 'x', preset)).ok).toBe(false)
+  })
+
   it('falls back to thumb preset when File is gone and tier miss', async () => {
     const callbacks: FrameRequestCallback[] = []
     vi.stubGlobal(

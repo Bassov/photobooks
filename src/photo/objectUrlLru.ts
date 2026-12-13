@@ -1,66 +1,74 @@
 import { revokeObjectUrlWhenUnused } from '../lib/objectUrlRevoke'
 
-export interface ObjectUrlLruOptions {
+export interface BoundedLruOptions<V> {
   capacity: number
+  /** Called for a value that leaves: eviction, replacement, delete, clear. */
+  onRelease: (value: V) => void
 }
 
 /**
- * Bounded object-URL cache. Evicted entries leave at once; their URLs are
- * revoked once no mounted element references them.
- * Values are opaque URL strings created by the caller.
+ * Bounded least-recently-used map. `get` and re-`set` promote a key;
+ * past capacity the oldest key leaves and its value is released.
  */
-export class ObjectUrlLru {
+export class BoundedLru<V> {
   private readonly capacity: number
+  private readonly onRelease: (value: V) => void
   private readonly order: string[] = []
-  private readonly urls = new Map<string, string>()
+  private readonly values = new Map<string, V>()
 
-  constructor(options: ObjectUrlLruOptions) {
+  constructor(options: BoundedLruOptions<V>) {
     if (options.capacity < 1) {
-      throw new Error('ObjectUrlLru capacity must be >= 1')
+      throw new Error('LRU capacity must be >= 1')
     }
     this.capacity = options.capacity
+    this.onRelease = options.onRelease
   }
 
   get size(): number {
-    return this.urls.size
+    return this.values.size
   }
 
-  get(key: string): string | undefined {
-    const url = this.urls.get(key)
-    if (url === undefined) {
+  get(key: string): V | undefined {
+    const value = this.values.get(key)
+    if (value === undefined) {
       return undefined
     }
     this.touch(key)
-    return url
+    return value
   }
 
-  set(key: string, url: string): void {
-    const existing = this.urls.get(key)
+  set(key: string, value: V): void {
+    const existing = this.values.get(key)
     if (existing !== undefined) {
-      if (existing !== url) {
-        revokeObjectUrlWhenUnused(existing)
+      if (existing !== value) {
+        this.onRelease(existing)
       }
-      this.urls.set(key, url)
+      this.values.set(key, value)
       this.touch(key)
       return
     }
 
-    this.urls.set(key, url)
+    this.values.set(key, value)
     this.order.push(key)
     this.evictIfNeeded()
   }
 
   has(key: string): boolean {
-    return this.urls.has(key)
+    return this.values.has(key)
+  }
+
+  /** Entries without promoting them. */
+  entries(): IterableIterator<[string, V]> {
+    return this.values.entries()
   }
 
   delete(key: string): boolean {
-    const url = this.urls.get(key)
-    if (url === undefined) {
+    const value = this.values.get(key)
+    if (value === undefined) {
       return false
     }
-    revokeObjectUrlWhenUnused(url)
-    this.urls.delete(key)
+    this.onRelease(value)
+    this.values.delete(key)
     const index = this.order.indexOf(key)
     if (index >= 0) {
       this.order.splice(index, 1)
@@ -69,10 +77,10 @@ export class ObjectUrlLru {
   }
 
   clear(): void {
-    for (const url of this.urls.values()) {
-      revokeObjectUrlWhenUnused(url)
+    for (const value of this.values.values()) {
+      this.onRelease(value)
     }
-    this.urls.clear()
+    this.values.clear()
     this.order.length = 0
   }
 
@@ -85,16 +93,31 @@ export class ObjectUrlLru {
   }
 
   private evictIfNeeded(): void {
-    while (this.urls.size > this.capacity) {
+    while (this.values.size > this.capacity) {
       const oldest = this.order.shift()
       if (oldest === undefined) {
         return
       }
-      const url = this.urls.get(oldest)
-      if (url !== undefined) {
-        revokeObjectUrlWhenUnused(url)
+      const value = this.values.get(oldest)
+      if (value !== undefined) {
+        this.onRelease(value)
       }
-      this.urls.delete(oldest)
+      this.values.delete(oldest)
     }
+  }
+}
+
+export interface ObjectUrlLruOptions {
+  capacity: number
+}
+
+/**
+ * Bounded object-URL cache. Evicted entries leave at once; their URLs are
+ * revoked once no mounted element references them.
+ * Values are opaque URL strings created by the caller.
+ */
+export class ObjectUrlLru extends BoundedLru<string> {
+  constructor(options: ObjectUrlLruOptions) {
+    super({ capacity: options.capacity, onRelease: revokeObjectUrlWhenUnused })
   }
 }
