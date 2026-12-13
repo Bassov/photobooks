@@ -154,7 +154,7 @@ describe('renderSitePage', () => {
 
     expect(
       doc.querySelector('meta[name="description"]')?.getAttribute('content'),
-    ).toBe('Photobooks by Alex.')
+    ).toBe('Books by Alex.')
     expect(doc.querySelector('noscript')).toBeNull()
   })
 

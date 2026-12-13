@@ -207,7 +207,7 @@ export function printFailText(
 ): string {
   switch (code) {
     case 'access':
-      return `Photobooks can’t write to “${library}”. Allow access to the folder and try again.`
+      return `Polka can’t write to “${library}”. Allow access to the folder and try again.`
     case 'full':
       return 'The disk is full.'
     case 'other':

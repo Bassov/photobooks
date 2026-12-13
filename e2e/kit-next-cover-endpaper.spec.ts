@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { BOOK } from '../uikit/next/src/book/demo/book'
+import { BOOK } from '../uikit/src/book/demo/book'
 
 // The Endpaper screen (redesign stage rd-cover, item C9): spec rd-cover 3 (`EndpaperSheet`, `EndpaperBar`,
 // `BarSwitch`), 4.5 (pager order, the back endpaper, the switch), 4.8, 6 (C9), scenarios EP01, EP04, EP07;

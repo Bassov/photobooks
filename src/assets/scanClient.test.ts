@@ -367,4 +367,86 @@ describe('scanClient', () => {
 
     await expect(scanMemoryFilesInWorker([])).resolves.toEqual([])
   })
+
+  it.each([
+    ['error', 'script gone'],
+    ['messageerror', 'Scan worker reply could not be read'],
+  ] as const)(
+    'rejects every waiting scan on %s and scans the next one on a fresh worker',
+    async (failure, message) => {
+      const workers: RecoveringWorker[] = []
+      class RecoveringWorker {
+        readonly broken = workers.length === 0
+        terminated = false
+        private listeners = new Map<string, Set<(event: Event) => void>>()
+
+        constructor() {
+          workers.push(this)
+        }
+
+        addEventListener(type: string, listener: (event: Event) => void): void {
+          const set = this.listeners.get(type) ?? new Set()
+          set.add(listener)
+          this.listeners.set(type, set)
+        }
+
+        removeEventListener(
+          type: string,
+          listener: (event: Event) => void,
+        ): void {
+          this.listeners.get(type)?.delete(listener)
+        }
+
+        postMessage(data: { id: string }): void {
+          if (this.broken) {
+            return
+          }
+          queueMicrotask(() => {
+            this.emit(
+              'message',
+              new MessageEvent('message', {
+                data: { id: data.id, ok: true, entries: [] },
+              }),
+            )
+          })
+        }
+
+        terminate(): void {
+          this.terminated = true
+        }
+
+        emit(type: string, event: Event): void {
+          for (const listener of [...(this.listeners.get(type) ?? [])]) {
+            listener(event)
+          }
+        }
+      }
+      vi.stubGlobal('Worker', RecoveringWorker)
+
+      const first = scanMemoryFilesInWorker([])
+      const second = scanMemoryFilesInWorker([])
+      workers[0]?.emit(
+        failure,
+        failure === 'error'
+          ? new ErrorEvent('error', { message })
+          : new MessageEvent('messageerror'),
+      )
+      await expect(first).rejects.toThrow(message)
+      await expect(second).rejects.toThrow(message)
+      expect(workers[0]?.terminated).toBe(true)
+
+      await expect(scanMemoryFilesInWorker([])).resolves.toEqual([])
+      expect(workers).toHaveLength(2)
+
+      // A finished scan leaves no listener behind on the fresh worker.
+      workers[1]?.emit(
+        failure,
+        failure === 'error'
+          ? new ErrorEvent('error', { message })
+          : new MessageEvent('messageerror'),
+      )
+      await expect(scanMemoryFilesInWorker([])).resolves.toEqual([])
+      expect(workers).toHaveLength(2)
+    },
+  )
 })

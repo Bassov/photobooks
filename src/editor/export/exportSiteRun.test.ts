@@ -432,7 +432,7 @@ describe('runExportSite', () => {
     await runExportSite(run.deps)
 
     const [post] = run.posted as [{ request: { input: { site: unknown } } }]
-    expect(post.request.input.site).toStrictEqual({ title: 'Photobooks' })
+    expect(post.request.input.site).toStrictEqual({ title: 'Polka' })
   })
 
   it('fails as unknown without starting the worker when the viewer cannot load', async () => {

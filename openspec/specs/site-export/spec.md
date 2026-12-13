@@ -90,17 +90,17 @@ The editor top bar SHALL show an "Export site" pill (after Settings, before Publ
 
 #### Scenario: Foreign dist
 
-- **WHEN** the chosen folder holds a `dist/` that is not a Photobooks export
-- **THEN** the dialog shows the "isn't a Photobooks export" text, its primary action goes back to choosing a folder, and the foreign `dist/` is unchanged
+- **WHEN** the chosen folder holds a `dist/` that is not a Polka export
+- **THEN** the dialog shows the "isn't a Polka export" text, its primary action goes back to choosing a folder, and the foreign `dist/` is unchanged
 
 ### Requirement: Site settings in export and publish
 
-Export site and Publish SHALL build every page from the library's `site` settings (title, else "Photobooks"; author; intro). Publish SHALL add the canonical `url` from Hosting's `publicBaseUrl` without a trailing slash; Export to a folder has no url. Without site settings the output SHALL equal the title-only default.
+Export site and Publish SHALL build every page from the library's `site` settings (title, else "Polka"; author; intro). Publish SHALL add the canonical `url` from Hosting's `publicBaseUrl` without a trailing slash; Export to a folder has no url. Without site settings the output SHALL equal the title-only default.
 
 #### Scenario: Exported home uses the site settings
 
 - **WHEN** a library with `site: { title: 'Alps & Sea', author: 'Ann' }` is exported
-- **THEN** the home `<title>` names "Alps & Sea" and its lead reads "Photobooks by Ann."
+- **THEN** the home `<title>` names "Alps & Sea" and its lead reads "Books by Ann."
 
 ### Requirement: Site settings are saved to the library
 
@@ -123,4 +123,4 @@ Settings → Site SHALL edit Site title, Author (≤ 80) and Intro (≤ 160, one
 #### Scenario: Empty fields show the fallbacks
 
 - **WHEN** no site settings are set
-- **THEN** the placeholders read "Photobooks", "Your name" and "A line or two about your books", and the counter `0 / 160`
+- **THEN** the placeholders read "Polka", "Your name" and "A line or two about your books", and the counter `0 / 160`

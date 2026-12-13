@@ -186,7 +186,7 @@ describe('seedLibraryImport', () => {
     expect(seedSpy).toHaveBeenCalledWith(
       'root-seed',
       's.jpg',
-      expect.any(ArrayBuffer),
+      file,
       file.lastModified,
     )
     await awaitPendingHashes()
@@ -200,7 +200,7 @@ describe('seedLibraryImport', () => {
     ).toBeUndefined()
   })
 
-  it('seedAndHashEntry uses preloaded bytes without a second body read', async () => {
+  it('seedAndHashEntry seeds the File without reading its body', async () => {
     vi.stubGlobal(
       'requestAnimationFrame',
       (cb: FrameRequestCallback): number => {
@@ -240,15 +240,16 @@ describe('seedLibraryImport', () => {
       relativePath: 'k.jpg',
       sourceRootId: 'root-known',
       memorySource: source,
-      bytes,
     })
     expect(arrayBufferSpy).not.toHaveBeenCalled()
     expect(seedSpy).toHaveBeenCalledWith(
       'root-known',
       'k.jpg',
-      bytes,
+      file,
       file.lastModified,
     )
+    const read = await source.readForHash('root-known', 'k.jpg')
+    expect(read.ok && [...new Uint8Array(read.value)]).toEqual([7, 8, 9])
     await awaitPendingHashes()
     expect(putCachedThumbForHash).toHaveBeenCalledOnce()
   })

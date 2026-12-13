@@ -77,10 +77,10 @@ describe('labels', () => {
 
   it('explains each failure', () => {
     expect(exportFailText('permission', 'Site')).toBe(
-      'Photobooks can’t write to “Site”. Allow access to the folder and try again.',
+      'Polka can’t write to “Site”. Allow access to the folder and try again.',
     )
     expect(exportFailText('not-our-export', 'Site')).toBe(
-      'dist in “Site” isn’t a Photobooks export, so it was left as it is. Choose another folder.',
+      'dist in “Site” isn’t a Polka export, so it was left as it is. Choose another folder.',
     )
     expect(exportFailText('quota', 'Site')).toBe('The disk is full.')
     expect(exportFailText('unknown', 'Site')).toBe(

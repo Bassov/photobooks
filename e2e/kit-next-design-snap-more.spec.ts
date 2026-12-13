@@ -12,17 +12,21 @@ const SLUG = 'layout-grids-render-snap'
 const MM = 1056 / 560
 const X = (mm: number) => 42 + mm * MM
 const Y = (mm: number) => 223 + mm * MM
-/** The lying guide: 06's top, 18.9 mm down (Designer Spec rd-demo-book 4). */
-const GUIDE_Y = Y(18.9)
-/** Page 8's lower left frame (`hand-1`), moved up onto the guide (06's top, Designer Spec rd-demo-book 4): columns
- *  1–2 of the right page. */
-const HAND = { x: X(301), y: GUIDE_Y, width: 77 * MM, height: 84.5 * MM }
-/** GR05's row on page 7 (over 05): the empty `row` at 35 mm, the third photo (89, 60 mm wide, its middle clear of
- *  the page's middle) at 117 mm, `s2` at 182 mm, 5 mm apart. */
+/** The upright guide: 06's left on pages 7–8 as Arrange shows them, 424 mm (hand-off switch-accept C2). */
+const GUIDE_X = X(424)
+/** Page 8's lower left frame (`hand-1`, 301 mm), moved right onto the guide: its right edge at 424 mm. */
+const HAND = { x: X(424 - 77), y: Y(107.5), width: 77 * MM, height: 84.5 * MM }
+/** The upright snap line: page 8's margin box (18 mm in, 174 mm tall) and 0.02 of the spread above and below. */
+const LINE = {
+  y: 223 + (18 / 210 - 0.02) * 396,
+  height: (174 / 210 + 0.04) * 396,
+}
+/** GR05's row on page 7: the third photo (90, 60 mm wide, in the page's free first two columns) at 35 mm, `s1` (88)
+ *  at 100 mm, `s2` (89) at 182 mm, 5 mm apart. */
 const ROW = { y: Y(107.5), height: 84.5 * MM }
-const LOOSE = { x: X(117), ...ROW, width: 60 * MM }
+const LOOSE = { x: X(35), ...ROW, width: 60 * MM }
 const GAPS = [
-  [X(112), X(117)],
+  [X(95), X(100)],
   [X(177), X(182)],
 ] as const
 const MAGENTA = 'rgb(229, 0, 126)'
@@ -76,24 +80,19 @@ async function expectLabelLook(label: Locator) {
   await expect(label).toHaveCSS('border-radius', '3px')
 }
 
-/** The lying line on the guide from the spine (570) to the frame's right end at `right`, `guide` 41 × 19 8 px left of
- *  its left end, centred on the line's pixel. */
-async function expectGuideLine(page: Page, right: number) {
+/** The upright line on the guide, page 8's margin box tall and 0.02 of the spread past it, with `words` (`guide`
+ *  41 × 19, `column 3` 61 × 19) under it, centred on the line's pixel. */
+async function expectGuideLine(page: Page, words = 'guide', width = 41) {
   await expect(snapLine(page)).toHaveCount(1)
-  await expect(snapLine(page)).toHaveAttribute('data-axis', 'h')
-  await expectBox(snapLine(page), {
-    x: X(280),
-    y: GUIDE_Y - 1,
-    width: right - X(280),
-    height: 1,
-  })
+  await expect(snapLine(page)).toHaveAttribute('data-axis', 'v')
+  await expectBox(snapLine(page), { x: GUIDE_X - 1, width: 1, ...LINE })
   await expect(snapLine(page)).toHaveCSS('background-color', MAGENTA)
   await expect(snapLabel(page)).toHaveCount(1)
-  await expect(snapLabel(page)).toHaveText('guide')
+  await expect(snapLabel(page)).toHaveText(words)
   await expectBox(snapLabel(page), {
-    x: X(280) - 8 - 41,
-    y: GUIDE_Y - 0.5 - 19 / 2,
-    width: 41,
+    x: GUIDE_X - 0.5 - width / 2,
+    y: LINE.y + LINE.height,
+    width,
     height: 19,
   })
   await expectLabelLook(snapLabel(page))
@@ -133,58 +132,49 @@ async function expectPainted(
 }
 
 test.describe('GR04 Snap on a guide', () => {
+  // the title kept (test ratchet); pages 7–8 as Arrange shows them: the upright guide on 06’s left catches the
+  // empty frame's right edge, `guide` under the line, the right edge open
   test('the lying line from the spine to the photo’s right end, `guide` 8 px left of it, the top edge left open', async ({
     page,
   }) => {
     await open(page, 'Snap on a guide')
     await expectBox(selectedLine(page), HAND)
-    await expect(selectedLine(page)).toHaveAttribute('data-open', 't')
-    await expectGuideLine(page, HAND.x + HAND.width)
-    // paint: the label's ground; the 1 × 9 tick at the line's left end, 4 px above and below the line (where the
-    // line is not), the line itself mid-way; nothing 9 px above the tick, or past the line's left end
-    const mid = (X(280) + HAND.x + HAND.width) / 2
-    await expectPainted(
-      page,
-      [
-        [X(280), GUIDE_Y - 4],
-        [X(280), GUIDE_Y + 3],
-        [mid, GUIDE_Y - 1],
-      ],
-      [
-        [X(280), GUIDE_Y - 10],
-        [X(280) - 4, GUIDE_Y - 1],
-      ],
-    )
+    await expect(selectedLine(page)).toHaveAttribute('data-open', 'r')
+    await expectGuideLine(page)
+    // paint: the label's ground; the line on the paper between the Title and the frame (100 mm down); nothing 9 px
+    // left of it
+    await expectPainted(page, [[GUIDE_X - 1, Y(100)]], [[GUIDE_X - 10, Y(100)]])
   })
 
+  // with Guides off the column under the guide's place catches instead (title kept for the test ratchet)
   test('a drag catches the guide within 6 px and lets it go past; Guides off, nothing catches', async ({
     page,
   }) => {
     await open(page, 'Snap on a guide')
     const mid = { x: HAND.x + HAND.width / 2, y: HAND.y + HAND.height / 2 }
-    // 30 px across keeps every upright edge clear of a column, a frame and the page's middle; 28 px down every lying
-    // edge clear of a row, a margin and a frame's edge. 1 px under the guide the top is the nearer to it (its middle
-    // is 2 px from row 2's top, the margin, 18 mm, 2.7 px from its top)
+    // 30 px left keeps every upright edge clear of a column, a frame and the page's middle; 28 px down every lying
+    // edge clear of a row, a margin and a frame's edge. 1 px left of the guide the right edge is the nearest to one
     await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
-    await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
+    await page.mouse.move(mid.x - 30, mid.y + 28, { steps: 6 })
     await expect(snapLine(page)).toHaveCount(0)
-    await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y + 28 })
-    await page.mouse.move(mid.x + 30, mid.y + 1, { steps: 4 })
-    await expectBox(selectedLine(page), { x: HAND.x + 30, y: HAND.y })
-    await expectGuideLine(page, HAND.x + 30 + HAND.width)
+    await expectBox(selectedLine(page), { x: HAND.x - 30, y: HAND.y + 28 })
+    await page.mouse.move(mid.x - 1, mid.y + 28, { steps: 4 })
+    await expectBox(selectedLine(page), { x: HAND.x, y: HAND.y + 28 })
+    await expectGuideLine(page)
     await page.mouse.up()
     await expect(snapLine(page)).toHaveCount(0)
     await expect(snapLabel(page)).toHaveCount(0)
 
-    // Guides off: the guide catches nothing; 06's top, under it, still does (rd-design 4.5)
+    // Guides off: the guide catches nothing; page 8's column 3, under it, still does (rd-design 4.5)
     await toggle(page, 'Guides').click()
-    await page.mouse.move(mid.x + 30, mid.y)
+    const at = { x: mid.x, y: mid.y + 28 }
+    await page.mouse.move(at.x, at.y)
     await page.mouse.down()
-    await page.mouse.move(mid.x + 30, mid.y + 28, { steps: 6 })
-    await page.mouse.move(mid.x + 30, mid.y + 1, { steps: 4 })
-    await expectBox(selectedLine(page), { y: HAND.y })
-    await expect(snapLabel(page)).toHaveText('frame edge')
+    await page.mouse.move(at.x - 30, at.y, { steps: 6 })
+    await page.mouse.move(at.x - 1, at.y, { steps: 4 })
+    await expectBox(selectedLine(page), { x: HAND.x })
+    await expectGuideLine(page, 'column 3', 61)
     await page.mouse.up()
   })
 })

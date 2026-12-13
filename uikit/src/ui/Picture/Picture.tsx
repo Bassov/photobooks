@@ -1,0 +1,155 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ImgHTMLAttributes,
+  type ReactNode,
+} from "react"
+import {
+  failHeld,
+  fades,
+  forgetHeld,
+  holdOf,
+  note,
+  round,
+  stateOf,
+  subscribe,
+  under,
+  type Arrival,
+  type HoldRule,
+} from "../../core/arrival"
+import "./Picture.css"
+
+interface Hold extends HoldRule {
+  readonly force?: "mid"
+  /** The addresses this hold failed (`failHeld`), forgotten when it leaves (`forgetHeld`). */
+  readonly failed: Set<string>
+}
+
+const HoldContext = createContext<Hold | undefined>(undefined)
+
+export interface PictureHoldProps extends HoldRule {
+  /** A specimen's state for every picture inside (the components page's `A picture on its way`): `mid` holds each
+   *  one half faded in, as `data-force="mid"` on the picture itself. A place draws its `Picture` itself, so this is
+   *  how a specimen reaches it. */
+  force?: "mid"
+  children: ReactNode
+}
+
+/** A scenario's hold (Designer Spec rd-demo-book-1 2.3) around the places it draws: a picture in `late` is never
+ *  asked; a picture in `fail` (or every one, `"all"`) is noted failed without a request, once. Ids are the book's
+ *  (`"05"`), any width. When the hold leaves, the failures it forced are forgotten (a real one stays). */
+export function PictureHold({ late, fail, force, children }: PictureHoldProps) {
+  const [failed] = useState(() => new Set<string>())
+  useEffect(() => () => forgetHeld(failed), [failed])
+  return <HoldContext.Provider value={{ late, fail, force, failed }}>{children}</HoldContext.Provider>
+}
+
+/** The ground of a place while its picture is on its way (Spec 1): the photo's `tone`, else the table. */
+export const groundOf = (tone?: string): CSSProperties => ({ backgroundColor: tone ?? "var(--table)" })
+
+export interface PictureProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> {
+  src: string
+  /** A specimen's state: `mid` holds the picture half faded in. */
+  "data-force"?: "mid"
+}
+
+/** The address each `<img>` was first committed with while asked (`Picture`'s ref): the "complete before the first
+ *  paint" check runs once per element and address. */
+const checked = new WeakMap<HTMLImageElement, string>()
+
+const join = (base: string, extra: string | undefined) => (extra ? `${base} ${extra}` : base)
+
+/** The `<img class="pk-pic">` of a place (Spec 2.2): `data-pic` `wait` / `there` / `failed`; it fades in over
+ *  `--t-move` when its picture arrives, except a picture there at the first paint (`data-still`), or when `fades()`
+ *  is false. While it waits, a narrower file of the same picture that is there lies under it (`.pk-pic-under`)
+ *  until the fade ends. A held or failed picture is not asked (no `src`), so no broken sign or alt is painted. Every
+ *  other `<img>` prop is passed on; the place draws its own ground (`groundOf`). */
+export function Picture({ src, className, style, onLoad, onError, onTransitionEnd, ...rest }: PictureProps) {
+  const rule = useContext(HoldContext)
+  /* Every value of the store is read through the snapshot: the kit's React compiler memoizes a render's plain calls
+     by their arguments. */
+  const snap = useSyncExternalStore(subscribe, () =>
+    [stateOf(src) ?? "", round(), under(src) ?? "", holdOf(src, rule) ?? ""].join("\n"),
+  )
+  const [stateText = "", roundText, underText = "", heldText = ""] = snap.split("\n")
+  const state = stateText === "" ? undefined : (stateText as Arrival)
+  const held = heldText === "" ? undefined : (heldText as "late" | "fail")
+  const [shown, setShown] = useState(() => ({ src, still: state === "there" || !fades(), faded: false }))
+  let cur = shown
+  if (shown.src !== src) {
+    cur = { src, still: state === "there" || !fades(), faded: false }
+    setShown(cur)
+  }
+
+  useEffect(() => {
+    // `held` is "fail" only under a hold, so `rule` is there
+    if (held === "fail" && rule) failHeld(src, rule.failed)
+  }, [held, src, rule])
+
+  const late = held === "late"
+  const pic = late ? "wait" : state === "there" ? "there" : state === "failed" ? "failed" : "wait"
+  const asked = !late && held !== "fail" && state !== "failed"
+  const below = pic === "there" && (cur.still || cur.faded) ? undefined : underText || undefined
+
+  /* A picture complete before the first paint (the memory cache) shows without the fade: the attributes are written
+     on the element here, before the paint. Only at the element's first commit with this address: a later render can
+     land after the file is in (`complete`) but before its `load` task, and that picture has been waiting on screen,
+     so it fades. */
+  const ref = (el: HTMLImageElement | null) => {
+    if (!el || !asked || checked.get(el) === src) return
+    checked.set(el, src)
+    if (stateOf(src) === "there") return
+    if (el.complete && el.naturalWidth > 0) {
+      el.dataset.pic = "there"
+      el.dataset.still = ""
+      setShown((s) => (s.src === src && !s.still ? { ...s, still: true } : s))
+      note(src, "there")
+    }
+  }
+
+  return (
+    <>
+      {below ? (
+        <img
+          className={join("pk-pic pk-pic-under", className)}
+          style={style}
+          src={below}
+          data-pic="there"
+          data-still=""
+          aria-hidden="true"
+          alt=""
+        />
+      ) : null}
+      <img
+        key={state === "failed" ? `f${roundText}` : "p"}
+        {...rest}
+        data-force={rest["data-force"] ?? rule?.force}
+        ref={ref}
+        className={join("pk-pic", className)}
+        style={style}
+        src={asked ? src : undefined}
+        data-pic={pic}
+        data-still={cur.still ? "" : undefined}
+        data-over={below ? "" : undefined}
+        onLoad={(e) => {
+          note(src, "there")
+          onLoad?.(e)
+        }}
+        onError={(e) => {
+          note(src, "failed")
+          onError?.(e)
+        }}
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === "opacity" && stateOf(src) === "there") {
+            setShown((s) => (s.src === src && !s.faded ? { ...s, faded: true } : s))
+          }
+          onTransitionEnd?.(e)
+        }}
+      />
+    </>
+  )
+}

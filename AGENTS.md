@@ -19,7 +19,7 @@ Navigation only. Agent loop: `docs/agent-loop.md`. Artifact mandates: `openspec/
 | Preview hosting      | `wrangler.jsonc`, deploy scripts        | `openspec/specs/preview-hosting/`                |
 | CI quality gates     | `.github/`, `ts-rig-*` (rig package)    | `quality/gates.json` (see `ci-gates/` pointer)   |
 | Agent pipeline       | `.claude/`, `CLAUDE.md`, `ts-agent-rig` | `docs/agent-loop.md` (see `agent-context/`)      |
-| Design language      | `docs/design.md` + kit `/uikit/`        | — (`UI ref: uikit#/feature/<slug>`)              |
+| Design language      | `docs/design.md` + kit `/uikit/`        | product: `docs/design-old.md`, `/uikit/archive/` |
 
 New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capability>/`.
 

@@ -1,6 +1,7 @@
 import { isJpegLikeFile } from '../photo/mime'
 import {
   getBookStoreSnapshot,
+  getLatestAssetSessionMeta,
   patchAssetRecord,
   setAssetSessionMeta,
   type AssetSessionMeta,
@@ -35,7 +36,7 @@ export async function runJpegHeadPass(
   const concurrency = options.concurrency ?? IMPORT_BODY_READ_CAP
   await mapWithConcurrency(jpegEntries, concurrency, async (entry) => {
     try {
-      const existing = getBookStoreSnapshot().sessionMeta.get(entry.assetId)
+      const existing = getLatestAssetSessionMeta(entry.assetId)
       const hasRealDims =
         existing !== undefined &&
         existing.correctedWidth > 1 &&

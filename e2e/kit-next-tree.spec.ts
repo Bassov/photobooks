@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 
 // The new kit's tree (redesign stage rd-foundation, item F1; spec section 7 `kit-next-tree`):
-// `uikit/next/` built into dist/uikit/ (switch SW3); the frozen old kit sits in dist/uikit/archive/,
+// `uikit/` built into dist/uikit/ (switch SW3, source at the kit's root since SW5); the frozen old kit sits in dist/uikit/archive/,
 // dist/uikit/next only forwards. The web server's `pnpm build` runs `uikit:build:deploy`.
 
 const NEXT = '/uikit/'
@@ -91,7 +91,7 @@ function expectedToken(name: string): string {
     .replace(/\s+/g, ' ')
 }
 
-const FONT_FILES = readdirSync(join('uikit', 'next', 'public', 'fonts'))
+const FONT_FILES = readdirSync(join('uikit', 'public', 'fonts'))
   .filter((f) => f.endsWith('.woff2'))
   .sort()
 
@@ -115,20 +115,84 @@ test('the kit builds at the root, the archive under it', () => {
   expect(existsSync(join(DIST, 'next', 'assets'))).toBe(false)
 })
 
-test('/uikit/next/ forwards to /uikit/ with the same query and hash', async ({
+// The deploy's Content-Security-Policy, read from public/_headers (the Worker sends it on every page;
+// `pnpm preview` does not, which is how an inline forwarder script passed here and failed there, M275).
+const DEPLOY_CSP = /^\s*Content-Security-Policy:\s*(.+?)\s*$/m.exec(
+  readFileSync('public/_headers', 'utf8'),
+)?.[1]
+
+/** Serve every /uikit/ document with the deploy's CSP header. */
+async function withDeployCsp(page: Page) {
+  expect(DEPLOY_CSP, 'CSP line in public/_headers').toContain(
+    "script-src 'self'",
+  )
+  await page.route('**/uikit/**', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      headers: {
+        ...response.headers(),
+        'content-security-policy': DEPLOY_CSP ?? '',
+      },
+    })
+  })
+}
+
+/** Console errors (a CSP block is one) and uncaught page errors. */
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console.error: ${m.text()}`)
+  })
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  return errors
+}
+
+for (const [from, to] of [
+  ['/uikit/next/', '/uikit/index.html'],
+  [
+    '/uikit/next/#/feature/kit-sample?scenario=x',
+    '/uikit/index.html#/feature/kit-sample?scenario=x',
+  ],
+  ['/uikit/next/?a=1#/demo', '/uikit/index.html?a=1#/demo'],
+] as const) {
+  test(`with the deploy CSP ${from} forwards to ${to}, Back returns`, async ({
+    page,
+  }) => {
+    await withDeployCsp(page)
+    const errors = watchErrors(page)
+    await page.goto(`${NEXT}#/credits`)
+    const before = page.url()
+    await page.goto(from)
+    const origin = new URL(page.url()).origin
+    await page.waitForURL(`${origin}${to}`)
+    await expect(page).toHaveTitle(/Polka UI kit/)
+    await expect(page.locator('main')).toBeVisible()
+    await page.goBack()
+    await page.waitForURL(before)
+    expect(errors).toEqual([])
+  })
+}
+
+test('with the deploy CSP /uikit/next/#/archive ends on the Archive page', async ({
   page,
 }) => {
-  await page.goto('/uikit/next/#/feature/kit-sample?scenario=x')
-  await page.waitForURL('**/uikit/index.html#/feature/kit-sample?scenario=x')
-  expect(new URL(page.url()).pathname).toBe('/uikit/index.html')
-  expect(new URL(page.url()).hash).toBe('#/feature/kit-sample?scenario=x')
-  await expect(page).toHaveTitle(/Polka UI kit/)
-})
-
-test('/uikit/next/#/archive ends on the Archive page', async ({ page }) => {
+  await withDeployCsp(page)
+  const errors = watchErrors(page)
   await page.goto('/uikit/next/#/archive')
   await page.waitForURL('**/uikit/index.html#/archive')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Archive')
+  expect(errors).toEqual([])
+})
+
+test('the forwarder works from file://', async ({ page }) => {
+  await page.goto(
+    `${pathToFileURL(join(DIST, 'next', 'index.html')).href}?a=1#/demo`,
+  )
+  await page.waitForURL(
+    `${pathToFileURL(join(DIST, 'index.html')).href}?a=1#/demo`,
+  )
 })
 
 test('fonts: the twelve files load from ./fonts/, six families, licences beside them', async ({
@@ -363,11 +427,11 @@ test('opens from file:// (dist/uikit/index.html)', async ({ page }) => {
   expect(urls.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([])
 })
 
-// ── the old kit's source tree is gone (switch SW4); its build lives on in the archive ──
-const NEW_SRC = resolve('uikit/next/src')
+// ── the kit's source sits at the kit's root (switch SW5); the old kit lives on in the archive ──
+const NEW_SRC = resolve('uikit/src')
 
-test('the old kit source uikit/src does not exist', () => {
-  expect(existsSync(resolve('uikit/src'))).toBe(false)
+test('the kit source is uikit/src; the next/ folder does not exist', () => {
+  expect(existsSync(resolve('uikit', 'next'))).toBe(false)
   expect(existsSync(NEW_SRC)).toBe(true)
 })
 

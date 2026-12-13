@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { getBookStoreSnapshot, subscribeBookStore } from './bookStore'
-import { setCoverSelected } from './coverSelection'
 import { EndpaperCanvas } from './EndpaperCanvas'
 import {
   getSelectedEndpaper,
@@ -33,7 +32,6 @@ export function EndpaperRow({ side }: { side: EndpaperSide }) {
       data-endpaper-row={side}
       data-testid={`endpaper-list-item-${side}`}
       onClick={() => {
-        setCoverSelected(false)
         setEndpaperSelected(side)
       }}
     >

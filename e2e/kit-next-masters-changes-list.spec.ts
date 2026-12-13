@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // under the pointer or with focus shows its item's 1 px line; a row's button: the row leaves, focus to the next
 // row's button, else to `Edit master`; `Reset to master` under the list: the toast and `Undo`; a `ul` labelled
 // `Changed on this spread`, buttons `Reset Running head, left to master`; the select as the tag's menu), 6 M14
-// (MI09–MI12). The four words: `uikit/next/src/masters/demo/changeWord.test.ts`. 1440 × 900, feature
+// (MI09–MI12). The four words: `uikit/src/masters/demo/changeWord.test.ts`. 1440 × 900, feature
 // `master-items`.
 
 const NEXT = '/uikit/'

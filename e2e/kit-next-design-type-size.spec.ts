@@ -232,10 +232,12 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
     await open(page, 'Typing')
     await expect(caret(page)).toHaveCount(1)
     await expect(frame(page, 'text')).toHaveAttribute('data-typing', '')
+    // the line probed on the frame's left edge: its top edge lies on the lying guide (18 mm, the arranged spread's
+    // top), whose own cursor is row-resize
     for (const at of [
       { x: 288, y: 195 },
       { x: 537, y: 290 },
-      { x: 268, y: 162 },
+      { x: 166, y: 270 },
     ])
       expect(await cursorAt(page, at), JSON.stringify(at)).toBe('text')
     for (const [id, h] of Object.entries(HANDLES))

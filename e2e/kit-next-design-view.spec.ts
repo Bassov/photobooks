@@ -173,13 +173,13 @@ test('GR01: rulers 22 px with the corner `mm`; the spread at 54, 233; two guides
   ).toBeLessThanOrEqual(0.5)
   expect((await css(spine, ['fill'])).fill).toBe('rgb(18, 19, 17)')
 
-  // the spread's two guides: 06's left edge (362.6 mm), its top (18.9 mm); 1 px cyan on a 7 px strip, across the
-  // whole table
+  // the spread's two guides, on pages 7–8 as Arrange shows them: 06's left edge (424 mm), its top (18 mm); 1 px
+  // cyan on a 7 px strip, across the whole table
   await expect(guides(page)).toHaveCount(2)
   const v = guides(page).and(page.locator('[data-axis="v"]'))
   const h = guides(page).and(page.locator('[data-axis="h"]'))
-  await expectBox(v, { x: FIT.x + 362.6 * MM - 3, width: 7 })
-  await expectBox(h, { y: FIT.y + 18.9 * MM - 3, height: 7 })
+  await expectBox(v, { x: FIT.x + 424 * MM - 3, width: 7 })
+  await expectBox(h, { y: FIT.y + 18 * MM - 3, height: 7 })
   const vb = await box(v)
   expect(vb.y).toBeLessThan(TABLE.y)
   expect(vb.y + vb.height).toBeGreaterThan(TABLE.y + TABLE.height)
@@ -190,7 +190,7 @@ test('GR01: rulers 22 px with the corner `mm`; the spread at 54, 233; two guides
   expect((await css(h, ['cursor'])).cursor).toBe('row-resize')
 
   // paint (one clipped screenshot of the table): the ruler's ground, a long tick, the guide's cyan on the table
-  const gx = FIT.x + 362.6 * MM
+  const gx = FIT.x + 424 * MM
   const px = await pixelsAt(surface(page), [
     { x: 300, y: 3 }, // the top ruler's ground, over the ticks' reach
     { x: 11, y: 300 }, // the left ruler's ground

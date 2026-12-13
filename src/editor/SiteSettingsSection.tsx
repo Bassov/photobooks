@@ -187,7 +187,7 @@ function Intro({
 function introPlaceholder(author: string): string {
   return author === ''
     ? 'A line or two about your books'
-    : `Photobooks by ${author}.`
+    : `Books by ${author}.`
 }
 
 const put = (key: Text) => (value: string) => {
@@ -221,7 +221,7 @@ export function SiteSettingsSection({
           field="title"
           label="Site title"
           hint="In the browser tab and in link previews."
-          placeholder="Photobooks"
+          placeholder="Polka"
           stored={site.title ?? ''}
           commit={put('title')}
         />

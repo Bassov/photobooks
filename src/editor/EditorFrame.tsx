@@ -19,6 +19,7 @@ import {
 import { FrameContextMenu } from './FrameContextMenu'
 import { installArrangeKeys } from './frameArrange'
 import { installEditorChromeKeys } from './installEditorChromeKeys'
+import { isSpaceHeld, subscribeSpaceHeld } from './interactionMode'
 import { installEditorGridKeys } from './installEditorGridKeys'
 import { installEditorRotateKeys } from './installEditorRotateKeys'
 import { installEditorToolKeys } from './installEditorToolKeys'
@@ -68,7 +69,11 @@ export function EditorFrame({
     pnRef.current = pn
   }, [pn])
 
-  const [spaceDown, setSpaceDown] = useState(false)
+  const spaceDown = useSyncExternalStore(
+    subscribeSpaceHeld,
+    isSpaceHeld,
+    isSpaceHeld,
+  )
   const tool = useSyncExternalStore(
     subscribeEditorTool,
     getEditorTool,
@@ -94,7 +99,6 @@ export function EditorFrame({
     const offChrome = installEditorChromeKeys({
       getPanels: () => pnRef.current,
       setPanels: setPn,
-      setSpaceDown,
     })
     const offTool = installEditorToolKeys()
     const offGrid = installEditorGridKeys()

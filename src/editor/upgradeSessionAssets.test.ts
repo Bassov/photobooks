@@ -111,20 +111,17 @@ describe('upgradeSessionAssetsForLibrary via adopt', () => {
     expect(getRegisteredAssetSource('root-existing')).toBeUndefined()
   })
 
-  it('caps concurrent body reads while upgrading many session assets', async () => {
-    let pending = 0
-    let peak = 0
+  it('upgrades many session assets without reading their bodies', async () => {
+    const bodyReads = vi.fn()
     const files = Array.from({ length: 24 }, (_, i) => {
       const file = new File([new Uint8Array([i])], `u-${String(i)}.jpg`, {
         type: 'image/jpeg',
       })
+      const read = Blob.prototype.arrayBuffer.bind(file)
       Object.defineProperty(file, 'arrayBuffer', {
-        value: async () => {
-          pending += 1
-          peak = Math.max(peak, pending)
-          await Promise.resolve()
-          pending -= 1
-          return new Uint8Array([i]).buffer
+        value: () => {
+          bodyReads(file.name)
+          return read()
         },
       })
       return file
@@ -160,7 +157,22 @@ describe('upgradeSessionAssetsForLibrary via adopt', () => {
       expect(asset?.mtimeMs).toBeDefined()
       expect(asset?.contentHash).toBeUndefined()
     })
-    expect(peak).toBeLessThanOrEqual(16)
+    await vi.waitFor(() => {
+      expect(getBookStoreSnapshot().book.assets['asset-up-23']?.byteSize).toBe(
+        1,
+      )
+    })
+    // Identity comes from File.size / lastModified; the memory source keeps
+    // the File, so no body is read just to seed metadata.
+    expect(bodyReads).not.toHaveBeenCalled()
+    const rootId =
+      getBookStoreSnapshot().book.assets['asset-up-23']?.sourceRootId
+    assert(rootId !== undefined)
+    const read = await getRegisteredAssetSource(rootId)?.readForHash(
+      rootId,
+      'u-23.jpg',
+    )
+    expect(read?.ok && [...new Uint8Array(read.value)]).toEqual([23])
   })
 
   it('skips gallery ids without a retained File', async () => {

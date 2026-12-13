@@ -20,7 +20,7 @@ describe('LibraryBar', () => {
         settingsDisabled
       />,
     )
-    expect(screen.getByText('Photobooks')).toBeTruthy()
+    expect(screen.getByText('Polka')).toBeTruthy()
     expect(screen.getByTestId('library-path').textContent).toBe(
       'Memory Library',
     )

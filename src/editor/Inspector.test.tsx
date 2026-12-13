@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   makeBook,
   makeBookWithAsset,
@@ -21,13 +21,9 @@ import {
   subscribeBookStore,
   undoBook,
 } from './bookStore'
-import {
-  enterCropMode,
-  exitCropMode,
-  getCropTarget,
-  getCropTargetKey,
-} from './cropMode'
+import { enterCropMode, exitCropMode, getCropTarget } from './cropMode'
 import { SUB } from './editorChromeTokens'
+import { setEditorSelection } from './editorSelection'
 import { setEndpaperSelected } from './endpaperSelection'
 import {
   resetFrameSelection,
@@ -42,22 +38,12 @@ import {
 } from './leftPanelTabStore'
 import { setActiveSpreadId } from './photoRootSession'
 
-// Pass-through so a test can hand the panel a stale crop target.
-vi.mock('./cropMode', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./cropMode')>()
-  return {
-    ...actual,
-    getCropTarget: vi.fn(actual.getCropTarget),
-    getCropTargetKey: vi.fn(actual.getCropTargetKey),
-  }
-})
-
-const realCrop =
-  await vi.importActual<typeof import('./cropMode')>('./cropMode')
-
+/** A crop target whose frame or spread is gone (set past `enterCropMode`). */
 function staleCropTarget(spreadId: string, frameId: string) {
-  vi.mocked(getCropTargetKey).mockImplementation(() => `${spreadId}/${frameId}`)
-  vi.mocked(getCropTarget).mockImplementation(() => ({ spreadId, frameId }))
+  setEditorSelection({
+    kind: 'none',
+    crop: { spreadId, frameId, assetId: 'a' },
+  })
 }
 
 function seedBook(book: ReturnType<typeof makeBook>) {
@@ -94,8 +80,6 @@ function seed() {
 
 describe('Inspector', () => {
   afterEach(() => {
-    vi.mocked(getCropTarget).mockImplementation(realCrop.getCropTarget)
-    vi.mocked(getCropTargetKey).mockImplementation(realCrop.getCropTargetKey)
     cleanup()
     resetLeftPanelTabForTests()
     setBookSettingsSelected(false)

@@ -9,7 +9,7 @@ import {
 describe('unsupportedScreenModel', () => {
   it.each([
     ['no-api', 'Folder access is turned off in this browser', 'shieldOff'],
-    ['mobile', 'Photobooks needs a desktop computer', 'monitorSmartphone'],
+    ['mobile', 'Polka needs a desktop computer', 'monitorSmartphone'],
     ['other', 'This browser isn’t supported', 'appWindow'],
   ] as const)('maps %s to title and icon', (variant, title, icon) => {
     expect(unsupportedTitle(variant)).toBe(title)
@@ -62,7 +62,7 @@ describe('unsupportedScreenModel', () => {
       showMobileLayout: true,
       showBrowserList: false,
       showReload: false,
-      title: 'Photobooks needs a desktop computer',
+      title: 'Polka needs a desktop computer',
       icon: 'monitorSmartphone',
     })
   })

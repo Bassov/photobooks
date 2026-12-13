@@ -1,32 +1,19 @@
 import { processAsset } from '../photo/assetPool'
 import { readJpegSofSize } from '../photo/jpegSof'
 import {
-  getBookStoreSnapshot,
+  getLatestAssetSessionMeta,
   setAssetSessionMeta,
   type AssetSessionMeta,
 } from './bookStore'
 
-function applyDims(
-  assetId: string,
-  width: number,
-  height: number,
-  name: string,
-): void {
-  if (width <= 0 || height <= 0) {
-    return
-  }
-  const meta: AssetSessionMeta = {
-    name,
-    correctedWidth: width,
-    correctedHeight: height,
-    orientation: 1,
-    aspect: width / height,
-  }
-  setAssetSessionMeta(assetId, meta)
-}
-
+/**
+ * Session dims rank thumb < manifest < decode: thumbnails and display tiers
+ * only ever write an aspect over the 1×1 "unknown" dims, so a manifest entry
+ * or a real decode can always replace them. Guards read the queued meta too,
+ * so a thumb that lands before the flush never overwrites real dims.
+ */
 function hasRealDims(assetId: string): boolean {
-  const existing = getBookStoreSnapshot().sessionMeta.get(assetId)
+  const existing = getLatestAssetSessionMeta(assetId)
   return (
     existing !== undefined &&
     existing.correctedWidth > 1 &&
@@ -40,11 +27,17 @@ export function restoreAspectFromDecode(
   width: number,
   height: number,
 ): void {
-  if (hasRealDims(assetId)) {
+  if (width <= 0 || height <= 0 || hasRealDims(assetId)) {
     return
   }
-  const name = getBookStoreSnapshot().sessionMeta.get(assetId)?.name ?? assetId
-  applyDims(assetId, width, height, name)
+  const meta: AssetSessionMeta = {
+    name: getLatestAssetSessionMeta(assetId)?.name ?? assetId,
+    correctedWidth: width,
+    correctedHeight: height,
+    orientation: 1,
+    aspect: width / height,
+  }
+  setAssetSessionMeta(assetId, meta)
 }
 
 /** Relative aspect drift that tier rounding (320 / 1280 edge) stays within. */
@@ -63,7 +56,7 @@ export function restoreAspectFromImage(
   if (width <= 0 || height <= 0 || hasRealDims(assetId)) {
     return
   }
-  const existing = getBookStoreSnapshot().sessionMeta.get(assetId)
+  const existing = getLatestAssetSessionMeta(assetId)
   const aspect = width / height
   if (
     existing !== undefined &&
@@ -81,7 +74,8 @@ export function restoreAspectFromImage(
 }
 
 /**
- * Restore session aspect after DerivedCache hydrate.
+ * Restore session aspect after DerivedCache hydrate (aspect only: a cached
+ * thumbnail's pixel size is never the photo's size).
  * JPEG: pure SOF parse. Otherwise: existing photo worker (no main-thread decode).
  */
 export function restoreAspectFromPreview(
@@ -93,8 +87,6 @@ export function restoreAspectFromPreview(
     if (hasRealDims(assetId)) {
       return
     }
-    const name =
-      getBookStoreSnapshot().sessionMeta.get(assetId)?.name ?? assetId
     const isJpeg =
       mimeType === 'image/jpeg' ||
       mimeType === 'image/jpg' ||
@@ -103,7 +95,7 @@ export function restoreAspectFromPreview(
     if (isJpeg) {
       const size = readJpegSofSize(buffer)
       if (size !== null) {
-        applyDims(assetId, size.width, size.height, name)
+        restoreAspectFromImage(assetId, size.width, size.height)
         return
       }
     }
@@ -112,6 +104,7 @@ export function restoreAspectFromPreview(
       return
     }
 
+    const name = getLatestAssetSessionMeta(assetId)?.name ?? assetId
     const file = new File([buffer], name, { type: mimeType })
     void processAsset({
       assetId: `${assetId}:aspect`,
@@ -120,7 +113,11 @@ export function restoreAspectFromPreview(
       maxEdge: 64,
     })
       .then((result) => {
-        applyDims(assetId, result.correctedWidth, result.correctedHeight, name)
+        restoreAspectFromImage(
+          assetId,
+          result.correctedWidth,
+          result.correctedHeight,
+        )
       })
       .catch(() => {
         // Aspect stays default until a later successful hydrate/decode.

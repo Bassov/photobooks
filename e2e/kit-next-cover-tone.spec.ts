@@ -8,7 +8,7 @@ import {
   mixHex,
   tintOf,
   wordsOn,
-} from '../uikit/next/src/cover/demo/tone'
+} from '../uikit/src/cover/demo/tone'
 
 // The cover's tone rule (redesign stage rd-cover, item C21; spec rd-cover-2 section 6 `kit-next-cover-tone`).
 // Nothing on screen: the rule's numbers against the hand-off's 4.1 table and the edges of spec 4.10.4.

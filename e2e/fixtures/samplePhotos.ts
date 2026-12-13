@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib'
-import { fileSize, photoOf, sampleOf } from '../../uikit/next/src/sample/photos'
-import { BASE } from '../../uikit/next/src/sample/thailand.data'
+import { fileSize, photoOf, sampleOf } from '../../uikit/src/sample/photos'
+import { BASE } from '../../uikit/src/sample/thailand.data'
 
 /* Stand-ins for the sample book's pictures (Designer Spec rd-demo-book 3): no spec reaches the host. Each is a PNG
    of the file's real pixel size (`fileSize`), two colours, 1 bit: the picture's `dominant`, and `#111111` in the

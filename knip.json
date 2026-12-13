@@ -13,8 +13,15 @@
     "scripts/**/*.{mjs,js,cjs}",
     "lighthouserc.cjs!"
   ],
+  // `!` marks production files: `knip --production` (second half of `pnpm knip`)
+  // reports src modules reachable only from tests. Kept out of production mode:
+  // - *.test-helpers.ts and testing/ dirs: test support, imported by tests only.
+  // - src/derivatives/lab: the dev-only page dev/derivative-lab.html, never shipped.
   "project": [
-    "src/**/*.{ts,tsx}",
+    "src/**/*.{ts,tsx}!",
+    "!src/**/*.test-helpers.ts!",
+    "!src/**/testing/**!",
+    "!src/derivatives/lab/**!",
     "e2e/**/*.{ts,mjs,js}",
     "scripts/**/*.{mjs,js,cjs}"
   ],

@@ -1,4 +1,4 @@
-// The frozen old kit under uikit/next/public/archive/ (switch-archive-freeze): one row per file,
+// The frozen old kit under uikit/public/archive/ (switch-archive-freeze): one row per file,
 // sorted by file. Never edited by hand; scripts/kit-archive.test.mjs checks the folder against it.
 export const KIT_ARCHIVE_FILES = [
   {

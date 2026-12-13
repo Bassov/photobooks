@@ -455,4 +455,27 @@ describe('EditorShell viewport containment', () => {
     }
     expect(screen.getByTestId('book-title').textContent).toBe('Untitled book')
   })
+
+  it('names the open book in the tab, follows renames, restores Polka on unmount', () => {
+    const open = (title: string) => {
+      act(() => {
+        resetBookStore({
+          book: makeBook({ title }),
+          sessionMeta: new Map(),
+          importRunning: false,
+          importExpectedCount: 0,
+        })
+      })
+    }
+    document.title = 'Polka'
+    open('Alps')
+    const { unmount } = render(<EditorShell />)
+    expect(document.title).toBe('Alps, Polka')
+
+    open('Sea')
+    expect(document.title).toBe('Sea, Polka')
+
+    unmount()
+    expect(document.title).toBe('Polka')
+  })
 })

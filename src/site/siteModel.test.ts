@@ -77,19 +77,19 @@ describe('hash', () => {
 
 describe('text', () => {
   it('falls back to Photobooks for an empty site title', () => {
-    expect(siteTitle('  ')).toBe('Photobooks')
+    expect(siteTitle('  ')).toBe('Polka')
     expect(siteTitle('Alex')).toBe('Alex')
   })
 
   it('heads the home with the author, else the site title (D37)', () => {
     expect(homeHead({ title: 'Site', author: ' Alex ' })).toBe('Alex')
     expect(homeHead({ title: 'Site', author: '  ' })).toBe('Site')
-    expect(homeHead({ title: '' })).toBe('Photobooks')
+    expect(homeHead({ title: '' })).toBe('Polka')
   })
 
   it('leads with the intro, else Photobooks by the author, else none (D37)', () => {
     expect(homeLead({ author: 'Alex', intro: ' Lakes. ' })).toBe('Lakes.')
-    expect(homeLead({ author: 'Alex', intro: ' ' })).toBe('Photobooks by Alex.')
+    expect(homeLead({ author: 'Alex', intro: ' ' })).toBe('Books by Alex.')
     expect(homeLead({ author: ' ' })).toBeUndefined()
     expect(homeLead({})).toBeUndefined()
   })
@@ -102,8 +102,8 @@ describe('text', () => {
 
 describe('siteMetaOf (site-settings S3, S7)', () => {
   it('falls back to the title "Photobooks" and nothing else', () => {
-    expect(siteMetaOf({})).toStrictEqual({ title: 'Photobooks' })
-    expect(siteMetaOf({ site: {} })).toStrictEqual({ title: 'Photobooks' })
+    expect(siteMetaOf({})).toStrictEqual({ title: 'Polka' })
+    expect(siteMetaOf({ site: {} })).toStrictEqual({ title: 'Polka' })
   })
 
   it('passes the stored settings through; the lead falls back via homeLead', () => {
@@ -111,7 +111,7 @@ describe('siteMetaOf (site-settings S3, S7)', () => {
       site: { title: 'Alps', author: 'Ann' },
     })
     expect(site).toStrictEqual({ title: 'Alps', author: 'Ann' })
-    expect(homeLead(site)).toBe('Photobooks by Ann.')
+    expect(homeLead(site)).toBe('Books by Ann.')
     expect(
       homeLead(siteMetaOf({ site: { author: 'Ann', intro: 'Lakes.' } })),
     ).toBe('Lakes.')
@@ -119,7 +119,7 @@ describe('siteMetaOf (site-settings S3, S7)', () => {
 
   it('adds the publish url without trailing slashes; export has none', () => {
     expect(siteMetaOf({}, 'https://books.example.com//')).toStrictEqual({
-      title: 'Photobooks',
+      title: 'Polka',
       url: 'https://books.example.com',
     })
     expect(siteMetaOf({}, 'https://books.example.com/a')).toHaveProperty(

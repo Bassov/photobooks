@@ -246,8 +246,9 @@ test.describe('kit-next design clipboard (D15)', () => {
     page,
   }) => {
     await open(page, 'Frame deleted')
+    // pages 7–8 as the book has them: 06 is left
     await expect(frame(page, 'hero')).toHaveCount(0)
-    await expect(photos(page)).toHaveCount(3)
+    await expect(photos(page)).toHaveCount(1)
     await expect(toast(page)).toHaveCount(1)
     await expect(toast(page)).toContainText(
       'Frame deleted. Its photo is back in the tray',
@@ -265,7 +266,7 @@ test.describe('kit-next design clipboard (D15)', () => {
     await expect(toast(page)).toHaveCount(0)
     await expectBox(frame(page, 'hero'), HERO)
     await expect(frame(page, 'hero')).toHaveAttribute('data-selected', '')
-    await expect(photos(page)).toHaveCount(4)
+    await expect(photos(page)).toHaveCount(2)
   })
 
   test('FM10 Three frames deleted: two photos back; Ctrl Z restores the three; Del again from the keys', async ({

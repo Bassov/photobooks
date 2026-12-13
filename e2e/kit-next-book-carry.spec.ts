@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { animationsSettled } from './fixtures/animationsSettled'
-import { photoOf, photoSrc, sampleOf } from '../uikit/next/src/sample/photos'
+import { photoOf, photoSrc, sampleOf } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { resting } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'

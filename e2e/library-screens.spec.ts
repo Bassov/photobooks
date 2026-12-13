@@ -184,7 +184,7 @@ test('unsupported browser shows the mobile variant on an iPhone at 390×844', as
     'mobile',
   )
   await expect(page.getByTestId('unsupported-title')).toHaveText(
-    'Photobooks needs a desktop computer',
+    'Polka needs a desktop computer',
   )
   await expect(page.getByTestId('get-chrome')).toHaveCount(0)
   const copy = await page.getByTestId('copy-link').boundingBox()
@@ -423,6 +423,68 @@ test('memory library opens library screen then editor and back', async ({
   })
 
   await assertDocumentFitsViewport(page)
+})
+
+test('Polka names the tab and the icon; an open book leads the tab title', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(page).toHaveTitle('Polka')
+  await expect(page.getByText('Welcome to Polka')).toBeVisible()
+  await expect(
+    page.locator('link[rel="icon"][type="image/svg+xml"]'),
+  ).toHaveAttribute('href', '/favicon.svg')
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    'href',
+    '/site.webmanifest',
+  )
+  for (const icon of [
+    '/favicon.ico',
+    '/favicon.svg',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+  ]) {
+    const res = await page.request.get(icon)
+    expect(res.ok(), icon).toBe(true)
+  }
+  const manifest = (await (
+    await page.request.get('/site.webmanifest')
+  ).json()) as { name: string }
+  expect(manifest.name).toBe('Polka')
+
+  await page.evaluate(async () => {
+    const api = window.__photobooksProject
+    if (!api) {
+      throw new Error('missing api')
+    }
+    const attached = await api.attachMemoryLibraryForTests()
+    if (!attached.ok) {
+      throw new Error(attached.code ?? 'attach')
+    }
+    const created = await api.createBookInLibrary()
+    if (!created.ok) {
+      throw new Error(created.code ?? 'create')
+    }
+  })
+  await expect(page.getByTestId('editor-shell')).toBeVisible({
+    timeout: 15_000,
+  })
+  const title = await page.getByTestId('book-title').textContent()
+  expect(title).toBeTruthy()
+  await expect(page).toHaveTitle(`${title ?? ''}, Polka`)
+
+  await page.evaluate(async () => {
+    await window.__photobooksProject?.leaveEditorForLibrary()
+  })
+  await expect(page.getByTestId('library-screen')).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(page).toHaveTitle('Polka')
 })
 
 test('change library updates folder name via FSA picker stub', async ({

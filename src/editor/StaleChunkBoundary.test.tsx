@@ -57,7 +57,7 @@ describe('StaleChunkBoundary', () => {
     recovery.recover.mockReturnValue(new Promise(() => undefined))
     renderFailing(CHUNK_ERROR)
     expect(recovery.recover).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('alert').textContent).toBe('Updating Photobooks…')
+    expect(screen.getByRole('alert').textContent).toBe('Updating Polka…')
     expect(screen.getByTestId('site-preview-back')).toBeTruthy()
   })
 

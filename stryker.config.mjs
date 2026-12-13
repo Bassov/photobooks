@@ -20,7 +20,6 @@ const config = {
     '!src/**/*.test-helpers.ts',
     '!src/core/testing/**',
     '!src/project/fsa/bookLoad.worker.ts',
-    '!src/App.tsx',
     '!src/editor/previewAspect.ts',
     '!src/editor/upgradeSessionAssets.ts',
     '!src/editor/usePasteboardCamera.ts',
@@ -28,12 +27,9 @@ const config = {
     '!src/editor/photoRootSession.ts',
     '!src/editor/useChromeImport.tsx',
     '!src/editor/EditorTopBar.tsx',
-    '!src/editor/PasteboardEmptyGuidance.tsx',
     // Browser FSA / e2e doubles: high NoCoverage dual-paths; locked by unit + e2e.
-    '!src/assets/fsa/handles.ts',
     '!src/assets/scanWalk.ts',
     '!src/photo/directoryHandleFromFiles.ts',
-    '!src/project/session/browserSourceRootHandles.ts',
   ],
   ignorePatterns: [
     '.local_dev',

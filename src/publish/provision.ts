@@ -26,7 +26,7 @@ const PERMISSION_GROUP_KEYS = [
 /** Cloudflare's create-token form, prefilled with the three permissions. */
 export function setupTemplateUrl(): string {
   const keys = encodeURIComponent(JSON.stringify(PERMISSION_GROUP_KEYS))
-  return `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${keys}&accountId=*&zoneId=all&name=Photobooks%20setup`
+  return `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${keys}&accountId=*&zoneId=all&name=Polka%20setup`
 }
 
 const BUCKET_FALLBACK = 'pb-site'
@@ -382,7 +382,7 @@ async function createKey(plan: SetupPlan): Promise<RowResult> {
     'POST',
     '/user/tokens',
     {
-      name: `Photobooks · ${plan.host}`,
+      name: `Polka · ${plan.host}`,
       policies: [
         {
           effect: 'allow',

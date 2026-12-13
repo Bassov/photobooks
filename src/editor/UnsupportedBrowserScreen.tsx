@@ -108,9 +108,9 @@ function MobileBody() {
   return (
     <>
       <p className="ub-text">
-        Photobooks edits books and photos right in folders on your disk. Phones
-        and tablets — Chrome on Android and every browser on iPhone and iPad —
-        can’t give a website that kind of folder access.
+        Polka edits books and photos right in folders on your disk. Phones and
+        tablets — Chrome on Android and every browser on iPhone and iPad — can’t
+        give a website that kind of folder access.
       </p>
       <p className="ub-text">
         Open it on a Mac, Windows or Linux computer in <b>Google Chrome</b>,
@@ -120,7 +120,7 @@ function MobileBody() {
         <CopyLink />
       </div>
       <p className="ub-foot">
-        Published Photobooks sites open on any phone — only the editor needs a
+        Published Polka sites open on any phone — only the editor needs a
         computer.
       </p>
     </>
@@ -140,11 +140,10 @@ function DesktopBody({ model }: { model: UnsupportedScreenModel }) {
           </>
         ) : (
           <>
-            Photobooks saves your books straight into a folder on your disk and
-            reads photos from their folders. That needs direct folder access
-            (the File System Access API), which only Chromium-based desktop
-            browsers have. You’re using{' '}
-            <b data-testid="browser-name">{model.browserName}</b>.
+            Polka saves your books straight into a folder on your disk and reads
+            photos from their folders. That needs direct folder access (the File
+            System Access API), which only Chromium-based desktop browsers have.
+            You’re using <b data-testid="browser-name">{model.browserName}</b>.
           </>
         )}
       </p>
@@ -172,8 +171,8 @@ function DesktopBody({ model }: { model: UnsupportedScreenModel }) {
         {model.showBrowserList ? <BrowserList /> : <TurnOnTips />}
       </section>
       <p className="ub-foot">
-        Nothing is uploaded — Photobooks runs entirely in your browser, on your
-        own folders. Published Photobooks sites open in every browser.
+        Nothing is uploaded — Polka runs entirely in your browser, on your own
+        folders. Published Polka sites open in every browser.
       </p>
     </>
   )
@@ -194,7 +193,7 @@ export function UnsupportedBrowserScreen() {
             <span className="ub-mark">
               <Icon name="bookOpen" size={14} />
             </span>
-            Photobooks
+            Polka
           </header>
           <div className="ub-main">
             <div

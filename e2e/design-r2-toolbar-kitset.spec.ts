@@ -166,6 +166,52 @@ test('Space + drag pans from the Select tool; Select stays active', async ({
   await expectNoFrameTouched(page, undo)
 })
 
+test('Space typed in a text box does not pan the spread', async ({ page }) => {
+  const { scroll, start, cx, cy } = await openWithFrames(page)
+  await page.getByTestId('book-title').click()
+  const pages = page.getByTestId('book-pages-input')
+  await pages.focus()
+  await page.mouse.move(cx, cy)
+  await page.keyboard.down('Space')
+  // The hand never arms: no pan cursor on the canvas.
+  await expect(page.getByTestId('canvas')).not.toHaveAttribute(
+    'data-panning',
+    'true',
+  )
+  await page.mouse.down()
+  await page.mouse.move(cx + 40, cy + 30, { steps: 5 })
+  await page.mouse.move(cx + 80, cy + 60, { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.up('Space')
+  // Wait the same frames a pan would take before reading the position.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+  expect(await scroll()).toEqual(start)
+
+  // The same hold off the text box pans: the box above is not inert.
+  await page.mouse.move(cx, cy)
+  await page.keyboard.down('Space')
+  await expect(page.getByTestId('canvas')).toHaveAttribute(
+    'data-panning',
+    'true',
+  )
+  await page.mouse.down()
+  await page.mouse.move(cx + 80, cy + 60, { steps: 10 })
+  await page.mouse.up()
+  await page.keyboard.up('Space')
+  await expect
+    .poll(async () => (await scroll()).x)
+    .toBeCloseTo(start.x - 80, -1)
+})
+
 test('panel hotkeys keep working with Hand active and after a Space pan; Space alone toggles nothing', async ({
   page,
 }) => {

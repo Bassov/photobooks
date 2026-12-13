@@ -39,7 +39,7 @@ describe('uikitDevMiddleware', () => {
     expect(createServer).not.toHaveBeenCalled()
   })
 
-  it('mounts the new kit (vite.next.config.ts, root uikit/next) at /uikit/, once', async () => {
+  it('mounts the new kit (vite.config.ts, root uikit) at /uikit/, once', async () => {
     const handle = await mount(uikitDevMiddleware())
     const req = { url: '/uikit/#/demo' }
     const res = {}
@@ -50,9 +50,9 @@ describe('uikitDevMiddleware', () => {
     const [config] = createServer.mock.calls[0]
     expect(config).toMatchObject({ base: '/uikit/', appType: 'spa' })
     expect(config.configFile.split(path.sep).join('/')).toMatch(
-      /\/uikit\/vite\.next\.config\.ts$/,
+      /\/uikit\/vite\.config\.ts$/,
     )
-    expect(config.root.split(path.sep).join('/')).toMatch(/\/uikit\/next$/)
+    expect(config.root.split(path.sep).join('/')).toMatch(/\/uikit$/)
     expect(config.server.hmr).toBe(true)
     expect(nested.middlewares).toHaveBeenCalledWith(req, res, next)
     expect(nested.middlewares).toHaveBeenCalledTimes(2)

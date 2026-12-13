@@ -1,6 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_EDITOR_PANELS } from './editorChromePanels'
 import { installEditorChromeKeys } from './installEditorChromeKeys'
+import { isSpaceHeld } from './interactionMode'
+
+function space(
+  type: 'keydown' | 'keyup',
+  target: EventTarget = window,
+): KeyboardEvent {
+  const e = new KeyboardEvent(type, {
+    code: 'Space',
+    key: ' ',
+    bubbles: true,
+    cancelable: true,
+  })
+  target.dispatchEvent(e)
+  return e
+}
 
 describe('installEditorChromeKeys', () => {
   let dispose: (() => void) | undefined
@@ -15,13 +30,11 @@ describe('installEditorChromeKeys', () => {
     const setPanels = vi.fn((next) => {
       panels = next
     })
-    const setSpaceDown = vi.fn()
     dispose = installEditorChromeKeys({
       getPanels: () => panels,
       setPanels,
-      setSpaceDown,
     })
-    return { panels: () => panels, setPanels, setSpaceDown }
+    return { panels: () => panels, setPanels }
   }
 
   it('toggles each panel key and Cmd+.', () => {
@@ -63,53 +76,37 @@ describe('installEditorChromeKeys', () => {
   })
 
   it('arms and clears Space pan; ignores typing and filmstrip targets', () => {
-    const { setPanels, setSpaceDown } = mount()
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        code: 'Space',
-        key: ' ',
-        bubbles: true,
-      }),
-    )
-    // target defaults to window — pan arms
-    expect(setSpaceDown).toHaveBeenCalledWith(true)
-    setSpaceDown.mockClear()
-    window.dispatchEvent(
-      new KeyboardEvent('keyup', { code: 'Space', key: ' ' }),
-    )
-    expect(setSpaceDown).toHaveBeenCalledWith(false)
-    setSpaceDown.mockClear()
-    setPanels.mockClear()
-    window.dispatchEvent(new Event('blur'))
-    expect(setSpaceDown).toHaveBeenCalledWith(false)
+    const { setPanels } = mount()
+    // target defaults to window — Space is taken from the page and held
+    expect(space('keydown').defaultPrevented).toBe(true)
+    expect(isSpaceHeld()).toBe(true)
 
     // While Space is held, panel keys are ignored
-    setSpaceDown.mockClear()
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', { code: 'Space', key: ' ' }),
-    )
-    setPanels.mockClear()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }))
     expect(setPanels).not.toHaveBeenCalled()
-    window.dispatchEvent(
-      new KeyboardEvent('keyup', { code: 'Space', key: ' ' }),
-    )
-    setSpaceDown.mockClear()
+    space('keyup')
+    expect(isSpaceHeld()).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }))
+    expect(setPanels).toHaveBeenCalledOnce()
 
+    // A text field keeps its Space and nothing is held.
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(space('keydown', input).defaultPrevented).toBe(false)
+    expect(isSpaceHeld()).toBe(false)
+    input.remove()
+
+    // A filmstrip tile keeps its Space (activation), the pan still holds.
     const film = document.createElement('div')
     film.dataset.testid = 'filmstrip'
     const tile = document.createElement('div')
     tile.setAttribute('role', 'option')
     film.appendChild(tile)
     document.body.appendChild(film)
-    tile.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        code: 'Space',
-        key: ' ',
-        bubbles: true,
-      }),
-    )
-    expect(setSpaceDown).not.toHaveBeenCalled()
+    expect(space('keydown', tile).defaultPrevented).toBe(false)
+    expect(isSpaceHeld()).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(isSpaceHeld()).toBe(false)
     film.remove()
   })
 
@@ -124,16 +121,13 @@ describe('installEditorChromeKeys', () => {
   })
 
   it('disposes listeners so later keys do nothing', () => {
-    const { setPanels, setSpaceDown } = mount()
+    const { setPanels } = mount()
     dispose?.()
     dispose = undefined
     setPanels.mockClear()
-    setSpaceDown.mockClear()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }))
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', { code: 'Space', key: ' ' }),
-    )
+    expect(space('keydown').defaultPrevented).toBe(false)
     expect(setPanels).not.toHaveBeenCalled()
-    expect(setSpaceDown).not.toHaveBeenCalled()
+    expect(isSpaceHeld()).toBe(false)
   })
 })

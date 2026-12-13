@@ -48,6 +48,6 @@ export async function resolveDroppedFolder(
 }
 
 export const STATUS_DROP_FOLDER_ONLY =
-  'Drop a folder — Photobooks adds folders, not single photos'
+  'Drop a folder — Polka adds folders, not single photos'
 export const STATUS_DROP_FILES_IGNORED =
   'Folder added; loose files were ignored'

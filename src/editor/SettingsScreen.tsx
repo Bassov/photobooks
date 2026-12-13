@@ -80,7 +80,7 @@ export function SettingsScreen({
                 setSectionId(section.id)
               }}
               className={cn(
-                'flex items-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-left text-sm leading-[1.45] shadow-none outline-hidden hover:bg-[#D8D6D2] focus-visible:bg-[#D8D6D2]',
+                'flex items-center gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-left text-sm leading-[1.45] shadow-none outline-hidden hover:bg-field focus-visible:bg-field',
                 settingsNavActiveClass(current),
               )}
             >
@@ -116,8 +116,8 @@ export function SettingsScreen({
         ) : (
           <>
             <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-muted-foreground">
-              Photobooks keeps every book in one folder on your disk — your
-              library. To use a different library, change the folder.
+              Polka keeps every book in one folder on your disk — your library.
+              To use a different library, change the folder.
             </p>
             <div
               className="mt-5 max-w-[640px] overflow-hidden rounded-xl bg-chrome"
@@ -219,7 +219,7 @@ export function SettingsScreen({
           void changeLibraryFolder()
         }}
       >
-        Photobooks works with one library at a time. Your books stay in{' '}
+        Polka works with one library at a time. Your books stay in{' '}
         <span className="font-mono text-sm text-foreground/80">
           {libraryPath}
         </span>{' '}

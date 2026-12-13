@@ -8,17 +8,26 @@ import type {
   ScannedEntry,
 } from './types'
 
+/**
+ * One seeded file. `body` is the picked `File` (or a Blob over seeded bytes):
+ * size comes from `body.size`, bytes are read only by `readForHash`, so a
+ * seed never pulls the whole photo into memory.
+ */
 interface MemoryFile {
-  bytes: ArrayBuffer
+  body: Blob
   mtimeMs: number
   corrupted?: boolean
 }
 
 export type MemoryAssetSource = AssetSource & {
+  /**
+   * Seed a file under `rootId`. Pass the picked `File` / `Blob` (kept as is,
+   * no body read); an `ArrayBuffer` is copied into a Blob.
+   */
   seedFile: (
     rootId: string,
     relativePath: string,
-    bytes: ArrayBuffer,
+    body: Blob | ArrayBuffer,
     mtimeMs: number,
   ) => void
   seedCorrupted: (rootId: string, relativePath: string) => void
@@ -37,36 +46,44 @@ export function createMemoryAssetSource(): MemoryAssetSource {
   const roots = new Map<string, Map<string, MemoryFile>>()
   let permissionRequired = false
 
-  const gate = <T>(run: () => AssetSourceResult<T>): AssetSourceResult<T> => {
+  const rootFor = (rootId: string): Map<string, MemoryFile> => {
+    let root = roots.get(rootId)
+    if (!root) {
+      root = new Map()
+      roots.set(rootId, root)
+    }
+    return root
+  }
+
+  const lookup = (
+    rootId: string,
+    relativePath: string,
+  ): AssetSourceResult<MemoryFile> => {
     if (permissionRequired) {
       return failure('permission-required')
     }
-    return run()
+    const file = roots.get(rootId)?.get(relativePath)
+    if (!file) {
+      return failure('not-found')
+    }
+    if (file.corrupted === true) {
+      return failure('corrupted')
+    }
+    return success(file)
   }
 
-  const getRoot = (rootId: string): Map<string, MemoryFile> | undefined =>
-    roots.get(rootId)
-
   return {
-    seedFile(rootId, relativePath, bytes, mtimeMs) {
-      let root = roots.get(rootId)
-      if (!root) {
-        root = new Map()
-        roots.set(rootId, root)
-      }
-      root.set(relativePath, {
-        bytes: bytes.slice(0),
+    seedFile(rootId, relativePath, body, mtimeMs) {
+      rootFor(rootId).set(relativePath, {
+        // Blob parts are copied at construction, so a caller that later
+        // mutates its ArrayBuffer cannot change the seeded file.
+        body: body instanceof Blob ? body : new Blob([body]),
         mtimeMs,
       })
     },
     seedCorrupted(rootId, relativePath) {
-      let root = roots.get(rootId)
-      if (!root) {
-        root = new Map()
-        roots.set(rootId, root)
-      }
-      root.set(relativePath, {
-        bytes: new ArrayBuffer(0),
+      rootFor(rootId).set(relativePath, {
+        body: new Blob([]),
         mtimeMs: 0,
         corrupted: true,
       })
@@ -78,7 +95,7 @@ export function createMemoryAssetSource(): MemoryAssetSource {
       if (permissionRequired) {
         return failure('permission-required')
       }
-      const root = getRoot(rootId)
+      const root = roots.get(rootId)
       if (!root) {
         return failure('not-found')
       }
@@ -86,7 +103,7 @@ export function createMemoryAssetSource(): MemoryAssetSource {
         .filter(([, file]) => file.corrupted !== true)
         .map(([relativePath, file]) => ({
           relativePath,
-          byteSize: file.bytes.byteLength,
+          byteSize: file.body.size,
           mtimeMs: file.mtimeMs,
         }))
       try {
@@ -97,51 +114,36 @@ export function createMemoryAssetSource(): MemoryAssetSource {
       }
     },
     resolveFile(rootId, relativePath) {
+      const found = lookup(rootId, relativePath)
+      if (!found.ok) {
+        return Promise.resolve(found)
+      }
+      const slash = relativePath.lastIndexOf('/')
+      const name = slash >= 0 ? relativePath.slice(slash + 1) : relativePath
+      // A File over the stored Blob shares its data: no body read or copy.
       return Promise.resolve(
-        gate(() => {
-          const root = getRoot(rootId)
-          if (!root) {
-            return failure('not-found')
-          }
-          const file = root.get(relativePath)
-          if (!file) {
-            return failure('not-found')
-          }
-          if (file.corrupted === true) {
-            return failure('corrupted')
-          }
-          const slash = relativePath.lastIndexOf('/')
-          const name = slash >= 0 ? relativePath.slice(slash + 1) : relativePath
-          // Stryker disable next-line MethodExpression: File copies parts; slice keeps adapter store isolated
-          const body = file.bytes.slice(0)
-          return success(
-            fileWithRelativePath(
-              new File([body], name, {
-                lastModified: file.mtimeMs,
-              }),
-              relativePath,
-            ),
-          )
-        }),
+        success(
+          fileWithRelativePath(
+            new File([found.value.body], name, {
+              lastModified: found.value.mtimeMs,
+            }),
+            relativePath,
+          ),
+        ),
       )
     },
-    readForHash(rootId, relativePath) {
-      return Promise.resolve(
-        gate(() => {
-          const root = getRoot(rootId)
-          if (!root) {
-            return failure('not-found')
-          }
-          const file = root.get(relativePath)
-          if (!file) {
-            return failure('not-found')
-          }
-          if (file.corrupted === true) {
-            return failure('corrupted')
-          }
-          return success(file.bytes.slice(0))
-        }),
-      )
+    async readForHash(rootId, relativePath) {
+      const found = lookup(rootId, relativePath)
+      if (!found.ok) {
+        return found
+      }
+      // The one place bytes are read; nothing here keeps them. A picked File
+      // removed or changed on disk since the pick rejects (NotReadableError).
+      try {
+        return success(await found.value.body.arrayBuffer())
+      } catch {
+        return failure('not-found')
+      }
     },
   }
 }

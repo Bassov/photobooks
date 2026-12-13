@@ -18,7 +18,7 @@ import {
   setImportRunning,
 } from './bookStore'
 import { isEditorGestureActive, setEditorGestureActive } from './editorGesture'
-import { getEditorStatus } from './editorStatus'
+import { getEditorStatus, setEditorStatus } from './editorStatus'
 import {
   flushSavedTemplatesForTests,
   getSavedTemplates,
@@ -1118,6 +1118,38 @@ describe('projectSession', () => {
         })
       })
       expect(getEditorStatus()).toBe('Book saved')
+    })
+
+    it('autosave keeps a status pill; Save replaces it with Book saved', async () => {
+      await attachLibraryBackedBook()
+      const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+      assert(spreadId !== undefined, 'expected a spread')
+      const pill = 'Placed 1 of 2 · Pages 2–3'
+
+      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+      setEditorStatus(pill)
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.waitFor(() => {
+        expect(getProjectSessionSnapshot()).toMatchObject({
+          dirty: false,
+          savePhase: 'idle',
+        })
+      })
+      expect(getEditorStatus()).toBe(pill)
+
+      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '4-grid' })
+      setEditorStatus('Layout changed')
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.waitFor(() => {
+        expect(getEditorStatus()).toBe('Book saved')
+      })
+
+      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+      setEditorStatus(pill)
+      saveBookNow()
+      await vi.waitFor(() => {
+        expect(getEditorStatus()).toBe('Book saved')
+      })
     })
 
     it('schedules autosave only through the injected timers seam', async () => {

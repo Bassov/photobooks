@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { BASE } from '../uikit/next/src/sample/thailand.data'
+import { BASE } from '../uikit/src/sample/thailand.data'
 
 // Item B11 demo-book-clean (Designer Spec rd-demo-book 2, 5 check 8, 6): the series the sample book replaced leaves
 // the kit whole; the components page and the credits read the sample; the Layouts sheet's Background sets the
@@ -43,8 +43,8 @@ const citesStudio = (line: string) =>
 
 test('check 8: no file and no line of the new kit or its specs names the series or the island', () => {
   const files = [
-    ...filesIn('uikit/next/src'),
-    ...filesIn('uikit/next/public'),
+    ...filesIn('uikit/src'),
+    ...filesIn('uikit/public'),
     ...readdirSync(resolve('e2e'))
       .filter((f) => f.startsWith('kit-next-'))
       .map((f) => join('e2e', f)),

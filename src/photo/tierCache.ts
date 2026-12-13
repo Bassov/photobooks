@@ -4,7 +4,7 @@ import { processAsset } from './assetPool'
 import { assetSourceCovers, getAssetSource } from './assetSources'
 import type { DecodeJobPriority } from './decodeQueuePolicy'
 import { WORKING_PREVIEW_EDGE } from './imageTiers'
-import { ObjectUrlLru } from './objectUrlLru'
+import { BoundedLru, ObjectUrlLru } from './objectUrlLru'
 
 export const TIER_CACHE_CAPACITY = 48
 
@@ -26,8 +26,15 @@ interface PendingTier {
 const pending: PendingTier[] = []
 let flushScheduled = false
 
-/** Last encoded tier bytes per cache key for put-after-hash. */
-const lastTier = new Map<string, { buffer: ArrayBuffer; mimeType: string }>()
+/**
+ * Last encoded tier bytes per cache key for put-after-hash, bounded like the
+ * URL cache: an evicted tier is re-produced by its next `requestTier`.
+ */
+const lastTier = new BoundedLru<{ buffer: ArrayBuffer; mimeType: string }>({
+  capacity: TIER_CACHE_CAPACITY,
+  // Buffers hold no external resource; dropping the reference frees them.
+  onRelease: () => undefined,
+})
 
 function tierCacheKey(assetId: string, tier: number): string {
   return `${assetId}:${String(tier)}`
@@ -272,7 +279,7 @@ export async function putCachedTierForHash(
   const prefix = `${assetId}:`
   const cache = await getDerivedCache()
   const puts: Promise<unknown>[] = []
-  for (const [key, entry] of lastTier) {
+  for (const [key, entry] of lastTier.entries()) {
     if (!key.startsWith(prefix)) {
       continue
     }

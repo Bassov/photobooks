@@ -133,7 +133,7 @@ test('empty home and painter editor use Theme B chrome tokens', async ({
   })
 
   await page.goto('/')
-  await expect(page.getByText('Photobooks').first()).toBeVisible()
+  await expect(page.getByText('Polka').first()).toBeVisible()
   await assertDocumentFitsViewport(page)
 
   await openSessionEditor(page)

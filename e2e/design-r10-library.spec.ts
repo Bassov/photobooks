@@ -113,7 +113,7 @@ test('M65 welcome: text block, headline gap and italic width match the kit', asy
 }) => {
   await openWelcome(page)
   const screen = page.getByTestId('welcome-screen')
-  const eyebrow = screen.getByText('Welcome to Photobooks')
+  const eyebrow = screen.getByText('Welcome to Polka')
   const h1 = screen.getByRole('heading', { level: 1 })
   const em = h1.locator('em')
   const lead = screen.getByText(/^One folder on your disk/)

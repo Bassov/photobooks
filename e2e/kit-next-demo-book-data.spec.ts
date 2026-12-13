@@ -1,6 +1,6 @@
 import type { Page, Request } from '@playwright/test'
-import { fileSize, photoSrc } from '../uikit/next/src/sample/photos'
-import { BASE } from '../uikit/next/src/sample/thailand.data'
+import { fileSize, photoSrc } from '../uikit/src/sample/photos'
+import { BASE } from '../uikit/src/sample/thailand.data'
 import { expect, test } from './fixtures/coverage'
 import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 

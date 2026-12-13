@@ -32,7 +32,7 @@ afterEach(() => {
 describe('SiteSettingsSection', () => {
   it('shows the site fallbacks as placeholders and an empty counter (S3)', () => {
     show()
-    expect(field('site-title').placeholder).toBe('Photobooks')
+    expect(field('site-title').placeholder).toBe('Polka')
     expect(field('site-author').placeholder).toBe('Your name')
     expect(field('site-intro').placeholder).toBe(
       'A line or two about your books',
@@ -54,7 +54,7 @@ describe('SiteSettingsSection', () => {
     fireEvent.keyDown(field('site-author'), { key: 'Enter' })
     expect(getSiteSettings()).toEqual({ author: 'Ann Lee' })
     expect(field('site-author').value).toBe('Ann Lee')
-    expect(field('site-intro').placeholder).toBe('Photobooks by Ann Lee.')
+    expect(field('site-intro').placeholder).toBe('Books by Ann Lee.')
 
     type('site-title', 'Alps')
     fireEvent.blur(field('site-title'))

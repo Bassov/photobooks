@@ -61,7 +61,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   ).join('')
 }
 
-const DEFAULT_SITE: SiteMeta = { title: 'Photobooks' }
+const DEFAULT_SITE: SiteMeta = { title: 'Polka' }
 
 /** `<img>` / book page source and the catalog cover source. */
 const DISPLAY_PRESET = 'site-display'

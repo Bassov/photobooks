@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // A master's guide on a spread in the new kit (redesign stage rd-masters, item M15): Designer spec `rd-masters` 4.5
 // "A master's guide on a spread" (rd-design's `GuideLine`, cyan, it does not move: rd-frame's `Guide locked`; a
 // right click on its 7 px strip opens `ItemMenu`; overridden it moves as the spread's own guide and its row reads
-// `Guide at 14 mm, across` `moved`; hidden, `hidden`), 6 M15 (MI13). The words: `uikit/next/src/masters/demo/
+// `Guide at 14 mm, across` `moved`; hidden, `hidden`), 6 M15 (MI13). The words: `uikit/src/masters/demo/
 // changeWord.test.ts`. 1440 × 900, feature `master-items`.
 
 const NEXT = '/uikit/'

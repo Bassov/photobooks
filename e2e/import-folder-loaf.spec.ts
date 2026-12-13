@@ -22,7 +22,7 @@ import {
 } from './fixtures/reactCommits'
 
 /** QA-4 folder: the 10 kit photos, one 24 MP JPEG and 3 small fixtures. */
-const KIT_PHOTO_DIR = 'uikit/next/public/archive/photos/hi'
+const KIT_PHOTO_DIR = 'uikit/public/archive/photos/hi'
 
 function qaFolderPaths(): string[] {
   ensurePhotoFixtures()

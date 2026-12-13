@@ -156,7 +156,7 @@ describe('HostingSection', () => {
       document.getElementById(
         input('hosting-secret').getAttribute('aria-describedby') ?? '',
       )?.textContent,
-    ).toBe('Shown once by Cloudflare. Photobooks never shows it again.')
+    ).toBe('Shown once by Cloudflare. Polka never shows it again.')
     expect(
       screen.getByTestId('hosting-connect').hasAttribute('data-disabled'),
     ).toBe(true)
@@ -330,7 +330,7 @@ describe('HostingSection', () => {
     })
     fireEvent.click(screen.getByTestId('hosting-connect'))
     expect((await screen.findByRole('alert')).textContent).toBe(
-      "Photobooks couldn't store the token on this computer. Try again.",
+      "Polka couldn't store the token on this computer. Try again.",
     )
   })
 
@@ -534,7 +534,7 @@ describe('HostingSection', () => {
   it('rest form: intro, rules, muted hints, Connect label, no Cancel, no focus', async () => {
     await renderSection()
     expect(screen.getByTestId('settings-hosting-intro').textContent).toBe(
-      'Publish puts your books on your own site, in your own Cloudflare account. Set it up once: Photobooks keeps only a key for its own bucket, on this computer.',
+      'Publish puts your books on your own site, in your own Cloudflare account. Set it up once: Polka keeps only a key for its own bucket, on this computer.',
     )
     // 4 between the 5 fields + 1 above the footer.
     expect(

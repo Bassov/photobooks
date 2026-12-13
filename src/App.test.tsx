@@ -10,6 +10,7 @@ import App from './App'
 import { resetScanWorker } from './assets'
 import { stubScanWorker } from './assets/scanWorkerMock.test-helpers'
 import { getBookStoreSnapshot, resetBookStore } from './editor/bookStore'
+import * as bookStore from './editor/bookStore'
 import * as importPhotos from './editor/importPhotos'
 import {
   attachMemoryLibraryForTests,
@@ -17,6 +18,7 @@ import {
   setSurfaceForTests,
   startSessionEditor,
 } from './editor/projectSession'
+import * as projectSession from './editor/projectSession'
 import * as photoRootSession from './editor/photoRootSession'
 import { resetThumbCache } from './editor/thumbCache'
 import { createFakeBrowserDirectory } from './project/fsa/browserDirectory.test-helpers'
@@ -60,6 +62,7 @@ describe('App editor shell', () => {
     resetAssetPool()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+    window.history.replaceState(null, '', '/')
   })
 
   it('shows welcome then editor shell with workspace and filmstrip', async () => {
@@ -82,6 +85,94 @@ describe('App editor shell', () => {
     expect(screen.queryByTestId('welcome-screen')).toBeNull()
     expect(screen.queryByTestId('editor-shell')).toBeNull()
   })
+
+  it('reaches the unsupported surface through the production session API, not a test hook', async () => {
+    const testHook = vi
+      .spyOn(projectSession, 'setSurfaceForTests')
+      .mockImplementation(() => {
+        throw new Error('test hook on the production path')
+      })
+    Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
+    render(<App />)
+    await waitFor(() => {
+      expect(screen.getByTestId('unsupported-browser')).toBeTruthy()
+    })
+    expect(projectSession.getProjectSessionSnapshot().surface).toBe(
+      'unsupported',
+    )
+    expect(projectSession.getProjectSessionSnapshot().restorePending).toBe(
+      false,
+    )
+    expect(testHook).not.toHaveBeenCalled()
+  })
+
+  it('installs the dev test API and restores the last library on a supported browser', async () => {
+    const expose = vi.spyOn(projectSession, 'exposeProjectSessionTestApi')
+    const restore = vi
+      .spyOn(projectSession, 'tryRestore')
+      .mockResolvedValue({ ok: true, value: null })
+    render(<App />)
+    await waitFor(() => {
+      expect(restore).toHaveBeenCalledTimes(1)
+    })
+    expect(expose).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('welcome-screen')).toBeTruthy()
+  })
+
+  it('does not restore on an unsupported browser', async () => {
+    const restore = vi.spyOn(projectSession, 'tryRestore')
+    Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
+    render(<App />)
+    await waitFor(() => {
+      expect(screen.getByTestId('unsupported-browser')).toBeTruthy()
+    })
+    expect(restore).not.toHaveBeenCalled()
+  })
+
+  it('opens the painter fixture in the editor for ?fixture=painter', async () => {
+    window.history.replaceState(null, '', '/?fixture=painter')
+    const restore = vi.spyOn(projectSession, 'tryRestore')
+    const startEditor = vi.spyOn(projectSession, 'startSessionEditor')
+    const loadFixture = vi
+      .spyOn(bookStore, 'loadPainterFixture')
+      .mockImplementation(() => undefined)
+    Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
+    render(<App />)
+    await waitFor(() => {
+      expect(loadFixture).toHaveBeenCalledTimes(1)
+    })
+    expect(startEditor).toHaveBeenCalledTimes(1)
+    expect(restore).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('unsupported-browser')).toBeNull()
+  })
+
+  it.each([
+    ['a restored book', { ok: true, value: {} }, false],
+    ['no last book', { ok: true, value: null }, true],
+    ['a failed restore', { ok: false, code: 'not-found' }, true],
+  ] as const)(
+    '?testLibrary with %s attaches the OPFS test library only when nothing was restored',
+    async (_label, restored, attaches) => {
+      window.history.replaceState(null, '', '/?testLibrary')
+      const restore = vi
+        .spyOn(projectSession, 'tryRestore')
+        .mockResolvedValue(
+          restored as Awaited<ReturnType<typeof projectSession.tryRestore>>,
+        )
+      const attach = vi
+        .spyOn(projectSession, 'attachOpfsTestLibrary')
+        .mockResolvedValue({ ok: false, code: 'not-found' })
+      Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
+      render(<App />)
+      await waitFor(() => {
+        expect(restore).toHaveBeenCalledTimes(1)
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(attach).toHaveBeenCalledTimes(attaches ? 1 : 0)
+      expect(screen.queryByTestId('unsupported-browser')).toBeNull()
+    },
+  )
 
   it('shows library screen after attaching a memory library', async () => {
     render(<App />)

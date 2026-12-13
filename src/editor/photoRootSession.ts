@@ -20,6 +20,7 @@ import { IMPORT_BODY_READ_CAP, mapWithConcurrency } from './importBodyReads'
 import type { ImportPhotoResult, ImportProgress } from './importPhotos'
 import { runChromeImport } from './runChromeImport'
 import { hydrateGalleryThumbs } from './thumbCache'
+import { restorePlacedPixelSizes } from './restorePlacedDims'
 import {
   clearBookPhotoRoot,
   clearSourceRootHandle,
@@ -1012,6 +1013,9 @@ export async function startFolderRescan(options: {
       return
     }
     flushPriorityProgress()
+    // Placed photos the manifest had no size for read it from the file
+    // (after the used-in-book verify, so it never slows that phase).
+    void restorePlacedPixelSizes(isCancelled)
 
     if (!runLazy || missingEntries.length === 0 || isCancelled()) {
       emitProgress(null)

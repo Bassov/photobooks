@@ -69,9 +69,8 @@ export async function rescanRelinkFiles(
   for (const file of files) {
     const relativePath = relativePathFor(file)
     pathToFile.set(relativePath, file)
-    // Seed size/mtime into the memory source without requiring hash for match.
-    const bytes = await file.arrayBuffer()
-    memory.seedFile(sourceRootId, relativePath, bytes, file.lastModified)
+    // Seed the File itself: size/mtime come from it, no body read for match.
+    memory.seedFile(sourceRootId, relativePath, file, file.lastModified)
     await yieldForPaint()
   }
 

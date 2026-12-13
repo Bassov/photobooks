@@ -253,9 +253,9 @@ test.describe('IN05 A missing file', () => {
       panel(page).locator('.pk-insp-h').getByRole('heading', { level: 2 }),
     ).toHaveText('Empty frame')
     await expectBox(section(page, 'Photo'), { height: 133 })
-    // on the page 06's frame stands empty beside page 8's empty one
+    // on the page 06's frame stands empty (pages 7–8 as the book has them: the only empty one)
     await expect(onPaper(page, 'missing')).toHaveCount(0)
-    await expect(onPaper(page, 'empty')).toHaveCount(2)
+    await expect(onPaper(page, 'empty')).toHaveCount(1)
     await expectBox(onPaper(page, 'empty').first(), S1)
   })
 })

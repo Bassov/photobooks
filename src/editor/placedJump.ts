@@ -119,7 +119,6 @@ function goTo(place: Place): void {
     setCoverSelected(true)
     return
   }
-  setCoverSelected(false)
   setEndpaperSelected(place.side)
 }
 

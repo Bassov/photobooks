@@ -5,7 +5,8 @@ import { expect, test } from './fixtures/coverage'
 // The table, its camera and the status line in the new kit (redesign stage rd-frame, item R7): spec `rd-frame`
 // 3 (Table, ZoomItem, StatusLine), 4.1, 4.8, 5 (A14 Zoom menu, A15 Status line, pan in A03) and its R7 check line.
 // Numbers: the Studio's measured mock-ups (`out-measure.txt` 05b, 06b), ≤ 0.5 px; colours exact (computed). The
-// stand-in spread is 1200 × 450 at 100 %, fitted with insets 56 / 56 / 120 / 56.
+// table holds the Design place at rest (switch-accept C3): its spread is 1224 × 459 at 100 %, fitted with
+// Design's insets 20 / 42 / 94 / 42 (rd-design 3).
 
 const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
@@ -15,13 +16,8 @@ const INK_2 = 'rgb(91, 95, 89)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'
 /** Design at 1440 × 900: the table is 1140 × 804 under the 56 bar. */
 const TABLE = { x: 0, y: 56, width: 1140, height: 804 }
-/** The stand-in at fit in Design: 1028 wide (1140 less 56 + 56), centred in the room the insets leave. */
-const FIT = {
-  x: 56,
-  y: 56 + 56 + (628 - 385.5) / 2,
-  width: 1028,
-  height: 385.5,
-}
+/** Design's spread at fit: 1056 × 396 at 42, 223 of the window (Studio `05b`). */
+const FIT = { x: 42, y: 223, width: 1056, height: 396 }
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -57,7 +53,8 @@ const css = (loc: Locator, prop: string) =>
 
 const table = (page: Page) => page.getByRole('main', { name: 'Table' })
 const view = (page: Page) => page.locator('.pk-table-view')
-const sheet = (page: Page) => page.getByRole('img', { name: 'A blank spread' })
+const sheet = (page: Page) => page.locator('.pk-design-paper')
+const arrangePaper = (page: Page) => page.locator('.pk-ontable-paper')
 const spreadBar = (page: Page) => page.getByRole('toolbar', { name: 'Spread' })
 const zoomItem = (page: Page) =>
   spreadBar(page).getByRole('button', { name: /^Zoom, / })
@@ -101,8 +98,8 @@ test('A03 Design: the camera fits the spread at 86 %; Ctrl + wheel zooms at the 
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, -100)
   await page.keyboard.up('Control')
-  // one notch is × 1.1: 85.67 % → 94 %
-  await expect(zoomItem(page)).toHaveText('94 %')
+  // one notch is × 1.1: 86.27 % → 95 %
+  await expect(zoomItem(page)).toHaveText('95 %')
   const after = await box(sheet(page))
   expect(after.width).toBeCloseTo(before.width * 1.1, 1)
   expect(Math.abs(after.x + fx * after.width - at.x)).toBeLessThanOrEqual(1)
@@ -116,7 +113,7 @@ test('A03 Design: the camera fits the spread at 86 %; Ctrl + wheel zooms at the 
   const centre = { x: TABLE.x + TABLE.width / 2, y: TABLE.y + TABLE.height / 2 }
   const cx = (centre.x - FIT.x) / FIT.width
   await page.keyboard.press('Control+=')
-  await expect(zoomItem(page)).toHaveText('107 %')
+  await expect(zoomItem(page)).toHaveText('108 %')
   const up = await box(sheet(page))
   expect(up.width).toBeCloseTo(FIT.width * 1.25, 1)
   expect(Math.abs(up.x + cx * up.width - centre.x)).toBeLessThanOrEqual(1)
@@ -171,7 +168,7 @@ test('A14 Zoom menu: open at fit, 196 wide, 16 px above the item, right edges in
   await zoomMenu(page).getByRole('menuitem', { name: '100 %' }).click()
   await expect(zoomMenu(page)).toHaveCount(0)
   await expect(zoomItem(page)).toHaveText('100 %')
-  await expectBox(sheet(page), { width: 1200, height: 450 })
+  await expectBox(sheet(page), { width: 1224, height: 459 })
   expect(await css(zoomItem(page), 'background-color')).not.toBe(TINT_ON)
   await zoomItem(page).click()
   await expect(zoomMenu(page).locator('[data-checked]')).toHaveCount(0)
@@ -183,16 +180,14 @@ test('A14 Zoom menu: open at fit, 196 wide, 16 px above the item, right edges in
   await expect(zoomMenu(page).locator('[data-checked]')).toHaveCount(1)
 })
 
-test('A02 Arrange: no zoom item; the keys and the wheel still zoom', async ({
+test('A02 Arrange: no zoom item; the spread stands still as pasteboard-workspace / Spread has it', async ({
   page,
 }) => {
   await open(page, 'Spread')
   await expect(zoomItem(page)).toHaveCount(0)
-  const w = (await box(sheet(page))).width
+  const b = await box(arrangePaper(page))
   await page.keyboard.press('Control+=')
-  await expect
-    .poll(async () => (await box(sheet(page))).width)
-    .toBeCloseTo(w * 1.25, 1)
+  await expectBox(arrangePaper(page), { x: b.x, width: b.width })
 })
 
 test('pan (A03): Space and H give the hand and its cursor; a drag moves the view only when the spread is larger than the table', async ({
@@ -214,10 +209,10 @@ test('pan (A03): Space and H give the hand and its cursor; a drag moves the view
   await expectBox(sheet(page), FIT)
   await expect(zoomItem(page)).toHaveText('86 %')
 
-  // zoomed in, 1338.6 wide on a 1140 table: Space + drag pans across; 501.95 tall fits, so not down
+  // zoomed in, 1650 wide on a 1140 table: Space + drag pans across; 618.75 tall fits, so not down
   await page.keyboard.press('Control+=')
   await page.keyboard.press('Control+=')
-  await expect(zoomItem(page)).toHaveText('134 %')
+  await expect(zoomItem(page)).toHaveText('135 %')
   const start = await box(sheet(page))
   await page.keyboard.down('Space')
   await page.mouse.move(500, 400)
@@ -421,10 +416,10 @@ test('the whole book: no camera, no zoom item, no status line', async ({
   await open(page, 'Whole book')
   await expect(zoomItem(page)).toHaveCount(0)
   await expect(status(page)).toHaveCount(0)
-  const words = table(page).getByText('The whole book: stage rd-book')
-  const b = await box(words)
+  const book = table(page).getByRole('region', { name: 'Whole book' })
+  const b = await box(book)
   await page.keyboard.press('Control+=')
-  await expectBox(words, { x: b.x, width: b.width })
+  await expectBox(book, { x: b.x, width: b.width })
 })
 
 for (const [scenario, bottom, under, gap] of [

@@ -124,7 +124,7 @@ export default defineConfig({
     include: [
       'src/**/*.{test,spec}.{ts,tsx}',
       'scripts/**/*.test.mjs',
-      'uikit/next/src/**/*.test.ts',
+      'uikit/src/**/*.test.ts',
     ],
     allowOnly: false,
     reporters: ['default', 'junit'],

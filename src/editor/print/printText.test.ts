@@ -214,7 +214,7 @@ describe('printText', () => {
 
   it('explains each failure', () => {
     expect(printFailText('access', 'Photobooks')).toBe(
-      'Photobooks can’t write to “Photobooks”. Allow access to the folder and try again.',
+      'Polka can’t write to “Photobooks”. Allow access to the folder and try again.',
     )
     expect(printFailText('full', 'L')).toBe('The disk is full.')
     expect(printFailText('other', 'L')).toBe(

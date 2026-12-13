@@ -104,7 +104,7 @@ export function setupTarget(
 export function setupRowTexts(bucket: string, host: string): string[] {
   return [
     `Create the bucket ${bucket}`,
-    'Allow uploads from Photobooks',
+    'Allow uploads from Polka',
     `Connect ${host}`,
     'Create a key for this bucket only',
     'Test an upload',

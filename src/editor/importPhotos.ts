@@ -144,7 +144,6 @@ function applyImportResult(result: {
   previewMimeType: string
   workingBuffer?: ArrayBuffer
   workingMimeType?: string
-  sourceBuffer?: ArrayBuffer
 }): void {
   const prior = getBookStoreSnapshot().sessionMeta.get(result.assetId)
   // Skip when session meta already matches decode output — including the
@@ -195,8 +194,8 @@ function applyImportResult(result: {
       ),
     )
   }
-  // Library seed once decode lands — memory roots reuse the worker body (no
-  // second read); FSA roots only put identity-keyed caches.
+  // Library seed once decode lands — memory roots keep the File (no body
+  // read); FSA roots only put identity-keyed caches.
   const asset = getBookStoreSnapshot().book.assets[result.assetId]
   const file = getAssetSource(result.assetId)
   const sourceRootId = asset?.sourceRootId
@@ -214,18 +213,9 @@ function applyImportResult(result: {
     }
     if (isMemoryBackedRoot(sourceRootId)) {
       seedOptions.memorySource = memorySourceForRoot(sourceRootId)
-      if (result.sourceBuffer !== undefined) {
-        seedOptions.bytes = result.sourceBuffer
-      }
     }
     void seedAndHashEntry(seedOptions)
   }
-}
-
-/** Ask the worker for the original body only when library seed keeps it. */
-function wantsSourceBytes(assetId: string): boolean {
-  const sourceRootId = getBookStoreSnapshot().book.assets[assetId]?.sourceRootId
-  return sourceRootId !== undefined && isMemoryBackedRoot(sourceRootId)
 }
 
 function discardFailedImport(assetId: string): void {
@@ -440,14 +430,13 @@ async function importPhotoFilesInner(
       )
     }
 
-    // Library seed runs from applyImportResult with worker sourceBuffer (single
-    // body read, memory roots only). Deferred JPEG/HEIC seed when they later
-    // decode into now.
+    // Library seed runs from applyImportResult with the File (no body read,
+    // memory roots only). Deferred JPEG/HEIC seed when they later decode
+    // into now.
     const immediateOutcome = await runImportBatch(
       immediate.map((entry) => ({
         assetId: entry.assetId,
         file: entry.file,
-        returnSource: wantsSourceBytes(entry.assetId),
       })),
       importDecodeBatchOptions(report, heicAssetIds, options.onDecodeError),
     )

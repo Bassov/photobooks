@@ -270,8 +270,8 @@ test.describe('IN01 Frame', () => {
     await expect(order.getByRole('button')).toHaveCount(4)
     await expectBox(order.locator('svg').first(), { width: 15, height: 15 })
     await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
-      // 06 above the tall frame and the hero (Round 89)
-      'layer 3 of 6',
+      // 06 above the hero: pages 7–8 as the book has them (hand-off switch-accept C2)
+      'layer 2 of 2',
     )
     await expectBox(panel(page).locator('.pk-insp-capline'), {
       y: top + 213,
@@ -376,23 +376,27 @@ test.describe('IN01 Frame', () => {
     await page.keyboard.press('ArrowRight')
     await expectBox(hero, HERO)
 
+    // pages 7–8 as the book has them: the hero under 06, at the back
     const order = panel(page).getByRole('group', { name: 'Order' })
+    await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
+      'layer 1 of 2',
+    )
+    await order.getByRole('button', { name: 'Bring to front' }).click()
+    await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
+      'layer 2 of 2',
+    )
+    await expect(
+      order.getByRole('button', { name: 'Bring forward' }),
+    ).toBeDisabled()
     await order.getByRole('button', { name: 'Send to back' }).click()
     await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
-      'layer 1 of 6',
+      'layer 1 of 2',
     )
     await expect(
       order.getByRole('button', { name: 'Send to back' }),
     ).toBeDisabled()
     await expect(
       order.getByRole('button', { name: 'Send backward' }),
-    ).toBeDisabled()
-    await order.getByRole('button', { name: 'Bring to front' }).click()
-    await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
-      'layer 6 of 6',
-    )
-    await expect(
-      order.getByRole('button', { name: 'Bring forward' }),
     ).toBeDisabled()
   })
 
@@ -403,7 +407,7 @@ test.describe('IN01 Frame', () => {
     await field(page, 'Angle').fill('4')
     await field(page, 'Angle').press('Enter')
     await expect(field(page, 'Angle')).toHaveValue('4°')
-    await page.locator('[data-frame="s2"]').click()
+    await page.locator('[data-frame="hero"]').click()
     await expect(panel(page).locator('.pk-insp-file-name')).not.toHaveText(
       '06.webp',
     )

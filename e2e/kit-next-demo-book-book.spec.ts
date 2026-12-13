@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { SPREADS } from '../uikit/next/src/sample/book'
+import { SPREADS } from '../uikit/src/sample/book'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 

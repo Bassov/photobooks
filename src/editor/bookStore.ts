@@ -837,6 +837,12 @@ export async function awaitPendingGalleryFlush(
       await yieldBetweenChunks()
     }
   }
+  // The cancel above also dropped the flush of meta-only writes queued for
+  // ids already in the gallery (e.g. a restore's manifest dims): re-arm it,
+  // or they wait for an unrelated write that may never come.
+  if (pendingMeta.size > 0) {
+    scheduleFlush()
+  }
 }
 
 export function setAssetSessionMeta(
@@ -845,6 +851,13 @@ export function setAssetSessionMeta(
 ): void {
   pendingMeta.set(assetId, meta)
   scheduleFlush()
+}
+
+/** Latest session meta: a queued write wins over the flushed state. */
+export function getLatestAssetSessionMeta(
+  assetId: string,
+): AssetSessionMeta | undefined {
+  return pendingMeta.get(assetId) ?? state.sessionMeta.get(assetId)
 }
 
 export function setImportRunning(running: boolean, expectedCount = 0): void {

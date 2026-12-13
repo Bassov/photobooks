@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SitePageAssets, SitePageInput } from '../siteInput'
-import { buildSiteTree, type SiteExportInput } from '.'
+import { buildSiteTree } from './buildSiteTree'
+import type { SiteExportInput } from './types'
 import {
   derivativesFor,
   makePhotoBook,
@@ -91,7 +92,7 @@ describe('buildSiteTree page inputs', () => {
     expect(book('Sea').ogImage).toBeUndefined()
     expect(alps.catalogHref).toBe('../../')
     expect(alps.path).toMatch(/^books\/[0-9a-f]{16}\/$/)
-    expect(alps.site).toStrictEqual({ title: 'Photobooks' })
+    expect(alps.site).toStrictEqual({ title: 'Polka' })
   })
 
   it('reduces asset records to their ids and drops the gallery', async () => {

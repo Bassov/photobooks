@@ -1,4 +1,4 @@
-// Builds the kit (vite.next.config.ts) into <outDir> with emptyOutDir. Its public/ folder brings the frozen
+// Builds the kit (vite.config.ts) into <outDir> with emptyOutDir. Its public/ folder brings the frozen
 // old kit to <outDir>/archive/ and the forwarder of the old address to <outDir>/next/index.html.
 // Usage: node scripts/build.mjs [--outDir <dir>] [--emptyOutDir]
 // The deploy script appends `--outDir ../dist/uikit --emptyOutDir`; <dir> is relative to uikit/.
@@ -19,4 +19,4 @@ function outDirArg(argv) {
 const outDir = path.resolve(root, outDirArg(process.argv.slice(2)))
 
 // emptyOutDir is always on (so `--emptyOutDir` changes nothing).
-await build({ configFile: path.join(root, "vite.next.config.ts"), build: { outDir, emptyOutDir: true } })
+await build({ root, configFile: path.join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true } })

@@ -287,7 +287,7 @@ describe('HostingSetup states', () => {
     expect(tokenLine().textContent).toContain('Permissions:')
     expect(red(tokenLine())).toBe(false)
     expect(byId('hosting-setup').textContent).toContain(
-      'Sent to Cloudflare through Photobooks. Never stored.',
+      'Sent to Cloudflare through Polka. Never stored.',
     )
     expect(byId('hosting-setup').hasAttribute('aria-busy')).toBe(false)
     expect(byId('hosting-setup-continue').hasAttribute('disabled')).toBe(true)
@@ -545,9 +545,9 @@ describe('HostingSetup states', () => {
       byId(`hosting-step-${String(n)}`).children[1] as HTMLElement
     const classes = (element: Element) => element.className.split(' ')
     await openSetup()
-    expect(classes(marker(1))).toContain('bg-[#232223]')
+    expect(classes(marker(1))).toContain('bg-primary')
     expect(marker(1).getAttribute('style')).toBeNull()
-    expect(classes(marker(2))).toContain('text-[#535152]')
+    expect(classes(marker(2))).toContain('text-muted-foreground')
     expect(marker(2).getAttribute('style')).toContain('box-shadow')
     expect(title(1).textContent).toBe('Connect your Cloudflare account')
     expect(classes(title(1))).toContain('font-medium')
@@ -565,8 +565,8 @@ describe('HostingSetup states', () => {
     paste(SETUP_TOKEN)
     fireEvent.click(byId('hosting-setup-continue'))
     await screen.findByTestId('hosting-setup-host')
-    expect(classes(marker(1))).toContain('bg-[#D8D6D2]')
-    expect(classes(marker(1))).not.toContain('bg-[#232223]')
+    expect(classes(marker(1))).toContain('bg-field')
+    expect(classes(marker(1))).not.toContain('bg-primary')
     expect(marker(1).getAttribute('style')).toBeNull()
     expect(title(1).textContent).toBe('Cloudflare account')
     expect(title(2).textContent).toBe('Choose the site address')

@@ -203,6 +203,38 @@ describe('pasteboard camera gestures', () => {
     expect(scroll.scrollTop).toBe(50)
   })
 
+  it('drops a held Space pan when the window loses focus', async () => {
+    render(<Pasteboard />)
+    const scroll = screen.getByTestId('pasteboard-scroll')
+    scroll.scrollLeft = 40
+    scroll.scrollTop = 50
+
+    const tile = document.createElement('div')
+    tile.setAttribute('role', 'row')
+    tile.tabIndex = 0
+    let tileClicked = false
+    tile.addEventListener('click', () => {
+      tileClicked = true
+    })
+    document.body.append(tile)
+    tile.focus()
+
+    fireEvent.pointerEnter(scroll)
+    fireEvent.keyDown(tile, { key: ' ', code: 'Space' })
+    // The keyup lands in another window: only the blur arrives here.
+    fireEvent.blur(window)
+    fireEvent.pointerDown(scroll, { pointerId: 10, clientX: 80, clientY: 90 })
+    fireEvent.pointerMove(scroll, { pointerId: 10, clientX: 40, clientY: 40 })
+    fireEvent.pointerUp(scroll, { pointerId: 10, clientX: 40, clientY: 40 })
+    await flushGesture()
+    fireEvent.keyUp(window, { key: ' ', code: 'Space' })
+    tile.remove()
+
+    expect(tileClicked).toBe(false)
+    expect(scroll.scrollLeft).toBe(40)
+    expect(scroll.scrollTop).toBe(50)
+  })
+
   it('does not arm Space pan while a radio holds focus off the pasteboard', async () => {
     render(<Pasteboard />)
     const scroll = screen.getByTestId('pasteboard-scroll')

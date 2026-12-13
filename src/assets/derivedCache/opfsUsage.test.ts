@@ -1,5 +1,45 @@
-import { describe, expect, it, vi } from 'vitest'
-import { measureDerivedCacheBytes } from './opfsUsage'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { measureDerivedCacheBytes, yieldToBackground } from './opfsUsage'
+
+describe('yieldToBackground', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('posts a background task when scheduler.postTask exists', async () => {
+    const postTask = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('scheduler', { postTask })
+
+    await yieldToBackground()
+
+    expect(postTask).toHaveBeenCalledWith(expect.any(Function), {
+      priority: 'background',
+    })
+  })
+
+  it.each([
+    ['no scheduler', undefined],
+    ['a null scheduler', null],
+    ['a non-object scheduler', 1],
+    ['a scheduler without postTask', {}],
+    ['a non-function postTask', { postTask: 'later' }],
+  ])('falls back to a 0 ms timer with %s', async (_label, scheduler) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('scheduler', scheduler)
+    let resolved = false
+
+    const pending = yieldToBackground().then(() => {
+      resolved = true
+    })
+    await Promise.resolve()
+    expect(resolved).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    await pending
+
+    expect(resolved).toBe(true)
+  })
+})
 
 function fakeDir(
   entries: readonly { kind: 'file' | 'directory'; size: number }[],

@@ -1,25 +1,32 @@
 import { editableSpread, findSpreadFrame, type Frame } from '../core'
 import { getBookStoreSnapshot, subscribeBookStore } from './bookStore'
-import { setCoverSelected } from './coverSelection'
 import type { FrameDragSource } from './dropTargets'
+import {
+  clearEditorSelection,
+  getEditorSelection,
+  setEditorSelection,
+  subscribeEditorSlice,
+  type EditorSelection,
+  type FrameSelection,
+} from './editorSelection'
 import { setEditorStatus } from './editorStatus'
 import { setSelectedAssetId } from './gallerySelection'
 
 export type FrameSource = FrameDragSource
-
-/** Frames selected together; always on one spread, in selection order. */
-export interface FrameSelection {
-  spreadId: string
-  frameIds: readonly string[]
-}
+export type { FrameSelection } from './editorSelection'
 
 type Listener = () => void
 
-let selection: FrameSelection | null = null
+/** The frames part of the editor selection (a view over `editorSelection`). */
+function framesOf(current: EditorSelection): FrameSelection | null {
+  return current.kind === 'frames' ? current.frames : null
+}
+
+/** The selection `source` was derived from (one source per selection). */
+let sourceFor: FrameSelection | null = null
 /** The single selected frame; null when none or 2 or more are selected. */
 let source: FrameSource | null = null
 let syncing = false
-const listeners = new Set<Listener>()
 
 /** Joins the selected frame ids in a per-spread key (see `isFramePressed`). */
 const KEY_SEPARATOR = '\n'
@@ -53,11 +60,27 @@ export function sourceFromKey(
 
 /** The single selected frame; null when none or 2 or more are selected. */
 export function getFrameSource(): FrameSource | null {
+  const selection = getFrameSelection()
+  if (selection !== sourceFor) {
+    sourceFor = selection
+    source = singleSource(selection)
+  }
   return source
 }
 
 export function getFrameSelection(): FrameSelection | null {
-  return selection
+  return framesOf(getEditorSelection())
+}
+
+function singleSource(next: FrameSelection | null): FrameSource | null {
+  if (next?.frameIds.length !== 1) {
+    return null
+  }
+  const [only] = next.frameIds.map((frameId) => ({
+    spreadId: next.spreadId,
+    frameId,
+  }))
+  return only ?? null
 }
 
 /**
@@ -65,6 +88,7 @@ export function getFrameSelection(): FrameSelection | null {
  * `''` (one frame) or a lone separator (2 or more); else the selected ids.
  */
 export function getSpreadFrameSourceKey(spreadId: string): string | null {
+  const selection = getFrameSelection()
   if (selection === null) {
     return null
   }
@@ -95,7 +119,7 @@ export function setFrameSource(next: FrameSource | null): void {
     setSelection(null)
     return
   }
-  if (sameSource(source, next)) {
+  if (sameSource(getFrameSource(), next)) {
     return
   }
   setSelection({ spreadId: next.spreadId, frameIds: [next.frameId] })
@@ -111,7 +135,7 @@ export function setFrameSelection(next: FrameSelection | null): void {
  * another spread gives way to the frame alone. Removing the last frame clears.
  */
 export function toggleFrameSelection(target: FrameSource): void {
-  const current = selection
+  const current = getFrameSelection()
   if (current?.spreadId !== target.spreadId) {
     setFrameSource(target)
     return
@@ -124,31 +148,22 @@ export function toggleFrameSelection(target: FrameSource): void {
   )
 }
 
+/** Frames replace any other selected kind (cover, endpaper, Book settings). */
 function setSelection(next: FrameSelection | null): void {
-  if (next === null && selection === null) {
+  if (next === null) {
+    clearEditorSelection(['frames'])
     return
   }
-  selection = next
-  const single = next?.frameIds.length === 1 ? next.frameIds[0] : undefined
-  source =
-    next === null || single === undefined
-      ? null
-      : { spreadId: next.spreadId, frameId: single }
-  sourceWasFilled = source !== null && sourceFrameFilled(source)
-  emit()
-  if (next !== null) {
-    setCoverSelected(false)
-    withSelectionSync(() => {
-      setSelectedAssetId(null)
-    })
-  }
+  const single = singleSource(next)
+  sourceWasFilled = single !== null && sourceFrameFilled(single)
+  setEditorSelection({ kind: 'frames', frames: next })
+  withSelectionSync(() => {
+    setSelectedAssetId(null)
+  })
 }
 
 export function subscribeFrameSelection(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return subscribeEditorSlice(framesOf, listener)
 }
 
 export function resetFrameSelection(): void {
@@ -193,12 +208,6 @@ function sameSource(a: FrameSource | null, b: FrameSource | null): boolean {
   return a.spreadId === b.spreadId && a.frameId === b.frameId
 }
 
-function emit(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
 /** The frame (own or a local copy) on its spread or parent (Masters canvas) in the current book. */
 export function sourceFrame(current: FrameSource): Frame | undefined {
   const found = editableSpread(getBookStoreSnapshot().book, current.spreadId)
@@ -215,10 +224,11 @@ export function sourceFrameFilled(current: FrameSource): boolean {
 let sourceWasFilled = false
 
 subscribeBookStore(() => {
-  const current = selection
+  const current = getFrameSelection()
   if (current === null) {
     return
   }
+  const source = getFrameSource()
   // A selected frame that vanished, or a single one that gained / lost its
   // photo, ends the selection.
   const kept = current.frameIds.every(

@@ -4,4 +4,4 @@ dist/
 qa-report.txt
 shots/
 # the new kit's index shots ship with the kit (rd-foundation spec 6.2)
-!next/public/shots/
+!public/shots/

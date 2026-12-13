@@ -104,18 +104,15 @@ test.describe('kit next: one inspector on every Design page (rd-design r66)', ()
   })
 
   // nothing selected on each Design page (Esc lets go of a selection the scenario starts with)
-  // `inspector` shows the Thailand book's pages 7–8 at rest (R1): two photo frames, both filled, so no empty frame
+  // the Thailand book's pages 7–8 at rest (R1): two photo frames, both filled, so no empty frame; the spread Arrange
+  // shows (`Grid on`, `At rest`) has one
   for (const [slug, scenario, words] of [
-    [
-      'frame-selection-handles',
-      'Under the pointer',
-      'Pages 7–8, 1 empty frame',
-    ],
-    ['frame-context-menu', 'Photo frame', 'Pages 7–8, 1 empty frame'],
+    ['frame-selection-handles', 'Under the pointer', 'Pages 7–8'],
+    ['frame-context-menu', 'Photo frame', 'Pages 7–8'],
     ['layout-grids-render-snap', 'Grid on', 'Pages 7–8, 1 empty frame'],
     ['text-frames', 'At rest', 'Pages 7–8, 1 empty frame'],
-    ['photos-in-design', 'One line', 'Pages 7–8, 1 empty frame'],
-    ['design-cover-narrow', '1024 wide', 'Pages 7–8, 1 empty frame'],
+    ['photos-in-design', 'One line', 'Pages 7–8'],
+    ['design-cover-narrow', '1024 wide', 'Pages 7–8'],
     ['inspector', 'Frame', 'Pages 7–8'],
   ] as const)
     test(`M211 ${slug} / ${scenario}, nothing selected: Spread`, async ({

@@ -6,9 +6,11 @@ import {
   enqueueGalleryAssets,
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
+  getLatestAssetSessionMeta,
   mintAssetId,
   setAssetSessionMeta,
   setImportRunning,
+  type AssetSessionMeta,
 } from './bookStore'
 
 function basename(relativePath: string): string {
@@ -56,14 +58,23 @@ function dimsMeta(
   }
 }
 
+/**
+ * Manifest dims replace session meta that has no real pixel size (none, the
+ * 1×1 placeholder, or a thumbnail-derived aspect) or the default aspect.
+ */
 function shouldRestoreAspect(
-  existingAspect: number | undefined,
+  existing: AssetSessionMeta | undefined,
   dims: FolderManifestEntry | undefined,
 ): boolean {
   if (dims?.width === undefined || dims.height === undefined) {
     return false
   }
-  return existingAspect === undefined || existingAspect === 1
+  return (
+    existing === undefined ||
+    existing.correctedWidth <= 1 ||
+    existing.correctedHeight <= 1 ||
+    existing.aspect === 1
+  )
 }
 
 /**
@@ -82,7 +93,6 @@ export function enqueueScannedGalleryList(
   const book = getBookStoreSnapshot().book
   const byPath = getGalleryRelativePathIndex()
   const dimsByPath = options?.dimsByPath ?? null
-  const sessionMeta = getBookStoreSnapshot().sessionMeta
 
   const enqueued: ScannedEntry[] = []
   const alreadyPresent: ScannedEntry[] = []
@@ -114,8 +124,8 @@ export function enqueueScannedGalleryList(
     if (existingId !== undefined) {
       alreadyPresent.push(entry)
       // Restore aspect from manifest when sessionMeta was wiped on reload.
-      const existingMeta = sessionMeta.get(existingId)
-      if (shouldRestoreAspect(existingMeta?.aspect, dims)) {
+      const existingMeta = getLatestAssetSessionMeta(existingId)
+      if (shouldRestoreAspect(existingMeta, dims)) {
         setAssetSessionMeta(
           existingId,
           dimsMeta(existingMeta?.name ?? basename(entry.relativePath), dims),
