@@ -871,8 +871,6 @@ export async function startFolderRescan(options: {
         })
       }
     }
-    // Placed photos the manifest had no size for read it from the file.
-    void restorePlacedPixelSizes(isCancelled)
     // Drop gallery tiles whose paths disappeared from disk, are hidden
     // metadata (`._*`) or failed decode before (keep placed).
     {
@@ -1015,6 +1013,9 @@ export async function startFolderRescan(options: {
       return
     }
     flushPriorityProgress()
+    // Placed photos the manifest had no size for read it from the file
+    // (after the used-in-book verify, so it never slows that phase).
+    void restorePlacedPixelSizes(isCancelled)
 
     if (!runLazy || missingEntries.length === 0 || isCancelled()) {
       emitProgress(null)
