@@ -1,5 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeBookWithAsset } from '../core/testing/fixtures'
+import { resetBookStore } from './bookStore'
+import {
+  enterCropMode,
+  exitCropMode,
+  getCropTarget,
+  subscribeCropMode,
+} from './cropMode'
 import {
   isBookSettingsSelected,
   setBookSettingsSelected,
@@ -27,12 +35,18 @@ import {
   setFrameSelection,
   setFrameSource,
   subscribeFrameSelection,
+  toggleFrameSelection,
 } from './frameSelection'
 
 const FRAMES = { spreadId: 's1', frameIds: ['f1', 'f2'] }
+/** The filled frame of `makeBookWithAsset`. */
+const CROP = { spreadId: 'spread-1', frameId: 'frame-1' }
 
-/** Each kind picked through its public setter, as the editor does. */
-const pick: Record<EditorSelectionKind, () => void> = {
+/** What can be picked: every union kind plus crop mode on no selection. */
+type Pick = EditorSelectionKind | 'crop'
+
+/** Each pick through its public setter, as the editor does. */
+const pick: Record<Pick, () => void> = {
   none: () => {
     setEditorSelection({ kind: 'none' })
   },
@@ -48,40 +62,87 @@ const pick: Record<EditorSelectionKind, () => void> = {
   book: () => {
     setBookSettingsSelected(true)
   },
+  crop: () => {
+    enterCropMode(CROP.spreadId, CROP.frameId)
+  },
 }
 
-const KINDS = Object.keys(pick) as EditorSelectionKind[]
+const KINDS = Object.keys(pick) as Pick[]
 
-/** What each view reports, keyed by kind: exactly one may be set. */
-function views(): Record<EditorSelectionKind, boolean> {
+/** What each view reports, keyed by pick: exactly one may be set. */
+function views(): Record<Pick, boolean> {
   const frames = getFrameSelection() !== null
   const cover = isCoverSelected()
   const endpaper = getSelectedEndpaper() !== null
   const book = isBookSettingsSelected()
+  const crop = getCropTarget() !== null
   return {
-    none: !frames && !cover && !endpaper && !book,
+    none: !frames && !cover && !endpaper && !book && !crop,
     frames,
     cover,
     endpaper,
     book,
+    crop,
   }
 }
 
 describe('editorSelection', () => {
+  beforeEach(() => {
+    resetBookStore({
+      book: makeBookWithAsset('a'),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+
   afterEach(() => {
     setEditorSelection({ kind: 'none' })
+    resetBookStore()
   })
 
   it.each(KINDS.flatMap((first) => KINDS.map((last) => [first, last])))(
-    '%s then %s leaves exactly the last kind',
+    '%s then %s leaves exactly the last pick',
     (first, last) => {
       pick[first]()
       pick[last]()
-      expect(getEditorSelection().kind).toBe(last)
+      expect(getEditorSelection().kind).toBe(last === 'crop' ? 'none' : last)
       const shown = views()
       expect(KINDS.filter((kind) => shown[kind])).toEqual([last])
     },
   )
+
+  it('keeps crop mode only on its own frame selected alone', () => {
+    setFrameSource(CROP)
+    pick.crop()
+    expect(getFrameSource()).toEqual(CROP)
+    expect(getCropTarget()).toMatchObject(CROP)
+    // Selecting the crop frame again keeps the crop; Done keeps the frame.
+    setFrameSource(null)
+    expect(getCropTarget()).toMatchObject(CROP)
+    setFrameSource(CROP)
+    expect(getCropTarget()).toMatchObject(CROP)
+    exitCropMode()
+    expect(getCropTarget()).toBeNull()
+    expect(getFrameSource()).toEqual(CROP)
+    // A second frame joining the crop frame ends crop mode.
+    pick.crop()
+    toggleFrameSelection({ spreadId: CROP.spreadId, frameId: 'frame-2' })
+    expect(getCropTarget()).toBeNull()
+  })
+
+  it('notifies crop listeners only when the crop changes', () => {
+    const heard = vi.fn()
+    const stop = subscribeCropMode(heard)
+    pick.crop()
+    pick.crop()
+    setFrameSource(CROP)
+    expect(heard).toHaveBeenCalledTimes(1)
+    exitCropMode()
+    exitCropMode()
+    expect(heard).toHaveBeenCalledTimes(2)
+    stop()
+  })
 
   it('carries the frames and the endpaper side in the union', () => {
     setFrameSelection(FRAMES)
