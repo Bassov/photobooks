@@ -20,4 +20,4 @@
 | `src/editor/FilmstripDock.tsx`          |
 
 - Gate config: `check-css-tokens.mjs` is the `css-tokens` gate; the change only makes it stricter.
-- Tests (unit): fixture tree under `.cache/` covers raw hex / rgb in TS fails, token passes, exempt path passes, baseline ceiling, stale baseline note, comments ignored. e2e: existing paint pins (`kit-tokens`, `frame-context-menu`, `design-tokens`) via `test:e2e:changed:quiet`.
+- Tests (unit): fixture tree under `os.tmpdir()` (outside eslint / tsc) covers raw hex / rgb in TS fails, token passes, exempt path passes, baseline ceiling, stale baseline note, comments ignored. e2e: existing paint pins (`kit-tokens`, `frame-context-menu`, `design-tokens`) via `test:e2e:changed:quiet`.
