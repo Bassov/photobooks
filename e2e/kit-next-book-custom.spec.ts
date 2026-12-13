@@ -7,7 +7,7 @@ import { openDemo } from './fixtures/demoWindow'
 // toast that says the arrangement is gone, and Undo. Scenarios 9, 10, 12 on `#/full/layouts-shuffle`, and the
 // hand-off's 4.6 walk on `#/demo` (frames drawn in Design).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON = `${INK} 0px 0px 0px 2px`
 const GONE = (what: string) =>

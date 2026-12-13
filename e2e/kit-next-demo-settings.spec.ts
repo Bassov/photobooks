@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // owns (the library's name, hosting on Publish, the shop's name in Finish's facts). Every walked place with no
 // console error.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

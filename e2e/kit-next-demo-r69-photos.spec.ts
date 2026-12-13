@@ -10,7 +10,7 @@ import { BASE } from '../uikit/next/src/sample/thailand.data'
 // `<BASE><nn>-160.webp`). The demo's spread in Arrange, in Design and in Preview, and the stage pages
 // `pasteboard-workspace` and `designed-spread`; the tray keeps its tiles.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** A file sharp enough for a photo shown up to ~1200 px wide. */
 const FULL = 1200
 

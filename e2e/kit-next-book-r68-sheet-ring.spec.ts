@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // whole 1 px ring (`04b`): ink 16 % at rest, 30 % under the pointer. The scroll body used to start at the
 // tiles' own top and clip the ring's top line. Paint, not computed style: pixels of a clipped screenshot.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 // --edge / --edge-hover over --surface rgb(250, 251, 248): ink rgb(18, 19, 17) at 16 % and 30 %.
 const RING_REST = [213, 214, 211]
 const RING_HOVER = [180, 181, 179]

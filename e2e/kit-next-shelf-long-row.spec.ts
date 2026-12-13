@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, restingIn } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'personal-site'
 const W = 1440
 const PAPER = [243, 244, 242]

@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // 4.9, 6 (B15) and the hand-off 4.9; scenarios TP01–TP04 on `#/full/tray-photos`. Real pointer and keys; sizes
 // ≤ 0.5 px, colours exact; the 240 ms on the animation's timing and Playwright's clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_78 = 'rgba(18, 19, 17, 0.78)'
 const ON_INK = 'rgb(244, 245, 241)'

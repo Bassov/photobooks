@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // BookSide, OutcomeCard, ResultFoot), 4.1 (the box at rest), 5 (four pages) and its N1 check line. Numbers are the
 // Studio's screen 13 and 25 as measured in `shared/design/rd-finish/out/measure.json`, sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = 'rgb(250, 251, 248)'

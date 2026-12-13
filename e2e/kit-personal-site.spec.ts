@@ -7,7 +7,7 @@ import { pixelsAt, topAt } from './fixtures/paintProbe'
 // click opens the reading room, `&book=<id>` is pushed, Back / Esc / "All books" close it and focus returns to the
 // book.
 
-const SITE = '/uikit/#/full/personal-site'
+const SITE = '/uikit/archive/#/full/personal-site'
 
 async function box(l: Locator) {
   const b = await l.boundingBox()
@@ -485,7 +485,7 @@ for (const vp of VIEWPORTS)
         ])
       // a kit page that is not the site (since personal-site K2 the site viewer is the personal site)
       const kit = page.getByTestId('index-toolbar')
-      await page.goto('/uikit/#/')
+      await page.goto('/uikit/archive/#/')
       await expect(kit).toBeVisible()
       await expect(page.locator('[data-books]')).toHaveCount(0)
       const before = await bars()
@@ -788,7 +788,7 @@ test('a kit page state naming a page still opens that page (site-preview-mode Sp
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/uikit/#/feature/site-preview-mode')
+  await page.goto('/uikit/archive/#/feature/site-preview-mode')
   await page
     .getByTestId('scenarios')
     .getByRole('tab', { name: 'Spread 2', exact: true })
@@ -803,7 +803,7 @@ test('a kit page state naming a page still opens that page (site-preview-mode Sp
 // control draws a solid 2 px focus-visible outline. Like the qa.mjs smoke(), a
 // console warning or a failed request fails the test too.
 
-const FEATURE = '/uikit/#/feature/personal-site'
+const FEATURE = '/uikit/archive/#/feature/personal-site'
 const D = (page: Page, s: string) => page.locator(`[data-testid="demo"] ${s}`)
 
 function smokeErrors(page: Page) {
@@ -999,7 +999,7 @@ test.describe('qa.mjs site checks 1440×900', () => {
   test('v7.3→v8: Site settings has no Paper / Night / Sage theme switcher', async ({
     page,
   }) => {
-    await page.goto('/uikit/#/feature/site-settings')
+    await page.goto('/uikit/archive/#/feature/site-settings')
     await expect(page.getByTestId('demo')).toBeVisible()
     await siteSettled(page)
     const n = await page
@@ -1014,7 +1014,7 @@ test.describe('qa.mjs site checks 1440×900', () => {
     page,
   }) => {
     const errs = smokeErrors(page)
-    await page.goto('/uikit/#/feature/site-lightbox')
+    await page.goto('/uikit/archive/#/feature/site-lightbox')
     await expect(page.getByTestId('demo')).toBeVisible()
     const LB = page.getByTestId('lightbox')
     await openLightbox(page)
@@ -1106,7 +1106,7 @@ test.describe('qa.mjs site checks 1440×900', () => {
     page,
   }) => {
     // §3 page counts (Designer site D1/D2/D5): slides = cover + every spread; meta pages = last page number 2(n − 1)
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await expect(page.getByTestId('demo')).toBeVisible()
     await page.evaluate(() => {
       const d = (window as unknown as { __demo: SiteDemoApi }).__demo
@@ -1195,7 +1195,7 @@ test.describe('qa.mjs site checks 1440×900', () => {
   test('personal-site K2: the site lands on the bookcase of the published books only; a book opens its room; a deep link opens that room', async ({
     page,
   }) => {
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await expect(page.getByTestId('demo')).toBeVisible()
     await page.evaluate(() => {
       const d = (window as unknown as { __demo: SiteDemoApi }).__demo

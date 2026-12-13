@@ -8,7 +8,7 @@ import type { CoverDesign } from '../uikit/next/src/cover/demo/cover'
 // rd-cover-3 3.1, 4.10.1, 6 "C20" (the Cover cell's one note) and rd-cover-1 4.9.5, 6 "C20" (the opening toast,
 // `Show`, the two toasts): CV34, CV35, CV47, CV48. Sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'

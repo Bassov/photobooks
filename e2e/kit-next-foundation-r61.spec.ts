@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // 0.1em each side) through `ui/NumRange`, as the frame does. Dash boxes 8.7 at 11.5–12 px type and
 // 10.15 at 13 px (±0.3); text widths within 0.5 of the mock-ups (Studio 19, 19b, 21, 22).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** A pixel of the glyph: this far off the background on some channel (ink on paper, on-ink on the toast). */
 const INKED = 40
 

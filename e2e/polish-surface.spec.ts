@@ -90,7 +90,7 @@ test('prod: P4 / P5 / P7 tokens and a pill, a control and a dialog on them', asy
 })
 
 test('kit: P4 / P5 / P7 tokens equal prod', async ({ page }) => {
-  await page.goto('/uikit/')
+  await page.goto('/uikit/archive/')
   await expect(page.locator('body')).toBeVisible()
   expectSpecTokens(await probeTokens(page))
 })

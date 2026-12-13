@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // books and the notes 14 under their lists (Studio 23), "Book settings" 14 under the "Word only"
 // cell in the Popover card (Studio 22). Geometry within 0.5 px, colours exact; the chevron by paint too.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2_SUM = 91 + 95 + 89
 

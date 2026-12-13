@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // its picture (hand-off rd-demo-book-1 4.2): none while the picture is on its way or did not load. M266: Book
 // settings' scenarios carry the sample book's 110 pages (hand-off rd-demo-book 4.8), not the old book's 26.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

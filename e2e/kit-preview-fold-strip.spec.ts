@@ -17,7 +17,7 @@ const demo = (page: Page) => page.getByTestId('demo')
 
 async function openPreview(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()

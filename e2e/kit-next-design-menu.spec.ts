@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // the Studio's at 1440 × 900, ≤ 0.5 px; colours exact. The stills' menus stand 8 px in from the window's left edge
 // (the kit's floating rule; the mock-ups draw them at 5 and 7).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-context-menu'
 /** The paper at Fit: its top left corner and px a mm (1056 / 560). */
 const PAPER = { x: 42.03, y: 222.96 }

@@ -78,7 +78,7 @@ test('kit-sync W4 (#/demo, Designer kit-sync Spec 9–11 = prod): cover inspecto
 }) => {
   // kit-sync W4 walk: fresh #/demo, library, book "Lake trip", the cover
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()
@@ -278,7 +278,7 @@ test('cover-editor (Designer cover-editor Geometry / Layers / Spine text / Inspe
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/full/cover-editor')
+  await page.goto('/uikit/archive/#/full/cover-editor')
   await expect(page.locator(S).first()).toBeVisible()
   await settled(page)
   const top = await page

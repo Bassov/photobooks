@@ -10,7 +10,7 @@ import { BASE } from '../uikit/next/src/sample/thailand.data'
 // spread's ground, also on a spread with a ground of its own; Preview, the site's shelf and the Shelf screen wear the
 // sample book (picture 91, its line, its credit).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const BOOK = 'Thailand, summer 2026'
 const SLUG = 'thailand-summer-2026'
 const LINE = 'Bangkok, Koh Samui, Ayutthaya and the north'

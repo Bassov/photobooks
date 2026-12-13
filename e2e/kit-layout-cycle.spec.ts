@@ -61,7 +61,7 @@ async function settled(page: Page) {
 
 /** #/demo with one A5 book open, a folder of photos added, spread 2–3 (p1) current at Fit */
 async function demoBook(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo
@@ -240,7 +240,7 @@ test('cycle-layouts CL2 (#/demo): the pill sits centred 8 px above the paper, 28
 test('design-parity p4 (#/demo): a new book centres page 1 in the 56/48 band at a width-limited Fit (prod placedScroll)', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo

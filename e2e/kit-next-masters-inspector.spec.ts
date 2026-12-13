@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // on the spreads that take it; page numbers off: the `#` chips leave), 5 (ME01, ME02 the panel, ME09), 6 (M9);
 // hand-off 4.4 `10b` (B's numbers). 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

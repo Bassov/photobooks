@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Intro ≤ 160); the site home lead (also in the editor Preview) reads it per
 // D37. The site has one look (Owner 2026-11-13: no Theme).
 
-const KIT = '/uikit/#/full/site-settings'
+const KIT = '/uikit/archive/#/full/site-settings'
 const INTRO =
   'Photographs of lakes, coasts and the people I travel with, made into books.'
 const LIGHT_BG = [244, 243, 240]
@@ -47,7 +47,7 @@ async function scenario(page: Page, name: string) {
 
 /** #/demo Settings → Site; returns a reader of the session's Site values */
 async function settings(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: Demo }).__demo
@@ -64,7 +64,7 @@ async function settings(page: Page) {
 
 /** #/demo site with one published book and the given Settings → Site values */
 async function site(page: Page, texts: Partial<Texts>) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate((t) => {
     const d = (window as unknown as { __demo: Demo }).__demo

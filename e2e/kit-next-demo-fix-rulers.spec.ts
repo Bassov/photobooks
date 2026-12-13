@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // figure every 50 mm (11 px, `--ink-3`). On `#/demo` Design (Rulers on from the start), and on the feature page that starts with
 // them on, each band's svg spans the band and its figures paint (the kit's base `svg` rule had sized it 16 × 16).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const BAND = [247, 248, 246]
 
 test.use({ viewport: { width: 1440, height: 900 } })

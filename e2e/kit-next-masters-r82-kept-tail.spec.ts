@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // one, which still moves. M256: the kept head `Master changed from the inspector` opens with is built as one kept
 // live: 166.58 wide, W 88.3 (the Thailand book's title in the head).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const KEPT = 'Pages 7–8 use master B. 2 changed items stay as the spread’s own'
 const LIST = 'The list, a row under the pointer'
 const ON_B = 'Master changed from the inspector'

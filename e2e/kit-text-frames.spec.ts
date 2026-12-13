@@ -133,7 +133,7 @@ test('text-frames (Designer text-frames Spec "Kit changes"): Text click / drag, 
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

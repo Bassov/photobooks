@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
    book's front keeps the same outline). Hand-off rd-cover 4.3 (the status sentence, the drop is the cover's photo).
    1440 × 900, the sample book's 110 pages. Colours exact, sizes ≤ 0.5 px. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const YELLOW = 'rgb(255, 212, 0)'
 const YELLOW_RGB = [255, 212, 0]
 const NEAR_BLACK = '#1d1d1f'

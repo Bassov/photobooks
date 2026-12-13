@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // (`Skip`'s place), 4.1, 5 (`book-making` 01 Reading, 02 Sorting) and its B17 check line; hand-off 4.1 (`02e`).
 // Boxes ≤ 0.5 px; motion sampled per animation frame.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'book-making'
 const TOAST = '91 photos from Thailand 2026'
 const COUNT = SAMPLE_PHOTOS.length

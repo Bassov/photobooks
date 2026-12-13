@@ -301,7 +301,7 @@ test.describe('M50 the mouse wheel over the filmstrip scrolls it sideways', () =
 
 // Kit `#/screen/canvas`: the "Frame selected" editor screen, photos in the strip.
 async function openKitStrip(page: Page): Promise<void> {
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   await expect(page.getByTestId('demo')).toBeVisible()
   await expect(kitStrip(page).getByRole('row').first()).toBeVisible()
 }

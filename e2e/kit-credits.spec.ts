@@ -90,7 +90,7 @@ function screenCredits() {
 }
 
 test('v6 credit links underline on hover only', async ({ page }) => {
-  await page.goto('/uikit/#/screen/library')
+  await page.goto('/uikit/archive/#/screen/library')
   const a = page.locator(`${credit} a`).first()
   await expect(a).toHaveCSS('text-decoration-line', 'none')
   await a.hover()
@@ -100,7 +100,7 @@ test('v6 credit links underline on hover only', async ({ page }) => {
 test('v6→v8 #/full/library: no kit credit line, only the in-product Welcome caption', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/library')
+  await page.goto('/uikit/archive/#/full/library')
   await expect(page.locator('[data-testid="screen-credit"]')).toHaveCount(1)
   await expect(page.locator('[data-testid="photo-credit"]')).toHaveCount(0)
 })
@@ -108,7 +108,7 @@ test('v6→v8 #/full/library: no kit credit line, only the in-product Welcome ca
 test('v6 #/credits page lists the 10 Commons photos + the CC0 set', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/credits')
+  await page.goto('/uikit/archive/#/credits')
   await expect(
     page.locator('[data-testid="credits-hi"] [data-testid="photo-credit"]'),
   ).toHaveCount(10)
@@ -118,7 +118,7 @@ test('v6 #/credits page lists the 10 Commons photos + the CC0 set', async ({
 })
 
 test('v6 index footer links to Photo credits', async ({ page }) => {
-  await page.goto('/uikit/#/')
+  await page.goto('/uikit/archive/#/')
   await expect(page.locator('[data-testid="footer-credits"]')).toHaveAttribute(
     'href',
     '#/credits',
@@ -155,7 +155,7 @@ test('v6 PHOTO-CREDITS.md: a TASL row per bundled hi/ photo; files present, noth
 test('v7 credits page: links #393738, no underline at rest, no lines', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/credits')
+  await page.goto('/uikit/archive/#/credits')
   await expect(
     page.locator('[data-testid="credits-hi"] [data-testid="photo-credit"]'),
   ).toHaveCount(10)
@@ -186,11 +186,11 @@ test('v0.9 §1 CC BY-SA caption: Welcome top-right plain, empty library under EX
   const shown = page.locator(
     '[data-testid="demo"] [data-testid="screen-credit"]',
   )
-  await page.goto('/uikit/#/screen/library')
+  await page.goto('/uikit/archive/#/screen/library')
   await expect(shown.first()).toBeVisible()
   await settled(page)
   const out = await page.evaluate(screenCredits)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo

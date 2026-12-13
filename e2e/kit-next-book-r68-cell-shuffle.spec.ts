@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // 4): the move on pages 7–8 under the R2 `Hero + grid` (`Book, a layout pressed`), the off state on 1–2 (no photo
 // frame).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'spread-list-panel'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'

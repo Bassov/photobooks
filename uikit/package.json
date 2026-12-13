@@ -8,8 +8,7 @@
     "node": ">=20.11"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5173",
-    "dev:next": "vite --config vite.next.config.ts --host 127.0.0.1 --port 5174",
+    "dev": "vite --config vite.next.config.ts --host 127.0.0.1 --port 5173",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -b",
     "preview": "vite preview --host 127.0.0.1 --port 4173"

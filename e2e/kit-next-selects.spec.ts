@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // 1.4 F13 (the components page's Section row under 1100, the card-in-view rule) and the section 5
 // F13 check. Sizes ≤ 0.5 px, colours exact (computed); what must be seen is also hit-tested.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 async function box(loc: Locator) {
   const b = await loc.boundingBox()

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // 4.6, `77`). Every place keeps its photo's colour as while it waited; nothing of the book changes; one toast says it
 // with `Try again`. 1440 × 900 with the fade on; positions ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TONE_05 = 'rgb(181, 158, 128)'
 const TONE_03 = 'rgb(69, 66, 50)'
 const TONE_90 = 'rgb(73, 76, 52)'

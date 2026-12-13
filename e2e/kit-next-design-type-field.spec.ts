@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // 1.6 (focus into the field ends typing on the page; typing on the page takes the selection out of the field; the
 // field's own pick, a chip's ground), section 2 TX20 and section 3's D30 list. 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const GROUND = 'rgba(18, 19, 17, 0.16)'
 const INK = [18, 19, 17] as const
 /** TX13's first ground on the page (Spec 2): where a ground would lie on TX20's frame (the same frame, same zoom). */

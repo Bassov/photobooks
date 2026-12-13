@@ -88,7 +88,7 @@ test('static-export (Designer static-export §1–2): Export site pill rect, dia
   > = {}
   for (const w of [1440, 1200]) {
     await page.setViewportSize({ width: w, height: 900 })
-    await page.goto('/uikit/#/feature/static-export')
+    await page.goto('/uikit/archive/#/feature/static-export')
     await expect(page.getByTestId('demo')).toBeVisible()
     await settled(page)
     for (const id of ['opts-empty', 'run-hidden', 'done', 'failed'] as const) {

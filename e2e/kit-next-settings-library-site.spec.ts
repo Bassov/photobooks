@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `shared/design/rd-settings/out/measure.json` placed on the page of `14b` / `14h`: the column at 388, its first
 // read row at 232.56, its first field row at 183.13. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'

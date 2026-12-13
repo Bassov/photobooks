@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
 // Kit `#/demo` A5 portrait (14.8 × 21 cm) at Fit, measured on 2026-11-06:
-// root vite (`/uikit/?theme=procreate-light#/demo`), `__demo.reset()`, create
+// root vite (`/uikit/archive/?theme=procreate-light#/demo`), `__demo.reset()`, create
 // library, New book → Page size A5 → Create, click `[data-item="p1"]`, then
 // getBoundingClientRect of `[data-stack-item="1"] [data-testid="spread"]` and
 // of the `.canvas-dots` port. Walkthrough-ux-review §B (filmstrip-resize):

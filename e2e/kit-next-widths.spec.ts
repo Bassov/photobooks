@@ -13,7 +13,7 @@ import { expect, test } from './fixtures/coverage'
 // for their pages to PAGES (a hash path, plus `prepare` when the state needs a step after load); do not
 // copy the helper.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const WIDTHS = [1440, 1280, 1100, 1099, 1024, 720, 719, 390, 360] as const
 
 interface Row {

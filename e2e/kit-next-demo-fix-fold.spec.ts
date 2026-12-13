@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // clipped screenshot: a dark and a light fixture fill lie under the fold (the sample's layouts cross no fold), and
 // bare paper 5 px right of the fold stays as main's ink-only gradient paints it.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** main's ink-only fold, the Spec's "unchanged ink gradient" (the bare-paper reference). */
 const INK =
   'linear-gradient(90deg, rgba(18,19,17,0) 0%, rgba(18,19,17,0.05) 38%, rgba(18,19,17,0.16) 49.6%, rgba(18,19,17,0.22) 50%, rgba(18,19,17,0.07) 53%, rgba(18,19,17,0) 70%)'

@@ -25,7 +25,7 @@ interface DemoApi {
 
 /** #/demo: a new book, the photo folder, a photo dropped in spread 1's first frame, frame selected */
 async function photoFrame(page: Page): Promise<Locator> {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

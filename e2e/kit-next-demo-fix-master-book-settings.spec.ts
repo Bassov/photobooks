@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // `Change in Book settings` opens Book settings (the size button's popover) with its Page numbers group in view;
 // Esc closes it, the focus comes back to the link and the same master is still being edited.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

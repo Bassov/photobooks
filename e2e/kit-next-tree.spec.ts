@@ -7,10 +7,10 @@ import { expect, test } from './fixtures/coverage'
 import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 
 // The new kit's tree (redesign stage rd-foundation, item F1; spec section 7 `kit-next-tree`):
-// `uikit/next/` built by the second Vite build into dist/uikit/next/ beside the old kit.
-// The web server's `pnpm build` runs `uikit:build:deploy`, so dist/uikit/ holds both kits.
+// `uikit/next/` built into dist/uikit/ (switch SW3); the frozen old kit sits in dist/uikit/archive/,
+// dist/uikit/next only forwards. The web server's `pnpm build` runs `uikit:build:deploy`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const DIST = resolve('dist/uikit')
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -95,17 +95,40 @@ const FONT_FILES = readdirSync(join('uikit', 'next', 'public', 'fonts'))
   .filter((f) => f.endsWith('.woff2'))
   .sort()
 
-test('both kits build: the old index.html is unchanged, the new kit sits in next/', () => {
-  // sha256 of dist/uikit/index.html built on main 245e212c (the old kit stays byte for byte, D2)
-  const old = readFileSync(join(DIST, 'index.html'))
+test('the kit builds at the root, the archive under it', () => {
+  const index = readFileSync(join(DIST, 'index.html'), 'utf8')
+  expect(index).toContain('<title>Polka UI kit</title>')
+  expect(index).toContain('src="./assets/kit.js"')
+  expect(index).toContain('href="./fonts/fonts.css"')
+  for (const f of ['assets/kit.js', 'fonts/fonts.css'])
+    expect(existsSync(join(DIST, f)), f).toBe(true)
+  // the old kit is no longer built: its photos live only in the frozen copy
+  expect(existsSync(join(DIST, 'photos'))).toBe(false)
+  expect(existsSync(join(DIST, 'archive', 'photos'))).toBe(true)
+  // sha256 of the old kit's index.html built on main 245e212c (frozen byte for byte, D2)
+  const old = readFileSync(join(DIST, 'archive', 'index.html'))
   expect(createHash('sha256').update(old).digest('hex')).toBe(
     'bdbc215eb888584a89bafda34932832640e8ffd712c887126cbf7430a4259e0b',
   )
-  for (const f of ['index.html', 'assets/kit.js', 'fonts/fonts.css'])
-    expect(existsSync(join(DIST, 'next', f)), f).toBe(true)
-  expect(readFileSync(join(DIST, 'next', 'index.html'), 'utf8')).toContain(
-    'src="./assets/kit.js"',
-  )
+  // the old new-kit address only forwards
+  expect(existsSync(join(DIST, 'next', 'index.html'))).toBe(true)
+  expect(existsSync(join(DIST, 'next', 'assets'))).toBe(false)
+})
+
+test('/uikit/next/ forwards to /uikit/ with the same query and hash', async ({
+  page,
+}) => {
+  await page.goto('/uikit/next/#/feature/kit-sample?scenario=x')
+  await page.waitForURL('**/uikit/index.html#/feature/kit-sample?scenario=x')
+  expect(new URL(page.url()).pathname).toBe('/uikit/index.html')
+  expect(new URL(page.url()).hash).toBe('#/feature/kit-sample?scenario=x')
+  await expect(page).toHaveTitle(/Polka UI kit/)
+})
+
+test('/uikit/next/#/archive ends on the Archive page', async ({ page }) => {
+  await page.goto('/uikit/next/#/archive')
+  await page.waitForURL('**/uikit/index.html#/archive')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Archive')
 })
 
 test('fonts: the twelve files load from ./fonts/, six families, licences beside them', async ({
@@ -294,8 +317,8 @@ test('the bar: logo and UI kit, three entries, Archive opens the Archive page', 
     'href',
     '#/archive',
   )
-  expect((await request.get('/uikit/index.html')).status()).toBe(200)
-  await page.goto('/uikit/#/')
+  expect((await request.get('/uikit/archive/index.html')).status()).toBe(200)
+  await page.goto('/uikit/archive/#/')
   await expect(page).toHaveTitle('Photobooks UI kit')
 })
 
@@ -318,12 +341,12 @@ test('tokens read from :root equal spec section 1', async ({ page }) => {
   )
 })
 
-test('opens from file:// (dist/uikit/next/index.html)', async ({ page }) => {
+test('opens from file:// (dist/uikit/index.html)', async ({ page }) => {
   const urls = watchRequests(page)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(
-    `${pathToFileURL(join(DIST, 'next', 'index.html')).href}#/feature/nope`,
+    `${pathToFileURL(join(DIST, 'index.html')).href}#/feature/nope`,
   )
   await expect(
     page.getByRole('heading', { level: 1, name: 'No page for nope' }),

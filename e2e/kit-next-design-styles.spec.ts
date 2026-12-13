@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // FrameSection with a style, SaveStyleDialog, StyledFrame), 4.7, 4.10, 5 (IN07–IN09) and 6 D11; hand-off `38`;
 // mockup.html. At 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'inspector'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 px wide). */
 const MM = 1056 / 560

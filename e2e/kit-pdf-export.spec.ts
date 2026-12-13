@@ -47,7 +47,7 @@ async function openNewBook(page: Page) {
     w.__pt = null
     performance.now = () => w.__pt ?? pn()
   })
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as Win).__demo.reset()
@@ -703,7 +703,7 @@ test('PE4 failed pill stays until the pill opens the dialog', async ({
 })
 
 test('PE4 #/feature/pdf-export: every state is reachable', async ({ page }) => {
-  await page.goto('/uikit/#/full/pdf-export')
+  await page.goto('/uikit/archive/#/full/pdf-export')
   const pill = page.getByTestId('demo-print')
   const dlg = page.getByTestId('print-dialog')
   const tab = (name: string) =>
@@ -783,7 +783,7 @@ test('PE4 #/feature/pdf-export: every state is reachable', async ({ page }) => {
 test('cover-pdf #/feature/pdf-export: Cover row and the Cover check rows', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/pdf-export')
+  await page.goto('/uikit/archive/#/full/pdf-export')
   const dlg = page.getByTestId('print-dialog')
   const tab = (name: string) =>
     page
@@ -886,7 +886,7 @@ test('cover-pdf: a book without a front photo gets the info row', async ({
 test('cover-pdf C5: the kit cover spine paints the back fill', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/cover-editor')
+  await page.goto('/uikit/archive/#/full/cover-editor')
   const spine = page.getByTestId('cover-spine').first()
   await expect(spine).toHaveCSS('background-color', 'rgb(62, 60, 59)')
   // what paints: a spine pixel off the text, and the sheet behind it

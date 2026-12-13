@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // inside its column instead of running over the Edges column; the key cap stays one line, whole, at the
 // first line of text. No interface size (D8): only "inside its column" and "one line" are pinned.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SIZES = [
   { name: '1440×900', width: 1440, height: 900 },
   { name: '1280×800', width: 1280, height: 800 },

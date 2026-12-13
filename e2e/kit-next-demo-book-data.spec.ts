@@ -7,7 +7,7 @@ import { SAMPLE_ORIGIN } from './fixtures/samplePhotos'
 /* Check 2 of Designer Spec rd-demo-book 5: the fixture answers the sample host, so a kit page makes no request
    that leaves the machine, and an address outside the data fails the test. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

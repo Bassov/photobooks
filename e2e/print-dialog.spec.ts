@@ -76,7 +76,7 @@ async function offsets(page: Page, ids: string[]) {
 
 /** The kit's #/full/pdf-export at scenario `tab`. */
 async function kitAt(page: Page, tab: string) {
-  await page.goto('/uikit/#/full/pdf-export')
+  await page.goto('/uikit/archive/#/full/pdf-export')
   await page
     .getByTestId('scenarios')
     .getByRole('tab', { name: tab, exact: true })

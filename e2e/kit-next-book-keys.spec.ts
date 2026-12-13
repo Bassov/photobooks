@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // stop, its `:focus-visible` is the focus). Scenario WB04 on `#/full/spread-list-panel`; real keys; sizes ≤ 0.5 px,
 // colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'spread-list-panel'
 const INK = 'rgb(18, 19, 17)'
 

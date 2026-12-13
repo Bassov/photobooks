@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // 172.2 mm) at 1600, the reader's zoom asks them at 3840; pages 107–108 are Black; 109–110 have no picture.
 // Positions ≤ 0.5 px, from the layout (unaffected by the leaf's 3D turn).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const BLACK = 'rgb(17, 17, 17)'
 
 test.use({ viewport: { width: 1440, height: 900 } })

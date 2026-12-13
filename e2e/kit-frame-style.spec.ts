@@ -54,7 +54,7 @@ async function settled(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(page.getByTestId('demo')).toBeVisible()
   await settled(page)
   return errs
@@ -62,7 +62,7 @@ async function open(page: Page, hash: string) {
 
 /** qa.mjs scen("Photo"): the old editor scenario lives on #/feature/frame-selection-handles, tab Frame selected */
 async function scenPhoto(page: Page) {
-  await page.goto('/uikit/#/feature/frame-selection-handles')
+  await page.goto('/uikit/archive/#/feature/frame-selection-handles')
   const t = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: 'Frame selected',
     exact: true,
@@ -84,7 +84,7 @@ interface DemoApi {
 
 /** qa.mjs v8.2: #/demo with one A5 book open in the editor */
 async function demoBook(page: Page, title: string) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate((title) => {
     const d = (window as unknown as { __demo: DemoApi }).__demo
@@ -276,7 +276,7 @@ test('kit-sync W3 opening (#/demo): KS6 no Hide inspector in the inspector head,
 }) => {
   // kit-sync W3 opening: fresh #/demo, library, book "Lake trip", a photo folder
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

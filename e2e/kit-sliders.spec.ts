@@ -32,14 +32,14 @@ function watchErrors(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(demo(page)).toBeVisible()
   return errs
 }
 
 /** qa.mjs scen("Photo"): the old editor scenario now lives on a feature page */
 async function scenPhoto(page: Page) {
-  await page.goto('/uikit/#/feature/frame-selection-handles')
+  await page.goto('/uikit/archive/#/feature/frame-selection-handles')
   const tab = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: 'Frame selected',
     exact: true,

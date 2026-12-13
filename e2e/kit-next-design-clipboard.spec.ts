@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // 5 mm down and to the right, selected; Del leaves a toast with `Undo` when photos went; empty and text frames leave
 // without a word.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-context-menu'
 /** The spread at Fit: 1056 px for 560 × 210 mm, its top left corner at 42, 222.96. */
 const PX_MM = 1056 / 560

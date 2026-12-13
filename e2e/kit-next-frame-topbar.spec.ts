@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Studio's measured board `30` (`out-measure.txt`), ≤ 0.5 px; colours exact (computed). The demo's timers run on
 // Playwright's clock.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'

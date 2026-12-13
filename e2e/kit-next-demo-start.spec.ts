@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // `photos`, `drop` on the strip's line; one "stays one" line Start owns (a rename in Books: the tile and the
 // session agree). Every walked place with no console error. `‹ Books` (`toBooks`) is the book's control (X6).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

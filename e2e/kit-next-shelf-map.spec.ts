@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'personal-site'
 const PAPER = [243, 244, 242]
 // measure.json `55-shelf-hundred` / `55b-shelf-hundred-along` (spec rd-shelf 3 and 6)

@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // MI04: menu 214 × 68, two rows; Ctrl Shift click overrides; MI08: the item gone, toast, `Undo` brings it back).
 // Hand-off rd-masters 4.5 (`06`, `06d`, `49`). 1440 × 900, feature `master-items`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'master-items'
 const INK = 'rgb(18, 19, 17)'
 const SAID = 'Right-click to change this on the spread. It comes from master A'

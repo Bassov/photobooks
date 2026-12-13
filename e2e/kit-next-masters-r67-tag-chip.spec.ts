@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // shows its live part as the Text field's chip `Title` (39 × 19.5, ink 9 %, radius 4), not the page's words.
 // 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 const CHIP = 'rgba(18, 19, 17, 0.09)'
 

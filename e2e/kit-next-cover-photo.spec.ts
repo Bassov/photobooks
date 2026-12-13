@@ -8,7 +8,7 @@ import { photoOf } from '../uikit/next/src/sample/photos'
    6 "C7:". 1440 × 900, the sample book's 110 pages: front 646.69 wide; the bar 308 × 36, 169.34 px from the front's
    left, 12 px under its top (BAR_X from the window's left). */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const RING = 'rgb(18, 19, 17) 0px 0px 0px 2px'
 const PAIR =
   'rgb(18, 19, 17) 0px 0px 0px 2px, rgb(244, 245, 241) 0px 0px 0px 2px inset'

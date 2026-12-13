@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // Numbers: the Studio's measured mock-ups (`out-measure.txt` 05b, 06b), ≤ 0.5 px; colours exact (computed). The
 // stand-in spread is 1200 × 450 at 100 %, fitted with insets 56 / 56 / 120 / 56.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const INK = 'rgb(18, 19, 17)'

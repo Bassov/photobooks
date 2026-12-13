@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // Studio's `02` (out-measure.txt: Shuffle 72 × 22 at 1038, 528.25; "…" 24 × 22 at 1112; the menu 188 wide, 6 px
 // under the "…", right edges together); sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'spread-list-panel'
 const INK = 'rgb(18, 19, 17)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'

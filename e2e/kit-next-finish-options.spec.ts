@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // `shared/design/rd-finish/out/measure.json` (the sheet of screen 13 at 1440 × 900: Options at 654, 417.81) and
 // board `45` figs 3 and 5 (the two-line body, the switch off). Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 /** The Options row's top edge (its hairline) in the sheet of screen 13. */

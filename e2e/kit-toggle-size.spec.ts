@@ -16,7 +16,7 @@ const demo = (page: Page) => page.getByTestId('demo')
 const knobOf = (track: Locator) => track.locator('.e7-knob')
 
 async function openDemoBook(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
@@ -118,7 +118,7 @@ function watchErrors(page: Page) {
 
 /** qa.mjs scen(): the old editor scenario `tab` now lives on feature page `slug` */
 async function scen(page: Page, slug: string, tab: string) {
-  await page.goto(`/uikit/#/feature/${slug}`)
+  await page.goto(`/uikit/archive/#/feature/${slug}`)
   const t = demo(page)
     .getByTestId('scenarios')
     .getByRole('tab', { name: tab, exact: true })
@@ -159,7 +159,7 @@ test('v7 toggles: ON #A8A8A8, OFF #CACACA, knob #F7F7F7; selected swatch 2px #8E
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   await expect(demo(page)).toBeVisible()
   await scen(page, 'inspector', 'Book settings')
   const sw = demo(page).locator(
@@ -188,7 +188,7 @@ test('v7 kit Switch component: ON #A8A8A8 / OFF #CACACA / knob #F7F7F7', async (
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/feature/editor-chrome-toolbar')
+  await page.goto('/uikit/archive/#/feature/editor-chrome-toolbar')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     location.hash = '#/components'

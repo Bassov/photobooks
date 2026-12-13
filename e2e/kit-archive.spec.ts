@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
 // The frozen old kit (switch-archive-freeze, Spec switch §3 SW1.4): the static copy under
-// uikit/next/public/archive/ opens as it did at /uikit/, with no response >= 400 and no page error.
-// SW3 moves it to /uikit/archive/.
+// uikit/next/public/archive/ opens at /uikit/archive/ (SW3) as it did at /uikit/, with no response >= 400
+// and no page error.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const ARCHIVE = '/uikit/next/archive/'
+const ARCHIVE = '/uikit/archive/'
 
 /** every response >= 400 and every page error, as text */
 function collectFailures(page: Page): string[] {

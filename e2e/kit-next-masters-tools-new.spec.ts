@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // does nothing; the tooltip after 300 ms and at once with keyboard focus; Esc first ends typing), 5 (ME03, ME05), 6
 // (M10); hand-off 4.4 `10b`, `10d`. 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = [18, 19, 17] as const
 
 test.use({ viewport: { width: 1440, height: 900 } })

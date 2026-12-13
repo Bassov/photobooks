@@ -9,7 +9,7 @@ import { LATO } from '../uikit/next/src/cover/demo/fonts'
 // its licence, the Credits row), 3 (an added font's row), 4.9.0 (the title 23.29 px, the spine 17.3 px on 26 pages; 22.63 and 22.6 on the sample book's 110), 4.9.1 (one
 // face, weight 400, nothing synthesised; the row's words; Undo), 6 C16: CV24, CV25. Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const FILL = 'rgba(18, 19, 17, 0.055)'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 const ADDED = LATO.family

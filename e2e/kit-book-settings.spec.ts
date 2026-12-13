@@ -34,7 +34,7 @@ function watchErrors(page: Page) {
 
 /** kit-sync W3 walk opening: fresh #/demo, library, book "Lake trip", a photo folder, a photo on p1's first frame, that frame selected */
 async function openW3(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
@@ -65,7 +65,7 @@ async function openW3(page: Page) {
 
 test('v7 endpapers only when enabled in Book settings', async ({ page }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   const title = E(page, '[data-testid="book-title"]')
   await title.click()
   await expect(title).toHaveAttribute('aria-pressed', 'true')

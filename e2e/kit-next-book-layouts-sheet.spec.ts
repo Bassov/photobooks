@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // §6 B11; Studio hand-off 4.6, `04`): PW04 on `#/full/pasteboard-workspace`, LS03–LS05 on
 // `#/full/layouts-shuffle`. Numbers: the Studio's `04` as measured (rd-book out/measure.json).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const SURFACE = 'rgb(250, 251, 248)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // previous one back (roadmap demo-all-layouts; Designer spec rd-book 4.6, B10, B11). The spread bar's `All layouts`
 // shows only in Arrange on a spread (Design's bar and the masters' bar have none), so that is where it is pressed.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

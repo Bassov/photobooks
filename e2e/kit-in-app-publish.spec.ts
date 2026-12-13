@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // P7, K3 Export site icon-only below 1424 px and the page states. The kit run
 // is a 1.4 s stand-in on performance.now, frozen here to hold a percent.
 
-const KIT = '/uikit/#/full/in-app-publish'
+const KIT = '/uikit/archive/#/full/in-app-publish'
 
 interface Demo {
   reset: () => void
@@ -61,7 +61,7 @@ const tab = (page: Page, name: string) =>
 
 /** #/demo with "Lake trip" open in the editor; `hosting` patches the stored record (null = not connected). */
 async function seed(page: Page, hosting?: Record<string, unknown> | null) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(
     ([book, h]) => {

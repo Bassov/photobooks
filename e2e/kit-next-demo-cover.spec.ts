@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // rd-book's frame, the Cover and the Endpaper screens: every move between them is `at` (the strip's select follows),
 // every change of the cover is `keepBook` (the whole book's cells, the book opened again from Books).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** rd-cover's second colour (hand-off rd-cover-2 4.1), as painted. */
 const BLUE = '#1f5a73'
 const BLUE_RGB = [31, 90, 115]

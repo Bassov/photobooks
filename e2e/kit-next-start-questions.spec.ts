@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // (no field: the focus on Cancel; `alertdialog` for a loss). Boxes are the Designer's measure of the Studio's
 // 01c and 01e at 1440 × 900 (`out/measure.txt`), ≤ 0.5 px; colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(243, 244, 242)'
 const YELLOW = 'rgb(255, 212, 0)'

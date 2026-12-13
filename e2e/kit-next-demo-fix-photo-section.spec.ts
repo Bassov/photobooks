@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // selected, Remove from frame, Save as a style…, Fill / Fit and Reset crop change what is shown; Review missing
 // files opens the review (the inspector's missing scenario: the demo's book holds no missing photo).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

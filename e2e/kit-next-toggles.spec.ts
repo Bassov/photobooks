@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // style: at rest, in the real state (pointer hover, Tab focus, mouse down, disabled), and the forced
 // specimen (data-force) equals the real state.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // numbers the spread gave up do not come back with `None` (c). A master change's toast `Undo` still gives the grid
 // back as it was (M257).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LIST = 'The list, a row under the pointer'
 
 test.use({ viewport: { width: 1440, height: 900 } })

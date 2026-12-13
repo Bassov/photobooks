@@ -374,7 +374,7 @@ test.describe('design-r3-spread-shadow', () => {
     expect(product).toBe(KIT_SHADOW)
     // #/demo paints every spread with the kit `shadow-page` utility
     // (uikit/src/sandbox/canvas.tsx); read it from the rendered kit bundle.
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await expect(page.getByTestId('demo')).toBeVisible()
     const kit = await page.evaluate(() => {
       const probe = document.createElement('div')

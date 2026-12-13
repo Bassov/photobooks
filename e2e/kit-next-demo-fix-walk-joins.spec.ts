@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // Design, the whole book in Arrange, Masters, a master being edited) and each must produce its screen; the pager in
 // Arrange runs Cover, Front endpaper, 1–2 … the last pages, Back endpaper with no dead press.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

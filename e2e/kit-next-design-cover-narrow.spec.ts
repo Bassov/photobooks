@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // D21; hand-off `rd-design` 4.9. 1440 × 900 page; the window scenarios stand in their own window on the stage.
 // ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

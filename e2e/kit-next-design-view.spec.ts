@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // DesignSurface, Rulers, GuideLine), 4.0 (the switches), 4.10 (Guides), 5 (GR01, GR02, GR07, GR08) and 6 D2;
 // hand-off 4.7 "The view switches"; rd-masters 4 (a master's guide). At 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'layout-grids-render-snap'
 /** The spread at Fit with the rulers on: 1056 × 396 at 54, 233 of the window; 1 mm is 1056 / 560 px. */
 const FIT = { x: 54, y: 233, width: 1056, height: 396 }

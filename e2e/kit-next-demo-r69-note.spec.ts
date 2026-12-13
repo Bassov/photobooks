@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // the demo's session, so the strip mounted again (`Its page in the kit` → Back, `Full view` → Back) finds no note
 // once it has gone, and a note still standing keeps only what is left of its 6 s.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LIBRARY =
   'Chrome asks for a folder here. The demo took Pictures/Polka and writes nothing to it.'
 

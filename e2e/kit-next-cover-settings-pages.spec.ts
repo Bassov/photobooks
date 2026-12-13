@@ -8,7 +8,7 @@ import { photoOf } from '../uikit/next/src/sample/photos'
 // BS05–BS07; hand-off rd-cover 4.6, 4.7; Studio `36` figures 2–4 (kit.css .k-step button.is-off, .k-r.is-offrow,
 // .k-sw.is-off, .k-pop .k-msg). The popover at (276, 51): the Pages stepper at (404, 244), `Start at` at (404, 429).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The popover hangs from the size button, right of the title: `Thailand, summer 2026` moves it this far right of the
  *  Studio's x pins below (rd-demo-book 4). */
 const DX = 14.859375

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // the pointer rests on it, and no native `title`; a name that fits has none. The card head and the rows of the
 // shop lists.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 // longer than the card head (322 at 16 px) and the list row (394 at 14 px)
 const LONG =
   'Generic copy for the large square books on matte paper, printed and bound in Leipzig'

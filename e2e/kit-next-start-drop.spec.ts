@@ -9,7 +9,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // synthetic DragEvents with a DataTransfer: `new File([], "Trip")` stands for a folder (spec 4.2, Designer
 // decision), a JPEG for a single photo. Sizes ≤ 0.5 px, colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const YELLOW = 'rgb(255, 212, 0)'
 const WASH = 'rgba(255, 212, 0, 0.07)'
 const CONTACT = 'rgba(18, 19, 17, 0.18) 0px 1px 1px 0px'

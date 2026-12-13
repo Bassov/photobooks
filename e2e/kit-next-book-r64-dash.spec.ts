@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // plain dash) and `7–8` 20.19, so `1 missing` and `1 empty` start where the mock-up has them; the
 // review row `pages 1–2` is 54.28 (49); the remove dialog's sentence 335.38 (333).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** `pages 7–8` in the review row: `pages 1–2`'s 54.28 and the 2 px `7–8` is wider than `1–2`. */
 const WHERE_7_8 = 56.28
 /** The remove dialog's sentence with `3–4 and 5–6` and `Thailand 2026` (the old sample's, with `1–2 and 3–4`: 335.38). */

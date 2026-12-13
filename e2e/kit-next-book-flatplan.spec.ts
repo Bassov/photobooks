@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // scenarios WB01, WB08, WB09 on `#/full/spread-list-panel`. Numbers are the Studio's (`02`, out-measure.txt) and
 // the Designer's (`mockup.json`); sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'spread-list-panel'
 const PAGE = 'rgb(255, 255, 255)'
 const INK = 'rgb(18, 19, 17)'

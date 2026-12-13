@@ -12,7 +12,7 @@ import { expect, test } from './fixtures/coverage'
 // `Add here`; the cover: 3 px yellow 3 px away), 4.3, 6 (B6) and the hand-off 4.3; scenarios DP04, DP05, DP07 on
 // `#/full/drag-place-replace`. Real pointer and keys; sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const YELLOW = 'rgb(255, 212, 0)'
 const INK = 'rgb(18, 19, 17)'
 const CONTACT = 'rgba(18, 19, 17, 0.18) 0px 1px 1px 0px'

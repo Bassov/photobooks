@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // frame on page 8, the title); one paint check that the sheet stands over the real book. Every walked place with
 // no console error.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

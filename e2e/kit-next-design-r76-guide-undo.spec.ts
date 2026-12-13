@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // step of Undo each (`Add guide`, `Move guide`, `Delete guide`; Designer spec rd-design 4.10). In
 // `layout-grids-render-snap` / "A guide moved and taken away" at 1440 × 900.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'layout-grids-render-snap'
 const SCENARIO = 'A guide moved and taken away'
 /** The spread at Fit with the rulers on: 1056 × 396 at 54, 233; the top ruler's middle is at y 67. */

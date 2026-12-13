@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // the reader: its pages 1296 wide at a 1440 window with the reader's strip under them (Studio `57b`). Closing the
 // reader returns to Preview.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** Studio `57b`: the reader's two pages, 72 to 1368 at a 1440 window. */
 const PAGES_W = 1296
 

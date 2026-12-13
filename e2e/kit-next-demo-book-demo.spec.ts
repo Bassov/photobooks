@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // session: the page is loaded once and every place is reached through the strip's place select. The demo never
 // starts in a state the scenarios make (no empty frame, no missing file).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

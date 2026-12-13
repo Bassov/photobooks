@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // 4.1 (locked, `05d`) and 4.3 (several, `08`, `08c`). Studio kit.css `.k-iseg.is-two`, `.k-order`,
 // `.k-val.is-quiet`. At 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'inspector'
 /** The inspector's left edge: the window less its 300. */
 const LEFT = 1140

@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // into it, Del hides it with the toast. Same for a text drawn on master A. M248: a running head centred on its master
 // is drawn once, as the spread's own, after Ctrl Shift click.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

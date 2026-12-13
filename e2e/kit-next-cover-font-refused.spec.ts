@@ -6,7 +6,7 @@ import { pixelsAt, topAt } from './fixtures/paintProbe'
 // (`fileKind`), 4.9.4 (the warning's life, the toast after the list closed), 4.9.6 (focus, `role="alert"`), 6 C18:
 // CV27–CV30; hand-off rd-cover-1 4.4 (the words). Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
 
 /** The three files of the Spec's section 6: a zip header, any JPEG bytes, a `.ttf` of 64 zero bytes. */

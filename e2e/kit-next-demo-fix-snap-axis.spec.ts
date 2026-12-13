@@ -4,7 +4,7 @@ import { expect, test } from './fixtures/coverage'
 // Designer spec rd-design 4.5 on `#/demo` of the new kit: a frame moved up or down catches the margins, the rows and
 // the other frames' edges within 6 px, as moving sideways catches the columns (roadmap demo-snap-axis).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SPREAD_MM = { w: 560, h: 210 }
 /** Pages 7–8: 18 mm top margin. */
 const TOP_MM = 18

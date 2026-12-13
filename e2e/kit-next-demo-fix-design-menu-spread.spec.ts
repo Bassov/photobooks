@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // `Remove photo`, `Fit photo to frame` and `Crop` change the selected frame; the Spread panel's Background and
 // Master stay on the spread after Arrange and back, and the master reaches Arrange's paper.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

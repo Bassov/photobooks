@@ -80,7 +80,7 @@ async function settled(page: Page) {
 
 /** a kit page with its demo painted */
 async function open(page: Page, hash: string) {
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(page.locator(demo)).toBeVisible()
   await settled(page)
 }
@@ -88,7 +88,7 @@ async function open(page: Page, hash: string) {
 /** smokeS("…", "canvas"): the canvas screen with its editor rendered; console errors collected from here on */
 async function openCanvas(page: Page) {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   await expect(
     E(page, '[data-testid="panel-l"] [role=row]').first(),
   ).toBeVisible()
@@ -98,7 +98,7 @@ async function openCanvas(page: Page) {
 
 /** qa.mjs scen("Photo"): the old editor scenario now lives on #/feature/frame-selection-handles, tab Frame selected */
 async function scenPhoto(page: Page) {
-  await page.goto('/uikit/#/feature/frame-selection-handles')
+  await page.goto('/uikit/archive/#/feature/frame-selection-handles')
   const t = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: 'Frame selected',
     exact: true,
@@ -110,7 +110,7 @@ async function scenPhoto(page: Page) {
 
 /** #/demo editor on one A5 book */
 async function demoEditor(page: Page, title: string) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(
     ({ title, book }) => {
@@ -129,7 +129,7 @@ async function demoEditor(page: Page, title: string) {
 
 /** kit10 walk opening: fresh #/demo, library, a new book, a photo folder, spread p1 */
 async function openKit10(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()
@@ -253,7 +253,7 @@ async function headerPages(page: Page) {
 test('v7 kit chrome: no borders, #CACACA nav, opaque #E3E1DD header, Inter + Lora, #D8D6D2 hover, no #232223 fills', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/')
+  await page.goto('/uikit/archive/#/')
   await expect(page.locator('[data-nav="index"]')).toBeVisible()
   await settled(page)
   const r = await page.evaluate(() => {
@@ -437,7 +437,7 @@ for (const label of ['#/full/canvas', '#/screen/canvas']) {
   test(`v7.2 P0-1: ${label}: Ctrl+. → every panel inert + aria-hidden, Tab never lands inside; Ctrl+. again → panels interactive again`, async ({
     page,
   }) => {
-    await page.goto(`/uikit/${label}`)
+    await page.goto(`/uikit/archive/${label}`)
     await expect(page.locator('[data-testid="panel-l"]').first()).toBeVisible()
     await settled(page)
     const panelsHidden = () =>
@@ -528,7 +528,7 @@ test('v7.2 P2-10: #/full/* (served over http) loads with no 404 / failed request
     if (m.type() === 'error') fails.push(`console ${m.text().slice(0, 120)}`)
   })
   for (const h of ['#/full/canvas', '#/full/library', '#/screen/canvas']) {
-    await page.goto(`/uikit/${h}`)
+    await page.goto(`/uikit/archive/${h}`)
     await page.waitForLoadState('load')
     await expect(page.locator('#root')).not.toBeEmpty()
     await expect
@@ -546,7 +546,7 @@ test('v7.2 P2-10: #/full/* (served over http) loads with no 404 / failed request
 test('v7.3 P2-2: forward plain Tab ×60 with panels hidden never lands in a hidden panel', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/canvas')
+  await page.goto('/uikit/archive/#/full/canvas')
   await expect(page.locator('[data-testid="panel-l"]').first()).toBeVisible()
   await settled(page)
   await page.mouse.click(5, 5)

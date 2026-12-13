@@ -5,7 +5,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // The Cover cell's font note in a narrow cell and its tooltip (redesign stage rd-cover, item C22): Designer spec
 // rd-cover-3 3.2, 4.10.2, 4.10.3, 6 "C22": CV49, CV50, CV18 at 1280 × 800. Sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const LINE = 'The title font Lato did not load'
 const LONG =
   'The title font Source Serif 4 Variable Semibold Italic did not load'

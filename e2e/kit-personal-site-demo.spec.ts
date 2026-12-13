@@ -18,7 +18,7 @@ const blank = { endp: true, endpSame: true, w: 14.8, h: 21, preset: 'A5' }
 /** a session with one published book, a draft and the open, unpublished "Lake trip" in the editor */
 async function seed(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate((book) => {
     const d = (window as unknown as { __demo: Demo }).__demo

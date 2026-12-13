@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // closes and returns focus; the kept items and the toast), 5 (TG02–TG06) and 6 (M6); hand-off 4.2, Studio `09`,
 // `47`. 1440 × 900, ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const TG01 = 'Tags in the whole book'
 const TG02 = 'Tag under the pointer and in focus'
 const TG03 = 'Tag menu'

@@ -7,7 +7,7 @@ import { BOOK } from '../uikit/next/src/book/demo/book'
 // `BarSwitch`), 4.5 (pager order, the back endpaper, the switch), 4.8, 6 (C9), scenarios EP01, EP04, EP07;
 // rd-cover-2 3 and 6 (the words by `wordsOn`), EP09–EP11. Colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const ON_INK = 'rgb(244, 245, 241)'

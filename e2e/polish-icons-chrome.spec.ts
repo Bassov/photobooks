@@ -5,7 +5,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer walkthrough-polish-review (2026-11-20), item 4 polish-icons-chrome:
 // P6 icon stroke by size, P8 Publish = the top bar's one ink pill, P9 canvas
-// dots at .30. Prod (`/`) and kit (`/uikit/#/demo`) hold the same numbers.
+// dots at .30. Prod (`/`) and kit (`/uikit/archive/#/demo`) hold the same numbers.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -162,7 +162,7 @@ test('prod: 10 px status glyphs stroke 2, 12 px icons 1.5', async ({
 test('kit #/demo: Publish ink pill, lucide strokes by size, dots at .30', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (

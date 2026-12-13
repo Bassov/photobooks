@@ -28,7 +28,7 @@ function watchErrors(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(demo(page)).toBeVisible()
   return errs
 }

@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // book), then the page count joins it. M204: Into the book's status line is `Sorted by date taken.` then
 // `Laying out 26 pages` in 600, 275 × 28 at x 582.5 (Studio `02f`).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'book-making'
 
 test.use({ viewport: { width: 1440, height: 900 } })

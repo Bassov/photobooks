@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // menu's `Check for new photos` runs and ends with one plain toast (hand-off 4.2, "a folder with no new photos").
 // 1440 × 900, ≤ 0.5 px. The demo's timers run on Playwright's clock; presses come before `runFor`.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const FOLDER = 'Thailand 2026'
 const MAKING = `91 photos from ${FOLDER}`

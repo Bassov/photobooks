@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // in the strip and the pile are painted; a thumb run along the strip brings the spine under it to hand; SH19 is the
 // markup and the no-script line, no book.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'personal-site'
 interface Box {
   x: number

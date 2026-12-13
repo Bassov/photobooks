@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // "the handles leave" withdrawn), and in `07` its `+` stands clear of the corner handle. Numbers at 1440 × 900,
 // ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'text-frames'
 /** Millimetres to px at Fit: the 560 mm spread is 1056 px wide (and 210 mm 396 px tall). */
 const PX = 1056 / 560

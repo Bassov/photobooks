@@ -94,7 +94,7 @@ test('kit #/demo Preview sets the cover title in the book Title font (D38)', asy
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   // the CSS book (?gl=0): its title is the DOM; the GL cover canvas draws the same face (closed.ts coverCanvas)
-  await page.goto('/uikit/?gl=0#/demo')
+  await page.goto('/uikit/archive/?gl=0#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (

@@ -11,7 +11,7 @@ import { expect, test } from './fixtures/coverage'
 // photograph over it keeps the pointer. M246: words typed into A's right head on the master reach the spread; the
 // left head the spread changed keeps its own words.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const SAID_B =
   'Right-click to change this on the spread. It comes from master B'

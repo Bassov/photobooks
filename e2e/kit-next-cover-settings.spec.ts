@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // popover, the short window), 6 (C11), scenarios BS01 and BS11; Studio `12-book-settings` (measured: 276, 51,
 // 348 × 677) and `mockup.png` (1440 × 760, three warnings: 701 tall, content 848). Sizes ≤ 0.5 px, colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** The popover hangs from the size button, which sits right of the title: the x pins below are the Studio's (for a
  *  shorter title); `Thailand, summer 2026` moves the button and the whole popover this far right (rd-demo-book 4). */
 const DX = 14.859375

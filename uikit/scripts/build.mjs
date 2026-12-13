@@ -1,5 +1,5 @@
-// Builds both kits with one command: the old kit (vite.config.ts) into <outDir> with emptyOutDir,
-// then the new kit (vite.next.config.ts) into <outDir>/next without emptying it.
+// Builds the kit (vite.next.config.ts) into <outDir> with emptyOutDir. Its public/ folder brings the frozen
+// old kit to <outDir>/archive/ and the forwarder of the old address to <outDir>/next/index.html.
 // Usage: node scripts/build.mjs [--outDir <dir>] [--emptyOutDir]
 // The deploy script appends `--outDir ../dist/uikit --emptyOutDir`; <dir> is relative to uikit/.
 import path from "node:path"
@@ -18,8 +18,5 @@ function outDirArg(argv) {
 
 const outDir = path.resolve(root, outDirArg(process.argv.slice(2)))
 
-// emptyOutDir is always on for the old build (so `--emptyOutDir` changes nothing) and off for the
-// new one: its folder <outDir>/next was just emptied with its parent.
-
-await build({ root, configFile: path.join(root, "vite.config.ts"), build: { outDir, emptyOutDir: true } })
-await build({ configFile: path.join(root, "vite.next.config.ts"), build: { outDir: path.join(outDir, "next"), emptyOutDir: false } })
+// emptyOutDir is always on (so `--emptyOutDir` changes nothing).
+await build({ configFile: path.join(root, "vite.next.config.ts"), build: { outDir, emptyOutDir: true } })

@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // TemplateCell, §4.6, §6 B12; Studio hand-off 4.6, `04b`): LS06–LS08 on `#/full/layouts-shuffle`. Numbers:
 // the Studio's `04b` as measured (rd-book out/measure.json).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const SURFACE = 'rgb(250, 251, 248)'

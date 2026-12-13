@@ -8,7 +8,7 @@ import { closeReader, readerAt } from './fixtures/previewReader'
 // `paperOf(open, i)`), each walked by the product's own controls; the "stays one" lines the book owns; one walk
 // with the cross-fade. Every walked place with no console error.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

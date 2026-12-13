@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // `rd-design-2` 1.4 (the click) and its addendum `rd-design-2-1` 1.1–1.4 (the pick, its ground, the keys), section 2
 // (TX13–TX19, `parent-spreads` nn 12) and section 3's D28 list. 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const GROUND = 'rgba(18, 19, 17, 0.16)'
 /* The Title's lines are the sample book's (`Rain at night,` / `Bangkok, June` / `2026`, the hero's caption
    `Rain at night, Bangkok`, its date `June 2026`); the words' x and widths were read live on this book (Designer

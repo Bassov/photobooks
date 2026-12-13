@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // (computed). The board of `31` draws the tray without its top hairline: in the frame every part stands 0.5 px
 // lower (03: head 823.55, strip 812.5, tile 818.55 under a tray at 802), so board values are taken + 0.5.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-shell-filmstrip'
 const SURFACE = 'rgb(250, 251, 248)'
 const INK = 'rgb(18, 19, 17)'

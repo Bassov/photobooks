@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // and ME08 `sides`: four handles 6.5 px out of the middles of the head's sides, none meeting its box; new ME10 at
 // 260 %: `line`, eight); Studio `10c`, `10e`, `53` row 3. 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

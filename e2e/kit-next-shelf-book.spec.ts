@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // the demo holds `Ruby` in hand at SH01 (1440 × 900); the poses `spine`, `facing` and `ajar` exist; the cover is
 // painted; every class the site writes is under `.pk-site` and carries the site's prefix.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'shelf-book'
 // out/measure.json `demo-1440` handStage[0]: the `.b3d` box of `Ruby`, the book in hand, in the 1440 × 900 window
 const RUBY = { x: 357.47, y: 235.25, w: 408.48, h: 408.48 }

@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // Designer spec rd-demo 4.2 (the address, Back, reload, the title, Full view), 4.4 (the cross-fade) and 6 X3; the
 // index's `Open the demo` live. Each place mounts its stage's demo with no page error.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

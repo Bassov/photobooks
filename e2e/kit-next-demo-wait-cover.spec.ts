@@ -8,7 +8,7 @@ import { pixelsAt, type Point } from './fixtures/paintProbe'
 // drawn again after its picture arrived shows it at once (no fade). 1440 × 900, the fade on; colours exact, sizes
 // ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** Picture 91's tone (`#1e2526`), the cover's photograph. */
 const TONE = 'rgb(30, 37, 38)'
 const TONE_RGB = [30, 37, 38]

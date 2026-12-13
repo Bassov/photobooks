@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // limits, the dialog's scrolling middle) and its section 5 F8 checks. Values are read from computed
 // style; the keyboard rules are driven for real.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

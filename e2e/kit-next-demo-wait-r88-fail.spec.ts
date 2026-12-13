@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // book's one toast `Photos did not load` (hand-off 3, 4.6). A failure forced by a scenario (`PictureHold fail`) is
 // forgotten when that scenario leaves; a real failure stays by address (Spec 4).
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const KEY = 'photos-not-loaded'
 const TEXTS = [
   'Photos did not load',

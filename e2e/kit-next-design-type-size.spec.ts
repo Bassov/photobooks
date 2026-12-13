@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // stay; Esc while held gives the size back and keeps typing; keys type nothing while held), §3 D26.
 // TX01, TX02 open at 160 % (`07`, `07b`). 1440 × 900, ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

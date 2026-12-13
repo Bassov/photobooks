@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // 4.2 (hits whole, the body free), 5 (FH16, FH17) and 6 (D24 and D4's lines). Numbers are the Studio's `53` row 2
 // at 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** FH16 and FH17 stand at X 18, Y 18 mm of the spread at Fit: 75.94, 256.94 of the window. */
 const TINY = { x: 75.94, y: 256.94, width: 9.43, height: 9.43 }

@@ -26,7 +26,7 @@ function watchErrors(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(page.getByTestId('demo')).toBeVisible()
   return errs
 }
@@ -245,7 +245,7 @@ async function box(l: Locator) {
 
 /** qa.mjs scen("Photo"): the old editor scenario now lives on #/feature/frame-selection-handles, tab Frame selected */
 async function scenPhoto(page: Page) {
-  await page.goto('/uikit/#/feature/frame-selection-handles')
+  await page.goto('/uikit/archive/#/feature/frame-selection-handles')
   const t = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: 'Frame selected',
     exact: true,
@@ -575,7 +575,7 @@ interface DemoApi {
 /** a fresh #/demo: library, a new book (create dialog left to `book`) */
 async function demoLibrary(page: Page) {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

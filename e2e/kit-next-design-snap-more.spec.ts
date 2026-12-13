@@ -6,7 +6,7 @@ import { expect, test } from './fixtures/coverage'
 // Designer spec `rd-design` 3 (rows SnapLine, SnapLabel, GapMeasure), 4.5, 5 (GR04, GR05) and 6 D5; hand-off
 // `rd-design` 4.5, `37` row 3. Pages 7–8 at Fit, 1440 × 900, ≤ 0.5 px; colours exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'layout-grids-render-snap'
 /** 1 mm of the 560 × 210 mm spread at Fit (1056 × 396 at 42, 223). */
 const MM = 1056 / 560

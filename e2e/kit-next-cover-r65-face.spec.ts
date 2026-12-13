@@ -7,7 +7,7 @@ import { standInPng } from './fixtures/samplePhotos'
 // the photos' full-size files, the front title's box as the Studio's (`.pb-cover-low` with its empty year line), and
 // rd-cover-2 5 CV37–CV43 on `cover-editor`. 1440 × 900, colours exact, sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const ON_INK = 'rgb(244, 245, 241)'
 const YELLOW = 'rgb(255, 212, 0)'

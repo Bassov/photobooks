@@ -10,7 +10,7 @@ import { photoOf } from '../uikit/next/src/sample/photos'
    `cover`. The row's cross asks rd-book 4.9's question; `Remove photo` takes the tile out (91 → 90), empties the
    frame (`1 empty`) and bares the cover. `Relink 1 photo` brings it back on the cover and in the frame. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const GROUND = [238, 240, 236]
 const INK = [18, 19, 17]
 const WHOLE = [

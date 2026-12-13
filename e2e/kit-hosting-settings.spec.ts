@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // connected card, KM3 the help card and the PublishDialog host. The check is
 // simulated (900 ms); the secret never reaches the DOM or the URL.
 
-const KIT = '/uikit/#/full/site-settings'
+const KIT = '/uikit/archive/#/full/site-settings'
 const ACCOUNT = '0f3a9c51e2b74d0a8c66f1e9d3b241c2'
 // Low-entropy fakes (gitleaks): still 32 / 64 hex, the key ends in 9a7b.
 const KEY = `${'cd'.repeat(14)}9a7b`
@@ -366,7 +366,7 @@ test.describe('KM2 connected card', () => {
 test('KM3 PublishDialog names the host of the stored site address', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/in-app-publish')
+  await page.goto('/uikit/archive/#/full/in-app-publish')
   // the first state (no hosting) is modal: its scrim covers the tab strip
   await page
     .getByTestId('scenarios')

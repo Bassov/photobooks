@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 /* rd-finish N4 (rd-finish-grow): the Finish sheet's growth in the new kit. Designer spec rd-finish 4.1 (the
    table), 5 (finish-sheet FS02–FS05), 6 (N4); numbers from shared/design/rd-finish/out/measure.json `cases`
    (x, y in the frame: the page, or a scenario's window). */
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
 

@@ -6,7 +6,7 @@ import { type CoverDesign, DESIGNS } from '../uikit/next/src/cover/demo/cover'
 /* C4 rd-cover-no-photo (Designer spec rd-cover 3 `CoverFace`, the cells' row, 4.2, 4.6, 6 "C4:"; rd-cover-3 3.1):
    the bare front per design, the words' place, the missing mark, the bar's bare designs, the Cover cell's one note. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const GROUND = 'rgb(238, 240, 236)'

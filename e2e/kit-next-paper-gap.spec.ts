@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/coverage'
 // Spec rd-demo-book 4) the Title and the heads are R2: the scenarios `Book, Title and heads` and `Title and heads`
 // add them; the head's width is the sample title's.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const SURFACE = 'rgb(250, 251, 248)'
 const QUIET = 'rgba(18, 19, 17, 0.6) 0px 0px 0px 1px'

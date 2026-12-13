@@ -57,7 +57,7 @@ async function settled(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(page.getByTestId('demo')).toBeVisible()
   await settled(page)
   return errs
@@ -65,7 +65,7 @@ async function open(page: Page, hash: string) {
 
 /** qa.mjs scen(): the old editor screen scenarios live on feature pages */
 async function scen(page: Page, feature: string, tab: string) {
-  await page.goto(`/uikit/#/feature/${feature}`)
+  await page.goto(`/uikit/archive/#/feature/${feature}`)
   const t = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: tab,
     exact: true,
@@ -93,7 +93,7 @@ interface DemoApi {
 
 /** qa.mjs: #/demo with one A5 book open in the editor */
 async function demoBook(page: Page, title: string) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate((title) => {
     const d = (window as unknown as { __demo: DemoApi }).__demo
@@ -148,7 +148,7 @@ test('screen canvas, v0.9 §4: no Replace button/picker; filmstrip drag onto a f
   await scen(page, 'frame-selection-handles', 'Frame selected')
   const noReplace = await replaceGone(page, 'replace')
   // kit screen chrome clips filmstrip+frame; DnD on the dedicated feature page
-  await page.goto('/uikit/#/feature/drag-place-replace')
+  await page.goto('/uikit/archive/#/feature/drag-place-replace')
   await expect(D(page, '[data-testid="filmstrip"]')).toBeVisible()
   await settled(page)
   const fid0 = await page.evaluate(frameSrcs)
@@ -386,7 +386,7 @@ test('kit10 #/demo: a missing photo hatches its frame, Relink lists it, a rescan
   // kit10 walk: fresh #/demo, library, a new book, a photo folder, the low-res photo on spread p1, rulers + guides,
   // a guide, Duplicate, a master guide + Page numbers, a master frame override; then a missing photo
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // toast variant); hand-off 4.2. Boxes are the Designer's measure of the Studio's `01g` at 1440 × 900
 // (`out/measure.json`). Sizes ≤ 0.5 px, colours exact. D8: one interface size.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const YELLOW = 'rgb(255, 212, 0)'

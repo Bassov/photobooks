@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // (`toStartFromSite`) is Start with the note `make`; each tile opens its own book; "stays one": the title renamed
 // and the cover colour picked are the site's book, and its pages 7–8 are the session's paper as it prints.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 /** rd-cover's second colour (hand-off rd-cover-2 4.1). */
 const BLUE = '#1f5a73'
 /** Publish's run: 100 ms a percent (finish/demo/run.ts `PUBLISH_MS`), and a beat over. */

@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // (roadmap demo-fill-empty; Design's fill, rd-design hand-off 4.8): each empty frame takes an unplaced photo of the
 // tray, the photos leave the unplaced count, and with nothing left to fill the button is off with its reason.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

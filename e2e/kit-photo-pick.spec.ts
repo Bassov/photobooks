@@ -31,7 +31,7 @@ const status = (page: Page) => demo(page).getByTestId('status')
 const tag = (page: Page) => demo(page).getByTestId('pick-tag')
 
 async function openDemoBook(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()

@@ -39,7 +39,7 @@ const feat = (s: string) => `#/feature/${s}`
 const scr = (s: string) => `#/screen/${s}`
 
 async function open(page: Page, hash: string) {
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(page.getByTestId('demo')).toBeVisible()
 }
 
@@ -62,7 +62,7 @@ async function settled(page: Page) {
 
 /** any route: its known root rendered (#/ footer, #/components sections, else the demo), animations done */
 async function visit(page: Page, hash: string) {
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   const root =
     hash === '#/'
       ? '[data-testid="footer-credits"]'

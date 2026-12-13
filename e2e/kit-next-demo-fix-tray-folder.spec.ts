@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
  *  photos` notes `No new photos in <folder>`; `Change photo folder…` asks, and `Choose a folder…` puts the other
  *  sample folder's name on the folder button. */
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const FOLDER = 'Thailand 2026'
 // the other sample folder (`TRAY_FOLDERS[1]`, rd-demo-book: the sample's folder, a second copy)
 const OTHER = 'Thailand 2026 (2)'

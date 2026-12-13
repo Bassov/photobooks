@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // a pan, Straighten, ...) leaves Design with the spread. The whole book's cell and Arrange's spread paint the hero's
 // photo as Design painted it, and Design opened again from the cell keeps it.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 

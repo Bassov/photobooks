@@ -7,7 +7,7 @@ import { expect, test } from './fixtures/coverage'
 // the Preview button, and it does not open while the book is made. Item R10 rd-frame-preview-book: the book in the
 // slot is rd-shelf's PreviewBook (spec rd-shelf 4.7); Open the book opens the reader, Esc steps back one a press.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = [250, 251, 248]
 const INK = 'rgb(18, 19, 17)'

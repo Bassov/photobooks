@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // and its D6 line (the lock outside on a short side). Numbers are the Studio's `05d`, `37` 1.4 and `53` row 2 at
 // 1440 × 900, ≤ 0.5 px; colours and transforms exact.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'frame-selection-handles'
 /** The paper's top left corner at Fit and px a mm (1056 / 560). */
 const PAPER = { x: 42.03, y: 222.96 }

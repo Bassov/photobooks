@@ -10,7 +10,7 @@ import { topAt } from './fixtures/paintProbe'
 // × 1.25 (hinting rounds glyph advances per size). Geometry above is fixed px.
 test.use({ launchOptions: { args: ['--font-render-hinting=none'] } })
 
-const KIT = '/uikit/#/full/site-settings'
+const KIT = '/uikit/archive/#/full/site-settings'
 
 const near = (a: number, b: number, d = 0.5) => {
   expect(Math.abs(a - b), `${String(a)} ≈ ${String(b)}`).toBeLessThanOrEqual(d)
@@ -136,7 +136,7 @@ test.describe('1440×900', () => {
   test('#/demo: Settings → Interface shows the one row; no zoom at 100 %', async ({
     page,
   }) => {
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await page.evaluate(() => {
       ;(window as unknown as { __demo: { go: (s: string) => void } }).__demo.go(
         'settings',
@@ -153,7 +153,7 @@ test.describe('1440×900', () => {
   test('#/demo keys: arrows select the next size at once, wrap, and the choice is stored', async ({
     page,
   }) => {
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await page.evaluate(() => {
       ;(window as unknown as { __demo: { go: (s: string) => void } }).__demo.go(
         'settings',
@@ -231,7 +231,7 @@ test.describe('1920×1080', () => {
   test('#/demo: 125 % zooms the window-sized demo without page scroll', async ({
     page,
   }) => {
-    await page.goto('/uikit/#/demo')
+    await page.goto('/uikit/archive/#/demo')
     await page.evaluate(() => {
       ;(window as unknown as { __demo: { go: (s: string) => void } }).__demo.go(
         'settings',
@@ -318,7 +318,7 @@ const below = (o: Rect, t: Rect) => ({
 
 /** #/demo at `scale`: Create book dialog + its Page size Select, an editor tooltip, the library book menu. */
 async function overlayWalk(page: Page, scale: 100 | 125) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await page.evaluate(() => {
     const d = (
       window as unknown as {

@@ -10,7 +10,7 @@ import { expect, test } from './fixtures/coverage'
 // M175). The book `Thailand, summer 2026` (rd-demo-book) has 110 pages: the label is 59.38 and the bar 651.38 /
 // 492.38, measured.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const SLUG = 'editor-chrome-toolbar'
 const SURFACE = 'rgb(250, 251, 248)'
 const YELLOW = 'rgb(255, 212, 0)'
