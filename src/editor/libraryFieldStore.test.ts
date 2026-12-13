@@ -191,6 +191,7 @@ describe('library field store', () => {
     await store.settled()
     expect(store.get()).toBe('session')
     expect(write).not.toHaveBeenCalled()
+    expect(getEditorStatus()).toBe('')
   })
 
   it.each([
@@ -199,13 +200,18 @@ describe('library field store', () => {
       (library: Library) =>
         vi.spyOn(library, 'updateLibrary').mockRejectedValue(new Error('no')),
     ],
-    ['is locked', (library: Library) => { library.setLockedElsewhere(true); }],
+    [
+      'is locked',
+      (library: Library) => {
+        library.setLockedElsewhere(true)
+      },
+    ],
     [
       'cannot read library.json',
       (library: Library) =>
         vi.spyOn(library, 'getLibrary').mockResolvedValue({
           ok: false,
-          error: { code: 'corrupted', message: 'bad' },
+          code: 'corrupted',
         }),
     ],
   ])('keeps the value and says so when the write %s', async (_, fail) => {
@@ -239,6 +245,7 @@ describe('library field store', () => {
     await store.settled()
     expect(store.get()).toBe('session')
     expect(write).not.toHaveBeenCalled()
+    expect(getEditorStatus()).toBe('')
   })
 
   it('rebinding the same library keeps the value', async () => {
@@ -256,11 +263,13 @@ describe('library field store', () => {
   it('seeds on the first read only with seedOnFirstRead, and again after a reset', async () => {
     const seed = vi.fn()
     const lazy = fieldStore({ seed, seedOnFirstRead: true })
-    const eager = fieldStore({ seed: vi.fn() })
+    const eagerSeed = vi.fn()
+    const eager = fieldStore({ seed: eagerSeed })
     lazy.get()
     lazy.get()
     eager.get()
     expect(seed).toHaveBeenCalledTimes(1)
+    expect(eagerSeed).not.toHaveBeenCalled()
     lazy.reset()
     lazy.get()
     expect(seed).toHaveBeenCalledTimes(2)
