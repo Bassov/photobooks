@@ -15,6 +15,7 @@
 | `uikit/next/src/design/scenarios/inspector/10-locked-several.ts` | `Locked` on `s1`                                          |
 | `e2e/kit-next-r89-inspector-photo.spec.ts`                       | new: five scenarios, `637 ppi`, thumb `currentSrc` 06     |
 | `e2e/kit-next-design-inspector-frame.spec.ts`                    | moved pins                                                |
+| `e2e/kit-next-demo-fix-photo-section.spec.ts`                    | comment: the missing file is 06                           |
 | `e2e/kit-next-design-inspector-several.spec.ts`                  | `Page 8, locked`                                          |
 | `e2e/kit-next-design-photo-states.spec.ts`                       | missing box on `s1`, `637 ppi`                            |
 | `e2e/kit-next-design-styles.spec.ts`                             | IN07 on `s1`; Grid/Guides off before the line paint probe |

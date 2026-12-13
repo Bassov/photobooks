@@ -188,7 +188,7 @@ test('Reset crop returns the drawn photo to its start box', async ({
 test('Review missing files opens the review of the frame’s file; its cross empties the frame', async ({
   page,
 }) => {
-  // `#/demo`'s book has no missing photo: the inspector's scenario, the hero's file gone
+  // `#/demo`'s book has no missing photo: the inspector's scenario, 06's file gone
   await page.goto(`${NEXT}#/full/inspector?scenario=A%20missing%20file`)
   const photo = panel(page)
   await photo.getByRole('link', { name: 'Review missing files' }).click()
