@@ -418,14 +418,20 @@ describe('Inspector endpaper context', () => {
     expect(
       screen.getByTestId('inspector-panel').getAttribute('data-inspector-view'),
     ).toBe('endpaper')
+    // One selection: Book settings replaces the endpaper (the last pick wins).
     act(() => {
       setBookSettingsSelected(true)
     })
-    expect(screen.getByTestId('insp-endpaper')).toBeTruthy()
+    expect(screen.queryByTestId('insp-endpaper')).toBeNull()
+    expect(
+      screen.getByTestId('inspector-panel').getAttribute('data-inspector-view'),
+    ).toBe('book')
     act(() => {
       setEndpaperSelected(null)
     })
-    expect(screen.queryByTestId('insp-endpaper')).toBeNull()
+    expect(
+      screen.getByTestId('inspector-panel').getAttribute('data-inspector-view'),
+    ).toBe('book')
   })
 })
 
