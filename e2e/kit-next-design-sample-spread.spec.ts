@@ -158,7 +158,8 @@ for (const slug of DESIGN)
   test(`${slug}: no frame over another at the start, the Title over no photo`, async ({
     page,
   }) => {
-    test.setTimeout(20_000 + namesOf(slug).length * 8_000)
+    // a goto and a settle per scenario: ~2 s idle, up to ~10 s on a loaded runner
+    test.setTimeout(30_000 + namesOf(slug).length * 20_000)
     const { overlaps, titles, titled } = await walk(page, slug)
     expect.soft(overlaps, 'frames over each other at the start').toEqual([])
     expect.soft(titles, 'photos under the Title').toEqual([])

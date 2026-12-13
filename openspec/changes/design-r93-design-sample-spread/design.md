@@ -37,8 +37,24 @@
 | `uikit/src/design/scenarios/text-frames/01-text-frames.ts`              |
 | `uikit/src/design/scenarios/text-frames/02-text-inspector.ts`           |
 | `e2e/kit-next-design-sample-spread.spec.ts`                             |
+| `e2e/kit-next-design-clipboard.spec.ts`                                 |
+| `e2e/kit-next-design-crop.spec.ts`                                      |
+| `e2e/kit-next-design-fill-layouts.spec.ts`                              |
+| `e2e/kit-next-design-inspector-frame.spec.ts`                           |
+| `e2e/kit-next-design-inspector-several.spec.ts`                         |
+| `e2e/kit-next-design-menu.spec.ts`                                      |
+| `e2e/kit-next-design-move-size.spec.ts`                                 |
+| `e2e/kit-next-design-photo-states.spec.ts`                              |
+| `e2e/kit-next-design-photos.spec.ts`                                    |
+| `e2e/kit-next-design-r66-panel.spec.ts`                                 |
+| `e2e/kit-next-design-select.spec.ts`                                    |
+| `e2e/kit-next-design-several.spec.ts`                                   |
+| `e2e/kit-next-design-snap-more.spec.ts`                                 |
+| `e2e/kit-next-design-styles.spec.ts`                                    |
+| `e2e/kit-next-design-text-inspector.spec.ts`                            |
+| `e2e/kit-next-design-turn-page.spec.ts`                                 |
+| `e2e/kit-next-design-type-size.spec.ts`                                 |
+| `e2e/kit-next-design-view.spec.ts`                                      |
 
-- Reuse: `HERO_GRID`, `TITLE_BOX` / `TITLE_LINES`, `designOf`, `bookSpread`.
-- Tests: new `e2e/kit-next-design-sample-spread.spec.ts` walks all 93 scenarios (frame boxes pairwise, the Title
-  probed by `elementsFromPoint` for photos under it; red on main). Pins moved in the existing `e2e/kit-next-design-*`
-  specs (select, several, snap-more, move-size, view, surface, styles, menu, photos, …), titles kept.
+- UI: N/A, no new primitives; sample start state only. Reuse: `HERO_GRID`, `TITLE_BOX`, `designOf`.
+- Tests: one 93-scenario walk (red on main); pins moved with the geometry, titles kept.
