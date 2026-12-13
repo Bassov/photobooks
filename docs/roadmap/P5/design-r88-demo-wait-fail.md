@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r88-demo-wait-fail
+Status: done
 
 Round 88 of the redesign program (phase K, kit only, new tree `uikit/next/src`), from Designer parity rd-demo-book-1 p1 (2026-12-13, NOT PASS): Musts M267 and M268. Hand-off `rd-demo-book-1.md` 3 (row "First run's loose prints") and 4.6; Spec 4. Designer decision: a failure forced by a scenario is forgotten when that scenario leaves; a real failure stays by address.
 
