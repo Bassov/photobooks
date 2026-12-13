@@ -6,13 +6,14 @@ import { expect, test } from './fixtures/coverage'
 // The new kit's Replace through the tray and the caption (redesign stage rd-book, item B9): Designer spec `rd-book`
 // 3 (`CaptionField`: 13 / 1.35, padding 4 8, radius 4, 1 px ink + the object's shadow, 9 px under the photo, the
 // box 8 px left of it, 25.55 tall), 6 (B9) and the hand-off 4.5; scenarios DP08 on `#/full/drag-place-replace`,
-// PW02, PW03 on `#/full/pasteboard-workspace`. Real pointer and keys; sizes ≤ 0.5 px, colours exact.
+// PW02, PW03 on `#/full/pasteboard-workspace` (R1, round 87 M265: 06's own frame, caption `Bangkok, June`). Real
+// pointer and keys; sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/next/'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const REPLACING = 'Click a photo in the tray for this frame. Esc keeps this one'
-const CAPTION = 'Shark’s Cove, 9 February'
+const CAPTION = 'Bangkok, June'
 
 /** Pages 7–8 on the table at 1440 × 900: the paper 1384 wide at (28, 133); the spread is 560 × 210 mm. */
 const PAPER = { x: 28, y: 133, width: 1384 }
@@ -23,11 +24,16 @@ const frameBox = (x: number, y: number, w: number, h: number) => ({
   width: w * MM,
   height: h * MM,
 })
-/** kit.js `F.hero` and `F.tall`. */
+/** kit.js `F.hero` (R2 `Hero + grid`, DP08); TALL: 06's own frame on 7–8 in R1, the sample as it is (PW02, PW03). */
 const HERO = frameBox(100, 18, 159, 84.5)
-const TALL = frameBox(424, 18, 118, 174)
-/** `03f`: the caption field under the tall photo (spec 6 B9). */
-const FIELD = { x: 1067.88, y: 616.52, width: 164.75, height: 25.55 }
+const TALL = frameBox(362.6, 18.9, 114.8, 172.2)
+/** `03f`: the caption field under the tall photo (spec 6 B9): 8 px left of it, 9 px under it, 25.55 tall. */
+const FIELD = {
+  x: TALL.x - 8,
+  y: TALL.y + TALL.height + 9,
+  width: 104.72,
+  height: 25.55,
+}
 
 /** Tray tiles by what they show (the Thailand book, R2 `Hero + grid` on 7–8: 05 the hero, 89 in the second small
  *  frame, 90 unplaced). */
@@ -269,8 +275,8 @@ test.describe('pasteboard-workspace', () => {
     expect(
       await field(page).evaluate((el) => el.scrollWidth > el.clientWidth),
     ).toBe(true)
-    // a click elsewhere keeps it
-    await page.mouse.click(PAPER.x + 60, PAPER.y + 60)
+    // a click elsewhere (the bare paper right of the photo) keeps it
+    await page.mouse.click(TALL.x + TALL.width + 40, PAPER.y + 60)
     await expect(field(page)).toHaveCount(0)
     await expect(resting(page)).toContainText('late afternoon light')
   })

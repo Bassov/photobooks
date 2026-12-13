@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // Round 87 (rd-demo-book parity p1). M262: the bar under a spread with no photo frame (pages 1–2, 109–110) is the
 // Studio's `68` / `69`: the pager, a rule, `Shuffle` off, a rule, `All layouts`; no layouts box and no third rule.
 // M263: the `book-making` page's note says the sample was laid out by hand (hand-off 4.9). M265: the scenarios
-// `pasteboard-workspace` (`Spread`, `Layouts open`) and `crop-in-frame` open on R1, the sample book as it is
+// `pasteboard-workspace` (`Spread`, `Layouts open`, `Caption typed`, `Caption at rest`) and `crop-in-frame` open on R1, the sample book as it is
 // (hand-off 3): pages 7–8 their own `Custom, 2 frames`, the tray `88 of 91 placed`. Sizes ≤ 0.5 px.
 
 const NEXT = '/uikit/next/'
@@ -149,6 +149,8 @@ test.describe('M265 the scenarios open on R1, the sample book as it is', () => {
   for (const [slug, scenario] of [
     ['pasteboard-workspace', 'Spread'],
     ['pasteboard-workspace', 'Layouts open'],
+    ['pasteboard-workspace', 'Caption typed'],
+    ['pasteboard-workspace', 'Caption at rest'],
     ['crop-in-frame', 'Photo selected'],
     ['crop-in-frame', 'Photo moved'],
   ] as const)
