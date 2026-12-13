@@ -42,16 +42,29 @@ function requestScan(message: ScanWorkerRequest): Promise<ScannedEntry[]> {
       }
       resolve(event.data.entries)
     }
-    const onError = (event: ErrorEvent) => {
+    // A failed worker (crash, script gone after a redeploy, unreadable reply)
+    // is dropped; the next scan starts a fresh one. Every request waiting on
+    // it gets the event and rejects.
+    const failWorker = (message: string): void => {
       cleanup()
-      reject(new Error(event.message || 'Scan worker failed'))
+      worker.terminate()
+      scanWorker = undefined
+      reject(new Error(message))
+    }
+    const onError = (event: ErrorEvent) => {
+      failWorker(event.message || 'Scan worker failed')
+    }
+    const onMessageError = () => {
+      failWorker('Scan worker reply could not be read')
     }
     const cleanup = (): void => {
       worker.removeEventListener('message', onMessage)
       worker.removeEventListener('error', onError)
+      worker.removeEventListener('messageerror', onMessageError)
     }
     worker.addEventListener('message', onMessage)
     worker.addEventListener('error', onError)
+    worker.addEventListener('messageerror', onMessageError)
     worker.postMessage(message)
   })
 }

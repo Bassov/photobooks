@@ -9,19 +9,27 @@ export interface BookLoadWorker {
   terminate: () => void
 }
 
+/** A book parse that has not answered by then counts as a dead worker. */
+export const BOOK_LOAD_TIMEOUT_MS = 30_000
+
 let requestCounter = 0
 
+interface PendingLoad {
+  resolve: (value: BookLoadResponse) => void
+  reject: (reason: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+/**
+ * One book-load worker at a time. An `error` / `messageerror` event or a
+ * request past BOOK_LOAD_TIMEOUT_MS rejects every pending load and drops the
+ * worker; the next load starts a fresh one (same as the derivatives pool).
+ */
 export function createBookLoadWorker(
   workerFactory: () => Worker = defaultWorkerFactory,
 ): BookLoadWorker {
-  const worker = workerFactory()
-  const pending = new Map<
-    string,
-    {
-      resolve: (value: BookLoadResponse) => void
-      reject: (reason: Error) => void
-    }
-  >()
+  let worker: Worker | undefined
+  let pending = new Map<string, PendingLoad>()
 
   const onMessage = (event: MessageEvent<BookLoadResponse>) => {
     const response = event.data
@@ -30,34 +38,67 @@ export function createBookLoadWorker(
       return
     }
     pending.delete(response.id)
+    clearTimeout(entry.timer)
     entry.resolve(response)
   }
-  const onError = (event: ErrorEvent) => {
-    const error = new Error(event.message || 'Book load worker failed')
-    for (const entry of pending.values()) {
+  const fail = (message: string): void => {
+    discardWorker()
+    const error = new Error(message)
+    const failed = pending
+    pending = new Map()
+    for (const entry of failed.values()) {
+      clearTimeout(entry.timer)
       entry.reject(error)
     }
-    pending.clear()
+  }
+  const onError = (event: ErrorEvent) => {
+    fail(event.message || 'Book load worker failed')
+  }
+  const onMessageError = () => {
+    fail('Book load worker reply could not be read')
   }
 
-  worker.addEventListener('message', onMessage)
-  worker.addEventListener('error', onError)
+  function discardWorker(): void {
+    if (worker === undefined) {
+      return
+    }
+    worker.removeEventListener('message', onMessage)
+    worker.removeEventListener('error', onError)
+    worker.removeEventListener('messageerror', onMessageError)
+    worker.terminate()
+    worker = undefined
+  }
+
+  function ensureWorker(): Worker {
+    if (worker !== undefined) {
+      return worker
+    }
+    const created = workerFactory()
+    created.addEventListener('message', onMessage)
+    created.addEventListener('error', onError)
+    created.addEventListener('messageerror', onMessageError)
+    worker = created
+    return created
+  }
+
+  ensureWorker()
 
   return {
     loadBookText(text: string) {
+      const target = ensureWorker()
       requestCounter += 1
       const id = `book-load-${String(requestCounter)}`
       const request: BookLoadRequest = { id, text }
       return new Promise<BookLoadResponse>((resolve, reject) => {
-        pending.set(id, { resolve, reject })
-        worker.postMessage(request)
+        const timer = setTimeout(() => {
+          fail('Book load worker timed out')
+        }, BOOK_LOAD_TIMEOUT_MS)
+        pending.set(id, { resolve, reject, timer })
+        target.postMessage(request)
       })
     },
     terminate() {
-      worker.removeEventListener('message', onMessage)
-      worker.removeEventListener('error', onError)
-      worker.terminate()
-      pending.clear()
+      fail('Book load worker terminated')
     },
   }
 }
@@ -72,7 +113,7 @@ function defaultWorkerFactory(): Worker {
   )
 }
 
-/** Default production loader: one long-lived worker. */
+/** Default production loader: one long-lived worker, replaced after a failure. */
 let sharedWorker: BookLoadWorker | undefined
 let sharedWorkerFactory: (() => Worker) | undefined
 
