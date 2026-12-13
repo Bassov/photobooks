@@ -36,6 +36,20 @@ export function isAdjusted(adjust: FrameAdjust | undefined): boolean {
   )
 }
 
+/**
+ * CSS / canvas `filter` for kit Adjust: each −100…100 maps to 0…2 around 1.
+ * The one mapping the canvas, the DOM and the print PDF share.
+ */
+export function adjustFilter(
+  adjust: FrameAdjust | undefined,
+): string | undefined {
+  if (adjust === undefined) {
+    return undefined
+  }
+  const amount = (n: number): string => String(1 + n / 100)
+  return `brightness(${amount(adjust.brightness)}) contrast(${amount(adjust.contrast)}) saturate(${amount(adjust.saturation)})`
+}
+
 /** Display name of a style key: preset name, else "Style n". */
 export function frameStyleName(styleId: string): string {
   const preset = frameStylePresets().find((item) => item.id === styleId)

@@ -97,7 +97,7 @@ export async function paintCoverPdf(
     lib,
     doc,
     stream,
-    assetId === undefined ? [] : [assetId],
+    assetId === undefined ? [] : [{ assetId }],
     input,
   )
   const photo = embedded.get(assetId)

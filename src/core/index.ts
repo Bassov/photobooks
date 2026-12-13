@@ -165,6 +165,7 @@ export {
   TRIM_MIN_MM,
 } from './ops/bookSettings'
 export {
+  adjustFilter,
   frameStylePresets,
   noAdjust,
   frameStyleName,
