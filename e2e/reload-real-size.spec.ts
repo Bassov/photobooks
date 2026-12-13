@@ -13,6 +13,45 @@ test.beforeAll(() => {
   ensurePhotoFixtures()
 })
 
+/** OPFS books right after Ctrl+S, before the reload (failure dump only). */
+let savedBeforeReload: unknown = null
+
+/** Asset records, gallery and placements of every `book.json` in OPFS. */
+function readSavedBooks(page: Page): Promise<unknown> {
+  return page.evaluate(async () => {
+    const found: unknown[] = []
+    const walk = async (dir: FileSystemDirectoryHandle): Promise<void> => {
+      for await (const [name, handle] of (
+        dir as unknown as {
+          entries: () => AsyncIterable<[string, FileSystemHandle]>
+        }
+      ).entries()) {
+        if (handle.kind === 'directory') {
+          await walk(handle as FileSystemDirectoryHandle)
+        } else if (name === 'book.json') {
+          const file = await (handle as FileSystemFileHandle).getFile()
+          const book = JSON.parse(await file.text()) as {
+            assets?: unknown
+            gallery?: unknown
+            spreads?: { frames?: { assetId?: string }[] }[]
+          }
+          found.push({
+            assets: book.assets,
+            gallery: book.gallery,
+            placed: book.spreads?.flatMap((spread) =>
+              (spread.frames ?? []).flatMap((frame) =>
+                frame.assetId === undefined ? [] : [frame.assetId],
+              ),
+            ),
+          })
+        }
+      }
+    }
+    await walk(await navigator.storage.getDirectory())
+    return found
+  })
+}
+
 /**
  * On failure, print what the page knew (selection, inspector, folder access,
  * manifest dims) to the test stdout so a CI-only flake names its stage.
@@ -42,14 +81,42 @@ test.afterEach(async ({ page }, testInfo) => {
     })
     const project = (
       window as unknown as {
-        __photobooksProject?: { getPhotoRootSessionSnapshot?: () => unknown }
+        __photobooksProject?: {
+          getPhotoRootSessionSnapshot: () => unknown
+          getBookStoreSnapshot: () => {
+            book: {
+              id: string
+              gallery: string[]
+              assets: Record<string, unknown>
+            }
+            sessionMeta: Map<string, unknown>
+            importRunning: boolean
+          }
+        }
       }
     ).__photobooksProject
     const frame = document.querySelector(
       '[data-testid="spread-frame"][data-filled="true"]',
     )
+    const placedId = frame?.getAttribute('data-asset-id') ?? ''
+    const store = project?.getBookStoreSnapshot()
     return {
-      photoRoot: project?.getPhotoRootSessionSnapshot?.(),
+      photoRoot: project?.getPhotoRootSessionSnapshot(),
+      store: {
+        bookId: store?.book.id,
+        gallery: store?.book.gallery,
+        record: store?.book.assets[placedId],
+        sessionMeta: store?.sessionMeta.get(placedId),
+        importRunning: store?.importRunning,
+      },
+      leaveCopies: Object.keys(localStorage)
+        .filter((key) => key.startsWith('photobooks:leave-copy:'))
+        .map((key) => {
+          const copy = JSON.parse(localStorage.getItem(key) ?? '{}') as {
+            assets?: Record<string, unknown>
+          }
+          return { key, record: copy.assets?.[placedId] }
+        }),
       frameAttrs: frame?.getAttributeNames().map((name) => {
         return `${name}=${String(frame.getAttribute(name))}`
       }),
@@ -66,7 +133,10 @@ test.afterEach(async ({ page }, testInfo) => {
       manifest,
     }
   })
-  console.log(`[reload-real-size diag] ${JSON.stringify(state)}`)
+  const savedBooks = await readSavedBooks(page)
+  console.log(
+    `[reload-real-size diag] ${JSON.stringify({ ...state, savedBeforeReload, savedBooks })}`,
+  )
 })
 
 /**
@@ -138,6 +208,7 @@ test('reload keeps a placed 24 MP photo at its real size, not the cached thumb s
   page,
 }) => {
   test.setTimeout(240_000)
+  savedBeforeReload = null
   await page.goto('/?testLibrary=1')
   await expect(page.getByTestId('book-size')).toContainText(/· saved$/, {
     timeout: 15_000,
@@ -165,6 +236,7 @@ test('reload keeps a placed 24 MP photo at its real size, not the cached thumb s
   await expect(page.getByTestId('editor-status')).toHaveText('Book saved', {
     timeout: 60_000,
   })
+  savedBeforeReload = await readSavedBooks(page)
   await page.reload()
   await expect(page.getByTestId('editor-status')).toHaveText('Book restored', {
     timeout: 30_000,
