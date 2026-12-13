@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SitePageAssets, SitePageInput } from '../siteInput'
-import { buildSiteTree, type SiteExportInput } from '.'
+import { buildSiteTree } from './buildSiteTree'
+import type { SiteExportInput } from './types'
 import {
   derivativesFor,
   makePhotoBook,

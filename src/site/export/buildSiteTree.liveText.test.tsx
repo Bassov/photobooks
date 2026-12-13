@@ -4,7 +4,7 @@ import type { Book, Frame } from '../../core'
 import { makeFrame } from '../../core/testing/fixtures'
 import type { SiteBookData } from '../siteInput'
 import { SlideContent } from '../SiteSlide'
-import { buildSiteTree, SITE_MANIFEST_PATH } from '.'
+import { buildSiteTree, SITE_MANIFEST_PATH } from './buildSiteTree'
 import {
   derivativesFor,
   fileText,
