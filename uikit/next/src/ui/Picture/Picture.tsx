@@ -11,6 +11,7 @@ import {
 import {
   failHeld,
   fades,
+  forgetHeld,
   holdOf,
   note,
   round,
@@ -24,6 +25,8 @@ import "./Picture.css"
 
 interface Hold extends HoldRule {
   readonly force?: "mid"
+  /** The addresses this hold failed (`failHeld`), forgotten when it leaves (`forgetHeld`). */
+  readonly failed: Set<string>
 }
 
 const HoldContext = createContext<Hold | undefined>(undefined)
@@ -38,9 +41,11 @@ export interface PictureHoldProps extends HoldRule {
 
 /** A scenario's hold (Designer Spec rd-demo-book-1 2.3) around the places it draws: a picture in `late` is never
  *  asked; a picture in `fail` (or every one, `"all"`) is noted failed without a request, once. Ids are the book's
- *  (`"05"`), any width. */
+ *  (`"05"`), any width. When the hold leaves, the failures it forced are forgotten (a real one stays). */
 export function PictureHold({ late, fail, force, children }: PictureHoldProps) {
-  return <HoldContext.Provider value={{ late, fail, force }}>{children}</HoldContext.Provider>
+  const [failed] = useState(() => new Set<string>())
+  useEffect(() => () => forgetHeld(failed), [failed])
+  return <HoldContext.Provider value={{ late, fail, force, failed }}>{children}</HoldContext.Provider>
 }
 
 /** The ground of a place while its picture is on its way (Spec 1): the photo's `tone`, else the table. */
@@ -77,8 +82,9 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   }
 
   useEffect(() => {
-    if (held === "fail") failHeld(src)
-  }, [held, src])
+    // `held` is "fail" only under a hold, so `rule` is there
+    if (held === "fail" && rule) failHeld(src, rule.failed)
+  }, [held, src, rule])
 
   const late = held === "late"
   const pic = late ? "wait" : state === "there" ? "there" : state === "failed" ? "failed" : "wait"

@@ -178,6 +178,31 @@ describe("PictureHold", () => {
     expect(main(container).getAttribute("src")).toBe(src)
   })
 
+  it("forgets its forced failure when it leaves: the same address elsewhere is asked; back again it fails", () => {
+    const src = `${host()}09-640.webp`
+    const first = held(undefined, "all", src)
+    expect(main(first.container).dataset.pic).toBe("failed")
+    first.unmount()
+    const { container } = draw({ src, alt: "" })
+    expect(main(container).dataset.pic).toBe("wait")
+    expect(main(container).getAttribute("src")).toBe(src)
+    cleanup()
+    const again = held(undefined, "all", src)
+    expect(main(again.container).dataset.pic).toBe("failed")
+  })
+
+  it("keeps a real failure when it leaves", () => {
+    const src = `${host()}10-640.webp`
+    const { container, unmount } = draw({ src, alt: "" })
+    fireEvent.error(main(container))
+    unmount()
+    const hold = held(undefined, "all", src)
+    expect(main(hold.container).dataset.pic).toBe("failed")
+    hold.unmount()
+    const after = draw({ src, alt: "" })
+    expect(main(after.container).dataset.pic).toBe("failed")
+  })
+
   it("asks for a picture outside the rule", () => {
     const src = `${host()}07-640.webp`
     const { container } = held(["05"], ["06"], src)
