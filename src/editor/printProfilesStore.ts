@@ -51,8 +51,11 @@ const commit = store.commit
 export const bindPrintProfilesLibrary = store.bind
 /** Settles once every queued load / write of `library.json` has run. */
 export const printProfilesSettled = store.settled
-export const getPrintProfilesState = store.get
 export const subscribePrintProfiles = store.subscribe
+
+export function getPrintProfilesState(): PrintProfilesState {
+  return store.get()
+}
 
 /** The library's custom profiles in creation order. */
 export function getPrintProfiles(): readonly PrintProfile[] {
