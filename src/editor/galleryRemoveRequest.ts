@@ -1,33 +1,17 @@
 import { getPlacementCountSnapshot, removeAssetFromGallery } from './bookStore'
+import { createFlagStore } from './flagStore'
 import { getSelectedAssetId, setSelectedAssetId } from './gallerySelection'
 import { setEditorStatus } from './editorStatus'
 
-type Listener = () => void
+/** Every request / confirm notifies, even with an unchanged id. */
+const pending = createFlagStore<string | null>(null, () => false)
 
-let pending: string | null = null
-const listeners = new Set<Listener>()
-
-function emit(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-export function getPendingGalleryRemoveId(): string | null {
-  return pending
-}
-
-export function subscribePendingGalleryRemove(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const getPendingGalleryRemoveId = pending.get
+export const subscribePendingGalleryRemove = pending.subscribe
 
 export function cancelGalleryRemove(): void {
-  if (pending !== null) {
-    pending = null
-    emit()
+  if (pending.get() !== null) {
+    pending.set(null)
   }
 }
 
@@ -42,17 +26,15 @@ function removeNow(assetId: string, name: string): void {
 /** Remove now when unplaced; otherwise ask first (placed frames will empty). */
 export function requestGalleryRemove(assetId: string, name: string): void {
   if (getPlacementCountSnapshot(assetId) > 0) {
-    pending = assetId
-    emit()
+    pending.set(assetId)
     return
   }
   removeNow(assetId, name)
 }
 
 export function confirmGalleryRemove(name: string): void {
-  const assetId = pending
-  pending = null
-  emit()
+  const assetId = pending.get()
+  pending.set(null)
   if (assetId !== null) {
     removeNow(assetId, name)
   }

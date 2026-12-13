@@ -390,6 +390,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r87-demo-book-pic-pages](roadmap/P5/design-r87-demo-book-pic-pages.md) — Bug: /next-roadmap-item design-r87-demo-book-pic-pages
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [feature] [craft-flag-stores-a](roadmap/P5/craft-flag-stores-a.md) — Bug: /next-roadmap-item craft-flag-stores-a
+- [ ] [feature] [craft-flag-stores-b](roadmap/P5/craft-flag-stores-b.md) — Bug: /next-roadmap-item craft-flag-stores-b
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
 - [ ] [lite] [design-r88-demo-wait-fail](roadmap/P5/design-r88-demo-wait-fail.md) — Bug: /next-roadmap-item design-r88-demo-wait-fail
 - [ ] [lite] [review-f4-save-error](roadmap/P5/review-f4-save-error.md) — Bug: /next-roadmap-item review-f4-save-error

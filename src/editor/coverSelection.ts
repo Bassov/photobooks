@@ -1,5 +1,6 @@
 import { setBookSettingsSelected } from './bookSettingsSelection'
 import { setEndpaperSelected } from './endpaperSelection'
+import { createFlagStore } from './flagStore'
 
 /**
  * Whether the cover (not a spread) is the editor's current selection. Kit step
@@ -7,29 +8,14 @@ import { setEndpaperSelected } from './endpaperSelection'
  * spine · front and the inspector shows the cover. Picking a spread or a frame
  * leaves it.
  */
-let selected = false
-const listeners = new Set<() => void>()
+const selected = createFlagStore(false)
 
-export function isCoverSelected(): boolean {
-  return selected
-}
-
-export function subscribeCoverSelection(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const isCoverSelected = selected.get
+export const subscribeCoverSelection = selected.subscribe
 
 /** Picking the cover or any other item also leaves Book settings. */
 export function setCoverSelected(next: boolean): void {
   setBookSettingsSelected(false)
   setEndpaperSelected(null)
-  if (next === selected) {
-    return
-  }
-  selected = next
-  for (const listener of listeners) {
-    listener()
-  }
+  selected.set(next)
 }
