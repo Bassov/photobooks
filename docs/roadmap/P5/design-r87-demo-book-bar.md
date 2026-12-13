@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r87-demo-book-bar
+Status: done
 
 Round 87 of the redesign program (phase K, kit-only), from Designer parity rd-demo-book p1 (2026-12-13, NOT PASS).
 Kit-only, new tree (`uikit/next/src`); no old-kit edits.
