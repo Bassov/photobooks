@@ -11,7 +11,6 @@ import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import {
   arrangeOp,
-  arrangeShortcut,
   deleteFramesOp,
   frameLocked,
   installArrangeKeys,
@@ -67,22 +66,29 @@ function parentBook(count: number, lockedId?: string): Book {
 
 const onParent = (frameId: string) => ({ spreadId: 'm', frameId })
 
-describe('arrangeShortcut', () => {
+describe('arrange shortcuts', () => {
+  afterEach(() => {
+    resetFrameSelection()
+    resetBookStore()
+  })
+
   it.each([
-    ['BracketRight', false, { kind: 'z', move: 'forward' }],
-    ['BracketRight', true, { kind: 'z', move: 'front' }],
-    ['BracketLeft', false, { kind: 'z', move: 'backward' }],
-    ['BracketLeft', true, { kind: 'z', move: 'back' }],
-    ['KeyL', true, { kind: 'lock' }],
-    ['KeyL', false, null],
-    ['KeyZ', false, null],
-  ])('Ctrl or Cmd + %s (Shift %s)', (code, shiftKey, action) => {
-    expect(arrangeShortcut({ ...KEY, code, shiftKey, ctrlKey: true })).toEqual(
-      action,
-    )
-    expect(arrangeShortcut({ ...KEY, code, shiftKey, metaKey: true })).toEqual(
-      action,
-    )
+    ['BracketRight', false, 3, false],
+    ['BracketRight', true, 3, false],
+    ['BracketLeft', false, 1, false],
+    ['BracketLeft', true, 1, false],
+    ['KeyL', true, 2, true],
+  ])('Ctrl or Cmd + %s (Shift %s)', (code, shiftKey, expectedLayer, locked) => {
+    for (const mod of ['ctrlKey', 'metaKey'] as const) {
+      seed(stackBook(3))
+      setFrameSource(at('f1'))
+      const off = installArrangeKeys()
+      const event = press({ code, shiftKey, [mod]: true })
+      off()
+      expect(event.defaultPrevented).toBe(true)
+      expect(layer('f1')).toBe(expectedLayer)
+      expect(frameLocked(getBookStoreSnapshot().book, at('f1'))).toBe(locked)
+    }
   })
 
   test.prop([
@@ -92,18 +98,19 @@ describe('arrangeShortcut', () => {
     fc.boolean(),
     fc.boolean(),
   ])(
-    'acts only with Ctrl or Cmd and never with Alt',
+    'acts only with Ctrl or Cmd, never with Alt, and Ctrl+L only with Shift',
     (code, ctrlKey, metaKey, shiftKey, altKey) => {
-      const action = arrangeShortcut({
-        code,
-        ctrlKey,
-        metaKey,
-        shiftKey,
-        altKey,
-      })
-      if (!(ctrlKey || metaKey) || altKey) {
-        expect(action).toBeNull()
-      }
+      seed(stackBook(3))
+      setFrameSource(at('f1'))
+      const off = installArrangeKeys()
+      const event = press({ ...KEY, code, ctrlKey, metaKey, shiftKey, altKey })
+      off()
+      const acts =
+        (ctrlKey || metaKey) &&
+        !altKey &&
+        code !== 'KeyA' &&
+        (code !== 'KeyL' || shiftKey)
+      expect(event.defaultPrevented).toBe(acts)
     },
   )
 })

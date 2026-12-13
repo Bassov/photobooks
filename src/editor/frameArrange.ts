@@ -12,8 +12,8 @@ import {
 import type { IconProps } from '../ui/Icon'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
 import type { FrameDragSource } from './dropTargets'
+import { EDITOR_SHORTCUT, registerKeymap, type KeyChord } from './editorKeymap'
 import { getFrameSelection, getFrameSource } from './frameSelection'
-import { isTypingTarget } from './isTypingTarget'
 
 /**
  * Z-order and lock for one frame, shared by the inspector Arrange section, the
@@ -69,33 +69,6 @@ export function lockOp(target: FrameTarget, locked: boolean): BookOp {
     frameId: target.frameId,
     locked,
   }
-}
-
-/**
- * Ctrl/Cmd+] forward, Ctrl/Cmd+[ backward, with Shift to the front / back;
- * Ctrl/Cmd+Shift+L toggles the lock. Physical keys, so Shift and the layout
- * do not change the bracket.
- */
-export function arrangeShortcut(key: {
-  code: string
-  ctrlKey: boolean
-  metaKey: boolean
-  shiftKey: boolean
-  altKey: boolean
-}): ArrangeAction | null {
-  if (!(key.ctrlKey || key.metaKey) || key.altKey) {
-    return null
-  }
-  if (key.code === 'KeyL') {
-    return key.shiftKey ? { kind: 'lock' } : null
-  }
-  if (key.code === 'BracketRight') {
-    return { kind: 'z', move: key.shiftKey ? 'front' : 'forward' }
-  }
-  if (key.code === 'BracketLeft') {
-    return { kind: 'z', move: key.shiftKey ? 'back' : 'backward' }
-  }
-  return null
 }
 
 /**
@@ -278,31 +251,48 @@ export function selectedSet(): FrameSetTarget | null {
   return selection !== null && selection.frameIds.length > 1 ? selection : null
 }
 
+/** Runs `action` on the selected frame(s); false (the key stays the browser's) without one. */
+function arrangeSelection(action: ArrangeAction): boolean {
+  const book = getBookStoreSnapshot().book
+  const set = selectedSet()
+  if (set !== null) {
+    if (findSetFrames(book, set).length === 0) return false
+    runSetArrangeAction(set, action)
+    return true
+  }
+  const target = getFrameSource()
+  if (target === null || findTargetFrame(book, target) === undefined) {
+    return false
+  }
+  runArrangeAction(target, action)
+  return true
+}
+
+/**
+ * Ctrl/Cmd+] forward, Ctrl/Cmd+[ backward, with Shift to the front / back;
+ * Ctrl/Cmd+Shift+L toggles the lock. Physical keys, so Shift and the layout
+ * do not change the bracket.
+ */
+const ARRANGE_KEYS: readonly [string, KeyChord, ArrangeAction][] = [
+  ['forward', { code: 'BracketRight' }, { kind: 'z', move: 'forward' }],
+  [
+    'front',
+    { code: 'BracketRight', shift: true },
+    { kind: 'z', move: 'front' },
+  ],
+  ['backward', { code: 'BracketLeft' }, { kind: 'z', move: 'backward' }],
+  ['back', { code: 'BracketLeft', shift: true }, { kind: 'z', move: 'back' }],
+  ['lock', { code: 'KeyL', shift: true }, { kind: 'lock' }],
+]
+
 /** Arrange shortcuts on the selected frame(s); without one the key stays the browser's. */
 export function installArrangeKeys(): () => void {
-  const onKey = (event: KeyboardEvent) => {
-    const action = arrangeShortcut(event)
-    if (action === null || isTypingTarget(event.target)) return
-    const set = selectedSet()
-    if (set !== null) {
-      if (findSetFrames(getBookStoreSnapshot().book, set).length > 0) {
-        event.preventDefault()
-        runSetArrangeAction(set, action)
-      }
-      return
-    }
-    const target = getFrameSource()
-    if (
-      target === null ||
-      findTargetFrame(getBookStoreSnapshot().book, target) === undefined
-    ) {
-      return
-    }
-    event.preventDefault()
-    runArrangeAction(target, action)
-  }
-  window.addEventListener('keydown', onKey)
-  return () => {
-    window.removeEventListener('keydown', onKey)
-  }
+  return registerKeymap(
+    ARRANGE_KEYS.map(([name, chord, action]) => ({
+      id: `arrange-${name}`,
+      chords: [{ ...chord, mod: true, repeat: true }],
+      off: EDITOR_SHORTCUT,
+      run: () => arrangeSelection(action),
+    })),
+  )
 }

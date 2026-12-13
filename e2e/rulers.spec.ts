@@ -61,6 +61,46 @@ test('rulers are off by default; Shift+R shows / hides them (no bar control)', a
   await expect(page.getByTestId('ruler-x')).toBeVisible()
 })
 
+test('Shift+R typed into a text box never paints the rulers', async ({
+  page,
+}) => {
+  await openSessionEditor(page)
+  // Where the top ruler paints when it is on.
+  await page.keyboard.press('Shift+R')
+  const strip = await page.getByTestId('ruler-x').boundingBox()
+  expect(strip).not.toBeNull()
+  await page.keyboard.press('Shift+R')
+  await expect(page.getByTestId('ruler-x')).toHaveCount(0)
+  const px = (strip?.x ?? 0) + (strip?.width ?? 0) / 2
+  const py = (strip?.y ?? 0) + (strip?.height ?? 0) / 2
+  const rulerPainted = () =>
+    page.evaluate(
+      ([x, y]) =>
+        document
+          .elementsFromPoint(x, y)
+          .some((el) => el.closest('[data-testid="ruler-x"]') !== null),
+      [px, py] as const,
+    )
+
+  await page.getByTestId('book-title').click()
+  const box = page.getByTestId('book-pages-input')
+  await box.focus()
+  await page.keyboard.press('Shift+R')
+  await page.keyboard.press('Control+Quote')
+  await waitFrames(page, 2)
+  await expect(box).toBeFocused()
+  expect(await rulerPainted()).toBe(false)
+  await expect(page.getByTestId('grid-topbar-toggle')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+
+  // Off the box the same key paints them: the box above is not inert.
+  await box.blur()
+  await page.keyboard.press('Shift+R')
+  await expect.poll(rulerPainted).toBe(true)
+})
+
 test('rulers follow the active spread through scroll and zoom; the page never scrolls', async ({
   page,
 }) => {
