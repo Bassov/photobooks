@@ -77,6 +77,11 @@ const fieldBox = (page: Page, name: string) =>
 const lock = (page: Page) => panel(page).getByRole('switch', { name: 'Lock' })
 const lockTrack = (page: Page) =>
   panel(page).locator('.pk-insp-switch .pk-switch-track')
+/** `Frame` selects 06 on page 8 (Round 89); the field mechanics below run on the hero of page 7, selected by a click. */
+async function selectHero(page: Page) {
+  await page.locator('[data-frame="hero"]').click()
+  await expect(panel(page).locator('.pk-insp-sub')).toHaveText('Page 7')
+}
 
 test.describe('IN01 Frame', () => {
   test('D9: the panel 300 wide, header 65.9, Photo 326.5, Frame 274, Caption 77', async ({
@@ -87,7 +92,7 @@ test.describe('IN01 Frame', () => {
     const head = panel(page).locator('.pk-insp-h')
     await expectBox(head, { x: LEFT, y: 56, width: 300, height: 65.9 })
     await expect(head.getByRole('heading', { level: 2 })).toHaveText('Photo')
-    await expect(head.locator('.pk-insp-sub')).toHaveText('Page 7')
+    await expect(head.locator('.pk-insp-sub')).toHaveText('Page 8')
     await expectBox(head.locator('.pk-insp-i'), {
       x: LEFT + 16,
       y: 56 + 17,
@@ -130,17 +135,19 @@ test.describe('IN01 Frame', () => {
       width: 64,
       height: 48,
     })
-    // the sample book's 05: its file and pixels from the data, 3024 px over the page's 280 mm
-    await expect(photo.locator('.pk-insp-file-name')).toHaveText('05.webp')
+    // the sample book's 06 (Spec rd-demo-book 4, Round 89): its file and pixels from the data, 2880 px over its
+    // frame's 114.8 mm
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('06.webp')
     await expectBox(photo.locator('.pk-insp-file-name'), {
       x: LEFT + 88,
       height: 12,
     })
-    await expect(photo.locator('.pk-insp-file-px')).toHaveText('3024 × 2268 px')
-    await expect(photo.locator('.pk-insp-ppi')).toHaveText('274 ppi')
+    await expect(photo.locator('.pk-insp-file-px')).toHaveText('2880 × 3840 px')
+    await expect(photo.locator('.pk-insp-ppi')).toHaveText('637 ppi')
     await expectBox(photo.locator('.pk-insp-ppi'), {
       x: LEFT + 88,
-      width: 49,
+      // `637 ppi`: the chip runs with its digits
+      width: 51,
       height: 19,
     })
     await expectBox(photo.locator('.pk-seg'), {
@@ -226,10 +233,11 @@ test.describe('IN01 Frame', () => {
       height: 28,
     })
     for (const [name, value] of [
-      ['X', '0'],
-      ['Y', '0'],
-      ['W', '280'],
-      ['H', '210'],
+      // 06's frame on page 8, X from that page's edge (362.6 − 280)
+      ['X', '82.6'],
+      ['Y', '18.9'],
+      ['W', '114.8'],
+      ['H', '172.2'],
       ['Angle', '0°'],
     ] as const)
       await expect(field(page, name)).toHaveValue(value)
@@ -262,7 +270,8 @@ test.describe('IN01 Frame', () => {
     await expect(order.getByRole('button')).toHaveCount(4)
     await expectBox(order.locator('svg').first(), { width: 15, height: 15 })
     await expect(panel(page).locator('.pk-insp-capline')).toHaveText(
-      'layer 2 of 6',
+      // 06 above the tall frame and the hero (Round 89)
+      'layer 3 of 6',
     )
     await expectBox(panel(page).locator('.pk-insp-capline'), {
       y: top + 213,
@@ -303,6 +312,7 @@ test.describe('IN01 Frame', () => {
   }) => {
     await open(page)
     const hero = page.locator('[data-frame="hero"]')
+    await selectHero(page)
     await expectBox(hero, HERO)
     await field(page, 'X').fill('120')
     await field(page, 'X').press('Enter')
@@ -336,6 +346,7 @@ test.describe('IN01 Frame', () => {
     page,
   }) => {
     await open(page)
+    await selectHero(page)
     const panelBox = await box(panel(page))
     const t = await box(lockTrack(page))
     // the switch off, then on, by paint
@@ -394,10 +405,10 @@ test.describe('IN01 Frame', () => {
     await expect(field(page, 'Angle')).toHaveValue('4°')
     await page.locator('[data-frame="s2"]').click()
     await expect(panel(page).locator('.pk-insp-file-name')).not.toHaveText(
-      '05.webp',
+      '06.webp',
     )
     await expect(field(page, 'Angle')).toHaveValue('0°')
-    await page.locator('[data-frame="hero"]').click()
+    await page.locator('[data-frame="s1"]').click()
     await expect(field(page, 'Angle')).toHaveValue('4°')
     await page.keyboard.press('Escape')
     // nothing selected: the Spread panel (D12) takes the Photo panel's place

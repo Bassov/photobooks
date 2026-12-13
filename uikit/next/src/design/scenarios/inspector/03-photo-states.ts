@@ -7,7 +7,7 @@ import type { DesignScenario } from "../../scenarios"
    IN03 Empty frame: the empty frame on page 8 of pages 7–8 (`Empty frame`, `Page 8`, Photo and Frame, no Caption);
    IN04 A small file: the book's own low photo, 87 (3024 × 1134 px) across pages 107–108, 137 ppi, under the shop's
          150 (Designer Spec rd-demo-book 4 "Inspector photo");
-   IN05 A missing file: the hero of pages 7–8 gone from the book's folder (rd-book's missing frame on the page too);
+   IN05 A missing file: 06 of pages 7–8 (`s1`, page 8; Spec rd-demo-book 4) gone from the book's folder (rd-book's missing frame on the page too);
    IN06 Adjust opened: 87 on pages 107–108 with Adjust opened at +12, 0, −8. */
 
 /** Pages 7–8 and 107–108 by their index in the book. */
@@ -24,7 +24,7 @@ const at = (spread: number, selected: string, photo?: PhotoStart): DesignStart &
 export const scenarios: readonly DesignScenario[] = [
   { nn: 3, name: "Empty frame", start: at(PAGES_7_8, "hand-1") },
   { nn: 4, name: "A small file", start: at(PAGES_107_108, "frame-1") },
-  { nn: 5, name: "A missing file", start: at(PAGES_7_8, "hero", { missing: true }) },
+  { nn: 5, name: "A missing file", start: at(PAGES_7_8, "s1", { missing: true }) },
   {
     nn: 6,
     name: "Adjust opened",
