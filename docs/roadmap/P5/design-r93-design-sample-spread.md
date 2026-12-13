@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] Round 93 M277 (hand-off C2): drop `uikit/src/design/demo/more78.ts` (four frames laid over photos 05 / 06 on
+- [x] Round 93 M277 (hand-off C2): drop `uikit/src/design/demo/more78.ts` (four frames laid over photos 05 / 06 on
       pages 7–8, the sample Title across a photo on 81 of 93 Design scenarios). A scenario that needs the book's two
       frames or fewer shows pages 7–8 as the book has them; one that needs more frames, a text frame or an empty frame
       starts `arranged`, from the six-frame spread Arrange shows (Spread: hero, two photos under it, the Title, an empty
