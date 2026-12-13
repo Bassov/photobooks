@@ -11,7 +11,6 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const SLUG = 'pasteboard-workspace'
 const PAGE = 'rgb(255, 255, 255)'
-const INK_2 = 'rgb(91, 95, 89)'
 const EMPTY = [238, 240, 236]
 const LIFTED =
   'rgba(18, 19, 17, 0.14) 0px 2px 2px 0px, rgba(18, 19, 17, 0.36) 0px 30px 50px -16px'
@@ -25,6 +24,13 @@ const PAGES_7_8_MM = [
   { x: 182, y: 107.5, w: 77, h: 84.5 },
   { x: 424, y: 18, w: 118, h: 174 },
   { x: 301, y: 107.5, w: 77, h: 84.5 },
+]
+
+/** Pages 7–8 of the sample book as it is (R1, rd-demo-book 3): 05 over the whole of page 7, 06 on page 8 (hand-off
+ *  3: x 362.6, y 18.9, 114.8 × 172.2 mm). */
+const R1_7_8_MM = [
+  { x: 0, y: 0, w: 280, h: 210 },
+  { x: 362.6, y: 18.9, w: 114.8, h: 172.2 },
 ]
 
 /** The Studio's `04-layouts.js` LAYOUTS as it writes them: on the left page, the right page, or across. */
@@ -185,34 +191,26 @@ test('PW01 Spread: pages 7–8 on the table, 1384 × 519 at 28, 77 under the tab
   expect(scroll).toEqual([0, 0])
 })
 
-test('PW01 Spread: the frames of Hero + grid by layoutsFor, four photos and one empty frame', async ({
+test('PW01 Spread: R1, pages 7–8 as they are: their own two frames, 05 and 06, no empty frame', async ({
   page,
 }) => {
   await open(page, 'Spread')
-  await expect(spread(page)).toHaveAttribute('data-layout', 'hero-grid')
-  const [hero] = layoutsFor(4)
-  expect(hero?.name).toBe('Hero + grid')
-  await expect(slots(page)).toHaveCount(5)
-  for (const [i, f] of (hero?.frames ?? []).entries()) {
-    const want = PAGES_7_8_MM[i] ?? { x: NaN, y: NaN, w: NaN, h: NaN }
-    const k = 1384 / 560
-    await expectBox(slots(page).nth(i), {
-      x: 28 + f.x * 1384,
-      y: 133 + f.y * 519,
-      width: f.w * 1384,
-      height: f.h * 519,
-    })
+  // R1 (rd-demo-book 3): the sample book at rest, its picture spreads the Studio's own `~designed` layout
+  await expect(spread(page)).toHaveAttribute('data-layout', /~designed$/)
+  await expect(slots(page)).toHaveCount(2)
+  const k = 1384 / 560
+  for (const [i, want] of R1_7_8_MM.entries())
     await expectBox(slots(page).nth(i), {
       x: 28 + want.x * k,
       y: 133 + want.y * k,
       width: want.w * k,
       height: want.h * k,
     })
-  }
+  await expect(page.locator('.pk-tray')).toContainText('88 of 91 placed')
   // photos cover their frames from their focus points
   const photos = spread(page).locator('.pk-slot[data-kind="photo"]')
-  await expect(photos).toHaveCount(4)
-  await expect(photos.locator('img')).toHaveCount(4)
+  await expect(photos).toHaveCount(2)
+  await expect(photos.locator('img')).toHaveCount(2)
   for (const img of await photos.locator('img').all()) {
     await expect(img).toHaveJSProperty('complete', true)
     expect(
@@ -221,47 +219,38 @@ test('PW01 Spread: the frames of Hero + grid by layoutsFor, four photos and one 
     expect(await css(img, 'object-fit')).toBe('cover')
     await expectBox(img, await box(img.locator('..')))
   }
-  // R2 `Hero + grid` (rd-demo-book 4): the hero is 05, centred
-  expect(await css(photos.first().locator('img'), 'object-position')).toBe(
-    '50% 50%',
+  // 05 bleeds over page 7, 06 stands on page 8, both centred
+  const want = ['05', '06']
+  for (const [i, nn] of want.entries()) {
+    const img = photos.nth(i).locator('img')
+    expect(await css(img, 'object-position')).toBe('50% 50%')
+    await expect(img).toHaveAttribute('alt', photoOf(nn).alt)
+  }
+  await expect(spread(page).locator('.pk-slot[data-kind="empty"]')).toHaveCount(
+    0,
   )
-  await expect(photos.first().locator('img')).toHaveAttribute(
-    'alt',
-    photoOf('05').alt,
-  )
-  // the empty frame on the table (kit.css `.k-cv .pb-slot.is-empty`)
-  const empty = spread(page).locator('.pk-slot[data-kind="empty"]')
-  await expect(empty).toHaveCount(1)
-  expect(await css(empty, 'background-color')).toBe(`rgb(${EMPTY.join(', ')})`)
-  expect(await css(empty, 'box-shadow')).toBe(
-    'rgba(18, 19, 17, 0.18) 0px 0px 0px 1px inset',
-  )
-  expect(await css(empty, 'content', '::after')).toBe('"Drop a photo"')
-  expect(await css(empty, 'font-size', '::after')).toBe('11px')
-  expect(await css(empty, 'color', '::after')).toBe(INK_2)
 })
 
-test('PW01 Spread: the spread is painted: paper, photos, the empty frame, the fold', async ({
+test('PW01 Spread: the spread is painted: paper, photos, the fold', async ({
   page,
 }) => {
   await open(page, 'Spread')
-  await expect(spread(page).locator('img').first()).toHaveJSProperty(
-    'complete',
-    true,
-  )
+  for (const img of await spread(page).locator('img').all())
+    await expect(img).toHaveJSProperty('complete', true)
   const k = 1384 / 560
-  const [white, emptyGround, fold, heroMid] = await pixelsAt(paper(page), [
-    { x: 10, y: 10 }, // paper outside every frame
-    { x: 378 * k - 8, y: 192 * k - 8 }, // the empty frame's lower right, clear of its edge and words
-    { x: 692, y: 5 }, // the fold at the spread's middle, above the frames
-    { x: 179.5 * k, y: 60 * k }, // the hero photo
+  const [white, fold, five, six] = await pixelsAt(paper(page), [
+    { x: 1384 - 10, y: 10 }, // page 8's paper outside 06's frame
+    { x: 692, y: 5 }, // the fold at the spread's middle, on page 8's paper
+    { x: 140 * k, y: 105 * k }, // 05, the whole of page 7
+    { x: (362.6 + 114.8 / 2) * k, y: 105 * k }, // 06
   ])
   expect(white?.slice(0, 3)).toEqual([255, 255, 255])
-  expect(emptyGround?.slice(0, 3)).toEqual(EMPTY)
   // the fold darkens the paper (ink at 22 % on white at its middle)
   for (const c of fold?.slice(0, 3) ?? []) expect(c).toBeLessThan(215)
-  expect(heroMid?.slice(0, 3)).not.toEqual([255, 255, 255])
-  expect(heroMid?.slice(0, 3)).not.toEqual(EMPTY)
+  for (const p of [five, six]) {
+    expect(p?.slice(0, 3)).not.toEqual([255, 255, 255])
+    expect(p?.slice(0, 3)).not.toEqual(EMPTY)
+  }
 })
 
 test('PW01 Spread: Design keeps the spread, placed in the narrower table; Back is the whole book', async ({

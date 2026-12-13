@@ -32,14 +32,14 @@ export interface BookSettingsValue {
   bleed: number
 }
 
-/** The sample book at rest (`12`): Custom 280 × 210 mm landscape, 26 pages, endpapers, page numbers outer from 1,
- *  Generic (its 3 mm bleed), printed, matte. */
+/** The sample book at rest (`12`; hand-off rd-demo-book 4.8): Custom 280 × 210 mm landscape, 110 pages, endpapers,
+ *  page numbers outer from 1, Generic (its 3 mm bleed), printed, matte. */
 export const REST: BookSettingsValue = {
   size: "custom",
   orientation: "landscape",
   w: 280,
   h: 210,
-  pages: 26,
+  pages: 110,
   endpapers: true,
   numbers: { show: true, position: "outer", start: 1, format: "arabic", skipFirst: true },
   shop: "generic",

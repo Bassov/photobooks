@@ -743,7 +743,7 @@ function BookFrame({
                   isLast={live === book.spreads.length - 1 && !ends}
                   onShuffle={lay.shuffle}
                   shuffleOff={lay.fitting.length < 2}
-                  layouts={layouts}
+                  layouts={lay.fitting.length > 0 ? layouts : null}
                   onAllLayouts={start.sheetBeside ? undefined : sheet.toggle}
                   allLayoutsOn={sheetOn}
                 />

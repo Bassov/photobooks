@@ -159,15 +159,15 @@ test('C13: more pages add empty spreads at the end; fewer take the last ones wit
 }) => {
   await open(page, 'Book settings')
   await settled(pop(page))
-  await expect(spreads(page)).toHaveCount(13)
+  await expect(spreads(page)).toHaveCount(55)
 
   // More: an empty spread at the end, no toast; the popover stands at once and the plus keeps the focus
   await more(page).click()
-  await expect(pages(page)).toHaveValue('28')
-  await expect(topPages(page)).toHaveText('28 pages')
-  await expect(spreads(page)).toHaveCount(14)
+  await expect(pages(page)).toHaveValue('112')
+  await expect(topPages(page)).toHaveText('112 pages')
+  await expect(spreads(page)).toHaveCount(56)
   await expect(spreads(page).last()).toHaveAccessibleName(
-    'Pages 27–28, 2 empty',
+    'Pages 111–112, 2 empty',
   )
   await expect(toast(page)).toHaveCount(0)
   await expect(pop(page)).toBeVisible()
@@ -177,41 +177,43 @@ test('C13: more pages add empty spreads at the end; fewer take the last ones wit
 
   // a spread with no photos taken: `1 spread removed.`; from the keyboard too (↓ in the field)
   await page.keyboard.press('ArrowDown')
-  await expect(pages(page)).toHaveValue('26')
+  await expect(pages(page)).toHaveValue('110')
   await expect(toast(page)).toHaveText(/^1 spread removed\.\s*Undo$/)
   await expect(pages(page)).toBeFocused()
 
-  // two spreads with photos: `2 spreads removed. Their 4 photos are back in the tray.`
-  await typeInto(pages(page), '22')
-  await expect(spreads(page)).toHaveCount(11)
-  await expect(topPages(page)).toHaveText('22 pages')
+  // three spreads, two with a photo (the colophon, 87, 86): `3 spreads removed. Their 2 photos are back in the tray.`
+  await typeInto(pages(page), '104')
+  await expect(spreads(page)).toHaveCount(52)
+  await expect(topPages(page)).toHaveText('104 pages')
   await expect(toast(page)).toHaveText(
-    /^2 spreads removed\. Their 4 photos are back in the tray\.\s*Undo$/,
+    /^3 spreads removed\. Their 2 photos are back in the tray\.\s*Undo$/,
   )
 
-  // Undo: the two spreads back with their photos, 26 pages
+  // Undo: the three spreads back with their photos, 110 pages
   await undo(page)
-  await expect(spreads(page)).toHaveCount(13)
-  await expect(topPages(page)).toHaveText('26 pages')
-  await expect(spreads(page).last()).toHaveAccessibleName('Pages 25–26')
+  await expect(spreads(page)).toHaveCount(55)
+  await expect(topPages(page)).toHaveText('110 pages')
+  await expect(spreads(page).last()).toHaveAccessibleName('Pages 109–110')
   await expect(
-    spreads(page).last().locator('.pk-fp-paper img'),
+    spreads(page).nth(53).locator('.pk-fp-paper img'),
   ).not.toHaveCount(0)
 
-  // one spread with photos: `1 spread removed. Its 2 photos are back in the tray.`
+  // the colophon (no photo), then one spread with a photo: `1 spread removed. Its photo is back in the tray.`
   await page.locator('.pk-topbar .pk-size').click()
   await settled(pop(page))
-  await expect(pages(page)).toHaveValue('26')
+  await expect(pages(page)).toHaveValue('110')
+  await fewer(page).click()
+  await expect(toast(page)).toHaveText(/^1 spread removed\.\s*Undo$/)
   await fewer(page).click()
   await expect(toast(page)).toHaveText(
-    /^1 spread removed\. Its 2 photos are back in the tray\.\s*Undo$/,
+    /^1 spread removed\. Its photo is back in the tray\.\s*Undo$/,
   )
 
   // two empty spreads: `2 spreads removed.`
   await more(page).click()
   await more(page).click()
-  await expect(pages(page)).toHaveValue('28')
-  await typeInto(pages(page), '24')
+  await expect(pages(page)).toHaveValue('110')
+  await typeInto(pages(page), '106')
   await expect(toast(page)).toHaveText(/^2 spreads removed\.\s*Undo$/)
   // the toast's look (rd-foundation-1 F6): ink ground, its Undo
   expect(await css(toast(page), 'background-color')).toBe(INK)
@@ -222,14 +224,14 @@ test('BS06: pages taken away: the toast stands; Undo puts the spreads back', asy
 }) => {
   await open(page, 'Pages taken away')
   await settled(pop(page))
-  await expect(pages(page)).toHaveValue('22')
-  await expect(spreads(page)).toHaveCount(11)
+  await expect(pages(page)).toHaveValue('106')
+  await expect(spreads(page)).toHaveCount(53)
   await expect(toast(page)).toHaveText(
-    /^2 spreads removed\. Their 4 photos are back in the tray\.\s*Undo$/,
+    /^2 spreads removed\. Their photo is back in the tray\.\s*Undo$/,
   )
   await undo(page)
-  await expect(spreads(page)).toHaveCount(13)
-  await expect(topPages(page)).toHaveText('26 pages')
+  await expect(spreads(page)).toHaveCount(55)
+  await expect(topPages(page)).toHaveText('110 pages')
   await expect(toast(page)).toHaveCount(0)
 })
 

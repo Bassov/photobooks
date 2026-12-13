@@ -378,10 +378,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [switch-root](roadmap/P5/switch-root.md) — Bug: /next-roadmap-item switch-root
 - [ ] [feature] [demo-wait-site](roadmap/P5/demo-wait-site.md) — Bug: /next-roadmap-item demo-wait-site
 - [ ] [feature] [demo-wait-cover-start](roadmap/P5/demo-wait-cover-start.md) — Bug: /next-roadmap-item demo-wait-cover-start
+- [ ] [feature] [design-r87-demo-book-bar](roadmap/P5/design-r87-demo-book-bar.md) — Bug: /next-roadmap-item design-r87-demo-book-bar
 - [ ] [feature] [fv2-no-book-bak](roadmap/P5/fv2-no-book-bak.md) — Bug: /next-roadmap-item fv2-no-book-bak
 - [ ] [lite] [demo-book-pdf](roadmap/P5/demo-book-pdf.md) — Bug: /next-roadmap-item demo-book-pdf
+- [ ] [lite] [design-r87-demo-book-pic-pages](roadmap/P5/design-r87-demo-book-pic-pages.md) — Bug: /next-roadmap-item design-r87-demo-book-pic-pages
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
+- [ ] [lite] [design-r88-demo-wait-fail](roadmap/P5/design-r88-demo-wait-fail.md) — Bug: /next-roadmap-item design-r88-demo-wait-fail
 - [ ] [lite] [demo-size-settings](roadmap/P5/demo-size-settings.md) — Bug: /next-roadmap-item demo-size-settings
 - [ ] [lite] [demo-design-menu-spread](roadmap/P5/demo-design-menu-spread.md) — Bug: /next-roadmap-item demo-design-menu-spread
 - [ ] [feature] [demo-photo-move](roadmap/P5/demo-photo-move.md) — Bug: /next-roadmap-item demo-photo-move

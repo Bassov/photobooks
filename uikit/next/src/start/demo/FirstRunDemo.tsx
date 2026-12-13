@@ -4,6 +4,7 @@ import { FACTS } from "../../sample/book"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
+import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { FirstRun } from "../FirstRun/FirstRun"
 import { SampleLine } from "../SampleLine/SampleLine"
@@ -47,6 +48,8 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
   const [moved, setMoved] = useState(focusMain)
   const page = useRef<HTMLDivElement>(null)
   const [toasts] = useState(() => given ?? new ToastQueue())
+  // the empty book's loose prints that did not arrive (Designer hand-off rd-demo-book-1 3, 4.6)
+  usePhotoTrouble(toasts)
   // in the demo's window the walk's joins stand for the kit's links (Designer spec rd-demo 4.5)
   const walk = useWalk()
   // a drop makes a book only once a library is open; before that it is refused (spec 4.2)

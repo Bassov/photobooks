@@ -1,6 +1,6 @@
 import type { CoverScenario } from "../../scenarios"
 
-/* C2 rd-cover-screen (Designer spec rd-cover 5, 4.1): the Cover screen at rest, 26 pages (CV01); the spine at 32 mm
+/* C2 rd-cover-screen (Designer spec rd-cover 5, 4.1): the Cover screen at rest, 110 pages (CV01); the spine at 32 mm
    (CV04, Studio `11c`); a narrow and a short window (CV20, CV21), where the faces shrink. */
 export const scenarios: readonly CoverScenario[] = [
   { nn: 1, name: "Cover", start: { view: "cover" } },

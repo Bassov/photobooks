@@ -25,7 +25,8 @@ export interface SpreadBarProps {
   views?: Iterable<Key>
   onViews?: (on: Set<Key>) => void
   /** Arrange's layouts, live (rd-book B10): the thumbs of the layouts that suit the spread, in their picker.
-   *  Without it, the foundation's three sample layouts. */
+   *  Without it, the foundation's three sample layouts. `null`: no layout suits (a spread with no photo frame,
+   *  Studio `68`, `69`): no picker and no rule after it, `Shuffle` straight to `All layouts`. */
   layouts?: ReactNode
   /** Arrange's Shuffle: the next layout that suits. */
   onShuffle?: () => void
@@ -79,14 +80,18 @@ export function SpreadBar({
               <span>Shuffle</span>
             </Button>
             <ToolbarRule />
-            {layouts ?? (
-              <LayoutPicker aria-label="Layouts for this spread" defaultSelectedKey={LAYOUTS[0].id}>
-                {LAYOUTS.map((l) => (
-                  <LayoutThumb key={l.id} id={l.id} label={l.label} slots={l.slots} />
-                ))}
-              </LayoutPicker>
+            {layouts === null ? null : (
+              <>
+                {layouts ?? (
+                  <LayoutPicker aria-label="Layouts for this spread" defaultSelectedKey={LAYOUTS[0].id}>
+                    {LAYOUTS.map((l) => (
+                      <LayoutThumb key={l.id} id={l.id} label={l.label} slots={l.slots} />
+                    ))}
+                  </LayoutPicker>
+                )}
+                <ToolbarRule />
+              </>
             )}
-            <ToolbarRule />
             <Button
               form="bar"
               onPress={onAllLayouts}

@@ -24,6 +24,10 @@ const frameBox = (x: number, y: number, w: number, h: number) => ({
 /** kit.js `F.hero` and `F.tall`. */
 const HERO = frameBox(100, 18, 159, 84.5)
 const TALL = frameBox(424, 18, 118, 174)
+/** crop-in-frame on R1 (rd-demo-book 3: the sample book as it is): 06's own frame on page 8 (hand-off 3, row
+ *  frame-selection-handles: x 362.6, y 18.9, 114.8 × 172.2 mm), slot 1 of `Custom, 2 frames`. */
+const SIX = frameBox(362.6, 18.9, 114.8, 172.2)
+const SIX_SLOT = 1
 /** The bar of a photo: centred on it, its lower edge 10 px inside the photo's lower edge. */
 const barOn = (f: { x: number; y: number; width: number; height: number }) => ({
   x: f.x + f.width / 2 - 366 / 2,
@@ -71,7 +75,7 @@ const slot = (page: Page, i: number) =>
 const ring = (page: Page) => page.locator('.pk-pif')
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Photo' })
 const zoom = (page: Page) => bar(page).getByRole('slider', { name: 'Zoom' })
-const crop = (page: Page) => slot(page, 0).locator('.pk-slot-crop')
+const crop = (page: Page) => slot(page, SIX_SLOT).locator('.pk-slot-crop')
 const status = (page: Page) => page.locator('.pk-table-status')
 
 /** The crop's matrix: [scale, tx, ty] in px. */
@@ -114,9 +118,9 @@ const palePhoto = (page: Page) =>
 const paleLine = (page: Page) => page.locator('.pk-pif-extent .pk-extent-line')
 const corner = (page: Page, c: string) =>
   page.locator(`.pk-pif .pk-extent-hit[data-photo-corner="${c}"]`)
-/** CR02's extent (spec rd-design-3 §1, check 4) on the Thailand book: the hero 05 (3024 × 2268, centred) at 160 %
- *  in `Hero + grid`'s hero frame, moved 9 % and 11 % of it (R2, rd-demo-book 4). */
-const CR02_EXTENT = { x: 192.62, y: 69.1, width: 628.73, height: 471.55 }
+/** CR02's extent (spec rd-design-3 §1, check 4) on the Thailand book: 06 (portrait, centred) at 160 % in its own
+ *  frame on page 8, moved 9 % and 11 % of it (R1, rd-demo-book 3). */
+const CR02_EXTENT = { x: 836.19, y: 98.84, width: 510.69, height: 680.92 }
 
 /** RGB painted at points of the window, read from one clipped shot of the whole table (past the paper). */
 async function tablePaint(page: Page, pts: { x: number; y: number }[]) {
@@ -127,12 +131,6 @@ async function tablePaint(page: Page, pts: { x: number; y: number }[]) {
     pts.map((p) => ({ x: p.x - t.x, y: p.y - t.y })),
   )
   return rgba.map((c) => c.slice(0, 3))
-}
-
-/** The photos of pages 7–8 under the hero, on its left page (the lower-left photo). */
-async function photosBelowHero(page: Page) {
-  const boxes = await Promise.all([1, 2, 3].map((i) => box(slot(page, i))))
-  return boxes.filter((b) => b.y > HERO.y + HERO.height && b.x <= HERO.x + 0.5)
 }
 
 /** Drag a corner of the extent by (dx, dy) from its middle with the real pointer; the button stays down. */
@@ -147,7 +145,7 @@ async function dragCorner(page: Page, c: string, dx: number, dy: number) {
 
 /** Drag the selected photo by (dx, dy) with the real pointer, in steps. */
 async function dragPhoto(page: Page, dx: number, dy: number) {
-  const c = centre(HERO)
+  const c = centre(SIX)
   await page.mouse.move(c.x, c.y)
   await page.mouse.down()
   await page.mouse.move(c.x + dx / 2, c.y + dy / 2, { steps: 4 })
@@ -200,11 +198,11 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
-    await expectBox(ring(page), HERO)
+    await expectBox(ring(page), SIX)
     expect(await css(ring(page), 'box-shadow')).toBe(RING)
     expect(await css(ring(page), 'cursor')).toBe('grab')
     await expect(bar(page)).toHaveAttribute('data-place', 'lower')
-    await expectBox(bar(page), barOn(HERO))
+    await expectBox(bar(page), barOn(SIX))
     await expect(zoom(page)).toHaveValue('100')
     await expect(bar(page).getByRole('button')).toHaveText([
       'Rotate',
@@ -220,8 +218,8 @@ test.describe('crop-in-frame', () => {
 
     // paint: the ring is ink 1 px outside the frame's left and top edges, midway along them
     const [left, top] = await paint(page, [
-      { x: Math.floor(HERO.x) - 1, y: Math.round(centre(HERO).y - 30) },
-      { x: Math.round(centre(HERO).x), y: Math.floor(HERO.y) - 1 },
+      { x: Math.floor(SIX.x) - 1, y: Math.round(centre(SIX).y - 30) },
+      { x: Math.round(centre(SIX).x), y: Math.floor(SIX.y) - 1 },
     ])
     expect(left).toEqual([18, 19, 17])
     expect(top).toEqual([18, 19, 17])
@@ -231,18 +229,19 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
-    const img = slot(page, 0).locator('img')
-    // the white of the page left of the hero (where a zoomed photo would reach unclipped), away from the bar
+    const img = slot(page, SIX_SLOT).locator('img')
+    // the white of page 8 left of 06, past its extent at 100 % (17.7 px each side), where the photo at 160 %
+    // reaches unclipped; away from the bar
     const gap = {
-      x: Math.round(HERO.x - 8),
-      y: Math.round(HERO.y + 40),
+      x: Math.round(SIX.x - 40),
+      y: Math.round(SIX.y + 40),
     }
     expect(await paint(page, [gap])).toEqual([[255, 255, 255]])
 
     await setZoom(page, 160)
     await expect(bar(page).locator('.pk-slider-value')).toHaveText('160 %')
     expect(await cropMatrix(page)).toEqual([1.6, 0, 0])
-    await expectBox(ring(page), HERO)
+    await expectBox(ring(page), SIX)
 
     // the drag: closed hand, the status line, the photo follows the pointer
     await dragPhoto(page, 40, 30)
@@ -258,25 +257,25 @@ test.describe('crop-in-frame', () => {
 
     // the frame stays; the photo is clipped by it: outside it only the pale extent shows (rd-design-3 3.5), and
     // the white comes back when the photo is let go
-    await expectBox(ring(page), HERO)
-    await expectBox(slot(page, 0), HERO)
+    await expectBox(ring(page), SIX)
+    await expectBox(slot(page, SIX_SLOT), SIX)
     const [pale] = await paint(page, [gap])
     expect(pale).not.toEqual([255, 255, 255])
     expect(Math.min(...(pale ?? []))).toBeGreaterThan(150)
     await page.keyboard.press('Escape')
     expect(await paint(page, [gap])).toEqual([[255, 255, 255]])
-    await page.mouse.click(centre(HERO).x, centre(HERO).y)
-    await expectBox(ring(page), HERO)
+    await page.mouse.click(centre(SIX).x, centre(SIX).y)
+    await expectBox(ring(page), SIX)
 
     // far past the photo's room: it stops where its edge meets the frame's, no paper shows
     await dragPhoto(page, 400, 400)
     await page.mouse.up()
     const b = await box(img)
-    expect(b.x).toBeLessThanOrEqual(HERO.x + 0.5)
-    expect(b.y).toBeLessThanOrEqual(HERO.y + 0.5)
-    expect(b.x + b.width).toBeGreaterThanOrEqual(HERO.x + HERO.width - 0.5)
-    expect(b.y + b.height).toBeGreaterThanOrEqual(HERO.y + HERO.height - 0.5)
-    expect(Math.abs(b.x - HERO.x)).toBeLessThanOrEqual(0.5)
+    expect(b.x).toBeLessThanOrEqual(SIX.x + 0.5)
+    expect(b.y).toBeLessThanOrEqual(SIX.y + 0.5)
+    expect(b.x + b.width).toBeGreaterThanOrEqual(SIX.x + SIX.width - 0.5)
+    expect(b.y + b.height).toBeGreaterThanOrEqual(SIX.y + SIX.height - 0.5)
+    expect(Math.abs(b.x - SIX.x)).toBeLessThanOrEqual(0.5)
 
     // one gesture, one step: Undo names it, takes the second drag back, then the first
     await page.mouse.move(1153, 28)
@@ -310,26 +309,26 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo selected')
-    const img = slot(page, 0).locator('img')
+    const img = slot(page, SIX_SLOT).locator('img')
     await bar(page).getByRole('button', { name: 'Rotate' }).click()
     expect(await css(img, 'rotate')).toBe('90deg')
     // turned a quarter, the photo still covers its frame
     const r = await box(img)
-    expect(r.x).toBeLessThanOrEqual(HERO.x + 0.5)
-    expect(r.x + r.width).toBeGreaterThanOrEqual(HERO.x + HERO.width - 0.5)
+    expect(r.x).toBeLessThanOrEqual(SIX.x + 0.5)
+    expect(r.x + r.width).toBeGreaterThanOrEqual(SIX.x + SIX.width - 0.5)
     await page.keyboard.press('Escape')
-    await page.mouse.click(centre(HERO).x, centre(HERO).y)
+    await page.mouse.click(centre(SIX).x, centre(SIX).y)
     await page.keyboard.press('Control+z')
     expect(await css(img, 'rotate')).toBe('none')
 
     await bar(page).getByRole('button', { name: 'Remove' }).click()
-    await expect(slot(page, 0)).toHaveAttribute('data-kind', 'empty')
+    await expect(slot(page, SIX_SLOT)).toHaveAttribute('data-kind', 'empty')
     await expect(ring(page)).toHaveCount(0)
     await page.keyboard.press('Control+z')
-    await expect(slot(page, 0)).toHaveAttribute('data-kind', 'photo')
+    await expect(slot(page, SIX_SLOT)).toHaveAttribute('data-kind', 'photo')
 
     // Esc: Replace on goes off first, then the photo is let go (focus in the bar, then on the page)
-    await page.mouse.click(centre(HERO).x, centre(HERO).y)
+    await page.mouse.click(centre(SIX).x, centre(SIX).y)
     const replace = bar(page).getByRole('button', { name: 'Replace' })
     await replace.click()
     await expect(replace).toHaveAttribute('aria-pressed', 'true')
@@ -341,7 +340,7 @@ test.describe('crop-in-frame', () => {
     await expect(bar(page)).toHaveCount(0)
 
     // the focus outside the bar: the same Esc
-    await page.mouse.click(centre(HERO).x, centre(HERO).y)
+    await page.mouse.click(centre(SIX).x, centre(SIX).y)
     await expect(ring(page)).toHaveCount(1)
     expect(
       await page.evaluate(
@@ -358,25 +357,25 @@ test.describe('crop-in-frame', () => {
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo moved')
-    await expectBox(ring(page), HERO)
-    await expectBox(bar(page), barOn(HERO))
+    await expectBox(ring(page), SIX)
+    await expectBox(bar(page), barOn(SIX))
     await expect(zoom(page)).toHaveValue('160')
     const [scale, tx, ty] = await cropMatrix(page)
     expect(scale).toBeCloseTo(1.6, 5)
-    expect(Math.abs(tx - 0.09 * HERO.width)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(ty - 0.11 * HERO.height)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(tx - 0.09 * SIX.width)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(ty - 0.11 * SIX.height)).toBeLessThanOrEqual(0.5)
     await expect(status(page)).toHaveText(MOVING)
     // the moved photo still covers its frame
-    const b = await box(slot(page, 0).locator('img'))
-    expect(b.x).toBeLessThanOrEqual(HERO.x + 0.5)
-    expect(b.y).toBeLessThanOrEqual(HERO.y + 0.5)
-    expect(b.x + b.width).toBeGreaterThanOrEqual(HERO.x + HERO.width - 0.5)
-    expect(b.y + b.height).toBeGreaterThanOrEqual(HERO.y + HERO.height - 0.5)
+    const b = await box(slot(page, SIX_SLOT).locator('img'))
+    expect(b.x).toBeLessThanOrEqual(SIX.x + 0.5)
+    expect(b.y).toBeLessThanOrEqual(SIX.y + 0.5)
+    expect(b.x + b.width).toBeGreaterThanOrEqual(SIX.x + SIX.width - 0.5)
+    expect(b.y + b.height).toBeGreaterThanOrEqual(SIX.y + SIX.height - 0.5)
   })
 })
 
 test.describe('crop-in-frame: the whole photo while selected (rd-design-3 3.5)', () => {
-  test('check 4: CR02 extent 628.73 × 471.55 at (192.62, 69.1), painted over the table past the paper', async ({
+  test('check 4: CR02 extent 510.69 × 680.92 at (836.19, 98.84), painted over the table past the paper', async ({
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo moved')
@@ -407,7 +406,7 @@ test.describe('crop-in-frame: the whole photo while selected (rd-design-3 3.5)',
     await expect(page.locator('.pk-handle')).toHaveCount(0)
 
     // paint: a table pixel above the paper shows the pale photo, and goes back to the table when let go
-    const at = { x: 400, y: 110 }
+    const at = { x: 1000, y: 110 }
     expect(at.y).toBeLessThan(PAPER.y)
     const [shown] = await tablePaint(page, [at])
     await page.keyboard.press('Escape')
@@ -455,21 +454,21 @@ test.describe('crop-in-frame: the whole photo while selected (rd-design-3 3.5)',
     await expectBox(palePhoto(page), CR02_EXTENT)
   })
 
-  test('check 4: a click on the pale part over the lower-left photo keeps the hero; a click at (1000, 300) lets go', async ({
+  test('check 4: a click on the pale part over the page keeps 06; a click on the page past it lets go', async ({
     page,
   }) => {
     await open(page, 'crop-in-frame', 'Photo moved')
-    // the photo under the pale part, below the hero
-    const below = await photosBelowHero(page)
-    expect(below).toHaveLength(1)
-    const [lower] = below as [Awaited<ReturnType<typeof box>>]
-    const at = { x: Math.max(lower.x, CR02_EXTENT.x) + 20, y: lower.y + 15 }
-    expect(at.y).toBeLessThan(CR02_EXTENT.y + CR02_EXTENT.height - 10)
+    // the pale part left of 06's frame, over the white of page 8 (R1: no other photo lies under it)
+    const at = { x: CR02_EXTENT.x + 20, y: SIX.y + 100 }
+    expect(at.x).toBeLessThan(SIX.x - 10)
     await page.mouse.click(at.x, at.y)
-    await expectBox(ring(page), HERO)
+    await expectBox(ring(page), SIX)
     await expect(palePhoto(page)).toHaveCount(1)
 
-    await page.mouse.click(1000, 300)
+    // page 8's white right of the extent
+    const past = { x: CR02_EXTENT.x + CR02_EXTENT.width + 30, y: 300 }
+    expect(past.x).toBeLessThan(PAPER.x + PAPER.width - 10)
+    await page.mouse.click(past.x, past.y)
     await expect(ring(page)).toHaveCount(0)
     await expect(bar(page)).toHaveCount(0)
     await expect(palePhoto(page)).toHaveCount(0)

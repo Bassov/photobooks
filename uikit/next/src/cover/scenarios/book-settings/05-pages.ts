@@ -9,7 +9,7 @@ export const scenarios: readonly CoverScenario[] = [
     name: "120 pages, endpapers off",
     settings: { open: true, value: { pages: 120, endpapers: false }, endpaperPhoto: true },
   },
-  { nn: 6, name: "Pages taken away", settings: { open: true, value: { pages: 22 }, from: 26 } },
+  { nn: 6, name: "Pages taken away", settings: { open: true, value: { pages: 106 }, from: 110 } },
   {
     nn: 7,
     name: "Page numbers off",
