@@ -1,4 +1,11 @@
-import type { ExportSiteClock } from '../export/exportSiteStore'
+import {
+  browserJobClock,
+  createJobStore,
+  JOB_DONE_MS,
+  JOB_PROGRESS_MS,
+  type JobClock,
+  type JobStore,
+} from '../export/jobStore'
 import type { PublishFailure, PublishSummary } from './publishText'
 
 /** Designer spec in-app-publish §1: pill / dialog run state. */
@@ -21,9 +28,9 @@ export type PublishEvent =
 export const PUBLISH_IDLE: PublishState = { kind: 'idle' }
 
 /** Progress reaches subscribers at most this often. */
-export const PUBLISH_PROGRESS_MS = 250
+export const PUBLISH_PROGRESS_MS = JOB_PROGRESS_MS
 /** The check stays on the pill this long. */
-export const PUBLISH_DONE_MS = 4000
+export const PUBLISH_DONE_MS = JOB_DONE_MS
 
 /** Pure transitions; one run at a time, percent never goes back. */
 export function reducePublish(
@@ -34,9 +41,9 @@ export function reducePublish(
     case 'start':
       return state.kind === 'running' ? state : { kind: 'running', percent: 0 }
     case 'progress':
-      return state.kind === 'running' && event.percent > state.percent
-        ? { kind: 'running', percent: event.percent }
-        : state
+      return state.kind !== 'running' || event.percent <= state.percent
+        ? state
+        : { kind: 'running', percent: event.percent }
     case 'done': {
       const { summary, bookUrl, homeUrl } = event
       return state.kind === 'running'
@@ -54,99 +61,22 @@ export function reducePublish(
   }
 }
 
-export interface PublishStore {
-  getSnapshot: () => PublishState
-  subscribe: (listener: () => void) => () => void
-  /** `false` when the event changes nothing (e.g. a second `start`). */
-  dispatch: (event: PublishEvent) => boolean
-}
-
-type TimerHandle = ReturnType<typeof setTimeout>
+export type PublishStore = JobStore<PublishState, PublishEvent>
 
 /**
- * Module store over `reducePublish`. Progress is published at most every
- * `PUBLISH_PROGRESS_MS`, in an animation frame; other events at once. `done`
- * expires after `PUBLISH_DONE_MS`.
+ * Job store over `reducePublish` (`createJobStore`); only `done` arms the
+ * expiry, so a failure waits for `seen` with no timer.
  */
-export function createPublishStore(clock: ExportSiteClock): PublishStore {
-  let state = PUBLISH_IDLE
-  let published = state
-  let publishedAt = Number.NEGATIVE_INFINITY
-  let flushPending = false
-  let expireTimer: TimerHandle | undefined
-  const listeners = new Set<() => void>()
-
-  const publish = () => {
-    flushPending = false
-    if (published === state) {
-      return
-    }
-    published = state
-    publishedAt = clock.now()
-    for (const listener of listeners) {
-      listener()
-    }
-  }
-
-  const dispatch = (event: PublishEvent): boolean => {
-    const next = reducePublish(state, event)
-    if (next === state) {
-      return false
-    }
-    state = next
-    if (event.type === 'progress') {
-      if (!flushPending) {
-        flushPending = true
-        const wait = Math.max(
-          0,
-          publishedAt + PUBLISH_PROGRESS_MS - clock.now(),
-        )
-        clock.setTimer(() => {
-          clock.requestFrame(publish)
-        }, wait)
-      }
-      return true
-    }
-    clock.clearTimer(expireTimer)
-    if (next.kind === 'done') {
-      expireTimer = clock.setTimer(() => {
-        dispatch({ type: 'expire' })
-      }, PUBLISH_DONE_MS)
-    }
-    publish()
-    return true
-  }
-
-  return {
-    getSnapshot: () => published,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
-    dispatch,
-  }
+export function createPublishStore(clock: JobClock): PublishStore {
+  return createJobStore(
+    reducePublish,
+    PUBLISH_IDLE,
+    clock,
+    (state) => state.kind === 'done',
+  )
 }
 
-export const publishStore = createPublishStore({
-  now: () => performance.now(),
-  setTimer: (run, ms) => setTimeout(run, ms),
-  clearTimer: globalThis.clearTimeout.bind(globalThis),
-  // Looked up per flush: node (and a test env after teardown) has no
-  // `requestAnimationFrame`, so the flush runs at once there.
-  requestFrame: (run) => {
-    const frame = globalThis.requestAnimationFrame as
-      typeof requestAnimationFrame | undefined
-    if (typeof frame !== 'function') {
-      run()
-      return
-    }
-    frame(() => {
-      run()
-    })
-  },
-})
+export const publishStore = createPublishStore(browserJobClock)
 
 /** P7: whether a publish runs (the Export site pill waits for it). */
 export function isPublishRunning(): boolean {
