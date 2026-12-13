@@ -46,7 +46,11 @@ import {
   resetEditorGestureForTests,
   subscribeEditorGesture,
 } from './editorGesture'
-import { setEditorStatus } from './editorStatus'
+import {
+  getEditorStatus,
+  isStatusPillVisible,
+  setEditorStatus,
+} from './editorStatus'
 import {
   clearLeaveCopy,
   readLeaveCopy,
@@ -290,7 +294,7 @@ function buildBookLockHost(): BookLockControllerHost {
       setStatus({ kind: 'error', code, action })
     },
     runSave: () => {
-      runSave()
+      runSave(false)
     },
     createStorageFromHandle: (handle) => createStorageFromHandle(handle),
     rememberLibraryHandle: async (id, handle, label) => {
@@ -569,7 +573,7 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
   const epochAtStart = saveEpoch
   autosave.ensureSaving()
   emit()
-  await persistBookSnapshot(storage, generationAtStart, epochAtStart)
+  await persistBookSnapshot(storage, generationAtStart, epochAtStart, false)
   if (epochAtStart !== saveEpoch) {
     return { ok: false, code: 'not-found' }
   }
@@ -603,8 +607,12 @@ function canArmAutosave(): boolean {
   return storage !== null && bookId !== null && dirty
 }
 
+function runBackgroundSave(): void {
+  runSave(false)
+}
+
 function armAutosaveDebounce(): void {
-  if (autosave.arm(canArmAutosave(), () => dirty, runSave)) {
+  if (autosave.arm(canArmAutosave(), () => dirty, runBackgroundSave)) {
     emit()
   }
 }
@@ -663,7 +671,9 @@ function onGestureChanged(): void {
   if (isEditorGestureActive()) {
     return
   }
-  if (autosave.onGestureIdle(canArmAutosave(), () => dirty, runSave)) {
+  if (
+    autosave.onGestureIdle(canArmAutosave(), () => dirty, runBackgroundSave)
+  ) {
     emit()
   }
 }
@@ -1157,7 +1167,8 @@ function finishSaveAttempt(epochAtStart: number): void {
   }
 }
 
-function runSave(): void {
+/** `manual`: the user asked to save (Save / Ctrl+S), so "Book saved" always shows. */
+function runSave(manual: boolean): void {
   if (!storage) {
     setStatus({ kind: 'error', code: 'not-found', action: 'save' })
     return
@@ -1189,7 +1200,12 @@ function runSave(): void {
           }
           return
         }
-        await persistBookSnapshot(activeStorage, editGeneration, epochAtStart)
+        await persistBookSnapshot(
+          activeStorage,
+          editGeneration,
+          epochAtStart,
+          manual,
+        )
       } finally {
         finishSaveAttempt(epochAtStart)
       }
@@ -1202,7 +1218,12 @@ function runSave(): void {
   const activeStorage = storage
   scheduleBackground(async () => {
     try {
-      await persistBookSnapshot(activeStorage, generationAtStart, epochAtStart)
+      await persistBookSnapshot(
+        activeStorage,
+        generationAtStart,
+        epochAtStart,
+        manual,
+      )
     } finally {
       finishSaveAttempt(epochAtStart)
     }
@@ -1229,6 +1250,7 @@ async function persistBookSnapshot(
   activeStorage: LibraryStorage,
   generationAtStart: number,
   epochAtStart: number,
+  manual: boolean,
 ): Promise<void> {
   // During progressive folder import, hashes keep enqueueing; waiting for the
   // full pending set blocks mid-import durability. Persist gallery/assets now;
@@ -1272,7 +1294,12 @@ async function persistBookSnapshot(
     libraryId: libraryId ?? DEFAULT_LIBRARY_ID,
     bookId,
   })
-  setEditorStatus('Book saved')
+  // A background save leaves the pill of the user's last action (placed
+  // badge cycle, clipboard, Fill book, guide) in place; the book-size
+  // "· saved" still reports it.
+  if (manual || !isStatusPillVisible(getEditorStatus())) {
+    setEditorStatus('Book saved')
+  }
   if (leaveCopyStore !== null && generationAtStart >= leaveCopyGeneration) {
     clearLeaveCopy(leaveCopyStore, bookId)
   }
@@ -1305,7 +1332,7 @@ export function saveBookNow(): void {
     setEditorStatus(LOCK_BANNER_MESSAGE)
     return
   }
-  runSave()
+  runSave(true)
 }
 
 /** Edit generation whose leave-save is in flight (one per generation). */
