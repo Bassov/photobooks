@@ -103,6 +103,44 @@ describe("arrive", () => {
   })
 })
 
+describe("a demo's forced failure (M268, M273)", () => {
+  // the demo's address (SiteMount's undecodable data URL in the browser; happy-dom would "load" that one)
+  const BROKEN = `${H}lost-640.webp`
+
+  it("is noted failed on behalf of the demo, stays forced when asked again, and is forgotten when the demo leaves", () => {
+    const forced = new Set<string>()
+    const root = place()
+    const img = site.arrive(pic(), { ground: root, colour: "#000", src: BROKEN, forced })
+    img.dispatchEvent(new Event("error"))
+    expect([img.dataset.pic, store.stateOf(BROKEN), [...forced]]).toEqual(["failed", "failed", [BROKEN]])
+    site.askAgain(root)
+    root.querySelector("img")?.dispatchEvent(new Event("error"))
+    expect(store.failedCount()).toBe(1)
+    store.forgetHeld(forced)
+    expect([store.stateOf(BROKEN), store.failedCount()]).toEqual([undefined, 0])
+  })
+
+  it("is failed afresh after a retry, still on behalf of the demo", () => {
+    const forced = new Set<string>()
+    const root = place()
+    site.arrive(pic(), { ground: root, colour: "#000", src: BROKEN, forced }).dispatchEvent(new Event("error"))
+    store.retry()
+    expect(store.stateOf(BROKEN)).toBeUndefined()
+    site.arrive(pic(), { ground: place(), colour: "#000", src: BROKEN, forced }).dispatchEvent(new Event("error"))
+    expect(store.stateOf(BROKEN)).toBe("failed")
+    store.forgetHeld(forced)
+    expect(store.failedCount()).toBe(0)
+  })
+
+  it("leaves a real failure by address when the demo leaves", () => {
+    const forced = new Set<string>()
+    site.arrive(pic(), { ground: place(), colour: "#000", src: `${H}13-640.webp` }).dispatchEvent(new Event("error"))
+    site.arrive(pic(), { ground: place(), colour: "#000", src: BROKEN, forced }).dispatchEvent(new Event("error"))
+    store.forgetHeld(forced)
+    expect([store.stateOf(`${H}13-640.webp`), store.failedCount()]).toEqual(["failed", 1])
+  })
+})
+
 describe("askAgain", () => {
   it("puts a new picture in the place of each one that did not arrive and leaves the rest", () => {
     const root = place()

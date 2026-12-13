@@ -675,8 +675,11 @@ export function createReader(
     }
     if (hop && q.x === q.t) endHop()
     draw()
-    if (isOpen && (q.held || q.x !== q.t)) kick()
+    // the next frame goes on from this frame's time, not from when its work ended: the spring runs on the clock, so
+    // a turn takes as long however much a frame has to do (Designer Spec rd-demo-book-1 5, check 9)
+    if (isOpen && (q.held || q.x !== q.t) && !raf && !dead) raf = requestAnimationFrame(tick)
   }
+  /** Starts the frames from now; a running one goes on. */
   function kick() {
     if (!raf && !dead) {
       last = performance.now()

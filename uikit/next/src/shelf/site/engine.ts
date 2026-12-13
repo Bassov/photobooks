@@ -29,6 +29,9 @@ export interface Photo {
   tone?: string
   /** A demo's hold (`Site`'s `late`): its files are never asked, its place keeps its colour. */
   late?: boolean
+  /** A demo's forced failure (`Site`'s `lost`): its files fail, noted on behalf of this set, which the demo forgets
+   *  when it leaves (`arrival.forgetHeld`). */
+  failed?: Set<string>
   palette: string[]
   focus: Point
   lum?: number[]
@@ -1124,6 +1127,7 @@ function slotEl(s: Slot, photo: Photo, photoId: string, res: PhotoSize): HTMLEle
     colour: colourOf(photo),
     src: photoUrl(photo, res),
     late: photo.late,
+    forced: photo.failed,
     lost: (img) => {
       img.remove()
       ground.classList.add("is-empty")
@@ -1294,6 +1298,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
       colour: colourOf(photo),
       src: photoUrl(photo, res),
       late: photo.late,
+      forced: photo.failed,
       lost: () => (into.classList.contains("ps-pb-cover-plate") ? into : i).remove(),
     })
   }

@@ -83,8 +83,12 @@ const turn = (page: Page, key: 'ArrowLeft' | 'ArrowRight') =>
     key,
   )
 
-/** Back to 5–6 and onto 7–8 again, three times: the quickest turn onto 7–8 (the least disturbed by the machine). */
+/** Back to 5–6 and onto 7–8 again, three times: the quickest turn onto 7–8 (the least disturbed by the machine).
+ *  Under a 4× slower CPU, as on CI: a frame with more to do must not make the turn longer (the reader's spring runs on
+ *  the frames' clock, not on when each frame's work ended). */
 async function turnOnto78(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const times: number[] = []
   for (let k = 0; k < 3; k++) {
     await turn(page, 'ArrowLeft')
