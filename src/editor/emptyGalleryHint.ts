@@ -1,30 +1,10 @@
-type Listener = () => void
+import { createFlagStore } from './flagStore'
 
-let noPhotosFound = false
-const listeners = new Set<Listener>()
+const noPhotosFound = createFlagStore(false)
 
-export function getNoPhotosFoundHint(): boolean {
-  return noPhotosFound
-}
-
-export function setNoPhotosFoundHint(next: boolean): void {
-  if (noPhotosFound === next) {
-    return
-  }
-  noPhotosFound = next
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-export function subscribeNoPhotosFoundHint(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const getNoPhotosFoundHint = noPhotosFound.get
+export const setNoPhotosFoundHint = noPhotosFound.set
+export const subscribeNoPhotosFoundHint = noPhotosFound.subscribe
 
 /** Test / reset seam. */
-export function resetNoPhotosFoundHint(): void {
-  setNoPhotosFoundHint(false)
-}
+export const resetNoPhotosFoundHint = noPhotosFound.reset

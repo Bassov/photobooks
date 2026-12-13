@@ -1,31 +1,13 @@
 /** Editor-only "show guides" flag; never part of the document or exports. On by default. */
 
-type Listener = () => void
+import { createFlagStore } from './flagStore'
 
-let visible = true
-const listeners = new Set<Listener>()
+const guides = createFlagStore(true)
 
-export function subscribeGuidesVisible(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-export function getGuidesVisible(): boolean {
-  return visible
-}
-
-export function setGuidesVisible(next: boolean): void {
-  if (next === visible) {
-    return
-  }
-  visible = next
-  for (const listener of listeners) {
-    listener()
-  }
-}
+export const subscribeGuidesVisible = guides.subscribe
+export const getGuidesVisible = guides.get
+export const setGuidesVisible = guides.set
 
 export function toggleGuidesVisible(): void {
-  setGuidesVisible(!visible)
+  guides.set(!guides.get())
 }

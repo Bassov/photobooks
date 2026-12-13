@@ -1,57 +1,34 @@
 /** Editor-only "show layout grid" / "snap to grid" flags; never part of the document or exports. */
 
-type Listener = () => void
+import { createFlagStore } from './flagStore'
 
-let visible = false
-let snapOn = true
-const listeners = new Set<Listener>()
+const grid = createFlagStore(false)
+/** Snap is on by default; it only acts on the grid while the grid is shown. */
+const snap = createFlagStore(true)
 
-function emit(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-export function subscribeGridVisible(listener: Listener): () => void {
-  listeners.add(listener)
+/** One subscription hears both flags (grid and snap subscribers share it). */
+export function subscribeGridVisible(listener: () => void): () => void {
+  const offGrid = grid.subscribe(listener)
+  const offSnap = snap.subscribe(listener)
   return () => {
-    listeners.delete(listener)
+    offGrid()
+    offSnap()
   }
 }
 
-export function getGridVisible(): boolean {
-  return visible
-}
-
-export function setGridVisible(next: boolean): void {
-  if (next === visible) {
-    return
-  }
-  visible = next
-  emit()
-}
+export const getGridVisible = grid.get
+export const setGridVisible = grid.set
 
 export function toggleGridVisible(): void {
-  setGridVisible(!visible)
+  grid.set(!grid.get())
 }
 
-/** Snap is on by default; it only acts on the grid while the grid is shown. */
-export function subscribeSnapOn(listener: Listener): () => void {
+export function subscribeSnapOn(listener: () => void): () => void {
   return subscribeGridVisible(listener)
 }
-
-export function getSnapOn(): boolean {
-  return snapOn
-}
-
-export function setSnapOn(next: boolean): void {
-  if (next === snapOn) {
-    return
-  }
-  snapOn = next
-  emit()
-}
+export const getSnapOn = snap.get
+export const setSnapOn = snap.set
 
 export function toggleSnapOn(): void {
-  setSnapOn(!snapOn)
+  snap.set(!snap.get())
 }
