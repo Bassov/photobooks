@@ -58,36 +58,37 @@ export function snapshotOf(book: Book): HistorySnapshot {
 
 type OpType = BookOp['type']
 type OpOf<T extends OpType> = Extract<BookOp, { type: T }>
-/** Method-shaped so a per-op fact widens to the whole-union fact. */
-type OpFn<T extends OpType, R> = {
-  fn(op: OpOf<T>): R
-}['fn']
 
-/** History facts of one op type. */
-export type OpHistoryFacts<T extends OpType = OpType> =
+/** History facts of one op. */
+export type OpHistoryFacts =
   | { readonly undoable: false }
   | {
       readonly undoable: true
       /** Short name of the step, for the undo / redo tooltip. */
-      readonly label: string | OpFn<T, string>
+      readonly label: string
       /** Consecutive ops with the same key share one step. */
-      readonly coalesce?: OpFn<T, string | undefined>
+      readonly coalesce: string | undefined
     }
+
+/** Method-shaped so a per-op entry widens to a whole-union entry. */
+type OpFacts<T extends OpType> = {
+  facts(op: OpOf<T>): OpHistoryFacts
+}['facts']
+
+function notAStep(): OpHistoryFacts {
+  return { undoable: false }
+}
+
+function step(label: string, coalesce?: string): OpHistoryFacts {
+  return { undoable: true, label, coalesce }
+}
 
 /** "Cut frame" / "Cut 3 frames" (kit `countLabel`). */
 function framesLabel(verb: string, count: number): string {
   return count > 1 ? `${verb} ${String(count)} frames` : `${verb} frame`
 }
 
-const NOT_A_STEP = { undoable: false } as const
-
-/** A step with a fixed name and no coalescing. */
-function step(label: string): {
-  readonly undoable: true
-  readonly label: string
-} {
-  return { undoable: true, label }
-}
+const patchKeys = (patch: object) => Object.keys(patch).join(',')
 
 /**
  * Every op type's history facts. A full record: a new `BookOp` member does not
@@ -95,170 +96,129 @@ function step(label: string): {
  * Gallery ops are not steps, nor is a saved custom profile reaching the book
  * (`refreshPrintProfile`).
  */
-export const OP_HISTORY: { readonly [T in OpType]: OpHistoryFacts<T> } = {
-  addToGallery: NOT_A_STEP,
-  removeFromGallery: NOT_A_STEP,
-  removeManyFromGallery: NOT_A_STEP,
-  place: step('Place photo'),
-  replace: step('Replace photo'),
-  unplace: step('Remove photo'),
-  fillSpread: step('Fill spread'),
-  insertSpreadWithAssets: step('Insert spread'),
-  fillBook: step('Fill book'),
-  setCrop: {
-    undoable: true,
-    label: 'Crop',
-    coalesce: (op) => `crop:${op.spreadId}:${op.frameId}`,
-  },
-  resetCrop: {
-    undoable: true,
-    label: 'Reset crop',
-    coalesce: (op) => `crop:${op.spreadId}:${op.frameId}`,
-  },
-  setFit: step('Change fit'),
-  swap: step('Swap photos'),
-  applyTemplate: step('Apply layout'),
-  addSpread: step('Add spread'),
-  removeSpread: step('Delete spread'),
-  setPageCount: step('Page count'),
-  duplicateSpread: step('Duplicate spread'),
-  moveSpread: step('Move spread'),
-  addFrame: step('Add frame'),
-  addTextFrame: step('Add text'),
-  editText: step('Edit text'),
-  setTextStyle: step('Text style'),
-  setTextAlign: step('Align text'),
-  setTextLive: {
-    undoable: true,
-    label: (op) => (op.live ? 'Make caption live' : 'Make caption static'),
-  },
-  setTextAnchor: step('Anchor caption'),
-  removeFrames: {
-    undoable: true,
-    label: (op) =>
-      framesLabel(op.cut === true ? 'Cut' : 'Delete', op.frameIds.length),
-  },
-  pasteFrames: {
-    undoable: true,
-    label: (op) => framesLabel('Paste', op.payload.frames.length),
-  },
-  duplicateFrames: {
-    undoable: true,
-    label: (op) => framesLabel('Duplicate', op.frameIds.length),
-  },
-  setFrameRect: step('Edit frame'),
-  moveFrame: step('Move frame'),
-  moveFrames: {
-    undoable: true,
-    label: (op) => framesLabel('Move', op.frameIds.length),
-  },
-  resizeFrame: step('Resize frame'),
-  resizeFrameKeepPhoto: step('Resize frame'),
-  rotateFrame: {
-    undoable: true,
-    label: 'Rotate frame',
-    coalesce: (op) =>
+export const OP_HISTORY: { readonly [T in OpType]: OpFacts<T> } = {
+  addToGallery: notAStep,
+  removeFromGallery: notAStep,
+  removeManyFromGallery: notAStep,
+  place: () => step('Place photo'),
+  replace: () => step('Replace photo'),
+  unplace: () => step('Remove photo'),
+  fillSpread: () => step('Fill spread'),
+  insertSpreadWithAssets: () => step('Insert spread'),
+  fillBook: () => step('Fill book'),
+  setCrop: (op) => step('Crop', `crop:${op.spreadId}:${op.frameId}`),
+  resetCrop: (op) => step('Reset crop', `crop:${op.spreadId}:${op.frameId}`),
+  setFit: () => step('Change fit'),
+  swap: () => step('Swap photos'),
+  applyTemplate: () => step('Apply layout'),
+  addSpread: () => step('Add spread'),
+  removeSpread: () => step('Delete spread'),
+  setPageCount: () => step('Page count'),
+  duplicateSpread: () => step('Duplicate spread'),
+  moveSpread: () => step('Move spread'),
+  addFrame: () => step('Add frame'),
+  addTextFrame: () => step('Add text'),
+  editText: () => step('Edit text'),
+  setTextStyle: () => step('Text style'),
+  setTextAlign: () => step('Align text'),
+  setTextLive: (op) =>
+    step(op.live ? 'Make caption live' : 'Make caption static'),
+  setTextAnchor: () => step('Anchor caption'),
+  removeFrames: (op) =>
+    step(framesLabel(op.cut === true ? 'Cut' : 'Delete', op.frameIds.length)),
+  pasteFrames: (op) => step(framesLabel('Paste', op.payload.frames.length)),
+  duplicateFrames: (op) => step(framesLabel('Duplicate', op.frameIds.length)),
+  setFrameRect: () => step('Edit frame'),
+  moveFrame: () => step('Move frame'),
+  moveFrames: (op) => step(framesLabel('Move', op.frameIds.length)),
+  resizeFrame: () => step('Resize frame'),
+  resizeFrameKeepPhoto: () => step('Resize frame'),
+  rotateFrame: (op) =>
+    step(
+      'Rotate frame',
       op.live === true ? `rotate:${op.spreadId}:${op.frameId}` : undefined,
-  },
-  reorderFrame: step('Reorder frame'),
-  reorderFrames: step('Reorder frames'),
-  setFrameLocked: step('Lock frame'),
-  setFramesLocked: {
-    undoable: true,
-    label: (op) =>
+    ),
+  reorderFrame: () => step('Reorder frame'),
+  reorderFrames: () => step('Reorder frames'),
+  setFrameLocked: () => step('Lock frame'),
+  setFramesLocked: (op) =>
+    step(
       `${op.locked ? 'Lock' : 'Unlock'} ${String(op.frameIds.length)} frames`,
-  },
-  alignFrames: step('Align frames'),
-  distributeFrames: step('Distribute frames'),
-  setTitle: {
-    undoable: true,
-    label: 'Rename book',
-    coalesce: () => 'setTitle',
-  },
-  setCoverText: {
-    undoable: true,
-    label: 'Edit cover text',
-    coalesce: (op) => `cover:${op.panel}`,
-  },
-  setCoverPhoto: step('Cover photo'),
-  setCoverStyle: {
-    undoable: true,
-    label: 'Cover style',
-    coalesce: (op) => `coverStyle:${Object.keys(op.patch).join(',')}`,
-  },
-  setTrim: { undoable: true, label: 'Page size', coalesce: () => 'setTrim' },
-  setPrintProfile: step('Printer'),
-  refreshPrintProfile: NOT_A_STEP,
-  setEndpapersEnabled: step('Endpapers'),
-  setEndpapersSame: step('Endpapers'),
-  setEndpaperPhoto: step('Endpaper photo'),
-  setPageColor: step('Page colour'),
-  setFrameCaption: {
-    undoable: true,
-    label: 'Edit caption',
-    coalesce: (op) => `caption:${op.spreadId}:${op.frameId}`,
-  },
-  setFrameAdjust: {
-    undoable: true,
-    label: 'Adjust photo',
-    coalesce: (op) =>
+    ),
+  alignFrames: () => step('Align frames'),
+  distributeFrames: () => step('Distribute frames'),
+  setTitle: () => step('Rename book', 'setTitle'),
+  setCoverText: (op) => step('Edit cover text', `cover:${op.panel}`),
+  setCoverPhoto: () => step('Cover photo'),
+  setCoverStyle: (op) =>
+    step('Cover style', `coverStyle:${patchKeys(op.patch)}`),
+  setTrim: () => step('Page size', 'setTrim'),
+  setPrintProfile: () => step('Printer'),
+  refreshPrintProfile: notAStep,
+  setEndpapersEnabled: () => step('Endpapers'),
+  setEndpapersSame: () => step('Endpapers'),
+  setEndpaperPhoto: () => step('Endpaper photo'),
+  setPageColor: () => step('Page colour'),
+  setFrameCaption: (op) =>
+    step('Edit caption', `caption:${op.spreadId}:${op.frameId}`),
+  setFrameAdjust: (op) =>
+    step(
+      'Adjust photo',
       op.patch === null
         ? undefined
-        : `adjust:${op.spreadId}:${op.frameId}:${Object.keys(op.patch).join(',')}`,
-  },
-  applyFrameStyle: step('Frame style'),
-  editFrameStyle: {
-    undoable: true,
-    label: 'Edit frame style',
-    coalesce: (op) =>
-      `frameStyle:${op.styleId}:${Object.keys(op.patch).join(',')}`,
-  },
-  newFrameStyle: step('New frame style'),
-  setBookGrid: step('Change grid'),
-  setSpreadGrid: step('Change grid'),
-  resetSpreadGrid: step('Reset grid'),
-  resetSpreadGridFields: step('Reset grid value'),
-  addGuide: step('Add guide'),
-  moveGuide: step('Move guide'),
-  removeGuide: step('Delete guide'),
-  applyCustomLayout: step('Apply layout'),
-  setSpreadBackground: step('Spread background'),
-  setSpreadParent: step('Apply master'),
-  addParent: step('New master'),
-  renameParent: step('Rename master'),
-  removeParent: step('Delete master'),
-  setDefaultParent: step('Default master'),
-  overrideParentFrame: step('Override parent item'),
-  overrideParentGuide: step('Override parent guide'),
-  hideParentItem: step('Hide parent item'),
-  resetParentItem: step('Reset to parent'),
-  resetSpreadToParent: step('Reset spread to parent'),
-  setParentPageNumbers: step('Page numbers'),
-  setPageNumbering: step('Page numbering'),
+        : `adjust:${op.spreadId}:${op.frameId}:${patchKeys(op.patch)}`,
+    ),
+  applyFrameStyle: () => step('Frame style'),
+  editFrameStyle: (op) =>
+    step('Edit frame style', `frameStyle:${op.styleId}:${patchKeys(op.patch)}`),
+  newFrameStyle: () => step('New frame style'),
+  setBookGrid: () => step('Change grid'),
+  setSpreadGrid: () => step('Change grid'),
+  resetSpreadGrid: () => step('Reset grid'),
+  resetSpreadGridFields: () => step('Reset grid value'),
+  addGuide: () => step('Add guide'),
+  moveGuide: () => step('Move guide'),
+  removeGuide: () => step('Delete guide'),
+  applyCustomLayout: () => step('Apply layout'),
+  setSpreadBackground: () => step('Spread background'),
+  setSpreadParent: () => step('Apply master'),
+  addParent: () => step('New master'),
+  renameParent: () => step('Rename master'),
+  removeParent: () => step('Delete master'),
+  setDefaultParent: () => step('Default master'),
+  overrideParentFrame: () => step('Override parent item'),
+  overrideParentGuide: () => step('Override parent guide'),
+  hideParentItem: () => step('Hide parent item'),
+  resetParentItem: () => step('Reset to parent'),
+  resetSpreadToParent: () => step('Reset spread to parent'),
+  setParentPageNumbers: () => step('Page numbers'),
+  setPageNumbering: () => step('Page numbering'),
 }
 
-function factsOf(op: BookOp): OpHistoryFacts | undefined {
-  return OP_HISTORY[op.type]
+/** Facts of `op`; an unknown type (ill-typed input) is an unnamed step. */
+function factsOf(op: BookOp): OpHistoryFacts {
+  if (!Object.hasOwn(OP_HISTORY, op.type)) {
+    return step('Edit')
+  }
+  const facts: OpFacts<OpType> = OP_HISTORY[op.type]
+  return facts(op)
 }
 
 /** Ops that edit the undoable slice (see `OP_HISTORY`). */
 export function isUndoableOp(op: BookOp): boolean {
-  return factsOf(op)?.undoable !== false
+  return factsOf(op).undoable
 }
 
 /** Short name of the step an op creates, for the undo / redo tooltip. */
 export function opLabel(op: BookOp): string {
   const facts = factsOf(op)
-  if (facts?.undoable !== true) {
-    return 'Edit'
-  }
-  return typeof facts.label === 'string' ? facts.label : facts.label(op)
+  return facts.undoable ? facts.label : 'Edit'
 }
 
 /** Consecutive ops with the same key (e.g. title typing) share one step. */
 export function coalesceKey(op: BookOp): string | undefined {
   const facts = factsOf(op)
-  return facts?.undoable === true ? facts.coalesce?.(op) : undefined
+  return facts.undoable ? facts.coalesce : undefined
 }
 
 /** Push the pre-op snapshot; drops redo steps and evicts the oldest over the limit. */
