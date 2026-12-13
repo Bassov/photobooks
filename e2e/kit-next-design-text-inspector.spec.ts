@@ -321,13 +321,13 @@ test.describe('kit next: Design, the Text section (rd-design D17)', () => {
     const list = page.getByRole('listbox')
     await expect(list).toBeVisible()
     const rows = list.getByRole('option')
-    // page 7: the hero (05), then the small one (88); page 8: 06, then the tall one (90) left to right (the empty
-    // frame is not named)
+    // pages 7–8 as Arrange shows them: page 7 the hero (05), then 88 and 89 under it left to right; page 8 the
+    // tall one (06) (the empty frame is not named)
     await expect(rows).toHaveText([
       'Photo on page 7',
       'Photo 2 on page 7',
+      'Photo 3 on page 7',
       'Photo on page 8',
-      'Photo 2 on page 8',
     ])
     await expectBox(list, { x: INSP + 100, width: 184 })
 

@@ -199,14 +199,20 @@ test.describe('IN11 Several, one locked', () => {
     await expectBox(s2, { y: top })
     await expectBox(empty, before.e)
 
-    // across, the sample book's pages 7–8 run s2 (page 7), the empty frame, s1 (06 on page 8): s2 and s1 are the
-    // outermost and hold their places, the one between is the locked frame, which stays, so nothing moves
+    // across, pages 7–8 as Arrange shows them run s1, s2 (88, 89 on page 7), the empty frame (page 8): s1 and the
+    // locked empty frame are the outermost and hold their places, s2 between goes to equal gaps (23.5 mm each)
     const aligned = { s1: await box(s1), s2: await box(s2) }
     await panel(page)
       .getByRole('button', { name: 'Distribute horizontally' })
       .click()
     await expectBox(s1, aligned.s1)
-    await expectBox(s2, aligned.s2)
+    const gap =
+      (before.e.x - (aligned.s1.x + aligned.s1.width) - aligned.s2.width) / 2
+    expect(gap).toBeCloseTo(23.5 * (1056 / 560), 1)
+    await expectBox(s2, {
+      ...aligned.s2,
+      x: aligned.s1.x + aligned.s1.width + gap,
+    })
     await expectBox(empty, before.e)
 
     await panel(page).getByRole('button', { name: 'Send to back' }).click()

@@ -52,8 +52,8 @@ const tile = (page: Page, id: string) =>
 /** A photo drawn on the spread, by its number, at any width of the sample book's host (`…/NN-160.webp`). */
 const placed = (page: Page, nn: string) =>
   page.locator(`.pk-design-paper img[src*="/${nn}-"]`)
-/** The tray's one unplaced photo in these scenarios (rule R2: 88 and 90 are on pages 7–8, 89 is left). */
-const SPARE = '89'
+/** The tray's one unplaced photo in these scenarios (pages 7–8 as Arrange shows them hold 88 and 89, 90 is left). */
+const SPARE = '90'
 const status = (page: Page) => page.locator('.pk-table-status')
 const show = (page: Page) => page.getByRole('button', { name: 'Show photos' })
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide photos' })
@@ -66,8 +66,8 @@ test('PD01: one line, 40 tall, the table 804; Show photos raises the tray', asyn
   await open(page, 'One line')
   await expectBox(tray(page), { y: 860, height: 40 })
   await expectBox(table(page), { y: 56, height: 804 })
-  // the book's 88 and the scenario's 88 and 90 (rule R2)
-  await expect(tray(page)).toContainText('90 of 91 placed')
+  // pages 7–8 as the book has them: 88, 89 and 90 unplaced
+  await expect(tray(page)).toContainText('88 of 91 placed')
   await expect(hide(page)).toHaveCount(0)
   await show(page).click()
   await expectBox(tray(page), { y: 802, height: 98 })
@@ -161,7 +161,10 @@ test('PD03: Place photo… picks; a click on a tile fills the frame and ends pic
 test('D18: from one line, Place photo… shows the photos; Esc ends picking and hides them again', async ({
   page,
 }) => {
-  await open(page, 'One line')
+  // the empty frame stands on pages 7–8 as Arrange shows them: `Photos shown` with the tray hidden to one line
+  await open(page, 'Photos shown')
+  await hide(page).click()
+  await expectBox(tray(page), { height: 40 })
   await frame(page, 'hand-1').click()
   await page.getByRole('button', { name: 'Place photo…' }).click()
   await expect(status(page)).toHaveText(PLACING)
@@ -176,8 +179,8 @@ test('D18: from one line, Place photo… shows the photos; Esc ends picking and 
   await expect(status(page)).toHaveText(REPLACING)
   await tile(page, '22').click()
   await expect(placed(page, '22')).toHaveCount(1)
-  // 06, `s1`'s photo, gone from the spread
-  await expect(placed(page, '06')).toHaveCount(0)
+  // 88, `s1`'s photo, gone from the spread
+  await expect(placed(page, '88')).toHaveCount(0)
   await expectBox(tray(page), { height: 40 })
 })
 
@@ -215,9 +218,9 @@ test('D18: a click on a placed photo shows its spread with the frame selected, a
   page,
 }) => {
   await open(page, 'Photos shown')
-  // on this spread: the frame is selected
+  // on this spread: the frame is selected (06 in the tall frame of page 8)
   await tile(page, '06').click()
-  await expect(frame(page, 's1')).toHaveAttribute('data-selected', '')
+  await expect(frame(page, 'tall')).toHaveAttribute('data-selected', '')
   // on another: that spread, its frame selected, the tray still shown (10 on pages 11–12)
   await tile(page, '10').click()
   await expect(pager(page)).toContainText('11–12 / 110')

@@ -20,6 +20,13 @@ const S1 = {
   width: 114.8 * MM,
   height: 172.2 * MM,
 }
+/** The hero of pages 7–8 as Arrange shows them (IN08): 100, 18, 159 × 84.5 mm. */
+const HERO_A = {
+  x: HERO.x + 100 * MM,
+  y: HERO.y + 18 * MM,
+  width: 159 * MM,
+  height: 84.5 * MM,
+}
 const WHITE: readonly number[] = [255, 255, 255]
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -165,16 +172,17 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     page,
   }) => {
     await open(page, 'The built-in styles on the page')
+    // pages 7–8 as Arrange shows them: the hero over s1 and s2 on page 7
     const mat = styled(page, 'hero')
-    await expectBox(mat, HERO)
+    await expectBox(mat, HERO_A)
     const inner = await resting(mat.locator('.pk-styled-photo'))
-    expect(Math.abs(inner.x - HERO.x - 5.66)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(inner.y - HERO.y - 5.66)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(inner.x - HERO_A.x - 5.66)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(inner.y - HERO_A.y - 5.66)).toBeLessThanOrEqual(0.5)
     expect(
-      Math.abs(HERO.x + HERO.width - (inner.x + inner.width) - 5.66),
+      Math.abs(HERO_A.x + HERO_A.width - (inner.x + inner.width) - 5.66),
     ).toBeLessThanOrEqual(0.5)
     // the mat is white paint around the photo (the paper is white too: the photo stands in from the edge)
-    const [m] = await pixelsAt(mat, [{ x: 2.8, y: HERO.height / 4 }])
+    const [m] = await pixelsAt(mat, [{ x: 2.8, y: HERO_A.height / 4 }])
     expect((m ?? []).slice(0, 3)).toEqual(WHITE)
     const soft = styled(page, 's2')
     expect(Math.abs((await screenRadius(soft)) - 7.54)).toBeLessThanOrEqual(0.5)

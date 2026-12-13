@@ -163,17 +163,18 @@ test.describe('FM01 Photo frame', () => {
     expect(on.every((v) => v < 60)).toBe(true)
     await paste.click({ force: true })
     await expect(menu(page)).toBeVisible()
-    await expect(layer(page)).toHaveText('layer 2 of 6')
+    await expect(layer(page)).toHaveText('layer 1 of 2')
   })
 
-  test('an order row moves the frame in the stack: layer 2 of 6 → 3 of 6, back to 1 of 6', async ({
+  test('an order row moves the frame in the stack: layer 1 of 2 → 2 of 2, back to 1 of 2', async ({
     page,
   }) => {
+    // pages 7–8 as the book has them: the hero under 06
     await open(page, 'Photo frame')
-    await expect(layer(page)).toHaveText('layer 2 of 6')
+    await expect(layer(page)).toHaveText('layer 1 of 2')
     await row(page, 'Bring forward Ctrl ]').click()
     await expect(menu(page)).toHaveCount(0)
-    await expect(layer(page)).toHaveText('layer 3 of 6')
+    await expect(layer(page)).toHaveText('layer 2 of 2')
     // the keys are the spread's again: Shift F10 opens it at the hero's lower left corner
     await page.keyboard.press('Shift+F10')
     await expect(menu(page)).toBeVisible()
@@ -184,7 +185,7 @@ test.describe('FM01 Photo frame', () => {
       height: 448,
     })
     await row(page, 'Send to back Ctrl Shift [').click()
-    await expect(layer(page)).toHaveText('layer 1 of 6')
+    await expect(layer(page)).toHaveText('layer 1 of 2')
     // at the back: its two rows are off
     await page.keyboard.press('Shift+F10')
     await expect(row(page, 'Send backward Ctrl [')).toHaveAttribute(

@@ -13,6 +13,14 @@ const MM = 1056 / 560
 const SPREAD = { x: 42, y: 223 }
 /** The hero on page 7: 05, the whole page (0, 0, 280 × 210 mm). */
 const HERO = { x: 42, y: 223, width: 280 * MM, height: 210 * MM }
+/** The hero on pages 7–8 as Arrange shows them (`Hero + grid`): columns 3–6, rows 1–2 of page 7 (100, 18 mm;
+ *  159 × 84.5 mm). */
+const HERO_A = {
+  x: 42 + 100 * MM,
+  y: 223 + 18 * MM,
+  width: 159 * MM,
+  height: 84.5 * MM,
+}
 /** `s1` on page 8: 06 at 362.6, 18.9 mm, 114.8 × 172.2 mm; its left edge on the upright guide. */
 const S1 = {
   x: 42 + 362.6 * MM,
@@ -223,20 +231,23 @@ test.describe('FH04 Moving a frame', () => {
   test('a drag moves the hero after 3 px; the still goes at the press', async ({
     page,
   }) => {
+    // pages 7–8 as Arrange shows them: the hero over the two small photos of page 7
     await open(page, 'frame-selection-handles', 'Sizing, caught by a column')
-    const mid = { x: HERO.x + HERO.width / 2, y: HERO.y + HERO.height / 2 }
+    const mid = {
+      x: HERO_A.x + HERO_A.width / 2,
+      y: HERO_A.y + HERO_A.height / 2,
+    }
     // under 3 px: no move
     await drag(page, mid, { x: 2, y: 0 })
     await expect(snapLine(page)).toHaveCount(0)
-    await expectBox(selectedLine(page), HERO)
-    // 20 px right keeps its edges and middle clear of the columns, margins, guides and frames (it fills the page's
-    // height, so the paper keeps it from moving down)
+    await expectBox(selectedLine(page), HERO_A)
+    // 20 px right keeps its edges and middle clear of the columns, margins, guides and frames
     await drag(page, mid, { x: 20, y: 0 }, true)
     await expect(
       page.locator('.pk-frame-outline[data-state="hover"]'),
     ).toHaveCount(0)
     await page.mouse.up()
-    const moved = { ...HERO, x: HERO.x + 20 }
+    const moved = { ...HERO_A, x: HERO_A.x + 20 }
     await expectBox(selectedLine(page), moved)
     await expectBox(page.locator('[data-frame="hero"]'), moved)
     await expect(page.locator('[data-frame="hero"]')).toHaveAttribute(
@@ -271,19 +282,19 @@ test.describe('FH04 Moving a frame', () => {
   test('each of the eight handles sizes its edges, the others stay', async ({
     page,
   }) => {
-    // `Snap` off; `s2` selected by a click (the hero fills page 7: its handles have no room outwards)
+    // `Snap` off; `s1` (06) selected by a click (the hero fills page 7: its handles have no room outwards)
     await open(page, 'layout-grids-render-snap', 'Snap off')
-    const s2 = page.locator('[data-frame="s2"]')
-    await page.mouse.click(S2.x + S2.width / 2, S2.y + S2.height / 2)
-    await expect(s2).toHaveAttribute('data-selected', '')
+    const s1 = page.locator('[data-frame="s1"]')
+    await page.mouse.click(S1.x + S1.width / 2, S1.y + S1.height / 2)
+    await expect(s1).toHaveAttribute('data-selected', '')
     for (const s of SIZING) {
-      const f = await box(s2)
+      const f = await box(s1)
       await drag(
         page,
         { x: f.x + s.fx * f.width, y: f.y + s.fy * f.height },
         s.drag,
       )
-      await expectBox(s2, {
+      await expectBox(s1, {
         x: f.x + s.grow.x,
         y: f.y + s.grow.y,
         width: f.width + s.grow.width,

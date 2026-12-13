@@ -23,6 +23,10 @@ export interface StartZoom {
 
 export interface DesignStart {
   spread: number
+  /** Pages 7–8 as Arrange shows them on this book (`spreads.ts` `ARRANGED_7_8`: six frames, none over another), for
+   *  a scenario that needs more than the book's two frames, a text frame or an empty frame; else the book's own
+   *  (hand-off switch-accept C2). */
+  arranged?: boolean
   views: readonly DesignView[]
   /** The frames selected at the start (ids of `demo/spreads.ts`). */
   selected?: readonly string[]

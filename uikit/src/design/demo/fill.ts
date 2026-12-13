@@ -2,7 +2,7 @@ import { BOOK } from "../../book/demo/book"
 import type { TrayPhoto } from "../../frame/Tray/trayModel"
 import { focusLayout, relaid } from "./layouts"
 import { type KeptFrames, trayPhoto } from "./photos"
-import { bookSpread, type DesignFrame, SPREADS } from "./spreads"
+import { bookSpread, type DesignFrame, SPREADS, startSpread } from "./spreads"
 import type { DesignStart } from "./state"
 
 /* `Fill empty frames` in Design (hand-off rd-design 4.8, Designer spec 4.8; D19): the unplaced photos go into the
@@ -102,7 +102,7 @@ export function opened(start: DesignStart): { start: DesignStart; kept: KeptFram
   const emptied = (fs: readonly DesignFrame[]) =>
     fs.map((f): DesignFrame => (gone.has(f.id) ? { id: f.id, kind: "empty", x: f.x, y: f.y, w: f.w, h: f.h } : f))
   if (start.frames || (gone.size === 0 && !lay)) return { start, kept: {} }
-  const own = [...bookSpread(start.spread).frames, ...(start.extra ?? [])]
+  const own = [...startSpread(start).frames, ...(start.extra ?? [])]
   const kept: Record<number, readonly DesignFrame[]> = {}
   for (const [key, s] of Object.entries(SPREADS)) {
     const i = Number(key)

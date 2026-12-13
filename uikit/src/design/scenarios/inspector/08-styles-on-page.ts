@@ -4,7 +4,7 @@ import type { FrameStyle, StylesStart } from "../../demo/styles"
 import type { DesignScenario } from "../../scenarios"
 
 /* D11 rd-design-styles. IN08 The built-in styles on the page (Designer spec rd-design 4.10, 5; mockup.html): pages
-   7–8 at Fit with nothing selected, the hero in `White mat` (Mat 3 mm), the two small photos in `Hairline` (Line
+   7–8 at Fit as Arrange shows them (`arranged`) with nothing selected, the hero in `White mat` (Mat 3 mm), the two small photos in `Hairline` (Line
    0.3 mm) and `Soft corners` (Corners 4 mm): at Fit 1 mm is 1.886 px, so the mat is 5.66 px, the radius 7.54 px. */
 
 const built = (id: string): FrameStyle => ({
@@ -14,6 +14,7 @@ const built = (id: string): FrameStyle => ({
 
 const start: DesignStart & { styles: StylesStart } = {
   spread: 3,
+  arranged: true,
   views: DEFAULT_VIEWS,
   styles: { frames: { hero: built("white-mat"), s1: built("hairline"), s2: built("soft-corners") } },
 }

@@ -4,7 +4,8 @@ import type { DesignScenario } from "../../scenarios"
 
 /* D10 rd-design-photo-states. The Photo section's states (Designer spec rd-design 3 row PhotoSection, 4.7, 5; hand-off
    4.7, `05e`, `38`), each with its frame selected:
-   IN03 Empty frame: the empty frame on page 8 of pages 7–8 (`Empty frame`, `Page 8`, Photo and Frame, no Caption);
+   IN03 Empty frame: the empty frame on page 8 of pages 7–8 as Arrange shows them (`arranged`; `Empty frame`,
+         `Page 8`, Photo and Frame, no Caption);
    IN04 A small file: the book's own low photo, 87 (3024 × 1134 px) across pages 107–108, 137 ppi, under the shop's
          150 (Designer Spec rd-demo-book 4 "Inspector photo");
    IN05 A missing file: 06 of pages 7–8 (`s1`, page 8; Spec rd-demo-book 4) gone from the book's folder (rd-book's missing frame on the page too);
@@ -22,7 +23,7 @@ const at = (spread: number, selected: string, photo?: PhotoStart): DesignStart &
 })
 
 export const scenarios: readonly DesignScenario[] = [
-  { nn: 3, name: "Empty frame", start: at(PAGES_7_8, "hand-1") },
+  { nn: 3, name: "Empty frame", start: { ...at(PAGES_7_8, "hand-1"), arranged: true } },
   { nn: 4, name: "A small file", start: at(PAGES_107_108, "frame-1") },
   { nn: 5, name: "A missing file", start: at(PAGES_7_8, "s1", { missing: true }) },
   {

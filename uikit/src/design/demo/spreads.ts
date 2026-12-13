@@ -1,6 +1,8 @@
-import { BOOK, FOCUS, type Photo } from "../../book/demo/book"
+import { BOOK, FOCUS, type Photo, type SampleBook } from "../../book/demo/book"
 import type { Frame } from "../../book/demo/layouts"
-import { masterItems as paperItems } from "../../book/demo/paper"
+import { masterItems as paperItems, TITLE_BOX, TITLE_LINES } from "../../book/demo/paper"
+import { HERO_GRID } from "../../book/demo/r2"
+import { TRAY } from "../../sample/thailand.data"
 
 /* The spreads Design shows (Designer spec rd-design 2, 7 D1; Designer Spec rd-demo-book 4). Everything is a
    fraction of the spread (x, y from its top-left corner); the grid's numbers are millimetres of the 560 × 210 mm
@@ -105,11 +107,12 @@ export function gridOf(g: DesignGrid) {
   }
 }
 
-/** Pages 7–8's photo frames in the layout's order (a layout stepped to by key keeps them: D19): 05, 06, and the
- *  frames a scenario draws more. */
+/** Pages 7–8's photo frames in the layout's order (a layout stepped to by key keeps them: D19). On the book's own
+ *  spread the first two: 05 `hero`, 06 `s1`; on `Hero + grid` (`ARRANGED_7_8`) all five: 05 `hero`, 88 `s1`, 89
+ *  `s2`, 06 `tall`, the empty `hand-1`. */
 export const FOCUS_IDS: readonly string[] = ["hero", "s1", "s2", "tall", "hand-1"]
 
-/** The Title a scenario adds on page 8 (`book/demo/paper.ts` `TITLE_LINES`): two lines fit, the third is not drawn. */
+/** The Title on page 8 (`book/demo/paper.ts` `TITLE_LINES`): two lines fit, the third is not drawn. */
 export { TITLE_LINES as TEXT_LINES } from "../../book/demo/paper"
 
 /** The master's page numbers on a spread with Design's tag `A`, the ones the spread hides left out (master A has no
@@ -129,8 +132,8 @@ const masterAt = (index: number): string | null =>
 
 /** Spread `index` of the sample book as Design shows it: its photo frames (`ids`, else `frame-1`, `frame-2`…), its
  *  text frames (`text-1`…) with their style, master A's numbers. */
-function designOf(index: number, ids: readonly string[] = []): DesignSpread | undefined {
-  const s = BOOK.spreads[index]
+function designOf(index: number, ids: readonly string[] = [], book: SampleBook = BOOK): DesignSpread | undefined {
+  const s = book.spreads[index]
   if (!s) return undefined
   const master = masterAt(index)
   const texts = (s.made?.layers ?? []).flatMap((l): DesignFrame[] =>
@@ -164,6 +167,26 @@ const spread78: DesignSpread = {
   ],
 }
 
+/** Pages 7–8 as the Arrange pages show them on this book (`layouts-shuffle` / `All layouts`, `designed-spread` /
+ *  `Spread`; hand-off switch-accept C2): `Hero + grid` (`book/demo/r2.ts` `HERO_GRID`), the hero 05, the two photos
+ *  under it 88 and 89, the tall 06, the empty frame, and the Title on page 8 (`TITLE_BOX`); no frame over another.
+ *  A scenario that needs more than the book's two frames, a text frame or an empty frame starts here (`arranged`).
+ *  The guides stand on 06's edges, one for one with the book's spread: upright at its left, 424 mm; lying at its
+ *  top, 18 mm. */
+const heroGrid = designOf(FOCUS, FOCUS_IDS, HERO_GRID) as DesignSpread
+export const ARRANGED_7_8: DesignSpread = {
+  ...heroGrid,
+  frames: [...heroGrid.frames, { ...TITLE_BOX, id: "text", kind: "text", lines: TITLE_LINES, textStyle: "title" }],
+  grid: GRID_7_8,
+  guides: [
+    { id: "guide-v", axis: "v", at: 424 / SPREAD_MM.w },
+    { id: "guide-h", axis: "h", at: 18 / SPREAD_MM.h },
+  ],
+}
+
+/** The tray's photograph a scenario places in a frame it adds (88 and 89 stand on `ARRANGED_7_8`). */
+export const SPARE_PHOTO: string = TRAY[2] ?? "90"
+
 /** Pages 11–12, as the book has them on master A. */
 const spread1112 = designOf(5) as DesignSpread
 
@@ -178,3 +201,7 @@ export const spreadAt = (index: number): DesignSpread => SPREADS[index] ?? sprea
 export function bookSpread(index: number): DesignSpread {
   return SPREADS[index] ?? designOf(index) ?? spread78
 }
+
+/** The spread a scenario starts on: pages 7–8 as Arrange shows them when it is `arranged`, else the book's. */
+export const startSpread = (start: { spread: number; arranged?: boolean }): DesignSpread =>
+  start.arranged === true && start.spread === FOCUS ? ARRANGED_7_8 : bookSpread(start.spread)

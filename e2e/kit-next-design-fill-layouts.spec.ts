@@ -9,8 +9,8 @@ import { expect, test } from './fixtures/coverage'
 
 const NEXT = '/uikit/'
 const ONE = '1 photo placed in the empty frame on page 8'
-// The sample book leaves three photos unplaced (88, 89, 90); the scenarios draw 88 and 90 on pages 7–8 (rule R2), so
-// one, 89, is left for a fill of the spread as it stands
+// The sample book leaves three photos unplaced (88, 89, 90); pages 7–8 as Arrange shows them hold 88 and 89 (hand-off
+// switch-accept C2), so one, 90, is left for a fill of the spread as it stands
 const FOUR = '1 photo placed. 3 frames are still empty'
 const LEFT_OVER = '3 photos placed. 3 frames are still empty'
 const NO_FRAMES = 'No empty frames in the book'
@@ -113,7 +113,7 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await expect(toast(page)).toContainText(ONE)
     await expectBox(toast(page), { x: 543.5, y: 690, width: 353, height: 36 })
     await expect(undo(page)).toBeVisible()
-    await expect(placed(page, '89')).toHaveCount(1)
+    await expect(placed(page, '90')).toHaveCount(1)
     await expect(tray(page)).toContainText('91 of 91 placed')
     // beside the folder button `Thailand 2026` (159 wide): at 976
     await expectBox(fill(page), { x: 976, y: 833.5, width: 143, height: 34 })
@@ -121,7 +121,7 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     // Undo empties the frame again and the button is on
     await undo(page).click()
     await expect(toast(page)).toHaveCount(0)
-    await expect(placed(page, '89')).toHaveCount(0)
+    await expect(placed(page, '90')).toHaveCount(0)
     await expect(tray(page)).toContainText('90 of 91 placed')
     await expect(fill(page)).not.toHaveAttribute('aria-disabled', 'true')
   })
@@ -160,11 +160,11 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     await expect(tip(page)).toHaveCount(0)
     await fill(page).click()
     await expect(toast(page)).toContainText(ONE)
-    await expect(placed(page, '89')).toHaveCount(1)
+    await expect(placed(page, '90')).toHaveCount(1)
     // Ctrl Z takes the fill back as one step
     await page.locator('.pk-design-table').focus()
     await page.keyboard.press('Control+z')
-    await expect(placed(page, '89')).toHaveCount(0)
+    await expect(placed(page, '90')).toHaveCount(0)
     await expect(fill(page)).not.toHaveAttribute('aria-disabled', 'true')
   })
 
@@ -191,7 +191,7 @@ test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design
     ).toHaveCount(4)
     await fill(page).click()
     await expect(toast(page)).toContainText(FOUR)
-    await expect(placed(page, '89')).toHaveCount(1)
+    await expect(placed(page, '90')).toHaveCount(1)
     await expect(tray(page)).toContainText('91 of 91 placed')
   })
 
