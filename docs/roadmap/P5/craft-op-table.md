@@ -9,9 +9,9 @@ Craft review step 2 (comment 5): every undoable document operation has an undo l
 
 ## Scope
 
-- [ ] Labels: the undoable ops that fell back to "Edit" (`applyCustomLayout`, `setSpreadBackground`, `setSpreadParent`, `addParent`, `renameParent`, `removeParent`, `setDefaultParent`) get a label in `bookHistory.ts` (masters ops say "master"); dispatchers unchanged.
-- [ ] A unit test walks every `BookOp['type']` and asserts an undoable op gets a label other than the generic "Edit".
-- [ ] One table: `isUndoableOp`, `OP_LABELS`, the special cases in `opLabel` and `coalesceKey` become one full `Record` over `BookOp['type']` (no `Partial`, no `default:`); every existing op keeps its undoability, label and coalescing; `bookHistory.test.ts` unchanged and green.
+- [x] Labels: the undoable ops that fell back to "Edit" (`applyCustomLayout`, `setSpreadBackground`, `setSpreadParent`, `addParent`, `renameParent`, `removeParent`, `setDefaultParent`) get a label in `bookHistory.ts` (masters ops say "master"); dispatchers unchanged.
+- [x] A unit test walks every `BookOp['type']` and asserts an undoable op gets a label other than the generic "Edit".
+- [x] One table: `isUndoableOp`, `OP_LABELS`, the special cases in `opLabel` and `coalesceKey` become one full `Record` over `BookOp['type']` (no `Partial`, no `default:`); every existing op keeps its undoability, label and coalescing; `bookHistory.test.ts` unchanged and green.
 - **Browser check:** none (labels show in the undo tooltip; covered by unit tests and changed e2e).
 
 ## Done when
