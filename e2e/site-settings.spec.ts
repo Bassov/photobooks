@@ -114,7 +114,7 @@ test('Esc reverts a field and keeps focus; empty fields show the site fallbacks'
 
   await expect(page.getByTestId('site-title')).toHaveAttribute(
     'placeholder',
-    'Photobooks',
+    'Polka',
   )
   await expect(page.getByTestId('site-author')).toHaveAttribute(
     'placeholder',
@@ -144,7 +144,7 @@ test('Esc reverts a field and keeps focus; empty fields show the site fallbacks'
   await expect(page.getByTestId('site-settings')).toBeVisible()
   await expect(page.getByTestId('site-intro')).toHaveAttribute(
     'placeholder',
-    'Photobooks by Ann.',
+    'Books by Ann.',
   )
 })
 

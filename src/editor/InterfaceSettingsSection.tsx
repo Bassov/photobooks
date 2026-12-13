@@ -25,7 +25,7 @@ export function InterfaceSettingsSection({ row }: { row: string }) {
   return (
     <>
       <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-muted-foreground">
-        How big Photobooks looks on this screen. Saved for this computer.
+        How big Polka looks on this screen. Saved for this computer.
       </p>
       {/* Narrow main (< 704): the row wraps, as HostingSetup's form rows. */}
       <div className="mt-5 @container">

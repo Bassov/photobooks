@@ -61,7 +61,7 @@ export interface SiteExportInput {
   revisions: readonly PublishedRevision[]
   /** Encoded derivatives, any order; one per `(assetHash, presetId)`. */
   derivatives: readonly SiteDerivativeInput[]
-  /** Site settings; absent → title `Photobooks`, no author, no URL. */
+  /** Site settings; absent → title `Polka`, no author, no URL. */
   site?: SiteMeta
   viewer?: SiteViewerBundle
   renderer?: SitePageRenderer

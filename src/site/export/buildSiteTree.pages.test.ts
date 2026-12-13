@@ -92,7 +92,7 @@ describe('buildSiteTree page inputs', () => {
     expect(book('Sea').ogImage).toBeUndefined()
     expect(alps.catalogHref).toBe('../../')
     expect(alps.path).toMatch(/^books\/[0-9a-f]{16}\/$/)
-    expect(alps.site).toStrictEqual({ title: 'Photobooks' })
+    expect(alps.site).toStrictEqual({ title: 'Polka' })
   })
 
   it('reduces asset records to their ids and drops the gallery', async () => {

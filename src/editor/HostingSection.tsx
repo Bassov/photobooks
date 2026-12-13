@@ -109,7 +109,7 @@ const FIELDS: readonly {
     label: 'Secret access key',
     testId: 'hosting-secret',
     placeholder: '64 characters',
-    hint: 'Shown once by Cloudflare. Photobooks never shows it again.',
+    hint: 'Shown once by Cloudflare. Polka never shows it again.',
   },
   {
     field: 'publicBaseUrl',
@@ -238,8 +238,8 @@ export function HostingSection({
           })
         }}
       >
-        Photobooks deletes the token from this computer. Your published site
-        stays online. To publish again, paste a token. The token still works in
+        Polka deletes the token from this computer. Your published site stays
+        online. To publish again, paste a token. The token still works in
         Cloudflare: delete it there if you no longer need it.
       </AlertDialog>
     </>
@@ -253,7 +253,7 @@ function Intro() {
       data-testid="settings-hosting-intro"
     >
       Publish puts your books on your own site, in your own Cloudflare account.
-      Set it up once: Photobooks keeps only a key for its own bucket, on this
+      Set it up once: Polka keeps only a key for its own bucket, on this
       computer.
     </p>
   )
@@ -369,8 +369,7 @@ function HostingForm({
     const result = await connectHosting(checked.value).catch((): Failure => ({
       ok: false,
       code: 'other',
-      message:
-        "Photobooks couldn't store the token on this computer. Try again.",
+      message: "Polka couldn't store the token on this computer. Try again.",
       fields: [],
     }))
     if (!result.ok) {
@@ -743,7 +742,7 @@ function Connected({
           className="px-4 pb-2 text-xs leading-[16.8px] text-muted-foreground"
           data-testid="hosting-token-left"
         >
-          Delete the “Photobooks setup” token in Cloudflare →{' '}
+          Delete the “Polka setup” token in Cloudflare →{' '}
           <a
             href="https://dash.cloudflare.com/profile/api-tokens"
             target="_blank"

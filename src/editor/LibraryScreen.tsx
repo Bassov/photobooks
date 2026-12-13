@@ -477,7 +477,7 @@ export function LibraryScreen() {
             void changeLibraryFolder()
           }}
         >
-          Photobooks works with one library at a time. Your books stay in{' '}
+          Polka works with one library at a time. Your books stay in{' '}
           <span className="font-mono text-sm text-foreground/80">
             {folderName}
           </span>{' '}

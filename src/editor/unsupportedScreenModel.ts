@@ -36,7 +36,7 @@ export function unsupportedTitle(variant: UnsupportedVariant): string {
     return 'Folder access is turned off in this browser'
   }
   if (variant === 'mobile') {
-    return 'Photobooks needs a desktop computer'
+    return 'Polka needs a desktop computer'
   }
   return 'This browser isn’t supported'
 }

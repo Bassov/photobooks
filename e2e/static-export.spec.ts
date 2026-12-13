@@ -405,7 +405,7 @@ test('a foreign dist is left alone and explained', async ({ page }) => {
     timeout: 30_000,
   })
   await expect(page.getByTestId('export-site-error')).toHaveText(
-    'dist in “home” isn’t a Photobooks export, so it was left as it is. Choose another folder.',
+    'dist in “home” isn’t a Polka export, so it was left as it is. Choose another folder.',
   )
   expect(Object.keys(await readDist(page, 'home'))).toEqual(['notes.txt'])
   await page.getByTestId('export-site-rechoose').click()

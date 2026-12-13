@@ -1714,7 +1714,7 @@ test.describe('sort / filter / remove', () => {
       dock.dispatchEvent(event)
     })
     await expect(page.getByTestId('editor-status')).toHaveText(
-      'Drop a folder — Photobooks adds folders, not single photos',
+      'Drop a folder — Polka adds folders, not single photos',
     )
   })
 })

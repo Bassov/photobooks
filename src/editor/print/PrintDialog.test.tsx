@@ -401,7 +401,7 @@ describe('PrintDialog failed', () => {
     show('failed', { kind: 'failed', code: 'access', library: 'Photobooks' })
 
     expect(screen.getByTestId('print-error').textContent).toBe(
-      'Photobooks can’t write to “Photobooks”. Allow access to the folder and try again.',
+      'Polka can’t write to “Photobooks”. Allow access to the folder and try again.',
     )
     fireEvent.click(screen.getByTestId('print-retry'))
 
