@@ -60,7 +60,7 @@ type OpType = BookOp['type']
 type OpOf<T extends OpType> = Extract<BookOp, { type: T }>
 
 /** History facts of one op. */
-export type OpHistoryFacts =
+type OpHistoryFacts =
   | { readonly undoable: false }
   | {
       readonly undoable: true
@@ -102,7 +102,7 @@ function patchKeys(patch: object): string {
  * The table is built per call (78 closures, microseconds): a module-level one
  * is evaluated once at import, so the mutation gate cannot test its entries.
  */
-export function opHistoryFacts(op: BookOp): OpHistoryFacts {
+function opHistoryFacts(op: BookOp): OpHistoryFacts {
   const table: { readonly [T in OpType]: OpFacts<T> } = {
     addToGallery: notAStep,
     removeFromGallery: notAStep,
@@ -211,7 +211,7 @@ export function opHistoryFacts(op: BookOp): OpHistoryFacts {
   return facts(op)
 }
 
-/** Ops that edit the undoable slice (see `OP_HISTORY`). */
+/** Ops that edit the undoable slice (see `opHistoryFacts`). */
 export function isUndoableOp(op: BookOp): boolean {
   return opHistoryFacts(op).undoable
 }
