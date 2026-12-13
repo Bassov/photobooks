@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item review-f6b-site-live-captions
+Status: done
 
 ## Scope
 
