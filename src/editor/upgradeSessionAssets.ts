@@ -50,8 +50,8 @@ export async function upgradeSessionAssetsForLibrary(
       return
     }
     const relativePath = relativePathFor(file)
-    const bytes = await file.arrayBuffer()
-    memorySource.seedFile(sourceRootId, relativePath, bytes, file.lastModified)
+    // Seed the File itself: identity comes from size/lastModified, no body read.
+    memorySource.seedFile(sourceRootId, relativePath, file, file.lastModified)
     const identity = {
       sourceRootId,
       relativePath,

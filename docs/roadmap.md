@@ -406,6 +406,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [demo-photo-move](roadmap/P5/demo-photo-move.md) — Bug: /next-roadmap-item demo-photo-move
 - [ ] [lite] [demo-photo-section](roadmap/P5/demo-photo-section.md) — Bug: /next-roadmap-item demo-photo-section
 - [ ] [feature] [craft-ts-colour-check](roadmap/P5/craft-ts-colour-check.md) — Bug: /next-roadmap-item craft-ts-colour-check
+- [ ] [feature] [review-f9-relink-memory](roadmap/P5/review-f9-relink-memory.md) — Bug: /next-roadmap-item review-f9-relink-memory
 - [ ] [lite] [review-f6b-site-live-captions](roadmap/P5/review-f6b-site-live-captions.md) — Bug: /next-roadmap-item review-f6b-site-live-captions
 - [ ] [lite] [demo-photo-values](roadmap/P5/demo-photo-values.md) — Bug: /next-roadmap-item demo-photo-values
 - [ ] [lite] [demo-wait-paper-flake](roadmap/P5/demo-wait-paper-flake.md) — Bug: /next-roadmap-item demo-wait-paper-flake

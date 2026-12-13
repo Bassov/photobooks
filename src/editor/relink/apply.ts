@@ -18,21 +18,21 @@ export interface RelinkApplyEntry {
 
 /**
  * Apply matched (or explicitly accepted modified) entries: patch identity,
- * reattach Files, register memory source root, mark status `ok`.
+ * reattach Files, register memory source root, mark status `ok`. No body
+ * reads, so it settles synchronously; the Promise keeps callers unchanged.
  */
-export async function applyRelinkEntries(
+export function applyRelinkEntries(
   entries: readonly RelinkApplyEntry[],
   options: { sourceRootId: string },
 ): Promise<void> {
   const { sourceRootId } = options
   if (entries.length === 0) {
-    return
+    return Promise.resolve()
   }
   const memory = memorySourceForRoot(sourceRootId)
   registerAssetSource(sourceRootId, memory)
 
   for (const { assetId, entry, file } of entries) {
-    const bytes = await file.arrayBuffer()
     patchAssetRecord(assetId, {
       sourceRootId,
       relativePath: entry.relativePath,
@@ -43,9 +43,11 @@ export async function applyRelinkEntries(
         : {}),
     })
     retainAssetSource(assetId, file)
-    memory.seedFile(sourceRootId, entry.relativePath, bytes, entry.mtimeMs)
+    // The memory root keeps the File (no body read); bytes load on demand.
+    memory.seedFile(sourceRootId, entry.relativePath, file, entry.mtimeMs)
     patchRelinkStatus(assetId, 'ok')
   }
+  return Promise.resolve()
 }
 
 /**
