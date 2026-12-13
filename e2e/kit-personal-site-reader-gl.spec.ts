@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // personal-site GL reader (Designer Spec site-stand-v2 R, D1, D2): the open book is drawn by three.js into one canvas
 // over the reader box; `?gl=0` keeps the CSS reader. Paint is read from clipped screenshots decoded in the page.
 
-const SITE = '/uikit/#/full/personal-site'
+const SITE = '/uikit/archive/#/full/personal-site'
 
 interface Clip {
   x: number

@@ -99,7 +99,7 @@ test('site-preview-mode: #/demo Preview dialog, room under the bar, keys / focus
   page,
 }) => {
   // §2 Preview = current-book preview, not Site stage
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   // (Lake trip trim 19 × 23: the site stage ratio is the spread's, 38 / 23 = 760 / 460 as the site-preview-mode values table)
   await page.evaluate(() => {
@@ -286,7 +286,7 @@ test('site-preview-mode: #/demo Preview dialog, room under the bar, keys / focus
     .toEqual({ open: 0, focus: 'demo-preview', pan: 0 })
 
   // Stage 3: kit pages mount the #/demo editor parts
-  await page.goto('/uikit/#/feature/editor-chrome-toolbar')
+  await page.goto('/uikit/archive/#/feature/editor-chrome-toolbar')
   const frames = page.locator(
     '[data-testid="demo-editor"] [data-testid="canvas"] [data-testid="frame"]',
   )
@@ -322,7 +322,7 @@ test('site-preview-mode: #/demo Preview dialog, room under the bar, keys / focus
     .toBe(true)
 
   // kit page #/feature/site-preview-mode: Preview (the cover, Owner M53), Spread 2 (slide 2 = view 3), Fullscreen (the lightbox over the preview)
-  await page.goto('/uikit/#/feature/site-preview-mode')
+  await page.goto('/uikit/archive/#/feature/site-preview-mode')
   await expect(page.locator('[data-testid="scenarios"]')).toBeVisible()
   const spStates: [number, string | undefined, number][] = []
   for (const tab of ['Preview', 'Spread 2', 'Fullscreen']) {

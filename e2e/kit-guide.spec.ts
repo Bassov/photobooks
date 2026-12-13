@@ -48,7 +48,7 @@ function resolves(h: string, ids: string[]) {
 async function openGuide(page: Page, errors: string[]) {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('requestfailed', (r) => errors.push(`requestfailed ${r.url()}`))
-  await page.goto('/uikit/#/guide')
+  await page.goto('/uikit/archive/#/guide')
   await expect(page.getByTestId('guide-toc')).toBeVisible()
 }
 
@@ -57,7 +57,7 @@ test('kit home: the Walkthrough nav item is painted and opens #/guide', async ({
 }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/uikit/#/')
+  await page.goto('/uikit/archive/#/')
   const nav = page.locator('[data-nav="guide"]')
   await expect(nav).toBeVisible()
   await expect(nav).toHaveText('Walkthrough')
@@ -88,7 +88,7 @@ test('kit home: the Walkthrough nav item is painted and opens #/guide', async ({
 test('the Walkthrough nav item opens #/guide from the keyboard', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/components')
+  await page.goto('/uikit/archive/#/components')
   const nav = page.locator('[data-nav="guide"]')
   await nav.focus()
   await page.keyboard.press('Enter')
@@ -151,7 +151,7 @@ test('every kit link on the guide resolves to a page', async ({ page }) => {
   expect(features.length).toBe(slugs.length)
   // a feature link opens its kit page, not the not-found page
   for (const h of features) {
-    await page.goto(`/uikit/${h}`)
+    await page.goto(`/uikit/archive/${h}`)
     await expect(page.locator('[data-testid="not-found"]')).toHaveCount(0)
     await expect(
       page.locator('[data-nav="next"], [data-nav="prev"]').first(),
@@ -188,8 +188,8 @@ test('TOC and deep links land the chapter under the bar; the 2-up / 4-up panel s
   await expect(panel.locator('[data-skip]')).toHaveCount(0)
   await expect(panel.locator('[data-cut]').first()).toBeVisible()
 
-  await page.goto('/uikit/#/')
-  await page.goto('/uikit/#/guide/hosting')
+  await page.goto('/uikit/archive/#/')
+  await page.goto('/uikit/archive/#/guide/hosting')
   await expect.poll(offBar('hosting')).toBeLessThan(1)
   expect(errors).toEqual([])
 })

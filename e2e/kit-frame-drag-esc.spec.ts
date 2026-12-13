@@ -44,7 +44,7 @@ async function box(l: Locator) {
 
 /** #/demo, one A5 book with a folder of photos, spread 2–3 current with "Hero + two" */
 async function heroTwo(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo

@@ -79,7 +79,7 @@ test('screen canvas: layout-tile-states (Owner 2026-11-02) — the tile stays tr
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   await expect(page.getByTestId('demo')).toBeVisible()
   await settled(page)
   const E = (s: string) => D(page, `[data-testid="editor7"] ${s}`)
@@ -242,7 +242,7 @@ test('kit-sync W3 (#/demo, Designer kit-sync Spec 7 = prod): layout picker — t
 }) => {
   // kit-sync W3 walk: fresh #/demo, library, book "Lake trip", a photo folder, a photo on spread p1, the frame picked
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()

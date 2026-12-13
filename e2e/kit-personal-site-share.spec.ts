@@ -5,7 +5,7 @@ import { pixelsAt, topAt } from './fixtures/paintProbe'
 // personal-site D36 (K2): the room's foot right group is Share · Fullscreen · Play (gap 24) on the desktop; on a phone
 // Share sits 20 px left of Play and there is no Fullscreen. Share copies the link: "Copied" for 2000 ms, same width.
 
-const SITE = '/uikit/#/full/personal-site?book=lake-trip&gl=0'
+const SITE = '/uikit/archive/#/full/personal-site?book=lake-trip&gl=0'
 
 async function box(l: Locator) {
   const b = await l.boundingBox()

@@ -25,7 +25,7 @@ const demo = (page: Page) => page.getByTestId('demo')
 
 /** A new book with the Create book default page size: A5 portrait, 14.8 × 21 cm. */
 async function openNewBook(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
@@ -180,7 +180,7 @@ test.describe('printer-presets (qa.mjs)', () => {
       await l.click()
       await settled(page)
     }
-    await page.goto('/uikit/#/feature/site-settings')
+    await page.goto('/uikit/archive/#/feature/site-settings')
     await expect(page.getByTestId('demo')).toBeVisible()
     await settled(page)
     await pick('print')
@@ -524,7 +524,7 @@ test.describe('printer-presets (qa.mjs)', () => {
         kept.name.startsWith('Lulu · Photo book (copy'),
       `printer-presets: Duplicate Lulu shows bleed 3.175 / safe 12.7 unrounded; after Save the copy still has bleed 3.175 — ${JSON.stringify({ dup, kept })}`,
     ).toBe(true)
-    await page.goto('/uikit/#/feature/pdf-export')
+    await page.goto('/uikit/archive/#/feature/pdf-export')
     await expect(
       page.locator('[data-testid="print-profile"]').first(),
     ).toBeVisible()
@@ -626,7 +626,7 @@ test.describe('printer-presets (qa.mjs)', () => {
         }
       }, B)
     const near = (a: number, b: number) => Math.abs(a - b) <= 0.5
-    await page.goto('/uikit/#/feature/inspector')
+    await page.goto('/uikit/archive/#/feature/inspector')
     await expect(page.getByTestId('demo')).toBeVisible()
     await settled(page)
     await scenarioTab(page, 'Book settings')

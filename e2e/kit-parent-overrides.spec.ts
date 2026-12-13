@@ -23,7 +23,7 @@ const changes = (page: Page) => inspector(page).getByTestId('parent-changes')
 const rows = (page: Page) => changes(page).getByTestId('parent-change-row')
 
 async function openSpread(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
@@ -335,7 +335,7 @@ function must<T>(v: T | null, what: string): T {
 /** smokeS(…, "canvas"): spread p3 picked and its grid set to Custom; console errors collected from the start */
 async function canvasCustomGrid(page: Page) {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   const p3 = Dm(page, '[data-item="p3"]')
   await p3.scrollIntoViewIfNeeded()
   await p3.click()
@@ -424,7 +424,7 @@ test('kit10 #/demo: parent-guides PG5 / PG2 and parent-overrides PO2 on a Master
   page,
 }) => {
   // kit10 walk opening: fresh #/demo, library, a new book, a photo folder, spread p1
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()

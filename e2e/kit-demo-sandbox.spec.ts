@@ -80,7 +80,7 @@ test('v8 §5 #/demo: end-to-end walk welcome→library→editor→publish→site
   page,
 }) => {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/')
+  await page.goto('/uikit/archive/#/')
   await page.click('[data-testid="demo-link"]')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
@@ -151,7 +151,7 @@ async function sweepStage(page: Page, s: string, sc: string) {
   const Q = `:is(${sc}) :is(button, [role=button], a[href], [role=radio], [role=tab], [role=switch], [role=checkbox]):visible`
   const dead: string[] = []
   let n = 0
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   {
     await seed()
@@ -276,7 +276,7 @@ test('v8.1 #/demo walk: per-book state, own site, filmstrip label, path, library
 }) => {
   const errs = watchErrors(page)
   const J = (o: unknown) => JSON.stringify(o).slice(0, 500)
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()
@@ -611,7 +611,7 @@ test("stage 3: feature pages' panel-l / panel-r widths equal SLOT (212 / 300)", 
       }
       return { l: w('panel-l'), r: w('panel-r') }
     })
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo
@@ -629,7 +629,7 @@ test("stage 3: feature pages' panel-l / panel-r widths equal SLOT (212 / 300)", 
     'inspector',
     'pdf-export',
   ]) {
-    await page.goto(`/uikit/#/feature/${slug}`)
+    await page.goto(`/uikit/archive/#/feature/${slug}`)
     await expect(page.getByTestId('demo')).toBeVisible()
     await expect
       .poll(async () => {

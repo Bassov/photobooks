@@ -6,7 +6,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Designer walkthrough-polish-review P10 (polish-warm-chrome): the editor
 // chrome takes the site paper's warm hue at the old lightness. Top bar
 // #E1E1E1 → #E3E1DD, canvas #C8CACB → #C9C7C3, field #D7D7D7 → #D8D6D2.
-// Prod (`/`) and kit (`/uikit/#/demo`) paint the same three tones.
+// Prod (`/`) and kit (`/uikit/archive/#/demo`) paint the same three tones.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -62,7 +62,7 @@ test('prod editor: warm chrome bar, canvas and field paint (P10)', async ({
 test('kit #/demo editor: warm chrome bar, canvas and field paint (P10)', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (

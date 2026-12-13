@@ -103,7 +103,7 @@ test('feature pages with hi/ photos carry chrome captions', async ({
   page,
 }) => {
   for (const slug of ['open-save-project', 'spread-templates-ui']) {
-    await page.goto(`/uikit/#/feature/${slug}`)
+    await page.goto(`/uikit/archive/#/feature/${slug}`)
     await expect(page.locator(chrome).first()).toBeVisible()
   }
 })
@@ -112,7 +112,7 @@ for (const slug of slugs) {
   test(`#/feature/${slug}: kit chrome captions the demo photos`, async ({
     page,
   }) => {
-    await page.goto(`/uikit/#/feature/${slug}`)
+    await page.goto(`/uikit/archive/#/feature/${slug}`)
     await expect(page.locator(demo)).toBeVisible()
     await expect.poll(() => captionProblems(page)).toEqual([])
   })

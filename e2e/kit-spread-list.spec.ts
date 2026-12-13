@@ -31,14 +31,14 @@ function watchErrors(page: Page) {
 
 async function open(page: Page, hash: string) {
   const errs = watchErrors(page)
-  await page.goto(`/uikit/${hash}`)
+  await page.goto(`/uikit/archive/${hash}`)
   await expect(demo(page)).toBeVisible()
   return errs
 }
 
 /** kit10 walk opening: fresh #/demo, library, a new book, a photo folder, spread p1 */
 async function openKit10(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()

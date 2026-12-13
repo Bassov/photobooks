@@ -7,7 +7,7 @@ const isThree = (f: string) => /three\.module\.min\.js(\?|$)/.test(f)
 
 test('?gl=0 keeps the CSS book and never loads three', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/uikit/#/full/personal-site?gl=0')
+  await page.goto('/uikit/archive/#/full/personal-site?gl=0')
   await expect(
     page
       .locator('[data-testid="ss9-book"][data-kind="face"] .sd-b3')

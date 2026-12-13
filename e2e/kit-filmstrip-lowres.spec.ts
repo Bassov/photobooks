@@ -57,7 +57,7 @@ async function settled(page: Page) {
 
 /** kit10 walk: fresh #/demo, a library, a new book, the demo photo folder. */
 async function demoEditorWithPhotos(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()

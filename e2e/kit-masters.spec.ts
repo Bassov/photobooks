@@ -61,7 +61,7 @@ async function settled(page: Page) {
 /** smokeS("…", "canvas"): the canvas screen with its editor rendered; console errors collected from here on */
 async function openCanvas(page: Page) {
   const errs = watchErrors(page)
-  await page.goto('/uikit/#/screen/canvas')
+  await page.goto('/uikit/archive/#/screen/canvas')
   await expect(
     E(page, '[data-testid="panel-l"] [role=row]').first(),
   ).toBeVisible()
@@ -71,7 +71,7 @@ async function openCanvas(page: Page) {
 
 /** qa.mjs scen("Masters"): the old editor scenario now lives on #/feature/layout-grids-settings, tab Master grid */
 async function scenMasters(page: Page) {
-  await page.goto('/uikit/#/feature/layout-grids-settings')
+  await page.goto('/uikit/archive/#/feature/layout-grids-settings')
   const t = D(page, '[data-testid="scenarios"]').getByRole('tab', {
     name: 'Master grid',
     exact: true,
@@ -83,7 +83,7 @@ async function scenMasters(page: Page) {
 
 /** kit10 walk opening: fresh #/demo, library, a new book, a photo folder, spread p1 */
 async function openKit10(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: DemoApi }).__demo.reset()
@@ -182,7 +182,7 @@ test('screen canvas: v7 Pages/Masters toggle: masters show margins, columns, # p
 test('v7.3 P1: Master A/B/None changes what the canvas renders (master frames + guides, no spread outline)', async ({
   page,
 }) => {
-  await page.goto('/uikit/#/full/canvas')
+  await page.goto('/uikit/archive/#/full/canvas')
   const select = page.getByTestId('spread-master-select').first()
   await expect(select).toBeAttached()
   await settled(page)

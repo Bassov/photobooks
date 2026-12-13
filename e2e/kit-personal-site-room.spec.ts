@@ -5,7 +5,7 @@ import { expect, test } from './fixtures/coverage'
 // personal-site reading room (site-stand-v7 R / P, stand-v8): the desktop room centres the book over a foot row pinned
 // at h − 54; a phone portrait reads in Page turn (`&reader=carousel` keeps the carousel), a landscape phone in the book.
 
-const SITE = '/uikit/#/full/personal-site'
+const SITE = '/uikit/archive/#/full/personal-site'
 
 async function box(l: Locator) {
   const b = await l.boundingBox()

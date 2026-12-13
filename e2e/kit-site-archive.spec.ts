@@ -51,7 +51,7 @@ test('the kit nav opens the archive index, which lists every demo and is not a d
   page,
 }) => {
   const errors = collectErrors(page)
-  await page.goto('/uikit/#/')
+  await page.goto('/uikit/archive/#/')
   await page.locator('[data-nav="archive"]').click()
   await expect(page).toHaveURL(/#\/archive$/)
   await expect(page.getByTestId('site-archive')).toBeVisible()
@@ -93,7 +93,7 @@ const pageOverflow = (page: Page) =>
   })
 
 test('an unknown archive slug shows not-found', async ({ page }) => {
-  await page.goto('/uikit/#/archive/site-demo-404')
+  await page.goto('/uikit/archive/#/archive/site-demo-404')
   await expect(page.getByTestId('not-found')).toBeVisible()
 })
 
@@ -102,7 +102,7 @@ for (const slug of PORTED) {
     page,
   }) => {
     const errors = collectErrors(page)
-    await page.goto('/uikit/#/archive')
+    await page.goto('/uikit/archive/#/archive')
     await page
       .locator(`[data-demo="${slug}"] [data-testid="site-archive-desktop"]`)
       .click()
@@ -117,7 +117,7 @@ for (const slug of PORTED) {
     // no page-level scroll: the demo scrolls inside its own root
     expect(await pageOverflow(page)).toEqual([false, false])
 
-    await page.goto('/uikit/#/archive')
+    await page.goto('/uikit/archive/#/archive')
     await page
       .locator(`[data-demo="${slug}"] [data-testid="site-archive-phone-link"]`)
       .click()

@@ -34,7 +34,7 @@ interface DemoApi {
 
 /** #/demo with one book open in the editor; `photos` adds the sample folder */
 async function demoBook(page: Page, photos = true) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(page.getByTestId('demo')).toBeVisible()
   await page.evaluate(() => {
     const d = (window as unknown as { __demo: DemoApi }).__demo

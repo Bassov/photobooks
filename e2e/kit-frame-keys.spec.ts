@@ -15,7 +15,7 @@ const hero = (page: Page) => demo(page).locator('[data-spread="4"]')
 const frames = (page: Page) => hero(page).locator('[data-testid="frame"]')
 
 async function openDemoBook(page: Page) {
-  await page.goto('/uikit/#/demo')
+  await page.goto('/uikit/archive/#/demo')
   await expect(demo(page)).toBeVisible()
   await page.evaluate(() => {
     ;(window as unknown as { __demo: { reset: () => void } }).__demo.reset()
