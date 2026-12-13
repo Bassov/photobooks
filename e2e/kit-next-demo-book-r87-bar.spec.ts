@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 // `pasteboard-workspace` (`Spread`, `Layouts open`, `Caption typed`, `Caption at rest`) and `crop-in-frame` open on R1, the sample book as it is
 // (hand-off 3): pages 7–8 their own `Custom, 2 frames`, the tray `88 of 91 placed`. Sizes ≤ 0.5 px.
 
-const NEXT = '/uikit/next/'
+const NEXT = '/uikit/'
 const BAR_BG = [250, 251, 248]
 const NOTE =
   'The sample book, Thailand, summer 2026, was chosen and laid out by hand in the studio. The making is played over it.'
