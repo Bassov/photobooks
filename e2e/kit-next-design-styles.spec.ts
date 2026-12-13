@@ -13,6 +13,13 @@ const SLUG = 'inspector'
 const MM = 1056 / 560
 /** The hero on page 7 at Fit: the Thailand book's 05, the whole page (0, 0, 280 × 210 mm; the spread at 42, 223). */
 const HERO = { x: 42.03, y: 222.96, width: 280 * MM, height: 210 * MM }
+/** 06 on page 8 at Fit (`s1`, the inspector scenarios' photo since Round 89): 362.6, 18.9, 114.8 × 172.2 mm. */
+const S1 = {
+  x: HERO.x + 362.6 * MM,
+  y: HERO.y + 18.9 * MM,
+  width: 114.8 * MM,
+  height: 172.2 * MM,
+}
 const WHITE: readonly number[] = [255, 255, 255]
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -94,19 +101,34 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     await expect(list(page)).toBeHidden()
     await expectBox(frameSection(page), { height: 382 })
     await expect(styleButton(page)).toContainText('White mat')
-    // the changed White mat on the page: line 0.5 mm at the edge, mat 6 mm inside it, by paint
-    const hero = styled(page, 'hero')
-    await expectBox(hero, HERO)
-    const photo = hero.locator('.pk-styled-photo')
-    await expectBox(photo, { x: HERO.x + 6.5 * MM, y: HERO.y + 6.5 * MM })
-    const y = HERO.height / 4
-    // the line is under a pixel wide at Fit: the darker of the two edge columns carries it
-    const [edge0, edge1, mat] = await pixelsAt(hero, [
+    // the changed White mat on the page: line 0.5 mm at the edge, mat 6 mm inside it, by paint. 06 stands inside
+    // the paper on the grid's column and margin lines, which paint over its line: Grid and Guides off, and Esc
+    // clears the selection ring
+    const bar = page.getByRole('toolbar', { name: 'Spread' })
+    for (const view of ['Grid', 'Guides']) {
+      const button = bar.getByRole('button', { name: view, exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'false')
+    }
+    await page.locator('.pk-design-table').focus()
+    await page.keyboard.press('Escape')
+    await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText(
+      'Spread',
+    )
+    const s1 = styled(page, 's1')
+    await expectBox(s1, S1)
+    const photo = s1.locator('.pk-styled-photo')
+    await expectBox(photo, { x: S1.x + 6.5 * MM, y: S1.y + 6.5 * MM })
+    const y = S1.height / 4
+    // the line is under a pixel wide at Fit and 06's frame starts at x .78: the darkest of the three edge
+    // columns carries it
+    const [edge0, edge1, edge2, mat] = await pixelsAt(s1, [
       { x: 0, y },
       { x: 1, y },
+      { x: 2, y },
       { x: 0.5 * MM + 3 * MM, y },
     ])
-    const edge = [edge0, edge1].map((p) =>
+    const edge = [edge0, edge1, edge2].map((p) =>
       Math.max(...(p ?? [255]).slice(0, 3)),
     )
     expect(Math.min(...edge)).toBeLessThan(140)
@@ -127,7 +149,7 @@ test.describe('kit next: frame styles (rd-design D11)', () => {
     await expect(lookField(page, 'Line')).toHaveValue('0.3')
     await expect(lookField(page, 'Corners')).toHaveValue('0')
     await expectBox(frameSection(page), { height: 382 })
-    await expect(styled(page, 'hero')).toHaveAttribute('data-style', 'hairline')
+    await expect(styled(page, 's1')).toHaveAttribute('data-style', 'hairline')
     // a number typed by hand keeps the name; clamped on leaving (Corners 0–100)
     await lookField(page, 'Corners').fill('500')
     await lookField(page, 'Corners').press('Tab')

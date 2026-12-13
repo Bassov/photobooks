@@ -227,13 +227,14 @@ test.describe('IN11 Several, one locked', () => {
 })
 
 test.describe('IN10 Locked', () => {
-  test('D13: locked single: five fields off, header `Page 7, locked`, Lock on; the words --ink-3 by paint', async ({
+  test('D13: locked single: five fields off, header `Page 8, locked`, Lock on; the words --ink-3 by paint', async ({
     page,
   }) => {
     await open(page, 'Locked')
     const head = panel(page).locator('.pk-insp-h')
     await expect(head.getByRole('heading', { level: 2 })).toHaveText('Photo')
-    await expect(head.locator('.pk-insp-sub')).toHaveText('Page 7, locked')
+    // 06 on page 8 (Round 89)
+    await expect(head.locator('.pk-insp-sub')).toHaveText('Page 8, locked')
     await expect(lock(page)).toBeChecked()
     for (const name of ['X', 'Y', 'W', 'H', 'Angle'])
       await expect(field(page, name)).toBeDisabled()
@@ -246,7 +247,7 @@ test.describe('IN10 Locked', () => {
     // by paint: the off word `X` is --ink-3
     expectNear(await darkest(label), INK_3)
     // the lock on the page
-    await expect(page.locator('[data-frame="hero"]')).toHaveAttribute(
+    await expect(page.locator('[data-frame="s1"]')).toHaveAttribute(
       'data-locked',
       '',
     )

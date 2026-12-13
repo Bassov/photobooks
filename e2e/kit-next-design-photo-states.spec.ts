@@ -69,8 +69,14 @@ const section = (page: Page, name: string) =>
     .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) })
 const headings = (page: Page) =>
   panel(page).getByRole('heading', { level: 3 }).allTextContents()
-/** The hero on page 7 (no rulers): 05, the whole page, 280 × 210 mm of the paper at 42, 223, 1056 / 560 px a mm. */
-const HERO = { x: 42, y: 223, width: 528, height: 396 }
+/** 06 on page 8 (`s1`, Round 89: the missing file of 7–8, no rulers): 362.6, 18.9, 114.8 × 172.2 mm of the paper
+ *  at 42, 223, 1056 / 560 px a mm. */
+const S1 = {
+  x: 42 + (362.6 * 1056) / 560,
+  y: 223 + (18.9 * 1056) / 560,
+  width: (114.8 * 1056) / 560,
+  height: (172.2 * 1056) / 560,
+}
 /** The book's low photo: 87, 3024 × 1134 px, across pages 107–108's 560 mm: 137 ppi, under the shop's 150. */
 const LOW = '137 ppi, low at this size'
 /** rd-book's frames of a kind on the spread's paper. */
@@ -175,8 +181,8 @@ test.describe('IN04 A small file', () => {
   test('a photo printed at its plain ppi has no triangle', async ({ page }) => {
     await open(page, 'Frame')
     const chip = section(page, 'Photo').locator('.pk-insp-ppi')
-    // 05: 3024 px over 280 mm
-    await expect(chip).toHaveText('274 ppi')
+    // 06: 2880 px over 114.8 mm
+    await expect(chip).toHaveText('637 ppi')
     await expect(chip.locator('svg')).toHaveCount(0)
     await expectBox(section(page, 'Photo').locator('.pk-insp-file-row'), {
       height: 52.5,
@@ -209,7 +215,7 @@ test.describe('IN05 A missing file', () => {
       width: 14,
       height: 14,
     })
-    await expect(photo.locator('.pk-insp-file-name')).toHaveText('05.webp')
+    await expect(photo.locator('.pk-insp-file-name')).toHaveText('06.webp')
     await expect(photo.locator('.pk-insp-file-px')).toHaveText(
       'Not in Thailand 2026',
     )
@@ -231,9 +237,9 @@ test.describe('IN05 A missing file', () => {
     ])
     expectNear(ground, GROUND)
     expectNear(ink, INK)
-    // the page shows the hero's frame missing too (rd-book's look)
+    // the page shows 06's frame missing too (rd-book's look)
     await expect(onPaper(page, 'missing')).toHaveCount(1)
-    await expectBox(onPaper(page, 'missing'), HERO)
+    await expectBox(onPaper(page, 'missing'), S1)
   })
 
   test('`Remove from frame` leaves the frame empty: the panel turns to `Empty frame`', async ({
@@ -247,10 +253,10 @@ test.describe('IN05 A missing file', () => {
       panel(page).locator('.pk-insp-h').getByRole('heading', { level: 2 }),
     ).toHaveText('Empty frame')
     await expectBox(section(page, 'Photo'), { height: 133 })
-    // on the page the hero's frame stands empty beside page 8's
+    // on the page 06's frame stands empty beside page 8's empty one
     await expect(onPaper(page, 'missing')).toHaveCount(0)
     await expect(onPaper(page, 'empty')).toHaveCount(2)
-    await expectBox(onPaper(page, 'empty').first(), HERO)
+    await expectBox(onPaper(page, 'empty').first(), S1)
   })
 })
 
