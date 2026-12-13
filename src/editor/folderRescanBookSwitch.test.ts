@@ -137,7 +137,7 @@ describe('folder re-scan across a book switch', () => {
     const cancelSpy = vi.spyOn(photoRootSession, 'cancelFolderRescan')
 
     await leaveEditorForLibrary()
-    expect(cancelSpy).toHaveBeenCalled()
+    const leaveCancelled = cancelSpy.mock.calls.length > 0
     const opened = await openBookFromLibrary(bookB)
     assert(opened.ok, 'expected book B open')
     releaseWalk()
@@ -149,6 +149,7 @@ describe('folder re-scan across a book switch', () => {
     expect(photoRootSession.getFolderRescanProgress()).toBeNull()
     await leaveEditorForLibrary()
     expect(await savedPaths(storage, bookB)).toEqual([])
+    expect(leaveCancelled).toBe(true)
   })
 
   it("reopening book A after the interrupted re-scan still imports all of A's photos", async () => {
