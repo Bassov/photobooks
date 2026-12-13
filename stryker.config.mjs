@@ -28,7 +28,6 @@ const config = {
     '!src/editor/photoRootSession.ts',
     '!src/editor/useChromeImport.tsx',
     '!src/editor/EditorTopBar.tsx',
-    '!src/editor/PasteboardEmptyGuidance.tsx',
     // Browser FSA / e2e doubles: high NoCoverage dual-paths; locked by unit + e2e.
     '!src/assets/fsa/handles.ts',
     '!src/assets/scanWalk.ts',

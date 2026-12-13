@@ -73,8 +73,49 @@ function resolveBookPhotoRootIdb(
   return options?.bookPhotoRootIdb ?? createBookPhotoRootIdb()
 }
 
-/** Playwright directory-picker doubles are not structured-cloneable into IDB. */
-const e2eSourceRootMemory = new Map<string, SessionDirectoryHandle>()
+/**
+ * e2e handle-ref seam (VITE_TEST_FIXTURES builds only).
+ *
+ * Playwright directory-picker doubles are plain objects with methods, so IDB
+ * cannot structured-clone them. Under the flag such a double is written to IDB
+ * as a cloneable ref record (`{ [E2E_HANDLE_REF_KEY]: id }`) and kept
+ * live in this page-scoped registry. The IDB write still really happens: if it
+ * throws, the caller gets a failure, as in production. Reads only resolve what
+ * IDB returns; a ref without a live double (e.g. after reload) is not-found.
+ * Native handles (OPFS in e2e) are stored as themselves.
+ */
+export const E2E_HANDLE_REF_KEY = '__photobooksE2eHandleRef'
+const e2eHandleRegistry = new Map<string, SessionDirectoryHandle>()
+let e2eHandleRefSeq = 0
+
+function isNativeDirectoryHandle(handle: SessionDirectoryHandle): boolean {
+  return (
+    typeof FileSystemHandle === 'function' && handle instanceof FileSystemHandle
+  )
+}
+
+function toPersistedHandle(handle: SessionDirectoryHandle): unknown {
+  if (!TEST_FIXTURES_FLAG || isNativeDirectoryHandle(handle)) {
+    return handle
+  }
+  e2eHandleRefSeq += 1
+  const ref = `e2e-handle-${String(e2eHandleRefSeq)}`
+  e2eHandleRegistry.set(ref, handle)
+  return { [E2E_HANDLE_REF_KEY]: ref }
+}
+
+function fromPersistedValue(value: unknown): unknown {
+  if (
+    !TEST_FIXTURES_FLAG ||
+    typeof value !== 'object' ||
+    value === null ||
+    !(E2E_HANDLE_REF_KEY in value)
+  ) {
+    return value
+  }
+  const ref = (value as Record<string, unknown>)[E2E_HANDLE_REF_KEY]
+  return typeof ref === 'string' ? e2eHandleRegistry.get(ref) : undefined
+}
 
 async function readStoredHandle(
   idb: SessionIdb,
@@ -83,20 +124,15 @@ async function readStoredHandle(
   if (sourceRootId === '') {
     return failure('not-found')
   }
-  if (TEST_FIXTURES_FLAG) {
-    const memory = e2eSourceRootMemory.get(sourceRootId)
-    if (memory !== undefined) {
-      return success(memory)
-    }
-  }
   const stored = await idb.get(sourceRootId)
   if (!stored.present) {
     return failure('not-found')
   }
-  if (!isFileSystemHandle(stored.value)) {
+  const value = fromPersistedValue(stored.value)
+  if (!isFileSystemHandle(value)) {
     return failure('not-found')
   }
-  return success(stored.value)
+  return success(value)
 }
 
 export async function rememberSourceRootHandle(
@@ -109,20 +145,9 @@ export async function rememberSourceRootHandle(
   }
   try {
     const idb = resolveSourceRootIdb(options)
-    await idb.set(sourceRootId, handle)
-    // Keep a live handle in e2e: Playwright picker doubles are often
-    // structured-cloneable into IDB but lose methods on round-trip.
-    if (TEST_FIXTURES_FLAG) {
-      e2eSourceRootMemory.set(sourceRootId, handle)
-    } else {
-      e2eSourceRootMemory.delete(sourceRootId)
-    }
+    await idb.set(sourceRootId, toPersistedHandle(handle))
     return success(undefined)
   } catch {
-    if (TEST_FIXTURES_FLAG) {
-      e2eSourceRootMemory.set(sourceRootId, handle)
-      return success(undefined)
-    }
     return failure('not-found')
   }
 }
@@ -167,17 +192,16 @@ export async function clearSourceRootHandle(
   if (sourceRootId === '') {
     return failure('not-found')
   }
-  const hadMemory = e2eSourceRootMemory.delete(sourceRootId)
   try {
     const idb = resolveSourceRootIdb(options)
     const stored = await idb.get(sourceRootId)
     if (!stored.present) {
-      return hadMemory ? success(undefined) : failure('not-found')
+      return failure('not-found')
     }
     await idb.del(sourceRootId)
     return success(undefined)
   } catch {
-    return hadMemory ? success(undefined) : failure('not-found')
+    return failure('not-found')
   }
 }
 
