@@ -629,11 +629,21 @@ describe('frameGesture · move', () => {
   let spread: HTMLElement
   let button: HTMLElement
 
-  beforeEach(() => {
+  /** Frames `a` and `b`; `filled` places a photo in `b` (the store decides). */
+  const loadMoveFrames = (filled = false): void => {
     load([
       makeFrame({ id: 'a', rect: rect(100, 100, 50, 50) }),
-      makeFrame({ id: 'b', rect: rect(10, 10, 40, 40), z: 1 }),
+      makeFrame({
+        id: 'b',
+        rect: rect(10, 10, 40, 40),
+        z: 1,
+        ...(filled ? { assetId: 'x' } : {}),
+      }),
     ])
+  }
+
+  beforeEach(() => {
+    loadMoveFrames()
     const mounted = mount()
     spread = mounted.spread
     const second = mounted.buttons[1]
@@ -766,7 +776,7 @@ describe('frameGesture · move', () => {
   })
 
   it('leaves a selected filled frame to photo drag-and-drop (kit step 17)', () => {
-    button.setAttribute('data-filled', 'true')
+    loadMoveFrames(true)
     button.setAttribute('aria-pressed', 'true')
     drag(40, 25, ALT)
     expect(frames()[1]?.rect).toEqual(rect(10, 10, 40, 40))
@@ -779,7 +789,7 @@ describe('frameGesture · move', () => {
   })
 
   it('leaves an unselected filled frame to photo drag-and-drop', () => {
-    button.setAttribute('data-filled', 'true')
+    loadMoveFrames(true)
     drag(40, 25, ALT)
     expect(frames()[1]?.rect).toEqual(rect(10, 10, 40, 40))
   })
@@ -940,7 +950,7 @@ describe('frameGesture · move', () => {
   })
 
   it('does not drag a filled frame (HTML drag swaps photos)', () => {
-    button.setAttribute('data-filled', 'true')
+    loadMoveFrames(true)
     drag(60, 60)
     expect(frames()[1]?.rect).toEqual(rect(10, 10, 40, 40))
   })

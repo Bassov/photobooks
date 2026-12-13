@@ -10,6 +10,7 @@ import {
 import { cropWheelFactor, panCrop, zoomCrop, type FramePx } from './cropMath'
 import { cycledIndex, pinnedCropKey } from './cropKeys'
 import { exitCropMode, getCropTarget, type CropTarget } from './cropMode'
+import { editorHit } from './editorHit'
 import { isTypingTarget } from './isTypingTarget'
 import { editorKeysSuspended } from './editorKeysGate'
 import { setFrameSource } from './frameSelection'
@@ -189,16 +190,15 @@ export function installCropGesture(): () => void {
 
   const onPointerDown = (event: PointerEvent): void => {
     swallowClick = false
-    const cropTarget = getCropTarget()
-    if (cropTarget === null || event.button !== 0) {
+    const hit = editorHit(event.target)
+    if (hit.kind !== 'crop' || event.button !== 0) {
       return
     }
     const target = event.target
     if (!(target instanceof Element)) {
       return
     }
-    const element = target.closest(CROP_FRAME_SELECTOR)
-    if (!(element instanceof HTMLElement)) {
+    if (hit.frame === null) {
       if (target.closest(CROP_KEEP_SELECTOR) === null) {
         flushWheel()
         exitCropMode()
@@ -206,7 +206,7 @@ export function installCropGesture(): () => void {
       return
     }
     flushWheel()
-    const frame = frameContext(element, cropTarget)
+    const frame = frameContext(hit.frame.element, hit.crop)
     if (frame === null) {
       return
     }
@@ -260,14 +260,12 @@ export function installCropGesture(): () => void {
   }
 
   const onWheel = (event: WheelEvent): void => {
-    const cropTarget = getCropTarget()
-    if (cropTarget === null || !(event.target instanceof Element)) {
+    const hit = editorHit(event.target)
+    if (hit.kind !== 'crop' || hit.frame === null) {
       return
     }
-    const element = event.target.closest(CROP_FRAME_SELECTOR)
-    if (!(element instanceof HTMLElement)) {
-      return
-    }
+    const cropTarget = hit.crop
+    const element = hit.frame.element
     event.preventDefault()
     event.stopPropagation()
     if (wheel === null) {

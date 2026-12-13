@@ -57,8 +57,14 @@ function mountFrame(
   } = {},
 ): HTMLElement {
   const { offset = 200, client = 200, imgOffset = [0, 0] } = layout
+  const spread = document.createElement('div')
+  spread.setAttribute('data-testid', 'spread-view')
+  spread.setAttribute('data-spread-id', 'spread-1')
   const frame = document.createElement('button')
+  frame.className = 'spread-frame'
+  frame.setAttribute('data-frame-id', 'frame-1')
   frame.setAttribute('data-crop-active', 'true')
+  spread.append(frame)
   Object.defineProperty(frame, 'offsetWidth', { value: offset })
   Object.defineProperty(frame, 'offsetHeight', { value: offset })
   frame.getBoundingClientRect = () => ({ width: client }) as DOMRect
@@ -66,7 +72,7 @@ function mountFrame(
   Object.defineProperty(img, 'offsetLeft', { value: imgOffset[0] })
   Object.defineProperty(img, 'offsetTop', { value: imgOffset[1] })
   frame.append(img)
-  document.body.append(frame)
+  document.body.append(spread)
   return frame
 }
 
