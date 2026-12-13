@@ -8,6 +8,6 @@
 
 ## Manual test scenarios
 
-1. Start screen: tab `Polka` with the Polka icon; Welcome reads "Welcome to Polka".
-2. Open a book: tab reads `<book title>, Polka`; back to the library: `Polka`.
-3. Settings → Site with no values: title placeholder `Polka`; author "Ann" → intro placeholder `Books by Ann.`
+1. Start screen: tab `Polka` with the Polka icon; Welcome reads "Welcome to Polka": OK (covered by `e2e/library-screens.spec.ts` "Polka names the tab and the icon…"; manual-qa blocked at welcome: header intercepts `start-session`, harness issue).
+2. Open a book: tab reads `<book title>, Polka`; back to the library: `Polka`: OK (covered by the same e2e; manual-qa blocked as above).
+3. Settings → Site with no values: title placeholder `Polka`; author "Ann" → intro placeholder `Books by Ann.`: OK (covered by `e2e/site-settings.spec.ts`; manual-qa blocked as above).
