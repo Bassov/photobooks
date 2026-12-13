@@ -1,11 +1,9 @@
 ## Decisions
 
-1. Crop is an optional `crop` field on `none` and `frames` (not its own kind): a double-click drops the selection and crops (`none`), the Inspector's Crop toggle keeps the selected frame (`frames`). `frames` may carry a crop only when it holds exactly the crop frame. `setCropSelection` enters / ends it; ending keeps the frame selection.
-2. `setEditorSelection` keeps the crop only when the new selection is the crop frame alone; every other kind replaces it. `clearEditorSelection` keeps the crop (clearing frames never ended crop mode).
-3. `cropMode.ts` keeps its API (`getCropTarget`, `getCropTargetKey`, `subscribeCropMode`, `enterCropMode`, `exitCropMode`, book-change auto exit) as a view.
-4. Gallery multi-asset list stays a separate store: it coexists with the cover / endpaper / Book settings / crop picks today and is exclusive only with frames (already synced both ways); folding it in would make picking the cover drop the filmstrip selection.
-5. Inspector: crop read from the union selector it already has; Masters tab + picked parent read as one snapshot (`readMastersPick`). Raw `useSyncExternalStore` before the panel memo: 6 → 4.
-6. Masters context: follow-up item (needs `leftPanelTabStore`, `frameSelection`, `bookSettingsSelection`, `MasterSection` beyond the 6-file cap).
+1. Crop is an optional `crop` field on `none` (double-click drops the selection) and on `frames` holding only the crop frame (Inspector Crop toggle). `setCropSelection` enters / ends it; ending keeps the frame.
+2. `setEditorSelection` keeps the crop only for the crop frame alone; `clearEditorSelection` keeps it (clearing frames never ended crop). `cropMode.ts` keeps its API as a view.
+3. Gallery list stays separate: it coexists with cover / endpaper / Book settings / crop and is already exclusive with frames.
+4. Inspector reads crop from its union selector and Masters tab + pick as one snapshot: 6 → 4 raw subscriptions.
 
 ## Touch-set & Test Plan
 
