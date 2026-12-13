@@ -45,6 +45,13 @@ async function expectBox(
     ).toBeLessThanOrEqual(0.5)
 }
 
+/** check 2's record: opacity samples `[ms, opacity]` per frame and the opacity transition's `[type, elapsedTime]`. */
+interface Fade {
+  seen: number[][]
+  events: [string, number][]
+}
+type FadeWindow = Window & { __fade?: Promise<Fade> }
+
 const rgb = (s: string) => (s.match(/\d+/g) ?? []).slice(0, 3).map(Number)
 
 /** `#rrggbb` as the computed `rgb(r, g, b)`. */
@@ -120,32 +127,43 @@ test('check 2: the picture fades in over 240 ms and nothing moves', async ({
         }),
       )
   const before = await rects()
-  const samples = pic.evaluate(
-    (img) =>
-      new Promise<number[][]>((done) => {
-        const out: number[][] = []
-        const t0 = performance.now()
-        const tick = () => {
-          out.push([
-            performance.now() - t0,
-            Number(getComputedStyle(img).opacity),
-          ])
-          if (performance.now() - t0 < 1500) requestAnimationFrame(tick)
-          else done(out)
-        }
-        requestAnimationFrame(tick)
-      }),
-  )
+  // Handshake: the opacity sampler and the transition listeners are running in the page before the picture is
+  // released. (Releasing next to a not yet awaited evaluate let the fade start, or end, before the first sample.)
+  await pic.evaluate((img) => {
+    const fade: Fade = { seen: [], events: [] }
+    for (const type of ['transitionrun', 'transitionend'])
+      img.addEventListener(type, (e) => {
+        if (e instanceof TransitionEvent && e.propertyName === 'opacity')
+          fade.events.push([e.type, e.elapsedTime])
+      })
+    const t0 = performance.now()
+    ;(window as FadeWindow).__fade = new Promise((resolve) => {
+      const tick = () => {
+        fade.seen.push([
+          performance.now() - t0,
+          Number(getComputedStyle(img).opacity),
+        ])
+        const ended = fade.events.some(([type]) => type === 'transitionend')
+        if (!ended && performance.now() - t0 < 5000) requestAnimationFrame(tick)
+        else resolve(fade)
+      }
+      tick()
+    })
+  })
   photoNet.release()
-  const seen = await samples
+  const fade = await page.evaluate(() => (window as FadeWindow).__fade)
+  const log = JSON.stringify(fade)
+  const { seen = [], events = [] } = fade ?? {}
+  // sampled from before the fade: it starts at 0, passes through, ends at 1
+  expect(seen[0]?.[1], log).toBe(0)
   const inside = seen.filter(([, o]) => (o ?? 0) > 0 && (o ?? 0) < 1)
-  expect(inside.length, JSON.stringify(seen)).toBeGreaterThan(1)
-  expect(seen.at(-1)?.[1]).toBe(1)
-  const first = inside[0]?.[0] ?? 0
-  const end = seen.find(([t, o]) => (t ?? 0) > first && o === 1)?.[0] ?? 0
-  // 240 ms, give or take a frame at each end
-  expect(end - first).toBeGreaterThan(240 - 40)
-  expect(end - first).toBeLessThan(240 + 60)
+  expect(inside.length, log).toBeGreaterThan(1)
+  expect(seen.at(-1)?.[1], log).toBe(1)
+  // the fade ran once, whole: 240 ms by the browser's own clock (frame samples drift under load)
+  expect(events, log).toEqual([
+    ['transitionrun', 0],
+    ['transitionend', 0.24],
+  ])
   expect(await css(pic, 'transition-duration')).toBe('0.24s')
   await expect(pic).toHaveAttribute('data-pic', 'there')
   expect(await rects()).toEqual(before)

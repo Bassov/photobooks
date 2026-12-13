@@ -89,6 +89,28 @@ describe("no fade", () => {
     expect(main(container).hasAttribute("data-still")).toBe(true)
   })
 
+  it("fades a waiting picture drawn again after its file is in but before its load", () => {
+    const at = host()
+    const src = `${at}05-1600.webp`
+    const { container } = draw({ src, alt: "" })
+    const img = main(container)
+    expect(img.dataset.pic).toBe("wait")
+    // the file is in (`complete`), its `load` task not run yet; a narrower file arriving draws the place again
+    const proto = HTMLImageElement.prototype
+    const complete = vi.spyOn(proto, "complete", "get").mockReturnValue(true)
+    const natural = vi.spyOn(proto, "naturalWidth", "get").mockReturnValue(1600)
+    act(() => note(`${at}05-640.webp`, "there"))
+    complete.mockRestore()
+    natural.mockRestore()
+    expect(main(container)).toBe(img)
+    expect(img.hasAttribute("data-over")).toBe(true)
+    expect(img.dataset.pic).toBe("wait")
+    expect(img.hasAttribute("data-still")).toBe(false)
+    fireEvent.load(img)
+    expect(img.dataset.pic).toBe("there")
+    expect(img.hasAttribute("data-still")).toBe(false)
+  })
+
   it("does not fade when the page asks for still pictures", () => {
     ;(window as { __pkStillPictures?: unknown }).__pkStillPictures = true
     const src = `${host()}05-640.webp`
