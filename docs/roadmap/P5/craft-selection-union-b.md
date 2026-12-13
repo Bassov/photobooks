@@ -16,5 +16,5 @@ Craft review step 8, part b (comment 2, section 6 A; the verifier's "union is in
 - [ ] `Inspector.tsx` raw `useSyncExternalStore` calls in the panel body before the panel memo: 6 → ≤4 (crop key folds into the union selector; tab + picked parent into one snapshot).
 - [ ] Redundant `setCoverSelected(false)` clears before another pick removed in `EndpaperRow.tsx`, `placedJump.ts`, `EditorTopBar.tsx`.
 - [ ] e2e: crop mode open, Book settings opened from the keyboard → crop chip gone from paint (hit stack + pixels), and closing Book settings does not bring it back.
-- [ ] ≤6 product source files besides tests; the Masters tab context as a union case goes to a follow-up item.
+- [ ] ≤6 product source files besides tests; the Masters tab context as a union case is the next item, `craft-selection-masters`.
 - **Browser check:** double-click a filled frame (crop chip), focus the book title and press Enter: Book settings in the Inspector, no crop chip; Enter again: no crop chip.
