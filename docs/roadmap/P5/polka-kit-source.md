@@ -18,3 +18,7 @@ Source: Designer Spec `rd-prod-w0` §3, §5 row P02, §6 (Owner Q-44, 2026-12-13
 - **Hard nos:** no interface size in `src/polka/` (D8); no `--font-book`, `.pk-book`, `Newsreader` there (D9); `index.html`, `public/**`, `src/fonts/**`, `src/main.tsx`, `src/App.tsx` unchanged; no kit tree outside `uikit/src/ui/` edited.
 - **Browser check:** none (prep: nothing reads the doors until `polka-ui-switch`).
 - **UI kit:** `uikit/src/ui/` (all 43 components, imported in place, unchanged in look).
+
+## Done note
+
+The 42 errors sat in 23 files; 21 kit files changed (20 of the list plus `Field/Field.tsx`). The shared `FieldWords` (`Field/Field.tsx`) and `TooltipBodyProps` took `| undefined`, which cleared IconButton, TextArea and ViewToggle with no edit there.
