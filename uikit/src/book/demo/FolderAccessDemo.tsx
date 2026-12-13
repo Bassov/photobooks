@@ -5,7 +5,7 @@ import { back, type FrameStart, withMode } from "../../frame/demo/state"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import type { TrayRun } from "../../frame/Tray/trayModel"
-import { TableStandIn } from "../../frame/TableStandIn/TableStandIn"
+import { viewTable } from "../../frame/demo/viewTable"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
 import { Flatplan } from "../Flatplan/Flatplan"
 import { finishTip, type FolderWithheld, TrayNotice, TrayNoticeButton } from "../TrayNotice/TrayNotice"
@@ -101,7 +101,9 @@ export function folderAccessDemo(folder: FolderStart) {
             finish={f.withheld ? { state: "off", tip: finishTip(why, name) } : { state: "rest" }}
           />
         }
-        table={s.view === "book" ? <Flatplan book={BOOK} onOpen={() => undefined} /> : <TableStandIn view={s.view} />}
+        table={
+          s.view === "book" ? <Flatplan book={BOOK} onOpen={() => undefined} /> : viewTable(s.view, s.mode, { book: BOOK })
+        }
         tray={
           s.mode === "arrange" ? (
             <Tray

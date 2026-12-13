@@ -5,7 +5,7 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import { ABOVE_TRAY, useTrayHeight } from "../../frame/Tray/TrayFrameDemo"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
-import { TableStandIn } from "../../frame/TableStandIn/TableStandIn"
+import { viewTable } from "../../frame/demo/viewTable"
 import { isStill } from "../../start/demo/state"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
@@ -43,7 +43,13 @@ export function trayRemoveDemo(remove: RemoveStart) {
               onMode={(m) => setS((x) => withMode(x, m))}
             />
           }
-          table={s.view === "book" ? <Flatplan book={r.book} onOpen={() => undefined} /> : <TableStandIn view={s.view} />}
+          table={
+            s.view === "book" ? (
+              <Flatplan book={r.book} onOpen={() => undefined} />
+            ) : (
+              viewTable(s.view, s.mode, { book: r.book })
+            )
+          }
           tray={
             s.mode === "arrange" ? (
               <Tray

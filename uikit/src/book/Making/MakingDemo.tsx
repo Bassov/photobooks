@@ -3,7 +3,7 @@ import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, type FrameStart, withMode } from "../../frame/demo/state"
 import { Table } from "../../frame/Table/Table"
-import { STANDIN_INSETS, TableStandIn } from "../../frame/TableStandIn/TableStandIn"
+import { SPREAD_INSETS, viewTable } from "../../frame/demo/viewTable"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
@@ -219,7 +219,7 @@ export function makingDemo(at: MakingStart) {
         table={
           m.making ? (
             <Table
-              insets={STANDIN_INSETS}
+              insets={SPREAD_INSETS}
               camera={false}
               status={m.phase === "sort" ? SORT_STATUS : m.phase === "fly" ? LAYING_OUT : null}
             >
@@ -236,7 +236,7 @@ export function makingDemo(at: MakingStart) {
           ) : s.view === "book" ? (
             <Flatplan book={made} onOpen={() => undefined} />
           ) : (
-            <TableStandIn view={s.view} />
+            viewTable(s.view, s.mode, { book: made })
           )
         }
         tray={

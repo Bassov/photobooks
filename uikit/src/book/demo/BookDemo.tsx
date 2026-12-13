@@ -36,7 +36,7 @@ import { back, withMode, type FrameStart } from "../../frame/demo/state"
 import { useStatus } from "../../frame/demo/useStatus"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
 import { Table } from "../../frame/Table/Table"
-import { STANDIN_INSETS, TableStandIn } from "../../frame/TableStandIn/TableStandIn"
+import { SPREAD_INSETS, viewTable } from "../../frame/demo/viewTable"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
@@ -104,8 +104,8 @@ export interface BookStart extends FrameStart, ArrangeStart, LayoutsStart {
   /** The spread with the keyboard's focus as the scenario opens (WB04). */
   focusAt?: number
   op?: BookOpStart
-  /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is the whole book, not
-   *  rd-frame's stand-in. */
+  /** A spread opened from elsewhere in the book (the Endpaper screen's pager): its Back is this frame's whole book
+   *  (its live flatplan), not a fresh one. */
   wholeBook?: boolean
   /** A demo beside the frame (SheetDemo) opens the Layouts sheet with `All layouts`, not this frame. */
   sheetBeside?: boolean
@@ -157,8 +157,8 @@ const addedToast = (added: number, carried: number) =>
 /** rd-frame's frame, live, with the book in its table slot: the whole book, or the spread on the table above the
  *  bar under it, its photos selected, cropped, turned, removed, replaced through the tray and captioned in Arrange,
  *  each step in the top bar's Undo; the tray in its slot. A click on a spread of the whole book opens it, the
- *  switch changes the mode, Back goes to the whole book. A scenario that starts on a spread keeps rd-frame's
- *  stand-in for the whole book (B1's check of PW01 pins it). Another spread opens in a fresh frame (`BookDemo`). */
+ *  switch changes the mode, Back goes to the whole book. A scenario that starts on a spread shows the sample's
+ *  whole book on Back (`viewTable`; B1's check of PW01 pins it). Another spread opens in a fresh frame (`BookDemo`). */
 function BookFrame({
   start,
   wholeBook,
@@ -729,7 +729,7 @@ function BookFrame({
         table={
           s.view === "spread" && spread && live >= 0 ? (
             <Table
-              insets={STANDIN_INSETS}
+              insets={SPREAD_INSETS}
               camera={false}
               status={on === "replace" ? REPLACING : (carry.status ?? line.status)}
               bars={
@@ -862,7 +862,7 @@ function BookFrame({
             ) : null}
             </CoverContext.Provider>
           ) : (
-            <TableStandIn view={s.view} />
+            viewTable(s.view, s.mode, { book, onOpen: (i) => onOpen(i, book) })
           )
         }
         tray={bookView ? trayLater : trayNow}

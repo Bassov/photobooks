@@ -3,7 +3,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 
 // The editor's frame at rest in the new kit (redesign stage rd-frame, item R1): spec `rd-frame` 3 (EditorFrame,
-// TopBar, BackButton, BookTitle, SizeButton, ModeSwitch, SpreadBar, the table's stand-in), 5 (scenarios A01–A03)
+// TopBar, BackButton, BookTitle, SizeButton, ModeSwitch, SpreadBar; the table holds what the view names), 5 (scenarios A01–A03)
 // and its R1 check line. Numbers are the Studio's measured mock-ups (`out-measure.txt` 30, 03, 05), ≤ 0.5 px;
 // colours exact (computed). The pager's "7–8 / 110" draws the Studio's wide dash between digits (`ui/NumRange`,
 // kit.css `.k-nd`); on the Studio's "7–8 / 26" its label was 58.38 and the bar 650.38 / 491.38 (rd-frame-digit-dash,
@@ -108,9 +108,11 @@ test('A01 Whole book: Books, the title at 100, the switch on Arrange, the full t
   expect(await css(tray(page), 'background-color')).toBe(SURFACE)
   await expect(inspector(page)).toHaveCount(0)
   await expect(spreadBar(page)).toHaveCount(0)
+  // the table holds the whole book as spread-list-panel / Book draws it (switch-accept C3)
   await expect(
-    table(page).getByText('The whole book: stage rd-book'),
+    table(page).getByRole('region', { name: 'Whole book' }),
   ).toBeVisible()
+  await expect(table(page)).not.toContainText('stage rd-book')
 })
 
 test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arrange', async ({
@@ -143,7 +145,8 @@ test('A02 Spread: Whole book, the title at 136, the bar under the spread in Arra
   ).toBeVisible()
   await expect(spreadBar(page)).toContainText('7–8 / 110')
   expect(await css(spreadBar(page), 'background-color')).toBe(SURFACE)
-  await expect(page.getByRole('img', { name: 'A blank spread' })).toBeVisible()
+  // pages 7–8 on the table as pasteboard-workspace / Spread draws them (switch-accept C3)
+  await expect(page.locator('.pk-ontable-paper')).toBeVisible()
 })
 
 test('A03 Design: the inspector slot 300, table 1140 × 804, the one-line tray, the bar under the spread in Design', async ({

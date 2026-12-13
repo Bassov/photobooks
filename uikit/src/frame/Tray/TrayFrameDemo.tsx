@@ -1,11 +1,11 @@
-import { type CSSProperties, useEffect, useState } from "react"
+import { type CSSProperties, Fragment, useEffect, useState } from "react"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { usePhotoTrouble } from "../../ui/Picture/usePhotoTrouble"
 import { EditorFrame } from "../EditorFrame/EditorFrame"
 import { pagerLabel, SAMPLE_BOOK, SAMPLE_LEFT_OUT, SAMPLE_MISSING, SAMPLE_PHOTOS } from "../demo/sampleBook"
 import { back, withMode, type FrameStart } from "../demo/state"
 import { SpreadBar } from "../SpreadBar/SpreadBar"
-import { TableStandIn } from "../TableStandIn/TableStandIn"
+import { viewTable } from "../demo/viewTable"
 import { TopBar } from "../TopBar/TopBar"
 import { TrayLine } from "../TrayLine/TrayLine"
 import { Tray, type TrayStart } from "./Tray"
@@ -39,6 +39,8 @@ export const ABOVE_TRAY = { book: 26, spread: 76 } as const
 export function TrayFrameDemo({ start }: { start: TrayScenarioStart }) {
   const [s, setS] = useState(start.frame)
   const book = SAMPLE_BOOK
+  // B11: the cover stands on the table (as `cover-editor` / `Cover` sets it) until Back goes to the whole book
+  const onCover = start.cover === true && s.view === "spread"
   const photos = SAMPLE_PHOTOS.map((p) => ({
     ...p,
     placed: start.allPlaced ? true : p.placed,
@@ -121,10 +123,13 @@ export function TrayFrameDemo({ start }: { start: TrayScenarioStart }) {
           />
         }
         table={
-          <>
-            <TableStandIn view={s.view} />
-            {s.view === "spread" ? <SpreadBar mode={s.mode} pager={pagerLabel(book.spread, book.pages)} /> : null}
-          </>
+          <Fragment key={`${s.view} ${s.mode}`}>
+            {viewTable(onCover ? "cover" : s.view, s.mode, {
+              onOpen: () => setS({ mode: "arrange", view: "spread" }),
+              bars:
+                s.view === "spread" && !onCover ? <SpreadBar mode={s.mode} pager={pagerLabel(book.spread, book.pages)} /> : null,
+            })}
+          </Fragment>
         }
         tray={
           s.mode === "design" ? (

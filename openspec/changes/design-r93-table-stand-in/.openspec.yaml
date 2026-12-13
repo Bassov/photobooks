@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-13
+# Kit-only (uikit/ demos): no src/ product capability changes, so no spec delta.
+skip_specs: true
