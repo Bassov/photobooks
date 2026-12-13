@@ -41,9 +41,9 @@ export function reducePublish(
     case 'start':
       return state.kind === 'running' ? state : { kind: 'running', percent: 0 }
     case 'progress':
-      return state.kind === 'running' && event.percent > state.percent
-        ? { kind: 'running', percent: event.percent }
-        : state
+      return state.kind !== 'running' || event.percent <= state.percent
+        ? state
+        : { kind: 'running', percent: event.percent }
     case 'done': {
       const { summary, bookUrl, homeUrl } = event
       return state.kind === 'running'
