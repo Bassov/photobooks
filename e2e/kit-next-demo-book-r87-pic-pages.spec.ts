@@ -102,9 +102,9 @@ test.describe('M264: no extent until the picture is there', () => {
 
   test('a picture that did not load: neither failed frame draws or paints an extent, at rest or selected', async ({
     page,
-    photoNet,
   }) => {
-    photoNet.fail()
+    // the scenario's rule notes 05 and 06 failed with the network up (the Designer's case): the file itself would
+    // load, so only the picture's state keeps the extent away
     await open(page, 'pasteboard-workspace', 'Photos did not load')
     for (const id of ['05', '06']) {
       const pic = slotOf(page, id).locator('.pk-pic:not(.pk-pic-under)')
