@@ -2,7 +2,7 @@
    built site may use it. The place holds its colour until the picture arrives, the picture fades in over it (240 ms,
    none under reduced motion or for a picture already there), a narrower file already there lies under a wider one
    that is still on its way, and a picture that did not arrive leaves the colour in its place. Nothing is said. */
-import { fades, note, stateOf } from "../../core/arrival"
+import { failHeld, fades, forgetHeld, note, stateOf } from "../../core/arrival"
 
 const SIZED = /^(.*)-(\d+)\.webp$/
 /** The widths the site's files come in, widest first (`PhotoSize`). */
@@ -28,6 +28,9 @@ export interface Arrive {
   src: string
   /** A demo's hold: the picture is never asked and waits for as long as the page is open. */
   late?: boolean
+  /** A demo's forced failure (`Site`'s `lost`): the failure is noted on behalf of this set (`arrival.failHeld`), so
+   *  it is forgotten when the demo leaves (`arrival.forgetHeld`); a real failure stays by address (Spec 4). */
+  forced?: Set<string>
   /** A picture with no colour that did not arrive (rd-shelf 4.6: the place takes its empty look). */
   lost?: (img: HTMLImageElement) => void
 }
@@ -76,7 +79,12 @@ export function arrive(img: HTMLImageElement, a: Arrive): HTMLImageElement {
   img.addEventListener("error", () => {
     // a file swapped in by the reader's zoom that fails leaves the one that was there
     if (img.dataset.pic === "there") return
-    note(a.src, "failed")
+    if (!a.forced) note(a.src, "failed")
+    else if (stateOf(a.src) !== "failed") {
+      // asked again after a `retry()`, which forgot the failure: the demo fails it afresh
+      forgetHeld(new Set([a.src]))
+      failHeld(a.src, a.forced)
+    }
     img.dataset.pic = "failed"
     if (a.colour !== undefined) return
     drop()

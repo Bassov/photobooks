@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { forgetHeld } from "../../core/arrival"
 import { creditOf, OWNER, photosById, sets, seriesBySlug } from "../demo/books"
 import type { Book, PhotosById } from "../site/engine"
 import { mountReading, type ReaderStart } from "../site/reading"
@@ -38,13 +39,14 @@ export interface SiteProps {
 
 // an image that cannot be decoded: it fails at once and asks no server
 const BROKEN = "data:image/webp;base64,AAAA"
-/** The sample library with `lost` photographs' files gone and `late` ones held (the library itself is left as it is). */
-function withHeld(lost: readonly string[], late: readonly string[]): PhotosById {
+/** The sample library with `lost` photographs' files gone (their failures noted on behalf of `failed`) and `late`
+ *  ones held (the library itself is left as it is). */
+function withHeld(lost: readonly string[], late: readonly string[], failed: Set<string>): PhotosById {
   if (!lost.length && !late.length) return photosById
   const out: PhotosById = { ...photosById }
   for (const id of lost) {
     const p = out[id]
-    if (p) out[id] = { ...p, src: Object.fromEntries(Object.keys(p.src).map((k) => [k, BROKEN])) as typeof p.src }
+    if (p) out[id] = { ...p, src: Object.fromEntries(Object.keys(p.src).map((k) => [k, BROKEN])) as typeof p.src, failed }
   }
   for (const id of late) {
     const p = out[id]
@@ -97,7 +99,9 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
     const gone = JSON.parse(lostKey) as string[]
     const [held, after] = JSON.parse(lateKey) as [string[], number | null]
     const opened = list.find((b) => b.slug === begin?.link)
-    const photos = withHeld(gone, after !== null && opened ? [...held, ...lateAfterView(opened, after)] : held)
+    // a failure forced by the scenario is forgotten when the scenario leaves; a real one stays by address (M268)
+    const failed = new Set<string>()
+    const photos = withHeld(gone, after !== null && opened ? [...held, ...lateAfterView(opened, after)] : held, failed)
     let shelf: Shelf | null = null
     const reading = mountReading(host, {
       books: list,
@@ -123,6 +127,7 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
     return () => {
       shelf.destroy()
       reading.destroy()
+      forgetHeld(failed)
     }
   }, [books, owner, startKey, readKey, hold, lostKey, lateKey])
   return <div ref={ref} className="pk-site" style={box ? { width: box.w, height: box.h } : { width: "100%", height: "100%" }} />
