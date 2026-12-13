@@ -28,9 +28,11 @@ const MY = 18 / SPREAD_MM.h
 /** Where B's `Chapter title` stands (Studio kit.js `masterEl`: its baseline on the deep top margin, 0.36 of the
  *  page). */
 export const TITLE_TOP = 0.36 - 0.035
-/** A running head's box: the text's own box, Studio `10e` at Fit (150.17 × 16.23 of the 1056 × 396 spread,
- *  79.6 × 8.6 mm; addendum rd-masters-1 5 ME08), its middle on the top margin's `yT` (kit.js `masterEl`). */
-const HEAD_W = 150.17 / 1056
+/** A running head's box: as wide as the page's type area (the page less its inside and outside margins, 244 mm of
+ *  the 280; Studio switch-accept hand-off C4, replacing `10e`'s 79.6 mm text box that cut `THAILAND, SUMMER 20`), so
+ *  a longer title shows whole and a short one sits at the outer edge as `10` draws it; 16.23 of the 396 spread high
+ *  (8.6 mm; addendum rd-masters-1 5 ME08), its middle on the top margin's `yT` (kit.js `masterEl`). */
+const HEAD_W = (SPREAD_MM.w / 2 - 18 - 18) / SPREAD_MM.w
 const HEAD_H = 16.23 / 396
 const HEAD_Y = MY * 0.52 - HEAD_H / 2
 /** B's title in the title's type: its 4.4cqw line's foot on `TITLE_TOP`, the box a quarter line deeper so the

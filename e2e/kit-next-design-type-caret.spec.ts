@@ -458,10 +458,11 @@ test.describe('D28: picked words and their ground (rd-design-2-1 1.1–1.3, 2)',
       width: 1.48,
       height: 20.41,
     })
+    // the head's box as wide as the page's type area, 244 mm (M279; was 79.6 mm, 279.33)
     await expectBox(selected(page), {
       x: 159.13,
       y: 157.69,
-      width: 279.33,
+      width: 855.91,
       height: 30.17,
     })
     await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')

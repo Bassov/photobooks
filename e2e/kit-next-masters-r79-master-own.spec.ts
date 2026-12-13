@@ -324,8 +324,10 @@ test('M248 a running head centred on its master, overridden on the spread, is dr
           return (
             r.bottom > b.y - 4 &&
             r.top < b.y + b.height + 4 &&
-            r.right > b.x - 200 &&
-            r.left < b.x + b.width + 200
+            // near the head's own box: since M279 it spans the page's type area, so a wider reach would count
+            // the left head's tag across the fold
+            r.right > b.x - 40 &&
+            r.left < b.x + b.width + 40
           )
         }).length,
       tb,

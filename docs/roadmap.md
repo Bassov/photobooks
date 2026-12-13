@@ -414,7 +414,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-wait-paper-flake](roadmap/P5/demo-wait-paper-flake.md) — Bug: /next-roadmap-item demo-wait-paper-flake
 - [ ] [lite] [design-r92-kit-forwarder-csp](roadmap/P5/design-r92-kit-forwarder-csp.md) — Bug: /next-roadmap-item design-r92-kit-forwarder-csp
 - [ ] [lite] [design-r93-spine-fit](roadmap/P5/design-r93-spine-fit.md) — Bug: /next-roadmap-item design-r93-spine-fit
-- [ ] [feature] [design-r93-master-head](roadmap/P5/design-r93-master-head.md) — Bug: /next-roadmap-item design-r93-master-head
+- [ ] [lite] [design-r93-master-head](roadmap/P5/design-r93-master-head.md) — Bug: /next-roadmap-item design-r93-master-head
 - [ ] [feature] [rd-masters-r75-master-return](roadmap/P5/rd-masters-r75-master-return.md) — Bug: /next-roadmap-item rd-masters-r75-master-return
 - [ ] [lite] [review-f3-decode-fail-keeps-photo](roadmap/P5/review-f3-decode-fail-keeps-photo.md) — Bug: /next-roadmap-item review-f3-decode-fail-keeps-photo
 - [ ] [lite] [review-f15-reload-keeps-real-size](roadmap/P5/review-f15-reload-keeps-real-size.md) — Bug: /next-roadmap-item review-f15-reload-keeps-real-size
