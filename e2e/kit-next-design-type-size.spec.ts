@@ -294,15 +294,15 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
     await expectTyping(page)
   })
 
-  // Spec §3 reads 88.1 (79.6 + 8.5); the head is 79.64 mm (`HEAD_W` 150.17 / 1056 of 560 mm) and 30 px at 160 %
-  // are 8.54 mm, so the field reads 88.2
+  // Spec §3 read 79.6 → 88.1; since M279 (Round 93 hand-off C4) the head is as wide as the page's type area, 244 mm
+  // (`HEAD_W`), and 30 px at 160 % are 8.54 mm, so the field reads 244 → 252.6 (the 30 px drag lands a hair past 8.54 mm; the test keeps its first name)
   test('parent-spreads: the item selected, Enter, E 30 → W 79.6 → 88.2 (+30 px), sides, one caret', async ({
     page,
   }) => {
     await open(page, 'Item selected', 'parent-spreads')
     const head = frame(page, 'head-l')
-    await expect.poll(async () => Math.round((await box(head)).width)).toBe(279)
-    await expect(field(page, 'W')).toHaveValue('79.6')
+    await expect.poll(async () => Math.round((await box(head)).width)).toBe(856)
+    await expect(field(page, 'W')).toHaveValue('244')
     await table(page).focus()
     await page.keyboard.press('Enter')
     await expect(caret(page)).toHaveCount(1)
@@ -316,7 +316,7 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
       },
     )
     await expectBox(head, { ...b, width: b.width + 30 })
-    await expect(field(page, 'W')).toHaveValue('88.2')
+    await expect(field(page, 'W')).toHaveValue('252.6')
     await expect(page.locator('.pk-handles')).toHaveAttribute(
       'data-handles',
       'sides',

@@ -305,10 +305,11 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     page,
   }) => {
     await open(page, 'Item typed in', 'parent-spreads')
+    // the head's box as wide as the page's type area, 244 mm (M279; was 79.6 mm, 279.33)
     await expectBox(frame(page, 'head-l'), {
       x: 159.13,
       y: 157.69,
-      width: 279.33,
+      width: 855.91,
       height: 30.17,
     })
     await expect(handleSet(page)).toHaveAttribute('data-handles', 'sides')

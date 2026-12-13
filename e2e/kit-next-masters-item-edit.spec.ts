@@ -137,16 +137,25 @@ async function sides(
   const n = got[0] ?? { x: 0, y: 0 }
   const shot = surface(page)
   const s = await box(shot)
-  const [mid = [], ring = []] = await pixelsAt(shot, [
+  // the 1.5 px ring at a sub-pixel place is shared by two pixel columns: the darkest of the samples across it, on
+  // both sides of the handle
+  const [mid = [], ...rings] = await pixelsAt(shot, [
     { x: head.x - s.x + n.x, y: head.y - s.y + n.y },
-    { x: head.x - s.x + n.x + 5.2, y: head.y - s.y + n.y },
+    ...[-5.7, -5.2, -4.7, 4.2, 4.7, 5.2, 5.7].map((dx) => ({
+      x: head.x - s.x + n.x + dx,
+      y: head.y - s.y + n.y,
+    })),
   ])
   expect(
     Math.min(mid[0] ?? 0, mid[1] ?? 0, mid[2] ?? 0),
     'handle ground',
   ).toBeGreaterThan(235)
   expect(
-    Math.max(ring[0] ?? 255, ring[1] ?? 255, ring[2] ?? 255),
+    Math.min(
+      ...rings.map((ring) =>
+        Math.max(ring[0] ?? 255, ring[1] ?? 255, ring[2] ?? 255),
+      ),
+    ),
     'handle ring',
   ).toBeLessThan(90)
 }
@@ -173,7 +182,8 @@ test('ME08: the left running head selected at Fit: sides, four handles outside i
   const head = await box(frame(page, 'head-l'))
   near(head.x, 75.94, 'head x')
   near(head.y, 271.52, 'head y')
-  near(head.width, 150.17, 'head w')
+  // as wide as the page's type area, 244 of 560 mm (M279, Round 93 hand-off C4; `10e`'s 150.17 cut the title)
+  near(head.width, 460.11, 'head w')
   near(head.height, 16.23, 'head h')
   await expect(frame(page, 'head-l')).toHaveAttribute('data-selected', '')
   await expect(selectedLine(page)).toHaveCount(1)
@@ -195,11 +205,11 @@ test('ME04: the head selected at 160 %: sides, four handles 6.5 px out', async (
 }) => {
   await open(page, 'Item selected')
   const head = frame(page, 'head-l')
-  await expect.poll(async () => Math.round((await box(head)).width)).toBe(279)
+  await expect.poll(async () => Math.round((await box(head)).width)).toBe(856)
   const b = await box(head)
   near(b.x, 159.13, 'head x')
   near(b.y, 157.69, 'head y')
-  near(b.width, 279.61, 'head w')
+  near(b.width, 856, 'head w')
   near(b.height, 30.23, 'head h')
   await expect(page.locator('.pk-spreadbar')).toContainText('160 %')
   await sides(page, b)
@@ -211,11 +221,11 @@ test('ME10: the head selected at 260 %: line, eight handles on its edge', async 
 }) => {
   await open(page, 'Item selected at 260 %')
   const head = frame(page, 'head-l')
-  await expect.poll(async () => Math.round((await box(head)).width)).toBe(453)
+  await expect.poll(async () => Math.round((await box(head)).width)).toBe(1387)
   const b = await box(head)
   near(b.x, 159.13, 'head x')
   near(b.y, 157.69, 'head y')
-  near(b.width, 452.6, 'head w')
+  near(b.width, 1387, 'head w')
   near(b.height, 48.9, 'head h')
   expect(b.height).toBeGreaterThanOrEqual(48)
   await expect(handleSet(page)).toHaveAttribute('data-handles', 'line')
