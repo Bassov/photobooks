@@ -97,3 +97,51 @@ test('Book settings from the top bar drops the frame selection (no handles paint
   await expect(page.getByTestId('book-settings')).toHaveCount(0)
   await expect(frame.getByTestId('sel-handle')).toHaveCount(8)
 })
+
+// craft-selection-union-b: crop mode is part of the selection. Book settings
+// opened from the keyboard (no pointerdown ends the crop gesture) used to
+// leave the crop chrome painted under the Book settings inspector, and the
+// crop came back when Book settings closed.
+test('Book settings from the keyboard ends crop mode (no crop chip painted)', async ({
+  page,
+}) => {
+  const frame = filled(page)
+  await frame.dblclick()
+  await expect(frame).toHaveAttribute('data-crop-active', 'true')
+  const tag = page.getByTestId('crop-overlay-tag')
+  await expect(tag).toBeVisible()
+  const spread = page.getByTestId('spread-view').first()
+  const [t, s] = await Promise.all([box(tag), box(spread)])
+  const inSpread: Point = {
+    x: t.x + t.width / 2 - s.x,
+    y: t.y + t.height / 2 - s.y,
+  }
+  const tagPixels: Point[] = Array.from({ length: 9 }, (_, i) => ({
+    x: t.x - s.x + ((i % 3) + 1) * (t.width / 4),
+    y: t.y - s.y + (Math.floor(i / 3) + 1) * (t.height / 4),
+  }))
+  const cropping = await pixelsAt(spread, tagPixels)
+  expect((await topAt(spread, inSpread)).flat()).toContain('crop-overlay-tag')
+
+  const settings = page.getByRole('button', {
+    name: 'Book settings',
+    exact: true,
+  })
+  await settings.focus()
+  await page.keyboard.press('Enter')
+
+  await expect(context(page)).toHaveText('Book settings')
+  await expect(frame).not.toHaveAttribute('data-crop-active', 'true')
+  await expect(tag).toHaveCount(0)
+  // Paint: the chip is out of the hit stack and its pixels repainted.
+  expect((await topAt(spread, inSpread)).flat()).not.toContain(
+    'crop-overlay-tag',
+  )
+  expect(await pixelsAt(spread, tagPixels)).not.toEqual(cropping)
+
+  // Closing Book settings does not bring the crop back.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('book-settings')).toHaveCount(0)
+  await expect(frame).not.toHaveAttribute('data-crop-active', 'true')
+  await expect(tag).toHaveCount(0)
+})

@@ -9,14 +9,27 @@ export interface FrameSelection {
   frameIds: readonly string[]
 }
 
+/** The filled frame crop mode works on, with the photo it was entered on. */
+export interface CropSelection {
+  readonly spreadId: string
+  readonly frameId: string
+  readonly assetId: string
+}
+
 /**
  * What the editor has selected: one kind at a time, so a cover with an
  * endpaper or Book settings with frames cannot be represented. Setting a kind
- * replaces the previous one.
+ * replaces the previous one. Crop mode rides on `none` (a double-click drops
+ * the selection) or on `frames` holding just the crop frame; any other kind
+ * ends it.
  */
 export type EditorSelection =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'frames'; readonly frames: FrameSelection }
+  | { readonly kind: 'none'; readonly crop?: CropSelection }
+  | {
+      readonly kind: 'frames'
+      readonly frames: FrameSelection
+      readonly crop?: CropSelection
+    }
   | { readonly kind: 'cover' }
   | { readonly kind: 'endpaper'; readonly side: EndpaperSide }
   | { readonly kind: 'book' }
@@ -29,22 +42,82 @@ function noSelection(): EditorSelection {
   return { kind: 'none' }
 }
 
+/** The crop part of the selection; undefined outside crop mode. */
+export function cropOf(selection: EditorSelection): CropSelection | undefined {
+  return selection.kind === 'none' || selection.kind === 'frames'
+    ? selection.crop
+    : undefined
+}
+
+/** Whether `frames` is exactly the crop frame (crop may stay on it). */
+function holdsCropFrame(frames: FrameSelection, crop: CropSelection): boolean {
+  return (
+    frames.spreadId === crop.spreadId &&
+    frames.frameIds.length === 1 &&
+    frames.frameIds[0] === crop.frameId
+  )
+}
+
 // Each set stores a new object: listeners subscribe to slices
 // (`subscribeEditorSlice`, `useEditorSelection`), which skip equal values.
 const store = createFlagStore<EditorSelection>(noSelection())
 
 export const getEditorSelection = store.get
 
-/** Replaces the selection, whatever kind it held. */
-export const setEditorSelection = store.set
+/**
+ * Replaces the selection, whatever kind it held. Crop mode stays only when
+ * `next` selects the crop frame alone; any other selection ends it.
+ */
+export function setEditorSelection(next: EditorSelection): void {
+  const crop = cropOf(store.get())
+  if (
+    crop !== undefined &&
+    next.kind === 'frames' &&
+    next.crop === undefined &&
+    holdsCropFrame(next.frames, crop)
+  ) {
+    store.set({ ...next, crop })
+    return
+  }
+  store.set(next)
+}
 
-/** Clears the selection when its kind is one of `kinds`; another kind stays. */
+/**
+ * Puts crop mode on `crop`, or ends it (null). A selection of just the crop
+ * frame stays (also after the crop ends); any other selection is dropped.
+ */
+export function setCropSelection(crop: CropSelection | null): void {
+  const current = store.get()
+  if (crop === null) {
+    if (cropOf(current) !== undefined) {
+      store.set(
+        current.kind === 'frames'
+          ? { kind: 'frames', frames: current.frames }
+          : noSelection(),
+      )
+    }
+    return
+  }
+  store.set(
+    current.kind === 'frames' && holdsCropFrame(current.frames, crop)
+      ? { kind: 'frames', frames: current.frames, crop }
+      : { kind: 'none', crop },
+  )
+}
+
+/**
+ * Clears the selection when its kind is one of `kinds`; another kind stays.
+ * Crop mode outlives a cleared frame selection (it keeps its own frame).
+ */
 export function clearEditorSelection(
   kinds: readonly EditorSelectionKind[],
 ): void {
-  if (kinds.includes(store.get().kind)) {
-    store.set(noSelection())
+  const current = store.get()
+  if (!kinds.includes(current.kind)) {
+    return
   }
+  const crop = cropOf(current)
+  store.set(crop === undefined ? noSelection() : { kind: 'none', crop })
 }
 
 /** Calls `listener` only when `select` of the selection changes (Object.is). */

@@ -3,7 +3,6 @@ import {
   setBookSettingsSelected,
   subscribeBookSettingsSelection,
 } from './bookSettingsSelection'
-import { setCoverSelected } from './coverSelection'
 import type { Key } from 'react-aria-components'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal, flushSync } from 'react-dom'
@@ -120,7 +119,6 @@ function BookMetaChrome({ saveLabel }: { saveLabel: string | null }) {
           setBookSettingsSelected(false)
           return
         }
-        setCoverSelected(false)
         setBookSettingsSelected(true)
       }}
     >

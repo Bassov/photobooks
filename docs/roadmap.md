@@ -416,6 +416,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [craft-flag-stores-c](roadmap/P5/craft-flag-stores-c.md) — Bug: /next-roadmap-item craft-flag-stores-c
 - [ ] [feature] [craft-selection-union](roadmap/P5/craft-selection-union.md) — Bug: /next-roadmap-item craft-selection-union
 - [ ] [feature] [craft-selection-union-b](roadmap/P5/craft-selection-union-b.md) — Bug: /next-roadmap-item craft-selection-union-b
+- [ ] [feature] [craft-selection-masters](roadmap/P5/craft-selection-masters.md) — Masters tab context joins the editor selection union
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
 - [ ] [lite] [demo-master-book-settings](roadmap/P5/demo-master-book-settings.md) — Bug: /next-roadmap-item demo-master-book-settings
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes

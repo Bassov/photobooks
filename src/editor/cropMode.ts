@@ -1,57 +1,74 @@
 import { findBookFrame } from '../core'
 import { getBookStoreSnapshot, subscribeBookStore } from './bookStore'
-import { createFlagStore } from './flagStore'
+import {
+  cropOf,
+  getEditorSelection,
+  setCropSelection,
+  subscribeEditorSlice,
+  type CropSelection,
+} from './editorSelection'
 
 export interface CropTarget {
   spreadId: string
   frameId: string
 }
 
-type Target = (CropTarget & { assetId: string }) | null
-
-const target = createFlagStore<Target>(
-  null,
-  (a, b) =>
-    a?.spreadId === b?.spreadId &&
-    a?.frameId === b?.frameId &&
-    a?.assetId === b?.assetId,
-)
-
+/**
+ * Crop mode is a view over `editorSelection`: the crop rides on no selection
+ * or on its own frame selected alone, so a cover, an endpaper, Book settings
+ * or another frame selected ends it.
+ */
 function findAssetId(spreadId: string, frameId: string): string | undefined {
   return findBookFrame(getBookStoreSnapshot().book, spreadId, frameId)?.assetId
 }
 
 export function getCropTarget(): CropTarget | null {
-  return target.get()
+  return cropOf(getEditorSelection()) ?? null
 }
 
 /** Stable per-frame key (`spreadId/frameId`) or `''` outside crop mode. */
 export function getCropTargetKey(): string {
-  const current = target.get()
+  const current = getCropTarget()
   return current === null ? '' : `${current.spreadId}/${current.frameId}`
 }
 
 export function subscribeCropMode(listener: () => void): () => void {
-  return target.subscribe(listener)
+  return subscribeEditorSlice(cropOf, listener)
 }
 
-/** Enter crop mode on a filled frame; no-op for empty / unknown frames. */
+function sameCrop(a: CropSelection | undefined, b: CropSelection): boolean {
+  return (
+    a?.spreadId === b.spreadId &&
+    a.frameId === b.frameId &&
+    a.assetId === b.assetId
+  )
+}
+
+/**
+ * Enter crop mode on a filled frame; no-op for empty / unknown frames. A
+ * selection of just that frame stays; any other selection is dropped.
+ */
 export function enterCropMode(spreadId: string, frameId: string): void {
   const assetId = findAssetId(spreadId, frameId)
   if (assetId === undefined) {
     return
   }
-  target.set({ spreadId, frameId, assetId })
+  const crop = { spreadId, frameId, assetId }
+  if (sameCrop(cropOf(getEditorSelection()), crop)) {
+    return
+  }
+  setCropSelection(crop)
 }
 
+/** Leave crop mode; the crop frame stays selected when it was. */
 export function exitCropMode(): void {
-  target.set(null)
+  setCropSelection(null)
 }
 
 subscribeBookStore(() => {
-  const current = target.get()
+  const current = cropOf(getEditorSelection())
   if (
-    current !== null &&
+    current !== undefined &&
     findAssetId(current.spreadId, current.frameId) !== current.assetId
   ) {
     exitCropMode()

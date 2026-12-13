@@ -15,7 +15,6 @@ import { CoverSection } from './CoverSection'
 import { BookSettingsSection } from './BookSettingsSection'
 import { EndpaperSection } from './EndpaperSection'
 import type { EndpaperSide } from './endpaperSelection'
-import { getCropTarget, getCropTargetKey, subscribeCropMode } from './cropMode'
 import { SUB, T } from './editorChromeTokens'
 import { FitCropSection } from './FitCropSection'
 import { PhotoFrameSections } from './PhotoFrameSections'
@@ -25,7 +24,11 @@ import {
   subscribeFrameSelection,
   type FrameSelection,
 } from './frameSelection'
-import { useEditorSelection, type EditorSelection } from './editorSelection'
+import {
+  cropOf,
+  useEditorSelection,
+  type EditorSelection,
+} from './editorSelection'
 import { overrideCopyOf, overrideParentName } from './parentChanges'
 import { findSetFrames } from './frameArrange'
 import { MultiSections } from './MultiSections'
@@ -73,6 +76,14 @@ function readBook() {
 
 function readParents() {
   return getBookStoreSnapshot().book.parents
+}
+
+/**
+ * The Masters tab and its pick in one snapshot: null on the Pages tab, else
+ * the picked parent id (`''` before a pick → the first parent).
+ */
+function readMastersPick(): string | null {
+  return getLeftPanelTab() === 'masters' ? (getPickedParentId() ?? '') : null
 }
 
 /**
@@ -137,7 +148,8 @@ export function Inspector() {
       getFrameSource,
     ),
   )
-  // One subscription for the selected kind (frames, cover, endpaper, book).
+  // One subscription for the selected kind (frames, cover, endpaper, book)
+  // and crop mode.
   const current = useEditorSelection(wholeSelection)
   const selection = current.kind === 'frames' ? current.frames : null
   const activeId = useSyncExternalStore(
@@ -145,27 +157,18 @@ export function Inspector() {
     getActiveSpreadId,
     getActiveSpreadId,
   )
-  const cropKey = useSyncExternalStore(
-    subscribeCropMode,
-    getCropTargetKey,
-    getCropTargetKey,
-  )
-  const leftTab = useSyncExternalStore(
+  const mastersPick = useSyncExternalStore(
     subscribeLeftPanelTab,
-    getLeftPanelTab,
-    getLeftPanelTab,
-  )
-  const pickedParentId = useSyncExternalStore(
-    subscribeLeftPanelTab,
-    getPickedParentId,
-    getPickedParentId,
+    readMastersPick,
+    readMastersPick,
   )
   const parents = useSyncExternalStore(
     subscribeBookStore,
     readParents,
     readParents,
   )
-  const target = cropKey === '' ? null : getCropTarget()
+  // Crop mode is part of the selection (on no selection or its own frame).
+  const target = cropOf(current) ?? null
   // Crop pans commit the book every pointermove; keep the previous snapshot
   // while header and rows are unchanged so the (often hidden) panel skips it.
   const lastPanel = useRef<InspectorPanel | null>(null)
@@ -184,8 +187,8 @@ export function Inspector() {
   const section = target ?? frameSource
   // Masters mode opens Book settings from the master's page-number hint.
   const framed: InspectorContext =
-    leftTab === 'masters' && current.kind !== 'book'
-      ? mastersContext(shownParentId(parents, pickedParentId), section)
+    mastersPick !== null && current.kind !== 'book'
+      ? mastersContext(shownParentId(parents, mastersPick || null), section)
       : selectedContext(current, section, panel)
   const framedTarget = framed.kind === 'photo' ? framed.target : null
   const readText = () => isTextFrameTarget(readBook(), framedTarget)
