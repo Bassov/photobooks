@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-root
+Status: done
 
 Item SW3 of the redesign program's stage `switch` (Designer Spec `switch` §3 SW3, amended by `switch-1` §6;
 decisions D2, D3). The new kit builds and serves at `/uikit/`, the frozen old kit at `/uikit/archive/`,
