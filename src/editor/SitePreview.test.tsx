@@ -77,8 +77,8 @@ describe('SitePreview', () => {
     const room = screen.getByTestId('site-room')
     expect(room.hasAttribute('data-embedded')).toBe(true)
     expect(screen.getByTestId('site-about').textContent).toMatch(/^Lake trip/)
-    // No author, no site title: the head name is the "Photobooks" fallback.
-    expect(screen.getByTestId('site-name').textContent).toBe('Photobooks')
+    // No author, no site title: the head name is the "Polka" fallback.
+    expect(screen.getByTestId('site-name').textContent).toBe('Polka')
     expect(screen.getByTestId('site-name').tagName).toBe('SPAN')
     expect(screen.queryByTestId('site-all-books')).toBeNull()
     expect(screen.queryByTestId('site-share')).toBeNull()

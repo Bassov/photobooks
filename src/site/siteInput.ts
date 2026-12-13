@@ -7,7 +7,7 @@ export interface SiteMeta {
   author?: string
   /** `https://…`, no trailing slash; absent → no canonical / absolute URLs. */
   url?: string
-  /** Home lead (D37); absent → `Photobooks by {author}.`. */
+  /** Home lead (D37); absent → `Books by {author}.`. */
   intro?: string
 }
 

@@ -26,7 +26,7 @@ function Mark() {
       <div className="grid size-6 place-items-center rounded-md bg-field text-foreground">
         <Icon name="bookOpen" size={14} className="size-3.5" />
       </div>
-      Photobooks
+      Polka
     </div>
   )
 }
@@ -104,7 +104,7 @@ export function WelcomeScreen() {
           ) : (
             <>
               <div className="pb-welcome-rise text-caps-display uppercase text-muted-foreground">
-                Welcome to Photobooks
+                Welcome to Polka
               </div>
               <h1 className="pb-welcome-rise pb-welcome-rise--d1 pb-welcome-headline mt-5 leading-[0.94] tracking-[-0.04em]">
                 A quiet place

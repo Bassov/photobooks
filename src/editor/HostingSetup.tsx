@@ -452,8 +452,8 @@ export function HostingSetup({
               <>
                 <p className="m-0 text-sm leading-[19.5px] text-muted-foreground">
                   Create a setup token in Cloudflare. The link fills in the
-                  three permissions Photobooks needs. Setup deletes the token
-                  when it ends.
+                  three permissions Polka needs. Setup deletes the token when it
+                  ends.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Ext
@@ -522,7 +522,7 @@ export function HostingSetup({
                 <div className={FOOT}>
                   {failure === undefined ? (
                     <div className={NOTE}>
-                      Sent to Cloudflare through Photobooks. Never stored.
+                      Sent to Cloudflare through Polka. Never stored.
                     </div>
                   ) : (
                     <div className="min-w-0 flex-1">

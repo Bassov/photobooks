@@ -40,7 +40,7 @@ describe('WelcomeScreen', () => {
     render(<WelcomeScreen />)
     expect(screen.getByTestId('welcome-screen')).toBeTruthy()
     expect(screen.getByTestId('home-screen')).toBeTruthy()
-    expect(screen.getByTestId('welcome-mark').textContent).toMatch(/Photobooks/)
+    expect(screen.getByTestId('welcome-mark').textContent).toMatch(/Polka/)
     expect(
       screen.getByTestId('welcome-hero').getAttribute('data-hero-src'),
     ).toBe('/photos/hi/c18.jpg')

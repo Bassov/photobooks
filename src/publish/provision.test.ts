@@ -90,8 +90,8 @@ describe('setupTemplateUrl', () => {
     ])
     expect(url.searchParams.get('accountId')).toBe('*')
     expect(url.searchParams.get('zoneId')).toBe('all')
-    expect(url.searchParams.get('name')).toBe('Photobooks setup')
-    expect(setupTemplateUrl()).toContain('&name=Photobooks%20setup')
+    expect(url.searchParams.get('name')).toBe('Polka setup')
+    expect(setupTemplateUrl()).toContain('&name=Polka%20setup')
   })
 })
 
@@ -373,7 +373,7 @@ describe('runSetup', () => {
       },
       { domain: HOST, zoneId: ZONE.id, enabled: true },
       {
-        name: `Photobooks · ${HOST}`,
+        name: `Polka · ${HOST}`,
         policies: [
           {
             effect: 'allow',

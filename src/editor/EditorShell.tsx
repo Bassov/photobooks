@@ -23,6 +23,7 @@ import { CoverOverlay } from './CoverOverlay'
 import { EndpaperOverlay } from './EndpaperOverlay'
 import { Inspector } from './Inspector'
 import { LeftPanel } from './LeftPanel'
+import { useBookTabTitle } from './bookTabTitle'
 import { installCropGesture } from './cropGesture'
 import { installDocumentDragGesture } from './editorGesture'
 import { installFrameGesture } from './frameGesture'
@@ -59,6 +60,7 @@ export function EditorShell() {
   useEffect(() => installPhotoGesture(), [])
   useEffect(() => installThumbBackgroundWarm(), [])
   useEffect(() => installStaleChunkReload(), [])
+  useBookTabTitle()
 
   const [toastQueue] = useState(() => createToastQueue())
   const [panels, setPanels] = useState(DEFAULT_EDITOR_PANELS)

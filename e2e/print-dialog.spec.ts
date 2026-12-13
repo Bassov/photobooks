@@ -416,7 +416,7 @@ test.describe('pdf-export dialog', () => {
     await pill(page).click()
     await expect(dialog(page)).toHaveAttribute('data-step', 'failed')
     await expect(page.getByTestId('print-error')).toHaveText(
-      `Photobooks can’t write to “${folder}”. Allow access to the folder and try again.`,
+      `Polka can’t write to “${folder}”. Allow access to the folder and try again.`,
     )
 
     await page.getByTestId('print-retry').click()

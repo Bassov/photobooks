@@ -65,12 +65,12 @@ export function spreadRatio(trim: {
 }
 
 export function siteTitle(title: string): string {
-  return title.trim() === '' ? 'Photobooks' : title
+  return title.trim() === '' ? 'Polka' : title
 }
 
 /**
  * The site's meta from `library.json` (site-settings S3, S7): the title
- * falls back to "Photobooks"; `url` (Publish only) loses trailing slashes.
+ * falls back to "Polka"; `url` (Publish only) loses trailing slashes.
  */
 export function siteMetaOf(meta: LibraryMeta, url?: string): SiteMeta {
   const { title = '', ...rest } = meta.site ?? {}
@@ -87,7 +87,7 @@ export function homeHead(site: { title: string; author?: string }): string {
   return author === '' ? siteTitle(site.title) : author
 }
 
-/** The home's lead (D37): the intro, else `Photobooks by {author}.`, else none. */
+/** The home's lead (D37): the intro, else `Books by {author}.`, else none. */
 export function homeLead(site: {
   author?: string
   intro?: string
@@ -95,7 +95,7 @@ export function homeLead(site: {
   const intro = site.intro?.trim() ?? ''
   if (intro !== '') return intro
   const author = site.author?.trim() ?? ''
-  return author === '' ? undefined : `Photobooks by ${author}.`
+  return author === '' ? undefined : `Books by ${author}.`
 }
 
 /** Book meta line under the title. */

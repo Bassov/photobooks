@@ -62,13 +62,13 @@ export class StaleChunkBoundary extends Component<
           data-testid="site-preview-load-error"
         >
           {phase === 'reloading' ? (
-            <p>Updating Photobooks…</p>
+            <p>Updating Polka…</p>
           ) : (
             <>
               <p>
                 {phase === 'unsaved'
                   ? 'Your changes could not be saved. Reloading now loses them.'
-                  : 'Site preview could not load. Photobooks may have been updated: reload to get the new version.'}
+                  : 'Site preview could not load. Polka may have been updated: reload to get the new version.'}
               </p>
               <Button
                 size="sm"

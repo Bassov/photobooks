@@ -1,5 +1,5 @@
 /**
- * Product gate: Photobooks requires Chromium desktop File System Access.
+ * Product gate: Polka requires Chromium desktop File System Access.
  * Tests install FSA stubs so this stays false under Playwright/Vitest doubles.
  */
 

@@ -287,7 +287,7 @@ describe('HostingSetup states', () => {
     expect(tokenLine().textContent).toContain('Permissions:')
     expect(red(tokenLine())).toBe(false)
     expect(byId('hosting-setup').textContent).toContain(
-      'Sent to Cloudflare through Photobooks. Never stored.',
+      'Sent to Cloudflare through Polka. Never stored.',
     )
     expect(byId('hosting-setup').hasAttribute('aria-busy')).toBe(false)
     expect(byId('hosting-setup-continue').hasAttribute('disabled')).toBe(true)

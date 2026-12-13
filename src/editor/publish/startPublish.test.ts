@@ -174,7 +174,7 @@ describe('runPublishBook', () => {
         meta,
         // S7: the canonical url is Hosting's publicBaseUrl.
         site: {
-          title: 'Photobooks',
+          title: 'Polka',
           author: 'Ann',
           url: 'https://books.example.com',
         },

@@ -94,9 +94,9 @@ export function exportFailText(
 ): string {
   switch (code) {
     case 'permission':
-      return `Photobooks can’t write to “${folder}”. Allow access to the folder and try again.`
+      return `Polka can’t write to “${folder}”. Allow access to the folder and try again.`
     case 'not-our-export':
-      return `dist in “${folder}” isn’t a Photobooks export, so it was left as it is. Choose another folder.`
+      return `dist in “${folder}” isn’t a Polka export, so it was left as it is. Choose another folder.`
     case 'quota':
       return 'The disk is full.'
     case 'unknown':

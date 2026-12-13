@@ -178,7 +178,7 @@ describe('ExportSiteDialog', () => {
       />,
     )
     expect(screen.getByTestId('export-site-error').textContent).toBe(
-      'dist in “Home” isn’t a Photobooks export, so it was left as it is. Choose another folder.',
+      'dist in “Home” isn’t a Polka export, so it was left as it is. Choose another folder.',
     )
     expect(screen.queryByTestId('export-site-retry')).toBeNull()
 
