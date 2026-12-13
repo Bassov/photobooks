@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item switch-drop-old-source
+Status: done
 
 Item SW4 of the redesign program's stage `switch` (Designer Spec `switch` §3 SW4, decisions D2, D3).
 The old kit's source tree goes; the frozen archive `uikit/next/public/archive/` stays the only copy of
