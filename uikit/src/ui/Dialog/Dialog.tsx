@@ -102,10 +102,10 @@ function Layout({
         {children}
       </div>
       <div className="pk-dlg-foot">
-        <Button onPress={onCancel} data-cancel="">
+        <Button {...(onCancel !== undefined && { onPress: onCancel })} data-cancel="">
           {cancel}
         </Button>
-        <Button form={tone === "loss" ? "loss" : "main"} onPress={onConfirm}>
+        <Button form={tone === "loss" ? "loss" : "main"} {...(onConfirm !== undefined && { onPress: onConfirm })}>
           {confirm}
         </Button>
       </div>

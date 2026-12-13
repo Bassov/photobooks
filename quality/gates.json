@@ -106,6 +106,10 @@
         "argv": ["pnpm", "check:css-tokens"]
       },
       {
+        "name": "polka-tree",
+        "argv": ["pnpm", "check:polka-tree"]
+      },
+      {
         "name": "unit",
         "argv": [
           "pnpm",
@@ -146,6 +150,10 @@
       {
         "name": "css-tokens",
         "argv": ["pnpm", "check:css-tokens"]
+      },
+      {
+        "name": "polka-tree",
+        "argv": ["pnpm", "check:polka-tree"]
       },
       {
         "name": "unit",

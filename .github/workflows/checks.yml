@@ -97,7 +97,7 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Assert app bundle has no uikit modules
+      - name: Assert app bundle has no kit pages
         run: pnpm assert:no-uikit-in-app
 
       - name: Assert deploy dist has no test fixtures or hooks

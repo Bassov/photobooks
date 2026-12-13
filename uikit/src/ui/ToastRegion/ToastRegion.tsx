@@ -67,8 +67,8 @@ export function ToastRegion({ queue, isStatic, style }: ToastRegionProps) {
 interface ColumnProps {
   queue: ToastQueue
   rows: Row[]
-  isStatic?: boolean
-  style?: CSSProperties
+  isStatic?: boolean | undefined
+  style?: CSSProperties | undefined
 }
 
 /** The window's column is a landmark: F6 reaches it (and so the action of a toast). */

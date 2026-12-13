@@ -8,4 +8,5 @@ One folder per component: `<Name>/<Name>.tsx` + `<Name>.css` (spec `rd-foundatio
   `[data-pressed]`, `[data-disabled]`, `[data-pending]`, `[data-open]`, `[data-invalid]`,
   `[data-selected]`; a specimen forces a state with `data-force`, written
   `:is([data-hovered], [data-force~="hover"])`.
-- Imports nothing from `uikit/src/` (checked by `e2e/kit-next-tree.spec.ts`).
+- The product imports this folder through `src/polka/kit.ts`; it must pass the product's type check
+  (`pnpm typecheck`) as well as the kit's.

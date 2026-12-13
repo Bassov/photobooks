@@ -73,7 +73,7 @@ export function SearchField({
             isInvalid={wrong}
           >
             <Icon name="search" className="pk-search-icon" />
-            <Input ref={input} className="pk-fld-input" placeholder={placeholder} />
+            <Input ref={input} className="pk-fld-input" {...(placeholder !== undefined && { placeholder })} />
             {!isEmpty ? (
               <AriaButton className="pk-search-x" aria-label="Clear">
                 <Icon name="x" />

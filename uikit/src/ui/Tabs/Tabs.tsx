@@ -18,7 +18,13 @@ export function Tabs({ items, children, "aria-label": label, ...props }: TabsPro
     <AriaTabs {...props} className="pk-tabs">
       <TabList aria-label={label} className="pk-seg">
         {items.map((it) => (
-          <Tab key={it.id} id={it.id} isDisabled={it.isDisabled} className="pk-seg-item" data-force={it.force}>
+          <Tab
+            key={it.id}
+            id={it.id}
+            {...(it.isDisabled !== undefined && { isDisabled: it.isDisabled })}
+            className="pk-seg-item"
+            data-force={it.force}
+          >
             <span>{it.label}</span>
             {it.count === undefined ? null : <span className="pk-seg-count">{it.count}</span>}
           </Tab>

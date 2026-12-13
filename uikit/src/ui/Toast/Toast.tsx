@@ -11,21 +11,27 @@ export interface ToastProps extends Omit<HTMLAttributes<HTMLDivElement>, "childr
   ref?: Ref<HTMLDivElement>
   text: string
   /** The second line: the two-line form, at most 380 wide. */
-  more?: string
+  more?: string | undefined
   /** `tick` (done) or `triangle` (trouble: the toast is `role="alert"`). */
-  mark?: ToastMark
+  mark?: ToastMark | undefined
   /** One underlined word that answers the toast ("Undo", "Allow access"). */
-  action?: ToastAction & {
-    /** A specimen's forced state of the action: `hover`, `focus`, `pressed`. */
-    force?: string
-  }
+  action?:
+    | (ToastAction & {
+        /** A specimen's forced state of the action: `hover`, `focus`, `pressed`. */
+        force?: string
+      })
+    | undefined
 }
 
 /** One toast: ink, on-ink words 13 / 500, 36 tall, radius 10 (hand-off 4.5). Stands alone on a card;
  *  in a window it lives in a `ToastRegion`. */
 export function Toast({ text, more, mark, action, className, ...rest }: ToastProps) {
   const act = action ? (
-    <Button className="pk-toast-act" onPress={action.onAction} data-force={action.force}>
+    <Button
+      className="pk-toast-act"
+      {...(action.onAction !== undefined && { onPress: action.onAction })}
+      data-force={action.force}
+    >
       {action.label}
     </Button>
   ) : null

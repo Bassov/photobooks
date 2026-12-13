@@ -46,6 +46,21 @@ describe('assertNoUikitInAppBundle', () => {
     expect(assertNoUikitInAppBundle(root)).toEqual({ ok: true })
   })
 
+  it('passes when app assets hold kit components read through the door', () => {
+    const root = tmpRoot()
+    const assets = path.join(root, 'dist', 'assets')
+    fs.mkdirSync(assets, { recursive: true })
+    fs.writeFileSync(
+      path.join(assets, 'polka-abc.js'),
+      '/* uikit/src/ui/Button/Button.tsx */ const pk = "pk-btn"',
+    )
+    expect(assertNoUikitInAppBundle(root)).toEqual({ ok: true })
+  })
+
+  it('marks kit pages by the kit tab title', () => {
+    expect(MARKERS).toEqual(['Polka UI kit'])
+  })
+
   it.each(MARKERS.map((m) => [m]))(
     'fails when app asset contains marker %s',
     (marker) => {

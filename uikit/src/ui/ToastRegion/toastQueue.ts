@@ -36,7 +36,7 @@ export interface QueuedToast extends ToastContent {
 interface Clock {
   left: number
   startedAt: number
-  timer?: ReturnType<typeof setTimeout>
+  timer?: ReturnType<typeof setTimeout> | undefined
 }
 
 export const UNDO_KEY = "undo"

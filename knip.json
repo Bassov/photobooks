@@ -8,6 +8,7 @@
     "src/derivatives/lab/main.ts",
     "src/derivatives/lab/lab.worker.ts",
     "src/worker/index.ts!",
+    "src/polka/kit.ts!",
     "e2e/**/*.ts",
     "e2e/fixtures/*.{mjs,js}",
     "scripts/**/*.{mjs,js,cjs}",

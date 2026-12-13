@@ -41,10 +41,10 @@ export function TextField({
           className="pk-fld"
           data-size={size}
           data-force={force}
-          isDisabled={props.isDisabled}
+          {...(props.isDisabled !== undefined && { isDisabled: props.isDisabled })}
           isInvalid={wrong}
         >
-          <Input className="pk-fld-input" placeholder={placeholder} />
+          <Input className="pk-fld-input" {...(placeholder !== undefined && { placeholder })} />
           {wrong ? <Icon name="tri" className="pk-fld-wrong" /> : null}
         </Group>
       </Field>
