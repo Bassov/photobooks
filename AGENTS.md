@@ -4,22 +4,22 @@ Navigation only. Agent loop: `docs/agent-loop.md`. Artifact mandates: `openspec/
 
 ## Module map
 
-| Area                 | Code                                                                                                          | Spec                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Book document        | `src/core/`                                                                                                   | `openspec/specs/book-core/`                      |
-| Layout geometry      | `src/core/` (templates/ops/resolve)                                                                           | `openspec/specs/layout-geometry/`                |
-| Library storage      | `src/project/`                                                                                                | `openspec/specs/library-storage/`                |
-| Session state        | `src/project/session/`                                                                                        | `openspec/specs/session-state/`                  |
-| Asset source / cache | `src/assets/`                                                                                                 | `openspec/specs/asset-source/`, `derived-cache/` |
-| Editor shell         | `src/editor/` (incl. `projectSession`)                                                                        | `editor-shell/`, `filmstrip/`, `pasteboard/`     |
-| Spread painter       | `src/render/`                                                                                                 | `openspec/specs/spread-view/`                    |
-| Photo / asset pool   | `src/photo/`                                                                                                  | `openspec/specs/photo-card/`                     |
-| Perf / 60 fps        | `src/perf/`                                                                                                   | `openspec/specs/frame-budget/`                   |
-| Shared helpers       | `src/lib/`                                                                                                    | —                                                |
-| Preview hosting      | `wrangler.jsonc`, deploy scripts                                                                              | `openspec/specs/preview-hosting/`                |
-| CI quality gates     | `.github/`, `ts-rig-*` (rig package)                                                                          | `quality/gates.json` (see `ci-gates/` pointer)   |
-| Agent pipeline       | `.claude/`, `CLAUDE.md`, `ts-agent-rig`                                                                       | `docs/agent-loop.md` (see `agent-context/`)      |
-| Design language      | `docs/design.md` + kit `/uikit/` (the product until phase P: `docs/design-old.md`, archive `/uikit/archive/`) | — (`UI ref: uikit#/feature/<slug>`)              |
+| Area                 | Code                                    | Spec                                             |
+| -------------------- | --------------------------------------- | ------------------------------------------------ |
+| Book document        | `src/core/`                             | `openspec/specs/book-core/`                      |
+| Layout geometry      | `src/core/` (templates/ops/resolve)     | `openspec/specs/layout-geometry/`                |
+| Library storage      | `src/project/`                          | `openspec/specs/library-storage/`                |
+| Session state        | `src/project/session/`                  | `openspec/specs/session-state/`                  |
+| Asset source / cache | `src/assets/`                           | `openspec/specs/asset-source/`, `derived-cache/` |
+| Editor shell         | `src/editor/` (incl. `projectSession`)  | `editor-shell/`, `filmstrip/`, `pasteboard/`     |
+| Spread painter       | `src/render/`                           | `openspec/specs/spread-view/`                    |
+| Photo / asset pool   | `src/photo/`                            | `openspec/specs/photo-card/`                     |
+| Perf / 60 fps        | `src/perf/`                             | `openspec/specs/frame-budget/`                   |
+| Shared helpers       | `src/lib/`                              | —                                                |
+| Preview hosting      | `wrangler.jsonc`, deploy scripts        | `openspec/specs/preview-hosting/`                |
+| CI quality gates     | `.github/`, `ts-rig-*` (rig package)    | `quality/gates.json` (see `ci-gates/` pointer)   |
+| Agent pipeline       | `.claude/`, `CLAUDE.md`, `ts-agent-rig` | `docs/agent-loop.md` (see `agent-context/`)      |
+| Design language      | `docs/design.md` + kit `/uikit/`        | product: `docs/design-old.md`, `/uikit/archive/` |
 
 New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capability>/`.
 
