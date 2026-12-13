@@ -45,27 +45,27 @@ async function decodeRealDims(assetId: string, file: File): Promise<void> {
  * Only placed photos, so large folders do not pay a pass per gallery file.
  */
 export async function restorePlacedPixelSizes(
-  isCancelled: () => boolean = () => false,
+  isCancelled: () => boolean,
 ): Promise<void> {
   const { book } = getBookStoreSnapshot()
   const missing = [...placementCountByAsset(book).keys()].filter(
     (assetId) => book.assets[assetId] !== undefined && lacksRealDims(assetId),
   )
-  const jpegEntries: JpegHeadPassEntry[] = []
-  const decodes: Promise<void>[] = []
+  const reachable: JpegHeadPassEntry[] = []
   for (const assetId of missing) {
     const file = await sourceFileFor(assetId)
     if (isCancelled()) {
       return
     }
-    if (file === undefined) {
-      continue
-    }
-    if (isJpegLikeFile(file)) {
-      jpegEntries.push({ assetId, file })
-    } else {
-      decodes.push(decodeRealDims(assetId, file))
+    if (file !== undefined) {
+      reachable.push({ assetId, file })
     }
   }
-  await Promise.all([runJpegHeadPass(jpegEntries), ...decodes])
+  // The head pass reads only the JPEGs; other formats decode in the worker.
+  await Promise.all([
+    runJpegHeadPass(reachable),
+    ...reachable
+      .filter((entry) => !isJpegLikeFile(entry.file))
+      .map((entry) => decodeRealDims(entry.assetId, entry.file)),
+  ])
 }

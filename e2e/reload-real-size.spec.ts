@@ -14,6 +14,62 @@ test.beforeAll(() => {
 })
 
 /**
+ * On failure, print what the page knew (selection, inspector, folder access,
+ * manifest dims) to the test stdout so a CI-only flake names its stage.
+ */
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) {
+    return
+  }
+  const state = await page.evaluate(async () => {
+    const manifest = await new Promise<unknown>((resolve) => {
+      const open = indexedDB.open('photobooks-session')
+      open.onerror = () => {
+        resolve('open failed')
+      }
+      open.onsuccess = () => {
+        const all = open.result
+          .transaction('source-root-entry-index')
+          .objectStore('source-root-entry-index')
+          .getAll()
+        all.onsuccess = () => {
+          resolve(all.result)
+        }
+        all.onerror = () => {
+          resolve('read failed')
+        }
+      }
+    })
+    const project = (
+      window as unknown as {
+        __photobooksProject?: { getPhotoRootSessionSnapshot?: () => unknown }
+      }
+    ).__photobooksProject
+    const frame = document.querySelector(
+      '[data-testid="spread-frame"][data-filled="true"]',
+    )
+    return {
+      photoRoot: project?.getPhotoRootSessionSnapshot?.(),
+      frameAttrs: frame?.getAttributeNames().map((name) => {
+        return `${name}=${String(frame.getAttribute(name))}`
+      }),
+      panelROpen: document
+        .querySelector('[data-testid="panel-r"]')
+        ?.getAttribute('data-open'),
+      inspectorPhoto:
+        document.querySelector('[data-testid="inspector-photo"]') !== null,
+      inspectorText: document
+        .querySelector('[data-testid="inspector"]')
+        ?.textContent.slice(0, 300),
+      editorStatus: document.querySelector('[data-testid="editor-status"]')
+        ?.textContent,
+      manifest,
+    }
+  })
+  console.log(`[reload-real-size diag] ${JSON.stringify(state)}`)
+})
+
+/**
  * Real OPFS directory as the photo folder: its handle survives IDB structured
  * clone, so reload restores folder access and the cached thumbs hydrate.
  */
