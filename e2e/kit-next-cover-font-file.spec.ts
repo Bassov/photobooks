@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { DESIGNS, FONTS } from '../uikit/next/src/cover/demo/cover'
-import { fontNameOf } from '../uikit/next/src/cover/demo/fontName'
-import { LATO } from '../uikit/next/src/cover/demo/fonts'
+import { DESIGNS, FONTS } from '../uikit/src/cover/demo/cover'
+import { fontNameOf } from '../uikit/src/cover/demo/fontName'
+import { LATO } from '../uikit/src/cover/demo/fonts'
 
 // A font file added to the book (redesign stage rd-cover, item C16): Designer spec rd-cover-1 2 (the sample font,
 // its licence, the Credits row), 3 (an added font's row), 4.9.0 (the title 23.29 px, the spine 17.3 px on 26 pages; 22.63 and 22.6 on the sample book's 110), 4.9.1 (one
@@ -11,7 +11,7 @@ import { LATO } from '../uikit/next/src/cover/demo/fonts'
 
 const NEXT = '/uikit/'
 const FILL = 'rgba(18, 19, 17, 0.055)'
-const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
+const SAMPLE = 'uikit/public/fonts/sample/Lato-Regular.ttf'
 const ADDED = LATO.family
 /** The title's size on the sample book's front (110 pages: 4.9.0's 23.29 px at the 26-page front 665.3, scaled to
  *  the 646.69 front). */

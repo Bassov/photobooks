@@ -3,7 +3,7 @@
 //   "full" captures the whole page (header + notes + demo) instead of the viewport only.
 // Without SHOTS_KIT it shoots the frozen old kit (dist/archive). SHOTS_KIT=next shoots the kit (dist, `pnpm uikit:build`): it waits for every picture (the sample book's come
 // from its host) and also writes <id without "screen-">.webp at SHOTS_THUMB (default 300x188), the index's shot size:
-//   SHOTS_KIT=next node uikit/scripts/shots.mjs uikit/next/public/shots screen-book,screen-cover,…
+//   SHOTS_KIT=next node uikit/scripts/shots.mjs uikit/public/shots screen-book,screen-cover,…
 import { chromium } from "playwright-core"
 import fs from "node:fs"
 import { chromePath } from "./chrome.mjs"

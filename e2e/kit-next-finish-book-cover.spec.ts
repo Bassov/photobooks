@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { COVER } from '../uikit/next/src/sample/thailand.data'
-import { photoSrc } from '../uikit/next/src/sample/photos'
+import { COVER } from '../uikit/src/sample/thailand.data'
+import { photoSrc } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 

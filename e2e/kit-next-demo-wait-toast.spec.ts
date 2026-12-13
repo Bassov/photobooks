@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { photoOf } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 

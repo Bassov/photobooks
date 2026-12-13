@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { note, retry } from "../../core/arrival"
 import { Picture, PictureHold, groundOf, type PictureProps } from "./Picture"
 
-/* `.test.ts` with `createElement`: the root vitest include takes `uikit/next/src/**\/*.test.ts` only. The arrival
+/* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. The arrival
    store lives for the page's lifetime, so each test uses its own addresses. */
 let n = 0
 const host = () => `https://host.test/t${++n}/`

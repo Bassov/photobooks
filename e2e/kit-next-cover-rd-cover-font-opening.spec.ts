@@ -1,15 +1,15 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
-import { coverNote } from '../uikit/next/src/cover/demo/coverNote'
-import type { CoverDesign } from '../uikit/next/src/cover/demo/cover'
+import { coverNote } from '../uikit/src/cover/demo/coverNote'
+import type { CoverDesign } from '../uikit/src/cover/demo/cover'
 
 // The whole book of a book whose title font did not load (redesign stage rd-cover, item C20): Designer specs
 // rd-cover-3 3.1, 4.10.1, 6 "C20" (the Cover cell's one note) and rd-cover-1 4.9.5, 6 "C20" (the opening toast,
 // `Show`, the two toasts): CV34, CV35, CV47, CV48. Sizes ≤ 0.5 px.
 
 const NEXT = '/uikit/'
-const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
+const SAMPLE = 'uikit/public/fonts/sample/Lato-Regular.ttf'
 const INK = 'rgb(18, 19, 17)'
 const INK_3 = 'rgb(142, 146, 139)'
 const LINE = 'The title font Lato did not load'

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { photoOf } from '../uikit/src/sample/photos'
 
 /* Round 74 of rd-cover (Designer parity p4 2026-12-08): M237 the cover's missing file is the file's, not the
    cover's. On the sample book (Designer Spec rd-demo-book 4, R2: the missing-files scenarios' `06.webp`) the cover's

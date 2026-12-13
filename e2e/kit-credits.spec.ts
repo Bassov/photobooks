@@ -127,10 +127,10 @@ test('v6 index footer links to Photo credits', async ({ page }) => {
 
 test('v6 PHOTO-CREDITS.md: a TASL row per bundled hi/ photo; files present, nothing extra', () => {
   const md = fs.readFileSync(
-    path.join(UIKIT, 'next', 'public', 'archive', 'PHOTO-CREDITS.md'),
+    path.join(UIKIT, 'public', 'archive', 'PHOTO-CREDITS.md'),
     'utf8',
   )
-  const hi = path.join(UIKIT, 'next', 'public', 'archive', 'photos', 'hi')
+  const hi = path.join(UIKIT, 'public', 'archive', 'photos', 'hi')
   const ids = [
     'c18',
     'c18b',

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { BACK_TEXT, COLOURS } from '../uikit/next/src/cover/demo/cover'
+import { BACK_TEXT, COLOURS } from '../uikit/src/cover/demo/cover'
 
 // The text places of the cover (redesign stage rd-cover, item C5): spec rd-cover 3 (`CoverText`), 4.4, 4.8, 6 (C5),
 // scenarios CV13–CV16; rd-cover-2 3, 4.10.1–4.10.3, 6 (C5), scenario CV36. Colours exact, sizes ≤ 0.5 px.

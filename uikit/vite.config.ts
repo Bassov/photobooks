@@ -3,14 +3,13 @@ import react from "@vitejs/plugin-react"
 import path from "node:path"
 import { fileProtocolHtml } from "./scripts/file-protocol.ts"
 
-// The new kit (redesign program, tree `next/`). Opens from disk (file://) like the old kit:
+// The new kit (redesign program; its tree sits at the kit's root since switch SW5). Opens from disk (file://) like the old kit:
 // relative base, one classic (non-module) bundle. Fonts are NOT inlined: they ship as files in
 // public/fonts/ beside their licences and load through ./fonts/fonts.css.
 // scripts/build.mjs builds it into <outDir> (the kit's root); public/archive/ is the frozen old kit.
 const here = import.meta.dirname
 
 export default defineConfig({
-  root: path.resolve(here, "next"),
   base: "./",
   plugins: [react(), fileProtocolHtml()],
   build: {

@@ -26,8 +26,8 @@ export function uikitDevMiddleware() {
         if (!starting) {
           starting = createViteServer({
             // the kit (Polka); its public/archive/ serves the frozen old kit at /uikit/archive/
-            configFile: path.join(ROOT, 'uikit/vite.next.config.ts'),
-            root: path.join(ROOT, 'uikit/next'),
+            configFile: path.join(ROOT, 'uikit/vite.config.ts'),
+            root: path.join(ROOT, 'uikit'),
             base: '/uikit/',
             appType: 'spa',
             server: {

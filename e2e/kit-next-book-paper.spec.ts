@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { LAYOUTS, layoutsFor } from '../uikit/next/src/book/demo/layouts'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { LAYOUTS, layoutsFor } from '../uikit/src/book/demo/layouts'
+import { photoOf } from '../uikit/src/sample/photos'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
 

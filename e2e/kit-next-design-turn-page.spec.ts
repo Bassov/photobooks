@@ -7,7 +7,7 @@ import {
   TURN_INK,
   TURN_PATH,
   TURNING_CURSORS,
-} from '../uikit/next/src/design/demo/turn'
+} from '../uikit/src/design/demo/turn'
 
 // Turning a frame from the page in Design in the new kit (redesign stage rd-design, item D23): addendum
 // `rd-design-1` 3.1 (`turn.ts`, the 24 images), 3.2 (`TurnCursor`), 3.3 (the card), 4.1 (the place beside a

@@ -7,7 +7,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // while the list is closed), 4.9.6 (focus, the status line), 6 C17: CV22, CV23, CV26. Sizes ≤ 0.5 px, colours exact.
 
 const NEXT = '/uikit/'
-const SAMPLE = 'uikit/next/public/fonts/sample/Lato-Regular.ttf'
+const SAMPLE = 'uikit/public/fonts/sample/Lato-Regular.ttf'
 const INK = 'rgb(18, 19, 17)'
 const INK_2 = 'rgb(91, 95, 89)'
 const LONG_FILE = 'SourceSerif4-VariableFont_opsz,wght.ttf'

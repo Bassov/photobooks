@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
-import { photoOf } from '../uikit/next/src/sample/photos'
+import { photoOf } from '../uikit/src/sample/photos'
 
 /* C7 rd-cover-photo (redesign stage rd-cover): the cover's photo selected on the Cover screen. Designer spec
    rd-cover 3 `CoverPhoto`, 4.2, 4.3, 6 "C7:"; rd-cover-2 3 (`CoverPhoto` light, `PhotoBar` `edge`), 4.10.1, 4.10.3,
