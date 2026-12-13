@@ -57,7 +57,8 @@ test.describe('Delete after leaving a frame selection for the cover', () => {
     await cover.click()
     await expect(cover).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('cover-sheet')).toBeVisible()
-    await expect(pressed(page)).toHaveCount(0)
+    // Soft: on a red run the Delete below still shows what it removes.
+    await expect.soft(pressed(page)).toHaveCount(0)
     await page.keyboard.press('Delete')
     await page.keyboard.press('Backspace')
 
@@ -79,7 +80,8 @@ test.describe('Delete after leaving a frame selection for the cover', () => {
     const endpaper = page.getByTestId('endpaper-list-item-front')
     await endpaper.click()
     await expect(endpaper).toHaveAttribute('aria-pressed', 'true')
-    await expect(pressed(page)).toHaveCount(0)
+    // Soft: on a red run the Delete below still shows what it removes.
+    await expect.soft(pressed(page)).toHaveCount(0)
     await page.keyboard.press('Delete')
 
     await expect(endpaper).toHaveAttribute('aria-pressed', 'true')
