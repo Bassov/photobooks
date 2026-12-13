@@ -59,11 +59,13 @@ test.describe('kit-next making pace (M281)', () => {
   }) => {
     const at = await startMaking(page)
     await expectAwake(page, 20_000)
-    const { now, phases } = await page.evaluate(() => ({
-      now: performance.now(),
-      phases: (window as unknown as { phases: string[] }).phases,
-    }))
-    const took = now - at
+    const phases = await page.evaluate(
+      () => (window as unknown as { phases: string[] }).phases,
+    )
+    // timed in the page: the commit that ends the making wakes the bar (`Skip` leaves with the sheet)
+    const end = phases.at(-1) ?? ''
+    expect(end, phases.join(' ')).toMatch(/^none@\d+$/)
+    const took = Number(end.slice('none@'.length)) - at
     // no still from the first photo: 91 × 33 ms read + the last landing 420 ms + the sort 900 ms + into the book
     // 3570 ms ≈ 8 s
     expect(

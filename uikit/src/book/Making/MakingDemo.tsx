@@ -120,12 +120,13 @@ function useMaking(at: MakingStart) {
         },
         Math.max(0, from + (read + 1) * READ_MS - performance.now()),
       )
-    } else
-      t =
-        phase === "read"
-          ? window.setTimeout(next, LAND.ms)
-        : // the sort from its still has the rest of each photo's way to go
-          window.setTimeout(next, fromStill ? SORT.ms * (1 - SORT_HALF) + SORT.after : sortTotal(ALL))
+    } else if (phase === "read") {
+      // the last photo lands
+      t = window.setTimeout(next, LAND.ms)
+    } else {
+      // the sort from its still has the rest of each photo's way to go
+      t = window.setTimeout(next, fromStill ? SORT.ms * (1 - SORT_HALF) + SORT.after : sortTotal(ALL))
+    }
     return () => {
       window.clearTimeout(t)
     }
