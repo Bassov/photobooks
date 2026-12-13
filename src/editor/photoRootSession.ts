@@ -668,8 +668,12 @@ export function getFolderRescanProgress(): FolderRescanProgress | null {
   return progress
 }
 
+/** Stop the running re-scan (priority, lazy batches) and clear its progress. */
 export function cancelFolderRescan(): void {
   cancelEpoch += 1
+  if (progress !== null) {
+    emitProgress(null)
+  }
 }
 
 export function resetFolderRescanForTests(): void {
@@ -778,7 +782,21 @@ export async function startFolderRescan(options: {
 }): Promise<void> {
   cancelFolderRescan()
   const runEpoch = cancelEpoch
-  const isCancelled = (): boolean => cancelEpoch !== runEpoch
+  // The run belongs to the book open at start: once another book (or the
+  // library's empty book) is open, no further write may land in it.
+  const runBookId = bookKey()
+  const isCancelled = (): boolean =>
+    cancelEpoch !== runEpoch || bookKey() !== runBookId
+  /** True when the run must stop; clears progress unless a newer run owns it. */
+  const stopped = (): boolean => {
+    if (!isCancelled()) {
+      return false
+    }
+    if (cancelEpoch === runEpoch) {
+      emitProgress(null)
+    }
+    return true
+  }
 
   const run = (async () => {
     const source = getRegisteredAssetSource(options.sourceRootId)
@@ -788,6 +806,9 @@ export async function startFolderRescan(options: {
     }
     // Manifest-first: paint slots + identity thumbs before the walk finishes.
     const prior = await getSourceRootEntryIndex(options.sourceRootId)
+    if (stopped()) {
+      return
+    }
     const priorManifest = prior.ok ? prior.value : null
     // Paths whose import decode failed stay out of the gallery (no gray tile).
     const failedPaths = new Set(
@@ -811,6 +832,9 @@ export async function startFolderRescan(options: {
     void hydrateGalleryThumbs()
     // Always cheap full walk — never skip via count/max-mtime/manifest.
     const scannedResult = await source.scanRoot(options.sourceRootId)
+    if (stopped()) {
+      return
+    }
     if (!scannedResult.ok) {
       emitProgress(null)
       return
@@ -821,6 +845,9 @@ export async function startFolderRescan(options: {
     await persistScannedEntryIndex(options.sourceRootId, scanned, {
       yieldFn: yieldForPaint,
     })
+    if (stopped()) {
+      return
+    }
 
     const scannedByPath = new Map(
       scanned.map((entry) => [entry.relativePath, entry] as const),
@@ -851,6 +878,9 @@ export async function startFolderRescan(options: {
     // Finish list-first gallery writes before priority planning so newly
     // enqueued placeholders are not misclassified into lazy "Scanning folder".
     await awaitPendingGalleryFlush(yieldForPaint)
+    if (stopped()) {
+      return
+    }
     if (changedPathSet.size > 0) {
       const { book, sessionMeta } = getBookStoreSnapshot()
       for (const assetId of book.gallery) {
@@ -1036,7 +1066,11 @@ export async function startFolderRescan(options: {
           sourceRootId: options.sourceRootId,
           libraryBacked: true,
           listAlreadyEnqueued: true,
+          isCancelled,
           onProgress: (progress) => {
+            if (isCancelled()) {
+              return
+            }
             if (progress === null) {
               emitProgress(null)
               return
@@ -1053,7 +1087,7 @@ export async function startFolderRescan(options: {
           },
           onErrors: () => undefined,
         })
-        if (!isCancelled()) {
+        if (!stopped()) {
           emitProgress(null)
         }
         return
@@ -1095,6 +1129,8 @@ export interface FolderImportBatchOptions {
   onErrors: (errors: readonly ImportFileError[]) => void
   /** After the first batch yields — e.g. persist photo-root IDB early. */
   onFirstBatchYielded?: () => void | Promise<void>
+  /** Checked before every batch; true stops the import (no further batch). */
+  isCancelled?: () => boolean
 }
 
 function toImportResult(result: {
@@ -1149,6 +1185,12 @@ export async function importScannedEntriesInBatches(
   if (entries.length === 0) {
     return { imported: 0, errors: [], skipped: 0 }
   }
+  // Batches belong to the book open at start: importPhotoFiles writes into
+  // whichever book is open when a batch runs, so stop once that changes.
+  const startBookId = bookKey()
+  const bookSwitched = (): boolean => bookKey() !== startBookId
+  const shouldStop = (): boolean =>
+    bookSwitched() || options.isCancelled?.() === true
   options.onProgress({
     total: entries.length,
     completed: 0,
@@ -1165,6 +1207,7 @@ export async function importScannedEntriesInBatches(
   let resolvedAny = false
   let firstBatchYielded = false
   let hookFailed: { error: unknown } | null = null
+  let interrupted = false
   try {
     for (
       let offset = 0;
@@ -1178,6 +1221,10 @@ export async function importScannedEntriesInBatches(
         if (file !== null) {
           files.push(file)
         }
+      }
+      if (shouldStop()) {
+        interrupted = true
+        break
       }
       options.onProgress({
         total: entries.length,
@@ -1239,7 +1286,14 @@ export async function importScannedEntriesInBatches(
       }
     }
   } finally {
-    setImportRunning(false)
+    // Another book's store owns its own importRunning flag.
+    if (!bookSwitched()) {
+      setImportRunning(false)
+    }
+  }
+  if (interrupted) {
+    options.onProgress(null)
+    return { imported, skipped, errors: [...errors] }
   }
   if (hookFailed !== null) {
     options.onProgress(null)

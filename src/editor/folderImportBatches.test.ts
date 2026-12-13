@@ -5,6 +5,7 @@ import {
   resetScanWorker,
 } from '../assets'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
+import { makeBook } from '../core/testing/fixtures'
 import { IMPORT_BODY_READ_CAP } from './importBodyReads'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import {
@@ -89,6 +90,77 @@ describe('folderImportBatches', () => {
       onFirstBatchYielded,
     })
     expect(onFirstBatchYielded).toHaveBeenCalledOnce()
+  })
+
+  async function twoBatchFolder() {
+    const tree = createMemoryAssetDirectory()
+    for (let i = 0; i < IMPORT_BODY_READ_CAP + 5; i += 1) {
+      tree.putFile(`f${String(i)}.jpg`, new Uint8Array([i + 1]), i + 1)
+    }
+    const source = createFsaAssetSource({
+      rootId: 'root',
+      directory: tree.root,
+    })
+    const scanned = await source.scanRoot('root')
+    return { tree, entries: scanned.ok ? scanned.value : [] }
+  }
+
+  it('importScannedEntriesInBatches stops before the next batch once another book is open', async () => {
+    const { tree, entries } = await twoBatchFolder()
+    resetBookStore({
+      book: makeBook({ id: 'book-a' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const batchSizes: number[] = []
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) => {
+      batchSizes.push(files.length)
+      // The user opens book B while the first batch is in flight.
+      resetBookStore({
+        book: makeBook({ id: 'book-b' }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      return Promise.resolve({ imported: files.length, errors: [], skipped: 0 })
+    })
+    const onProgress = vi.fn()
+
+    const result = await importScannedEntriesInBatches(tree.root, entries, {
+      sourceRootId: 'root',
+      onProgress,
+      onErrors: vi.fn(),
+    })
+
+    expect(batchSizes).toEqual([IMPORT_BODY_READ_CAP])
+    expect(result.imported).toBe(IMPORT_BODY_READ_CAP)
+    expect(onProgress).toHaveBeenLastCalledWith(null)
+    expect(getBookStoreSnapshot().book.id).toBe('book-b')
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+  })
+
+  it('importScannedEntriesInBatches stops before the next batch once cancelled', async () => {
+    const { tree, entries } = await twoBatchFolder()
+    let cancelled = false
+    const batchSizes: number[] = []
+    vi.spyOn(importPhotos, 'importPhotoFiles').mockImplementation((files) => {
+      batchSizes.push(files.length)
+      cancelled = true
+      return Promise.resolve({ imported: files.length, errors: [], skipped: 0 })
+    })
+    const onProgress = vi.fn()
+
+    await importScannedEntriesInBatches(tree.root, entries, {
+      sourceRootId: 'root',
+      onProgress,
+      onErrors: vi.fn(),
+      isCancelled: () => cancelled,
+    })
+
+    expect(batchSizes).toEqual([IMPORT_BODY_READ_CAP])
+    expect(onProgress).toHaveBeenLastCalledWith(null)
+    expect(getBookStoreSnapshot().importRunning).toBe(false)
   })
 
   it('importScannedEntriesInBatches imports every batch when the first-batch hook fails, then rethrows', async () => {

@@ -85,6 +85,7 @@ import {
   type RequestReadwritePermission,
 } from './session/browserProjectSessionPlatform'
 import {
+  cancelFolderRescan,
   getPhotoRootSessionSnapshot,
   regrantPhotoFolder as regrantPhotoFolderSession,
   resetPhotoRootSessionForTests,
@@ -1020,6 +1021,9 @@ export async function leaveEditorForLibrary(): Promise<void> {
     if (!flushed.ok) {
       return
     }
+    // The book's folder re-scan must not keep writing into the library's
+    // empty book or the next book opened.
+    cancelFolderRescan()
     await releaseHeldBookLock()
     bookId = null
     if (storageKey) {
