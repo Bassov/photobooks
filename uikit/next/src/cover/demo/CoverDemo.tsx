@@ -7,6 +7,7 @@ import { getSession } from "../../demo/session"
 import { BOOK, FOCUS } from "../../book/demo/book"
 import { type CarryFrom, type CarryStart, useCarry } from "../../book/demo/useCarry"
 import { bookId, coverGone, withMissingCover } from "../../book/demo/missing"
+import { coverOn, trayOf } from "../../book/demo/trayOf"
 import { useMissingReview } from "../../book/demo/useMissingReview"
 import { Carried } from "../../book/Carried/Carried"
 import { MissingReview } from "../../book/MissingReview/MissingReview"
@@ -251,14 +252,17 @@ function CoverFrame(props: CoverFrameProps) {
   })
   // its file removed from the book (here, or in the whole book's review) leaves the tray too; the cover keeps it, so
   // the whole book empties its frames (M237)
+  // the cover's photo is placed while the cover shows it (`trayOf`, hand-off rd-demo-book 4.8): `Remove` puts it back
+  // in the tray, `87 of 91 placed`
   const removed = cover.removed
+  const on = coverOn(cover)
   const tray = useMemo(
     () =>
       withMissingCover(
-        SAMPLE_PHOTOS.filter((s) => bookId(s.id) !== removed),
+        trayOf(BOOK, on).filter((s) => bookId(s.id) !== removed),
         gone,
       ),
-    [gone, removed],
+    [gone, removed, on],
   )
   const choose = (id: string) => {
     const tile = SAMPLE_PHOTOS.find((s) => s.id === id)
@@ -421,6 +425,8 @@ interface EndpaperFrameProps {
   side: EndpaperSide
   book: CoverBook
   colour: string
+  /** The book id of the cover's photo, `null` with its place bare (`coverOn`): the tray counts it as placed. */
+  coverOn: string | null
   ends: Endpapers
   onEnds: (ends: Endpapers) => void
   photo?: EndpaperPhotoStart
@@ -445,6 +451,7 @@ function EndpaperFrame(props: EndpaperFrameProps) {
   const trayH = useTrayHeight("arrange")
   const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY.spread)}px` } as CSSProperties
   const p = useEndpaperPhoto({ side, ends, onEnds, queue, start: props.photo })
+  const tray = useMemo(() => trayOf(BOOK, props.coverOn), [props.coverOn])
   const tileOf = (id: string) => SAMPLE_PHOTOS.find((t) => t.id === id)
   const carry = useCarry(props.carry, {
     photosOf: (from: CarryFrom) => {
@@ -530,7 +537,7 @@ function EndpaperFrame(props: EndpaperFrameProps) {
       }
       tray={
         <Tray
-          photos={SAMPLE_PHOTOS}
+          photos={tray}
           folder={SAMPLE_BOOK.folder}
           cover
           onChoose={p.selected && p.on === "replace" ? choose : undefined}
@@ -685,6 +692,7 @@ export function CoverDemo({ start, finish, toasts }: { start: CoverDemoStart } &
         side={screen.side}
         book={facts}
         colour={cover.colour}
+        coverOn={coverOn(cover)}
         ends={ends}
         onEnds={setEnds}
         photo={fresh ? fresh.photo : undefined}

@@ -68,8 +68,12 @@ const toast = (page: Page) => page.locator('.pk-toast[data-key="layout-gone"]')
 const names = (page: Page) =>
   thumbs(page).evaluateAll((ts) => ts.map((t) => t.getAttribute('aria-label')))
 
-const CUSTOM_ROW = ['Custom, 10 frames', 'Hero + grid', 'Three and one']
-const FAMILY = ['Hero + grid', 'Three and one', 'Four on a line']
+// the drawn frames hold two photos, 05 and 06 (rd-demo-book R2, round 89): the layouts beside the Custom tile are
+// the first that suit two photos
+const CUSTOM_ROW = ['Custom, 10 frames', 'One per page', 'Offset pair']
+const TWO = ['One per page', 'Offset pair', 'Two portraits']
+/** A layout taken that does not suit two photos: it, then the first two that do. */
+const rowOf = (taken: string) => [taken, 'One per page', 'Offset pair']
 
 /** The toast stands 12 px above the bar under the spread, its middle on the bar's. */
 async function expectToast(page: Page, what: string) {
@@ -121,25 +125,25 @@ test.describe('Custom arrangement', () => {
     near(pb.x + pb.width / 2, ob.x + ob.width / 2, 'tooltip centre')
     await expect(shuffle(page)).not.toHaveAttribute('aria-disabled', 'true')
 
-    // the spread shows its own ten frames; the pointer on Hero + grid shows five, leaving shows ten again
+    // the spread shows its own ten frames; the pointer on One per page shows two, leaving shows ten again
     await expect(slots(page)).toHaveCount(10)
     await thumbs(page).nth(1).hover()
-    await expect(slots(page)).toHaveCount(5)
+    await expect(slots(page)).toHaveCount(2)
     await page.mouse.move(720, 60)
     await expect(slots(page)).toHaveCount(10)
   })
 
-  test('Hero + grid taken: five frames, the title, the toast; Undo brings the ten back', async ({
+  test('One per page taken: two frames, the title, the toast; Undo brings the ten back', async ({
     page,
   }) => {
     await open(page, 'Custom arrangement')
     await thumbs(page).nth(1).click()
-    // the row is the family now: the pointer leaves it so it shows no other layout
+    // the row is the two photos' layouts now: the pointer leaves it so it shows no other layout
     await page.mouse.move(720, 60)
-    await expect(slots(page)).toHaveCount(5)
+    await expect(slots(page)).toHaveCount(2)
     await expect(paper(page).locator('.pk-text-frame')).toHaveCount(1)
-    await expectToast(page, 'Hero + grid')
-    await expect.poll(() => names(page)).toEqual(FAMILY)
+    await expectToast(page, 'One per page')
+    await expect.poll(() => names(page)).toEqual(TWO)
     await expect(thumbs(page).first()).toHaveAttribute('aria-checked', 'true')
     await toast(page).getByRole('button', { name: 'Undo' }).click()
     await expectCustom(page)
@@ -147,19 +151,20 @@ test.describe('Custom arrangement', () => {
     // the same by S, then Ctrl Z
     await page.mouse.move(720, 60)
     await page.keyboard.press('s')
-    await expect(slots(page)).toHaveCount(5)
-    await expectToast(page, 'Hero + grid')
+    await expect(slots(page)).toHaveCount(2)
+    await expectToast(page, 'One per page')
     await page.keyboard.press('Control+z')
     await expectCustom(page)
   })
 
   test('a second layout change closes the standing toast', async ({ page }) => {
     await open(page, 'Custom, a layout taken')
-    await expect(slots(page)).toHaveCount(5)
-    await expectToast(page, 'Hero + grid')
+    await expect(slots(page)).toHaveCount(2)
+    await expectToast(page, 'One per page')
     await thumbs(page).nth(1).click()
     await page.mouse.move(720, 60)
-    await expect(slots(page)).toHaveCount(4)
+    await expect(thumbs(page).nth(1)).toHaveAttribute('aria-checked', 'true')
+    await expect(slots(page)).toHaveCount(2)
     await expect(toast(page)).toHaveCount(0)
   })
 
@@ -342,7 +347,7 @@ test.describe('M259 Layouts sheet, custom: a layout taken from the sheet', () =>
     await expectOwn(page)
     await tile(page, 'Hero + grid').click()
     await expectTaken(page, 'Hero + grid', 5, 'Hero + grid')
-    await expect.poll(() => names(page)).toEqual(FAMILY)
+    await expect.poll(() => names(page)).toEqual(rowOf('Hero + grid'))
     await expect(thumbs(page).first()).toHaveAttribute(
       'aria-label',
       'Hero + grid',
@@ -443,7 +448,7 @@ test.describe('M260/M261 Layouts sheet, custom: the bar and Undo after a take', 
     [
       'Hero + grid',
       (page) => tile(page, 'Hero + grid').click(),
-      FAMILY,
+      rowOf('Hero + grid'),
       'Hero + grid',
     ],
     [
@@ -455,20 +460,20 @@ test.describe('M260/M261 Layouts sheet, custom: the bar and Undo after a take', 
           .click()
         await tile(page, 'Wave and two').click()
       },
-      ['Wave and two', 'Hero + grid', 'Three and one'],
+      rowOf('Wave and two'),
       'Wave and two',
     ],
     [
       'Contact sheet',
       (page) =>
         sheetOf(page).getByRole('button', { name: 'Contact sheet' }).click(),
-      FAMILY,
+      TWO,
       null,
     ],
     [
       'Panorama',
       (page) => tile(page, 'Panorama').click(),
-      ['Panorama', 'Hero + grid', 'Three and one'],
+      rowOf('Panorama'),
       'Panorama',
     ],
   ]

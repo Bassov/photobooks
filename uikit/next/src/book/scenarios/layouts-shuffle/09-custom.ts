@@ -1,12 +1,12 @@
-import { BOOK, FOCUS, type SampleBook } from "../../demo/book"
+import { BOOK, FOCUS, type SampleBook, type Spread } from "../../demo/book"
 import { type Frame, LAYOUTS, SPREAD_MM } from "../../demo/layouts"
 import { MADE_7_8, type PaperLayer } from "../../demo/paper"
-import { HERO_GRID_SPREAD } from "../../demo/r2"
 import type { BookScenario } from "../../scenarios"
 
 /* B22 rd-book-custom-bar (Designer spec rd-book-1 3, Studio `03h`, `03i`). Pages 7–8 with ten frames of their own
-   (`_custom.js`): the four photographs in `Hero + grid`'s first four frames, six empty frames drawn in Design.
-   9: the bar's `Custom, 10 frames` tile, pressed, under the pointer; 10: `Hero + grid` taken, the toast with Undo;
+   (`_custom.js`): `Hero + grid`'s first four frames, two of them holding the spread's photos, six empty frames
+   drawn in Design. 9: the bar's `Custom, 10 frames` tile, pressed, under the pointer; 10: `One per page` taken (the
+   first layout for two photos, as Shuffle takes it), the toast with Undo;
    12: the same frames with no photographs: no layout suits, the tile alone and Shuffle off. */
 
 const mm = (x: number, y: number, w: number, h: number): Frame => ({
@@ -26,8 +26,11 @@ const DRAWN: readonly Frame[] = [
   mm(301, 107.5, 77, 84.5),
 ]
 const FRAMES = [...heroGrid.slice(0, 4), ...DRAWN]
-// R2 (rd-demo-book 4): the four photos of the `Hero + grid` state (05, 88, 89, 06), as the one edit `HERO_GRID_SPREAD`
-const four = HERO_GRID_SPREAD.photos.filter((p) => p !== null).slice(0, 4)
+const focus = BOOK.spreads[FOCUS] as Spread
+// R2 (rd-demo-book hand-off 3): the frames drawn in the scenario hold the spread's own two photos, 05 in the hero
+// frame and 06 in the tall frame of page 8, where `Hero + grid` puts them; the tray keeps 88, 89 and 90
+// (`88 of 91 placed`)
+const two = [focus.photos[0] ?? null, null, null, focus.photos[1] ?? null]
 const title = MADE_7_8.layers.filter((l) => l.kind === "text")
 
 function customBook(photos: boolean): SampleBook {
@@ -39,7 +42,7 @@ function customBook(photos: boolean): SampleBook {
         : {
             ...x,
             layout: { id: "hero-grid~designed", name: "Hero + grid", frames: FRAMES },
-            photos: FRAMES.map((_, k) => (photos ? (four[k] ?? null) : null)),
+            photos: FRAMES.map((_, k) => (photos ? (two[k] ?? null) : null)),
             made: {
               layers: [...FRAMES.map((_, slot): PaperLayer => ({ kind: "frame", slot })), ...title],
               items: MADE_7_8.items,
@@ -57,6 +60,6 @@ const at = { mode: "arrange", view: "spread", spread: FOCUS } as const
 
 export const scenarios: readonly BookScenario[] = [
   { nn: 9, name: "Custom arrangement", start: { ...at, book: CUSTOM_BOOK, hovered: "hero-grid~designed" } },
-  { nn: 10, name: "Custom, a layout taken", start: { ...at, book: CUSTOM_BOOK, taken: "hero-grid" } },
+  { nn: 10, name: "Custom, a layout taken", start: { ...at, book: CUSTOM_BOOK, taken: "one-per-page" } },
   { nn: 12, name: "Custom, no layout suits", start: { ...at, book: CUSTOM_EMPTY } },
 ]

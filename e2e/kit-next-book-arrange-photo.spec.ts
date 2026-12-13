@@ -153,16 +153,16 @@ async function dragPhoto(page: Page, dx: number, dy: number) {
 }
 
 test.describe('drag-place-replace', () => {
-  test('DP01 Empty frames: pages 13–14 with one empty frame a page, nothing selected', async ({
+  test('DP01 Empty frames: pages 7–8 after Remove on page 8, one empty frame, nothing selected', async ({
     page,
   }) => {
     await open(page, 'drag-place-replace', 'Empty frames')
-    const s = spread(page, '13–14')
-    await expect(s.locator('.pk-slot[data-kind="empty"]')).toHaveCount(2)
-    await expect(s.locator('.pk-slot[data-kind="photo"]')).toHaveCount(0)
-    await expect(page.locator('.pk-pager-label')).toHaveText('13–14 / 110')
+    const s = spread(page, '7–8')
+    await expect(s.locator('.pk-slot[data-kind="empty"]')).toHaveCount(1)
+    await expect(s.locator('.pk-slot[data-kind="photo"]')).toHaveCount(1)
+    await expect(page.locator('.pk-pager-label')).toHaveText('7–8 / 110')
     // an empty frame takes no selection
-    const empty = centre(await box(s.locator('.pk-slot').first()))
+    const empty = centre(await box(s.locator('.pk-slot[data-kind="empty"]')))
     await page.mouse.click(empty.x, empty.y)
     await expect(ring(page)).toHaveCount(0)
     await expect(bar(page)).toHaveCount(0)
