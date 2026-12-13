@@ -818,6 +818,39 @@ describe('bookStore', () => {
     expect(clearTimeoutSpy).toHaveBeenCalled()
   })
 
+  it('awaitPendingGalleryFlush still flushes meta queued for a gallery asset', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const runFrames = (): void => {
+      while (frames.length > 0) {
+        frames.shift()?.(0)
+      }
+    }
+    const noYield = vi.fn(() => Promise.resolve())
+    enqueueGalleryAssets([{ assetId: 'placed' }])
+    await awaitPendingGalleryFlush(noYield)
+    runFrames()
+    expect(getBookStoreSnapshot().book.gallery).toEqual(['placed'])
+    const real = {
+      name: 'large.jpg',
+      correctedWidth: 6000,
+      correctedHeight: 4000,
+      orientation: 1 as const,
+      aspect: 1.5,
+    }
+
+    // A reload rescan restores manifest dims, then drains before planning.
+    setAssetSessionMeta('placed', real)
+    await awaitPendingGalleryFlush(noYield)
+    runFrames()
+
+    expect(getBookStoreSnapshot().sessionMeta.get('placed')).toEqual(real)
+    expect(noYield).not.toHaveBeenCalled()
+  })
+
   it('exposes flushed gallery ids while import is running', () => {
     vi.stubGlobal(
       'requestAnimationFrame',
