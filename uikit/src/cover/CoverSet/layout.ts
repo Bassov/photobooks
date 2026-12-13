@@ -35,5 +35,24 @@ export function coverLayout(tableW: number, tableH: number, pageW: number, pageH
   }
 }
 
-/** The spine's type: 55 % of its width, never under 11 px and never over the front title's size; to 0.1 px. */
-export const spineType = (spine: number, title: number) => tenth(Math.min(Math.max(11, 0.55 * spine), title))
+/** The spine type's floor. */
+export const SPINE_MIN = 11
+
+/** The spine's type before it is fitted (Studio switch-accept C1, replacing rd-cover 4.1's "never over the front
+ *  title's size"): 55 % of its width, never under 11 px, never over the larger of 3.5 % of the front's width and
+ *  3.3 % of the cover's height; the same on all four designs; to 0.1 px. */
+export const spineType = (spine: number, face: number, height: number) =>
+  tenth(Math.min(Math.max(SPINE_MIN, 0.55 * spine), Math.max(0.035 * face, 0.033 * height)))
+
+/** The spine's type fitted to its run: from `start`, while the text's run at a size (`run`) is longer than `room`
+ *  (90 % of the spine's height) the size goes down by 0.1 px, to 11 px at least; a text still longer at 11 px is cut.
+ *  `run` grows with the size, so the first try is the room's share and the steps then find the largest size that
+ *  fits, as stepping down from `start` would. */
+export function fitSpineType(start: number, room: number, run: (size: number) => number): number {
+  const first = run(start)
+  if (first <= room || start <= SPINE_MIN) return start
+  let size = Math.max(SPINE_MIN, Math.min(start, tenth(Math.floor((start * room * 10) / first) / 10)))
+  while (size < start && run(tenth(size + 0.1)) <= room) size = tenth(size + 0.1)
+  while (size > SPINE_MIN && run(size) > room) size = tenth(size - 0.1)
+  return size
+}
