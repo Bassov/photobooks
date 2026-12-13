@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item demo-wait-site-turn-flake
+Status: done
 
 Kit only (new tree `uikit/next/src`, served at `/uikit/`). Part 1: `e2e/kit-next-demo-wait-site.spec.ts` check 9 (Designer Spec rd-demo-book-1 §9 check 9: the turn onto 7–8 with 06 held takes no longer than with 06 there) failed on timing on CI three times (#1068, #1072, main 630ef9f). Part 2: Round 90, Designer parity rd-demo-book-1 p2 Must M273 (hand-off 4.6, 4.7): the site's forced failure (`site-lightbox / A photo that did not load`) stays for the whole document. Designer decision (M268): a failure forced by a scenario is forgotten when that scenario leaves; a real failure stays by address (Spec 4).
 
