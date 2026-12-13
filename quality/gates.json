@@ -54,10 +54,6 @@
         "until": "photo-root-session-mutation"
       },
       {
-        "path": "src/editor/PasteboardEmptyGuidance.tsx",
-        "until": "photo-root-session-mutation"
-      },
-      {
         "path": "src/assets/fsa/handles.ts",
         "until": "photo-root-session-mutation"
       },
