@@ -29,7 +29,7 @@ const wholeBook: KitNotes = {
 }
 
 const making: KitNotes = {
-  what: "The book is made from the folder: photos land on the table as they are read, sort into date order and fly into the whole book.",
+  what: "The book is made from the folder: photos land on the table as they are read, sort into date order and fly into the whole book. The sample book, Thailand, summer 2026, was chosen and laid out by hand in the studio. The making is played over it.",
   where: "The editor, right after a folder is chosen.",
   why: "The first book is made without a question; what happens is shown, not described.",
   keys: [[["Esc"], "Skip to the finished book"]],
