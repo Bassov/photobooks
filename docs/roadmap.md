@@ -382,6 +382,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [ci-burn-in-time-cap](roadmap/P5/ci-burn-in-time-cap.md) — Bug: /next-roadmap-item ci-burn-in-time-cap
 - [ ] [feature] [fv2-no-book-bak](roadmap/P5/fv2-no-book-bak.md) — Bug: /next-roadmap-item fv2-no-book-bak
 - [ ] [lite] [demo-book-pdf](roadmap/P5/demo-book-pdf.md) — Bug: /next-roadmap-item demo-book-pdf
+- [ ] [feature] [design-r89-book-counts](roadmap/P5/design-r89-book-counts.md) — Bug: /next-roadmap-item design-r89-book-counts
 - [ ] [lite] [design-r87-demo-book-pic-pages](roadmap/P5/design-r87-demo-book-pic-pages.md) — Bug: /next-roadmap-item design-r87-demo-book-pic-pages
 - [ ] [lite] [rd-book-r68-sheet-ring](roadmap/P5/rd-book-r68-sheet-ring.md) — Bug: /next-roadmap-item rd-book-r68-sheet-ring
 - [ ] [lite] [rd-masters-r73-edit-master](roadmap/P5/rd-masters-r73-edit-master.md) — Bug: /next-roadmap-item rd-masters-r73-edit-master
