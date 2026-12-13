@@ -1,83 +1,13 @@
 import type { LayoutSlotPct, SavedTemplate } from '../core'
 import { parseLegacySavedTemplates } from '../project/libraryDocument'
-import type { LibraryStorage } from '../project/types'
 import { setEditorStatus } from './editorStatus'
+import { createLibraryFieldStore } from './libraryFieldStore'
 
 /** Kit "My templates" entry: `{ id, name, pages, slots }` (see core). */
 export type { SavedTemplate } from '../core'
 
 /** Where templates lived before `library.json` (one list per browser profile). */
 const LEGACY_KEY = 'photobooks.templates.v1'
-
-let templates: readonly SavedTemplate[] | null = null
-let library: LibraryStorage | null = null
-/** Writes a changed list to the bound library; a no-op without one. */
-let persist: (next: readonly SavedTemplate[]) => void = sessionOnly
-/** Loads and writes of `library.json`, one at a time in call order. */
-let queue: Promise<void> = Promise.resolve()
-const listeners = new Set<() => void>()
-
-function enqueue(task: () => Promise<void>): Promise<void> {
-  queue = queue.then(task).catch(() => undefined)
-  return queue
-}
-
-function notify(): void {
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-/** Designer spec `user-templates` UT3: the list stays in memory for the session. */
-const STATUS_TEMPLATES_WRITE_FAILED =
-  "Couldn't save My templates to the library folder"
-
-async function tryWriteTemplates(
-  target: LibraryStorage,
-  next: readonly SavedTemplate[],
-): Promise<boolean> {
-  const meta = await target.getLibrary()
-  if (!meta.ok) {
-    return false
-  }
-  const written = await target.updateLibrary({ ...meta.value, templates: next })
-  return written.ok
-}
-
-/** Read-modify-write so the publish statuses in `library.json` survive. */
-async function writeTemplates(
-  target: LibraryStorage,
-  next: readonly SavedTemplate[],
-): Promise<boolean> {
-  let written = false
-  try {
-    written = await tryWriteTemplates(target, next)
-  } catch {
-    // A thrown write failed too.
-  }
-  if (!written) {
-    setEditorStatus(STATUS_TEMPLATES_WRITE_FAILED)
-  }
-  return written
-}
-
-function sessionOnly(): void {
-  // Without a library the list lives for this session only.
-}
-
-function writeTo(target: LibraryStorage) {
-  return (next: readonly SavedTemplate[]): void => {
-    void enqueue(async () => {
-      await writeTemplates(target, next)
-    })
-  }
-}
-
-function commit(next: readonly SavedTemplate[]): void {
-  templates = next
-  persist(next)
-  notify()
-}
 
 function readLegacyTemplates(): SavedTemplate[] {
   try {
@@ -97,68 +27,35 @@ function removeLegacyTemplates(): void {
   }
 }
 
-async function load(target: LibraryStorage): Promise<void> {
-  const meta = await target.getLibrary()
-  // Another library (or none) was bound meanwhile, or library.json is
-  // unreadable: nothing gets written, so the stored list is never replaced.
-  if (target !== library || !meta.ok) {
-    return
-  }
-  const stored = meta.value.templates ?? []
-  const legacy = stored.length === 0 ? readLegacyTemplates() : []
-  // Saves made while the list was loading follow the stored ones.
-  const added = getSavedTemplates()
-  templates = [...(legacy.length > 0 ? legacy : stored), ...added]
-  persist = writeTo(target)
-  seedSavedTemplatesFromQuery()
-  notify()
-  if (legacy.length > 0 || added.length > 0) {
-    const written = await writeTemplates(target, getSavedTemplates())
-    // One-time import: the key goes only once library.json holds the list.
-    if (written && legacy.length > 0) {
-      removeLegacyTemplates()
+const EMPTY: readonly SavedTemplate[] = []
+
+const store = createLibraryFieldStore<readonly SavedTemplate[]>({
+  empty: EMPTY,
+  load(meta, added) {
+    const stored = meta.templates ?? []
+    const legacy = stored.length === 0 ? readLegacyTemplates() : []
+    // Saves made while the list was loading follow the stored ones.
+    return {
+      value: [...(legacy.length > 0 ? legacy : stored), ...added],
+      rewrite: legacy.length > 0 || added.length > 0,
+      // One-time import: the key goes only once library.json holds the list.
+      onWritten: legacy.length > 0 ? removeLegacyTemplates : undefined,
     }
-  }
-}
-
-/**
- * Binds the store to the open library (`null`: none, a session-only list) and
- * reloads the list from its `library.json`; resolves once it is loaded.
- */
-export function bindSavedTemplatesLibrary(
-  next: LibraryStorage | null,
-): Promise<void> {
-  if (next === library) {
-    return queue
-  }
-  library = next
-  templates = []
-  // Session-only until a library's list has loaded (none: for good).
-  persist = sessionOnly
-  if (next === null) {
+  },
+  store: (meta, templates) => ({ ...meta, templates }),
+  /** Designer spec `user-templates` UT3: the list stays in memory for the session. */
+  writeFailedStatus: "Couldn't save My templates to the library folder",
+  seed: () => {
     seedSavedTemplatesFromQuery()
-    notify()
-    return queue
-  }
-  notify()
-  return enqueue(() => load(next))
-}
+  },
+  seedOnFirstRead: true,
+})
 
+/** Binds the open library (`null`: a session-only list); resolves once loaded. */
+export const bindSavedTemplatesLibrary = store.bind
 /** The user's saved layouts in save order (persisted in `library.json`). */
-export function getSavedTemplates(): readonly SavedTemplate[] {
-  if (templates === null) {
-    templates = []
-    seedSavedTemplatesFromQuery()
-  }
-  return templates
-}
-
-export function subscribeSavedTemplates(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const getSavedTemplates = store.get
+export const subscribeSavedTemplates = store.subscribe
 
 /** A saved layout by id; with `pages`, only one saved on that page count. */
 export function findSavedTemplate(
@@ -218,7 +115,7 @@ export function addSavedTemplate(
   pages: 1 | 2 = 2,
 ): SavedTemplate {
   const saved = { id: newId(), name, pages, slots }
-  commit([...getSavedTemplates(), saved])
+  store.commit([...getSavedTemplates(), saved])
   // Designer spec `user-templates` UT3: every change is announced (live region).
   setEditorStatus(`Saved “${name}” to My templates`)
   return saved
@@ -231,7 +128,7 @@ export function renameSavedTemplate(id: string, name: string): void {
   if (next === '' || source === undefined || source.name === next) {
     return
   }
-  commit(
+  store.commit(
     getSavedTemplates().map((t) => (t.id === id ? { ...t, name: next } : t)),
   )
   setEditorStatus(`Renamed to “${next}”`)
@@ -251,7 +148,7 @@ export function duplicateSavedTemplate(id: string): SavedTemplate | undefined {
     name = `${source.name} copy ${String(k)}`
   }
   const copy = { ...source, id: newId(), name }
-  commit([...list.slice(0, index + 1), copy, ...list.slice(index + 1)])
+  store.commit([...list.slice(0, index + 1), copy, ...list.slice(index + 1)])
   setEditorStatus(`Duplicated as “${name}”`)
   return copy
 }
@@ -261,7 +158,7 @@ export function deleteSavedTemplate(id: string): void {
   if (source === undefined) {
     return
   }
-  commit(getSavedTemplates().filter((t) => t !== source))
+  store.commit(getSavedTemplates().filter((t) => t !== source))
   setEditorStatus(`Deleted “${source.name}”`)
 }
 
@@ -309,19 +206,11 @@ export function seedSavedTemplatesFromQuery(
   const have = new Set(getSavedTemplates().map((t) => t.id))
   const missing = KIT_TEMPLATES.filter((t) => !have.has(t.id))
   if (missing.length > 0) {
-    commit([...getSavedTemplates(), ...missing])
+    store.commit([...getSavedTemplates(), ...missing])
   }
 }
 
 /** Test-only: forget the list and the library so the next read starts over. */
-export function resetSavedTemplatesForTests(): void {
-  templates = null
-  library = null
-  persist = sessionOnly
-  queue = Promise.resolve()
-}
-
+export const resetSavedTemplatesForTests = store.reset
 /** Test-only: settles once every queued load / write has run. */
-export function flushSavedTemplatesForTests(): Promise<void> {
-  return queue
-}
+export const flushSavedTemplatesForTests = store.settled
