@@ -7,9 +7,8 @@ import {
   parseDefaultPrintProfileId,
   parsePrintProfiles,
 } from '../project/libraryDocument'
-import type { LibraryStorage } from '../project/types'
 import { dispatchBookOp, setBookPrintProfiles } from './bookStore'
-import { setEditorStatus } from './editorStatus'
+import { createLibraryFieldStore } from './libraryFieldStore'
 
 /** Settings → Print presets: the library's custom profiles and its default. */
 export interface PrintProfilesState {
@@ -22,136 +21,42 @@ const EMPTY: PrintProfilesState = {
   defaultId: DEFAULT_PRINT_PROFILE_ID,
 }
 
-let state: PrintProfilesState = EMPTY
-let library: LibraryStorage | null = null
-/** Writes a changed state to the bound library; a no-op without one. */
-let persist: (next: PrintProfilesState) => void = sessionOnly
-/** Loads and writes of `library.json`, one at a time in call order. */
-let queue: Promise<void> = Promise.resolve()
-const listeners = new Set<() => void>()
-
-function enqueue(task: () => Promise<void>): Promise<void> {
-  queue = queue.then(task).catch(() => undefined)
-  return queue
-}
-
-/** Book paint and low-res marks resolve with the same customs. */
-function notify(): void {
-  setBookPrintProfiles(state.customs)
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-/** Designer spec printer-presets D6: the list stays in memory for the session. */
-const STATUS_PROFILES_WRITE_FAILED =
-  "Couldn't save print profiles to the library folder"
-
-async function tryWrite(
-  target: LibraryStorage,
-  next: PrintProfilesState,
-): Promise<boolean> {
-  const meta = await target.getLibrary()
-  if (!meta.ok) {
-    return false
-  }
-  const written = await target.updateLibrary({
-    ...meta.value,
+const store = createLibraryFieldStore<PrintProfilesState>({
+  empty: EMPTY,
+  load: (meta) => ({
+    value: {
+      customs: parsePrintProfiles(meta.printProfiles),
+      defaultId: parseDefaultPrintProfileId(meta.defaultPrintProfileId),
+    },
+  }),
+  store: (meta, next) => ({
+    ...meta,
     printProfiles: next.customs,
     defaultPrintProfileId: next.defaultId,
-  })
-  return written.ok
-}
-
-/** Read-modify-write so templates and publish statuses survive. */
-async function write(
-  target: LibraryStorage,
-  next: PrintProfilesState,
-): Promise<void> {
-  let written = false
-  try {
-    written = await tryWrite(target, next)
-  } catch {
-    // A thrown write failed too.
-  }
-  if (!written) {
-    setEditorStatus(STATUS_PROFILES_WRITE_FAILED)
-  }
-}
-
-function sessionOnly(): void {
-  // Without a library the profiles live for this session only.
-}
-
-function writeTo(target: LibraryStorage) {
-  return (next: PrintProfilesState): void => {
-    void enqueue(() => write(target, next))
-  }
-}
-
-function commit(next: PrintProfilesState): void {
-  state = next
-  persist(next)
-  notify()
-}
-
-async function load(target: LibraryStorage): Promise<void> {
-  const meta = await target.getLibrary()
-  // Another library (or none) was bound meanwhile, or library.json is
-  // unreadable: nothing gets written, so the stored profiles stay.
-  if (target !== library || !meta.ok) {
-    return
-  }
-  state = {
-    customs: parsePrintProfiles(meta.value.printProfiles),
-    defaultId: parseDefaultPrintProfileId(meta.value.defaultPrintProfileId),
-  }
-  persist = writeTo(target)
-  seedPrintProfilesFromQuery()
-  notify()
-}
-
-/**
- * Binds the store to the open library (`null`: none, session-only profiles)
- * and reloads them from its `library.json`; resolves once they are loaded.
- */
-export function bindPrintProfilesLibrary(
-  next: LibraryStorage | null,
-): Promise<void> {
-  if (next === library) {
-    return queue
-  }
-  library = next
-  state = EMPTY
-  persist = sessionOnly
-  if (next === null) {
+  }),
+  /** Designer spec printer-presets D6: the list stays in memory for the session. */
+  writeFailedStatus: "Couldn't save print profiles to the library folder",
+  seed: () => {
     seedPrintProfilesFromQuery()
-    notify()
-    return queue
-  }
-  notify()
-  return enqueue(() => load(next))
-}
+  },
+  /** Book paint and low-res marks resolve with the same customs. */
+  onChange: (next) => {
+    setBookPrintProfiles(next.customs)
+  },
+})
 
-/** Settles once every queued load / write has run. */
-export function printProfilesSettled(): Promise<void> {
-  return queue
-}
+const commit = store.commit
 
-export function getPrintProfilesState(): PrintProfilesState {
-  return state
-}
+/** Binds the open library (`null`: session-only profiles); resolves once loaded. */
+export const bindPrintProfilesLibrary = store.bind
+/** Settles once every queued load / write of `library.json` has run. */
+export const printProfilesSettled = store.settled
+export const getPrintProfilesState = store.get
+export const subscribePrintProfiles = store.subscribe
 
 /** The library's custom profiles in creation order. */
 export function getPrintProfiles(): readonly PrintProfile[] {
-  return state.customs
-}
-
-export function subscribePrintProfiles(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return store.get().customs
 }
 
 function newId(): string {
@@ -180,6 +85,7 @@ export function duplicatePrintProfile(
     name: copyName(source.name, taken),
     basedOn: source.name,
   }
+  const state = store.get()
   commit({ ...state, customs: [...state.customs, copy] })
   return copy
 }
@@ -195,6 +101,7 @@ export function newPrintProfile(): PrintProfile {
  * snapshot refresh, not an undo step).
  */
 export function savePrintProfile(profile: PrintProfile): void {
+  const state = store.get()
   const exists = state.customs.some((custom) => custom.id === profile.id)
   commit({
     ...state,
@@ -209,6 +116,7 @@ export function savePrintProfile(profile: PrintProfile): void {
 
 /** Books keep their snapshot; a deleted default falls back to Generic. */
 export function deletePrintProfile(id: string): void {
+  const state = store.get()
   commit({
     customs: state.customs.filter((custom) => custom.id !== id),
     defaultId:
@@ -217,6 +125,7 @@ export function deletePrintProfile(id: string): void {
 }
 
 export function setDefaultPrintProfileId(id: string): void {
+  const state = store.get()
   if (id !== state.defaultId) {
     commit({ ...state, defaultId: id })
   }
@@ -253,6 +162,7 @@ export function seedPrintProfilesFromQuery(
     return
   }
   const sample = kitSampleProfile()
+  const state = store.get()
   if (!state.customs.some((custom) => custom.id === sample.id)) {
     commit({ ...state, customs: [...state.customs, sample] })
   }
@@ -260,9 +170,6 @@ export function seedPrintProfilesFromQuery(
 
 /** Test-only: forget the profiles and the library. */
 export function resetPrintProfilesForTests(): void {
-  state = EMPTY
-  library = null
-  persist = sessionOnly
-  queue = Promise.resolve()
+  store.reset()
   setBookPrintProfiles(EMPTY.customs)
 }
