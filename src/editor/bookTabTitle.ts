@@ -1,3 +1,4 @@
+import { useEffect, useSyncExternalStore } from 'react'
 import { displayBookTitle } from '../project'
 import { getBookStoreSnapshot, subscribeBookStore } from './bookStore'
 
@@ -9,19 +10,23 @@ export function bookTabTitle(title: string | undefined): string {
   return `${displayBookTitle(title)}, ${APP_TAB_TITLE}`
 }
 
+const getOpenBookTitle = () => getBookStoreSnapshot().book.title
+
 /**
- * Keeps `document.title` on the open book's title while the editor is
- * mounted; writes only when the text changes and restores `Polka` on cleanup.
+ * Keeps `document.title` on the open book's title while the caller is
+ * mounted (re-renders only when the title changes) and restores `Polka` on
+ * unmount.
  */
-export function installBookTabTitle(): () => void {
-  const sync = () => {
-    const next = bookTabTitle(getBookStoreSnapshot().book.title)
-    if (document.title !== next) document.title = next
-  }
-  sync()
-  const unsubscribe = subscribeBookStore(sync)
-  return () => {
-    unsubscribe()
-    document.title = APP_TAB_TITLE
-  }
+export function useBookTabTitle(): void {
+  const title = useSyncExternalStore(
+    subscribeBookStore,
+    getOpenBookTitle,
+    getOpenBookTitle,
+  )
+  useEffect(() => {
+    document.title = bookTabTitle(title)
+    return () => {
+      document.title = APP_TAB_TITLE
+    }
+  }, [title])
 }
