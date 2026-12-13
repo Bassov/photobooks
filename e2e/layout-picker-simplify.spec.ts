@@ -159,7 +159,9 @@ test('a book saved with Two portraits opens with its frame rects; One per page s
 }) => {
   test.setTimeout(120_000)
   const folder = `photobooks-e2e-legacy-tpl-${String(process.pid)}-${String(Date.now())}`
-  await openSessionEditor(page)
+  // Opt-out: the spec binds its own OPFS library next and reloads into it; the
+  // default memory library would swap in a memory session that a reload drops.
+  await openSessionEditor(page, { withoutLibrary: true })
   const bookId = await page.evaluate(async (folderName) => {
     const api = window.__photobooksProject
     if (!api) throw new Error('missing api')

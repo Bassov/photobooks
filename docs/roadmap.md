@@ -430,6 +430,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-master-book-settings](roadmap/P5/demo-master-book-settings.md) — Bug: /next-roadmap-item demo-master-book-settings
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
 - [ ] [lite] [review-f18b-test-hooks-off-prod-path](roadmap/P5/review-f18b-test-hooks-off-prod-path.md) — Bug: /next-roadmap-item review-f18b-test-hooks-off-prod-path
+- [ ] [lite] [review-f18c-e2e-enter-with-library](roadmap/P5/review-f18c-e2e-enter-with-library.md) — Bug: /next-roadmap-item review-f18c-e2e-enter-with-library
 - [ ] [lite] [demo-master-preview-twice](roadmap/P5/demo-master-preview-twice.md) — Bug: /next-roadmap-item demo-master-preview-twice
 - [ ] [feature] [review-f1-publish-scope](roadmap/P5/review-f1-publish-scope.md) — Bug: /next-roadmap-item review-f1-publish-scope
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn

@@ -28,12 +28,15 @@ test('empty gallery template change leaves status empty and shows no Placed badg
 }) => {
   await openSessionEditor(page)
 
+  // A new library book: the only status is the create announcement, and the
+  // template change adds no unplace one (autosave may report the save).
+  const status = page.getByTestId('editor-status')
   await expect(page.getByTestId('filmstrip-placed')).toHaveCount(0)
-  await expect(page.getByTestId('editor-status')).toHaveText('')
+  await expect(status).toHaveText('Book created')
   await applyLayout(page, 'Hero + grid')
 
   await expect(page.getByTestId('filmstrip-placed')).toHaveCount(0)
-  await expect(page.getByTestId('editor-status')).toHaveText('')
+  await expect(status).toHaveText(/^Book (created|saved)$/)
   await assertDocumentFitsViewport(page)
 })
 

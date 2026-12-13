@@ -45,7 +45,8 @@ test('a stale Preview chunk without a library shows Reload and keeps the editor'
 }) => {
   const hits = await serveStaleSitePreview(page)
   const loads = countReloads(page)
-  await openSessionEditor(page)
+  // Opt-out: this case is about the no-library session (nothing to save first).
+  await openSessionEditor(page, { withoutLibrary: true })
   expect(loads.count).toBe(0)
 
   await page.getByTestId('present').click()
