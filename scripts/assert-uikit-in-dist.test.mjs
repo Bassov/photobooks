@@ -22,9 +22,11 @@ const ARCHIVE = {
   'uikit/archive/index.html': '<script src="./assets/kit.js"></script>',
   'uikit/archive/assets/kit.js': '',
 }
+const FORWARD_JS =
+  'location.replace("../index.html" + location.search + location.hash)'
 const FORWARDER = {
-  'uikit/next/index.html':
-    '<script>location.replace("../index.html" + location.search + location.hash)</script>',
+  'uikit/next/index.html': '<script src="./forward.js"></script>',
+  'uikit/next/forward.js': FORWARD_JS,
 }
 const ALL = { ...KIT, ...ARCHIVE, ...FORWARDER }
 const without = (files, key) =>
@@ -80,6 +82,31 @@ describe('checkUikitInDist', () => {
       'uikit/next/index.html': '<script src="./assets/kit.js"></script>',
     })
     expect(checkUikitInDist(d)).toMatch(/next.index\.html loads a kit bundle/)
+  })
+  it.each([
+    `<script>${FORWARD_JS}</script>`,
+    `<script type="text/javascript">${FORWARD_JS}</script>`,
+    `<SCRIPT data-src="x">${FORWARD_JS}</SCRIPT>`,
+    `<script src="./forward.js"></script><script>${FORWARD_JS}</script>`,
+  ])(
+    'fails when the forwarder script is inline (blocked by script-src self): %s',
+    (html) => {
+      const d = dist({ ...ALL, 'uikit/next/index.html': html })
+      expect(checkUikitInDist(d)).toMatch(
+        /next.index\.html has an inline <script>/,
+      )
+    },
+  )
+  it('passes a forwarder that loads its script by src, attributes in any order', () => {
+    const d = dist({
+      ...ALL,
+      'uikit/next/index.html': '<script defer src="./forward.js"></script>',
+    })
+    expect(checkUikitInDist(d)).toBeNull()
+  })
+  it('fails when next/forward.js is missing', () => {
+    const d = dist(without(ALL, 'uikit/next/forward.js'))
+    expect(checkUikitInDist(d)).toMatch(/missing .*next.forward\.js/)
   })
   it('main returns 0 for a good dist and 1 for a missing kit', () => {
     expect(main(dist(ALL))).toBe(0)

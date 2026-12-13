@@ -18,12 +18,21 @@ function checkKit(kitDir) {
   return null
 }
 
-/** The old new-kit address (dist/uikit/next) only forwards: an index, no bundle. */
+/** A `<script>` tag without a `src` attribute: the deploy CSP (`script-src 'self'`) blocks it. */
+const INLINE_SCRIPT = /<script\b(?![^>]*\ssrc\s*=)[^>]*>/i
+
+/** The old new-kit address (dist/uikit/next) only forwards: an index, no bundle, the
+ *  forwarding script in its own file (an inline one is blocked by the deploy CSP). */
 function checkForwarder(dir) {
   const index = join(dir, 'index.html')
   if (!existsSync(index)) return `missing ${index}`
-  if (readFileSync(index, 'utf8').includes('kit.js'))
+  const html = readFileSync(index, 'utf8')
+  if (html.includes('kit.js'))
     return `${index} loads a kit bundle (it only forwards to ../index.html)`
+  if (INLINE_SCRIPT.test(html))
+    return `${index} has an inline <script> (blocked by script-src 'self'; load ./forward.js)`
+  if (!existsSync(join(dir, 'forward.js')))
+    return `missing ${join(dir, 'forward.js')}`
   return null
 }
 
