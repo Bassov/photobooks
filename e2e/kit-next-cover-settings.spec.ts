@@ -176,18 +176,19 @@ test('BS01: the popover from the size button, 348 × 677 at (276, 51), the four 
     '210',
   )
 
-  // Pages: the stepper 70 × 28, its hint 8 px after it in 11.5 --ink-2
+  // Pages: the stepper 71 × 28 with the sample book's three digits (110, hand-off rd-demo-book 4.8), its hint 8 px
+  // after it in 11.5 --ink-2
   await expectBox(
     pop(page).locator('.pk-step'),
-    { x: 404, y: 244, width: 70, height: 28 },
+    { x: 404, y: 244, width: 71, height: 28 },
     'stepper',
   )
   await expect(pop(page).getByRole('textbox', { name: 'Pages' })).toHaveValue(
-    '26',
+    '110',
   )
   const hint = pop(page).locator('.pk-bs-note').first()
   await expect(hint).toHaveText('20–120, in twos')
-  await expectBox(hint, { x: 482 }, 'Pages hint')
+  await expectBox(hint, { x: 483 }, 'Pages hint')
   expect(await css(hint, 'font-size')).toBe('11.5px')
   expect(await css(hint, 'color')).toBe(INK_2)
 

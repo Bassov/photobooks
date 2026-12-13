@@ -1,4 +1,5 @@
-import { type CSSProperties, type PointerEvent, useEffect, useState } from "react"
+import { type CSSProperties, type PointerEvent, useEffect, useState, useSyncExternalStore } from "react"
+import { stateOf, subscribe } from "../../core/arrival"
 import type { Frame } from "../demo/layouts"
 import { type Extent, extentOf, type PannedPhoto, type PhotoCorner } from "../PhotoInFrame/PhotoInFrame"
 import type { Crop } from "../SpreadPaper/SpreadPaper"
@@ -10,11 +11,13 @@ const pct = (f: number) => `${(f * 100).toFixed(4)}%`
 const RATIOS = new Map<string, number>()
 
 /** The file's width over its height (the photo model does not keep it), read from the browser's copy of the file
- *  the paper draws; `null` until it is read or with no file. */
+ *  the paper draws; `null` until it is read, with no file, or while the paper's picture of it is not there (on its
+ *  way, held or failed: the extent appears with the picture, Designer hand-off rd-demo-book-1 4.2). */
 export function usePhotoRatio(src: string | null): number | null {
   const [read, setRead] = useState<{ src: string; ratio: number } | null>(null)
+  const there = useSyncExternalStore(subscribe, () => src !== null && stateOf(src) === "there")
   useEffect(() => {
-    if (src === null || RATIOS.has(src)) return
+    if (src === null || !there || RATIOS.has(src)) return
     let live = true
     const img = new Image()
     img.onload = () => {
@@ -26,8 +29,8 @@ export function usePhotoRatio(src: string | null): number | null {
     return () => {
       live = false
     }
-  }, [src])
-  if (src === null) return null
+  }, [src, there])
+  if (src === null || !there) return null
   return RATIOS.get(src) ?? (read?.src === src ? read.ratio : null)
 }
 

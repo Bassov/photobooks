@@ -64,7 +64,7 @@ import { atOf, type CoverBook, coverBookOf, wholeOf } from "../../demo/joinsCove
 import { useWalk } from "../../demo/walk"
 import { lightText, type TextPlace, type TextStart, useCoverText, withTextStart } from "./text"
 
-/** A scenario that starts on the Cover screen: the book's page count (26 by default), the Title font list open
+/** A scenario that starts on the Cover screen: the book's page count (110 by default), the Title font list open
  *  (CV02) and, for CV20 and CV21, the frame in a window of that size on the stage. Later items add the text and the
  *  photo (C5, C7), the shop (C14). */
 export interface CoverStart {
