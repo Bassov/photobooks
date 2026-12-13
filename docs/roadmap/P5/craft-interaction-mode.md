@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-interaction-mode
+Status: done
 
 Craft review step 9, part a (comment 13). Space-held is tracked independently in several files and every key installer checks "typing / dialog open / mode" its own way. One interaction-mode source on top of `src/editor/editorKeysGate.ts` knows whether Space is held (pan) and which mode the editor is in; the key installers read it instead of their own copies.
 
