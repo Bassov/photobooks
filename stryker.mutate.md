@@ -16,7 +16,5 @@ Each `!` pattern in `stryker.config.mjs` `mutate` has one reason here (kept in t
 - `!src/editor/photoRootSession.ts` — photo-folder bind/restore/re-grant orchestration; locked by `photoRootSession.test.ts` + directory-picker e2e; mirrors `projectSession` exclude
 - `!src/editor/useChromeImport.tsx` — React chrome import wiring; pick/bind/import mutated via `pickPhotos` / `photoRootSession` / `runChromeImport`
 - `!src/editor/EditorTopBar.tsx` — chrome button wiring; choose-folder + re-grant locked by EditorTopBar unit + e2e
-- `!src/assets/fsa/handles.ts` — browser `FileSystemDirectoryHandle` adapter (`entries`/`values` dual-path); high unit NoCoverage; locked by `fsaAssetSource` + scan worker tests
 - `!src/assets/scanWalk.ts` — worker-safe directory walk dual-path; high unit NoCoverage on handle.kind branches; locked by `scanWalk` / `scanRoot.worker` tests
 - `!src/photo/directoryHandleFromFiles.ts` — VITE_TEST_FIXTURES setInputFiles folder-handle double only (not product UI); locked by `directoryHandleFromFiles.test.ts` + bulk filmstrip e2e
-- `!src/project/session/browserSourceRootHandles.ts` — photo-root IDB + VITE_TEST_FIXTURES e2e handle-ref seam dual-path; locked by `browserSourceRootHandles.test.ts` / `.testFixtures.test.ts` + folder import/re-grant e2e

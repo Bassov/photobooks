@@ -8,9 +8,9 @@ import { loadPainterFixture } from './editor/bookStore'
 import { isPainterFixtureQuery } from './editor/painterFixtureQuery'
 import {
   attachOpfsTestLibrary,
+  enterUnsupportedSurface,
   exposeProjectSessionTestApi,
   getProjectSessionSnapshot,
-  setSurfaceForTests,
   startSessionEditor,
   subscribeProjectSession,
   tryRestore,
@@ -50,7 +50,7 @@ function App() {
       return
     }
     if (!getBrowserSupport().supported) {
-      setSurfaceForTests('unsupported')
+      enterUnsupportedSurface()
       return
     }
     void tryRestore()

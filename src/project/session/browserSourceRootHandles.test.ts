@@ -206,6 +206,147 @@ describe('browserSourceRootHandles', () => {
   })
 })
 
+function failingIdb(): SessionIdb {
+  const fail = () => Promise.reject(new Error('idb down'))
+  return {
+    get: fail,
+    set: fail,
+    del: fail,
+    keys: fail,
+    runReadwrite: fail,
+  }
+}
+
+/** IndexedDB that reports a key as absent while still handing back a value. */
+function absentWithValueIdb(value: unknown): SessionIdb {
+  return {
+    ...createMemoryIdb(),
+    get: () =>
+      Promise.resolve({ present: false, value } as SessionIdbGetResult),
+  }
+}
+
+const NOT_FOUND = { ok: false, code: 'not-found' }
+
+describe('browserSourceRootHandles edge records', () => {
+  it('never reads or deletes the empty id, even when IndexedDB holds it', async () => {
+    const options = opts()
+    const handle = createFakeBrowserDirectory({ name: 'empty-key' })
+    await options.sourceRootIdb.set('', handle)
+    await options.bookPhotoRootIdb.set('', { sourceRootId: 'root-1' })
+
+    await expect(peekSourceRootHandle('', options)).resolves.toEqual(NOT_FOUND)
+    await expect(recallSourceRootHandle('', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+    await expect(clearSourceRootHandle('', options)).resolves.toEqual(NOT_FOUND)
+    await expect(getBookPhotoRoot('', options)).resolves.toEqual(NOT_FOUND)
+    await expect(clearBookPhotoRoot('', options)).resolves.toEqual(NOT_FOUND)
+    await expect(options.sourceRootIdb.keys()).resolves.toEqual([''])
+    await expect(options.bookPhotoRootIdb.keys()).resolves.toEqual([''])
+  })
+
+  it('trusts the present flag over a stray value', async () => {
+    const handle = createFakeBrowserDirectory({ name: 'stray' })
+    const sourceRootIdb = absentWithValueIdb(handle)
+    const bookPhotoRootIdb = absentWithValueIdb({ sourceRootId: 'root-1' })
+
+    await expect(
+      peekSourceRootHandle('root-1', { sourceRootIdb }),
+    ).resolves.toEqual(NOT_FOUND)
+    await expect(
+      getBookPhotoRoot('book-1', { bookPhotoRootIdb }),
+    ).resolves.toEqual(NOT_FOUND)
+  })
+
+  it('rejects a directory-shaped value that is not an object', async () => {
+    const options = opts()
+    const fn = Object.assign(() => undefined, { kind: 'directory' })
+    await options.sourceRootIdb.set('root-fn', fn)
+
+    await expect(peekSourceRootHandle('root-fn', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+  })
+
+  it('rejects book photo root records that are not objects or have an empty root', async () => {
+    const options = opts()
+    await options.bookPhotoRootIdb.set('book-null', null)
+    await options.bookPhotoRootIdb.set('book-string', 'root-1')
+    await options.bookPhotoRootIdb.set('book-empty', { sourceRootId: '' })
+
+    for (const bookId of ['book-null', 'book-string', 'book-empty']) {
+      await expect(getBookPhotoRoot(bookId, options)).resolves.toEqual(
+        NOT_FOUND,
+      )
+    }
+  })
+
+  it('keeps label only when it is a string, and stores none when unset', async () => {
+    const options = opts()
+    await options.bookPhotoRootIdb.set('book-num', {
+      sourceRootId: 'root-1',
+      label: 5,
+    })
+    await expect(getBookPhotoRoot('book-num', options)).resolves.toStrictEqual({
+      ok: true,
+      value: { sourceRootId: 'root-1' },
+    })
+
+    await setBookPhotoRoot('book-plain', { sourceRootId: 'root-2' }, options)
+    const stored = await options.bookPhotoRootIdb.get('book-plain')
+    expect(stored).toStrictEqual({
+      present: true,
+      value: { sourceRootId: 'root-2' },
+    })
+  })
+
+  it('reads a ref-shaped record as itself outside the test-fixtures build', async () => {
+    const options = opts()
+    const record = {
+      kind: 'directory',
+      name: 'ref-shaped',
+      __photobooksE2eHandleRef: 'e2e-handle-1',
+    }
+    await options.sourceRootIdb.set('root-ref', record)
+
+    await expect(peekSourceRootHandle('root-ref', options)).resolves.toEqual({
+      ok: true,
+      value: record,
+    })
+  })
+
+  it('turns IndexedDB errors into not-found on every call', async () => {
+    const options = {
+      sourceRootIdb: failingIdb(),
+      bookPhotoRootIdb: failingIdb(),
+    }
+    const handle = createFakeBrowserDirectory()
+
+    await expect(
+      rememberSourceRootHandle('root-1', handle, options),
+    ).resolves.toEqual(NOT_FOUND)
+    await expect(peekSourceRootHandle('root-1', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+    await expect(recallSourceRootHandle('root-1', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+    await expect(clearSourceRootHandle('root-1', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+    await expect(
+      setBookPhotoRoot('book-1', { sourceRootId: 'root-1' }, options),
+    ).resolves.toEqual(NOT_FOUND)
+    await expect(getBookPhotoRoot('book-1', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+    await expect(clearBookPhotoRoot('book-1', options)).resolves.toEqual(
+      NOT_FOUND,
+    )
+  })
+})
+
 describe('FSA permission Done-when via hasReadPermission / recallSourceRootHandle', () => {
   it('deny: queryPermission denied → recallSourceRootHandle permission-required', async () => {
     const options = opts()

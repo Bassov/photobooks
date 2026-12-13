@@ -17,6 +17,7 @@ import {
   setSurfaceForTests,
   startSessionEditor,
 } from './editor/projectSession'
+import * as projectSession from './editor/projectSession'
 import * as photoRootSession from './editor/photoRootSession'
 import { resetThumbCache } from './editor/thumbCache'
 import { createFakeBrowserDirectory } from './project/fsa/browserDirectory.test-helpers'
@@ -81,6 +82,26 @@ describe('App editor shell', () => {
     })
     expect(screen.queryByTestId('welcome-screen')).toBeNull()
     expect(screen.queryByTestId('editor-shell')).toBeNull()
+  })
+
+  it('reaches the unsupported surface through the production session API, not a test hook', async () => {
+    const testHook = vi
+      .spyOn(projectSession, 'setSurfaceForTests')
+      .mockImplementation(() => {
+        throw new Error('test hook on the production path')
+      })
+    Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
+    render(<App />)
+    await waitFor(() => {
+      expect(screen.getByTestId('unsupported-browser')).toBeTruthy()
+    })
+    expect(projectSession.getProjectSessionSnapshot().surface).toBe(
+      'unsupported',
+    )
+    expect(projectSession.getProjectSessionSnapshot().restorePending).toBe(
+      false,
+    )
+    expect(testHook).not.toHaveBeenCalled()
   })
 
   it('shows library screen after attaching a memory library', async () => {
