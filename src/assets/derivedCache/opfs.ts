@@ -1,4 +1,6 @@
 import { decodeDerivedCacheEntry, encodeDerivedCacheEntry } from './envelope'
+import { DERIVED_CACHE_BUDGET_BYTES, sweepDerivedCache } from './opfsEviction'
+import { yieldToBackground } from './opfsUsage'
 import type {
   DerivedCache,
   DerivedCacheFailure,
@@ -12,10 +14,16 @@ export interface OpfsDerivedCacheOptions {
   /** Injected OPFS (or fake) root; defaults to navigator.storage.getDirectory(). */
   root?: FileSystemDirectoryHandle
   rootName?: string
+  /** Stored-bytes ceiling; defaults to `DERIVED_CACHE_BUDGET_BYTES`. */
+  budgetBytes?: number
+  /** Awaited between eviction batches; defaults to a background yield. */
+  yieldBetween?: () => Promise<void>
 }
 
 export type OpfsDerivedCache = DerivedCache & {
   seedCorrupted: (assetHash: string, presetId: string) => Promise<void>
+  /** Resolves once no eviction sweep is running or queued. */
+  whenEvictionIdle: () => Promise<void>
 }
 
 function failure(code: DerivedCacheFailureCode): DerivedCacheFailure {
@@ -55,6 +63,59 @@ export async function createOpfsDerivedCache(
   const root = await resolveCacheRoot(options)
   const inflightPuts = new Map<string, Promise<DerivedCacheResult<void>>>()
   const writtenKeys = new Set<string>()
+  const budgetBytes = options.budgetBytes ?? DERIVED_CACHE_BUDGET_BYTES
+  const yieldBetween = options.yieldBetween ?? yieldToBackground
+  /**
+   * Stored bytes as of the last sweep plus later puts. NaN while unknown (before
+   * the start sweep, after a failed sweep): NaN never exceeds the budget.
+   */
+  let storedBytes = Number.NaN
+  let bytesDuringSweep = 0
+  let sweep: Promise<void> | undefined
+
+  async function runSweeps(): Promise<void> {
+    await yieldBetween()
+    for (;;) {
+      bytesDuringSweep = 0
+      const result = await sweepDerivedCache({
+        root,
+        budgetBytes,
+        yieldBetween,
+        isBusy: (name) => inflightPuts.has(name),
+      })
+      for (const name of result.removed) {
+        writtenKeys.delete(name)
+      }
+      // Puts during the listing may be counted twice; the next sweep re-measures.
+      storedBytes = result.storedBytes + bytesDuringSweep
+      if (storedBytes <= budgetBytes) {
+        return
+      }
+    }
+  }
+
+  function scheduleSweep(): void {
+    sweep ??= runSweeps()
+      .catch(() => {
+        storedBytes = Number.NaN
+      })
+      .finally(() => {
+        sweep = undefined
+      })
+  }
+
+  function noteWritten(byteLength: number): void {
+    if (sweep !== undefined) {
+      bytesDuringSweep += byteLength
+      return
+    }
+    storedBytes += byteLength
+    if (storedBytes > budgetBytes) {
+      scheduleSweep()
+    }
+  }
+
+  scheduleSweep()
 
   async function openFile(
     assetHash: string,
@@ -109,9 +170,11 @@ export async function createOpfsDerivedCache(
         try {
           const handle = await openFile(assetHash, presetId, true)
           const writable = await handle.createWritable()
-          await writable.write(encodeDerivedCacheEntry(entry))
+          const encoded = encodeDerivedCacheEntry(entry)
+          await writable.write(encoded)
           await writable.close()
           writtenKeys.add(key)
+          noteWritten(encoded.byteLength)
           return success(undefined)
         } catch {
           return failure('corrupted')
@@ -144,6 +207,7 @@ export async function createOpfsDerivedCache(
         for await (const entry of root.values()) {
           await root.removeEntry(entry.name)
         }
+        storedBytes = 0
         return success(undefined)
       } catch {
         return failure('corrupted')
@@ -159,6 +223,10 @@ export async function createOpfsDerivedCache(
       // uint32 BE mime length 0 — invalid envelope (mime must be non-empty).
       await writable.write(new Uint8Array([0, 0, 0, 0]).buffer)
       await writable.close()
+    },
+
+    whenEvictionIdle() {
+      return sweep ?? Promise.resolve()
     },
   }
 }
