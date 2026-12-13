@@ -13,8 +13,12 @@ export function nextPhase(phase: MakingPhase): MakingPhase {
   return AFTER[phase]
 }
 
-/** In the kit one photo of the folder is read every 160 ms (sample pace; the tray counts them). */
-export const READ_MS = 160
+/** The kit's reading pace (hand-off C6): the whole folder in about 3 s, one photo every 25 … 200 ms. */
+export const READ = { total: 3000, min: 25, max: 200 } as const
+/** In the kit one photo of a folder of `photos` is read every `clamp(25, 3000 / photos, 200)` ms, rounded (91 → 33,
+ *  38 → 79, 10 → 200; the tray counts them). The product reads at disk speed. */
+export const readMs = (photos: number) =>
+  Math.round(Math.min(READ.max, Math.max(READ.min, READ.total / photos)))
 /** A scenario opens on its still and holds it this long before it plays on (spec 4.1). */
 export const STILL_MS = 1200
 

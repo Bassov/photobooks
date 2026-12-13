@@ -25,7 +25,7 @@ import {
   layingOut,
   type MakingPhase,
   nextPhase,
-  READ_MS,
+  readMs,
   SORT,
   SORT_HALF,
   SORTED_BY_DATE,
@@ -41,6 +41,8 @@ export type MakingStart = { phase: "read"; read: number } | { phase: "sort" } | 
 
 const PHOTOS = SAMPLE_PHOTOS.map((p) => ({ id: p.id, src: p.src, ratio: p.ratio }))
 const ALL = PHOTOS.length
+/** One photo read every `clamp(25, 3000 / photos, 200)` ms (hand-off C6). */
+const READ_MS = readMs(ALL)
 /** The sort: into the order the photos were taken (the tray's "Date taken"). */
 const BY_DATE = dateOrder(SAMPLE_PHOTOS.map((p) => p.taken))
 const SORT_STATUS = { text: SORTED_BY_DATE, id: 1 }
@@ -73,13 +75,15 @@ const trayTile = (id: string) =>
 
 const systemReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-/** The making's timeline: the still held 1.2 s (for ever under `?hold=1`), then one photo read every 160 ms, the
+/** The making's timeline: a scenario's still held 1.2 s (for ever under `?hold=1`; none from the first photo), then one photo read every `READ_MS`, the
  *  last landed, the sort, the flight into the book, the book. `skip` ends it at once. */
 function useMaking(at: MakingStart) {
   const [phase, setPhase] = useState<MakingPhase>(at.phase)
   const [read, setRead] = useState(at.phase === "read" ? at.read : ALL)
-  const [still, setStill] = useState(true)
   const [held] = useState(isHeld)
+  // a scenario holds its still; a making from its first photo (the demo's new book) has no still to hold and reads
+  // at once (hand-off C6: the whole making ≈ 8 s)
+  const [still, setStill] = useState(() => held || !(at.phase === "read" && at.read === 0))
   const [fromStill] = useState(at.phase === "sort")
   const [reduced] = useState(() => (at.phase === "fly" && at.reduced === true) || systemReduced())
   // how far into the flight it opens: BM03's still, else its start
@@ -88,28 +92,38 @@ function useMaking(at: MakingStart) {
   const [flyT, setFlyT] = useState(flyAt)
 
   useEffect(() => {
-    if (held) return
+    if (held || !still) return
     const t = window.setTimeout(() => {
       setStill(false)
     }, STILL_MS)
     return () => {
       window.clearTimeout(t)
     }
-  }, [held])
+  }, [held, still])
 
   const next = useCallback(() => {
     setPhase(nextPhase)
   }, [])
 
+  // when the reading began, as if it had read `read` photos by then
+  const readFrom = useRef<number | null>(null)
   useEffect(() => {
     if (still || phase === "book" || phase === "fly") return
-    const t =
-      phase === "read"
-        ? read < ALL
-          ? window.setTimeout(() => {
-              setRead((r) => r + 1)
-            }, READ_MS)
-          : window.setTimeout(next, LAND.ms)
+    let t: number
+    if (phase === "read" && read < ALL) {
+      // drift-free: the n-th photo is due n × READ_MS after the reading began, however long each render takes (a late
+      // render reads the photos it is behind by at once)
+      const from = (readFrom.current ??= performance.now() - read * READ_MS)
+      t = window.setTimeout(
+        () => {
+          setRead((r) => Math.min(ALL, Math.max(r + 1, Math.floor((performance.now() - from) / READ_MS))))
+        },
+        Math.max(0, from + (read + 1) * READ_MS - performance.now()),
+      )
+    } else
+      t =
+        phase === "read"
+          ? window.setTimeout(next, LAND.ms)
         : // the sort from its still has the rest of each photo's way to go
           window.setTimeout(next, fromStill ? SORT.ms * (1 - SORT_HALF) + SORT.after : sortTotal(ALL))
     return () => {
