@@ -152,6 +152,60 @@ describe('rescanRelinkFiles', () => {
     expect(getRelinkStatus('photo-a')).toBeUndefined()
   })
 
+  it('rescans and resolves 200 picked files without reading their bodies', async () => {
+    const count = 200
+    const gallery: string[] = []
+    const assets: Record<string, object> = {}
+    const bodyReads = vi.fn()
+    const files = Array.from({ length: count }, (_, i) => {
+      const id = `photo-${String(i)}`
+      gallery.push(id)
+      assets[id] = {
+        relativePath: `trip/${String(i)}.jpg`,
+        sourceRootId: 'relink-test-root',
+        byteSize: 2,
+        mtimeMs: 1000 + i,
+      }
+      const file = new File(
+        [new Uint8Array([i % 256, 7])],
+        `${String(i)}.jpg`,
+        {
+          type: 'image/jpeg',
+          lastModified: 1000 + i,
+        },
+      )
+      Object.defineProperty(file, 'webkitRelativePath', {
+        value: `trip/${String(i)}.jpg`,
+      })
+      const read = Blob.prototype.arrayBuffer.bind(file)
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: () => {
+          bodyReads(id)
+          return read()
+        },
+      })
+      return file
+    })
+    seedBook(gallery, assets)
+
+    const result = await rescanRelinkFiles(files, {
+      sourceRootId: 'relink-test-root',
+    })
+    expect(result.matched).toHaveLength(count)
+    await expect(resolvePendingRelink()).resolves.toBe(count)
+
+    // Match runs on File.size / lastModified; the memory source keeps the
+    // File itself, so no body is read (or copied) during rescan / resolve.
+    expect(bodyReads).not.toHaveBeenCalled()
+    expect(getAssetSource('photo-199')).toBe(files[199])
+    expect(getBookStoreSnapshot().book.assets['photo-199']?.byteSize).toBe(2)
+
+    // Bytes are read lazily, only when a consumer asks for them.
+    const source = projectSession.getRegisteredAssetSource('relink-test-root')
+    const read = await source?.readForHash('relink-test-root', 'trip/3.jpg')
+    expect(read?.ok && [...new Uint8Array(read.value)]).toEqual([3, 7])
+  })
+
   it('locate applies only when size and mtime match', async () => {
     seedBook(['photo-a'], {
       'photo-a': {

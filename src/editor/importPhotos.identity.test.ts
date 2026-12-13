@@ -595,9 +595,9 @@ describe('importPhotoFiles library identity', () => {
       expect(seedSpy).toHaveBeenCalled()
     })
     expect(
-      seedSpy.mock.calls.every((call) => call[0].bytes !== undefined),
+      seedSpy.mock.calls.every((call) => call[0].file instanceof File),
     ).toBe(true)
-    // Worker-provided bytes must skip File.arrayBuffer on the seed path.
+    // The seed keeps the File: no File.arrayBuffer on the seed path.
     expect(bodyReads).toBe(0)
   })
 
@@ -999,17 +999,16 @@ describe('importPhotoFiles library identity', () => {
       sourceRootId: 'root-fsa',
     })
 
-    expect(requested).toEqual([false])
+    expect(requested).toEqual([undefined])
     await vi.waitFor(() => {
       expect(seedSpy).toHaveBeenCalledOnce()
     })
     expect(seedSpy.mock.calls[0]?.[0]).not.toHaveProperty('memorySource')
-    expect(seedSpy.mock.calls[0]?.[0]).not.toHaveProperty('bytes')
     expect(memorySpy).not.toHaveBeenCalled()
     expect(bodyReads).toBe(0)
   })
 
-  it('memory root: seeds once from the decode bytes without a second read', async () => {
+  it('memory root: seeds the File itself, no source body from the worker or File', async () => {
     const storage = createMemoryLibraryStorage()
     await attachLibraryForTests({
       storage,
@@ -1023,7 +1022,6 @@ describe('importPhotoFiles library identity', () => {
     const file = neverResolvingFile('mem.jpg', () => {
       bodyReads += 1
     })
-    const sourceBuffer = new Uint8Array([4, 5, 6]).buffer
     const requested: (boolean | undefined)[] = []
     runImportBatch.mockImplementation(
       (
@@ -1037,7 +1035,6 @@ describe('importPhotoFiles library identity', () => {
             orientation: number
             previewBuffer: ArrayBuffer
             previewMimeType: string
-            sourceBuffer?: ArrayBuffer
           }) => void
         },
       ) => {
@@ -1051,7 +1048,6 @@ describe('importPhotoFiles library identity', () => {
             orientation: 1,
             previewBuffer: new Uint8Array([1]).buffer,
             previewMimeType: 'image/webp',
-            sourceBuffer,
           })
         }
         return Promise.resolve({ results: [], errors: [] })
@@ -1063,14 +1059,15 @@ describe('importPhotoFiles library identity', () => {
       sourceRootId: 'root-mem',
     })
 
-    expect(requested).toEqual([true])
+    // The worker is not asked to send the original body back.
+    expect(requested).toEqual([undefined])
     await vi.waitFor(() => {
       expect(seedFileSpy).toHaveBeenCalledOnce()
     })
     expect(seedFileSpy).toHaveBeenCalledWith(
       'root-mem',
       'mem.jpg',
-      sourceBuffer,
+      file,
       file.lastModified,
     )
     expect(bodyReads).toBe(0)
@@ -1089,7 +1086,7 @@ describe('importPhotoFiles library identity', () => {
 
     await importPhotoFiles([tinyJpeg('session.jpg')], { libraryBacked: false })
 
-    expect(requested).toEqual([false])
+    expect(requested).toEqual([undefined])
   })
 
   it('does not seed deferred HEIC body reads during prefetch import', async () => {

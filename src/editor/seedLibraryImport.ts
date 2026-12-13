@@ -68,10 +68,10 @@ function putIdentityCaches(
 }
 
 /**
- * Seed the memory asset source (when given) and put any already-encoded
+ * Seed the memory asset source (when given) with the File itself — no body
+ * read; the source reads bytes only on demand — and put any already-encoded
  * thumbs/tiers under the identity cache key. Without `memorySource` (FSA
- * roots) only the identity puts run: no body read, no seed. Does not run
- * whole-file content hashing.
+ * roots) only the identity puts run. Does not run whole-file content hashing.
  */
 export function seedAndHashEntry(options: {
   assetId: string
@@ -79,25 +79,9 @@ export function seedAndHashEntry(options: {
   relativePath: string
   sourceRootId: string
   memorySource?: MemoryAssetSource
-  /** When set, skip a second body read. */
-  bytes?: ArrayBuffer
 }): Promise<void> {
-  const {
-    assetId,
-    file,
-    relativePath,
-    sourceRootId,
-    memorySource,
-    bytes: preloaded,
-  } = options
-  if (memorySource === undefined) {
-    putIdentityCaches(assetId, file, relativePath, sourceRootId)
-    return Promise.resolve()
-  }
-  const load =
-    preloaded !== undefined ? Promise.resolve(preloaded) : file.arrayBuffer()
-  return load.then((bytes) => {
-    memorySource.seedFile(sourceRootId, relativePath, bytes, file.lastModified)
-    putIdentityCaches(assetId, file, relativePath, sourceRootId)
-  })
+  const { assetId, file, relativePath, sourceRootId, memorySource } = options
+  memorySource?.seedFile(sourceRootId, relativePath, file, file.lastModified)
+  putIdentityCaches(assetId, file, relativePath, sourceRootId)
+  return Promise.resolve()
 }
