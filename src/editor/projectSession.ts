@@ -1202,6 +1202,22 @@ function runSave(): void {
   })
 }
 
+/**
+ * A platform write error (disk full, file locked, revoked permission) thrown
+ * by the adapter becomes a typed failure, so the save reports "Save failed"
+ * instead of cycling "Saving…" / "Unsaved" or sticking at "Saving…".
+ */
+async function saveBookOrFailure(
+  activeStorage: LibraryStorage,
+  book: Book,
+): Promise<StorageResult<Book>> {
+  try {
+    return await activeStorage.saveBook(book)
+  } catch {
+    return { ok: false, code: 'corrupted' }
+  }
+}
+
 async function persistBookSnapshot(
   activeStorage: LibraryStorage,
   generationAtStart: number,
@@ -1225,7 +1241,7 @@ async function persistBookSnapshot(
   if (bookSnapshot.id !== bookId) {
     return
   }
-  const result = await activeStorage.saveBook(bookSnapshot)
+  const result = await saveBookOrFailure(activeStorage, bookSnapshot)
   if (epochAtStart !== saveEpoch) {
     return
   }
