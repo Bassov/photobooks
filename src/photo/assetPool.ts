@@ -622,6 +622,21 @@ function pump(options: { allowBackground?: boolean } = {}): void {
   }
 }
 
+/** A decode that has not answered by then counts as a dead worker. */
+export const DECODE_JOB_TIMEOUT_MS = 60_000
+
+/**
+ * Swap a failed slot worker (crash, script gone after a redeploy, unreadable
+ * or missing reply) for a fresh one, as the derivatives pool does. A slot
+ * dropped by resetAssetPool is left alone.
+ */
+function replaceSlotWorker(slot: WorkerSlot): void {
+  slot.worker.terminate()
+  if (decodeSlots.includes(slot)) {
+    slot.worker = createDecodeWorker()
+  }
+}
+
 function runDecodeOnSlot(slot: WorkerSlot, job: DecodeQueueItem): void {
   const { worker } = slot
   let settled = false
@@ -702,20 +717,39 @@ function runDecodeOnSlot(slot: WorkerSlot, job: DecodeQueueItem): void {
     })
   }
 
-  const onError = (event: ErrorEvent) => {
-    finish(() => {
-      job.reject(new PhotoReadError(event.message || 'Photo worker failed'))
+  // The worker is gone or stuck: reject the job (if an abort has not already)
+  // and give the slot a fresh worker before it takes the next job.
+  const failWorker = (error: Error): void => {
+    settle(() => {
+      job.reject(error)
     })
+    replaceSlotWorker(slot)
+    release()
   }
 
+  const onError = (event: ErrorEvent) => {
+    failWorker(new PhotoReadError(event.message || 'Photo worker failed'))
+  }
+
+  const onMessageError = () => {
+    failWorker(new Error('Photo worker reply could not be read'))
+  }
+
+  const timeout = setTimeout(() => {
+    failWorker(new Error('Photo worker timed out'))
+  }, DECODE_JOB_TIMEOUT_MS)
+
   const cleanup = (): void => {
+    clearTimeout(timeout)
     worker.removeEventListener('message', onMessage)
     worker.removeEventListener('error', onError)
+    worker.removeEventListener('messageerror', onMessageError)
     job.signal?.removeEventListener('abort', onAbort)
   }
 
   worker.addEventListener('message', onMessage)
   worker.addEventListener('error', onError)
+  worker.addEventListener('messageerror', onMessageError)
 
   const request: PhotoWorkerRequest = {
     id: job.requestId,
