@@ -13,3 +13,6 @@
    a rule, `All layouts`; turn to 3–4: the layouts picker is back between two rules.
 2. `#/feature/book-making`: the note's What ends with the 4.9 line.
 3. `#/full/crop-in-frame?scenario=Photo selected`: 06 selected at Zoom 100, the tray `88 of 91 placed`.
+
+Kit-only: agent manual-qa drives the production editor shell, not the kit; scenarios 1–3 are walked by
+`e2e/kit-next-demo-book-r87-bar.spec.ts` with real clicks on the pager (OK 1, OK 2, OK 3; 9/9 passed locally).
