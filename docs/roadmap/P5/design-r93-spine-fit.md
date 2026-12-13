@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] Round 93 M276 (Studio switch-accept hand-off C1): the kit's spine text is cut on three of the four cover
+- [x] Round 93 M276 (Studio switch-accept hand-off C1): the kit's spine text is cut on three of the four cover
       designs (`THAILAND, SUMME`) because `uikit/src/cover/CoverSet/layout.ts` caps it at each design's own front
       title size. New rule (replaces that sentence of rd-cover 4.1): size =
       `min(max(11, 0.55 × spine width), max(0.035 × front width, 0.033 × cover height))`, the same on all four
