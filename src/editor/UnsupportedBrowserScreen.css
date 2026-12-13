@@ -1,8 +1,6 @@
 /* Unsupported-browser screen (Designer spec 2026-11-03). Hand CSS, unlayered:
    no reliance on Tailwind preflight, every element sets its own margins, list
-   style, colour and text-decoration. One file, two byte-identical copies:
-   src/editor/UnsupportedBrowserScreen.css (prod) and
-   uikit/src/features/unsupported.css (kit); a prod unit test fails on drift. */
+   style, colour and text-decoration. */
 
 .ub-root {
   --ub-header-pad: 36px 56px 0;

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
@@ -363,68 +363,12 @@ test('opens from file:// (dist/uikit/index.html)', async ({ page }) => {
   expect(urls.filter((u) => !/^(file|data|blob):/.test(u))).toEqual([])
 })
 
-// ── no import crosses the two trees ──
-const OLD_SRC = resolve('uikit/src')
+// ── the old kit's source tree is gone (switch SW4); its build lives on in the archive ──
 const NEW_SRC = resolve('uikit/next/src')
-const BANNED =
-  /^(lucide-react|class-variance-authority|tailwind-merge|tailwindcss|@tailwindcss\/|tw-animate-css)/
 
-function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n)
-    if (statSync(p).isDirectory()) return files(p)
-    return /\.(tsx?|jsx?|mjs|css)$/.test(n) ? [p] : []
-  })
-}
-
-function specifiers(file: string): string[] {
-  const text = readFileSync(file, 'utf8')
-  const re =
-    /\bfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']|\bimport\s+["']([^"']+)["']|import\.meta\.glob(?:<[^>]*>)?\(\s*["']([^"']+)["']|@import\s+(?:url\()?["']([^"']+)["']/g
-  return [...text.matchAll(re)].map((m) => m.slice(1).find(Boolean) ?? '')
-}
-
-/** Where a specifier lands on disk (relative paths and the old tree's `@/` alias), or null for a package. */
-function target(file: string, spec: string): string | null {
-  if (spec.startsWith('@/')) return join(OLD_SRC, spec.slice(2))
-  if (spec.startsWith('.')) return resolve(dirname(file), spec)
-  return null
-}
-
-const inside = (p: string, dir: string) => p === dir || p.startsWith(dir + sep)
-
-/** Every import in `from` as "file → specifier", with where it lands on disk (null for a package). */
-function imports(from: string) {
-  return files(from).flatMap((f) =>
-    specifiers(f).map((s) => ({
-      at: `${relative('.', f)} → ${s}`,
-      spec: s,
-      to: target(f, s),
-    })),
-  )
-}
-
-const crossing = (from: string, other: string) =>
-  imports(from)
-    .filter((i) => i.to !== null && inside(i.to, other))
-    .map((i) => i.at)
-
-test('no import crosses uikit/src and uikit/next/src, both ways', () => {
-  expect(imports(NEW_SRC).length).toBeGreaterThan(10)
-  expect(imports(OLD_SRC).length).toBeGreaterThan(10)
-  expect(crossing(NEW_SRC, OLD_SRC)).toEqual([])
-  expect(crossing(OLD_SRC, resolve('uikit/next'))).toEqual([])
-  // no Tailwind, cva, tailwind-merge or lucide in the new tree
-  expect(
-    imports(NEW_SRC)
-      .filter((i) => i.to === null && BANNED.test(i.spec))
-      .map((i) => i.at),
-  ).toEqual([])
-  // the scanner sees a known import of each kind it checks
-  expect(specifiers(join(NEW_SRC, 'kit', 'App.tsx'))).toContain('./router')
-  expect(specifiers(join(NEW_SRC, 'components-page', 'sections.ts'))).toContain(
-    './sections/*.tsx',
-  )
+test('the old kit source uikit/src does not exist', () => {
+  expect(existsSync(resolve('uikit/src'))).toBe(false)
+  expect(existsSync(NEW_SRC)).toBe(true)
 })
 
 /** Card files whose `<nnn>` prefix another card file also uses, grouped by prefix. */

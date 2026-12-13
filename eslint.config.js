@@ -20,6 +20,8 @@ export default tseslint.config(
       'lighthouserc.cjs',
       '.stryker-tmp',
       'uikit/**',
+      // The old kit's source, frozen for the old-kit e2e specs (Q-40).
+      'e2e/fixtures/kit-archive-src/**',
     ],
   },
   {

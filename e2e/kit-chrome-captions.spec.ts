@@ -14,10 +14,12 @@ import { expect, test } from './fixtures/coverage'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
 const MANIFEST = path.resolve(
   process.cwd(),
-  'uikit',
-  'src',
+  'e2e',
+  'fixtures',
+  'kit-archive-src',
   'kit',
   'pages.json',
 )

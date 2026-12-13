@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { imposition as prodImposition } from '../src/core/print/imposition'
-import { imposition as kitImposition } from '../uikit/src/kit/guide/imposition'
+import { imposition as kitImposition } from './fixtures/kit-archive-src/kit/guide/imposition'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
@@ -14,7 +14,14 @@ import { pixelsAt } from './fixtures/paintProbe'
 test.use({ viewport: { width: 1440, height: 900 } })
 
 const CHAPTERS = 21
-const kitDir = path.resolve(process.cwd(), 'uikit', 'src', 'kit')
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const kitDir = path.resolve(
+  process.cwd(),
+  'e2e',
+  'fixtures',
+  'kit-archive-src',
+  'kit',
+)
 const readKit = (f: string) =>
   JSON.parse(fs.readFileSync(path.join(kitDir, f), 'utf8')) as {
     slug?: string

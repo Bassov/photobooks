@@ -12,7 +12,8 @@ import { clickFolderPicker } from './fixtures/kitFolderPicker'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const SRC = path.resolve(process.cwd(), 'uikit', 'src')
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const SRC = path.resolve(process.cwd(), 'e2e', 'fixtures', 'kit-archive-src')
 const demo = (page: Page) => page.getByTestId('demo')
 const D = (page: Page, s: string) => page.locator(`[data-testid="demo"] ${s}`)
 const E = (page: Page, s: string) => D(page, `[data-testid="editor7"] ${s}`)

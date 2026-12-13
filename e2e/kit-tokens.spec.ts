@@ -14,8 +14,9 @@ import { expect, test } from './fixtures/coverage'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const SRC = path.resolve(process.cwd(), 'uikit', 'src')
-const rel = (f: string) => f.split('/src/')[1] ?? f
+// The old kit's source, frozen when uikit/src went (switch-drop-old-source, Q-40).
+const SRC = path.resolve(process.cwd(), 'e2e', 'fixtures', 'kit-archive-src')
+const rel = (f: string) => f.split('/kit-archive-src/')[1] ?? f
 const walk = (d: string): string[] =>
   fs
     .readdirSync(d, { withFileTypes: true })

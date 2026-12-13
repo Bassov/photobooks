@@ -11,9 +11,11 @@ const next = process.env.SHOTS_KIT === "next"
 const url = "file://" + new URL(next ? "../dist/index.html" : "../dist/archive/index.html", import.meta.url).pathname
 const [thumbW, thumbH] = (process.env.SHOTS_THUMB ?? "300x188").split("x").map(Number)
 const out = process.argv[2] ?? "shots"; fs.mkdirSync(out, { recursive: true })
-const pages = JSON.parse(fs.readFileSync(new URL("../src/kit/pages.json", import.meta.url)))
+// The old kit's page lists, frozen with its source for the old-kit e2e specs when uikit/src went (switch-drop-old-source).
+const oldKit = (f) => new URL("../../e2e/fixtures/kit-archive-src/kit/" + f, import.meta.url)
+const pages = JSON.parse(fs.readFileSync(oldKit("pages.json")))
 const all = pages.map((p) => p.slug)
-const scr = JSON.parse(fs.readFileSync(new URL("../src/kit/screens.json", import.meta.url))).map((s) => "screen-" + s.id)
+const scr = JSON.parse(fs.readFileSync(oldKit("screens.json"))).map((s) => "screen-" + s.id)
 const ids = (process.argv[3] ?? "all") === "all" ? ["_index", "_components", ...scr, ...all] : process.argv[3].split(",")
 const theme = process.argv[4] ?? "procreate-light"
 const [width, height] = (process.argv[5] ?? "1440x900").split("x").map(Number)

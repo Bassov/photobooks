@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -178,12 +177,6 @@ describe('UnsupportedBrowserScreen', () => {
     ).toBe(true)
     expect(screen.queryByTestId('get-chrome')).toBeNull()
     expect(screen.queryByTestId('browser-list')).toBeNull()
-  })
-
-  it('keeps the kit copy of the screen CSS byte-identical', () => {
-    expect(readFileSync('uikit/src/features/unsupported.css', 'utf8')).toBe(
-      readFileSync('src/editor/UnsupportedBrowserScreen.css', 'utf8'),
-    )
   })
 
   it('copies the share URL when Copy link is pressed', async () => {
