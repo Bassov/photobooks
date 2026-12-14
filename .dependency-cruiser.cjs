@@ -63,8 +63,10 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/',
-        pathNot:
-          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings)?\\.ts$',
+        pathNot: [
+          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings|Shelf)?\\.ts$',
+          '^src/shelf/kit\\.ts$',
+        ],
       },
       to: { path: '(^uikit/|photobooks-ui-kit)' },
     },
@@ -139,6 +141,26 @@ module.exports = {
       to: { path: '^uikit/', pathNot: '^uikit/src/settings/' },
     },
     {
+      name: 'door-takes-components',
+      comment:
+        "The polka tree's Shelf door (src/polka/kitShelf.ts) opens the Preview's parts of uikit/src/shelf/ and uikit/src/frame/Preview/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w8 §3).",
+      severity: 'error',
+      from: { path: '^src/polka/kitShelf\\.ts$' },
+      to: {
+        path: '^uikit/',
+        pathNot:
+          '^uikit/src/(shelf/(site/|PreviewBook/preview\\.)|frame/Preview/)',
+      },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        "The site's door (src/shelf/kit.ts) opens modules of uikit/src/shelf/site/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w8 §3).",
+      severity: 'error',
+      from: { path: '^src/shelf/kit\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/shelf/site/' },
+    },
+    {
       name: 'kit-start-stays-closed',
       comment:
         'Start parts take their data by props: they import only ui/, each other, core/arrival, core/brand and frame/MoreMenu/ (never start/demo/, scenarios, cover/, sample/).',
@@ -178,6 +200,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/polka/' },
       to: { path: '^src/editor/.+\\.tsx$' },
+    },
+    {
+      name: 'shelf-own-tree',
+      comment:
+        "The site's tree is a bundle of its own: src/shelf/ takes nothing from src/polka/, src/ui/, src/editor/ (Designer Spec rd-prod-w8 §2 R2).",
+      severity: 'error',
+      from: { path: '^src/shelf/' },
+      to: { path: '^src/(polka|ui|editor)/' },
     },
     {
       name: 'old-no-polka',

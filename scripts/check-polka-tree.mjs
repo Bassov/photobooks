@@ -13,11 +13,16 @@
  *   entry, in order (rd-prod-w2 §3); `kitFinish.ts` one per
  *   `FINISH_MODULES` entry, in order (rd-prod-w6 §3); `kitCover.ts` one per
  *   `COVER_MODULES` entry, in order (rd-prod-w5 §3); `kitSettings.ts` one
- *   per `SETTINGS_MODULES` entry, in order (rd-prod-w7 §3);
+ *   per `SETTINGS_MODULES` entry, in order (rd-prod-w7 §3); `kitShelf.ts`
+ *   one per `KIT_SHELF_MODULES` entry (none until KH4, rd-prod-w8 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
+ *   The site's tree `src/shelf/` (rd-prod-w8 §2 R2) takes T1 and T2 too: its
+ *   door `kit.ts` holds one line per `SHELF_MODULES` entry, in order, its
+ *   `kit.css` imports only the kit's tokens, and no file of it imports
+ *   `src/polka/`, `src/ui/` or `src/editor/`.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
- *   `pk-`, `po-` or `is-`.
+ *   `pk-`, `po-` or `is-` (`src/shelf/`: `ps-`, `pk-` or `is-`).
  * - T3 one size (D8): no interface size machinery.
  * - T4 tokens: CSS `var(--x)` reads a kit token, `--pk-win-h`, or a property
  *   declared in the same file.
@@ -33,8 +38,10 @@
  *   `book/CaptionField/`, `frame/PhotoBar/` (rd-prod-w5 §3); of every line
  *   of `kitSettings.ts` in `ui/`, `core/`, `settings/`, `frame/BackButton/`,
  *   `finish/CheckList/`, `finish/FailBlock/`, `finish/check` (rd-prod-w7
- *   §3); no closure
- *   holds a `demo/` or `scenarios/` file.
+ *   §3); of every line of `src/shelf/kit.ts` in `shelf/site/`,
+ *   `shelf/PreviewBook/preview`, `core/arrival`, `book/SpreadPaper/paperTone`,
+ *   and of `kitShelf.ts` in those and `frame/Preview/` (rd-prod-w8 §3); no
+ *   closure holds a `demo/` or `scenarios/` file.
  *
  * Markdown files are not scanned (the tree's README names the rules).
  */
@@ -53,6 +60,16 @@ export const KIT_CSS_IMPORTS = Object.freeze([
   '../../uikit/src/styles/type.css',
   '../../uikit/src/styles/base.css',
 ])
+/** The site's tree (Designer Spec rd-prod-w8 §2 R2): a bundle of its own, its door `kit.ts` + `kit.css`. */
+export const SHELF_TREE = 'src/shelf'
+export const SHELF_KIT_TS = `${SHELF_TREE}/kit.ts`
+export const SHELF_KIT_CSS = `${SHELF_TREE}/kit.css`
+export const SHELF_KIT_CSS_IMPORTS = Object.freeze([
+  '../../uikit/src/styles/tokens.css',
+])
+export const SHELF_CLASS_PREFIXES = Object.freeze(['ps-', 'pk-', 'is-'])
+/** Where a `src/shelf` file's relative import may not land (R2). */
+const SHELF_DENY_RE = /^src\/(?:polka|ui|editor)(?:\/|$)/
 /** Files that may name the kit's book face (D9: empty until a wave's Spec names a place). */
 export const BOOK_FACE_ALLOW = Object.freeze([])
 export const CLASS_PREFIXES = Object.freeze(['pk-', 'po-', 'is-'])
@@ -177,6 +194,19 @@ export const SETTINGS_MODULES = Object.freeze([
   'settings/SettingsRows/SettingsRows',
   'settings/SetupRun/SetupRun',
 ])
+/** The polka tree's Shelf door (Designer Spec rd-prod-w8 §3): the Preview's parts, from KH4. */
+export const KIT_SHELF_TS = `${TREE}/kitShelf.ts`
+/** Modules of `uikit/src/` the polka tree's Shelf door opens; empty until KH4. */
+export const KIT_SHELF_MODULES = Object.freeze([])
+/** Modules of `uikit/src/` the site's door `src/shelf/kit.ts` opens, in this order; each KH item adds what it closed. */
+export const SHELF_MODULES = Object.freeze([
+  'shelf/site/arrive',
+  'shelf/site/brand',
+  'shelf/site/fullscreen',
+  'shelf/site/play',
+  'shelf/site/root',
+  'shelf/site/toast',
+])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
   /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
@@ -186,6 +216,12 @@ const COVER_ALLOW_RE =
 /** Where the Settings door's closure may go, below `uikit/src/`: folders end in `/`, modules in `.`. */
 const SETTINGS_ALLOW_RE =
   /^uikit\/src\/(?:(?:ui|core|settings|frame\/BackButton|finish\/CheckList|finish\/FailBlock)\/|finish\/check\.)/
+/** Where the site's door's closure may go, below `uikit/src/`: folders end in `/`, modules in `.`. */
+const SHELF_ALLOW_RE =
+  /^uikit\/src\/(?:shelf\/site\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
+/** Where the polka tree's Shelf door's closure may go: the site's parts and `frame/Preview/`. */
+const KIT_SHELF_ALLOW_RE =
+  /^uikit\/src\/(?:(?:shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
  * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
@@ -197,6 +233,8 @@ const CLOSED_ALLOW = Object.freeze({
     /^uikit\/src\/(?:ui|core|finish|frame\/FinishButton|settings\/CutText)\//,
   [KIT_COVER_TS]: COVER_ALLOW_RE,
   [KIT_SETTINGS_TS]: SETTINGS_ALLOW_RE,
+  [KIT_SHELF_TS]: KIT_SHELF_ALLOW_RE,
+  [SHELF_KIT_TS]: SHELF_ALLOW_RE,
 })
 export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
@@ -209,10 +247,17 @@ const MODULE_DOORS = Object.freeze({
   [KIT_FINISH_TS]: FINISH_MODULES,
   [KIT_COVER_TS]: COVER_MODULES,
   [KIT_SETTINGS_TS]: SETTINGS_MODULES,
+  [KIT_SHELF_TS]: KIT_SHELF_MODULES,
+  [SHELF_KIT_TS]: SHELF_MODULES,
 })
 const LISTED = Object.keys(MODULE_DOORS)
-/** Every door: the files that may import `uikit/` (besides `kit.css`). */
+/** Every door: the files that may import `uikit/` (besides the `kit.css` files). */
 export const DOORS = Object.freeze([KIT_TS, KIT_START_TS, ...LISTED])
+/** Each tree's stylesheet door with the kit sheets it may import. */
+const CSS_DOORS = Object.freeze({
+  [KIT_CSS]: KIT_CSS_IMPORTS,
+  [SHELF_KIT_CSS]: SHELF_KIT_CSS_IMPORTS,
+})
 
 /**
  * The lines a door holds, in order, each with what a missing one is named.
@@ -350,18 +395,21 @@ function blankCssComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
 }
 
-/** @param {string} token */
-const goodClass = (token) => CLASS_PREFIXES.some((p) => token.startsWith(p))
+/** @param {readonly string[]} prefixes @param {string} token */
+const goodClass = (prefixes, token) => prefixes.some((p) => token.startsWith(p))
 
 /**
  * Classes of a class string; a token holding a `${…}` hole is decided at run
  * time unless its static start is already a good prefix.
+ * @param {readonly string[]} prefixes
  * @param {string} s
  */
-function badClasses(s) {
+function badClasses(prefixes, s) {
   return s
     .split(/\s+/)
-    .filter((t) => t !== '' && !t.startsWith('\u0000') && !goodClass(t))
+    .filter(
+      (t) => t !== '' && !t.startsWith('\u0000') && !goodClass(prefixes, t),
+    )
 }
 
 /**
@@ -405,10 +453,11 @@ function classStrings(expr) {
 }
 
 /**
+ * @param {readonly string[]} prefixes
  * @param {string} text
  * @param {(index: number, detail: string) => void} report
  */
-function scanClassNames(text, report) {
+function scanClassNames(prefixes, text, report) {
   const re = /\bclassName\s*=\s*/g
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const start = re.lastIndex
@@ -428,7 +477,7 @@ function scanClassNames(text, report) {
       strings = classStrings(text.slice(start + 1, k - 1))
     }
     for (const s of strings) {
-      for (const bad of badClasses(s)) report(m.index, `class ${bad}`)
+      for (const bad of badClasses(prefixes, s)) report(m.index, `class ${bad}`)
     }
   }
 }
@@ -436,10 +485,11 @@ function scanClassNames(text, report) {
 /**
  * Class selectors in CSS: every class name in a rule's prelude (the text
  * before `{` that is not an at-rule).
+ * @param {readonly string[]} prefixes
  * @param {string} css comments blanked
  * @param {(index: number, detail: string) => void} report
  */
-function scanCssSelectors(css, report) {
+function scanCssSelectors(prefixes, css, report) {
   const noStrings = css.replace(/(['"])(?:(?!\1)[^\\\n]|\\.)*\1/g, (s) =>
     s.replace(/[^\n]/g, ' '),
   )
@@ -452,7 +502,8 @@ function scanCssSelectors(css, report) {
       if (!prelude.trim().startsWith('@')) {
         const re = /\.(-?[_a-zA-Z][\w-]*)/g
         for (let m = re.exec(prelude); m; m = re.exec(prelude)) {
-          if (!goodClass(m[1])) report(from + m.index, `selector .${m[1]}`)
+          if (!goodClass(prefixes, m[1]))
+            report(from + m.index, `selector .${m[1]}`)
         }
       }
       from = i + 1
@@ -476,6 +527,7 @@ export function checkPolkaFile(rel, text, ctx) {
   /** @type {Finding[]} */
   const out = []
   if (!SCANNED.test(rel)) return out
+  const shelf = rel.startsWith(`${SHELF_TREE}/`)
   const isCss = rel.endsWith('.css')
   const src = isCss ? blankCssComments(text) : text
   /** @param {string} rule @returns {(index: number, detail: string) => void} */
@@ -488,8 +540,17 @@ export function checkPolkaFile(rel, text, ctx) {
     if (spec.includes('uikit/')) {
       const allowed =
         DOORS.includes(rel) ||
-        (rel === KIT_CSS && KIT_CSS_IMPORTS.includes(spec))
+        /** @type {Record<string, readonly string[]>} */ (CSS_DOORS)[
+          rel
+        ]?.includes(spec)
       if (!allowed) at('T1 door')(m.index, spec)
+    }
+    if (
+      shelf &&
+      spec.startsWith('.') &&
+      SHELF_DENY_RE.test(path.posix.join(path.posix.dirname(rel), spec))
+    ) {
+      at('T1 door')(m.index, `${spec} leaves the shelf tree`)
     }
     if (TAILWIND_PACKAGES.some((p) => spec === p || spec.startsWith(`${p}/`))) {
       at('T2 no Tailwind')(m.index, spec)
@@ -549,15 +610,18 @@ export function checkPolkaFile(rel, text, ctx) {
   }
 
   // T2 no Tailwind: directives, class names
+  const prefixes = shelf ? SHELF_CLASS_PREFIXES : CLASS_PREFIXES
   if (isCss) {
     for (let m = TW_DIRECTIVE_RE.exec(src); m; m = TW_DIRECTIVE_RE.exec(src)) {
       at('T2 no Tailwind')(m.index, m[0])
     }
     TW_DIRECTIVE_RE.lastIndex = 0
-    scanCssSelectors(src, at('T2 no Tailwind'))
+    scanCssSelectors(prefixes, src, at('T2 no Tailwind'))
   } else {
-    scanClassNames(src, at('T2 no Tailwind'))
+    scanClassNames(prefixes, src, at('T2 no Tailwind'))
   }
+  // T3–T5 are the polka tree's (Designer Spec rd-prod-w8 §3)
+  if (shelf) return out
 
   // T3 one size
   const sizeRe = isCss ? SIZE_CSS_RE : SIZE_TS_RE
@@ -648,7 +712,7 @@ function walk(dir) {
 }
 
 /**
- * Findings over every file under `src/polka/`.
+ * Findings over every file under `src/polka/` and `src/shelf/`.
  * @param {string} [root]
  * @returns {Finding[]}
  */
@@ -658,7 +722,7 @@ export function checkPolkaTree(root = ROOT) {
     startFolders: readStartFolders(root),
     kitTokens: readKitTokens(root),
   }
-  const files = walk(path.join(root, TREE))
+  const files = [TREE, SHELF_TREE].flatMap((t) => walk(path.join(root, t)))
   const rels = files.map((f) =>
     path.relative(root, f).split(path.sep).join('/'),
   )
