@@ -289,12 +289,7 @@ async function measureKit(page: Page, path: string, scenario: string) {
   const top = await root(page).evaluate((el) => el.getBoundingClientRect().y)
   await page.setViewportSize({ width: size.width, height: size.height + top })
   await page.evaluate(() => {
-    // The sample line is P08b's; the product prints a name, not a path (§2).
-    for (const el of document.querySelectorAll(
-      '.pk-sample:not([data-flush])',
-    )) {
-      el.remove()
-    }
+    // The product prints a name, not a path (§2).
     for (const el of document.querySelectorAll('.pk-stp-line > span')) {
       el.textContent = el.textContent.split(' / ').at(-1) ?? ''
     }

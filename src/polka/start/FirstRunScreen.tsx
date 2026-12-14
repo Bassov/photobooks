@@ -24,6 +24,7 @@ import {
   useProjectSnapshot,
 } from './startState'
 import { useMakeBook } from './useMakeBook'
+import { SAMPLE_FACTS, useSample } from './useSample'
 
 /** Today's fallback when the folder's name is not known. */
 const LIBRARY_FOLDER = 'library folder'
@@ -48,6 +49,7 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
   const [own] = useState(() => new ToastQueue())
   const toasts = useContext(StartToasts) ?? own
   const make = useMakeBook(toasts)
+  const sample = useSample(toasts)
   // a drop makes a book only into a library that is open and not asking
   const drop = useFolderDrop({
     library: step === 'library-chosen',
@@ -185,6 +187,12 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
               </>
             )}
           </Steps>
+          <SampleLine>
+            <Link isDisabled={off || sample.opening} onPress={sample.open}>
+              Try the sample trip
+            </Link>
+            <span>{SAMPLE_FACTS}</span>
+          </SampleLine>
         </div>
       </FirstRun>
     )
