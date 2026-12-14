@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item main-red-sample-host
+Status: done
 
 Main red at 3efa459 (run 49225244485, Unit and property tests): `src/polka/kitSample.test.ts`
 "keeps the host in the kit" found `src/polka/start/prints.ts`, which hard-coded the kit's sample host.
