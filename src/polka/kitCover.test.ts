@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import * as kitCover from './kitCover'
+
+// The closed Cover parts the door opens (Designer Spec rd-prod-w5 §1 row 1, §3 KC0).
+const modules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/cover/BarSwitch/BarSwitch.tsx',
+    '../../uikit/src/cover/TableNote/TableNote.tsx',
+    '../../uikit/src/cover/BookSettings/WarnBlock.tsx',
+    '../../uikit/src/cover/BookSettings/parts.tsx',
+    '../../uikit/src/cover/CoverSet/layout.ts',
+    '../../uikit/src/cover/CoverPhoto/slot.ts',
+  ],
+  { eager: true },
+)
+
+describe('polka kit Cover door', () => {
+  it('resolves each of the 6 Cover modules', () => {
+    expect(Object.keys(modules)).toHaveLength(6)
+    for (const [file, mod] of Object.entries(modules)) {
+      expect(Object.keys(mod).length, file).toBeGreaterThan(0)
+    }
+  })
+
+  it('re-exports exactly the runtime exports of those modules', () => {
+    const expected = Object.assign({}, ...Object.values(modules)) as Record<
+      string,
+      unknown
+    >
+    expect(Object.keys(kitCover).sort()).toEqual(Object.keys(expected).sort())
+    for (const [name, value] of Object.entries(expected)) {
+      expect(kitCover[name as keyof typeof kitCover], name).toBe(value)
+    }
+  })
+})
