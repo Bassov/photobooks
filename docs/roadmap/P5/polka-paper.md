@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-paper
+Status: done
 
 P09p of the Designer Spec `rd-prod-w2` §5 (with `rd-prod-w2-1` §6): the product's spread paper on the kit's
 `PaperBox` and `Slot`. Lane `paper`, after K4 and K5 (#1173). Kind `[prep]` with a proposal.
