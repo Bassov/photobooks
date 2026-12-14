@@ -2,6 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/core/index.ts",
+    // P45a core, mounted by P45b's Hosting section: drop with that item.
+    "src/editor/hosting/{keysMachine,setupMachine,hostingTestApi}.ts!",
     "src/project/index.ts",
     "src/assets/index.ts",
     "src/photo/photo.worker.ts!",
