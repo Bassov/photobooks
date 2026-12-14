@@ -1,0 +1,150 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import {
+  getSinglePageSide,
+  getSpreadPageCount,
+  pageLabel,
+  type ResolvedSpread,
+} from '../../../core'
+import {
+  getSpreadIdsSnapshot,
+  getSpreadPaintSnapshot,
+  subscribeBookStore,
+  subscribeSpread,
+} from '../../../editor/bookStore'
+import { holdDisplayTiers } from '../../../editor/holdDisplayTiers'
+import {
+  getProblemRevisionSnapshot,
+  missingAssetChecker,
+  subscribeRelink,
+} from '../../../editor/relink'
+import {
+  assetIdsOnSpread,
+  desiredTiersForItems,
+  positiveDevicePixelRatio,
+  resolveSpreadPreviewUrl,
+  subscribeAssetIds,
+  thumbSnapshotFor,
+  tierDisplayKeyFor,
+  tierNumberFromKey,
+} from '../../../editor/spreadPreviewKeys'
+import { getThumbUrl, subscribeThumb } from '../../../editor/thumbCache'
+import {
+  clearSpreadTiers,
+  getTierDisplaySnapshot,
+  subscribeTierDisplay,
+} from '../../../editor/tierDisplay'
+import { setSpreadVisibleAssetIds } from '../../../photo/assetPool'
+import { selectImageTier } from '../../../photo/imageTiers'
+
+/** A single page's side of the fold; `undefined` for a pair. */
+export type PaperSide = 'left' | 'right' | undefined
+
+export interface PaperState {
+  resolved: ResolvedSpread
+  /** Paper px per book mm: the spread's width (a pair's) over its pair of pages. */
+  pxPerMm: number
+  side: PaperSide
+  /** `1`, `2–3`, `110`: the kit's `PaperBox` `pages`. */
+  pages: string
+  previewUrlFor: (assetId: string) => string | undefined
+  tierFor: (assetId: string) => number | undefined
+  isMissingAsset: (assetId: string) => boolean
+}
+
+/**
+ * A single page stands on its side of the fold (page 1 right, the last page
+ * left; rd-prod-w2-1 §6); the only spread of a one-spread book is page 1.
+ */
+export function sideOf(index: number, count: number): PaperSide {
+  if (index < 0) {
+    return undefined
+  }
+  const side = getSinglePageSide(index, count)
+  if (side !== null) {
+    return side
+  }
+  return getSpreadPageCount(index, count) === 1 ? 'right' : undefined
+}
+
+/**
+ * One spread of the book store as the paper draws it: the engine's snapshot
+ * (`subscribeSpread`), the picture tiers shown (`tierDisplay`) over the
+ * thumbs (`thumbCache`), the files gone (relink), and its pages. `widthPx`
+ * is a pair's width: a single page is half of it.
+ */
+export function usePaper(
+  spreadId: string,
+  widthPx: number,
+): PaperState | undefined {
+  const snapshot = useSyncExternalStore(
+    (listener) => subscribeSpread(spreadId, listener),
+    () => getSpreadPaintSnapshot(spreadId),
+  )
+  const spreadIds = useSyncExternalStore(
+    subscribeBookStore,
+    getSpreadIdsSnapshot,
+  )
+  const assetIds =
+    snapshot === undefined ? [] : assetIdsOnSpread(snapshot.resolved.items)
+  // Per-spread keys: a tier or thumb of another spread re-renders nothing here.
+  const tierKey = useSyncExternalStore(subscribeTierDisplay, () =>
+    tierDisplayKeyFor(assetIds, getTierDisplaySnapshot().urls),
+  )
+  const thumbKey = useSyncExternalStore(
+    (listener) => subscribeAssetIds(assetIds, subscribeThumb, listener),
+    () => thumbSnapshotFor(assetIds, getThumbUrl),
+  )
+  const relinkRevision = useSyncExternalStore(
+    subscribeRelink,
+    getProblemRevisionSnapshot,
+  )
+  const index = spreadIds.indexOf(spreadId)
+  const side = sideOf(index, spreadIds.length)
+  const pageWidthMm =
+    snapshot === undefined
+      ? 0
+      : snapshot.resolved.spreadWidthMm * (side === undefined ? 1 : 2)
+  const pxPerMm = pageWidthMm > 0 ? widthPx / pageWidthMm : 0
+
+  useEffect(() => {
+    if (snapshot === undefined || pxPerMm <= 0) {
+      clearSpreadTiers(spreadId)
+      return
+    }
+    const items = snapshot.resolved.items
+    setSpreadVisibleAssetIds(spreadId, assetIdsOnSpread(items))
+    const release = holdDisplayTiers(
+      spreadId,
+      desiredTiersForItems(
+        items,
+        1,
+        positiveDevicePixelRatio(),
+        pxPerMm,
+        selectImageTier,
+      ),
+    )
+    return () => {
+      release()
+      setSpreadVisibleAssetIds(spreadId, [])
+    }
+  }, [snapshot, spreadId, pxPerMm])
+
+  if (snapshot === undefined || index < 0) {
+    return undefined
+  }
+  return {
+    resolved: snapshot.resolved,
+    pxPerMm,
+    side,
+    pages: pageLabel(index, spreadIds.length),
+    previewUrlFor: (assetId) =>
+      resolveSpreadPreviewUrl(
+        assetId,
+        tierKey,
+        thumbKey,
+        snapshot.previewUrlFor(assetId),
+      ),
+    tierFor: (assetId) => tierNumberFromKey(tierKey, assetId),
+    isMissingAsset: missingAssetChecker(relinkRevision),
+  }
+}

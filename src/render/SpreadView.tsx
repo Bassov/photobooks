@@ -61,7 +61,8 @@ import {
 } from './spreadMissing'
 import { spreadFrameControlStyle } from './spreadChromeStyles'
 import { SPREAD_VIEW_TEST_ID } from './spreadViewSelector'
-import { PHOTO_CAPTION_SIZE_MM, textNodeStyle } from './textStyles'
+import { PHOTO_CAPTION_SIZE_MM, TEXT_COLOR, textNodeStyle } from './textStyles'
+import { CAPTION_COLOR } from '../core/pdf/textLayout'
 import { ICON_GLYPHS } from '../ui/icons/glyphs'
 import { PhotoChrome } from './PhotoChrome'
 import './SpreadView.css'
@@ -195,6 +196,22 @@ function OverrideBadge({ width, height }: { width: number; height: number }) {
   )
 }
 
+/** The old tree's paper white (`--paper`, styles/tokens.css): a book with no page colour. */
+export const PAPER_WHITE = '#ffffff'
+
+/**
+ * `chrome="none"`: the three old names what prints still reads, with their
+ * print values (page colour, folio and caption ink), so the old token file
+ * need not be loaded.
+ */
+function printVars(pageColor: string | undefined): CSSProperties {
+  return {
+    '--paper': pageColor ?? PAPER_WHITE,
+    '--ink': TEXT_COLOR,
+    '--muted-foreground': CAPTION_COLOR,
+  } as CSSProperties
+}
+
 /** Kit spine fold: 3 % of the spread across, centred on the page cut. */
 const FOLD_SHARE = '3%'
 
@@ -243,6 +260,7 @@ export function SpreadView({
   thumb = false,
   overlay,
   lowDpiBadge = true,
+  chrome = 'old',
 }: {
   spreadId: string
   resolved: ResolvedSpread
@@ -270,7 +288,15 @@ export function SpreadView({
   overlay?: ReactNode
   /** Editor-only low-resolution badge on controlled frames (off in Preview). */
   lowDpiBadge?: boolean
+  /**
+   * `none` (the new tree, rd-prod-w2 §5): what prints only. No frame
+   * controls or overlay, no empty / missing placeholder, no fold or page
+   * shadow; the names it still reads get their print values on the root.
+   */
+  chrome?: 'old' | 'none'
 }) {
+  const bare = chrome === 'none'
+  const controlFor = bare ? undefined : frameControlFor
   const parentItems = resolved.items.filter((item) => item.parent === true)
   // Printed page numbers (Designer page-numbers); list thumbnails show none.
   const folios = thumb ? [] : (resolved.folios ?? [])
@@ -280,7 +306,7 @@ export function SpreadView({
     (item) => item.parent !== true || item.override === true,
   )
   const controls = new Map(
-    editable.map((item) => [item.frameId, frameControlFor?.(item)]),
+    editable.map((item) => [item.frameId, controlFor?.(item)]),
   )
   const pressedItems = editable.filter(
     (item) => controls.get(item.frameId)?.pressed === true,
@@ -289,7 +315,7 @@ export function SpreadView({
     (item) => controls.get(item.frameId)?.cropActive === true,
   )
   // Editor canvas only: thumbs and Preview mount no frame controls.
-  const markParents = !thumb && frameControlFor !== undefined
+  const markParents = !thumb && controlFor !== undefined
   // A lone selected copy (the only editable parent item) draws its ring and
   // handles above own frames.
   const lone = pressedItems.length === 1 && !cropping ? pressedItems[0] : null
@@ -321,6 +347,7 @@ export function SpreadView({
         item={item}
         pxPerMm={pxPerMm}
         thumb={inert}
+        bare={bare}
         lowDpiBadge={lowDpiBadge}
         missing={missing}
         assetName={
@@ -344,12 +371,14 @@ export function SpreadView({
       data-testid={thumb ? undefined : SPREAD_VIEW_TEST_ID}
       data-spread-id={thumb ? undefined : spreadId}
       aria-hidden={thumb ? true : undefined}
+      data-chrome={bare ? 'none' : undefined}
       style={{
         width: resolved.spreadWidthMm * pxPerMm,
         height: resolved.spreadHeightMm * pxPerMm,
         ...(resolved.backgroundColor === undefined
           ? {}
           : { background: resolved.backgroundColor }),
+        ...(bare ? printVars(resolved.backgroundColor) : {}),
       }}
     >
       {parentItems.length > 0 || folios.length > 0 ? (
@@ -367,7 +396,7 @@ export function SpreadView({
         </div>
       ) : null}
       {spreadItems.map(paintFrame)}
-      {resolved.pageCuts.map((cut) => {
+      {(bare ? [] : resolved.pageCuts).map((cut) => {
         const line = pageCutLine(cut, pxPerMm)
         const vertical = line.orientation === 'vertical'
         // Thumbs keep the kit MiniSpread hairline; the canvas draws the kit
@@ -416,7 +445,7 @@ export function SpreadView({
           style={groupBox}
         />
       )}
-      {thumb || overlay === undefined ? null : (
+      {thumb || bare || overlay === undefined ? null : (
         // One layer above every spread frame (frames paint at their `z`), so
         // the grid shows on both pages, not only beside a z-0 frame. A crop
         // frame (+1000) and the group box (999) stay above it.
@@ -534,10 +563,13 @@ function SpreadFrame({
   missing,
   assetName,
   thumb,
+  bare,
   lowDpiBadge,
   handles,
   parentMark,
 }: {
+  /** `chrome="none"`: a frame with no picture draws nothing (the kit's Slot lies over it). */
+  bare: boolean
   /** False while 2 or more frames are selected: the group box replaces handles. */
   handles: boolean
   /** Inherited parent item on the editor canvas: the dashed outline. */
@@ -651,20 +683,22 @@ function SpreadFrame({
   )
   const image =
     previewUrl === undefined ? (
-      <div
-        className={missingPlaceholderClass(missing)}
-        data-testid={thumb ? undefined : missingPlaceholderTestId(missing)}
-      >
-        {(missing ? showHints : showIcon) ? (
-          <span
-            className="spread-frame-hints"
-            data-testid="frame-hints"
-            data-camera-frame=""
-          >
-            {hints}
-          </span>
-        ) : null}
-      </div>
+      bare ? null : (
+        <div
+          className={missingPlaceholderClass(missing)}
+          data-testid={thumb ? undefined : missingPlaceholderTestId(missing)}
+        >
+          {(missing ? showHints : showIcon) ? (
+            <span
+              className="spread-frame-hints"
+              data-testid="frame-hints"
+              data-camera-frame=""
+            >
+              {hints}
+            </span>
+          ) : null}
+        </div>
+      )
     ) : (
       layer(
         <img

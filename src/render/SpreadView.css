@@ -5,6 +5,11 @@
   box-shadow: var(--page-shadow);
 }
 
+/* `chrome="none"` (the new tree): the kit's PaperBox draws the paper's box. */
+.spread-view[data-chrome='none'] {
+  box-shadow: none;
+}
+
 .spread-view--thumb {
   pointer-events: none;
   box-shadow: none;
