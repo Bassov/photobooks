@@ -1,0 +1,163 @@
+import { useEffect, useRef } from 'react'
+import {
+  changeLibraryFolder,
+  chooseLibraryFolder,
+  regrantLibrary,
+  retryLibrary,
+} from '../../editor/projectSession'
+import { Button, Icon, Link } from '../kit'
+import { FirstRun, SampleLine, Step, StepLine, Steps } from '../kitStart'
+import { FIRST_RUN_PRINTS } from './prints'
+import { StartFrame } from './StartFrame'
+import { firstRunStep, replacesStep, useProjectSnapshot } from './startState'
+
+/** Today's fallback when the folder's name is not known. */
+const LIBRARY_FOLDER = 'library folder'
+
+const run = (action: () => Promise<unknown>) => () => {
+  void action()
+}
+
+export interface FirstRunScreenProps {
+  /** The screen waits for a reading (the library's first listing): the bar alone. */
+  pending?: boolean
+}
+
+/** Start before a book is made, from the session (Designer Spec rd-prod-w1 §5). */
+export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
+  const project = useProjectSnapshot()
+  const step = firstRunStep(project)
+  const busy = pending || project.restorePending
+  const off = project.actionBusy
+  const name = project.libraryLabel ?? LIBRARY_FOLDER
+  const page = useRef<HTMLDivElement>(null)
+
+  // None on load; a choice replaces the step that had the focus: the focus
+  // goes on to the next yellow button (the kit's `moved` rule).
+  useEffect(() => {
+    if (!busy && replacesStep(step)) {
+      page.current
+        ?.querySelector<HTMLElement>('.pk-btn[data-form="main"]')
+        ?.focus()
+    }
+  }, [busy, step])
+
+  const another = (
+    <SampleLine flush>
+      <Link isDisabled={off} onPress={run(changeLibraryFolder)}>
+        Use another folder…
+      </Link>
+    </SampleLine>
+  )
+
+  const screen =
+    step === 'asks-again' ? (
+      <FirstRun
+        headline={`Your books are in the folder ${name}.`}
+        line="Chrome asks again when you come back to the site."
+        facts="Nothing is moved or deleted when you allow access or choose another folder."
+        prints={FIRST_RUN_PRINTS}
+      >
+        <div ref={page}>
+          <Steps one>
+            <Step
+              n={1}
+              title="Let Chrome open the folder"
+              text="Your books come back as you left them. Choose “Allow on every visit” in Chrome’s question and it will not ask again."
+            >
+              <Button
+                form="main"
+                isDisabled={off}
+                onPress={run(regrantLibrary)}
+              >
+                <Icon name="folder" />
+                <span>Allow access to {name}</span>
+              </Button>
+            </Step>
+          </Steps>
+          {another}
+        </div>
+      </FirstRun>
+    ) : step === 'not-found' ? (
+      <FirstRun
+        headline={`Polka cannot find the folder ${name}.`}
+        line="If it is on a drive that is not plugged in, connect the drive."
+        facts="Nothing is moved or deleted when you choose another folder."
+        prints={FIRST_RUN_PRINTS}
+      >
+        <div ref={page}>
+          <Steps one>
+            <Step
+              n={1}
+              title="Look for it again"
+              text="Your books are where you left them. Nothing was deleted."
+            >
+              <Button form="main" isDisabled={off} onPress={run(retryLibrary)}>
+                Try again
+              </Button>
+            </Step>
+          </Steps>
+          {another}
+        </div>
+      </FirstRun>
+    ) : (
+      <FirstRun
+        headline="Give it a folder of photos and get back a book, already laid out."
+        line="Change the pages you care about and leave the rest as they are."
+        facts="Your photos and books stay on this computer, and there is no account to make. Works in Chrome and Edge."
+        prints={FIRST_RUN_PRINTS}
+      >
+        <div ref={page}>
+          <Steps>
+            {step === 'first-run' ? (
+              <>
+                <Step
+                  n={1}
+                  title="Choose where your books are kept"
+                  text="One folder on this computer, your library. Chrome asks once for permission to save there, and every book is saved into it as you work."
+                >
+                  <Button
+                    form="main"
+                    isDisabled={off}
+                    onPress={run(chooseLibraryFolder)}
+                  >
+                    Choose the library folder…
+                  </Button>
+                </Step>
+                <Step
+                  n={2}
+                  state="later"
+                  title="Choose the photos for your first book"
+                  text="One folder of photos. They are read where they are."
+                />
+              </>
+            ) : (
+              <>
+                <Step n={1} state="done" title={`Books are kept in ${name}`}>
+                  <StepLine>
+                    <span>{name}</span>
+                    {/* No question: the screen already says that nothing is moved. */}
+                    <Link isDisabled={off} onPress={run(changeLibraryFolder)}>
+                      Change
+                    </Link>
+                  </StepLine>
+                </Step>
+                <Step
+                  n={2}
+                  title="Choose the photos for your first book"
+                  text="One folder of photos. They are read where they are. You can also drop the folder anywhere in this window."
+                >
+                  {/* A book from a folder and the drop are P07b's: off until then. */}
+                  <Button form="main" isDisabled>
+                    Choose a photo folder…
+                  </Button>
+                </Step>
+              </>
+            )}
+          </Steps>
+        </div>
+      </FirstRun>
+    )
+
+  return <StartFrame busy={busy}>{screen}</StartFrame>
+}

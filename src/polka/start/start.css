@@ -1,0 +1,7 @@
+/* The product's root is the window: Start fills it (Designer Spec rd-prod-w1 §5,
+   A06/A07), without the stand-in's padding and centring. */
+.po-root:has(> .pk-start) {
+  display: block;
+  height: 100%;
+  padding: 0;
+}

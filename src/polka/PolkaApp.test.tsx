@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const session = vi.hoisted(() => {
-  let surface = 'welcome'
+  let surface = 'editor'
   const listeners = new Set<() => void>()
   let snapshot = { surface }
   return {
@@ -31,12 +31,19 @@ vi.mock('../editor/projectSession', () => ({
 vi.mock('../editor/session/startProductSession', () => ({
   startProductSession: session.startProductSession,
 }))
+// Start reads the whole session; its own tests cover it.
+vi.mock('./screens/welcome', () => ({
+  WelcomeScreen: () => <p>Start screen welcome</p>,
+}))
+vi.mock('./screens/library', () => ({
+  LibraryScreen: () => <p>Start screen library</p>,
+}))
 
 const { PolkaApp } = await import('./PolkaApp')
 
 afterEach(() => {
   cleanup()
-  session.setSurface('welcome')
+  session.setSurface('editor')
   session.startProductSession.mockClear()
   window.history.replaceState(null, '', '/')
 })
@@ -47,6 +54,19 @@ describe('PolkaApp', () => {
 
     expect(session.startProductSession).toHaveBeenCalledOnce()
   })
+
+  it.each(['welcome', 'library'])(
+    'shows the Start screen for surface %s',
+    (surface) => {
+      render(<PolkaApp />)
+
+      act(() => {
+        session.setSurface(surface)
+      })
+
+      expect(screen.getByText(`Start screen ${surface}`)).toBeTruthy()
+    },
+  )
 
   it('shows the kit unsupported screen for surface unsupported', () => {
     const { container } = render(<PolkaApp />)
@@ -61,28 +81,23 @@ describe('PolkaApp', () => {
     expect(screen.queryByText('This screen is not rebuilt yet')).toBeNull()
   })
 
-  it.each(['welcome', 'library', 'editor'])(
-    'shows the stand-in for surface %s',
-    (surface) => {
-      const { container } = render(<PolkaApp />)
+  it.each(['editor'])('shows the stand-in for surface %s', (surface) => {
+    const { container } = render(<PolkaApp />)
 
-      act(() => {
-        session.setSurface(surface)
-      })
+    act(() => {
+      session.setSurface(surface)
+    })
 
-      const main = container.querySelector('main')
-      expect(main?.className).toBe('po-root')
-      expect(main?.dataset.surface).toBe(surface)
-      expect(screen.getByText('This screen is not rebuilt yet').tagName).toBe(
-        'P',
-      )
-      expect(
-        screen.getByText(
-          'The new interface does not have it so far. The present one does.',
-        ).tagName,
-      ).toBe('P')
-    },
-  )
+    const main = container.querySelector('main')
+    expect(main?.className).toBe('po-root')
+    expect(main?.dataset.surface).toBe(surface)
+    expect(screen.getByText('This screen is not rebuilt yet').tagName).toBe('P')
+    expect(
+      screen.getByText(
+        'The new interface does not have it so far. The present one does.',
+      ).tagName,
+    ).toBe('P')
+  })
 
   it('links to the present interface and takes no focus on load', () => {
     window.history.replaceState(null, '', '/?ui=polka&testLibrary#top')
