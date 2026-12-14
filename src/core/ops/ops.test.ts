@@ -44,6 +44,21 @@ describe('gallery ops', () => {
     expect(addToGallery(book, [])).toBe(book)
   })
 
+  it('addToGallery adds a batch once, keeps records and skips repeats', () => {
+    const record = { widthPx: 6000, heightPx: 4000 }
+    const book = makeBook({ assets: { a: {}, b: record }, gallery: ['a'] })
+
+    const next = addToGallery(book, ['b', 'c', 'a', 'c', 'd'])
+    const known = addToGallery(book, ['b', 'b'])
+
+    expect(next.gallery).toEqual(['a', 'b', 'c', 'd'])
+    expect(next.assets).toEqual({ a: {}, b: record, c: {}, d: {} })
+    expect(book.assets).toEqual({ a: {}, b: record })
+    expect(book.gallery).toEqual(['a'])
+    expect(known.gallery).toEqual(['a', 'b'])
+    expect(known.assets).toBe(book.assets)
+  })
+
   it('removeFromGallery cascades placements', () => {
     const book = makeBookWithAsset('photo')
     const next = removeFromGallery(book, 'photo')

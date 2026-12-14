@@ -76,13 +76,22 @@ type BookStoreInit = Omit<BookStoreState, 'previewUrls'> & {
   previewUrls?: BookStoreState['previewUrls']
 }
 
+/** Gallery ids per flush at the smallest batch ({@link flushScale} 1). */
 const GALLERY_FLUSH_CHUNK = 4
 /**
- * Cap session-meta (aspect) publishes per flush. Gallery ids already chunk;
- * unbounded meta used to rebuild the whole filmstrip prefix in one frame
- * when decode results land during scroll-during-import.
+ * Meta-only (aspect) updates per flush at the smallest batch. Unbounded meta
+ * used to rebuild the whole filmstrip prefix in one frame when decode results
+ * land during scroll-during-import.
  */
 const META_FLUSH_CHUNK = 1
+/**
+ * Time one flush may take, measured from its start until the synchronous
+ * subscribers (and the React render they queue as a microtask) finished.
+ * Below it the next batch doubles; above twice it the batch halves.
+ */
+const FLUSH_FRAME_BUDGET_MS = 5
+/** Largest batch: 256 gallery ids or 64 meta updates per frame. */
+const FLUSH_SCALE_MAX = 64
 
 function createSessionBook(): Book {
   const empty: Book = {
@@ -142,6 +151,8 @@ let flushWatchdogTimer: ReturnType<typeof setTimeout> | undefined
 let quietFlushTimer: ReturnType<typeof setTimeout> | undefined
 let pendingGalleryIds: string[] = []
 let pendingMeta = new Map<string, AssetSessionMeta>()
+/** Batch multiplier for the next flush; adapts to the measured flush cost. */
+let flushScale = 1
 let pendingAssetRecords = new Map<string, Asset>()
 /** Patches that arrived before enqueueGalleryAssets (hash-before-flush race). */
 let pendingAssetPatches = new Map<string, Partial<Asset>>()
@@ -225,9 +236,24 @@ function emitGallery(): void {
 }
 
 /**
+ * Size the next batch from what this one cost: a large folder ramps up to
+ * {@link FLUSH_SCALE_MAX} within a few frames while a heavy publish (e.g. a
+ * filmstrip rebuild mid-scroll) steps back towards one chunk per frame.
+ */
+function adaptFlushScale(costMs: number): void {
+  if (pendingGalleryIds.length === 0 && pendingMeta.size === 0) {
+    flushScale = 1
+  } else if (costMs > 2 * FLUSH_FRAME_BUDGET_MS) {
+    flushScale = Math.max(1, flushScale / 2)
+  } else if (costMs < FLUSH_FRAME_BUDGET_MS) {
+    flushScale = Math.min(FLUSH_SCALE_MAX, flushScale * 2)
+  }
+}
+
+/**
  * Take meta for this frame: always include entries for gallery ids being
- * flushed, then at most {@link META_FLUSH_CHUNK} decode/refine updates when
- * the flush is meta-only (gallery already mounted).
+ * flushed, then at most `META_FLUSH_CHUNK × flushScale` decode/refine updates
+ * when the flush is meta-only (gallery already mounted).
  */
 function takePendingMetaBatch(
   galleryIds: readonly string[],
@@ -246,7 +272,7 @@ function takePendingMetaBatch(
     return batch
   }
   for (const [id, meta] of pendingMeta) {
-    if (batch.size >= META_FLUSH_CHUNK) {
+    if (batch.size >= META_FLUSH_CHUNK * flushScale) {
       break
     }
     pendingMeta.delete(id)
@@ -278,7 +304,8 @@ function flushPendingGalleryAndMeta(): void {
     scheduleFlushAfterQuiet(filmstripScrollQuietRemainingMs())
     return
   }
-  const ids = pendingGalleryIds.splice(0, GALLERY_FLUSH_CHUNK)
+  const started = performance.now()
+  const ids = pendingGalleryIds.splice(0, GALLERY_FLUSH_CHUNK * flushScale)
   const metaBatch = takePendingMetaBatch(ids)
   if (ids.length === 0 && metaBatch.size === 0) {
     if (pendingGalleryIds.length > 0 || pendingMeta.size > 0) {
@@ -290,7 +317,7 @@ function flushPendingGalleryAndMeta(): void {
   let galleryChanged = false
   if (ids.length > 0) {
     book = applyBookOp(book, { type: 'addToGallery', assetIds: ids })
-    let assets = book.assets
+    let assets: Record<string, Asset> | null = null
     for (const id of ids) {
       const record = pendingAssetRecords.get(id)
       // A patch made after the enqueue (head-pass EXIF) waits here too.
@@ -300,9 +327,11 @@ function flushPendingGalleryAndMeta(): void {
       }
       pendingAssetRecords.delete(id)
       pendingAssetPatches.delete(id)
-      assets = { ...assets, [id]: { ...assets[id], ...record, ...patch } }
+      // One copy per flush: batches grow to hundreds of ids.
+      assets ??= { ...book.assets }
+      assets[id] = { ...assets[id], ...record, ...patch }
     }
-    if (assets !== book.assets) {
+    if (assets !== null) {
       book = { ...book, assets }
     }
     galleryChanged = book.gallery !== state.book.gallery
@@ -345,6 +374,11 @@ function flushPendingGalleryAndMeta(): void {
   } else {
     emit()
   }
+  // Subscribers queue their React render as a microtask during emit; this
+  // one runs after it, so the cost covers the render this publish caused.
+  queueMicrotask(() => {
+    adaptFlushScale(performance.now() - started)
+  })
   if (pendingGalleryIds.length > 0 || pendingMeta.size > 0) {
     scheduleFlush()
   }
@@ -1373,6 +1407,7 @@ export function resetBookStore(next?: BookStoreInit): void {
   setHistory(EMPTY_HISTORY)
   pendingGalleryIds = []
   pendingMeta = new Map()
+  flushScale = 1
   pendingAssetRecords = new Map()
   pendingAssetPatches = new Map()
   droppedImportIds.clear()
