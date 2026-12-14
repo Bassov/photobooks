@@ -11,11 +11,16 @@ import type {
 } from '../../project'
 import {
   createBookLockController,
+  handleDisplayLabel,
+  handlesReferToSameDirectory,
   LOCK_BANNER_MESSAGE,
   type BookLockController,
   type BookLockControllerHost,
+  type BookLockStore,
 } from './bookLockController'
 import type { SavePhase } from './autosaveController'
+import { INITIAL_SESSION_LOCK, type SessionLockFields } from './sessionState'
+import { INITIAL_SESSION_VALUE, type SessionValue } from './sessionStore'
 
 function success<T>(value: T): StorageResult<T> {
   return { ok: true, value }
@@ -73,7 +78,6 @@ describe('createBookLockController', () => {
   let libraryMeta: StorageResult<{ id: string }>
   let activateResult: StorageResult<Book>
   let loadedBooks: Map<string, Book>
-  let sameEntry: boolean
   let busyResult: 'run' | 'skip'
   let resolveLibraryId: string
   let persisted: { libraryId: string | null; bookId: string | null }
@@ -98,54 +102,75 @@ describe('createBookLockController', () => {
     } as unknown as LibraryStorage
   }
 
-  function buildHost(): BookLockControllerHost {
+  /**
+   * The session store over the shared fake fields; the lock's own fields
+   * are per store, as each tab has its own session.
+   */
+  function buildStore(): BookLockStore {
+    let lock: SessionLockFields = INITIAL_SESSION_LOCK
     return {
-      cancelAutosave: () => {
-        autosaveCancel()
+      get: () => ({
+        ...INITIAL_SESSION_VALUE,
+        ...lock,
+        storage,
+        libraryId,
+        bookId,
+        accessPhase,
+        homeError,
+      }),
+      apply: (patch) => {
+        const next = { ...accessFields(), ...lock, ...patch }
+        accessPhase = next.accessPhase
+        bookId = next.bookId
+        if ('homeError' in patch) {
+          homeError = next.homeError
+          emitHomeError = next.homeError
+        }
+        if (patch.status?.kind === 'error') {
+          statusErrors.push({
+            code: patch.status.code,
+            action: patch.status.action,
+          })
+        }
+        lock = {
+          bookLock: next.bookLock,
+          blockedBookId: next.blockedBookId,
+          regrantLibraryId: next.regrantLibraryId,
+          regrantBookId: next.regrantBookId,
+        }
       },
-      resetAutosave: () => {
-        autosaveReset()
+      setStorage: (next) => {
+        storage = next
       },
-      getSavePhase: () => savePhase,
-      bumpSaveEpoch: () => {
-        saveEpoch += 1
+      setLibraryId: (id) => {
+        libraryId = id
       },
-      clearLockedPlaceholderDocument: () => {
-        clearDoc()
-      },
-      setAccessPhase: (phase) => {
-        accessPhase = phase
-      },
-      setBookId: (id) => {
-        bookId = id
-      },
-      getBookId: () => bookId,
       persistIds: () => {
         persistCount += 1
       },
-      setEditorStatus: (message) => {
-        editorStatus = message
+      busy: async (task) => {
+        if (busyResult === 'skip') {
+          return undefined
+        }
+        return task()
       },
       emit: () => {
         emitCount += 1
       },
-      getStorage: () => storage,
-      setStorage: (next) => {
-        storage = next
-      },
-      getLibraryId: () => libraryId,
-      setLibraryId: (id) => {
-        libraryId = id
-      },
-      setHomeError: (message) => {
-        homeError = message
-        emitHomeError = message
-      },
-      setStatusError: (code, action) => {
-        statusErrors.push({ code, action })
-      },
-      runSave: () => {
-        runSaveCount += 1
+    }
+  }
+
+  function accessFields(): Pick<
+    SessionValue,
+    'accessPhase' | 'bookId' | 'homeError' | 'status'
+  > {
+    return { accessPhase, bookId, homeError, status: { kind: 'idle' } }
+  }
+
+  function buildHost(): BookLockControllerHost {
+    return {
+      setEditorStatus: (message) => {
+        editorStatus = message
       },
       createStorageFromHandle: () => fakeStorage(),
       rememberLibraryHandle: () => Promise.resolve(rememberResult),
@@ -156,29 +181,44 @@ describe('createBookLockController', () => {
         }
         return Promise.resolve(success(handle))
       },
-      handlesReferToSameDirectory: () => Promise.resolve(sameEntry),
-      handleDisplayLabel: () => 'label',
-      bindLibrary: (id, _h, nextStorage, mode) => {
-        boundCalls.push({ id, mode })
-        if (bindResult.ok) {
-          storage = nextStorage
-        }
-        return Promise.resolve(bindResult)
-      },
       resolveLibraryIdForHandle: () => Promise.resolve(resolveLibraryId),
       readPersistedIds: () => persisted,
-      activateLoadedBook: () => Promise.resolve(activateResult),
-      withActionBusy: async (task) => {
-        if (busyResult === 'skip') {
-          return undefined
-        }
-        return task()
-      },
       humanMessageForCode: (code, fallback) => `${code}:${fallback}`,
       acquireBookLock: (id) => locks.acquireBookLock(id),
       pickDirectory: () => pickDirectory(),
       requestReadwritePermission: (handle) =>
         requestReadwritePermission(handle),
+      store: buildStore(),
+      save: {
+        cancel: () => {
+          autosaveCancel()
+        },
+        reset: () => {
+          autosaveReset()
+        },
+        phase: () => savePhase,
+        invalidate: () => {
+          saveEpoch += 1
+        },
+        run: () => {
+          runSaveCount += 1
+        },
+      },
+      doc: {
+        resetOpenBookState: () => {
+          clearDoc()
+        },
+      },
+      activation: {
+        bindLibrary: (id, _h, nextStorage, mode) => {
+          boundCalls.push({ id, mode })
+          if (bindResult.ok) {
+            storage = nextStorage
+          }
+          return Promise.resolve(bindResult)
+        },
+        activateLoadedBook: () => Promise.resolve(activateResult),
+      },
     }
   }
 
@@ -207,7 +247,6 @@ describe('createBookLockController', () => {
     libraryMeta = success({ id: 'lib' })
     activateResult = success(makeBook({ id: 'book-1' }))
     loadedBooks = new Map()
-    sameEntry = true
     busyResult = 'run'
     resolveLibraryId = 'resolved-lib'
     persisted = { libraryId: null, bookId: null }
@@ -379,8 +418,8 @@ describe('createBookLockController', () => {
     peekedHandles.set('lib-1', stored)
     controller.setPendingRegrant('lib-1', null)
     requestReadwritePermission = () => Promise.resolve('unavailable')
+    // Distinct folders without `isSameEntry`: the real check says no match.
     pickDirectory = () => Promise.resolve(picked)
-    sameEntry = false
 
     const mismatch = await controller.regrantLibrary()
 
@@ -616,7 +655,7 @@ describe('createBookLockController', () => {
     libraryId = null
     storage = null
     let activateCalls = 0
-    host.activateLoadedBook = () => {
+    host.activation.activateLoadedBook = () => {
       activateCalls += 1
       return Promise.resolve(activateResult)
     }
@@ -637,7 +676,7 @@ describe('createBookLockController', () => {
     libraryId = null
     storage = null
     let activateCalls = 0
-    host.activateLoadedBook = () => {
+    host.activation.activateLoadedBook = () => {
       activateCalls += 1
       return Promise.resolve(activateResult)
     }
@@ -689,5 +728,154 @@ describe('createBookLockController', () => {
     await controller.regrantLibrary()
 
     expect(emitHomeError).toBe('Library folder was not selected.')
+  })
+
+  describe('on the store and ports (craft-session-state step 4)', () => {
+    it('a status error writes the editor status line and emits once', async () => {
+      peekedHandles.set('lib-1', createFakeBrowserDirectory({ name: 'lib' }))
+      controller.setPendingRegrant('lib-1', null)
+      requestReadwritePermission = () => Promise.resolve('denied')
+
+      await controller.regrantLibrary()
+
+      expect(editorStatus).toBe('permission-required:Could not re-grant.')
+      // Home error cleared, home error set, status error: one emit each.
+      expect(emitCount).toBe(3)
+    })
+
+    it('a mid-session regrant emits for the home error and once after', async () => {
+      bookId = 'book-mid'
+      libraryId = 'lib-mid'
+      storage = fakeStorage()
+
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'mid' }),
+      )
+
+      expect(emitCount).toBe(2)
+    })
+
+    it('regrantLibrary clears a stale home error even when the bind fails', async () => {
+      peekedHandles.set('lib-1', createFakeBrowserDirectory({ name: 'lib' }))
+      controller.setPendingRegrant('lib-1', null)
+      requestReadwritePermission = () => Promise.resolve('granted')
+      bindResult = failure('not-found')
+      homeError = 'stale'
+
+      const result = await controller.regrantLibrary()
+
+      expect(result).toEqual(failure('not-found'))
+      expect(homeError).toBeNull()
+    })
+
+    it('opens the pending book when no book id was persisted', async () => {
+      const book = makeBook({ id: 'pending-book' })
+      loadedBooks.set('pending-book', book)
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      persisted = { libraryId: null, bookId: null }
+      let activated: Book | null = null
+      host.activation.activateLoadedBook = (next) => {
+        activated = next
+        return Promise.resolve(success(next))
+      }
+
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'pending-only' }),
+      )
+
+      expect(activated).toBe(book)
+    })
+
+    it('does not load the book already open', async () => {
+      loadedBooks.set('pending-book', makeBook({ id: 'pending-book' }))
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      bookId = 'pending-book'
+      let activateCalls = 0
+      host.activation.activateLoadedBook = () => {
+        activateCalls += 1
+        return Promise.resolve(activateResult)
+      }
+
+      const result = await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'already-open-loadable' }),
+      )
+
+      expect(result.ok).toBe(true)
+      expect(activateCalls).toBe(0)
+    })
+
+    it('loads nothing without a book to open or without bound storage', async () => {
+      const loads: string[] = []
+      const counting = fakeStorage()
+      counting.loadBook = (id: string) => {
+        loads.push(id)
+        return Promise.resolve(failure('not-found'))
+      }
+      host.createStorageFromHandle = () => counting
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'no-book' }),
+      )
+
+      storage = null
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      host.activation.bindLibrary = () => Promise.resolve(success(undefined))
+      const unbound = await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'unbound' }),
+      )
+
+      expect(unbound.ok).toBe(true)
+      expect(loads).toEqual([])
+    })
+  })
+})
+
+describe('handleDisplayLabel', () => {
+  it('trims the folder name; blank or missing names give undefined', () => {
+    expect(
+      handleDisplayLabel(createFakeBrowserDirectory({ name: '  Trip  ' })),
+    ).toBe('Trip')
+    expect(
+      handleDisplayLabel(createFakeBrowserDirectory({ name: '   ' })),
+    ).toBeUndefined()
+    expect(handleDisplayLabel({})).toBeUndefined()
+    expect(handleDisplayLabel({ name: 7 })).toBeUndefined()
+  })
+})
+
+describe('handlesReferToSameDirectory', () => {
+  const other = createFakeBrowserDirectory({ name: 'other' })
+
+  function withSameEntry(
+    isSameEntry: () => Promise<boolean>,
+  ): SessionDirectoryHandle {
+    return { name: 'left', isSameEntry }
+  }
+
+  it('the same handle is the same folder', async () => {
+    await expect(handlesReferToSameDirectory(other, other)).resolves.toBe(true)
+  })
+
+  it('asks isSameEntry when the handle has it', async () => {
+    await expect(
+      handlesReferToSameDirectory(
+        withSameEntry(() => Promise.resolve(true)),
+        other,
+      ),
+    ).resolves.toBe(true)
+  })
+
+  it('a throwing isSameEntry, or none, is not the same folder', async () => {
+    await expect(
+      handlesReferToSameDirectory(
+        withSameEntry(() => Promise.reject(new Error('gone'))),
+        other,
+      ),
+    ).resolves.toBe(false)
+    await expect(
+      handlesReferToSameDirectory(
+        createFakeBrowserDirectory({ name: 'left' }),
+        other,
+      ),
+    ).resolves.toBe(false)
   })
 })

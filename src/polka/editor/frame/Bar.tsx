@@ -1,0 +1,100 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+  getHistorySnapshot,
+  redoBook,
+  subscribeBookStore,
+  subscribeHistory,
+  undoBook,
+} from '../../../editor/bookStore'
+import { installEditorHistoryShortcut } from '../../../editor/installEditorHistoryShortcut'
+import {
+  installEditorLeaveSave,
+  installEditorSaveShortcut,
+} from '../../../editor/installEditorSaveShortcut'
+import {
+  getProjectSessionSnapshot,
+  leaveEditorForLibrary,
+  renameBookInLibrary,
+  subscribeProjectSession,
+  type ProjectSessionSnapshot,
+} from '../../../editor/projectSession'
+import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
+import { TopBarView } from '../../kitFrame'
+import { back, useView } from '../state/view'
+import { editorToasts } from '../state/toasts'
+import {
+  BAR_OFF,
+  MORE_OFF,
+  pagesOfSpreads,
+  savingState,
+  sizeText,
+} from './barModel'
+import { stepWord } from './stepWords'
+
+const readBook = () => getBookStoreSnapshot().book
+
+/** A new title through today's rename (a library's open book), or the op itself when there is no library (the
+ *  sample trip): one `setTitle` step either way. */
+function rename(project: ProjectSessionSnapshot, title: string): void {
+  if (project.libraryOpen && project.bookId !== null) {
+    void renameBookInLibrary(project.bookId, title)
+    return
+  }
+  dispatchBookOp({ type: 'setTitle', title: normalizeBookTitleInput(title) })
+}
+
+/** The editor's top bar (Spec rd-prod-w2 §6): the kit's `TopBarView` fed by today's book, history and session.
+ *  Ctrl Z, Ctrl Shift Z and Ctrl S are today's installers. */
+export function Bar({ onSize }: { onSize: () => void }) {
+  const { view } = useView()
+  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const history = useSyncExternalStore(
+    subscribeHistory,
+    getHistorySnapshot,
+    getHistorySnapshot,
+  )
+  const project = useSyncExternalStore(
+    subscribeProjectSession,
+    getProjectSessionSnapshot,
+    getProjectSessionSnapshot,
+  )
+
+  useEffect(() => {
+    const offs = [
+      installEditorSaveShortcut(project.libraryOpen),
+      installEditorHistoryShortcut(),
+      installEditorLeaveSave(),
+    ]
+    return () => {
+      for (const off of offs) off()
+    }
+  }, [project.libraryOpen])
+
+  return (
+    <TopBarView
+      view={view === 'book' ? 'book' : 'spread'}
+      mode="arrange"
+      onBack={() => {
+        if (view === 'book') void leaveEditorForLibrary()
+        else back()
+      }}
+      title={displayBookTitle(book.title)}
+      onRename={(title) => {
+        rename(project, title)
+      }}
+      size={sizeText(book.settings.trim)}
+      pagesText={pagesOfSpreads(book.spreads.length)}
+      onSize={onSize}
+      saving={savingState(project)}
+      undo={stepWord(history.undoLabel)}
+      redo={stepWord(history.redoLabel)}
+      onUndo={undoBook}
+      onRedo={redoBook}
+      more={{ off: MORE_OFF }}
+      toasts={editorToasts}
+      off={BAR_OFF}
+    />
+  )
+}

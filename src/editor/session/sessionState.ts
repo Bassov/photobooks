@@ -130,6 +130,68 @@ export const INITIAL_SESSION_UI: SessionUi = {
   recentsRevision: 0,
 }
 
+/**
+ * The book-lock fields of the store's flat value (craft-session-state step 4).
+ * On the union they are `OpenBook.lock` (`bookLock`), `book-blocked`
+ * (`blockedBookId`) and `access-required` (`regrant*`).
+ */
+export interface SessionLockFields {
+  bookLock: BookLock | null
+  blockedBookId: string | null
+  regrantLibraryId: string | null
+  regrantBookId: string | null
+}
+
+export const INITIAL_SESSION_LOCK: SessionLockFields = {
+  bookLock: null,
+  blockedBookId: null,
+  regrantLibraryId: null,
+  regrantBookId: null,
+}
+
+/** A lock transition's writes, in the order today's setters made them. */
+export type SessionLockPatch = Partial<SessionLockFields> & {
+  accessPhase?: AccessPhase
+  bookId?: string | null
+}
+
+/** The book's lock is held → book-open; nothing blocked. */
+export function bookLockTaken(lock: BookLock): SessionLockPatch {
+  return { bookLock: lock, accessPhase: 'idle', blockedBookId: null }
+}
+
+/** The held lock is let go (switch, leave, external hold). */
+export function bookLockReleased(): SessionLockPatch {
+  return { bookLock: null }
+}
+
+/** Another tab holds `bookId` → book-blocked; no open book. */
+export function bookLockBlocked(bookId: string): SessionLockPatch {
+  return {
+    accessPhase: 'locked-elsewhere',
+    blockedBookId: bookId,
+    bookId: null,
+  }
+}
+
+/** access-required: the ids a regrant reopens. */
+export function regrantPending(
+  libraryId: string | null,
+  bookId: string | null,
+): SessionLockPatch {
+  return { regrantLibraryId: libraryId, regrantBookId: bookId }
+}
+
+/** The regrant settled: nothing left to reopen. */
+export function regrantSettled(): SessionLockPatch {
+  return { regrantLibraryId: null, regrantBookId: null }
+}
+
+/** Out of book-blocked and access-required. */
+export function blockedAndPendingCleared(): SessionLockPatch {
+  return { blockedBookId: null, ...regrantSettled() }
+}
+
 /** The bound library of any phase, or `null`. */
 export function boundLibraryOf(state: EditorSessionState): BoundLibrary | null {
   switch (state.phase) {

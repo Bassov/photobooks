@@ -1,0 +1,134 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const project = vi.hoisted(() => {
+  let snapshot = { bookId: 'b1' as string | null }
+  const listeners = new Set<() => void>()
+  return {
+    setBook(bookId: string | null) {
+      snapshot = { bookId }
+      for (const fn of listeners) fn()
+    },
+    getProjectSessionSnapshot: () => snapshot,
+    subscribeProjectSession: (fn: () => void) => {
+      listeners.add(fn)
+      return () => {
+        listeners.delete(fn)
+      }
+    },
+  }
+})
+vi.mock('../../editor/projectSession', () => project)
+// The bar's own tests cover it; here its size button is a plain one.
+vi.mock('./frame/Bar', () => ({
+  Bar: ({ onSize }: { onSize: () => void }) => (
+    <header className="pk-topbar">
+      <button type="button" onClick={onSize}>
+        Size
+      </button>
+    </header>
+  ),
+}))
+vi.mock('./slots/BookSettings', () => ({
+  BookSettings: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Book settings">
+      <button type="button" onClick={onClose}>
+        Close
+      </button>
+    </div>
+  ),
+}))
+
+const { EditorScreen } = await import('./EditorScreen')
+const { getView, open, openCover, openEndpaper, resetView } =
+  await import('./state/view')
+const { end, getCarry, start } = await import('./state/carry')
+const { getReplace, replaceIn } = await import('./state/replace')
+const { editorToasts, say } = await import('./state/toasts')
+
+afterEach(() => {
+  cleanup()
+  resetView()
+  end()
+  project.setBook('b1')
+})
+
+const frame = () => document.querySelector('.pk-frame')
+const settings = () => screen.queryByRole('dialog', { name: 'Book settings' })
+
+/** The editor's own state, all of it set. */
+function busy() {
+  act(() => {
+    open('s1')
+    start({ kind: 'spread', spreadId: 's1' })
+    replaceIn({ spreadId: 's1', frameId: 'f' })
+    say({
+      key: 'k',
+      text: 'Kept',
+      action: { label: 'Show', onAction: vi.fn() },
+    })
+  })
+}
+
+function expectFresh() {
+  expect(getView().view).toBe('book')
+  expect(getCarry().what).toBeNull()
+  expect(getReplace().on).toBeNull()
+  expect(editorToasts.visible).toEqual([])
+}
+
+describe('EditorScreen', () => {
+  it('is the kit’s frame in Arrange with the bar, the table and the tray', () => {
+    render(<EditorScreen />)
+    expect(frame()?.getAttribute('data-mode')).toBe('arrange')
+    expect(frame()?.getAttribute('data-view')).toBe('book')
+    expect(frame()?.querySelector('header.pk-topbar')).not.toBeNull()
+    expect(frame()?.querySelector('main.pk-frame-table')).not.toBeNull()
+    expect(frame()?.querySelector('.pk-frame-tray')?.textContent).toBe('')
+  })
+
+  it('follows the view: a spread, the cover, an endpaper', () => {
+    render(<EditorScreen />)
+    act(() => {
+      open('s1')
+    })
+    expect(frame()?.getAttribute('data-view')).toBe('spread')
+    act(() => {
+      openCover()
+    })
+    expect(frame()?.getAttribute('data-view')).toBe('cover')
+    act(() => {
+      openEndpaper('front')
+    })
+    expect(frame()?.getAttribute('data-view')).toBe('spread')
+    expect(frame()?.querySelector('.pk-frame-table')?.textContent).toBe('')
+  })
+
+  it('the size button opens and closes the Book settings slot', () => {
+    render(<EditorScreen />)
+    expect(settings()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+    expect(settings()).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+    expect(settings()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(settings()).toBeNull()
+  })
+
+  it('another book starts the editor’s state again', () => {
+    render(<EditorScreen />)
+    busy()
+    act(() => {
+      project.setBook('b2')
+    })
+    expectFresh()
+  })
+
+  it('leaving ends the carry and replace, clears toasts, resets the view', () => {
+    const { unmount } = render(<EditorScreen />)
+    busy()
+    unmount()
+    expectFresh()
+  })
+})

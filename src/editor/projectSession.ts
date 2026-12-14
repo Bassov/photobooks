@@ -82,6 +82,8 @@ import {
 } from './session/sessionStore'
 import {
   createBookLockController,
+  handleDisplayLabel,
+  handlesReferToSameDirectory,
   LOCK_BANNER_MESSAGE,
   type BookLockController,
   type BookLockControllerHost,
@@ -258,7 +260,7 @@ const sessionStore: SessionStore<ProjectSessionSnapshot> = createSessionStore({
       savePhase,
       saving: savePhase === 'saving',
       accessPhase: value.accessPhase,
-      blockedBookId: bookLocks.getBlockedBookId(),
+      blockedBookId: value.blockedBookId,
       surface: value.surface,
       restorePending: value.restorePending,
       actionBusy: value.actionBusy,
@@ -309,78 +311,56 @@ async function rememberLibraryHandle(
 
 function buildBookLockHost(): BookLockControllerHost {
   return {
-    cancelAutosave: () => {
-      autosave.cancel()
-    },
-    resetAutosave: () => {
-      autosave.reset()
-    },
-    getSavePhase: () => autosave.getSavePhase(),
-    bumpSaveEpoch: () => {
-      saveEpoch += 1
-    },
-    clearLockedPlaceholderDocument: () => {
-      withoutDirtyTracking(() => {
-        resetOpenBookState({
-          book: createEmptyLibraryBook('locked-placeholder'),
-          sessionMeta: new Map(),
-          importRunning: false,
-          importExpectedCount: 0,
-        })
-      })
-      dirty = false
-    },
-    setAccessPhase: (phase) => {
-      sessionStore.apply({ accessPhase: phase })
-    },
-    setBookId: (id) => {
-      sessionStore.apply({ bookId: id })
-    },
-    getBookId: () => current().bookId,
-    persistIds: () => {
-      sessionStore.persistIds()
-    },
     setEditorStatus: (message) => {
       setEditorStatus(message)
-    },
-    emit: () => {
-      emit()
-    },
-    getStorage: () => current().storage,
-    setStorage: (next) => {
-      sessionStore.setStorage(next)
-    },
-    getLibraryId: () => current().libraryId,
-    setLibraryId: (id) => {
-      sessionStore.setLibraryId(id)
-    },
-    setHomeError: (message) => {
-      setHomeError(message)
-    },
-    setStatusError: (code, action) => {
-      setStatus({ kind: 'error', code, action })
-    },
-    runSave: () => {
-      runSave(false)
     },
     createStorageFromHandle: (handle) => createStorageFromHandle(handle),
     rememberLibraryHandle: (id, handle, label) =>
       rememberLibraryHandle(id, handle, label),
     peekLibraryHandle: (id) => session.peekLibraryHandle(id),
-    handlesReferToSameDirectory: (left, right) =>
-      handlesReferToSameDirectory(left, right),
-    handleDisplayLabel: (handle) => handleDisplayLabel(handle),
-    bindLibrary: (id, handle, nextStorage, mode) =>
-      libraryActivation.bindLibrary(id, handle, nextStorage, mode),
     resolveLibraryIdForHandle: (handle) => resolveLibraryIdForHandle(handle),
     readPersistedIds: () => readPersistedIds(),
-    activateLoadedBook: (book) => libraryActivation.activateLoadedBook(book),
-    withActionBusy: (task) => withActionBusy(task),
-    humanMessageForCode: (code, fallback) =>
-      humanMessageForCode(code, fallback),
     acquireBookLock: (id) => session.acquireBookLock(id),
     pickDirectory: () => pickDirectory(),
     requestReadwritePermission: (handle) => requestReadwritePermission(handle),
+    humanMessageForCode: (code, fallback) =>
+      humanMessageForCode(code, fallback),
+    store: sessionStore,
+    save: {
+      cancel: () => {
+        autosave.cancel()
+      },
+      reset: () => {
+        autosave.reset()
+      },
+      phase: () => autosave.getSavePhase(),
+      invalidate: () => {
+        saveEpoch += 1
+      },
+      run: () => {
+        runSave(false)
+      },
+    },
+    doc: {
+      resetOpenBookState: (emptyBookId) => {
+        withoutDirtyTracking(() => {
+          resetOpenBookState({
+            book: createEmptyLibraryBook(emptyBookId),
+            sessionMeta: new Map(),
+            importRunning: false,
+            importExpectedCount: 0,
+          })
+        })
+        dirty = false
+      },
+    },
+    // Lazy: `libraryActivation` is created after the lock controller and
+    // rebuilt by `resetProjectSessionForTests`.
+    activation: {
+      bindLibrary: (id, handle, nextStorage, mode) =>
+        libraryActivation.bindLibrary(id, handle, nextStorage, mode),
+      activateLoadedBook: (book) => libraryActivation.activateLoadedBook(book),
+    },
   }
 }
 
@@ -707,26 +687,6 @@ function persistIds(): void {
   sessionStore.persistIds()
 }
 
-async function handlesReferToSameDirectory(
-  left: SessionDirectoryHandle,
-  right: SessionDirectoryHandle,
-): Promise<boolean> {
-  if (left === right) {
-    return true
-  }
-  const leftEntry = left as {
-    isSameEntry?: (other: SessionDirectoryHandle) => Promise<boolean>
-  }
-  if (typeof leftEntry.isSameEntry === 'function') {
-    try {
-      return await leftEntry.isSameEntry(right)
-    } catch {
-      return false
-    }
-  }
-  return false
-}
-
 async function resolveLibraryIdForHandle(
   handle: SessionDirectoryHandle,
 ): Promise<string> {
@@ -746,16 +706,6 @@ async function resolveLibraryIdForHandle(
     }
   }
   return DEFAULT_LIBRARY_ID
-}
-
-function handleDisplayLabel(
-  handle: SessionDirectoryHandle,
-): string | undefined {
-  if ('name' in handle && typeof handle.name === 'string') {
-    const name = handle.name.trim()
-    return name.length > 0 ? name : undefined
-  }
-  return undefined
 }
 
 function enterEditorSurface(): void {

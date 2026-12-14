@@ -1,0 +1,9 @@
+/* The product's root is the window: the kit's editor frame fills it (Spec rd-prod-w2 §6), no stand-in padding.
+   No centring either: block layout honours `justify-items`, and the frame (inline-size containment) would shrink
+   to its min-width. */
+.po-root[data-surface='editor'] {
+  display: block;
+  place-items: normal;
+  height: 100%;
+  padding: 0;
+}

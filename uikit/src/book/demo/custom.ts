@@ -24,15 +24,9 @@ const near = (a: Frame, b: Frame) =>
   Math.abs(a.y - b.y) * SPREAD_MM.h <= NEAR_MM &&
   Math.abs(a.h - b.h) * SPREAD_MM.h <= NEAR_MM
 
-/** `10 frames`; `1 frame`. */
-export function framesWord(n: number): string {
-  return `${String(n)} ${n === 1 ? "frame" : "frames"}`
-}
+import { customName } from "../LayoutsSheet/words"
 
-/** `Custom, 10 frames`; `Custom, 1 frame`. */
-export function customName(n: number): string {
-  return `Custom, ${framesWord(n)}`
-}
+export { customName, framesWord } from "../LayoutsSheet/words"
 
 /** The spread's own arrangement as a layout (its id the spread's layout's, its frames `ownFrames`), or `null` when
  *  its frames are the layout it was given. */
