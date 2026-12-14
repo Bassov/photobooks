@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FIRST_RUN_PRINTS, SAMPLE_HOST } from './prints'
+import { BASE } from '../kitSample'
+import { FIRST_RUN_PRINTS } from './prints'
 
 // The kit's own value (Designer Spec rd-prod-w1 §5): read through a glob so the
 // demo module stays out of the product's import graph.
@@ -18,8 +19,8 @@ describe('first-run prints', () => {
 
   it('are the sample photos 03, 11 and 08 at 640 from the sample host', () => {
     expect(FIRST_RUN_PRINTS.map((p) => p.src)).toEqual(
-      ['03', '11', '08'].map((id) => `${SAMPLE_HOST}/${id}-640.webp`),
+      ['03', '11', '08'].map((id) => `${BASE}${id}-640.webp`),
     )
-    expect(SAMPLE_HOST.startsWith('https://')).toBe(true)
+    expect(BASE.startsWith('https://')).toBe(true)
   })
 })
