@@ -14,9 +14,8 @@ import {
   type Spread,
 } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
-import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { dispatchBookOp, getBookStoreSnapshot } from './bookStore'
-import { getCropTarget } from './cropMode'
+import { editorHit, hitFrame, hitSpread } from './editorHit'
 import { getEditorTool, setEditorTool } from './editorToolStore'
 import {
   STATUS_FRAME_LOCKED,
@@ -48,7 +47,7 @@ import {
   type MarqueeSession,
 } from './marquee'
 import { setSnapHint } from './snapHint'
-import { installInteractionMode, isSpaceHeld } from './interactionMode'
+import { installInteractionMode } from './interactionMode'
 import { isTypingTarget } from './isTypingTarget'
 import { paintedOf } from './selectionPeer'
 import { nextEditKey, startTextEdit } from './textEditStore'
@@ -712,18 +711,24 @@ export function installFrameGesture(): () => void {
   }
 
   const onDown = (event: PointerEvent): void => {
+    if (session !== null) {
+      return
+    }
+    const hit = editorHit(event.target)
     if (
-      session !== null ||
-      // Space-drag is the pasteboard pan; it never starts a frame gesture.
-      isSpaceHeld() ||
+      // Space-drag is the pasteboard pan and crop mode owns its presses;
+      // neither starts a frame gesture.
+      hit.kind === 'pan' ||
+      hit.kind === 'crop' ||
       event.button !== 0 ||
       !(event.target instanceof Element) ||
-      isTypingTarget(event.target) ||
-      getCropTarget() !== null
+      isTypingTarget(event.target)
     ) {
       return
     }
-    const spreadEl = event.target.closest<HTMLElement>(SPREAD_SELECTOR)
+    const spreadEl = hitSpread(hit)
+    const pressed = hitFrame(hit)
+    const onHandle = hit.kind === 'handle'
     const tool = getEditorTool()
     if (spreadEl === null) {
       // The pasteboard gray: only a Select-tool marquee starts here.
@@ -752,14 +757,11 @@ export function installFrameGesture(): () => void {
       listen()
       return
     }
-    const frameEl = event.target.closest<HTMLElement>('.spread-frame')
-    const textFrame =
-      frameEl instanceof HTMLButtonElement &&
-      frameEl.getAttribute('data-kind') === 'text'
+    const frameEl = pressed?.element ?? null
+    const textFrame = pressed?.own === true && pressed.text
     if (tool === 'text' && textFrame) {
       // Text on a text frame: select it and type (Designer text-frames).
-      const spreadId = spreadEl.getAttribute('data-spread-id') ?? ''
-      const frameId = frameEl.getAttribute('data-frame-id') ?? ''
+      const { spreadId, frameId } = pressed
       event.preventDefault()
       setFrameSource({ spreadId, frameId })
       setEditorTool('select')
@@ -781,7 +783,7 @@ export function installFrameGesture(): () => void {
       event.altKey &&
       !(event.ctrlKey || event.metaKey) &&
       frameEl instanceof HTMLButtonElement &&
-      event.target.closest('[data-handle]') === null
+      !onHandle
         ? duplicateSession(event, spreadEl, frameEl)
         : null
     if (duplicate !== null) {
@@ -795,8 +797,7 @@ export function installFrameGesture(): () => void {
         ? groupSession(event, spreadEl, frameEl)
         : null
     if (
-      (tool === 'frame' &&
-        (frameEl === null || event.target.closest('[data-handle]') !== null)) ||
+      (tool === 'frame' && (frameEl === null || onHandle)) ||
       // Text starts on paper or over a photo frame (captions on photos).
       tool === 'text'
     ) {
@@ -834,13 +835,14 @@ export function installFrameGesture(): () => void {
     } else if (
       tool === 'select' &&
       frameEl instanceof HTMLButtonElement &&
-      event.target.closest('[data-handle]') === null &&
+      pressed !== null &&
+      !onHandle &&
       // Only an empty frame (or a text frame) moves by its body. A filled
       // frame, selected or not, keeps the photo drag-and-drop (kit #/demo
       // step 17: the swap drag and its hint win over the move).
-      (frameEl.getAttribute('data-filled') === 'false' || textFrame)
+      !pressed.filled
     ) {
-      const frameId = frameEl.getAttribute('data-frame-id') ?? ''
+      const { frameId } = pressed
       const ctx = spreadContext(spreadEl, [frameId])
       const frame =
         ctx === null ? undefined : findSpreadFrame(ctx.spread, frameId)

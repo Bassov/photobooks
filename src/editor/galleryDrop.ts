@@ -2,6 +2,7 @@ import { resolveSpread, type Book } from '../core'
 import { measureHandlerSync } from '../perf/measureHandler'
 import { SPREAD_SELECTOR } from '../render/spreadViewSelector'
 import { uiScale } from '../ui/uiScale'
+import { frameAt } from './editorHit'
 import { isTypingTarget } from './isTypingTarget'
 import {
   dispatchBookOp,
@@ -695,11 +696,8 @@ export function installEditorKeys(): () => void {
       event.preventDefault()
       return
     }
-    const button = event.target.closest('button.spread-frame')
-    if (
-      !(button instanceof HTMLElement) ||
-      button.getAttribute('data-filled') !== 'true'
-    ) {
+    const frame = frameAt(event.target)
+    if (frame === null || !frame.own || !frame.filled) {
       // A filled focused frame unplaces below; otherwise Delete removes the
       // selected empty frame.
       if (removeSelectedEmptyFrame()) {
@@ -707,21 +705,8 @@ export function installEditorKeys(): () => void {
       }
       return
     }
-    const frameId = button.getAttribute('data-frame-id')
-    const spreadId = button
-      .closest('[data-spread-id]')
-      ?.getAttribute('data-spread-id')
-    if (
-      frameId === null ||
-      frameId === '' ||
-      spreadId === null ||
-      spreadId === undefined ||
-      spreadId === ''
-    ) {
-      return
-    }
     event.preventDefault()
-    const source = { spreadId, frameId }
+    const source = { spreadId: frame.spreadId, frameId: frame.frameId }
     unplaceFrame(source)
     focusFrameButton(source)
   }
