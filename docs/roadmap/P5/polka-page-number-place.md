@@ -11,14 +11,14 @@ UI: P37c (Book settings' `Show` and `Position`) is the caller. D8 override: no i
 `src/core/schema.ts`, `src/core/pageNumbers.ts`, `src/core/ops/applyBookOp.ts`, `src/editor/bookHistory.ts` and
 their tests.
 
-- [ ] `pageNumbering.position?: PageNumberPosition` (the masters' place type). Absent: nothing is written on open
+- [x] `pageNumbering.position?: PageNumberPosition` (the masters' place type). Absent: nothing is written on open
       (R4); a master saved with its own place keeps it.
-- [ ] Reading the book's place: `pageNumbering.position`, else the default master's place, else `outer`.
-- [ ] Op `setBookPageNumbers { show?: boolean; position?: PageNumberPosition }`, one undo step. `position` writes
+- [x] Reading the book's place: `pageNumbering.position`, else the default master's place, else `outer`.
+- [x] Op `setBookPageNumbers { show?: boolean; position?: PageNumberPosition }`, one undo step. `position` writes
       the book's place and the place of every master that shows numbers; `show: false` hides numbers on every
       master; `show: true` shows them on every master at the book's place. A book with no master behaves as
       today's inspector (`BookSettingsPageNumbers`) does.
-- [ ] Step word for P09a's table (`stepWords.ts` is not on main): named in the PR body, not created here.
+- [x] Step word for P09a's table (`stepWords.ts` is not on main): named in the PR body, not created here.
 - **Browser check:** none (no UI; P37c draws Show and Position).
 
 ## Done when
