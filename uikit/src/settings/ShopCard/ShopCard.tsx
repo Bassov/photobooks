@@ -8,9 +8,9 @@ import { TextField } from "../../ui/TextField/TextField"
 import { CutText } from "../CutText/CutText"
 import { SettingsCard } from "../SettingsCard/SettingsCard"
 import { settingsRow } from "../SettingsRows/SettingsRows"
-import { wrongOf } from "../demo/shopRules"
-import { GENERIC_SHOP, GROUPS, SHOPS, type PickedShop, type ShopNumber, type ShopNumbers } from "../demo/shops"
-import { useKept } from "../demo/useKept"
+import { wrongOf } from "../shopRules"
+import { GROUPS, SHOPS, type PickedShop, type ShopNumber, type ShopNumbers } from "../shops"
+import { useKept } from "../useKept"
 import "./ShopCard.css"
 
 export interface ShopCardProps {
@@ -18,6 +18,10 @@ export interface ShopCardProps {
   shop: PickedShop
   /** A number is kept: when its field is left or Enter is pressed (spec 4.2). */
   onKeep: (key: ShopNumber, value: number) => void
+  /** The name of the shop new books start with once this one is deleted (Delete…'s second sentence). */
+  fallback: string
+  /** The name field's most letters (none: no limit). */
+  nameMax?: number
 }
 
 type Row = (typeof GROUPS)[number]["rows"][number]
@@ -90,11 +94,13 @@ function NumberRow({
 function NameField({
   name,
   select,
+  max,
   onKeep,
   onDone,
 }: {
   name: string
   select: "end" | "all"
+  max: number | undefined
   onKeep: (name: string) => void
   /** The field goes; `back`: by a key, focus goes back to the "…". */
   onDone: (back: boolean) => void
@@ -116,6 +122,7 @@ function NameField({
     <TextField
       {...kept.field}
       aria-label={SHOPS.name}
+      maxLength={max}
       className="pk-shop-namefld"
       autoFocus
       spellCheck="false"
@@ -145,10 +152,12 @@ function NameField({
  *  `open` is. */
 function DeleteQuestion({
   shop,
+  fallback,
   open,
   onClose,
 }: {
   shop: PickedShop
+  fallback: string
   open: boolean
   onClose: () => void
 }) {
@@ -171,7 +180,7 @@ function DeleteQuestion({
       <Dialog tone="loss" title={SHOPS.ask(shop.name)} confirm={SHOPS.confirmDelete} onConfirm={shop.edit?.remove}>
         <p>
           {SHOPS.keeps}
-          {shop.edit?.isForNew ? ` ${SHOPS.fallsBack(GENERIC_SHOP.name)}` : null}
+          {shop.edit?.isForNew ? ` ${SHOPS.fallsBack(fallback)}` : null}
         </p>
       </Dialog>
     </OverlayTriggerStateContext.Provider>
@@ -182,7 +191,7 @@ function DeleteQuestion({
  *  in a head 30 tall, one line cut with an ellipsis, and at its right the "…" (28) with Rename, Duplicate and
  *  Delete…, its menu 184 wide, right edges together; then four groups of number rows, label 150, field 194. A
  *  wrong number keeps its message under its field and is not kept. */
-export function ShopCard({ shop, onKeep }: ShopCardProps) {
+export function ShopCard({ shop, onKeep, fallback, nameMax }: ShopCardProps) {
   const ids = useId()
   const opening = shop.edit?.opening ?? {}
   const [naming, setNaming] = useState(opening.name)
@@ -209,6 +218,7 @@ export function ShopCard({ shop, onKeep }: ShopCardProps) {
           <NameField
             name={shop.name}
             select={naming}
+            max={nameMax}
             onKeep={(name) => shop.edit?.rename(name)}
             onDone={(back) => {
               refocus.current = back
@@ -248,7 +258,7 @@ export function ShopCard({ shop, onKeep }: ShopCardProps) {
           ))}
         </div>
       ))}
-      {shop.edit ? <DeleteQuestion shop={shop} open={asking} onClose={close} /> : null}
+      {shop.edit ? <DeleteQuestion shop={shop} fallback={fallback} open={asking} onClose={close} /> : null}
     </SettingsCard>
   )
 }
