@@ -5,6 +5,8 @@ import { ChangeFolderDialog } from "../../start/ChangeFolderDialog/ChangeFolderD
 import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "../../start/demo/library"
 import { StartToasts } from "../../start/demo/state"
 import { type ToastContent, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
+import { hostIn } from "../OutLink/OutLink"
+import { type OutGate, OutGateContext } from "../OutLink/outGate"
 import { SectionList, SectionSelect } from "../SectionList/SectionList"
 import { SettingsBar } from "../SettingsBar/SettingsBar"
 import { SettingsPage } from "../SettingsPage/SettingsPage"
@@ -13,7 +15,7 @@ import { ShopList } from "../ShopList/ShopList"
 import { type Hosting, type HostingStart, useHosting } from "./hosting"
 import { hostingCard, HostingSection } from "./HostingSection"
 import { LibrarySection } from "./LibrarySection"
-import { useShops, type ShopsStart } from "./shops"
+import { GENERIC_SHOP, useShops, type ShopsStart } from "./shops"
 import { SiteSection } from "./SiteSection"
 import { type Access, type Back, CHANGED_MS, type SettingsStart } from "./state"
 import { BAR, LEAD, PICK, SECTIONS, SITE_VALUES, type Section, type SiteValues } from "./words"
@@ -163,6 +165,7 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
       <ShopCard
         key={shops.picked.id}
         shop={shops.picked}
+        fallback={GENERIC_SHOP.name}
         onKeep={(key, value) => {
           if (shops.picked) shops.keep(shops.picked.id, key, value)
         }}
@@ -178,67 +181,74 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
     if (was.phase === "checking" && now.phase === "connected") walk?.say("hosting")
   })
   const card = section === "Hosting" ? hostingCard(hosting) : shopCard
+  // in the walk (rd-demo X10) a link that leaves goes nowhere: the strip's line says `leaves` with its host
+  const outGate = useMemo<OutGate | null>(
+    () => (walk ? (href) => walk.say("leaves", { host: hostIn(href) }) : null),
+    [walk],
+  )
   return (
-    <div className="pk-set-host" data-shown={shown ?? undefined} ref={folderChange.host}>
-      <SettingsBar
-        back={start.back}
-        title={BAR.title}
-        onBack={() => {
-          if (walk) walk.backFromSettings()
-          else setShown(start.back)
-        }}
-      />
-      <SettingsPage
-        nav={<SectionList {...sections} />}
-        pick={<SectionSelect {...sections} label={PICK.label} />}
-        title={section}
-        lead={LEAD[section]}
-        card={card}
-      >
-        {section === "Print shops" ? (
-          <ShopList
-            builtIn={shops.builtIn}
-            own={shops.own}
-            picked={shops.picked}
-            forNew={shops.forNew}
-            forNewOpen={shops.forNewOpen}
-            onPick={shops.pick}
-            onPickForNew={shops.pickForNew}
-            onDuplicate={shops.duplicate}
-            onCreate={shops.create}
-          />
-        ) : (
-          <Column
-            section={section}
-            kept={{
-              hosting,
-              hostingStart: start.hosting,
-              folder: folderChange.folder,
-              access,
-              site,
-              onAccess: setAccess,
-              onChangeFolder: folderChange.ask,
-              onSite: (next) => {
-                setSite(next)
-                walk?.keepSettings({ site: next })
-              },
-              typing,
-            }}
-          />
-        )}
-      </SettingsPage>
-      {/* rd-start's question, as it is: its scrim stands in the closest `.pk-start`, here a holder with no box
-          (SettingsDemo.css), absolute over the whole Settings frame */}
-      <div className="pk-start pk-set-ask" ref={folderChange.holder}>
-        <ChangeFolderDialog
-          open={folderChange.changing}
-          count={folderChange.folder.books.length}
-          path={folderPath(folderChange.folder)}
-          onChoose={folderChange.choose}
-          onClose={folderChange.close}
+    <OutGateContext.Provider value={outGate}>
+      <div className="pk-set-host" data-shown={shown ?? undefined} ref={folderChange.host}>
+        <SettingsBar
+          back={start.back}
+          title={BAR.title}
+          onBack={() => {
+            if (walk) walk.backFromSettings()
+            else setShown(start.back)
+          }}
         />
+        <SettingsPage
+          nav={<SectionList {...sections} />}
+          pick={<SectionSelect {...sections} label={PICK.label} />}
+          title={section}
+          lead={LEAD[section]}
+          card={card}
+        >
+          {section === "Print shops" ? (
+            <ShopList
+              builtIn={shops.builtIn}
+              own={shops.own}
+              picked={shops.picked}
+              forNew={shops.forNew}
+              forNewOpen={shops.forNewOpen}
+              onPick={shops.pick}
+              onPickForNew={shops.pickForNew}
+              onDuplicate={shops.duplicate}
+              onCreate={shops.create}
+            />
+          ) : (
+            <Column
+              section={section}
+              kept={{
+                hosting,
+                hostingStart: start.hosting,
+                folder: folderChange.folder,
+                access,
+                site,
+                onAccess: setAccess,
+                onChangeFolder: folderChange.ask,
+                onSite: (next) => {
+                  setSite(next)
+                  walk?.keepSettings({ site: next })
+                },
+                typing,
+              }}
+            />
+          )}
+        </SettingsPage>
+        {/* rd-start's question, as it is: its scrim stands in the closest `.pk-start`, here a holder with no box
+            (SettingsDemo.css), absolute over the whole Settings frame */}
+        <div className="pk-start pk-set-ask" ref={folderChange.holder}>
+          <ChangeFolderDialog
+            open={folderChange.changing}
+            count={folderChange.folder.books.length}
+            path={folderPath(folderChange.folder)}
+            onChoose={folderChange.choose}
+            onClose={folderChange.close}
+          />
+        </div>
+        <ToastRegion queue={folderChange.toasts} />
       </div>
-      <ToastRegion queue={folderChange.toasts} />
-    </div>
+    </OutGateContext.Provider>
   )
 }

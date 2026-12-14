@@ -6,7 +6,7 @@ import { ListBoxItem, ListBoxSection } from "../../ui/ListBox/ListBox"
 import { Select } from "../../ui/Select/Select"
 import { CutTips } from "../CutText/CutText"
 import { settingsRow } from "../SettingsRows/SettingsRows"
-import { factsOf, SHOPS, type Shop } from "../demo/shops"
+import { factsOf, SHOPS, type Shop } from "../shops"
 import "./ShopList.css"
 
 export interface ShopListProps {
