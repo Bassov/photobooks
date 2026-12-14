@@ -9,24 +9,19 @@ import assert from 'node:assert/strict'
 import {
   createMemoryLibraryStorage,
   createMemorySessionState,
-  type LibraryStorage,
   type SessionDirectoryHandle,
   type StorageFailureCode,
   type StorageResult,
 } from '../../project'
 import { createFakeBrowserDirectory } from '../../project/fsa/browserDirectory.test-helpers'
+import { LOCK_BANNER_MESSAGE } from './bookLockController'
 import {
   createLibraryActivation,
+  humanMessageForCode,
+  STORAGE_UNAVAILABLE_MESSAGE,
   type LibraryActivation,
-  type LibraryActivationAccessPhase,
-  type LibraryActivationHost,
-  type LibraryActivationStatus,
-  type LibraryActivationSurface,
 } from './libraryActivation'
-
-function success<T>(value: T): StorageResult<T> {
-  return { ok: true, value }
-}
+import { createTestDeps, type TestDeps } from './libraryActivation.test-helpers'
 
 function failure(code: StorageFailureCode): StorageResult<never> {
   return { ok: false, code }
@@ -57,336 +52,12 @@ function bookWithFrameAsset(id: string, assetId: string) {
 }
 
 describe('createLibraryActivation', () => {
-  let storage: LibraryStorage | null
-  let libraryId: string | null
-  let bookId: string | null
-  let book = makeBook({ id: 'session-book', gallery: [] })
-  let dirty = false
-  let accessPhase: LibraryActivationAccessPhase
-  let surface: LibraryActivationSurface
-  let status: LibraryActivationStatus
-  let homeError: string | null
-  let editorStatus: string | null
-  let restorePending = false
-  let preferredLibraryId: string | null
-  let heldLocks = new Set<string>()
-  let flushResult: StorageResult<void>
-  let pickDirectory: () => Promise<FileSystemDirectoryHandle | null>
-  let storagesByHandle = new Map<string, LibraryStorage>()
-  let resolveIdByHandle = new Map<string, string>()
-  let remembered = new Map<string, SessionDirectoryHandle>()
-  let recallResults = new Map<string, StorageResult<SessionDirectoryHandle>>()
-  let recallThrows = new Set<string>()
-  /** IndexedDB labels by library id (remembered libraries). */
-  let labels = new Map<string, string>()
-  /** Handle names whose folder reads say `NotFoundError`. */
-  let goneFolders = new Set<string>()
-  let libraryMissing = false
-  let activeIds = {
-    libraryId: null as string | null,
-    bookId: null as string | null,
-  }
-  let persisted = {
-    libraryId: null as string | null,
-    bookId: null as string | null,
-  }
-  let assetClears = 0
-  let pendingRegrant: { libraryId: string | null; bookId: string | null } | null
-  let takeBookLockResult: StorageResult<void> | null
-  let getActiveIdsImpl: () => Promise<{
-    libraryId: string | null
-    bookId: string | null
-  }>
-  let resetAutosave = vi.fn()
-  let cancelAutosave = vi.fn()
-  let emit = vi.fn()
-  let clearAssetSources = vi.fn(() => {
-    assetClears += 1
-  })
-  let setPendingRegrant = vi.fn(
-    (nextLibraryId: string | null, nextBookId: string | null) => {
-      pendingRegrant = { libraryId: nextLibraryId, bookId: nextBookId }
-    },
-  )
-  let releaseHeldBookLock = vi.fn(() => {
-    heldLocks.clear()
-    return Promise.resolve()
-  })
-  let persistIds = vi.fn(() => {
-    persisted = { libraryId, bookId }
-    activeIds = { libraryId, bookId }
-  })
-  let setStatus = vi.fn((next: LibraryActivationStatus) => {
-    status = next
-  })
-  let setAccessPhase = vi.fn((phase: LibraryActivationAccessPhase) => {
-    accessPhase = phase
-  })
-  let setHomeError = vi.fn((message: string | null) => {
-    homeError = message
-  })
-  let setDirty = vi.fn((next: boolean) => {
-    dirty = next
-  })
-  let setSurface = vi.fn((next: LibraryActivationSurface) => {
-    surface = next
-  })
-  let setBookId = vi.fn((id: string | null) => {
-    bookId = id
-  })
-  let setLibraryId = vi.fn((id: string | null) => {
-    libraryId = id
-  })
-  let setActiveIds = vi.fn(
-    (ids: { libraryId: string | null; bookId: string | null }) => {
-      activeIds = { ...ids }
-    },
-  )
-  let clearBlockedAndPending = vi.fn(() => {
-    pendingRegrant = null
-  })
-  let clearPersistedIdKeys = vi.fn(() => {
-    persisted = { libraryId: null, bookId: null }
-  })
-  let setRestorePending = vi.fn((next: boolean) => {
-    restorePending = next
-  })
+  let t: TestDeps
   let controller: LibraryActivation
-  let host: LibraryActivationHost
-
-  function handleName(handle: SessionDirectoryHandle): string {
-    if ('name' in handle && typeof handle.name === 'string') {
-      return handle.name
-    }
-    return 'unnamed'
-  }
-
-  function buildHost(): LibraryActivationHost {
-    return {
-      withActionBusy: async (task) => task(),
-      pickDirectory: () => pickDirectory(),
-      createStorageFromHandle: (handle) => {
-        const name = handleName(handle)
-        const next = storagesByHandle.get(name)
-        assert(next, `missing storage for handle ${name}`)
-        return next
-      },
-      resolveLibraryIdForHandle: (handle) =>
-        Promise.resolve(
-          resolveIdByHandle.get(handleName(handle)) ?? handleName(handle),
-        ),
-      flushPendingSaveBeforeRelease: () => Promise.resolve(flushResult),
-      releaseHeldBookLock: () => releaseHeldBookLock(),
-      takeBookLock: (id) => {
-        if (takeBookLockResult) {
-          return Promise.resolve(takeBookLockResult)
-        }
-        if (heldLocks.has(id)) {
-          return Promise.resolve(failure('locked-elsewhere'))
-        }
-        heldLocks.add(id)
-        return Promise.resolve(success(undefined))
-      },
-      setPendingRegrant: (nextLibraryId, nextBookId) => {
-        setPendingRegrant(nextLibraryId, nextBookId)
-      },
-      clearBlockedAndPending: () => {
-        clearBlockedAndPending()
-      },
-      resetAutosave: () => {
-        resetAutosave()
-      },
-      cancelAutosave: () => {
-        cancelAutosave()
-      },
-      persistIds: () => {
-        persistIds()
-      },
-      clearPersistedIdKeys: () => {
-        clearPersistedIdKeys()
-      },
-      setActiveIds: (ids) => {
-        setActiveIds(ids)
-      },
-      getActiveIds: () => getActiveIdsImpl(),
-      rememberLibraryHandle: (id, handle) => {
-        remembered.set(id, handle)
-        return Promise.resolve(success(undefined))
-      },
-      recallLibraryHandle: (id) => {
-        if (recallThrows.has(id)) {
-          return Promise.reject(new Error('recall boom'))
-        }
-        const forced = recallResults.get(id)
-        if (forced) {
-          return Promise.resolve(forced)
-        }
-        const handle = remembered.get(id)
-        if (!handle) {
-          return Promise.resolve(failure('not-found'))
-        }
-        return Promise.resolve(success(handle))
-      },
-      peekLibraryHandle: (id) => {
-        const handle = remembered.get(id)
-        return Promise.resolve(handle ? success(handle) : failure('not-found'))
-      },
-      getLibraryLabel: (id) => Promise.resolve(labels.get(id) ?? null),
-      libraryFolderMissing: (handle) =>
-        Promise.resolve(goneFolders.has(handleName(handle))),
-      setLibraryMissing: (next) => {
-        libraryMissing = next
-      },
-      handleDisplayLabel: (handle) => handleName(handle),
-      humanMessageForCode: (_code, fallback) => fallback,
-      setHomeError: (message) => {
-        setHomeError(message)
-      },
-      setStatus: (next) => {
-        setStatus(next)
-      },
-      setEditorStatus: (message) => {
-        editorStatus = message
-      },
-      setPermissionRequiredAccess: () => {
-        accessPhase = 'permission-required'
-      },
-      getAccessPhase: () => accessPhase,
-      setAccessPhase: (phase) => {
-        setAccessPhase(phase)
-      },
-      setSurface: (next) => {
-        setSurface(next)
-      },
-      emit: () => {
-        emit()
-      },
-      getStorage: () => storage,
-      setStorage: (next) => {
-        storage = next
-      },
-      getLibraryId: () => libraryId,
-      setLibraryId: (id) => {
-        setLibraryId(id)
-      },
-      getBookId: () => bookId,
-      setBookId: (id) => {
-        setBookId(id)
-      },
-      setDirty: (next) => {
-        setDirty(next)
-      },
-      getBook: () => book,
-      resetBookStore: (next) => {
-        book = next
-      },
-      withoutDirtyTracking: (fn) => {
-        fn()
-      },
-      withoutDirtyTrackingAsync: async (fn) => fn(),
-      clearAssetSources: () => {
-        clearAssetSources()
-      },
-      createEmptyLibraryBook: (id) => makeBook({ id, gallery: [] }),
-      nowId: () => 'empty-book-id',
-      upgradeSessionAssets: () => Promise.resolve(),
-      readPersistedIds: () => persisted,
-      setRestorePending: (next) => {
-        setRestorePending(next)
-      },
-      setPreferredLibraryId: (id) => {
-        preferredLibraryId = id
-      },
-      defaultLibraryId: () => 'library',
-    }
-  }
 
   beforeEach(() => {
-    storage = null
-    libraryId = null
-    bookId = null
-    book = makeBook({ id: 'session-book', gallery: [] })
-    dirty = false
-    accessPhase = 'idle'
-    surface = 'library'
-    status = { kind: 'idle' }
-    homeError = null
-    editorStatus = null
-    restorePending = false
-    preferredLibraryId = null
-    heldLocks = new Set()
-    flushResult = success(undefined)
-    pickDirectory = () => Promise.resolve(null)
-    storagesByHandle = new Map()
-    resolveIdByHandle = new Map()
-    remembered = new Map()
-    recallResults = new Map()
-    recallThrows = new Set()
-    labels = new Map()
-    goneFolders = new Set()
-    libraryMissing = false
-    activeIds = { libraryId: null, bookId: null }
-    persisted = { libraryId: null, bookId: null }
-    assetClears = 0
-    pendingRegrant = null
-    takeBookLockResult = null
-    getActiveIdsImpl = () => Promise.resolve(activeIds)
-    resetAutosave = vi.fn()
-    cancelAutosave = vi.fn()
-    emit = vi.fn()
-    clearAssetSources = vi.fn(() => {
-      assetClears += 1
-    })
-    setPendingRegrant = vi.fn(
-      (nextLibraryId: string | null, nextBookId: string | null) => {
-        pendingRegrant = { libraryId: nextLibraryId, bookId: nextBookId }
-      },
-    )
-    releaseHeldBookLock = vi.fn(() => {
-      heldLocks.clear()
-      return Promise.resolve()
-    })
-    persistIds = vi.fn(() => {
-      persisted = { libraryId, bookId }
-      activeIds = { libraryId, bookId }
-    })
-    setStatus = vi.fn((next: LibraryActivationStatus) => {
-      status = next
-    })
-    setAccessPhase = vi.fn((phase: LibraryActivationAccessPhase) => {
-      accessPhase = phase
-    })
-    setHomeError = vi.fn((message: string | null) => {
-      homeError = message
-    })
-    setDirty = vi.fn((next: boolean) => {
-      dirty = next
-    })
-    setSurface = vi.fn((next: LibraryActivationSurface) => {
-      surface = next
-    })
-    setBookId = vi.fn((id: string | null) => {
-      bookId = id
-    })
-    setLibraryId = vi.fn((id: string | null) => {
-      libraryId = id
-    })
-    setActiveIds = vi.fn(
-      (ids: { libraryId: string | null; bookId: string | null }) => {
-        activeIds = { ...ids }
-      },
-    )
-    clearBlockedAndPending = vi.fn(() => {
-      pendingRegrant = null
-    })
-    clearPersistedIdKeys = vi.fn(() => {
-      persisted = { libraryId: null, bookId: null }
-    })
-    setRestorePending = vi.fn((next: boolean) => {
-      restorePending = next
-    })
-    host = buildHost()
-    controller = createLibraryActivation(host)
+    t = createTestDeps()
+    controller = createLibraryActivation(t.host)
   })
 
   it('createLibrary picker cancel leaves state unchanged', async () => {
@@ -394,70 +65,70 @@ describe('createLibraryActivation', () => {
     await lib.updateLibrary({})
     const created = await lib.createBook(makeBook({ id: 'open-book' }))
     expect(created.ok).toBe(true)
-    storage = lib
-    libraryId = 'lib-open'
-    bookId = 'open-book'
-    heldLocks.add('open-book')
-    surface = 'editor'
-    status = { kind: 'open', libraryId: 'lib-open', bookId: 'open-book' }
-    pickDirectory = () => Promise.resolve(null)
+    t.storage = lib
+    t.libraryId = 'lib-open'
+    t.bookId = 'open-book'
+    t.heldLocks.add('open-book')
+    t.surface = 'editor'
+    t.status = { kind: 'open', libraryId: 'lib-open', bookId: 'open-book' }
+    t.pickDirectory = () => Promise.resolve(null)
 
     const result = await controller.createLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Library folder was not selected.')
-    expect(storage).toBe(lib)
-    expect(libraryId).toBe('lib-open')
-    expect(bookId).toBe('open-book')
-    expect(heldLocks.has('open-book')).toBe(true)
-    expect(surface).toBe('editor')
+    expect(t.homeError).toBe('Library folder was not selected.')
+    expect(t.storage).toBe(lib)
+    expect(t.libraryId).toBe('lib-open')
+    expect(t.bookId).toBe('open-book')
+    expect(t.heldLocks.has('open-book')).toBe(true)
+    expect(t.surface).toBe('editor')
   })
 
   it('openLibrary picker cancel leaves state unchanged', async () => {
-    pickDirectory = () => Promise.resolve(null)
+    t.pickDirectory = () => Promise.resolve(null)
     const result = await controller.openLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Library folder was not selected.')
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(status).toEqual({ kind: 'idle' })
+    expect(t.homeError).toBe('Library folder was not selected.')
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.status).toEqual({ kind: 'idle' })
   })
 
   it('permission denied on selectRecentLibrary leaves library unbound', async () => {
-    recallResults.set('recent-a', failure('permission-required'))
+    t.recallResults.set('recent-a', failure('permission-required'))
     const result = await controller.selectRecentLibrary('recent-a')
     expect(result).toEqual({ ok: false, code: 'permission-required' })
-    expect(accessPhase).toBe('permission-required')
-    expect(pendingRegrant).toEqual({ libraryId: 'recent-a', bookId: null })
-    expect(setPendingRegrant).toHaveBeenCalledWith('recent-a', null)
-    expect(status).toEqual({
+    expect(t.accessPhase).toBe('permission-required')
+    expect(t.pendingRegrant).toEqual({ libraryId: 'recent-a', bookId: null })
+    expect(t.setPendingRegrant).toHaveBeenCalledWith('recent-a', null)
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'permission-required',
       action: 'open recent library',
     })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
   })
 
   it('permission denied on tryRestore keeps library id for re-grant', async () => {
-    persisted = { libraryId: 'lib-r', bookId: 'book-r' }
-    recallResults.set('lib-r', failure('permission-required'))
+    t.persisted = { libraryId: 'lib-r', bookId: 'book-r' }
+    t.recallResults.set('lib-r', failure('permission-required'))
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(accessPhase).toBe('permission-required')
-    expect(status).toEqual({
+    expect(t.accessPhase).toBe('permission-required')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'permission-required',
       action: 'restore library',
     })
-    expect(storage).toBeNull()
-    expect(libraryId).toBe('lib-r')
-    expect(bookId).toBeNull()
-    expect(surface).toBe('welcome')
-    expect(restorePending).toBe(false)
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBe('lib-r')
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('welcome')
+    expect(t.restorePending).toBe(false)
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('switch open library never writes the previous book into the new library', async () => {
@@ -493,25 +164,25 @@ describe('createLibraryActivation', () => {
     expect((await libB.createBook(bookB)).ok).toBe(true)
 
     const handleA = createFakeBrowserDirectory({ name: 'LibA' })
-    storagesByHandle.set('LibA', libA)
-    storagesByHandle.set('LibB', libB)
-    resolveIdByHandle.set('LibA', 'lib-a')
-    resolveIdByHandle.set('LibB', 'lib-b')
+    t.storagesByHandle.set('LibA', libA)
+    t.storagesByHandle.set('LibB', libB)
+    t.resolveIdByHandle.set('LibA', 'lib-a')
+    t.resolveIdByHandle.set('LibB', 'lib-b')
 
-    storage = libB
-    libraryId = 'lib-b'
-    bookId = 'book-b'
-    book = bookB
-    heldLocks.add('book-b')
-    surface = 'editor'
+    t.storage = libB
+    t.libraryId = 'lib-b'
+    t.bookId = 'book-b'
+    t.book = bookB
+    t.heldLocks.add('book-b')
+    t.surface = 'editor'
 
-    pickDirectory = () => Promise.resolve(handleA)
+    t.pickDirectory = () => Promise.resolve(handleA)
     const opened = await controller.openLibrary()
     expect(opened.ok).toBe(true)
-    expect(libraryId).toBe('lib-a')
+    expect(t.libraryId).toBe('lib-a')
     // browse mode binds the folder without auto-opening a book
-    expect(bookId).toBeNull()
-    expect(surface).toBe('library')
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('library')
 
     const listedA = await libA.listBooks()
     expect(listedA.ok).toBe(true)
@@ -541,27 +212,27 @@ describe('createLibraryActivation', () => {
     })
     expect((await libOld.createBook(previous)).ok).toBe(true)
 
-    storage = libOld
-    libraryId = 'lib-old'
-    bookId = 'prev-book'
-    book = previous
-    heldLocks.add('prev-book')
-    surface = 'editor'
-    dirty = true
+    t.storage = libOld
+    t.libraryId = 'lib-old'
+    t.bookId = 'prev-book'
+    t.book = previous
+    t.heldLocks.add('prev-book')
+    t.surface = 'editor'
+    t.dirty = true
 
     const handleNew = createFakeBrowserDirectory({ name: 'LibNew' })
-    storagesByHandle.set('LibNew', libNew)
-    resolveIdByHandle.set('LibNew', 'lib-new')
-    pickDirectory = () => Promise.resolve(handleNew)
+    t.storagesByHandle.set('LibNew', libNew)
+    t.resolveIdByHandle.set('LibNew', 'lib-new')
+    t.pickDirectory = () => Promise.resolve(handleNew)
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
-    expect(libraryId).toBe('lib-new')
-    expect(bookId).not.toBe('prev-book')
-    expect(book.gallery).toEqual([])
-    expect(dirty).toBe(false)
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.libraryId).toBe('lib-new')
+    expect(t.bookId).not.toBe('prev-book')
+    expect(t.book.gallery).toEqual([])
+    expect(t.dirty).toBe(false)
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
 
     const listed = await libNew.listBooks()
     expect(listed.ok).toBe(true)
@@ -572,7 +243,7 @@ describe('createLibraryActivation', () => {
   it('open empty library never adopts foreign in-memory content', async () => {
     const emptyLib = createMemoryLibraryStorage()
     await emptyLib.updateLibrary({})
-    book = makeBook({
+    t.book = makeBook({
       id: 'foreign',
       gallery: ['asset-x'],
       assets: {
@@ -585,15 +256,15 @@ describe('createLibraryActivation', () => {
       },
     })
     const handle = createFakeBrowserDirectory({ name: 'EmptyLib' })
-    storagesByHandle.set('EmptyLib', emptyLib)
-    resolveIdByHandle.set('EmptyLib', 'lib-empty')
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('EmptyLib', emptyLib)
+    t.resolveIdByHandle.set('EmptyLib', 'lib-empty')
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const opened = await controller.openLibrary()
     expect(opened.ok).toBe(true)
-    expect(book.gallery).toEqual([])
-    expect(assetClears).toBeGreaterThan(0)
-    expect(clearAssetSources).toHaveBeenCalled()
+    expect(t.book.gallery).toEqual([])
+    expect(t.assetClears).toBeGreaterThan(0)
+    expect(t.clearAssetSources).toHaveBeenCalled()
     const listed = await emptyLib.listBooks()
     expect(listed.ok).toBe(true)
     assert(listed.ok, 'expected list')
@@ -603,115 +274,121 @@ describe('createLibraryActivation', () => {
   it('open empty library clears foreign frame-only content', async () => {
     const emptyLib = createMemoryLibraryStorage()
     await emptyLib.updateLibrary({})
-    book = bookWithFrameAsset('foreign-frames', 'frame-asset')
+    t.book = bookWithFrameAsset('foreign-frames', 'frame-asset')
     const handle = createFakeBrowserDirectory({ name: 'EmptyFrames' })
-    storagesByHandle.set('EmptyFrames', emptyLib)
-    resolveIdByHandle.set('EmptyFrames', 'lib-frames')
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('EmptyFrames', emptyLib)
+    t.resolveIdByHandle.set('EmptyFrames', 'lib-frames')
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const opened = await controller.openLibrary()
     expect(opened.ok).toBe(true)
-    expect(book.gallery).toEqual([])
+    expect(t.book.gallery).toEqual([])
     expect(
-      book.spreads.some((spread) =>
+      t.book.spreads.some((spread) =>
         spread.frames.some((frame) => frame.assetId !== undefined),
       ),
     ).toBe(false)
-    expect(clearAssetSources).toHaveBeenCalled()
+    expect(t.clearAssetSources).toHaveBeenCalled()
   })
 
   it('flush failure aborts createLibrary without releasing the open book', async () => {
     const lib = createMemoryLibraryStorage()
-    storage = lib
-    libraryId = 'lib-open'
-    bookId = 'open-book'
-    heldLocks.add('open-book')
-    flushResult = failure('not-found')
-    pickDirectory = () =>
+    t.storage = lib
+    t.libraryId = 'lib-open'
+    t.bookId = 'open-book'
+    t.heldLocks.add('open-book')
+    t.flushResult = failure('not-found')
+    t.pickDirectory = () =>
       Promise.resolve(createFakeBrowserDirectory({ name: 'Ignored' }))
 
     const result = await controller.createLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(storage).toBe(lib)
-    expect(libraryId).toBe('lib-open')
-    expect(bookId).toBe('open-book')
-    expect(heldLocks.has('open-book')).toBe(true)
-    expect(releaseHeldBookLock).not.toHaveBeenCalled()
+    expect(t.storage).toBe(lib)
+    expect(t.libraryId).toBe('lib-open')
+    expect(t.bookId).toBe('open-book')
+    expect(t.heldLocks.has('open-book')).toBe(true)
+    expect(t.releaseHeldBookLock).not.toHaveBeenCalled()
   })
 
   it('createLibrary when already clean skips releaseOpenBook side effects', async () => {
     const libNew = createMemoryLibraryStorage()
     const handleNew = createFakeBrowserDirectory({ name: 'CleanNew' })
-    storagesByHandle.set('CleanNew', libNew)
-    resolveIdByHandle.set('CleanNew', 'lib-clean')
-    pickDirectory = () => Promise.resolve(handleNew)
+    t.storagesByHandle.set('CleanNew', libNew)
+    t.resolveIdByHandle.set('CleanNew', 'lib-clean')
+    t.pickDirectory = () => Promise.resolve(handleNew)
 
-    expect(storage).toBeNull()
-    expect(bookId).toBeNull()
-    book = makeBook({ id: 'session-book', gallery: [] })
+    expect(t.storage).toBeNull()
+    expect(t.bookId).toBeNull()
+    t.book = makeBook({ id: 'session-book', gallery: [] })
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
-    expect(setActiveIds).not.toHaveBeenCalled()
-    expect(setHomeError).toHaveBeenCalledWith(null)
+    expect(t.setActiveIds).not.toHaveBeenCalled()
+    expect(t.setHomeError).toHaveBeenCalledWith(null)
     // browse mode binds without adopting a book id
-    expect(bookId).toBeNull()
-    expect(libraryId).toBe('lib-clean')
-    expect(surface).toBe('library')
+    expect(t.bookId).toBeNull()
+    expect(t.libraryId).toBe('lib-clean')
+    expect(t.surface).toBe('library')
     // Empty in-memory book must not be reset on browse bind.
-    expect(book.id).toBe('session-book')
-    expect(clearAssetSources).not.toHaveBeenCalled()
+    expect(t.book.id).toBe('session-book')
+    expect(t.clearAssetSources).not.toHaveBeenCalled()
   })
 
   it('createLibrary still releases when storage is bound but bookId is null', async () => {
     const libOld = createMemoryLibraryStorage()
     await libOld.updateLibrary({})
-    storage = libOld
-    libraryId = 'lib-old'
-    bookId = null
+    t.storage = libOld
+    t.libraryId = 'lib-old'
+    t.bookId = null
     const libNew = createMemoryLibraryStorage()
     const handleNew = createFakeBrowserDirectory({ name: 'ReleasePartial' })
-    storagesByHandle.set('ReleasePartial', libNew)
-    resolveIdByHandle.set('ReleasePartial', 'lib-new')
-    pickDirectory = () => Promise.resolve(handleNew)
+    t.storagesByHandle.set('ReleasePartial', libNew)
+    t.resolveIdByHandle.set('ReleasePartial', 'lib-new')
+    t.pickDirectory = () => Promise.resolve(handleNew)
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
-    expect(setActiveIds).toHaveBeenCalledWith({ libraryId: null, bookId: null })
-    expect(setStatus).toHaveBeenCalledWith({ kind: 'idle' })
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(setDirty).toHaveBeenCalledWith(false)
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(releaseHeldBookLock).toHaveBeenCalled()
-    expect(libraryId).toBe('lib-new')
+    expect(t.setActiveIds).toHaveBeenCalledWith({
+      libraryId: null,
+      bookId: null,
+    })
+    expect(t.setStatus).toHaveBeenCalledWith({ kind: 'idle' })
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.setDirty).toHaveBeenCalledWith(false)
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.releaseHeldBookLock).toHaveBeenCalled()
+    expect(t.libraryId).toBe('lib-new')
   })
 
   it('createLibrary releases when storage is null but stale bookId remains', async () => {
-    storage = null
-    bookId = 'stale-book'
-    libraryId = null
+    t.storage = null
+    t.bookId = 'stale-book'
+    t.libraryId = null
     const libNew = createMemoryLibraryStorage()
     const handleNew = createFakeBrowserDirectory({ name: 'StaleBookId' })
-    storagesByHandle.set('StaleBookId', libNew)
-    resolveIdByHandle.set('StaleBookId', 'lib-stale-clear')
-    pickDirectory = () => Promise.resolve(handleNew)
+    t.storagesByHandle.set('StaleBookId', libNew)
+    t.resolveIdByHandle.set('StaleBookId', 'lib-stale-clear')
+    t.pickDirectory = () => Promise.resolve(handleNew)
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
-    expect(setActiveIds).toHaveBeenCalledWith({ libraryId: null, bookId: null })
-    expect(setStatus).toHaveBeenCalledWith({ kind: 'idle' })
+    expect(t.setActiveIds).toHaveBeenCalledWith({
+      libraryId: null,
+      bookId: null,
+    })
+    expect(t.setStatus).toHaveBeenCalledWith({ kind: 'idle' })
   })
 
   it('createLibrary updateLibrary failure sets homeError and status action', async () => {
     const lib = createMemoryLibraryStorage()
     lib.updateLibrary = () => Promise.resolve(failure('not-found'))
     const handle = createFakeBrowserDirectory({ name: 'CreateFail' })
-    storagesByHandle.set('CreateFail', lib)
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('CreateFail', lib)
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const result = await controller.createLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not create the library folder.')
-    expect(status).toEqual({
+    expect(t.homeError).toBe('Could not create the library folder.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'create library',
@@ -738,8 +415,8 @@ describe('createLibraryActivation', () => {
       defaultPrintProfileId,
     })
     const handle = createFakeBrowserDirectory({ name: 'CreateKeep' })
-    storagesByHandle.set('CreateKeep', lib)
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('CreateKeep', lib)
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
@@ -758,8 +435,8 @@ describe('createLibraryActivation', () => {
       return update(change)
     }
     const handle = createFakeBrowserDirectory({ name: 'CreateFresh' })
-    storagesByHandle.set('CreateFresh', lib)
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('CreateFresh', lib)
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const created = await controller.createLibrary()
     expect(created.ok).toBe(true)
@@ -773,13 +450,13 @@ describe('createLibraryActivation', () => {
     const lib = createMemoryLibraryStorage()
     lib.getLibrary = () => Promise.resolve(failure('not-found'))
     const handle = createFakeBrowserDirectory({ name: 'OpenFail' })
-    storagesByHandle.set('OpenFail', lib)
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('OpenFail', lib)
+    t.pickDirectory = () => Promise.resolve(handle)
 
     const result = await controller.openLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not open the library folder.')
-    expect(status).toEqual({
+    expect(t.homeError).toBe('Could not open the library folder.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open library',
@@ -787,42 +464,42 @@ describe('createLibraryActivation', () => {
   })
 
   it('openLibrary flush failure aborts without binding', async () => {
-    flushResult = failure('corrupted')
-    pickDirectory = () =>
+    t.flushResult = failure('corrupted')
+    t.pickDirectory = () =>
       Promise.resolve(createFakeBrowserDirectory({ name: 'FlushOpen' }))
-    storagesByHandle.set('FlushOpen', createMemoryLibraryStorage())
+    t.storagesByHandle.set('FlushOpen', createMemoryLibraryStorage())
 
     const result = await controller.openLibrary()
     expect(result).toEqual({ ok: false, code: 'corrupted' })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
   })
 
   it('activateLoadedBook returns not-found when libraryId is missing', async () => {
-    libraryId = null
+    t.libraryId = null
     const result = await controller.activateLoadedBook(
       makeBook({ id: 'orphan', gallery: [] }),
     )
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(bookId).toBeNull()
-    expect(resetAutosave).not.toHaveBeenCalled()
+    expect(t.bookId).toBeNull()
+    expect(t.resetAutosave).not.toHaveBeenCalled()
   })
 
   it('activateLoadedBook returns lock failure without mutating book state', async () => {
-    libraryId = 'lib-lock'
-    takeBookLockResult = failure('locked-elsewhere')
+    t.libraryId = 'lib-lock'
+    t.takeBookLockResult = failure('locked-elsewhere')
     const result = await controller.activateLoadedBook(
       makeBook({ id: 'locked-book', gallery: [] }),
     )
     expect(result).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(bookId).toBeNull()
-    expect(persistIds).not.toHaveBeenCalled()
-    expect(resetAutosave).not.toHaveBeenCalled()
+    expect(t.bookId).toBeNull()
+    expect(t.persistIds).not.toHaveBeenCalled()
+    expect(t.resetAutosave).not.toHaveBeenCalled()
   })
 
   it('activateLoadedBook success tracks resetAutosave and editor status', async () => {
-    libraryId = 'lib-ok'
-    dirty = true
+    t.libraryId = 'lib-ok'
+    t.dirty = true
     const next = makeBook({ id: 'activated', gallery: [] })
     const result = await controller.activateLoadedBook(next)
     // A book without masters opens with an empty default "Master A".
@@ -832,14 +509,14 @@ describe('createLibraryActivation', () => {
       defaultParentId: 'parent-1',
     }
     expect(result).toEqual({ ok: true, value: withDefault })
-    expect(book).toEqual(withDefault)
-    expect(bookId).toBe('activated')
-    expect(dirty).toBe(false)
-    expect(persistIds).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(surface).toBe('editor')
-    expect(editorStatus).toBe('Book restored')
-    expect(status).toEqual({
+    expect(t.book).toEqual(withDefault)
+    expect(t.bookId).toBe('activated')
+    expect(t.dirty).toBe(false)
+    expect(t.persistIds).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.surface).toBe('editor')
+    expect(t.editorStatus).toBe('Book restored')
+    expect(t.status).toEqual({
       kind: 'open',
       libraryId: 'lib-ok',
       bookId: 'activated',
@@ -847,9 +524,9 @@ describe('createLibraryActivation', () => {
   })
 
   it('activateLoadedBook awaits onBookActivated when provided', async () => {
-    libraryId = 'lib-ok'
+    t.libraryId = 'lib-ok'
     const onBookActivated = vi.fn().mockResolvedValue(undefined)
-    host.onBookActivated = onBookActivated
+    t.host.doc.activated = onBookActivated
     const next = makeBook({
       id: 'with-photo-root',
       gallery: [],
@@ -861,16 +538,16 @@ describe('createLibraryActivation', () => {
       ok: true,
       value: next,
     })
-    expect(book).toBe(next)
+    expect(t.book).toBe(next)
     expect(onBookActivated).toHaveBeenCalledTimes(1)
   })
 
   it('adoptCurrentBookInLibrary fails when storage is missing', async () => {
-    storage = null
-    libraryId = 'lib-only'
+    t.storage = null
+    t.libraryId = 'lib-only'
     const result = await controller.adoptCurrentBookInLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'adopt book',
@@ -878,11 +555,11 @@ describe('createLibraryActivation', () => {
   })
 
   it('adoptCurrentBookInLibrary fails when libraryId is missing', async () => {
-    storage = createMemoryLibraryStorage()
-    libraryId = null
+    t.storage = createMemoryLibraryStorage()
+    t.libraryId = null
     const result = await controller.adoptCurrentBookInLibrary()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'adopt book',
@@ -894,17 +571,17 @@ describe('createLibraryActivation', () => {
     await lib.updateLibrary({})
     const existing = makeBook({ id: 'existing-empty', gallery: [] })
     expect((await lib.createBook(existing)).ok).toBe(true)
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({ id: 'existing-empty', gallery: [] })
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({ id: 'existing-empty', gallery: [] })
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted.ok).toBe(true)
     assert(adopted.ok, 'expected adopt')
     expect(adopted.value.id).toBe('existing-empty')
-    expect(bookId).toBe('existing-empty')
-    expect(editorStatus).toBe('Book restored')
-    expect(resetAutosave).toHaveBeenCalled()
+    expect(t.bookId).toBe('existing-empty')
+    expect(t.editorStatus).toBe('Book restored')
+    expect(t.resetAutosave).toHaveBeenCalled()
   })
 
   it('adoptCurrentBookInLibrary keeps contentful current when existing and lock ok', async () => {
@@ -916,9 +593,9 @@ describe('createLibraryActivation', () => {
       assets: { g1: {} },
     })
     expect((await lib.createBook(existing)).ok).toBe(true)
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({
       id: 'contentful',
       gallery: ['g1'],
       assets: { g1: {} },
@@ -926,14 +603,14 @@ describe('createLibraryActivation', () => {
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted).toEqual({ ok: true, value: existing })
-    expect(bookId).toBe('contentful')
-    expect(persistIds).toHaveBeenCalled()
-    expect(status).toEqual({
+    expect(t.bookId).toBe('contentful')
+    expect(t.persistIds).toHaveBeenCalled()
+    expect(t.status).toEqual({
       kind: 'open',
       libraryId: 'lib-adopt',
       bookId: 'contentful',
     })
-    expect(editorStatus).toBeNull()
+    expect(t.editorStatus).toBeNull()
   })
 
   it('adoptCurrentBookInLibrary returns lock failure for contentful existing', async () => {
@@ -945,32 +622,32 @@ describe('createLibraryActivation', () => {
       assets: { g1: {} },
     })
     expect((await lib.createBook(existing)).ok).toBe(true)
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({
       id: 'contentful-lock',
       gallery: ['g1'],
       assets: { g1: {} },
     })
-    takeBookLockResult = failure('locked-elsewhere')
+    t.takeBookLockResult = failure('locked-elsewhere')
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(bookId).toBeNull()
-    expect(persistIds).not.toHaveBeenCalled()
+    expect(t.bookId).toBeNull()
+    expect(t.persistIds).not.toHaveBeenCalled()
   })
 
   it('adoptCurrentBookInLibrary createBook failure sets adopt status', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     lib.createBook = () => Promise.resolve(failure('not-found'))
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({ id: 'missing-create', gallery: [] })
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({ id: 'missing-create', gallery: [] })
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted).toEqual({ ok: false, code: 'not-found' })
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'adopt book',
@@ -980,30 +657,30 @@ describe('createLibraryActivation', () => {
   it('adoptCurrentBookInLibrary createBook lock failure returns code', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({ id: 'new-lock-fail', gallery: [] })
-    takeBookLockResult = failure('locked-elsewhere')
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({ id: 'new-lock-fail', gallery: [] })
+    t.takeBookLockResult = failure('locked-elsewhere')
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(bookId).toBeNull()
+    expect(t.bookId).toBeNull()
   })
 
   it('adoptCurrentBookInLibrary creates the in-memory book when missing', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    storage = lib
-    libraryId = 'lib-adopt'
-    book = makeBook({ id: 'new-adopt', gallery: [] })
+    t.storage = lib
+    t.libraryId = 'lib-adopt'
+    t.book = makeBook({ id: 'new-adopt', gallery: [] })
 
     const adopted = await controller.adoptCurrentBookInLibrary()
     expect(adopted.ok).toBe(true)
     assert(adopted.ok, 'expected adopt')
     expect(adopted.value.id).toBe('new-adopt')
-    expect(bookId).toBe('new-adopt')
-    expect(editorStatus).toBe('Book created in library')
-    expect(status).toEqual({
+    expect(t.bookId).toBe('new-adopt')
+    expect(t.editorStatus).toBe('Book created in library')
+    expect(t.status).toEqual({
       kind: 'open',
       libraryId: 'lib-adopt',
       bookId: 'new-adopt',
@@ -1015,9 +692,8 @@ describe('createLibraryActivation', () => {
   it('bindLibrary remember failure rolls back storage and lock', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    host = buildHost()
-    host.rememberLibraryHandle = () => Promise.resolve(failure('not-found'))
-    controller.setHost(host)
+    t.host.rememberLibraryHandle = () => Promise.resolve(failure('not-found'))
+    controller.setHost(t.host)
 
     const bound = await controller.bindLibrary(
       'lib-fail',
@@ -1026,40 +702,40 @@ describe('createLibraryActivation', () => {
       'adopt',
     )
     expect(bound.ok).toBe(false)
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(surface).toBe('library')
-    expect(homeError).toBe('Could not remember this library. Try again.')
-    expect(setHomeError).toHaveBeenCalledWith(
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('library')
+    expect(t.homeError).toBe('Could not remember this library. Try again.')
+    expect(t.setHomeError).toHaveBeenCalledWith(
       'Could not remember this library. Try again.',
     )
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open library',
     })
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'not-found',
       action: 'open library',
     })
-    expect(heldLocks.size).toBe(0)
-    expect(clearAssetSources).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
-    expect(setDirty).toHaveBeenCalledWith(false)
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(setSurface).toHaveBeenCalledWith('library')
-    expect(book.id).toBe('empty-book-id')
+    expect(t.heldLocks.size).toBe(0)
+    expect(t.clearAssetSources).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.setDirty).toHaveBeenCalledWith(false)
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.setSurface).toHaveBeenCalledWith('library')
+    expect(t.book.id).toBe('empty-book-id')
   })
 
   it('bindLibrary activation failure rolls back and emits', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     lib.createBook = () => Promise.resolve(failure('not-found'))
-    book = makeBook({ id: 'will-fail', gallery: [] })
+    t.book = makeBook({ id: 'will-fail', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-act-fail',
@@ -1068,26 +744,25 @@ describe('createLibraryActivation', () => {
       'adopt',
     )
     expect(bound).toEqual({ ok: false, code: 'not-found' })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(status).toEqual({
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open library',
     })
-    expect(emit).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary open mode fails when storage disappears before list', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    host = buildHost()
-    host.withoutDirtyTrackingAsync = async (fn) => {
-      storage = null
+    t.host.doc.withoutDirtyTrackingAsync = async (fn) => {
+      t.storage = null
       return fn()
     }
-    controller.setHost(host)
+    controller.setHost(t.host)
 
     const bound = await controller.bindLibrary(
       'lib-gone',
@@ -1096,12 +771,12 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound).toEqual({ ok: false, code: 'not-found' })
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open library',
     })
-    expect(emit).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary open mode listBooks failure sets open library status', async () => {
@@ -1116,23 +791,23 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound).toEqual({ ok: false, code: 'corrupted' })
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'corrupted',
       action: 'open library',
     })
-    expect(status).toEqual({
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'corrupted',
       action: 'open library',
     })
-    expect(emit).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary defaults to adopt mode when mode is omitted', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    book = makeBook({ id: 'default-adopt', gallery: [] })
+    t.book = makeBook({ id: 'default-adopt', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-default-mode',
@@ -1140,15 +815,15 @@ describe('createLibraryActivation', () => {
       lib,
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('default-adopt')
-    expect(editorStatus).toBe('Book created in library')
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.bookId).toBe('default-adopt')
+    expect(t.editorStatus).toBe('Book created in library')
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'open',
       libraryId: 'lib-default-mode',
       bookId: null,
     })
-    expect(setBookId).toHaveBeenCalledWith(null)
-    expect(persistIds).toHaveBeenCalled()
+    expect(t.setBookId).toHaveBeenCalledWith(null)
+    expect(t.persistIds).toHaveBeenCalled()
   })
 
   it('bindLibrary open prefers current contentful id over earlier contentful', async () => {
@@ -1166,7 +841,7 @@ describe('createLibraryActivation', () => {
     })
     expect((await lib.createBook(other)).ok).toBe(true)
     expect((await lib.createBook(current)).ok).toBe(true)
-    book = makeBook({
+    t.book = makeBook({
       id: 'current-filled',
       gallery: ['g2'],
       assets: { g2: {} },
@@ -1179,14 +854,14 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('current-filled')
-    expect(book.id).toBe('current-filled')
+    expect(t.bookId).toBe('current-filled')
+    expect(t.book.id).toBe('current-filled')
   })
 
   it('bindLibrary open empty library leaves empty session book untouched', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    book = makeBook({ id: 'already-empty', gallery: [] })
+    t.book = makeBook({ id: 'already-empty', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-empty-keep',
@@ -1195,16 +870,16 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(clearAssetSources).not.toHaveBeenCalled()
-    expect(book.id).toBe('already-empty')
-    expect(bookId).toBe('already-empty')
+    expect(t.clearAssetSources).not.toHaveBeenCalled()
+    expect(t.book.id).toBe('already-empty')
+    expect(t.bookId).toBe('already-empty')
   })
 
   it('bindLibrary success does not clear non-permission access phase', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    accessPhase = 'locked-elsewhere'
-    book = makeBook({ id: 'keep-phase', gallery: [] })
+    t.accessPhase = 'locked-elsewhere'
+    t.book = makeBook({ id: 'keep-phase', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-keep-phase',
@@ -1213,8 +888,8 @@ describe('createLibraryActivation', () => {
       'adopt',
     )
     expect(bound.ok).toBe(true)
-    expect(accessPhase).toBe('locked-elsewhere')
-    expect(setAccessPhase).not.toHaveBeenCalled()
+    expect(t.accessPhase).toBe('locked-elsewhere')
+    expect(t.setAccessPhase).not.toHaveBeenCalled()
   })
 
   it('bindLibrary open mode pickAndActivate failure propagates', async () => {
@@ -1223,7 +898,7 @@ describe('createLibraryActivation', () => {
     expect(
       (await lib.createBook(makeBook({ id: 'pick-lock', gallery: [] }))).ok,
     ).toBe(true)
-    takeBookLockResult = failure('locked-elsewhere')
+    t.takeBookLockResult = failure('locked-elsewhere')
 
     const bound = await controller.bindLibrary(
       'lib-pick-fail',
@@ -1232,15 +907,15 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(storage).toBeNull()
-    expect(emit).toHaveBeenCalled()
+    expect(t.storage).toBeNull()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary open empty library adopt failure after clearing foreign content', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     lib.createBook = () => Promise.resolve(failure('not-found'))
-    book = makeBook({
+    t.book = makeBook({
       id: 'foreign-clear',
       gallery: ['asset-x'],
       assets: { 'asset-x': {} },
@@ -1253,9 +928,9 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound).toEqual({ ok: false, code: 'not-found' })
-    expect(clearAssetSources).toHaveBeenCalled()
-    expect(book.id).toBe('empty-book-id')
-    expect(emit).toHaveBeenCalled()
+    expect(t.clearAssetSources).toHaveBeenCalled()
+    expect(t.book.id).toBe('empty-book-id')
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary open prefers contentful book and matches current id', async () => {
@@ -1269,7 +944,7 @@ describe('createLibraryActivation', () => {
     })
     expect((await lib.createBook(empty)).ok).toBe(true)
     expect((await lib.createBook(contentful)).ok).toBe(true)
-    book = makeBook({
+    t.book = makeBook({
       id: 'match-me',
       gallery: ['g1'],
       assets: { g1: {} },
@@ -1282,11 +957,11 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('match-me')
-    expect(editorStatus).toBe('Book restored')
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
-    expect(surface).toBe('editor')
+    expect(t.bookId).toBe('match-me')
+    expect(t.editorStatus).toBe('Book restored')
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.surface).toBe('editor')
   })
 
   it('bindLibrary open skips failed loads and prefers first contentful', async () => {
@@ -1307,7 +982,7 @@ describe('createLibraryActivation', () => {
       }
       return realLoad(id)
     }
-    book = makeBook({ id: 'other-session', gallery: [] })
+    t.book = makeBook({ id: 'other-session', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-skip',
@@ -1316,7 +991,7 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('with-content')
+    expect(t.bookId).toBe('with-content')
   })
 
   it('bindLibrary open adopts when all listed books fail to load', async () => {
@@ -1326,7 +1001,7 @@ describe('createLibraryActivation', () => {
       (await lib.createBook(makeBook({ id: 'ghost', gallery: [] }))).ok,
     ).toBe(true)
     lib.loadBook = () => Promise.resolve(failure('not-found'))
-    book = makeBook({ id: 'session-adopt', gallery: [] })
+    t.book = makeBook({ id: 'session-adopt', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-all-fail',
@@ -1335,8 +1010,8 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('session-adopt')
-    expect(editorStatus).toBe('Book created in library')
+    expect(t.bookId).toBe('session-adopt')
+    expect(t.editorStatus).toBe('Book created in library')
   })
 
   it('bindLibrary open prefers contentful over empty when current id differs', async () => {
@@ -1350,7 +1025,7 @@ describe('createLibraryActivation', () => {
     })
     expect((await lib.createBook(empty)).ok).toBe(true)
     expect((await lib.createBook(contentful)).ok).toBe(true)
-    book = makeBook({ id: 'session-other', gallery: [] })
+    t.book = makeBook({ id: 'session-other', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-prefer',
@@ -1359,7 +1034,7 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound.ok).toBe(true)
-    expect(bookId).toBe('content-b')
+    expect(t.bookId).toBe('content-b')
   })
 
   it('bindLibrary open pickAndActivate fails when storage cleared after list', async () => {
@@ -1371,7 +1046,7 @@ describe('createLibraryActivation', () => {
     const realList = lib.listBooks.bind(lib)
     lib.listBooks = async () => {
       const listed = await realList()
-      storage = null
+      t.storage = null
       return listed
     }
 
@@ -1382,14 +1057,14 @@ describe('createLibraryActivation', () => {
       'open',
     )
     expect(bound).toEqual({ ok: false, code: 'not-found' })
-    expect(emit).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('bindLibrary clears permission-required phase on success', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    accessPhase = 'permission-required'
-    book = makeBook({ id: 'after-perm', gallery: [] })
+    t.accessPhase = 'permission-required'
+    t.book = makeBook({ id: 'after-perm', gallery: [] })
 
     const bound = await controller.bindLibrary(
       'lib-perm-clear',
@@ -1398,38 +1073,38 @@ describe('createLibraryActivation', () => {
       'adopt',
     )
     expect(bound.ok).toBe(true)
-    expect(accessPhase).toBe('idle')
-    expect(emit).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(surface).toBe('editor')
+    expect(t.accessPhase).toBe('idle')
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.surface).toBe('editor')
   })
 
   it('selectRecentLibrary catch returns not-found', async () => {
-    recallThrows.add('boom-lib')
+    t.recallThrows.add('boom-lib')
     const result = await controller.selectRecentLibrary('boom-lib')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBeNull()
+    expect(t.homeError).toBeNull()
   })
 
   it('selectRecentLibrary non-permission recall sets homeError', async () => {
-    recallResults.set('missing-lib', failure('not-found'))
+    t.recallResults.set('missing-lib', failure('not-found'))
     const result = await controller.selectRecentLibrary('missing-lib')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not open that recent library.')
-    expect(accessPhase).toBe('idle')
+    expect(t.homeError).toBe('Could not open that recent library.')
+    expect(t.accessPhase).toBe('idle')
   })
 
   it('selectRecentLibrary listBooks failure sets list books status', async () => {
     const lib = createMemoryLibraryStorage()
     lib.listBooks = () => Promise.resolve(failure('not-found'))
     const handle = createFakeBrowserDirectory({ name: 'RecentList' })
-    storagesByHandle.set('RecentList', lib)
-    remembered.set('recent-list', handle)
+    t.storagesByHandle.set('RecentList', lib)
+    t.remembered.set('recent-list', handle)
 
     const result = await controller.selectRecentLibrary('recent-list')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not list books.')
-    expect(status).toEqual({
+    expect(t.homeError).toBe('Could not list books.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'list books',
@@ -1440,29 +1115,29 @@ describe('createLibraryActivation', () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'RecentOk' })
-    storagesByHandle.set('RecentOk', lib)
-    remembered.set('recent-ok', handle)
-    accessPhase = 'permission-required'
+    t.storagesByHandle.set('RecentOk', lib)
+    t.remembered.set('recent-ok', handle)
+    t.accessPhase = 'permission-required'
 
     const result = await controller.selectRecentLibrary('recent-ok')
     expect(result.ok).toBe(true)
-    expect(accessPhase).toBe('idle')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(emit).toHaveBeenCalled()
+    expect(t.accessPhase).toBe('idle')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('selectRecentLibrary does not clear locked-elsewhere phase', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'RecentLocked' })
-    storagesByHandle.set('RecentLocked', lib)
-    remembered.set('recent-locked', handle)
-    accessPhase = 'locked-elsewhere'
+    t.storagesByHandle.set('RecentLocked', lib)
+    t.remembered.set('recent-locked', handle)
+    t.accessPhase = 'locked-elsewhere'
 
     const result = await controller.selectRecentLibrary('recent-locked')
     expect(result.ok).toBe(true)
-    expect(accessPhase).toBe('locked-elsewhere')
-    expect(setAccessPhase).not.toHaveBeenCalled()
+    expect(t.accessPhase).toBe('locked-elsewhere')
+    expect(t.setAccessPhase).not.toHaveBeenCalled()
   })
 
   it('openBookFromHome activates the requested book', async () => {
@@ -1471,19 +1146,19 @@ describe('createLibraryActivation', () => {
     const target = makeBook({ id: 'home-book', gallery: [] })
     expect((await lib.createBook(target)).ok).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'HomeLib' })
-    storagesByHandle.set('HomeLib', lib)
-    remembered.set('lib-home', handle)
+    t.storagesByHandle.set('HomeLib', lib)
+    t.remembered.set('lib-home', handle)
 
     const opened = await controller.openBookFromHome('lib-home', 'home-book')
     expect(opened.ok).toBe(true)
     assert(opened.ok, 'expected open')
     expect(opened.value.id).toBe('home-book')
-    expect(libraryId).toBe('lib-home')
-    expect(bookId).toBe('home-book')
-    expect(surface).toBe('editor')
-    expect(homeError).toBeNull()
-    expect(emit).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
+    expect(t.libraryId).toBe('lib-home')
+    expect(t.bookId).toBe('home-book')
+    expect(t.surface).toBe('editor')
+    expect(t.homeError).toBeNull()
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
   })
 
   it('openBookFromHome uses already-bound storage without recalling', async () => {
@@ -1491,19 +1166,18 @@ describe('createLibraryActivation', () => {
     await lib.updateLibrary({})
     const target = makeBook({ id: 'bound-book', gallery: [] })
     expect((await lib.createBook(target)).ok).toBe(true)
-    storage = lib
-    libraryId = 'lib-bound'
-    const recall = vi.fn(host.recallLibraryHandle)
-    host = buildHost()
-    host.recallLibraryHandle = recall
-    controller.setHost(host)
+    t.storage = lib
+    t.libraryId = 'lib-bound'
+    const recall = vi.fn(t.host.recallLibraryHandle)
+    t.host.recallLibraryHandle = recall
+    controller.setHost(t.host)
 
     const opened = await controller.openBookFromHome('lib-bound', 'bound-book')
     expect(opened.ok).toBe(true)
-    expect(bookId).toBe('bound-book')
-    expect(surface).toBe('editor')
+    expect(t.bookId).toBe('bound-book')
+    expect(t.surface).toBe('editor')
     expect(recall).not.toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('openBookFromHome recalls when storage is bound to a different library id', async () => {
@@ -1515,39 +1189,39 @@ describe('createLibraryActivation', () => {
       (await libOther.createBook(makeBook({ id: 'other-book', gallery: [] })))
         .ok,
     ).toBe(true)
-    storage = libBound
-    libraryId = 'lib-bound'
+    t.storage = libBound
+    t.libraryId = 'lib-bound'
     const handle = createFakeBrowserDirectory({ name: 'OtherLib' })
-    storagesByHandle.set('OtherLib', libOther)
-    remembered.set('lib-other', handle)
+    t.storagesByHandle.set('OtherLib', libOther)
+    t.remembered.set('lib-other', handle)
 
     const opened = await controller.openBookFromHome('lib-other', 'other-book')
     expect(opened.ok).toBe(true)
-    expect(libraryId).toBe('lib-other')
-    expect(bookId).toBe('other-book')
-    expect(storage).toBe(libOther)
+    expect(t.libraryId).toBe('lib-other')
+    expect(t.bookId).toBe('other-book')
+    expect(t.storage).toBe(libOther)
   })
 
   it('openBookFromHome bound load failure stays on library without clearing storage', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    storage = lib
-    libraryId = 'lib-bound'
-    accessPhase = 'permission-required'
-    emit.mockClear()
-    clearBlockedAndPending.mockClear()
-    setAccessPhase.mockClear()
+    t.storage = lib
+    t.libraryId = 'lib-bound'
+    t.accessPhase = 'permission-required'
+    t.emit.mockClear()
+    t.clearBlockedAndPending.mockClear()
+    t.setAccessPhase.mockClear()
 
     const result = await controller.openBookFromHome('lib-bound', 'missing')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(storage).toBe(lib)
-    expect(libraryId).toBe('lib-bound')
-    expect(surface).toBe('library')
-    expect(homeError).toBe('Could not open that book.')
-    expect(accessPhase).toBe('idle')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.storage).toBe(lib)
+    expect(t.libraryId).toBe('lib-bound')
+    expect(t.surface).toBe('library')
+    expect(t.homeError).toBe('Could not open that book.')
+    expect(t.accessPhase).toBe('idle')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('openBookFromHome bound activate failure clears assets on library', async () => {
@@ -1557,90 +1231,90 @@ describe('createLibraryActivation', () => {
       (await lib.createBook(makeBook({ id: 'bound-lock-fail', gallery: [] })))
         .ok,
     ).toBe(true)
-    storage = lib
-    libraryId = 'lib-bound'
-    takeBookLockResult = failure('locked-elsewhere')
-    clearAssetSources.mockClear()
-    emit.mockClear()
+    t.storage = lib
+    t.libraryId = 'lib-bound'
+    t.takeBookLockResult = failure('locked-elsewhere')
+    t.clearAssetSources.mockClear()
+    t.emit.mockClear()
 
     const result = await controller.openBookFromHome(
       'lib-bound',
       'bound-lock-fail',
     )
     expect(result).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(storage).toBe(lib)
-    expect(libraryId).toBe('lib-bound')
-    expect(surface).toBe('library')
-    expect(editorStatus).toBe('')
-    expect(clearAssetSources).toHaveBeenCalled()
-    expect(book.id).toBe('empty-book-id')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.storage).toBe(lib)
+    expect(t.libraryId).toBe('lib-bound')
+    expect(t.surface).toBe('library')
+    expect(t.editorStatus).toBe('')
+    expect(t.clearAssetSources).toHaveBeenCalled()
+    expect(t.book.id).toBe('empty-book-id')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('openBookFromHome catch returns not-found', async () => {
-    recallThrows.add('lib-throw')
-    homeError = 'stale'
+    t.recallThrows.add('lib-throw')
+    t.homeError = 'stale'
     const result = await controller.openBookFromHome('lib-throw', 'book-x')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(setHomeError).toHaveBeenCalledWith(null)
-    expect(homeError).toBeNull()
+    expect(t.setHomeError).toHaveBeenCalledWith(null)
+    expect(t.homeError).toBeNull()
   })
 
   it('openBookFromHome permission denied sets pending regrant for book', async () => {
-    recallResults.set('lib-perm', failure('permission-required'))
+    t.recallResults.set('lib-perm', failure('permission-required'))
     const result = await controller.openBookFromHome('lib-perm', 'book-perm')
     expect(result).toEqual({ ok: false, code: 'permission-required' })
-    expect(setPendingRegrant).toHaveBeenCalledWith('lib-perm', 'book-perm')
-    expect(status).toEqual({
+    expect(t.setPendingRegrant).toHaveBeenCalledWith('lib-perm', 'book-perm')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'permission-required',
       action: 'open book',
     })
-    expect(accessPhase).toBe('permission-required')
+    expect(t.accessPhase).toBe('permission-required')
   })
 
   it('openBookFromHome non-permission recall sets homeError', async () => {
-    recallResults.set('lib-miss', failure('not-found'))
+    t.recallResults.set('lib-miss', failure('not-found'))
     const result = await controller.openBookFromHome('lib-miss', 'book-miss')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not open that book.')
+    expect(t.homeError).toBe('Could not open that book.')
   })
 
   it('openBookFromHome load failure rolls back to home', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'HomeLoadFail' })
-    storagesByHandle.set('HomeLoadFail', lib)
-    remembered.set('lib-load-fail', handle)
-    accessPhase = 'permission-required'
+    t.storagesByHandle.set('HomeLoadFail', lib)
+    t.remembered.set('lib-load-fail', handle)
+    t.accessPhase = 'permission-required'
 
     const result = await controller.openBookFromHome('lib-load-fail', 'missing')
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(surface).toBe('library')
-    expect(homeError).toBe('Could not open that book.')
-    expect(status).toEqual({
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('library')
+    expect(t.homeError).toBe('Could not open that book.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open book',
     })
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'not-found',
       action: 'open book',
     })
-    expect(accessPhase).toBe('idle')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(setSurface).toHaveBeenCalledWith('library')
-    expect(emit).toHaveBeenCalled()
-    expect(persistIds).toHaveBeenCalled()
-    expect(setLibraryId).toHaveBeenCalledWith(null)
-    expect(setBookId).toHaveBeenCalledWith(null)
+    expect(t.accessPhase).toBe('idle')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.setSurface).toHaveBeenCalledWith('library')
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.persistIds).toHaveBeenCalled()
+    expect(t.setLibraryId).toHaveBeenCalledWith(null)
+    expect(t.setBookId).toHaveBeenCalledWith(null)
   })
 
   it('openBookFromHome activate failure rolls back and clears assets', async () => {
@@ -1651,29 +1325,29 @@ describe('createLibraryActivation', () => {
         .ok,
     ).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'HomeActFail' })
-    storagesByHandle.set('HomeActFail', lib)
-    remembered.set('lib-act-fail', handle)
-    takeBookLockResult = failure('locked-elsewhere')
+    t.storagesByHandle.set('HomeActFail', lib)
+    t.remembered.set('lib-act-fail', handle)
+    t.takeBookLockResult = failure('locked-elsewhere')
 
     const result = await controller.openBookFromHome(
       'lib-act-fail',
       'lock-fail-book',
     )
     expect(result).toEqual({ ok: false, code: 'locked-elsewhere' })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(surface).toBe('library')
-    expect(homeError).toBe('Could not open that book.')
-    expect(editorStatus).toBe('')
-    expect(clearAssetSources).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
-    expect(book.id).toBe('empty-book-id')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(persistIds).toHaveBeenCalled()
-    expect(setLibraryId).toHaveBeenCalledWith(null)
-    expect(setBookId).toHaveBeenCalledWith(null)
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('library')
+    expect(t.homeError).toBe(LOCK_BANNER_MESSAGE)
+    expect(t.editorStatus).toBe('')
+    expect(t.clearAssetSources).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.book.id).toBe('empty-book-id')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.persistIds).toHaveBeenCalled()
+    expect(t.setLibraryId).toHaveBeenCalledWith(null)
+    expect(t.setBookId).toHaveBeenCalledWith(null)
   })
 
   it('openBookFromHome remember failure rolls back lock and autosave', async () => {
@@ -1683,41 +1357,40 @@ describe('createLibraryActivation', () => {
       (await lib.createBook(makeBook({ id: 'rem-fail-book', gallery: [] }))).ok,
     ).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'HomeRemFail' })
-    storagesByHandle.set('HomeRemFail', lib)
-    remembered.set('lib-rem-fail', handle)
-    host = buildHost()
-    host.rememberLibraryHandle = () => Promise.resolve(failure('not-found'))
-    controller.setHost(host)
+    t.storagesByHandle.set('HomeRemFail', lib)
+    t.remembered.set('lib-rem-fail', handle)
+    t.host.rememberLibraryHandle = () => Promise.resolve(failure('not-found'))
+    controller.setHost(t.host)
 
     const result = await controller.openBookFromHome(
       'lib-rem-fail',
       'rem-fail-book',
     )
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(surface).toBe('library')
-    expect(homeError).toBe('Could not remember this library. Try again.')
-    expect(status).toEqual({
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.surface).toBe('library')
+    expect(t.homeError).toBe('Could not remember this library. Try again.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'open book',
     })
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'not-found',
       action: 'open book',
     })
-    expect(clearAssetSources).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
-    expect(setDirty).toHaveBeenCalledWith(false)
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(setSurface).toHaveBeenCalledWith('library')
-    expect(book.id).toBe('empty-book-id')
-    expect(heldLocks.size).toBe(0)
+    expect(t.clearAssetSources).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.setDirty).toHaveBeenCalledWith(false)
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.setSurface).toHaveBeenCalledWith('library')
+    expect(t.book.id).toBe('empty-book-id')
+    expect(t.heldLocks.size).toBe(0)
   })
 
   it('openBookFromHome clears permission-required before load', async () => {
@@ -1728,23 +1401,23 @@ describe('createLibraryActivation', () => {
         .ok,
     ).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'HomePermClear' })
-    storagesByHandle.set('HomePermClear', lib)
-    remembered.set('lib-home-perm', handle)
-    accessPhase = 'permission-required'
+    t.storagesByHandle.set('HomePermClear', lib)
+    t.remembered.set('lib-home-perm', handle)
+    t.accessPhase = 'permission-required'
 
     const opened = await controller.openBookFromHome(
       'lib-home-perm',
       'perm-clear-book',
     )
     expect(opened.ok).toBe(true)
-    expect(accessPhase).toBe('idle')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.accessPhase).toBe('idle')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'open',
       libraryId: 'lib-home-perm',
       bookId: null,
     })
-    expect(setHomeError).toHaveBeenCalledWith(null)
+    expect(t.setHomeError).toHaveBeenCalledWith(null)
   })
 
   it('openBookFromHome does not clear locked-elsewhere before load', async () => {
@@ -1755,16 +1428,16 @@ describe('createLibraryActivation', () => {
         .ok,
     ).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'HomeKeepLock' })
-    storagesByHandle.set('HomeKeepLock', lib)
-    remembered.set('lib-home-keep', handle)
-    accessPhase = 'locked-elsewhere'
+    t.storagesByHandle.set('HomeKeepLock', lib)
+    t.remembered.set('lib-home-keep', handle)
+    t.accessPhase = 'locked-elsewhere'
 
     const opened = await controller.openBookFromHome(
       'lib-home-keep',
       'keep-lock-book',
     )
     expect(opened.ok).toBe(true)
-    expect(accessPhase).toBe('locked-elsewhere')
+    expect(t.accessPhase).toBe('locked-elsewhere')
   })
 
   it('tryRestore loads the persisted book when recall succeeds', async () => {
@@ -1773,16 +1446,16 @@ describe('createLibraryActivation', () => {
     const restored = makeBook({ id: 'restored-book', gallery: [] })
     expect((await lib.createBook(restored)).ok).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'RestoreLib' })
-    storagesByHandle.set('RestoreLib', lib)
-    remembered.set('lib-restore', handle)
-    persisted = { libraryId: 'lib-restore', bookId: 'restored-book' }
-    activeIds = { libraryId: 'lib-restore', bookId: 'restored-book' }
-    emit.mockClear()
+    t.storagesByHandle.set('RestoreLib', lib)
+    t.remembered.set('lib-restore', handle)
+    t.persisted = { libraryId: 'lib-restore', bookId: 'restored-book' }
+    t.activeIds = { libraryId: 'lib-restore', bookId: 'restored-book' }
+    t.emit.mockClear()
     let emitCountWhenLoadStarted = 0
     const originalLoad = lib.loadBook.bind(lib)
     lib.loadBook = async (id) => {
-      emitCountWhenLoadStarted = emit.mock.calls.length
-      expect(surface).toBe('editor')
+      emitCountWhenLoadStarted = t.emit.mock.calls.length
+      expect(t.surface).toBe('editor')
       return originalLoad(id)
     }
 
@@ -1790,13 +1463,13 @@ describe('createLibraryActivation', () => {
     expect(result.ok).toBe(true)
     assert(result.ok, 'expected restore')
     expect(result.value?.id).toBe('restored-book')
-    expect(bookId).toBe('restored-book')
-    expect(surface).toBe('editor')
-    expect(restorePending).toBe(false)
-    expect(preferredLibraryId).toBe('lib-restore')
-    expect(cancelAutosave).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(emit).toHaveBeenCalled()
+    expect(t.bookId).toBe('restored-book')
+    expect(t.surface).toBe('editor')
+    expect(t.restorePending).toBe(false)
+    expect(t.preferredLibraryId).toBe('lib-restore')
+    expect(t.cancelAutosave).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.emit).toHaveBeenCalled()
     // Editor surface emit happens before loadBook so the shell can paint while loading.
     expect(emitCountWhenLoadStarted).toBeGreaterThan(0)
   })
@@ -1805,169 +1478,178 @@ describe('createLibraryActivation', () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'LibX' })
-    storagesByHandle.set('LibX', lib)
-    remembered.set('lib-x', handle)
-    persisted = { libraryId: 'lib-x', bookId: null }
-    emit.mockClear()
+    t.storagesByHandle.set('LibX', lib)
+    t.remembered.set('lib-x', handle)
+    t.persisted = { libraryId: 'lib-x', bookId: null }
+    t.emit.mockClear()
     let emitsBeforeRestoreDone = 0
-    setRestorePending.mockImplementation((next: boolean) => {
+    t.setRestorePending.mockImplementation((next: boolean) => {
       if (!next) {
-        emitsBeforeRestoreDone = emit.mock.calls.length
+        emitsBeforeRestoreDone = t.emit.mock.calls.length
       }
-      restorePending = next
+      t.restorePending = next
     })
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('library')
-    expect(accessPhase).toBe('idle')
-    expect(cancelAutosave).toHaveBeenCalled()
-    expect(setSurface).toHaveBeenCalledWith('library')
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(setRestorePending).toHaveBeenCalledWith(true)
-    expect(setRestorePending).toHaveBeenCalledWith(false)
-    expect(emit).toHaveBeenCalled()
+    expect(t.surface).toBe('library')
+    expect(t.accessPhase).toBe('idle')
+    expect(t.cancelAutosave).toHaveBeenCalled()
+    expect(t.setSurface).toHaveBeenCalledWith('library')
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.setRestorePending).toHaveBeenCalledWith(true)
+    expect(t.setRestorePending).toHaveBeenCalledWith(false)
+    expect(t.emit).toHaveBeenCalled()
     // Mid-restore emit (library surface) before the finally restorePending=false emit.
     expect(emitsBeforeRestoreDone).toBeGreaterThan(1)
-    expect(restorePending).toBe(false)
+    expect(t.restorePending).toBe(false)
   })
 
   it('tryRestore recall throw goes to welcome', async () => {
-    persisted = { libraryId: 'lib-throw', bookId: 'book-throw' }
-    recallThrows.add('lib-throw')
+    t.persisted = { libraryId: 'lib-throw', bookId: 'book-throw' }
+    t.recallThrows.add('lib-throw')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('welcome')
-    expect(storage).toBeNull()
-    expect(libraryId).toBeNull()
-    expect(bookId).toBeNull()
-    expect(persisted).toEqual({ libraryId: null, bookId: null })
-    expect(clearPersistedIdKeys).toHaveBeenCalled()
-    expect(setActiveIds).toHaveBeenCalledWith({ libraryId: null, bookId: null })
-    expect(setDirty).toHaveBeenCalledWith(false)
-    expect(setAccessPhase).toHaveBeenCalledWith('idle')
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(setStatus).toHaveBeenCalledWith({ kind: 'idle' })
-    expect(setSurface).toHaveBeenCalledWith('welcome')
-    expect(emit).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
+    expect(t.surface).toBe('welcome')
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.persisted).toEqual({ libraryId: null, bookId: null })
+    expect(t.clearPersistedIdKeys).toHaveBeenCalled()
+    expect(t.setActiveIds).toHaveBeenCalledWith({
+      libraryId: null,
+      bookId: null,
+    })
+    expect(t.setDirty).toHaveBeenCalledWith(false)
+    expect(t.setAccessPhase).toHaveBeenCalledWith('idle')
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.setStatus).toHaveBeenCalledWith({ kind: 'idle' })
+    expect(t.setSurface).toHaveBeenCalledWith('welcome')
+    expect(t.emit).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
   })
 
   it('tryRestore non-permission recall goes to welcome', async () => {
     // A remembered library (label stored) whose handle is not found is kept.
-    persisted = { libraryId: 'lib-gone', bookId: 'book-gone' }
-    activeIds = { libraryId: 'lib-gone', bookId: 'book-gone' }
-    recallResults.set('lib-gone', failure('not-found'))
-    labels.set('lib-gone', 'Trip photos')
-    storage = createMemoryLibraryStorage()
-    bookId = 'stale-book'
-    dirty = true
-    accessPhase = 'locked-elsewhere'
-    status = { kind: 'open', libraryId: 'lib-gone', bookId: 'stale-book' }
-    heldLocks.add('stale-book')
+    t.persisted = { libraryId: 'lib-gone', bookId: 'book-gone' }
+    t.activeIds = { libraryId: 'lib-gone', bookId: 'book-gone' }
+    t.recallResults.set('lib-gone', failure('not-found'))
+    t.labels.set('lib-gone', 'Trip photos')
+    t.storage = createMemoryLibraryStorage()
+    t.bookId = 'stale-book'
+    t.dirty = true
+    t.accessPhase = 'locked-elsewhere'
+    t.status = { kind: 'open', libraryId: 'lib-gone', bookId: 'stale-book' }
+    t.heldLocks.add('stale-book')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('welcome')
-    expect(storage).toBeNull()
-    expect(libraryId).toBe('lib-gone')
-    expect(bookId).toBeNull()
-    expect(dirty).toBe(false)
-    expect(accessPhase).toBe('idle')
-    expect(heldLocks.size).toBe(0)
-    expect(libraryMissing).toBe(true)
-    expect(persisted).toEqual({ libraryId: 'lib-gone', bookId: 'book-gone' })
-    expect(preferredLibraryId).toBe('lib-gone')
-    expect(clearPersistedIdKeys).not.toHaveBeenCalled()
-    expect(setActiveIds).not.toHaveBeenCalled()
-    expect(clearBlockedAndPending).toHaveBeenCalled()
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(status).toEqual({ kind: 'idle' })
-    expect(restorePending).toBe(false)
-    expect(emit).toHaveBeenCalled()
+    expect(t.surface).toBe('welcome')
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBe('lib-gone')
+    expect(t.bookId).toBeNull()
+    expect(t.dirty).toBe(false)
+    expect(t.accessPhase).toBe('idle')
+    expect(t.heldLocks.size).toBe(0)
+    expect(t.libraryMissing).toBe(true)
+    expect(t.persisted).toEqual({ libraryId: 'lib-gone', bookId: 'book-gone' })
+    expect(t.preferredLibraryId).toBe('lib-gone')
+    expect(t.clearPersistedIdKeys).not.toHaveBeenCalled()
+    expect(t.setActiveIds).not.toHaveBeenCalled()
+    expect(t.clearBlockedAndPending).toHaveBeenCalled()
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.status).toEqual({ kind: 'idle' })
+    expect(t.restorePending).toBe(false)
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('tryRestore forgets a not-found library that has no stored label', async () => {
-    persisted = { libraryId: 'lib-never', bookId: 'book-never' }
-    recallResults.set('lib-never', failure('not-found'))
-    labels.set('other-lib', 'Other')
+    t.persisted = { libraryId: 'lib-never', bookId: 'book-never' }
+    t.recallResults.set('lib-never', failure('not-found'))
+    t.labels.set('other-lib', 'Other')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('welcome')
-    expect(libraryId).toBeNull()
-    expect(libraryMissing).toBe(false)
-    expect(clearPersistedIdKeys).toHaveBeenCalled()
-    expect(setActiveIds).toHaveBeenCalledWith({ libraryId: null, bookId: null })
+    expect(t.surface).toBe('welcome')
+    expect(t.libraryId).toBeNull()
+    expect(t.libraryMissing).toBe(false)
+    expect(t.clearPersistedIdKeys).toHaveBeenCalled()
+    expect(t.setActiveIds).toHaveBeenCalledWith({
+      libraryId: null,
+      bookId: null,
+    })
   })
 
   it('tryRestore keeps other recall failures forgetting even with a label', async () => {
-    persisted = { libraryId: 'lib-bad', bookId: null }
-    recallResults.set('lib-bad', failure('corrupted'))
-    labels.set('lib-bad', 'Bad')
+    t.persisted = { libraryId: 'lib-bad', bookId: null }
+    t.recallResults.set('lib-bad', failure('corrupted'))
+    t.labels.set('lib-bad', 'Bad')
     await controller.tryRestore()
-    expect(libraryId).toBeNull()
-    expect(libraryMissing).toBe(false)
-    expect(clearPersistedIdKeys).toHaveBeenCalled()
+    expect(t.libraryId).toBeNull()
+    expect(t.libraryMissing).toBe(false)
+    expect(t.clearPersistedIdKeys).toHaveBeenCalled()
   })
 
   it('tryRestore keeps a granted library whose folder reads NotFoundError', async () => {
-    persisted = { libraryId: 'lib-del', bookId: 'book-del' }
-    remembered.set(
+    t.persisted = { libraryId: 'lib-del', bookId: 'book-del' }
+    t.remembered.set(
       'lib-del',
       createFakeBrowserDirectory({ name: 'DeletedLib' }),
     )
-    goneFolders.add('DeletedLib')
+    t.goneFolders.add('DeletedLib')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('welcome')
-    expect(storage).toBeNull()
-    expect(libraryId).toBe('lib-del')
-    expect(libraryMissing).toBe(true)
-    expect(clearPersistedIdKeys).not.toHaveBeenCalled()
-    expect(persisted).toEqual({ libraryId: 'lib-del', bookId: 'book-del' })
+    expect(t.surface).toBe('welcome')
+    expect(t.storage).toBeNull()
+    expect(t.libraryId).toBe('lib-del')
+    expect(t.libraryMissing).toBe(true)
+    expect(t.clearPersistedIdKeys).not.toHaveBeenCalled()
+    expect(t.persisted).toEqual({ libraryId: 'lib-del', bookId: 'book-del' })
   })
 
   it('retryLibrary (tryRestore again) clears libraryMissing when the folder is back', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    persisted = { libraryId: 'lib-back', bookId: null }
-    remembered.set('lib-back', createFakeBrowserDirectory({ name: 'BackLib' }))
-    storagesByHandle.set('BackLib', lib)
-    goneFolders.add('BackLib')
+    t.persisted = { libraryId: 'lib-back', bookId: null }
+    t.remembered.set(
+      'lib-back',
+      createFakeBrowserDirectory({ name: 'BackLib' }),
+    )
+    t.storagesByHandle.set('BackLib', lib)
+    t.goneFolders.add('BackLib')
     await controller.tryRestore()
-    expect(libraryMissing).toBe(true)
+    expect(t.libraryMissing).toBe(true)
 
-    goneFolders.delete('BackLib')
+    t.goneFolders.delete('BackLib')
     const retried = await controller.tryRestore()
     expect(retried).toEqual({ ok: true, value: null })
-    expect(libraryMissing).toBe(false)
-    expect(storage).toBe(lib)
-    expect(surface).toBe('library')
+    expect(t.libraryMissing).toBe(false)
+    expect(t.storage).toBe(lib)
+    expect(t.surface).toBe('library')
   })
 
   it('retryLibrary (tryRestore again) keeps libraryMissing while the folder is still gone', async () => {
-    persisted = { libraryId: 'lib-still', bookId: null }
-    recallResults.set('lib-still', failure('not-found'))
-    labels.set('lib-still', 'Still gone')
+    t.persisted = { libraryId: 'lib-still', bookId: null }
+    t.recallResults.set('lib-still', failure('not-found'))
+    t.labels.set('lib-still', 'Still gone')
     await controller.tryRestore()
-    expect(libraryMissing).toBe(true)
+    expect(t.libraryMissing).toBe(true)
     const retried = await controller.tryRestore()
     expect(retried).toEqual({ ok: true, value: null })
-    expect(libraryMissing).toBe(true)
-    expect(libraryId).toBe('lib-still')
-    expect(surface).toBe('welcome')
+    expect(t.libraryMissing).toBe(true)
+    expect(t.libraryId).toBe('lib-still')
+    expect(t.surface).toBe('welcome')
   })
 
   it('changeLibraryFolder (openLibrary) clears libraryMissing', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'NewLib' })
-    storagesByHandle.set('NewLib', lib)
-    resolveIdByHandle.set('NewLib', 'lib-new')
-    libraryMissing = true
-    pickDirectory = () => Promise.resolve(handle)
+    t.storagesByHandle.set('NewLib', lib)
+    t.resolveIdByHandle.set('NewLib', 'lib-new')
+    t.libraryMissing = true
+    t.pickDirectory = () => Promise.resolve(handle)
     const opened = await controller.openLibrary()
     expect(opened.ok).toBe(true)
-    expect(libraryId).toBe('lib-new')
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryId).toBe('lib-new')
+    expect(t.libraryMissing).toBe(false)
   })
 
   it('switchBackLibrary returns to the folder a change left, only if it was bound', async () => {
@@ -1975,101 +1657,107 @@ describe('createLibraryActivation', () => {
     const libNew = createMemoryLibraryStorage()
     await libNew.updateLibrary({})
     const oldHandle = createFakeBrowserDirectory({ name: 'OldLib' })
-    storagesByHandle.set('OldLib', libOld)
-    storagesByHandle.set('NewLib', libNew)
-    resolveIdByHandle.set('NewLib', 'lib-new')
-    remembered.set('lib-old', oldHandle)
-    libraryId = 'lib-old'
-    pickDirectory = () =>
+    t.storagesByHandle.set('OldLib', libOld)
+    t.storagesByHandle.set('NewLib', libNew)
+    t.resolveIdByHandle.set('NewLib', 'lib-new')
+    t.remembered.set('lib-old', oldHandle)
+    t.libraryId = 'lib-old'
+    t.pickDirectory = () =>
       Promise.resolve(createFakeBrowserDirectory({ name: 'NewLib' }))
 
     // Restore still waits for permission: nothing is bound, nothing to go back to.
     expect((await controller.openLibrary()).ok).toBe(true)
-    expect(libraryId).toBe('lib-new')
+    expect(t.libraryId).toBe('lib-new')
     await expect(controller.switchBackLibrary()).resolves.toEqual(
       failure('not-found'),
     )
 
-    storage = libOld
-    libraryId = 'lib-old'
+    t.storage = libOld
+    t.libraryId = 'lib-old'
     expect((await controller.openLibrary()).ok).toBe(true)
     expect((await controller.switchBackLibrary()).ok).toBe(true)
-    expect(libraryId).toBe('lib-old')
-    expect(storage).toBe(libOld)
+    expect(t.libraryId).toBe('lib-old')
+    expect(t.storage).toBe(libOld)
   })
 
   it('openLibrary picker cancel keeps libraryMissing', async () => {
-    libraryMissing = true
+    t.libraryMissing = true
     await controller.openLibrary()
-    expect(libraryMissing).toBe(true)
+    expect(t.libraryMissing).toBe(true)
   })
 
   it('checkLibraryFolder flags the open library missing when its folder is gone', async () => {
-    storage = createMemoryLibraryStorage()
-    libraryId = 'lib-open'
-    remembered.set('lib-open', createFakeBrowserDirectory({ name: 'OpenLib' }))
-    goneFolders.add('OpenLib')
-    emit.mockClear()
+    t.storage = createMemoryLibraryStorage()
+    t.libraryId = 'lib-open'
+    t.remembered.set(
+      'lib-open',
+      createFakeBrowserDirectory({ name: 'OpenLib' }),
+    )
+    t.goneFolders.add('OpenLib')
+    t.emit.mockClear()
     await controller.checkLibraryFolder()
-    expect(libraryMissing).toBe(true)
-    expect(emit).toHaveBeenCalled()
+    expect(t.libraryMissing).toBe(true)
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('checkLibraryFolder leaves the flag when the folder reads, the handle is not stored, or no library is open', async () => {
-    storage = createMemoryLibraryStorage()
-    libraryId = 'lib-open'
-    remembered.set('lib-open', createFakeBrowserDirectory({ name: 'OpenLib' }))
+    t.storage = createMemoryLibraryStorage()
+    t.libraryId = 'lib-open'
+    t.remembered.set(
+      'lib-open',
+      createFakeBrowserDirectory({ name: 'OpenLib' }),
+    )
     await controller.checkLibraryFolder()
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
 
-    goneFolders.add('OpenLib')
-    libraryId = 'lib-unstored'
+    t.goneFolders.add('OpenLib')
+    t.libraryId = 'lib-unstored'
     await controller.checkLibraryFolder()
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
 
-    libraryId = 'lib-open'
-    storage = null
+    t.libraryId = 'lib-open'
+    t.storage = null
     await controller.checkLibraryFolder()
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
 
-    storage = createMemoryLibraryStorage()
-    libraryId = null
-    emit.mockClear()
-    const peek = vi.spyOn(host, 'peekLibraryHandle')
+    t.storage = createMemoryLibraryStorage()
+    t.libraryId = null
+    t.emit.mockClear()
+    const peek = vi.spyOn(t.host, 'peekLibraryHandle')
     await controller.checkLibraryFolder()
-    expect(libraryMissing).toBe(false)
-    expect(emit).not.toHaveBeenCalled()
+    expect(t.libraryMissing).toBe(false)
+    expect(t.emit).not.toHaveBeenCalled()
     expect(peek).not.toHaveBeenCalled()
   })
 
   it('openBookFromHome: a not-found book read flags libraryMissing only when the folder is gone', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
-    storage = lib
-    libraryId = 'lib-b'
-    remembered.set('lib-b', createFakeBrowserDirectory({ name: 'LibB' }))
+    t.storage = lib
+    t.libraryId = 'lib-b'
+    t.remembered.set('lib-b', createFakeBrowserDirectory({ name: 'LibB' }))
 
     const present = await controller.openBookFromHome('lib-b', 'no-such-book')
     expect(present).toEqual({ ok: false, code: 'not-found' })
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
 
-    goneFolders.add('LibB')
+    t.goneFolders.add('LibB')
     const gone = await controller.openBookFromHome('lib-b', 'no-such-book')
     expect(gone).toEqual({ ok: false, code: 'not-found' })
-    expect(libraryMissing).toBe(true)
-    expect(surface).toBe('library')
+    expect(t.libraryMissing).toBe(true)
+    expect(t.surface).toBe('library')
   })
 
   it('openBookFromHome: a non-not-found book read does not probe the folder', async () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     lib.loadBook = () => Promise.resolve(failure('corrupted'))
-    storage = lib
-    libraryId = 'lib-c'
-    remembered.set('lib-c', createFakeBrowserDirectory({ name: 'LibC' }))
-    goneFolders.add('LibC')
+    t.storage = lib
+    t.libraryId = 'lib-c'
+    t.remembered.set('lib-c', createFakeBrowserDirectory({ name: 'LibC' }))
+    t.goneFolders.add('LibC')
     await controller.openBookFromHome('lib-c', 'any-book')
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
   })
 
   it('openBookFromHome through a recalled library clears libraryMissing', async () => {
@@ -2078,35 +1766,35 @@ describe('createLibraryActivation', () => {
     expect((await lib.createBook(makeBook({ id: 'b1', gallery: [] }))).ok).toBe(
       true,
     )
-    storagesByHandle.set('RecLib', lib)
-    remembered.set('lib-rec', createFakeBrowserDirectory({ name: 'RecLib' }))
-    libraryMissing = true
+    t.storagesByHandle.set('RecLib', lib)
+    t.remembered.set('lib-rec', createFakeBrowserDirectory({ name: 'RecLib' }))
+    t.libraryMissing = true
     const opened = await controller.openBookFromHome('lib-rec', 'b1')
     expect(opened.ok).toBe(true)
-    expect(libraryMissing).toBe(false)
+    expect(t.libraryMissing).toBe(false)
   })
 
   it('tryRestore storage-unavailable keeps persisted ids and shows an error on welcome', async () => {
-    persisted = { libraryId: 'lib-blocked', bookId: 'book-1' }
-    recallResults.set('lib-blocked', failure('storage-unavailable'))
-    storage = createMemoryLibraryStorage()
-    bookId = 'stale-book'
-    dirty = true
-    homeError = 'previous error'
-    heldLocks.add('stale-book')
+    t.persisted = { libraryId: 'lib-blocked', bookId: 'book-1' }
+    t.recallResults.set('lib-blocked', failure('storage-unavailable'))
+    t.storage = createMemoryLibraryStorage()
+    t.bookId = 'stale-book'
+    t.dirty = true
+    t.homeError = 'previous error'
+    t.heldLocks.add('stale-book')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(surface).toBe('welcome')
-    expect(storage).toBeNull()
-    expect(bookId).toBeNull()
-    expect(dirty).toBe(false)
-    expect(heldLocks.size).toBe(0)
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(setHomeError).toHaveBeenCalledWith(null)
-    expect(clearPersistedIdKeys).not.toHaveBeenCalled()
-    expect(setActiveIds).not.toHaveBeenCalled()
-    expect(homeError).toBe('Could not read saved folder access.')
-    expect(status).toEqual({
+    expect(t.surface).toBe('welcome')
+    expect(t.storage).toBeNull()
+    expect(t.bookId).toBeNull()
+    expect(t.dirty).toBe(false)
+    expect(t.heldLocks.size).toBe(0)
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.setHomeError).toHaveBeenCalledWith(null)
+    expect(t.clearPersistedIdKeys).not.toHaveBeenCalled()
+    expect(t.setActiveIds).not.toHaveBeenCalled()
+    expect(t.homeError).toBe(STORAGE_UNAVAILABLE_MESSAGE)
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'storage-unavailable',
       action: 'restore library',
@@ -2117,45 +1805,45 @@ describe('createLibraryActivation', () => {
     const lib = createMemoryLibraryStorage()
     await lib.updateLibrary({})
     const handle = createFakeBrowserDirectory({ name: 'RestoreLoad' })
-    storagesByHandle.set('RestoreLoad', lib)
-    remembered.set('lib-restore-load', handle)
-    persisted = { libraryId: 'lib-restore-load', bookId: 'missing-book' }
+    t.storagesByHandle.set('RestoreLoad', lib)
+    t.remembered.set('lib-restore-load', handle)
+    t.persisted = { libraryId: 'lib-restore-load', bookId: 'missing-book' }
 
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: false, code: 'not-found' })
-    expect(homeError).toBe('Could not restore the previous book.')
-    expect(status).toEqual({
+    expect(t.homeError).toBe('Could not restore the previous book.')
+    expect(t.status).toEqual({
       kind: 'error',
       code: 'not-found',
       action: 'restore book',
     })
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'not-found',
       action: 'restore book',
     })
-    expect(setSurface).toHaveBeenCalledWith('editor')
-    expect(setSurface).toHaveBeenCalledWith('library')
-    expect(surface).toBe('library')
-    expect(storage).toBe(lib)
-    expect(libraryId).toBe('lib-restore-load')
+    expect(t.setSurface).toHaveBeenCalledWith('editor')
+    expect(t.setSurface).toHaveBeenCalledWith('library')
+    expect(t.surface).toBe('library')
+    expect(t.storage).toBe(lib)
+    expect(t.libraryId).toBe('lib-restore-load')
   })
 
   it('tryRestore permission path keeps library id for re-grant', async () => {
-    persisted = { libraryId: 'lib-r2', bookId: 'book-r2' }
-    storage = createMemoryLibraryStorage()
-    recallResults.set('lib-r2', failure('permission-required'))
-    setPendingRegrant.mockClear()
+    t.persisted = { libraryId: 'lib-r2', bookId: 'book-r2' }
+    t.storage = createMemoryLibraryStorage()
+    t.recallResults.set('lib-r2', failure('permission-required'))
+    t.setPendingRegrant.mockClear()
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
-    expect(setLibraryId).toHaveBeenCalledWith('lib-r2')
-    expect(setBookId).toHaveBeenCalledWith(null)
-    expect(storage).toBeNull()
-    expect(setPendingRegrant).toHaveBeenCalledWith('lib-r2', 'book-r2')
-    expect(setDirty).toHaveBeenCalledWith(false)
-    expect(resetAutosave).toHaveBeenCalled()
-    expect(setSurface).toHaveBeenCalledWith('welcome')
-    expect(setStatus).toHaveBeenCalledWith({
+    expect(t.setLibraryId).toHaveBeenCalledWith('lib-r2')
+    expect(t.setBookId).toHaveBeenCalledWith(null)
+    expect(t.storage).toBeNull()
+    expect(t.setPendingRegrant).toHaveBeenCalledWith('lib-r2', 'book-r2')
+    expect(t.setDirty).toHaveBeenCalledWith(false)
+    expect(t.resetAutosave).toHaveBeenCalled()
+    expect(t.setSurface).toHaveBeenCalledWith('welcome')
+    expect(t.setStatus).toHaveBeenCalledWith({
       kind: 'error',
       code: 'permission-required',
       action: 'restore library',
@@ -2168,16 +1856,16 @@ describe('createLibraryActivation', () => {
     const restored = makeBook({ id: 'default-book', gallery: [] })
     expect((await lib.createBook(restored)).ok).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'DefaultLib' })
-    storagesByHandle.set('DefaultLib', lib)
-    remembered.set('library', handle)
-    persisted = { libraryId: null, bookId: 'default-book' }
-    activeIds = { libraryId: 'library', bookId: 'default-book' }
+    t.storagesByHandle.set('DefaultLib', lib)
+    t.remembered.set('library', handle)
+    t.persisted = { libraryId: null, bookId: 'default-book' }
+    t.activeIds = { libraryId: 'library', bookId: 'default-book' }
 
     const result = await controller.tryRestore()
     expect(result.ok).toBe(true)
     assert(result.ok, 'expected restore')
     expect(result.value?.id).toBe('default-book')
-    expect(libraryId).toBe('library')
+    expect(t.libraryId).toBe('library')
   })
 
   it('tryRestore preferredLibraryId catch sets null', async () => {
@@ -2186,23 +1874,22 @@ describe('createLibraryActivation', () => {
     const restored = makeBook({ id: 'pref-book', gallery: [] })
     expect((await lib.createBook(restored)).ok).toBe(true)
     const handle = createFakeBrowserDirectory({ name: 'PrefLib' })
-    storagesByHandle.set('PrefLib', lib)
-    remembered.set('lib-pref', handle)
-    persisted = { libraryId: 'lib-pref', bookId: 'pref-book' }
-    getActiveIdsImpl = () => Promise.reject(new Error('active ids boom'))
+    t.storagesByHandle.set('PrefLib', lib)
+    t.remembered.set('lib-pref', handle)
+    t.persisted = { libraryId: 'lib-pref', bookId: 'pref-book' }
+    t.getActiveIdsImpl = () => Promise.reject(new Error('active ids boom'))
 
     const result = await controller.tryRestore()
     expect(result.ok).toBe(true)
-    expect(preferredLibraryId).toBeNull()
-    expect(restorePending).toBe(false)
-    expect(emit).toHaveBeenCalled()
+    expect(t.preferredLibraryId).toBeNull()
+    expect(t.restorePending).toBe(false)
+    expect(t.emit).toHaveBeenCalled()
   })
 
   it('busy skip returns not-found for createLibrary', async () => {
-    host = buildHost()
-    host.withActionBusy = () => Promise.resolve(undefined)
-    controller.setHost(host)
-    pickDirectory = () =>
+    t.host.store.busy = () => Promise.resolve(undefined)
+    controller.setHost(t.host)
+    t.pickDirectory = () =>
       Promise.resolve(createFakeBrowserDirectory({ name: 'Busy' }))
     await expect(controller.createLibrary()).resolves.toEqual({
       ok: false,
@@ -2211,9 +1898,8 @@ describe('createLibraryActivation', () => {
   })
 
   it('busy skip returns not-found for openLibrary and selectRecentLibrary', async () => {
-    host = buildHost()
-    host.withActionBusy = () => Promise.resolve(undefined)
-    controller.setHost(host)
+    t.host.store.busy = () => Promise.resolve(undefined)
+    controller.setHost(t.host)
     await expect(controller.openLibrary()).resolves.toEqual({
       ok: false,
       code: 'not-found',
@@ -2225,9 +1911,8 @@ describe('createLibraryActivation', () => {
   })
 
   it('busy skip returns not-found for openBookFromHome and null for tryRestore', async () => {
-    host = buildHost()
-    host.withActionBusy = () => Promise.resolve(undefined)
-    controller.setHost(host)
+    t.host.store.busy = () => Promise.resolve(undefined)
+    controller.setHost(t.host)
     await expect(controller.openBookFromHome('a', 'b')).resolves.toEqual({
       ok: false,
       code: 'not-found',
@@ -2244,14 +1929,84 @@ describe('createLibraryActivation', () => {
     await lib.updateLibrary({})
     const handle = { name: 'MemLib' } as SessionDirectoryHandle
     await session.rememberLibraryHandle('mem', handle, 'MemLib')
-    storagesByHandle.set('MemLib', lib)
-    remembered.set('mem', handle)
-    pickDirectory = () => Promise.resolve(handle as FileSystemDirectoryHandle)
-    resolveIdByHandle.set('MemLib', 'mem')
+    t.storagesByHandle.set('MemLib', lib)
+    t.remembered.set('mem', handle)
+    t.pickDirectory = () => Promise.resolve(handle as FileSystemDirectoryHandle)
+    t.resolveIdByHandle.set('MemLib', 'mem')
 
     const opened = await controller.openLibrary()
     expect(opened.ok).toBe(true)
-    expect(libraryId).toBe('mem')
+    expect(t.libraryId).toBe('mem')
     expect(vi.isFakeTimers()).toBe(false)
+  })
+
+  it('humanMessageForCode names lock, storage and permission failures; else the fallback', () => {
+    expect(humanMessageForCode('locked-elsewhere', 'fallback')).toBe(
+      LOCK_BANNER_MESSAGE,
+    )
+    expect(humanMessageForCode('storage-unavailable', 'fallback')).toBe(
+      STORAGE_UNAVAILABLE_MESSAGE,
+    )
+    expect(humanMessageForCode('permission-required', 'fallback')).toBe(
+      'Folder access is required. Use Grant access and allow write permission.',
+    )
+    expect(humanMessageForCode('not-found', 'fallback')).toBe('fallback')
+    expect(humanMessageForCode('corrupted', 'fallback')).toBe('fallback')
+  })
+
+  it('an error status shows its message on the editor status line; open does not', async () => {
+    t.storage = null
+    t.libraryId = 'lib-only'
+    await controller.adoptCurrentBookInLibrary()
+    expect(t.editorStatus).toBe('Could not adopt book.')
+    expect(t.emit).toHaveBeenCalledTimes(1)
+
+    t.editorStatus = null
+    t.storage = createMemoryLibraryStorage()
+    await t.storage.updateLibrary({})
+    const bound = await controller.bindLibrary(
+      'lib-status',
+      createFakeBrowserDirectory({ name: 'Status' }),
+      t.storage,
+      'browse',
+    )
+    expect(bound.ok).toBe(true)
+    expect(t.status).toEqual({
+      kind: 'open',
+      libraryId: 'lib-status',
+      bookId: null,
+    })
+    expect(t.editorStatus).toBeNull()
+  })
+
+  it('permission-required on a recent library writes access-required, then emits', async () => {
+    t.recallResults.set('lib-perm', failure('permission-required'))
+    const emitted: unknown[] = []
+    t.emit.mockImplementation(() => {
+      emitted.push({
+        pendingRegrant: t.pendingRegrant,
+        accessPhase: t.accessPhase,
+        status: t.status.kind,
+      })
+    })
+    const result = await controller.selectRecentLibrary('lib-perm')
+    expect(result).toEqual({ ok: false, code: 'permission-required' })
+    // Home error cleared; access-required written in one emit; then the status.
+    expect(emitted).toEqual([
+      { pendingRegrant: null, accessPhase: 'idle', status: 'idle' },
+      {
+        pendingRegrant: { libraryId: 'lib-perm', bookId: null },
+        accessPhase: 'permission-required',
+        status: 'idle',
+      },
+      {
+        pendingRegrant: { libraryId: 'lib-perm', bookId: null },
+        accessPhase: 'permission-required',
+        status: 'error',
+      },
+    ])
+    expect(t.editorStatus).toBe(
+      'Folder access is required. Use Grant access and allow write permission.',
+    )
   })
 })

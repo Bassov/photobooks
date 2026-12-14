@@ -67,6 +67,16 @@ export interface SessionStore<Snapshot extends object> {
   setLibraryId: (id: string | null) => void
   /** Persists the current library and book ids (effect). */
   persistIds: () => void
+  /**
+   * Binds `storage` under `id`: `setStorage`, folder found, `setLibraryId`
+   * (in that order, with their effects).
+   */
+  bindLibrary: (storage: LibraryStorage, id: string) => void
+  /**
+   * Unbinds the library and its book: `setStorage(null)`,
+   * `setLibraryId(null)`, no book, then the persisted ids are cleared (effect).
+   */
+  unbindLibrary: () => void
   /** Runs `task` with `actionBusy` set; `undefined` while one already runs. */
   busy: <T>(task: () => Promise<T>) => Promise<T | undefined>
   subscribe: (listener: () => void) => () => void
@@ -113,28 +123,45 @@ export function createSessionStore<Snapshot extends object>(
     }
   }
 
+  const setStorage = (next: LibraryStorage | null): void => {
+    apply({ storage: next })
+    effects.bindStorage(next)
+  }
+
+  const setLibraryId = (id: string | null): void => {
+    if (id === null) {
+      apply({ libraryId: null, libraryLabel: null })
+      return
+    }
+    apply({ libraryId: id })
+    void effects.lookupLabel(id).then((label) => {
+      if (value.libraryId === id) {
+        apply({ libraryLabel: label })
+        emit()
+      }
+    })
+  }
+
+  const persistIds = (): void => {
+    effects.persistIds({ libraryId: value.libraryId, bookId: value.bookId })
+  }
+
   return {
     get: () => value,
     apply,
-    setStorage: (next) => {
-      apply({ storage: next })
-      effects.bindStorage(next)
+    setStorage,
+    setLibraryId,
+    persistIds,
+    bindLibrary: (storage, id) => {
+      setStorage(storage)
+      apply({ libraryMissing: false })
+      setLibraryId(id)
     },
-    setLibraryId: (id) => {
-      if (id === null) {
-        apply({ libraryId: null, libraryLabel: null })
-        return
-      }
-      apply({ libraryId: id })
-      void effects.lookupLabel(id).then((label) => {
-        if (value.libraryId === id) {
-          apply({ libraryLabel: label })
-          emit()
-        }
-      })
-    },
-    persistIds: () => {
-      effects.persistIds({ libraryId: value.libraryId, bookId: value.bookId })
+    unbindLibrary: () => {
+      setStorage(null)
+      setLibraryId(null)
+      apply({ bookId: null })
+      persistIds()
     },
     busy: async (task) => {
       if (value.actionBusy) {
