@@ -11,14 +11,14 @@ Status: done
 changes, no `uikit/**` edit, no kit e2e edited. Off limits: `src/polka/start/**`, `src/polka/screens/**`,
 `src/polka/kitStart.ts`, `src/polka/kitSample.ts`, `src/editor/**`, `src/core/templates/**`.
 
-- [ ] Two doors `src/polka/kitFrame.ts` and `src/polka/kitBook.ts`: one `export * from` line per kit part of
+- [x] Two doors `src/polka/kitFrame.ts` and `src/polka/kitBook.ts`: one `export * from` line per kit part of
       `uikit/src/frame/` and `uikit/src/book/` that is closed already (§1 row 3; `PhotoBar/PhotoBar` and
       `TopBar/HistoryButton` by file), nothing else.
-- [ ] `scripts/check-polka-tree.mjs`: T1 takes both files as doors; T6 "closed door": the import closure of every
+- [x] `scripts/check-polka-tree.mjs`: T1 takes both files as doors; T6 "closed door": the import closure of every
       door line (type imports too) holds no file under `demo/`, `scenarios/`,
       `uikit/src/(sample|kit|pages|cover|design|masters|finish|settings|shelf|demo)/`; allowed `ui/`, `core/`,
       `frame/`, `book/`, `start/(FirstRun|SampleLine|Steps)/`.
-- [ ] `.dependency-cruiser.cjs` `door-takes-components`: `kitFrame.ts` → `^uikit/src/frame/`, `kitBook.ts` →
+- [x] `.dependency-cruiser.cjs` `door-takes-components`: `kitFrame.ts` → `^uikit/src/frame/`, `kitBook.ts` →
       `^uikit/src/book/`. `knip.json`: both doors as entries. `src/polka/README.md`: one line.
 - Narrowed (agent, for the orchestrator to confirm): the doors open the 12 listed parts that also pass the
   product's gates: `frame/` BookTitle, LeftOutLink, LeftOutPopover, MoreMenu, Table; `book/` DropWord,
@@ -36,3 +36,8 @@ changes, no `uikit/**` edit, no kit e2e edited. Off limits: `src/polka/start/**`
   `kitBook.test.ts`: each door line resolves.
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; no kit e2e
   edited.
+
+## Done
+
+- 2026-12-14: doors with 5 + 7 lines (11 closed parts held back, see Scope "Narrowed"); T6 with
+  `importClosure` / `checkClosedDoor` and its planted type-import test; depcruise, knip, README.
