@@ -13,7 +13,7 @@ export interface HistoryButtonProps {
   kind: keyof typeof KINDS
   /** The step it takes back or again; null: nothing to undo or redo (the button is off). */
   step: string | null
-  onPress?: () => void
+  onPress?: (() => void) | undefined
 }
 
 /** Undo or Redo in the top bar (spec 4.3): `IconButton` 34 with the tooltip under it, 12 px, naming the step
@@ -29,8 +29,8 @@ export function HistoryButton({ kind, step, onPress }: HistoryButtonProps) {
         data-size={34}
         aria-label={k.word}
         aria-keyshortcuts={k.aria}
-        aria-disabled={off ? "true" : undefined}
-        onPress={off ? undefined : onPress}
+        {...(off && { "aria-disabled": "true" as const })}
+        {...(off || !onPress ? {} : { onPress })}
       >
         <Icon name={kind} />
       </AriaButton>
