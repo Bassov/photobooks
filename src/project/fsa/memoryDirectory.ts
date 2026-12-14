@@ -5,7 +5,7 @@ import type {
 } from './handles'
 
 type Entry =
-  | { kind: 'file'; content: string; mtimeMs: number }
+  | { kind: 'file'; content: string | Uint8Array; mtimeMs: number }
   | { kind: 'directory'; children: Map<string, Entry> }
 
 function notFound(name: string): DOMException {
@@ -16,11 +16,29 @@ class MemoryFileHandle implements LibraryFileHandle {
   constructor(private readonly entry: Extract<Entry, { kind: 'file' }>) {}
 
   getText(): Promise<string> {
-    return Promise.resolve(this.entry.content)
+    const { content } = this.entry
+    return Promise.resolve(
+      typeof content === 'string' ? content : new TextDecoder().decode(content),
+    )
   }
 
   writeText(text: string): Promise<void> {
     this.entry.content = text
+    this.entry.mtimeMs = Date.now()
+    return Promise.resolve()
+  }
+
+  getBytes(): Promise<Uint8Array> {
+    const { content } = this.entry
+    return Promise.resolve(
+      typeof content === 'string'
+        ? new TextEncoder().encode(content)
+        : content.slice(),
+    )
+  }
+
+  writeBytes(bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+    this.entry.content = bytes.slice()
     this.entry.mtimeMs = Date.now()
     return Promise.resolve()
   }

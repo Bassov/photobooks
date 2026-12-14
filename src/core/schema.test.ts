@@ -192,6 +192,40 @@ describe('bookSchema', () => {
       expect(result.data.endpapers).toEqual(value.endpapers)
     })
 
+    it('keeps a person’s title font file and the added fonts; absent stays absent', () => {
+      const own = { name: 'Lato', file: 'Lato-Regular.ttf' }
+      const value = populated()
+      const cover = {
+        ...value.cover,
+        style: { ...value.cover.style, titleFontFile: own },
+        fonts: [own, { name: 'Source Sans 3', file: 'SourceSans3.OTF' }],
+      }
+      const kept = parse({ ...value, cover })
+      assert.equal(kept.success, true)
+      expect(kept.data.cover).toEqual(cover)
+
+      const plain = parse(populated())
+      assert.equal(plain.success, true)
+      expect(plain.data.cover).not.toHaveProperty('fonts')
+      expect(plain.data.cover.style).not.toHaveProperty('titleFontFile')
+    })
+
+    it.each([
+      ['a path', { name: 'Lato', file: 'fonts/Lato.ttf' }],
+      ['a Windows path', { name: 'Lato', file: '..\\Lato.ttf' }],
+      ['another kind of file', { name: 'Book', file: 'book.json' }],
+      ['no file name', { name: 'Lato', file: '.ttf' }],
+      ['no name', { name: '', file: 'Lato.ttf' }],
+    ])('refuses a font file with %s', (_, own) => {
+      const value = populated()
+      const style = { ...value.cover.style, titleFontFile: own }
+      expect(
+        parse({ ...value, cover: { ...value.cover, style } }).success,
+      ).toBe(false)
+      const fonts = { ...value.cover, fonts: [own] }
+      expect(parse({ ...value, cover: fonts }).success).toBe(false)
+    })
+
     it('keeps each parse independent across repeated parses', () => {
       const bad = populated()
       bad.cover.front.crop = badCrop

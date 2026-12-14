@@ -51,6 +51,31 @@ function found(
   return rows(issues, more).filter(({ kind }) => kind !== 'fine')
 }
 
+describe('finishRows: the title font did not load (P38b)', () => {
+  it.each([
+    ['gone', 'was not found'],
+    ['unread', 'could not be read'],
+  ] as const)('one Cover row for %s, after the pages’ rows', (lost, why) => {
+    const font: FinishCheckRow = {
+      kind: 'look',
+      text: `The title font did not load: Lato-Regular.ttf ${why}`,
+      shows: 'font',
+      cover: true,
+    }
+    const titleFont = { file: 'Lato-Regular.ttf', lost }
+    expect(found([], { titleFont })).toEqual([font])
+    expect(rows([], { titleFont }).map(({ text }) => text)).not.toContain(
+      NOTHING,
+    )
+    const withPages = found([issue('dpi-below-warn', 3)], { titleFont })
+    expect(withPages.map(({ shows }) => shows)).toEqual([undefined, 'font'])
+  })
+
+  it('has no font row when the font loaded', () => {
+    expect(rows([]).some(({ shows }) => shows === 'font')).toBe(false)
+  })
+})
+
 describe('finishRows: the rule table', () => {
   it.each<[string, PreflightIssue[], FinishCheckRow]>([
     [

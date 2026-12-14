@@ -17,7 +17,15 @@ import {
   rgb,
   type SkippedPhoto,
 } from './paintPdf'
-import { type FontNeed, loadPdfFonts, type PdfFonts } from './pdfFonts'
+import {
+  type BookFileSource,
+  type FontLoss,
+  type FontNeed,
+  loadBookFontFile,
+  loadPdfFonts,
+  type PdfFonts,
+  withOwnFont,
+} from './pdfFonts'
 import { streamPdf } from './pdfStream'
 import {
   baselineOffset,
@@ -40,13 +48,18 @@ import {
   translate,
 } from './pdfGeometry'
 
-export type PaintCoverPdfInput = Omit<PaintPdfInput, 'onSheet'>
+export type PaintCoverPdfInput = Omit<PaintPdfInput, 'onSheet'> & {
+  /** Reads a file beside the book (`style.titleFontFile`); none: that file is `unread`. */
+  readBookFile?: BookFileSource
+}
 
 export interface PaintCoverPdfResult {
   /** Bytes of the PDF file, every chunk together. */
   bytes: number
   /** The front photo when it is gone or unreadable (the cloth shows). */
   skipped: SkippedPhoto[]
+  /** The title's own font when it did not load (the title is in the built-in face). */
+  titleFont?: FontLoss
 }
 
 /** CoverView sizes its text in 848ths of the closed cover's width (kit Fit). */
@@ -80,6 +93,19 @@ export function titleFace(titleFont: CoverStyle['titleFont']) {
   } as const
 }
 
+type TitleFace = ReturnType<typeof titleFace>
+
+/**
+ * A person's own title font (`style.titleFontFile`), upright at its one
+ * weight. It takes Lora's family slot (`withOwnFont`), which the back's
+ * Inter never uses.
+ */
+const OWN_FACE: TitleFace = {
+  family: 'Lora Variable',
+  weight: 400,
+  oblique: false,
+}
+
 const BACK_FACE = { family: 'Inter Variable', weight: 400 } as const
 
 /**
@@ -111,13 +137,31 @@ export async function paintCoverPdf(
     input,
   )
   const photo = embedded.get(assetId)
-  const needs = fontNeeds(book.cover)
+  const ownFile = book.cover.style.titleFontFile
+  const own =
+    ownFile === undefined
+      ? undefined
+      : await loadBookFontFile(lib, doc, ownFile.file, input.readBookFile)
+  const ownFont = own !== undefined && 'font' in own ? own.font : undefined
+  const face =
+    ownFont === undefined ? titleFace(book.cover.style.titleFont) : OWN_FACE
+  const needs = fontNeeds(book.cover, face)
   if (design !== undefined) {
     const { weight, text } = designedTitleNeed(design, book.cover)
-    const { family } = titleFace(book.cover.style.titleFont)
-    needs.push({ font: { family, weight }, text })
+    needs.push({ font: { family: face.family, weight }, text })
   }
-  const fonts = await loadPdfFonts(lib, doc, needs, input.fonts)
+  const builtIn = await loadPdfFonts(
+    lib,
+    doc,
+    ownFont === undefined
+      ? needs
+      : needs.filter(({ font }) => font.family !== OWN_FACE.family),
+    input.fonts,
+  )
+  const fonts =
+    ownFont === undefined
+      ? builtIn
+      : withOwnFont(builtIn, OWN_FACE.family, ownFont)
 
   const bleedMm = marks ? profile.coverBleedMm : 0
   const { sheetW, sheetH } = geometry
@@ -160,11 +204,10 @@ export async function paintCoverPdf(
     if (photo !== undefined) {
       ops.push(...paintFront(lib, page, geometry, bleedMm, photo, book.cover))
     }
-    for (const text of coverTexts(book.cover, geometry, fonts)) {
+    for (const text of coverTexts(book.cover, geometry, fonts, face)) {
       ops.push(...paintText(lib, page, fonts, text))
     }
   } else {
-    const face = titleFace(book.cover.style.titleFont)
     const designed = designedCover(
       {
         design,
@@ -187,7 +230,13 @@ export async function paintCoverPdf(
       bleedMm,
     )
     ops.push(...paintDesigned(lib, page, designed, book.cover))
-    for (const text of coverTexts(book.cover, geometry, fonts, designed)) {
+    for (const text of coverTexts(
+      book.cover,
+      geometry,
+      fonts,
+      face,
+      designed,
+    )) {
       ops.push(...paintText(lib, page, fonts, text))
     }
   }
@@ -210,7 +259,10 @@ export async function paintCoverPdf(
   // Each font once, with every glyph the page sets; the page streams with it.
   await fonts.embed()
 
-  return { bytes: stream.finish(), skipped }
+  const bytes = stream.finish()
+  return own === undefined || 'font' in own
+    ? { bytes, skipped }
+    : { bytes, skipped, titleFont: own }
 }
 
 /**
@@ -308,8 +360,7 @@ function spineLength(geometry: CoverGeometry): number {
 }
 
 /** Faces and text the page sets: what the PDF embeds. */
-function fontNeeds(cover: Cover): FontNeed[] {
-  const face = titleFace(cover.style.titleFont)
+function fontNeeds(cover: Cover, face: TitleFace): FontNeed[] {
   const spine = cover.spine.text === '' ? '' : `${cover.spine.text}…`
   return [
     { font: face, text: cover.front.text },
@@ -323,11 +374,11 @@ function coverTexts(
   cover: Cover,
   geometry: CoverGeometry,
   fonts: PdfFonts,
+  face: TitleFace,
   designed?: DesignedCover<Embedded>,
 ): CoverText[] {
   const { trimW, trimH, wrap, rects } = geometry
   const sizes = textSizes(geometry)
-  const face = titleFace(cover.style.titleFont)
   const lineOf = (font: TextFont) => {
     const height = font.sizeMm * LINE_HEIGHT
     const top = baselineOffset(height, fonts.ascent(font), fonts.descent(font))

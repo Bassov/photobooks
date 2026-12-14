@@ -406,6 +406,66 @@ export async function loadOwnPdfFont(
   }
 }
 
+/** A file beside the book as the store reads it (`src/project/fsa/layout.ts` `readBookFile`). */
+export type BookFileRead =
+  { kind: 'read'; bytes: Uint8Array } | { kind: 'gone' } | { kind: 'unread' }
+
+export type BookFileSource = (file: string) => Promise<BookFileRead>
+
+/** Why a person's own font did not load (rd-cover-1 4.9.5): not there, or not readable as a font. */
+export interface FontLoss {
+  file: string
+  lost: 'gone' | 'unread'
+}
+
+/**
+ * A person's own font `file` from beside the book, opened for `doc`; a file
+ * that is not there is `gone`, one that cannot be read (or no reader, or not
+ * a font) is `unread`.
+ */
+export async function loadBookFontFile(
+  lib: PdfLib,
+  doc: PDFDocument,
+  file: string,
+  source: BookFileSource | undefined,
+): Promise<{ font: OwnPdfFont } | FontLoss> {
+  const read: BookFileRead =
+    source === undefined
+      ? { kind: 'unread' }
+      : await source(file).catch(() => ({ kind: 'unread' }) as const)
+  if (read.kind !== 'read') return { file, lost: read.kind }
+  try {
+    return { font: await loadOwnPdfFont(lib, doc, read.bytes) }
+  } catch {
+    return { file, lost: 'unread' }
+  }
+}
+
+/** `fonts`, with every text in `family` set in `own` (its one face, any weight). */
+export function withOwnFont(
+  fonts: PdfFonts,
+  family: TextFont['family'],
+  own: OwnPdfFont,
+): PdfFonts {
+  const mine = (font: TextFont) => font.family === family
+  return {
+    width: (text, font) =>
+      mine(font) ? own.width(text, font.sizeMm) : fonts.width(text, font),
+    ascent: (font) =>
+      mine(font) ? own.ascent(font.sizeMm) : fonts.ascent(font),
+    descent: (font) =>
+      mine(font) ? own.descent(font.sizeMm) : fonts.descent(font),
+    show: (page, font, text, x, baseline) =>
+      mine(font)
+        ? own.show(page, text, font.sizeMm, x, baseline)
+        : fonts.show(page, font, text, x, baseline),
+    embed: async () => {
+      await fonts.embed()
+      await own.embed()
+    },
+  }
+}
+
 /**
  * The run's glyphs (subset ids) as a `TJ` array, each kerning pair as a
  * shift in thousandths of the size between them.

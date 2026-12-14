@@ -12,6 +12,18 @@ describe('fromFileSystemDirectoryHandle', () => {
     expect(await file.getText()).toBe('{"ok":true}')
   })
 
+  it('reads and writes a file’s exact bytes (a font, not UTF-8 text)', async () => {
+    const root = fromFileSystemDirectoryHandle(createFakeBrowserDirectory())
+    const file = await root.getFile('Lato-Regular.ttf', { create: true })
+    // 0xc3 0x28 and 0xff are no UTF-8: a text read would change them.
+    const bytes = new Uint8Array([0, 1, 0, 0, 0xc3, 0x28, 0xff])
+
+    await file.writeBytes(bytes)
+
+    expect(await file.getBytes()).toEqual(bytes)
+    expect(new TextEncoder().encode(await file.getText())).not.toEqual(bytes)
+  })
+
   it('reads the new text when a write commits between snapshot and read', async () => {
     const browserRoot = createFakeBrowserDirectory()
     browserRoot.writeFile('library.json', '{"v":1}')

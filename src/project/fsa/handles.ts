@@ -2,6 +2,9 @@
 export interface LibraryFileHandle {
   getText: () => Promise<string>
   writeText: (text: string) => Promise<void>
+  /** The file's exact bytes (a font: `getText`'s UTF-8 decoding would change them). */
+  getBytes: () => Promise<Uint8Array>
+  writeBytes: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>
   /** UTC epoch ms of last write when the platform exposes it. */
   getLastModifiedMs: () => Promise<number>
 }
@@ -78,6 +81,14 @@ function wrapDirectory(
         async writeText(text) {
           const writable = await file.createWritable()
           await writable.write(text)
+          await writable.close()
+        },
+        async getBytes() {
+          return new Uint8Array(await (await file.getFile()).arrayBuffer())
+        },
+        async writeBytes(bytes) {
+          const writable = await file.createWritable()
+          await writable.write(bytes)
           await writable.close()
         },
         async getLastModifiedMs() {

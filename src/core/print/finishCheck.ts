@@ -7,6 +7,7 @@ import {
   type PreflightRuleId,
   type PreflightSeverity,
 } from './preflight'
+import type { FontLoss } from '../pdf/pdfFonts'
 import type { PreflightColorIssue } from './preflightText'
 import type { PrintProfile } from './profileSchema'
 import { fmtN } from './profileText'
@@ -48,6 +49,8 @@ export interface FinishCheckInput {
   >
   /** The book's real page count (the tick row). */
   pageCount: number
+  /** The title's own font when it did not load (`paintCoverPdf`'s `titleFont`). */
+  titleFont?: FontLoss | undefined
 }
 
 type Profile = FinishCheckInput['profile']
@@ -116,6 +119,7 @@ export function finishRows(input: FinishCheckInput): FinishCheckRow[] {
       rows.push(colorRow(input.colors, input.profile))
     }
   }
+  if (input.titleFont !== undefined) rows.push(fontRow(input.titleFont))
   const pageCountRows = rows.filter(({ shows }) => shows === 'settings')
   const ticks: FinishCheckRow[] = []
   if (pageCountRows.length === 0) {
@@ -203,6 +207,17 @@ function colorRow(
   const pages = uniquePages(colors.flatMap(({ pages }) => pages))
   if (pages.length > 0) row.pages = pages
   return row
+}
+
+/** The title font did not load: not there, or not readable (rd-cover-1 4.9.5 keeps the two apart). */
+function fontRow({ file, lost }: FontLoss): FinishCheckRow {
+  const why = lost === 'gone' ? 'was not found' : 'could not be read'
+  return {
+    kind: 'look',
+    text: `The title font did not load: ${file} ${why}`,
+    shows: 'font',
+    cover: true,
+  }
 }
 
 function pageCountText(

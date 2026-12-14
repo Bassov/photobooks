@@ -256,6 +256,11 @@ function makeCoverSchema() {
     crop: cropSchema.optional(),
     text: z.string(),
   })
+  /** A person's own font file kept beside the book (`books/<id>/<file>`): a bare `.ttf` / `.otf` name. */
+  const fontFile = z.object({
+    name: nonEmptyString,
+    file: z.string().regex(/^[^/\\]+\.(?:ttf|otf)$/i),
+  })
   const style = z.object({
     titleFont: z.enum(COVER_TITLE_FONTS),
     spineWidthMm: z.number().min(SPINE_WIDTH_MIN_MM).max(SPINE_WIDTH_MAX_MM),
@@ -266,6 +271,8 @@ function makeCoverSchema() {
     finish: z.enum(COVER_FINISHES),
     /** Written only when a design is picked; absent → read from the front (`designOf`), never saved on open. */
     design: z.enum(COVER_DESIGNS).optional(),
+    /** The title's own font; absent → `titleFont`. */
+    titleFontFile: fontFile.optional(),
   })
   /** Print fields; absent → spine width from the print profile. */
   const print = z.object({ spineWidthSource: z.enum(SPINE_WIDTH_SOURCES) })
@@ -275,6 +282,8 @@ function makeCoverSchema() {
     back: panel,
     style,
     print: print.optional(),
+    /** The book's added fonts, in the order added; absent → none. */
+    fonts: z.array(fontFile).optional(),
   })
 }
 
