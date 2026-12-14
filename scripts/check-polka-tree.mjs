@@ -162,6 +162,11 @@ export const BOOK_MODULES = Object.freeze([
   'book/RemovePhotosDialog/RemovePhotosDialog',
   'book/SpreadMenu/SpreadMenu',
   'book/TemplateCell/TemplateCell',
+  'book/LayoutsSheet/LayoutsSheet',
+  'book/LayoutsSheet/sheet',
+  'book/LayoutsSheet/words',
+  'book/Making/Making',
+  'book/Making/timing',
 ])
 /** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
 export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`
@@ -176,7 +181,13 @@ export const FINISH_MODULES = Object.freeze([
 ])
 /** The Cover door (Designer Spec rd-prod-w5 §3 KC0): closed parts of `uikit/src/cover/`. */
 export const KIT_COVER_TS = `${TREE}/kitCover.ts`
-/** Modules of `uikit/src/` the Cover door opens, in this order; each KC item adds what it closed. */
+/**
+ * Modules of `uikit/src/` the Cover door opens, in this order; each KC item adds what it closed.
+ * Held back of KC2 (#1182), with all three on the door: the app's strict tsc refuses
+ * `CoverSetView` and the `PhotoInFrame`, `PhotoBar` closure, and T6 refuses
+ * `CoverPhotoView` (it reaches `book/SpreadPaper/paperSrc`); so CoverFaceView,
+ * CoverSetView, CoverPhotoView wait for a KC item that fixes them.
+ */
 export const COVER_MODULES = Object.freeze([
   'cover/BarSwitch/BarSwitch',
   'cover/TableNote/TableNote',
@@ -184,6 +195,9 @@ export const COVER_MODULES = Object.freeze([
   'cover/BookSettings/parts',
   'cover/CoverSet/layout',
   'cover/CoverPhoto/slot',
+  'cover/SpineField/Spine',
+  'cover/SpineField/SpineField',
+  'cover/CoverText/CoverText',
 ])
 /** The Settings door (Designer Spec rd-prod-w7 §3 KS0): closed parts of `uikit/src/settings/`. */
 export const KIT_SETTINGS_TS = `${TREE}/kitSettings.ts`

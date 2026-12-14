@@ -20,7 +20,10 @@ pixel changes, no `uikit/**` edit, no kit e2e edited. Off limits: `uikit/src/**`
       `scenarios/`.
 - [x] `.dependency-cruiser.cjs`: `kit-through-the-door` lets `kitDesign.ts` through; one `door-takes-components` rule
       (`kitDesign.ts` → `^uikit/src/design/` only). `knip.json`: the door as an entry. `src/polka/README.md`: one line.
-- [x] Door lines of open PRs #1176 (KS1), #1181 (K6), #1182 (KC2): not added (all three open on 2026-12-15).
+- [x] Door lines of #1176 (KS1), #1181 (K6), #1182 (KC2), all merged during this item: K6's five `kitBook.ts`
+      lines (`LayoutsSheet`, `sheet`, `words`, `Making`, `timing`); KC2's `kitCover.ts` lines `Spine`, `SpineField`,
+      `CoverText` (held back: `CoverFaceView`, `CoverSetView` for the app's strict tsc, `CoverPhotoView` for T6 via
+      `book/SpreadPaper/paperSrc`); KS1 none (its body leaves them to KS2).
 - **Browser check:** none (no UI; nothing imports the door yet).
 
 ## Done when
@@ -34,4 +37,4 @@ pixel changes, no `uikit/**` edit, no kit e2e edited. Off limits: `uikit/src/**`
 
 - 2026-12-15: the Design door with 3 lines (`SaveStyleDialog`, `SnapLabel`, `SnapLine`; closure in `ui/`, `design/`);
   check-polka-tree `DESIGN_MODULES` (T1) and the Spec's full T6 allow list; depcruise door rule; knip entry; README
-  line. #1176, #1181, #1182 still open: no lines of theirs.
+  line. #1181, #1182 merged mid-item: 5 book lines, 3 of KC2's 6 cover lines (3 held back: strict tsc, T6).
