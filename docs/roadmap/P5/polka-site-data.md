@@ -12,11 +12,11 @@ Status: done
 `.dependency-cruiser.cjs`, `knip.json`, `src/polka/**`, `src/core/**` (read), `src/editor/**`, `src/render/**`,
 `src/site/**` (read).
 
-- [ ] A published catalog entry (`SiteCatalogBook`, `design` optional) as the kit shelf's `Book` / `Photo` /
+- [x] A published catalog entry (`SiteCatalogBook`, `design` optional) as the kit shelf's `Book` / `Photo` /
       owner, per the table: page cm and format class by ratio, views, `coverOf` via `coverDesign.ts` +
       `coverTone.ts`, spine cloth / ink, spreads empty until opened, Photo `src` sizes with missing sizes left
       out, owner from `homeHead` / `homeLead`, catalog order, no credits, `makeHref` rule.
-- [ ] `Photo.dominant`: the asset record's colour if it has one today, else `entry.paper`; nothing computed.
+- [x] `Photo.dominant`: the asset record's colour if it has one today, else `entry.paper`; nothing computed.
 - **Browser check:** none (no UI; nothing mounts the model until P46c).
 
 ## Done when
@@ -26,3 +26,9 @@ Status: done
   imports `coverDesign.ts` and `coverTone.ts` and holds no colour sum; D5 no `site-large` → no 3840 key.
 - `pnpm typecheck`, `pnpm deps`, `pnpm check:polka-tree` green; `pnpm knip` as far as the lane allows (a
   `knip.json` prep entry is KD0's).
+
+## Done
+
+`src/shelf/model/` (`bookOf`, `coverOf`, `photos`, `owner`, `kitShape`), D1–D5 in `shelfData.test.ts`.
+`Photo.dominant` = `entry.paper` (no asset colour today). The kit's types are written by shape (the door has no
+`shelf.ts` line); `knip --production` needs `"src/shelf/model/bookOf.ts!"` in `knip.json` until P46c (KD0's file).
