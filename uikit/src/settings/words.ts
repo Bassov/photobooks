@@ -1,5 +1,5 @@
 /* Every sentence of the Settings page (Studio editor/full/screens/_settings.js `SECTIONS`, `LIB`, `SITE`, `LEAD`;
-   hand-off rd-settings 4.1, 4.2, 4.6), without the sample's values: `demo/words.ts` adds those (rd-prod-w7 KS1). */
+   hand-off rd-settings 4.1, 4.2, 4.6), words only: the values come from outside (rd-prod-w7 KS1). */
 
 /** The sections in 14's order. No `Interface`: the interface size is gone (D8). */
 export const SECTIONS = ["Library", "Hosting", "Print shops", "Site"] as const
