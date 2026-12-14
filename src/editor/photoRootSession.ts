@@ -1112,6 +1112,32 @@ export async function startFolderRescan(options: {
   }
 }
 
+/**
+ * On-demand rescan of the open book's photo folder: the full run, the lazy
+ * import of what is new included. `false` when no granted folder is bound.
+ */
+export async function rescanPhotoFolderNow(): Promise<boolean> {
+  const sourceRootId = boundSourceRootId
+  if (sourceRootId === null || photoAccessPhase !== 'idle') {
+    return false
+  }
+  const recalled = await recallSourceRootHandle(sourceRootId)
+  if (!recalled.ok) {
+    return false
+  }
+  const directory = recalled.value as FileSystemDirectoryHandle
+  const otherBookAssets = await collectOtherBookAssets(sourceRootId)
+  await startFolderRescan({
+    sourceRootId,
+    directory,
+    visibleSpreadId: getActiveSpreadId(),
+    otherBookAssets,
+    runLazy: true,
+  })
+  await activeRun
+  return true
+}
+
 export async function awaitFolderRescanForTests(): Promise<void> {
   if (activeRun !== null) {
     await activeRun

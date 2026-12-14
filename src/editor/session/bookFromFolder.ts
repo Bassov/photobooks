@@ -1,0 +1,380 @@
+import { createFsaAssetSource, type ScannedEntry } from '../../assets'
+import type { Book } from '../../core'
+import { getVisibleAssetIds, type ImportFileError } from '../../photo/assetPool'
+import { directoryHandleFromFiles } from '../../photo/directoryHandleFromFiles'
+import { isHeicByName } from '../../photo/heic'
+import {
+  isAcceptedPhotoPath,
+  isClearFolderSkipPath,
+  isHiddenPhotoPath,
+} from '../../photo/pickPhotos'
+import type { StorageFailureCode } from '../../project/types'
+import { persistScannedEntryIndex } from '../../project/session/sourceRootEntryIndex'
+import { registerAssetSource } from '../assetSourceRegistry'
+import {
+  getBookStoreSnapshot,
+  getGalleryRelativePathIndex,
+  setImportRunning,
+} from '../bookStore'
+import { applyChromeImportHint } from '../chromeImportHint'
+import { setEditorStatus } from '../editorStatus'
+import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
+import { importErrorsStatusText } from '../importErrorsStatus'
+import { appendImportErrors } from '../importErrorsStore'
+import type { ImportProgress } from '../importPhotos'
+import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
+import {
+  bindPhotoFolder,
+  cancelFolderRescan,
+  clearBoundPhotoFolderForReplace,
+  getPhotoRootSessionSnapshot,
+  importFilesInBatches,
+  importScannedEntriesInBatches,
+  persistBoundPhotoFolder,
+  registerBoundPhotoFolderSource,
+  rescanPhotoFolderNow,
+} from '../photoRootSession'
+import {
+  createBookInLibrary,
+  isLibraryBacked,
+  listLibraryBooks,
+} from '../projectSession'
+import { yieldForPaint } from '../relink/yieldForPaint'
+
+/** Folder non-image skips → editor status line (never toast). */
+export function folderSkippedStatusText(skipped: number): string {
+  return skipped === 1
+    ? '1 non-image file skipped'
+    : `${String(skipped)} non-image files skipped`
+}
+
+/** Folder imported but its handle/binding could not be written to IDB. */
+export const PHOTO_FOLDER_NOT_REMEMBERED_STATUS =
+  'Photos added; the folder will need to be added again after reload'
+
+/** What the caller's UI hears from an import (all optional; no React here). */
+export interface FolderImportHooks {
+  onImportProgress?: (progress: ImportProgress | null) => void
+  onErrors?: (errors: readonly ImportFileError[]) => void
+  /** The picker/import busy flag of the caller. */
+  setBusy?: (busy: boolean) => void
+  /** Paint the early "Importing" state now (the old hook passes `flushSync`). */
+  flush?: (paint: () => void) => void
+}
+
+/** Quiet inline status only (filmstrip status opens the files panel). */
+function reportImportErrors(next: readonly ImportFileError[]): void {
+  if (next.length === 0) {
+    return
+  }
+  const snapshot = [...next]
+  appendImportErrors(snapshot)
+  setEditorStatus(importErrorsStatusText(snapshot))
+}
+
+/**
+ * Bind `directory` as the open book's photo folder and import it: the old
+ * editor's Choose / drop path. `replace` drops the prior folder's photos.
+ * `scanned` reuses a walk the caller already made (the folder is read once).
+ */
+export async function importFolderIntoBook(
+  directory: FileSystemDirectoryHandle,
+  knownFiles: readonly File[] | null,
+  replace: boolean,
+  hooks: FolderImportHooks = {},
+  scanned: readonly ScannedEntry[] | null = null,
+): Promise<void> {
+  const onImportProgress = hooks.onImportProgress ?? (() => undefined)
+  const onErrors = hooks.onErrors ?? reportImportErrors
+  const setBusy = hooks.setBusy ?? (() => undefined)
+  const flush =
+    hooks.flush ??
+    ((paint: () => void) => {
+      paint()
+    })
+  cancelFolderRescan()
+  const earlyProgress =
+    replace && (knownFiles === null || knownFiles.length > 0)
+  const priorRootCleared = replace
+    ? clearBoundPhotoFolderForReplace()
+    : Promise.resolve()
+  if (earlyProgress) {
+    flush(() => {
+      setImportRunning(true, knownFiles?.length ?? 1)
+      onImportProgress({
+        total: knownFiles?.length ?? 1,
+        completed: 0,
+        errors: [],
+        running: true,
+      })
+    })
+  }
+  setBusy(true)
+  try {
+    const { sourceRootId } = await bindPhotoFolder({
+      directory,
+      replace: false,
+      persist: false,
+      registerSource: false,
+    })
+    // Register FSA early so worker scanRoot / path resolve work during import.
+    registerAssetSource(
+      sourceRootId,
+      createFsaAssetSource({ rootId: sourceRootId, directory }),
+    )
+    let rootPersist: Promise<boolean> | null = null
+    const persistRoot = (): Promise<boolean> => {
+      rootPersist ??= (async () => {
+        await priorRootCleared
+        const remembered = await persistBoundPhotoFolder(
+          sourceRootId,
+          directory,
+        )
+        registerBoundPhotoFolderSource(sourceRootId, directory)
+        return remembered
+      })()
+      return rootPersist
+    }
+    const persistRootAfterFirstBatch = async (): Promise<void> => {
+      await persistRoot()
+    }
+    try {
+      let result
+      if (knownFiles !== null) {
+        result = await importFilesInBatches(knownFiles, {
+          sourceRootId,
+          libraryBacked: isLibraryBacked(),
+          onProgress: onImportProgress,
+          onErrors,
+          onFirstBatchYielded: persistRootAfterFirstBatch,
+        })
+      } else {
+        onImportProgress({
+          total: 1,
+          completed: 0,
+          errors: [],
+          running: true,
+        })
+        const source = createFsaAssetSource({
+          rootId: sourceRootId,
+          directory,
+        })
+        registerAssetSource(sourceRootId, source)
+        const walked =
+          scanned === null
+            ? await source.scanRoot(sourceRootId)
+            : { ok: true as const, value: [...scanned] }
+        if (!walked.ok) {
+          onImportProgress(null)
+          setEditorStatus('Could not read photo folder')
+          return
+        }
+        // Always-walk result: persist entry index, then list-first placeholders.
+        await persistScannedEntryIndex(sourceRootId, walked.value)
+        enqueueScannedGalleryList(sourceRootId, walked.value)
+        const folderSkipped = walked.value.filter((entry) =>
+          isClearFolderSkipPath(entry.relativePath),
+        ).length
+        // Resolve image-like + extension-less (HEIC sniff); skip clear non-images.
+        const forImport = walked.value.filter(
+          (entry) => !isClearFolderSkipPath(entry.relativePath),
+        )
+        onImportProgress({
+          total: Math.max(forImport.length, 1),
+          completed: 0,
+          errors: [],
+          running: true,
+        })
+        // Let filmstrip mount so visible ids prefer first-window 320 decode.
+        await yieldForPaint()
+        await yieldForPaint()
+        const visibleIds = new Set(getVisibleAssetIds())
+        const visiblePaths = new Set<string>()
+        for (const [path, id] of getGalleryRelativePathIndex()) {
+          if (visibleIds.has(id)) {
+            visiblePaths.add(path)
+          }
+        }
+        const ordered = orderScannedForVisibleFirst(forImport, visiblePaths)
+        const imported = await importScannedEntriesInBatches(
+          directory,
+          ordered,
+          {
+            sourceRootId,
+            libraryBacked: isLibraryBacked(),
+            listAlreadyEnqueued: true,
+            onProgress: onImportProgress,
+            onErrors,
+            onFirstBatchYielded: persistRootAfterFirstBatch,
+          },
+        )
+        result = {
+          ...imported,
+          skipped: imported.skipped + folderSkipped,
+        }
+      }
+      if (result.skipped > 0 && result.errors.length === 0) {
+        setEditorStatus(folderSkippedStatusText(result.skipped))
+      }
+      applyChromeImportHint(
+        result.imported,
+        knownFiles?.length ?? result.imported + result.skipped,
+      )
+    } finally {
+      // No-op when onFirstBatchYielded already persisted for mid-import reload.
+      if (!(await persistRoot())) {
+        setEditorStatus(PHOTO_FOLDER_NOT_REMEMBERED_STATUS)
+      }
+    }
+  } catch (error) {
+    // Any abort (not only replace) must not leave "Importing x / y" up.
+    setImportRunning(false)
+    onImportProgress(null)
+    throw error
+  } finally {
+    setBusy(false)
+  }
+}
+
+export type MakeBookResult =
+  | { ok: true; book: Book }
+  | {
+      ok: false
+      reason: 'no-photos'
+      folder: string
+      /** `null`: the folder holds no file at all. */
+      files: { count: number; heic: number } | null
+    }
+  | { ok: false; code: StorageFailureCode }
+
+/** A5 portrait (148 × 210 mm), what the Create book dialog gives untouched. */
+const DEFAULT_BOOK_TRIM = { widthMm: 148, heightMm: 210 } as const
+
+/** `<name>`, then `<name> (2)`, `(3)`…: the first title no book has. */
+function freeFolderTitle(name: string, taken: ReadonlySet<string>): string {
+  let candidate = name
+  for (let n = 2; taken.has(candidate); n += 1) {
+    candidate = `${name} (${String(n)})`
+  }
+  return candidate
+}
+
+/**
+ * The folder's listing → `no-photos` when nothing in it is a photo the
+ * product imports (HEIC/HEIF only show "not supported"), else `null`.
+ */
+function noPhotosIn(
+  folder: string,
+  paths: readonly string[],
+): MakeBookResult | null {
+  const visible = paths.filter((path) => !isHiddenPhotoPath(path))
+  const importable = visible.some(
+    (path) => isAcceptedPhotoPath(path) && !isHeicByName(path),
+  )
+  if (importable) {
+    return null
+  }
+  return {
+    ok: false,
+    reason: 'no-photos',
+    folder,
+    files:
+      visible.length === 0
+        ? null
+        : {
+            count: visible.length,
+            heic: visible.filter((path) => isHeicByName(path)).length,
+          },
+  }
+}
+
+async function createAndImport(
+  directory: FileSystemDirectoryHandle,
+  knownFiles: readonly File[] | null,
+  scanned: readonly ScannedEntry[] | null,
+  hooks: FolderImportHooks,
+): Promise<MakeBookResult> {
+  const listed = await listLibraryBooks()
+  const title = freeFolderTitle(
+    directory.name.trim(),
+    new Set(listed.ok ? listed.value.map((book) => book.title.trim()) : []),
+  )
+  const created = await createBookInLibrary(title, { trim: DEFAULT_BOOK_TRIM })
+  if (!created.ok) {
+    return { ok: false, code: created.code }
+  }
+  await importFolderIntoBook(directory, knownFiles, false, hooks, scanned)
+  return { ok: true, book: created.value }
+}
+
+/**
+ * A new library book from a picked folder: read the folder first (nothing is
+ * written when it has no photo), title it after the folder, open it in the
+ * editor, bind the folder and import it. Resolves after the import.
+ */
+export async function makeBookFromFolder(
+  directory: FileSystemDirectoryHandle,
+  hooks: FolderImportHooks = {},
+): Promise<MakeBookResult> {
+  const scanRootId = 'book-from-folder-scan'
+  const walked = await createFsaAssetSource({
+    rootId: scanRootId,
+    directory,
+  }).scanRoot(scanRootId)
+  if (!walked.ok) {
+    return { ok: false, code: walked.code }
+  }
+  const noPhotos = noPhotosIn(
+    directory.name,
+    walked.value.map((entry) => entry.relativePath),
+  )
+  if (noPhotos !== null) {
+    return noPhotos
+  }
+  return createAndImport(directory, null, walked.value, hooks)
+}
+
+/** Test seam: {@link makeBookFromFolder} over Files (Playwright input). */
+export async function makeBookFromFiles(
+  name: string,
+  files: readonly File[],
+): Promise<MakeBookResult> {
+  const directory = directoryHandleFromFiles(files, name)
+  const noPhotos = noPhotosIn(
+    name,
+    files.map((file) => file.name),
+  )
+  if (noPhotos !== null) {
+    return noPhotos
+  }
+  return createAndImport(directory, files, null, {})
+}
+
+/**
+ * Rescan the open book's photo folder now and import what is new; resolves
+ * with the number of photos added to the book (0 with no readable folder).
+ */
+export async function checkForNewPhotos(): Promise<number> {
+  const before = new Set(getBookStoreSnapshot().book.gallery)
+  if (!(await rescanPhotoFolderNow())) {
+    return 0
+  }
+  return getBookStoreSnapshot().book.gallery.filter((id) => !before.has(id))
+    .length
+}
+
+/**
+ * Today's Change photo folder: the prior folder's photos leave the book and
+ * `directory` is imported. The question to the user is the caller's.
+ */
+export function changePhotoFolder(
+  directory: FileSystemDirectoryHandle,
+  hooks: FolderImportHooks = {},
+): Promise<void> {
+  return importFolderIntoBook(
+    directory,
+    null,
+    getPhotoRootSessionSnapshot().hasPhotoFolder,
+    hooks,
+  )
+}

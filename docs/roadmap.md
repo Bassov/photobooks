@@ -422,6 +422,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [review-f8-cf-relay-get](roadmap/P5/review-f8-cf-relay-get.md) — Bug: /next-roadmap-item review-f8-cf-relay-get
 - [ ] [lite] [review-f5-rescan-stops-on-switch](roadmap/P5/review-f5-rescan-stops-on-switch.md) — Bug: /next-roadmap-item review-f5-rescan-stops-on-switch
 - [ ] [feature] [polka-start-session](roadmap/P5/polka-start-session.md) — Bug: /next-roadmap-item polka-start-session
+- [ ] [feature] [polka-book-from-folder-core](roadmap/P5/polka-book-from-folder-core.md) — Bug: /next-roadmap-item polka-book-from-folder-core
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
 - [ ] [feature] [craft-library-field-store](roadmap/P5/craft-library-field-store.md) — Bug: /next-roadmap-item craft-library-field-store
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
