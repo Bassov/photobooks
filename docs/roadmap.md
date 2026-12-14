@@ -459,6 +459,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-ui-switch](roadmap/P5/polka-ui-switch.md) — Bug: /next-roadmap-item polka-ui-switch
 - [ ] [lite] [principles-cover-delete-hidden](roadmap/P5/principles-cover-delete-hidden.md) — Bug: /next-roadmap-item principles-cover-delete-hidden
 - [ ] [feature] [review-f7-unsaved-edits](roadmap/P5/review-f7-unsaved-edits.md) — Bug: /next-roadmap-item review-f7-unsaved-edits
+- [ ] [feature] [e2e-api-ready-wait](roadmap/P5/e2e-api-ready-wait.md) — Bug: /next-roadmap-item e2e-api-ready-wait
 - [ ] [lite] [review-f2-photo-ids](roadmap/P5/review-f2-photo-ids.md) — Bug: /next-roadmap-item review-f2-photo-ids
 - [ ] [lite] [rd-demo-r69-preview](roadmap/P5/rd-demo-r69-preview.md) — Bug: /next-roadmap-item rd-demo-r69-preview
 - [ ] [lite] [rd-foundation-list-row-text](roadmap/P5/rd-foundation-list-row-text.md) — Bug: /next-roadmap-item rd-foundation-list-row-text
