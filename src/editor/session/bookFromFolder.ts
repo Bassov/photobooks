@@ -251,10 +251,7 @@ export type MakeBookResult =
 const DEFAULT_BOOK_TRIM = { widthMm: 148, heightMm: 210 } as const
 
 /** `<name>`, then `<name> (2)`, `(3)`…: the first title no book has. */
-export function freeFolderTitle(
-  name: string,
-  taken: ReadonlySet<string>,
-): string {
+function freeFolderTitle(name: string, taken: ReadonlySet<string>): string {
   let candidate = name
   for (let n = 2; taken.has(candidate); n += 1) {
     candidate = `${name} (${String(n)})`
