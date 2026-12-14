@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item e2e-api-ready-wait
+Status: done
 
 ## Scope
 
