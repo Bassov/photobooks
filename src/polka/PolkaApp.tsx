@@ -9,6 +9,8 @@ import { EditorScreen } from './screens/editor'
 import { LibraryScreen } from './screens/library'
 import { UnsupportedScreen } from './screens/unsupported'
 import { WelcomeScreen } from './screens/welcome'
+import { SettingsLayer } from './settings/SettingsLayer'
+import { exposeSettingsTestApi } from './settings/settingsTestApi'
 
 type Surface = ReturnType<typeof getProjectSessionSnapshot>['surface']
 
@@ -30,12 +32,16 @@ export function PolkaApp() {
 
   useEffect(() => {
     startProductSession()
+    exposeSettingsTestApi(window)
   }, [])
 
   const Screen = SCREENS[project.surface]
+  // Settings is a layer over the standing screen, not a surface (rd-prod-w7 §2 R3)
   return (
     <main className="po-root" data-surface={project.surface}>
-      <Screen />
+      <SettingsLayer surface={project.surface}>
+        <Screen />
+      </SettingsLayer>
     </main>
   )
 }

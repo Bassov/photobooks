@@ -1,0 +1,38 @@
+/* The Settings layer (Designer Spec rd-prod-w7 §2 R3): the screen under stays mounted, hidden and inert. */
+.po-settings-under {
+  display: contents;
+}
+.po-settings-under[inert] {
+  visibility: hidden;
+}
+/* Hidden, the screen under still lays out: a screen wider than the window (the editor's frame) must not scroll
+   the page sideways under Settings. */
+.po-root:has(> .po-settings-under[inert]) {
+  overflow: clip;
+}
+
+/* The bar stands; the page under it scrolls (the kit demo's `pk-set-host`), over the whole window. */
+.po-settings {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+/* rd-start's question (`ChangeFolderDialog`) stands in the closest `.pk-start`: here a holder with no box, the
+   type of Start's root; its scrim absolute over the whole Settings screen (the kit demo's `pk-set-ask`). */
+.po-settings-ask.pk-start {
+  display: contents;
+  color: var(--ink);
+  font: 500 14px/1.4 var(--font-ui);
+}
+.po-settings-ask > .pk-scrim {
+  position: absolute;
+}
+.po-settings-ask *,
+.po-settings-ask *::before,
+.po-settings-ask *::after {
+  box-sizing: border-box;
+}
