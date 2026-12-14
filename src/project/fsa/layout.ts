@@ -121,6 +121,37 @@ export async function writeRawBookJson(
   await file.writeText(JSON.stringify(raw))
 }
 
+/** A file beside the book: its bytes, or why not (rd-cover-1 4.9.5). */
+export type BookFileRead =
+  { kind: 'read'; bytes: Uint8Array } | { kind: 'gone' } | { kind: 'unread' }
+
+/** Writes `file` (a bare name, e.g. a person's font) into the book's folder. */
+export async function writeBookFile(
+  root: LibraryDirectoryHandle,
+  bookId: string,
+  file: string,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  const bookDir = await getBookDirectory(root, bookId, true)
+  const handle = await bookDir.getFile(file, { create: true })
+  await handle.writeBytes(bytes)
+}
+
+/** `file`'s bytes from the book's folder: `gone` when it is not there, `unread` when the read fails. */
+export async function readBookFile(
+  root: LibraryDirectoryHandle,
+  bookId: string,
+  file: string,
+): Promise<BookFileRead> {
+  try {
+    const bookDir = await getBookDirectory(root, bookId, false)
+    const handle = await bookDir.getFile(file)
+    return { kind: 'read', bytes: await handle.getBytes() }
+  } catch (error) {
+    return { kind: isNotFoundError(error) ? 'gone' : 'unread' }
+  }
+}
+
 /** `published.json` text, if the book has one. */
 export async function readPublishedText(
   root: LibraryDirectoryHandle,

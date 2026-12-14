@@ -191,10 +191,14 @@ function toHandle(
           return Promise.resolve(snapshotFile(node, child))
         },
         createWritable() {
-          let content = ''
+          let content: FakeFileContent = ''
           return Promise.resolve({
-            write(chunk: string) {
-              content += chunk
+            // Text chunks append; a bytes chunk is the whole file (one write).
+            write(chunk: string | Uint8Array) {
+              content =
+                typeof chunk === 'string' && typeof content === 'string'
+                  ? content + chunk
+                  : chunk
               return Promise.resolve()
             },
             close() {
