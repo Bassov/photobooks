@@ -1,0 +1,6 @@
+export * from '../../uikit/src/cover/BarSwitch/BarSwitch'
+export * from '../../uikit/src/cover/TableNote/TableNote'
+export * from '../../uikit/src/cover/BookSettings/WarnBlock'
+export * from '../../uikit/src/cover/BookSettings/parts'
+export * from '../../uikit/src/cover/CoverSet/layout'
+export * from '../../uikit/src/cover/CoverPhoto/slot'

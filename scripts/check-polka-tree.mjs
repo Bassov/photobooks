@@ -11,7 +11,8 @@
  *   `kitSample.ts` one per `SAMPLE_MODULES` entry, in order (rd-prod-w1 §9);
  *   `kitFrame.ts`, `kitBook.ts` one per `FRAME_MODULES` / `BOOK_MODULES`
  *   entry, in order (rd-prod-w2 §3); `kitFinish.ts` one per
- *   `FINISH_MODULES` entry, in order (rd-prod-w6 §3);
+ *   `FINISH_MODULES` entry, in order (rd-prod-w6 §3); `kitCover.ts` one per
+ *   `COVER_MODULES` entry, in order (rd-prod-w5 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
@@ -25,7 +26,10 @@
  *   `kitBook.ts` (type imports too) stays in `uikit/src/` `ui/`, `core/`,
  *   `frame/`, `book/`, `start/(FirstRun|SampleLine|Steps)/` (rd-prod-w2 §3);
  *   of every line of `kitFinish.ts` in `ui/`, `core/`, `finish/`,
- *   `frame/FinishButton/`, `settings/CutText/` (rd-prod-w6 §3); no closure
+ *   `frame/FinishButton/`, `settings/CutText/` (rd-prod-w6 §3); of every
+ *   line of `kitCover.ts` in `ui/`, `core/`, `cover/`, `book/types`,
+ *   `book/PhotoInFrame/`, `book/PhotoExtent/`, `book/SpreadPaper/Slot`,
+ *   `book/CaptionField/`, `frame/PhotoBar/` (rd-prod-w5 §3); no closure
  *   holds a `demo/` or `scenarios/` file.
  *
  * Markdown files are not scanned (the tree's README names the rules).
@@ -138,6 +142,17 @@ export const FINISH_MODULES = Object.freeze([
   'finish/ResultFoot/ResultFoot',
   'finish/FinishSheet/grow',
 ])
+/** The Cover door (Designer Spec rd-prod-w5 §3 KC0): closed parts of `uikit/src/cover/`. */
+export const KIT_COVER_TS = `${TREE}/kitCover.ts`
+/** Modules of `uikit/src/` the Cover door opens, in this order; each KC item adds what it closed. */
+export const COVER_MODULES = Object.freeze([
+  'cover/BarSwitch/BarSwitch',
+  'cover/TableNote/TableNote',
+  'cover/BookSettings/WarnBlock',
+  'cover/BookSettings/parts',
+  'cover/CoverSet/layout',
+  'cover/CoverPhoto/slot',
+])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
   /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
@@ -150,6 +165,8 @@ const CLOSED_ALLOW = Object.freeze({
   [KIT_BOOK_TS]: EDITOR_ALLOW_RE,
   [KIT_FINISH_TS]:
     /^uikit\/src\/(?:ui|core|finish|frame\/FinishButton|settings\/CutText)\//,
+  [KIT_COVER_TS]:
+    /^uikit\/src\/(?:(?:ui|core|cover|book\/PhotoInFrame|book\/PhotoExtent|book\/CaptionField|frame\/PhotoBar)\/|(?:book\/types|book\/SpreadPaper\/Slot)\.)/,
 })
 export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
@@ -162,6 +179,7 @@ export const DOORS = Object.freeze([
   KIT_FRAME_TS,
   KIT_BOOK_TS,
   KIT_FINISH_TS,
+  KIT_COVER_TS,
 ])
 
 /**
@@ -198,7 +216,9 @@ function doorEntries(rel, ctx) {
           ? BOOK_MODULES
           : rel === KIT_FINISH_TS
             ? FINISH_MODULES
-            : null
+            : rel === KIT_COVER_TS
+              ? COVER_MODULES
+              : null
   return modules
     ? modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` }))
     : null
