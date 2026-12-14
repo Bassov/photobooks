@@ -33,3 +33,12 @@ Status: done
 - New unit tests for `face` (given / null / dispose), `views`, and the 200 × 250 mm geom pass.
 - Kit e2e pass unedited: `kit-next-shelf-*`, `kit-next-demo-site`, `kit-next-demo-book-site`,
   `kit-next-r90-site-lost`, `kit-next-r91-site-late-error`, `kit-next-paper-site`.
+
+## Done
+
+- Every sample book's `page` is `FORMATS[format]`, so `geom(book)` moves no pixel (kit e2e list: 104 passed).
+- §12: `Book3D` (ajar pose, end card) reads `viewsOf` and `pageCount` before open, `spreads.length` only for a
+  spine with no `pageCount`; `map.ts` reads no spreads; `reader.ts` (counter, narrow sequence) and `reading.ts`'s
+  `end` link read `spreads` once a book is opened. Faces are dropped at `Book3D` leaf re-render / unmount /
+  destroy and at the reader's page-cache trim / clear, strip and grid rebuild and destroy.
+- `Book3DOptions.face` and `ReaderOptions.face` pass the face through (KH4 / P46b give it).
