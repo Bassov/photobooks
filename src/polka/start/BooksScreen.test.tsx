@@ -122,7 +122,10 @@ const rename = async (title: string, value: string) => {
   fireEvent.keyDown(field, { key: 'Enter' })
 }
 /** The folder is changed to `next` (label and id) when it is chosen. */
-const changesTo = (next: { libraryLabel?: string; libraryId?: string }) => {
+const changesTo = (next: {
+  libraryLabel?: string | null
+  libraryId?: string
+}) => {
   session.changeLibraryFolder.mockImplementationOnce(() => {
     session.patch(next)
     return Promise.resolve({ ok: true, value: undefined })
@@ -392,6 +395,19 @@ describe('BooksScreen', () => {
     await waitFor(() => {
       expect(toastText()).toEqual([
         expect.stringContaining('Books are now kept in Polka'),
+      ])
+    })
+  })
+
+  it('names a new library without a label as the library folder', async () => {
+    show()
+    changesTo({ libraryId: 'lib2', libraryLabel: null })
+    press(folder())
+    press(await screen.findByRole('button', { name: 'Choose a folder…' }))
+
+    await waitFor(() => {
+      expect(toastText()).toEqual([
+        expect.stringContaining('Books are now kept in library folder'),
       ])
     })
   })
