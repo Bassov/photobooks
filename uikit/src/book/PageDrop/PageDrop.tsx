@@ -1,5 +1,5 @@
-import type { PageSide } from "../demo/dropPlaces"
 import { DropWord } from "../DropWord/DropWord"
+import type { PageSide } from "../types"
 import "./PageDrop.css"
 
 export interface PageDropProps {

@@ -1,8 +1,8 @@
-import { type CSSProperties, type PointerEvent, useEffect, useState, useSyncExternalStore } from "react"
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from "react"
 import { stateOf, subscribe } from "../../core/arrival"
-import type { Frame } from "../demo/layouts"
 import { type Extent, extentOf, type PannedPhoto, type PhotoCorner } from "../PhotoInFrame/PhotoInFrame"
-import type { Crop } from "../SpreadPaper/SpreadPaper"
+import type { Crop } from "../SpreadPaper/Slot"
+import type { Frame } from "../types"
 import "./PhotoExtent.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(4)}%`
@@ -128,12 +128,15 @@ export interface PhotoExtentProps {
   contain: boolean
   /** The photo box's width over its height, on the screen. */
   aspect: number
+  /** The pale photo's picture, drawn in place of the part's own `img` (rd-prod-w2 §3 K5): it stands in the same
+   *  placed box (`.pk-extent-photo`) and should fill it. None: the part draws `photo.src` itself. */
+  picture?: ReactNode
 }
 
 /** The photo's whole extent in Crop (Designer spec rd-design-3 3.1; hand-off rd-design-3 4.1): the photo drawn whole
  *  at 30 % everywhere but its own box (a hole, so the frame's photo shows at full strength over or under it), and a
  *  1 px ink line round the extent. It takes no press. */
-export function PhotoExtent({ frame, photo, crop, contain, aspect }: PhotoExtentProps) {
+export function PhotoExtent({ frame, photo, crop, contain, aspect, picture }: PhotoExtentProps) {
   const e = extentOf(crop, aspect, photo, contain)
   const box: CSSProperties = {
     left: pct(frame.x),
@@ -144,7 +147,13 @@ export function PhotoExtent({ frame, photo, crop, contain, aspect }: PhotoExtent
   return (
     <div className="pk-extent" style={box}>
       <div className="pk-extent-pale">
-        <img className="pk-extent-photo" src={photo.src} alt="" draggable={false} style={paleLook(e, crop, aspect)} />
+        {picture === undefined ? (
+          <img className="pk-extent-photo" src={photo.src} alt="" draggable={false} style={paleLook(e, crop, aspect)} />
+        ) : (
+          <div className="pk-extent-photo" style={paleLook(e, crop, aspect)}>
+            {picture}
+          </div>
+        )}
       </div>
       <div className="pk-extent-line" style={extentPlace(e)} />
     </div>
