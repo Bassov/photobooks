@@ -64,7 +64,7 @@ module.exports = {
       from: {
         path: '^src/',
         pathNot: [
-          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings|Shelf)?\\.ts$',
+          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings|Shelf|Design)?\\.ts$',
           '^src/shelf/kit\\.ts$',
         ],
       },
@@ -159,6 +159,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/shelf/kit\\.ts$' },
       to: { path: '^uikit/', pathNot: '^uikit/src/shelf/site/' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The Design door (src/polka/kitDesign.ts) opens closed parts of uikit/src/design/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w3 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitDesign\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/design/' },
     },
     {
       name: 'kit-start-stays-closed',

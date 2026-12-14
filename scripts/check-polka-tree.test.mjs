@@ -7,10 +7,12 @@ import {
   BOOK_FACE_ALLOW,
   BOOK_MODULES,
   COVER_MODULES,
+  DESIGN_MODULES,
   FINISH_MODULES,
   FRAME_MODULES,
   KIT_BOOK_TS,
   KIT_COVER_TS,
+  KIT_DESIGN_TS,
   KIT_FINISH_TS,
   KIT_FRAME_TS,
   KIT_CSS,
@@ -104,6 +106,7 @@ const goodFinishDoor = doorOf(FINISH_MODULES)
 const goodCoverDoor = doorOf(COVER_MODULES)
 const goodSettingsDoor = doorOf(SETTINGS_MODULES)
 const goodShelfDoor = doorOf(SHELF_MODULES)
+const goodDesignDoor = doorOf(DESIGN_MODULES)
 /** A stand-in file for every closed module. */
 const closedStandIns = Object.fromEntries(
   [
@@ -113,6 +116,7 @@ const closedStandIns = Object.fromEntries(
     ...COVER_MODULES,
     ...SETTINGS_MODULES,
     ...SHELF_MODULES,
+    ...DESIGN_MODULES,
   ].map((m) => [`uikit/src/${m}.tsx`, 'export const part = 1\n']),
 )
 const goodStartDoor = [
@@ -133,6 +137,7 @@ const goodDoors = {
   [KIT_SETTINGS_TS]: goodSettingsDoor,
   [KIT_SHELF_TS]: '',
   [SHELF_KIT_TS]: goodShelfDoor,
+  [KIT_DESIGN_TS]: goodDesignDoor,
 }
 
 describe('T1 door', () => {
@@ -368,6 +373,9 @@ describe('checkPolkaTree', () => {
       ...SHELF_MODULES.map(
         (m) => `src/shelf/kit.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...DESIGN_MODULES.map(
+        (m) => `src/polka/kitDesign.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -379,7 +387,8 @@ describe('checkPolkaTree', () => {
         FINISH_MODULES.length +
         COVER_MODULES.length +
         SETTINGS_MODULES.length +
-        SHELF_MODULES.length,
+        SHELF_MODULES.length +
+        DESIGN_MODULES.length,
     )
   })
 
@@ -838,6 +847,90 @@ describe('the shelf tree src/shelf/', () => {
     }
     for (const t of [...bad, 'uikit/src/frame/Preview/demo/a.ts']) {
       expect(reach(KIT_SHELF_TS, t), t).toEqual([t])
+    }
+  })
+})
+
+describe('the Design door kitDesign.ts', () => {
+  it('T1 fails a Design door line out of order or not its own', () => {
+    const [first, second] = DESIGN_MODULES
+    const swapped = doorOf([second, first, ...DESIGN_MODULES.slice(2)])
+    expect(
+      checkPolkaFile(KIT_DESIGN_TS, swapped, ctx).map((f) => f.detail),
+    ).toEqual([
+      `out of folder order: export * from '../../uikit/src/${second}'`,
+    ])
+    expect(
+      checkPolkaFile(
+        KIT_DESIGN_TS,
+        `${goodDesignDoor}export * from '../../uikit/src/design/demo/state'\n`,
+        ctx,
+      ).map((f) => f.detail),
+    ).toEqual([
+      "not a door line: export * from '../../uikit/src/design/demo/state'",
+    ])
+  })
+
+  it('T6 refuses a Design door line reaching design/demo/ or scenarios/', () => {
+    const root = tmpRoot({
+      ...closedStandIns,
+      ...goodDoors,
+      'uikit/src/design/SnapLine/SnapLine.tsx':
+        "import { SNAP_PX } from '../demo/snap'\nexport const s = SNAP_PX\n",
+      'uikit/src/design/demo/snap.ts': 'export const SNAP_PX = 8\n',
+      'uikit/src/design/SnapLabel/SnapLabel.tsx':
+        "import type { S } from '../scenarios/snap/a'\nexport const l = 1\n",
+      'uikit/src/design/scenarios/snap/a.ts': 'export type S = 1\n',
+    })
+    expect(checkPolkaTree(root).map(formatFinding)).toEqual([
+      `src/polka/kitDesign.ts:${DESIGN_MODULES.indexOf('design/SnapLabel/SnapLabel') + 1}: T6 closed door (../../uikit/src/design/SnapLabel/SnapLabel reaches uikit/src/design/scenarios/snap/a.ts)`,
+      `src/polka/kitDesign.ts:${DESIGN_MODULES.indexOf('design/SnapLine/SnapLine') + 1}: T6 closed door (../../uikit/src/design/SnapLine/SnapLine reaches uikit/src/design/demo/snap.ts)`,
+    ])
+  })
+
+  it('T6 allows the Design door ui, core, design and the named book and frame parts only', () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/design/SnapLine/SnapLine.tsx': `export * from '../../../../${target.replace(/\.(?:tsx?|css)$/, '')}'\n`,
+        [target]: 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_DESIGN_TS,
+        "export * from '../../uikit/src/design/SnapLine/SnapLine'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    for (const ok of [
+      'uikit/src/ui/Button/Button.tsx',
+      'uikit/src/core/win.ts',
+      'uikit/src/design/SnapLabel/SnapLabel.tsx',
+      'uikit/src/book/types.ts',
+      'uikit/src/book/place.ts',
+      'uikit/src/book/PhotoInFrame/PhotoInFrame.tsx',
+      'uikit/src/book/PhotoExtent/PhotoExtent.tsx',
+      'uikit/src/book/SpreadPaper/Slot.tsx',
+      'uikit/src/book/SpreadPaper/PaperBox.tsx',
+      'uikit/src/frame/Table/Table.tsx',
+    ]) {
+      expect(reach(ok), ok).toEqual([])
+    }
+    for (const bad of [
+      'uikit/src/design/demo/state.ts',
+      'uikit/src/design/scenarios/snap/a.ts',
+      'uikit/src/book/demo/book.ts',
+      'uikit/src/book/typesExtra.ts',
+      'uikit/src/book/placement.ts',
+      'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
+      'uikit/src/book/SpreadPaper/paperTone.ts',
+      'uikit/src/book/Flatplan/Flatplan.tsx',
+      'uikit/src/frame/TopBar/TopBar.tsx',
+      'uikit/src/frame/demo/sampleBook.ts',
+      'uikit/src/cover/CoverSet/CoverSet.tsx',
+      'uikit/src/sample/photos.ts',
+      'uikit/src/demo/walk.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
     }
   })
 })
