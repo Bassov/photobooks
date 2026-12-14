@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-switch-back
+Status: done
 
 `Switch back` after Change folder cannot bring the previous library back (rd-prod-w1 Must L9):
 `resolveLibraryIdForHandle` always returned the default id and the session kept no record of the library a change of
