@@ -273,6 +273,7 @@ export {
   type LayoutSlotPct,
 } from './templates/custom'
 export type { SavedTemplate } from './templates/custom'
+export { isCustom } from './templates/customState'
 export { setSpreadBackground, setSpreadParent } from './ops/spreadLook'
 
 export {
