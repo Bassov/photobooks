@@ -61,7 +61,10 @@ module.exports = {
       comment:
         'The product reads the kit only through src/polka/kit.ts (docs/design.md "How the product reads the kit").',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/polka/kit(Start|Sample)?\\.ts$' },
+      from: {
+        path: '^src/',
+        pathNot: '^src/polka/kit(Start|Sample|Frame|Book)?\\.ts$',
+      },
       to: { path: '(^uikit/|photobooks-ui-kit)' },
     },
     {
@@ -93,6 +96,22 @@ module.exports = {
         path: '^uikit/',
         pathNot: '^uikit/src/sample/(thailand\\.data|photos)\\.ts$',
       },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The frame door (src/polka/kitFrame.ts) opens closed parts of uikit/src/frame/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w2 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitFrame\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/frame/' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The book door (src/polka/kitBook.ts) opens closed parts of uikit/src/book/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w2 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitBook\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/book/' },
     },
     {
       name: 'kit-start-stays-closed',
