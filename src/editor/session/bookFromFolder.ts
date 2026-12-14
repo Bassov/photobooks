@@ -1,5 +1,5 @@
 import { createFsaAssetSource, type ScannedEntry } from '../../assets'
-import type { Book } from '../../core'
+import { bookPrintProfile, pageCountRange, type Book } from '../../core'
 import { getVisibleAssetIds, type ImportFileError } from '../../photo/assetPool'
 import { directoryHandleFromFiles } from '../../photo/directoryHandleFromFiles'
 import { isHeicByName } from '../../photo/heic'
@@ -12,6 +12,9 @@ import type { StorageFailureCode } from '../../project/types'
 import { persistScannedEntryIndex } from '../../project/session/sourceRootEntryIndex'
 import { registerAssetSource } from '../assetSourceRegistry'
 import {
+  applyBookOpWithoutHistory,
+  awaitPendingGalleryFlush,
+  getAssetDisplayName,
   getBookStoreSnapshot,
   getGalleryRelativePathIndex,
   setImportRunning,
@@ -19,10 +22,13 @@ import {
 import { applyChromeImportHint } from '../chromeImportHint'
 import { setEditorStatus } from '../editorStatus'
 import { enqueueScannedGalleryList } from '../enqueueScannedGalleryList'
+import { compareFileNames, parseCapturedAtMs } from '../galleryView'
 import { importErrorsStatusText } from '../importErrorsStatus'
 import { appendImportErrors } from '../importErrorsStore'
 import type { ImportProgress } from '../importPhotos'
 import { orderScannedForVisibleFirst } from '../orderScannedForVisibleFirst'
+import { awaitPendingHashes } from '../pendingHashes'
+import { getSavedTemplates } from '../savedTemplates'
 import {
   bindPhotoFolder,
   cancelFolderRescan,
@@ -40,6 +46,14 @@ import {
   listLibraryBooks,
 } from '../projectSession'
 import { yieldForPaint } from '../relink/yieldForPaint'
+import {
+  beginMaking,
+  clearMaking,
+  enterMakingPlacing,
+  enterMakingSorting,
+  finishMaking,
+  reportMakingRead,
+} from './makingStore'
 
 /** Folder non-image skips → editor status line (never toast). */
 export function folderSkippedStatusText(skipped: number): string {
@@ -293,6 +307,8 @@ async function createAndImport(
   knownFiles: readonly File[] | null,
   scanned: readonly ScannedEntry[] | null,
   hooks: FolderImportHooks,
+  /** Files the making starts reading (the import's progress refines it). */
+  total: number,
 ): Promise<MakeBookResult> {
   const listed = await listLibraryBooks()
   const title = freeFolderTitle(
@@ -303,8 +319,69 @@ async function createAndImport(
   if (!created.ok) {
     return { ok: false, code: created.code }
   }
-  await importFolderIntoBook(directory, knownFiles, false, hooks, scanned)
+  beginMaking(total)
+  try {
+    await importFolderIntoBook(
+      directory,
+      knownFiles,
+      false,
+      {
+        ...hooks,
+        onImportProgress: (progress) => {
+          if (progress !== null) {
+            reportMakingRead(progress.completed, progress.total)
+          }
+          hooks.onImportProgress?.(progress)
+        },
+      },
+      scanned,
+    )
+    enterMakingSorting()
+    // The JPEG head pass (tracked) is what lands `capturedAt`.
+    await awaitPendingHashes()
+    await awaitPendingGalleryFlush(yieldForPaint)
+    const ids = makingOrder(getBookStoreSnapshot().book)
+    enterMakingPlacing(ids)
+    const book = getBookStoreSnapshot().book
+    applyBookOpWithoutHistory({
+      type: 'fillBook',
+      assetIds: ids,
+      templates: getSavedTemplates(),
+      maxPages: pageCountRange(bookPrintProfile(book)).max,
+    })
+  } catch (error) {
+    clearMaking()
+    throw error
+  }
+  finishMaking()
   return { ok: true, book: created.value }
+}
+
+/**
+ * The making's order of `book`'s photos: by `capturedAt`; undated photos after
+ * the dated ones; ties and undated by name with the filmstrip's collator (so
+ * a folder with no date at all is in name order).
+ */
+function makingOrder(book: Book): readonly string[] {
+  return book.gallery
+    .map((id) => ({
+      id,
+      name: getAssetDisplayName(id),
+      time: parseCapturedAtMs(book.assets[id]?.capturedAt),
+    }))
+    .sort((a, b) => {
+      if (a.time === b.time) {
+        return compareFileNames(a.name, b.name)
+      }
+      if (a.time === null) {
+        return 1
+      }
+      if (b.time === null) {
+        return -1
+      }
+      return a.time - b.time
+    })
+    .map((photo) => photo.id)
 }
 
 /**
@@ -331,7 +408,13 @@ export async function makeBookFromFolder(
   if (noPhotos !== null) {
     return noPhotos
   }
-  return createAndImport(directory, null, walked.value, hooks)
+  return createAndImport(
+    directory,
+    null,
+    walked.value,
+    hooks,
+    walked.value.length,
+  )
 }
 
 /** Test seam: {@link makeBookFromFolder} over Files (Playwright input). */
@@ -347,7 +430,7 @@ export async function makeBookFromFiles(
   if (noPhotos !== null) {
     return noPhotos
   }
-  return createAndImport(directory, files, null, {})
+  return createAndImport(directory, files, null, {}, files.length)
 }
 
 /**

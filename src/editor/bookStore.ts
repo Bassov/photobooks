@@ -1081,6 +1081,19 @@ export function dispatchBookOp(
   }
 }
 
+/**
+ * Apply `op` as a change nothing can undo (a new book's own fill): the book
+ * is published and the history is emptied, so no older step can drop it.
+ */
+export function applyBookOpWithoutHistory(op: BookOp): void {
+  const book = applyBookOp(state.book, op)
+  if (book === state.book) {
+    return
+  }
+  setHistory(EMPTY_HISTORY)
+  publishBook(book)
+}
+
 function removedPlacementCount(
   before: Book,
   after: Book,
