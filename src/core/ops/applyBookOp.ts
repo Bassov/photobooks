@@ -61,9 +61,12 @@ import {
   setSpreadGrid,
 } from './grid'
 import {
+  removeCoverPhoto,
+  setCoverCrop,
   setCoverPhoto,
   setCoverStyle,
   setCoverText,
+  setEndpaperCrop,
   setEndpaperPhoto,
   setEndpapersEnabled,
   setEndpapersSame,
@@ -312,6 +315,18 @@ export type BookOp =
   | { type: 'setTitle'; title: string }
   | { type: 'setCoverText'; panel: CoverPanelName; text: string }
   | { type: 'setCoverPhoto'; assetId: string }
+  /**
+   * Crop the front cover photo. `gesture`: an id minted on press and kept to
+   * release, so one drag is one undo step. `turn`: a quarter turn (the crop's
+   * `quarterTurns`, as a frame's), the `Rotate photo` step.
+   */
+  | {
+      type: 'setCoverCrop'
+      crop: NonNullable<Frame['crop']>
+      gesture?: string
+      turn?: boolean
+    }
+  | { type: 'removeCoverPhoto' }
   | { type: 'setCoverStyle'; patch: Partial<CoverStyle> }
   | { type: 'setTrim'; widthMm: number; heightMm: number }
   | {
@@ -328,6 +343,14 @@ export type BookOp =
       type: 'setEndpaperPhoto'
       side: 'front' | 'back'
       assetId: string | undefined
+    }
+  /** Crop one endpaper's photo; `gesture` / `turn` as `setCoverCrop`. */
+  | {
+      type: 'setEndpaperCrop'
+      side: 'front' | 'back'
+      crop: NonNullable<Frame['crop']>
+      gesture?: string
+      turn?: boolean
     }
   | { type: 'setPageColor'; color: string | undefined }
   | {
@@ -522,6 +545,10 @@ function applyRaw(book: Book, op: BookOp): Book {
       return setCoverText(book, op.panel, op.text)
     case 'setCoverPhoto':
       return setCoverPhoto(book, op.assetId)
+    case 'setCoverCrop':
+      return setCoverCrop(book, op.crop)
+    case 'removeCoverPhoto':
+      return removeCoverPhoto(book)
     case 'setCoverStyle':
       return setCoverStyle(book, op.patch)
     case 'setTrim':
@@ -538,6 +565,8 @@ function applyRaw(book: Book, op: BookOp): Book {
       return setEndpapersSame(book, op.same)
     case 'setEndpaperPhoto':
       return setEndpaperPhoto(book, op.side, op.assetId)
+    case 'setEndpaperCrop':
+      return setEndpaperCrop(book, op.side, op.crop)
     case 'setPageColor':
       return setPageColor(book, op.color)
     case 'setFrameCaption':

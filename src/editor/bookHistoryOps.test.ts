@@ -77,6 +77,8 @@ const LABELS: Record<OpType, string | null> = {
   setTitle: 'Rename book',
   setCoverText: 'Edit cover text',
   setCoverPhoto: 'Cover photo',
+  setCoverCrop: 'Crop photo',
+  removeCoverPhoto: 'Remove photo',
   setCoverStyle: 'Cover style',
   setTrim: 'Page size',
   setPrintProfile: 'Printer',
@@ -84,6 +86,7 @@ const LABELS: Record<OpType, string | null> = {
   setEndpapersEnabled: 'Endpapers',
   setEndpapersSame: 'Endpapers',
   setEndpaperPhoto: 'Endpaper photo',
+  setEndpaperCrop: 'Crop photo',
   setPageColor: 'Page colour',
   setFrameCaption: 'Edit caption',
   setFrameAdjust: 'Adjust photo',
@@ -130,8 +133,8 @@ const KEYS: Partial<Record<OpType, string>> = {
 }
 
 describe('op history table', () => {
-  it('covers all 78 op types', () => {
-    expect(types).toHaveLength(78)
+  it('covers all 81 op types', () => {
+    expect(types).toHaveLength(81)
   })
 
   it('names every undoable op; none falls back to Edit', () => {
