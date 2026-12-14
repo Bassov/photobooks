@@ -506,6 +506,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [polka-kit-source](roadmap/P5/polka-kit-source.md) — Bug: Polka: the product reads the kit in place (two doors in src/polka/, kit types pass the product's flags, polka tree checks)
 - [ ] [feature] [polka-ui-switch](roadmap/P5/polka-ui-switch.md) — Bug: /next-roadmap-item polka-ui-switch
 - [ ] [lite] [polka-unsupported](roadmap/P5/polka-unsupported.md) — Bug: /next-roadmap-item polka-unsupported
+- [ ] [lite] [design-r94-unsupported-prints](roadmap/P5/design-r94-unsupported-prints.md) — Bug: /next-roadmap-item design-r94-unsupported-prints
 - [ ] [lite] [principles-cover-delete-hidden](roadmap/P5/principles-cover-delete-hidden.md) — Bug: /next-roadmap-item principles-cover-delete-hidden
 - [ ] [feature] [review-f7-unsaved-edits](roadmap/P5/review-f7-unsaved-edits.md) — Bug: /next-roadmap-item review-f7-unsaved-edits
 - [ ] [lite] [e2e-api-ready-wait](roadmap/P5/e2e-api-ready-wait.md) — Bug: /next-roadmap-item e2e-api-ready-wait
