@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BOOK_FACE_ALLOW,
+  BOOK_MODULES,
+  FRAME_MODULES,
+  KIT_BOOK_TS,
+  KIT_FRAME_TS,
   KIT_CSS,
   KIT_CSS_IMPORTS,
   KIT_SAMPLE_TS,
@@ -12,10 +16,12 @@ import {
   KIT_TS,
   SAMPLE_MODULES,
   START_EXTRAS,
+  checkClosedDoor,
   checkPolkaFile,
   checkPolkaTree,
   doorLine,
   formatFinding,
+  importClosure,
   main,
   readKitTokens,
   readStartFolders,
@@ -78,6 +84,18 @@ const sampleLines = SAMPLE_MODULES.map(
   (m) => `export * from '../../uikit/src/${m}'`,
 )
 const goodSampleDoor = `${sampleLines.join('\n')}\n`
+/** @param {readonly string[]} mods */
+const doorOf = (mods) =>
+  `${mods.map((m) => `export * from '../../uikit/src/${m}'`).join('\n')}\n`
+const goodFrameDoor = doorOf(FRAME_MODULES)
+const goodBookDoor = doorOf(BOOK_MODULES)
+/** A stand-in file for every closed module. */
+const closedStandIns = Object.fromEntries(
+  [...FRAME_MODULES, ...BOOK_MODULES].map((m) => [
+    `uikit/src/${m}.tsx`,
+    'export const part = 1\n',
+  ]),
+)
 const goodStartDoor = [
   startDoorLine('BookTile'),
   startDoorLine('StartBar'),
@@ -299,20 +317,120 @@ describe('checkPolkaTree', () => {
       ...SAMPLE_MODULES.map(
         (m) => `src/polka/kitSample.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...FRAME_MODULES.map(
+        (m) => `src/polka/kitFrame.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
+      ...BOOK_MODULES.map(
+        (m) => `src/polka/kitBook.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(main(root)).toBe(1)
-    expect(error).toHaveBeenCalledTimes(14)
+    expect(error).toHaveBeenCalledTimes(
+      14 + FRAME_MODULES.length + BOOK_MODULES.length,
+    )
   })
 
   it('passes a clean tree with its door', () => {
     const root = tmpRoot({
+      ...closedStandIns,
       [KIT_TS]: goodDoor,
       [KIT_START_TS]: goodStartDoor,
       [KIT_SAMPLE_TS]: goodSampleDoor,
+      [KIT_FRAME_TS]: goodFrameDoor,
+      [KIT_BOOK_TS]: goodBookDoor,
       'src/polka/notes.txt': 'flex zoom',
     })
     expect(checkPolkaTree(root)).toEqual([])
+  })
+
+  it('T6 fails a closed door whose line reaches the demo through a type import', () => {
+    const table = 'uikit/src/frame/Table/Table.tsx'
+    const root = tmpRoot({
+      ...closedStandIns,
+      [KIT_TS]: goodDoor,
+      [KIT_START_TS]: goodStartDoor,
+      [KIT_SAMPLE_TS]: goodSampleDoor,
+      [KIT_FRAME_TS]: goodFrameDoor,
+      [KIT_BOOK_TS]: goodBookDoor,
+      [table]: [
+        "import { useState } from 'react'",
+        "import { Button } from '../../ui/Button/Button'",
+        "export * from './useCamera'",
+      ].join('\n'),
+      'uikit/src/ui/Button/Button.tsx': 'export const Button = 1\n',
+      'uikit/src/frame/Table/useCamera.ts':
+        "import type { FrameState } from '../demo/state'\nexport const c = 1\n",
+      'uikit/src/frame/demo/state.ts': 'export type FrameState = 1\n',
+    })
+    expect(importClosure(root, table)).toEqual([
+      table,
+      'uikit/src/ui/Button/Button.tsx',
+      'uikit/src/frame/Table/useCamera.ts',
+      'uikit/src/frame/demo/state.ts',
+    ])
+    const line = FRAME_MODULES.indexOf('frame/Table/Table') + 1
+    expect(checkPolkaTree(root).map(formatFinding)).toEqual([
+      `src/polka/kitFrame.ts:${line}: T6 closed door (../../uikit/src/frame/Table/Table reaches uikit/src/frame/demo/state.ts)`,
+    ])
+  })
+
+  it('T6 allows ui, core, frame, book and three Start parts only', () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/book/TileCross/TileCross.tsx': `export * from '../../../../${target.replace(/\.tsx?$/, '')}'\n`,
+        [target]: 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_BOOK_TS,
+        "export * from '../../uikit/src/book/TileCross/TileCross'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    for (const ok of [
+      'uikit/src/ui/Badge/Badge.tsx',
+      'uikit/src/core/win.ts',
+      'uikit/src/frame/MoreMenu/MoreMenu.tsx',
+      'uikit/src/book/MissRow/MissRow.tsx',
+      'uikit/src/start/FirstRun/FirstRun.tsx',
+      'uikit/src/start/SampleLine/SampleLine.tsx',
+      'uikit/src/start/Steps/Steps.tsx',
+    ]) {
+      expect(reach(ok), ok).toEqual([])
+    }
+    for (const bad of [
+      'uikit/src/demo/walk.ts',
+      'uikit/src/book/scenarios/one.ts',
+      'uikit/src/book/demo/book.ts',
+      'uikit/src/sample/book.ts',
+      'uikit/src/kit/win.ts',
+      'uikit/src/pages/a.ts',
+      'uikit/src/cover/CoverFace.tsx',
+      'uikit/src/design/demo.ts',
+      'uikit/src/masters/a.ts',
+      'uikit/src/finish/a.ts',
+      'uikit/src/settings/a.ts',
+      'uikit/src/shelf/a.ts',
+      'uikit/src/start/BookTile/BookTile.tsx',
+      'src/core/pages.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
+    }
+    // a line or an import that names no file fails too
+    const root = tmpRoot({
+      'uikit/src/book/TileCross/TileCross.tsx': "import './gone'\n",
+    })
+    expect(
+      checkClosedDoor(
+        root,
+        KIT_BOOK_TS,
+        "export * from '../../uikit/src/book/Nope/Nope'\nexport * from '../../uikit/src/book/TileCross/TileCross'\n",
+      ).map((f) => `${f.line} ${f.detail}`),
+    ).toEqual([
+      '1 ../../uikit/src/book/Nope/Nope reaches ?../../uikit/src/book/Nope/Nope',
+      '2 ../../uikit/src/book/TileCross/TileCross reaches ?./gone in uikit/src/book/TileCross/TileCross.tsx',
+    ])
   })
 })
