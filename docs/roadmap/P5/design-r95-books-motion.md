@@ -8,9 +8,9 @@ Round 95 M283, M284 (phase P wave 1, fix in prod): prod `?ui=polka` Books jumps 
 
 ## Scope
 
-- [ ] M283: the kit's Books motion (`places`, `fadeOut` and the close-up of `uikit/src/start/demo/BooksDemo.tsx`) moves into `uikit/src/start/BookGrid/` (new module, values unchanged: fade `--t-state` 120 ms; close-up `--t-move` 240 ms `--ease-out`; Duplicate `--t-move` 240 ms `--ease-spring`; reduced motion at once); `BooksDemo.tsx` uses it from there; the product reaches it through `src/polka/kitStart.ts` and `src/polka/start/BooksScreen.tsx` uses it on Remove and Duplicate.
-- [ ] M284: `src/polka/screens/library.tsx`: when the last book is removed, the focus moves to A02's `Choose a photo folder…` button in the frame A02 appears.
-- [ ] `e2e/polka-start-books.spec.ts` pins M283 and M284.
+- [x] M283: the kit's Books motion (`places`, `fadeOut` and the close-up of `uikit/src/start/demo/BooksDemo.tsx`) moves into `uikit/src/start/BookGrid/` (new module, values unchanged: fade `--t-state` 120 ms; close-up `--t-move` 240 ms `--ease-out`; Duplicate `--t-move` 240 ms `--ease-spring`; reduced motion at once); `BooksDemo.tsx` uses it from there; the product reaches it through `src/polka/kitStart.ts` and `src/polka/start/BooksScreen.tsx` uses it on Remove and Duplicate.
+- [x] M284: `src/polka/screens/library.tsx`: when the last book is removed, the focus moves to A02's `Choose a photo folder…` button in the frame A02 appears.
+- [x] `e2e/polka-start-books.spec.ts` pins M283 and M284.
 - **Browser check:** `?ui=polka` Books at 1440 × 900 with the nine sample books: Remove a tile of the first row (it fades where it stood, the next closes up), Duplicate the second (the first springs past its new place and back); with reduced motion both at once; remove the last book: A02 with its yellow button focused.
 
 ## Musts
