@@ -22,6 +22,8 @@
     "src/polka/kitSettings.ts!",
     "src/polka/kitShelf.ts!",
     "src/shelf/kit.ts!",
+    // P46a shelf model, mounted by P46c: drop with that item.
+    "src/shelf/model/{bookOf,coverOf,kitShape,owner,photos}.ts!",
     "src/polka/kitDesign.ts!",
     // P11a plan core, imported by P11b's plan view: drop when P11b imports them.
     "src/polka/plan/planModel.ts!",
