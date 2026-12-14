@@ -35,6 +35,7 @@ const io = vi.hoisted(() => ({
   importFiles: vi.fn<(files: unknown, o: unknown) => Promise<unknown>>(),
   rescan: vi.fn<() => Promise<boolean>>(),
   hasPhotoFolder: false,
+  listFails: false,
   persistIndex: vi.fn<() => Promise<void>>(),
   registerBound: vi.fn<(id: string, dir: unknown) => void>(),
   sources: [] as { options: unknown; scanRoot: () => Promise<unknown> }[],
@@ -58,7 +59,8 @@ vi.mock('../projectSession', async (original) => ({
   isLibraryBacked: () => true,
   listLibraryBooks: () =>
     Promise.resolve({
-      ok: true,
+      ok: !io.listFails,
+      code: 'corrupted',
       value: io.titles.map((title, index) => ({
         id: `b${String(index)}`,
         title,
@@ -110,6 +112,7 @@ beforeEach(() => {
   io.titles = []
   io.sources = []
   io.hasPhotoFolder = false
+  io.listFails = false
   io.create.mockImplementation((title?: string) => {
     io.titles.push(title ?? '')
     const created: StorageResult<Book> = {
@@ -214,6 +217,16 @@ describe('makeBookFromFolder', () => {
     await makeBookFromFolder(folder('Trip'))
 
     expect(io.titles).toEqual(['Trip', 'Trip (2)'])
+  })
+
+  it('keeps the folder name when the book list cannot be read', async () => {
+    scanFinds('a.jpg')
+    io.titles = ['Trip']
+    io.listFails = true
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(io.titles[1]).toBe('Trip')
   })
 
   it('counts past every taken number', async () => {
