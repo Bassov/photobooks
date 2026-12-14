@@ -1,6 +1,6 @@
 import { Button as AriaButton } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
-import type { SavingState } from "../demo/state"
+import type { SavingState } from "../types"
 import "./SavingWord.css"
 
 export interface SavingWordProps {

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react"
-import type { FrameMode, FrameView } from "../demo/state"
+import type { FrameMode, FrameView } from "../types"
 import "./EditorFrame.css"
 
 export interface EditorFrameProps {

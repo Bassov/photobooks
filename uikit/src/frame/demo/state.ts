@@ -3,11 +3,10 @@
 
 import { FOLDER } from "../../sample/book"
 import { PHOTOS } from "../../sample/thailand.data"
+import type { FrameMode, FrameView, History, SavingState, Step } from "../types"
 
-/** `arrange`: photos, layouts, captions; `design`: frames, grid, guides, masters. */
-export type FrameMode = "arrange" | "design"
-/** `book`: the whole book (the flatplan); `spread`: one spread on the table. */
-export type FrameView = "book" | "spread"
+export type { FrameMode, FrameView, History, SavingState, Step } from "../types"
+export { redoStep, undoStep } from "../types"
 
 export interface FrameStart {
   mode: FrameMode
@@ -22,21 +21,6 @@ export function withMode(s: FrameStart, mode: FrameMode): FrameStart {
 /** Back from a spread is the whole book, in Arrange (the whole book has no Design). */
 export function back(s: FrameStart): FrameStart {
   return s.view === "spread" ? { mode: "arrange", view: "book" } : s
-}
-
-/** The saving word (hand-off 4.3): `failed` is the `Not saved` button. */
-export type SavingState = "saved" | "unsaved" | "saving" | "failed"
-
-/** A step of the history; a rename keeps both titles so Undo and Redo can put them back. */
-export interface Step {
-  name: string
-  rename?: { from: string; to: string }
-}
-
-/** The steps taken and how many of them stand (`at`); the rest can be redone. */
-export interface History {
-  steps: readonly Step[]
-  at: number
 }
 
 /** Map: 100 steps. */
@@ -58,11 +42,6 @@ export function sampleHistory(title: string): History {
 }
 
 export const NO_HISTORY: History = { steps: [], at: 0 }
-
-/** The step Undo takes back, or null. */
-export const undoStep = (h: History): Step | null => h.steps[h.at - 1] ?? null
-/** The step Redo takes again, or null. */
-export const redoStep = (h: History): Step | null => h.steps[h.at] ?? null
 
 export const undone = (h: History): History => ({ ...h, at: Math.max(0, h.at - 1) })
 export const redone = (h: History): History => ({ ...h, at: Math.min(h.steps.length, h.at + 1) })

@@ -84,5 +84,5 @@ export const SAMPLE_LEFT_OUT: readonly { file: string; reason: "format" | "heic"
 /** The two photographs gone from the folder in the missing-files scenarios: 06 (pages 7–8) and 11 (pages 13–14). */
 export const SAMPLE_MISSING: readonly string[] = ["06", "11"]
 
-export const pagesWord = (n: number) => (n === 1 ? "1 page" : `${String(n)} pages`)
+export { pagesWord } from "../TopBar/words"
 export const pagerLabel = (spread: string, pages: number) => `${spread} / ${String(pages)}`
