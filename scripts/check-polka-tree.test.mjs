@@ -16,9 +16,11 @@ import {
   KIT_CSS,
   KIT_CSS_IMPORTS,
   KIT_SAMPLE_TS,
+  KIT_SETTINGS_TS,
   KIT_START_TS,
   KIT_TS,
   SAMPLE_MODULES,
+  SETTINGS_MODULES,
   START_EXTRAS,
   checkClosedDoor,
   checkPolkaFile,
@@ -95,11 +97,16 @@ const goodFrameDoor = doorOf(FRAME_MODULES)
 const goodBookDoor = doorOf(BOOK_MODULES)
 const goodFinishDoor = doorOf(FINISH_MODULES)
 const goodCoverDoor = doorOf(COVER_MODULES)
+const goodSettingsDoor = doorOf(SETTINGS_MODULES)
 /** A stand-in file for every closed module. */
 const closedStandIns = Object.fromEntries(
-  [...FRAME_MODULES, ...BOOK_MODULES, ...FINISH_MODULES, ...COVER_MODULES].map(
-    (m) => [`uikit/src/${m}.tsx`, 'export const part = 1\n'],
-  ),
+  [
+    ...FRAME_MODULES,
+    ...BOOK_MODULES,
+    ...FINISH_MODULES,
+    ...COVER_MODULES,
+    ...SETTINGS_MODULES,
+  ].map((m) => [`uikit/src/${m}.tsx`, 'export const part = 1\n']),
 )
 const goodStartDoor = [
   startDoorLine('BookTile'),
@@ -116,6 +123,7 @@ const goodDoors = {
   [KIT_BOOK_TS]: goodBookDoor,
   [KIT_FINISH_TS]: goodFinishDoor,
   [KIT_COVER_TS]: goodCoverDoor,
+  [KIT_SETTINGS_TS]: goodSettingsDoor,
 }
 
 describe('T1 door', () => {
@@ -344,6 +352,10 @@ describe('checkPolkaTree', () => {
       ...COVER_MODULES.map(
         (m) => `src/polka/kitCover.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...SETTINGS_MODULES.map(
+        (m) =>
+          `src/polka/kitSettings.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -353,7 +365,8 @@ describe('checkPolkaTree', () => {
         FRAME_MODULES.length +
         BOOK_MODULES.length +
         FINISH_MODULES.length +
-        COVER_MODULES.length,
+        COVER_MODULES.length +
+        SETTINGS_MODULES.length,
     )
   })
 
@@ -497,6 +510,62 @@ describe('checkPolkaTree', () => {
       'uikit/src/frame/demo/sampleBook.ts',
       'uikit/src/finish/CopyLine/CopyLine.tsx',
       'uikit/src/settings/a.ts',
+      'uikit/src/sample/photos.ts',
+      'uikit/src/demo/walk.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
+    }
+  })
+
+  it('T6 fails the Settings door whose line reaches settings/demo/', () => {
+    const card = 'uikit/src/settings/SettingsCard/SettingsCard.tsx'
+    const root = tmpRoot({
+      ...closedStandIns,
+      ...goodDoors,
+      [card]: "import { LIB } from '../demo/words'\nexport const c = LIB\n",
+      'uikit/src/settings/demo/words.ts': 'export const LIB = 1\n',
+    })
+    const line =
+      SETTINGS_MODULES.indexOf('settings/SettingsCard/SettingsCard') + 1
+    expect(checkPolkaTree(root).map(formatFinding)).toEqual([
+      `src/polka/kitSettings.ts:${line}: T6 closed door (../../uikit/src/settings/SettingsCard/SettingsCard reaches uikit/src/settings/demo/words.ts)`,
+    ])
+  })
+
+  it('T6 allows the Settings door ui, core, settings and the named frame and finish parts only', () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/settings/FormFoot/FormFoot.tsx': `export * from '../../../../${target.replace(/\.(?:tsx?|css)$/, '')}'\n`,
+        [target]: 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_SETTINGS_TS,
+        "export * from '../../uikit/src/settings/FormFoot/FormFoot'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    for (const ok of [
+      'uikit/src/ui/Icon/Icon.tsx',
+      'uikit/src/core/win.ts',
+      'uikit/src/settings/CutText/CutText.tsx',
+      'uikit/src/frame/BackButton/BackButton.tsx',
+      'uikit/src/finish/CheckList/CheckList.tsx',
+      'uikit/src/finish/FailBlock/FailBlock.tsx',
+      'uikit/src/finish/check.ts',
+    ]) {
+      expect(reach(ok), ok).toEqual([])
+    }
+    for (const bad of [
+      'uikit/src/settings/demo/hosting.ts',
+      'uikit/src/settings/scenarios/site-settings/a.ts',
+      'uikit/src/finish/demo/check.ts',
+      'uikit/src/finish/checkExtra.ts',
+      'uikit/src/finish/CopyLine/CopyLine.tsx',
+      'uikit/src/frame/Table/Table.tsx',
+      'uikit/src/start/ChangeFolderDialog/ChangeFolderDialog.tsx',
+      'uikit/src/cover/TableNote/TableNote.tsx',
+      'uikit/src/book/types.ts',
       'uikit/src/sample/photos.ts',
       'uikit/src/demo/walk.ts',
     ]) {
