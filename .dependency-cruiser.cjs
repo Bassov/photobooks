@@ -61,7 +61,7 @@ module.exports = {
       comment:
         'The product reads the kit only through src/polka/kit.ts (docs/design.md "How the product reads the kit").',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/polka/kit(Start)?\\.ts$' },
+      from: { path: '^src/', pathNot: '^src/polka/kit(Start|Sample)?\\.ts$' },
       to: { path: '(^uikit/|photobooks-ui-kit)' },
     },
     {
@@ -81,6 +81,17 @@ module.exports = {
       to: {
         path: '^uikit/',
         pathNot: '^uikit/src/(start/(?!demo/|scenarios/)|book/NoPhotosScreen/)',
+      },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The sample door (src/polka/kitSample.ts) opens the sample data and its addresses only (Designer Spec rd-prod-w1 §9 P08a).',
+      severity: 'error',
+      from: { path: '^src/polka/kitSample\\.ts$' },
+      to: {
+        path: '^uikit/',
+        pathNot: '^uikit/src/sample/(thailand\\.data|photos)\\.ts$',
       },
     },
     {

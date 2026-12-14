@@ -7,8 +7,10 @@ import {
   BOOK_FACE_ALLOW,
   KIT_CSS,
   KIT_CSS_IMPORTS,
+  KIT_SAMPLE_TS,
   KIT_START_TS,
   KIT_TS,
+  SAMPLE_MODULES,
   START_EXTRAS,
   checkPolkaFile,
   checkPolkaTree,
@@ -72,6 +74,10 @@ const goodDoor = `${doorLine('Badge')}\n${doorLine('Button')}\n`
 const extraLines = START_EXTRAS.map(
   (m) => `export * from '../../uikit/src/${m}'`,
 )
+const sampleLines = SAMPLE_MODULES.map(
+  (m) => `export * from '../../uikit/src/${m}'`,
+)
+const goodSampleDoor = `${sampleLines.join('\n')}\n`
 const goodStartDoor = [
   startDoorLine('BookTile'),
   startDoorLine('StartBar'),
@@ -115,6 +121,27 @@ describe('T1 door', () => {
     expect(findings(`${doorLine('Badge')}\n`)).toEqual([
       'no line for uikit/src/ui/Button',
     ])
+  })
+
+  it('takes kitSample.ts as a third door with its own list', () => {
+    const findings = (text) =>
+      checkPolkaFile(KIT_SAMPLE_TS, text, ctx).map((f) => f.detail)
+    expect(findings(goodSampleDoor)).toEqual([])
+    expect(SAMPLE_MODULES).toEqual(['sample/thailand.data', 'sample/photos'])
+    expect(findings(`${sampleLines[0]}\n`)).toEqual([
+      'no line for uikit/src/sample/photos',
+    ])
+    expect(findings(`${sampleLines[1]}\n${sampleLines[0]}\n`)).toEqual([
+      `out of folder order: ${sampleLines[1]}`,
+    ])
+    expect(findings(`${goodSampleDoor}${doorLine('Badge')}\n`)).toEqual([
+      `not a door line: ${doorLine('Badge')}`,
+    ])
+    // the sample door may import uikit/; no other file may
+    expect(rules(KIT_SAMPLE_TS, goodSampleDoor)).toEqual([])
+    expect(
+      rules(screen, "export * from '../../../uikit/src/sample/photos'"),
+    ).toEqual(['T1 door'])
   })
 
   it('takes kitStart.ts as a second door with its own list', () => {
@@ -269,17 +296,21 @@ describe('checkPolkaTree', () => {
       ...START_EXTRAS.map(
         (m) => `src/polka/kitStart.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...SAMPLE_MODULES.map(
+        (m) => `src/polka/kitSample.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(main(root)).toBe(1)
-    expect(error).toHaveBeenCalledTimes(12)
+    expect(error).toHaveBeenCalledTimes(14)
   })
 
   it('passes a clean tree with its door', () => {
     const root = tmpRoot({
       [KIT_TS]: goodDoor,
       [KIT_START_TS]: goodStartDoor,
+      [KIT_SAMPLE_TS]: goodSampleDoor,
       'src/polka/notes.txt': 'flex zoom',
     })
     expect(checkPolkaTree(root)).toEqual([])

@@ -41,6 +41,29 @@ describe('mountPolka', () => {
     expect(deps.warmWorker).toHaveBeenCalledOnce()
   })
 
+  it('exposes the sample hook only in a test-fixtures build', async () => {
+    Reflect.deleteProperty(window, '__photobooksSample')
+    vi.stubEnv('VITE_TEST_FIXTURES', '')
+    mountPolka(options(document.createElement('div'), false))
+    vi.stubEnv('VITE_TEST_FIXTURES', '1')
+    mountPolka(options(document.createElement('div'), false))
+    vi.unstubAllEnvs()
+    await vi.waitFor(() => {
+      expect(window.__photobooksSample?.openSampleBook).toBeTypeOf('function')
+    })
+    Reflect.deleteProperty(window, '__photobooksSample')
+  })
+
+  it('leaves the sample hook out of other builds', async () => {
+    Reflect.deleteProperty(window, '__photobooksSample')
+    vi.stubEnv('VITE_TEST_FIXTURES', '')
+    mountPolka(options(document.createElement('div'), false))
+    vi.unstubAllEnvs()
+    await import('./sample/sampleTestApi')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(window.__photobooksSample).toBeUndefined()
+  })
+
   it('throws without #root', () => {
     expect(() => {
       mountPolka(options(null, false))
