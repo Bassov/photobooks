@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-session-store
+Status: done
 
 ## Scope
 
