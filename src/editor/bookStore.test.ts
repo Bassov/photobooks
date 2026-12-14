@@ -783,39 +783,43 @@ describe('bookStore', () => {
     ).toBe(hash)
   })
 
+  const drainIds = Array.from({ length: 9 }, (_, i) => `q${String(i + 1)}`)
+
   it('awaitPendingGalleryFlush drains queued gallery ids before snapshot', async () => {
     vi.stubGlobal('requestAnimationFrame', (): number => 1)
+    // The flush measures its cost with performance.now: a frozen clock makes
+    // every flush cost 0 ms, so a loaded runner cannot slow it past the budget.
+    vi.spyOn(performance, 'now').mockReturnValue(0)
     const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
     const yieldSpy = vi.fn(() => Promise.resolve())
-    enqueueGalleryAssets([
-      { assetId: 'q1' },
-      { assetId: 'q2' },
-      { assetId: 'q3' },
-      { assetId: 'q4' },
-      { assetId: 'q5' },
-      { assetId: 'q6' },
-      { assetId: 'q7' },
-      { assetId: 'q8' },
-      { assetId: 'q9' },
-    ])
+    enqueueGalleryAssets(drainIds.map((assetId) => ({ assetId })))
     expect(getBookStoreSnapshot().book.gallery).toEqual([])
 
     await awaitPendingGalleryFlush(yieldSpy)
 
-    expect(getBookStoreSnapshot().book.gallery).toEqual([
-      'q1',
-      'q2',
-      'q3',
-      'q4',
-      'q5',
-      'q6',
-      'q7',
-      'q8',
-      'q9',
-    ])
+    expect(getBookStoreSnapshot().book.gallery).toEqual(drainIds)
     // 4 ids, then a cheap flush doubles the batch to 8 → one yield.
     expect(yieldSpy).toHaveBeenCalledTimes(1)
     expect(clearTimeoutSpy).toHaveBeenCalled()
+  })
+
+  it('awaitPendingGalleryFlush keeps the batch after a slow flush, so it yields twice', async () => {
+    vi.stubGlobal('requestAnimationFrame', (): number => 1)
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    // Each publish costs 50 ms, past the 5 ms frame budget: no doubling.
+    const unsubscribe = subscribeBookStore(() => {
+      now += 50
+    })
+    const yieldSpy = vi.fn(() => Promise.resolve())
+    enqueueGalleryAssets(drainIds.map((assetId) => ({ assetId })))
+
+    await awaitPendingGalleryFlush(yieldSpy)
+    unsubscribe()
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(drainIds)
+    // 4 + 4 + 1 ids → two yields.
+    expect(yieldSpy).toHaveBeenCalledTimes(2)
   })
 
   it('awaitPendingGalleryFlush still flushes meta queued for a gallery asset', async () => {
