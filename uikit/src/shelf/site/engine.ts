@@ -176,6 +176,9 @@ export interface Book {
   color: string
   ink: string
   pageCount: number
+  /** How many views the book has (title, its spreads, end: `book3d.ts` `viewsOf`) while `spreads` is still empty:
+   *  a book whose pages are drawn by a `face` and not opened yet. */
+  views?: number
   /** set by the sample library (demo/books.ts) */
   role?: "shelf" | "hero"
   folder?: string | null
@@ -184,7 +187,7 @@ export interface Book {
 
 /* ───────────────────────── formats and grid ───────────────────────── */
 
-// One page, in cm. A spread is two pages side by side.
+// One page, in cm, of a sample book of each format (its `page`). A spread is two pages side by side.
 export const FORMATS: Record<Format, { w: number; h: number }> = {
   landscape: { w: 28, h: 21 },
   square: { w: 21, h: 21 },
@@ -195,8 +198,9 @@ const M_OUT = 0.065 // outer, top and bottom margin, as a fraction of page width
 const M_IN = 0.075 // gutter-side margin
 const GAP = 0.018 // gap between photos on one page
 
-function geom(format: Format): Geom {
-  const { w: pw, h: ph } = FORMATS[format]
+// The grid of the book's own page (`book.page`, cm); `format` only names the class the layouts are picked by.
+function geom(book: Pick<Book, "page">): Geom {
+  const { w: pw, h: ph } = book.page
   const k = (2 * pw) / ph // spread aspect
   const mx = M_OUT / 2,
     mi = M_IN / 2,
@@ -832,14 +836,14 @@ export const stampOn = (hex: string) => (luminance(hex) > 0.36 ? tune(hex, { l: 
 
 /* ───────────────────────── the book ───────────────────────── */
 
-type Plan = Pick<Book, "format" | "photos">
+type Plan = Pick<Book, "format" | "page" | "photos">
 // When the engine itself has to choose a layout (not the person), a photo crosses the gutter only if it is marked safe.
 const autoSpan = (book: Plan, photoIds: (string | null)[]) =>
   photoIds.length === 1 ? [photoIds[0] && book.photos[photoIds[0]].span === true ? 2 : 0] : null
 const ratiosOf = (book: Plan, photoIds: (string | null)[]) => photoIds.map((pid) => (pid ? book.photos[pid].ratio : 1.5))
 
 function buildSpread(book: Plan, id: string, key: string, photoIds: (string | null)[], prevSlots: Slot[] = []): Spread {
-  const g = geom(book.format)
+  const g = geom(book)
   const ratios = ratiosOf(book, photoIds)
   let L = compute(key, ratios, g)
   if (!L) L = candidates(ratios, g, autoSpan(book, photoIds), photoIds.every(Boolean))[0]
@@ -864,7 +868,7 @@ function buildSpread(book: Plan, id: string, key: string, photoIds: (string | nu
 const CAP_SIZE = 1.85,
   CAP_LINE = 1.3
 function withCaptions(book: Book): Book {
-  const g = geom(book.format)
+  const g = geom(book)
   const caps = book.captions || {}
   const capGap = g.gy * 0.9,
     capH = (CAP_SIZE * CAP_LINE) / 100
@@ -1008,13 +1012,15 @@ export interface PlanOptions {
 // Build a book from photos (manifest photo objects, already in the order to use).
 export function planBook(photos: Photo[], opts: PlanOptions = {}): Book {
   const { title = "Untitled", year = "", format = "landscape", coverDesign = "A", coverPhotoId, coverPhoto, pages, seed = 1, note = "", slug = "", captions = {}, color, density } = opts
-  const g = geom(format)
+  const page = { ...FORMATS[format] }
+  const g = geom({ page })
   const n = photos.length
   const d = density || (n <= 20 ? 2.4 : 2.6)
   let S = pages ? Math.round(pages / 2) : Math.round(n / d)
   S = Math.max(Math.ceil(n / 5), Math.min(n, S), 1)
   const plan: Plan = {
     format,
+    page,
     // span: may this photo run across the gutter? true / false when someone has looked (photo.gutterSafe), else undefined
     photos: Object.fromEntries(photos.map((p) => [p.id, { ratio: p.ratio, focus: p.focus || { x: 0.5, y: 0.5 }, span: p.gutterSafe }])),
   }
@@ -1051,7 +1057,7 @@ export function planBook(photos: Photo[], opts: PlanOptions = {}): Book {
   })
   const bookColor = cover.design === "A" || cover.design === "D" ? cover.wash : cover.color
   const book: Book = {
-    slug, title, year, note, format, page: { ...FORMATS[format] }, seed, captions,
+    slug, title, year, note, format, page, seed, captions,
     photos: plan.photos,
     spreads,
     nextSpread: groups.length + 1,
@@ -1166,27 +1172,89 @@ function itemEl(it: SpreadItem): HTMLElement {
   return d
 }
 
+/** A page as its owner draws it, filling its positioned parent; `dispose` is called when the engine's page drops it. */
+export type Face = HTMLElement & { dispose?: () => void }
+/** The page `side` of view `view` (`book3d.ts` `viewsOf`: 0 the title, spread i is view i + 1) at `res`; `null`: the
+ *  paper alone. */
+export type FaceOf = (book: Book, view: number, side: "L" | "R", res: PhotoSize) => Face | null
+
+// Every paper holding a face (`data-face`), with how to ask for it again.
+interface Held {
+  ask: (res: PhotoSize) => Face | null
+  face: Face | null
+  res: PhotoSize
+}
+const held = new WeakMap<Element, Held>()
+/** Put the face `ask` gives at `res` into `paper` (marked `data-face`), where `dropFaces` and `refaceAt` find it. */
+export function holdFace(paper: HTMLElement, side: "L" | "R", res: PhotoSize, ask: Held["ask"]) {
+  const face = ask(res)
+  paper.dataset.face = side
+  if (face) paper.append(face)
+  held.set(paper, { ask, face, res })
+}
+const papersIn = (root: ParentNode): Element[] => {
+  const all = [...root.querySelectorAll("[data-face]")]
+  return root instanceof Element && root.matches("[data-face]") ? [root, ...all] : all
+}
+/** Dispose every face under `root` (`root` included): its page is being dropped. */
+export function dropFaces(root: ParentNode) {
+  for (const paper of papersIn(root)) {
+    const h = held.get(paper)
+    if (!h?.face) continue
+    h.face.dispose?.()
+    h.face = null
+  }
+}
+/** Ask every face under `root` again at `res` where it was asked smaller, in place of the one there. */
+export function refaceAt(root: ParentNode, res: PhotoSize) {
+  for (const paper of papersIn(root)) {
+    const h = held.get(paper)
+    if (!h || h.res >= res) continue
+    h.face?.dispose?.()
+    h.face?.remove()
+    h.res = res
+    h.face = h.ask(res)
+    if (h.face) paper.append(h.face)
+  }
+}
+
 export interface RenderOptions {
   photosById: PhotosById
   res?: PhotoSize
   folios?: boolean
+  /** Given, each page is this face inside its paper: no slots, texts, caption, master items or folios. */
+  face?: FaceOf
 }
 
 // .ps-pb-spread — the two-page box. Width 100% of its container; height from aspect-ratio.
-export function renderSpread(book: Book, spreadIndex: number, { photosById, res = 640, folios = true }: RenderOptions): HTMLElement {
-  const sp = book.spreads[spreadIndex]
-  const { pw, ph, k: k2 } = geom(book.format)
+export function renderSpread(book: Book, spreadIndex: number, opts: RenderOptions): HTMLElement {
+  return spreadEl(book, spreadIndex, opts, ["L", "R"])
+}
+
+// `sides`: the pages a face is asked for (one when a page shows only its own half).
+function spreadEl(book: Book, spreadIndex: number, { photosById, res = 640, folios = true, face }: RenderOptions, sides: ("L" | "R")[]): HTMLElement {
+  const sp = book.spreads.at(spreadIndex)
+  const { pw, ph, k: k2 } = geom(book)
   const root = el("div", "ps-pb-spread", `aspect-ratio:${2 * pw}/${ph}`)
-  root.dataset.spread = sp.id
-  root.dataset.layout = sp.layout
-  root.dataset.cls = sp.cls
+  if (sp) {
+    root.dataset.spread = sp.id
+    root.dataset.layout = sp.layout
+    root.dataset.cls = sp.cls
+  }
   // the book's own paper colour, and its type in the kit's tone on a dark one (`SpreadPaper`'s `paperTypeVars`)
-  if (sp.ground) {
+  if (sp?.ground) {
     root.dataset.ground = sp.ground
     root.style.setProperty("--page", sp.ground)
     for (const [k, v] of Object.entries(paperTypeVars(sp.ground))) root.style.setProperty(k, v)
   }
-  root.append(el("div", "ps-pb-paper ps-pb-paper-l"), el("div", "ps-pb-paper ps-pb-paper-r"))
+  const papers = { L: el("div", "ps-pb-paper ps-pb-paper-l"), R: el("div", "ps-pb-paper ps-pb-paper-r") }
+  root.append(papers.L, papers.R)
+  if (face) for (const side of sides) holdFace(papers[side], side, res, (r) => face(book, spreadIndex + 1, side, r))
+  // a face draws the page; a spread not there (a book not opened yet) is the paper alone
+  if (face || !sp) {
+    root.append(el("div", "ps-pb-gutter"))
+    return root
+  }
   // the master's items under everything Design laid (Designer spec rd-demo-1 4.6)
   for (const it of sp.items ?? []) root.append(itemEl(it))
   const texts = sp.texts ?? []
@@ -1216,10 +1284,10 @@ export function renderSpread(book: Book, spreadIndex: number, { photosById, res 
 
 // .ps-pb-page — one page of a spread, clipped. pageIndex 0 is the left page of the first spread.
 export function renderPage(book: Book, pageIndex: number, opts: RenderOptions): HTMLElement {
-  const { pw, ph } = geom(book.format)
+  const { pw, ph } = geom(book)
   const side = pageIndex % 2
   const root = el("div", "ps-pb-page ps-pb-page-" + (side ? "r" : "l"), `aspect-ratio:${pw}/${ph}`)
-  const inner = renderSpread(book, Math.floor(pageIndex / 2), opts)
+  const inner = spreadEl(book, Math.floor(pageIndex / 2), opts, [side ? "R" : "L"])
   inner.style.width = "200%"
   inner.style.marginLeft = side ? "-100%" : "0"
   root.append(inner)
@@ -1282,7 +1350,7 @@ function setTitle(title: string, boxW: number, boxH: number, { maxSize = 26, lea
 export type CoverFace = "front" | "spine" | "back"
 // .ps-pb-cover — front, spine or back of the closed book.
 export function renderCover(book: Book, { photosById, face = "front", res = 640 }: { photosById: PhotosById; face?: CoverFace; res?: PhotoSize }): HTMLElement {
-  const { pw, ph } = geom(book.format)
+  const { pw, ph } = geom(book)
   const c = book.cover
   const photo = photosById[c.photoId]
   const sw = spineWidthCm(book)
