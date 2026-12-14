@@ -308,6 +308,19 @@ const ROWS: readonly Row[] = [
   },
   {
     entry: 'createLibrary',
+    branch: 'session cannot remember the folder',
+    steps: [
+      [
+        'createLibrary',
+        (w) => {
+          w.session.setPermissionRequired(true)
+          return createLibrary()
+        },
+      ],
+    ],
+  },
+  {
+    entry: 'createLibrary',
     branch: 'flush error',
     arrange: dirtyEditorSaveFails,
     steps: [['createLibrary', () => createLibrary()]],
@@ -963,6 +976,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   ],
   'createLibrary: permission denied': [
     `createLibrary → permission-required | ${WELCOME_ERROR}`,
+  ],
+  // Bound, then rolled back: surface 'library' with no library id.
+  'createLibrary: session cannot remember the folder': [
+    'createLibrary → permission-required | shut lib=- book=- idle blocked=- library error restore=0 missing=0',
   ],
   'createLibrary: flush error': [`createLibrary → not-found | ${EDITOR_ERROR}`],
   'chooseLibraryFolder: ok': [`chooseLibraryFolder → ok | ${HOME_OPEN}`],
