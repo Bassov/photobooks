@@ -13,11 +13,11 @@ No change without the new props: every existing scenario draws what it draws tod
 `uikit/src/cover/**`, `src/polka/editor/**`, `src/polka/screens/**`, `src/polka/start/**`, `src/core/**`,
 `src/editor/**`. K6 (`LayoutsSheet`, `Making`) is the next item. D8, D9 apply.
 
-- [ ] `PhotoInFrame`, `PhotoExtent`: optional slot `picture?: ReactNode` drawn in place of their own image (the kit
+- [x] `PhotoInFrame`, `PhotoExtent`: optional slot `picture?: ReactNode` drawn in place of their own image (the kit
       passes none, so the kit draws as today); `Frame` from `book/types`.
-- [ ] `Carried`: `tone?: string` on its photos (no tone → the `Picture`'s own waiting ground, `groundOf`) and
+- [x] `Carried`: `tone?: string` on its photos (no tone → the `Picture`'s own waiting ground, `groundOf`) and
       `bounds?: () => DOMRect` by prop (default the window, as K2's Tray); the kit's carry passes the sample tone.
-- [ ] Import paths only: `CaptionField.tsx`, `PageDrop.tsx`, `LayoutThumb.tsx` take their types from `book/types`.
+- [x] Import paths only: `CaptionField.tsx`, `PageDrop.tsx`, `LayoutThumb.tsx` take their types from `book/types`.
 - **Browser check:** none (no product user yet; the kit's photo-in-frame, crop and carry e2e specs pass unedited).
 
 ## Done when
