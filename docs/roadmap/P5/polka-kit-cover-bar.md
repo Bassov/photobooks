@@ -32,3 +32,7 @@ unedited. KC4 (Endpaper, BookSettings) is the next item. D8, D9 apply.
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; the kit e2e
   specs that `git grep -l` in `e2e/` finds for the CoverBar / FontList / FontButton classes pass unedited; the PR
   body lists each Spec KC3 line and how it is met.
+
+## Done note
+
+2026-12-15: CoverBarView takes designs, colours, faces, the title's font, the photo's tone, the book's added fonts, the font words and the reader by props, with `off` and `canAdd`; CoverBar is the demo's wrapper with today's signature (`useFontReader`, `BookFontsContext` stay in `demo/fonts.ts`). FontList takes `faces`, `added`, `words`, `canAdd`; FontButton `wrong`. Reader types in `cover/types`, `lostFont` in `cover/designs`. The 56 kit cover bar / font e2e tests pass unedited. No door lines: T1 holds `kitCover.ts` to `COVER_MODULES` (check-polka-tree off limits); the lines are listed in the PR.
