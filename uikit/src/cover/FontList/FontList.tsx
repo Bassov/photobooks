@@ -370,46 +370,50 @@ export function FontList({
               </ListBox>
             </div>
             <div className="pk-fontlist-foot">
-              {canAdd ? <hr className="pk-fontlist-rule" /> : null}
-              {canAdd ? <Button
-                ref={(el) => {
-                  add.current = el
-                  // `aria-busy` while busy: React Aria's Button does not pass it on
-                  if (busy === null) el?.removeAttribute("aria-busy")
-                  else el?.setAttribute("aria-busy", "true")
-                }}
-                className="pk-fontlist-add"
-                aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
-                aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
-                isPending={busy !== null}
-                onPress={() => {
-                  if (reader && !reader.reading) file.current?.click()
-                }}
-                onKeyDown={(e) => {
-                  // ↑ on the button goes back to the last font; every other key goes on to the layer (Esc closes
-                  // it: React Aria stops a handled key here otherwise)
-                  if (e.key !== "ArrowUp") {
-                    e.continuePropagation()
-                    return
-                  }
-                  const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
-                  options?.[options.length - 1]?.focus()
-                }}
-              >
-                {busy === null ? (
-                  <>
-                    <Icon name="plus" />
-                    <span>Add a font file…</span>
-                    <span id={exts}>.ttf, .otf</span>
-                  </>
-                ) : (
-                  <>
-                    <Spinner />
-                    <span>Adding…</span>
-                    <span className="pk-fontlist-file">{busy}</span>
-                  </>
-                )}
-              </Button> : null}
+              {canAdd ? (
+                <>
+                  <hr className="pk-fontlist-rule" />
+                  <Button
+                    ref={(el) => {
+                      add.current = el
+                      // `aria-busy` while busy: React Aria's Button does not pass it on
+                      if (busy === null) el?.removeAttribute("aria-busy")
+                      else el?.setAttribute("aria-busy", "true")
+                    }}
+                    className="pk-fontlist-add"
+                    aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
+                    aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
+                    isPending={busy !== null}
+                    onPress={() => {
+                      if (reader && !reader.reading) file.current?.click()
+                    }}
+                    onKeyDown={(e) => {
+                      // ↑ on the button goes back to the last font; every other key goes on to the layer (Esc
+                      // closes it: React Aria stops a handled key here otherwise)
+                      if (e.key !== "ArrowUp") {
+                        e.continuePropagation()
+                        return
+                      }
+                      const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
+                      options?.[options.length - 1]?.focus()
+                    }}
+                  >
+                    {busy === null ? (
+                      <>
+                        <Icon name="plus" />
+                        <span>Add a font file…</span>
+                        <span id={exts}>.ttf, .otf</span>
+                      </>
+                    ) : (
+                      <>
+                        <Spinner />
+                        <span>Adding…</span>
+                        <span className="pk-fontlist-file">{busy}</span>
+                      </>
+                    )}
+                  </Button>
+                </>
+              ) : null}
               {refused ? (
                 <div className="pk-fontlist-warn">
                   <WarnBlock id={warn} role="alert" lead={refused.lead} rest={refused.rest} />

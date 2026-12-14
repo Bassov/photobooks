@@ -142,7 +142,8 @@ const markup = (root: HTMLElement) => root.innerHTML.replace(/_r_[0-9a-z]+_/g, "
 describe("CoverBar (the demo's wrapper)", () => {
   it("draws the View on the sample's values: today's markup", () => {
     const sample = coverOf("B")
-    const wrapped = markup(render(h(CoverBar, { cover: sample, onDesign: noop, onColour: noop, onFont: noop, note: null })).container)
+    const bar = { cover: sample, onDesign: noop, onColour: noop, onFont: noop, note: null }
+    const wrapped = markup(render(h(CoverBar, bar)).container)
     cleanup()
     const plain = markup(
       view({
