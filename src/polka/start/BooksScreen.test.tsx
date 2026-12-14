@@ -355,7 +355,32 @@ describe('BooksScreen', () => {
     expect(relist).toHaveBeenCalledOnce()
 
     press(screen.getByRole('button', { name: 'Switch back' }))
-    expect(session.selectRecentLibrary).toHaveBeenCalledWith('lib')
+    expect(session.switchBackLibrary).toHaveBeenCalledOnce()
+    await waitFor(() => {
+      expect(relist).toHaveBeenCalledTimes(2)
+    })
+    await waitFor(() => {
+      expect(toastText()).toEqual([])
+    })
+  })
+
+  it('Switch back that fails: the toast goes, the books are not read again', async () => {
+    const { relist } = show()
+    changesTo({ libraryLabel: 'Albums' })
+    session.switchBackLibrary.mockResolvedValueOnce({
+      ok: false,
+      code: 'not-found',
+    })
+    press(folder())
+    press(await screen.findByRole('button', { name: 'Choose a folder…' }))
+    press(await screen.findByRole('button', { name: 'Switch back' }))
+
+    expect(session.switchBackLibrary).toHaveBeenCalledOnce()
+    await flush()
+    await waitFor(() => {
+      expect(toastText()).toEqual([])
+    })
+    expect(relist).toHaveBeenCalledOnce()
   })
 
   it('tells a new library by its id too', async () => {

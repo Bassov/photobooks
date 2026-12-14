@@ -557,10 +557,10 @@ test('L9 Change folder → A02 with the toast and Switch back; pressed, the toas
   const toast = toasts(page)
   await expect(toast).toContainText('Books are now kept in Albums')
 
-  // The session keeps one library id (resolveLibraryIdForHandle), so
-  // `Switch back` asks it for that id again: the books coming back waits on
-  // the session (Spec §12, reported in the PR).
   await toast.getByRole('button', { name: 'Switch back' }).click()
+  await expect(page.getByRole('heading', { name: 'Your books' })).toBeVisible()
+  await expect(shown(page)).toHaveCount(9)
+  await expect(shown(page)).toHaveText(TITLES)
   await expect(toasts(page)).toHaveCount(0)
 })
 

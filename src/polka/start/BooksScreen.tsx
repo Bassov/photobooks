@@ -13,8 +13,8 @@ import {
   getProjectSessionSnapshot,
   openBookFromLibrary,
   renameBookInLibrary,
-  selectRecentLibrary,
   STORAGE_UNAVAILABLE_MESSAGE,
+  switchBackLibrary,
 } from '../../editor/projectSession'
 import type { StorageFailureCode } from '../../project'
 import { ToastQueue } from '../kit'
@@ -59,8 +59,10 @@ const failed =
     )
   }
 
-/** Shows `Books are now kept in <name>` with `Switch back` for 10 s. */
-function sayChanged(toasts: ToastQueue, name: string, left: string): void {
+/** Shows `Books are now kept in <name>` with `Switch back` for 10 s;
+ *  `Switch back` rebinds the library left and, bound, reads the books again
+ *  (a failure keeps today's screen). */
+function sayChanged(toasts: ToastQueue, name: string, relist: () => void) {
   clearTimeout(changedTimer)
   toasts.add({
     key: CHANGED_KEY,
@@ -68,7 +70,11 @@ function sayChanged(toasts: ToastQueue, name: string, left: string): void {
     action: {
       label: 'Switch back',
       onAction: () => {
-        void selectRecentLibrary(left)
+        void switchBackLibrary().then((result) => {
+          if (result.ok) {
+            relist()
+          }
+        })
       },
     },
   })
@@ -263,7 +269,7 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
       const now = getProjectSessionSnapshot()
       relist()
       if (now.libraryId !== left || now.libraryLabel !== libraryLabel) {
-        sayChanged(toasts, now.libraryLabel ?? 'library folder', left)
+        sayChanged(toasts, now.libraryLabel ?? 'library folder', relist)
       }
     })
   }

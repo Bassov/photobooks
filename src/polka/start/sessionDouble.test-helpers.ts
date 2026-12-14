@@ -42,6 +42,7 @@ export function createSessionDouble() {
     getProjectSessionSnapshot: () => snapshot,
     chooseLibraryFolder: vi.fn(done),
     changeLibraryFolder: vi.fn(done),
+    switchBackLibrary: vi.fn(done),
     regrantLibrary: vi.fn(done),
     retryLibrary: vi.fn(done),
     tryRestore: vi.fn(done),
