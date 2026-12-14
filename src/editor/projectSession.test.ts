@@ -51,6 +51,7 @@ import {
   regrantLibrary,
   regrantLibraryWithHandleForTests,
   renameBookInLibrary,
+  retryLibrary,
   flushBeforeReload,
   resetProjectSessionForTests,
   saveBeforePageLeave,
@@ -685,6 +686,183 @@ describe('projectSession', () => {
     const after = await listLibraryBooks()
     assert(after.ok, 'expected list after delete')
     expect(after.value.map((b) => b.id).sort()).toEqual([...beforeIds].sort())
+  })
+
+  async function attachTitledLibrary(titles: readonly string[]) {
+    const lib = createMemoryLibraryStorage()
+    for (const [index, title] of titles.entries()) {
+      const created = await lib.createBook(
+        makeBook({ id: `titled-${String(index)}`, title, gallery: [] }),
+      )
+      assert(created.ok, 'expected seeded book')
+    }
+    expect(
+      (await attachLibraryForTests({ storage: lib, mode: 'browse' })).ok,
+    ).toBe(true)
+    return lib
+  }
+
+  async function duplicateTitle(id: string): Promise<string | undefined> {
+    const duplicated = await duplicateBookInLibrary(id)
+    assert(duplicated.ok, 'expected duplicate')
+    return duplicated.value.title
+  }
+
+  it('names copies (copy), (copy 2), (copy 3) by the first free number', async () => {
+    await attachTitledLibrary(['Trip'])
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy)')
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy 2)')
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy 3)')
+  })
+
+  it('fills a gap in the copy numbers first', async () => {
+    await attachTitledLibrary(['Trip', 'Trip (copy)', 'Trip (copy 3)'])
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy 2)')
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy 4)')
+  })
+
+  it('compares copy titles trimmed and case-exact', async () => {
+    await attachTitledLibrary(['  Trip  ', '  Trip (copy) ', 'trip (copy 2)'])
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy 2)')
+  })
+
+  it('names an untitled copy after "Untitled book"', async () => {
+    await attachTitledLibrary(['', 'Untitled book (copy)'])
+    expect(await duplicateTitle('titled-0')).toBe('Untitled book (copy 2)')
+  })
+
+  it('names a copy (copy) when the listing fails', async () => {
+    const lib = await attachTitledLibrary(['Trip', 'Trip (copy)'])
+    lib.listBooks = () => Promise.resolve({ ok: false, code: 'corrupted' })
+    expect(await duplicateTitle('titled-0')).toBe('Trip (copy)')
+  })
+
+  function folderHandle(
+    name: string,
+    read: () => Promise<unknown>,
+  ): SessionDirectoryHandle {
+    return { kind: 'directory', name, values: () => ({ next: read }) }
+  }
+
+  const goneRead = () =>
+    Promise.reject(new DOMException('gone', 'NotFoundError'))
+
+  it('an empty listing of a library whose folder is gone sets libraryMissing', async () => {
+    await attachLibraryForTests({
+      storage: createMemoryLibraryStorage(),
+      handle: folderHandle('Gone', goneRead),
+      mode: 'browse',
+    })
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(false)
+    const listed = await listLibraryBooks()
+    expect(listed).toEqual({ ok: true, value: [] })
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(true)
+  })
+
+  it('a thrown listing probes the folder', async () => {
+    const lib = createMemoryLibraryStorage()
+    await attachLibraryForTests({
+      storage: lib,
+      handle: folderHandle('Gone', goneRead),
+      mode: 'browse',
+    })
+    lib.listBooks = () => Promise.reject(new Error('boom'))
+    expect(await listLibraryBooks()).toEqual({ ok: false, code: 'not-found' })
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(true)
+  })
+
+  it('a listing with books, a readable folder or another read error keeps libraryMissing false', async () => {
+    const lib = await attachTitledLibrary(['Kept'])
+    await attachLibraryForTests({
+      storage: lib,
+      handle: folderHandle('Gone', goneRead),
+      mode: 'browse',
+    })
+    await listLibraryBooks()
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(false)
+
+    for (const handle of [
+      folderHandle('Here', () => Promise.resolve({ done: true })),
+      folderHandle('Denied', () =>
+        Promise.reject(new DOMException('no', 'NotAllowedError')),
+      ),
+      folderHandle('Odd', () => Promise.reject(new Error('NotFoundError'))),
+      { kind: 'directory', name: 'NoValues' },
+    ]) {
+      await attachLibraryForTests({
+        storage: createMemoryLibraryStorage(),
+        handle,
+        mode: 'browse',
+      })
+      await listLibraryBooks()
+      expect(getProjectSessionSnapshot().libraryMissing).toBe(false)
+    }
+  })
+
+  it('a not-found book read of a library whose folder is gone sets libraryMissing', async () => {
+    const lib = await attachTitledLibrary(['Kept'])
+    await attachLibraryForTests({
+      storage: lib,
+      handle: folderHandle('Gone', goneRead),
+      mode: 'browse',
+    })
+    expect(await loadLibraryBook('titled-0')).toMatchObject({ ok: true })
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(false)
+    lib.loadBook = () => Promise.resolve({ ok: false, code: 'corrupted' })
+    await loadLibraryBook('titled-0')
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(false)
+    lib.loadBook = () => Promise.reject(new Error('gone'))
+    expect(await loadLibraryBook('titled-0')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    expect(getProjectSessionSnapshot().libraryMissing).toBe(true)
+  })
+
+  it('retryLibrary keeps a gone folder missing (label kept) and clears it when the folder is back', async () => {
+    let gone = true
+    const lib = createMemoryLibraryStorage()
+    const memSession = createMemorySessionState()
+    expect(
+      (
+        await memSession.rememberLibraryHandle(
+          'library',
+          folderHandle('Trips', () =>
+            gone ? goneRead() : Promise.resolve({ done: true }),
+          ),
+          'Trips',
+        )
+      ).ok,
+    ).toBe(true)
+    configureProjectSession({ session: memSession, createStorage: () => lib })
+
+    expect(await retryLibrary()).toEqual({ ok: true, value: null })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryMissing: true,
+      surface: 'welcome',
+      libraryId: 'library',
+      libraryOpen: false,
+    })
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().libraryLabel).toBe('Trips')
+    })
+
+    gone = false
+    expect(await retryLibrary()).toEqual({ ok: true, value: null })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryMissing: false,
+      surface: 'library',
+      libraryOpen: true,
+    })
+  })
+
+  it('tryRestore with nothing remembered leaves libraryMissing false', async () => {
+    expect(await tryRestore()).toEqual({ ok: true, value: null })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryMissing: false,
+      surface: 'welcome',
+      libraryId: null,
+    })
   })
 
   it('duplicate and delete refuse without a bound library', async () => {
