@@ -39,9 +39,9 @@ import {
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
-  resetBookStore,
   subscribeBookStore,
 } from './bookStore'
+import { resetOpenBookState } from './session/openBookState'
 import {
   isEditorGestureActive,
   resetEditorGestureForTests,
@@ -250,7 +250,7 @@ function buildBookLockHost(): BookLockControllerHost {
     },
     clearLockedPlaceholderDocument: () => {
       withoutDirtyTracking(() => {
-        resetBookStore({
+        resetOpenBookState({
           book: createEmptyLibraryBook('locked-placeholder'),
           sessionMeta: new Map(),
           importRunning: false,
@@ -439,7 +439,7 @@ function buildLibraryActivationHost(): LibraryActivationHost {
     },
     getBook: () => getBookStoreSnapshot().book,
     resetBookStore: (book) => {
-      resetBookStore({
+      resetOpenBookState({
         book,
         sessionMeta: new Map(),
         importRunning: false,
@@ -1083,7 +1083,7 @@ export async function leaveEditorForLibrary(): Promise<void> {
     accessPhase = 'idle'
     bookLocks.clearBlockedAndPending()
     withoutDirtyTracking(() => {
-      resetBookStore({
+      resetOpenBookState({
         book: createEmptyLibraryBook(nowId()),
         sessionMeta: new Map(),
         importRunning: false,
@@ -1174,7 +1174,7 @@ export async function createBookInLibrary(
   bookId = created.value.id
   persistIds()
   withoutDirtyTracking(() => {
-    resetBookStore({
+    resetOpenBookState({
       book: created.value,
       sessionMeta: new Map(),
       importRunning: false,
@@ -1416,7 +1416,7 @@ function recoverLeaveCopy(): void {
     return
   }
   withoutDirtyTracking(() => {
-    resetBookStore({
+    resetOpenBookState({
       book: copy,
       sessionMeta: new Map(),
       importRunning: false,
@@ -2027,7 +2027,7 @@ export function openSessionOnlyBook(
     gallery: next.assets.map(([assetId]) => assetId),
   }
   withoutDirtyTracking(() => {
-    resetBookStore({
+    resetOpenBookState({
       book,
       sessionMeta: new Map(),
       importRunning: false,
