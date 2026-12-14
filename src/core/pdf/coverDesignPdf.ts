@@ -1,5 +1,6 @@
 import { COVER_WHITE } from '../cover'
 import {
+  BARE_PLATE_RATIO,
   type CoverBox,
   type CoverDesign,
   coverFront,
@@ -30,7 +31,8 @@ export const COVER_KIT_PX = 848
 /** Bands are the page's white (`.pk-cover-D`, `--page`). */
 export const BAND_FILL = COVER_WHITE
 
-const EDGE = 1e-9
+/** The outer edge of a board: the back's is its left, the front's its right. */
+type Outer = 'left' | 'right'
 
 /** A box placed on a board, and the box it paints to: grown over the wrap and the bleed on the board's open edges. */
 interface PlacedBox {
@@ -66,23 +68,30 @@ interface DesignedSpine {
   text: string
 }
 
-export interface DesignedCover {
-  design: CoverDesign
-  photo?: PlacedBox
-  bands: PlacedBox[]
-  title?: DesignedTitle
-  spine?: DesignedSpine
+/** The front photo as the painter has it: its oriented width over height and the image itself. */
+interface DesignedPhoto<P> {
+  ratio: number
+  image: P
 }
 
-export interface DesignedCoverInput {
+export interface DesignedCover<P> {
+  design: CoverDesign
+  /** The photo in its place; none for `type` or with no photo. */
+  photo: (PlacedBox & { image: P }) | undefined
+  bands: PlacedBox[]
+  title: DesignedTitle | undefined
+  spine: DesignedSpine | undefined
+}
+
+export interface DesignedCoverInput<P> {
   design: CoverDesign
   cover: Cover
   geometry: CoverGeometry
   metrics: TextMetrics
   /** The title's face (D9: the book's, never the design's). */
   face: { family: TextFont['family']; oblique: boolean }
-  /** The front photo's oriented width over height; none when it is not painted. */
-  photoRatio?: number
+  /** The front photo when it is painted. */
+  photo: DesignedPhoto<P> | undefined
 }
 
 function onBoard(board: RectMm, b: CoverBox): RectMm {
@@ -95,11 +104,11 @@ function onBoard(board: RectMm, b: CoverBox): RectMm {
 }
 
 /** `box` grown by `by` on its top, bottom and outer edges where they lie on the board's. */
-function grow(b: CoverBox, box: RectMm, outer: 'left' | 'right', by: number) {
-  const top = b.y <= EDGE ? by : 0
-  const bottom = b.y + b.h >= 1 - EDGE ? by : 0
-  const left = outer === 'left' && b.x <= EDGE ? by : 0
-  const right = outer === 'right' && b.x + b.w >= 1 - EDGE ? by : 0
+function grow(b: CoverBox, box: RectMm, outer: Outer, by: number): RectMm {
+  const top = b.y === 0 ? by : 0
+  const bottom = b.y + b.h === 1 ? by : 0
+  const left = outer === 'left' && b.x === 0 ? by : 0
+  const right = outer === 'right' && b.x + b.w === 1 ? by : 0
   return {
     x: box.x - left,
     y: box.y - top,
@@ -108,10 +117,11 @@ function grow(b: CoverBox, box: RectMm, outer: 'left' | 'right', by: number) {
   }
 }
 
-function place(
+/** `b` on `board`, grown over `wrap` and then `bleed` where it meets the board's open edges. */
+export function placeBox(
   board: RectMm,
   b: CoverBox,
-  outer: 'left' | 'right',
+  outer: Outer,
   wrap: number,
   bleed: number,
 ): PlacedBox {
@@ -125,46 +135,52 @@ function place(
 
 /**
  * Lines of `text` inside `width` as `text-wrap: balance` sets them: the
- * greedy line count at the narrowest width that still holds it.
+ * greedy line count at the narrowest width that still holds it, which is the
+ * run of some words and no less than the widest word.
  */
 export function balancedLines(
   measure: (text: string) => number,
   text: string,
   width: number,
 ): string[] {
-  const greedy = breakTextLines(measure, text, width)
-  if (greedy.length < 2) return greedy
-  let low = 0
-  let high = width
-  for (let step = 0; step < 24; step++) {
-    const mid = (low + high) / 2
-    if (breakTextLines(measure, text, mid).length <= greedy.length) {
-      high = mid
-    } else {
-      low = mid
-    }
-  }
-  return breakTextLines(measure, text, high)
+  const count = breakTextLines(measure, text, width).length
+  const words = text.split(/[ \n]+/)
+  const runs = words.flatMap((_, start) =>
+    words
+      .slice(start)
+      .map((__, end) => measure(words.slice(start, start + end + 1).join(' '))),
+  )
+  // Never narrower than a word: balance moves breaks, it does not cut words.
+  const widestWord = Math.max(...words.map(measure))
+  const narrowest = runs
+    .sort((a, b) => a - b)
+    .find(
+      (run) =>
+        run >= widestWord && breakTextLines(measure, text, run).length <= count,
+    )
+  return breakTextLines(measure, text, narrowest ?? width)
 }
 
-/** `coverFront` of the book's front board; `wrappedLines` once the title is set. */
-function frontOf(input: DesignedCoverInput, wrappedLines?: number) {
+/** `coverFront` of the book's front board with the title set in `wrappedLines`. */
+function frontOf<P>(input: DesignedCoverInput<P>, wrappedLines: number) {
   const { trimW, trimH } = input.geometry
-  const { photoRatio } = input
   return coverFront(input.design, {
     title: input.cover.front.text,
     aspect: trimW / trimH,
-    ...(photoRatio === undefined ? {} : { photoRatio }),
-    ...(wrappedLines === undefined ? {} : { wrappedLines }),
+    photoRatio: input.photo?.ratio ?? BARE_PLATE_RATIO,
+    wrappedLines,
   })
 }
 
-function designedTitle(input: DesignedCoverInput): DesignedTitle | undefined {
-  const { design, cover, geometry, metrics, face, photoRatio } = input
+function designedTitle<P>(
+  input: DesignedCoverInput<P>,
+): DesignedTitle | undefined {
+  const { design, cover, geometry, metrics, face, photo } = input
   const title = cover.front.text
   if (title.trim() === '') return undefined
   const { trimW, rects } = geometry
-  const first = frontOf(input).title
+  // Size, face and room do not hang on the line count; the box's height does.
+  const first = frontOf(input, 1).title
   const font: TextFont = {
     family: face.family,
     weight: first.weight,
@@ -173,10 +189,14 @@ function designedTitle(input: DesignedCoverInput): DesignedTitle | undefined {
   const tracking = first.tracking * font.sizeMm
   const measure = (text: string) =>
     metrics.width(text, font) + tracking * Array.from(text).length
-  const shown = first.upper ? title.toUpperCase() : title
+  // Only `photo` sets upper case, and it wraps.
   const lines = first.wrap
-    ? balancedLines(measure, shown, first.box.w * trimW)
-    : first.lines.map((line) => (first.upper ? line.toUpperCase() : line))
+    ? balancedLines(
+        measure,
+        first.upper ? title.toUpperCase() : title,
+        first.box.w * trimW,
+      )
+    : first.lines
   const set = frontOf(input, lines.length).title
   const box = onBoard(rects.front, set.box)
   const lineHeight = set.lineHeight * font.sizeMm
@@ -191,7 +211,7 @@ function designedTitle(input: DesignedCoverInput): DesignedTitle | undefined {
     color: titleInk(
       design,
       cover.style.backFill,
-      photoRatio === undefined ? undefined : 'white',
+      photo === undefined ? undefined : 'white',
     ),
     tracking,
     box,
@@ -206,7 +226,9 @@ function designedTitle(input: DesignedCoverInput): DesignedTitle | undefined {
   }
 }
 
-function designedSpine(input: DesignedCoverInput): DesignedSpine | undefined {
+function designedSpine<P>(
+  input: DesignedCoverInput<P>,
+): DesignedSpine | undefined {
   const { cover, geometry, metrics, face } = input
   if (cover.spine.text === '') return undefined
   const px = COVER_KIT_PX / geometry.coverW
@@ -232,41 +254,44 @@ function designedSpine(input: DesignedCoverInput): DesignedSpine | undefined {
   }
 }
 
-/** The weight and the text the designed title sets: what the PDF embeds for it. */
+/** The weight and the text the designed title sets (neither hangs on the board): what the PDF embeds for it. */
 export function designedTitleNeed(
   design: CoverDesign,
   cover: Cover,
-  aspect: number,
 ): { weight: number; text: string } {
   const title = cover.front.text
-  const { weight, upper } = coverFront(design, { title, aspect }).title
+  const { weight, upper } = coverFront(design, { title, aspect: 1 }).title
   return { weight, text: upper ? title.toUpperCase() : title }
 }
 
 /** The designed parts of the cover sheet; `bleedMm` is the cover bleed painted (0 with no marks). */
-export function designedCover(
-  input: DesignedCoverInput,
+export function designedCover<P>(
+  input: DesignedCoverInput<P>,
   bleedMm: number,
-): DesignedCover {
-  const { design, geometry, photoRatio } = input
+): DesignedCover<P> {
+  const { design, geometry, photo } = input
   const { rects, wrap } = geometry
-  const front = frontOf(input)
+  const title = designedTitle(input)
+  // `cloth-photo`'s plate sits over the title: it moves with its line count.
+  const front = frontOf(input, title?.lines.length ?? 0)
   const bands: PlacedBox[] = []
   if (front.band !== undefined) {
-    bands.push(place(rects.front, front.band, 'right', wrap, bleedMm))
+    bands.push(placeBox(rects.front, front.band, 'right', wrap, bleedMm))
   }
   if (front.backBand !== undefined) {
-    bands.push(place(rects.back, front.backBand, 'left', wrap, bleedMm))
+    bands.push(placeBox(rects.back, front.backBand, 'left', wrap, bleedMm))
   }
-  const title = designedTitle(input)
-  const spine = designedSpine(input)
   return {
     design,
-    ...(front.photo === undefined || photoRatio === undefined
-      ? {}
-      : { photo: place(rects.front, front.photo, 'right', wrap, bleedMm) }),
+    photo:
+      front.photo === undefined || photo === undefined
+        ? undefined
+        : {
+            ...placeBox(rects.front, front.photo, 'right', wrap, bleedMm),
+            image: photo.image,
+          },
     bands,
-    ...(title === undefined ? {} : { title }),
-    ...(spine === undefined ? {} : { spine }),
+    title,
+    spine: designedSpine(input),
   }
 }

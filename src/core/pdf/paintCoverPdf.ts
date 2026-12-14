@@ -113,11 +113,7 @@ export async function paintCoverPdf(
   const photo = embedded.get(assetId)
   const needs = fontNeeds(book.cover)
   if (design !== undefined) {
-    const { weight, text } = designedTitleNeed(
-      design,
-      book.cover,
-      geometry.trimW / geometry.trimH,
-    )
+    const { weight, text } = designedTitleNeed(design, book.cover)
     const { family } = titleFace(book.cover.style.titleFont)
     needs.push({ font: { family, weight }, text })
   }
@@ -176,19 +172,21 @@ export async function paintCoverPdf(
         geometry,
         metrics: fonts,
         face,
-        ...(photo === undefined
-          ? {}
-          : {
-              photoRatio: orientedAspect(
-                photo.width,
-                photo.height,
-                photo.orientation,
-              ),
-            }),
+        photo:
+          photo === undefined
+            ? undefined
+            : {
+                ratio: orientedAspect(
+                  photo.width,
+                  photo.height,
+                  photo.orientation,
+                ),
+                image: photo,
+              },
       },
       bleedMm,
     )
-    ops.push(...paintDesigned(lib, page, designed, photo, book.cover))
+    ops.push(...paintDesigned(lib, page, designed, book.cover))
     for (const text of coverTexts(book.cover, geometry, fonts, designed)) {
       ops.push(...paintText(lib, page, fonts, text))
     }
@@ -244,21 +242,20 @@ function paintFront(
 function paintDesigned(
   lib: PdfLib,
   page: PDFPage,
-  designed: DesignedCover,
-  photo: Embedded | undefined,
+  designed: DesignedCover<Embedded>,
   cover: Cover,
 ): PDFOperator[] {
   const ops: PDFOperator[] = []
-  if (photo !== undefined && designed.photo !== undefined) {
-    const { wrapped, clip } = designed.photo
-    ops.push(...paintPhoto(lib, page, wrapped, clip, photo, cover))
+  if (designed.photo !== undefined) {
+    const { wrapped, clip, image } = designed.photo
+    ops.push(...paintPhoto(lib, page, wrapped, clip, image, cover))
   }
-  if (designed.bands.length > 0) {
-    ops.push(lib.setFillingRgbColor(...rgb(BAND_FILL)))
-    for (const { clip } of designed.bands) {
-      ops.push(lib.rectangle(clip.x, clip.y, clip.width, clip.height))
-    }
-    ops.push(lib.fill())
+  for (const { clip } of designed.bands) {
+    ops.push(
+      lib.setFillingRgbColor(...rgb(BAND_FILL)),
+      lib.rectangle(clip.x, clip.y, clip.width, clip.height),
+      lib.fill(),
+    )
   }
   return ops
 }
@@ -326,7 +323,7 @@ function coverTexts(
   cover: Cover,
   geometry: CoverGeometry,
   fonts: PdfFonts,
-  designed?: DesignedCover,
+  designed?: DesignedCover<Embedded>,
 ): CoverText[] {
   const { trimW, trimH, wrap, rects } = geometry
   const sizes = textSizes(geometry)
@@ -362,7 +359,8 @@ function coverTexts(
 
   if (cover.spine.text !== '') {
     // A design sets the spine by the core's rule (`fitSpine`).
-    const font = designed?.spine?.font ?? {
+    const set = designed?.spine
+    const font = set?.font ?? {
       family: face.family,
       weight: face.weight,
       sizeMm: sizes.spine,
@@ -370,12 +368,11 @@ function coverTexts(
     const line = lineOf(font)
     const measure = (text: string) => fonts.width(text, font)
     const text =
-      designed?.spine?.text ??
-      ellipsize(measure, cover.spine.text, spineLength(geometry))
+      set?.text ?? ellipsize(measure, cover.spine.text, spineLength(geometry))
     const turn = cover.style.spineDirection === 'bottom-to-top' ? -90 : 90
     texts.push({
       font,
-      color: designed?.spine?.color ?? INK_COLOR,
+      color: set?.color ?? INK_COLOR,
       oblique: face.oblique,
       matrix: compose(
         translate(rects.spine.x + geometry.spine / 2, wrap + trimH / 2),

@@ -85,12 +85,11 @@ function clips(content: string): Rect[] {
   ].map(rectOf)
 }
 
-/** The rects filled white (`1 1 1 rg … f`): the bands. */
+/** The rects filled white (`1 1 1 rg … re f`): the bands. */
 function whiteFills(content: string): Rect[] {
-  const block = /\b1 1 1 rg\s+((?:\S+ \S+ \S+ \S+ re\s+)+)f\b/.exec(content)
   return [
-    ...(block?.[1] ?? '').matchAll(
-      new RegExp(`${NUM} ${NUM} ${NUM} ${NUM} re`, 'g'),
+    ...content.matchAll(
+      new RegExp(`\\b1 1 1 rg\\s+${NUM} ${NUM} ${NUM} ${NUM} re\\s+f\\b`, 'g'),
     ),
   ].map(rectOf)
 }
@@ -261,6 +260,40 @@ describe('paintCoverPdf with a design', () => {
       })
     },
   )
+
+  it('prints no photo for type, so a gone one is not reported', async () => {
+    const sink = pdfChunks()
+    const result = await paintCoverPdf({
+      book: a5Book(
+        {
+          style: { ...defaultCover('').style, design: 'type' },
+          front: { text: 'Lake', assetId: 'gone' },
+        },
+        { gone: {} },
+      ),
+      profile: genericPrintProfile(),
+      photos: () => Promise.resolve(undefined),
+      fonts: bookFontFiles,
+      marks: false,
+      onChunk: sink.onChunk,
+    })
+    expect(result.skipped).toEqual([])
+    const photo = await paintCoverPdf({
+      book: a5Book(
+        {
+          style: { ...defaultCover('').style, design: 'band' },
+          front: { text: 'Lake', assetId: 'gone' },
+        },
+        { gone: {} },
+      ),
+      profile: genericPrintProfile(),
+      photos: () => Promise.resolve(undefined),
+      fonts: bookFontFiles,
+      marks: false,
+      onChunk: pdfChunks().onChunk,
+    })
+    expect(photo.skipped).toEqual([{ assetId: 'gone', reason: 'missing' }])
+  })
 
   it('holds a spine text longer than the spine inside its length (F3)', async () => {
     const long = 'A very long spine title '.repeat(12).trim()

@@ -8,6 +8,6 @@
 
 ## Touch-set & Test Plan
 
-- Files: `src/core/pdf/paintCoverPdf.ts`, `src/core/pdf/coverDesignPdf.ts`, `src/core/pdf/coverDesignPdf.test.ts`, `src/core/pdf/paintCoverPdf.design.test.ts`, `e2e/polka-cover-pdf.spec.ts`, `docs/roadmap/P5/polka-cover-pdf.md`, `openspec/changes/polka-cover-pdf/specs/print-dialog/spec.md`.
+- Files: `src/core/pdf/paintCoverPdf.ts`, `src/core/pdf/coverDesignPdf.ts`, `src/core/pdf/coverDesignPdf.test.ts`, `src/core/pdf/coverDesignPdf.pbt.test.ts`, `src/core/pdf/paintCoverPdf.design.test.ts`, `e2e/polka-cover-pdf.spec.ts`, `docs/roadmap/P5/polka-cover-pdf.md`, `openspec/changes/polka-cover-pdf/specs/print-dialog/spec.md`.
 - Reuse: `coverFront`, `titleInk`, `fitSpine`, `coverPhotoRect`; e2e `printJob` fixture (unedited), `dispatchBookOpForTests`.
 - Unit: roadmap F1–F4 on the content stream (`re`, `Tm`, `Tf`, `rg`), F4 as a SHA-256 pin. e2e: a `band` cover exported and opened with its boxes.
