@@ -1,14 +1,15 @@
 import { createContext } from "react"
-import type { EndpaperPhoto } from "../../cover/EndpaperPhoto/useEndpaperPhoto"
-import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
+
+/** The front endpaper (after the cover) or the back one (before the back cover). */
+export type EndpaperSide = "front" | "back"
 
 /** Whether the book has endpapers (Book settings' `Endpapers`, rd-cover C13) and the photo each keeps while they are
  *  off. Off, the two endpaper cells are away from the whole book (their places in the grid stay in the DOM, hidden,
  *  so the spreads keep theirs among the grid's children); on again they come back with their photos. Without a
- *  provider the book has them. */
+ *  provider the book has them. The photos are the stage's own (the whole book draws them through its slot). */
 export interface EndpapersShown {
   shown: boolean
-  photos?: Readonly<Record<EndpaperSide, EndpaperPhoto | null>>
+  photos?: Readonly<Record<EndpaperSide, unknown>>
 }
 
 export const EndpapersContext = createContext<EndpapersShown>({ shown: true })

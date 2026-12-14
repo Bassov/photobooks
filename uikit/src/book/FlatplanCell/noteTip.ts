@@ -9,7 +9,10 @@ import {
   useRef,
   useState,
 } from "react"
-import { NOTE_NARROW } from "../../cover/demo/coverNote"
+
+/** The Cover cell's width from which `font missing` fits its label (rd-cover-3 4.10.2): `Cover` + 12 + the long note
+ *  need 122 px and the label has half the cell less 2 px. Under it the cell is `narrow`. */
+export const NOTE_NARROW = 248
 
 /** The pointer rests this long on the note before its tooltip opens: the kit's `TooltipTrigger` delay, as C19's
  *  triangle (rd-cover-3 4.10.3). */

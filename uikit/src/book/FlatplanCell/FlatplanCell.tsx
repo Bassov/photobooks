@@ -5,17 +5,9 @@ import {
   type RefObject,
   useContext,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from "react"
-import { CoverContext } from "../../cover/demo/coverContext"
-import { coverNote } from "../../cover/demo/coverNote"
-import { EndpaperOpenContext } from "../../cover/demo/endpaperOpen"
-import { fontLostLine } from "../../cover/demo/fontWords"
-import { EndpaperImage } from "../../cover/EndpaperPhoto/EndpaperPhoto"
-import type { EndpaperSide } from "../../cover/EndpaperSheet/EndpaperSheet"
 import { Icon } from "../../ui/Icon/Icon"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
@@ -32,6 +24,16 @@ const wordsOut = (words: HTMLElement | null) => words !== null && words.scrollHe
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
  *  of the cell), an endpaper and a spread two. */
 export type FlatplanCellKind = "cover" | "endpaper" | "spread" | "back"
+
+/** The Cover cell's one note (rd-cover-3 3.1, 4.10.1): a warning stands with the 11 px triangle, a quiet one alone;
+ *  `name` is what the cell's accessible name says (everything that holds, in order); `said` the sentence the cell is
+ *  described by and the note's tooltip (the title's font that did not load), if any. */
+export interface CellNote {
+  kind: "warning" | "quiet"
+  text: string
+  name: string
+  said?: string
+}
 
 export interface FlatplanCellProps {
   kind: FlatplanCellKind
@@ -50,7 +52,10 @@ export interface FlatplanCellProps {
   tag?: ReactNode
   /** Drawn as under the pointer as a scenario opens (WB02); the first real move hands over. */
   hovered?: boolean
-  /** The paper: a spread, an endpaper or a cover's face. */
+  /** The cell's one note in place of `warning` and `count` (the Cover cell's), given whether the cell is narrower
+   *  than `NOTE_NARROW` (rd-cover-3 4.10.2, C22: the cell's own width, watched only while this is given). */
+  note?: (narrow: boolean) => CellNote | null
+  /** The paper: a spread, an endpaper (with its picture) or a cover's face. */
   children: ReactNode
   /** A click on the paper, or Enter on the focused cell, opens the spread. */
   onOpen?: () => void
@@ -81,6 +86,7 @@ export function FlatplanCell({
   end,
   tag,
   hovered,
+  note: noteOf,
   children,
   onOpen,
   tabIndex,
@@ -91,12 +97,11 @@ export function FlatplanCell({
 }: FlatplanCellProps) {
   const name = kind === "spread" ? `Pages ${label}` : label
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
-  // quiet count's; the cover is the stage's (the sample's, with its photo, where no stage provides one)
-  const cover = useContext(CoverContext)
+  // quiet count's
   const cell = useRef<HTMLDivElement>(null)
   // under 248 px of cell the font's note is ▲ `font` (rd-cover-3 4.10.2, C22): by the cell's own width
-  const narrow = useNarrowCell(cell, kind === "cover")
-  const note = kind === "cover" ? coverNote(cover, narrow) : null
+  const narrow = useNarrowCell(cell, noteOf !== undefined)
+  const note = noteOf ? noteOf(narrow) : null
   const warned = note?.kind === "warning" ? note : null
   const quiet = note?.kind === "quiet" ? note : null
   const warnText = warned?.text ?? warning
@@ -105,7 +110,7 @@ export function FlatplanCell({
   // while the title's font did not load the cell is described by the sentence, so the font's name is read too
   // (rd-cover-3 4.10.1); the line is there with or without the tooltip
   const lostId = useId()
-  const lost = note?.lost
+  const lost = note?.said
   // the font's note has the sentence as its tooltip, by the pointer and by the cell's focus (rd-cover-3 3.2, 4.10.3,
   // C22); the photo's notes have none. The kit's Tooltip as it is: React Aria's Tooltip needs its trigger's state,
   // so a held TooltipTrigger wraps it with no trigger of its own; the note is its `triggerRef`
@@ -132,19 +137,9 @@ export function FlatplanCell({
   // the cover and the back cover open the Cover screen where a stage provides it: a click, or Enter on the cell.
   // The paper stays a link for its name, out of the Tab order: the cell is the book's one Tab stop
   const openCover = useContext(CoverOpenContext)
-  // an endpaper's photo across the cell where the Cover stage has one (rd-cover C10, hand-off 4.6). The book draws
-  // the front endpaper right after the cover, the back one before the back cover: the cell reads its side there
-  const ends = useContext(EndpaperOpenContext)
   // Book settings' `Endpapers` off (rd-cover C13): the endpaper cells are away, keeping their photos for the return
   const shown = useContext(EndpapersContext)
   const away = kind === "endpaper" && !shown.shown
-  const [side, setSide] = useState<EndpaperSide | null>(null)
-  const photos = kind === "endpaper" ? (ends?.photos ?? shown.photos) : undefined
-  useLayoutEffect(() => {
-    if (!photos) return
-    setSide(cell.current?.previousElementSibling?.getAttribute("data-kind") === "cover" ? "front" : "back")
-  }, [photos])
-  const endPhoto = photos && side ? photos[side] : null
   const toCover = !onOpen && (kind === "cover" || kind === "back") ? openCover : null
   const open = onOpen ?? toCover ?? undefined
   const keys = toCover
@@ -188,7 +183,6 @@ export function FlatplanCell({
       <div className="pk-fp-half">
         <div className="pk-fp-paper" onClick={open} {...keys}>
           {children}
-          {endPhoto ? <EndpaperImage photo={endPhoto} /> : null}
           {take}
         </div>
       </div>
@@ -237,7 +231,7 @@ export function FlatplanCell({
       </div>
       {lost ? (
         <span id={lostId} className="pk-fp-said">
-          {fontLostLine(lost)}
+          {lost}
         </span>
       ) : null}
       {lost ? (
@@ -248,7 +242,7 @@ export function FlatplanCell({
           }}
         >
           {/* 12 px under the note's 11 px box, centred on it: 5.5 px under the label row */}
-          <Tooltip triggerRef={warnRef} label={fontLostLine(lost)} placement="bottom" offset={12} />
+          <Tooltip triggerRef={warnRef} label={lost} placement="bottom" offset={12} />
         </TooltipTrigger>
       ) : folds ? (
         <TooltipTrigger
