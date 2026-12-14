@@ -1,6 +1,6 @@
 # Polka: the new interface tree
 
-- Reads the kit in place through its doors: `kit.ts` (one `export *` per folder of `uikit/src/ui/`, folder order), `kitStart.ts` (Start's parts), `kitSample.ts` (the sample trip's data and addresses), `kitFrame.ts` / `kitBook.ts` (the editor's closed parts of `uikit/src/frame/`, `uikit/src/book/`; T6 keeps their closure out of the kit's demo) and `kit.css` (kit fonts, tokens, type, base, in that order; imported once, first, by the tree's mount).
+- Reads the kit in place through its doors: `kit.ts` (one `export *` per folder of `uikit/src/ui/`, folder order), `kitStart.ts` (Start's parts), `kitSample.ts` (the sample trip's data and addresses), `kitFrame.ts` / `kitBook.ts` (the editor's closed parts of `uikit/src/frame/`, `uikit/src/book/`; T6 keeps their closure out of the kit's demo), `kitFinish.ts` (the closed parts of `uikit/src/finish/`; T6 too) and `kit.css` (kit fonts, tokens, type, base, in that order; imported once, first, by the tree's mount).
 - Every other file imports components from `./kit` (or `../kit`), never from `uikit/` by path.
 - Own classes start with `po-`; kit classes (`pk-…`, state `is-…`) are used as the kit writes them. No Tailwind.
 - CSS reads only tokens declared in `uikit/src/styles/tokens.css` (or `--pk-win-h`, or its own file).
