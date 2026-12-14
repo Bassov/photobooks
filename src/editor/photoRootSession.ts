@@ -386,8 +386,14 @@ function inferSourceRootFromAssets(): {
   return null
 }
 
+/**
+ * Refs of the other library books' photos in `sourceRootId`. Reads every
+ * book, so the re-scan calls it only after its priority phase (outside the
+ * busy gate that awaits that phase) and stops once the run is cancelled.
+ */
 async function collectOtherBookAssets(
   sourceRootId: string,
+  isCancelled: () => boolean,
 ): Promise<RescanAssetRef[]> {
   // Dynamic import avoids a static cycle with projectSession → photoRootSession.
   const { listLibraryBooks, loadLibraryBook } = await import('./projectSession')
@@ -398,6 +404,9 @@ async function collectOtherBookAssets(
   }
   const refs: RescanAssetRef[] = []
   for (const summary of listed.value) {
+    if (isCancelled()) {
+      return []
+    }
     if (summary.id === openBookId) {
       continue
     }
@@ -440,12 +449,12 @@ async function restoreBySourceRootId(
   if (recalled.ok) {
     const directory = recalled.value as FileSystemDirectoryHandle
     registerGrantedRoot(sourceRootId, directory, label ?? undefined)
-    const otherBookAssets = await collectOtherBookAssets(sourceRootId)
     await startFolderRescan({
       sourceRootId,
       directory,
       visibleSpreadId: getActiveSpreadId(),
-      otherBookAssets,
+      loadOtherBookAssets: (isCancelled) =>
+        collectOtherBookAssets(sourceRootId, isCancelled),
       runLazy: true,
     })
     return
@@ -486,12 +495,12 @@ export async function regrantPhotoFolder(
   const state = await requestReadPermission(handle)
   if (state === 'granted') {
     registerGrantedRoot(resolvedId, handle, photoFolderLabel ?? undefined)
-    const otherBookAssets = await collectOtherBookAssets(resolvedId)
     await startFolderRescan({
       sourceRootId: resolvedId,
       directory: handle,
       visibleSpreadId: getActiveSpreadId(),
-      otherBookAssets,
+      loadOtherBookAssets: (isCancelled) =>
+        collectOtherBookAssets(resolvedId, isCancelled),
       runLazy: true,
     })
     return 'granted'
@@ -778,6 +787,14 @@ export async function startFolderRescan(options: {
   directory?: AssetDirectoryHandle | FileSystemDirectoryHandle
   visibleSpreadId?: string | null
   otherBookAssets?: readonly RescanAssetRef[]
+  /**
+   * Other books' refs, loaded only after the priority phase resolves this
+   * call (so a caller's busy gate never waits on reading the library), then
+   * verified before the lazy import.
+   */
+  loadOtherBookAssets?: (
+    isCancelled: () => boolean,
+  ) => Promise<readonly RescanAssetRef[]>
   runLazy?: boolean
 }): Promise<void> {
   cancelFolderRescan()
@@ -1047,22 +1064,69 @@ export async function startFolderRescan(options: {
     // (after the used-in-book verify, so it never slows that phase).
     void restorePlacedPixelSizes(isCancelled)
 
-    if (!runLazy || missingEntries.length === 0 || isCancelled()) {
+    const loadOthers = options.loadOtherBookAssets
+    if (
+      (loadOthers === undefined && (!runLazy || missingEntries.length === 0)) ||
+      isCancelled()
+    ) {
       emitProgress(null)
       return
     }
 
-    emitProgress({
-      total: Math.max(total, 1),
-      completed,
-      running: true,
-      phase: 'lazy',
-    })
-
     const directory = options.directory
     const lazy = (async () => {
-      if (directory !== undefined && missingEntries.length > 0) {
-        await importScannedEntriesInBatches(directory, missingEntries, {
+      let lazyEntries = missingEntries
+      if (loadOthers !== undefined) {
+        const verifiedPaths = new Set(
+          prioritizedRefs.map((ref) => ref.relativePath),
+        )
+        // A task boundary: the caller awaiting this call (and its busy gate)
+        // settles before the first other-book read.
+        await yieldForPaint()
+        const others = await loadOthers(isCancelled)
+        if (stopped()) {
+          return
+        }
+        // Same order as when other books ran in the priority phase: after
+        // every open-book ref, first path wins.
+        const otherRefs = planRescanPriority({
+          openBook: book,
+          sourceRootId: options.sourceRootId,
+          visibleSpreadId: null,
+          otherBookAssets: others,
+        }).filter((ref) => !verifiedPaths.has(ref.relativePath))
+        await mapWithConcurrency(
+          otherRefs,
+          IMPORT_BODY_READ_CAP,
+          async (ref) => {
+            if (isCancelled()) {
+              return
+            }
+            await verifyRef(options.sourceRootId, source, ref, scannedByPath)
+            completed += 1
+          },
+        )
+        if (stopped()) {
+          return
+        }
+        const otherPaths = new Set(otherRefs.map((ref) => ref.relativePath))
+        lazyEntries = missingEntries.filter(
+          (entry) => !otherPaths.has(entry.relativePath),
+        )
+      }
+      if (!runLazy || lazyEntries.length === 0) {
+        emitProgress(null)
+        return
+      }
+      const lazyStart = completed
+      emitProgress({
+        total: Math.max(total, 1),
+        completed: Math.min(total, lazyStart),
+        running: true,
+        phase: 'lazy',
+      })
+      if (directory !== undefined) {
+        await importScannedEntriesInBatches(directory, lazyEntries, {
           sourceRootId: options.sourceRootId,
           libraryBacked: true,
           listAlreadyEnqueued: true,
@@ -1077,10 +1141,7 @@ export async function startFolderRescan(options: {
             }
             emitProgress({
               total: Math.max(total, 1),
-              completed: Math.min(
-                total,
-                prioritizedRefs.length + progress.completed,
-              ),
+              completed: Math.min(total, lazyStart + progress.completed),
               running: progress.running,
               phase: 'lazy',
             })
@@ -1126,12 +1187,12 @@ export async function rescanPhotoFolderNow(): Promise<boolean> {
     return false
   }
   const directory = recalled.value as FileSystemDirectoryHandle
-  const otherBookAssets = await collectOtherBookAssets(sourceRootId)
   await startFolderRescan({
     sourceRootId,
     directory,
     visibleSpreadId: getActiveSpreadId(),
-    otherBookAssets,
+    loadOtherBookAssets: (isCancelled) =>
+      collectOtherBookAssets(sourceRootId, isCancelled),
     runLazy: true,
   })
   await activeRun

@@ -10,6 +10,7 @@
     "src/worker/index.ts!",
     "src/polka/kit.ts!",
     "src/polka/kitStart.ts!",
+    "src/polka/kitSample.ts!",
     "e2e/**/*.ts",
     "e2e/fixtures/*.{mjs,js}",
     "scripts/**/*.{mjs,js,cjs}",

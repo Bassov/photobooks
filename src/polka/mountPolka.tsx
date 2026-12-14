@@ -32,6 +32,13 @@ export function mountPolka(options: MountPolkaOptions = {}): void {
   const rootFactory = options.createRoot ?? createRoot
 
   configureSession(createSessionDeps())
+  // TEST_FIXTURES_FLAG, written as the literal `import.meta.env` check so
+  // Rollup folds it and the deploy build carries no sample hook chunk.
+  if (import.meta.env.VITE_TEST_FIXTURES === '1') {
+    void import('./sample/sampleTestApi').then((api) => {
+      api.exposeSampleTestApi(window)
+    })
+  }
   if (shouldEnablePerf()) {
     enablePerf()
     warmWorker()

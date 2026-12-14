@@ -423,10 +423,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [review-f5-rescan-stops-on-switch](roadmap/P5/review-f5-rescan-stops-on-switch.md) — Bug: /next-roadmap-item review-f5-rescan-stops-on-switch
 - [ ] [feature] [polka-start-session](roadmap/P5/polka-start-session.md) — Bug: /next-roadmap-item polka-start-session
 - [ ] [feature] [polka-book-from-folder-core](roadmap/P5/polka-book-from-folder-core.md) — Bug: /next-roadmap-item polka-book-from-folder-core
+- [ ] [feature] [polka-sample-gate](roadmap/P5/polka-sample-gate.md) — Bug: /next-roadmap-item polka-sample-gate
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
 - [ ] [feature] [craft-library-field-store](roadmap/P5/craft-library-field-store.md) — Bug: /next-roadmap-item craft-library-field-store
+- [ ] [lite] [review-f14-open-parses-twice](roadmap/P5/review-f14-open-parses-twice.md) — Bug: /next-roadmap-item review-f14-open-parses-twice
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
+- [ ] [lite] [main-red-sample-host](roadmap/P5/main-red-sample-host.md) — Bug: /next-roadmap-item main-red-sample-host
 - [ ] [lite] [demo-start-shortcuts](roadmap/P5/demo-start-shortcuts.md) — Bug: /next-roadmap-item demo-start-shortcuts
 - [ ] [feature] [design-r93-design-sample-spread](roadmap/P5/design-r93-design-sample-spread.md) — Bug: /next-roadmap-item design-r93-design-sample-spread
 - [ ] [feature] [craft-flag-stores-c](roadmap/P5/craft-flag-stores-c.md) — Bug: /next-roadmap-item craft-flag-stores-c

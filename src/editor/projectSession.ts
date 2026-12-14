@@ -12,6 +12,7 @@ import {
   defaultPrintProfileRef,
   ensureDefaultParent,
   setPrintProfile,
+  type Asset,
   type Book,
   type BookOp,
   type GridPatch,
@@ -1991,6 +1992,53 @@ export async function openBookFromHome(
 export function startSessionEditor(): void {
   enterEditorSurface()
   void restorePhotoFolderForActiveBook()
+}
+
+/** A book that belongs to no library: its photos come from `source` under `rootId`. */
+export interface SessionOnlyBook {
+  title: string
+  trim: { widthMm: number; heightMm: number }
+  /** Asset records in tray order (each names `rootId`; no size/mtime/hash). */
+  assets: readonly (readonly [assetId: string, asset: Asset])[]
+  rootId: string
+  source: AssetSource
+}
+
+export type OpenSessionOnlyBookResult =
+  { ok: true } | { ok: false; code: 'book-open' }
+
+/**
+ * Open a book that belongs to no library (the kit's sample trip) on the
+ * editor surface. Nothing of it is ever written: `bookId` stays null, so no
+ * lock, no active ids, no autosave and no leave copy; a reload shows Start.
+ * The library (if any) stays bound so leaving returns to it. Refused while a
+ * library book is open (its lock and pending save belong to that book).
+ */
+export function openSessionOnlyBook(
+  next: SessionOnlyBook,
+): OpenSessionOnlyBookResult {
+  if (bookId !== null) {
+    return { ok: false, code: 'book-open' }
+  }
+  const empty = createEmptyLibraryBook(nowId(), next.title, next.trim)
+  const book: Book = {
+    ...empty,
+    assets: Object.fromEntries(next.assets),
+    gallery: next.assets.map(([assetId]) => assetId),
+  }
+  withoutDirtyTracking(() => {
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+  clearRegisteredAssetSources()
+  registerInRegistry(next.rootId, next.source)
+  surface = 'editor'
+  emit()
+  return { ok: true }
 }
 
 /** One-click photo-folder re-grant (`requestPermission` read). */
