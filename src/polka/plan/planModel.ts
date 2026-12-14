@@ -49,6 +49,7 @@ function missingFrames(
   spreadId: string,
   isMissing: (assetId: string) => boolean,
 ): number {
+  // Stryker disable next-line OptionalChaining,ArrayDeclaration: planCells only passes ids of spreads already in the book
   const items = getSpreadPaintSnapshot(spreadId)?.resolved.items ?? []
   return items.filter((item) => frameShowsMissing(item.assetId, isMissing))
     .length

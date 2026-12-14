@@ -15,6 +15,9 @@
     "src/polka/kitSample.ts!",
     "src/polka/kitFrame.ts!",
     "src/polka/kitBook.ts!",
+    // P11a plan core, imported by P11b's plan view: drop when P11b imports them.
+    "src/polka/plan/planModel.ts!",
+    "src/polka/plan/planWindow.ts!",
     "e2e/**/*.ts",
     "e2e/fixtures/*.{mjs,js}",
     "scripts/**/*.{mjs,js,cjs}",
