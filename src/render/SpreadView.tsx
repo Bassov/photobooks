@@ -89,6 +89,18 @@ const PARENT_LAYER_STYLE: CSSProperties = {
   pointerEvents: 'none',
 }
 
+/**
+ * The caller's `under` (rd-prod-w3 §5 P24p): a stacking context at z 0 and
+ * first in the box, so it lies over the page colour and every frame (z ≥ 0,
+ * later in the box) and the parent layer paint over it; clicks fall through.
+ */
+const UNDER_LAYER_STYLE: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 0,
+  pointerEvents: 'none',
+}
+
 /** Editor overlay (grid, guides, template preview): clicks fall through. */
 const OVERLAY_LAYER_STYLE: CSSProperties = {
   position: 'absolute',
@@ -261,6 +273,7 @@ export function SpreadView({
   overlay,
   lowDpiBadge = true,
   chrome = 'old',
+  under,
 }: {
   spreadId: string
   resolved: ResolvedSpread
@@ -294,6 +307,11 @@ export function SpreadView({
    * shadow; the names it still reads get their print values on the root.
    */
   chrome?: 'old' | 'none'
+  /**
+   * Drawn over the page colour and under every frame, across the page box
+   * (the new tree's grid, rd-prod-w3 §5 P24p). None by default: no layer.
+   */
+  under?: ReactNode
 }) {
   const bare = chrome === 'none'
   const controlFor = bare ? undefined : frameControlFor
@@ -381,6 +399,16 @@ export function SpreadView({
         ...(bare ? printVars(resolved.backgroundColor) : {}),
       }}
     >
+      {under === undefined ? null : (
+        <div
+          className="spread-view-under"
+          data-testid={thumb ? undefined : 'spread-view-under'}
+          aria-hidden="true"
+          style={UNDER_LAYER_STYLE}
+        >
+          {under}
+        </div>
+      )}
       {parentItems.length > 0 || folios.length > 0 ? (
         // Own stacking context below every spread frame. Inherited items are
         // inert markup; only a local copy's button takes the pointer.

@@ -198,6 +198,28 @@ describe('Paper', () => {
     ).toContain('blob:late-thumb')
   })
 
+  it('passes under through to the engine paper, none by default (P24p)', () => {
+    load(threeSpreads(), [['here', 'blob:here']])
+    const { container } = render(
+      <>
+        <Paper spreadId="pair" width={840} parts={PARTS} />
+        <Paper
+          spreadId="pair"
+          width={840}
+          parts={PARTS}
+          under={<div className="po-under-probe" />}
+        />
+      </>,
+    )
+    const [plain, under] = container.querySelectorAll('.po-box .spread-view')
+    expect(plain?.querySelector('.spread-view-under')).toBeNull()
+    const layer = under?.firstElementChild
+    expect(layer?.classList.contains('spread-view-under')).toBe(true)
+    expect(layer?.querySelector('.po-under-probe')).not.toBeNull()
+    // Under the photo and the kit's slots alike.
+    expect(container.querySelectorAll('.po-under-probe')).toHaveLength(1)
+  })
+
   it('draws nothing for a spread the book does not hold', () => {
     load(threeSpreads())
     const { container } = render(
