@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r95-books-motion
+Status: done
 
 Round 95 M283, M284 (phase P wave 1, fix in prod): prod `?ui=polka` Books jumps on `Remove book` and `Duplicate` where the kit moves, and after the last book is removed the focus is lost instead of landing on A02's yellow button. Source: Designer parity rd-prod-w1 p2 (spec §6 B04, kit rd-start 4.2). D8 override (Owner 2026-12-05): no interface size.
 
