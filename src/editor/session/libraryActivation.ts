@@ -93,6 +93,8 @@ export interface LibraryActivationHost {
 export interface LibraryActivation {
   createLibrary: () => Promise<StorageResult<void>>
   openLibrary: () => Promise<StorageResult<void>>
+  /** Rebind the library the last change of folder left (`Switch back`). */
+  switchBackLibrary: () => Promise<StorageResult<void>>
   bindLibrary: (
     nextLibraryId: string,
     handle: SessionDirectoryHandle,
@@ -114,12 +116,19 @@ export interface LibraryActivation {
   setHost: (next: LibraryActivationHost) => void
 }
 
+interface BoundLibrary {
+  libraryId: string
+  handle: SessionDirectoryHandle
+}
+
 export function createLibraryActivation(
   initialHost: LibraryActivationHost,
 ): LibraryActivation {
   let host = initialHost
   // Settles when the last `tryRestore` lands; binds wait so it cannot clear them.
   let restoreSettled: Promise<unknown> = Promise.resolve()
+  // The library the last change of folder left (`Switch back`).
+  let leftLibrary: BoundLibrary | null = null
 
   function bookHasContent(book: Book): boolean {
     if (book.gallery.length > 0) {
@@ -358,6 +367,7 @@ export function createLibraryActivation(
       host.emit()
       return remembered
     }
+    leftLibrary = null
     host.setDirty(false)
     host.resetAutosave()
     if (host.getAccessPhase() === 'permission-required') {
@@ -419,7 +429,53 @@ export function createLibraryActivation(
         return written
       }
       const nextId = await host.resolveLibraryIdForHandle(handle)
-      return bindLibrary(nextId, handle, nextStorage, 'browse')
+      return bindChangedFolder(nextId, handle, nextStorage)
+    })
+    return result ?? { ok: false, code: 'not-found' }
+  }
+
+  // The library current now, however it came in (bind, restore, recent,
+  // regrant). Read before a bind: it may overwrite the same id's handle.
+  async function currentLibrary(): Promise<BoundLibrary | null> {
+    await restoreSettled
+    const currentId = host.getLibraryId()
+    if (host.getStorage() === null || currentId === null) {
+      return null
+    }
+    const peeked = await host.peekLibraryHandle(currentId)
+    return peeked.ok ? { libraryId: currentId, handle: peeked.value } : null
+  }
+
+  // A change of folder that leaves a bound library keeps it for `Switch back`.
+  async function bindChangedFolder(
+    nextLibraryId: string,
+    handle: SessionDirectoryHandle,
+    nextStorage: LibraryStorage,
+  ): Promise<StorageResult<void>> {
+    const leaving = await currentLibrary()
+    const bound = await bindLibrary(
+      nextLibraryId,
+      handle,
+      nextStorage,
+      'browse',
+    )
+    leftLibrary = leaving
+    return bound
+  }
+
+  async function switchBackLibrary(): Promise<StorageResult<void>> {
+    const result = await host.withActionBusy(async () => {
+      const target = leftLibrary
+      if (target === null) {
+        return { ok: false as const, code: 'not-found' as const }
+      }
+      host.setHomeError(null)
+      const flushed = await host.flushPendingSaveBeforeRelease()
+      if (!flushed.ok) {
+        return flushed
+      }
+      const nextStorage = host.createStorageFromHandle(target.handle)
+      return bindLibrary(target.libraryId, target.handle, nextStorage, 'browse')
     })
     return result ?? { ok: false, code: 'not-found' }
   }
@@ -452,7 +508,7 @@ export function createLibraryActivation(
         return meta
       }
       const nextId = await host.resolveLibraryIdForHandle(handle)
-      return bindLibrary(nextId, handle, nextStorage, 'browse')
+      return bindChangedFolder(nextId, handle, nextStorage)
     })
     return result ?? { ok: false, code: 'not-found' }
   }
@@ -830,6 +886,7 @@ export function createLibraryActivation(
   return {
     createLibrary,
     openLibrary,
+    switchBackLibrary,
     bindLibrary,
     adoptCurrentBookInLibrary,
     activateLoadedBook,
