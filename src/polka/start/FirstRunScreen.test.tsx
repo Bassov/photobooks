@@ -18,6 +18,10 @@ const making = vi.hoisted(() => ({
 }))
 vi.mock('../../editor/session/bookFromFolder', () => making)
 vi.mock('../../photo/pickPhotos', () => making)
+const sample = vi.hoisted(() => ({
+  openSampleBook: vi.fn(() => Promise.resolve({ ok: true })),
+}))
+vi.mock('../sample/openSampleBook', () => sample)
 
 const { FirstRunScreen } = await import('./FirstRunScreen')
 const { firstRunStep, forgetFirstRunStepForTests } =
@@ -96,7 +100,11 @@ describe('FirstRunScreen', () => {
     ).toBe('later')
     expect(document.activeElement).toBe(document.body)
     expect(document.querySelectorAll('.pk-print')).toHaveLength(3)
-    expect(screen.queryByText(/Try the sample trip/)).toBeNull()
+    expect(document.querySelector('.pk-sample')?.textContent).toBe(
+      'Try the sample trip91 photos, nothing is saved',
+    )
+    press('Try the sample trip', 'link')
+    expect(sample.openSampleBook).toHaveBeenCalledOnce()
 
     press('Choose the library folder…')
     expect(session.chooseLibraryFolder).toHaveBeenCalledOnce()
@@ -169,6 +177,36 @@ describe('FirstRunScreen', () => {
     ).toBe('true')
     press('Try again')
     expect(session.retryLibrary).not.toHaveBeenCalled()
+  })
+
+  it('the sample link is off while actionBusy and while the sample opens', async () => {
+    session.patch({ actionBusy: true })
+    const { unmount } = render(<FirstRunScreen />)
+    const link = () =>
+      screen
+        .getByRole('link', { name: 'Try the sample trip' })
+        .getAttribute('aria-disabled')
+    expect(link()).toBe('true')
+    unmount()
+
+    session.patch({ actionBusy: false })
+    let settle!: (value: { ok: true }) => void
+    sample.openSampleBook.mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve
+      }),
+    )
+    render(<FirstRunScreen />)
+    expect(link()).toBeNull()
+    press('Try the sample trip', 'link')
+    expect(link()).toBe('true')
+    await act(async () => {
+      settle({ ok: true })
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(link()).toBeNull()
+    })
   })
 
   it('restorePending: the bar alone, aria-busy on the root, then the step', () => {

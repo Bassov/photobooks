@@ -5,9 +5,9 @@ import { pixelsAt } from './fixtures/paintProbe'
 // Start's first run in the new tree (Designer Spec rd-prod-w1 §2, §5, Musts
 // F1–F9): each case opens the product state and the kit scenario
 // `/uikit/#/full/open-save-project?scenario=<name>&still=1` and compares
-// rects (relative to the `.pk-start` root, ≤ 0.5 px), type and words. The
-// kit's sample line (A01, A02) is P08b's: it is taken out of the kit page
-// before measuring. F8 is dropped by D8: the new tree has no interface size.
+// rects (relative to the `.pk-start` root, ≤ 0.5 px), type and words, the
+// sample line of A01, A02 (P08b, S1) with them. F8 is dropped by D8: the new
+// tree has no interface size.
 
 declare global {
   interface Window {
@@ -93,6 +93,7 @@ function measure(page: Page): Promise<Record<string, Part[]>> {
       facts: '.pk-arrive-facts',
       book: '.pk-ebook-blank',
       prints: '.pk-print',
+      sample: '.pk-sample',
     }
     const round = (v: number) => Math.round(v * 100) / 100
     return Object.fromEntries(
@@ -140,11 +141,6 @@ async function measureKit(page: Page, scenario: string) {
     await page.setViewportSize({ width: size.width, height: size.height + top })
   }
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll(
-      '.pk-sample:not([data-flush])',
-    )) {
-      el.remove()
-    }
     // The product prints the folder's name where the kit prints a path (§2).
     for (const el of document.querySelectorAll('.pk-stp-line > span')) {
       el.textContent = el.textContent.split(' / ').at(-1) ?? ''
