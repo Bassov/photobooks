@@ -289,15 +289,7 @@ export async function loadPdfFonts(
   const primary = (font: TextFont) =>
     faceOf(primaryFace(font.family), font.weight).font
 
-  const pageNames = new WeakMap<PDFPage, Map<PDFFont, PDFName>>()
-  const nameOn = (page: PDFPage, pdf: PDFFont): PDFName => {
-    const names = pageNames.get(page) ?? new Map<PDFFont, PDFName>()
-    pageNames.set(page, names)
-    const name =
-      names.get(pdf) ?? page.node.newFontDictionary(pdf.name, pdf.ref)
-    names.set(pdf, name)
-    return name
-  }
+  const nameOn = fontNames()
 
   return {
     width,
@@ -329,6 +321,89 @@ export async function loadPdfFonts(
     embed: async () => {
       for (const face of loaded.values()) await face.pdf.embed()
     },
+  }
+}
+
+/** Each page's resource name of each font, added on its first use. */
+function fontNames(): (page: PDFPage, pdf: PDFFont) => PDFName {
+  const pageNames = new WeakMap<PDFPage, Map<PDFFont, PDFName>>()
+  return (page, pdf) => {
+    const names = pageNames.get(page) ?? new Map<PDFFont, PDFName>()
+    pageNames.set(page, names)
+    const name =
+      names.get(pdf) ?? page.node.newFontDictionary(pdf.name, pdf.ref)
+    names.set(pdf, name)
+    return name
+  }
+}
+
+/** A person's own font file in the PDF: one static face, measured as set. */
+export interface OwnPdfFont {
+  /** The file's own family name (its `name` table), e.g. `Lato`. */
+  family: string
+  /** Advance width of `text` at `sizeMm`, kerned as `show` sets it. */
+  width: (text: string, sizeMm: number) => number
+  ascent: (sizeMm: number) => number
+  descent: (sizeMm: number) => number
+  /** As `PdfFonts.show`, in this face. */
+  show: (
+    page: PDFPage,
+    text: string,
+    sizeMm: number,
+    x: number,
+    baseline: number,
+  ) => PDFOperator[]
+  /** Writes the face (a subset of the glyphs shown): after the last page. */
+  embed: () => Promise<void>
+}
+
+/**
+ * Opens a person's own static `.ttf` or `.otf` from its bytes (the caller
+ * reads the file) and adds it to `doc` as a subset font: TrueType outlines
+ * as `FontFile2`, CFF outlines as `FontFile3`, each glyph copied as it is in
+ * the file. Rejects bytes that are not one font.
+ */
+export async function loadOwnPdfFont(
+  lib: PdfLib,
+  doc: PDFDocument,
+  bytes: Uint8Array,
+): Promise<OwnPdfFont> {
+  const fontkit = (await import('@pdf-lib/fontkit')).default
+  const font = fontkit.create(bytes)
+  if (typeof font.layout !== 'function') throw new Error('not one font')
+  const createSubset = font.createSubset.bind(font)
+  font.createSubset = () => {
+    const subset = createSubset()
+    // pdf-lib embeds CFF outlines (`FontFile3`) when the subset says so.
+    return Object.assign(streamOnly(subset), {
+      cff: (subset as unknown as { cff?: unknown }).cff,
+    })
+  }
+  doc.registerFontkit({ create: () => font })
+  const face: LoadedFace = {
+    font,
+    pdf: await doc.embedFont(bytes, { subset: true }),
+  }
+  const scale = (sizeMm: number) => sizeMm / font.unitsPerEm
+  const width = (text: string, sizeMm: number) =>
+    font.layout(text).positions.reduce((sum, p) => sum + p.xAdvance, 0) *
+    scale(sizeMm)
+  const nameOn = fontNames()
+  return {
+    family: font.familyName ?? '',
+    width,
+    ascent: (sizeMm) => font.ascent * scale(sizeMm),
+    descent: (sizeMm) => -font.descent * scale(sizeMm),
+    show: (page, text, sizeMm, x, baseline) => [
+      lib.beginText(),
+      lib.setFontAndSize(nameOn(page, face.pdf), sizeMm),
+      lib.setTextMatrix(1, 0, 0, -1, x, baseline),
+      lib.PDFOperator.of(lib.PDFOperatorNames.ShowTextAdjusted, [
+        kernedText(lib, doc, face, text),
+      ]),
+      lib.endText(),
+    ],
+    embed: () => face.pdf.embed(),
   }
 }
 
