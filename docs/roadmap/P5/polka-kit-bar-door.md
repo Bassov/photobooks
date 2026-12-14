@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-kit-bar-door
+Status: done
 
 K1b (Designer Spec rd-prod-w2 §3, lane `kit-frame`, kind `[prep]`): K1 (#1150) split the kit's top bar into
 `TopBarView` but added no door lines, so `src/polka/editor/**` cannot mount the kit's bar or `EditorFrame`.
