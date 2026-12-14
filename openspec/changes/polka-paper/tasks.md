@@ -4,7 +4,7 @@
 - [ ] 2. `paper/frames.ts` + `frames.test.ts`.
 - [ ] 3. `paper/usePaper.ts`, `paper/Paper.tsx`, `paper/paper.css` + `Paper.test.tsx` (single page sides, slots per kind).
 - [ ] 4. `paper/PaperPhoto.tsx` + test.
-- [ ] 5. Test page `paper/paperTestApi.tsx` + the `mountPolka.tsx` line.
+- [ ] 5. Test page `paper/testing/` + the `mountPolka.tsx` line.
 - [ ] 6. `e2e/polka-paper.spec.ts` W1–W5.
 
 ## Manual test scenarios
