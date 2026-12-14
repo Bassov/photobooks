@@ -3,18 +3,9 @@
    7–8 really have (kit.js `F`, `REAL_SLOTS`): a 560 × 210 mm spread, 6 × 4 cells a page inside 18 mm outer,
    21 mm inner margins, 5 mm gutters. Sample data. */
 
-export interface Frame {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+import type { Frame, Layout } from "../types"
 
-export interface Layout {
-  id: string
-  name: string
-  frames: readonly Frame[]
-}
+export type { Frame, Layout } from "../types"
 
 /** A frame on the left page, the right page, or across the spread, in fractions of that page or spread. */
 const L = (x: number, y: number, w: number, h: number): Frame => ({ x: x / 2, y, w: w / 2, h })

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
-import type { SpreadActions } from "./Flatplan"
+import type { SpreadActions } from "./Plan"
 
 /* The whole book's keys (Designer spec rd-book 4.7; hand-off 4.7, `33` row 1). Every cell takes focus; the book is
    one Tab stop (roving focus): Tab enters at the cell last focused, else the first spread. ← → walk the cells in

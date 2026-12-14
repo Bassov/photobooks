@@ -1,5 +1,6 @@
 import { createContext } from "react"
 import type { Photo, Spread } from "./book"
+import type { Gap, PageSide } from "../types"
 import { type Frame, type Layout, LAYOUTS, SPREAD_MM } from "./layouts"
 
 /* The places that take what the pointer carries, besides a frame (rd-book hand-off 4.3, Designer spec rd-book 4.3,
@@ -21,7 +22,7 @@ export const relaidToast = (added: number, carried: number) =>
 export const newSpreadToast = (pages: string, n: number) =>
   `Pages ${pages} added with ${n === 1 ? "1 photo" : `${String(n)} photos`}.`
 
-export type PageSide = "L" | "R"
+export type { Gap, PageSide } from "../types"
 
 /** Tray photos are in the hand: every white page of a spread that is not full shows its dashed outline. */
 export const DropsContext = createContext(false)
@@ -99,17 +100,6 @@ export function joined(spread: Spread, photos: readonly Photo[], side: PageSide)
 export function spreadOf(photos: readonly Photo[]): Spread {
   const some = photos.slice(0, MAX_ON_SPREAD)
   return { pages: "", layout: relaid(some.length), photos: some }
-}
-
-/** Where a gap of the whole book lands what is carried: the spread index the new spread takes (`at`), the line's
- *  box in the grid's parent (px) and the cells beside it in its row (grid children; `null` at a row's end). */
-export interface Gap {
-  at: number
-  left: number
-  top: number
-  height: number
-  l: number | null
-  r: number | null
 }
 
 /** Half the 18 px gap: the pointer this near the middle of a gap is over it. */
