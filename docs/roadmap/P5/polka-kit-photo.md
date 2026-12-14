@@ -28,3 +28,7 @@ No change without the new props: every existing scenario draws what it draws tod
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; the kit e2e
   specs that `git grep -l` finds for the `PhotoInFrame` / `PhotoExtent` / `Carried` classes pass unedited; the PR
   body lists each Spec K5 line and how it is met.
+
+## Done note
+
+2026-12-14: PhotoExtent draws a given `picture` in its pale photo's placed box in place of its own img; PhotoInFrame passes it through. Carried takes each photo's `tone` (none: the table ground) and `bounds` (default the window); the kit's carry hook passes the sample tone, so both demos draw as today. Types from `book/types` and `SpreadPaper/Slot`. No door line: T1 holds `kitBook.ts` to `BOOK_MODULES` (check-polka-tree off limits). The kit's e2e specs for the three parts (18 specs, 188 tests) pass unedited.
