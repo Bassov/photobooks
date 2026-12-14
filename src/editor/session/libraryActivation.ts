@@ -48,6 +48,15 @@ export interface LibraryActivationHost {
   recallLibraryHandle: (
     libraryId: string,
   ) => Promise<StorageResult<SessionDirectoryHandle>>
+  /** Stored handle without a permission check. */
+  peekLibraryHandle: (
+    libraryId: string,
+  ) => Promise<StorageResult<SessionDirectoryHandle>>
+  /** Label kept in IndexedDB; non-null means the library is remembered. */
+  getLibraryLabel: (libraryId: string) => Promise<string | null>
+  /** True when reading the folder's root says it is gone (deleted, unplugged). */
+  libraryFolderMissing: (handle: SessionDirectoryHandle) => Promise<boolean>
+  setLibraryMissing: (next: boolean) => void
   handleDisplayLabel: (handle: SessionDirectoryHandle) => string | undefined
   humanMessageForCode: (code: StorageFailureCode, fallback: string) => string
   setHomeError: (message: string | null) => void
@@ -100,6 +109,8 @@ export interface LibraryActivation {
     nextBookId: string,
   ) => Promise<StorageResult<Book>>
   tryRestore: () => Promise<StorageResult<Book | null>>
+  /** After a `not-found` read of the open library: flag it missing when its folder is gone. */
+  checkLibraryFolder: () => Promise<void>
   setHost: (next: LibraryActivationHost) => void
 }
 
@@ -288,6 +299,7 @@ export function createLibraryActivation(
     await restoreSettled
     await host.releaseHeldBookLock()
     host.setStorage(nextStorage)
+    host.setLibraryMissing(false)
     host.setLibraryId(nextLibraryId)
     host.setBookId(null)
     host.persistIds()
@@ -514,6 +526,9 @@ export function createLibraryActivation(
     })
     const loaded = await nextStorage.loadBook(nextBookId)
     if (!loaded.ok) {
+      if (loaded.code === 'not-found') {
+        await checkLibraryFolder()
+      }
       host.setAccessPhase('idle')
       host.clearBlockedAndPending()
       host.setHomeError(
@@ -587,6 +602,7 @@ export function createLibraryActivation(
       }
       const nextStorage = host.createStorageFromHandle(recalled.value)
       host.setStorage(nextStorage)
+      host.setLibraryMissing(false)
       host.setLibraryId(recentLibraryId)
       const opened = await openBoundLibraryBook(
         recentLibraryId,
@@ -657,7 +673,35 @@ export function createLibraryActivation(
     host.setStatus({ kind: 'idle' })
   }
 
+  /** A remembered library whose folder is gone: keep its id and label, show welcome. */
+  async function keepMissingLibrary(id: string): Promise<void> {
+    await host.releaseHeldBookLock()
+    host.setStorage(null)
+    host.setLibraryId(id)
+    host.setBookId(null)
+    host.setDirty(false)
+    host.resetAutosave()
+    host.setAccessPhase('idle')
+    host.clearBlockedAndPending()
+    host.setStatus({ kind: 'idle' })
+    host.setSurface('welcome')
+  }
+
+  async function checkLibraryFolder(): Promise<void> {
+    const id = host.getLibraryId()
+    if (host.getStorage() === null || id === null) {
+      return
+    }
+    const peeked = await host.peekLibraryHandle(id)
+    if (!peeked.ok || !(await host.libraryFolderMissing(peeked.value))) {
+      return
+    }
+    host.setLibraryMissing(true)
+    host.emit()
+  }
+
   async function tryRestore(): Promise<StorageResult<Book | null>> {
+    let missing = false
     const running = host.withActionBusy(async () => {
       host.setRestorePending(true)
       host.setHomeError(null)
@@ -713,9 +757,24 @@ export function createLibraryActivation(
             })
             return { ok: true as const, value: null }
           }
+          // Remembered (a label is stored) but the handle is not found: keep it.
+          if (
+            recalled.code === 'not-found' &&
+            (await host.getLibraryLabel(id)) !== null
+          ) {
+            missing = true
+            await keepMissingLibrary(id)
+            return { ok: true as const, value: null }
+          }
           await clearStaleRestoreState()
           host.setSurface('welcome')
           host.emit()
+          return { ok: true as const, value: null }
+        }
+        // Chromium keeps `granted` on a deleted folder; only a read tells.
+        if (await host.libraryFolderMissing(recalled.value)) {
+          missing = true
+          await keepMissingLibrary(id)
           return { ok: true as const, value: null }
         }
         const nextStorage = host.createStorageFromHandle(recalled.value)
@@ -757,6 +816,7 @@ export function createLibraryActivation(
         } catch {
           host.setPreferredLibraryId(null)
         }
+        host.setLibraryMissing(missing)
         host.setRestorePending(false)
         host.emit()
       }
@@ -776,6 +836,7 @@ export function createLibraryActivation(
     selectRecentLibrary,
     openBookFromHome,
     tryRestore,
+    checkLibraryFolder,
     setHost(next): void {
       host = next
     },

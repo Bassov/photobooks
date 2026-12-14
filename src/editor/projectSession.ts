@@ -145,6 +145,8 @@ export interface ProjectSessionSnapshot {
   preferredLibraryId: string | null
   /** Folder-name label for the remembered library. */
   libraryLabel: string | null
+  /** A remembered library whose folder was not found (deleted, unplugged). */
+  libraryMissing: boolean
 }
 
 export interface ProjectSessionDeps {
@@ -210,6 +212,7 @@ let actionBusy = false
 let homeError: string | null = null
 let preferredLibraryId: string | null = null
 let libraryLabel: string | null = null
+let libraryMissing = false
 let recentsRevision = 0
 const listeners = new Set<Listener>()
 let snapshot: ProjectSessionSnapshot = {
@@ -229,6 +232,7 @@ let snapshot: ProjectSessionSnapshot = {
   homeError: null,
   preferredLibraryId: null,
   libraryLabel: null,
+  libraryMissing: false,
 }
 
 function buildBookLockHost(): BookLockControllerHost {
@@ -376,6 +380,12 @@ function buildLibraryActivationHost(): LibraryActivationHost {
       return remembered
     },
     recallLibraryHandle: (id) => session.recallLibraryHandle(id),
+    peekLibraryHandle: (id) => session.peekLibraryHandle(id),
+    getLibraryLabel: (id) => session.getLibraryLabel(id),
+    libraryFolderMissing: (handle) => libraryFolderMissing(handle),
+    setLibraryMissing: (next) => {
+      libraryMissing = next
+    },
     handleDisplayLabel: (handle) => handleDisplayLabel(handle),
     humanMessageForCode: (code, fallback) =>
       humanMessageForCode(code, fallback),
@@ -488,6 +498,25 @@ function humanMessageForCode(
   }
 }
 
+/**
+ * Chromium keeps `granted` on a deleted or unplugged folder and throws
+ * `NotFoundError` on every read of it, so the first entry read tells.
+ */
+async function libraryFolderMissing(
+  handle: SessionDirectoryHandle,
+): Promise<boolean> {
+  const root = handle as Partial<FileSystemDirectoryHandle>
+  if (typeof root.values !== 'function') {
+    return false
+  }
+  try {
+    await root.values().next()
+    return false
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'NotFoundError'
+  }
+}
+
 function setHomeError(message: string | null): void {
   homeError = message
   emit()
@@ -512,6 +541,7 @@ function refreshSnapshot(): boolean {
     homeError,
     preferredLibraryId,
     libraryLabel,
+    libraryMissing,
   }
   if (
     next.libraryOpen === snapshot.libraryOpen &&
@@ -529,7 +559,8 @@ function refreshSnapshot(): boolean {
     next.recentsRevision === snapshot.recentsRevision &&
     next.homeError === snapshot.homeError &&
     next.preferredLibraryId === snapshot.preferredLibraryId &&
-    next.libraryLabel === snapshot.libraryLabel
+    next.libraryLabel === snapshot.libraryLabel &&
+    next.libraryMissing === snapshot.libraryMissing
   ) {
     return false
   }
@@ -912,6 +943,7 @@ export function resetProjectSessionForTests(): void {
   homeError = null
   preferredLibraryId = null
   libraryLabel = null
+  libraryMissing = false
   recentsRevision = 0
   bookLocks = createBookLockController(buildBookLockHost())
   libraryActivation = createLibraryActivation(buildLibraryActivationHost())
@@ -1600,6 +1632,7 @@ export function exposeProjectSessionTestApi(
     createLibrary,
     openLibrary,
     tryRestore,
+    retryLibrary,
     selectRecentLibrary,
     openBookFromHome,
     startSessionEditor,
@@ -1654,6 +1687,7 @@ declare global {
       createLibrary: typeof createLibrary
       openLibrary: typeof openLibrary
       tryRestore: typeof tryRestore
+      retryLibrary: typeof retryLibrary
       selectRecentLibrary: typeof selectRecentLibrary
       openBookFromHome: typeof openBookFromHome
       startSessionEditor: typeof startSessionEditor
@@ -1737,11 +1771,17 @@ export async function listLibraryBooks(): Promise<
   StorageResult<readonly BookSummary[]>
 > {
   if (storage !== null) {
+    let listed: StorageResult<readonly BookSummary[]>
     try {
-      return await storage.listBooks()
+      listed = await storage.listBooks()
     } catch {
-      return { ok: false, code: 'not-found' }
+      listed = { ok: false, code: 'not-found' }
     }
+    // The FSA listing reads a vanished root as an empty library.
+    if (listed.ok ? listed.value.length === 0 : listed.code === 'not-found') {
+      await libraryActivation.checkLibraryFolder()
+    }
+    return listed
   }
   return libraryActivation.selectRecentLibrary(
     libraryId ?? preferredLibraryId ?? DEFAULT_LIBRARY_ID,
@@ -1755,11 +1795,16 @@ export async function loadLibraryBook(
   if (storage === null || targetBookId === '') {
     return { ok: false, code: 'not-found' }
   }
+  let loaded: StorageResult<Book>
   try {
-    return await storage.loadBook(targetBookId)
+    loaded = await storage.loadBook(targetBookId)
   } catch {
-    return { ok: false, code: 'not-found' }
+    loaded = { ok: false, code: 'not-found' }
   }
+  if (!loaded.ok && loaded.code === 'not-found') {
+    await libraryActivation.checkLibraryFolder()
+  }
+  return loaded
 }
 
 export async function chooseLibraryFolder(): Promise<StorageResult<void>> {
@@ -1785,6 +1830,15 @@ export async function openBookFromLibrary(
   )
 }
 
+/** `<title> (copy)`, then `(copy 2)`, `(copy 3)`…: the first one no book has. */
+function freeCopyTitle(title: string, taken: ReadonlySet<string>): string {
+  let candidate = `${title} (copy)`
+  for (let n = 2; taken.has(candidate); n += 1) {
+    candidate = `${title} (copy ${String(n)})`
+  }
+  return candidate
+}
+
 /** Duplicate a library book in place (new id); stay on the library surface. */
 export async function duplicateBookInLibrary(
   targetBookId: string,
@@ -1801,7 +1855,11 @@ export async function duplicateBookInLibrary(
     setHomeError(humanMessageForCode(loaded.code, 'Could not duplicate book.'))
     return { ok: false, code: loaded.code }
   }
-  const copyTitle = `${displayBookTitle(loaded.value.title)} (copy)`
+  const listed = await storage.listBooks()
+  const copyTitle = freeCopyTitle(
+    displayBookTitle(loaded.value.title),
+    new Set(listed.ok ? listed.value.map((book) => book.title.trim()) : []),
+  )
   const duplicated: Book = {
     ...structuredClone(loaded.value),
     id: nowId(),
@@ -1941,5 +1999,10 @@ export async function regrantPhotoFolder(): Promise<
 }
 
 export async function tryRestore(): Promise<StorageResult<Book | null>> {
+  return libraryActivation.tryRestore()
+}
+
+/** A04 "Folder not found" → Try again: restore once more; found clears `libraryMissing`. */
+export async function retryLibrary(): Promise<StorageResult<Book | null>> {
   return libraryActivation.tryRestore()
 }

@@ -77,6 +77,11 @@ describe('createLibraryActivation', () => {
   let remembered = new Map<string, SessionDirectoryHandle>()
   let recallResults = new Map<string, StorageResult<SessionDirectoryHandle>>()
   let recallThrows = new Set<string>()
+  /** IndexedDB labels by library id (remembered libraries). */
+  let labels = new Map<string, string>()
+  /** Handle names whose folder reads say `NotFoundError`. */
+  let goneFolders = new Set<string>()
+  let libraryMissing = false
   let activeIds = {
     libraryId: null as string | null,
     bookId: null as string | null,
@@ -222,6 +227,16 @@ describe('createLibraryActivation', () => {
         }
         return Promise.resolve(success(handle))
       },
+      peekLibraryHandle: (id) => {
+        const handle = remembered.get(id)
+        return Promise.resolve(handle ? success(handle) : failure('not-found'))
+      },
+      getLibraryLabel: (id) => Promise.resolve(labels.get(id) ?? null),
+      libraryFolderMissing: (handle) =>
+        Promise.resolve(goneFolders.has(handleName(handle))),
+      setLibraryMissing: (next) => {
+        libraryMissing = next
+      },
       handleDisplayLabel: (handle) => handleName(handle),
       humanMessageForCode: (_code, fallback) => fallback,
       setHomeError: (message) => {
@@ -307,6 +322,9 @@ describe('createLibraryActivation', () => {
     remembered = new Map()
     recallResults = new Map()
     recallThrows = new Set()
+    labels = new Map()
+    goneFolders = new Set()
+    libraryMissing = false
     activeIds = { libraryId: null, bookId: null }
     persisted = { libraryId: null, bookId: null }
     assetClears = 0
@@ -1835,16 +1853,209 @@ describe('createLibraryActivation', () => {
   })
 
   it('tryRestore non-permission recall goes to welcome', async () => {
+    // A remembered library (label stored) whose handle is not found is kept.
     persisted = { libraryId: 'lib-gone', bookId: 'book-gone' }
+    activeIds = { libraryId: 'lib-gone', bookId: 'book-gone' }
     recallResults.set('lib-gone', failure('not-found'))
+    labels.set('lib-gone', 'Trip photos')
+    storage = createMemoryLibraryStorage()
+    bookId = 'stale-book'
+    dirty = true
+    accessPhase = 'locked-elsewhere'
+    status = { kind: 'open', libraryId: 'lib-gone', bookId: 'stale-book' }
+    heldLocks.add('stale-book')
     const result = await controller.tryRestore()
     expect(result).toEqual({ ok: true, value: null })
     expect(surface).toBe('welcome')
     expect(storage).toBeNull()
+    expect(libraryId).toBe('lib-gone')
+    expect(bookId).toBeNull()
+    expect(dirty).toBe(false)
+    expect(accessPhase).toBe('idle')
+    expect(heldLocks.size).toBe(0)
+    expect(libraryMissing).toBe(true)
+    expect(persisted).toEqual({ libraryId: 'lib-gone', bookId: 'book-gone' })
+    expect(preferredLibraryId).toBe('lib-gone')
+    expect(clearPersistedIdKeys).not.toHaveBeenCalled()
+    expect(setActiveIds).not.toHaveBeenCalled()
+    expect(clearBlockedAndPending).toHaveBeenCalled()
+    expect(resetAutosave).toHaveBeenCalled()
+    expect(status).toEqual({ kind: 'idle' })
+    expect(restorePending).toBe(false)
+    expect(emit).toHaveBeenCalled()
+  })
+
+  it('tryRestore forgets a not-found library that has no stored label', async () => {
+    persisted = { libraryId: 'lib-never', bookId: 'book-never' }
+    recallResults.set('lib-never', failure('not-found'))
+    labels.set('other-lib', 'Other')
+    const result = await controller.tryRestore()
+    expect(result).toEqual({ ok: true, value: null })
+    expect(surface).toBe('welcome')
+    expect(libraryId).toBeNull()
+    expect(libraryMissing).toBe(false)
     expect(clearPersistedIdKeys).toHaveBeenCalled()
     expect(setActiveIds).toHaveBeenCalledWith({ libraryId: null, bookId: null })
-    expect(setStatus).toHaveBeenCalledWith({ kind: 'idle' })
+  })
+
+  it('tryRestore keeps other recall failures forgetting even with a label', async () => {
+    persisted = { libraryId: 'lib-bad', bookId: null }
+    recallResults.set('lib-bad', failure('corrupted'))
+    labels.set('lib-bad', 'Bad')
+    await controller.tryRestore()
+    expect(libraryId).toBeNull()
+    expect(libraryMissing).toBe(false)
+    expect(clearPersistedIdKeys).toHaveBeenCalled()
+  })
+
+  it('tryRestore keeps a granted library whose folder reads NotFoundError', async () => {
+    persisted = { libraryId: 'lib-del', bookId: 'book-del' }
+    remembered.set(
+      'lib-del',
+      createFakeBrowserDirectory({ name: 'DeletedLib' }),
+    )
+    goneFolders.add('DeletedLib')
+    const result = await controller.tryRestore()
+    expect(result).toEqual({ ok: true, value: null })
+    expect(surface).toBe('welcome')
+    expect(storage).toBeNull()
+    expect(libraryId).toBe('lib-del')
+    expect(libraryMissing).toBe(true)
+    expect(clearPersistedIdKeys).not.toHaveBeenCalled()
+    expect(persisted).toEqual({ libraryId: 'lib-del', bookId: 'book-del' })
+  })
+
+  it('retryLibrary (tryRestore again) clears libraryMissing when the folder is back', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    persisted = { libraryId: 'lib-back', bookId: null }
+    remembered.set('lib-back', createFakeBrowserDirectory({ name: 'BackLib' }))
+    storagesByHandle.set('BackLib', lib)
+    goneFolders.add('BackLib')
+    await controller.tryRestore()
+    expect(libraryMissing).toBe(true)
+
+    goneFolders.delete('BackLib')
+    const retried = await controller.tryRestore()
+    expect(retried).toEqual({ ok: true, value: null })
+    expect(libraryMissing).toBe(false)
+    expect(storage).toBe(lib)
+    expect(surface).toBe('library')
+  })
+
+  it('retryLibrary (tryRestore again) keeps libraryMissing while the folder is still gone', async () => {
+    persisted = { libraryId: 'lib-still', bookId: null }
+    recallResults.set('lib-still', failure('not-found'))
+    labels.set('lib-still', 'Still gone')
+    await controller.tryRestore()
+    expect(libraryMissing).toBe(true)
+    const retried = await controller.tryRestore()
+    expect(retried).toEqual({ ok: true, value: null })
+    expect(libraryMissing).toBe(true)
+    expect(libraryId).toBe('lib-still')
+    expect(surface).toBe('welcome')
+  })
+
+  it('changeLibraryFolder (openLibrary) clears libraryMissing', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    const handle = createFakeBrowserDirectory({ name: 'NewLib' })
+    storagesByHandle.set('NewLib', lib)
+    resolveIdByHandle.set('NewLib', 'lib-new')
+    libraryMissing = true
+    pickDirectory = () => Promise.resolve(handle)
+    const opened = await controller.openLibrary()
+    expect(opened.ok).toBe(true)
+    expect(libraryId).toBe('lib-new')
+    expect(libraryMissing).toBe(false)
+  })
+
+  it('openLibrary picker cancel keeps libraryMissing', async () => {
+    libraryMissing = true
+    await controller.openLibrary()
+    expect(libraryMissing).toBe(true)
+  })
+
+  it('checkLibraryFolder flags the open library missing when its folder is gone', async () => {
+    storage = createMemoryLibraryStorage()
+    libraryId = 'lib-open'
+    remembered.set('lib-open', createFakeBrowserDirectory({ name: 'OpenLib' }))
+    goneFolders.add('OpenLib')
+    emit.mockClear()
+    await controller.checkLibraryFolder()
+    expect(libraryMissing).toBe(true)
     expect(emit).toHaveBeenCalled()
+  })
+
+  it('checkLibraryFolder leaves the flag when the folder reads, the handle is not stored, or no library is open', async () => {
+    storage = createMemoryLibraryStorage()
+    libraryId = 'lib-open'
+    remembered.set('lib-open', createFakeBrowserDirectory({ name: 'OpenLib' }))
+    await controller.checkLibraryFolder()
+    expect(libraryMissing).toBe(false)
+
+    goneFolders.add('OpenLib')
+    libraryId = 'lib-unstored'
+    await controller.checkLibraryFolder()
+    expect(libraryMissing).toBe(false)
+
+    libraryId = 'lib-open'
+    storage = null
+    await controller.checkLibraryFolder()
+    expect(libraryMissing).toBe(false)
+
+    storage = createMemoryLibraryStorage()
+    libraryId = null
+    emit.mockClear()
+    const peek = vi.spyOn(host, 'peekLibraryHandle')
+    await controller.checkLibraryFolder()
+    expect(libraryMissing).toBe(false)
+    expect(emit).not.toHaveBeenCalled()
+    expect(peek).not.toHaveBeenCalled()
+  })
+
+  it('openBookFromHome: a not-found book read flags libraryMissing only when the folder is gone', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    storage = lib
+    libraryId = 'lib-b'
+    remembered.set('lib-b', createFakeBrowserDirectory({ name: 'LibB' }))
+
+    const present = await controller.openBookFromHome('lib-b', 'no-such-book')
+    expect(present).toEqual({ ok: false, code: 'not-found' })
+    expect(libraryMissing).toBe(false)
+
+    goneFolders.add('LibB')
+    const gone = await controller.openBookFromHome('lib-b', 'no-such-book')
+    expect(gone).toEqual({ ok: false, code: 'not-found' })
+    expect(libraryMissing).toBe(true)
+    expect(surface).toBe('library')
+  })
+
+  it('openBookFromHome: a non-not-found book read does not probe the folder', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    lib.loadBook = () => Promise.resolve(failure('corrupted'))
+    storage = lib
+    libraryId = 'lib-c'
+    remembered.set('lib-c', createFakeBrowserDirectory({ name: 'LibC' }))
+    goneFolders.add('LibC')
+    await controller.openBookFromHome('lib-c', 'any-book')
+    expect(libraryMissing).toBe(false)
+  })
+
+  it('openBookFromHome through a recalled library clears libraryMissing', async () => {
+    const lib = createMemoryLibraryStorage()
+    await lib.updateLibrary({})
+    expect((await lib.createBook(makeBook({ id: 'b1', gallery: [] }))).ok).toBe(
+      true,
+    )
+    storagesByHandle.set('RecLib', lib)
+    remembered.set('lib-rec', createFakeBrowserDirectory({ name: 'RecLib' }))
+    libraryMissing = true
+    const opened = await controller.openBookFromHome('lib-rec', 'b1')
+    expect(opened.ok).toBe(true)
+    expect(libraryMissing).toBe(false)
   })
 
   it('tryRestore storage-unavailable keeps persisted ids and shows an error on welcome', async () => {
