@@ -1,0 +1,93 @@
+/* The cover's model (Designer spec rd-cover 2, 3, 4.4; rd-cover-1 4.9): the types the cover's parts take and the
+   text places' words. Plain data, no sample: the kit's sample cover is `demo/cover.ts`'s. */
+
+/** The four designs, in the bar's order (Studio `coverBar`: A, B, C, D). */
+export type CoverDesign = "A" | "B" | "C" | "D"
+
+/** The cover's photo: a book photo, its ratio and the title's colour over it. */
+export interface CoverPhoto {
+  id: string
+  src: string
+  alt: string
+  /** Where the photo is anchored in its place, as fractions (the engine's `focus`). */
+  focus: { x: number; y: number }
+  /** The file is no longer in the book's folder. */
+  missing?: boolean
+  ratio: number
+  /** The title's colour over this photo where it lies under the title (engine `onPhoto`). */
+  onPhoto: "ink" | "white"
+  /** The photo's tone where the title lies (a hex colour), when the caller has measured it. */
+  tone?: string
+}
+
+/** The photo's place drawn bare: the cover has no photo, or its file is missing. */
+export type CoverPhotoState = "none" | "missing"
+
+/** rd-book's `Crop` (SpreadPaper), the same shape: zoom in %, the move in fractions of the place, quarter turns. */
+export interface CoverCrop {
+  zoom: number
+  x: number
+  y: number
+  turn: number
+}
+
+/** Why a book's added font did not load (rd-cover-1 4.9.5): its file was not found, or cannot be read. */
+export type FontLoss = "gone" | "unread"
+
+/** A font the book holds from a file: the row's words (its own name), its private family, the file's name; `state`
+ *  when its file did not load as the book opened. */
+export interface AddedFont {
+  name: string
+  family: string
+  file: string
+  state?: FontLoss
+}
+
+/** A face the Title font list offers: its name, its CSS family, whether the book uses it (`In this book`) or it is
+ *  one of the others (`More fonts`). A font added from a file is the book's (`Cover.fonts`). */
+export interface CoverFont {
+  name: string
+  family: string
+  italic?: boolean
+  inBook?: boolean
+}
+
+export interface Cover {
+  design: CoverDesign
+  /** The cloth's colour (`--cloth`). */
+  colour: string
+  /** The type stamped on the cloth (`--stamp`, engine `stampOn`). */
+  ink: string
+  title: string
+  /** The back's text. */
+  back: string
+  photo: CoverPhoto
+  /** The photo's place with nothing in it (hand-off rd-cover 4.2): `none` the cover has no photo, `missing` its file
+   *  is gone. The photo is kept (*Type only* keeps it too); none: the photo is there. */
+  photoState?: CoverPhotoState
+  /** The book id of the cover's photo once its missing file was removed from the book in a review: out of every
+   *  screen's tray and every frame. None: nothing was removed. */
+  removed?: string
+  /** The spine's own text once edited (`""` when cleared by hand); none: the spine says the title. */
+  spine?: string
+  /** The title font picked in the Cover bar (a face's name or an added font's); none: the design's own face. */
+  font?: string
+  /** The fonts added to the book from files: under `In this book` after the built-in ones. */
+  fonts?: readonly AddedFont[]
+  /** The photo's crop in its place (Zoom, a drag, Rotate, as in a frame); none: as placed. */
+  crop?: CoverCrop
+}
+
+/** A text place the Cover screen types in place. */
+export type TextPlace = "title" | "back"
+
+/** A place whose text is typed: the two in place and the spine's (in its field). */
+export type TypedPlace = TextPlace | "spine"
+
+/** Per place: its name (`Back text: Bangkok…`, spec 4.8), the words of an empty place, the step a change makes. An
+ *  empty spine draws nothing (hand-off rd-cover 4.4): its words are its name's only. */
+export const PLACES: Record<TypedPlace, { name: string; empty: string; step: string }> = {
+  title: { name: "Front title", empty: "Add a title", step: "Change the title" },
+  back: { name: "Back text", empty: "Add text on the back", step: "Change the back text" },
+  spine: { name: "Spine text", empty: "Add text on the spine", step: "Change the spine text" },
+}
