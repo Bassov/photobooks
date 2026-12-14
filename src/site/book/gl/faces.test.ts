@@ -73,8 +73,15 @@ describe('createFaceSource', () => {
     const [x, ...args] = painted.mock.calls[0] ?? []
     expect(x).toBe(c.getContext('2d'))
     expect(args).toEqual([book, 3, new Map(), 0.5])
-    expect(log.slice(0, 4)).toEqual(['yield', 'images 3', 'paint 3', 'yield'])
+    expect(log.slice(0, 5)).toEqual([
+      'yield',
+      'images 3',
+      'yield',
+      'paint 3',
+      'yield',
+    ])
     expect(contexts.get(c)?.calls).toEqual([
+      ['clearRect', 0, 0, 1, 1],
       ['save'],
       ['beginPath'],
       ['rect', 0, 0, 100, 125],
@@ -101,11 +108,14 @@ describe('createFaceSource', () => {
 
     const calls = contexts.get(c)?.calls ?? []
     const paintBands = rowBands(1200, 1500, PAINT_BAND_PX)
-    expect(paintBands).toHaveLength(4)
+    expect(PAINT_BAND_PX).toBe(1 << 18)
+    expect(paintBands).toHaveLength(7)
     expect(calls.filter(([name]) => name === 'rect')).toEqual(
       paintBands.map(([y0, y1]) => ['rect', 0, y0, 1200, y1 - y0]),
     )
-    expect(calls.slice(0, 5).map(([name]) => name)).toEqual([
+    // the backing is allocated by a 1-texel draw, a task before band 0
+    expect(calls[0]).toEqual(['clearRect', 0, 0, 1, 1])
+    expect(calls.slice(1, 6).map(([name]) => name)).toEqual([
       'save',
       'beginPath',
       'rect',
@@ -113,27 +123,21 @@ describe('createFaceSource', () => {
       'restore',
     ])
     const grainBands = rowBands(1200, 1500, GRAIN_BAND_PX, 2)
-    expect(grainBands).toHaveLength(7)
+    expect(grainBands).toHaveLength(14)
     expect(calls.filter(([name]) => name === 'getImageData')).toEqual(
       grainBands.map(([y0, y1]) => ['getImageData', 0, y0, 1200, y1 - y0]),
     )
-    expect(log.slice(0, 16)).toEqual([
+    expect(log.slice(0, 30)).toEqual([
       'yield',
       'images 1',
-      'paint 1',
-      'yield',
-      'paint 1',
-      'yield',
-      'paint 1',
-      'yield',
-      'paint 1',
-      ...Array.from({ length: 7 }, () => 'yield'),
+      ...Array.from({ length: 7 }, () => ['yield', 'paint 1']).flat(),
+      ...Array.from({ length: 14 }, () => 'yield'),
     ])
   })
 
   it.each([
-    { at: 3, paints: 2, grains: 0 },
-    { at: 6, paints: 4, grains: 1 },
+    { at: 4, paints: 2, grains: 0 },
+    { at: 10, paints: 7, grains: 1 },
   ])(
     'stops painting and grain once disposed (at yield $at)',
     async ({ at, paints: n, grains }) => {
@@ -165,13 +169,15 @@ describe('createFaceSource', () => {
     await Promise.all(faces)
 
     expect(paints()).toEqual(['paint 1', 'paint 5', 'paint 10'])
-    expect(log.slice(0, 7)).toEqual([
+    expect(log.slice(0, 9)).toEqual([
       'yield',
       'images 1',
+      'yield',
       'paint 1',
       'yield',
       'yield',
       'images 5',
+      'yield',
       'paint 5',
     ])
   })
@@ -246,12 +252,14 @@ describe('createFaceSource', () => {
     const queued = s.face(1)
     await Promise.resolve()
     await Promise.resolve()
+    await Promise.resolve()
 
     s.dispose()
 
     const c = (await first) as HTMLCanvasElement
     await expect(queued).rejects.toThrow('disposed')
     expect(contexts.get(c)?.calls.map(([name]) => name)).toEqual([
+      'clearRect',
       'save',
       'beginPath',
       'rect',

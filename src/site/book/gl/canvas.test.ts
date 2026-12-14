@@ -89,12 +89,13 @@ describe('grain', () => {
 })
 
 describe('rowBands', () => {
-  it('splits a 2× page grain into 8 whole-cell bands of at most GRAIN_BAND_PX texels', () => {
+  it('splits a 2× page grain into 15 whole-cell bands of at most GRAIN_BAND_PX texels', () => {
     const bands = rowBands(1200, 1600, GRAIN_BAND_PX, 2)
 
-    expect(bands).toHaveLength(8)
-    expect(bands[0]).toEqual([0, 218])
-    expect(bands.at(-1)).toEqual([1526, 1600])
+    expect(GRAIN_BAND_PX).toBe(1 << 17)
+    expect(bands).toHaveLength(15)
+    expect(bands[0]).toEqual([0, 108])
+    expect(bands.at(-1)).toEqual([1512, 1600])
     for (const [y0, y1] of bands) {
       expect(y0 % 2).toBe(0)
       expect((y1 - y0) * 1200).toBeLessThanOrEqual(GRAIN_BAND_PX)

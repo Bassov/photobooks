@@ -58,21 +58,45 @@ window.__glFaces = {
     const longTasks = []
     const observer = new PerformanceObserver((list) => longTasks.push(...list.getEntries()))
     observer.observe({ type: 'longtask' })
+    const frames = []
+    const loaf = PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')
+      ? new PerformanceObserver((list) => frames.push(...list.getEntries()))
+      : undefined
+    loaf?.observe({ type: 'long-animation-frame' })
+    // the default \`nextTask\` (setTimeout 0), with each slice's start and the line that yielded
+    const slices = []
+    const yieldTask = () => {
+      const at = (new Error().stack ?? '').split('\\n')[2]?.trim() ?? '?'
+      return new Promise((resolve) => setTimeout(() => {
+        slices.push({ t: performance.now(), at })
+        resolve()
+      }, 0))
+    }
     const start = performance.now()
-    const source = createFaceSource({ book, images: async () => images, pagePx })
+    const source = createFaceSource({ book, images: async () => images, pagePx, yieldTask })
     source.focus(1)
     const faces = await Promise.all([0, 1, 2, 3, 4, 5].map((page) => source.face(page)))
     const end = performance.now()
     await new Promise((resolve) => setTimeout(resolve, 500))
     observer.disconnect()
-    const longest = Math.max(0, ...longTasks
-      .filter((t) => t.startTime < end && t.startTime + t.duration > start)
-      .map((t) => t.duration))
+    loaf?.disconnect()
+    const within = (t) => t.startTime < end && t.startTime + t.duration > start
+    const longest = Math.max(0, ...longTasks.filter(within).map((t) => t.duration))
+    // what held each long task: the face slices that started in it (the line
+    // that yielded) and the scripts LoAF saw; neither = not the faces' code
+    const inside = (t, at) => at >= t.startTime && at <= t.startTime + t.duration
+    const held = longTasks.filter(within).map((t) => ({
+      duration: Math.round(t.duration),
+      at: slices.filter((s) => inside(t, s.t)).map((s) => s.at),
+      scripts: frames.flatMap((f) => f.scripts)
+        .filter((s) => inside(t, s.startTime))
+        .map((s) => Math.round(s.duration) + ' ms ' + s.invoker + ' ' + (s.sourceURL || 'inline') + ':' + s.sourceCharPosition),
+    }))
     const painted = faces.map((c) => {
       const [r, g, b] = c.getContext('2d').getImageData(c.width / 4, c.height / 2, 1, 1).data
       return r + g + b < 3 * 240
     })
-    return { sizes: faces.map((c) => [c.width, c.height]), painted, longest }
+    return { sizes: faces.map((c) => [c.width, c.height]), painted, longest, held }
   },
 }
 `
@@ -82,6 +106,7 @@ interface FacesHarness {
     sizes: [number, number][]
     painted: boolean[]
     longest: number
+    held: { duration: number; at: string[]; scripts: string[] }[]
   }>
 }
 
@@ -133,10 +158,17 @@ test.describe('GL book faces', () => {
     await page.addScriptTag({ content: bundle })
 
     const run = await page.evaluate((px) => window.__glFaces.run(px), PAGE_PX)
+    test.info().annotations.push({
+      type: 'longest',
+      description: `${String(run.longest)} ms ${JSON.stringify(run.held)}`,
+    })
 
     expect(run.sizes).toEqual(Array.from({ length: 6 }, () => [1200, 1600]))
     expect(run.painted).toEqual(Array.from({ length: 6 }, () => true))
-    expect(run.longest).toBeLessThanOrEqual(50)
+    expect(
+      run.longest,
+      `long tasks: ${JSON.stringify(run.held)}`,
+    ).toBeLessThanOrEqual(50)
   })
 })
 

@@ -15,9 +15,10 @@ const NEAR = 2
 /**
  * Texels per paint band: Chromium rasterizes a page's draws (the photo's
  * high-quality resample) at the end of the painting task, so a 2× page
- * (1200 × 1600) paints in 4 clipped bands, one per task.
+ * (1200 × 1600) paints in 8 clipped bands, one per task (half the raster per
+ * task of 2^19: a loaded runner stretches each task ~10×, gl-faces-longtask).
  */
-export const PAINT_BAND_PX = 1 << 19
+export const PAINT_BAND_PX = 1 << 18
 
 export interface FaceSourceOptions {
   book: Book
@@ -86,9 +87,12 @@ export function createFaceSource(o: FaceSourceOptions): FaceSource {
   async function paint(page: number) {
     const c = cv(pagePx, (pagePx * heightMm) / widthMm)
     const x = ctx(c)
+    // the first draw allocates the canvas backing (~5 ms at 2×, ~20 ms at 4×
+    // CPU throttle): its own task, apart from the first band's paint and raster
+    x.clearRect(0, 0, 1, 1)
     const images = await o.images(page + 1)
     for (const [y0, y1] of rowBands(c.width, c.height, PAINT_BAND_PX)) {
-      if (y0 > 0) await yieldTask()
+      await yieldTask()
       if (dead) return c
       // the canvas rasterizes this band's draws at the end of the task
       x.save()
