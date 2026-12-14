@@ -11,13 +11,13 @@ Status: done
 the caller. Touches only `src/core/cover.ts`, `src/core/ops/applyBookOp.ts`, `src/editor/bookHistory.ts` and
 their tests; the saved book format does not change and the old tree calls none of the new ops (R4).
 
-- [ ] `setCoverCrop { crop }`: sets the front cover photo's crop (zoom / centre clamped, turns mod 4); no photo or
+- [x] `setCoverCrop { crop }`: sets the front cover photo's crop (zoom / centre clamped, turns mod 4); no photo or
       the same crop → the same book.
-- [ ] `removeCoverPhoto`: the front panel loses its photo and its crop, keeps its text.
-- [ ] `setEndpaperCrop { side, crop }`: one side's crop; both sides when `settings.endpapers.same`.
-- [ ] A quarter turn is the crop's `quarterTurns`, as a frame's (`src/editor/photoRotate.ts` `turnedCrop`), so
+- [x] `removeCoverPhoto`: the front panel loses its photo and its crop, keeps its text.
+- [x] `setEndpaperCrop { side, crop }`: one side's crop; both sides when `settings.endpapers.same`.
+- [x] A quarter turn is the crop's `quarterTurns`, as a frame's (`src/editor/photoRotate.ts` `turnedCrop`), so
       no `rotateCoverPhoto` op: a crop op with `turn: true` is a turn.
-- [ ] History: one gesture (an optional `gesture` id, press to release) is one step; words `Crop photo`,
+- [x] History: one gesture (an optional `gesture` id, press to release) is one step; words `Crop photo`,
       `Rotate photo`, `Remove photo`.
 - **Browser check:** none (no UI; P34d drives the ops).
 
