@@ -481,6 +481,7 @@ describe('BooksScreen', () => {
       document.querySelector('.po-books-scroll')?.hasAttribute('hidden'),
     ).toBe(false)
     expect(newBook()?.disabled).toBe(false)
+    expect(newBook()?.dataset.disabled).toBeUndefined()
   })
 
   it('a folder carried over the books shows the frame', () => {

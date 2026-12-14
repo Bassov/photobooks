@@ -144,14 +144,13 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
   useLayoutEffect(() => {
     const button =
       head.current?.querySelector<HTMLButtonElement>('.pk-bookshead-new')
-    if (!button) {
-      return
-    }
-    button.disabled = newOff
-    if (newOff) {
-      button.dataset.disabled = 'true'
-    } else {
-      delete button.dataset.disabled
+    if (button) {
+      button.disabled = newOff
+      if (newOff) {
+        button.dataset.disabled = 'true'
+      } else {
+        delete button.dataset.disabled
+      }
     }
   })
 
