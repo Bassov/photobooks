@@ -48,7 +48,7 @@ import { LayoutPicker } from "../../ui/Toolbar/Toolbar"
 import { CaptionField } from "../CaptionField/CaptionField"
 import { LayoutThumb } from "../LayoutThumb/LayoutThumb"
 import { PhotoInFrame } from "../PhotoInFrame/PhotoInFrame"
-import { NO_CROP } from "../SpreadPaper/SpreadPaper"
+import { NO_CROP, SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { SpreadOnTable } from "../SpreadOnTable/SpreadOnTable"
 import { BOOK, type Photo, type SampleBook } from "./book"
 import { type BookOpStart, bookFrom, useBookOps, withGrounds } from "./bookOps"
@@ -809,8 +809,14 @@ function BookFrame({
               inHand={
                 inHand ? (
                   <CarriedSpread
-                    book={book}
-                    index={inHand.index}
+                    paper={
+                      <SpreadPaper
+                        book={book}
+                        index={inHand.index}
+                        width={inHand.width}
+                        crops={cropsOf(book.spreads[inHand.index])}
+                      />
+                    }
                     x={inHand.x}
                     y={inHand.y}
                     width={inHand.width}
