@@ -63,6 +63,9 @@ test('create with title, rename, reload and home show titles not ids', async ({
   const libraryFolder = `photobooks-e2e-titles-${String(process.pid)}-${String(Date.now())}`
 
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -148,6 +151,9 @@ test('empty title shows Untitled book on home and chrome', async ({ page }) => {
   const libraryFolder = `photobooks-e2e-untitled-${String(process.pid)}-${String(Date.now())}`
 
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -195,6 +201,9 @@ test('cancelled create and rename leave titles unchanged', async ({ page }) => {
   const libraryFolder = `photobooks-e2e-title-cancel-${String(process.pid)}-${String(Date.now())}`
 
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })

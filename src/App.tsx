@@ -3,30 +3,11 @@ import { EditorShell } from './editor/EditorShell'
 import { LibraryScreen } from './editor/LibraryScreen'
 import { UnsupportedBrowserScreen } from './editor/UnsupportedBrowserScreen'
 import { WelcomeScreen } from './editor/WelcomeScreen'
-import { getBrowserSupport } from './editor/browserSupport'
-import { loadPainterFixture } from './editor/bookStore'
-import { isPainterFixtureQuery } from './editor/painterFixtureQuery'
 import {
-  attachOpfsTestLibrary,
-  enterUnsupportedSurface,
-  exposeProjectSessionTestApi,
   getProjectSessionSnapshot,
-  startSessionEditor,
   subscribeProjectSession,
-  tryRestore,
 } from './editor/projectSession'
-
-function isTestLibraryQuery(): boolean {
-  return new URLSearchParams(window.location.search).has('testLibrary')
-}
-
-async function ensureTestLibrary(): Promise<void> {
-  const restored = await tryRestore()
-  if (restored.ok && restored.value !== null) {
-    return
-  }
-  await attachOpfsTestLibrary()
-}
+import { startProductSession } from './editor/session/startProductSession'
 
 function App() {
   const project = useSyncExternalStore(
@@ -36,21 +17,7 @@ function App() {
   )
 
   useEffect(() => {
-    exposeProjectSessionTestApi()
-    if (isPainterFixtureQuery()) {
-      startSessionEditor()
-      loadPainterFixture()
-      return
-    }
-    if (isTestLibraryQuery()) {
-      void ensureTestLibrary()
-      return
-    }
-    if (!getBrowserSupport().supported) {
-      enterUnsupportedSurface()
-      return
-    }
-    void tryRestore()
+    startProductSession()
   }, [])
 
   if (project.surface === 'unsupported') {

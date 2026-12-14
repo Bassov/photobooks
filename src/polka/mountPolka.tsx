@@ -1,0 +1,49 @@
+import './kit.css'
+import { StrictMode, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { configureProjectSession } from '../editor/projectSession'
+import { createBrowserProjectSessionDeps } from '../editor/session/browserProjectSessionPlatform'
+import { enablePerfHooks, shouldEnablePerfHooks } from '../perf/exposePerf'
+import { warmPhotoWorker } from '../photo/loadPhoto'
+import { PolkaApp } from './PolkaApp'
+
+interface MountPolkaOptions {
+  getRootElement?: () => HTMLElement | null
+  createRoot?: typeof createRoot
+  configureSession?: (
+    deps: ReturnType<typeof createBrowserProjectSessionDeps>,
+  ) => void
+  createSessionDeps?: typeof createBrowserProjectSessionDeps
+  shouldEnablePerf?: typeof shouldEnablePerfHooks
+  enablePerf?: typeof enablePerfHooks
+  warmWorker?: typeof warmPhotoWorker
+}
+
+/** The new tree's bootstrap: the session as the present tree sets it up, one size. */
+export function mountPolka(options: MountPolkaOptions = {}): void {
+  const configureSession = options.configureSession ?? configureProjectSession
+  const createSessionDeps =
+    options.createSessionDeps ?? createBrowserProjectSessionDeps
+  const shouldEnablePerf = options.shouldEnablePerf ?? shouldEnablePerfHooks
+  const enablePerf = options.enablePerf ?? enablePerfHooks
+  const warmWorker = options.warmWorker ?? warmPhotoWorker
+  const getRootElement =
+    options.getRootElement ?? (() => document.getElementById('root'))
+  const rootFactory = options.createRoot ?? createRoot
+
+  configureSession(createSessionDeps())
+  if (shouldEnablePerf()) {
+    enablePerf()
+    warmWorker()
+  }
+  const rootElement = getRootElement()
+  if (!rootElement) {
+    throw new Error('Root element #root not found')
+  }
+  const tree: ReactNode = (
+    <StrictMode>
+      <PolkaApp />
+    </StrictMode>
+  )
+  rootFactory(rootElement).render(tree)
+}

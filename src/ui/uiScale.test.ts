@@ -257,3 +257,57 @@ describe('setUiScaleChoice + useUiScale', () => {
     expect(uiScale()).toBe(1)
   })
 })
+
+describe('holdUiScaleAtOne (D8)', () => {
+  /** A fresh module: the hold lasts for the page's life. */
+  async function freshModule(): Promise<typeof import('./uiScale')> {
+    vi.resetModules()
+    return import('./uiScale')
+  }
+
+  function clearRoot(): void {
+    document.documentElement.style.removeProperty('--ui-scale')
+    delete document.documentElement.dataset.uiScale
+  }
+
+  beforeEach(clearRoot)
+  afterEach(clearRoot)
+
+  it('answers 1 to every reader under a saved 150', async () => {
+    setWindow(3840, 2160)
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2)
+    localStorage.setItem(UI_SCALE_KEY, '150')
+    const ui = await freshModule()
+    expect(ui.uiScale()).toBe(1.5)
+
+    ui.holdUiScaleAtOne()
+
+    expect(ui.uiScale()).toBe(1)
+    expect(ui.readUiScaleChoice()).toBe(1)
+    expect(ui.effectiveDpr()).toBe(2)
+    expect(ui.appInnerHeight()).toBe(2160)
+    const { result } = renderHook(() => ui.useUiScale())
+    expect(result.current).toEqual({ choice: 1, effective: 1 })
+  })
+
+  it('writes nothing to <html> and leaves the saved choice alone', async () => {
+    setWindow(3840, 2160)
+    localStorage.setItem(UI_SCALE_KEY, '150')
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const ui = await freshModule()
+
+    ui.holdUiScaleAtOne()
+    dispose = ui.applyUiScale()
+    act(() => {
+      ui.setUiScaleChoice(1.25)
+    })
+
+    expect(rootScale()).toEqual({ css: '', data: undefined })
+    expect(ui.uiScale()).toBe(1)
+    expect(getItem).not.toHaveBeenCalledWith(UI_SCALE_KEY)
+    expect(setItem).not.toHaveBeenCalled()
+    getItem.mockRestore()
+    expect(localStorage.getItem(UI_SCALE_KEY)).toBe('150')
+  })
+})

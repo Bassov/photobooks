@@ -26,8 +26,23 @@ export interface UiScaleState {
   readonly effective: UiScaleStep
 }
 
+let held = false
+
+/**
+ * D8: the new interface tree has one size. After this call every reader gets
+ * 1 and nothing touches `<html>` or the saved choice, which the present tree
+ * keeps for its next load. Called once per load, before the tree mounts.
+ */
+export function holdUiScaleAtOne(): void {
+  held = true
+  state = null
+}
+
 /** Stored choice; anything but "100" | "125" | "150" (or no storage) is 1. */
 export function readUiScaleChoice(): UiScaleStep {
+  if (held) {
+    return 1
+  }
   try {
     return STORED.get(window.localStorage.getItem(UI_SCALE_KEY) ?? '') ?? 1
   } catch {
@@ -67,6 +82,9 @@ function currentState(): UiScaleState {
 }
 
 function writeRootScale(effective: UiScaleStep): void {
+  if (held) {
+    return
+  }
   const root = document.documentElement
   root.style.setProperty('--ui-scale', String(effective))
   root.dataset.uiScale = String(Math.round(effective * 100))
@@ -89,6 +107,9 @@ function refresh(): void {
 
 /** Saves the choice for this computer and applies it at once. */
 export function setUiScaleChoice(choice: UiScaleStep): void {
+  if (held) {
+    return
+  }
   try {
     window.localStorage.setItem(UI_SCALE_KEY, String(Math.round(choice * 100)))
   } catch {
