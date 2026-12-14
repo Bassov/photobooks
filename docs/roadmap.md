@@ -434,6 +434,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [craft-session-state](roadmap/P5/craft-session-state.md) — Bug: /next-roadmap-item craft-session-state
 - [ ] [lite] [craft-session-invariants](roadmap/P5/craft-session-invariants.md) — Bug: /next-roadmap-item craft-session-invariants
 - [ ] [lite] [craft-session-state-type](roadmap/P5/craft-session-state-type.md) — Bug: /next-roadmap-item craft-session-state-type
+- [ ] [lite] [craft-session-store](roadmap/P5/craft-session-store.md) — Bug: /next-roadmap-item craft-session-store
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
 - [ ] [lite] [gl-faces-longtask](roadmap/P5/gl-faces-longtask.md) — Bug: /next-roadmap-item gl-faces-longtask

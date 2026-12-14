@@ -75,6 +75,12 @@ import type {
   ProjectSessionSurface,
 } from './session/sessionState'
 import {
+  createSessionStore,
+  INITIAL_SESSION_VALUE,
+  type SessionStore,
+  type SessionValue,
+} from './session/sessionStore'
+import {
   createBookLockController,
   LOCK_BANNER_MESSAGE,
   type BookLockController,
@@ -174,22 +180,6 @@ let leaveCopyStore: Storage | null = null
 /** Edit generation the newest leave copy holds; a save from it on clears it. */
 let leaveCopyGeneration = 0
 
-let storage: LibraryStorage | null = null
-
-/**
- * Every library switch goes here: My templates, print profiles and site
- * settings follow `library.json`.
- */
-function setLibraryStorage(next: LibraryStorage | null): void {
-  storage = next
-  void bindSavedTemplatesLibrary(next)
-  void bindPrintProfilesLibrary(next)
-  void bindSiteSettingsLibrary(next)
-}
-
-let libraryId: string | null = null
-let bookId: string | null = null
-let status: ProjectSessionStatus = { kind: 'idle' }
 let dirty = false
 let editGeneration = 0
 let ignoreBookStoreDirty = false
@@ -200,36 +190,121 @@ let autosave = createAutosaveController({
   isGestureActive: isEditorGestureActive,
   awaitPendingHashes,
 })
-let accessPhase: AccessPhase = 'idle'
 /** Bumped to invalidate in-flight saves before releasing a book lock. */
 let saveEpoch = 0
-let surface: ProjectSessionSurface = 'welcome'
-let restorePending = true
-let actionBusy = false
-let homeError: string | null = null
-let preferredLibraryId: string | null = null
-let libraryLabel: string | null = null
-let libraryMissing = false
-let recentsRevision = 0
-const listeners = new Set<Listener>()
-let snapshot: ProjectSessionSnapshot = {
-  libraryOpen: false,
-  bookId: null,
-  libraryId: null,
-  status: { kind: 'idle' },
-  dirty: false,
-  savePhase: autosave.getSavePhase(),
-  saving: autosave.getSavePhase() === 'saving',
-  accessPhase: 'idle',
-  blockedBookId: null,
-  surface: 'welcome',
-  restorePending: true,
-  actionBusy: false,
-  recentsRevision: 0,
-  homeError: null,
-  preferredLibraryId: null,
-  libraryLabel: null,
-  libraryMissing: false,
+
+/**
+ * The session phase (library, book, access, surface, home UI fields) in one
+ * store; it emits per changed snapshot and runs the id / storage / label
+ * effects.
+ */
+const sessionStore: SessionStore<ProjectSessionSnapshot> = createSessionStore({
+  initial: INITIAL_SESSION_VALUE,
+  initialSnapshot: {
+    libraryOpen: false,
+    bookId: null,
+    libraryId: null,
+    status: { kind: 'idle' },
+    dirty: false,
+    savePhase: autosave.getSavePhase(),
+    saving: autosave.getSavePhase() === 'saving',
+    accessPhase: 'idle',
+    blockedBookId: null,
+    surface: 'welcome',
+    restorePending: true,
+    actionBusy: false,
+    recentsRevision: 0,
+    homeError: null,
+    preferredLibraryId: null,
+    libraryLabel: null,
+    libraryMissing: false,
+  },
+  effects: {
+    // Every library switch goes here: My templates, print profiles and site
+    // settings follow `library.json`.
+    bindStorage: (next) => {
+      void bindSavedTemplatesLibrary(next)
+      void bindPrintProfilesLibrary(next)
+      void bindSiteSettingsLibrary(next)
+    },
+    persistIds: ({ libraryId, bookId }) => {
+      if (storageKey) {
+        if (libraryId) {
+          storageKey.setItem(LIBRARY_ID_KEY, libraryId)
+        } else {
+          storageKey.removeItem(LIBRARY_ID_KEY)
+        }
+        if (bookId) {
+          storageKey.setItem(ACTIVE_BOOK_KEY, bookId)
+        } else {
+          storageKey.removeItem(ACTIVE_BOOK_KEY)
+        }
+      }
+      void session.setActiveIds({
+        libraryId,
+        bookId,
+      })
+    },
+    lookupLabel: (id) => session.getLibraryLabel(id),
+  },
+  snapshotOf: (value) => {
+    const savePhase = autosave.getSavePhase()
+    return {
+      libraryOpen: value.storage !== null,
+      bookId: value.bookId,
+      libraryId: value.libraryId,
+      status: value.status,
+      dirty,
+      savePhase,
+      saving: savePhase === 'saving',
+      accessPhase: value.accessPhase,
+      blockedBookId: bookLocks.getBlockedBookId(),
+      surface: value.surface,
+      restorePending: value.restorePending,
+      actionBusy: value.actionBusy,
+      recentsRevision: value.recentsRevision,
+      homeError: value.homeError,
+      preferredLibraryId: value.preferredLibraryId,
+      libraryLabel: value.libraryLabel,
+      libraryMissing: value.libraryMissing,
+    }
+  },
+})
+
+/** The session fields, read live (as the module `let`s were). */
+function current(): Readonly<SessionValue> {
+  return sessionStore.get()
+}
+
+/**
+ * The bound storage, read live after the caller's awaits (checked before
+ * them); unbound in between throws, as the `let` read did.
+ */
+function liveStorage(): LibraryStorage {
+  const { storage } = current()
+  if (storage === null) {
+    throw new TypeError('Library storage was released mid-action.')
+  }
+  return storage
+}
+
+/** `remember` the library's handle; the open library's label follows. */
+async function rememberLibraryHandle(
+  id: string,
+  handle: SessionDirectoryHandle,
+  label?: string,
+): Promise<StorageResult<void>> {
+  const remembered = await session.rememberLibraryHandle(id, handle, label)
+  if (remembered.ok && current().libraryId === id) {
+    sessionStore.apply({
+      libraryLabel:
+        label ??
+        (await session.getLibraryLabel(id)) ??
+        handleDisplayLabel(handle) ??
+        null,
+    })
+  }
+  return remembered
 }
 
 function buildBookLockHost(): BookLockControllerHost {
@@ -256,14 +331,14 @@ function buildBookLockHost(): BookLockControllerHost {
       dirty = false
     },
     setAccessPhase: (phase) => {
-      accessPhase = phase
+      sessionStore.apply({ accessPhase: phase })
     },
     setBookId: (id) => {
-      bookId = id
+      sessionStore.apply({ bookId: id })
     },
-    getBookId: () => bookId,
+    getBookId: () => current().bookId,
     persistIds: () => {
-      persistIds()
+      sessionStore.persistIds()
     },
     setEditorStatus: (message) => {
       setEditorStatus(message)
@@ -271,23 +346,13 @@ function buildBookLockHost(): BookLockControllerHost {
     emit: () => {
       emit()
     },
-    getStorage: () => storage,
+    getStorage: () => current().storage,
     setStorage: (next) => {
-      setLibraryStorage(next)
+      sessionStore.setStorage(next)
     },
-    getLibraryId: () => libraryId,
+    getLibraryId: () => current().libraryId,
     setLibraryId: (id) => {
-      libraryId = id
-      if (id === null) {
-        libraryLabel = null
-        return
-      }
-      void session.getLibraryLabel(id).then((label) => {
-        if (libraryId === id) {
-          libraryLabel = label
-          emit()
-        }
-      })
+      sessionStore.setLibraryId(id)
     },
     setHomeError: (message) => {
       setHomeError(message)
@@ -299,17 +364,8 @@ function buildBookLockHost(): BookLockControllerHost {
       runSave(false)
     },
     createStorageFromHandle: (handle) => createStorageFromHandle(handle),
-    rememberLibraryHandle: async (id, handle, label) => {
-      const remembered = await session.rememberLibraryHandle(id, handle, label)
-      if (remembered.ok && libraryId === id) {
-        libraryLabel =
-          label ??
-          (await session.getLibraryLabel(id)) ??
-          handleDisplayLabel(handle) ??
-          null
-      }
-      return remembered
-    },
+    rememberLibraryHandle: (id, handle, label) =>
+      rememberLibraryHandle(id, handle, label),
     peekLibraryHandle: (id) => session.peekLibraryHandle(id),
     handlesReferToSameDirectory: (left, right) =>
       handlesReferToSameDirectory(left, right),
@@ -353,7 +409,7 @@ function buildLibraryActivationHost(): LibraryActivationHost {
       autosave.cancel()
     },
     persistIds: () => {
-      persistIds()
+      sessionStore.persistIds()
     },
     clearPersistedIdKeys: () => {
       if (storageKey) {
@@ -365,23 +421,14 @@ function buildLibraryActivationHost(): LibraryActivationHost {
       void session.setActiveIds(ids)
     },
     getActiveIds: () => session.getActiveIds(),
-    rememberLibraryHandle: async (id, handle, label) => {
-      const remembered = await session.rememberLibraryHandle(id, handle, label)
-      if (remembered.ok && libraryId === id) {
-        libraryLabel =
-          label ??
-          (await session.getLibraryLabel(id)) ??
-          handleDisplayLabel(handle) ??
-          null
-      }
-      return remembered
-    },
+    rememberLibraryHandle: (id, handle, label) =>
+      rememberLibraryHandle(id, handle, label),
     recallLibraryHandle: (id) => session.recallLibraryHandle(id),
     peekLibraryHandle: (id) => session.peekLibraryHandle(id),
     getLibraryLabel: (id) => session.getLibraryLabel(id),
     libraryFolderMissing: (handle) => libraryFolderMissing(handle),
     setLibraryMissing: (next) => {
-      libraryMissing = next
+      sessionStore.apply({ libraryMissing: next })
     },
     handleDisplayLabel: (handle) => handleDisplayLabel(handle),
     humanMessageForCode: (code, fallback) =>
@@ -398,37 +445,27 @@ function buildLibraryActivationHost(): LibraryActivationHost {
     setPermissionRequiredAccess: () => {
       setPermissionRequiredAccess()
     },
-    getAccessPhase: () => accessPhase,
+    getAccessPhase: () => current().accessPhase,
     setAccessPhase: (phase) => {
-      accessPhase = phase
+      sessionStore.apply({ accessPhase: phase })
     },
     setSurface: (next) => {
-      surface = next
+      sessionStore.apply({ surface: next })
     },
     emit: () => {
       emit()
     },
-    getStorage: () => storage,
+    getStorage: () => current().storage,
     setStorage: (next) => {
-      setLibraryStorage(next)
+      sessionStore.setStorage(next)
     },
-    getLibraryId: () => libraryId,
+    getLibraryId: () => current().libraryId,
     setLibraryId: (id) => {
-      libraryId = id
-      if (id === null) {
-        libraryLabel = null
-        return
-      }
-      void session.getLibraryLabel(id).then((label) => {
-        if (libraryId === id) {
-          libraryLabel = label
-          emit()
-        }
-      })
+      sessionStore.setLibraryId(id)
     },
-    getBookId: () => bookId,
+    getBookId: () => current().bookId,
     setBookId: (id) => {
-      bookId = id
+      sessionStore.apply({ bookId: id })
     },
     setDirty: (next) => {
       dirty = next
@@ -455,10 +492,10 @@ function buildLibraryActivationHost(): LibraryActivationHost {
       upgradeSessionAssetsForLibrary(registerAssetSource),
     readPersistedIds: () => readPersistedIds(),
     setRestorePending: (next) => {
-      restorePending = next
+      sessionStore.apply({ restorePending: next })
     },
     setPreferredLibraryId: (id) => {
-      preferredLibraryId = id
+      sessionStore.apply({ preferredLibraryId: id })
     },
     defaultLibraryId: () => DEFAULT_LIBRARY_ID,
     onBookActivated: () => {
@@ -515,70 +552,12 @@ async function libraryFolderMissing(
 }
 
 function setHomeError(message: string | null): void {
-  homeError = message
+  sessionStore.apply({ homeError: message })
   emit()
 }
 
-function refreshSnapshot(): boolean {
-  const savePhase = autosave.getSavePhase()
-  const next: ProjectSessionSnapshot = {
-    libraryOpen: storage !== null,
-    bookId,
-    libraryId,
-    status,
-    dirty,
-    savePhase,
-    saving: savePhase === 'saving',
-    accessPhase,
-    blockedBookId: bookLocks.getBlockedBookId(),
-    surface,
-    restorePending,
-    actionBusy,
-    recentsRevision,
-    homeError,
-    preferredLibraryId,
-    libraryLabel,
-    libraryMissing,
-  }
-  if (
-    next.libraryOpen === snapshot.libraryOpen &&
-    next.bookId === snapshot.bookId &&
-    next.libraryId === snapshot.libraryId &&
-    next.status === snapshot.status &&
-    next.dirty === snapshot.dirty &&
-    next.savePhase === snapshot.savePhase &&
-    next.saving === snapshot.saving &&
-    next.accessPhase === snapshot.accessPhase &&
-    next.blockedBookId === snapshot.blockedBookId &&
-    next.surface === snapshot.surface &&
-    next.restorePending === snapshot.restorePending &&
-    next.actionBusy === snapshot.actionBusy &&
-    next.recentsRevision === snapshot.recentsRevision &&
-    next.homeError === snapshot.homeError &&
-    next.preferredLibraryId === snapshot.preferredLibraryId &&
-    next.libraryLabel === snapshot.libraryLabel &&
-    next.libraryMissing === snapshot.libraryMissing
-  ) {
-    return false
-  }
-  snapshot = next
-  return true
-}
-
-async function withActionBusy<T>(
-  task: () => Promise<T>,
-): Promise<T | undefined> {
-  if (actionBusy) {
-    return undefined
-  }
-  actionBusy = true
-  emit()
-  try {
-    return await task()
-  } finally {
-    actionBusy = false
-    emit()
-  }
+function withActionBusy<T>(task: () => Promise<T>): Promise<T | undefined> {
+  return sessionStore.busy(task)
 }
 
 async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
@@ -590,9 +569,10 @@ async function flushPendingSaveBeforeRelease(): Promise<StorageResult<void>> {
     emit()
     return { ok: false, code: 'not-found' }
   }
+  const { storage } = current()
   if (
     storage === null ||
-    bookId === null ||
+    current().bookId === null ||
     !bookLocks.hasHeldBookLock() ||
     (!dirty && phase !== 'pending' && phase !== 'saving')
   ) {
@@ -628,12 +608,12 @@ function takeBookLock(nextBookId: string): Promise<StorageResult<void>> {
 }
 
 function setPermissionRequiredAccess(): void {
-  accessPhase = 'permission-required'
+  sessionStore.apply({ accessPhase: 'permission-required' })
   emit()
 }
 
 function canArmAutosave(): boolean {
-  return storage !== null && bookId !== null && dirty
+  return current().storage !== null && current().bookId !== null && dirty
 }
 
 function runBackgroundSave(): void {
@@ -647,6 +627,7 @@ function armAutosaveDebounce(): void {
 }
 
 function markDirtyFromUserEdit(): void {
+  const { storage, bookId, accessPhase } = current()
   if (
     storage === null ||
     bookId === null ||
@@ -711,16 +692,11 @@ subscribeBookStore(onBookStoreChanged)
 subscribeEditorGesture(onGestureChanged)
 
 function emit(): void {
-  if (!refreshSnapshot()) {
-    return
-  }
-  for (const listener of listeners) {
-    listener()
-  }
+  sessionStore.emit()
 }
 
 function setStatus(next: ProjectSessionStatus): void {
-  status = next
+  sessionStore.apply({ status: next })
   if (next.kind === 'error') {
     setEditorStatus(humanMessageForCode(next.code, `Could not ${next.action}.`))
   }
@@ -728,22 +704,7 @@ function setStatus(next: ProjectSessionStatus): void {
 }
 
 function persistIds(): void {
-  if (storageKey) {
-    if (libraryId) {
-      storageKey.setItem(LIBRARY_ID_KEY, libraryId)
-    } else {
-      storageKey.removeItem(LIBRARY_ID_KEY)
-    }
-    if (bookId) {
-      storageKey.setItem(ACTIVE_BOOK_KEY, bookId)
-    } else {
-      storageKey.removeItem(ACTIVE_BOOK_KEY)
-    }
-  }
-  void session.setActiveIds({
-    libraryId,
-    bookId,
-  })
+  sessionStore.persistIds()
 }
 
 async function handlesReferToSameDirectory(
@@ -772,7 +733,7 @@ async function resolveLibraryIdForHandle(
   // The id remembered for this folder (the bound one first); a folder never
   // seen before gets the default id.
   const candidates = new Set([
-    libraryId ?? DEFAULT_LIBRARY_ID,
+    current().libraryId ?? DEFAULT_LIBRARY_ID,
     DEFAULT_LIBRARY_ID,
   ])
   for (const candidate of candidates) {
@@ -798,14 +759,13 @@ function handleDisplayLabel(
 }
 
 function enterEditorSurface(): void {
-  surface = 'editor'
+  sessionStore.apply({ surface: 'editor' })
   emit()
 }
 
 /** Unsupported browser: block on the unsupported screen; nothing to restore. */
 export function enterUnsupportedSurface(): void {
-  surface = 'unsupported'
-  restorePending = false
+  sessionStore.apply({ surface: 'unsupported', restorePending: false })
   emit()
 }
 
@@ -933,26 +893,15 @@ export function resetProjectSessionForTests(): void {
     isGestureActive: isEditorGestureActive,
     awaitPendingHashes,
   })
-  setLibraryStorage(null)
-  libraryId = null
-  bookId = null
-  status = { kind: 'idle' }
+  sessionStore.setStorage(null)
   dirty = false
   editGeneration = 0
   leaveSaveGeneration = -1
   leaveCopyStore = null
   leaveCopyGeneration = 0
   ignoreBookStoreDirty = false
-  accessPhase = 'idle'
   saveEpoch = 0
-  surface = 'welcome'
-  restorePending = false
-  actionBusy = false
-  homeError = null
-  preferredLibraryId = null
-  libraryLabel = null
-  libraryMissing = false
-  recentsRevision = 0
+  sessionStore.apply({ ...INITIAL_SESSION_VALUE, restorePending: false })
   bookLocks = createBookLockController(buildBookLockHost())
   libraryActivation = createLibraryActivation(buildLibraryActivationHost())
   bookLocks.setHost(buildBookLockHost())
@@ -961,7 +910,7 @@ export function resetProjectSessionForTests(): void {
   resetEditorGestureForTests()
   resetPhotoRootSessionForTests()
   lastBookRef = getBookStoreSnapshot().book
-  refreshSnapshot()
+  sessionStore.refresh()
 }
 
 function createMemoryStorageKey(): Storage {
@@ -989,18 +938,15 @@ function createMemoryStorageKey(): Storage {
 }
 
 export function subscribeProjectSession(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return sessionStore.subscribe(listener)
 }
 
 export function getProjectSessionSnapshot(): ProjectSessionSnapshot {
-  return snapshot
+  return sessionStore.getSnapshot()
 }
 
 export function isLibraryBacked(): boolean {
-  return storage !== null && bookId !== null
+  return current().storage !== null && current().bookId !== null
 }
 
 /** The bound library while a library book is open (else `null`). */
@@ -1008,6 +954,7 @@ export function getOpenLibrary(): {
   storage: LibraryStorage
   libraryId: string
 } | null {
+  const { storage, bookId, libraryId } = current()
   return storage !== null && bookId !== null && libraryId !== null
     ? { storage, libraryId }
     : null
@@ -1065,29 +1012,33 @@ export async function leaveEditorForLibrary(): Promise<void> {
     // empty book or the next book opened.
     cancelFolderRescan()
     await releaseHeldBookLock()
-    bookId = null
+    sessionStore.apply({ bookId: null })
     if (storageKey) {
       storageKey.removeItem(ACTIVE_BOOK_KEY)
     }
     const active = await session.getActiveIds()
-    const keepLibraryId = libraryId ?? active.libraryId
+    const keepLibraryId = current().libraryId ?? active.libraryId
     void session.setActiveIds({
       libraryId: keepLibraryId,
       bookId: null,
     })
     // Keep storage + libraryId bound so library screen can list/rename books.
-    if (storage === null && keepLibraryId !== null) {
+    if (current().storage === null && keepLibraryId !== null) {
       const recalled = await session.recallLibraryHandle(keepLibraryId)
       if (recalled.ok) {
-        setLibraryStorage(createStorageFromHandle(recalled.value))
-        libraryId = keepLibraryId
-        libraryLabel = await session.getLibraryLabel(keepLibraryId)
+        sessionStore.setStorage(createStorageFromHandle(recalled.value))
+        sessionStore.apply({ libraryId: keepLibraryId })
+        sessionStore.apply({
+          libraryLabel: await session.getLibraryLabel(keepLibraryId),
+        })
       }
     } else if (keepLibraryId !== null) {
-      libraryId = keepLibraryId
-      libraryLabel = await session.getLibraryLabel(keepLibraryId)
+      sessionStore.apply({ libraryId: keepLibraryId })
+      sessionStore.apply({
+        libraryLabel: await session.getLibraryLabel(keepLibraryId),
+      })
     }
-    accessPhase = 'idle'
+    sessionStore.apply({ accessPhase: 'idle' })
     bookLocks.clearBlockedAndPending()
     withoutDirtyTracking(() => {
       resetOpenBookState({
@@ -1101,9 +1052,11 @@ export async function leaveEditorForLibrary(): Promise<void> {
     dirty = false
     autosave.reset()
     setStatus({ kind: 'idle' })
-    homeError = null
-    surface = libraryId !== null ? 'library' : 'welcome'
-    recentsRevision += 1
+    sessionStore.apply({
+      homeError: null,
+      surface: current().libraryId !== null ? 'library' : 'welcome',
+      recentsRevision: current().recentsRevision + 1,
+    })
     emit()
   })
 }
@@ -1151,7 +1104,7 @@ export async function createBookInLibrary(
   title?: string,
   options?: CreateBookInLibraryOptions,
 ): Promise<StorageResult<Book>> {
-  if (!storage || !libraryId) {
+  if (!current().storage || !current().libraryId) {
     const failure = { ok: false as const, code: 'not-found' as const }
     setStatus({ kind: 'error', code: 'not-found', action: 'create book' })
     return failure
@@ -1162,14 +1115,14 @@ export async function createBookInLibrary(
   // Spec D6: the library's default profile (unknown → Generic) and its
   // bleed / safe margin, after the Settings writes still queued.
   await printProfilesSettled()
-  const library = await storage.getLibrary()
+  const library = await liveStorage().getLibrary()
   const meta = library.ok ? library.value : {}
   const book = setPrintProfile(
     createEmptyLibraryBook(id, normalized, options?.trim),
     meta.defaultPrintProfileId ?? DEFAULT_PRINT_PROFILE_ID,
     meta.printProfiles,
   )
-  const created = await storage.createBook(book)
+  const created = await liveStorage().createBook(book)
   if (!created.ok) {
     setStatus({ kind: 'error', code: created.code, action: 'create book' })
     return created
@@ -1178,7 +1131,7 @@ export async function createBookInLibrary(
   if (!locked.ok) {
     return { ok: false, code: locked.code }
   }
-  bookId = created.value.id
+  sessionStore.apply({ bookId: created.value.id })
   persistIds()
   withoutDirtyTracking(() => {
     resetOpenBookState({
@@ -1190,9 +1143,13 @@ export async function createBookInLibrary(
   })
   dirty = false
   autosave.reset()
-  setStatus({ kind: 'open', libraryId, bookId })
+  setStatus({
+    kind: 'open',
+    libraryId: current().libraryId,
+    bookId: current().bookId,
+  } as ProjectSessionStatus)
   setEditorStatus('Book created')
-  surface = 'editor'
+  sessionStore.apply({ surface: 'editor' })
   emit()
   return created
 }
@@ -1213,22 +1170,22 @@ function finishSaveAttempt(epochAtStart: number): void {
 
 /** `manual`: the user asked to save (Save / Ctrl+S), so "Book saved" always shows. */
 function runSave(manual: boolean): void {
-  if (!storage) {
+  if (!current().storage) {
     setStatus({ kind: 'error', code: 'not-found', action: 'save' })
     return
   }
-  if (accessPhase === 'locked-elsewhere') {
+  if (current().accessPhase === 'locked-elsewhere') {
     setEditorStatus(LOCK_BANNER_MESSAGE)
     return
   }
   if (!autosave.beginSaving()) {
     return
   }
-  if (bookId === null) {
+  if (current().bookId === null) {
     // Manual Save may still adopt; autosave never calls this path without bookId.
     const epochAtStart = saveEpoch
     emit()
-    const activeStorage = storage
+    const activeStorage = liveStorage()
     scheduleBackground(async () => {
       try {
         if (epochAtStart !== saveEpoch) {
@@ -1259,7 +1216,7 @@ function runSave(manual: boolean): void {
   const generationAtStart = editGeneration
   const epochAtStart = saveEpoch
   emit()
-  const activeStorage = storage
+  const activeStorage = liveStorage()
   scheduleBackground(async () => {
     try {
       await persistBookSnapshot(
@@ -1305,13 +1262,13 @@ async function persistBookSnapshot(
   if (
     epochAtStart !== saveEpoch ||
     !bookLocks.hasHeldBookLock() ||
-    bookId === null ||
-    accessPhase === 'locked-elsewhere'
+    current().bookId === null ||
+    current().accessPhase === 'locked-elsewhere'
   ) {
     return
   }
   const bookSnapshot = getBookStoreSnapshot().book
-  if (bookSnapshot.id !== bookId) {
+  if (bookSnapshot.id !== current().bookId) {
     return
   }
   const result = await saveBookOrFailure(activeStorage, bookSnapshot)
@@ -1331,12 +1288,12 @@ async function persistBookSnapshot(
     // Keep lastBookRef aligned if save path ever rewrites the book.
     lastBookRef = getBookStoreSnapshot().book
   })
-  bookId = result.value.id
+  sessionStore.apply({ bookId: result.value.id })
   persistIds()
   setStatus({
     kind: 'open',
-    libraryId: libraryId ?? DEFAULT_LIBRARY_ID,
-    bookId,
+    libraryId: current().libraryId ?? DEFAULT_LIBRARY_ID,
+    bookId: result.value.id,
   })
   // A background save leaves the pill of the user's last action (placed
   // badge cycle, clipboard, Fill book, guide) in place; the book-size
@@ -1345,7 +1302,7 @@ async function persistBookSnapshot(
     setEditorStatus('Book saved')
   }
   if (leaveCopyStore !== null && generationAtStart >= leaveCopyGeneration) {
-    clearLeaveCopy(leaveCopyStore, bookId)
+    clearLeaveCopy(leaveCopyStore, result.value.id)
   }
   if (editGeneration === generationAtStart) {
     dirty = false
@@ -1361,18 +1318,18 @@ async function persistBookSnapshot(
  * saved, or has no library to save into (a reload would lose a session book).
  */
 export async function flushBeforeReload(): Promise<boolean> {
-  if (storage === null) {
+  if (current().storage === null) {
     return false
   }
   return (await flushPendingSaveBeforeRelease()).ok
 }
 
 export function saveBookNow(): void {
-  if (!storage) {
+  if (!current().storage) {
     setStatus({ kind: 'error', code: 'not-found', action: 'save' })
     return
   }
-  if (accessPhase === 'locked-elsewhere') {
+  if (current().accessPhase === 'locked-elsewhere') {
     setEditorStatus(LOCK_BANNER_MESSAGE)
     return
   }
@@ -1391,8 +1348,8 @@ let leaveSaveGeneration = -1
 export function saveBeforePageLeave(): boolean {
   const phase = autosave.getSavePhase()
   if (
-    bookId === null ||
-    accessPhase === 'locked-elsewhere' ||
+    current().bookId === null ||
+    current().accessPhase === 'locked-elsewhere' ||
     (!dirty && phase !== 'pending' && phase !== 'saving' && phase !== 'error')
   ) {
     return false
@@ -1415,6 +1372,7 @@ export function saveBeforePageLeave(): boolean {
  * and save it (the copy goes once that save lands).
  */
 function recoverLeaveCopy(): void {
+  const { bookId } = current()
   if (bookId === null || leaveCopyStore === null) {
     return
   }
@@ -1504,9 +1462,9 @@ function dispatchBookOpForTests(op: BookOp): void {
 
 /** Test seam: force access chrome phase without a real FSA denial. */
 export function setSurfaceForTests(next: ProjectSessionSurface): void {
-  surface = next
+  sessionStore.apply({ surface: next })
   if (next !== 'editor') {
-    restorePending = false
+    sessionStore.apply({ restorePending: false })
   }
   emit()
 }
@@ -1521,22 +1479,22 @@ export function patchProjectSessionSnapshotForTests(
   >,
 ): void {
   if (patch.restorePending !== undefined) {
-    restorePending = patch.restorePending
+    sessionStore.apply({ restorePending: patch.restorePending })
   }
   if (patch.libraryLabel !== undefined) {
-    libraryLabel = patch.libraryLabel
+    sessionStore.apply({ libraryLabel: patch.libraryLabel })
   }
   if (patch.homeError !== undefined) {
-    homeError = patch.homeError
+    sessionStore.apply({ homeError: patch.homeError })
   }
   if (patch.actionBusy !== undefined) {
-    actionBusy = patch.actionBusy
+    sessionStore.apply({ actionBusy: patch.actionBusy })
   }
   emit()
 }
 
 export function setAccessPhaseForTests(phase: AccessPhase): void {
-  accessPhase = phase
+  sessionStore.apply({ accessPhase: phase })
   if (phase === 'permission-required') {
     setStatus({
       kind: 'error',
@@ -1564,6 +1522,7 @@ export function holdExternalBookLockForTests(
 export async function tryActivateLibraryBookForTests(
   nextBookId: string,
 ): Promise<StorageResult<Book>> {
+  const { storage, libraryId } = current()
   if (!storage || !libraryId) {
     return { ok: false, code: 'not-found' }
   }
@@ -1592,18 +1551,20 @@ async function seedHomeRecentsForTests(count: number): Promise<void> {
     }
   }
   session = next
-  setLibraryStorage(memStorage)
-  libraryId = DEFAULT_LIBRARY_ID
-  libraryLabel = label
-  bookId = null
-  surface = 'library'
-  accessPhase = 'idle'
+  sessionStore.setStorage(memStorage)
+  sessionStore.apply({
+    libraryId: DEFAULT_LIBRARY_ID,
+    libraryLabel: label,
+    bookId: null,
+    surface: 'library',
+    accessPhase: 'idle',
+  })
   bookLocks.setPendingRegrant(null, null)
   if (storageKey) {
     storageKey.removeItem(LIBRARY_ID_KEY)
     storageKey.removeItem(ACTIVE_BOOK_KEY)
   }
-  recentsRevision += 1
+  sessionStore.apply({ recentsRevision: current().recentsRevision + 1 })
   emit()
 }
 
@@ -1782,6 +1743,7 @@ declare global {
 export async function listLibraryBooks(): Promise<
   StorageResult<readonly BookSummary[]>
 > {
+  const { storage } = current()
   if (storage !== null) {
     let listed: StorageResult<readonly BookSummary[]>
     try {
@@ -1796,7 +1758,7 @@ export async function listLibraryBooks(): Promise<
     return listed
   }
   return libraryActivation.selectRecentLibrary(
-    libraryId ?? preferredLibraryId ?? DEFAULT_LIBRARY_ID,
+    current().libraryId ?? current().preferredLibraryId ?? DEFAULT_LIBRARY_ID,
   )
 }
 
@@ -1804,6 +1766,7 @@ export async function listLibraryBooks(): Promise<
 export async function loadLibraryBook(
   targetBookId: string,
 ): Promise<StorageResult<Book>> {
+  const { storage } = current()
   if (storage === null || targetBookId === '') {
     return { ok: false, code: 'not-found' }
   }
@@ -1842,7 +1805,7 @@ export async function openBookFromLibrary(
   nextBookId: string,
 ): Promise<StorageResult<Book>> {
   return libraryActivation.openBookFromHome(
-    libraryId ?? DEFAULT_LIBRARY_ID,
+    current().libraryId ?? DEFAULT_LIBRARY_ID,
     nextBookId,
   )
 }
@@ -1860,13 +1823,13 @@ function freeCopyTitle(title: string, taken: ReadonlySet<string>): string {
 export async function duplicateBookInLibrary(
   targetBookId: string,
 ): Promise<StorageResult<Book>> {
-  if (storage === null) {
+  if (current().storage === null) {
     const failure = { ok: false as const, code: 'not-found' as const }
     setStatus({ kind: 'error', code: 'not-found', action: 'duplicate book' })
     setHomeError('Could not duplicate book.')
     return failure
   }
-  const loaded = await storage.loadBook(targetBookId)
+  const loaded = await liveStorage().loadBook(targetBookId)
   if (!loaded.ok) {
     setStatus({ kind: 'error', code: loaded.code, action: 'duplicate book' })
     setHomeError(humanMessageForCode(loaded.code, 'Could not duplicate book.'))
@@ -1882,14 +1845,14 @@ export async function duplicateBookInLibrary(
     id: nowId(),
     title: copyTitle,
   }
-  const created = await storage.createBook(duplicated)
+  const created = await liveStorage().createBook(duplicated)
   if (!created.ok) {
     setStatus({ kind: 'error', code: created.code, action: 'duplicate book' })
     setHomeError(humanMessageForCode(created.code, 'Could not duplicate book.'))
     return created
   }
   setEditorStatus('Book duplicated')
-  recentsRevision += 1
+  sessionStore.apply({ recentsRevision: current().recentsRevision + 1 })
   emit()
   return created
 }
@@ -1898,6 +1861,7 @@ export async function duplicateBookInLibrary(
 export async function deleteBookInLibrary(
   targetBookId: string,
 ): Promise<StorageResult<void>> {
+  const { storage } = current()
   if (storage === null) {
     const failure = { ok: false as const, code: 'not-found' as const }
     setStatus({ kind: 'error', code: 'not-found', action: 'remove book' })
@@ -1910,12 +1874,12 @@ export async function deleteBookInLibrary(
     setHomeError(humanMessageForCode(deleted.code, 'Could not remove book.'))
     return deleted
   }
-  if (bookId === targetBookId) {
-    bookId = null
+  if (current().bookId === targetBookId) {
+    sessionStore.apply({ bookId: null })
     persistIds()
   }
   setEditorStatus('Book removed')
-  recentsRevision += 1
+  sessionStore.apply({ recentsRevision: current().recentsRevision + 1 })
   emit()
   return deleted
 }
@@ -1926,6 +1890,7 @@ export async function renameBookInLibrary(
   recentLibraryId?: string,
 ): Promise<StorageResult<void>> {
   const normalized = normalizeBookTitleInput(title)
+  const { storage, bookId } = current()
   if (storage !== null && bookId === targetBookId) {
     // Local string update; autosave persists (same dirty path as other edits).
     dispatchBookOp({ type: 'setTitle', title: normalized })
@@ -2029,7 +1994,7 @@ export type OpenSessionOnlyBookResult =
 export function openSessionOnlyBook(
   next: SessionOnlyBook,
 ): OpenSessionOnlyBookResult {
-  if (bookId !== null) {
+  if (current().bookId !== null) {
     return { ok: false, code: 'book-open' }
   }
   const empty = createEmptyLibraryBook(nowId(), next.title, next.trim)
@@ -2048,7 +2013,7 @@ export function openSessionOnlyBook(
   })
   clearRegisteredAssetSources()
   registerInRegistry(next.rootId, next.source)
-  surface = 'editor'
+  sessionStore.apply({ surface: 'editor' })
   emit()
   return { ok: true }
 }
