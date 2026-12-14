@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetScanWorker } from '../assets'
+import {
+  createFsaAssetSource,
+  createMemoryAssetDirectory,
+  resetScanWorker,
+} from '../assets'
 import { stubScanWorker } from '../assets/scanWorkerMock.test-helpers'
 import { makeBook } from '../core/testing/fixtures'
 import { resetAssetSources } from '../photo/assetSources'
@@ -11,13 +15,19 @@ import { createFakeBrowserDirectory } from '../project/fsa/browserDirectory.test
 import { createFsaLibraryStorage } from '../project/fsa/fsaLibraryStorage'
 import { createMemoryDirectory } from '../project/fsa/memoryDirectory'
 import * as sourceRootHandles from '../project/session/browserSourceRootHandles'
-import { clearRegisteredAssetSources } from './assetSourceRegistry'
-import { resetBookStore } from './bookStore'
+import {
+  clearRegisteredAssetSources,
+  registerAssetSource,
+} from './assetSourceRegistry'
+import { getBookStoreSnapshot, resetBookStore } from './bookStore'
+import { IMPORT_BODY_READ_CAP } from './importBodyReads'
 import { resetPendingHashesForTests } from './pendingHashes'
 import {
   awaitFolderRescanForTests,
+  getFolderRescanProgress,
   resetFolderRescanForTests,
   resetPhotoRootSessionForTests,
+  startFolderRescan,
 } from './photoRootSession'
 import {
   configureProjectSession,
@@ -138,5 +148,101 @@ describe('opening a book in a 20-book library', () => {
     await awaitFolderRescanForTests()
 
     expect(otherBooks(reads).length).toBeLessThanOrEqual(BOOK_COUNT - 1)
+  })
+})
+
+describe('startFolderRescan loadOtherBookAssets', () => {
+  beforeEach(() => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    stubScanWorker()
+    clearRegisteredAssetSources()
+    resetAssetSources()
+    resetFolderRescanForTests()
+    resetPendingHashesForTests()
+    resetBookStore({
+      book: makeBook({
+        id: 'book-a',
+        gallery: ['a0'],
+        assets: { a0: { sourceRootId: ROOT, relativePath: 'a-0.jpg' } },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+
+  afterEach(() => {
+    resetFolderRescanForTests()
+    resetScanWorker()
+    clearRegisteredAssetSources()
+    resetAssetSources()
+    resetBookStore()
+    resetPendingHashesForTests()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function folder() {
+    const tree = createMemoryAssetDirectory()
+    tree.putFile('a-0.jpg', new Uint8Array([1]), 1)
+    const source = createFsaAssetSource({ rootId: ROOT, directory: tree.root })
+    registerAssetSource(ROOT, source)
+    return { tree, source }
+  }
+
+  const goneRefs = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      assetId: `other-${String(i)}`,
+      relativePath: `gone-${String(i)}.jpg`,
+    }))
+
+  it('loads other books only after the call resolves, then verifies their photos', async () => {
+    const { tree, source } = folder()
+    const resolveSpy = vi.spyOn(source, 'resolveFile')
+    const load = vi.fn(() => Promise.resolve(goneRefs(2)))
+
+    await startFolderRescan({
+      sourceRootId: ROOT,
+      directory: tree.root,
+      loadOtherBookAssets: load,
+      runLazy: true,
+    })
+    expect(load).not.toHaveBeenCalled()
+    await awaitFolderRescanForTests()
+
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(resolveSpy.mock.calls.map(([, path]) => path)).toEqual([
+      'gone-0.jpg',
+      'gone-1.jpg',
+    ])
+    expect(getFolderRescanProgress()).toBeNull()
+  })
+
+  it('stops verifying other books once another book opens', async () => {
+    const { tree, source } = folder()
+    const resolveSpy = vi
+      .spyOn(source, 'resolveFile')
+      .mockImplementation(() => {
+        resetBookStore({
+          book: makeBook({ id: 'book-b' }),
+          sessionMeta: new Map(),
+          importRunning: false,
+          importExpectedCount: 0,
+        })
+        return Promise.resolve({ ok: false, code: 'not-found' })
+      })
+
+    await startFolderRescan({
+      sourceRootId: ROOT,
+      directory: tree.root,
+      loadOtherBookAssets: () =>
+        Promise.resolve(goneRefs(IMPORT_BODY_READ_CAP + 3)),
+      runLazy: true,
+    })
+    await awaitFolderRescanForTests()
+
+    expect(resolveSpy).toHaveBeenCalledTimes(1)
+    expect(getBookStoreSnapshot().book.gallery).toEqual([])
+    expect(getFolderRescanProgress()).toBeNull()
   })
 })

@@ -1080,6 +1080,9 @@ export async function startFolderRescan(options: {
         const verifiedPaths = new Set(
           prioritizedRefs.map((ref) => ref.relativePath),
         )
+        // A task boundary: the caller awaiting this call (and its busy gate)
+        // settles before the first other-book read.
+        await yieldForPaint()
         const others = await loadOthers(isCancelled)
         if (stopped()) {
           return
