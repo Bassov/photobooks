@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
+import { sampleOf } from '../uikit/src/sample/photos'
 import { BASE, PHOTOS } from '../uikit/src/sample/thailand.data'
 import { expect, test } from './fixtures/coverage'
 
@@ -11,6 +12,9 @@ import { expect, test } from './fixtures/coverage'
 const SAMPLE_ORIGIN = new URL(BASE).origin
 const TITLE = 'Thailand, summer 2026'
 const GATE_URL = `${BASE}01-160.webp`
+/** A Start screen first-run print (src/polka/start/prints.ts): a 640 picture
+ *  of the pinned origin, which the open never fetches. */
+const isPrint = (url: string): boolean => sampleOf(url)?.width === 640
 
 /** The parts of the page's test APIs this spec reads (the e2e typings name fewer). */
 interface SampleWindow {
@@ -89,6 +93,22 @@ async function serve(page: Page, sample: 'up' | 'down'): Promise<Traffic> {
   return traffic
 }
 
+/**
+ * S6 with the Start screen beside it: the first-run prints (#1130) load from
+ * the same pinned origin before any click, so every outside request must be on
+ * that origin, the gate photo is fetched exactly once, and the open itself
+ * (requests from index `from` on, less the prints) is the gate request alone.
+ */
+function expectOneGate(traffic: Traffic, from: number): void {
+  expect(
+    traffic.outside.filter((url) => new URL(url).origin !== SAMPLE_ORIGIN),
+  ).toEqual([])
+  expect(traffic.outside.filter((url) => url === GATE_URL)).toEqual([GATE_URL])
+  expect(traffic.outside.slice(from).filter((url) => !isPrint(url))).toEqual([
+    GATE_URL,
+  ])
+}
+
 /** Start of the test library (its open book left); the number of its books. */
 async function libraryStart(page: Page): Promise<number> {
   await page.goto('/?ui=polka&testLibrary=1')
@@ -115,6 +135,7 @@ test('the sample opens with no library, writes nothing and ends on reload', asyn
   const traffic = await serve(page, 'up')
   const books = await libraryStart(page)
   expect(books).toBeGreaterThan(0)
+  const beforeOpen = traffic.outside.length
 
   const opened = await page.evaluate(async () => {
     const w = window as unknown as SampleWindow
@@ -145,8 +166,8 @@ test('the sample opens with no library, writes nothing and ends on reload', asyn
     books,
   })
   expect(opened.gallery).toHaveLength(91)
-  // S6: the one request outside the origin went to the pinned origin
-  expect(traffic.outside).toEqual([GATE_URL])
+  // S6: the open's one request outside the origin went to the pinned origin
+  expectOneGate(traffic, beforeOpen)
   expect(traffic.violations).toEqual([])
 
   // S4: reload → no sample
@@ -173,12 +194,13 @@ test('the sample opens with no library, writes nothing and ends on reload', asyn
   expect(after.title).not.toBe(TITLE)
   expect(after.samplePhotos).toEqual([])
   expect(after.books).toBe(books)
-  expect(traffic.outside).toEqual([GATE_URL])
+  expectOneGate(traffic, beforeOpen)
 })
 
 test('the host failing leaves Start as it was', async ({ page }) => {
   const traffic = await serve(page, 'down')
   await libraryStart(page)
+  const beforeOpen = traffic.outside.length
 
   const failed = await page.evaluate(async () => {
     const w = window as unknown as SampleWindow
@@ -193,5 +215,5 @@ test('the host failing leaves Start as it was', async ({ page }) => {
     result: { ok: false, code: 'sample-missing' },
     surface: 'library',
   })
-  expect(traffic.outside).toEqual([GATE_URL])
+  expectOneGate(traffic, beforeOpen)
 })
