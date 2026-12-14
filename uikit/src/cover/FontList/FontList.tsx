@@ -4,7 +4,6 @@ import {
   type MouseEvent,
   type PointerEvent,
   type RefObject,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -19,16 +18,9 @@ import { SearchField } from "../../ui/SearchField/SearchField"
 import { Spinner } from "../../ui/Spinner/Spinner"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { WarnBlock } from "../BookSettings/WarnBlock"
-import { type CoverFont, FONTS } from "../demo/cover"
-import {
-  type AddedFont,
-  addedStyle,
-  BookFontsContext,
-  type FontFoot,
-  type FontReader,
-  lostFont,
-} from "../demo/fonts"
-import { fontWords } from "../demo/fontWords"
+import { addedStyle, lostFont } from "../designs"
+import type { FontSaying, FontWords } from "../fontWords"
+import type { AddedFont, CoverFont, FontFoot, FontReader } from "../types"
 import "./FontList.css"
 
 /** The list's width (Studio kit.css `.k-fonts`). */
@@ -53,6 +45,14 @@ export interface FontListProps {
   reader?: FontReader
   /** What the list says at its foot, under the last row. */
   foot?: FontFoot
+  /** The built-in faces the list offers, `inBook` ones under `In this book`. */
+  faces: readonly CoverFont[]
+  /** The book's fonts added from files (C16): last under `In this book`, each in its own face. */
+  added: readonly AddedFont[]
+  /** The words for a font that did not load, with its file's name (`fontWords` with the caller's fallback). */
+  words: (kind: FontSaying, file: string) => FontWords
+  /** `Add a font file…` and the rule above it are drawn (default); `false`: neither, nor the file input. */
+  canAdd?: boolean
 }
 
 /** A row's font: a built-in one in its family (and italic), or a font added from a file in its own face. */
@@ -117,7 +117,15 @@ export const tipWhenCut = (e: PointerEvent<HTMLElement>) => {
 
 /** A font's row: its name in its own face, 17 px, cut at its end when long; the tick on the title's font. A book's
  *  font that did not load (C19): the interface face and the triangle before the tick; `describedBy`: the foot. */
-function FontRow({ row, describedBy }: { row: RowFont; describedBy?: string }) {
+function FontRow({
+  row,
+  describedBy,
+  words,
+}: {
+  row: RowFont
+  describedBy?: string
+  words: FontListProps["words"]
+}) {
   const { name } = row.font
   const lost = row.kind === "added" && row.font.state ? row.font : undefined
   return (
@@ -137,7 +145,7 @@ function FontRow({ row, describedBy }: { row: RowFont; describedBy?: string }) {
           <span className="pk-list-text" onPointerEnter={tipWhenCut}>
             {name}
           </span>
-          {lost?.state ? <LostMark words={fontWords(lost.state, lost.file).lead} /> : null}
+          {lost?.state ? <LostMark words={words(lost.state, lost.file).lead} /> : null}
           {isSelected ? <Icon name="tick" className="pk-list-tick" /> : null}
         </>
       )}
@@ -199,16 +207,26 @@ function useEdges(rows: RefObject<HTMLDivElement | null>) {
  *  standing on the Cover bar with the search, the fonts this book uses and the others, each in its own face, the
  *  title's with the tick, then `Add a font file…`. The fonts take focus on the title's; ↑ ↓ move, Enter or a click
  *  picks and closes; Esc closes; focus goes back to `FontButton`. The book's added fonts (C16, `BookFontsContext`)
- *  stand last under `In this book`, each in its own face. C17: the last row opens a file input for one `.ttf` /
- *  `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
+ *  stand last under `In this book`, each in its own face. C17: the last row (absent with `canAdd={false}`) opens a file
+ *  input for one `.ttf` / `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
  *  as tall as its room and the rows between the search and the foot scroll. C18: a file that adds no font says why
  *  in a warning at the foot (`role="alert"`, the row's description; focus on the row) until the list closes or
  *  another file is chosen. C19: a book's font whose file did not load stands in the interface face with the
  *  triangle; while it is the title's, the foot says why (`role="note"`) under a refused file's alert. */
-export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }: FontListProps) {
+export function FontList({
+  font,
+  onFont,
+  triggerRef,
+  crossOffset,
+  reader,
+  foot,
+  faces,
+  added,
+  words,
+  canAdd = true,
+}: FontListProps) {
   const [query, setQuery] = useState("")
   const exts = useId()
-  const added = useContext(BookFontsContext)
   const rows = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const add = useRef<HTMLButtonElement>(null)
@@ -218,7 +236,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
   const seen = useRef(landed?.n ?? 0)
   const q = query.trim().toLowerCase()
   const has = (f: { name: string }) => f.name.toLowerCase().includes(q)
-  const shown = FONTS.filter(has)
+  const shown = faces.filter(has)
   const inBook: RowFont[] = [
     ...shown.filter((f) => f.inBook).map((f): RowFont => ({ kind: "built", font: f })),
     ...added.filter(has).map((f): RowFont => ({ kind: "added", font: f })),
@@ -231,7 +249,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
   // the title's font did not load (C19): the standing foot, a note the title's row is described by; a refused
   // file's alert takes its place until the list closes
   const lost = lostFont(added, font)
-  const standing = lost?.state ? fontWords(lost.state, lost.file) : null
+  const standing = lost?.state ? words(lost.state, lost.file) : null
   const note = useId()
   const describe = (r: RowFont) => (standing && !refused && r.font.name === font ? note : undefined)
   useEffect(() => {
@@ -277,7 +295,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
     return () => {
       input.removeEventListener("cancel", back)
     }
-  }, [])
+  }, [canAdd])
 
   return (
     <FloatingPopover
@@ -309,7 +327,7 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
               onKeyDownCapture={(e: KeyboardEvent) => {
                 if ((e.key === "Enter" || e.key === " ") && onCurrent(e.target)) close()
                 // ↓ on the last font goes to `Add a font file…`
-                if (e.key === "ArrowDown" && e.target instanceof Element) {
+                if (canAdd && e.key === "ArrowDown" && e.target instanceof Element) {
                   const options = rows.current?.querySelectorAll('[role="option"]')
                   if (options && options[options.length - 1] === e.target) {
                     e.preventDefault()
@@ -338,60 +356,64 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
                 {inBook.length > 0 ? (
                   <ListBoxSection title="In this book">
                     {inBook.map((r) => (
-                      <FontRow key={r.font.name} row={r} describedBy={describe(r)} />
+                      <FontRow key={r.font.name} row={r} describedBy={describe(r)} words={words} />
                     ))}
                   </ListBoxSection>
                 ) : null}
                 {more.length > 0 ? (
                   <ListBoxSection title="More fonts">
                     {more.map((r) => (
-                      <FontRow key={r.font.name} row={r} />
+                      <FontRow key={r.font.name} row={r} words={words} />
                     ))}
                   </ListBoxSection>
                 ) : null}
               </ListBox>
             </div>
             <div className="pk-fontlist-foot">
-              <hr className="pk-fontlist-rule" />
-              <Button
-                ref={(el) => {
-                  add.current = el
-                  // `aria-busy` while busy: React Aria's Button does not pass it on
-                  if (busy === null) el?.removeAttribute("aria-busy")
-                  else el?.setAttribute("aria-busy", "true")
-                }}
-                className="pk-fontlist-add"
-                aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
-                aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
-                isPending={busy !== null}
-                onPress={() => {
-                  if (reader && !reader.reading) file.current?.click()
-                }}
-                onKeyDown={(e) => {
-                  // ↑ on the button goes back to the last font; every other key goes on to the layer (Esc closes
-                  // it: React Aria stops a handled key here otherwise)
-                  if (e.key !== "ArrowUp") {
-                    e.continuePropagation()
-                    return
-                  }
-                  const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
-                  options?.[options.length - 1]?.focus()
-                }}
-              >
-                {busy === null ? (
-                  <>
-                    <Icon name="plus" />
-                    <span>Add a font file…</span>
-                    <span id={exts}>.ttf, .otf</span>
-                  </>
-                ) : (
-                  <>
-                    <Spinner />
-                    <span>Adding…</span>
-                    <span className="pk-fontlist-file">{busy}</span>
-                  </>
-                )}
-              </Button>
+              {canAdd ? (
+                <>
+                  <hr className="pk-fontlist-rule" />
+                  <Button
+                    ref={(el) => {
+                      add.current = el
+                      // `aria-busy` while busy: React Aria's Button does not pass it on
+                      if (busy === null) el?.removeAttribute("aria-busy")
+                      else el?.setAttribute("aria-busy", "true")
+                    }}
+                    className="pk-fontlist-add"
+                    aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
+                    aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
+                    isPending={busy !== null}
+                    onPress={() => {
+                      if (reader && !reader.reading) file.current?.click()
+                    }}
+                    onKeyDown={(e) => {
+                      // ↑ on the button goes back to the last font; every other key goes on to the layer (Esc
+                      // closes it: React Aria stops a handled key here otherwise)
+                      if (e.key !== "ArrowUp") {
+                        e.continuePropagation()
+                        return
+                      }
+                      const options = rows.current?.querySelectorAll<HTMLElement>('[role="option"]')
+                      options?.[options.length - 1]?.focus()
+                    }}
+                  >
+                    {busy === null ? (
+                      <>
+                        <Icon name="plus" />
+                        <span>Add a font file…</span>
+                        <span id={exts}>.ttf, .otf</span>
+                      </>
+                    ) : (
+                      <>
+                        <Spinner />
+                        <span>Adding…</span>
+                        <span className="pk-fontlist-file">{busy}</span>
+                      </>
+                    )}
+                  </Button>
+                </>
+              ) : null}
               {refused ? (
                 <div className="pk-fontlist-warn">
                   <WarnBlock id={warn} role="alert" lead={refused.lead} rest={refused.rest} />
@@ -406,18 +428,20 @@ export function FontList({ font, onFont, triggerRef, crossOffset, reader, foot }
                 </div>
               ) : null}
             </div>
-            <input
-              ref={file}
-              type="file"
-              accept=".ttf,.otf"
-              hidden
-              tabIndex={-1}
-              onChange={(e) => {
-                const chosen = e.currentTarget.files?.[0]
-                e.currentTarget.value = ""
-                if (chosen) reader?.read(chosen)
-              }}
-            />
+            {canAdd ? (
+              <input
+                ref={file}
+                type="file"
+                accept=".ttf,.otf"
+                hidden
+                tabIndex={-1}
+                onChange={(e) => {
+                  const chosen = e.currentTarget.files?.[0]
+                  e.currentTarget.value = ""
+                  if (chosen) reader?.read(chosen)
+                }}
+              />
+            ) : null}
             <p className="pk-fontlist-said" role="status">
               {reader?.said}
             </p>

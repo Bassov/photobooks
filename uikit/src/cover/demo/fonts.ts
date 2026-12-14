@@ -1,9 +1,9 @@
 import { createContext, type CSSProperties, useCallback, useEffect, useRef, useState } from "react"
 import type { Step } from "../../frame/demo/state"
-import { titleFace as faceOf } from "../designs"
+import { titleFace as faceOf, lostFont } from "../designs"
 import { fileKind, type Refusal } from "../fileKind"
 import { fontNameOf } from "../fontName"
-import type { AddedFont, Cover } from "../types"
+import type { AddedFont, Cover, FontReader, FontReading } from "../types"
 import { FONTS } from "./cover"
 import { type FontWords, fontWords, refusedToast } from "./fontWords"
 
@@ -15,8 +15,8 @@ import { type FontWords, fontWords, refusedToast } from "./fontWords"
    (C17), the refusals (C18), a font that did not load (C19: `state`; the title in the first built-in face; the
    same file added again mends it). */
 
-export type { AddedFont, FontLoss } from "../types"
-export { addedFont, addedStyle } from "../designs"
+export type { AddedFont, FontFoot, FontLoss, FontReader, FontReading } from "../types"
+export { addedFont, addedStyle, lostFont } from "../designs"
 
 /** The private family of the book's n-th added font. */
 export const addedFamily = (n: number) => `pk-added-${String(n)}`
@@ -28,10 +28,6 @@ export const LATO: AddedFont = { name: "Lato", family: addedFamily(1), file: "La
 
 /** The book's added fonts, for the Title font list's `In this book` (the Cover screen provides them). */
 export const BookFontsContext = createContext<readonly AddedFont[]>([])
-
-/** The added font of this name whose file did not load, if the book holds one. */
-export const lostFont = (fonts: readonly AddedFont[], name: string) =>
-  fonts.find((f) => f.name === name && f.state !== undefined)
 
 /** The book's fonts with `font` in: in the place of a font of its name (a mended one), else last. */
 export function withAdded(fonts: readonly AddedFont[], font: AddedFont): AddedFont[] {
@@ -83,29 +79,9 @@ export function readDelay(hash = location.hash): number {
   return Number.isFinite(ms) && ms > 0 ? ms : 0
 }
 
-/** What the list says at its foot (the warning block of Book settings): its first sentence (600) and the rest. */
-export type FontFoot = FontWords
-
-/** A file being read: its name, and whether the row shows busy yet (after 120 ms). */
-export interface FontReading {
-  file: string
-  shown: boolean
-}
-
 /** What the reader answers: a font to add (none when its name is already in the list), the row's name, whether the
  *  title is set in it (not when another font was picked during the read). */
 export type FontAnswer = (font: AddedFont | null, name: string, setTitle: boolean) => void
-
-/** The reader as the list draws it: the read under way, the status line's words, a count of the fonts that came in
- *  with the name of the last (the list moves focus to it), the words of a file refused while the list was open
- *  (C18: the foot's alert, until the list closes or another file is chosen), and the way in. */
-export interface FontReader {
-  reading: FontReading | null
-  said: string
-  landed: { n: number; name: string }
-  refused: FontWords | null
-  read: (file: File) => void
-}
 
 /** Where a refusal goes (C18, rd-cover-1 4.9.4): the list open → its foot; closed → a plain toast with the triangle.
  *  `refused`: a scenario's refusal standing at the start (CV27–CV29). */
