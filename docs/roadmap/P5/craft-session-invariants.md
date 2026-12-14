@@ -8,9 +8,9 @@ Step 1 of `openspec/changes/craft-session-state/tasks.md`: record today's sessio
 
 ## Scope
 
-- [ ] `src/editor/session/sessionInvariants.ts` (new): pure `checkSessionInvariants(snapshot)`.
-- [ ] `src/editor/session/sessionInvariants.test.ts` (new).
-- [ ] `src/editor/projectSession.phase.test.ts` (new): table-driven per public entry and failure branch, asserts the snapshot tuple after each call; PBT (fast-check) on random public-call sequences over memory fakes asserts the invariants.
+- [x] `src/editor/session/testing/sessionInvariants.ts` (new): pure `checkSessionInvariants(snapshot)`. Under `testing/` (not beside `session/`) so knip's production pass skips a test-only module without a `knip.json` edit; Stryker still mutates it (only `src/core/testing/**` is excluded there).
+- [x] `src/editor/session/testing/sessionInvariants.test.ts` (new).
+- [x] `src/editor/projectSession.phase.test.ts` (new): table-driven per public entry and failure branch, asserts the snapshot tuple after each call; PBT (fast-check) on random public-call sequences over memory fakes asserts the invariants.
 
 ## Done when
 
