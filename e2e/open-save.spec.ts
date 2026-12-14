@@ -52,6 +52,9 @@ test('Start editing from empty home restores empty-editor pasteboard scroll', as
   // Short enough that the tight dock still leaves the pasteboard scrolling.
   await page.setViewportSize({ width: 1280, height: 600 })
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -127,6 +130,9 @@ test('session import then attach library saves without New book; reload hydrates
   test.setTimeout(120_000)
   ensurePhotoFixtures({ includeLargeJpeg: false })
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -279,6 +285,9 @@ test('fresh session Open loads saved book with thumbs and frames', async ({
   const libraryFolder = `photobooks-e2e-open-${String(process.pid)}-${String(Date.now())}`
 
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -341,6 +350,9 @@ test('fresh session Open loads saved book with thumbs and frames', async ({
     })
   })
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })

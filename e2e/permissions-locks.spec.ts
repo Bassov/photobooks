@@ -19,6 +19,9 @@ test('empty home has no re-grant control or lock banner', async ({ page }) => {
 test('Grant access regrant restores the persisted book', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
@@ -129,6 +132,9 @@ test('Grant access regrant restores the persisted book', async ({ page }) => {
 test('locked-elsewhere shows banner and blocks Save', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')
+  await expect(page.getByTestId('welcome-screen')).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })

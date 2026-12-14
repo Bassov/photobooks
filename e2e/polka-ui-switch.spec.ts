@@ -309,7 +309,9 @@ test('S9 the link opens the present interface by keyboard', async ({
   await page.keyboard.press('Tab')
   const link = page.getByRole('link', { name: LINK })
   await expect(link).toBeFocused()
-  await expect(link).toHaveCSS('outline', `${INK} solid 2px`)
+  await expect(link).toHaveCSS('outline-color', INK)
+  await expect(link).toHaveCSS('outline-style', 'solid')
+  await expect(link).toHaveCSS('outline-width', '2px')
   await expect(link).toHaveCSS('outline-offset', '2px')
 
   await page.keyboard.press('Enter')
