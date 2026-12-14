@@ -214,6 +214,8 @@ function makePageNumberingSchema() {
     start: z.number().int().nonnegative(),
     skipFirst: z.boolean(),
     format: z.enum(PAGE_NUMBER_FORMATS),
+    /** The book's folio place; absent → the default master's, else outer. */
+    position: z.enum(['outer', 'centre', 'inner']).optional(),
   })
 }
 
@@ -235,6 +237,8 @@ export const COVER_TITLE_FONTS = ['serif-italic', 'serif', 'sans'] as const
 export const SPINE_DIRECTIONS = ['top-to-bottom', 'bottom-to-top'] as const
 export const COVER_MATERIALS = ['printed', 'linen', 'leatherette'] as const
 export const COVER_FINISHES = ['matte', 'gloss', 'soft-touch'] as const
+/** Cover designs (kit A, B, C, D): Photo all over, Cloth with a photo, Type only, Photo with a title band. */
+export const COVER_DESIGNS = ['photo', 'cloth-photo', 'type', 'band'] as const
 export const SPINE_WIDTH_MIN_MM = 4
 export const SPINE_WIDTH_MAX_MM = 40
 /** `profile`: computed from the print profile; `manual`: `style.spineWidthMm`. */
@@ -260,6 +264,8 @@ function makeCoverSchema() {
     backFill: makeSrgbHexSchema(),
     material: z.enum(COVER_MATERIALS),
     finish: z.enum(COVER_FINISHES),
+    /** Written only when a design is picked; absent → read from the front (`designOf`), never saved on open. */
+    design: z.enum(COVER_DESIGNS).optional(),
   })
   /** Print fields; absent → spine width from the print profile. */
   const print = z.object({ spineWidthSource: z.enum(SPINE_WIDTH_SOURCES) })

@@ -28,6 +28,36 @@ export {
   type CoverPanelName,
 } from './cover'
 export {
+  BARE_PLATE_RATIO,
+  coverFront,
+  designOf,
+  emWidth,
+  fitSpine,
+  setTitle,
+  SPINE_TYPE_MIN,
+  spineType,
+  titleInk,
+  type CoverBox,
+  type CoverDesign,
+  type CoverFront,
+  type CoverFrontInput,
+  type CoverTitle,
+  type PhotoTone,
+  type SpineSet,
+} from './coverDesign'
+export {
+  contrast,
+  INK,
+  lightOn,
+  luminance,
+  mixHex,
+  ON_INK,
+  stampOn,
+  tintOf,
+  wordsOn,
+  type Words,
+} from './coverTone'
+export {
   bookDpiThresholds,
   bookPrintProfile,
   bookPrintProfileRef,
@@ -124,6 +154,7 @@ export {
   type SpineWidthSource,
 } from './schema'
 export {
+  COVER_DESIGNS,
   COVER_FINISHES,
   COVER_MATERIALS,
   COVER_TITLE_FONTS,

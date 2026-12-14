@@ -69,6 +69,11 @@ import {
   createAutosaveController,
   type SavePhase,
 } from './session/autosaveController'
+import type {
+  AccessPhase,
+  ProjectSessionStatus,
+  ProjectSessionSurface,
+} from './session/sessionState'
 import {
   createBookLockController,
   LOCK_BANNER_MESSAGE,
@@ -110,15 +115,6 @@ const DEFAULT_AUTOSAVE_DEBOUNCE_MS = 1000
 
 const ACTIVE_BOOK_KEY = 'photobooks.activeBookId'
 const LIBRARY_ID_KEY = 'photobooks.libraryId'
-
-type ProjectSessionStatus =
-  | { kind: 'idle' }
-  | { kind: 'open'; libraryId: string; bookId: string | null }
-  | { kind: 'error'; code: StorageFailureCode; action: string }
-
-type AccessPhase = 'idle' | 'permission-required' | 'locked-elsewhere'
-
-type ProjectSessionSurface = 'unsupported' | 'welcome' | 'library' | 'editor'
 
 type Listener = () => void
 
@@ -773,9 +769,20 @@ async function handlesReferToSameDirectory(
 async function resolveLibraryIdForHandle(
   handle: SessionDirectoryHandle,
 ): Promise<string> {
-  const peeked = await session.peekLibraryHandle(DEFAULT_LIBRARY_ID)
-  if (peeked.ok && (await handlesReferToSameDirectory(peeked.value, handle))) {
-    return DEFAULT_LIBRARY_ID
+  // The id remembered for this folder (the bound one first); a folder never
+  // seen before gets the default id.
+  const candidates = new Set([
+    libraryId ?? DEFAULT_LIBRARY_ID,
+    DEFAULT_LIBRARY_ID,
+  ])
+  for (const candidate of candidates) {
+    const peeked = await session.peekLibraryHandle(candidate)
+    if (
+      peeked.ok &&
+      (await handlesReferToSameDirectory(peeked.value, handle))
+    ) {
+      return candidate
+    }
   }
   return DEFAULT_LIBRARY_ID
 }
@@ -1818,6 +1825,11 @@ export async function chooseLibraryFolder(): Promise<StorageResult<void>> {
 
 export async function changeLibraryFolder(): Promise<StorageResult<void>> {
   return libraryActivation.openLibrary()
+}
+
+/** `Switch back` after a change of folder: rebind the library it left. */
+export async function switchBackLibrary(): Promise<StorageResult<void>> {
+  return libraryActivation.switchBackLibrary()
 }
 
 export async function selectRecentLibrary(

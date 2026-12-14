@@ -6,9 +6,9 @@ import "./BookTitle.css"
 export interface BookTitleProps {
   value: string
   /** A new title (never empty, never the same as `value`). */
-  onRename?: (title: string) => void
+  onRename?: ((title: string) => void) | undefined
   /** Open as the field with the text selected (scenario A08). */
-  defaultEditing?: boolean
+  defaultEditing?: boolean | undefined
 }
 
 /** The book's title in the top bar (Studio editor.css `.title`, kit.css `.bar-l.is-fit > .title`, `.k-titlefld`):

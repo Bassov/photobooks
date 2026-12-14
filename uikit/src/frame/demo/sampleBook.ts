@@ -32,6 +32,8 @@ export interface SamplePhoto {
   alt: string
   /** The 160 px picture on the sample host. */
   src: string
+  /** The picture's colour while it is on its way (`toneOf`). */
+  tone?: string
 }
 
 /** The one low-res photograph (hand-off rd-demo-book 4.8). */
@@ -54,6 +56,7 @@ export const SAMPLE_PHOTOS: readonly SamplePhoto[] = PHOTOS.map((p) => ({
   taken: TAKEN.get(p.id) ?? 0,
   alt: p.alt,
   src: photoSrc(p.id, 160),
+  ...(p.tone === undefined ? {} : { tone: p.tone }),
 }))
 
 /** The colour of a place while the picture at `src` is on its way (Designer Spec rd-demo-book-1 1): the sample

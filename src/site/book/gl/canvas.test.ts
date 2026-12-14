@@ -89,12 +89,13 @@ describe('grain', () => {
 })
 
 describe('rowBands', () => {
-  it('splits a 2× page grain into 8 whole-cell bands of at most GRAIN_BAND_PX texels', () => {
+  it('splits a 2× page grain into 15 whole-cell bands of at most GRAIN_BAND_PX texels', () => {
     const bands = rowBands(1200, 1600, GRAIN_BAND_PX, 2)
 
-    expect(bands).toHaveLength(8)
-    expect(bands[0]).toEqual([0, 218])
-    expect(bands.at(-1)).toEqual([1526, 1600])
+    expect(GRAIN_BAND_PX).toBe(1 << 17)
+    expect(bands).toHaveLength(15)
+    expect(bands[0]).toEqual([0, 108])
+    expect(bands.at(-1)).toEqual([1512, 1600])
     for (const [y0, y1] of bands) {
       expect(y0 % 2).toBe(0)
       expect((y1 - y0) * 1200).toBeLessThanOrEqual(GRAIN_BAND_PX)
@@ -128,16 +129,44 @@ describe('rowBands', () => {
 })
 
 describe('nextTask', () => {
-  it('resolves on the next timer task', async () => {
-    vi.useFakeTimers()
+  it('resolves in a later task, not a microtask', async () => {
     const done = vi.fn()
 
-    void nextTask().then(done)
+    const next = nextTask().then(done)
+    await Promise.resolve()
     await Promise.resolve()
     expect(done).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(0)
+    await next
 
     expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes its channel once the task runs', async () => {
+    const closes: ReturnType<typeof vi.fn>[] = []
+    vi.stubGlobal(
+      'MessageChannel',
+      class extends MessageChannel {
+        constructor() {
+          super()
+          closes.push(vi.spyOn(this.port1, 'close'))
+        }
+      },
+    )
+
+    await nextTask()
+    vi.unstubAllGlobals()
+
+    expect(closes).toHaveLength(1)
+    expect(closes[0]).toHaveBeenCalledTimes(1)
+  })
+
+  it('needs no timer (no setTimeout nesting clamp)', async () => {
+    vi.useFakeTimers()
+    const timeout = vi.spyOn(globalThis, 'setTimeout')
+
+    await nextTask()
+
+    expect(timeout).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
 })

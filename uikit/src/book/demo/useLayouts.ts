@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { MOVE_MS } from "../Flatplan/take"
 import type { Spread } from "./book"
 import { customOf } from "./custom"
 import { type Frame, type Layout, LAYOUTS } from "./layouts"
@@ -70,8 +71,7 @@ export function rowFor(spread: Spread, kept: Layout): readonly Layout[] {
   return [kept, ...fit].slice(0, 3)
 }
 
-/** How long the photos take to their new frames after Shuffle (hand-off 4.6). */
-export const MOVE_MS = 240
+export { MOVE_MS }
 
 const isField = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select") !== null)

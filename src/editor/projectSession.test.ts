@@ -33,6 +33,7 @@ import {
   adoptCurrentBookInLibrary,
   attachLibraryForTests,
   attachMemoryLibraryForTests,
+  changeLibraryFolder,
   configureProjectSession,
   createBookInLibrary,
   createLibrary,
@@ -60,6 +61,7 @@ import {
   setAccessPhaseForTests,
   setBookGridForTests,
   startSessionEditor,
+  switchBackLibrary,
   tryActivateLibraryBookForTests,
   tryRestore,
 } from './projectSession'
@@ -2615,5 +2617,238 @@ describe('projectSession', () => {
     expect(opened.ok).toBe(false)
     expect(getProjectSessionSnapshot().libraryId).toBeNull()
     expect(getProjectSessionSnapshot().libraryLabel).toBeNull()
+  })
+
+  describe('switch back after a change of folder', () => {
+    const BOOKS_A = [
+      'book-a1',
+      'book-a2',
+      'book-a3',
+      'book-a4',
+      'book-a5',
+      'book-a6',
+      'book-a7',
+      'book-a8',
+      'book-a9',
+    ]
+
+    function folderHandle(name: string) {
+      return {
+        name,
+        isSameEntry: (other: { name?: string }) =>
+          Promise.resolve(other.name === name),
+      }
+    }
+
+    async function bindNineBookLibraryA() {
+      const libA = createMemoryLibraryStorage()
+      const libB = createMemoryLibraryStorage()
+      const session = createMemorySessionState()
+      const handleA = folderHandle('LibA')
+      const handleB = folderHandle('LibB')
+      await libA.updateLibrary({})
+      await libB.updateLibrary({})
+      for (const id of BOOKS_A) {
+        const created = await libA.createBook(makeBook({ id }))
+        expect(created.ok).toBe(true)
+      }
+      let picked: object | null = handleB
+      configureProjectSession({
+        session,
+        createStorage: (handle) => (handle === handleA ? libA : libB),
+        autosaveDebounceMs: 60_000,
+        pickDirectory: () =>
+          Promise.resolve(picked as unknown as FileSystemDirectoryHandle),
+      })
+      const attached = await attachLibraryForTests({
+        storage: libA,
+        session,
+        libraryId: 'lib-a',
+        handle: handleA,
+        mode: 'browse',
+      })
+      expect(attached.ok).toBe(true)
+      return {
+        session,
+        handleA,
+        libB,
+        pick: (next: object | null) => {
+          picked = next
+        },
+      }
+    }
+
+    async function listedIds(): Promise<string[]> {
+      const listed = await listLibraryBooks()
+      assert(listed.ok, 'expected list')
+      return listed.value.map((book) => book.id).sort()
+    }
+
+    it('rebinds library A with its id, nine books and persisted ids', async () => {
+      const { session, handleA } = await bindNineBookLibraryA()
+
+      const changed = await changeLibraryFolder()
+      expect(changed.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('library')
+      expect(await listedIds()).toEqual([])
+
+      const switched = await switchBackLibrary()
+
+      expect(switched.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+      expect(getProjectSessionSnapshot().surface).toBe('library')
+      expect(await listedIds()).toEqual([...BOOKS_A].sort())
+      expect((await session.getActiveIds()).libraryId).toBe('lib-a')
+      const peeked = await session.peekLibraryHandle('lib-a')
+      assert(peeked.ok, 'expected A remembered')
+      expect(peeked.value).toBe(handleA)
+    })
+
+    it('rebinds library A that came in through restore', async () => {
+      const libA = createMemoryLibraryStorage()
+      const libB = createMemoryLibraryStorage()
+      const session = createMemorySessionState()
+      const handleA = folderHandle('LibA')
+      const handleB = folderHandle('LibB')
+      await libA.updateLibrary({})
+      await libB.updateLibrary({})
+      for (const id of BOOKS_A) {
+        const created = await libA.createBook(makeBook({ id }))
+        expect(created.ok).toBe(true)
+      }
+      await session.rememberLibraryHandle('lib-a', handleA, 'LibA')
+      await session.setActiveIds({ libraryId: 'lib-a', bookId: null })
+      const persisted = new Map<string, string>([
+        ['photobooks.libraryId', 'lib-a'],
+      ])
+      configureProjectSession({
+        session,
+        createStorage: (handle) => (handle === handleA ? libA : libB),
+        autosaveDebounceMs: 60_000,
+        pickDirectory: () =>
+          Promise.resolve(handleB as unknown as FileSystemDirectoryHandle),
+        storageKey: {
+          get length() {
+            return persisted.size
+          },
+          clear() {
+            persisted.clear()
+          },
+          getItem: (key: string) => persisted.get(key) ?? null,
+          key: () => null,
+          removeItem(key: string) {
+            persisted.delete(key)
+          },
+          setItem(key: string, value: string) {
+            persisted.set(key, value)
+          },
+        },
+      })
+      const restored = await tryRestore()
+      expect(restored.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+
+      const changed = await changeLibraryFolder()
+      expect(changed.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('library')
+
+      const switched = await switchBackLibrary()
+
+      expect(switched.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+      expect(await listedIds()).toEqual([...BOOKS_A].sort())
+      expect((await session.getActiveIds()).libraryId).toBe('lib-a')
+      expect(persisted.get('photobooks.libraryId')).toBe('lib-a')
+    })
+
+    it('rebinds the e2e memory library after a change of folder', async () => {
+      const attached = await attachMemoryLibraryForTests()
+      expect(attached.ok).toBe(true)
+      const before = await listedIds()
+      expect(getProjectSessionSnapshot().libraryLabel).toBe('Memory Library')
+      configureProjectSession({
+        pickDirectory: () =>
+          Promise.resolve(
+            folderHandle('LibB') as unknown as FileSystemDirectoryHandle,
+          ),
+      })
+
+      const changed = await changeLibraryFolder()
+      expect(changed.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryLabel).toBe('LibB')
+
+      const switched = await switchBackLibrary()
+
+      expect(switched.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('library')
+      expect(getProjectSessionSnapshot().libraryLabel).toBe('Memory Library')
+      expect(await listedIds()).toEqual(before)
+    })
+
+    it('offers one switch back, and none before a change of folder', async () => {
+      await bindNineBookLibraryA()
+      await expect(switchBackLibrary()).resolves.toEqual({
+        ok: false,
+        code: 'not-found',
+      })
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+
+      await changeLibraryFolder()
+      await switchBackLibrary()
+      await expect(switchBackLibrary()).resolves.toEqual({
+        ok: false,
+        code: 'not-found',
+      })
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+    })
+
+    it('switching back clears the home error of a cancelled pick', async () => {
+      const { pick } = await bindNineBookLibraryA()
+      await changeLibraryFolder()
+      pick(null)
+      await changeLibraryFolder()
+      expect(getProjectSessionSnapshot().homeError).not.toBeNull()
+
+      const switched = await switchBackLibrary()
+
+      expect(switched.ok).toBe(true)
+      expect(getProjectSessionSnapshot().homeError).toBeNull()
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+    })
+
+    it('refuses to switch back while an edit in B cannot be saved', async () => {
+      const { libB } = await bindNineBookLibraryA()
+      await changeLibraryFolder()
+      const created = await createBookInLibrary()
+      assert(created.ok, 'expected a book in B')
+      const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+      assert(spreadId !== undefined, 'expected a spread')
+      vi.spyOn(libB, 'saveBook').mockResolvedValue({
+        ok: false,
+        code: 'corrupted',
+      })
+      dispatchBookOp({ type: 'applyTemplate', spreadId, templateId: '2-up' })
+      expect(getProjectSessionSnapshot().dirty).toBe(true)
+
+      const switched = await switchBackLibrary()
+
+      expect(switched.ok).toBe(false)
+      expect(getProjectSessionSnapshot().libraryId).toBe('library')
+      expect(getProjectSessionSnapshot().bookId).toBe(created.value.id)
+    })
+
+    it('a folder remembered under the bound id keeps it; an unseen one gets the default', async () => {
+      const { pick } = await bindNineBookLibraryA()
+
+      pick(folderHandle('LibA'))
+      const reopened = await openLibrary()
+      expect(reopened.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('lib-a')
+
+      pick(folderHandle('LibNew'))
+      const created = await createLibrary()
+      expect(created.ok).toBe(true)
+      expect(getProjectSessionSnapshot().libraryId).toBe('library')
+    })
   })
 })

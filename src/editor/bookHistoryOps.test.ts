@@ -114,6 +114,7 @@ const LABELS: Record<OpType, string | null> = {
   resetSpreadToParent: 'Reset spread to parent',
   setParentPageNumbers: 'Page numbers',
   setPageNumbering: 'Page numbering',
+  setBookPageNumbers: 'Page numbers',
 }
 
 const types = Object.keys(LABELS) as OpType[]
@@ -133,8 +134,8 @@ const KEYS: Partial<Record<OpType, string>> = {
 }
 
 describe('op history table', () => {
-  it('covers all 81 op types', () => {
-    expect(types).toHaveLength(81)
+  it('covers all 82 op types', () => {
+    expect(types).toHaveLength(82)
   })
 
   it('names every undoable op; none falls back to Edit', () => {

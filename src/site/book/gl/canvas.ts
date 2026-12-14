@@ -46,8 +46,12 @@ export function grain(
   x.putImageData(d, 0, y0)
 }
 
-/** texels per grain band: a 2× page (1200 × 1600) grains in 8 tasks */
-export const GRAIN_BAND_PX = 1 << 18
+/**
+ * Texels per grain band: a 2× page (1200 × 1600) grains in 15 tasks. A band
+ * reads back, noises and writes its rows in one task; at 2^18 texels that
+ * task held the main thread 64–75 ms on a loaded runner (gl-faces-longtask).
+ */
+export const GRAIN_BAND_PX = 1 << 17
 
 /**
  * The row bands `[y0, y1)` of a `w` × `h` canvas: whole cells of `cell` rows,
@@ -66,8 +70,18 @@ export function rowBands(
   return bands
 }
 
-/** the next task (`setTimeout` 0) */
+/**
+ * The next task, by a message on a fresh channel: `setTimeout` 0 nested 5
+ * deep (every face yields ~23 times) is clamped to 4 ms, which added ~90 ms
+ * idle per face and stretched 6 faces past the reader's settle timeout
+ * (gl-faces-longtask). A message task has no clamp.
+ */
 export const nextTask = (): Promise<void> =>
   new Promise<void>((resolve) => {
-    setTimeout(resolve, 0)
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
   })

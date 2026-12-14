@@ -1,12 +1,14 @@
-import { FOLDER } from "../../sample/book"
 import { runToast } from "./trayModel"
 
-/** The demo's photo folders: `Choose a folder…` takes the other one (the product opens Chrome's folder dialog). */
-export const TRAY_FOLDERS = [FOLDER, "Thailand 2026 (2)"] as const
+/** The photo folders `Choose a folder…` toggles between in the kit, the book's `folder` first and a second copy of
+ *  it (rd-demo-book: the sample's folder, a second copy); the product opens Chrome's folder dialog instead. */
+export function trayFolders(folder: string): readonly [string, string] {
+  return [folder, `${folder} (2)`]
+}
 
-/** The folder `Choose a folder…` picks in the kit: the first sample folder that is not the current one. */
-export function nextTrayFolder(current: string): string {
-  return TRAY_FOLDERS.find((f) => f !== current) ?? TRAY_FOLDERS[0]
+/** The folder `Choose a folder…` picks in the kit: the first of `folders` that is not the current one. */
+export function nextTrayFolder(current: string, folders: readonly [string, ...string[]]): string {
+  return folders.find((f) => f !== current) ?? folders[0]
 }
 
 /** The note `Check for new photos` ends with when no page handles it: the demo folder has nothing new. */

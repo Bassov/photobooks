@@ -3,6 +3,12 @@ import type { RectMm } from '../geometry/types'
 import { type CoverGeometry, coverGeometry } from '../print/coverGeometry'
 import type { Cover, CoverStyle } from '../schema'
 import {
+  BAND_FILL,
+  type DesignedCover,
+  designedCover,
+  designedTitleNeed,
+} from './coverDesignPdf'
+import {
   cm,
   type Embedded,
   embedPhotos,
@@ -58,6 +64,8 @@ interface CoverText {
   font: TextFont
   color: string
   oblique: boolean
+  /** Letter spacing in mm (`Tc`); omitted: none set. */
+  tracking?: number
   /** Sheet mm → the lines' mm; omitted: the sheet itself. */
   matrix?: Matrix
   lines: { text: string; x: number; baseline: number }[]
@@ -92,16 +100,24 @@ export async function paintCoverPdf(
   const stream = streamPdf(lib, doc.context, input.onChunk)
 
   const geometry = coverGeometry(profile, book)
+  const { design } = book.cover.style
   const { assetId } = book.cover.front
+  // `type` (C) has no photo's place: its photo is not printed.
   const { embedded, skipped } = await embedPhotos(
     lib,
     doc,
     stream,
-    assetId === undefined ? [] : [{ assetId }],
+    assetId === undefined || design === 'type' ? [] : [{ assetId }],
     input,
   )
   const photo = embedded.get(assetId)
-  const fonts = await loadPdfFonts(lib, doc, fontNeeds(book.cover), input.fonts)
+  const needs = fontNeeds(book.cover)
+  if (design !== undefined) {
+    const { weight, text } = designedTitleNeed(design, book.cover)
+    const { family } = titleFace(book.cover.style.titleFont)
+    needs.push({ font: { family, weight }, text })
+  }
+  const fonts = await loadPdfFonts(lib, doc, needs, input.fonts)
 
   const bleedMm = marks ? profile.coverBleedMm : 0
   const { sheetW, sheetH } = geometry
@@ -140,11 +156,40 @@ export async function paintCoverPdf(
     bleedRect(),
     lib.fill(),
   ]
-  if (photo !== undefined) {
-    ops.push(...paintFront(lib, page, geometry, bleedMm, photo, book.cover))
-  }
-  for (const text of coverTexts(book.cover, geometry, fonts)) {
-    ops.push(...paintText(lib, page, fonts, text))
+  if (design === undefined) {
+    if (photo !== undefined) {
+      ops.push(...paintFront(lib, page, geometry, bleedMm, photo, book.cover))
+    }
+    for (const text of coverTexts(book.cover, geometry, fonts)) {
+      ops.push(...paintText(lib, page, fonts, text))
+    }
+  } else {
+    const face = titleFace(book.cover.style.titleFont)
+    const designed = designedCover(
+      {
+        design,
+        cover: book.cover,
+        geometry,
+        metrics: fonts,
+        face,
+        photo:
+          photo === undefined
+            ? undefined
+            : {
+                ratio: orientedAspect(
+                  photo.width,
+                  photo.height,
+                  photo.orientation,
+                ),
+                image: photo,
+              },
+      },
+      bleedMm,
+    )
+    ops.push(...paintDesigned(lib, page, designed, book.cover))
+    for (const text of coverTexts(book.cover, geometry, fonts, designed)) {
+      ops.push(...paintText(lib, page, fonts, text))
+    }
   }
   ops.push(lib.popGraphicsState())
   if (marks) {
@@ -190,7 +235,43 @@ function paintFront(
   cover: Cover,
 ): PDFOperator[] {
   const box = geometry.rects.frontPhoto
-  const clip = frontBleedBox(box, bleedMm)
+  return paintPhoto(lib, page, box, frontBleedBox(box, bleedMm), photo, cover)
+}
+
+/** A designed front: the photo in its box (grown to the open edges), then the white bands. */
+function paintDesigned(
+  lib: PdfLib,
+  page: PDFPage,
+  designed: DesignedCover<Embedded>,
+  cover: Cover,
+): PDFOperator[] {
+  const ops: PDFOperator[] = []
+  if (designed.photo !== undefined) {
+    const { wrapped, clip, image } = designed.photo
+    ops.push(...paintPhoto(lib, page, wrapped, clip, image, cover))
+  }
+  for (const { clip } of designed.bands) {
+    ops.push(
+      lib.setFillingRgbColor(...rgb(BAND_FILL)),
+      lib.rectangle(clip.x, clip.y, clip.width, clip.height),
+      lib.fill(),
+    )
+  }
+  return ops
+}
+
+/**
+ * The front photo in `box` as the canvas places it, grown about its anchor
+ * to cover `clip` and clipped to it.
+ */
+function paintPhoto(
+  lib: PdfLib,
+  page: PDFPage,
+  box: RectMm,
+  clip: RectMm,
+  photo: Embedded,
+  cover: Cover,
+): PDFOperator[] {
   const aspect = orientedAspect(photo.width, photo.height, photo.orientation)
   const rect = coverPhotoRect(box, aspect, cover.front.crop, clip)
   const name = page.node.newXObject('Image', photo.ref)
@@ -242,6 +323,7 @@ function coverTexts(
   cover: Cover,
   geometry: CoverGeometry,
   fonts: PdfFonts,
+  designed?: DesignedCover<Embedded>,
 ): CoverText[] {
   const { trimW, trimH, wrap, rects } = geometry
   const sizes = textSizes(geometry)
@@ -276,18 +358,21 @@ function coverTexts(
   }
 
   if (cover.spine.text !== '') {
-    const font = {
+    // A design sets the spine by the core's rule (`fitSpine`).
+    const set = designed?.spine
+    const font = set?.font ?? {
       family: face.family,
       weight: face.weight,
       sizeMm: sizes.spine,
     }
     const line = lineOf(font)
     const measure = (text: string) => fonts.width(text, font)
-    const text = ellipsize(measure, cover.spine.text, spineLength(geometry))
+    const text =
+      set?.text ?? ellipsize(measure, cover.spine.text, spineLength(geometry))
     const turn = cover.style.spineDirection === 'bottom-to-top' ? -90 : 90
     texts.push({
       font,
-      color: INK_COLOR,
+      color: set?.color ?? INK_COLOR,
       oblique: face.oblique,
       matrix: compose(
         translate(rects.spine.x + geometry.spine / 2, wrap + trimH / 2),
@@ -303,7 +388,18 @@ function coverTexts(
     })
   }
 
-  if (cover.front.text !== '') {
+  if (designed !== undefined) {
+    const { title } = designed
+    if (title !== undefined) {
+      texts.push({
+        font: title.font,
+        color: title.color,
+        oblique: title.oblique,
+        tracking: title.tracking,
+        lines: title.lines,
+      })
+    }
+  } else if (cover.front.text !== '') {
     const font = {
       family: face.family,
       weight: face.weight,
@@ -342,6 +438,9 @@ function paintText(
   const ops = [lib.pushGraphicsState()]
   if (text.matrix !== undefined) ops.push(cm(lib, text.matrix))
   ops.push(lib.setFillingRgbColor(...rgb(text.color)))
+  if (text.tracking !== undefined) {
+    ops.push(lib.setCharacterSpacing(text.tracking))
+  }
   for (const line of text.lines) {
     if (line.text === '') continue
     const show = fonts.show(page, text.font, line.text, line.x, line.baseline)

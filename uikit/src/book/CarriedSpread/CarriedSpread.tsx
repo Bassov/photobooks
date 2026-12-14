@@ -1,14 +1,10 @@
-import { useLayoutEffect, useRef } from "react"
+import { type ReactNode, useLayoutEffect, useRef } from "react"
 import type { CarriedBox } from "../Carried/Carried"
-import type { SampleBook } from "../demo/book"
-import { cropsOf } from "../demo/paper"
-import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import "./CarriedSpread.css"
 
 export interface CarriedSpreadProps {
-  book: SampleBook
-  /** The spread carried, by index. */
-  index: number
+  /** The carried spread's paper (`SpreadPaper` at `width`). */
+  paper: ReactNode
   /** Its paper's box as it would stand untransformed, in the whole book's wrap (px): the cell paper's size, kept
    *  where the pointer took it. */
   x: number
@@ -32,7 +28,7 @@ const token = (name: string, or: string) =>
  *  `.fp-cell.is-lifted .fp-paper`): its paper on `--shadow-lifted`, 1.03 of its size, turned −0.6°. It hangs over
  *  the cells and under the line that shows where it lands (Designer decision, D10.11: the paper hangs where the
  *  label row was taken, so it would hide the line), takes no pointer and is not read (the cell in its own place is). */
-export function CarriedSpread({ book, index, x, y, width, height, back = null, onBack }: CarriedSpreadProps) {
+export function CarriedSpread({ paper, x, y, width, height, back = null, onBack }: CarriedSpreadProps) {
   const root = useRef<HTMLDivElement>(null)
   // it lifts from the cell's paper on the spring, once, as it mounts
   useLayoutEffect(() => {
@@ -74,7 +70,7 @@ export function CarriedSpread({ book, index, x, y, width, height, back = null, o
       data-back={back ? "" : undefined}
       style={{ left: x, top: y, width, height }}
     >
-      <SpreadPaper book={book} index={index} width={width} crops={cropsOf(book.spreads[index])} />
+      {paper}
     </div>
   )
 }

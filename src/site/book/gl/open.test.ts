@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTask } from './canvas'
 import { OpenBook, curve, readAt } from './open'
 import {
   digest,
@@ -29,10 +30,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const settle = () =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, 0)
-  })
+/** drains the endpaper's grain tasks (`nextTask`, a message) and timers: their order is not fixed */
+const settle = async () => {
+  for (let i = 0; i < 3; i++) {
+    await nextTask()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  }
+}
 /** narrows a scene child to a Group; throws when it is not one */
 const isGroup = (o: unknown): o is Group => o instanceof THREE.Group
 const asGroup = (o: unknown): Group => {

@@ -8,6 +8,7 @@ import type {
 } from '../../project'
 import type { RequestReadwritePermission } from './browserProjectSessionPlatform'
 import type { SavePhase } from './autosaveController'
+import type { AccessPhase } from './sessionState'
 
 export const LOCK_BANNER_MESSAGE =
   'This book is open in another tab. Close it there and try again.'
@@ -21,9 +22,7 @@ export interface BookLockControllerHost {
   bumpSaveEpoch: () => void
   /** Reset book store to locked placeholder and clear dirty (no autosave). */
   clearLockedPlaceholderDocument: () => void
-  setAccessPhase: (
-    phase: 'idle' | 'permission-required' | 'locked-elsewhere',
-  ) => void
+  setAccessPhase: (phase: AccessPhase) => void
   setBookId: (id: string | null) => void
   getBookId: () => string | null
   persistIds: () => void

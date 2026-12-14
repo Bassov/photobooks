@@ -426,13 +426,16 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-book-from-folder-core](roadmap/P5/polka-book-from-folder-core.md) — Bug: /next-roadmap-item polka-book-from-folder-core
 - [ ] [feature] [polka-sample-gate](roadmap/P5/polka-sample-gate.md) — Bug: /next-roadmap-item polka-sample-gate
 - [ ] [lite] [review-f17-book-session-reset](roadmap/P5/review-f17-book-session-reset.md) — Bug: /next-roadmap-item review-f17-book-session-reset
+- [ ] [lite] [polka-switch-back](roadmap/P5/polka-switch-back.md) — Bug: /next-roadmap-item polka-switch-back
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
 - [ ] [feature] [craft-library-field-store](roadmap/P5/craft-library-field-store.md) — Bug: /next-roadmap-item craft-library-field-store
 - [ ] [lite] [review-f14-open-parses-twice](roadmap/P5/review-f14-open-parses-twice.md) — Bug: /next-roadmap-item review-f14-open-parses-twice
 - [ ] [feature] [craft-session-state](roadmap/P5/craft-session-state.md) — Bug: /next-roadmap-item craft-session-state
 - [ ] [lite] [craft-session-invariants](roadmap/P5/craft-session-invariants.md) — Bug: /next-roadmap-item craft-session-invariants
+- [ ] [lite] [craft-session-state-type](roadmap/P5/craft-session-state-type.md) — Bug: /next-roadmap-item craft-session-state-type
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
+- [ ] [lite] [gl-faces-longtask](roadmap/P5/gl-faces-longtask.md) — Bug: /next-roadmap-item gl-faces-longtask
 - [ ] [lite] [main-red-sample-host](roadmap/P5/main-red-sample-host.md) — Bug: /next-roadmap-item main-red-sample-host
 - [ ] [lite] [demo-start-shortcuts](roadmap/P5/demo-start-shortcuts.md) — Bug: /next-roadmap-item demo-start-shortcuts
 - [ ] [feature] [design-r93-design-sample-spread](roadmap/P5/design-r93-design-sample-spread.md) — Bug: /next-roadmap-item design-r93-design-sample-spread
@@ -453,17 +456,27 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [review-f12b-opfs-eviction](roadmap/P5/review-f12b-opfs-eviction.md) — Bug: /next-roadmap-item review-f12b-opfs-eviction
 - [ ] [lite] [demo-master-book-settings](roadmap/P5/demo-master-book-settings.md) — Bug: /next-roadmap-item demo-master-book-settings
 - [ ] [feature] [polka-plan-model](roadmap/P5/polka-plan-model.md) — Bug: /next-roadmap-item polka-plan-model
+- [ ] [lite] [polka-finish-door](roadmap/P5/polka-finish-door.md) — Bug: /next-roadmap-item polka-finish-door
+- [ ] [lite] [polka-cover-door](roadmap/P5/polka-cover-door.md) — Bug: /next-roadmap-item polka-cover-door
+- [ ] [lite] [polka-kit-bar-door](roadmap/P5/polka-kit-bar-door.md) — Bug: /next-roadmap-item polka-kit-bar-door
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
 - [ ] [lite] [review-f18b-test-hooks-off-prod-path](roadmap/P5/review-f18b-test-hooks-off-prod-path.md) — Bug: /next-roadmap-item review-f18b-test-hooks-off-prod-path
+- [ ] [feature] [polka-kit-tray](roadmap/P5/polka-kit-tray.md) — Bug: /next-roadmap-item polka-kit-tray
 - [ ] [feature] [polka-making-core](roadmap/P5/polka-making-core.md) — Bug: /next-roadmap-item polka-making-core
 - [ ] [lite] [review-f18c-e2e-enter-with-library](roadmap/P5/review-f18c-e2e-enter-with-library.md) — Bug: /next-roadmap-item review-f18c-e2e-enter-with-library
+- [ ] [feature] [polka-kit-plan](roadmap/P5/polka-kit-plan.md) — Bug: /next-roadmap-item polka-kit-plan
+- [ ] [feature] [polka-kit-paper](roadmap/P5/polka-kit-paper.md) — Bug: /next-roadmap-item polka-kit-paper
 - [ ] [lite] [demo-master-preview-twice](roadmap/P5/demo-master-preview-twice.md) — Bug: /next-roadmap-item demo-master-preview-twice
 - [ ] [feature] [polka-cover-photo-ops](roadmap/P5/polka-cover-photo-ops.md) — Bug: /next-roadmap-item polka-cover-photo-ops
+- [ ] [feature] [polka-cover-designs](roadmap/P5/polka-cover-designs.md) — Bug: /next-roadmap-item polka-cover-designs
+- [ ] [feature] [polka-page-number-place](roadmap/P5/polka-page-number-place.md) — Bug: /next-roadmap-item polka-page-number-place
 - [ ] [feature] [review-f1-publish-scope](roadmap/P5/review-f1-publish-scope.md) — Bug: /next-roadmap-item review-f1-publish-scope
 - [ ] [feature] [design-r93-table-stand-in](roadmap/P5/design-r93-table-stand-in.md) — Bug: /next-roadmap-item design-r93-table-stand-in
 - [ ] [feature] [polka-editor-frame](roadmap/P5/polka-editor-frame.md) — Bug: /next-roadmap-item polka-editor-frame
 - [ ] [feature] [polka-hosting-machines](roadmap/P5/polka-hosting-machines.md) — Bug: /next-roadmap-item polka-hosting-machines
 - [ ] [lite] [design-r93-making-pace](roadmap/P5/design-r93-making-pace.md) — Bug: /next-roadmap-item design-r93-making-pace
+- [ ] [feature] [polka-cover-pdf](roadmap/P5/polka-cover-pdf.md) — Bug: /next-roadmap-item polka-cover-pdf
+- [ ] [lite] [polka-cover-fonts](roadmap/P5/polka-cover-fonts.md) — Bug: /next-roadmap-item polka-cover-fonts
 - [ ] [feature] [craft-hit-testing](roadmap/P5/craft-hit-testing.md) — Bug: /next-roadmap-item craft-hit-testing
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
@@ -474,6 +487,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
+- [ ] [feature] [polka-book-from-folder](roadmap/P5/polka-book-from-folder.md) — Bug: /next-roadmap-item polka-book-from-folder
 - [ ] [lite] [demo-photo-kept](roadmap/P5/demo-photo-kept.md) — Bug: /next-roadmap-item demo-photo-kept
 - [ ] [lite] [demo-fill-empty](roadmap/P5/demo-fill-empty.md) — Bug: /next-roadmap-item demo-fill-empty
 - [ ] [prep] [polka-kit-source](roadmap/P5/polka-kit-source.md) — Bug: Polka: the product reads the kit in place (two doors in src/polka/, kit types pass the product's flags, polka tree checks)

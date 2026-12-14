@@ -26,7 +26,7 @@ const retryRestore = () => {
   void tryRestore()
 }
 
-/** Until P07b the drop is not Start's: no frame, nothing refused. */
+/** No screen's drop (the session not read yet): no frame, nothing refused. */
 const NO_DROP: FolderDrop = { over: false, handlers: {} }
 
 /** `Shortcuts` and `Settings` are off rows until P20 and P43 ship their screens. */
@@ -35,12 +35,18 @@ const OFF_ROWS: NonNullable<StartBarProps['off']> = ['shortcuts', 'settings']
 export interface StartFrameProps {
   /** The session is not read yet: the bar alone, `aria-busy` on the root. */
   busy?: boolean
+  /** A folder carried over the window (the screen's `useFolderDrop`). */
+  drop?: FolderDrop
   children?: ReactNode
 }
 
 /** The kit's Start screen around a product screen: the bar, the session's
  *  toasts, the root filling the window (no `size`). */
-export function StartFrame({ busy = false, children }: StartFrameProps) {
+export function StartFrame({
+  busy = false,
+  drop = NO_DROP,
+  children,
+}: StartFrameProps) {
   const { homeError, accessPhase } = useProjectSnapshot()
   const [own] = useState(() => new ToastQueue())
   const toasts = useContext(StartToasts) ?? own
@@ -68,7 +74,7 @@ export function StartFrame({ busy = false, children }: StartFrameProps) {
   return (
     <StartScreen
       bar={<StartBar ref={bar} off={OFF_ROWS} />}
-      drop={NO_DROP}
+      drop={busy ? NO_DROP : drop}
       toasts={toasts}
     >
       {busy ? null : children}

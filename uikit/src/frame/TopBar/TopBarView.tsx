@@ -145,7 +145,7 @@ export function TopBarView({
           off={more?.off}
           onAction={(action) => onMore?.(action, moreButton())}
         />
-        <Button className="pk-topbar-preview" isDisabled={previewOff} onPress={onPreview}>
+        <Button className="pk-topbar-preview" isDisabled={previewOff} {...(onPreview && { onPress: onPreview })}>
           Preview
         </Button>
         <FinishButton {...finish} state={making || isOff("finish") ? "off" : (finish?.state ?? "rest")} />

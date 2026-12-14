@@ -248,7 +248,7 @@ test('F2 A02: the library by name; Change calls the folder dialog at once', asyn
   await expect(page.locator('.pk-stp-line')).toHaveText('PolkaChange')
   await expect(
     page.getByRole('button', { name: 'Choose a photo folder…' }),
-  ).toBeDisabled()
+  ).toBeEnabled()
   await expect(page.locator('.pk-dropframe')).not.toHaveAttribute('data-over')
   const product = await measure(page)
   expectParity(product, await measureKit(page, 'Library chosen'))
