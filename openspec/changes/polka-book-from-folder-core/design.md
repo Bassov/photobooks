@@ -12,14 +12,16 @@
 
 ## Touch-set & Test Plan
 
-| Path                                        | Why                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------- |
-| `src/editor/session/bookFromFolder.ts`      | new module                                                          |
-| `src/editor/session/bookFromFolder.test.ts` | unit tests                                                          |
-| `src/editor/useChromeImport.tsx`            | calls the moved path                                                |
-| `src/editor/photoRootSession.ts`            | `rescanPhotoFolderNow`: awaits the whole rescan for the added count |
-| `src/editor/photoRootSession.test.ts`       | its tests                                                           |
-| `src/editor/projectSession.ts`              | test API line + type                                                |
+| Path                                          | Why                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------- |
+| `src/editor/session/bookFromFolder.ts`        | new module                                                          |
+| `src/editor/session/bookFromFolder.test.ts`   | unit tests                                                          |
+| `src/editor/useChromeImport.tsx`              | calls the moved path                                                |
+| `src/editor/useChromeImport.persist.test.tsx` | imports the moved status constant                                   |
+| `src/editor/editorHardNos.test.ts`            | imports the moved status text                                       |
+| `src/editor/photoRootSession.ts`              | `rescanPhotoFolderNow`: awaits the whole rescan for the added count |
+| `src/editor/photoRootSession.test.ts`         | its tests                                                           |
+| `src/editor/projectSession.ts`                | test API line + type                                                |
 
-- Tests: unit for the Done-when cases; `useChromeImport.*.test.tsx`, `e2e/filmstrip*`, `photo-id-reopen-rescan`
+- Tests: unit for the Done-when cases; `useChromeImport.*.test.tsx` (import path only), `e2e/filmstrip*`, `photo-id-reopen-rescan`
   unedited.
