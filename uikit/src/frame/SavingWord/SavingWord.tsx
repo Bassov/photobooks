@@ -7,7 +7,7 @@ export interface SavingWordProps {
   /** null while the folder is read and the book made: nothing is written yet. */
   state: SavingState | null
   /** `Not saved`: bring back the toast that says why. */
-  onShowWhy?: () => void
+  onShowWhy?: (() => void) | undefined
 }
 
 const WORDS = { saved: "Saved", unsaved: "Unsaved changes", saving: "Saving…" } as const
@@ -18,7 +18,7 @@ export function SavingWord({ state, onShowWhy }: SavingWordProps) {
   if (state === null) return null
   if (state === "failed")
     return (
-      <AriaButton className="pk-notsaved" onPress={onShowWhy}>
+      <AriaButton className="pk-notsaved" {...(onShowWhy && { onPress: onShowWhy })}>
         <Icon name="tri" />
         <span>Not saved</span>
       </AriaButton>

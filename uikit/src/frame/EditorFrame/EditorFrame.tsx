@@ -8,15 +8,15 @@ export interface EditorFrameProps {
   /** The top bar (56 tall). */
   bar: ReactNode
   /** What stands on the table, and the bars that float over it. */
-  table?: ReactNode
+  table?: ReactNode | undefined
   /** Design only: the inspector, 300 wide at the right of the table. */
-  inspector?: ReactNode
+  inspector?: ReactNode | undefined
   /** What stands beside the table at its right, in the body (Arrange's Layouts sheet); the table narrows. */
-  beside?: ReactNode
+  beside?: ReactNode | undefined
   /** The photo tray: full (98) in Arrange, one line (40) in Design. */
-  tray?: ReactNode
+  tray?: ReactNode | undefined
   /** The table's landmark (`main`): what is placed by its box (the toasts) reads it. */
-  tableRef?: Ref<HTMLElement>
+  tableRef?: Ref<HTMLElement> | undefined
 }
 
 /** The editor's frame (Studio editor.css `.app`, kit.css `.screen .app`, `.k-body`, `.k-insp`, `.tray`,

@@ -11,11 +11,11 @@ export type FinishState = "rest" | "off" | "run" | "warn"
 export interface FinishProps {
   state: FinishState
   /** The percent shown while `run`. */
-  pct?: number
+  pct?: number | undefined
   /** The tooltip while `run` or `warn`: the run's sentence, or what did not happen; while `off`: why it is off
    *  (rd-book 4.10, the book's photo folder withheld). */
-  tip?: string
-  onPress?: () => void
+  tip?: string | undefined
+  onPress?: (() => void) | undefined
 }
 
 /** The top bar's Finish button (Designer spec rd-finish 4.5; Studio kit.js `finishButton`, kit.css `.k-finrun`,
@@ -31,9 +31,9 @@ export function FinishButton({ state, pct = 0, tip, onPress }: FinishProps) {
       className="pk-topbar-finish"
       data-state={state}
       isDisabled={state === "off" && !offWithTip}
-      aria-disabled={offWithTip ? "true" : undefined}
-      onPress={offWithTip ? undefined : onPress}
-      aria-label={tip ? `Finish. ${tip}` : undefined}
+      {...(offWithTip && { "aria-disabled": "true" as const })}
+      {...(offWithTip || !onPress ? {} : { onPress })}
+      {...(tip && { "aria-label": `Finish. ${tip}` })}
     >
       {state === "run" ? (
         <>

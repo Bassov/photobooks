@@ -107,9 +107,8 @@ export const KIT_FRAME_TS = `${TREE}/kitFrame.ts`
 export const KIT_BOOK_TS = `${TREE}/kitBook.ts`
 /**
  * Modules of `uikit/src/` the frame door opens, in this order; each K item adds what it closed.
- * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: BackButton,
- * FinishButton, PhotoBar, Preview, SizeButton, TopBar/HistoryButton, TrayLine, ZoomItem;
- * ShortcutsSheet imports `react-aria`, which the product does not list.
+ * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: PhotoBar,
+ * Preview, TrayLine, ZoomItem; ShortcutsSheet imports `react-aria`, which the product does not list.
  */
 export const FRAME_MODULES = Object.freeze([
   'frame/BookTitle/BookTitle',
@@ -117,6 +116,14 @@ export const FRAME_MODULES = Object.freeze([
   'frame/LeftOutPopover/LeftOutPopover',
   'frame/MoreMenu/MoreMenu',
   'frame/Table/Table',
+  'frame/types',
+  'frame/BackButton/BackButton',
+  'frame/FinishButton/FinishButton',
+  'frame/SavingWord/SavingWord',
+  'frame/SizeButton/SizeButton',
+  'frame/TopBar/HistoryButton',
+  'frame/TopBar/TopBarView',
+  'frame/EditorFrame/EditorFrame',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.

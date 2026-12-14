@@ -20,7 +20,9 @@ export function useFrameNarrow<T extends HTMLElement>() {
     // layout width, not the box on screen: the feature page scales its stage
     setWidth(el.offsetWidth)
     const ro = new ResizeObserver(([entry]) => {
-      setWidth(entry.borderBoxSize[0].inlineSize)
+      // one observed element: one entry with one box
+      const box = entry?.borderBoxSize[0]
+      if (box) setWidth(box.inlineSize)
     })
     ro.observe(el)
     return () => {

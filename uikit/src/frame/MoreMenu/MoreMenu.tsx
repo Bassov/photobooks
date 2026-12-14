@@ -17,8 +17,8 @@ export interface MoreMenuProps {
   /** While the book is made Preview is off, in the bar and in the menu. */
   previewOff?: boolean
   /** Open from the start (scenario A12). */
-  defaultOpen?: boolean
-  onAction?: (action: MoreAction) => void
+  defaultOpen?: boolean | undefined
+  onAction?: ((action: MoreAction) => void) | undefined
   /** Rows drawn off (the holder's reasons; `previewOff` adds Preview). */
   off?: readonly MoreAction[] | undefined
 }
