@@ -3,7 +3,7 @@ import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { type History, redoStep, redone, sampleHistory, type Step, undoStep, undone, withStep } from "../../frame/demo/state"
 import { spineText, titleColour } from "../designs"
 import { lightOn } from "../tone"
-import { type Cover, PLACES, type TypedPlace } from "../types"
+import { type Cover, oneLine, PLACES, type TypedPlace } from "../types"
 import { type CoverPhotoShot, withPhotoShot } from "./cover"
 import { type FontChange, withFont } from "./fonts"
 
@@ -13,7 +13,7 @@ import { type FontChange, withFont } from "./fonts"
    step of the top bar's Undo. The spine (C6) is typed in its field beside the cover, the same way. */
 
 export type { TextPlace, TypedPlace } from "../types"
-export { PLACES }
+export { oneLine, PLACES }
 
 /** A scenario's start: a place being typed (with a draft and words of it picked), a place under the pointer, the
  *  places empty. */
@@ -37,9 +37,6 @@ export function withText(cover: Cover, place: TypedPlace, text: string | undefin
   const { spine: _edited, ...follows } = cover
   return follows
 }
-
-/** The text a place holds: no line breaks (Enter keeps; a pasted break is a space). */
-export const oneLine = (text: string) => text.replace(/\r\n|\r|\n/g, " ")
 
 /** The cover a scenario starts with: the places emptied for CV16. */
 export const withTextStart = (cover: Cover, start?: TextStart): Cover =>

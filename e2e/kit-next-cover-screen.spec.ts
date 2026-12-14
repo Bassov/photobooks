@@ -275,16 +275,22 @@ test('CV01: face shadows, safe frames, the spine`s text, the note and its tick',
   }
   expect(await css(face(page, 'spine'), 'background-color')).toBe(CLOTH)
 
-  // safe frames: Generic's 5 mm on all four sides of the back and the front, 1 px dashed cyan, not read
+  // safe frames: Generic's 5 mm on the top, the bottom and the outer edge, its 8 mm hinge on the spine's edge
+  // (rd-prod-w5 KC2), 1 px dashed cyan, not read
   for (const which of ['back', 'front'] as const) {
     const f = await box(face(page, which))
     const safe = face(page, which).locator('.pk-coverset-safe')
     await expect(safe).toHaveAttribute('aria-hidden', 'true')
     const sb = await box(safe)
     const inX = (5 / 280) * f.width
+    const hinge = (8 / 280) * f.width
     const inY = (5 / 210) * f.height
-    near(sb.x - f.x, inX, `${which} safe left`)
-    near(f.x + f.width - (sb.x + sb.width), inX, `${which} safe right`)
+    near(sb.x - f.x, which === 'front' ? hinge : inX, `${which} safe left`)
+    near(
+      f.x + f.width - (sb.x + sb.width),
+      which === 'back' ? hinge : inX,
+      `${which} safe right`,
+    )
     near(sb.y - f.y, inY, `${which} safe top`)
     near(f.y + f.height - (sb.y + sb.height), inY, `${which} safe bottom`)
     expect(await css(safe, 'outline-style')).toBe('dashed')

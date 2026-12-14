@@ -84,6 +84,23 @@ export type TextPlace = "title" | "back"
 /** A place whose text is typed: the two in place and the spine's (in its field). */
 export type TypedPlace = TextPlace | "spine"
 
+/** What a text place (the title, the back, the spine) takes of the Cover screen's text state (`useCoverText`):
+ *  whether it is typed, whether its box and ring are light, whether it starts under the pointer, and what it does. */
+export interface CoverTextState {
+  /** The place is being typed. */
+  typing: boolean
+  /** The typing box and the focus ring are light (rd-cover-2 4.10.1). */
+  light: boolean
+  /** The place starts under the pointer (a scenario's still); the real pointer takes over. */
+  defaultHover?: boolean
+  onBegin: () => void
+  /** Each letter as typed: the cover shows it at once. */
+  onDraft: (text: string) => void
+}
+
+/** The text a place holds: no line breaks (Enter keeps; a pasted break is a space). */
+export const oneLine = (text: string) => text.replace(/\r\n|\r|\n/g, " ")
+
 /** Per place: its name (`Back text: Bangkok…`, spec 4.8), the words of an empty place, the step a change makes. An
  *  empty spine draws nothing (hand-off rd-cover 4.4): its words are its name's only. */
 export const PLACES: Record<TypedPlace, { name: string; empty: string; step: string }> = {
