@@ -68,28 +68,36 @@ describe('PolkaApp', () => {
     },
   )
 
-  it.each(['unsupported', 'editor'])(
-    'shows the stand-in for surface %s',
-    (surface) => {
-      const { container } = render(<PolkaApp />)
+  it('shows the kit unsupported screen for surface unsupported', () => {
+    const { container } = render(<PolkaApp />)
 
-      act(() => {
-        session.setSurface(surface)
-      })
+    act(() => {
+      session.setSurface('unsupported')
+    })
 
-      const main = container.querySelector('main')
-      expect(main?.className).toBe('po-root')
-      expect(main?.dataset.surface).toBe(surface)
-      expect(screen.getByText('This screen is not rebuilt yet').tagName).toBe(
-        'P',
-      )
-      expect(
-        screen.getByText(
-          'The new interface does not have it so far. The present one does.',
-        ).tagName,
-      ).toBe('P')
-    },
-  )
+    const main = container.querySelector('main')
+    expect(main?.dataset.surface).toBe('unsupported')
+    expect(screen.getByRole('region', { name: 'Start' })).toBeTruthy()
+    expect(screen.queryByText('This screen is not rebuilt yet')).toBeNull()
+  })
+
+  it.each(['editor'])('shows the stand-in for surface %s', (surface) => {
+    const { container } = render(<PolkaApp />)
+
+    act(() => {
+      session.setSurface(surface)
+    })
+
+    const main = container.querySelector('main')
+    expect(main?.className).toBe('po-root')
+    expect(main?.dataset.surface).toBe(surface)
+    expect(screen.getByText('This screen is not rebuilt yet').tagName).toBe('P')
+    expect(
+      screen.getByText(
+        'The new interface does not have it so far. The present one does.',
+      ).tagName,
+    ).toBe('P')
+  })
 
   it('links to the present interface and takes no focus on load', () => {
     window.history.replaceState(null, '', '/?ui=polka&testLibrary#top')
