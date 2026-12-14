@@ -2,16 +2,18 @@ import type { LibraryStorage } from '../../project'
 import type {
   AccessPhase,
   ProjectSessionSurface,
+  SessionLockFields,
   SessionUi,
 } from './sessionState'
-import { INITIAL_SESSION_UI } from './sessionState'
+import { INITIAL_SESSION_LOCK, INITIAL_SESSION_UI } from './sessionState'
 
 /**
  * The open session's fields behind one store (craft-session-state step 3).
  * The controller hosts still write field by field with awaits in between
  * (`restorePending` stays true while restore binds a library id), so the
- * value is the flat field record; steps 4–5 move it onto
- * `EditorSessionState` transitions.
+ * value is the flat field record; the book lock's fields joined it in step 4
+ * (`SessionLockFields`); step 5 moves it onto `EditorSessionState`
+ * transitions.
  */
 interface SessionPhaseFields {
   storage: LibraryStorage | null
@@ -24,7 +26,7 @@ interface SessionPhaseFields {
   libraryMissing: boolean
 }
 
-export type SessionValue = SessionPhaseFields & SessionUi
+export type SessionValue = SessionPhaseFields & SessionLockFields & SessionUi
 
 export const INITIAL_SESSION_VALUE: SessionValue = {
   storage: null,
@@ -35,6 +37,7 @@ export const INITIAL_SESSION_VALUE: SessionValue = {
   restorePending: true,
   libraryLabel: null,
   libraryMissing: false,
+  ...INITIAL_SESSION_LOCK,
   ...INITIAL_SESSION_UI,
 }
 
