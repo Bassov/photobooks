@@ -10,7 +10,8 @@
  *   `scenarios`, in folder order, then `START_EXTRAS` (rd-prod-w1 §3);
  *   `kitSample.ts` one per `SAMPLE_MODULES` entry, in order (rd-prod-w1 §9);
  *   `kitFrame.ts`, `kitBook.ts` one per `FRAME_MODULES` / `BOOK_MODULES`
- *   entry, in order (rd-prod-w2 §3);
+ *   entry, in order (rd-prod-w2 §3); `kitFinish.ts` one per
+ *   `FINISH_MODULES` entry, in order (rd-prod-w6 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
@@ -22,8 +23,10 @@
  *   allow list (empty).
  * - T6 closed door: the import closure of every line of `kitFrame.ts` and
  *   `kitBook.ts` (type imports too) stays in `uikit/src/` `ui/`, `core/`,
- *   `frame/`, `book/`, `start/(FirstRun|SampleLine|Steps)/`, and holds no
- *   `demo/` or `scenarios/` file (rd-prod-w2 §3).
+ *   `frame/`, `book/`, `start/(FirstRun|SampleLine|Steps)/` (rd-prod-w2 §3);
+ *   of every line of `kitFinish.ts` in `ui/`, `core/`, `finish/`,
+ *   `frame/FinishButton/`, `settings/CutText/` (rd-prod-w6 §3); no closure
+ *   holds a `demo/` or `scenarios/` file.
  *
  * Markdown files are not scanned (the tree's README names the rules).
  */
@@ -124,11 +127,31 @@ export const BOOK_MODULES = Object.freeze([
   'book/SpreadMenu/SpreadMenu',
   'book/TemplateCell/TemplateCell',
 ])
-/** Doors whose lines' import closure stays in the kit's closed parts (T6). */
-export const CLOSED_DOORS = Object.freeze([KIT_FRAME_TS, KIT_BOOK_TS])
-/** Where a closed door's closure may go, below `uikit/src/` (no `demo/`, `scenarios/` anywhere). */
-const CLOSED_ALLOW_RE =
+/** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
+export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`
+/** Modules of `uikit/src/` the Finish door opens, in this order; each KF item adds what it closed. */
+export const FINISH_MODULES = Object.freeze([
+  'finish/CopyLine/CopyLine',
+  'finish/FailBlock/FailBlock',
+  'finish/FinishSheet/FinishSheet',
+  'finish/OutcomeCard/OutcomeCard',
+  'finish/ResultFoot/ResultFoot',
+  'finish/FinishSheet/grow',
+])
+/** Where the editor doors' closure may go, below `uikit/src/`. */
+const EDITOR_ALLOW_RE =
   /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
+/**
+ * Doors whose lines' import closure stays in the kit's closed parts (T6), each
+ * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
+ */
+const CLOSED_ALLOW = Object.freeze({
+  [KIT_FRAME_TS]: EDITOR_ALLOW_RE,
+  [KIT_BOOK_TS]: EDITOR_ALLOW_RE,
+  [KIT_FINISH_TS]:
+    /^uikit\/src\/(?:ui|core|finish|frame\/FinishButton|settings\/CutText)\//,
+})
+export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
 
 /** Every door: the files that may import `uikit/` (besides `kit.css`). */
@@ -138,6 +161,7 @@ export const DOORS = Object.freeze([
   KIT_SAMPLE_TS,
   KIT_FRAME_TS,
   KIT_BOOK_TS,
+  KIT_FINISH_TS,
 ])
 
 /**
@@ -172,7 +196,9 @@ function doorEntries(rel, ctx) {
         ? FRAME_MODULES
         : rel === KIT_BOOK_TS
           ? BOOK_MODULES
-          : null
+          : rel === KIT_FINISH_TS
+            ? FINISH_MODULES
+            : null
   return modules
     ? modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` }))
     : null
@@ -243,14 +269,15 @@ export function importClosure(root, startRel) {
 export function checkClosedDoor(root, rel, text) {
   /** @type {Finding[]} */
   const out = []
+  /** @type {RegExp | undefined} a door not named in `CLOSED_ALLOW` allows nothing */
+  const allow = /** @type {Record<string, RegExp>} */ (CLOSED_ALLOW)[rel]
   text.split('\n').forEach((line, i) => {
     const m = /^export \* from '([^']+)'$/.exec(line.trim())
     if (!m) return
     const start = resolveRelative(root, rel, m[1])
     const closure = start ? importClosure(root, start) : [`?${m[1]}`]
     const bad = closure.find(
-      (f) =>
-        f.startsWith('?') || CLOSED_DENY_RE.test(f) || !CLOSED_ALLOW_RE.test(f),
+      (f) => f.startsWith('?') || CLOSED_DENY_RE.test(f) || !allow?.test(f),
     )
     if (bad) {
       out.push({

@@ -1,0 +1,6 @@
+export * from '../../uikit/src/finish/CopyLine/CopyLine'
+export * from '../../uikit/src/finish/FailBlock/FailBlock'
+export * from '../../uikit/src/finish/FinishSheet/FinishSheet'
+export * from '../../uikit/src/finish/OutcomeCard/OutcomeCard'
+export * from '../../uikit/src/finish/ResultFoot/ResultFoot'
+export * from '../../uikit/src/finish/FinishSheet/grow'
