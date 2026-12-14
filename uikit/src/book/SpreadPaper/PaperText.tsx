@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
-import { place } from "../../design/demo/place"
-import type { Frame } from "../demo/layouts"
+import { place } from "../place"
+import type { Frame } from "../types"
 import "./SpreadPaper.css"
 
 export interface PaperTextProps {
