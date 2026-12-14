@@ -1855,7 +1855,7 @@ export async function duplicateBookInLibrary(
     setHomeError(humanMessageForCode(loaded.code, 'Could not duplicate book.'))
     return { ok: false, code: loaded.code }
   }
-  const listed = await storage.listBooks()
+  const listed = await listLibraryBooks()
   const copyTitle = freeCopyTitle(
     displayBookTitle(loaded.value.title),
     new Set(listed.ok ? listed.value.map((book) => book.title.trim()) : []),
