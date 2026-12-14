@@ -432,7 +432,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [review-f14-open-parses-twice](roadmap/P5/review-f14-open-parses-twice.md) — Bug: /next-roadmap-item review-f14-open-parses-twice
 - [ ] [feature] [craft-session-state](roadmap/P5/craft-session-state.md) — Bug: /next-roadmap-item craft-session-state
 - [ ] [lite] [craft-session-invariants](roadmap/P5/craft-session-invariants.md) — Bug: /next-roadmap-item craft-session-invariants
-- [ ] [feature] [craft-session-state-type](roadmap/P5/craft-session-state-type.md) — Bug: /next-roadmap-item craft-session-state-type
+- [ ] [lite] [craft-session-state-type](roadmap/P5/craft-session-state-type.md) — Bug: /next-roadmap-item craft-session-state-type
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
 - [ ] [lite] [main-red-sample-host](roadmap/P5/main-red-sample-host.md) — Bug: /next-roadmap-item main-red-sample-host

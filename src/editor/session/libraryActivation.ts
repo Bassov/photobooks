@@ -6,17 +6,17 @@ import type {
   StorageFailureCode,
   StorageResult,
 } from '../../project'
+import type {
+  AccessPhase,
+  ProjectSessionStatus,
+  ProjectSessionSurface,
+} from './sessionState'
 
-export type LibraryActivationAccessPhase =
-  'idle' | 'permission-required' | 'locked-elsewhere'
+export type LibraryActivationAccessPhase = AccessPhase
 
-export type LibraryActivationSurface =
-  'welcome' | 'library' | 'editor' | 'unsupported'
+export type LibraryActivationSurface = ProjectSessionSurface
 
-export type LibraryActivationStatus =
-  | { kind: 'idle' }
-  | { kind: 'open'; libraryId: string; bookId: string | null }
-  | { kind: 'error'; code: StorageFailureCode; action: string }
+export type LibraryActivationStatus = ProjectSessionStatus
 
 export interface LibraryActivationHost {
   withActionBusy: <T>(task: () => Promise<T>) => Promise<T | undefined>

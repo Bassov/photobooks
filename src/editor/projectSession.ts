@@ -69,6 +69,11 @@ import {
   createAutosaveController,
   type SavePhase,
 } from './session/autosaveController'
+import type {
+  AccessPhase,
+  ProjectSessionStatus,
+  ProjectSessionSurface,
+} from './session/sessionState'
 import {
   createBookLockController,
   LOCK_BANNER_MESSAGE,
@@ -110,15 +115,6 @@ const DEFAULT_AUTOSAVE_DEBOUNCE_MS = 1000
 
 const ACTIVE_BOOK_KEY = 'photobooks.activeBookId'
 const LIBRARY_ID_KEY = 'photobooks.libraryId'
-
-type ProjectSessionStatus =
-  | { kind: 'idle' }
-  | { kind: 'open'; libraryId: string; bookId: string | null }
-  | { kind: 'error'; code: StorageFailureCode; action: string }
-
-type AccessPhase = 'idle' | 'permission-required' | 'locked-elsewhere'
-
-type ProjectSessionSurface = 'unsupported' | 'welcome' | 'library' | 'editor'
 
 type Listener = () => void
 
