@@ -36,3 +36,12 @@ none, photos)` (§3.1 table); `LayoutsSheet.tsx` §3.3 (`data-page` on `.pk-lshe
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; the kit e2e
   specs that `git grep -l` in `e2e/` finds for the LayoutsSheet / Making classes pass unedited; the PR body lists
   each Spec K6 and KS5 line and how it is met.
+
+## Done note
+
+2026-12-14: LayoutsSheet takes a plain `Sheet` (`sheet.ts`) and its words from `words.ts`, with no `demo/` import;
+`page` marks the tiles and the own picture `data-page` (§3.2's seven rules), names the chips and the empty state for
+a page; `saveOff` turns `Save as template` off (`aria-disabled`, the Button's off look). Making reads `timing.ts` and
+each photo's `tone`; MakingDemo moved to `book/demo/` and passes the sample tone. Without the new props the markup
+equals the snapshot taken from the pre-change file; the kit's sheet and making e2e (11 specs, 65 tests) pass
+unedited. No door line: T1 holds `kitBook.ts` to `BOOK_MODULES` (check-polka-tree off limits).
