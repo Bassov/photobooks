@@ -1,0 +1,27 @@
+/* The front of a book on its tile (Designer Spec rd-prod-w1 §6): it fills the
+   kit's `.pk-book-cover` (size, radius, shadow and the spine's gloss are the
+   kit's); the cloth is the ground, the photo lies over it. */
+.po-tilecover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* The title by the rule of src/render/bookObjectLayout.ts: centred, 9 % from
+   the top, tight leading. `sans` is the product's Inter (Cyrillic, D9). */
+.po-tilecover-title {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  position: absolute;
+  top: 9%;
+  right: 0;
+  left: 0;
+  padding-inline: 12px;
+  color: var(--ink);
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

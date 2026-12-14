@@ -1,41 +1,92 @@
 import { useEffect, useState } from 'react'
-import { listLibraryBooks } from '../../editor/projectSession'
-import { NotRebuilt } from '../NotRebuilt'
+import {
+  listLibraryBooks,
+  STORAGE_UNAVAILABLE_MESSAGE,
+} from '../../editor/projectSession'
+import { ToastQueue } from '../kit'
+import { BooksScreen } from '../start/BooksScreen'
+import {
+  lastListing,
+  type Listing,
+  listingFailureText,
+  placesOf,
+  rememberListing,
+  sayFailure,
+} from '../start/booksView'
 import { FirstRunScreen } from '../start/FirstRunScreen'
-import { useProjectSnapshot } from '../start/startState'
+import { StartToasts, useProjectSnapshot } from '../start/startState'
 
-/** Whether the library's listing for `key` gave no book; `null` while it is
- *  read. A failed listing is not empty: the books screen says it (P05). */
-function useNoBooks(key: string | null): boolean | null {
-  const [listed, setListed] = useState<{ key: string; empty: boolean } | null>(
-    null,
-  )
+/** `libraryId`'s books, read on mount, on `revision` and on `relist()`;
+ *  `null` until its first listing is back. A listing that fails keeps the
+ *  books as they were and says so (§6); an answer for another library or an
+ *  older read is dropped. */
+function useLibraryListing(
+  libraryId: string | null,
+  revision: number,
+  toasts: ToastQueue,
+) {
+  const [listed, setListed] = useState<(Listing & { id: string }) | null>(null)
+  const [before] = useState(lastListing)
+  const [tick, setTick] = useState(0)
   useEffect(() => {
-    if (key === null) {
+    if (libraryId === null) {
       return
     }
+    let live = true
     void listLibraryBooks().then((result) => {
-      setListed({ key, empty: result.ok && result.value.length === 0 })
+      if (!live) {
+        return
+      }
+      if (result.ok) {
+        rememberListing(result.value)
+        setListed({ id: libraryId, books: result.value, at: Date.now() })
+        return
+      }
+      sayFailure(
+        toasts,
+        result.code,
+        listingFailureText(result.code, STORAGE_UNAVAILABLE_MESSAGE),
+        () => {
+          setTick((t) => t + 1)
+        },
+      )
     })
-  }, [key])
-  // An answer for an earlier key is not this listing's.
-  return listed?.key === key ? listed.empty : null
+    return () => {
+      live = false
+    }
+  }, [libraryId, revision, tick, toasts])
+  return {
+    listing: listed !== null && listed.id === libraryId ? listed : null,
+    places: placesOf(listed?.books ?? before),
+    relist: () => {
+      setTick((t) => t + 1)
+    },
+  }
 }
 
-/** Surface `library`: Start until a book is made (A02), or when the library
- *  cannot be read (A03, A04). The books (B01+) are not rebuilt yet (P05). */
+/** Surface `library` (Designer Spec rd-prod-w1 §2, §6): Start's books
+ *  (B01–B18), or Start before a book is made (A02) and when the library cannot
+ *  be read (A03, A04). The toasts outlive the switch between the two. After
+ *  the last book is removed the focus is not moved: A02's yellow button,
+ *  where kit rd-start 4.2 sends it, is off until P07b. */
 export function LibraryScreen() {
   const { accessPhase, libraryMissing, libraryId, recentsRevision } =
     useProjectSnapshot()
+  const [toasts] = useState(() => new ToastQueue())
   const away = accessPhase === 'permission-required' || libraryMissing
-  const noBooks = useNoBooks(
-    away ? null : `${String(libraryId)}:${String(recentsRevision)}`,
+  const { listing, places, relist } = useLibraryListing(
+    away ? null : libraryId,
+    recentsRevision,
+    toasts,
   )
-  if (away || noBooks === true) {
-    return <FirstRunScreen />
-  }
-  if (noBooks === null) {
-    return <FirstRunScreen pending />
-  }
-  return <NotRebuilt />
+  const firstRun = away || listing?.books.length === 0
+  return (
+    <StartToasts.Provider value={toasts}>
+      {firstRun ? (
+        <FirstRunScreen />
+      ) : (
+        <BooksScreen listing={listing} places={places} relist={relist} />
+      )}
+    </StartToasts.Provider>
+  )
 }

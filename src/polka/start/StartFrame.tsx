@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,6 +17,7 @@ import {
 import {
   START_ERROR_KEY,
   startErrorToast,
+  StartToasts,
   useProjectSnapshot,
 } from './startState'
 import './start.css'
@@ -40,7 +42,8 @@ export interface StartFrameProps {
  *  toasts, the root filling the window (no `size`). */
 export function StartFrame({ busy = false, children }: StartFrameProps) {
   const { homeError, accessPhase } = useProjectSnapshot()
-  const [toasts] = useState(() => new ToastQueue())
+  const [own] = useState(() => new ToastQueue())
+  const toasts = useContext(StartToasts) ?? own
   const bar = useRef<HTMLElement>(null)
 
   useEffect(() => {

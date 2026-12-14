@@ -21,7 +21,9 @@ export function createSessionDouble() {
       listener()
     }
   }
-  const done = () => Promise.resolve({ ok: true as const, value: undefined })
+  const done = (): Promise<
+    { ok: true; value: undefined } | { ok: false; code: string }
+  > => Promise.resolve({ ok: true, value: undefined })
   return {
     patch(next: Partial<typeof base>) {
       snapshot = { ...snapshot, ...next }
@@ -43,6 +45,11 @@ export function createSessionDouble() {
     regrantLibrary: vi.fn(done),
     retryLibrary: vi.fn(done),
     tryRestore: vi.fn(done),
+    selectRecentLibrary: vi.fn(done),
+    openBookFromLibrary: vi.fn(done),
+    renameBookInLibrary: vi.fn(done),
+    duplicateBookInLibrary: vi.fn(done),
+    deleteBookInLibrary: vi.fn(done),
     listLibraryBooks: vi.fn(() =>
       Promise.resolve<
         { ok: true; value: readonly unknown[] } | { ok: false; code: string }
