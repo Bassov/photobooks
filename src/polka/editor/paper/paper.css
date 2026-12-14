@@ -1,0 +1,27 @@
+/* The product's paper (rd-prod-w2 §5): a pair's width; a single page is the
+   half on its own side of the fold, the other half is the table. */
+.po-paper {
+  position: relative;
+}
+
+.po-paper[data-side='right'] > * {
+  margin-left: 50%;
+}
+
+/* What prints, under the kit's slots: the paper box's whole box. */
+.po-paper-print {
+  position: absolute;
+  inset: 0;
+}
+
+/* One frame's photo, uncut (P14's pale photo). */
+.po-paper-photo {
+  position: absolute;
+  pointer-events: none;
+}
+
+.po-paper-photo-image {
+  position: absolute;
+  max-width: none;
+  object-fit: cover;
+}
