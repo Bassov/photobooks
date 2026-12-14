@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBookStoreSnapshot, resetBookStore } from './bookStore'
 import { getEditorStatus, setEditorStatus } from './editorStatus'
 import type { FolderImportBatchOptions } from './photoRootSession'
-import {
-  PHOTO_FOLDER_NOT_REMEMBERED_STATUS,
-  useChromeImport,
-} from './useChromeImport'
+import { PHOTO_FOLDER_NOT_REMEMBERED_STATUS } from './session/bookFromFolder'
+import { useChromeImport } from './useChromeImport'
 
 const io = vi.hoisted(() => ({
   persist: vi.fn<() => Promise<boolean>>(),

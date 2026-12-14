@@ -20,9 +20,11 @@ import {
   photoFolderActionLabel,
   registerBoundPhotoFolderSource,
   regrantPhotoFolder,
+  rescanPhotoFolderNow,
   resetPhotoRootSessionForTests,
   restorePhotoFolderForActiveBook,
   setFolderRescanProgressForTests,
+  setPhotoAccessPhaseForTests,
 } from './photoRootSession'
 
 function createMemoryIdb(): SessionIdb {
@@ -203,6 +205,40 @@ describe('photoRootSession bind/restore', () => {
       importExpectedCount: 0,
     })
   }
+
+  it('rescanPhotoFolderNow is false with no folder bound', async () => {
+    await expect(rescanPhotoFolderNow()).resolves.toBe(false)
+  })
+
+  it('rescanPhotoFolderNow is false while the folder asks for access', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Asks' })
+    await bindPhotoFolder({ directory })
+    setPhotoAccessPhaseForTests('permission-required', 'Asks')
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(false)
+  })
+
+  it('rescanPhotoFolderNow is false when the remembered handle lost its grant', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Lost' })
+    await bindPhotoFolder({ directory })
+    directory.setPermission('prompt')
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(false)
+  })
+
+  it('rescanPhotoFolderNow lists a new file of the bound folder and settles', async () => {
+    const directory = createFakeBrowserDirectory({ name: 'Trip' })
+    await bindPhotoFolder({ directory })
+    directory.writeFile('new.jpg', new Uint8Array([1, 2, 3]))
+
+    await expect(rescanPhotoFolderNow()).resolves.toBe(true)
+
+    const { book } = getBookStoreSnapshot()
+    expect(book.gallery.map((id) => book.assets[id]?.relativePath)).toContain(
+      'new.jpg',
+    )
+    expect(getFolderRescanProgress()).toBeNull()
+  })
 
   it('Change folder drops the old folder tiles and binding and stops its re-scan', async () => {
     const first = createFakeBrowserDirectory({ name: 'First' })

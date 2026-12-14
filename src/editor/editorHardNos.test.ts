@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EDITOR_CHROME_CSS } from './editorChromeTokens'
-import { folderSkippedStatusText } from './useChromeImport'
+import { folderSkippedStatusText } from './session/bookFromFolder'
 
 describe('editor hard-nos (kit v0.9.3)', () => {
   it('uses tone-only filmstrip/template selection and black used badges', () => {

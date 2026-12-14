@@ -1656,6 +1656,9 @@ export function exposeProjectSessionTestApi(
     getPhotoRootSessionSnapshot,
     getBookStoreSnapshot,
     setFolderRescanProgressForTests: () => undefined,
+    // Dynamic: bookFromFolder imports this module.
+    makeBookFromFiles: async (name, files) =>
+      (await import('./session/bookFromFolder')).makeBookFromFiles(name, files),
   }
   void import('./relink').then((relink) => {
     relink.exposeRelinkTestApi(win)
@@ -1710,6 +1713,7 @@ declare global {
       regrantPhotoFolder: typeof regrantPhotoFolder
       getPhotoRootSessionSnapshot: typeof getPhotoRootSessionSnapshot
       getBookStoreSnapshot: typeof getBookStoreSnapshot
+      makeBookFromFiles: typeof import('./session/bookFromFolder').makeBookFromFiles
       setFolderRescanProgressForTests: (
         state: {
           total: number
