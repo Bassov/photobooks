@@ -398,6 +398,15 @@ describe('finishRows: the rule table', () => {
     ])
   })
 
+  it('gives a pages row with no page no pages and no place', () => {
+    expect(
+      found([issue('bleed-hazard'), issue('empty-image-frame')]),
+    ).toStrictEqual([
+      { kind: 'look', text: '1 empty frame' },
+      { kind: 'look', text: '1 photo stops short of the bleed' },
+    ])
+  })
+
   it('takes the place of the first given issue on the lowest page', () => {
     const second = {
       ...issue('dpi-below-warn', 2, { threshold: 150 }),

@@ -52,21 +52,26 @@ export interface FinishCheckInput {
 
 type Profile = FinishCheckInput['profile']
 
-const KIND: Readonly<Record<PreflightSeverity, FinishCheckKind>> = {
-  error: 'refuse',
-  warning: 'look',
-  info: 'told',
+// Tables are built per call (as `preflightRules()`), so mutation testing reaches them.
+
+function kindOf(severity: PreflightSeverity): FinishCheckKind {
+  const kinds: Record<PreflightSeverity, FinishCheckKind> = {
+    error: 'refuse',
+    warning: 'look',
+    info: 'told',
+  }
+  return kinds[severity]
 }
 
-const SPACE_LABEL: Readonly<Record<PrintProfile['colorSpace'], string>> = {
-  srgb: 'sRGB',
+function spaceLabel(profile: Profile): string {
+  const labels: Record<PrintProfile['colorSpace'], string> = { srgb: 'sRGB' }
+  return labels[profile.colorSpace]
 }
 
-const PAGE_COUNT_RULES: ReadonlySet<PreflightRuleId> = new Set([
-  'page-count-below-min',
-  'page-count-above-max',
-  'page-count-step',
-])
+/** `page-count-below-min`, `page-count-above-max`, `page-count-step`. */
+function isPageCount(rule: PreflightRuleId): boolean {
+  return rule.startsWith('page-count-')
+}
 
 /** At most five page numbers, then `+N` (the kit's `MAX_PAGES`). */
 const MAX_PAGES = 5
@@ -80,17 +85,16 @@ export function pagesWords(pages: readonly number[]): string {
   return more > 0 ? `pages ${shown} +${String(more)}` : `pages ${shown}`
 }
 
-const RANK: Readonly<Record<FinishCheckKind, number>> = {
-  fine: 0,
-  refuse: 1,
-  look: 2,
-  told: 3,
-}
-
 /** The kit's `ordered`: the ticks, may refuse, to look at, only told; inside each kind the pages' rows before the
  *  cover's, otherwise as given. */
 export function orderedRows(rows: readonly FinishCheckRow[]): FinishCheckRow[] {
-  const at = (r: FinishCheckRow) => RANK[r.kind] * 2 + (r.cover ? 1 : 0)
+  const rank: Record<FinishCheckKind, number> = {
+    fine: 0,
+    refuse: 1,
+    look: 2,
+    told: 3,
+  }
+  const at = (r: FinishCheckRow) => rank[r.kind] * 2 + (r.cover ? 1 : 0)
   return [...rows].sort((a, b) => at(a) - at(b))
 }
 
@@ -137,7 +141,7 @@ function ruleRow(
   profile: Profile,
 ): FinishCheckRow {
   const { severity, scope } = preflightRules()[rule]
-  const row: FinishCheckRow = { kind: KIND[severity], text: '' }
+  const row: FinishCheckRow = { kind: kindOf(severity), text: '' }
   const { spreadId, itemId } = firstPlace(first, issues)
   if (spreadId !== undefined) row.spreadId = spreadId
   if (itemId !== undefined) row.itemId = itemId
@@ -149,7 +153,7 @@ function ruleRow(
       cover: true,
     }
   }
-  if (PAGE_COUNT_RULES.has(rule)) {
+  if (isPageCount(rule)) {
     return {
       ...row,
       text: pageCountText(rule, first, profile),
@@ -188,7 +192,7 @@ function colorRow(
   profile: Profile,
 ): FinishCheckRow {
   const n = colors.length
-  const space = SPACE_LABEL[profile.colorSpace]
+  const space = spaceLabel(profile)
   const row: FinishCheckRow = {
     kind: 'look',
     text:
@@ -268,7 +272,7 @@ function coverText(
     case 'cover-asset-modified':
       return 'The front cover’s photo changed on disk since it was added'
     case 'cover-not-srgb':
-      return `The front cover’s photo is not ${SPACE_LABEL[profile.colorSpace]}, its colours may shift`
+      return `The front cover’s photo is not ${spaceLabel(profile)}, its colours may shift`
     case 'spine-text-small':
       return `The spine text is ${measured} pt, under ${profile.name}’s ${limit} pt`
     case 'spine-text-cut':
