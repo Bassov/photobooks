@@ -45,7 +45,7 @@ export function planWindow(input: PlanWindowInput): PlanWindow {
   const count = Math.max(0, Math.floor(finiteOr(input.count, 0)))
   const columns = Math.max(1, Math.floor(finiteOr(input.columns, 1)))
   const rowPx = finiteOr(input.rowPx, 0)
-  if (count === 0 || rowPx <= 0) {
+  if (rowPx <= 0) {
     return EMPTY
   }
   const stride = rowPx + Math.max(0, finiteOr(input.gapPx, 0))
