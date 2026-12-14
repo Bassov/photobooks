@@ -102,6 +102,15 @@ export {
   type PreflightRowsInput,
 } from './print/preflightText'
 export {
+  finishRows,
+  orderedRows,
+  pagesWords,
+  type FinishCheckInput,
+  type FinishCheckKind,
+  type FinishCheckRow,
+  type FinishCheckShown,
+} from './print/finishCheck'
+export {
   PDF_NAME_PRESETS,
   pdfCoverFileName,
   pdfFileName,
