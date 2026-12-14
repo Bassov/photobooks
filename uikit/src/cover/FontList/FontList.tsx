@@ -207,8 +207,8 @@ function useEdges(rows: RefObject<HTMLDivElement | null>) {
  *  standing on the Cover bar with the search, the fonts this book uses and the others, each in its own face, the
  *  title's with the tick, then `Add a font file…`. The fonts take focus on the title's; ↑ ↓ move, Enter or a click
  *  picks and closes; Esc closes; focus goes back to `FontButton`. The book's added fonts (C16, `BookFontsContext`)
- *  stand last under `In this book`, each in its own face. C17: the last row (absent with `canAdd={false}`) opens a file input for one `.ttf` /
- *  `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
+ *  stand last under `In this book`, each in its own face. C17: the last row (absent with `canAdd={false}`) opens a file
+ *  input for one `.ttf` / `.otf` file and turns busy while it is read (after 120 ms); the font that comes in takes the focus; the list is
  *  as tall as its room and the rows between the search and the foot scroll. C18: a file that adds no font says why
  *  in a warning at the foot (`role="alert"`, the row's description; focus on the row) until the list closes or
  *  another file is chosen. C19: a book's font whose file did not load stands in the interface face with the
