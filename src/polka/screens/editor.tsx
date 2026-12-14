@@ -1,6 +1,6 @@
-import { NotRebuilt } from '../NotRebuilt'
+import { EditorScreen as Editor } from '../editor/EditorScreen'
 
-/** Surface `editor`: not rebuilt yet. */
+/** Surface `editor`: the new editor (Spec rd-prod-w2 §4). */
 export function EditorScreen() {
-  return <NotRebuilt />
+  return <Editor />
 }

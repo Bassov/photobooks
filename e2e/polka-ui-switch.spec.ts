@@ -3,16 +3,11 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
 // Designer rd-prod-w0 §4 (item polka-ui-switch): `?ui=polka|old` picks one
-// interface tree per load, remembered as localStorage['photobooks.ui.tree.v1'];
-// the new tree shows the kit's EmptyState stand-in on every surface.
+// interface tree per load, remembered as localStorage['photobooks.ui.tree.v1'].
+// The editor surface is the new editor (polka-editor-frame): its stand-in went.
 
 const TREE_KEY = 'photobooks.ui.tree.v1'
 const SCALE_KEY = 'photobooks.ui.scale.v1'
-const TITLE = 'This screen is not rebuilt yet'
-const TEXT = 'The new interface does not have it so far. The present one does.'
-const LINK = 'Open the present interface'
-const INK = 'rgb(18, 19, 17)'
-const PAPER = 'rgb(243, 244, 242)'
 
 /** Every custom property declared in the kit's token file. */
 const KIT_TOKENS = [
@@ -46,8 +41,8 @@ const rootZoom = (page: Page) =>
 async function openPolka(page: Page, path = '/?ui=polka'): Promise<void> {
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('data-ui', 'polka')
-  // `welcome` is Start now (polka-start-first-run): the stand-in stays on the
-  // editor surface, reached without a book.
+  // `welcome` is Start now (polka-start-first-run): the editor surface is
+  // reached without a book.
   await expect(page.locator('main.po-root')).toBeVisible()
   await expect
     .poll(() =>
@@ -63,7 +58,7 @@ async function openPolka(page: Page, path = '/?ui=polka'): Promise<void> {
   await page.evaluate(() => {
     window.__photobooksProject?.startSessionEditor()
   })
-  await expect(page.getByText(TITLE)).toBeVisible()
+  await expect(page.locator('header.pk-topbar')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -96,9 +91,9 @@ const resolvedTokens = (page: Page) =>
     return out
   }, KIT_TOKENS)
 
-async function blockBox(page: Page) {
-  const box = await page.locator('.pk-empty').boundingBox()
-  if (!box) throw new Error('no stand-in block')
+async function barBox(page: Page) {
+  const box = await page.locator('header.pk-topbar').boundingBox()
+  if (!box) throw new Error('no editor bar')
   return box
 }
 
@@ -225,15 +220,15 @@ test.describe('S6 a saved interface size', () => {
     await openPolka(page)
     expect(await rootZoom(page)).toBe('1')
     await expect(page.locator('html')).not.toHaveAttribute('data-ui-scale')
-    const held = await blockBox(page)
-    await expect(page.getByText(TITLE)).toHaveCSS('font-size', '16px')
+    const held = await barBox(page)
+    expect(held).toEqual({ x: 0, y: 0, width: 1920, height: 56 })
     expect(await stored(page, SCALE_KEY)).toBe('150')
 
     const plain = await browser.newPage({
       viewport: { width: 1920, height: 1080 },
     })
     await openPolka(plain, `${new URL(page.url()).origin}/?ui=polka`)
-    expect(await blockBox(plain)).toEqual(held)
+    expect(await barBox(plain)).toEqual(held)
     await plain.close()
   })
 })
@@ -268,76 +263,24 @@ test('S7 book faces stay the product’s, kit Inter/Lora stay unloaded', async (
   }
 })
 
-test('S8 the stand-in stands in the middle with the Spec values', async ({
+test('S8 the editor fills the window, no stand-in padding', async ({
   page,
 }) => {
   await openPolka(page)
 
-  const box = await blockBox(page)
-  expect(Math.abs(box.x - (1440 - box.x - box.width))).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(box.y - (900 - box.y - box.height))).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(box.height - 77.45)).toBeLessThanOrEqual(0.5)
-
-  const title = page.getByText(TITLE)
-  await expect(title).toHaveCSS('font-size', '16px')
-  await expect(title).toHaveCSS('font-weight', '600')
-  await expect(title).toHaveCSS('letter-spacing', '-0.16px')
-  await expect(title).toHaveCSS('color', INK)
-  const text = page.getByText(TEXT)
-  await expect(text).toHaveCSS('font-size', '13.5px')
-  await expect(text).toHaveCSS('line-height', '19.575px')
-  await expect(text).toHaveCSS('color', 'rgb(91, 95, 89)')
-  const link = page.getByRole('link', { name: LINK })
-  await expect(link).toHaveCSS('font-size', '12.5px')
-  await expect(link).toHaveCSS('font-weight', '500')
-  await expect(page.locator('main.po-root')).toHaveCSS(
-    'background-color',
-    PAPER,
+  const frame = await page.locator('.pk-frame').boundingBox()
+  expect(frame).toEqual({ x: 0, y: 0, width: 1440, height: 900 })
+  // Paint: the window's corners are the frame's (the bar, the tray), not the root's ground.
+  const corners = await page.evaluate(() =>
+    [
+      [1, 1],
+      [1438, 898],
+    ].map(([x = 0, y = 0]) =>
+      document.elementFromPoint(x, y)?.closest('.pk-frame') ? 'frame' : 'root',
+    ),
   )
-  await expect(link).not.toBeFocused()
-
-  // Paint: the title is what the eye meets at its centre, on the paper ground.
-  const hit = await title.evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-    const corner = document.elementFromPoint(2, 2)
-    return {
-      title: top === el,
-      ground: corner ? getComputedStyle(corner).backgroundColor : '',
-    }
-  })
-  expect(hit).toEqual({ title: true, ground: PAPER })
-
-  await page.setViewportSize({ width: 390, height: 700 })
-  const narrow = await blockBox(page)
-  expect(Math.abs(narrow.x - 24)).toBeLessThanOrEqual(0.5)
-  expect(
-    Math.abs(narrow.y - (700 - narrow.y - narrow.height)),
-  ).toBeLessThanOrEqual(0.5)
-  const textBox = await text.boundingBox()
-  expect(Math.round((textBox?.height ?? 0) / 19.575)).toBe(2)
-})
-
-test('S9 the link opens the present interface by keyboard', async ({
-  page,
-}) => {
-  await openPolka(page, '/?ui=polka#here')
-
-  await page.keyboard.press('Tab')
-  const link = page.getByRole('link', { name: LINK })
-  await expect(link).toBeFocused()
-  await expect(link).toHaveCSS('outline-color', INK)
-  await expect(link).toHaveCSS('outline-style', 'solid')
-  await expect(link).toHaveCSS('outline-width', '2px')
-  await expect(link).toHaveCSS('outline-offset', '2px')
-
-  await page.keyboard.press('Enter')
-
-  await expectOld(page)
-  const url = new URL(page.url())
-  expect(url.searchParams.get('ui')).toBe('old')
-  expect(url.hash).toBe('#here')
-  expect(await stored(page, TREE_KEY)).toBe('old')
+  expect(corners).toEqual(['frame', 'frame'])
+  await expect(page.locator('.pk-empty')).toHaveCount(0)
 })
 
 test('S10 surfaces follow the session', async ({ page }) => {

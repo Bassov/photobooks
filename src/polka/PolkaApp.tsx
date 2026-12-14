@@ -4,6 +4,7 @@ import {
   subscribeProjectSession,
 } from '../editor/projectSession'
 import { startProductSession } from '../editor/session/startProductSession'
+import './root.css'
 import { EditorScreen } from './screens/editor'
 import { LibraryScreen } from './screens/library'
 import { UnsupportedScreen } from './screens/unsupported'
