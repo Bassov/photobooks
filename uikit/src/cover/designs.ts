@@ -123,6 +123,10 @@ export const addedStyle = (font: AddedFont): CSSProperties => ({
 export const addedFont = (cover: Cover, name: string | undefined) =>
   name === undefined ? undefined : cover.fonts?.find((f) => f.name === name)
 
+/** The added font of this name whose file did not load, if the book holds one. */
+export const lostFont = (fonts: readonly AddedFont[], name: string) =>
+  fonts.find((f) => f.name === name && f.state !== undefined)
+
 /** The title's face, as the cover, the spine, the bar's designs and the Cover cell set it: an added font's face,
  *  a built-in font's family (and its italic) from `faces`; none while no font is picked (the design's own face,
  *  CoverFace.css). An added font whose file did not load: the first of `faces`, upright, at the design's own
