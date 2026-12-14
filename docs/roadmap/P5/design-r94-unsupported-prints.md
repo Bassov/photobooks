@@ -8,8 +8,8 @@ Round 94 M282 (phase P wave 1, fix in prod): the prod `?ui=polka` unsupported-br
 
 ## Scope
 
-- [ ] `src/polka/screens/unsupported.tsx` passes `prints` to the kit's `UnsupportedScreen`: the same constant from `src/polka/start/prints.ts` the first run uses; every prod caller of `UnsupportedScreen` is fixed or listed in the PR body with a reason.
-- [ ] `e2e/polka-unsupported.spec.ts` stops leaving the prints out of its kit comparison: it counts `.pk-print` and compares their rects with the kit's.
+- [x] `src/polka/screens/unsupported.tsx` passes `prints` to the kit's `UnsupportedScreen`: the same constant from `src/polka/start/prints.ts` the first run uses; every prod caller of `UnsupportedScreen` is fixed or listed in the PR body with a reason.
+- [x] `e2e/polka-unsupported.spec.ts` stops leaving the prints out of its kit comparison: it counts `.pk-print` and compares their rects with the kit's.
 - **Browser check:** `?ui=polka` unsupported screen, all three variants, 1440 × 900 and 390 wide: the loose prints sit on the book as in the kit.
 
 ## Musts
