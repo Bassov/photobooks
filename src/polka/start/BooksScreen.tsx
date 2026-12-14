@@ -81,8 +81,8 @@ interface FocusAfter {
   pick: () => HTMLElement | null | undefined
 }
 
-const tilesOf = (root: HTMLElement | null) => [
-  ...(root?.querySelectorAll<HTMLElement>('.pk-bookgrid > .pk-booktile') ?? []),
+const tilesOf = () => [
+  ...document.querySelectorAll<HTMLElement>('.pk-bookgrid > .pk-booktile'),
 ]
 
 /** A tile's cover (the button that opens it) and its "…". */
@@ -204,18 +204,18 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
     })
   }
 
-  const removingBook = all.find((b) => b.id === removing)
+  // the book asked about: none once it has left the listing
+  const asked = all.filter((b) => b.id === removing)
   const remove = () => {
-    if (removingBook === undefined) {
-      return
-    }
-    const { id, title } = removingBook
+    for (const { id, title } of asked) removeOne(id, title)
+  }
+  const removeOne = (id: string, title: string) => {
     const at = books.findIndex((b) => b.id === id)
     // the cover that took its place, else the last cover
     focusAfter.current = {
       gone: id,
       pick: () => {
-        const covers = tilesOf(list.current).map((tile) =>
+        const covers = tilesOf().map((tile) =>
           tile.querySelector<HTMLElement>(COVER),
         )
         return covers[at] ?? covers.at(-1)
@@ -237,7 +237,7 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
     // Cancel or Esc: back to the "…" that asked
     focusAfter.current ??= {
       gone: null,
-      pick: () => tilesOf(list.current)[at]?.querySelector<HTMLElement>(MORE),
+      pick: () => tilesOf()[at]?.querySelector<HTMLElement>(MORE),
     }
   }
 
@@ -326,7 +326,7 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
               ) : null}
             </div>
             <RemoveBookDialog
-              title={removingBook?.title ?? null}
+              title={asked[0]?.title ?? null}
               onRemove={remove}
               onClose={closeRemove}
             />

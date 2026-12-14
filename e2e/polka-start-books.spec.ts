@@ -721,6 +721,34 @@ test.describe('L13 covers', () => {
       return names.length
     })
 
+  /** Removes the derived-cache pictures of `title`'s cover; how many it found
+   *  (0 once none are there). */
+  const dropPictures = (page: Page, title: string) =>
+    page.evaluate(async (title) => {
+      const api = window.__photobooksProject as unknown as
+        | {
+            listLibraryBooks: () => Promise<
+              | { ok: true; value: { title: string; coverCacheKey?: string }[] }
+              | { ok: false }
+            >
+          }
+        | undefined
+      const listed = await api?.listLibraryBooks()
+      if (!listed?.ok) throw new Error('no listing')
+      const key = listed.value.find((b) => b.title === title)?.coverCacheKey
+      if (key === undefined) throw new Error(`no cover key for ${title}`)
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('photobooks-derived', {
+        create: true,
+      })
+      const names: string[] = []
+      for await (const name of dir.keys()) {
+        if (name.startsWith(`${key}_`)) names.push(name)
+      }
+      for (const name of names) await dir.removeEntry(name)
+      return names.length
+    }, title)
+
   const cover = (page: Page, title: string) =>
     page.getByRole('button', { name: `Open ${title}` })
   /** The paint of a cover's lower half (under the title). */
@@ -783,6 +811,19 @@ test.describe('L13 covers', () => {
       })
       await api.leaveEditorForLibrary()
     })
+    // The file gone for certain: Hill's pictures leave the derived cache
+    // (`<key>_<preset>`), until none come back, then Start reads it again.
+    let quiet = 0
+    await expect
+      .poll(
+        async () => {
+          quiet = (await dropPictures(page, 'Hill')) === 0 ? quiet + 1 : 0
+          return quiet
+        },
+        { intervals: [500], timeout: 30_000 },
+      )
+      .toBeGreaterThanOrEqual(4)
+    await page.goto('/?ui=polka')
     await settled(page)
 
     const lake = cover(page, 'Lake').locator('.po-tilecover')
