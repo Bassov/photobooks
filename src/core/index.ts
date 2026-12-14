@@ -102,6 +102,15 @@ export {
   type PreflightRowsInput,
 } from './print/preflightText'
 export {
+  finishRows,
+  orderedRows,
+  pagesWords,
+  type FinishCheckInput,
+  type FinishCheckKind,
+  type FinishCheckRow,
+  type FinishCheckShown,
+} from './print/finishCheck'
+export {
   PDF_NAME_PRESETS,
   pdfCoverFileName,
   pdfFileName,
@@ -263,7 +272,9 @@ export {
   templateSlotAspects,
   type AspectClass,
 } from './templates/aspect'
-export { bestTemplateId } from './templates/best'
+export { bestTemplateId, layoutId, type Layout } from './templates/best'
+export { layoutsThatSuit } from './templates/suits'
+export { nextShuffle } from './templates/shuffle'
 export { generateTemplateFrames, frameIdFor } from './templates/catalog'
 export { applyCustomLayout, applyTemplate } from './templates/apply'
 export {
@@ -273,6 +284,7 @@ export {
   type LayoutSlotPct,
 } from './templates/custom'
 export type { SavedTemplate } from './templates/custom'
+export { isCustom } from './templates/customState'
 export { setSpreadBackground, setSpreadParent } from './ops/spreadLook'
 
 export {

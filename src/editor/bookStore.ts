@@ -72,7 +72,7 @@ export interface SpreadPaintSnapshot {
   previewUrlFor: (assetId: string) => string | undefined
 }
 
-type BookStoreInit = Omit<BookStoreState, 'previewUrls'> & {
+export type BookStoreInit = Omit<BookStoreState, 'previewUrls'> & {
   previewUrls?: BookStoreState['previewUrls']
 }
 
@@ -1081,6 +1081,19 @@ export function dispatchBookOp(
   }
 }
 
+/**
+ * Apply `op` as a change nothing can undo (a new book's own fill): the book
+ * is published and the history is emptied, so no older step can drop it.
+ */
+export function applyBookOpWithoutHistory(op: BookOp): void {
+  const book = applyBookOp(state.book, op)
+  if (book === state.book) {
+    return
+  }
+  setHistory(EMPTY_HISTORY)
+  publishBook(book)
+}
+
 function removedPlacementCount(
   before: Book,
   after: Book,
@@ -1385,7 +1398,11 @@ export function isBulkRepaint(): boolean {
   return bulkRepaint
 }
 
-/** Replace store state immediately (book open / leave, and tests). */
+/**
+ * Replace the book store's state immediately. Book open / switch / close go
+ * through `resetOpenBookState` (`session/openBookState.ts`), which also
+ * resets the other per-book stores; call this directly only in tests.
+ */
 export function resetBookStore(next?: BookStoreInit): void {
   const prev = state
   state = next

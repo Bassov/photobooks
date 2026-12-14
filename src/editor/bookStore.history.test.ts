@@ -5,6 +5,7 @@ import {
   makeCustomPrintProfile,
 } from '../core/testing/fixtures'
 import {
+  applyBookOpWithoutHistory,
   dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
@@ -316,5 +317,43 @@ describe('bookStore history: page numbers', () => {
     expect(getHistorySnapshot().canUndo).toBe(false)
     redoBook()
     expect(getBookStoreSnapshot().book.printProfile?.id).toBe(custom.id)
+  })
+})
+
+describe('applyBookOpWithoutHistory', () => {
+  afterEach(() => {
+    resetBookStore()
+  })
+
+  it('publishes the change and leaves nothing to undo', () => {
+    resetBookStore()
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    const listener = vi.fn()
+    const stop = subscribeHistory(listener)
+
+    applyBookOpWithoutHistory({ type: 'addSpread', id: 'b' })
+
+    stop()
+    const ids = getBookStoreSnapshot().book.spreads.map((spread) => spread.id)
+    expect(ids).toContain('b')
+    expect(getHistorySnapshot()).toEqual(
+      expect.objectContaining({ canUndo: false, canRedo: false }),
+    )
+    expect(listener).toHaveBeenCalledOnce()
+    undoBook()
+    expect(
+      getBookStoreSnapshot().book.spreads.map((spread) => spread.id),
+    ).toEqual(ids)
+  })
+
+  it('an op that changes nothing keeps the history', () => {
+    resetBookStore()
+    dispatchBookOp({ type: 'addSpread', id: 'a' })
+    const before = getBookStoreSnapshot().book
+
+    applyBookOpWithoutHistory({ type: 'removeSpread', spreadId: 'missing' })
+
+    expect(getBookStoreSnapshot().book).toBe(before)
+    expect(getHistorySnapshot().canUndo).toBe(true)
   })
 })

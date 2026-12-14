@@ -280,4 +280,94 @@ describe('createPublishStore', () => {
     fake.advance(PUBLISH_DONE_MS)
     expect(store.getSnapshot()).toEqual({ kind: 'running', percent: 0 })
   })
+
+  it('carries the step of the last progress (P42a)', () => {
+    const fake = fakeClock()
+    const store = createPublishStore(fake.clock)
+    store.dispatch({ type: 'start' })
+
+    store.dispatch({
+      type: 'progress',
+      percent: 72,
+      step: { phase: 'upload', done: 50, total: 100 },
+    })
+    fake.advance(PUBLISH_PROGRESS_MS)
+    fake.frame()
+
+    expect(store.getSnapshot()).toStrictEqual({
+      kind: 'running',
+      percent: 72,
+      phase: 'upload',
+      done: 50,
+      total: 100,
+    })
+  })
+})
+
+describe('reducePublish step (P42a)', () => {
+  const upload = (done: number) =>
+    ({
+      type: 'progress',
+      percent: 72,
+      step: { phase: 'upload', done, total: 100 },
+    }) as const
+
+  it('starts with no step', () => {
+    expect(reducePublish(PUBLISH_IDLE, { type: 'start' })).toStrictEqual({
+      kind: 'running',
+      percent: 0,
+    })
+  })
+
+  it('takes new counters at the same percent', () => {
+    const at50 = reducePublish(running, upload(50))
+
+    expect(reducePublish(at50, upload(51))).toStrictEqual({
+      kind: 'running',
+      percent: 72,
+      phase: 'upload',
+      done: 51,
+      total: 100,
+    })
+  })
+
+  it('takes a new phase at the same percent', () => {
+    const at50 = reducePublish(running, upload(50))
+
+    expect(
+      reducePublish(at50, {
+        type: 'progress',
+        percent: 72,
+        step: { phase: 'finish', done: 50, total: 100 },
+      }),
+    ).toMatchObject({ phase: 'finish' })
+  })
+
+  it('takes a new total at the same percent', () => {
+    const at50 = reducePublish(running, upload(50))
+
+    expect(
+      reducePublish(at50, {
+        type: 'progress',
+        percent: 72,
+        step: { phase: 'upload', done: 50, total: 101 },
+      }),
+    ).toMatchObject({ total: 101 })
+  })
+
+  it('ignores the same step, a step going back and a percent alone', () => {
+    const at50 = reducePublish(running, upload(50))
+
+    expect(reducePublish(at50, upload(50))).toBe(at50)
+    expect(reducePublish(at50, { ...upload(60), percent: 71 })).toBe(at50)
+    expect(reducePublish(at50, { type: 'progress', percent: 72 })).toBe(at50)
+  })
+
+  it('a percent alone drops the step', () => {
+    const at50 = reducePublish(running, upload(50))
+
+    expect(
+      reducePublish(at50, { type: 'progress', percent: 80 }),
+    ).toStrictEqual({ kind: 'running', percent: 80 })
+  })
 })

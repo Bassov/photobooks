@@ -47,12 +47,17 @@ The system SHALL provide a template catalog — full-bleed, one-per-page, 2-up, 
 
 ### Requirement: Slot aspect classes and best template
 
-The system SHALL classify each template slot as portrait, landscape, or square from its frame geometry (square within 5% of 1:1), classify photos the same way from pixel size and EXIF orientation, and provide a pure best-template function that, given a spread and photo classes in order, returns the catalog id with the fewest class mismatches, then fewest empty slots; no photos yields one-per-page, ties go to catalog order (specific templates first), and too many photos yield `contact-5x4`.
+The system SHALL classify each template slot as portrait, landscape, or square from its frame geometry (square within 5% of 1:1), classify photos the same way from pixel size and EXIF orientation, and provide a pure best-template function that, given a spread and photo classes in order, returns the catalog id with the fewest class mismatches, then fewest empty slots; no photos yields one-per-page, ties go to catalog order (specific templates first), and too many photos yield `contact-5x4`. The list of layouts that suit SHALL be that ranking in order, the best template first, with layouts whose slots match within 1 % of the spread merged into the earlier; Shuffle SHALL give the next of that list after the current layout, wrapping, and the first when the current is not in it.
 
 #### Scenario: Two portraits
 
 - **WHEN** best template is requested for two portrait photos on a two-page spread
 - **THEN** the result has two portrait slots and no empty slots
+
+#### Scenario: Shuffle walks the list once
+
+- **WHEN** Shuffle is pressed as many times as layouts suit, starting from the first
+- **THEN** every suiting layout is shown once and the last press returns to the first
 
 ### Requirement: Resolve spread for painters
 
@@ -259,3 +264,17 @@ The active Pages-mode spread SHALL show a camera-locked `layout-cycle` pill (cen
 
 - **WHEN** Shift+`]` is pressed three times on the active spread 2–3 and then Ctrl+Z
 - **THEN** the spread has its first layout again, the frames keep their photos, fit, adjust and caption, and `]` alone still toggles the inspector
+
+### Requirement: A spread is its layout or custom
+
+`isCustom(book, spreadId, saved?)` SHALL return true when the spread's own photo frames differ in count from its layout's slots, or when any photo frame's box (paired with the slot of the same index) is more than 0.5 mm from that slot on any side; a distance of exactly 0.5 mm MUST still read as the layout. Text frames MUST be ignored. The slots SHALL be the catalog geometry for a catalog template id and the saved slots scaled to the spread for a saved id found in `saved` with the spread's page count; a spread without a layout has zero slots, and a saved id not found MUST read as custom. An unknown spread MUST read as not custom.
+
+#### Scenario: Half a millimetre is still the layout
+
+- **WHEN** a photo frame of a laid-out spread is moved 0.5 mm, then 0.51 mm, to the right
+- **THEN** the spread reads not custom, then custom
+
+#### Scenario: Back on the layout
+
+- **WHEN** a moved frame is moved back onto its slot
+- **THEN** the spread reads not custom

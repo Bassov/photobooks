@@ -9,6 +9,8 @@
  *   `kitStart.ts` one per folder of `uikit/src/start/` but `demo`,
  *   `scenarios`, in folder order, then `START_EXTRAS` (rd-prod-w1 §3);
  *   `kitSample.ts` one per `SAMPLE_MODULES` entry, in order (rd-prod-w1 §9);
+ *   `kitFrame.ts`, `kitBook.ts` one per `FRAME_MODULES` / `BOOK_MODULES`
+ *   entry, in order (rd-prod-w2 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
@@ -18,6 +20,10 @@
  *   declared in the same file.
  * - T5 book face (D9): no `--font-book`, `pk-book`, `Newsreader` outside the
  *   allow list (empty).
+ * - T6 closed door: the import closure of every line of `kitFrame.ts` and
+ *   `kitBook.ts` (type imports too) stays in `uikit/src/` `ui/`, `core/`,
+ *   `frame/`, `book/`, `start/(FirstRun|SampleLine|Steps)/`, and holds no
+ *   `demo/` or `scenarios/` file (rd-prod-w2 §3).
  *
  * Markdown files are not scanned (the tree's README names the rules).
  */
@@ -89,8 +95,50 @@ export const SAMPLE_MODULES = Object.freeze([
   'sample/thailand.data',
   'sample/photos',
 ])
+/** The editor's doors (Designer Spec rd-prod-w2 §3): closed parts of `uikit/src/frame/`, `uikit/src/book/`. */
+export const KIT_FRAME_TS = `${TREE}/kitFrame.ts`
+export const KIT_BOOK_TS = `${TREE}/kitBook.ts`
+/**
+ * Modules of `uikit/src/` the frame door opens, in this order; each K item adds what it closed.
+ * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: BackButton,
+ * FinishButton, PhotoBar, Preview, SizeButton, TopBar/HistoryButton, TrayLine, ZoomItem;
+ * ShortcutsSheet imports `react-aria`, which the product does not list.
+ */
+export const FRAME_MODULES = Object.freeze([
+  'frame/BookTitle/BookTitle',
+  'frame/LeftOutLink/LeftOutLink',
+  'frame/LeftOutPopover/LeftOutPopover',
+  'frame/MoreMenu/MoreMenu',
+  'frame/Table/Table',
+])
+/**
+ * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
+ * Held back for `exactOptionalPropertyTypes`: TileCross, TrayNotice.
+ */
+export const BOOK_MODULES = Object.freeze([
+  'book/DropWord/DropWord',
+  'book/InsertLine/InsertLine',
+  'book/MissRow/MissRow',
+  'book/MissingReview/MissingReview',
+  'book/RemovePhotosDialog/RemovePhotosDialog',
+  'book/SpreadMenu/SpreadMenu',
+  'book/TemplateCell/TemplateCell',
+])
+/** Doors whose lines' import closure stays in the kit's closed parts (T6). */
+export const CLOSED_DOORS = Object.freeze([KIT_FRAME_TS, KIT_BOOK_TS])
+/** Where a closed door's closure may go, below `uikit/src/` (no `demo/`, `scenarios/` anywhere). */
+const CLOSED_ALLOW_RE =
+  /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
+const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
+
 /** Every door: the files that may import `uikit/` (besides `kit.css`). */
-export const DOORS = Object.freeze([KIT_TS, KIT_START_TS, KIT_SAMPLE_TS])
+export const DOORS = Object.freeze([
+  KIT_TS,
+  KIT_START_TS,
+  KIT_SAMPLE_TS,
+  KIT_FRAME_TS,
+  KIT_BOOK_TS,
+])
 
 /**
  * The lines a door holds, in order, each with what a missing one is named.
@@ -117,13 +165,103 @@ function doorEntries(rel, ctx) {
       })),
     ]
   }
-  if (rel === KIT_SAMPLE_TS) {
-    return SAMPLE_MODULES.map((m) => ({
-      line: kitLine(m),
-      name: `uikit/src/${m}`,
-    }))
+  const modules =
+    rel === KIT_SAMPLE_TS
+      ? SAMPLE_MODULES
+      : rel === KIT_FRAME_TS
+        ? FRAME_MODULES
+        : rel === KIT_BOOK_TS
+          ? BOOK_MODULES
+          : null
+  return modules
+    ? modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` }))
+    : null
+}
+
+const RESOLVE_SUFFIXES = Object.freeze([
+  '',
+  '.ts',
+  '.tsx',
+  '.d.ts',
+  '/index.ts',
+  '/index.tsx',
+])
+
+/**
+ * The file a relative specifier names, repo-relative; null when none.
+ * @param {string} root
+ * @param {string} fromRel
+ * @param {string} spec
+ */
+function resolveRelative(root, fromRel, spec) {
+  const base = path.posix.join(
+    path.posix.dirname(fromRel),
+    spec.replace(/[?#].*$/, ''),
+  )
+  for (const s of RESOLVE_SUFFIXES) {
+    const abs = path.join(root, base + s)
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return base + s
   }
   return null
+}
+
+/**
+ * The import closure of one module (type imports, `export … from`,
+ * `import()` and CSS `@import` too; packages are left out), repo-relative,
+ * in visit order; a specifier that names no file is listed as `?<spec>`.
+ * @param {string} root
+ * @param {string} startRel
+ * @returns {string[]}
+ */
+export function importClosure(root, startRel) {
+  const seen = new Set([startRel])
+  const queue = [startRel]
+  while (queue.length > 0) {
+    const rel = /** @type {string} */ (queue.shift())
+    if (!SCANNED.test(rel)) continue
+    const text = fs.readFileSync(path.join(root, rel), 'utf8')
+    for (const m of text.matchAll(SPECIFIER_RE)) {
+      const spec = m[2]
+      if (!spec.startsWith('.')) continue
+      const next = resolveRelative(root, rel, spec) ?? `?${spec} in ${rel}`
+      if (seen.has(next)) continue
+      seen.add(next)
+      if (!next.startsWith('?')) queue.push(next)
+    }
+  }
+  return [...seen]
+}
+
+/**
+ * T6 closed door: every line of a closed door reaches only the kit's closed
+ * parts. One finding per line, naming the first file it should not reach.
+ * @param {string} root
+ * @param {string} rel
+ * @param {string} text
+ * @returns {Finding[]}
+ */
+export function checkClosedDoor(root, rel, text) {
+  /** @type {Finding[]} */
+  const out = []
+  text.split('\n').forEach((line, i) => {
+    const m = /^export \* from '([^']+)'$/.exec(line.trim())
+    if (!m) return
+    const start = resolveRelative(root, rel, m[1])
+    const closure = start ? importClosure(root, start) : [`?${m[1]}`]
+    const bad = closure.find(
+      (f) =>
+        f.startsWith('?') || CLOSED_DENY_RE.test(f) || !CLOSED_ALLOW_RE.test(f),
+    )
+    if (bad) {
+      out.push({
+        file: rel,
+        line: i + 1,
+        rule: 'T6 closed door',
+        detail: `${m[1]} reaches ${bad}`,
+      })
+    }
+  })
+  return out
 }
 
 /**
@@ -460,7 +598,11 @@ export function checkPolkaTree(root = ROOT) {
     if (!rels.includes(door)) out.push(...checkPolkaFile(door, '', ctx))
   }
   files.forEach((abs, i) => {
-    out.push(...checkPolkaFile(rels[i], fs.readFileSync(abs, 'utf8'), ctx))
+    const text = fs.readFileSync(abs, 'utf8')
+    out.push(...checkPolkaFile(rels[i], text, ctx))
+    if (CLOSED_DOORS.includes(rels[i])) {
+      out.push(...checkClosedDoor(root, rels[i], text))
+    }
   })
   return out
 }
