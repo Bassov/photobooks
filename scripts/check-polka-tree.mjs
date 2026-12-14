@@ -156,6 +156,9 @@ export const COVER_MODULES = Object.freeze([
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
   /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
+/** Where the Cover door's closure may go, below `uikit/src/`: folders end in `/`, modules in `.`. */
+const COVER_ALLOW_RE =
+  /^uikit\/src\/(?:(?:ui|core|cover|book\/PhotoInFrame|book\/PhotoExtent|book\/CaptionField|frame\/PhotoBar)\/|(?:book\/types|book\/SpreadPaper\/Slot)\.)/
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
  * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
@@ -165,22 +168,22 @@ const CLOSED_ALLOW = Object.freeze({
   [KIT_BOOK_TS]: EDITOR_ALLOW_RE,
   [KIT_FINISH_TS]:
     /^uikit\/src\/(?:ui|core|finish|frame\/FinishButton|settings\/CutText)\//,
-  [KIT_COVER_TS]:
-    /^uikit\/src\/(?:(?:ui|core|cover|book\/PhotoInFrame|book\/PhotoExtent|book\/CaptionField|frame\/PhotoBar)\/|(?:book\/types|book\/SpreadPaper\/Slot)\.)/,
+  [KIT_COVER_TS]: COVER_ALLOW_RE,
 })
 export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
 
+/** Doors that hold one line per listed module of `uikit/src/`, each with its list (T1). */
+const MODULE_DOORS = Object.freeze({
+  [KIT_SAMPLE_TS]: SAMPLE_MODULES,
+  [KIT_FRAME_TS]: FRAME_MODULES,
+  [KIT_BOOK_TS]: BOOK_MODULES,
+  [KIT_FINISH_TS]: FINISH_MODULES,
+  [KIT_COVER_TS]: COVER_MODULES,
+})
+const LISTED = Object.keys(MODULE_DOORS)
 /** Every door: the files that may import `uikit/` (besides `kit.css`). */
-export const DOORS = Object.freeze([
-  KIT_TS,
-  KIT_START_TS,
-  KIT_SAMPLE_TS,
-  KIT_FRAME_TS,
-  KIT_BOOK_TS,
-  KIT_FINISH_TS,
-  KIT_COVER_TS,
-])
+export const DOORS = Object.freeze([KIT_TS, KIT_START_TS, ...LISTED])
 
 /**
  * The lines a door holds, in order, each with what a missing one is named.
@@ -207,18 +210,10 @@ function doorEntries(rel, ctx) {
       })),
     ]
   }
-  const modules =
-    rel === KIT_SAMPLE_TS
-      ? SAMPLE_MODULES
-      : rel === KIT_FRAME_TS
-        ? FRAME_MODULES
-        : rel === KIT_BOOK_TS
-          ? BOOK_MODULES
-          : rel === KIT_FINISH_TS
-            ? FINISH_MODULES
-            : rel === KIT_COVER_TS
-              ? COVER_MODULES
-              : null
+  /** @type {readonly string[] | undefined} */
+  const modules = /** @type {Record<string, readonly string[]>} */ (
+    MODULE_DOORS
+  )[rel]
   return modules
     ? modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` }))
     : null
