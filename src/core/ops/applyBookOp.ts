@@ -375,7 +375,13 @@ export type BookOp =
       styleId: string | undefined
     }
   | { type: 'editFrameStyle'; styleId: string; patch: Partial<FrameStyle> }
-  | { type: 'newFrameStyle'; spreadId: string; frameId: string }
+  | {
+      type: 'newFrameStyle'
+      spreadId: string
+      frameId: string
+      /** A person's name; trimmed, at most 60 letters, blank = none. */
+      name?: string
+    }
   | { type: 'setBookGrid'; patch: GridPatch }
   | { type: 'setSpreadGrid'; spreadId: string; patch: GridPatch }
   | { type: 'resetSpreadGrid'; spreadId: string }
@@ -581,7 +587,7 @@ function applyRaw(book: Book, op: BookOp): Book {
     case 'editFrameStyle':
       return editFrameStyle(book, op.styleId, op.patch)
     case 'newFrameStyle':
-      return newFrameStyleFromFrame(book, op.spreadId, op.frameId)
+      return newFrameStyleFromFrame(book, op.spreadId, op.frameId, op.name)
     // Grid edits reaching a parent move its folios with the margins.
     case 'setBookGrid':
       return syncPageNumbers(setBookGrid(book, op.patch))

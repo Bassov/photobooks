@@ -1,4 +1,10 @@
-import type { Book, Frame, FrameAdjust, FrameStyle } from '../schema'
+import {
+  FRAME_STYLE_NAME_MAX,
+  type Book,
+  type Frame,
+  type FrameAdjust,
+  type FrameStyle,
+} from '../schema'
 import { findBookFrame, updateFrame } from '../update'
 import { omitKey } from '../omitKey'
 
@@ -50,10 +56,25 @@ export function adjustFilter(
   return `brightness(${amount(adjust.brightness)}) contrast(${amount(adjust.contrast)}) saturate(${amount(adjust.saturation)})`
 }
 
-/** Display name of a style key: preset name, else "Style n". */
-export function frameStyleName(styleId: string): string {
+/**
+ * Display name of a style: its own `name`, else the preset name, else
+ * "Style n" from the key.
+ */
+export function frameStyleName(styleId: string, style?: FrameStyle): string {
+  if (style?.name !== undefined) {
+    return style.name
+  }
   const preset = frameStylePresets().find((item) => item.id === styleId)
   return preset?.name ?? `Style ${styleId.replace(/^style-/, '')}`
+}
+
+/** Trimmed and cut to 60 code points; blank → no name. */
+function cleanStyleName(raw: string | undefined): string | undefined {
+  const name = Array.from(raw?.trim() ?? '')
+    .slice(0, FRAME_STYLE_NAME_MAX)
+    .join('')
+    .trimEnd()
+  return name === '' ? undefined : name
 }
 
 /** Empty text clears the caption. */
@@ -156,11 +177,16 @@ export function editFrameStyle(
     : { ...book, frameStyles: { ...book.frameStyles, [styleId]: next } }
 }
 
-/** Copy the frame's style (or a blank one) to a new `style-n` and apply it. */
+/**
+ * Copy the frame's style look (or a blank one) to a new `style-n` and apply
+ * it. `name` is trimmed and cut to 60 letters; blank or absent → no name (the
+ * source style's name is never copied).
+ */
 export function newFrameStyleFromFrame(
   book: Book,
   spreadId: string,
   frameId: string,
+  name?: string,
 ): Book {
   const frame = findBookFrame(book, spreadId, frameId)
   if (frame === undefined || frame.kind === 'text') {
@@ -171,9 +197,14 @@ export function newFrameStyleFromFrame(
     n += 1
   }
   const id = `style-${String(n)}`
-  const source = book.frameStyles[frame.frameStyleId ?? ''] ?? {}
+  const source = omitKey(
+    book.frameStyles[frame.frameStyleId ?? ''] ?? {},
+    'name',
+  )
+  const clean = cleanStyleName(name)
+  const style = clean === undefined ? source : { ...source, name: clean }
   return applyFrameStyle(
-    { ...book, frameStyles: { ...book.frameStyles, [id]: { ...source } } },
+    { ...book, frameStyles: { ...book.frameStyles, [id]: style } },
     spreadId,
     frameId,
     id,
