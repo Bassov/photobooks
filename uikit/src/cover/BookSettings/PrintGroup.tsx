@@ -1,15 +1,21 @@
 import { useRef } from "react"
 import { ListBoxItem } from "../../ui/ListBox/ListBox"
 import { Select } from "../../ui/Select/Select"
-import { type BookSettingsValue, LAMINATIONS, MATERIALS } from "../demo/settings"
-import { GENERIC, shopLine, shopOf, shopWarnings } from "../demo/shops"
+import { type BookSettingsValue, LAMINATIONS, MATERIALS } from "../settings"
+import { type Shop, shopLine, shopWarnings } from "../shop"
 import { ShopList } from "../ShopList/ShopList"
+import { shopIn } from "./PagesGroup"
 import { Group, keyOf, LABEL_W, Row, useOpenWhenStill } from "./parts"
 import { WarnBlock } from "./WarnBlock"
+
+/** The field's word when the library holds no shop at all (the book prints as Generic). */
+const NO_SHOP = "Generic"
 
 export interface PrintGroupProps {
   value: BookSettingsValue
   onChange: (next: BookSettingsValue) => void
+  /** The library's shops, in the list's order (`Built in`, then `Your own`). */
+  shops: readonly Shop[]
   /** A scenario: `Print shop`'s list starts open (BS09). */
   listOpen?: boolean
 }
@@ -19,38 +25,40 @@ export interface PrintGroupProps {
  *  thing the book does not fit (page width, page height, bleed, fewest pages, most pages; a shop this library does
  *  not hold: its one warning alone), then `Cover material` and `Lamination`, which change nothing on the screen.
  *  Picking a shop takes its bleed; the warnings follow the book at once and block nothing. A book whose shop is not
- *  in this library has no shop chosen (the field says `Generic`, as the book prints) until one is picked. */
-export function PrintGroup({ value: v, onChange, listOpen }: PrintGroupProps) {
+ *  in this library has no shop chosen (the field names the first built-in shop, as the book prints) until one is
+ *  picked. The shops are the library's, by props (rd-prod-w5 KC4); with none there is no shop's line. */
+export function PrintGroup({ value: v, onChange, shops, listOpen }: PrintGroupProps) {
   const set = (patch: Partial<BookSettingsValue>) => {
     onChange({ ...v, ...patch })
   }
   const line = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useOpenWhenStill(listOpen, line)
-  const known = shopOf(v.shop)
-  const shop = known ?? GENERIC
+  const known = shops.find((s) => s.id === v.shop)
+  const shop = shopIn(shops, v.shop)
   return (
     <Group title="Print">
       <Select
         label="Print shop"
         side="beside"
         labelWidth={LABEL_W}
-        placeholder={GENERIC.name}
+        placeholder={shops.find((s) => !s.own)?.name ?? NO_SHOP}
         isOpen={open}
         onOpenChange={setOpen}
         selectedKey={known ? v.shop : null}
         onSelectionChange={(k) => {
-          const picked = shopOf(keyOf<string>(k) ?? "")
+          const id = keyOf<string>(k)
+          const picked = shops.find((s) => s.id === id)
           if (picked) set({ shop: picked.id, bleed: picked.bleed })
         }}
       >
-        <ShopList />
+        <ShopList shops={shops} />
       </Select>
       <Row label="">
         <span ref={line} className="pk-bs-note">
-          {shopLine(shop)}
+          {shop ? shopLine(shop) : null}
         </span>
       </Row>
-      {shopWarnings(v).map((w) => (
+      {shopWarnings(v, known).map((w) => (
         <WarnBlock key={w.lead} lead={w.lead} rest={w.rest} />
       ))}
       <Select

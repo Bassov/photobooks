@@ -13,7 +13,7 @@ import {
   SIDE_WRONG,
   sideIsGood,
   sidesOf,
-} from "../demo/settings"
+} from "../settings"
 import { SizeList } from "../SizeList/SizeList"
 import { Group, keyOf, LABEL_W, Row, useOpenWhenStill } from "./parts"
 

@@ -1,7 +1,7 @@
 import { ListBoxItem as AriaListBoxItem } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
 import { ListBoxRule } from "../../ui/ListBox/ListBox"
-import { measure, type Orientation, PAGE_SIZES, type PageSize } from "../demo/settings"
+import { measure, type Orientation, PAGE_SIZES, type PageSize } from "../settings"
 import "./SizeList.css"
 
 /** One size: its name, its measure at the right (the way the book is turned), the tick when current. */
