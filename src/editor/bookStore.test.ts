@@ -813,8 +813,8 @@ describe('bookStore', () => {
       'q8',
       'q9',
     ])
-    // GALLERY_FLUSH_CHUNK is 4 → two yields between three drain steps.
-    expect(yieldSpy).toHaveBeenCalledTimes(2)
+    // 4 ids, then a cheap flush doubles the batch to 8 → one yield.
+    expect(yieldSpy).toHaveBeenCalledTimes(1)
     expect(clearTimeoutSpy).toHaveBeenCalled()
   })
 
@@ -1993,5 +1993,152 @@ describe('getAssetPixelSizeSnapshot', () => {
     expect(getAssetPixelSizeSnapshot('a')).toBeUndefined()
     seedSize(undefined, new Map())
     expect(getAssetPixelSizeSnapshot('a')).toBeUndefined()
+  })
+})
+
+// Review finding 11: a fixed count per frame took ~1,250 frames to list a
+// 5,000-photo folder and ~5,000 frames to restore its manifest sizes.
+describe('bookStore flush pace on large folders', () => {
+  const frames: FrameRequestCallback[] = []
+  let now = 0
+  let unsubscribe = (): void => undefined
+
+  function fakeFrames(): void {
+    frames.length = 0
+    now = 0
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    // Watchdog timers must not flush between the frames this test drives.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  }
+
+  /** Run one frame, then the microtasks queued by its publish. */
+  async function runFrame(): Promise<void> {
+    frames.shift()?.(now)
+    await Promise.resolve()
+  }
+
+  async function framesUntil(done: () => boolean): Promise<number> {
+    let count = 0
+    while (!done() && frames.length > 0 && count < 10_000) {
+      await runFrame()
+      count += 1
+    }
+    expect(done()).toBe(true)
+    return count
+  }
+
+  function size(id: string, width: number): AssetSessionMeta {
+    return {
+      name: `${id}.jpg`,
+      correctedWidth: width,
+      correctedHeight: 4000,
+      orientation: 1,
+      aspect: width / 4000,
+    }
+  }
+
+  afterEach(() => {
+    unsubscribe()
+    unsubscribe = (): void => undefined
+    resetBookStore()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('lists 5,000 entries and restores 5,000 manifest sizes within 300 frames each', async () => {
+    fakeFrames()
+    const ids = Array.from({ length: 5000 }, (_, i) => `big-${String(i)}`)
+    enqueueGalleryAssets(ids.map((assetId) => ({ assetId })))
+
+    const listFrames = await framesUntil(
+      () => getBookStoreSnapshot().book.gallery.length === ids.length,
+    )
+
+    // A reload rescan restores manifest dims for ids already in the gallery.
+    for (const id of ids) {
+      setAssetSessionMeta(id, size(id, 6000))
+    }
+    const sizeFrames = await framesUntil(() =>
+      ids.every(
+        (id) =>
+          getBookStoreSnapshot().sessionMeta.get(id)?.correctedWidth === 6000,
+      ),
+    )
+
+    expect(getBookStoreSnapshot().book.gallery).toEqual(ids)
+    expect(listFrames).toBeLessThanOrEqual(300)
+    expect(sizeFrames).toBeLessThanOrEqual(300)
+  })
+
+  it('keeps the first batch size while each publish costs more than the frame budget', async () => {
+    fakeFrames()
+    unsubscribe = subscribeBookStore(() => {
+      now += 50
+    })
+    const ids = Array.from({ length: 12 }, (_, i) => `slow-${String(i)}`)
+    enqueueGalleryAssets(ids.map((assetId) => ({ assetId })))
+
+    const lengths: number[] = []
+    for (let i = 0; i < 3; i += 1) {
+      await runFrame()
+      lengths.push(getBookStoreSnapshot().book.gallery.length)
+    }
+    for (const id of ids.slice(0, 3)) {
+      setAssetSessionMeta(id, size(id, 6000))
+    }
+    const restored: number[] = []
+    for (let i = 0; i < 3; i += 1) {
+      await runFrame()
+      restored.push(
+        ids.filter(
+          (id) => getBookStoreSnapshot().sessionMeta.get(id)?.aspect === 1.5,
+        ).length,
+      )
+    }
+
+    expect(lengths).toEqual([4, 8, 12])
+    expect(restored).toEqual([1, 2, 3])
+  })
+
+  it('halves the batch after a slow publish and holds it inside the budget', async () => {
+    fakeFrames()
+    const costs = [0, 0, 20, 7, 0]
+    let publish = 0
+    unsubscribe = subscribeBookStore(() => {
+      now += costs[publish] ?? 0
+      publish += 1
+    })
+    const ids = Array.from({ length: 200 }, (_, i) => `mix-${String(i)}`)
+    enqueueGalleryAssets(ids.map((assetId) => ({ assetId })))
+
+    const added: number[] = []
+    let before = 0
+    for (let i = 0; i < 6; i += 1) {
+      await runFrame()
+      const length = getBookStoreSnapshot().book.gallery.length
+      added.push(length - before)
+      before = length
+    }
+
+    // 4 → 8 → 16 (costs 20 ms: halve) → 8 (costs 7 ms: hold) → 8 → 16.
+    expect(added).toEqual([4, 8, 16, 8, 8, 16])
+  })
+
+  it('starts small again once the queues drain', async () => {
+    fakeFrames()
+    const first = Array.from({ length: 12 }, (_, i) => `a-${String(i)}`)
+    enqueueGalleryAssets(first.map((assetId) => ({ assetId })))
+    await framesUntil(() => getBookStoreSnapshot().book.gallery.length === 12)
+
+    const second = Array.from({ length: 12 }, (_, i) => `b-${String(i)}`)
+    enqueueGalleryAssets(second.map((assetId) => ({ assetId })))
+    await runFrame()
+
+    expect(getBookStoreSnapshot().book.gallery).toHaveLength(16)
   })
 })

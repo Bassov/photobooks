@@ -7,23 +7,29 @@ export function addToGallery(book: Book, assetIds: readonly string[]): Book {
   if (assetIds.length === 0) {
     return book
   }
-  let assets = book.assets
-  let gallery = book.gallery
-  let changed = false
+  // One copy per call, not per id: large-folder flushes add hundreds at once.
+  const present = new Set(book.gallery)
+  const added: string[] = []
+  let assets: Record<string, Book['assets'][string]> | null = null
   for (const assetId of assetIds) {
-    if (gallery.includes(assetId)) {
+    if (present.has(assetId)) {
       continue
     }
-    if (assets[assetId] === undefined) {
-      assets = { ...assets, [assetId]: {} }
+    present.add(assetId)
+    added.push(assetId)
+    if (book.assets[assetId] === undefined) {
+      assets ??= { ...book.assets }
+      assets[assetId] = {}
     }
-    gallery = [...gallery, assetId]
-    changed = true
   }
-  if (!changed) {
+  if (added.length === 0) {
     return book
   }
-  return { ...book, assets, gallery }
+  return {
+    ...book,
+    assets: assets ?? book.assets,
+    gallery: [...book.gallery, ...added],
+  }
 }
 
 export function removeFromGallery(book: Book, assetId: string): Book {
