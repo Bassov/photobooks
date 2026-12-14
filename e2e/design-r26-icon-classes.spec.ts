@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer parity site-settings (M113): Settings nav icons paint the kit's
@@ -14,9 +15,7 @@ async function openSettings(page: Page) {
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('go-library')).toBeEnabled({ timeout: 15_000 })
   await page.getByTestId('editor-settings-open').click()
 }

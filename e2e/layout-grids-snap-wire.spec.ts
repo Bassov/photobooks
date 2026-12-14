@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor, waitForProjectApi } from './fixtures/projectApi'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { openSessionEditor } from './fixtures/openSessionEditor'
 import { PERF_BUDGETS } from './perf/budgets'
@@ -155,16 +156,19 @@ test('dragging a frame across a 12-column grid with snapping stays within frame-
   test.setTimeout(150_000)
   await page.goto('/?perf=1')
   await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await page.getByTestId('editor-shell').waitFor({ state: 'visible' })
 
   await openRightPanel(page)
   // Book settings has no grid UI (uikit/src/sandbox/v7.tsx:202-210); set the
   // same book-wide grid through the existing setBookGrid op.
+  await waitForProjectApi(page, 'setBookGridForTests')
   await page.evaluate(() => {
-    window.__photobooksProject?.setBookGridForTests({ columns: 12 })
+    const api = window.__photobooksProject
+    if (!api) {
+      throw new Error('window.__photobooksProject missing')
+    }
+    api.setBookGridForTests({ columns: 12 })
   })
   await gridToggle(page).click()
   await expect(page.getByTestId('grid-overlay-column').first()).toBeAttached()

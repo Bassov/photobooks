@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openLibraryBook } from './fixtures/openLibraryBook'
 import { pixelsAt } from './fixtures/paintProbe'
+import { waitForProjectApi } from './fixtures/projectApi'
 
 // Designer walkthrough-polish P1: a front without a photo is the cloth
 // (`cover.style.backFill`, default #3E3C3B) in the library card, the
@@ -53,8 +54,13 @@ test('empty cover is cloth with the Title font on the library card', async ({
   page,
 }) => {
   await openLibraryBook(page)
+  await waitForProjectApi(page, 'leaveEditorForLibrary')
   await page.evaluate(async () => {
-    await window.__photobooksProject?.leaveEditorForLibrary()
+    const api = window.__photobooksProject
+    if (!api) {
+      throw new Error('window.__photobooksProject missing')
+    }
+    await api.leaveEditorForLibrary()
   })
   await expect(page.getByTestId('library-screen')).toBeVisible({
     timeout: 15_000,

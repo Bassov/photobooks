@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { layoutTile } from './fixtures/layoutTiles'
 import { OPFS_MID_WRITE, readOpfsText } from './fixtures/opfsText'
 import { openSessionEditor } from './fixtures/openSessionEditor'
@@ -511,9 +512,7 @@ async function reopenEditor(page: Page, search = '') {
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('layout-section')).toBeVisible({
     timeout: 15_000,
   })

@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { waitForProjectApi } from './projectApi'
+
 export interface TrimMm {
   widthMm: number
   heightMm: number
@@ -18,6 +20,7 @@ export async function openLibraryBook(
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,
   })
+  await waitForProjectApi(page, 'createBookInLibrary')
   await page.evaluate(
     async ({ title, trim }) => {
       const api = window.__photobooksProject
