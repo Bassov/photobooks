@@ -57,6 +57,17 @@ describe('view', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 
+  it('reset goes back to the whole book from any view, telling listeners once', () => {
+    const fn = vi.fn()
+    const stop = subscribeView(fn)
+    openEndpaper('front')
+    fn.mockClear()
+    resetView()
+    expect(getView()).toEqual(BOOK)
+    expect(fn).toHaveBeenCalledOnce()
+    stop()
+  })
+
   it('a new spread drops the picked frame', () => {
     open('s1')
     pickFrame('f1')
