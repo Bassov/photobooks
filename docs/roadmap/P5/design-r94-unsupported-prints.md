@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r94-unsupported-prints
+Status: done
 
 Round 94 M282 (phase P wave 1, fix in prod): the prod `?ui=polka` unsupported-browser screen draws no loose prints on the book, while the kit's `UnsupportedScreen` does. Source: Designer parity rd-prod-w1 p1 (`prod-unsup-no-api.png` vs `kit-unsup-no-api.png`). D8 override (Owner 2026-12-05): no interface size.
 
