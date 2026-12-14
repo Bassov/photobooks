@@ -1,0 +1,30 @@
+/* Start with books (Designer Spec rd-prod-w1 §6; the kit's `recents-home`
+   page, rd-start 4.3): the part under the bar scrolls as a whole, the heading
+   row and the books together; the bar stays. The thin scroll bar (ink 20 %,
+   no track), no sideways scroll, 48 px under the last row. */
+.po-books-scroll {
+  height: 100%;
+  padding-bottom: 48px;
+  overflow: hidden auto;
+  scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+/* the column under the bar: padding 20 104 0 */
+.po-books {
+  position: relative;
+  padding: 20px 104px 0;
+}
+
+/* by Start's own width: side padding 32 under 1200, 20 under 720 */
+@container start (max-width: 1199.98px) {
+  .po-books {
+    padding-inline: 32px;
+  }
+}
+
+@container start (max-width: 719.98px) {
+  .po-books {
+    padding-inline: 20px;
+  }
+}

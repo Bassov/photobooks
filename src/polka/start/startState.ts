@@ -1,13 +1,18 @@
-import { useSyncExternalStore } from 'react'
+import { createContext, useSyncExternalStore } from 'react'
 import {
   getProjectSessionSnapshot,
   STORAGE_UNAVAILABLE_MESSAGE,
   subscribeProjectSession,
 } from '../../editor/projectSession'
 import { LOCK_BANNER_MESSAGE } from '../../editor/session/bookLockController'
-import type { ToastContent } from '../kit'
+import type { ToastContent, ToastQueue } from '../kit'
 
 type Snapshot = ReturnType<typeof getProjectSessionSnapshot>
+
+/** Toasts that outlive one Start screen (the books screen's `Switch back`
+ *  stands on A02 when the new folder has no book). Absent: each `StartFrame`
+ *  has its own. */
+export const StartToasts = createContext<ToastQueue | null>(null)
 
 /** The session's snapshot, live. */
 export function useProjectSnapshot(): Snapshot {

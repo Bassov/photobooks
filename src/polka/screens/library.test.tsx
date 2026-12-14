@@ -1,24 +1,40 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BookSummary } from '../../project'
 
 const session = await vi.hoisted(async () =>
   (await import('../start/sessionDouble.test-helpers')).createSessionDouble(),
 )
 vi.mock('../../editor/projectSession', () => session)
+vi.mock('../../editor/useCachedCoverUrl', () => ({
+  useCachedCoverUrl: () => undefined,
+}))
 
 const { LibraryScreen } = await import('./library')
 const { WelcomeScreen } = await import('./welcome')
+const { forgetListingForTests } = await import('../start/booksView')
 
 afterEach(() => {
   cleanup()
   session.reset()
+  forgetListingForTests()
   vi.clearAllMocks()
 })
 
-const STAND_IN = 'This screen is not rebuilt yet'
+const RUBY: BookSummary = {
+  id: 'r',
+  title: 'Ruby',
+  pageWidthMm: 210,
+  pageHeightMm: 280,
+}
+const places = () =>
+  [...document.querySelectorAll<HTMLElement>('.pk-bookplace')].length
+const grid = () => document.querySelector('.pk-bookgrid')
+const toastText = () =>
+  [...document.querySelectorAll('.pk-toast')].map((t) => t.textContent)
 
 describe('LibraryScreen', () => {
-  it('reads the listing with the bar alone, then shows A02 for no books', async () => {
+  it('reads the listing with five places, then shows A02 for no books', async () => {
     session.patch({
       surface: 'library',
       libraryId: 'lib',
@@ -26,38 +42,74 @@ describe('LibraryScreen', () => {
     })
     render(<LibraryScreen />)
 
-    expect(
-      screen.getByRole('region', { name: 'Start' }).getAttribute('aria-busy'),
-    ).toBe('true')
+    expect(grid()?.getAttribute('aria-busy')).toBe('true')
+    expect(places()).toBe(5)
     expect(
       await screen.findByRole('heading', { name: 'Books are kept in Polka' }),
     ).toBeTruthy()
     expect(session.listLibraryBooks).toHaveBeenCalledOnce()
   })
 
-  it('keeps the stand-in for a library with books (P05)', async () => {
-    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [{}] })
+  it('shows the books of a library with books (P05)', async () => {
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [RUBY] })
     session.patch({ surface: 'library', libraryId: 'lib' })
     render(<LibraryScreen />)
 
-    expect(await screen.findByText(STAND_IN)).toBeTruthy()
+    expect(
+      await screen.findByRole('button', { name: 'Open Ruby' }),
+    ).toBeTruthy()
   })
 
-  it('leaves a failed listing to the books screen (P05)', async () => {
-    session.listLibraryBooks.mockResolvedValueOnce({ ok: false, code: 'io' })
+  it.each([
+    ['corrupted', 'Could not list books.'],
+    ['storage-unavailable', 'Browser storage is unavailable.'],
+  ])('says a failed listing (%s) and keeps the places', async (code, words) => {
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: false, code })
     session.patch({ surface: 'library', libraryId: 'lib' })
     render(<LibraryScreen />)
 
-    expect(await screen.findByText(STAND_IN)).toBeTruthy()
+    expect((await screen.findByText(words)).textContent).toBe(words)
+    expect(places()).toBe(5)
+  })
+
+  it('Try again reads the listing again', async () => {
+    session.listLibraryBooks.mockResolvedValueOnce({
+      ok: false,
+      code: 'storage-unavailable',
+    })
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [RUBY] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    const again = await screen.findByRole('button', { name: 'Try again' })
+
+    act(() => {
+      again.click()
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Open Ruby' }),
+    ).toBeTruthy()
+    expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a missing folder to A04 without a toast', async () => {
+    session.listLibraryBooks.mockResolvedValueOnce({
+      ok: false,
+      code: 'not-found',
+    })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    await act(() => Promise.resolve())
+
+    expect(toastText()).toEqual([])
   })
 
   it('lists again when the books change', async () => {
-    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [{}] })
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [RUBY] })
     session.patch({ surface: 'library', libraryId: 'lib' })
     render(<LibraryScreen />)
-    await screen.findByText(STAND_IN)
+    await screen.findByRole('button', { name: 'Open Ruby' })
 
-    // The new listing is read: the earlier answer is not shown meanwhile.
+    // The new listing is read: the places of the last listing stand meanwhile.
     let answer: (v: { ok: true; value: readonly unknown[] }) => void = () =>
       undefined
     session.listLibraryBooks.mockReturnValueOnce(
@@ -66,12 +118,13 @@ describe('LibraryScreen', () => {
       }),
     )
     act(() => {
-      session.patch({ recentsRevision: 1 })
+      session.patch({ libraryId: 'other' })
     })
-    expect(screen.queryByText(STAND_IN)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    expect(grid()?.getAttribute('aria-busy')).toBe('true')
     expect(
-      screen.getByRole('region', { name: 'Start' }).getAttribute('aria-busy'),
-    ).toBe('true')
+      document.querySelector<HTMLElement>('.pk-bookplace-block')?.style.width,
+    ).toBe('120px')
 
     act(() => {
       answer({ ok: true, value: [] })
@@ -79,6 +132,18 @@ describe('LibraryScreen', () => {
     expect(
       await screen.findByRole('heading', { name: /^Books are kept in/ }),
     ).toBeTruthy()
+    expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the listing again on a new revision', async () => {
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    await screen.findByRole('heading', { name: /^Books are kept in/ })
+
+    act(() => {
+      session.patch({ recentsRevision: 1 })
+    })
+    await act(() => Promise.resolve())
     expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
   })
 
