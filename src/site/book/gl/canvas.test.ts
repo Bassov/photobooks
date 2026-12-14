@@ -141,6 +141,25 @@ describe('nextTask', () => {
     expect(done).toHaveBeenCalledTimes(1)
   })
 
+  it('closes its channel once the task runs', async () => {
+    const closes: ReturnType<typeof vi.fn>[] = []
+    vi.stubGlobal(
+      'MessageChannel',
+      class extends MessageChannel {
+        constructor() {
+          super()
+          closes.push(vi.spyOn(this.port1, 'close'))
+        }
+      },
+    )
+
+    await nextTask()
+    vi.unstubAllGlobals()
+
+    expect(closes).toHaveLength(1)
+    expect(closes[0]).toHaveBeenCalledTimes(1)
+  })
+
   it('needs no timer (no setTimeout nesting clamp)', async () => {
     vi.useFakeTimers()
     const timeout = vi.spyOn(globalThis, 'setTimeout')
