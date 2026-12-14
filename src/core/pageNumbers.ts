@@ -161,6 +161,64 @@ export function pageNumberPosition(
   return left.align === 'right' ? 'inner' : 'outer'
 }
 
+/**
+ * The book's folio place: `pageNumbering.position`, else the default
+ * master's place, else `outer`.
+ */
+export function bookPageNumberPosition(book: Book): PageNumberPosition {
+  const parent = book.parents?.find((item) => item.id === book.defaultParentId)
+  return (
+    book.pageNumbering?.position ??
+    (parent === undefined ? null : pageNumberPosition(parent)) ??
+    'outer'
+  )
+}
+
+/** Book-level Show / Position (Book settings); either may be left out. */
+export interface BookPageNumbersPatch {
+  show?: boolean
+  position?: PageNumberPosition
+}
+
+/**
+ * `position` writes the book's place and the place of every master that shows
+ * folios; `show: false` removes the folios of every master, `show: true` adds
+ * them at the book's place to every master that has none (a master showing
+ * its own place keeps it). Without masters only the book's place is written.
+ */
+export function setBookPageNumbers(
+  book: Book,
+  patch: BookPageNumbersPatch,
+): Book {
+  let next = book
+  const { position, show } = patch
+  if (position !== undefined) {
+    if (book.pageNumbering?.position !== position) {
+      next = {
+        ...next,
+        pageNumbering: { ...pageNumberingOf(book), position },
+      }
+    }
+    for (const parent of book.parents ?? []) {
+      if (pageNumberPosition(parent) !== null) {
+        next = setParentPageNumbers(next, parent.id, position)
+      }
+    }
+  }
+  if (show !== undefined) {
+    const place = bookPageNumberPosition(next)
+    for (const parent of book.parents ?? []) {
+      const shown = pageNumberPosition(parent) !== null
+      if (!show) {
+        next = setParentPageNumbers(next, parent.id, null)
+      } else if (!shown) {
+        next = setParentPageNumbers(next, parent.id, place)
+      }
+    }
+  }
+  return next
+}
+
 /** Page sides a spread has: page 1 sits alone on the right, a single last page on the left. */
 function pageSides(spreadIndex: number, spreadCount: number): readonly Side[] {
   if (spreadIndex === 0) {
@@ -322,6 +380,7 @@ export function setPageNumbering(
       )
     : current.start
   const next: PageNumbering = {
+    ...current,
     start,
     skipFirst: patch.skipFirst ?? current.skipFirst,
     format: patch.format ?? current.format,

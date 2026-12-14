@@ -81,9 +81,11 @@ import type {
   TextStyleId,
 } from '../schema'
 import {
+  setBookPageNumbers,
   setPageNumbering,
   setParentPageNumbers,
   syncPageNumbers,
+  type BookPageNumbersPatch,
   type PageNumberPosition,
 } from '../pageNumbers'
 import type { PrintProfile } from '../print/profileSchema'
@@ -425,6 +427,7 @@ export type BookOp =
       position: PageNumberPosition | null
     }
   | { type: 'setPageNumbering'; patch: Partial<PageNumbering> }
+  | ({ type: 'setBookPageNumbers' } & BookPageNumbersPatch)
 
 /** A text frame's anchor must name an image frame of its own spread. */
 function anchorHolds(spread: Spread, frame: Frame): boolean {
@@ -634,6 +637,8 @@ function applyRaw(book: Book, op: BookOp): Book {
       return setParentPageNumbers(book, op.parentId, op.position)
     case 'setPageNumbering':
       return setPageNumbering(book, op.patch)
+    case 'setBookPageNumbers':
+      return setBookPageNumbers(book, op)
     case 'addFrame':
       return addFrame(book, op.spreadId, op.rect, op.id)
     case 'addTextFrame':
