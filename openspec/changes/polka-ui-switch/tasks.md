@@ -11,3 +11,5 @@
 
 1. `/?ui=polka`: the stand-in sits centred on the paper ground; Tab focuses the link with the ink ring; Enter opens the present interface with `ui=old`.
 2. `/` after that: the present interface (remembered `old`).
+
+manual-qa (2026-12-14): harness blocked at the welcome `start-session` click (header intercepts; known harness issue), no walk. Covered instead by `e2e/polka-ui-switch.spec.ts`: 1 → S8 + S9 PASS; 2 → S2 PASS; clean `/` → S1 PASS (10/10).
