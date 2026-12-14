@@ -11,6 +11,11 @@ import {
 import { MAX_CROP_ZOOM } from './geometry/cropRect'
 import { omitKey } from './omitKey'
 
+/** The cover's ink, the light tone that stands in for it on a dark ground, and white (`coverTone.ts`). */
+export const COVER_INK = '#121311'
+export const COVER_ON_INK = '#f4f5f1'
+export const COVER_WHITE = '#ffffff'
+
 /** Kit cover defaults: serif italic title, paper-white back, printed matte. */
 export function defaultCoverStyle(): CoverStyle {
   return {
