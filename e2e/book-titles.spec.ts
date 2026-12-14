@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -69,9 +70,7 @@ test('create with title, rename, reload and home show titles not ids', async ({
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible({
     timeout: 15_000,
   })
@@ -157,9 +156,7 @@ test('empty title shows Untitled book on home and chrome', async ({ page }) => {
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
 
   const prepared = await page.evaluate(async (folderName) => {
@@ -207,9 +204,7 @@ test('cancelled create and rename leave titles unchanged', async ({ page }) => {
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
 
   const prepared = await page.evaluate(async (folderName) => {
@@ -295,9 +290,12 @@ test.describe('frame-budget gates', () => {
     // Measure rename (document string update + chrome) during scroll without the
     // window.prompt dialog, which is outside the title-edit cost model.
     const bookId = await page.evaluate(() => {
-      const snap = window.__photobooksProject?.getSnapshot() as
-        { bookId: string | null } | undefined
-      return snap?.bookId ?? null
+      const api = window.__photobooksProject
+      if (!api) {
+        throw new Error('window.__photobooksProject missing')
+      }
+      const snap = api.getSnapshot() as { bookId: string | null }
+      return snap.bookId
     })
     assert.ok(bookId)
 

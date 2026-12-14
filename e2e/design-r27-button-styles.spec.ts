@@ -1,5 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { pixelsAt } from './fixtures/paintProbe'
 
 // Designer parity connect-own-hosting (M116, M118, M119): ghost buttons take
@@ -90,9 +91,7 @@ async function openHosting(page: Page) {
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('go-library')).toBeEnabled({ timeout: 15_000 })
   await page.getByTestId('editor-settings-open').click()
   await page.getByTestId('settings-nav-hosting').click()

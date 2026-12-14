@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { clearProjectSession } from './fixtures/clearProjectSession'
 
@@ -25,9 +26,7 @@ test('Grant access regrant restores the persisted book', async ({ page }) => {
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible({
     timeout: 15_000,
   })
@@ -138,9 +137,7 @@ test('locked-elsewhere shows banner and blocks Save', async ({ page }) => {
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible({
     timeout: 15_000,
   })

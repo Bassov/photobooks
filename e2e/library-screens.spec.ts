@@ -4,6 +4,7 @@ import {
   assertNamedScrollport,
 } from './fixtures/assertDocumentFitsViewport'
 import { clearProjectSession } from './fixtures/clearProjectSession'
+import { waitForProjectApi } from './fixtures/projectApi'
 
 test.afterEach(async ({ page }) => {
   await clearProjectSession(page)
@@ -478,8 +479,13 @@ test('Polka names the tab and the icon; an open book leads the tab title', async
   expect(title).toBeTruthy()
   await expect(page).toHaveTitle(`${title ?? ''}, Polka`)
 
+  await waitForProjectApi(page, 'leaveEditorForLibrary')
   await page.evaluate(async () => {
-    await window.__photobooksProject?.leaveEditorForLibrary()
+    const api = window.__photobooksProject
+    if (!api) {
+      throw new Error('window.__photobooksProject missing')
+    }
+    await api.leaveEditorForLibrary()
   })
   await expect(page.getByTestId('library-screen')).toBeVisible({
     timeout: 15_000,

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { routeCloudflare, TOKEN } from './fixtures/cloudflareRelay'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { pixelsAt } from './fixtures/paintProbe'
 import {
   browserAssertNoLoaf,
@@ -23,9 +24,7 @@ async function openHosting(page: Page) {
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('go-library')).toBeEnabled({ timeout: 15_000 })
   await page.getByTestId('editor-settings-open').click()
   await page.getByTestId('settings-nav-hosting').click()

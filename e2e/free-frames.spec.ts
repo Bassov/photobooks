@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { dropAssetOnFrame } from './fixtures/dropAssetOnFrame'
 import {
@@ -280,9 +281,7 @@ test('dragging a frame across a dense spread with snapping stays within frame-bu
   test.setTimeout(150_000)
   await page.goto('/?perf=1')
   await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await page.getByTestId('editor-shell').waitFor({ state: 'visible' })
   await clearSpread(page)
   const box = await spreadBox(page)

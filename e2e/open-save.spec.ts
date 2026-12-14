@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import {
   assertDocumentFitsViewport,
   assertNamedScrollport,
@@ -58,9 +59,7 @@ test('Start editing from empty home restores empty-editor pasteboard scroll', as
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
   await expect(page.getByTestId('book-size')).not.toContainText(/· (un)?saved$/)
   await expect(page.getByTestId('book-size')).not.toContainText(/· (un)?saved$/)
@@ -136,9 +135,7 @@ test('session import then attach library saves without New book; reload hydrates
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
   await expect(page.getByTestId('book-size')).not.toContainText(/· (un)?saved$/)
 
@@ -291,9 +288,7 @@ test('fresh session Open loads saved book with thumbs and frames', async ({
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
   await expect(page.getByTestId('book-size')).not.toContainText(/· (un)?saved$/)
 
@@ -356,9 +351,7 @@ test('fresh session Open loads saved book with thumbs and frames', async ({
   await expect(page.getByTestId('welcome-loading')).toHaveCount(0, {
     timeout: 15_000,
   })
-  await page.evaluate(() => {
-    window.__photobooksProject?.startSessionEditor()
-  })
+  await startSessionEditor(page)
   await expect(page.getByTestId('editor-shell')).toBeVisible()
   await expect(page.getByTestId('book-size')).not.toContainText(/· (un)?saved$/)
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(0)

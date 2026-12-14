@@ -3,6 +3,7 @@ import { expect, test } from './fixtures/coverage'
 import { dispatchCtrlWheel } from './fixtures/dispatchCtrlWheel'
 import { openSessionEditor } from './fixtures/openSessionEditor'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
+import { waitForProjectApi } from './fixtures/projectApi'
 import { waitForPasteboardSettled } from './fixtures/pasteboardSettled'
 import { chooseZoom } from './fixtures/zoomMenu'
 
@@ -185,8 +186,13 @@ test('⇧] cycles while ] still toggles the inspector; 3 presses undo in one ste
     .locator(`${ACTIVE} [data-testid="spread-frame"]`)
     .first()
     .getAttribute('data-frame-id')
+  await waitForProjectApi(page, 'dispatchBookOpForTests')
   await page.evaluate((id) => {
-    window.__photobooksProject?.dispatchBookOpForTests({
+    const api = window.__photobooksProject
+    if (!api) {
+      throw new Error('window.__photobooksProject missing')
+    }
+    api.dispatchBookOpForTests({
       type: 'setFrameCaption',
       spreadId: 'spread-2',
       frameId: id ?? '',

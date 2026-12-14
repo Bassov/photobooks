@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import {
   assertDocumentFitsViewport,
   assertNamedScrollport,
@@ -151,9 +152,7 @@ test.describe('frame-budget gates', () => {
     test.setTimeout(120_000)
     await page.goto('/?perf=1')
     await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-    await page.evaluate(() => {
-      window.__photobooksProject?.startSessionEditor()
-    })
+    await startSessionEditor(page)
     await page.getByTestId('editor-shell').waitFor({ state: 'visible' })
     await page.keyboard.press('Shift+R')
     await expect(page.getByTestId('ruler-x')).toBeVisible()

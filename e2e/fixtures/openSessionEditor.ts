@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { startSessionEditor, waitForProjectApi } from './projectApi'
+
 export interface OpenSessionEditorOptions {
   /**
    * Enter the session editor with no library (`startSessionEditor`), a path
@@ -24,14 +26,9 @@ export async function openSessionEditor(
     timeout: 15_000,
   })
   if (options.withoutLibrary === true) {
-    await page.evaluate(() => {
-      const api = window.__photobooksProject
-      if (!api?.startSessionEditor) {
-        throw new Error('startSessionEditor missing')
-      }
-      api.startSessionEditor()
-    })
+    await startSessionEditor(page)
   } else {
+    await waitForProjectApi(page, 'createBookInLibrary')
     await page.evaluate(async () => {
       const api = window.__photobooksProject
       if (!api) {

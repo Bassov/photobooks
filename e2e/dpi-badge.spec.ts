@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { startSessionEditor } from './fixtures/projectApi'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { dragPlaceFirstFilmstripItem } from './fixtures/dropAssetOnFrame'
 import {
@@ -159,9 +160,7 @@ test.describe('low-resolution badge on frames', () => {
     test.setTimeout(240_000)
     await page.goto('/?perf=1')
     await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-    await page.evaluate(() => {
-      window.__photobooksProject?.startSessionEditor()
-    })
+    await startSessionEditor(page)
     await page.getByTestId('editor-shell').waitFor({ state: 'visible' })
     await placeLargePhoto(page)
     await filledFrame(page).dblclick()
