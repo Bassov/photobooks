@@ -17,20 +17,20 @@ item may edit `scripts/check-polka-tree.mjs` (`SETTINGS_MODULES` only) and `src/
 only) to open `settings/Library/LibraryRows`, `settings/SectionList/SectionList`, `settings/SettingsPage/SettingsPage`,
 `settings/words`.
 
-- [ ] Door: the four kit parts above open in `src/polka/kitSettings.ts` and `SETTINGS_MODULES`, in that order.
-- [ ] `src/polka/settings/settingsStore.ts` (`open(section?, back)`, `close()`, `pick(section)`; the section last
+- [x] Door: the four kit parts above open in `src/polka/kitSettings.ts` and `SETTINGS_MODULES`, in that order.
+- [x] `src/polka/settings/settingsStore.ts` (`open(section?, back)`, `close()`, `pick(section)`; the section last
       picked holds while the tab lives), `settings/SettingsScreen.tsx` (kit `SettingsBar`, `SettingsPage`,
       `SectionList`, `SectionSelect`), `settings/sections.ts` (slots `sections/Library.tsx` and stand-ins
       `sections/{Site,Shops,Hosting}.tsx` exporting `null`; a `null` section is not listed),
       `settings/libraryModel.ts`, `settings/settingsTestApi.ts` (behind the session test-API guard), unit tests.
-- [ ] One edit of `src/polka/PolkaApp.tsx` (+ its test): Settings is drawn over the standing screen, which stays
+- [x] One edit of `src/polka/PolkaApp.tsx` (+ its test): Settings is drawn over the standing screen, which stays
       mounted, `inert` and hidden; only `unsupported` closes Settings.
-- [ ] Library section: LS01 (name, books, access ok, cache), LS04 (reading marks), LS02 (`permission-required` →
+- [x] Library section: LS01 (name, books, access ok, cache), LS04 (reading marks), LS02 (`permission-required` →
       `ask`, `Allow access` → regrant), LS03 (`libraryMissing` → `lost`, unit test only: no seam outside the
       session lane), LS05 (`Change folder…` → `ChangeFolderDialog` → change; toast `library-changed` with
       `Switch back`), LS09 (Back reads `Books` from Start), LS10–LS12 (the kit's forms at 1024, 900, 480).
-- [ ] The "…" menu's `Settings` row stays off (P43c); e2e opens Settings through the test API.
-- [ ] `e2e/polka-settings.spec.ts`: Musts L1–L7, L9 against `/uikit/#/full/site-settings?scenario=<name>&still=1`
+- [x] The "…" menu's `Settings` row stays off (P43c); e2e opens Settings through the test API.
+- [x] `e2e/polka-settings.spec.ts`: Musts L1–L7, L9 against `/uikit/#/full/site-settings?scenario=<name>&still=1`
       (the kit's scenario names).
 - **Browser check:** `?ui=polka`, open Settings through the test API: the Library section matches the kit page;
   Back and Esc return to the screen as left.
