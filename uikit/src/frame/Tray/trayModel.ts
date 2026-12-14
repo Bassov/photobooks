@@ -13,6 +13,8 @@ export interface TrayPhoto {
   taken: number
   alt: string
   src: string
+  /** The colour of the tile's place while its picture is on its way; none: the tile's own ground (`--table`). */
+  tone?: string
   /** The file is no longer in the folder: its tile keeps its place, with the triangle (Studio `31` row 6). */
   missing?: boolean
 }

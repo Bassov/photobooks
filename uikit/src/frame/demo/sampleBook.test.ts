@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { photoSrc } from "../../sample/photos"
-import { ratioOf, toneOf } from "./sampleBook"
+import { ratioOf, SAMPLE_PHOTOS, toneOf } from "./sampleBook"
 
 /* The colour and the ratio of a place whose picture is on its way (Designer Spec rd-demo-book-1 1, 3): read from
    the data by any address of the picture. */
@@ -13,6 +13,11 @@ describe("toneOf", () => {
 
   it("is undefined for a source off the sample host", () => {
     expect(toneOf("blob:http://x/1")).toBeUndefined()
+  })
+
+  it("is the tone each sample photo of the tray carries", () => {
+    for (const p of SAMPLE_PHOTOS) expect(p.tone, p.id).toBe(toneOf(p.src))
+    expect(SAMPLE_PHOTOS.every((p) => p.tone !== undefined)).toBe(true)
   })
 })
 

@@ -20,14 +20,13 @@ import {
   type TooltipTriggerState,
   TooltipTriggerStateContext,
 } from "react-aria-components"
-import { winBox } from "../../kit/win"
+import { winBox } from "../../core/win"
 import { Button } from "../../ui/Button/Button"
 import { ChipTrigger } from "../../ui/Chip/Chip"
 import { Icon } from "../../ui/Icon/Icon"
 import "../../ui/Link/Link.css"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { TrayFolder } from "./TrayFolder"
-import { toneOf } from "../demo/sampleBook"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
@@ -76,6 +75,9 @@ export interface TrayProps extends TrayStart {
   photos: readonly TrayPhoto[]
   /** The book's photo folder: the folder button's word. */
   folder: string
+  /** The box the tray's default height follows; without it the window (`#/demo`'s product window, or the
+   *  viewport). */
+  bounds?: () => DOMRect
   /** On the cover the tray has no `Fill empty frames` (accepted, Studio `11`). */
   cover?: boolean
   /** The folder being read or checked: the progress row stands in line 2 (spec 4.2). */
@@ -152,6 +154,7 @@ const TIP_DELAY = 300
 export function Tray({
   photos,
   folder,
+  bounds,
   cover,
   run = null,
   leftOut = NO_FILES,
@@ -296,7 +299,7 @@ export function Tray({
       onClickCapture={onClick}
       onKeyDown={onKey}
     >
-      <TrayHandle value={tileH} onChange={setTileH} />
+      <TrayHandle value={tileH} onChange={setTileH} bounds={bounds} />
       <div className="pk-tray-head">
         <div className="pk-tray-l1">
           <b>Photos</b>
@@ -433,7 +436,7 @@ export function Tray({
                     src={p.src}
                     ratio={p.ratio}
                     alt={p.alt}
-                    tone={toneOf(p.src)}
+                    tone={p.tone}
                     status={
                       p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"
                     }
@@ -667,14 +670,23 @@ function useHoverTile(
 
 /** The tray's top hairline as the handle for its height (spec 4.2): a 6 px strip on the line, `ns-resize`;
  *  drag, or ↑ ↓ by 8 px, inside 56–104 px of tile; a double click returns to the default. */
-function TrayHandle({ value, onChange }: { value: number | null; onChange: (px: number | null) => void }) {
+function TrayHandle({
+  value,
+  onChange,
+  bounds,
+}: {
+  value: number | null
+  onChange: (px: number | null) => void
+  bounds: (() => DOMRect) | undefined
+}) {
   const drag = useRef<{ y: number; h: number } | null>(null)
   const [held, setHeld] = useState(false)
-  // the default follows the product's window on `#/demo`, the viewport elsewhere (Designer spec rd-demo 4.3)
+  // the default follows the page's `bounds`, else the product's window on `#/demo`, the viewport elsewhere
+  // (Designer spec rd-demo 4.3)
   const handle = useRef<HTMLDivElement>(null)
   const [winH, setWinH] = useState(() => window.innerHeight)
   useLayoutEffect(() => {
-    setWinH(winBox(handle.current).height)
+    setWinH(bounds ? bounds().height : winBox(handle.current).height)
   })
   const now = value ?? defaultTile(winH)
   const onKey = (e: KeyboardEvent) => {
