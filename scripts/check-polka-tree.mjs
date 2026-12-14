@@ -234,9 +234,35 @@ const SHELF_ALLOW_RE =
 /** Where the polka tree's Shelf door's closure may go: the site's parts and `frame/Preview/`. */
 const KIT_SHELF_ALLOW_RE =
   /^uikit\/src\/(?:(?:shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
-/** Where the Design door's closure may go, below `uikit/src/`: folders end in `/`, modules in `.`. */
-const DESIGN_ALLOW_RE =
-  /^uikit\/src\/(?:(?:ui|core|design|book\/PhotoInFrame|book\/PhotoExtent|frame\/Table)\/|(?:book\/types|book\/place|book\/SpreadPaper\/Slot|book\/SpreadPaper\/PaperBox)\.)/
+/**
+ * Where a closed door's closure may go: whole folders and single modules (any extension) below `uikit/src/`.
+ * @param {readonly string[]} folders
+ * @param {readonly string[]} modules
+ */
+function allowBelowKit(folders, modules) {
+  return new RegExp(
+    `^uikit/src/(?:(?:${folders.join('|')})/|(?:${modules.join('|')})\\.)`,
+  )
+}
+/** The Design door's closure, as the Spec lists it (rd-prod-w3 §3): folders, then modules. */
+const DESIGN_ALLOW_FOLDERS = Object.freeze([
+  'ui',
+  'core',
+  'design',
+  'book/PhotoInFrame',
+  'book/PhotoExtent',
+  'frame/Table',
+])
+const DESIGN_ALLOW_MODULES = Object.freeze([
+  'book/types',
+  'book/place',
+  'book/SpreadPaper/Slot',
+  'book/SpreadPaper/PaperBox',
+])
+const DESIGN_ALLOW_RE = allowBelowKit(
+  DESIGN_ALLOW_FOLDERS,
+  DESIGN_ALLOW_MODULES,
+)
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
  * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
