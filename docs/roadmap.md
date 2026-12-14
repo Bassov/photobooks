@@ -425,6 +425,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-start-session](roadmap/P5/polka-start-session.md) — Bug: /next-roadmap-item polka-start-session
 - [ ] [feature] [polka-book-from-folder-core](roadmap/P5/polka-book-from-folder-core.md) — Bug: /next-roadmap-item polka-book-from-folder-core
 - [ ] [feature] [polka-sample-gate](roadmap/P5/polka-sample-gate.md) — Bug: /next-roadmap-item polka-sample-gate
+- [ ] [feature] [polka-sample-book](roadmap/P5/polka-sample-book.md) — Bug: /next-roadmap-item polka-sample-book
 - [ ] [lite] [review-f17-book-session-reset](roadmap/P5/review-f17-book-session-reset.md) — Bug: /next-roadmap-item review-f17-book-session-reset
 - [ ] [lite] [polka-switch-back](roadmap/P5/polka-switch-back.md) — Bug: /next-roadmap-item polka-switch-back
 - [ ] [lite] [demo-cover-design](roadmap/P5/demo-cover-design.md) — Bug: /next-roadmap-item demo-cover-design
