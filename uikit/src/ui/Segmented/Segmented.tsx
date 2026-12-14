@@ -37,8 +37,8 @@ export function Segmented({ items, selectedKey, defaultSelectedKey, onSelectionC
       {...props}
       selectionMode="single"
       disallowEmptySelection
-      selectedKeys={selectedKey === undefined ? undefined : selectedKey === null ? [] : [selectedKey]}
-      defaultSelectedKeys={defaultSelectedKey === undefined ? undefined : [defaultSelectedKey]}
+      {...(selectedKey !== undefined && { selectedKeys: selectedKey === null ? [] : [selectedKey] })}
+      {...(defaultSelectedKey !== undefined && { defaultSelectedKeys: [defaultSelectedKey] })}
       onSelectionChange={(keys) => {
         const [key] = keys
         if (key !== undefined) onSelectionChange?.(key)
@@ -46,7 +46,13 @@ export function Segmented({ items, selectedKey, defaultSelectedKey, onSelectionC
       className="pk-seg"
     >
       {items.map((it) => (
-        <ToggleButton key={it.id} id={it.id} isDisabled={it.isDisabled} className="pk-seg-item" data-force={it.force}>
+        <ToggleButton
+          key={it.id}
+          id={it.id}
+          {...(it.isDisabled !== undefined && { isDisabled: it.isDisabled })}
+          className="pk-seg-item"
+          data-force={it.force}
+        >
           <span>{it.label}</span>
           {it.count === undefined ? null : <span className="pk-seg-count">{it.count}</span>}
         </ToggleButton>

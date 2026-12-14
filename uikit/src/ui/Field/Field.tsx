@@ -10,16 +10,16 @@ export type FieldSide = "beside" | "above"
 
 /** The words around a control, shared by every field. */
 export interface FieldWords {
-  label?: ReactNode
+  label?: ReactNode | undefined
   /** Default `above`. */
-  side?: FieldSide
+  side?: FieldSide | undefined
   /** The label column when `side="beside"`: 76 (default) to 150. */
-  labelWidth?: number
+  labelWidth?: number | undefined
   /** A quiet line under the control (`--ink-2`). */
-  hint?: ReactNode
+  hint?: ReactNode | undefined
   /** What is wrong, under the control: the field turns wrong (`aria-invalid`) and the message is
    *  tied to it with `aria-describedby`. */
-  message?: ReactNode
+  message?: ReactNode | undefined
 }
 
 /** The look props of every field component. */

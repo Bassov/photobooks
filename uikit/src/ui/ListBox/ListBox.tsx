@@ -26,7 +26,7 @@ export function ListBox<T extends object>({ className, width, ...props }: ListBo
     <AriaListBox
       {...props}
       className={className ? `pk-list ${className}` : "pk-list"}
-      style={width ? { width } : undefined}
+      {...(width ? { style: { width } } : {})}
     />
   )
 }

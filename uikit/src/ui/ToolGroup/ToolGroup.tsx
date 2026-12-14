@@ -31,8 +31,8 @@ export function ToolGroup({ selectedKey, defaultSelectedKey, onSelectionChange, 
       {...props}
       selectionMode="single"
       disallowEmptySelection
-      selectedKeys={selectedKey === undefined ? undefined : selectedKey === null ? [] : [selectedKey]}
-      defaultSelectedKeys={defaultSelectedKey === undefined ? undefined : [defaultSelectedKey]}
+      {...(selectedKey !== undefined && { selectedKeys: selectedKey === null ? [] : [selectedKey] })}
+      {...(defaultSelectedKey !== undefined && { defaultSelectedKeys: [defaultSelectedKey] })}
       onSelectionChange={(keys) => {
         const [key] = keys
         if (key !== undefined) onSelectionChange?.(key)

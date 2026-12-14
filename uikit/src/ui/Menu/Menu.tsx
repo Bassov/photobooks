@@ -94,13 +94,13 @@ export function Menu<T extends object>({ width, standing, placement, ...props }:
       ref={watchFocus}
       className="pk-menu"
       data-static={standing ? "" : undefined}
-      style={width === undefined ? undefined : { width }}
+      {...(width !== undefined && { style: { width } })}
     />
   )
   return standing ? (
     list
   ) : (
-    <FloatingPopover className="pk-menu-pop" placement={placement}>
+    <FloatingPopover className="pk-menu-pop" {...(placement !== undefined && { placement })}>
       {list}
     </FloatingPopover>
   )
@@ -124,12 +124,14 @@ export interface MenuItemProps<T> extends Omit<AriaMenuItemProps<T>, "children" 
 /** One row: 28 tall. With `href` it is a link (`<a>`); a row that loses something stands last,
  *  after a `MenuRule`, in ink (no red). */
 export function MenuItem<T extends object>({ children, mark, keys, checked, tickBox, ...props }: MenuItemProps<T>) {
+  const textValue = props.textValue ?? (typeof children === "string" ? children : undefined)
+  // the wide dash is an inline-block, which splits the name from content ("Pages 60 – 61"): name it by the string
+  const ariaLabel = props["aria-label"] ?? (typeof children === "string" && HAS_RANGE.test(children) ? children : undefined)
   return (
     <AriaMenuItem
       {...props}
-      textValue={props.textValue ?? (typeof children === "string" ? children : undefined)}
-      // the wide dash is an inline-block, which splits the name from content ("Pages 60 – 61"): name it by the string
-      aria-label={props["aria-label"] ?? (typeof children === "string" && HAS_RANGE.test(children) ? children : undefined)}
+      {...(textValue !== undefined && { textValue })}
+      {...(ariaLabel !== undefined && { "aria-label": ariaLabel })}
       className="pk-mi"
     >
       {({ isSelected }) => {

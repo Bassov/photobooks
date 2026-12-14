@@ -8,6 +8,7 @@
     "src/derivatives/lab/main.ts",
     "src/derivatives/lab/lab.worker.ts",
     "src/worker/index.ts!",
+    "src/polka/kit.ts!",
     "e2e/**/*.ts",
     "e2e/fixtures/*.{mjs,js}",
     "scripts/**/*.{mjs,js,cjs}",
@@ -48,6 +49,7 @@
     "src/project/index.ts": ["types", "exports"],
     "src/assets/index.ts": ["types", "exports"],
     "src/perf/exposePerf.ts": ["types"],
-    "src/photo/exifSchema.ts": ["types"]
+    "src/photo/exifSchema.ts": ["types"],
+    "uikit/src/ui/ToastRegion/ToastRegion.tsx": ["unlisted"]
   }
 }

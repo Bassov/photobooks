@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * Fail if the app Rollup output under dist/assets contains uikit markers.
+ * Fail if the app Rollup output under dist/assets contains the kit's pages.
+ * The product reads kit components in place through src/polka/kit.ts, so kit
+ * component code may be in the app bundle; the kit's own pages (marked by the
+ * kit's tab title, uikit/src/kit/title.ts) may not.
  * Does not scan dist/uikit/ (kit's own bundle).
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const MARKERS = Object.freeze([
-  'photobooks-ui-kit',
-  'uikit/src/',
-  '/uikit/src/',
-])
+export const MARKERS = Object.freeze(['Polka UI kit'])
 
 /**
  * @param {string} root
@@ -64,7 +63,7 @@ export function main(
   const result = assertNoUikitInAppBundle(root)
   if (!result.ok) {
     for (const h of result.hits) {
-      console.error(`uikit-in-app-bundle: ${h.file} contains ${h.marker}`)
+      console.error(`kit-pages-in-app-bundle: ${h.file} contains ${h.marker}`)
     }
     return 1
   }

@@ -50,7 +50,7 @@ export function Select<T extends object>({
     <AriaSelect
       validationBehavior="aria"
       {...props}
-      placeholder={placeholder}
+      {...(placeholder !== undefined && { placeholder })}
       isInvalid={wrong}
       className={rootClass("pk-select", className)}
     >

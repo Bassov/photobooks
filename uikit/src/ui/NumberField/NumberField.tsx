@@ -45,10 +45,10 @@ export function NumberField({
           className="pk-fld"
           data-size={size}
           data-force={force}
-          isDisabled={props.isDisabled}
+          {...(props.isDisabled !== undefined && { isDisabled: props.isDisabled })}
           isInvalid={wrong}
         >
-          <Input className="pk-fld-input pk-number-input" placeholder={placeholder} />
+          <Input className="pk-fld-input pk-number-input" {...(placeholder !== undefined && { placeholder })} />
           {unit ? <span className="pk-fld-unit">{unit}</span> : null}
           {wrong ? <Icon name="tri" className="pk-fld-wrong" /> : null}
         </Group>

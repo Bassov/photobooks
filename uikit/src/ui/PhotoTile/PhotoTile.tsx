@@ -23,14 +23,13 @@ export function PhotoTiles<T extends object>({
   selectionMode = "single",
   ...props
 }: PhotoTilesProps<T>) {
-  const style = height === undefined ? undefined : ({ "--tile-h": `${height}px` } as CSSProperties)
   return (
     <GridList
       {...props}
       layout="grid"
       selectionMode={selectionMode}
       className={className ? `pk-tiles ${className}` : "pk-tiles"}
-      style={style}
+      {...(height !== undefined && { style: { "--tile-h": `${height}px` } as CSSProperties })}
     />
   )
 }

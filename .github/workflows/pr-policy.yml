@@ -24,4 +24,4 @@ permissions:
 
 jobs:
   pr-policy:
-    uses: Bassov/ts-agent-rig/.github/workflows/pr-policy.yml@v0.2.24
+    uses: Bassov/ts-agent-rig/.github/workflows/pr-policy.yml@v0.2.25

@@ -34,7 +34,7 @@ export function ProgressRow({ state = "run", label, value = 0, count, file, acti
         <span id={id}>{label}</span>
         {file ? <code>{file}</code> : null}
         {state === "fail" && action ? (
-          <Link onPress={action.onAction}>{action.label}</Link>
+          <Link {...(action.onAction !== undefined && { onPress: action.onAction })}>{action.label}</Link>
         ) : count ? (
           <span className="pk-prog-count">{count}</span>
         ) : null}

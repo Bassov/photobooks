@@ -47,11 +47,21 @@ export interface PagerProps {
 export function Pager({ label, onPrevious, onNext, isFirst, isLast }: PagerProps) {
   return (
     <div className="pk-pager">
-      <AriaButton aria-label="Previous spread" className="pk-pager-btn" onPress={onPrevious} isDisabled={isFirst}>
+      <AriaButton
+        aria-label="Previous spread"
+        className="pk-pager-btn"
+        {...(onPrevious !== undefined && { onPress: onPrevious })}
+        {...(isFirst !== undefined && { isDisabled: isFirst })}
+      >
         <Icon name="left" />
       </AriaButton>
       <span className="pk-pager-label">{label}</span>
-      <AriaButton aria-label="Next spread" className="pk-pager-btn" onPress={onNext} isDisabled={isLast}>
+      <AriaButton
+        aria-label="Next spread"
+        className="pk-pager-btn"
+        {...(onNext !== undefined && { onPress: onNext })}
+        {...(isLast !== undefined && { isDisabled: isLast })}
+      >
         <Icon name="right" />
       </AriaButton>
     </div>
@@ -61,7 +71,7 @@ export function Pager({ label, onPrevious, onNext, isFirst, isLast }: PagerProps
 /** The zoom at the bar's end (Studio `.k-bzoom`): the value in mono and a caret; it opens the zoom choice. */
 export function ZoomButton({ value, onPress }: { value: string; onPress?: () => void }) {
   return (
-    <AriaButton aria-label={`Zoom, ${value}`} className="pk-zoom" onPress={onPress}>
+    <AriaButton aria-label={`Zoom, ${value}`} className="pk-zoom" {...(onPress !== undefined && { onPress })}>
       <span>{value}</span>
       <Icon name="down" />
     </AriaButton>
@@ -91,8 +101,8 @@ export function LayoutPicker({ selectedKey, defaultSelectedKey, onSelectionChang
       {...props}
       selectionMode="single"
       disallowEmptySelection
-      selectedKeys={selectedKey === undefined ? undefined : [selectedKey]}
-      defaultSelectedKeys={defaultSelectedKey === undefined ? undefined : [defaultSelectedKey]}
+      {...(selectedKey !== undefined && { selectedKeys: [selectedKey] })}
+      {...(defaultSelectedKey !== undefined && { defaultSelectedKeys: [defaultSelectedKey] })}
       onSelectionChange={(keys) => {
         const [key] = keys
         if (key !== undefined) onSelectionChange?.(key)

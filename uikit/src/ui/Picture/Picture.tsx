@@ -24,7 +24,7 @@ import {
 import "./Picture.css"
 
 interface Hold extends HoldRule {
-  readonly force?: "mid"
+  readonly force?: "mid" | undefined
   /** The addresses this hold failed (`failHeld`), forgotten when it leaves (`forgetHeld`). */
   readonly failed: Set<string>
 }
@@ -45,7 +45,13 @@ export interface PictureHoldProps extends HoldRule {
 export function PictureHold({ late, fail, force, children }: PictureHoldProps) {
   const [failed] = useState(() => new Set<string>())
   useEffect(() => () => forgetHeld(failed), [failed])
-  return <HoldContext.Provider value={{ late, fail, force, failed }}>{children}</HoldContext.Provider>
+  const hold: Hold = {
+    ...(late !== undefined && { late }),
+    ...(fail !== undefined && { fail }),
+    force,
+    failed,
+  }
+  return <HoldContext.Provider value={hold}>{children}</HoldContext.Provider>
 }
 
 /** The ground of a place while its picture is on its way (Spec 1): the photo's `tone`, else the table. */

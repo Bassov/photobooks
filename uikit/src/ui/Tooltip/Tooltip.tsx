@@ -16,7 +16,7 @@ export interface TooltipBodyProps {
   /** The word (an icon button's `aria-label`). */
   label: ReactNode
   /** The key, as one string ("Shift S"). */
-  keys?: string
+  keys?: string | undefined
 }
 
 function Body({ label, keys }: TooltipBodyProps) {

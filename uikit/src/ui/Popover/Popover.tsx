@@ -29,9 +29,9 @@ export function FloatingPopover({
 
 export interface PopoverBodyProps {
   /** The popover with words (264 wide): `title` in 13.5 / 600, the children as the line under it. */
-  info?: boolean
-  title?: string
-  children?: ReactNode
+  info?: boolean | undefined
+  title?: string | undefined
+  children?: ReactNode | undefined
 }
 
 function Body({ info, title, children }: PopoverBodyProps) {
@@ -55,7 +55,7 @@ export function Popover({
 }: PopoverBodyProps & Omit<AriaPopoverProps, "children" | "className">) {
   return (
     <FloatingPopover {...props} className="pk-pop" data-info={info ? "" : undefined}>
-      <AriaDialog className="pk-pop-dialog" aria-label={title}>
+      <AriaDialog className="pk-pop-dialog" {...(title !== undefined && { "aria-label": title })}>
         <Body info={info} title={title}>
           {children}
         </Body>

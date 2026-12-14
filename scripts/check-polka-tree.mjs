@@ -1,0 +1,392 @@
+#!/usr/bin/env node
+/**
+ * Keep the new interface tree `src/polka/` clean (Designer Spec rd-prod-w0 §3.5,
+ * docs/design.md "How the product reads the kit"). One line per finding,
+ * `file:line: rule (detail)`:
+ *
+ * - T1 door: `uikit/` is imported only by the two doors; `kit.ts` holds exactly
+ *   one `export *` per folder of `uikit/src/ui/`, in folder order; `kit.css`
+ *   imports only the kit's fonts, tokens, type and base.
+ * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
+ *   class in a `className` literal or a CSS class selector starts with
+ *   `pk-`, `po-` or `is-`.
+ * - T3 one size (D8): no interface size machinery.
+ * - T4 tokens: CSS `var(--x)` reads a kit token, `--pk-win-h`, or a property
+ *   declared in the same file.
+ * - T5 book face (D9): no `--font-book`, `pk-book`, `Newsreader` outside the
+ *   allow list (empty).
+ *
+ * Markdown files are not scanned (the tree's README names the rules).
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+export const TREE = 'src/polka'
+export const KIT_TS = `${TREE}/kit.ts`
+export const KIT_CSS = `${TREE}/kit.css`
+export const KIT_CSS_IMPORTS = Object.freeze([
+  '../../uikit/public/fonts/fonts.css',
+  '../../uikit/src/styles/tokens.css',
+  '../../uikit/src/styles/type.css',
+  '../../uikit/src/styles/base.css',
+])
+/** Files that may name the kit's book face (D9: empty until a wave's Spec names a place). */
+export const BOOK_FACE_ALLOW = Object.freeze([])
+export const CLASS_PREFIXES = Object.freeze(['pk-', 'po-', 'is-'])
+export const TAILWIND_PACKAGES = Object.freeze([
+  'tailwindcss',
+  'tailwind-merge',
+  'class-variance-authority',
+  'clsx',
+])
+/** A token the kit sets at run time (not in tokens.css). */
+export const RUNTIME_TOKENS = Object.freeze(['--pk-win-h'])
+
+const SCANNED = /\.(ts|tsx|mts|js|mjs|jsx|css)$/
+const SPECIFIER_RE =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*|@import\s+(?:url\(\s*)?)(['"])([^'"\n]+)\1/g
+const TW_DIRECTIVE_RE = /@(apply|tailwind|utility|theme)\b/g
+const SIZE_CSS_RE = /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\bzoom\b/g
+const SIZE_TS_RE =
+  /--ui-scale\b|--app-(?:dvh|svh|vh|vw)\b|\buiScale\b|\bscaledOverlay\w*|\bzoom\s*:|\.zoom\b|['"`]zoom['"`]/g
+const BOOK_FACE_RE = /--font-book\b|pk-book\b|Newsreader/g
+const VAR_RE = /var\(\s*(--[\w-]+)/g
+const DECL_RE = /(--[\w-]+)\s*:/g
+
+/** @param {string} folder */
+export const doorLine = (folder) =>
+  `export * from '../../uikit/src/ui/${folder}/${folder}'`
+
+/**
+ * @param {string} text
+ * @param {number} index
+ */
+function lineAt(text, index) {
+  let line = 1
+  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++
+  return line
+}
+
+/** Blank CSS comments, keeping offsets and newlines. @param {string} css */
+function blankCssComments(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+}
+
+/** @param {string} token */
+const goodClass = (token) => CLASS_PREFIXES.some((p) => token.startsWith(p))
+
+/**
+ * Classes of a class string; a token holding a `${…}` hole is decided at run
+ * time unless its static start is already a good prefix.
+ * @param {string} s
+ */
+function badClasses(s) {
+  return s
+    .split(/\s+/)
+    .filter((t) => t !== '' && !t.startsWith('\u0000') && !goodClass(t))
+}
+
+/**
+ * String literals of a `className={…}` expression: quoted strings and the
+ * static parts of template literals (holes become `\u0000`, their own strings
+ * are collected too).
+ * @param {string} expr
+ * @returns {string[]}
+ */
+function classStrings(expr) {
+  /** @type {string[]} */
+  const out = []
+  for (let i = 0; i < expr.length; i++) {
+    const q = expr[i]
+    if (q === "'" || q === '"') {
+      const end = expr.indexOf(q, i + 1)
+      if (end < 0) break
+      out.push(expr.slice(i + 1, end))
+      i = end
+    } else if (q === '`') {
+      let s = ''
+      let j = i + 1
+      for (; j < expr.length && expr[j] !== '`'; j++) {
+        if (expr[j] === '$' && expr[j + 1] === '{') {
+          let depth = 1
+          let k = j + 2
+          for (; k < expr.length && depth > 0; k++) {
+            if (expr[k] === '{') depth++
+            else if (expr[k] === '}') depth--
+          }
+          out.push(...classStrings(expr.slice(j + 2, k - 1)))
+          s += '\u0000'
+          j = k - 1
+        } else s += expr[j]
+      }
+      out.push(s)
+      i = j
+    }
+  }
+  return out
+}
+
+/**
+ * @param {string} text
+ * @param {(index: number, detail: string) => void} report
+ */
+function scanClassNames(text, report) {
+  const re = /\bclassName\s*=\s*/g
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const start = re.lastIndex
+    const c = text[start]
+    /** @type {string[]} */
+    let strings = []
+    if (c === '"' || c === "'") {
+      const end = text.indexOf(c, start + 1)
+      strings = [text.slice(start + 1, end < 0 ? text.length : end)]
+    } else if (c === '{') {
+      let depth = 1
+      let k = start + 1
+      for (; k < text.length && depth > 0; k++) {
+        if (text[k] === '{') depth++
+        else if (text[k] === '}') depth--
+      }
+      strings = classStrings(text.slice(start + 1, k - 1))
+    }
+    for (const s of strings) {
+      for (const bad of badClasses(s)) report(m.index, `class ${bad}`)
+    }
+  }
+}
+
+/**
+ * Class selectors in CSS: every class name in a rule's prelude (the text
+ * before `{` that is not an at-rule).
+ * @param {string} css comments blanked
+ * @param {(index: number, detail: string) => void} report
+ */
+function scanCssSelectors(css, report) {
+  const noStrings = css.replace(/(['"])(?:(?!\1)[^\\\n]|\\.)*\1/g, (s) =>
+    s.replace(/[^\n]/g, ' '),
+  )
+  let from = 0
+  for (let i = 0; i < noStrings.length; i++) {
+    const ch = noStrings[i]
+    if (ch === ';' || ch === '}') from = i + 1
+    else if (ch === '{') {
+      const prelude = noStrings.slice(from, i)
+      if (!prelude.trim().startsWith('@')) {
+        const re = /\.(-?[_a-zA-Z][\w-]*)/g
+        for (let m = re.exec(prelude); m; m = re.exec(prelude)) {
+          if (!goodClass(m[1])) report(from + m.index, `selector .${m[1]}`)
+        }
+      }
+      from = i + 1
+    }
+  }
+}
+
+/**
+ * @typedef {{ uiFolders: readonly string[], kitTokens: ReadonlySet<string> }} TreeContext
+ * @typedef {{ file: string, line: number, rule: string, detail: string }} Finding
+ */
+
+/**
+ * Findings for one file of the tree.
+ * @param {string} rel repo-relative path, `/` separators
+ * @param {string} text
+ * @param {TreeContext} ctx
+ * @returns {Finding[]}
+ */
+export function checkPolkaFile(rel, text, ctx) {
+  /** @type {Finding[]} */
+  const out = []
+  if (!SCANNED.test(rel)) return out
+  const isCss = rel.endsWith('.css')
+  const src = isCss ? blankCssComments(text) : text
+  /** @param {string} rule @returns {(index: number, detail: string) => void} */
+  const at = (rule) => (index, detail) =>
+    out.push({ file: rel, line: lineAt(src, index), rule, detail })
+
+  // T1 door + T2 packages: every import specifier
+  for (let m = SPECIFIER_RE.exec(src); m; m = SPECIFIER_RE.exec(src)) {
+    const spec = m[2]
+    if (spec.includes('uikit/')) {
+      const allowed =
+        rel === KIT_TS || (rel === KIT_CSS && KIT_CSS_IMPORTS.includes(spec))
+      if (!allowed) at('T1 door')(m.index, spec)
+    }
+    if (TAILWIND_PACKAGES.some((p) => spec === p || spec.startsWith(`${p}/`))) {
+      at('T2 no Tailwind')(m.index, spec)
+    }
+  }
+  SPECIFIER_RE.lastIndex = 0
+
+  if (rel === KIT_TS) {
+    const expected = ctx.uiFolders.map(doorLine)
+    const lines = text.split('\n')
+    const seen = []
+    lines.forEach((line, i) => {
+      const l = line.trim()
+      if (l === '') return
+      if (!expected.includes(l)) {
+        out.push({
+          file: rel,
+          line: i + 1,
+          rule: 'T1 door',
+          detail: `not a door line: ${l}`,
+        })
+      } else if (seen.includes(l)) {
+        out.push({
+          file: rel,
+          line: i + 1,
+          rule: 'T1 door',
+          detail: `twice: ${l}`,
+        })
+      } else {
+        const want = expected.filter((e) => !seen.includes(e))[0]
+        if (l !== want) {
+          out.push({
+            file: rel,
+            line: i + 1,
+            rule: 'T1 door',
+            detail: `out of folder order: ${l}`,
+          })
+        }
+        seen.push(l)
+      }
+    })
+    for (const folder of ctx.uiFolders) {
+      if (!seen.includes(doorLine(folder))) {
+        out.push({
+          file: rel,
+          line: 1,
+          rule: 'T1 door',
+          detail: `no line for uikit/src/ui/${folder}`,
+        })
+      }
+    }
+  }
+
+  // T2 no Tailwind: directives, class names
+  if (isCss) {
+    for (let m = TW_DIRECTIVE_RE.exec(src); m; m = TW_DIRECTIVE_RE.exec(src)) {
+      at('T2 no Tailwind')(m.index, m[0])
+    }
+    TW_DIRECTIVE_RE.lastIndex = 0
+    scanCssSelectors(src, at('T2 no Tailwind'))
+  } else {
+    scanClassNames(src, at('T2 no Tailwind'))
+  }
+
+  // T3 one size
+  const sizeRe = isCss ? SIZE_CSS_RE : SIZE_TS_RE
+  for (let m = sizeRe.exec(src); m; m = sizeRe.exec(src)) {
+    at('T3 one size')(m.index, m[0])
+  }
+  sizeRe.lastIndex = 0
+
+  // T4 tokens
+  if (isCss) {
+    const own = new Set()
+    for (let m = DECL_RE.exec(src); m; m = DECL_RE.exec(src)) own.add(m[1])
+    DECL_RE.lastIndex = 0
+    for (let m = VAR_RE.exec(src); m; m = VAR_RE.exec(src)) {
+      const name = m[1]
+      if (
+        !ctx.kitTokens.has(name) &&
+        !RUNTIME_TOKENS.includes(name) &&
+        !own.has(name)
+      ) {
+        at('T4 tokens')(m.index, name)
+      }
+    }
+    VAR_RE.lastIndex = 0
+  }
+
+  // T5 book face
+  if (!BOOK_FACE_ALLOW.includes(rel)) {
+    for (let m = BOOK_FACE_RE.exec(src); m; m = BOOK_FACE_RE.exec(src)) {
+      at('T5 book face')(m.index, m[0])
+    }
+    BOOK_FACE_RE.lastIndex = 0
+  }
+  return out
+}
+
+/**
+ * Folders of `uikit/src/ui/` in folder (code unit) order.
+ * @param {string} root
+ */
+export function readUiFolders(root) {
+  const dir = path.join(root, 'uikit', 'src', 'ui')
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort()
+}
+
+/**
+ * Custom properties declared in the kit's tokens file.
+ * @param {string} root
+ */
+export function readKitTokens(root) {
+  const css = blankCssComments(
+    fs.readFileSync(
+      path.join(root, 'uikit', 'src', 'styles', 'tokens.css'),
+      'utf8',
+    ),
+  )
+  const names = new Set()
+  for (const m of css.matchAll(DECL_RE)) names.add(m[1])
+  return names
+}
+
+/** @param {string} dir @returns {string[]} */
+function walk(dir) {
+  if (!fs.existsSync(dir)) return []
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const abs = path.join(dir, d.name)
+    return d.isDirectory() ? walk(abs) : [abs]
+  })
+}
+
+/**
+ * Findings over every file under `src/polka/`.
+ * @param {string} [root]
+ * @returns {Finding[]}
+ */
+export function checkPolkaTree(root = ROOT) {
+  const ctx = { uiFolders: readUiFolders(root), kitTokens: readKitTokens(root) }
+  const files = walk(path.join(root, TREE))
+  const rels = files.map((f) =>
+    path.relative(root, f).split(path.sep).join('/'),
+  )
+  /** @type {Finding[]} */
+  const out = []
+  // a missing door still owes its 43 lines
+  if (!rels.includes(KIT_TS)) out.push(...checkPolkaFile(KIT_TS, '', ctx))
+  files.forEach((abs, i) => {
+    out.push(...checkPolkaFile(rels[i], fs.readFileSync(abs, 'utf8'), ctx))
+  })
+  return out
+}
+
+/** @param {Finding} f */
+export const formatFinding = (f) =>
+  `${f.file}:${f.line}: ${f.rule} (${f.detail})`
+
+export function main(root = ROOT) {
+  const findings = checkPolkaTree(root)
+  for (const f of findings) console.error(formatFinding(f))
+  if (findings.length > 0) return 1
+  console.log('OK check-polka-tree')
+  return 0
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  process.exitCode = main()
+}

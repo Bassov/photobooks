@@ -234,6 +234,16 @@ A row per feature of `uikit/src/pages/index.ts` (`SCREENS`, in program order): 1
 | `kit-sample` (hidden)  | Kit sample              | rd-foundation | `kit-sample`               | Kit sample                                 | interactive | 2         | yes   |
 |                        |                         |               | `kit-sample-long` (hidden) | Kit sample, many scenarios                 | interactive | 16        | yes   |
 
+## How the product reads the kit
+
+The product imports the kit's files where they lie: no copy, no package build. The new interface tree is `src/polka/` (`src/polka/README.md`).
+
+- **Doors.** `src/polka/kit.ts` is one `export * from '../../uikit/src/ui/<Name>/<Name>'` per folder of `uikit/src/ui/`, in folder order, nothing else. `src/polka/kit.css` imports, in the kit's order, `uikit/public/fonts/fonts.css`, `uikit/src/styles/tokens.css`, `type.css`, `base.css`; the tree's mount imports it once, first. Every other file of the tree imports components from `./kit`. More of the kit comes in by a wave's Spec, one door line at a time.
+- **Prefixes.** The tree's own classes start with `po-`; kit classes (`pk-…`, state `is-…`) are used as the kit writes them. No Tailwind.
+- **One size, book faces.** No `--ui-scale`, `--app-*`, `zoom` or `uiScale` in the tree (D8). Books keep `Inter Variable` / `Lora Variable`; the tree does not use `--font-book`, `.pk-book` or Newsreader (D9).
+- **Kit types.** `uikit/src/ui/` passes the product's type check (`exactOptionalPropertyTypes`) as well as the kit's.
+- **Checks.** `pnpm check:polka-tree` (T1 door, T2 no Tailwind, T3 one size, T4 tokens, T5 book face); `.dependency-cruiser.cjs` (`kit-through-the-door`, `door-takes-components`, `kit-ui-stays-closed`, `polka-no-old-ui`, `polka-no-old-screens`, `old-no-polka`); `scripts/assert-no-uikit-in-app-bundle.mjs` keeps the kit's pages out of the app bundle; `vite.config.ts` dedupes `react`, `react-dom`, `react-aria-components`.
+
 ## Chrome and book content
 
 | Layer        | Owns                                                                               |

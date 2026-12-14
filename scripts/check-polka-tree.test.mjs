@@ -1,0 +1,234 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  BOOK_FACE_ALLOW,
+  KIT_CSS,
+  KIT_CSS_IMPORTS,
+  KIT_TS,
+  checkPolkaFile,
+  checkPolkaTree,
+  doorLine,
+  formatFinding,
+  main,
+  readKitTokens,
+  readUiFolders,
+} from './check-polka-tree.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ctx = {
+  uiFolders: ['Badge', 'Button'],
+  kitTokens: new Set(['--ink', '--paper', '--font-ui']),
+}
+const screen = 'src/polka/screens/welcome.tsx'
+const sheet = 'src/polka/NotRebuilt.css'
+
+/** @param {string} rel @param {string} text */
+const rules = (rel, text) => checkPolkaFile(rel, text, ctx).map((f) => f.rule)
+
+/** @type {string[]} */
+const temps = []
+afterEach(() => {
+  for (const t of temps.splice(0))
+    fs.rmSync(t, { recursive: true, force: true })
+  vi.restoreAllMocks()
+})
+
+/** A repo root with a two-component kit and the given tree files. @param {Record<string, string>} files */
+function tmpRoot(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'polka-tree-'))
+  temps.push(root)
+  for (const name of ['Badge', 'Button']) {
+    fs.mkdirSync(path.join(root, 'uikit', 'src', 'ui', name), {
+      recursive: true,
+    })
+  }
+  fs.writeFileSync(path.join(root, 'uikit', 'src', 'ui', 'README.md'), '# kit')
+  fs.mkdirSync(path.join(root, 'uikit', 'src', 'styles'), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, 'uikit', 'src', 'styles', 'tokens.css'),
+    ':root { --ink: #000; /* --not-a-token: 1 */ --paper: #fff; }',
+  )
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    fs.writeFileSync(path.join(root, rel), text)
+  }
+  return root
+}
+
+const goodDoor = `${doorLine('Badge')}\n${doorLine('Button')}\n`
+
+describe('T1 door', () => {
+  it('fails on uikit/ imported past the doors', () => {
+    expect(
+      rules(
+        screen,
+        "import { Button } from '../../../uikit/src/ui/Button/Button'",
+      ),
+    ).toEqual(['T1 door'])
+    expect(
+      rules(sheet, "@import '../../uikit/src/styles/tokens.css';"),
+    ).toEqual(['T1 door'])
+  })
+
+  it('passes components taken from the door', () => {
+    expect(rules(screen, "import { Button } from '../kit'")).toEqual([])
+    expect(rules(KIT_TS, goodDoor)).toEqual([])
+    expect(
+      rules(KIT_CSS, KIT_CSS_IMPORTS.map((s) => `@import '${s}';`).join('\n')),
+    ).toEqual([])
+  })
+
+  it('fails on a door line that is foreign, twice, out of order or missing', () => {
+    const findings = (text) =>
+      checkPolkaFile(KIT_TS, text, ctx).map((f) => f.detail)
+    expect(findings(`${goodDoor}export const x = 1\n`)).toEqual([
+      'not a door line: export const x = 1',
+    ])
+    expect(findings(`${goodDoor}${doorLine('Button')}\n`)).toEqual([
+      `twice: ${doorLine('Button')}`,
+    ])
+    expect(findings(`${doorLine('Button')}\n${doorLine('Badge')}\n`)).toEqual([
+      `out of folder order: ${doorLine('Button')}`,
+    ])
+    expect(findings(`${doorLine('Badge')}\n`)).toEqual([
+      'no line for uikit/src/ui/Button',
+    ])
+  })
+
+  it('fails on a kit stylesheet the door does not open', () => {
+    expect(rules(KIT_CSS, "@import '../../uikit/src/kit/kit.css';")).toEqual([
+      'T1 door',
+    ])
+  })
+})
+
+describe('T2 no Tailwind', () => {
+  it('fails on Tailwind classes, packages and directives', () => {
+    expect(rules(screen, '<div className="flex gap-2" />')).toEqual([
+      'T2 no Tailwind',
+      'T2 no Tailwind',
+    ])
+    expect(rules(screen, "<div className={on ? 'po-a' : 'hidden'} />")).toEqual(
+      ['T2 no Tailwind'],
+    )
+    expect(rules(screen, "import clsx from 'clsx'")).toEqual(['T2 no Tailwind'])
+    expect(rules(screen, "import { twMerge } from 'tailwind-merge'")).toEqual([
+      'T2 no Tailwind',
+    ])
+    expect(rules(sheet, '.po-a { @apply flex; }')).toEqual(['T2 no Tailwind'])
+    expect(rules(sheet, '.po-a .grid > .is-on { color: var(--ink); }')).toEqual(
+      ['T2 no Tailwind'],
+    )
+  })
+
+  it('passes pk-, po- and is- classes', () => {
+    expect(
+      rules(screen, "<div className={`po-x ${on ? 'is-on' : ''}`} />"),
+    ).toEqual([])
+    expect(rules(screen, "<div className='pk-btn po-y' />")).toEqual([])
+    expect(rules(screen, '<div className={`po-x-${size} ${cls}`} />')).toEqual(
+      [],
+    )
+    expect(
+      rules(
+        sheet,
+        '/* .flex is fine in a comment */\n@media (min-width: 600px) { .po-a[data-x=".y"], .pk-b:is(.is-on) { color: var(--ink); } }',
+      ),
+    ).toEqual([])
+  })
+})
+
+describe('T3 one size', () => {
+  it('fails on the interface size names', () => {
+    expect(
+      rules(sheet, '.po-a { zoom: 1.5; --ui-scale: 1; --app-dvh: 1px; }'),
+    ).toEqual(['T3 one size', 'T3 one size', 'T3 one size'])
+    expect(rules(screen, "import { uiScale } from '../../ui/uiScale'")).toEqual(
+      ['T3 one size', 'T3 one size'],
+    )
+    expect(
+      rules(
+        screen,
+        'const s = { zoom: 2 }; el.style.zoom = "1"; scaledOverlayRect()',
+      ),
+    ).toEqual(['T3 one size', 'T3 one size', 'T3 one size'])
+  })
+
+  it('passes a tree with no size machinery', () => {
+    expect(rules(sheet, '.po-a { height: 100%; }')).toEqual([])
+    expect(rules(screen, 'const zoomed = false')).toEqual([])
+  })
+})
+
+describe('T4 tokens', () => {
+  it('fails on a variable that is not a kit token', () => {
+    expect(rules(sheet, '.po-a { color: var(--background); }')).toEqual([
+      'T4 tokens',
+    ])
+  })
+
+  it('passes kit tokens, the window height and own properties', () => {
+    expect(
+      rules(
+        sheet,
+        '.po-a { --po-gap: 4px; color: var(--ink); height: var(--pk-win-h); gap: var(--po-gap); }',
+      ),
+    ).toEqual([])
+  })
+})
+
+describe('T5 book face', () => {
+  it('fails on the kit book face outside the allow list', () => {
+    expect(BOOK_FACE_ALLOW).toEqual([])
+    expect(rules(sheet, '.po-a { font-family: var(--font-book); }')).toEqual([
+      'T4 tokens',
+      'T5 book face',
+    ])
+    expect(rules(screen, '<p className="pk-book" />')).toEqual(['T5 book face'])
+    expect(rules(screen, "const face = 'Newsreader'")).toEqual(['T5 book face'])
+  })
+
+  it('passes the chrome faces', () => {
+    expect(rules(sheet, '.po-a { font-family: var(--font-ui); }')).toEqual([])
+  })
+})
+
+describe('checkPolkaTree', () => {
+  it('passes the real tree', () => {
+    expect(checkPolkaTree(ROOT)).toEqual([])
+    expect(main(ROOT)).toBe(0)
+  })
+
+  it('reads kit folders in folder order and declared tokens only', () => {
+    const root = tmpRoot({})
+    expect(readUiFolders(root)).toEqual(['Badge', 'Button'])
+    expect([...readKitTokens(root)]).toEqual(['--ink', '--paper'])
+  })
+
+  it('reports a missing door, skips Markdown and prints file:line: rule', () => {
+    const root = tmpRoot({
+      'src/polka/README.md': 'no --ui-scale, no Newsreader',
+      'src/polka/a.tsx': '\n<div className="flex" />',
+    })
+    const findings = checkPolkaTree(root)
+    expect(findings.map(formatFinding)).toEqual([
+      'src/polka/kit.ts:1: T1 door (no line for uikit/src/ui/Badge)',
+      'src/polka/kit.ts:1: T1 door (no line for uikit/src/ui/Button)',
+      'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
+    ])
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(main(root)).toBe(1)
+    expect(error).toHaveBeenCalledTimes(3)
+  })
+
+  it('passes a clean tree with its door', () => {
+    const root = tmpRoot({
+      [KIT_TS]: goodDoor,
+      'src/polka/notes.txt': 'flex zoom',
+    })
+    expect(checkPolkaTree(root)).toEqual([])
+  })
+})

@@ -57,14 +57,50 @@ module.exports = {
       },
     },
     {
-      name: 'src-no-uikit',
+      name: 'kit-through-the-door',
       comment:
-        'App src must not import the uikit workspace package (reference-only).',
+        'The product reads the kit only through src/polka/kit.ts (docs/design.md "How the product reads the kit").',
       severity: 'error',
-      from: { path: '^src/' },
-      to: {
-        path: '(^uikit/|photobooks-ui-kit)',
-      },
+      from: { path: '^src/', pathNot: '^src/polka/kit\\.ts$' },
+      to: { path: '(^uikit/|photobooks-ui-kit)' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The kit door opens uikit/src/ui/ only; more of the kit comes in by a wave Spec, one line at a time.',
+      severity: 'error',
+      from: { path: '^src/polka/kit\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/ui/' },
+    },
+    {
+      name: 'kit-ui-stays-closed',
+      comment:
+        'Kit components import only each other and uikit/src/core/ (Picture -> arrival.ts).',
+      severity: 'error',
+      from: { path: '^uikit/src/ui/' },
+      to: { path: '^uikit/src/', pathNot: '^uikit/src/(ui|core)/' },
+    },
+    {
+      name: 'polka-no-old-ui',
+      comment: 'The new tree does not import the old chrome (src/ui/).',
+      severity: 'error',
+      from: { path: '^src/polka/' },
+      to: { path: '^src/ui/' },
+    },
+    {
+      name: 'polka-no-old-screens',
+      comment:
+        'The new tree imports no old screen (.tsx of src/editor/): they bring Tailwind classes. A wave Spec allows a file by name.',
+      severity: 'error',
+      from: { path: '^src/polka/' },
+      to: { path: '^src/editor/.+\\.tsx$' },
+    },
+    {
+      name: 'old-no-polka',
+      comment: 'The old tree never imports the new one.',
+      severity: 'error',
+      from: { path: ['^src/(ui|editor)/', '^src/App\\.tsx$'] },
+      to: { path: '^src/polka/' },
     },
     {
       name: 'ui-is-presentational',

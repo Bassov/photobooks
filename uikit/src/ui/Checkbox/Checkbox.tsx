@@ -21,7 +21,7 @@ export function Checkbox({ children, message, className, isInvalid, ...props }: 
     <AriaCheckbox
       {...props}
       isInvalid={isInvalid === true || message !== undefined}
-      aria-describedby={message === undefined ? props["aria-describedby"] : `${id}-msg`}
+      {...(message !== undefined && { "aria-describedby": `${id}-msg` })}
       className={className ? `pk-check ${className}` : "pk-check"}
     >
       {({ isIndeterminate }) => (

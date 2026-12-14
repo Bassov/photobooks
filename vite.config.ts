@@ -35,6 +35,8 @@ const e2eIstanbulExcludeGlobs = [
 ] as const
 
 export default defineConfig({
+  // The product reads kit components in place (src/polka/kit.ts): one copy of each library for both sides.
+  resolve: { dedupe: ['react', 'react-dom', 'react-aria-components'] },
   plugins: [
     react({
       compiler: true,

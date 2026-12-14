@@ -1,0 +1,10 @@
+# Polka: the new interface tree
+
+- Reads the kit in place through two doors: `kit.ts` (one `export *` per folder of `uikit/src/ui/`, folder order) and `kit.css` (kit fonts, tokens, type, base, in that order; imported once, first, by the tree's mount).
+- Every other file imports components from `./kit` (or `../kit`), never from `uikit/` by path.
+- Own classes start with `po-`; kit classes (`pk-…`, state `is-…`) are used as the kit writes them. No Tailwind.
+- CSS reads only tokens declared in `uikit/src/styles/tokens.css` (or `--pk-win-h`, or its own file).
+- One size (D8): no `--ui-scale`, `--app-dvh|svh|vh|vw`, `zoom`, `uiScale`, `scaledOverlay*`.
+- Book faces stay the book's (D9): no `--font-book`, `pk-book`, `Newsreader` here.
+- No imports of `src/ui/` or `src/editor/*.tsx`; old trees never import this one.
+- Checks: `pnpm check:polka-tree` (T1–T5) and `.dependency-cruiser.cjs`. More of the kit comes in by a wave's Spec, one door line at a time.
