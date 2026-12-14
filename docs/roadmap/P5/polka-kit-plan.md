@@ -13,15 +13,15 @@ Status: done
 `uikit/src/frame/**`, `uikit/src/cover/**` (read only), `src/polka/{plan,editor,screens,start}/**`, `src/editor/**`,
 `src/core/**`.
 
-- [ ] New `uikit/src/book/types.ts`: `Frame`, `Layout`, `PageSide`, `Gap` (moved; `demo/layouts.ts`,
+- [x] New `uikit/src/book/types.ts`: `Frame`, `Layout`, `PageSide`, `Gap` (moved; `demo/layouts.ts`,
       `demo/dropPlaces.ts` re-export them) and `PlanCell { key, kind, label, pages, side?, empty?, missing?, master? }`.
-- [ ] New `Flatplan/Plan.tsx`: today's grid, keys, menu, carry and gap drawing over `cells`, slots
+- [x] New `Flatplan/Plan.tsx`: today's grid, keys, menu, carry and gap drawing over `cells`, slots
       `paper(cell, index)`, `cover`, `endpaper(side)`, the cover's note by prop; no demo or `cover/` import.
-- [ ] `Flatplan/Flatplan.tsx` becomes the wrapper: sample book → cells, `SpreadPaper` into the slot, `cover/demo`
+- [x] `Flatplan/Flatplan.tsx` becomes the wrapper: sample book → cells, `SpreadPaper` into the slot, `cover/demo`
       contexts read here.
-- [ ] `FlatplanCell.tsx`: note words (with `narrow`) and the endpaper picture by props; no `cover/` import;
+- [x] `FlatplanCell.tsx`: note words (with `narrow`) and the endpaper picture by props; no `cover/` import;
       `noteTip.ts`, `endpapers.ts` own constant and types.
-- [ ] `MOVE_MS` moves to `Flatplan/take.ts` (`demo/useLayouts.ts` re-exports it).
+- [x] `MOVE_MS` moves to `Flatplan/take.ts` (`demo/useLayouts.ts` re-exports it).
 - **Browser check:** none (no pixel change; the kit's flatplan e2e specs pass unedited).
 
 ## Done when
@@ -30,3 +30,11 @@ Status: done
   labels, notes and the cover note; the moved helpers.
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; `Flatplan`
   renders through `Plan` with no own data; the kit's flatplan e2e specs pass unedited.
+
+## Done
+
+- 2026-12-14: `Plan` over `PlanCell`s with slots (`paper`, `cover`, `back`, `endpaper(side)`, `coverNote`,
+  `onOpenEndpaper`, `shuffleOff`) and the exported `EndpaperPaper`; `Flatplan` the sample book's wrapper (a cell per
+  spread cached, so one changed spread redraws one cell); `FlatplanCell.note`; `book/types.ts`. `rowFor` stays in
+  the demo (it reads the demo's layouts). No door lines yet: `BOOK_MODULES` in `check-polka-tree.mjs` pins them
+  (off limits here, as K1).
