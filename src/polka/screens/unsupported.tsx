@@ -9,6 +9,7 @@ import {
   type UnsupportedReason,
   UnsupportedScreen as KitUnsupported,
 } from '../kitStart'
+import { FIRST_RUN_PRINTS } from '../start/prints'
 import './unsupported.css'
 
 /** The name `getBrowserSupport()` gives a browser it does not know. */
@@ -43,6 +44,7 @@ export function UnsupportedScreen() {
         reloadUnsupportedPage()
       }}
       shareUrl={UNSUPPORTED_SHARE_URL}
+      prints={FIRST_RUN_PRINTS}
     />
   )
 }

@@ -23,6 +23,7 @@ const { CHROME_DOWNLOAD_URL, CHROMIUM_BROWSERS, UNSUPPORTED_SHARE_URL } =
   await import('../../editor/browserSupport')
 const { BROWSER_URLS, CHROME_URL, TEXTS } = await import('../kitStart')
 const { UnsupportedScreen } = await import('./unsupported')
+const { FIRST_RUN_PRINTS } = await import('../start/prints')
 
 afterEach(() => {
   cleanup()
@@ -90,6 +91,14 @@ describe('UnsupportedScreen: the kit case for a snapshot', () => {
   it('says This browser when the name is not known', () => {
     expect(shown(snap({ variant: 'other' })).line).toContain(
       'This browser does not let a website do that.',
+    )
+  })
+
+  it("lays the first run's loose prints on the book (M282)", () => {
+    support.snap = snap({ variant: 'no-api' })
+    const { container } = render(<UnsupportedScreen />)
+    expect(container.querySelectorAll('.pk-ebook .pk-print')).toHaveLength(
+      FIRST_RUN_PRINTS.length,
     )
   })
 
