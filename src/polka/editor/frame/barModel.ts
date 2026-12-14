@@ -1,0 +1,43 @@
+import { pagesOf, pagesText } from '../../../core'
+import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
+import type { SavePhase } from '../../../editor/session/autosaveController'
+import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
+
+/** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Design` P22, `Preview` P50, `Finish` P39,
+ *  the size button P37. */
+export const BAR_OFF: readonly TopBarOff[] = [
+  'design',
+  'preview',
+  'finish',
+  'size',
+]
+
+/** Rows of the "…" menu not built yet: `Shortcuts` P20, `Settings` P43. */
+export const MORE_OFF: readonly MoreAction[] = ['shortcuts', 'settings']
+
+/**
+ * The saving word (today's `saveIndicatorLabel` rule): `Saving…`, `Not saved`,
+ * `Unsaved changes` while pending or dirty, else `Saved`. With no library
+ * (the sample trip) nothing is saved: no word.
+ */
+export function savingState(input: {
+  libraryOpen: boolean
+  savePhase: SavePhase
+  dirty: boolean
+}): SavingState | null {
+  if (!input.libraryOpen) return null
+  if (input.savePhase === 'saving') return 'saving'
+  if (input.savePhase === 'error') return 'failed'
+  if (input.savePhase === 'pending' || input.dirty) return 'unsaved'
+  return 'saved'
+}
+
+/** The size button's size, as today's bar writes it: `28 × 21 cm`. */
+export function sizeText(trim: { widthMm: number; heightMm: number }): string {
+  return `${fmtN(mmToCm(trim.widthMm))} × ${fmtN(mmToCm(trim.heightMm))} cm`
+}
+
+/** The size button's pages: `26 pages`, from the spreads. */
+export function pagesOfSpreads(spreads: number): string {
+  return pagesText(pagesOf(spreads))
+}
