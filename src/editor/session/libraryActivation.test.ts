@@ -1970,6 +1970,34 @@ describe('createLibraryActivation', () => {
     expect(libraryMissing).toBe(false)
   })
 
+  it('switchBackLibrary returns to the folder a change left, only if it was bound', async () => {
+    const libOld = createMemoryLibraryStorage()
+    const libNew = createMemoryLibraryStorage()
+    await libNew.updateLibrary({})
+    const oldHandle = createFakeBrowserDirectory({ name: 'OldLib' })
+    storagesByHandle.set('OldLib', libOld)
+    storagesByHandle.set('NewLib', libNew)
+    resolveIdByHandle.set('NewLib', 'lib-new')
+    remembered.set('lib-old', oldHandle)
+    libraryId = 'lib-old'
+    pickDirectory = () =>
+      Promise.resolve(createFakeBrowserDirectory({ name: 'NewLib' }))
+
+    // Restore still waits for permission: nothing is bound, nothing to go back to.
+    expect((await controller.openLibrary()).ok).toBe(true)
+    expect(libraryId).toBe('lib-new')
+    await expect(controller.switchBackLibrary()).resolves.toEqual(
+      failure('not-found'),
+    )
+
+    storage = libOld
+    libraryId = 'lib-old'
+    expect((await controller.openLibrary()).ok).toBe(true)
+    expect((await controller.switchBackLibrary()).ok).toBe(true)
+    expect(libraryId).toBe('lib-old')
+    expect(storage).toBe(libOld)
+  })
+
   it('openLibrary picker cancel keeps libraryMissing', async () => {
     libraryMissing = true
     await controller.openLibrary()

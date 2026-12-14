@@ -127,8 +127,7 @@ export function createLibraryActivation(
   let host = initialHost
   // Settles when the last `tryRestore` lands; binds wait so it cannot clear them.
   let restoreSettled: Promise<unknown> = Promise.resolve()
-  // The library bound now, and the one a change of folder left (`Switch back`).
-  let boundLibrary: BoundLibrary | null = null
+  // The library the last change of folder left (`Switch back`).
   let leftLibrary: BoundLibrary | null = null
 
   function bookHasContent(book: Book): boolean {
@@ -308,7 +307,6 @@ export function createLibraryActivation(
     // (and its new book) when it lands; bind after it instead.
     await restoreSettled
     await host.releaseHeldBookLock()
-    boundLibrary = null
     host.setStorage(nextStorage)
     host.setLibraryMissing(false)
     host.setLibraryId(nextLibraryId)
@@ -369,7 +367,6 @@ export function createLibraryActivation(
       host.emit()
       return remembered
     }
-    boundLibrary = { libraryId: nextLibraryId, handle }
     leftLibrary = null
     host.setDirty(false)
     host.resetAutosave()
@@ -437,13 +434,25 @@ export function createLibraryActivation(
     return result ?? { ok: false, code: 'not-found' }
   }
 
+  // The library current now, however it came in (bind, restore, recent,
+  // regrant). Read before a bind: it may overwrite the same id's handle.
+  async function currentLibrary(): Promise<BoundLibrary | null> {
+    await restoreSettled
+    const currentId = host.getLibraryId()
+    if (host.getStorage() === null || currentId === null) {
+      return null
+    }
+    const peeked = await host.peekLibraryHandle(currentId)
+    return peeked.ok ? { libraryId: currentId, handle: peeked.value } : null
+  }
+
   // A change of folder that leaves a bound library keeps it for `Switch back`.
   async function bindChangedFolder(
     nextLibraryId: string,
     handle: SessionDirectoryHandle,
     nextStorage: LibraryStorage,
   ): Promise<StorageResult<void>> {
-    const leaving = boundLibrary
+    const leaving = await currentLibrary()
     const bound = await bindLibrary(
       nextLibraryId,
       handle,
