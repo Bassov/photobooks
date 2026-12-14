@@ -81,6 +81,15 @@ describe("Plan (rd-prod-w2 K3): the whole book over cells with slots", () => {
     expect(container.querySelectorAll(".pk-lays-move > .paper")).toHaveLength(3)
   })
 
+  it("a book with no spread still has a front and a back endpaper", () => {
+    const onOpenEndpaper = vi.fn()
+    const { container, all } = draw({ cells: [COVER, FRONT, BACK_END, BACK], onOpenEndpaper })
+    expect(vi.mocked(all.endpaper).mock.calls.map(([side]) => side)).toEqual(["front", "back"])
+    expect(all.paper).not.toHaveBeenCalled()
+    fireEvent.click(container.querySelectorAll<HTMLElement>(".pk-fp-paper")[1] as HTMLElement)
+    expect(onOpenEndpaper).toHaveBeenCalledWith("front")
+  })
+
   it("names the cells by their labels, warnings and counts", () => {
     const { container } = draw()
     expect(cellsOf(container).map((c) => c.getAttribute("aria-label"))).toEqual([

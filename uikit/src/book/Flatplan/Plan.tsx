@@ -325,6 +325,7 @@ export function Plan({
   const keys = useMemo(() => spreads.map((c) => c.key), [spreads])
   // the cells before the first spread: spread i is the grid's child i + lead
   const lead = Math.max(0, cells.findIndex((c) => c.kind === "spread"))
+  const firstEnd = cells.findIndex((c) => c.kind === "endpaper")
   useCloseUp(grid, keys, lead)
   // Shuffle in a cell, by its button or `S` (hand-off 4.6): off with one layout that suits the spread's photos, as
   // the table's; else its photos move to their new frames in 240 ms on the spring, the table's move
@@ -411,8 +412,8 @@ export function Plan({
       )
     }
     if (c.kind === "endpaper") {
-      // the front endpaper comes before the spreads, the back one after them
-      const side: EndpaperSide = at < lead ? "front" : "back"
+      // the first endpaper is the front one (after the cover), the other the back one (even with no spread between)
+      const side: EndpaperSide = at === firstEnd ? "front" : "back"
       return (
         <FlatplanCell
           key={`endpaper-${side}`}
