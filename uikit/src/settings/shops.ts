@@ -1,6 +1,6 @@
 /* Print shops' parts by props (Designer spec rd-settings 4.6; hand-off 4.7; Studio screens/_settings.js `GROUPS`;
-   rd-prod-w7 KS2): a shop's numbers, the card's groups, the section's words and what is made from them. Nothing of
-   the sample: the demo's shops, `useShops` and the scenarios' starts stay in `demo/shops.ts`. */
+   rd-prod-w7 KS2): a shop's numbers, the card's groups, the section's words and what is made from them. No shop's
+   values: the kit's own shops, `useShops` and the scenarios' starts stay with the kit's walk. */
 
 /** A shop's numbers, in the card's order. */
 export interface ShopNumbers {
