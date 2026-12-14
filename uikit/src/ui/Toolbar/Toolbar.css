@@ -41,6 +41,9 @@
 .pk-lay[data-selected] { box-shadow: 0 0 0 2px var(--ink); }
 .pk-lay[data-selected] i { background: var(--ink); }
 .pk-lay:is([data-focus-visible], [data-force~="focus"]) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* a single page's layout (rd-prod-w2-1 3.4): one page wide, no fold line */
+.pk-lay[data-page] { width: 43px; }
+.pk-lay[data-page]::after { content: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .pk-lay { transform: none !important; }
