@@ -19,7 +19,8 @@ import { pageContent, pageLines } from './pdfText.test-helpers'
 /** Gate P38a (rd-prod-w5 §4): a person's own title font in the cover PDF. */
 
 const LATO = 'uikit/public/fonts/sample/Lato-Regular.ttf'
-const SOURCE_SANS = 'src/core/pdf/__fixtures__/SourceSans3-Regular.otf'
+/** OFL 1.1 (licence beside it): a static CFF `.otf`. */
+const SOURCE_SANS = 'e2e/fixtures/fonts/SourceSans3-Regular.otf'
 /** Kerned pairs (`Wa`, `Ti`, `Ta`) and a space, as a cover title has. */
 const TITLE = 'Lisbon, Wave & Tide'
 /** The rule's tolerance on the board: 0.5 mm. */
@@ -189,6 +190,10 @@ describe('gate G1: a static .ttf and .otf embedded as the screen sets them', () 
       // Kerned as the browser kerns: the pairs are in the TJ shifts.
       expect(line.shifts.length).toBeGreaterThan(0)
       expect(own.width(TITLE, 12)).toBeCloseTo(screen.right - 20, 9)
+      expect(40 - own.ascent(12)).toBeCloseTo(screen.top, 9)
+      expect(40 + own.descent(12)).toBeCloseTo(screen.bottom, 9)
+      // Baseline at (20, 40) in the y-down mm space: the text flipped up.
+      expect(pageContent(doc, page)).toContain('1 0 0 -1 20 40 Tm')
       for (const side of ['left', 'right', 'top', 'bottom'] as const) {
         expect(Math.abs(pdf[side] - screen[side])).toBeLessThanOrEqual(BOX_MM)
       }
@@ -198,6 +203,21 @@ describe('gate G1: a static .ttf and .otf embedded as the screen sets them', () 
       }
     },
   )
+
+  it('writes the face at embed(), before the document is saved', async () => {
+    const lib = await import('@cantoo/pdf-lib')
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([300, 216])
+    const own = await loadOwnPdfFont(lib, doc, fileBytes(LATO))
+    page.pushOperators(...own.show(page, TITLE, 12, 20, 40))
+    const before = doc.context.enumerateIndirectObjects().length
+
+    await own.embed()
+
+    expect(doc.context.enumerateIndirectObjects().length).toBeGreaterThan(
+      before,
+    )
+  })
 
   it('Lato: every glyph outline and advance in the PDF is the file’s', async () => {
     const bytes = fileBytes(LATO)

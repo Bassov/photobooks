@@ -8,8 +8,9 @@ Title: Bug: /next-roadmap-item polka-cover-fonts
 
 `[prep]` gate P38a of `rd-prod-w5` (spec §4 P38a and P38b, §10; rd-cover-1 4.9.5). It decides by running code
 whether a person's own title font can reach the cover PDF; the answers are this doc's `## Gate result` (the
-proposal), and unit tests keep them true. Touches only `src/core/pdf/pdfFonts.ts`, its tests and fixtures under
-`src/core/pdf/__fixtures__/`. No schema, no UI, no finish check row (P38b). D8 override: no interface size. D9:
+proposal), and unit tests keep them true. Touches only `src/core/pdf/pdfFonts.ts`, its test and an OFL `.otf` fixture in
+the existing test fixture dir (`e2e/fixtures/fonts/`, licence beside it: a licence text under `src/` counts as
+uncovered patch lines). No schema, no UI, no finish check row (P38b). D8 override: no interface size. D9:
 the built-in faces stay as they are. Re-tagged `[lite]`: no spec delta, one source file.
 
 - [ ] G1 `loadPdfFonts` embeds a static `.ttf` (the kit's sample `Lato-Regular.ttf`) and an OFL `.otf` passed

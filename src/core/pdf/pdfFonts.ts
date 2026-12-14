@@ -370,7 +370,6 @@ export async function loadOwnPdfFont(
 ): Promise<OwnPdfFont> {
   const fontkit = (await import('@pdf-lib/fontkit')).default
   const font = fontkit.create(bytes)
-  if (typeof font.layout !== 'function') throw new Error('not one font')
   const createSubset = font.createSubset.bind(font)
   font.createSubset = () => {
     const subset = createSubset()
