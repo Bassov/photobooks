@@ -478,6 +478,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
+- [ ] [feature] [polka-book-from-folder](roadmap/P5/polka-book-from-folder.md) — Bug: /next-roadmap-item polka-book-from-folder
 - [ ] [lite] [demo-photo-kept](roadmap/P5/demo-photo-kept.md) — Bug: /next-roadmap-item demo-photo-kept
 - [ ] [lite] [demo-fill-empty](roadmap/P5/demo-fill-empty.md) — Bug: /next-roadmap-item demo-fill-empty
 - [ ] [prep] [polka-kit-source](roadmap/P5/polka-kit-source.md) — Bug: Polka: the product reads the kit in place (two doors in src/polka/, kit types pass the product's flags, polka tree checks)

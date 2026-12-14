@@ -14,6 +14,12 @@ const session = await vi.hoisted(async () =>
   (await import('./sessionDouble.test-helpers')).createSessionDouble(),
 )
 vi.mock('../../editor/projectSession', () => session)
+const making = vi.hoisted(() => ({
+  makeBookFromFolder: vi.fn(),
+  pickFolderWithDirectoryPicker: vi.fn(),
+}))
+vi.mock('../../editor/session/bookFromFolder', () => making)
+vi.mock('../../photo/pickPhotos', () => making)
 vi.mock('../../editor/useCachedCoverUrl', () => ({
   useCachedCoverUrl: () => undefined,
 }))
@@ -141,8 +147,8 @@ describe('BooksScreen', () => {
     ).toContain('Ruby')
     expect(document.querySelectorAll('.po-tilecover')).toHaveLength(2)
     const book = document.querySelector<HTMLButtonElement>('.pk-bookshead-new')
-    expect(book?.disabled).toBe(true)
-    expect(book?.dataset.disabled).toBe('true')
+    expect(book?.disabled).toBe(false)
+    expect(book?.dataset.disabled).toBeUndefined()
     expect(folder().textContent).toContain('Polka')
     expect(grid()?.hasAttribute('data-arriving')).toBe(false)
     expect(noMatch()).toBeNull()
@@ -430,5 +436,60 @@ describe('BooksScreen', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(folder())
     })
+  })
+
+  it('New book… reads a folder with the button off; no photos stands until Back', async () => {
+    let made!: (value: unknown) => void
+    making.pickFolderWithDirectoryPicker.mockResolvedValue({
+      directory: { kind: 'directory', name: 'Trip' },
+    })
+    making.makeBookFromFolder.mockReturnValue(
+      new Promise((resolve) => {
+        made = resolve
+      }),
+    )
+    show()
+    const newBook = () =>
+      document.querySelector<HTMLButtonElement>('.pk-bookshead-new')
+
+    press(screen.getByRole('button', { name: 'New book…' }))
+    await waitFor(() => {
+      expect(making.makeBookFromFolder).toHaveBeenCalledOnce()
+    })
+    expect(newBook()?.disabled).toBe(true)
+    expect(newBook()?.dataset.disabled).toBe('true')
+
+    await act(async () => {
+      made({
+        ok: false,
+        reason: 'no-photos',
+        folder: 'Trip',
+        files: { count: 5, heic: 3 },
+      })
+      await Promise.resolve()
+    })
+    await screen.findByRole('heading', { name: 'No photos in Trip.' })
+    expect(
+      document.querySelector('.po-books-scroll')?.hasAttribute('hidden'),
+    ).toBe(true)
+
+    press(screen.getByRole('link', { name: 'Back to your books' }))
+    expect(
+      screen.queryByRole('heading', { name: 'No photos in Trip.' }),
+    ).toBeNull()
+    expect(
+      document.querySelector('.po-books-scroll')?.hasAttribute('hidden'),
+    ).toBe(false)
+    expect(newBook()?.disabled).toBe(false)
+    expect(newBook()?.dataset.disabled).toBeUndefined()
+  })
+
+  it('a folder carried over the books shows the frame', () => {
+    show()
+
+    fireEvent.dragEnter(screen.getByRole('region', { name: 'Start' }), {
+      dataTransfer: { types: ['Files'] },
+    })
+    expect(document.querySelector('.pk-dropframe[data-over]')).not.toBeNull()
   })
 })

@@ -1,15 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import {
   changeLibraryFolder,
   chooseLibraryFolder,
   regrantLibrary,
   retryLibrary,
 } from '../../editor/projectSession'
-import { Button, Icon, Link } from '../kit'
-import { FirstRun, SampleLine, Step, StepLine, Steps } from '../kitStart'
+import { Button, Icon, Link, ToastQueue } from '../kit'
+import {
+  FirstRun,
+  SampleLine,
+  Step,
+  StepLine,
+  Steps,
+  useFolderDrop,
+} from '../kitStart'
+import { NoPhotos } from './NoPhotos'
 import { FIRST_RUN_PRINTS } from './prints'
 import { StartFrame } from './StartFrame'
-import { firstRunStep, replacesStep, useProjectSnapshot } from './startState'
+import {
+  firstRunStep,
+  replacesStep,
+  StartToasts,
+  useProjectSnapshot,
+} from './startState'
+import { useMakeBook } from './useMakeBook'
 
 /** Today's fallback when the folder's name is not known. */
 const LIBRARY_FOLDER = 'library folder'
@@ -31,6 +45,15 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
   const off = project.actionBusy
   const name = project.libraryLabel ?? LIBRARY_FOLDER
   const page = useRef<HTMLDivElement>(null)
+  const [own] = useState(() => new ToastQueue())
+  const toasts = useContext(StartToasts) ?? own
+  const make = useMakeBook(toasts)
+  // a drop makes a book only into a library that is open and not asking
+  const drop = useFolderDrop({
+    library: step === 'library-chosen',
+    onMakeBook: make.dropped,
+    toasts,
+  })
 
   // None on load; a choice replaces the step that had the focus: the focus
   // goes on to the next yellow button (the kit's `moved` rule).
@@ -51,7 +74,9 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
   )
 
   const screen =
-    step === 'asks-again' ? (
+    make.noPhotos !== null && step === 'library-chosen' ? (
+      <NoPhotos found={make.noPhotos} make={make} />
+    ) : step === 'asks-again' ? (
       <FirstRun
         headline={`Your books are in the folder ${name}.`}
         line="Chrome asks again when you come back to the site."
@@ -106,6 +131,7 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
         line="Change the pages you care about and leave the rest as they are."
         facts="Your photos and books stay on this computer, and there is no account to make. Works in Chrome and Edge."
         prints={FIRST_RUN_PRINTS}
+        lifted={drop.over}
       >
         <div ref={page}>
           <Steps>
@@ -147,8 +173,12 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
                   title="Choose the photos for your first book"
                   text="One folder of photos. They are read where they are. You can also drop the folder anywhere in this window."
                 >
-                  {/* A book from a folder and the drop are P07b's: off until then. */}
-                  <Button form="main" isDisabled>
+                  {/* off while a folder is read (§8: nothing else changes) */}
+                  <Button
+                    form="main"
+                    isDisabled={off || make.reading}
+                    onPress={make.choose}
+                  >
                     Choose a photo folder…
                   </Button>
                 </Step>
@@ -159,5 +189,11 @@ export function FirstRunScreen({ pending = false }: FirstRunScreenProps) {
       </FirstRun>
     )
 
-  return <StartFrame busy={busy}>{screen}</StartFrame>
+  return (
+    <StartToasts.Provider value={toasts}>
+      <StartFrame busy={busy} drop={drop}>
+        {screen}
+      </StartFrame>
+    </StartToasts.Provider>
+  )
 }
