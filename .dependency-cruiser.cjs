@@ -63,7 +63,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/',
-        pathNot: '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover)?\\.ts$',
+        pathNot:
+          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings)?\\.ts$',
       },
       to: { path: '(^uikit/|photobooks-ui-kit)' },
     },
@@ -128,6 +129,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/polka/kitCover\\.ts$' },
       to: { path: '^uikit/', pathNot: '^uikit/src/cover/' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The Settings door (src/polka/kitSettings.ts) opens closed parts of uikit/src/settings/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w7 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitSettings\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/settings/' },
     },
     {
       name: 'kit-start-stays-closed',
