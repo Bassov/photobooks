@@ -1,4 +1,4 @@
-import type { UnsupportedState } from "../../UnsupportedScreen/UnsupportedDemo"
+import type { UnsupportedState } from "../../demo/UnsupportedDemo"
 
 /** C04 (hand-off 4.5's table): another browser whose name is not known. */
 export const name = "Browser not known"

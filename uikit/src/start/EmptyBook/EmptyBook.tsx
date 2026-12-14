@@ -1,18 +1,32 @@
 import type { CSSProperties } from "react"
-import { toneOf } from "../../cover/photoTone"
 import { groundOf, Picture } from "../../ui/Picture/Picture"
-import { PRINTS } from "../demo/library"
 import "./EmptyBook.css"
 
+/** A loose print around the empty book (the kit's sample: `start/demo/library.ts` `PRINTS`). */
+export interface LoosePrint {
+  src: string
+  /** The photo's colour while it is on its way; absent: the table (`groundOf`). */
+  tone?: string | undefined
+  /** Width ÷ height of the photograph. */
+  ratio: number
+  /** Width, left and top in % of the book; turn in degrees. */
+  w: number
+  x: number
+  y: number
+  r: number
+}
+
 export interface EmptyBookProps {
+  /** The loose prints around the book (none: the book alone). */
+  prints: readonly LoosePrint[]
   /** A folder is carried over the window: the book rises 6 px, the prints straighten (420 ms, the spring). */
-  lifted?: boolean
+  lifted?: boolean | undefined
   className?: string
 }
 
 /** The open blank book of the first run with three loose prints around it (spec rd-start 3). A picture:
  *  `aria-hidden`, nothing to focus. */
-export function EmptyBook({ lifted, className }: EmptyBookProps) {
+export function EmptyBook({ prints, lifted, className }: EmptyBookProps) {
   return (
     <div
       className={className ? `pk-ebook ${className}` : "pk-ebook"}
@@ -26,7 +40,7 @@ export function EmptyBook({ lifted, className }: EmptyBookProps) {
         <div className="pk-ebook-gutter" />
       </div>
       <div className="pk-ebook-shadow" />
-      {PRINTS.map((p) => (
+      {prints.map((p) => (
         <div
           key={p.src}
           className="pk-print"
@@ -43,7 +57,7 @@ export function EmptyBook({ lifted, className }: EmptyBookProps) {
         >
           {/* the print's photo in its tone until the picture arrives (Designer Spec rd-demo-book-1 3), inside the
               print's white margin, which stays */}
-          <span className="pk-print-photo" style={groundOf(toneOf(p.src))}>
+          <span className="pk-print-photo" style={groundOf(p.tone)}>
             <Picture src={p.src} alt="" />
           </span>
         </div>

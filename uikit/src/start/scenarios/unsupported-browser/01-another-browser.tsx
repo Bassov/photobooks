@@ -1,4 +1,4 @@
-import type { UnsupportedState } from "../../UnsupportedScreen/UnsupportedDemo"
+import type { UnsupportedState } from "../../demo/UnsupportedDemo"
 
 /** C01 (Studio `26`): Firefox. */
 export const name = "Another browser"

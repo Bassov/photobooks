@@ -1,13 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react"
 import {
   Button as AriaButton,
   type Key,
   type TooltipTriggerState,
   TooltipTriggerStateContext,
 } from "react-aria-components"
-import { CoverFace } from "../../cover/CoverFace/CoverFace"
-import { COVER } from "../../cover/demo/cover"
-import { isSample } from "../../sample/photos"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { Picture } from "../../ui/Picture/Picture"
@@ -23,12 +20,14 @@ export interface TileBook {
   page: { w: number; h: number }
   /** The cover's width at 160 px tall. */
   coverW: number
-  /** The cover picture. */
-  cover: string
+  /** The cover picture; absent: the cover is the `face` alone (or the table's ground). */
+  cover?: string | undefined
 }
 
 export interface BookTileProps {
   book: TileBook
+  /** Drawn inside the cover in place of the picture (the sample book's own front face, `start/demo/face`). */
+  face?: ReactNode
   /** The line under the title: `110 pages, edited 2 days ago`. */
   line: string
   onOpen: () => void
@@ -55,12 +54,13 @@ const ZWSP = String.fromCharCode(0x200b)
  *  afterwards (Enter, Esc) the focus is on the "…". */
 export function BookTile({
   book,
+  face,
   line,
   onOpen,
   onRename,
   onDuplicate,
   onRemove,
-  menuOpen,
+  menuOpen = false,
   defaultEditing = false,
 }: BookTileProps) {
   const titleId = useId()
@@ -111,15 +111,10 @@ export function BookTile({
         onPress={onOpen}
         style={{ width: book.coverW, aspectRatio: `${String(book.page.w)} / ${String(book.page.h)}` }}
       >
-        {isSample(book.cover) ? (
-          // the sample book's tile is drawn (Designer Spec rd-demo-book 2): its cover photo at 640 filling the
-          // tile and the title in the cover's own front face, at the tile's size
-          <CoverFace cover={{ ...COVER, title: book.title, photo: { ...COVER.photo, src: book.cover } }} face="front" />
-        ) : (
-          // another book's file has no tone: it waits on the cover's own ground, the table (Designer Spec
-          // rd-demo-book-1 3); the sample's front waits in its photo's tone (CoverFace)
-          <Picture src={book.cover} alt="" draggable={false} />
-        )}
+        {face ??
+          // a book's file has no tone: it waits on the cover's own ground, the table (Designer Spec
+          // rd-demo-book-1 3); a given face (the sample's front) waits in its own way
+          (book.cover !== undefined ? <Picture src={book.cover} alt="" draggable={false} /> : null)}
       </AriaButton>
       <div className="pk-book-t">
         <div className="pk-book-words">

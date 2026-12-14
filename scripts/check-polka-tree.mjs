@@ -4,9 +4,11 @@
  * docs/design.md "How the product reads the kit"). One line per finding,
  * `file:line: rule (detail)`:
  *
- * - T1 door: `uikit/` is imported only by the two doors; `kit.ts` holds exactly
- *   one `export *` per folder of `uikit/src/ui/`, in folder order; `kit.css`
- *   imports only the kit's fonts, tokens, type and base.
+ * - T1 door: `uikit/` is imported only by the doors; `kit.ts` holds exactly
+ *   one `export *` per folder of `uikit/src/ui/`, in folder order;
+ *   `kitStart.ts` one per folder of `uikit/src/start/` but `demo`,
+ *   `scenarios`, in folder order, then `START_EXTRAS` (rd-prod-w1 §3);
+ *   `kit.css` imports only the kit's fonts, tokens, type and base.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
  *   `pk-`, `po-` or `is-`.
@@ -59,6 +61,53 @@ const DECL_RE = /(--[\w-]+)\s*:/g
 /** @param {string} folder */
 export const doorLine = (folder) =>
   `export * from '../../uikit/src/ui/${folder}/${folder}'`
+
+/** The second door: Start's parts (Designer Spec rd-prod-w1 §3). */
+export const KIT_START_TS = `${TREE}/kitStart.ts`
+/** Folders of `uikit/src/start/` that stay the kit's own. */
+export const START_CLOSED = Object.freeze(['demo', 'scenarios'])
+/** Modules of `uikit/src/` the Start door opens after its folder lines, in this order. */
+export const START_EXTRAS = Object.freeze([
+  'start/BookTile/line',
+  'start/BooksHead/sort',
+  'start/BooksHead/search',
+  'start/UnsupportedScreen/texts',
+  'start/useFolderDrop',
+  'start/float',
+  'book/NoPhotosScreen/NoPhotosScreen',
+])
+/** @param {string} mod a module of `uikit/src/`, no extension */
+const kitLine = (mod) => `export * from '../../uikit/src/${mod}'`
+/** @param {string} folder */
+export const startDoorLine = (folder) => kitLine(`start/${folder}/${folder}`)
+
+/**
+ * The lines a door holds, in order, each with what a missing one is named.
+ * @param {string} rel
+ * @param {TreeContext} ctx
+ * @returns {{ line: string, name: string }[] | null}
+ */
+function doorEntries(rel, ctx) {
+  if (rel === KIT_TS) {
+    return ctx.uiFolders.map((f) => ({
+      line: doorLine(f),
+      name: `uikit/src/ui/${f}`,
+    }))
+  }
+  if (rel === KIT_START_TS) {
+    return [
+      ...ctx.startFolders.map((f) => ({
+        line: startDoorLine(f),
+        name: `uikit/src/start/${f}`,
+      })),
+      ...START_EXTRAS.map((m) => ({
+        line: kitLine(m),
+        name: `uikit/src/${m}`,
+      })),
+    ]
+  }
+  return null
+}
 
 /**
  * @param {string} text
@@ -186,7 +235,7 @@ function scanCssSelectors(css, report) {
 }
 
 /**
- * @typedef {{ uiFolders: readonly string[], kitTokens: ReadonlySet<string> }} TreeContext
+ * @typedef {{ uiFolders: readonly string[], startFolders: readonly string[], kitTokens: ReadonlySet<string> }} TreeContext
  * @typedef {{ file: string, line: number, rule: string, detail: string }} Finding
  */
 
@@ -212,7 +261,9 @@ export function checkPolkaFile(rel, text, ctx) {
     const spec = m[2]
     if (spec.includes('uikit/')) {
       const allowed =
-        rel === KIT_TS || (rel === KIT_CSS && KIT_CSS_IMPORTS.includes(spec))
+        rel === KIT_TS ||
+        rel === KIT_START_TS ||
+        (rel === KIT_CSS && KIT_CSS_IMPORTS.includes(spec))
       if (!allowed) at('T1 door')(m.index, spec)
     }
     if (TAILWIND_PACKAGES.some((p) => spec === p || spec.startsWith(`${p}/`))) {
@@ -221,10 +272,12 @@ export function checkPolkaFile(rel, text, ctx) {
   }
   SPECIFIER_RE.lastIndex = 0
 
-  if (rel === KIT_TS) {
-    const expected = ctx.uiFolders.map(doorLine)
+  const entries = doorEntries(rel, ctx)
+  if (entries) {
+    const expected = entries.map((e) => e.line)
     const lines = text.split('\n')
     const seen = []
+    const present = new Set(lines.map((l) => l.trim()))
     lines.forEach((line, i) => {
       const l = line.trim()
       if (l === '') return
@@ -243,7 +296,10 @@ export function checkPolkaFile(rel, text, ctx) {
           detail: `twice: ${l}`,
         })
       } else {
-        const want = expected.filter((e) => !seen.includes(e))[0]
+        // the next door line the file holds (a missing one is reported once, below)
+        const want = expected.filter(
+          (e) => !seen.includes(e) && present.has(e),
+        )[0]
         if (l !== want) {
           out.push({
             file: rel,
@@ -255,13 +311,13 @@ export function checkPolkaFile(rel, text, ctx) {
         seen.push(l)
       }
     })
-    for (const folder of ctx.uiFolders) {
-      if (!seen.includes(doorLine(folder))) {
+    for (const e of entries) {
+      if (!seen.includes(e.line)) {
         out.push({
           file: rel,
           line: 1,
           rule: 'T1 door',
-          detail: `no line for uikit/src/ui/${folder}`,
+          detail: `no line for ${e.name}`,
         })
       }
     }
@@ -318,7 +374,22 @@ export function checkPolkaFile(rel, text, ctx) {
  * @param {string} root
  */
 export function readUiFolders(root) {
-  const dir = path.join(root, 'uikit', 'src', 'ui')
+  return readFolders(path.join(root, 'uikit', 'src', 'ui'))
+}
+
+/**
+ * Folders of `uikit/src/start/` but `demo` and `scenarios`, in folder order;
+ * none when the kit has no Start.
+ * @param {string} root
+ */
+export function readStartFolders(root) {
+  const dir = path.join(root, 'uikit', 'src', 'start')
+  if (!fs.existsSync(dir)) return []
+  return readFolders(dir).filter((f) => !START_CLOSED.includes(f))
+}
+
+/** @param {string} dir */
+function readFolders(dir) {
   return fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -357,15 +428,21 @@ function walk(dir) {
  * @returns {Finding[]}
  */
 export function checkPolkaTree(root = ROOT) {
-  const ctx = { uiFolders: readUiFolders(root), kitTokens: readKitTokens(root) }
+  const ctx = {
+    uiFolders: readUiFolders(root),
+    startFolders: readStartFolders(root),
+    kitTokens: readKitTokens(root),
+  }
   const files = walk(path.join(root, TREE))
   const rels = files.map((f) =>
     path.relative(root, f).split(path.sep).join('/'),
   )
   /** @type {Finding[]} */
   const out = []
-  // a missing door still owes its 43 lines
-  if (!rels.includes(KIT_TS)) out.push(...checkPolkaFile(KIT_TS, '', ctx))
+  // a missing door still owes its lines
+  for (const door of [KIT_TS, KIT_START_TS]) {
+    if (!rels.includes(door)) out.push(...checkPolkaFile(door, '', ctx))
+  }
   files.forEach((abs, i) => {
     out.push(...checkPolkaFile(rels[i], fs.readFileSync(abs, 'utf8'), ctx))
   })

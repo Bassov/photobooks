@@ -7,19 +7,24 @@ import {
   BOOK_FACE_ALLOW,
   KIT_CSS,
   KIT_CSS_IMPORTS,
+  KIT_START_TS,
   KIT_TS,
+  START_EXTRAS,
   checkPolkaFile,
   checkPolkaTree,
   doorLine,
   formatFinding,
   main,
   readKitTokens,
+  readStartFolders,
   readUiFolders,
+  startDoorLine,
 } from './check-polka-tree.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ctx = {
   uiFolders: ['Badge', 'Button'],
+  startFolders: ['BookTile', 'StartBar'],
   kitTokens: new Set(['--ink', '--paper', '--font-ui']),
 }
 const screen = 'src/polka/screens/welcome.tsx'
@@ -45,6 +50,11 @@ function tmpRoot(files) {
       recursive: true,
     })
   }
+  for (const name of ['BookTile', 'StartBar', 'demo', 'scenarios']) {
+    fs.mkdirSync(path.join(root, 'uikit', 'src', 'start', name), {
+      recursive: true,
+    })
+  }
   fs.writeFileSync(path.join(root, 'uikit', 'src', 'ui', 'README.md'), '# kit')
   fs.mkdirSync(path.join(root, 'uikit', 'src', 'styles'), { recursive: true })
   fs.writeFileSync(
@@ -59,6 +69,15 @@ function tmpRoot(files) {
 }
 
 const goodDoor = `${doorLine('Badge')}\n${doorLine('Button')}\n`
+const extraLines = START_EXTRAS.map(
+  (m) => `export * from '../../uikit/src/${m}'`,
+)
+const goodStartDoor = [
+  startDoorLine('BookTile'),
+  startDoorLine('StartBar'),
+  ...extraLines,
+  '',
+].join('\n')
 
 describe('T1 door', () => {
   it('fails on uikit/ imported past the doors', () => {
@@ -96,6 +115,32 @@ describe('T1 door', () => {
     expect(findings(`${doorLine('Badge')}\n`)).toEqual([
       'no line for uikit/src/ui/Button',
     ])
+  })
+
+  it('takes kitStart.ts as a second door with its own list', () => {
+    const findings = (text) =>
+      checkPolkaFile(KIT_START_TS, text, ctx).map((f) => f.detail)
+    expect(findings(goodStartDoor)).toEqual([])
+    expect(START_EXTRAS).toHaveLength(7)
+    // a Start folder with no line fails
+    expect(
+      findings(goodStartDoor.replace(`${startDoorLine('StartBar')}\n`, '')),
+    ).toEqual(['no line for uikit/src/start/StartBar'])
+    // the ui door's lines are not this door's
+    expect(findings(`${goodStartDoor}${doorLine('Badge')}\n`)).toEqual([
+      `not a door line: ${doorLine('Badge')}`,
+    ])
+    // the extras come after the folders
+    expect(
+      findings(
+        [
+          extraLines[0],
+          startDoorLine('BookTile'),
+          startDoorLine('StartBar'),
+          ...extraLines.slice(1),
+        ].join('\n'),
+      ),
+    ).toEqual([`out of folder order: ${extraLines[0]}`])
   })
 
   it('fails on a kit stylesheet the door does not open', () => {
@@ -205,6 +250,8 @@ describe('checkPolkaTree', () => {
   it('reads kit folders in folder order and declared tokens only', () => {
     const root = tmpRoot({})
     expect(readUiFolders(root)).toEqual(['Badge', 'Button'])
+    expect(readStartFolders(root)).toEqual(['BookTile', 'StartBar'])
+    expect(readStartFolders(path.join(root, 'no-kit'))).toEqual([])
     expect([...readKitTokens(root)]).toEqual(['--ink', '--paper'])
   })
 
@@ -217,16 +264,22 @@ describe('checkPolkaTree', () => {
     expect(findings.map(formatFinding)).toEqual([
       'src/polka/kit.ts:1: T1 door (no line for uikit/src/ui/Badge)',
       'src/polka/kit.ts:1: T1 door (no line for uikit/src/ui/Button)',
+      'src/polka/kitStart.ts:1: T1 door (no line for uikit/src/start/BookTile)',
+      'src/polka/kitStart.ts:1: T1 door (no line for uikit/src/start/StartBar)',
+      ...START_EXTRAS.map(
+        (m) => `src/polka/kitStart.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(main(root)).toBe(1)
-    expect(error).toHaveBeenCalledTimes(3)
+    expect(error).toHaveBeenCalledTimes(12)
   })
 
   it('passes a clean tree with its door', () => {
     const root = tmpRoot({
       [KIT_TS]: goodDoor,
+      [KIT_START_TS]: goodStartDoor,
       'src/polka/notes.txt': 'flex zoom',
     })
     expect(checkPolkaTree(root)).toEqual([])

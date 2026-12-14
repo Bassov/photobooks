@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { EmptyBook } from "../EmptyBook/EmptyBook"
+import { EmptyBook, type LoosePrint } from "../EmptyBook/EmptyBook"
 import "./FirstRun.css"
 
 export interface FirstRunProps {
@@ -13,12 +13,16 @@ export interface FirstRunProps {
   facts: ReactNode
   /** A folder is carried over the window (the book rises). */
   lifted?: boolean
+  /** The loose prints around the book; absent: none (No photos). */
+  prints?: readonly LoosePrint[] | undefined
 }
+
+const NO_PRINTS: readonly LoosePrint[] = []
 
 /** The first run (spec rd-start 3): the empty book is the screen. The left page says what Polka does, the
  *  right page is the way in, the facts stand under the book. The words come first in the DOM, so the focus
  *  goes from the bar to the right page; the book has nothing to focus. */
-export function FirstRun({ headline, line, children, facts, lifted }: FirstRunProps) {
+export function FirstRun({ headline, line, children, facts, lifted, prints = NO_PRINTS }: FirstRunProps) {
   return (
     <div className="pk-arrive">
       <div className="pk-arrive-copy">
@@ -28,7 +32,7 @@ export function FirstRun({ headline, line, children, facts, lifted }: FirstRunPr
         </div>
         <div className="pk-arrive-do">{children}</div>
       </div>
-      <EmptyBook lifted={lifted} />
+      <EmptyBook prints={prints} lifted={lifted} />
       <p className="pk-arrive-facts">{facts}</p>
     </div>
   )

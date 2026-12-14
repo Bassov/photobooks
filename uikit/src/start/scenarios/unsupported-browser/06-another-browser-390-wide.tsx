@@ -1,4 +1,4 @@
-import type { UnsupportedState } from "../../UnsupportedScreen/UnsupportedDemo"
+import type { UnsupportedState } from "../../demo/UnsupportedDemo"
 
 /** C06 (Studio `check/26-text-other-390.png`): C01 in a root 390 × 844. */
 export const name = "Another browser, 390 wide"

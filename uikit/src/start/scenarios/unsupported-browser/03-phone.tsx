@@ -1,4 +1,4 @@
-import type { UnsupportedState } from "../../UnsupportedScreen/UnsupportedDemo"
+import type { UnsupportedState } from "../../demo/UnsupportedDemo"
 
 /** C03 (Studio `26?case=phone`): a phone or a tablet. */
 export const name = "Phone"

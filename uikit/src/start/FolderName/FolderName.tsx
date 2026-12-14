@@ -10,7 +10,7 @@ export interface FolderNameProps {
   /** Its path line: `Pictures / Polka`. */
   path: string
   /** A click asks before the folder is changed (`ChangeFolderDialog`, stage item S6). */
-  onPress?: () => void
+  onPress?: (() => void) | undefined
 }
 
 /** The library folder's name in the heading row (spec rd-start 3, Studio `.k-libchip`): a field-form
@@ -19,7 +19,7 @@ export function FolderName({ name, path, onPress }: FolderNameProps) {
   const tip = `${path}. Change the library folder…`
   return (
     <TooltipTrigger>
-      <AriaButton className="pk-foldername" aria-label={tip} onPress={onPress}>
+      <AriaButton className="pk-foldername" aria-label={tip} {...(onPress ? { onPress } : {})}>
         <Icon name="folder" />
         <span>{name}</span>
       </AriaButton>

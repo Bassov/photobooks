@@ -4,6 +4,7 @@ import { Link } from "../../ui/Link/Link"
 import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { Actions, CopyButton, OutButton } from "../Actions/Actions"
 import { Address } from "../Address/Address"
+import type { LoosePrint } from "../EmptyBook/EmptyBook"
 import { FirstRun } from "../FirstRun/FirstRun"
 import { SmallLine } from "../SmallLine/SmallLine"
 import { StartBar } from "../StartBar/StartBar"
@@ -35,6 +36,8 @@ export interface UnsupportedScreenProps {
   still?: boolean
   /** A narrower window in a scenario (StartScreen). */
   size?: { w: number; h: number }
+  /** The loose prints around the first-run book (FirstRun). */
+  prints?: readonly LoosePrint[] | undefined
 }
 
 /** Nothing to drop on: a folder carried over this screen does nothing. */
@@ -43,7 +46,15 @@ const NO_DROP: FolderDrop = { over: false, handlers: {} }
 /** The browser cannot run Polka (spec rd-start 4.4; hand-off 4.5): the first-run book with one message. The
  *  left page says what is in the way, the right page what to do, one line under the book. The bar is the
  *  logo alone. Focus goes down the right page: the links in the text, then the buttons. */
-export function UnsupportedScreen({ reason, browser, onReload, shareUrl, still, size }: UnsupportedScreenProps) {
+export function UnsupportedScreen({
+  reason,
+  browser,
+  onReload,
+  shareUrl,
+  still,
+  size,
+  prints,
+}: UnsupportedScreenProps) {
   const [toasts] = useState(() => new ToastQueue())
   const t = TEXTS[reason]
   const act = (a: Act, i: number) => {
@@ -77,7 +88,7 @@ export function UnsupportedScreen({ reason, browser, onReload, shareUrl, still, 
       toasts={toasts}
     >
       <div className="pk-unsup" data-reason={reason}>
-        <FirstRun headline={t.headline} line={t.line(browser)} facts={t.facts}>
+        <FirstRun headline={t.headline} line={t.line(browser)} facts={t.facts} prints={prints}>
           <Steps one>
             <Step n={1} title={t.title} text={t.text ? words(t.text) : undefined}>
               {t.ways ? <WaysOut rows={t.ways.map(words)} /> : null}

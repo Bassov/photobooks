@@ -1,4 +1,4 @@
-import type { UnsupportedState } from "../../UnsupportedScreen/UnsupportedDemo"
+import type { UnsupportedState } from "../../demo/UnsupportedDemo"
 
 /** C07 (hand-off 4.5's narrow rule): C02 in a root 880 × 900. */
 export const name = "Folder access off, 880 wide"
