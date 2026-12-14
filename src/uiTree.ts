@@ -1,6 +1,8 @@
 import {
+  createStaleChunkRecovery,
   isChunkLoadError,
   type StaleChunkOutcome,
+  type StaleChunkRecovery,
 } from './lib/staleChunkReload'
 
 /** The two interface trees: the present one and Polka (`src/polka/`). */
@@ -48,6 +50,30 @@ export function windowUiTreeStorage(): UiTreeStorage {
       window.localStorage.setItem(key, value)
     },
   }
+}
+
+let recovery: StaleChunkRecovery | null = null
+
+/**
+ * The root's stale-chunk recovery: one reload per window, as the editor's.
+ * Nothing is open before a tree mounts, so there is nothing to save first.
+ */
+export function treeChunkRecovery(): Promise<StaleChunkOutcome> {
+  recovery ??= createStaleChunkRecovery({
+    // Lazy: the `sessionStorage` getter itself throws when storage is blocked.
+    storage: {
+      getItem: (key) => window.sessionStorage.getItem(key),
+      setItem: (key, value) => {
+        window.sessionStorage.setItem(key, value)
+      },
+    },
+    now: () => Date.now(),
+    flush: () => Promise.resolve(true),
+    reload: () => {
+      window.location.reload()
+    },
+  })
+  return recovery.recover()
 }
 
 /**

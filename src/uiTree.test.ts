@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   chooseUiTree,
   loadUiTree,
@@ -73,6 +73,46 @@ describe('windowUiTreeStorage', () => {
     expect(storage.getItem(UI_TREE_KEY)).toBe('polka')
     expect(window.localStorage.getItem(UI_TREE_KEY)).toBe('polka')
     window.localStorage.removeItem(UI_TREE_KEY)
+  })
+})
+
+describe('treeChunkRecovery', () => {
+  const RELOAD_KEY = 'photobooks:stale-chunk-reload'
+
+  async function fresh(): Promise<typeof import('./uiTree')> {
+    vi.resetModules()
+    return import('./uiTree')
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.sessionStorage.removeItem(RELOAD_KEY)
+  })
+
+  it('reloads once and stamps the time', async () => {
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined)
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    const { treeChunkRecovery } = await fresh()
+
+    await expect(treeChunkRecovery()).resolves.toBe('reloading')
+
+    expect(reload).toHaveBeenCalledOnce()
+    expect(window.sessionStorage.getItem(RELOAD_KEY)).toBe('1000000')
+  })
+
+  it('declines after a reload a moment ago', async () => {
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined)
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    window.sessionStorage.setItem(RELOAD_KEY, '999000')
+    const { treeChunkRecovery } = await fresh()
+
+    await expect(treeChunkRecovery()).resolves.toBe('failed')
+
+    expect(reload).not.toHaveBeenCalled()
   })
 })
 
