@@ -61,7 +61,7 @@ module.exports = {
       comment:
         'The product reads the kit only through src/polka/kit.ts (docs/design.md "How the product reads the kit").',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/polka/kit\\.ts$' },
+      from: { path: '^src/', pathNot: '^src/polka/kit(Start)?\\.ts$' },
       to: { path: '(^uikit/|photobooks-ui-kit)' },
     },
     {
@@ -71,6 +71,35 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/polka/kit\\.ts$' },
       to: { path: '^uikit/', pathNot: '^uikit/src/ui/' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The Start door (src/polka/kitStart.ts) opens Start parts and NoPhotosScreen only (Designer Spec rd-prod-w1 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitStart\\.ts$' },
+      to: {
+        path: '^uikit/',
+        pathNot: '^uikit/src/(start/(?!demo/|scenarios/)|book/NoPhotosScreen/)',
+      },
+    },
+    {
+      name: 'kit-start-stays-closed',
+      comment:
+        'Start parts take their data by props: they import only ui/, each other, core/arrival, core/brand and frame/MoreMenu/ (never start/demo/, scenarios, cover/, sample/).',
+      severity: 'error',
+      from: {
+        path: [
+          '^uikit/src/start/(?!demo/|scenarios/)',
+          '^uikit/src/book/NoPhotosScreen/',
+          '^uikit/src/frame/MoreMenu/',
+        ],
+      },
+      to: {
+        path: '^uikit/src/',
+        pathNot:
+          '^uikit/src/(ui/|start/(?!demo/|scenarios/)|book/NoPhotosScreen/|core/(arrival|brand)|frame/MoreMenu/)',
+      },
     },
     {
       name: 'kit-ui-stays-closed',

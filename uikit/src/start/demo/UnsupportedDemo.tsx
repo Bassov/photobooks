@@ -1,7 +1,8 @@
-import { isStill, type StartState } from "../demo/state"
 import { scenarioOf } from "../scenarios"
-import type { UnsupportedReason } from "./texts"
-import { UnsupportedScreen } from "./UnsupportedScreen"
+import type { UnsupportedReason } from "../UnsupportedScreen/texts"
+import { UnsupportedScreen } from "../UnsupportedScreen/UnsupportedScreen"
+import { PRINTS } from "./library"
+import { isStill, type StartState } from "./state"
 
 const SLUG = "unsupported-browser"
 
@@ -39,6 +40,7 @@ export function UnsupportedDemo({ scenario }: { scenario: string }) {
       shareUrl={SHARE_URL}
       still={isStill()}
       size={state.root}
+      prints={PRINTS}
     />
   )
 }

@@ -3,8 +3,10 @@
    shadow: those are CSS), the two library folders and the three loose prints of the first run.
    Photographs: see Credits (`public/start/CREDITS.md`). */
 
+import { toneOf } from "../../cover/photoTone"
 import { COVER_DESIGN, PAGES, TITLE } from "../../sample/book"
 import { photoOf, photoSrc } from "../../sample/photos"
+import type { LoosePrint } from "../EmptyBook/EmptyBook"
 
 export interface SampleBook {
   slug: string
@@ -83,23 +85,15 @@ export const ALBUMS: LibraryFolder = {
 /** The path line of a folder (spec 4.1): `<parent> / <name>`. */
 export const folderPath = (f: LibraryFolder) => `${f.parent} / ${f.name}`
 
-export interface Print {
-  src: string
-  /** Width ÷ height of the photograph, to three places as the Studio writes it (`ratio.toFixed(3)`). */
-  ratio: number
-  /** Width, left and top in % of the book; turn in degrees (Studio `01-start-empty.js` line 8). */
-  w: number
-  x: number
-  y: number
-  r: number
-}
-
-/** A print of the sample's picture `id` at 640, at its own ratio. */
-const print = (id: string, w: number, x: number, y: number, r: number): Print => {
+/** A print of the sample's picture `id` at 640, at its own ratio (to three places as the Studio writes it,
+ *  `ratio.toFixed(3)`), in its tone until the picture arrives (Designer Spec rd-demo-book-1 3); width, left and top
+ *  in % of the book, turn in degrees (Studio `01-start-empty.js` line 8). */
+const print = (id: string, w: number, x: number, y: number, r: number): LoosePrint => {
   const p = photoOf(id)
-  return { src: photoSrc(id, 640), ratio: Math.round((p.w / p.h) * 1000) / 1000, w, x, y, r }
+  const src = photoSrc(id, 640)
+  return { src, tone: toneOf(src), ratio: Math.round((p.w / p.h) * 1000) / 1000, w, x, y, r }
 }
 
 /** The three loose prints around the empty book: 03 (4 : 3), 11 (2 : 3) and 08 (4 : 3), nobody in them (Designer
  *  Spec rd-demo-book 4), in the places of the old 03, 11 and 06. */
-export const PRINTS: readonly Print[] = [print("03", 17, -7, 74, -7), print("11", 10, 91, -24, 6), print("08", 15, 92, 78, 4)]
+export const PRINTS: readonly LoosePrint[] = [print("03", 17, -7, 74, -7), print("11", 10, 91, -24, 6), print("08", 15, 92, 78, 4)]

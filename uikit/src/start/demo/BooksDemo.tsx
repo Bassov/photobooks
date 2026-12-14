@@ -13,9 +13,10 @@ import { ChangeFolderDialog } from "../ChangeFolderDialog/ChangeFolderDialog"
 import { NoMatch } from "../NoMatch/NoMatch"
 import { RemoveBookDialog } from "../RemoveBookDialog/RemoveBookDialog"
 import { scenarioOf } from "../scenarios"
-import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
 import { type BooksState, MAKING_BOOK, manyBooks, OPEN_BOOK, READING_MS, withCopy } from "./books"
+import { DemoStartBar } from "./DemoStartBar"
+import { sampleFace } from "./face"
 import { FirstRunStart } from "./FirstRunDemo"
 import { ALBUMS, BOOKS, folderPath, type LibraryFolder, POLKA, SAMPLE_NOW, type SampleBook } from "./library"
 import { barMenuOf, isStill, useBooksDrop } from "./state"
@@ -284,7 +285,7 @@ function Live({ start }: { start: BooksState }) {
     return <FirstRunStart first={{ library: { ...library, books: [] } }} toasts={toasts} focusMain />
   }
   return (
-    <StartScreen bar={<StartBar onMenu={barMenuOf(walk)} />} still={still} drop={drop} toasts={toasts} size={start.root}>
+    <StartScreen bar={<DemoStartBar onMenu={barMenuOf(walk)} />} still={still} drop={drop} toasts={toasts} size={start.root}>
       {/* the part under the bar scrolls as a whole (spec 4.3); the bar stays */}
       <div className="pk-books-scroll">
         <div className="pk-books" ref={list}>
@@ -312,6 +313,7 @@ function Live({ start }: { start: BooksState }) {
                 <BookTile
                   key={b.slug}
                   book={b}
+                  face={sampleFace(b)}
                   line={bookLine(b.pages, b.edited, SAMPLE_NOW)}
                   onOpen={walk ? () => walk.openBook(b.slug) : go(OPEN_BOOK)}
                   onRename={rename(b.slug)}

@@ -9,11 +9,11 @@ import { ToastQueue } from "../../ui/ToastRegion/ToastRegion"
 import { FirstRun } from "../FirstRun/FirstRun"
 import { SampleLine } from "../SampleLine/SampleLine"
 import { scenarioOf } from "../scenarios"
-import { StartBar } from "../StartBar/StartBar"
 import { StartScreen } from "../StartScreen/StartScreen"
 import { Step, StepLine, Steps } from "../Steps/Steps"
 import { useFolderDrop } from "../useFolderDrop"
-import { ALBUMS, folderPath, type LibraryFolder, POLKA } from "./library"
+import { DemoStartBar } from "./DemoStartBar"
+import { ALBUMS, folderPath, type LibraryFolder, POLKA, PRINTS } from "./library"
 import { barMenuOf, isStill, makeBook, type StartState } from "./state"
 
 const SLUG = "open-save-project"
@@ -108,6 +108,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
         headline={`Your books are in the folder ${library.name}.`}
         line="Chrome asks again when you come back to the site."
         facts="Nothing is moved or deleted when you allow access or choose another folder."
+        prints={PRINTS}
       >
         <div ref={page}>
           <Steps one>
@@ -130,6 +131,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
         headline={`Polka cannot find the folder ${library.name}.`}
         line="If it is on a drive that is not plugged in, connect the drive."
         facts="Nothing is moved or deleted when you choose another folder."
+        prints={PRINTS}
       >
         <div ref={page}>
           <Steps one>
@@ -148,6 +150,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
         line="Change the pages you care about and leave the rest as they are."
         facts="Your photos and books stay on this computer, and there is no account to make. Works in Chrome and Edge."
         lifted={drop.over}
+        prints={PRINTS}
       >
         <div ref={page}>
           <Steps>
@@ -199,7 +202,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
       </FirstRun>
     )
   return (
-    <StartScreen bar={<StartBar onMenu={barMenuOf(walk)} />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
+    <StartScreen bar={<DemoStartBar onMenu={barMenuOf(walk)} />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
       {screen}
     </StartScreen>
   )

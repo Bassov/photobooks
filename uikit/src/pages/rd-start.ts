@@ -1,7 +1,7 @@
 import { BooksDemo } from "../start/demo/BooksDemo"
 import { FirstRunDemo } from "../start/demo/FirstRunDemo"
+import { UnsupportedDemo } from "../start/demo/UnsupportedDemo"
 import { scenariosOf } from "../start/scenarios"
-import { UnsupportedDemo } from "../start/UnsupportedScreen/UnsupportedDemo"
 import type { KitScreen } from "./types"
 
 /* Stage rd-start (spec rd-start 5): screen `start` "Start", three features. A built feature's scenarios

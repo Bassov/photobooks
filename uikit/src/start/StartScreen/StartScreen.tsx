@@ -10,12 +10,12 @@ export interface StartScreenProps {
   /** What stands under the bar: the first run, the books. */
   children?: ReactNode
   /** `&still=1`: no transitions, no animations (the checks' starting state). */
-  still?: boolean
+  still?: boolean | undefined
   /** The root's accessible name. */
   label?: string
   /** A narrower window (a scenario's `root`, spec 5): the root at this size in px, centred at the top of
    *  its place, its edge drawn. Absent: the root fills its place. */
-  size?: { w: number; h: number }
+  size?: { w: number; h: number } | undefined
   /** A folder carried over the window (`useFolderDrop`): the whole root is the target. */
   drop: FolderDrop
   /** Start's toasts: the drop's refusals, a removed book, the folder changed. */

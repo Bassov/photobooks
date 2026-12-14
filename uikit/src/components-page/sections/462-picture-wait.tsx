@@ -8,6 +8,7 @@ import { photoOf, sampleOf } from "../../sample/photos"
 import { GROUND } from "../../sample/book"
 import { BookTile } from "../../start/BookTile/BookTile"
 import { bookLine } from "../../start/BookTile/line"
+import { sampleFace } from "../../start/demo/face"
 import { BOOKS, SAMPLE_NOW } from "../../start/demo/library"
 import { PhotoTile, PhotoTiles } from "../../ui/PhotoTile/PhotoTile"
 import { PictureHold } from "../../ui/Picture/Picture"
@@ -142,6 +143,7 @@ export default function PictureWait() {
                 <div role="list">
                   <BookTile
                     book={SAMPLE}
+                    face={sampleFace(SAMPLE)}
                     line={bookLine(SAMPLE.pages, SAMPLE.edited, SAMPLE_NOW)}
                     onOpen={() => undefined}
                   />

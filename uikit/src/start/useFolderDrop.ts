@@ -27,8 +27,9 @@ export interface FolderDropOptions {
   /** A library is open: a drop makes a book and the frame shows. `false` (before a library is chosen): no
    *  frame, and a drop is refused with `LIBRARY_FIRST`. */
   library: boolean
-  /** An accepted drop: the folder's name. */
-  onMakeBook: (folder: string) => void
+  /** An accepted drop: the folder's name and the drop's data (the product reads the folder from it; the kit's
+   *  demo does not). */
+  onMakeBook: (folder: string, data: DataTransfer) => void
   /** Where a refusal is said (a plain toast). */
   toasts: ToastQueue
   /** Shown from the start (a scenario's still frame: A05, B12). */
@@ -89,7 +90,7 @@ export function useFolderDrop({ library, onMakeBook, toasts, shown = false }: Fo
       }
       const folder = droppedFolder(e.dataTransfer)
       if (folder === null) toasts.add({ text: NOT_A_FOLDER })
-      else onMakeBook(folder)
+      else onMakeBook(folder, e.dataTransfer)
     },
   }
   return { over, handlers }

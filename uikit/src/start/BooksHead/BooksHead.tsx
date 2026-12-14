@@ -39,7 +39,7 @@ export function BooksHead({
   folder,
   sort,
   onSort,
-  sortOpen,
+  sortOpen = false,
   onChangeFolder,
   query,
   onSearch,
@@ -66,8 +66,8 @@ export function BooksHead({
         className="pk-bookshead-search"
         aria-label="Search books"
         placeholder="Search books"
-        value={query}
-        onChange={onSearch}
+        {...(query !== undefined ? { value: query } : {})}
+        {...(onSearch ? { onChange: onSearch } : {})}
         isDisabled={reading}
         // a scenario that starts typed (B07, B08) starts with the caret in the field, as `01d` draws it
         autoFocus={Boolean(query)}
