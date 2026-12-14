@@ -272,7 +272,9 @@ export {
   templateSlotAspects,
   type AspectClass,
 } from './templates/aspect'
-export { bestTemplateId } from './templates/best'
+export { bestTemplateId, layoutId, type Layout } from './templates/best'
+export { layoutsThatSuit } from './templates/suits'
+export { nextShuffle } from './templates/shuffle'
 export { generateTemplateFrames, frameIdFor } from './templates/catalog'
 export { applyCustomLayout, applyTemplate } from './templates/apply'
 export {

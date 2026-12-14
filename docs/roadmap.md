@@ -436,6 +436,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r93-design-sample-spread](roadmap/P5/design-r93-design-sample-spread.md) — Bug: /next-roadmap-item design-r93-design-sample-spread
 - [ ] [feature] [craft-flag-stores-c](roadmap/P5/craft-flag-stores-c.md) — Bug: /next-roadmap-item craft-flag-stores-c
 - [ ] [feature] [craft-selection-union](roadmap/P5/craft-selection-union.md) — Bug: /next-roadmap-item craft-selection-union
+- [ ] [feature] [polka-layouts-suit](roadmap/P5/polka-layouts-suit.md) — Bug: /next-roadmap-item polka-layouts-suit
 - [ ] [feature] [craft-selection-union-b](roadmap/P5/craft-selection-union-b.md) — Bug: /next-roadmap-item craft-selection-union-b
 - [ ] [feature] [craft-interaction-mode](roadmap/P5/craft-interaction-mode.md) — Bug: /next-roadmap-item craft-interaction-mode
 - [ ] [lite] [polka-finish-check-rows](roadmap/P5/polka-finish-check-rows.md) — Bug: /next-roadmap-item polka-finish-check-rows

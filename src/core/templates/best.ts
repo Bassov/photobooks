@@ -34,7 +34,12 @@ function smallestContactSheet(perPage: number): TemplateId {
 }
 
 /** A catalog template or one of the user's saved layouts. */
-type Layout = TemplateId | SavedTemplate
+export type Layout = TemplateId | SavedTemplate
+
+/** A layout's id; a saved layout's is its own `user-…` id. */
+export function layoutId(layout: Layout): string {
+  return typeof layout === 'string' ? layout : layout.id
+}
 
 interface Candidate {
   layout: Layout
@@ -42,19 +47,17 @@ interface Candidate {
 }
 
 /**
- * Pure best-fit layout for photos in order, by count then orientation.
- * Builtins come first, then `saved` layouts of this spread's page count in
- * save order; on an equal score the earlier candidate wins.
+ * Layouts with room for `photos`, best fit first: fewest orientation
+ * mismatches, then fewest empty slots. Builtins come first, then `saved`
+ * layouts of this spread's page count in save order; an equal score keeps
+ * candidate order. Empty when no layout has room.
  */
-export function bestLayout(
+export function rankLayouts(
   book: Book,
   spreadIndex: number,
   photos: readonly AspectClass[],
   saved: readonly SavedTemplate[],
-): Layout {
-  if (photos.length === 0) {
-    return 'one-per-page'
-  }
+): Layout[] {
   const pages = getSpreadPageCount(spreadIndex, book.spreads.length)
   const builtins = [
     ...CANDIDATES,
@@ -74,30 +77,41 @@ export function bestLayout(
         ),
       })),
   ]
-  let winner: Layout = contactSheetId(CONTACT_MAX_COLS, CONTACT_MAX_ROWS)
-  let winnerScore: [number, number] | null = null
-  for (const { layout, slots } of candidates) {
-    if (slots.length < photos.length) {
-      continue
-    }
-    let mismatches = 0
-    photos.forEach((photo, index) => {
-      const slot = slots[index]
-      if (slot !== photo && slot !== 'square' && photo !== 'square') {
-        mismatches += 1
-      }
+  const scored = candidates
+    .filter(({ slots }) => slots.length >= photos.length)
+    .map(({ layout, slots }) => {
+      let mismatches = 0
+      photos.forEach((photo, index) => {
+        const slot = slots[index]
+        if (slot !== photo && slot !== 'square' && photo !== 'square') {
+          mismatches += 1
+        }
+      })
+      return { layout, mismatches, spare: slots.length - photos.length }
     })
-    const score: [number, number] = [mismatches, slots.length - photos.length]
-    if (
-      winnerScore === null ||
-      score[0] < winnerScore[0] ||
-      (score[0] === winnerScore[0] && score[1] < winnerScore[1])
-    ) {
-      winner = layout
-      winnerScore = score
-    }
+  // Array sort is stable: a tie keeps candidate order.
+  scored.sort((a, b) => a.mismatches - b.mismatches || a.spare - b.spare)
+  return scored.map(({ layout }) => layout)
+}
+
+/**
+ * Pure best-fit layout for photos in order, by count then orientation: the
+ * first of `rankLayouts`. No photos give `one-per-page`; more photos than any
+ * layout holds give the largest contact sheet.
+ */
+export function bestLayout(
+  book: Book,
+  spreadIndex: number,
+  photos: readonly AspectClass[],
+  saved: readonly SavedTemplate[],
+): Layout {
+  if (photos.length === 0) {
+    return 'one-per-page'
   }
-  return winner
+  return (
+    rankLayouts(book, spreadIndex, photos, saved)[0] ??
+    contactSheetId(CONTACT_MAX_COLS, CONTACT_MAX_ROWS)
+  )
 }
 
 /** Id of the best-fit layout; a saved layout's is its own `user-…` id. */
@@ -107,6 +121,5 @@ export function bestTemplateId(
   photos: readonly AspectClass[],
   saved: readonly SavedTemplate[],
 ): string {
-  const layout = bestLayout(book, spreadIndex, photos, saved)
-  return typeof layout === 'string' ? layout : layout.id
+  return layoutId(bestLayout(book, spreadIndex, photos, saved))
 }
