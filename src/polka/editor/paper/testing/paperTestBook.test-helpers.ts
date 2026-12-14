@@ -103,7 +103,17 @@ function testBook(): Book {
           }),
         ],
       }),
-      makeSpread({ id: PAPER_TEST_IDS.last, frames: [] }),
+      makeSpread({
+        id: PAPER_TEST_IDS.last,
+        frames: [
+          // Full-bleed on the last (left) page: P24p's `under` lies beneath.
+          makeFrame({
+            id: 'bleed',
+            assetId: 'photo',
+            rect: { x: 0, y: 0, width: 280, height: 210 },
+          }),
+        ],
+      }),
     ],
   })
 }
