@@ -1,3 +1,4 @@
+import { pageLabel } from '../pages'
 import type { Asset, Book, Frame, Spread, TextStyleId } from '../schema'
 
 export interface ResolvedTextItem {
@@ -91,20 +92,29 @@ function dropEmptyParts(text: string): string {
     .join(TOKEN_SEPARATOR)
 }
 
+/**
+ * `{spread}`: the pages of the spread in the pager's words without `Pages`
+ * (`1`, `6–7`, a single last page `8`); a spread not in the book → ''.
+ */
+function spreadPages(book: Book, spread: Spread): string {
+  const index = book.spreads.findIndex((s) => s.id === spread.id)
+  return index < 0 ? '' : pageLabel(index, book.spreads.length)
+}
+
 function resolveTemplate(
   book: Book,
   spread: Spread,
   frame: Frame,
   template: string,
 ): string {
-  const spreadNumber = String(book.spreads.indexOf(spread) + 1)
+  const spreadLabel = spreadPages(book, spread)
   if (frame.anchorFrameId === undefined) {
     return fillTemplate(template, {
       date: '',
       title: book.title ?? '',
       caption: '',
       camera: '',
-      spread: spreadNumber,
+      spread: spreadLabel,
     })
   }
   const anchorId = frame.anchorFrameId
@@ -113,12 +123,12 @@ function resolveTemplate(
     const dashes = Object.fromEntries(
       PHOTO_TOKENS.map((name) => [name, NO_PHOTO_VALUE]),
     )
-    return fillTemplate(template, { ...dashes, spread: spreadNumber })
+    return fillTemplate(template, { ...dashes, spread: spreadLabel })
   }
   return dropEmptyParts(
     fillTemplate(template, {
       ...photoValues(book.assets[assetId]),
-      spread: spreadNumber,
+      spread: spreadLabel,
     }),
   )
 }
