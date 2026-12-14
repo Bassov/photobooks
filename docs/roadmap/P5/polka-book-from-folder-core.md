@@ -10,7 +10,7 @@ Status: done
 `[prep]` P07a of `rd-prod-w1` (spec §8, §2, §10): the engine's side of "a book from a folder". No `src/polka/**`
 or `uikit/**` file is touched; the old editor keeps importing exactly as today.
 
-- [ ] New `src/editor/session/bookFromFolder.ts` (no React):
+- [x] New `src/editor/session/bookFromFolder.ts` (no React):
   - `makeBookFromFolder(directory)` → `{ ok: true, book } | { ok: false, reason: 'no-photos', folder, files:
 { count, heic } | null } | { ok: false, code }`. The folder is scanned first (today's walk, subfolders
     included); no file the product imports → `no-photos` and nothing is written (no book, no folder binding, no
@@ -20,7 +20,7 @@ or `uikit/**` file is touched; the old editor keeps importing exactly as today.
     order and timing; the old hook calls it and keeps its `window.confirm`.
   - `checkForNewPhotos()`: on-demand rescan of the open book's folder (`startFolderRescan`), resolves with the
     number of photos added. `changePhotoFolder(directory)`: today's replace, no confirm inside.
-- [ ] Test seam: with test fixtures, `window.__photobooksProject.makeBookFromFiles(name, files)`.
+- [x] Test seam: with test fixtures, `window.__photobooksProject.makeBookFromFiles(name, files)`.
 - **Browser check:** none (no UI). The old import specs (`e2e/filmstrip*`, `e2e/photo-id-reopen-rescan*`) pass
   unedited.
 
