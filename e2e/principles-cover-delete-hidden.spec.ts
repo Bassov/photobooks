@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { pixelsAt, type Point } from './fixtures/paintProbe'
 
 // principles-cover-delete-hidden: frames selected on spread 2, then the Cover
 // (or an Endpaper) row is clicked. Delete must not reach the frames of the
@@ -29,14 +30,48 @@ async function selectTwoFrames(page: Page): Promise<void> {
   await expect(pressed(page)).toHaveCount(2)
 }
 
-/** Back to spread 2 from the list; its frames and photos as before. */
+/** Centres of the first two frames (the selected ones), spread-relative. */
+async function selectedCentres(page: Page): Promise<Point[]> {
+  const s = await spread(page).boundingBox()
+  if (s === null) throw new Error('spread not visible')
+  const centres: Point[] = []
+  for (const i of [0, 1]) {
+    const f = await frames(page).nth(i).boundingBox()
+    if (f === null) throw new Error('frame not visible')
+    centres.push({
+      x: f.x - s.x + f.width / 2,
+      y: f.y - s.y + f.height / 2,
+    })
+  }
+  return centres
+}
+
+/** Painted spread pixels where the two selected frames sit. */
+interface SpreadPaint {
+  at: Point[]
+  rgba: number[][]
+}
+
+async function selectedPaint(page: Page): Promise<SpreadPaint> {
+  const at = await selectedCentres(page)
+  return { at, rgba: await pixelsAt(spread(page), at) }
+}
+
+/** Back to spread 2 from the list; its frames, photos and paint as before. */
 async function expectSpreadIntact(
   page: Page,
   before: (string | null)[],
+  paint: SpreadPaint,
 ): Promise<void> {
   await page.getByTestId(`spread-list-item-${SPREAD_ID}`).click()
   await expect(frames(page)).toHaveCount(4)
   expect(await assetIds(page)).toEqual(before)
+  const after = await pixelsAt(spread(page), paint.at)
+  after.forEach((rgba, i) => {
+    rgba.forEach((v, k) => {
+      expect(Math.abs(v - (paint.rgba[i]?.[k] ?? -99))).toBeLessThanOrEqual(8)
+    })
+  })
 }
 
 test.describe('Delete after leaving a frame selection for the cover', () => {
@@ -51,6 +86,7 @@ test.describe('Delete after leaving a frame selection for the cover', () => {
     page,
   }) => {
     const before = await assetIds(page)
+    const paint = await selectedPaint(page)
     await selectTwoFrames(page)
 
     const cover = page.getByTestId('cover-list-item')
@@ -68,13 +104,14 @@ test.describe('Delete after leaving a frame selection for the cover', () => {
       'data-photo-id',
       'painter-a',
     )
-    await expectSpreadIntact(page, before)
+    await expectSpreadIntact(page, before, paint)
   })
 
   test('Endpaper row then Delete: spread 2 keeps both selected frames', async ({
     page,
   }) => {
     const before = await assetIds(page)
+    const paint = await selectedPaint(page)
     await selectTwoFrames(page)
 
     const endpaper = page.getByTestId('endpaper-list-item-front')
@@ -85,19 +122,20 @@ test.describe('Delete after leaving a frame selection for the cover', () => {
     await page.keyboard.press('Delete')
 
     await expect(endpaper).toHaveAttribute('aria-pressed', 'true')
-    await expectSpreadIntact(page, before)
+    await expectSpreadIntact(page, before, paint)
   })
 
   test('reverse path: Cover, then 2 frames on spread 2, Delete removes only those frames; the cover keeps its photo', async ({
     page,
   }) => {
     const before = await assetIds(page)
+    const paint = await selectedPaint(page)
     await selectTwoFrames(page)
     const cover = page.getByTestId('cover-list-item')
     await cover.click()
     await expect(page.getByTestId('cover-sheet')).toBeVisible()
 
-    await expectSpreadIntact(page, before)
+    await expectSpreadIntact(page, before, paint)
     await expect(cover).not.toHaveAttribute('aria-pressed', 'true')
     // The old set does not come back with the spread.
     await expect(pressed(page)).toHaveCount(0)
