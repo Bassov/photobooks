@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-live-spread
+Status: done
 
 P27a (spec rd-prod-w3 §5, lane `design-core`, `[prep]`, proposal): the live tag `{spread}` prints the pages of the spread the text is drawn on.
 
