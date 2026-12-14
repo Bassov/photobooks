@@ -94,6 +94,7 @@ export async function runPublishBook(deps: PublishRunDeps): Promise<void> {
         deps.dispatch({
           type: 'progress',
           percent: publishPercent('prepare', done, total),
+          step: { phase: 'prepare', done, total },
         })
       },
     )
@@ -114,9 +115,11 @@ export async function runPublishBook(deps: PublishRunDeps): Promise<void> {
     await new Promise<void>((resolve) => {
       deps.runWorker(request, transfer, (message) => {
         if ('phase' in message) {
+          const { phase, done, total } = message
           deps.dispatch({
             type: 'progress',
-            percent: publishPercent(message.phase, message.done, message.total),
+            percent: publishPercent(phase, done, total),
+            step: { phase, done, total },
           })
           return
         }

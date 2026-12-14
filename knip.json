@@ -8,6 +8,8 @@
     "src/derivatives/lab/main.ts",
     "src/derivatives/lab/lab.worker.ts",
     "src/worker/index.ts!",
+    // P42a core, mounted by P39a's FinishHost: drop with that item.
+    "src/editor/finish/{finishTestApi,pdfOptions}.ts!",
     "src/polka/kit.ts!",
     "src/polka/kitStart.ts!",
     "src/polka/kitSample.ts!",

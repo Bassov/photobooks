@@ -190,8 +190,16 @@ describe('runPublishBook', () => {
     ])
     expect(events).toEqual([
       { type: 'start' },
-      { type: 'progress', percent: 20 },
-      { type: 'progress', percent: 72 },
+      {
+        type: 'progress',
+        percent: 20,
+        step: { phase: 'prepare', done: 1, total: 2 },
+      },
+      {
+        type: 'progress',
+        percent: 72,
+        step: { phase: 'upload', done: 50, total: 100 },
+      },
       {
         type: 'done',
         summary: {
