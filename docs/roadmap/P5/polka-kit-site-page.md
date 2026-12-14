@@ -13,15 +13,15 @@ Title: Bug: /next-roadmap-item polka-kit-site-page
 `.dependency-cruiser.cjs`, `knip.json`, `src/polka/**`, `src/editor/**`, `src/core/**`, `src/render/**`,
 `uikit/src/{cover,start,settings,book,frame,finish}/**`.
 
-- [ ] `engine.ts`: `geom` takes the book and reads `book.page` (cm); `FORMATS` only makes a sample book's `page`;
+- [x] `engine.ts`: `geom` takes the book and reads `book.page` (cm); `FORMATS` only makes a sample book's `page`;
       `format` stays the class the layouts are picked by.
-- [ ] `RenderOptions.face?: (book, view, side, res) => HTMLElement | null` (same in `SideOptions`): given,
+- [x] `RenderOptions.face?: (book, view, side, res) => HTMLElement | null` (same in `SideOptions`): given,
       `renderSpread`, `renderPage`, `renderViewSide` put its element where they build the page's slots and draw no
       folio; `null` → the paper alone. `Face.dispose?()` is called where the module drops a face.
-- [ ] `Book.views?: number`: given, `viewsOf` counts by it while `spreads` is empty (a book not opened yet).
-- [ ] `book3d.ts` `upgrade` (the reader zoom's `zoomFiles`): a face is asked again at the larger `res` instead of its
+- [x] `Book.views?: number`: given, `viewsOf` counts by it while `spreads` is empty (a book not opened yet).
+- [x] `book3d.ts` `upgrade` (the reader zoom's `zoomFiles`): a face is asked again at the larger `res` instead of its
       pictures being swapped.
-- [ ] `engine.test.ts`: a 200 × 250 mm page; the sums equal the old ones for the three formats; unit tests for
+- [x] `engine.test.ts`: a 200 × 250 mm page; the sums equal the old ones for the three formats; unit tests for
       `face` (given / null / dispose) and `views`. The PR body answers §12's open points (ajar pose / map / end card
       reading `spreads` before open; where faces are dropped).
 - **Browser check:** none beyond the kit e2e below (no pixel change).
