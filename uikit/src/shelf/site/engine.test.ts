@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { photosById, sets } from "../demo/books"
-import { type Book, renderPage, renderSpread, type Slot, type Spread } from "./engine"
+import { type Book, type Photo, photoUrl, type PhotoSize, renderPage, renderSpread, type Slot, type Spread } from "./engine"
 
 const A = "tyrol-in-march/07"
 const B = "tyrol-in-march/09"
@@ -162,5 +162,37 @@ describe("renderSpread", () => {
     const page = renderPage(bookWith(sp), 1, { photosById })
     expect(page.querySelectorAll(".ps-pb-folio")).toHaveLength(0)
     expect(page.querySelectorAll(".ps-pb-text")).toHaveLength(1)
+  })
+})
+
+describe("photoUrl", () => {
+  const at = (...sizes: PhotoSize[]): Photo => ({
+    id: "p",
+    ratio: 1,
+    dominant: "#000",
+    palette: [],
+    focus: { x: 0.5, y: 0.5 },
+    src: Object.fromEntries(sizes.map((s) => [s, `f${s}`])),
+  })
+
+  it("takes the file at the size asked, 640 when none is named", () => {
+    expect(photoUrl(at(160, 640, 1600, 3840), 1600)).toBe("f1600")
+    expect(photoUrl(at(160, 640, 1600, 3840))).toBe("f640")
+  })
+
+  it("takes the nearest size the photo has, the larger first", () => {
+    expect(photoUrl(at(160, 640, 3840), 1600)).toBe("f3840")
+    expect(photoUrl(at(160, 640), 1600)).toBe("f640")
+    expect(photoUrl(at(160, 1600), 640)).toBe("f1600")
+    expect(photoUrl(at(160, 640, 1600), 3840)).toBe("f1600")
+    expect(photoUrl(at(640, 3840), 160)).toBe("f640")
+    expect(photoUrl(at(160, 3840), 640)).toBe("f160")
+    expect(photoUrl(at(3840), 160)).toBe("f3840")
+    expect(photoUrl(at(160), 3840)).toBe("f160")
+  })
+
+  it("asks nothing for a photo with no file", () => {
+    expect(photoUrl(at(), 640)).toBe("")
+    expect(photoUrl({ ...at(640), src: { 640: "" } }, 640)).toBe("")
   })
 })

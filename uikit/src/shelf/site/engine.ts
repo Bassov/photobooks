@@ -1076,9 +1076,18 @@ const el = (tag: string, cls?: string, style?: string): HTMLElement => {
   if (style) e.setAttribute("style", style)
   return e
 }
+const SIZES: readonly PhotoSize[] = [160, 640, 1600, 3840]
+/** The file of `photo` at `res`; with none there, the nearest size the photo has, the larger first. The kit's files
+ *  are addressed from the page (`./shelf/…`); blob: URLs pass as they are. */
 export const photoUrl = (photo: Photo, res: PhotoSize = 640): string => {
-  const u = photo.src[res] || photo.src[640] || Object.values(photo.src)[0] || ""
-  return u // the kit's files are addressed from the page (`./shelf/…`); blob: URLs pass as they are
+  const at = SIZES.indexOf(res)
+  for (let step = 0; step < SIZES.length; step++) {
+    for (const size of [SIZES[at + step], SIZES[at - step]]) {
+      const u = size && photo.src[size]
+      if (u) return u
+    }
+  }
+  return ""
 }
 
 /** The colour a photo's place holds until its picture arrives (Designer Spec rd-demo-book-1 1, 5): `tone`, else
