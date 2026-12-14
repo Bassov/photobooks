@@ -13,16 +13,16 @@ changes: the kit draws exactly what it draws today. Only `uikit/src/finish/**`. 
 `uikit/src/book/**`, `uikit/src/frame/**`, `src/editor/**`, `src/core/**`, `src/project/**`; no kit e2e edited. Door
 lines of KF1 and KF2 go into KF3 or a later door item (`scripts/check-polka-tree.mjs` is held by #1170).
 
-- [ ] New `uikit/src/finish/Cards/PdfCardView.tsx`, `PublishCardView.tsx`, `SiteCardView.tsx`: each card as
+- [x] New `uikit/src/finish/Cards/PdfCardView.tsx`, `PublishCardView.tsx`, `SiteCardView.tsx`: each card as
       `demo/FinishCards.tsx` draws it today; every value it takes from the demo's hooks, `WORDS` and `SAMPLE_BOOK`
       comes in as a prop (state, sentences, result rows, `waits`, `off?: readonly string[]`, callbacks). No import of
       `demo/` or the sample.
-- [ ] New `uikit/src/finish/words.ts`: every sentence of `demo/words.ts` that names nothing of the sample, and one
+- [x] New `uikit/src/finish/words.ts`: every sentence of `demo/words.ts` that names nothing of the sample, and one
       function per sentence that does (`goesTo`, `online`, `into`, `books`, `saved`, `cannotWrite`, `counts`,
       `wentUp`, `answered`, …).
-- [ ] `demo/FinishCards.tsx` becomes the wrapper (hooks + sample → the three views); `demo/words.ts` builds the
+- [x] `demo/FinishCards.tsx` becomes the wrapper (hooks + sample → the three views); `demo/words.ts` builds the
       sample's `WORDS` from `finish/words.ts`.
-- [ ] Unit tests for `finish/words.ts` and a render test per view.
+- [x] Unit tests for `finish/words.ts` and a render test per view.
 - **Browser check:** none beyond the finish kit e2e specs, unedited (no pixel change).
 
 ## Done when
@@ -31,3 +31,12 @@ lines of KF1 and KF2 go into KF3 or a later door item (`scripts/check-polka-tree
   `git grep -n -E "demo/|SAMPLE_BOOK|sample" uikit/src/finish/Cards uikit/src/finish/words.ts` finds no import of the
   demo or the sample; `demo/FinishCards.tsx` holds no JSX of a card's body; the finish kit e2e specs (`git grep -l`
   for `kit-next-finish`/`pk-finish` in `e2e/`) pass unedited.
+
+## Done
+
+- 2026-12-14: `finish/Cards/PdfCardView`, `PublishCardView`, `SiteCardView` (and `Cards/shared.tsx`: the focus on a
+  change of state, `Starts`, `isOff`, moved from the demo) draw each card from props; `off` draws a button off by its
+  label. `finish/words.ts` holds `SHEET_WORDS`, `PDF_WORDS`, `PUBLISH_WORDS`, `SITE_WORDS`, `COPIED` and one
+  function per sentence that names a book; `demo/words.ts` fills them with the sample. `demo/FinishCards.tsx` maps
+  the demo's state to the views (step, files, reasons). The door lines of KF1 and KF2 are KF3's or a later door
+  item's. The 14 finish kit e2e specs (280 tests) pass unedited.
