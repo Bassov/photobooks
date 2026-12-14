@@ -12,13 +12,13 @@ Status: done
 is written; the old `HostingSection.tsx` / `HostingSetup.tsx` and their tests are not touched, and nothing imports
 the new folder before P45b.
 
-- [ ] `keysMachine.ts`: `{ phase, summary, code?, message?, replacing }` over `loadHostingSummary`,
+- [x] `keysMachine.ts`: `{ phase, summary, code?, message?, replacing }` over `loadHostingSummary`,
       `validateHostingForm` + `connectHosting`, `recheckHosting`, `forgetCredentials`; `replace` / `cancelReplace`.
-- [ ] `setupMachine.ts`: `{ step, checking, stop?, discovery?, first, zone, progress, running }`; `start(token)`
+- [x] `setupMachine.ts`: `{ step, checking, stop?, discovery?, first, zone, progress, running }`; `start(token)`
       keeps the Cloudflare client in its closure only; `change`, `setAddress`, `run`, `retry` (from the failed
       row), `cancel`.
-- [ ] `hostingWords.ts`: the old screens' sentences for product codes, word for word.
-- [ ] `hostingTestApi.ts`: hold a check, answer it with a code, hold the setup at a row, fail a row (test builds
+- [x] `hostingWords.ts`: the old screens' sentences for product codes, word for word.
+- [x] `hostingTestApi.ts`: hold a check, answer it with a code, hold the setup at a row, fail a row (test builds
       only).
 - **Browser check:** none (no UI).
 
