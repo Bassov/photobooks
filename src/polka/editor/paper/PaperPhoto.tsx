@@ -22,16 +22,14 @@ export function PaperPhoto({
   opacity: number
 }) {
   const item = paper.resolved.items.find((entry) => entry.frameId === frameId)
-  const assetId = item?.assetId
   if (
-    item === undefined ||
-    assetId === undefined ||
+    item?.assetId === undefined ||
     item.text !== undefined ||
-    paper.isMissingAsset(assetId)
+    paper.isMissingAsset(item.assetId)
   ) {
     return null
   }
-  const src = paper.previewUrlFor(assetId)
+  const src = paper.previewUrlFor(item.assetId)
   if (src === undefined) {
     return null
   }
@@ -69,7 +67,7 @@ export function PaperPhoto({
         alt=""
         decoding="async"
         src={src}
-        style={{ ...photoBox, ...(filter === undefined ? {} : { filter }) }}
+        style={{ ...photoBox, filter }}
       />
     </div>
   )

@@ -38,9 +38,7 @@ export function mountPolka(options: MountPolkaOptions = {}): void {
     void import('./sample/sampleTestApi').then((api) => {
       api.exposeSampleTestApi(window)
     })
-    void import('./editor/paper/testing/paperTestApi').then((api) => {
-      api.exposePaperTestApi(window)
-    })
+    void import('./editor/paper/testing/paperTestApi')
   }
   if (shouldEnablePerf()) {
     enablePerf()

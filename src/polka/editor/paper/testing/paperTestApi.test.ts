@@ -1,6 +1,15 @@
-import { act } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
+import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exposePaperTestApi } from './paperTestApi'
+import {
+  makeBook,
+  makeFrame,
+  makeSpread,
+} from '../../../../core/testing/fixtures'
+import { resetBookStore } from '../../../../editor/bookStore'
+import './paperTestApi'
+import { PAPER_TEST_IDS } from './paperTestBook.test-helpers'
+import { PaperTestPage } from './PaperTestPage'
 
 /** jsdom has no 2d canvas: a context that draws nothing. */
 function stubCanvas(blob: Blob | null) {
@@ -21,7 +30,6 @@ function stubCanvas(blob: Blob | null) {
 }
 
 async function show(view?: 'all' | 'old' | 'new') {
-  exposePaperTestApi(window)
   await act(async () => {
     await window.__polkaPaper?.show(view)
   })
@@ -37,6 +45,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   vi.restoreAllMocks()
 })
 
@@ -68,6 +77,71 @@ describe('paper test page', () => {
     ).not.toBeNull()
   })
 
+  it('lays the stand-in parts where the kit lays its own', async () => {
+    await show()
+    const page = document.querySelector<HTMLElement>('.po-paper-test')
+    expect(page?.style.position).toBe('fixed')
+    const [oldPair, , , , , photo] = document.querySelectorAll<HTMLElement>(
+      '[data-testid^="paper-"]',
+    )
+    expect(oldPair?.style.width).toBe('840px')
+    expect(photo?.style).toMatchObject({
+      position: 'relative',
+      width: '840px',
+      height: '320px',
+    })
+    // 1.5 px per mm on a 560 mm pair.
+    expect(
+      oldPair?.querySelector<HTMLElement>('.spread-view')?.style.width,
+    ).toBe('840px')
+    const box = document.querySelector<HTMLElement>(
+      '[data-testid="paper-new"] .po-paper-test-box',
+    )
+    expect(box?.style).toMatchObject({
+      width: '840px',
+      position: 'relative',
+      overflow: 'hidden',
+    })
+    const slots = [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="paper-new"] .po-paper-test-slot',
+      ),
+    ].map((slot) => slot.style.cssText)
+    expect(slots[0]).toBe(
+      'position: absolute; left: 28.57142857142857%; top: 9.523809523809524%; width: 16.071428571428573%; height: 33.33333333333333%;',
+    )
+    expect(slots.some((css) => css.includes('rotate'))).toBe(false)
+  })
+
+  it('draws no paper with no book in the store', () => {
+    resetBookStore()
+    const { container } = render(createElement(PaperTestPage, { view: 'all' }))
+    expect(container.querySelector('.po-paper-test')).not.toBeNull()
+    expect(container.querySelector('.spread-view')).toBeNull()
+    expect(container.querySelector('.po-paper-photo')).toBeNull()
+  })
+
+  it('turns a stand-in slot with its frame', () => {
+    resetBookStore({
+      book: makeBook({
+        spreads: [
+          makeSpread({
+            id: PAPER_TEST_IDS.pair,
+            frames: [makeFrame({ id: 'turned-empty', rotationDeg: 5 })],
+          }),
+        ],
+      }),
+      sessionMeta: new Map(),
+      previewUrls: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const { container } = render(createElement(PaperTestPage, { view: 'new' }))
+    expect(
+      container.querySelector<HTMLElement>('.po-paper-test-slot')?.style.rotate,
+    ).toBe('5deg')
+  })
+
   it('draws one pair alone, the old or the new, in place of the last', async () => {
     await show('old')
     expect(testIds()).toEqual(['paper-old'])
@@ -78,13 +152,11 @@ describe('paper test page', () => {
 
   it('fails with no canvas to draw the photos', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    exposePaperTestApi(window)
     await expect(window.__polkaPaper?.show()).rejects.toThrow('no 2d context')
   })
 
   it('fails with no photo blob', async () => {
     stubCanvas(null)
-    exposePaperTestApi(window)
     await expect(window.__polkaPaper?.show()).rejects.toThrow('no photo blob')
   })
 })

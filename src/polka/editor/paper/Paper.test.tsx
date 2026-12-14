@@ -1,12 +1,15 @@
-import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import { resetBookStore } from '../../../editor/bookStore'
+import * as holds from '../../../editor/holdDisplayTiers'
 import {
   patchRelinkStatus,
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
+import { resetThumbCache, setThumbUrl } from '../../../editor/thumbCache'
+import * as assetPool from '../../../photo/assetPool'
 import {
   Paper,
   type PaperBoxPart,
@@ -19,6 +22,8 @@ afterEach(() => {
   cleanup()
   resetRelinkStore()
   resetBookStore()
+  resetThumbCache()
+  vi.restoreAllMocks()
 })
 
 const boxes: PaperBoxPart[] = []
@@ -84,16 +89,16 @@ describe('Paper', () => {
     ])
     patchRelinkStatus('gone', 'missing')
     const { container } = render(
-      <Paper spreadId="pair" width={560} parts={PARTS} />,
+      <Paper spreadId="pair" width={840} parts={PARTS} />,
     )
     const paper = container.querySelector<HTMLElement>('.po-paper')
     expect(paper?.dataset.side).toBeUndefined()
-    expect(paper?.style.width).toBe('560px')
-    expect(paper?.style.height).toBe('210px')
+    expect(paper?.style.width).toBe('840px')
+    expect(paper?.style.height).toBe('315px')
     const box = boxes.at(-1)
     expect(box?.pages).toBe('2–3')
     expect(box?.side).toBeUndefined()
-    expect(box?.style).toMatchObject({ width: 560, height: 210 })
+    expect(box?.style).toMatchObject({ width: 840, height: 315 })
     expect(box?.style?.['--page' as 'color']).toBe('#ffffff')
     const view = container.querySelector('.po-box .spread-view')
     expect(view?.getAttribute('data-chrome')).toBe('none')
@@ -146,6 +151,51 @@ describe('Paper', () => {
       load(makeBook({ spreads: [makeSpread({ id: 'other' })] }))
     })
     expect(document.querySelector('.po-paper')).toBeNull()
+  })
+
+  it('holds its photos visible and their tiers while drawn, at its size', () => {
+    load(threeSpreads(), [['here', 'blob:here']])
+    const visible = vi.spyOn(assetPool, 'setSpreadVisibleAssetIds')
+    const release = vi.fn()
+    const hold = vi.spyOn(holds, 'holdDisplayTiers').mockReturnValue(release)
+    const { rerender, unmount } = render(
+      <Paper spreadId="pair" width={840} parts={PARTS} />,
+    )
+    expect(visible).toHaveBeenLastCalledWith('pair', ['here', 'gone', 'late'])
+    expect(hold).toHaveBeenCalledTimes(1)
+    expect(hold.mock.calls[0]?.[0]).toBe('pair')
+    expect([...(hold.mock.calls[0]?.[1].keys() ?? [])]).toEqual([
+      'here',
+      'gone',
+      'late',
+    ])
+    rerender(<Paper spreadId="pair" width={1680} parts={PARTS} />)
+    expect(release).toHaveBeenCalledTimes(1)
+    expect(hold).toHaveBeenCalledTimes(2)
+    unmount()
+    expect(release).toHaveBeenCalledTimes(2)
+    expect(visible).toHaveBeenLastCalledWith('pair', [])
+  })
+
+  it('draws a thumb that lands for a photo on its way', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:late-thumb')
+    load(threeSpreads(), [['here', 'blob:here']])
+    const { container } = render(
+      <Paper spreadId="pair" width={840} parts={PARTS} />,
+    )
+    expect(container.querySelectorAll('.po-slot')).toHaveLength(3)
+    act(() => {
+      setThumbUrl('late', new ArrayBuffer(4), 'image/jpeg')
+    })
+    // The thumb cache tells its listeners on its next flush.
+    await waitFor(() => {
+      expect(container.querySelectorAll('.po-slot')).toHaveLength(2)
+    })
+    expect(
+      [...container.querySelectorAll('img')].map((img) =>
+        img.getAttribute('src'),
+      ),
+    ).toContain('blob:late-thumb')
   })
 
   it('draws nothing for a spread the book does not hold', () => {

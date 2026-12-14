@@ -29,7 +29,6 @@ import {
 } from '../../../editor/spreadPreviewKeys'
 import { getThumbUrl, subscribeThumb } from '../../../editor/thumbCache'
 import {
-  clearSpreadTiers,
   getTierDisplaySnapshot,
   subscribeTierDisplay,
 } from '../../../editor/tierDisplay'
@@ -100,15 +99,15 @@ export function usePaper(
   )
   const index = spreadIds.indexOf(spreadId)
   const side = sideOf(index, spreadIds.length)
-  const pageWidthMm =
+  const pxPerMm =
     snapshot === undefined
       ? 0
-      : snapshot.resolved.spreadWidthMm * (side === undefined ? 1 : 2)
-  const pxPerMm = pageWidthMm > 0 ? widthPx / pageWidthMm : 0
+      : widthPx /
+        (snapshot.resolved.spreadWidthMm * (side === undefined ? 1 : 2))
 
   useEffect(() => {
-    if (snapshot === undefined || pxPerMm <= 0) {
-      clearSpreadTiers(spreadId)
+    // No spread: the last one's release (below) already let its tiers go.
+    if (snapshot === undefined) {
       return
     }
     const items = snapshot.resolved.items

@@ -13,7 +13,7 @@ import {
 } from '../Paper'
 import { PaperPhoto } from '../PaperPhoto'
 import { usePaper } from '../usePaper'
-import { PAPER_TEST_IDS as IDS } from './paperTestBook'
+import { PAPER_TEST_IDS as IDS } from './paperTestBook.test-helpers'
 
 /** A pair's width on the test page (px). */
 const WIDTH = 840
