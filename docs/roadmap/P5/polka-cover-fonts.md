@@ -14,13 +14,13 @@ the existing test fixture dir (`e2e/fixtures/fonts/`, licence beside it: a licen
 uncovered patch lines). No schema, no UI, no finish check row (P38b). D8 override: no interface size. D9:
 the built-in faces stay as they are. Re-tagged `[lite]`: no spec delta, one source file.
 
-- [ ] G1 `loadPdfFonts` embeds a static `.ttf` (the kit's sample `Lato-Regular.ttf`) and an OFL `.otf` passed
-      as bytes by the caller: the PDF parses and holds the embedded font; the title box is within 0.5 mm of the
-      one the font's own metrics give.
-- [ ] G2 the read path beside the book (the book folder, through the store's file access in a test double)
+- [x] G1 `pdfFonts.ts` (`loadOwnPdfFont`, beside `loadPdfFonts`) embeds a static `.ttf` (the kit's sample
+      `Lato-Regular.ttf`) and an OFL `.otf` passed as bytes by the caller: the PDF parses and holds the embedded
+      font; the title box is within 0.5 mm of the one the font's own metrics give.
+- [x] G2 the read path beside the book (the book folder, through the store's file access in a test double)
       gives the bytes G1 embeds.
-- [ ] G3 "the file is not there" vs "the file cannot be read": a test pins whichever answer is true.
-- [ ] G4 a book with no own font: the PDF bytes equal main's (existing pdf tests unedited and green).
+- [x] G3 "the file is not there" vs "the file cannot be read": a test pins whichever answer is true.
+- [x] G4 a book with no own font: the PDF bytes equal main's (existing pdf tests unedited and green).
 - **Browser check:** none (core print only; no UI). The unit tests parse the produced PDF.
 
 ## Done when
