@@ -11,6 +11,8 @@ import type {
 } from '../../project'
 import {
   createBookLockController,
+  handleDisplayLabel,
+  handlesReferToSameDirectory,
   LOCK_BANNER_MESSAGE,
   type BookLockController,
   type BookLockControllerHost,
@@ -726,5 +728,154 @@ describe('createBookLockController', () => {
     await controller.regrantLibrary()
 
     expect(emitHomeError).toBe('Library folder was not selected.')
+  })
+
+  describe('on the store and ports (craft-session-state step 4)', () => {
+    it('a status error writes the editor status line and emits once', async () => {
+      peekedHandles.set('lib-1', createFakeBrowserDirectory({ name: 'lib' }))
+      controller.setPendingRegrant('lib-1', null)
+      requestReadwritePermission = () => Promise.resolve('denied')
+
+      await controller.regrantLibrary()
+
+      expect(editorStatus).toBe('permission-required:Could not re-grant.')
+      // Home error cleared, home error set, status error: one emit each.
+      expect(emitCount).toBe(3)
+    })
+
+    it('a mid-session regrant emits for the home error and once after', async () => {
+      bookId = 'book-mid'
+      libraryId = 'lib-mid'
+      storage = fakeStorage()
+
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'mid' }),
+      )
+
+      expect(emitCount).toBe(2)
+    })
+
+    it('regrantLibrary clears a stale home error even when the bind fails', async () => {
+      peekedHandles.set('lib-1', createFakeBrowserDirectory({ name: 'lib' }))
+      controller.setPendingRegrant('lib-1', null)
+      requestReadwritePermission = () => Promise.resolve('granted')
+      bindResult = failure('not-found')
+      homeError = 'stale'
+
+      const result = await controller.regrantLibrary()
+
+      expect(result).toEqual(failure('not-found'))
+      expect(homeError).toBeNull()
+    })
+
+    it('opens the pending book when no book id was persisted', async () => {
+      const book = makeBook({ id: 'pending-book' })
+      loadedBooks.set('pending-book', book)
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      persisted = { libraryId: null, bookId: null }
+      let activated: Book | null = null
+      host.activation.activateLoadedBook = (next) => {
+        activated = next
+        return Promise.resolve(success(next))
+      }
+
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'pending-only' }),
+      )
+
+      expect(activated).toBe(book)
+    })
+
+    it('does not load the book already open', async () => {
+      loadedBooks.set('pending-book', makeBook({ id: 'pending-book' }))
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      bookId = 'pending-book'
+      let activateCalls = 0
+      host.activation.activateLoadedBook = () => {
+        activateCalls += 1
+        return Promise.resolve(activateResult)
+      }
+
+      const result = await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'already-open-loadable' }),
+      )
+
+      expect(result.ok).toBe(true)
+      expect(activateCalls).toBe(0)
+    })
+
+    it('loads nothing without a book to open or without bound storage', async () => {
+      const loads: string[] = []
+      const counting = fakeStorage()
+      counting.loadBook = (id: string) => {
+        loads.push(id)
+        return Promise.resolve(failure('not-found'))
+      }
+      host.createStorageFromHandle = () => counting
+      await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'no-book' }),
+      )
+
+      storage = null
+      controller.setPendingRegrant('lib-home', 'pending-book')
+      host.activation.bindLibrary = () => Promise.resolve(success(undefined))
+      const unbound = await controller.regrantWithHandle(
+        createFakeBrowserDirectory({ name: 'unbound' }),
+      )
+
+      expect(unbound.ok).toBe(true)
+      expect(loads).toEqual([])
+    })
+  })
+})
+
+describe('handleDisplayLabel', () => {
+  it('trims the folder name; blank or missing names give undefined', () => {
+    expect(
+      handleDisplayLabel(createFakeBrowserDirectory({ name: '  Trip  ' })),
+    ).toBe('Trip')
+    expect(
+      handleDisplayLabel(createFakeBrowserDirectory({ name: '   ' })),
+    ).toBeUndefined()
+    expect(handleDisplayLabel({})).toBeUndefined()
+    expect(handleDisplayLabel({ name: 7 })).toBeUndefined()
+  })
+})
+
+describe('handlesReferToSameDirectory', () => {
+  const other = createFakeBrowserDirectory({ name: 'other' })
+
+  function withSameEntry(
+    isSameEntry: () => Promise<boolean>,
+  ): SessionDirectoryHandle {
+    return { name: 'left', isSameEntry }
+  }
+
+  it('the same handle is the same folder', async () => {
+    await expect(handlesReferToSameDirectory(other, other)).resolves.toBe(true)
+  })
+
+  it('asks isSameEntry when the handle has it', async () => {
+    await expect(
+      handlesReferToSameDirectory(
+        withSameEntry(() => Promise.resolve(true)),
+        other,
+      ),
+    ).resolves.toBe(true)
+  })
+
+  it('a throwing isSameEntry, or none, is not the same folder', async () => {
+    await expect(
+      handlesReferToSameDirectory(
+        withSameEntry(() => Promise.reject(new Error('gone'))),
+        other,
+      ),
+    ).resolves.toBe(false)
+    await expect(
+      handlesReferToSameDirectory(
+        createFakeBrowserDirectory({ name: 'left' }),
+        other,
+      ),
+    ).resolves.toBe(false)
   })
 })
