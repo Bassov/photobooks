@@ -1,5 +1,5 @@
 import { FOCUS } from "../../demo/book"
-import { makingDemo } from "../../Making/MakingDemo"
+import { makingDemo } from "../../demo/MakingDemo"
 import type { BookScenario } from "../../scenarios"
 
 /* B18 rd-book-making-fly: the reduced path whatever the system says (hand-off 4.1, spec 4.1): nothing flies, the

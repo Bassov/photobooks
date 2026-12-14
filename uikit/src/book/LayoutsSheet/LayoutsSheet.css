@@ -30,6 +30,13 @@
 .pk-lsheet-tile[data-focus-visible] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pk-lsheet-name { font-size: 12px; line-height: 1.1; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk-lsheet-tile[data-selected] + .pk-lsheet-name { color: var(--ink); font-weight: 600; }
+/* A single page (rd-prod-w2-2 §3.2, Studio `83`): three page tiles a row, 100 × 75, no fold; a built-in layout's
+   name wraps (a template's keeps its one line, TemplateCell.css). */
+.pk-lsheet-tiles[data-page] { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; }
+.pk-lsheet-tiles[data-page] > .pk-lsheet-cell { grid-template-columns: minmax(0, 1fr); }
+.pk-lsheet-tiles[data-page] .pk-lsheet-tile { aspect-ratio: 28 / 21; }
+.pk-lsheet-tiles[data-page] .pk-lsheet-tile::after { content: none; }
+.pk-lsheet-tiles[data-page] .pk-lsheet-name { white-space: normal; overflow: visible; }
 /* My templates with none (Studio .k-sheet .k-none, 1147–1149): the foundation's empty state, smaller words */
 .pk-lsheet .pk-lsheet-none { padding: 4px 18px 14px; }
 .pk-lsheet .pk-lsheet-none .pk-empty-title { font-size: 13.5px; }
@@ -47,6 +54,9 @@
 }
 .pk-lsheet-own i { position: absolute; background: var(--ink); border-radius: 1px; }
 .pk-lsheet-own::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--hair); }
+/* a single page's own arrangement (rd-prod-w2-2 §3.2, `84`): 37 × 28, no fold */
+.pk-lsheet-own[data-page] { width: 37px; }
+.pk-lsheet-own[data-page]::after { content: none; }
 .pk-lsheet-ownname { display: grid; gap: 4px; min-width: 0; }
 .pk-lsheet-ownname b { font-weight: 600; font-size: 12.5px; line-height: 1; color: var(--ink); }
 .pk-lsheet-ownname span { font: 400 11px/1 var(--font-mono); color: var(--ink-2); }

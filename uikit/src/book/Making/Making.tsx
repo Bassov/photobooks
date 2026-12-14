@@ -10,16 +10,15 @@ import {
   flyStep,
   LAND,
   landTurn,
+  type MakingSheet,
   photoBox,
-  type Sheet,
   SOFT,
   SORT,
   SORT_HALF,
   sortGap,
   SPRING,
   spreadCell,
-} from "../demo/making"
-import { toneOf } from "../../cover/photoTone"
+} from "./timing"
 import { groundOf, Picture } from "../../ui/Picture/Picture"
 import "./Making.css"
 
@@ -47,6 +46,8 @@ export interface MakingPhoto {
   src: string
   /** Width over height. */
   ratio: number
+  /** The colour its place shows while the picture is on its way; none: the `Picture`'s own ground (`groundOf`). */
+  tone?: string
 }
 
 export interface MakingProps {
@@ -84,6 +85,7 @@ function useFlight(
   root: RefObject<HTMLDivElement | null>,
   air: RefObject<HTMLDivElement | null>,
   tileOf: (id: string) => HTMLElement | undefined,
+  toneOf: (id: string) => string | undefined,
   fly: MakingFly | null,
   ready: boolean,
   held: boolean,
@@ -120,13 +122,21 @@ function useFlight(
     }
     // the whole book lays out its room above the grid in its own layout pass: it is measured a frame later, unseen
     const veil = hold(book, { visibility: "hidden" }, 60_000)
-    const ghost = (source: HTMLImageElement, pos: string, from: Box, to: Box, delay: number, ms: number) => {
+    const ghost = (
+      source: HTMLImageElement,
+      tone: string | undefined,
+      pos: string,
+      from: Box,
+      to: Box,
+      delay: number,
+      ms: number,
+    ) => {
       const src = source.currentSrc || source.src
       const g = document.createElement("div")
       g.className = "pk-mk-tile pk-mk-fly"
       // the print in flight copies its source's ground and state (Designer Spec rd-demo-book-1 3): the photo's tone,
       // and its picture shown only when the source's is there; it does not fade on the way
-      Object.assign(g.style, groundOf(toneOf(src)))
+      Object.assign(g.style, groundOf(tone))
       const img = document.createElement("img")
       img.className = "pk-pic"
       img.dataset.pic = pictureState(source)
@@ -182,7 +192,8 @@ function useFlight(
         time(hold(w.slot, { backgroundColor: FLY.wait }, w.f.lands))
         time(hold(w.img, { visibility: "hidden" }, w.f.lands))
         time(hold(w.tile, { opacity: 0 }, 1, w.f.delay, "forwards"))
-        if (w.f.lands > fly.at) ghost(w.img, w.img.style.objectPosition, w.from, w.to, w.f.delay, FLY.ms)
+        if (w.f.lands > fly.at)
+          ghost(w.img, toneOf(w.f.photo), w.img.style.objectPosition, w.from, w.to, w.f.delay, FLY.ms)
       }
       const last = n * step
       for (const w of home) time(hold(w.tile, { opacity: 0 }, 1, last, "forwards"))
@@ -191,7 +202,7 @@ function useFlight(
         if (gone) return
         for (const w of home) {
           const to = fly.tile(w.id)
-          if (to) ghost(w.img, "", w.from, boxOf(to), last, FLY.toTray)
+          if (to) ghost(w.img, toneOf(w.id), "", w.from, boxOf(to), last, FLY.toTray)
         }
       })
     })
@@ -203,7 +214,7 @@ function useFlight(
       for (const a of all) a.cancel()
       layer.replaceChildren()
     }
-  }, [root, air, tileOf, fly, ready])
+  }, [root, air, tileOf, toneOf, fly, ready])
 }
 
 /** The making on the table (hand-off 4.1, Studio `.making`, `.mk-tile`; spec rd-book 3 `Making`): each photo lands
@@ -211,13 +222,14 @@ function useFlight(
  *  Animations API on each photo, as in the Studio; the photo's resting place is its style. */
 export function Making({ photos, read, still, sorted, held, fly = null }: MakingProps) {
   const root = useRef<HTMLDivElement>(null)
-  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [sheet, setSheet] = useState<MakingSheet | null>(null)
   const tiles = useRef(new Map<number, HTMLElement>())
   const landed = useRef(0)
   const sorts = useRef<Animation[]>([])
   const air = useRef<HTMLDivElement>(null)
   const tileOf = useCallback((id: string) => tiles.current.get(photos.findIndex((p) => p.id === id)), [photos])
-  useFlight(root, air, tileOf, fly, sheet !== null, held)
+  const toneOf = useCallback((id: string) => photos.find((p) => p.id === id)?.tone, [photos])
+  useFlight(root, air, tileOf, toneOf, fly, sheet !== null, held)
   const n = photos.length
 
   useLayoutEffect(() => {
@@ -307,7 +319,7 @@ export function Making({ photos, read, still, sorted, held, fly = null }: Making
                 className="pk-mk-tile"
                 data-photo={p.id}
                 data-cell={cell}
-                style={{ ...groundOf(toneOf(p.src)), width: b.w, height: b.h, transform: at(b) }}
+                style={{ ...groundOf(p.tone), width: b.w, height: b.h, transform: at(b) }}
               >
                 <Picture src={p.src} alt="" draggable={false} />
               </div>

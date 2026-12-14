@@ -7,11 +7,12 @@ import { SPREAD_INSETS, viewTable } from "../../frame/demo/viewTable"
 import { TopBar } from "../../frame/TopBar/TopBar"
 import { Tray } from "../../frame/Tray/Tray"
 import { TrayLine } from "../../frame/TrayLine/TrayLine"
+import { toneOf } from "../../cover/photoTone"
 import { Flatplan } from "../Flatplan/Flatplan"
-import type { BookStart } from "../demo/BookDemo"
-import { BOOK, type SampleBook, trayPhotoId } from "../demo/book"
-import { bookFill, bookFillOff } from "../demo/bookFill"
-import { bookId } from "../demo/missing"
+import type { BookStart } from "./BookDemo"
+import { BOOK, type SampleBook, trayPhotoId } from "./book"
+import { bookFill, bookFillOff } from "./bookFill"
+import { bookId } from "./missing"
 import {
   cellsOf,
   dateOrder,
@@ -31,15 +32,19 @@ import {
   SORTED_BY_DATE,
   sortTotal,
   STILL_MS,
-} from "../demo/making"
-import { Making, type MakingFly } from "./Making"
+} from "./making"
+import { Making, type MakingFly, type MakingPhoto } from "../Making/Making"
 
 /** Where a scenario of the making opens (spec 4.1): reading with `read` of the 38 on the table (BM01: 23), sorting
  *  with each photo half-way to its new cell (BM02), or in the flight into the book (BM03: 900 ms in; BM04: reduced
  *  motion whatever the system says, on the sorted sheet before it fades). */
 export type MakingStart = { phase: "read"; read: number } | { phase: "sort" } | { phase: "fly"; reduced?: boolean }
 
-const PHOTOS = SAMPLE_PHOTOS.map((p) => ({ id: p.id, src: p.src, ratio: p.ratio }))
+/** The sample's photos with the tone their places show while the pictures are on their way (as `toneOf` reads it). */
+const PHOTOS: MakingPhoto[] = SAMPLE_PHOTOS.map((p) => {
+  const tone = toneOf(p.src)
+  return { id: p.id, src: p.src, ratio: p.ratio, ...(tone === undefined ? {} : { tone }) }
+})
 const ALL = PHOTOS.length
 /** One photo read every `clamp(25, 3000 / photos, 200)` ms (hand-off C6). */
 const READ_MS = readMs(ALL)
