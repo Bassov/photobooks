@@ -15,13 +15,13 @@ other than `kitBook.ts`, `uikit/src/frame/**`, `uikit/src/cover/**`, `uikit/src/
 `src/editor/**`. KS2/KS6 (`demo/useSheet.ts` behaviour, `pageLayouts.ts`, single-sheet scenarios) are later items.
 D8, D9 apply.
 
-- [ ] K6: new `LayoutsSheet/sheet.ts` (the `Sheet` interface: values and callbacks, no hook); new
+- [x] K6: new `LayoutsSheet/sheet.ts` (the `Sheet` interface: values and callbacks, no hook); new
       `LayoutsSheet/words.ts` (`customName`, `framesWord`); `LayoutsSheet.tsx` takes a `Sheet`; new `Making/timing.ts`
       (the constants `Making.tsx` reads from `demo/making.ts`); `Making.tsx` (`MakingPhoto.tone` in place of
       `cover/photoTone`). `demo/useSheet.ts`, `demo/custom.ts`, `demo/making.ts` re-export; `MakingDemo.tsx` moves to
       `book/demo/`.
-- [ ] KS5: `Sheet` gains optional `page` and `saveOff`; `words.ts` gains `chipsName(page)` and `noTemplates(page,
-  none, photos)` (§3.1 table); `LayoutsSheet.tsx` §3.3 (`data-page` on `.pk-lsheet-tiles` and `.pk-lsheet-own`,
+- [x] KS5: `Sheet` gains optional `page` and `saveOff`; `words.ts` gains `chipsName(page)` and `noTemplates(page,
+none, photos)` (§3.1 table); `LayoutsSheet.tsx` §3.3 (`data-page` on `.pk-lsheet-tiles` and `.pk-lsheet-own`,
       the chips' name and empty-state words from `words.ts`, `Save as template` off on `saveOff`);
       `LayoutsSheet.css` §3.2's seven `[data-page]` rules.
 - **Browser check:** none (no product user yet; the kit's layouts-sheet and making e2e specs pass unedited).
