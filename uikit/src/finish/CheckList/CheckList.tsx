@@ -13,7 +13,7 @@ import {
   type CheckList as CheckListData,
   type CheckRow,
   type Shown,
-} from "../demo/check"
+} from "../check"
 import "./CheckList.css"
 
 export interface CheckListProps {

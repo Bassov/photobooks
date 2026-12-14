@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react"
 import { ProgressRow } from "../../ui/ProgressRow/ProgressRow"
-import { pctWords, valueText } from "../demo/run"
+import { pctWords, valueText } from "../run"
 import "./RunBlock.css"
 
 export interface RunBlockProps {
