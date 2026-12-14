@@ -116,10 +116,26 @@ function makeSrgbHexSchema() {
     .regex(/^#[0-9a-f]{6}$/, 'color must be lowercase #rrggbb sRGB')
 }
 
-/** Book-level frame style; absent fields mean "none" (no stroke, mat, rounding). */
+/** Longest frame style name, in code points. */
+export const FRAME_STYLE_NAME_MAX = 60
+
+/** A person's style name: trimmed, non-empty, at most 60 code points. */
+function makeFrameStyleNameSchema() {
+  return nonEmptyString.refine(
+    (name) =>
+      name.trim() === name && Array.from(name).length <= FRAME_STYLE_NAME_MAX,
+    'frame style name must be trimmed and at most 60 letters',
+  )
+}
+
+/**
+ * Book-level frame style; absent fields mean "none" (no stroke, mat,
+ * rounding). `name` is a person's own name (absent: "Style n").
+ */
 function makeFrameStyleSchema() {
   const color = makeSrgbHexSchema()
   return z.object({
+    name: makeFrameStyleNameSchema().optional(),
     strokeMm: nonNegativeMm.optional(),
     strokeColor: color.optional(),
     matMm: nonNegativeMm.optional(),
