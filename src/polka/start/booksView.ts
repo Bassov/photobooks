@@ -40,10 +40,8 @@ export interface ShelfBook extends TileBook, Sortable {
 
 /** Page proportions from the page's mm; a book with no size read is 1 : 1. */
 export function pageOf(summary: BookSummary): { w: number; h: number } {
-  const { pageWidthMm: w, pageHeightMm: h } = summary
-  return w !== undefined && h !== undefined && w > 0 && h > 0
-    ? { w, h }
-    : { w: 1, h: 1 }
+  const { pageWidthMm: w = 0, pageHeightMm: h = 0 } = summary
+  return w > 0 && h > 0 ? { w, h } : { w: 1, h: 1 }
 }
 
 /** `<n> pages, edited <when>` (the kit's `bookLine`); no time known: `<n> pages`. */
@@ -162,10 +160,7 @@ export function tileTitleStyle(
   width: number,
   onPhoto: boolean,
 ): CSSProperties {
-  const face =
-    summary.coverTitleFont === undefined
-      ? undefined
-      : COVER_TITLE_FACES[summary.coverTitleFont]
+  const face = COVER_TITLE_FACES[summary.coverTitleFont ?? 'serif-italic']
   const fill = summary.coverBackFill
   const ink = onPhoto
     ? 'var(--on-ink)'
@@ -175,22 +170,24 @@ export function tileTitleStyle(
   return {
     fontSize: Math.round(Math.min(width, COVER_H) * 0.14),
     ...(ink === undefined ? {} : { color: ink }),
-    ...(face === undefined
-      ? {}
-      : {
-          fontFamily: face.family,
-          fontStyle: face.style,
-          fontWeight: face.weight,
-        }),
+    fontFamily: face.family,
+    fontStyle: face.style,
+    fontWeight: face.weight,
   }
 }
 
-/** `coverCenter` as `object-position`. */
-export function coverPosition(summary: BookSummary): string | undefined {
+/** The cloth: the book's back fill, else the kit's. */
+export function clothStyle(summary: BookSummary): CSSProperties {
+  const fill = summary.coverBackFill
+  return fill === undefined ? {} : { backgroundColor: fill }
+}
+
+/** The cover picture: `coverCenter` as `object-position`. */
+export function pictureStyle(summary: BookSummary): CSSProperties {
   const c = summary.coverCenter
   return c === undefined
-    ? undefined
-    : `${String(c.x * 100)}% ${String(c.y * 100)}%`
+    ? {}
+    : { objectPosition: `${String(c.x * 100)}% ${String(c.y * 100)}%` }
 }
 
 /** Where the books stand while a listing is read: one place per book of the

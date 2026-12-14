@@ -1,7 +1,12 @@
 import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import type { BookSummary } from '../../project'
 import { Picture } from '../kit'
-import { coverPosition, tileTitle, tileTitleStyle } from './booksView'
+import {
+  clothStyle,
+  pictureStyle,
+  tileTitle,
+  tileTitleStyle,
+} from './booksView'
 import './TileCover.css'
 
 export interface TileCoverProps {
@@ -17,25 +22,18 @@ export interface TileCoverProps {
  *  stand alone (no toast: missing files are P18's). */
 export function TileCover({ summary, width }: TileCoverProps) {
   const url = useCachedCoverUrl(summary.coverCacheKey)
-  const position = coverPosition(summary)
   return (
     <span
       className="po-tilecover"
       data-cover={url === undefined ? 'cloth' : 'photo'}
-      style={
-        summary.coverBackFill === undefined
-          ? undefined
-          : { backgroundColor: summary.coverBackFill }
-      }
+      style={clothStyle(summary)}
     >
       {url === undefined ? null : (
         <Picture
           src={url}
           alt=""
           draggable={false}
-          style={
-            position === undefined ? undefined : { objectPosition: position }
-          }
+          style={pictureStyle(summary)}
         />
       )}
       <span

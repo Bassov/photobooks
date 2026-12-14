@@ -25,60 +25,69 @@ afterEach(() => {
   cleanup()
   session.reset()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
 const NOW = 1_800_000_000_000
-const BOOKS: BookSummary[] = [
-  { id: 'a', title: 'Ruby', spreadCount: 3, editedAtMs: NOW - 1000 },
-  {
-    id: 'b',
-    title: 'Lake',
-    spreadCount: 2,
-    editedAtMs: NOW - 2000,
-    pageWidthMm: 280,
-    pageHeightMm: 210,
-  },
+const at = (id: string, title: string, ago: number): BookSummary => ({
+  id,
+  title,
+  spreadCount: 3,
+  editedAtMs: NOW - ago,
+})
+/** Newest first: Ruby, Lake, Hill, Moor. */
+const FOUR = [
+  at('a', 'Ruby', 1000),
+  { ...at('b', 'Lake', 2000), pageWidthMm: 280, pageHeightMm: 210 },
+  at('c', 'Hill', 3000),
+  at('d', 'Moor', 4000),
 ]
+const BOOKS = FOUR.slice(0, 2)
 
-const show = (
-  books: readonly BookSummary[] | null = BOOKS,
-  props: { relist?: () => void; onEmptied?: () => void } = {},
-) => {
+const screenOf = (books: readonly BookSummary[] | null, relist: () => void) => (
+  <BooksScreen
+    listing={books === null ? null : { books, at: NOW }}
+    places={[
+      { id: 'p1', width: 213 },
+      { id: 'p2', width: 120 },
+    ]}
+    relist={relist}
+  />
+)
+const show = (books: readonly BookSummary[] | null = BOOKS) => {
   session.patch({
     surface: 'library',
     libraryId: 'lib',
     libraryLabel: 'Polka',
   })
-  const relist = props.relist ?? vi.fn()
-  render(
-    <BooksScreen
-      listing={books === null ? null : { books, at: NOW }}
-      places={[
-        { id: 'p1', width: 213 },
-        { id: 'p2', width: 120 },
-      ]}
-      relist={relist}
-      {...(props.onEmptied === undefined ? {} : { onEmptied: props.onEmptied })}
-    />,
-  )
-  return relist
+  const relist = vi.fn()
+  const view = render(screenOf(books, relist))
+  return {
+    relist,
+    relisted: (next: readonly BookSummary[] | null) => {
+      view.rerender(screenOf(next, relist))
+    },
+  }
 }
 const press = (el: Element) => {
   act(() => {
     fireEvent.click(el)
   })
 }
-const menu = async (title: string, item: string) => {
+const tileOf = (title: string) => {
   const tile = screen
     .getByRole('button', { name: `Open ${title}` })
-    .closest('.pk-booktile')
-  press(
-    within(tile as HTMLElement).getByRole('button', {
-      name: 'More',
-      description: title,
-    }),
-  )
+    .closest<HTMLElement>('.pk-booktile')
+  if (tile === null) {
+    throw new Error(`no tile ${title}`)
+  }
+  return tile
+}
+const moreOf = (title: string) =>
+  within(tileOf(title)).getByRole('button', { name: 'More' })
+const menu = async (title: string, item: string) => {
+  press(moreOf(title))
   press(await screen.findByRole('menuitem', { name: item }))
 }
 const folder = () => {
@@ -88,18 +97,40 @@ const folder = () => {
   }
   return name
 }
+const grid = () => document.querySelector('.pk-bookgrid')
+const theGrid = () => {
+  const found = grid()
+  if (found === null) {
+    throw new Error('no grid')
+  }
+  return found
+}
+const noMatch = () => document.querySelector<HTMLElement>('.pk-nomatch')
 const toastText = () =>
   [...document.querySelectorAll('.pk-toast')].map((t) => t.textContent)
 const flush = () => act(() => Promise.resolve())
+const rename = async (title: string, value: string) => {
+  await menu(title, 'Rename')
+  const field = await screen.findByRole('textbox')
+  fireEvent.change(field, { target: { value } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+}
+/** The folder is changed to `next` (label and id) when it is chosen. */
+const changesTo = (next: { libraryLabel?: string; libraryId?: string }) => {
+  session.changeLibraryFolder.mockImplementationOnce(() => {
+    session.patch(next)
+    return Promise.resolve({ ok: true, value: undefined })
+  })
+}
 
 describe('BooksScreen', () => {
   it('draws the places while the books are read, the head off', () => {
     show(null)
 
-    const grid = document.querySelector('.pk-bookgrid')
-    expect(grid?.getAttribute('aria-busy')).toBe('true')
+    expect(grid()?.getAttribute('aria-busy')).toBe('true')
     expect(document.querySelectorAll('.pk-bookplace')).toHaveLength(2)
     expect(screen.getByRole('searchbox')).toHaveProperty('disabled', true)
+    expect(noMatch()).toBeNull()
   })
 
   it('draws a tile per book with its cover, line and New book off', () => {
@@ -112,9 +143,29 @@ describe('BooksScreen', () => {
     const book = document.querySelector<HTMLButtonElement>('.pk-bookshead-new')
     expect(book?.disabled).toBe(true)
     expect(book?.dataset.disabled).toBe('true')
-    expect(document.querySelector('.pk-foldername')?.textContent).toContain(
-      'Polka',
-    )
+    expect(folder().textContent).toContain('Polka')
+    expect(grid()?.hasAttribute('data-arriving')).toBe(false)
+    expect(noMatch()).toBeNull()
+  })
+
+  it('fades the books in once they are read', () => {
+    const { relisted } = show(null)
+
+    relisted(BOOKS)
+    expect(grid()?.hasAttribute('data-arriving')).toBe(true)
+    act(() => {
+      fireEvent.animationEnd(theGrid(), {
+        animationName: 'pk-books-in',
+      })
+    })
+    expect(grid()?.hasAttribute('data-arriving')).toBe(false)
+  })
+
+  it('draws nothing for no books', () => {
+    show([])
+
+    expect(grid()).toBeNull()
+    expect(noMatch()).toBeNull()
   })
 
   it('opens a book once, and says why it could not', async () => {
@@ -137,6 +188,15 @@ describe('BooksScreen', () => {
     expect(session.openBookFromLibrary).toHaveBeenCalledTimes(2)
   })
 
+  it('opens a book with no word', async () => {
+    show()
+
+    press(screen.getByRole('button', { name: 'Open Ruby' }))
+    await flush()
+    expect(session.openBookFromLibrary).toHaveBeenCalledWith('a')
+    expect(toastText()).toEqual([])
+  })
+
   it('opens nothing while the session is busy', () => {
     show()
     session.patch({ actionBusy: true })
@@ -146,12 +206,9 @@ describe('BooksScreen', () => {
   })
 
   it('renames with the trimmed title and lists again', async () => {
-    const relist = show()
-    await menu('Ruby', 'Rename')
-    const field = await screen.findByRole('textbox')
+    const { relist } = show()
 
-    fireEvent.change(field, { target: { value: '  Ruby, June  ' } })
-    fireEvent.keyDown(field, { key: 'Enter' })
+    await rename('Ruby', '  Ruby, June  ')
     await flush()
     expect(session.renameBookInLibrary).toHaveBeenCalledWith('a', 'Ruby, June')
     expect(relist).toHaveBeenCalledOnce()
@@ -159,11 +216,8 @@ describe('BooksScreen', () => {
 
   it.each([['   '], ['Ruby']])('keeps the title for %j', async (value) => {
     show()
-    await menu('Ruby', 'Rename')
-    const field = await screen.findByRole('textbox')
 
-    fireEvent.change(field, { target: { value } })
-    fireEvent.keyDown(field, { key: 'Enter' })
+    await rename('Ruby', value)
     await flush()
     expect(session.renameBookInLibrary).not.toHaveBeenCalled()
   })
@@ -173,12 +227,9 @@ describe('BooksScreen', () => {
       ok: false,
       code: 'locked-elsewhere',
     })
-    const relist = show()
-    await menu('Ruby', 'Rename')
-    const field = await screen.findByRole('textbox')
-    fireEvent.change(field, { target: { value: 'Other' } })
-    fireEvent.keyDown(field, { key: 'Enter' })
+    const { relist } = show()
 
+    await rename('Ruby', 'Other')
     await waitFor(() => {
       expect(toastText()).toHaveLength(1)
     })
@@ -186,7 +237,7 @@ describe('BooksScreen', () => {
   })
 
   it('duplicates and lists again; a failure is said', async () => {
-    const relist = show()
+    const { relist } = show()
     await menu('Lake', 'Duplicate')
     await flush()
     expect(session.duplicateBookInLibrary).toHaveBeenCalledWith('b')
@@ -202,30 +253,39 @@ describe('BooksScreen', () => {
     })
   })
 
-  it('asks before removing; Remove says so and lists again', async () => {
-    const onEmptied = vi.fn()
-    const relist = show(BOOKS, { onEmptied })
+  it('asks before removing; Remove says so, lists again, the next cover has the focus', async () => {
+    const { relist, relisted } = show(FOUR)
     await menu('Lake', 'Remove…')
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog.textContent).toContain('Lake')
 
-    press(screen.getByRole('button', { name: 'Remove book' }))
+    press(within(dialog).getByRole('button', { name: 'Remove book' }))
     await waitFor(() => {
       expect(toastText()).toContain('“Lake” removed')
     })
     expect(session.deleteBookInLibrary).toHaveBeenCalledWith('b')
     expect(relist).toHaveBeenCalledOnce()
-    expect(onEmptied).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+
+    relisted(FOUR.filter((b) => b.id !== 'b'))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Open Hill' }),
+      )
+    })
   })
 
-  it('tells the library screen when the last book is removed', async () => {
-    const onEmptied = vi.fn()
-    show(BOOKS.slice(0, 1), { onEmptied })
-    await menu('Ruby', 'Remove…')
+  it('the last cover in the order takes the focus after the last one is removed', async () => {
+    const { relisted } = show(FOUR)
+    await menu('Moor', 'Remove…')
     press(await screen.findByRole('button', { name: 'Remove book' }))
+    await flush()
 
+    relisted(FOUR.slice(0, 3))
     await waitFor(() => {
-      expect(onEmptied).toHaveBeenCalledOnce()
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Open Hill' }),
+      )
     })
   })
 
@@ -234,7 +294,7 @@ describe('BooksScreen', () => {
       ok: false,
       code: 'corrupted',
     })
-    const relist = show()
+    const { relist } = show()
     await menu('Ruby', 'Remove…')
     press(await screen.findByRole('button', { name: 'Remove book' }))
 
@@ -244,12 +304,16 @@ describe('BooksScreen', () => {
     expect(relist).not.toHaveBeenCalled()
   })
 
-  it('Cancel removes nothing', async () => {
-    show()
-    await menu('Ruby', 'Remove…')
+  it('Cancel removes nothing; the "…" that asked has the focus', async () => {
+    show(FOUR)
+    await menu('Hill', 'Remove…')
     press(await screen.findByRole('button', { name: 'Cancel' }))
 
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(session.deleteBookInLibrary).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(moreOf('Hill'))
+    })
   })
 
   it('searches; no match says the count and Clear empties it', () => {
@@ -259,21 +323,21 @@ describe('BooksScreen', () => {
     fireEvent.change(search, { target: { value: 'lak' } })
     expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+    expect(noMatch()).toBeNull()
 
     fireEvent.change(search, { target: { value: 'norway' } })
-    const none = document.querySelector('.pk-nomatch')
+    expect(grid()).toBeNull()
+    const none = noMatch()
     expect(none?.textContent).toContain('2 books')
-    press(screen.getByRole('button', { name: /Clear/ }))
+    press(screen.getByRole('link', { name: 'Clear the search' }))
     expect((search as HTMLInputElement).value).toBe('')
     expect(document.activeElement).toBe(search)
+    expect(screen.getByRole('button', { name: 'Open Ruby' })).toBeTruthy()
   })
 
-  it('changes the folder: Books are now kept in, Switch back for 10 s', async () => {
-    const relist = show()
-    session.changeLibraryFolder.mockImplementationOnce(() => {
-      session.patch({ libraryLabel: 'Albums' })
-      return Promise.resolve({ ok: true, value: undefined })
-    })
+  it('changes the folder: Books are now kept in, Switch back', async () => {
+    const { relist } = show()
+    changesTo({ libraryLabel: 'Albums' })
     press(folder())
     press(await screen.findByRole('button', { name: 'Choose a folder…' }))
 
@@ -288,13 +352,23 @@ describe('BooksScreen', () => {
     expect(session.selectRecentLibrary).toHaveBeenCalledWith('lib')
   })
 
-  it('closes Books are now kept in after 10 s', async () => {
+  it('tells a new library by its id too', async () => {
+    show()
+    changesTo({ libraryId: 'lib2', libraryLabel: 'Polka' })
+    press(folder())
+    press(await screen.findByRole('button', { name: 'Choose a folder…' }))
+
+    await waitFor(() => {
+      expect(toastText()).toEqual([
+        expect.stringContaining('Books are now kept in Polka'),
+      ])
+    })
+  })
+
+  it('closes Books are now kept in after 10 s, counted from the last change', async () => {
     const close = vi.spyOn(ToastQueue.prototype, 'close')
     show()
-    session.changeLibraryFolder.mockImplementationOnce(() => {
-      session.patch({ libraryLabel: 'Albums' })
-      return Promise.resolve({ ok: true, value: undefined })
-    })
+    changesTo({ libraryLabel: 'Albums' })
     press(folder())
     const choose = await screen.findByRole('button', {
       name: 'Choose a folder…',
@@ -306,6 +380,18 @@ describe('BooksScreen', () => {
     expect(toastText()).toHaveLength(1)
 
     act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    changesTo({ libraryLabel: 'Shelf' })
+    press(folder())
+    press(screen.getByRole('button', { name: 'Choose a folder…' }))
+    await flush()
+    await flush()
+    expect(toastText()).toEqual([
+      expect.stringContaining('Books are now kept in Shelf'),
+    ])
+
+    act(() => {
       vi.advanceTimersByTime(9_999)
     })
     expect(close).not.toHaveBeenCalledWith('library-changed')
@@ -313,7 +399,6 @@ describe('BooksScreen', () => {
       vi.advanceTimersByTime(1)
     })
     expect(close).toHaveBeenCalledWith('library-changed')
-    close.mockRestore()
   })
 
   it('says nothing when the same folder or no folder is chosen', async () => {
@@ -321,7 +406,7 @@ describe('BooksScreen', () => {
       ok: false,
       code: 'permission-required',
     })
-    const relist = show()
+    const { relist } = show()
     press(folder())
     press(await screen.findByRole('button', { name: 'Choose a folder…' }))
     await flush()
@@ -332,5 +417,18 @@ describe('BooksScreen', () => {
     await flush()
     expect(relist).toHaveBeenCalledOnce()
     expect(toastText()).toEqual([])
+  })
+
+  it('Cancel on the folder question puts the focus on the folder name', async () => {
+    show()
+    press(folder())
+    const dialog = await screen.findByRole('dialog')
+
+    press(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(session.changeLibraryFolder).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(document.activeElement).toBe(folder())
+    })
   })
 })

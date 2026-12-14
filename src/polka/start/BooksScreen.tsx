@@ -32,7 +32,6 @@ import {
   failureText,
   type Listing,
   sayFailure,
-  type ShelfBook,
   shelfOrder,
   toShelfBooks,
 } from './booksView'
@@ -100,19 +99,12 @@ export interface BooksScreenProps {
   places: readonly { id: string; width: number }[]
   /** Reads the books again (after a command). */
   relist: () => void
-  /** The last book was removed: the library screen is A02 now. */
-  onEmptied?: () => void
 }
 
 /** Start with books (Designer Spec rd-prod-w1 §6, kit `recents-home`
  *  B01–B18): the head, the grid of `BookTile`s, the questions, built from
  *  the session. */
-export function BooksScreen({
-  listing,
-  places,
-  relist,
-  onEmptied,
-}: BooksScreenProps) {
+export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
   const { libraryLabel, libraryId } = useProjectSnapshot()
   const [own] = useState(() => new ToastQueue())
   const toasts = useContext(StartToasts) ?? own
@@ -192,12 +184,9 @@ export function BooksScreen({
       }
     })
   }
-  const rename = (book: ShelfBook) => (text: string) => {
-    const title = text.trim()
-    if (title === '' || title === book.title) {
-      return
-    }
-    void renameBookInLibrary(book.id, title).then((result) => {
+  // the kit's field gives the trimmed title, never an empty or unchanged one
+  const rename = (id: string) => (title: string) => {
+    void renameBookInLibrary(id, title).then((result) => {
       if (result.ok) {
         relist()
       } else {
@@ -222,7 +211,6 @@ export function BooksScreen({
     }
     const { id, title } = removingBook
     const at = books.findIndex((b) => b.id === id)
-    const last = all.length === 1
     // the cover that took its place, else the last cover
     focusAfter.current = {
       gone: id,
@@ -240,9 +228,6 @@ export function BooksScreen({
         return
       }
       toasts.add({ text: `“${title}” removed` })
-      if (last) {
-        onEmptied?.()
-      }
       relist()
     })
   }
@@ -325,7 +310,7 @@ export function BooksScreen({
                     face={<TileCover summary={b.summary} width={b.coverW} />}
                     line={b.line}
                     onOpen={open(b.id)}
-                    onRename={rename(b)}
+                    onRename={rename(b.id)}
                     onDuplicate={duplicate(b.id)}
                     onRemove={() => {
                       setRemoving(b.id)

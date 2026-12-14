@@ -64,42 +64,15 @@ function useLibraryListing(
   }
 }
 
-/** The last book was removed: once A02's question scrim has gone, the focus
- *  goes on its yellow button (kit rd-start 4.2 "Remove"); an off button
- *  (until P07b) takes none. */
-function useFocusMain(wanted: boolean, done: () => void): void {
-  useEffect(() => {
-    if (!wanted) {
-      return
-    }
-    let frame = 0
-    const wait = () => {
-      const scrim = document.querySelector('.pk-start > .pk-scrim')
-      const main = document.querySelector<HTMLElement>(
-        '.pk-start .pk-btn[data-form="main"]',
-      )
-      if (scrim !== null || main === null) {
-        frame = requestAnimationFrame(wait)
-        return
-      }
-      main.focus()
-      done()
-    }
-    frame = requestAnimationFrame(wait)
-    return () => {
-      cancelAnimationFrame(frame)
-    }
-  }, [wanted, done])
-}
-
 /** Surface `library` (Designer Spec rd-prod-w1 §2, §6): Start's books
  *  (B01–B18), or Start before a book is made (A02) and when the library cannot
- *  be read (A03, A04). The toasts outlive the switch between the two. */
+ *  be read (A03, A04). The toasts outlive the switch between the two. After
+ *  the last book is removed the focus is not moved: A02's yellow button,
+ *  where kit rd-start 4.2 sends it, is off until P07b. */
 export function LibraryScreen() {
   const { accessPhase, libraryMissing, libraryId, recentsRevision } =
     useProjectSnapshot()
   const [toasts] = useState(() => new ToastQueue())
-  const [emptied, setEmptied] = useState(false)
   const away = accessPhase === 'permission-required' || libraryMissing
   const { listing, places, relist } = useLibraryListing(
     away ? null : libraryId,
@@ -107,22 +80,12 @@ export function LibraryScreen() {
     toasts,
   )
   const firstRun = away || listing?.books.length === 0
-  useFocusMain(firstRun && emptied, () => {
-    setEmptied(false)
-  })
   return (
     <StartToasts.Provider value={toasts}>
       {firstRun ? (
         <FirstRunScreen />
       ) : (
-        <BooksScreen
-          listing={listing}
-          places={places}
-          relist={relist}
-          onEmptied={() => {
-            setEmptied(true)
-          }}
-        />
+        <BooksScreen listing={listing} places={places} relist={relist} />
       )}
     </StartToasts.Provider>
   )

@@ -37,9 +37,10 @@ describe('TileCover', () => {
     expect(root?.dataset.cover).toBe('cloth')
     expect(root?.style.backgroundColor).not.toBe('')
     expect(container.querySelector('img')).toBeNull()
-    expect(container.querySelector('.po-tilecover-title')?.textContent).toBe(
-      'Ruby',
-    )
+    const title = container.querySelector<HTMLElement>('.po-tilecover-title')
+    expect(title?.textContent).toBe('Ruby')
+    expect(title?.style.color).not.toBe('var(--on-ink)')
+    expect(title?.style.color).not.toBe('')
     expect(cover.keys).toContain('k1')
   })
 
@@ -61,6 +62,7 @@ describe('TileCover', () => {
     expect(root?.getAttribute('style')).toBeNull()
     const img = container.querySelector('img')
     expect(img?.getAttribute('src')).toBe('blob:cover')
+    expect(img?.getAttribute('draggable')).toBe('false')
     expect(img?.style.objectPosition).toBe('25% 75%')
     const title = container.querySelector<HTMLElement>('.po-tilecover-title')
     expect(title?.textContent).toBe('Untitled book')

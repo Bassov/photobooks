@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BookSummary } from '../../project'
 
@@ -133,6 +140,94 @@ describe('LibraryScreen', () => {
       await screen.findByRole('heading', { name: /^Books are kept in/ }),
     ).toBeTruthy()
     expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops the answer for a library that was left', async () => {
+    let first: (v: { ok: true; value: readonly unknown[] }) => void = () =>
+      undefined
+    session.listLibraryBooks.mockReturnValueOnce(
+      new Promise((resolve) => {
+        first = resolve
+      }),
+    )
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+
+    act(() => {
+      session.patch({ libraryId: 'other' })
+    })
+    await screen.findByRole('heading', { name: /^Books are kept in/ })
+    await act(async () => {
+      first({ ok: true, value: [RUBY] })
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('button', { name: 'Open Ruby' })).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: /^Books are kept in/ }),
+    ).toBeTruthy()
+  })
+
+  it('draws the places of the last listing in a later screen', async () => {
+    session.listLibraryBooks.mockResolvedValueOnce({ ok: true, value: [RUBY] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    const first = render(<LibraryScreen />)
+    await screen.findByRole('button', { name: 'Open Ruby' })
+    first.unmount()
+
+    session.listLibraryBooks.mockReturnValueOnce(new Promise(() => undefined))
+    render(<LibraryScreen />)
+    const blocks = [
+      ...document.querySelectorAll<HTMLElement>('.pk-bookplace-block'),
+    ]
+    expect(blocks.map((b) => b.style.width)).toEqual(['120px'])
+  })
+
+  it('Try again works more than once', async () => {
+    const down = { ok: false, code: 'storage-unavailable' } as const
+    session.listLibraryBooks
+      .mockResolvedValueOnce(down)
+      .mockResolvedValueOnce(down)
+      .mockResolvedValueOnce({ ok: true, value: [RUBY] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+
+    for (const time of [1, 2]) {
+      const again = await screen.findByRole('button', { name: 'Try again' })
+      act(() => {
+        again.click()
+      })
+      await waitFor(() => {
+        expect(session.listLibraryBooks).toHaveBeenCalledTimes(time + 1)
+      })
+    }
+    expect(
+      await screen.findByRole('button', { name: 'Open Ruby' }),
+    ).toBeTruthy()
+  })
+
+  it('lists again after a command on the books', async () => {
+    session.listLibraryBooks
+      .mockResolvedValueOnce({ ok: true, value: [RUBY] })
+      .mockResolvedValueOnce({ ok: true, value: [RUBY] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    const tile = (
+      await screen.findByRole('button', { name: 'Open Ruby' })
+    ).closest<HTMLElement>('.pk-booktile')
+
+    act(() => {
+      within(tile ?? document.body)
+        .getByRole('button', { name: 'More' })
+        .click()
+    })
+    const duplicate = await screen.findByRole('menuitem', { name: 'Duplicate' })
+    act(() => {
+      duplicate.click()
+    })
+    await waitFor(() => {
+      expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('reads the listing again on a new revision', async () => {

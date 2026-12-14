@@ -742,9 +742,21 @@ test.describe('L13 covers', () => {
     await noRemote(page)
     await page.goto('/')
     await waitForProjectApi(page, 'chooseLibraryFolder')
+    // the start's own restore is over before the folder is chosen
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const api = window.__photobooksProject as
+            { getSnapshot?: () => unknown } | undefined
+          const s = api?.getSnapshot?.() as
+            { restorePending?: boolean; actionBusy?: boolean } | undefined
+          return s !== undefined && s.restorePending !== true && !s.actionBusy
+        }),
+      )
+      .toBe(true)
     await page.evaluate(async () => {
       const chosen = await window.__photobooksProject?.chooseLibraryFolder()
-      if (!chosen?.ok) throw new Error('no library')
+      if (!chosen?.ok) throw new Error(`no library: ${JSON.stringify(chosen)}`)
     })
     await photoBook(page, 'Lake', photoFixturePaths.metaLake, false)
     await expect
