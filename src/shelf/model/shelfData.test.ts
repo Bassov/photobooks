@@ -167,7 +167,7 @@ describe('the published catalog as the shelf', () => {
   })
 
   it('takes the key of books/<key>/ as the slug', () => {
-    const key = '0123456789abcdef'
+    const key = 'aaaaaaaaaaaaaaaa'
     expect(slugOf(entry({ href: `books/${key}/` }))).toBe(key)
     expect(slugOf(entry({ href: 'site.html?book=alps', id: 'alps' }))).toBe(
       'alps',
