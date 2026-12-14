@@ -46,6 +46,23 @@ const rootZoom = (page: Page) =>
 async function openPolka(page: Page, path = '/?ui=polka'): Promise<void> {
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('data-ui', 'polka')
+  // `welcome` is Start now (polka-start-first-run): the stand-in stays on the
+  // editor surface, reached without a book.
+  await expect(page.locator('main.po-root')).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window.__photobooksProject?.getSnapshot() as
+              { restorePending: boolean } | undefined
+          )?.restorePending,
+      ),
+    )
+    .toBe(false)
+  await page.evaluate(() => {
+    window.__photobooksProject?.startSessionEditor()
+  })
   await expect(page.getByText(TITLE)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 }
