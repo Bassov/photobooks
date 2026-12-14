@@ -1,4 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { CoverFace } from "../../cover/CoverFace/CoverFace"
+import { COVER as COVER_SAMPLE } from "../../cover/demo/cover"
 import { useWalk } from "../../demo/walk"
 import { COVER_DESIGN } from "../../sample/book"
 import { photoSrc } from "../../sample/photos"
@@ -171,7 +173,12 @@ export function FinishDemo({
           lede={title}
           closeLabel={WORDS.sheet.close}
           onClose={close}
-          side={<BookSide title={title} cover={COVER} facts={facts} />}
+          side={
+            <BookSide
+              face={<CoverFace cover={{ ...COVER_SAMPLE, title, photo: { ...COVER_SAMPLE.photo, src: COVER } }} face="front" />}
+              facts={facts}
+            />
+          }
         >
           <FinishCards
             check={start.check}

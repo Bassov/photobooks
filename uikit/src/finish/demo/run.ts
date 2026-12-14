@@ -1,17 +1,13 @@
 import { useEffect, useRef } from "react"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import type { Run } from "../run"
 import { sheetsOf, type Booklet } from "./options"
 
 /* The kit's clock of the runs (Designer spec rd-finish 4.4; nothing is saved or uploaded): a run goes from 0 to
    100 % in its time, one percent a step; at 100 it is done. A scenario named for a moment of a run opens at its
    drawn step and number, stands 3 s, then runs on to Done. The product's runs have their own clocks. */
 
-/** A card while it runs: its percent, and whether it still stands at a scenario's drawn moment. */
-export interface Run {
-  at: "run"
-  pct: number
-  stand?: boolean
-}
+export type { Run } from "../run"
 
 /** How long a scenario's drawn moment stands before the run goes on. */
 export const STAND_MS = 3000
@@ -82,9 +78,3 @@ export const publishStep = (pct: number): string =>
  *  `Writing files`. */
 export const siteStep = (pct: number): string =>
   pct < 30 ? "Preparing photos" : pct < 80 ? "Rendering pages" : "Writing files"
-
-/** The percent as shown at the step's right: `46 %`. */
-export const pctWords = (pct: number): string => `${String(pct)} %`
-
-/** The progress bar's value text (spec 4.4 ARIA): `Page 59 of 110, 46 %`. */
-export const valueText = (step: string, pct: number): string => `${step}, ${pctWords(pct)}`

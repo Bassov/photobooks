@@ -11,7 +11,7 @@ import { PdfOptions } from "../PdfOptions/PdfOptions"
 import { ResultFoot } from "../ResultFoot/ResultFoot"
 import { RunBlock } from "../RunBlock/RunBlock"
 import type { CheckList as CheckListData, Shown } from "./check"
-import { checkFor, sheetsOf, type PdfOptionsValue } from "./options"
+import { BLEED_NOTE, checkFor, makes, sheetsOf, type PdfOptionsValue } from "./options"
 import { pdfStep, publishStep, siteStep } from "./run"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 
@@ -95,7 +95,7 @@ function PdfCard({ check, onShow, options, onOptions, pdf, onSavePdf }: FinishCa
     pdf.at === "rest" ? (
       <>
         <CheckList list={checkFor(check, options)} onShow={onShow} />
-        <PdfOptions value={options} onChange={onOptions} />
+        <PdfOptions value={options} onChange={onOptions} bleedNote={BLEED_NOTE} makes={makes(options)} />
       </>
     ) : pdf.at === "run" ? (
       <RunBlock step={pdfStep(pdf.pct, options.booklet)} pct={pdf.pct} note={W.note} labelledBy={titleId} />
