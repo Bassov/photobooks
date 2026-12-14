@@ -13,14 +13,14 @@ source both read). Touches only `src/core/pdf/paintCoverPdf.ts`, a new helper `s
 their tests and `e2e/polka-cover-pdf.spec.ts`. D8 override: no interface size. D9: a design never changes the
 title's face.
 
-- [ ] With `cover.style.design` the front is painted from `coverFront` (photo box, white bands, title lines at
+- [x] With `cover.style.design` the front is painted from `coverFront` (photo box, white bands, title lines at
       the design's size, weight, tracking and case, ink by `titleInk` over `coverTone`), the spine by
       `fitSpine`; wrap, cover bleed and fold marks stay as they are.
-- [ ] F1 each of the four designs: the title, photo and band boxes in the PDF equal `coverFront`'s within 0.5 mm
+- [x] F1 each of the four designs: the title, photo and band boxes in the PDF equal `coverFront`'s within 0.5 mm
       of the board.
-- [ ] F2 a dark and a light colour: the title's ink equals the screen's (`titleInk`).
-- [ ] F3 a spine text longer than the spine is held inside its length (`fitSpine`).
-- [ ] F4 a book with no `design`: the PDF equals main's (byte pin; the old tests unedited).
+- [x] F2 a dark and a light colour: the title's ink equals the screen's (`titleInk`).
+- [x] F3 a spine text longer than the spine is held inside its length (`fitSpine`).
+- [x] F4 a book with no `design`: the PDF equals main's (byte pin; the old tests unedited).
 - **Browser check:** `e2e/polka-cover-pdf.spec.ts` exports a `band` cover from the painter fixture and opens the
   PDF with the design's band, photo and title.
 
