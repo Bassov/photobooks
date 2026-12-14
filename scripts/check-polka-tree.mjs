@@ -8,6 +8,7 @@
  *   one `export *` per folder of `uikit/src/ui/`, in folder order;
  *   `kitStart.ts` one per folder of `uikit/src/start/` but `demo`,
  *   `scenarios`, in folder order, then `START_EXTRAS` (rd-prod-w1 §3);
+ *   `kitSample.ts` one per `SAMPLE_MODULES` entry, in order (rd-prod-w1 §9);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  * - T2 no Tailwind: no Tailwind / class helper packages or directives; every
  *   class in a `className` literal or a CSS class selector starts with
@@ -81,6 +82,16 @@ const kitLine = (mod) => `export * from '../../uikit/src/${mod}'`
 /** @param {string} folder */
 export const startDoorLine = (folder) => kitLine(`start/${folder}/${folder}`)
 
+/** The third door: the sample trip's data and addresses (Designer Spec rd-prod-w1 §9 P08a). */
+export const KIT_SAMPLE_TS = `${TREE}/kitSample.ts`
+/** Modules of `uikit/src/` the sample door opens, in this order. */
+export const SAMPLE_MODULES = Object.freeze([
+  'sample/thailand.data',
+  'sample/photos',
+])
+/** Every door: the files that may import `uikit/` (besides `kit.css`). */
+export const DOORS = Object.freeze([KIT_TS, KIT_START_TS, KIT_SAMPLE_TS])
+
 /**
  * The lines a door holds, in order, each with what a missing one is named.
  * @param {string} rel
@@ -105,6 +116,12 @@ function doorEntries(rel, ctx) {
         name: `uikit/src/${m}`,
       })),
     ]
+  }
+  if (rel === KIT_SAMPLE_TS) {
+    return SAMPLE_MODULES.map((m) => ({
+      line: kitLine(m),
+      name: `uikit/src/${m}`,
+    }))
   }
   return null
 }
@@ -261,8 +278,7 @@ export function checkPolkaFile(rel, text, ctx) {
     const spec = m[2]
     if (spec.includes('uikit/')) {
       const allowed =
-        rel === KIT_TS ||
-        rel === KIT_START_TS ||
+        DOORS.includes(rel) ||
         (rel === KIT_CSS && KIT_CSS_IMPORTS.includes(spec))
       if (!allowed) at('T1 door')(m.index, spec)
     }
@@ -440,7 +456,7 @@ export function checkPolkaTree(root = ROOT) {
   /** @type {Finding[]} */
   const out = []
   // a missing door still owes its lines
-  for (const door of [KIT_TS, KIT_START_TS]) {
+  for (const door of DOORS) {
     if (!rels.includes(door)) out.push(...checkPolkaFile(door, '', ctx))
   }
   files.forEach((abs, i) => {

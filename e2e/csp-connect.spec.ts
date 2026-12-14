@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
+import { BASE } from '../uikit/src/sample/thailand.data'
 import { expect, test } from './fixtures/coverage'
 import { exportToDone, openFixture, useOpfsFolder } from './fixtures/siteExport'
 
@@ -73,7 +74,7 @@ async function serveWithFileHeaders(page: Page): Promise<Violations> {
 
 test('_headers declares the connect-src limit', () => {
   expect(HEADERS['content-security-policy']).toBe(
-    "connect-src 'self' https://*.r2.cloudflarestorage.com; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    `connect-src 'self' https://*.r2.cloudflarestorage.com ${new URL(BASE).origin}; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
   )
   expect(HEADERS['cross-origin-embedder-policy']).toBe('credentialless')
 })
