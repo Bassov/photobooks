@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { FocusScope } from "react-aria"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Kbd } from "../../ui/Kbd/Kbd"
-import { capsFor, isMac, KEY_WORDS, SHORTCUT_COLUMNS } from "./shortcuts"
+import { capsFor, isMac, KEY_WORDS, SHORTCUT_COLUMNS, type ShortcutGroup } from "./shortcuts"
 import "./ShortcutsSheet.css"
 
 export interface ShortcutsSheetProps {
@@ -11,6 +11,18 @@ export interface ShortcutsSheetProps {
   holder: HTMLElement
   /** Esc, × or a click on the scrim. The caller gives the focus back to the opener. */
   onClose: () => void
+  /** The rows shown, by what they do (`ShortcutRow.what`); default: all. A group left empty leaves with its
+   *  heading, a column left empty leaves too (Designer Spec rd-prod-w2 §12: the product shows the keys it has). */
+  rows?: readonly string[] | undefined
+}
+
+/** The sheet's columns with only the rows kept. */
+export function columnsWith(rows: readonly string[] | undefined): readonly (readonly ShortcutGroup[])[] {
+  if (rows === undefined) return SHORTCUT_COLUMNS
+  const kept = new Set(rows)
+  return SHORTCUT_COLUMNS.map((groups) =>
+    groups.map((g) => ({ ...g, rows: g.rows.filter((r) => kept.has(r.what)) })).filter((g) => g.rows.length > 0),
+  ).filter((groups) => groups.length > 0)
 }
 
 /** Which edges of the scrolling part have content beyond them, and whether it scrolls (rd-foundation-1 3). */
@@ -42,7 +54,8 @@ function useEdges(ref: RefObject<HTMLDivElement | null>) {
  *  rd-frame 3 and 4.6): the Finish sheet's material on its scrim, 936 wide, × at the top right, three columns of
  *  groups; a row is what it does and its keys. Under 1100 (the frame's width) two columns, 640 wide. In a short
  *  frame the columns scroll inside; the title and × stay. Focus goes to × and stays inside while it is open. */
-export function ShortcutsSheet({ holder, onClose }: ShortcutsSheetProps) {
+export function ShortcutsSheet({ holder, onClose, rows }: ShortcutsSheetProps) {
+  const columns = columnsWith(rows)
   const middle = useRef<HTMLDivElement>(null)
   const edges = useEdges(middle)
   const mac = isMac()
@@ -81,7 +94,7 @@ export function ShortcutsSheet({ holder, onClose }: ShortcutsSheetProps) {
             aria-label={edges.scrolls ? "Shortcuts list" : undefined}
           >
             <div className="pk-keycols">
-              {SHORTCUT_COLUMNS.map((groups, c) => (
+              {columns.map((groups, c) => (
                 <div className="pk-keycol" key={c}>
                   {groups.map((g) => (
                     <Fragment key={g.head}>

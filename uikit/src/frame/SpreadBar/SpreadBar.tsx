@@ -6,7 +6,7 @@ import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tool, ToolGroup } from "../../ui/ToolGroup/ToolGroup"
 import { LayoutPicker, LayoutThumb, Pager, Toolbar, ToolbarRule, ZoomButton } from "../../ui/Toolbar/Toolbar"
 import { ViewToggle, ViewToggleGroup } from "../../ui/ViewToggle/ViewToggle"
-import type { FrameMode } from "../demo/state"
+import type { FrameMode } from "../types"
 import { LAYOUTS } from "./layouts"
 import "./SpreadBar.css"
 

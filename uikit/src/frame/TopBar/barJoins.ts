@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react"
-import type { FrameMode } from "../demo/state"
+import type { FrameMode } from "../types"
 
 /** The top bar's joins where its stage's demo stands in the demo's walk with no walk of its own (Design, Masters and
  *  a master being edited run under no walk: `demo/parts/DesignPart.tsx`), so the bar is no dead end there (Designer
