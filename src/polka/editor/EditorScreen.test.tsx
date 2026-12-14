@@ -167,3 +167,34 @@ describe('EditorScreen', () => {
     expectFresh()
   })
 })
+
+describe('EditorScreen test seam', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    delete window.__polkaFrame
+  })
+
+  it('a test build installs the frame test API when the module loads', async () => {
+    delete window.__polkaFrame
+    vi.stubEnv('VITE_TEST_FIXTURES', '1')
+    vi.resetModules()
+
+    await import('./EditorScreen')
+
+    await vi.waitFor(() => {
+      expect(window.__polkaFrame).toBeDefined()
+    })
+  })
+
+  it('a deploy build carries no frame test API', async () => {
+    delete window.__polkaFrame
+    vi.stubEnv('VITE_TEST_FIXTURES', '')
+    vi.resetModules()
+
+    await import('./EditorScreen')
+    // the seam's dynamic import would have settled by now
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(window.__polkaFrame).toBeUndefined()
+  })
+})
