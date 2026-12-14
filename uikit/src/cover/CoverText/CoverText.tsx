@@ -1,26 +1,18 @@
 import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { oneLine, PLACES, type TextPlace } from "../demo/text"
+import { type CoverTextState, oneLine, PLACES, type TextPlace } from "../types"
 import "./CoverText.css"
 
 /** The Cover bar's designs and colours: a pick there does not end the typing (here and in the spine's field). */
 export const BAR_PICKS = ".pk-coverbar-design, .pk-coverbar-swatch"
 
-export interface CoverTextProps {
+export interface CoverTextProps extends CoverTextState {
   place: TextPlace
   /** The text the place shows: the cover's, or the draft while it is typed. */
   text: string
   /** *Type only*'s title set in lines (the engine's `setTitle` of the text, or of the empty words). */
   lines?: readonly string[]
-  /** The place is being typed. */
-  typing: boolean
-  /** The typing box and the focus ring are light (rd-cover-2 4.10.1). */
-  light: boolean
-  /** The place starts under the pointer (a scenario's still); the real pointer takes over. */
-  defaultHover?: boolean
   /** The text's last letters picked when the place starts typed (a scenario's still), the caret at their start. */
   defaultPicked?: number
-  onBegin: () => void
-  onDraft: (text: string) => void
   onKeep: () => void
   onRestore: () => void
 }

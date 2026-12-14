@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react"
 import { CaptionField } from "../../book/CaptionField/CaptionField"
 import { BAR_PICKS } from "../CoverText/CoverText"
-import { PLACES } from "../demo/text"
+import { type CoverTextState, PLACES } from "../types"
 import "./SpineField.css"
 
 /** rd-book's field stands 8 px left of its frame and 9 px under it: its box is put 16 px right of the front's left
@@ -19,7 +19,7 @@ export interface SpineFieldProps {
   front: { left: number; width: number }
   height: number
   /** Each letter as typed: the spine shows it at once. */
-  onDraft: (text: string) => void
+  onDraft: CoverTextState["onDraft"]
   /** The field closes: the text kept (Enter, a click elsewhere) or `null` (Esc); `byKey` when Enter or Esc closed it. */
   onDone: (text: string | null, byKey: boolean) => void
 }

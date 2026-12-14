@@ -1,13 +1,14 @@
 import type { LibraryFolder } from "../../start/demo/library"
+import type { LibraryAccess } from "../Library/LibraryRows"
+import type { Section, SiteValues } from "../words"
 import type { HostingStart } from "./hosting"
-import { SITE_EMPTY, SITE_NEAR, SITE_VALUES, type Section, type SiteValues } from "./words"
+import { SITE_EMPTY, SITE_NEAR, SITE_VALUES } from "./words"
 
 /** Where Settings was opened from: the back button leads there (hand-off 4.1). */
 export type Back = "book" | "books"
 
-/** The library folder's access (spec 4.3): `ask` Chrome withholds it, `lost` it is not found, `reading` its
- *  values are not yet known. */
-export type Access = "ok" | "ask" | "lost" | "reading"
+/** The library folder's access (spec 4.3; `LibraryRows`' own). */
+export type Access = LibraryAccess
 
 /** A scenario's start (spec 4.1). Items T3–T9 add the states of their sections here (the hosting key, the print
  *  shops). */

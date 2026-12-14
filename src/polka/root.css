@@ -1,0 +1,15 @@
+/* The new tree's root (Spec rd-prod-w0 §4.4): the window's height, the paper ground, centred with a margin.
+   A screen that fills the window takes the padding and centring away on its own surface. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.po-root {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper);
+}

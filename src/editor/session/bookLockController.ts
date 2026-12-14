@@ -8,33 +8,100 @@ import type {
 } from '../../project'
 import type { RequestReadwritePermission } from './browserProjectSessionPlatform'
 import type { SavePhase } from './autosaveController'
-import type { AccessPhase } from './sessionState'
+import {
+  blockedAndPendingCleared,
+  bookLockBlocked,
+  bookLockReleased,
+  bookLockTaken,
+  regrantPending,
+  regrantSettled,
+} from './sessionState'
+import type { SessionStore } from './sessionStore'
 
 export const LOCK_BANNER_MESSAGE =
   'This book is open in another tab. Close it there and try again.'
 
 const DEFAULT_LIBRARY_ID = 'library'
 
+/** Id of the empty book shown while another tab holds the book. */
+const LOCKED_PLACEHOLDER_BOOK_ID = 'locked-placeholder'
+
+/** The folder's name, trimmed; `undefined` when it has none. */
+export function handleDisplayLabel(
+  handle: SessionDirectoryHandle,
+): string | undefined {
+  if ('name' in handle && typeof handle.name === 'string') {
+    const name = handle.name.trim()
+    return name.length > 0 ? name : undefined
+  }
+  return undefined
+}
+
+/** Same object, or `isSameEntry` says so; false when it cannot tell. */
+export async function handlesReferToSameDirectory(
+  left: SessionDirectoryHandle,
+  right: SessionDirectoryHandle,
+): Promise<boolean> {
+  if (left === right) {
+    return true
+  }
+  const leftEntry = left as {
+    isSameEntry?: (other: SessionDirectoryHandle) => Promise<boolean>
+  }
+  if (typeof leftEntry.isSameEntry === 'function') {
+    try {
+      return await leftEntry.isSameEntry(right)
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+/** The session store's members the lock reads and writes. */
+export type BookLockStore = Pick<
+  SessionStore<object>,
+  | 'get'
+  | 'apply'
+  | 'setStorage'
+  | 'setLibraryId'
+  | 'persistIds'
+  | 'busy'
+  | 'emit'
+>
+
+/** Autosave behind named operations (design Decision 3 `save`). */
+interface BookLockSavePort {
+  cancel: () => void
+  reset: () => void
+  phase: () => SavePhase
+  /** Bumps the save epoch: a save in flight no longer lands. */
+  invalidate: () => void
+  run: () => void
+}
+
+/** The book-store bridge (design Decision 3 `doc`). */
+interface BookLockDocPort {
+  /**
+   * `resetOpenBookState` (f17) onto an empty library book `emptyBookId`,
+   * without dirty tracking; the session is clean after.
+   */
+  resetOpenBookState: (emptyBookId: string) => void
+}
+
+/** The library activation controller (direct dependency). */
+interface BookLockActivationPort {
+  bindLibrary: (
+    libraryId: string,
+    handle: SessionDirectoryHandle,
+    storage: LibraryStorage,
+    mode: 'adopt' | 'open',
+  ) => Promise<StorageResult<void>>
+  activateLoadedBook: (book: Book) => Promise<StorageResult<Book>>
+}
+
 export interface BookLockControllerHost {
-  cancelAutosave: () => void
-  resetAutosave: () => void
-  getSavePhase: () => SavePhase
-  bumpSaveEpoch: () => void
-  /** Reset book store to locked placeholder and clear dirty (no autosave). */
-  clearLockedPlaceholderDocument: () => void
-  setAccessPhase: (phase: AccessPhase) => void
-  setBookId: (id: string | null) => void
-  getBookId: () => string | null
-  persistIds: () => void
   setEditorStatus: (message: string) => void
-  emit: () => void
-  getStorage: () => LibraryStorage | null
-  setStorage: (next: LibraryStorage | null) => void
-  getLibraryId: () => string | null
-  setLibraryId: (id: string | null) => void
-  setHomeError: (message: string | null) => void
-  setStatusError: (code: StorageFailureCode, action: string) => void
-  runSave: () => void
   createStorageFromHandle: (handle: SessionDirectoryHandle) => LibraryStorage
   rememberLibraryHandle: (
     libraryId: string,
@@ -44,25 +111,17 @@ export interface BookLockControllerHost {
   peekLibraryHandle: (
     libraryId: string,
   ) => Promise<StorageResult<SessionDirectoryHandle>>
-  handlesReferToSameDirectory: (
-    left: SessionDirectoryHandle,
-    right: SessionDirectoryHandle,
-  ) => Promise<boolean>
-  handleDisplayLabel: (handle: SessionDirectoryHandle) => string | undefined
-  bindLibrary: (
-    libraryId: string,
-    handle: SessionDirectoryHandle,
-    storage: LibraryStorage,
-    mode: 'adopt' | 'open',
-  ) => Promise<StorageResult<void>>
   resolveLibraryIdForHandle: (handle: SessionDirectoryHandle) => Promise<string>
   readPersistedIds: () => { libraryId: string | null; bookId: string | null }
-  activateLoadedBook: (book: Book) => Promise<StorageResult<Book>>
-  withActionBusy: <T>(task: () => Promise<T>) => Promise<T | undefined>
-  humanMessageForCode: (code: StorageFailureCode, fallback: string) => string
   acquireBookLock: (bookId: string) => Promise<StorageResult<BookLock>>
   pickDirectory: () => Promise<FileSystemDirectoryHandle | null>
   requestReadwritePermission: RequestReadwritePermission
+  /** Kept as a member until step 5: the unit fakes pin its message format. */
+  humanMessageForCode: (code: StorageFailureCode, fallback: string) => string
+  store: BookLockStore
+  save: BookLockSavePort
+  doc: BookLockDocPort
+  activation: BookLockActivationPort
 }
 
 export interface BookLockController {
@@ -88,28 +147,35 @@ export function createBookLockController(
   initialHost: BookLockControllerHost,
 ): BookLockController {
   let host = initialHost
-  let heldBookLock: BookLock | null = null
   let externalBookLock: BookLock | null = null
-  let blockedBookId: string | null = null
-  let pendingRegrantLibraryId: string | null = null
-  let pendingRegrantBookId: string | null = null
+
+  function setHomeError(message: string | null): void {
+    host.store.apply({ homeError: message })
+    host.store.emit()
+  }
+
+  function setStatusError(code: StorageFailureCode, action: string): void {
+    host.store.apply({ status: { kind: 'error', code, action } })
+    host.setEditorStatus(host.humanMessageForCode(code, `Could not ${action}.`))
+    host.store.emit()
+  }
 
   function clearDocumentWhileLocked(): void {
-    host.clearLockedPlaceholderDocument()
-    host.resetAutosave()
+    host.doc.resetOpenBookState(LOCKED_PLACEHOLDER_BOOK_ID)
+    host.save.reset()
   }
 
   async function releaseHeldBookLock(): Promise<void> {
-    host.cancelAutosave()
-    host.bumpSaveEpoch()
-    if (host.getSavePhase() === 'saving') {
-      host.resetAutosave()
+    host.save.cancel()
+    host.save.invalidate()
+    if (host.save.phase() === 'saving') {
+      host.save.reset()
     }
-    if (heldBookLock === null) {
+    const lock = host.store.get().bookLock
+    if (lock === null) {
       return
     }
-    const lock = heldBookLock
-    heldBookLock = null
+    host.store.apply(bookLockReleased())
     await lock.release()
   }
 
@@ -120,19 +186,15 @@ export function createBookLockController(
     const acquired = await host.acquireBookLock(nextBookId)
     if (!acquired.ok) {
       if (acquired.code === 'locked-elsewhere') {
-        host.setAccessPhase('locked-elsewhere')
-        blockedBookId = nextBookId
-        host.setBookId(null)
-        host.persistIds()
+        host.store.apply(bookLockBlocked(nextBookId))
+        host.store.persistIds()
         clearDocumentWhileLocked()
         host.setEditorStatus(LOCK_BANNER_MESSAGE)
-        host.emit()
+        host.store.emit()
       }
       return { ok: false, code: acquired.code }
     }
-    heldBookLock = acquired.value
-    host.setAccessPhase('idle')
-    blockedBookId = null
+    host.store.apply(bookLockTaken(acquired.value))
     return { ok: true, value: undefined }
   }
 
@@ -141,73 +203,82 @@ export function createBookLockController(
     options: { requireSameAsStored?: SessionDirectoryHandle | null } = {},
   ): Promise<StorageResult<void>> {
     if (options.requireSameAsStored) {
-      const same = await host.handlesReferToSameDirectory(
+      const same = await handlesReferToSameDirectory(
         options.requireSameAsStored,
         handle,
       )
       if (!same) {
-        host.setHomeError(
+        setHomeError(
           'That folder does not match the recent library. Pick the original folder.',
         )
-        host.setStatusError('not-found', 're-grant')
+        setStatusError('not-found', 're-grant')
         return { ok: false, code: 'not-found' }
       }
     }
-    const midSession = host.getBookId() !== null && host.getStorage() !== null
-    const targetBookId = pendingRegrantBookId ?? host.readPersistedIds().bookId
+    const midSession =
+      host.store.get().bookId !== null && host.store.get().storage !== null
+    const targetBookId =
+      host.store.get().regrantBookId ?? host.readPersistedIds().bookId
     const nextStorage = host.createStorageFromHandle(handle)
     if (midSession) {
-      const id = host.getLibraryId() ?? DEFAULT_LIBRARY_ID
+      const id = host.store.get().libraryId ?? DEFAULT_LIBRARY_ID
       const remembered = await host.rememberLibraryHandle(
         id,
         handle,
-        host.handleDisplayLabel(handle),
+        handleDisplayLabel(handle),
       )
       if (!remembered.ok) {
-        host.setStatusError(remembered.code, 're-grant')
+        setStatusError(remembered.code, 're-grant')
         return remembered
       }
-      host.setStorage(nextStorage)
-      host.setLibraryId(id)
-      host.setAccessPhase('idle')
-      host.setHomeError(null)
-      pendingRegrantLibraryId = null
-      pendingRegrantBookId = null
-      host.emit()
-      host.runSave()
+      host.store.setStorage(nextStorage)
+      host.store.setLibraryId(id)
+      host.store.apply({ accessPhase: 'idle' })
+      setHomeError(null)
+      host.store.apply(regrantSettled())
+      host.store.emit()
+      host.save.run()
       return { ok: true, value: undefined }
     }
     const meta = await nextStorage.getLibrary()
     if (!meta.ok) {
-      host.setHomeError(
+      setHomeError(
         host.humanMessageForCode(
           meta.code,
           'Could not open the library after grant.',
         ),
       )
-      host.setStatusError(meta.code, 're-grant')
+      setStatusError(meta.code, 're-grant')
       return meta
     }
     const nextId =
-      host.getLibraryId() ??
-      pendingRegrantLibraryId ??
+      host.store.get().libraryId ??
+      host.store.get().regrantLibraryId ??
       host.readPersistedIds().libraryId ??
       (await host.resolveLibraryIdForHandle(handle))
-    const bound = await host.bindLibrary(nextId, handle, nextStorage, 'open')
+    const bound = await host.activation.bindLibrary(
+      nextId,
+      handle,
+      nextStorage,
+      'open',
+    )
     if (!bound.ok) {
       return bound
     }
     const bookToOpen = targetBookId
-    pendingRegrantLibraryId = null
-    pendingRegrantBookId = null
-    host.setHomeError(null)
-    const storageAfterBind = host.getStorage()
-    if (bookToOpen && storageAfterBind && host.getBookId() !== bookToOpen) {
+    host.store.apply(regrantSettled())
+    setHomeError(null)
+    const storageAfterBind = host.store.get().storage
+    if (
+      bookToOpen &&
+      storageAfterBind &&
+      host.store.get().bookId !== bookToOpen
+    ) {
       const loaded = await storageAfterBind.loadBook(bookToOpen)
       if (loaded.ok) {
-        const activated = await host.activateLoadedBook(loaded.value)
+        const activated = await host.activation.activateLoadedBook(loaded.value)
         if (!activated.ok) {
-          host.setHomeError(
+          setHomeError(
             host.humanMessageForCode(
               activated.code,
               'Could not open the book after grant.',
@@ -221,11 +292,11 @@ export function createBookLockController(
   }
 
   async function regrantLibrary(): Promise<StorageResult<void>> {
-    const result = await host.withActionBusy(async () => {
-      host.setHomeError(null)
+    const result = await host.store.busy(async () => {
+      setHomeError(null)
       const targetLibraryId =
-        pendingRegrantLibraryId ??
-        host.getLibraryId() ??
+        host.store.get().regrantLibraryId ??
+        host.store.get().libraryId ??
         host.readPersistedIds().libraryId
       if (targetLibraryId) {
         const peeked = await host.peekLibraryHandle(targetLibraryId)
@@ -235,30 +306,30 @@ export function createBookLockController(
             return regrantWithHandle(peeked.value)
           }
           if (permission === 'denied') {
-            host.setHomeError(
+            setHomeError(
               'Write permission was denied. Allow access to continue.',
             )
-            host.setStatusError('permission-required', 're-grant')
+            setStatusError('permission-required', 're-grant')
             return { ok: false as const, code: 'permission-required' as const }
           }
           const picked = await host.pickDirectory()
           if (!picked) {
-            host.setHomeError('Library folder was not selected.')
+            setHomeError('Library folder was not selected.')
             return { ok: false as const, code: 'not-found' as const }
           }
           return regrantWithHandle(picked, {
             requireSameAsStored: peeked.value,
           })
         }
-        host.setHomeError(
+        setHomeError(
           'Could not find the stored library folder. Use Open to pick it again.',
         )
-        host.setStatusError('not-found', 're-grant')
+        setStatusError('not-found', 're-grant')
         return { ok: false as const, code: 'not-found' as const }
       }
       const handle = await host.pickDirectory()
       if (!handle) {
-        host.setHomeError('Library folder was not selected.')
+        setHomeError('Library folder was not selected.')
         return { ok: false as const, code: 'not-found' as const }
       }
       return regrantWithHandle(handle)
@@ -290,18 +361,15 @@ export function createBookLockController(
   }
 
   return {
-    getBlockedBookId: () => blockedBookId,
-    getPendingRegrantLibraryId: () => pendingRegrantLibraryId,
-    getPendingRegrantBookId: () => pendingRegrantBookId,
-    hasHeldBookLock: () => heldBookLock !== null,
+    getBlockedBookId: () => host.store.get().blockedBookId,
+    getPendingRegrantLibraryId: () => host.store.get().regrantLibraryId,
+    getPendingRegrantBookId: () => host.store.get().regrantBookId,
+    hasHeldBookLock: () => host.store.get().bookLock !== null,
     setPendingRegrant(libraryId, bookId): void {
-      pendingRegrantLibraryId = libraryId
-      pendingRegrantBookId = bookId
+      host.store.apply(regrantPending(libraryId, bookId))
     },
     clearBlockedAndPending(): void {
-      blockedBookId = null
-      pendingRegrantLibraryId = null
-      pendingRegrantBookId = null
+      host.store.apply(blockedAndPendingCleared())
     },
     releaseHeldBookLock,
     takeBookLock,

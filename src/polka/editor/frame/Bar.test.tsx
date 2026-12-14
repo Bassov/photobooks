@@ -1,0 +1,183 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeBook } from '../../../core/testing/fixtures'
+
+const project = vi.hoisted(() => {
+  let snapshot = {
+    libraryOpen: true,
+    bookId: 'b1' as string | null,
+    savePhase: 'idle',
+    dirty: false,
+  }
+  const listeners = new Set<() => void>()
+  return {
+    patch(next: Partial<typeof snapshot>) {
+      snapshot = { ...snapshot, ...next }
+      for (const fn of listeners) fn()
+    },
+    getProjectSessionSnapshot: () => snapshot,
+    subscribeProjectSession: (fn: () => void) => {
+      listeners.add(fn)
+      return () => {
+        listeners.delete(fn)
+      }
+    },
+    leaveEditorForLibrary: vi.fn(() => Promise.resolve()),
+    renameBookInLibrary: vi.fn(() =>
+      Promise.resolve({ ok: true, value: undefined }),
+    ),
+  }
+})
+const keys = vi.hoisted(() => ({
+  installEditorSaveShortcut: vi.fn(() => () => undefined),
+  installEditorLeaveSave: vi.fn(() => () => undefined),
+  installEditorHistoryShortcut: vi.fn(() => () => undefined),
+}))
+vi.mock('../../../editor/projectSession', () => project)
+vi.mock('../../../editor/installEditorSaveShortcut', () => keys)
+vi.mock('../../../editor/installEditorHistoryShortcut', () => keys)
+
+const { getBookStoreSnapshot, resetBookStore, undoBook } =
+  await import('../../../editor/bookStore')
+const { Bar } = await import('./Bar')
+const { getView, open, resetView } = await import('../state/view')
+
+function seed(title: string) {
+  resetBookStore({
+    book: makeBook({
+      title,
+      settings: { trim: { widthMm: 280, heightMm: 210 } },
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+}
+
+beforeEach(() => {
+  seed('')
+})
+
+afterEach(() => {
+  cleanup()
+  resetView()
+  resetBookStore()
+  project.patch({
+    libraryOpen: true,
+    bookId: 'b1',
+    savePhase: 'idle',
+    dirty: false,
+  })
+  vi.clearAllMocks()
+})
+
+const bar = () => document.querySelector('header.pk-topbar')
+const btn = (name: string) => screen.getByRole('button', { name })
+const title = () => document.querySelector('.pk-title')?.textContent
+
+function renameTo(next: string) {
+  fireEvent.click(btn(title() ?? ''))
+  const field = screen.getByRole('textbox', { name: 'Book title' })
+  fireEvent.change(field, { target: { value: next } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+}
+
+describe('Bar', () => {
+  it('draws the kit’s bar from the book: title, size, pages, saved, steps off', () => {
+    render(<Bar onSize={vi.fn()} />)
+    expect(bar()).not.toBeNull()
+    expect(btn('Books')).toBeTruthy()
+    expect(title()).toBe('Untitled book')
+    expect(document.querySelector('.pk-size')?.textContent).toContain(
+      '28 × 21 cm',
+    )
+    expect(document.querySelector('.pk-saved')?.textContent).toBe('Saved')
+    expect(btn('Undo').getAttribute('aria-disabled')).toBe('true')
+    expect(btn('Redo').getAttribute('aria-disabled')).toBe('true')
+    expect(btn('Preview')).toHaveProperty('disabled', true)
+    expect(document.querySelector('.pk-size')).toHaveProperty('disabled', true)
+  })
+
+  it('installs today’s keys: Ctrl S with the library, Ctrl Z, the leave save', () => {
+    const off = vi.fn()
+    keys.installEditorHistoryShortcut.mockReturnValueOnce(off)
+    const { unmount } = render(<Bar onSize={vi.fn()} />)
+    expect(keys.installEditorSaveShortcut).toHaveBeenCalledWith(true)
+    expect(keys.installEditorHistoryShortcut).toHaveBeenCalledOnce()
+    expect(keys.installEditorLeaveSave).toHaveBeenCalledOnce()
+    unmount()
+    expect(off).toHaveBeenCalledOnce()
+  })
+
+  it('the "…" menu draws Shortcuts and Settings off', () => {
+    render(<Bar onSize={vi.fn()} />)
+    fireEvent.click(btn('More'))
+    const offRows = screen
+      .getAllByRole('menuitem')
+      .filter((row) => row.getAttribute('aria-disabled') === 'true')
+      .map((row) => row.textContent)
+    expect(offRows.join(' ')).toMatch(/Shortcuts.*Settings/)
+  })
+
+  it('a library with no book open yet renames by the op', () => {
+    project.patch({ bookId: null })
+    seed('Ruby')
+    render(<Bar onSize={vi.fn()} />)
+    renameTo('Garnet')
+    expect(project.renameBookInLibrary).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().book.title).toBe('Garnet')
+  })
+
+  it('says the saving state, and nothing on the sample trip', () => {
+    render(<Bar onSize={vi.fn()} />)
+    act(() => {
+      project.patch({ dirty: true })
+    })
+    expect(document.querySelector('.pk-saved')?.textContent).toBe(
+      'Unsaved changes',
+    )
+    act(() => {
+      project.patch({ libraryOpen: false, bookId: null })
+    })
+    expect(document.querySelector('.pk-saved')).toBeNull()
+    expect(keys.installEditorSaveShortcut).toHaveBeenLastCalledWith(false)
+  })
+
+  it('renames a library’s book through today’s rename', () => {
+    seed('Ruby')
+    render(<Bar onSize={vi.fn()} />)
+    renameTo('  Garnet  ')
+    expect(project.renameBookInLibrary).toHaveBeenCalledExactlyOnceWith(
+      'b1',
+      'Garnet',
+    )
+  })
+
+  it('renames the sample trip’s book by the op: one step the Undo names', () => {
+    project.patch({ libraryOpen: false, bookId: null })
+    seed('Thailand')
+    render(<Bar onSize={vi.fn()} />)
+    renameTo('Thailand, summer')
+    expect(project.renameBookInLibrary).not.toHaveBeenCalled()
+    expect(getBookStoreSnapshot().book.title).toBe('Thailand, summer')
+    expect(title()).toBe('Thailand, summer')
+    expect(btn('Undo').getAttribute('aria-disabled')).toBeNull()
+    act(() => {
+      undoBook()
+    })
+    expect(title()).toBe('Thailand')
+    expect(btn('Redo').getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('Books leaves for the library; on a spread `‹ Whole book` goes back', () => {
+    act(() => {
+      open('s1')
+    })
+    render(<Bar onSize={vi.fn()} />)
+    fireEvent.click(btn('Whole book'))
+    expect(getView().view).toBe('book')
+    expect(project.leaveEditorForLibrary).not.toHaveBeenCalled()
+    fireEvent.click(btn('Books'))
+    expect(project.leaveEditorForLibrary).toHaveBeenCalledOnce()
+  })
+})
