@@ -18,9 +18,8 @@ export function Toasts({
   table: RefObject<HTMLElement | null>
   view: EditorView
 }) {
-  const [bottom, setBottom] = useState(() =>
-    toastBottom(window.innerHeight, window.innerHeight, view),
-  )
+  // placed before the first paint (the layout effect below)
+  const [bottom, setBottom] = useState(0)
   useLayoutEffect(() => {
     const el = table.current
     if (!el) return
@@ -34,12 +33,11 @@ export function Toasts({
       )
     }
     place()
+    // the frame fills the window: a new window size or tray height resizes the table
     const ro = new ResizeObserver(place)
     ro.observe(el)
-    window.addEventListener('resize', place)
     return () => {
       ro.disconnect()
-      window.removeEventListener('resize', place)
     }
   }, [table, view])
   return (

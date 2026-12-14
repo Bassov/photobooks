@@ -61,12 +61,9 @@ export function Bar({ onSize }: { onSize: () => void }) {
     getProjectSessionSnapshot,
   )
 
-  // the keys' face before the first keyed tooltip stands (E4)
   useEffect(() => {
+    // the keys' face before the first keyed tooltip stands (E4)
     loadKeyFont()
-  }, [])
-
-  useEffect(() => {
     const offs = [
       installEditorSaveShortcut(project.libraryOpen),
       installEditorHistoryShortcut(),

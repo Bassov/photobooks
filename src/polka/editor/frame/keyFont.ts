@@ -6,8 +6,8 @@ const KEY_TEXT = 'Ctrl Shift ZS'
 /** Loads the face of the tooltips' keys before any tooltip stands. It is a block face that loads on first use: the
  *  first keyed tooltip (Undo's) was placed at the fallback's width, a pixel off its centre (E4). */
 export function loadKeyFont(root: Element = document.documentElement): void {
-  const family = getComputedStyle(root).getPropertyValue('--font-code').trim()
-  if (family === '' || !('fonts' in document)) return
+  const family = getComputedStyle(root).getPropertyValue('--font-code')
+  if (!/\S/.test(family) || !('fonts' in document)) return
   document.fonts.load(`${KEY_FONT} ${family}`, KEY_TEXT).catch(() => {
     // the fallback stands; the tooltip is placed again when the face comes
   })

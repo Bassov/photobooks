@@ -4,20 +4,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearToasts, say } from '../state/toasts'
 import { Toasts } from './Toasts'
 
-let resized: (() => void) | null = null
+const ro = {
+  resized: null as (() => void) | null,
+  observed: [] as Element[],
+  disconnected: 0,
+}
 
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
       constructor(fn: () => void) {
-        resized = fn
+        ro.resized = fn
       }
-      observe() {
-        return undefined
+      observe(el: Element) {
+        ro.observed.push(el)
       }
       disconnect() {
-        return undefined
+        ro.disconnected += 1
       }
     },
   )
@@ -29,42 +33,58 @@ afterEach(() => {
   })
   cleanup()
   vi.unstubAllGlobals()
-  resized = null
+  ro.resized = null
+  ro.observed = []
+  ro.disconnected = 0
 })
 
 const region = () => document.querySelector<HTMLElement>('.pk-toasts')
+const bottomOf = () => region()?.style.getPropertyValue('--pk-toast-bottom')
 
-/** A table whose lower edge stands at `bottom` px. */
+/** A table whose lower edge stands at `bottom.value` px. */
 function tableAt(bottom: { value: number }) {
   const el = document.createElement('main')
   el.getBoundingClientRect = () => ({ bottom: bottom.value }) as DOMRect
   const ref = createRef<HTMLElement>()
   ;(ref as { current: HTMLElement }).current = el
-  return ref
+  return { el, ref }
 }
 
 describe('Toasts', () => {
   it('stand above the tray by the view, follow the table, and a second replaces the first', () => {
     const bottom = { value: window.innerHeight - 98 }
-    const table = tableAt(bottom)
-    const { rerender } = render(<Toasts table={table} view="book" />)
+    const { el, ref } = tableAt(bottom)
+    const { rerender, unmount } = render(<Toasts table={ref} view="book" />)
+    expect(ro.observed).toEqual([el])
     act(() => {
       say({ key: 'a', text: 'First' })
     })
-    expect(region()?.style.getPropertyValue('--pk-toast-bottom')).toBe('124px')
+    expect(bottomOf()).toBe('124px')
 
-    rerender(<Toasts table={table} view="spread" />)
-    expect(region()?.style.getPropertyValue('--pk-toast-bottom')).toBe('174px')
+    rerender(<Toasts table={ref} view="spread" />)
+    expect(bottomOf()).toBe('174px')
+    expect(ro.disconnected).toBe(1)
 
     bottom.value = window.innerHeight - 40
     act(() => {
-      resized?.()
+      ro.resized?.()
     })
-    expect(region()?.style.getPropertyValue('--pk-toast-bottom')).toBe('116px')
+    expect(bottomOf()).toBe('116px')
 
     act(() => {
       say({ key: 'b', text: 'Second' })
     })
     expect(region()?.textContent).toContain('Second')
+    unmount()
+    expect(ro.disconnected).toBe(2)
+  })
+
+  it('no table yet: the region stands, nothing observed', () => {
+    render(<Toasts table={createRef<HTMLElement>()} view="book" />)
+    act(() => {
+      say({ key: 'a', text: 'First' })
+    })
+    expect(region()?.textContent).toContain('First')
+    expect(ro.observed).toEqual([])
   })
 })
