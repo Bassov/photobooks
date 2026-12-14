@@ -463,6 +463,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-cover-door](roadmap/P5/polka-cover-door.md) — Bug: /next-roadmap-item polka-cover-door
 - [ ] [lite] [polka-kit-bar-door](roadmap/P5/polka-kit-bar-door.md) — Bug: /next-roadmap-item polka-kit-bar-door
 - [ ] [lite] [polka-settings-door](roadmap/P5/polka-settings-door.md) — Bug: /next-roadmap-item polka-settings-door
+- [ ] [feature] [polka-shelf-door](roadmap/P5/polka-shelf-door.md) — Bug: /next-roadmap-item polka-shelf-door
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
 - [ ] [lite] [review-f18b-test-hooks-off-prod-path](roadmap/P5/review-f18b-test-hooks-off-prod-path.md) — Bug: /next-roadmap-item review-f18b-test-hooks-off-prod-path
 - [ ] [lite] [polka-kit-cover-model](roadmap/P5/polka-kit-cover-model.md) — Bug: /next-roadmap-item polka-kit-cover-model
