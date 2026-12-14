@@ -214,6 +214,8 @@ function makePageNumberingSchema() {
     start: z.number().int().nonnegative(),
     skipFirst: z.boolean(),
     format: z.enum(PAGE_NUMBER_FORMATS),
+    /** The book's folio place; absent → the default master's, else outer. */
+    position: z.enum(['outer', 'centre', 'inner']).optional(),
   })
 }
 

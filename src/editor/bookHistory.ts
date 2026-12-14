@@ -227,6 +227,7 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
     resetSpreadToParent: () => step('Reset spread to parent'),
     setParentPageNumbers: () => step('Page numbers'),
     setPageNumbering: () => step('Page numbering'),
+    setBookPageNumbers: () => step('Page numbers'),
   }
   if (!Object.hasOwn(table, op.type)) {
     return step('Edit')
