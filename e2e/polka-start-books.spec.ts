@@ -22,6 +22,7 @@ declare global {
     __pickerCalls?: number
     __pickerAnswers?: string[]
     __holdBooks?: boolean
+    __frames?: Frame[]
   }
 }
 
@@ -84,7 +85,16 @@ const toasts = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 /** The books are drawn and have faded in. */
 async function settled(page: Page) {
   await expect(grid(page)).not.toHaveAttribute('aria-busy')
-  await expect(page.locator('.pk-bookgrid[data-arriving]')).toHaveCount(0)
+  // reduced motion: no fade-in, so no `animationend` takes the flag off
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.querySelector('.pk-bookgrid[data-arriving]') === null ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches,
+      ),
+    )
+    .toBe(true)
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -460,6 +470,263 @@ test('L6 the last book removed: A02 with the toast', async ({ page }) => {
     page.getByRole('heading', { name: 'Books are kept in Polka' }),
   ).toBeVisible()
   await expect(toasts(page)).toHaveText('“Ruby” removed')
+})
+
+// M283, M284 (Round 95): the books move as the kit's do on Remove and
+// Duplicate (rd-start 4.2: fade `--t-state`, close-up `--t-move` `--ease-out`,
+// Duplicate `--t-move` `--ease-spring`; reduced motion at once), and the last
+// removal hands the focus to A02's yellow button. Rects are sampled on every
+// animation frame for a second from just before the click.
+
+/** One animation frame: ms since the sampling began, the x of the live tile
+ *  followed, the fading copy, A02's yellow button and whether it has focus. */
+interface Frame {
+  t: number
+  x: number | null
+  ghost: { x: number; y: number; width: number; opacity: number } | null
+  main: boolean
+  focused: boolean
+}
+
+const SAMPLE_MS = 1000
+
+async function sampleFrames(page: Page, title: string) {
+  await page.evaluate(
+    ([followed, ms]) => {
+      const frames: Frame[] = []
+      window.__frames = frames
+      const t0 = performance.now()
+      const step = () => {
+        const t = performance.now() - t0
+        const live = [
+          ...document.querySelectorAll('.pk-bookgrid > .pk-booktile'),
+        ].find(
+          (el) => el.querySelector('.pk-book-title')?.textContent === followed,
+        )
+        const ghost = document.querySelector<HTMLElement>(
+          '.pk-booktile.is-leaving',
+        )
+        const g = ghost?.getBoundingClientRect()
+        const main = [
+          ...document.querySelectorAll('.pk-btn[data-form="main"]'),
+        ].find((el) => el.textContent === 'Choose a photo folder…')
+        frames.push({
+          t,
+          x: live ? live.getBoundingClientRect().x : null,
+          ghost:
+            ghost && g
+              ? {
+                  x: g.x,
+                  y: g.y,
+                  width: g.width,
+                  opacity: Number(getComputedStyle(ghost).opacity),
+                }
+              : null,
+          main: main !== undefined,
+          focused: main !== undefined && document.activeElement === main,
+        })
+        if (t < ms) requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    },
+    [title, SAMPLE_MS] as const,
+  )
+}
+
+async function framesSampled(page: Page): Promise<Frame[]> {
+  await page.waitForFunction(
+    (ms) => (window.__frames?.at(-1)?.t ?? 0) >= ms,
+    SAMPLE_MS,
+  )
+  return page.evaluate(() => window.__frames ?? [])
+}
+
+/** The x values strictly between `from` and `to` (by more than 1 px). */
+const between = (frames: Frame[], from: number, to: number) =>
+  frames.filter(
+    (f) =>
+      f.x !== null &&
+      f.x > Math.min(from, to) + 1 &&
+      f.x < Math.max(from, to) - 1,
+  )
+
+const xOf = async (page: Page, title: string) => {
+  const box = await tile(page, title).boundingBox()
+  if (box === null) throw new Error(`no tile ${title}`)
+  return box
+}
+
+/** Remove the book `title` through its "…" and the question, sampling `next`. */
+async function removeSampled(page: Page, title: string, next: string) {
+  await more(page, title).click()
+  await page.getByRole('menuitem', { name: 'Remove…' }).click()
+  const button = page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Remove book', exact: true })
+  await expect(button).toBeVisible()
+  await sampleFrames(page, next)
+  await button.click()
+  return framesSampled(page)
+}
+
+/** Duplicate the book `title`, sampling `followed`. */
+async function duplicateSampled(page: Page, title: string, followed: string) {
+  await more(page, title).click()
+  const item = page.getByRole('menuitem', { name: 'Duplicate' })
+  await expect(item).toBeVisible()
+  await sampleFrames(page, followed)
+  await item.click()
+  return framesSampled(page)
+}
+
+/** The kit's `recents-home`, live (no `still`): its nine books, settled. */
+async function kitBooks(page: Page) {
+  await noRemote(page)
+  await page.goto('/uikit/#/full/recents-home')
+  await settled(page)
+}
+
+test.describe('M283 Remove and Duplicate move', () => {
+  test('Remove: the copy fades where the tile stood, the next one closes up over ~240 ms', async ({
+    page,
+  }) => {
+    await libraryWith(page, NINE)
+    const old = await xOf(page, 'Tyrol, March')
+    const from = (await xOf(page, 'Iceland, ring road')).x
+
+    const frames = await removeSampled(
+      page,
+      'Tyrol, March',
+      'Iceland, ring road',
+    )
+    const fading = frames.filter((f) => f.ghost !== null)
+    expect(fading.length).toBeGreaterThan(1)
+    const first = fading[0]
+    expect(first?.ghost?.x).toBeCloseTo(old.x, 0)
+    expect(first?.ghost?.y).toBeCloseTo(old.y, 0)
+    expect(first?.ghost?.width).toBeCloseTo(old.width, 0)
+    // it fades over `--t-state` (120 ms) and leaves
+    const start = first?.t ?? 0
+    const span = (fading.at(-1)?.t ?? 0) - start
+    expect(span).toBeGreaterThan(60)
+    expect(span).toBeLessThan(500)
+    expect(Math.min(...fading.map((f) => f.ghost?.opacity ?? 1))).toBeLessThan(
+      0.9,
+    )
+    expect(frames.at(-1)?.ghost).toBeNull()
+    // Iceland passes through the x between (not one frame's jump), at ~120 ms too
+    const to = frames.at(-1)?.x ?? NaN
+    expect(Math.abs(to - from)).toBeGreaterThan(100)
+    const moving = between(frames, from, to)
+    expect(moving.length).toBeGreaterThan(0)
+    expect(
+      moving.some((f) => f.t >= start + 60 && f.t <= start + 200),
+    ).toBeTruthy()
+  })
+
+  test('Duplicate: the next tile springs past its new place and back, as the kit’s', async ({
+    page,
+  }) => {
+    const overshoot = async () => {
+      const from = (await xOf(page, 'Thailand, summer 2026')).x
+      const frames = await duplicateSampled(
+        page,
+        'Japan, in the rain',
+        'Thailand, summer 2026',
+      )
+      const to = frames.at(-1)?.x ?? NaN
+      const xs = frames.flatMap((f) => (f.x === null ? [] : [f.x]))
+      return {
+        from,
+        to,
+        peak: Math.max(...xs),
+        // on the way and past the end: neither where it was nor where it ends
+        moving: frames.filter(
+          (f) =>
+            f.x !== null && Math.abs(f.x - from) > 1 && Math.abs(f.x - to) > 1,
+        ),
+      }
+    }
+    await kitBooks(page)
+    const kit = await overshoot()
+    await libraryWith(page, NINE)
+    const product = await overshoot()
+    expect(product.from).toBeCloseTo(kit.from, 0)
+    expect(product.to).toBeCloseTo(kit.to, 0)
+    expect(kit.to - kit.from).toBeGreaterThan(100)
+    for (const run of [kit, product]) {
+      expect(run.moving.length).toBeGreaterThan(1)
+      // `--ease-spring` overshoots the end
+      expect(run.peak).toBeGreaterThan(run.to + 1)
+    }
+  })
+})
+
+test.describe('M283 reduced motion: at once', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('Remove and Duplicate: no copy, no x between', async ({ page }) => {
+    await libraryWith(page, NINE)
+    const from = (await xOf(page, 'Iceland, ring road')).x
+    const removed = await removeSampled(
+      page,
+      'Tyrol, March',
+      'Iceland, ring road',
+    )
+    expect(removed.filter((f) => f.ghost !== null)).toHaveLength(0)
+    expect(removed.at(-1)?.x).not.toBeCloseTo(from, 0)
+    expect(between(removed, from, removed.at(-1)?.x ?? NaN)).toHaveLength(0)
+
+    const was = (await xOf(page, 'Thailand, summer 2026')).x
+    const copied = await duplicateSampled(
+      page,
+      'Japan, in the rain',
+      'Thailand, summer 2026',
+    )
+    expect(copied.at(-1)?.x).not.toBeCloseTo(was, 0)
+    expect(between(copied, was, copied.at(-1)?.x ?? NaN)).toHaveLength(0)
+  })
+})
+
+test('M284 the last book removed: the yellow button has the focus in the frame A02 appears; Tab goes as in the kit', async ({
+  page,
+}) => {
+  // the kit: its nine books removed, the focus on the yellow button, then Tab
+  await kitBooks(page)
+  for (let left = 9; left > 0; left--) {
+    await grid(page)
+      .getByRole('listitem')
+      .first()
+      .getByRole('button', { name: 'More' })
+      .click()
+    await page.getByRole('menuitem', { name: 'Remove…' }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Remove book', exact: true })
+      .click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  }
+  const kitMain = page.getByRole('button', { name: 'Choose a photo folder…' })
+  await expect(kitMain).toBeFocused()
+  await page.keyboard.press('Tab')
+  const kitNext = await page.evaluate(() =>
+    document.activeElement?.textContent.trim(),
+  )
+
+  await libraryWith(page, [['Ruby', 210, 210]])
+  const frames = await removeSampled(page, 'Ruby', 'Ruby')
+  const shownAt = frames.findIndex((f) => f.main)
+  expect(shownAt).toBeGreaterThan(-1)
+  // focused in the frame it appears (or, at most, the next one)
+  expect(frames.slice(shownAt, shownAt + 2).some((f) => f.focused)).toBeTruthy()
+  const main = page.getByRole('button', { name: 'Choose a photo folder…' })
+  await expect(main).toBeFocused()
+  await page.keyboard.press('Tab')
+  const next = await page.evaluate(() =>
+    document.activeElement?.textContent.trim(),
+  )
+  expect(kitNext).toBeTruthy()
+  expect(next).toBe(kitNext)
 })
 
 test('L7 Search: in, norway (NoMatch with the count), Esc clears', async ({

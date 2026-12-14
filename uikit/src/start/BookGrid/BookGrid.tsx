@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import "./BookGrid.css"
 
+export { type BookGridMotion, useBookGridMotion } from "./motion"
+
 export interface BookGridProps {
   children: ReactNode
   /** The library folder is being read: the places stand in it (spec 4.2 "Reading the folder"). */

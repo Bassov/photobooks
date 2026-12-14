@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useWalk } from "../../demo/walk"
 import { PictureHold } from "../../ui/Picture/Picture"
 import type { ToastContent } from "../../ui/ToastRegion/ToastRegion"
-import { BookGrid } from "../BookGrid/BookGrid"
+import { BookGrid, useBookGridMotion } from "../BookGrid/BookGrid"
 import { BookPlace } from "../BookPlace/BookPlace"
 import { BooksHead } from "../BooksHead/BooksHead"
 import { matchBooks } from "../BooksHead/search"
@@ -88,50 +88,8 @@ function useTwoRows(root: RefObject<HTMLElement | null>, reading: boolean): numb
   return cols * 2
 }
 
-/** Where each tile stands (by its book), to move the others over `--t-move` after a Duplicate or a Remove
- *  (spec 4.2), and the easing they move with. */
-interface Moved {
-  at: Map<string, DOMRect>
-  easing: "--ease-spring" | "--ease-out"
-}
-
 const tilesOf = (root: HTMLElement | null) =>
   [...(root?.querySelectorAll<HTMLElement>(".pk-bookgrid > .pk-booktile") ?? [])]
-
-function places(root: HTMLElement | null, slugs: readonly string[]): Map<string, DOMRect> {
-  return new Map(tilesOf(root).map((el, i) => [slugs[i] ?? "", el.getBoundingClientRect()]))
-}
-
-const ms = (root: Element, name: string, fallback: number) =>
-  parseFloat(getComputedStyle(root).getPropertyValue(name)) || fallback
-
-const moves = () => !isStill() && !matchMedia("(prefers-reduced-motion: reduce)").matches
-
-/** The removed tile fades out in `--t-state` where it stood (spec 4.2 "Remove"): a copy of it, out of the
- *  list and of the accessibility tree, while the others close up under it. */
-function fadeOut(root: HTMLElement | null, tile: HTMLElement | undefined) {
-  if (!root || !tile) return
-  const r = tile.getBoundingClientRect()
-  const o = root.getBoundingClientRect()
-  const ghost = tile.cloneNode(true) as HTMLElement
-  ghost.removeAttribute("role")
-  ghost.setAttribute("aria-hidden", "true")
-  ghost.inert = true
-  for (const el of ghost.querySelectorAll("[id]")) el.removeAttribute("id")
-  ghost.classList.add("is-leaving")
-  Object.assign(ghost.style, {
-    left: `${String(r.left - o.left)}px`,
-    top: `${String(r.top - o.top)}px`,
-    width: `${String(r.width)}px`,
-  })
-  root.append(ghost)
-  const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: ms(root, "--t-state", 120),
-    fill: "forwards",
-  })
-  const drop = () => ghost.remove()
-  fade.finished.then(drop, drop)
-}
 
 function Live({ start }: { start: BooksState }) {
   const still = isStill()
@@ -160,12 +118,13 @@ function Live({ start }: { start: BooksState }) {
   const removed = useRef(new Set<string>())
   const head = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const before = useRef<Moved | null>(null)
   // where the focus goes once a question has gone (spec 4.2 "Remove", Designer decision)
   const focusAfter = useRef<(() => HTMLElement | null | undefined) | null>(null)
   const sorted = useMemo(() => sortBooks(own, sort), [own, sort])
   const books = matchBooks(sorted, query)
   const slugs = books.map((b) => b.slug)
+  // after a Duplicate or a Remove the others move from their old places to the new ones (reduced motion: at once)
+  const motion = useBookGridMotion(list, slugs)
 
   // the library folder being read (spec 4.2): the places, then the books fade in together; `&still=1` keeps it
   const [reading, setReading] = useState(start.reading ?? false)
@@ -184,31 +143,10 @@ function Live({ start }: { start: BooksState }) {
     setOwn((all) => all.map((b) => (b.slug === slug ? { ...b, title } : b)))
   }
   const duplicate = (slug: string) => () => {
-    before.current = { at: places(list.current, slugs), easing: "--ease-spring" }
+    motion.duplicating()
     made.current += 1
     setOwn((all) => withCopy(all, slug, SAMPLE_NOW + made.current))
   }
-  // after a Duplicate or a Remove the others move from their old places to the new ones (reduced motion: at once)
-  useLayoutEffect(() => {
-    const was = before.current
-    before.current = null
-    const root = list.current
-    if (!was || !root || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const duration = ms(root, "--t-move", 240)
-    const easing = getComputedStyle(root).getPropertyValue(was.easing).trim() || "ease-out"
-    const now = places(root, slugs)
-    const tiles = tilesOf(root)
-    slugs.forEach((slug, i) => {
-      const from = was.at.get(slug)
-      const to = now.get(slug)
-      const el = tiles[i]
-      if (!from || !to || !el) return
-      const dx = from.left - to.left
-      const dy = from.top - to.top
-      if (dx === 0 && dy === 0) return
-      el.animate([{ translate: `${String(dx)}px ${String(dy)}px` }, { translate: "0 0" }], { duration, easing })
-    })
-  })
   // once the question's scrim has left the root, the focus goes where the answer sends it
   useEffect(() => {
     const pick = focusAfter.current
@@ -227,11 +165,7 @@ function Live({ start }: { start: BooksState }) {
   const remove = () => {
     if (!removingBook) return
     const at = slugs.indexOf(removingBook.slug)
-    const root = list.current
-    if (moves()) {
-      before.current = { at: places(root, slugs), easing: "--ease-out" }
-      fadeOut(root, tilesOf(root)[at])
-    }
+    if (!isStill()) motion.removing(at)
     removed.current.add(removingBook.slug)
     setOwn((all) => all.filter((b) => b.slug !== removingBook.slug))
     toasts.add({ text: `“${removingBook.title}” removed` })
