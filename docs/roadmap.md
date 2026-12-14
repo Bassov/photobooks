@@ -439,6 +439,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [principles-select-keys](roadmap/P5/principles-select-keys.md) — Bug: /next-roadmap-item principles-select-keys
 - [ ] [feature] [craft-selection-masters](roadmap/P5/craft-selection-masters.md) — Masters tab context joins the editor selection union
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
+- [ ] [feature] [polka-custom-state](roadmap/P5/polka-custom-state.md) — Bug: /next-roadmap-item polka-custom-state
 - [ ] [lite] [review-f12b-opfs-eviction](roadmap/P5/review-f12b-opfs-eviction.md) — Bug: /next-roadmap-item review-f12b-opfs-eviction
 - [ ] [lite] [demo-master-book-settings](roadmap/P5/demo-master-book-settings.md) — Bug: /next-roadmap-item demo-master-book-settings
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
