@@ -1,17 +1,15 @@
+import { photoSrc } from '../kitSample'
 import type { LoosePrint } from '../kitStart'
 
-/** The kit's sample host (`uikit/src/sample`): the same pictures, from the same address. */
-export const SAMPLE_HOST =
-  'https://polka-demo-photos.photobooks-bassov.workers.dev/4a13e4286770'
-
 /** A sample photograph at 640 and its tone: photo content (the kit's
- *  `toneOf`), not a chrome colour, so it is data, written as `#rrggbb`. */
+ *  `toneOf`), not a chrome colour, so it is data, written as `#rrggbb`. The
+ *  address comes through the door `kitSample` (the host is named in the kit only). */
 const print = (
   id: string,
   tone: number,
   rest: Omit<LoosePrint, 'src' | 'tone'>,
 ): LoosePrint => ({
-  src: `${SAMPLE_HOST}/${id}-640.webp`,
+  src: photoSrc(id, 640),
   // six hex digits each (the test equals the kit's value)
   tone: `#${tone.toString(16)}`,
   ...rest,
