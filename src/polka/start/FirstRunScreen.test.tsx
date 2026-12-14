@@ -1,10 +1,23 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const session = await vi.hoisted(async () =>
   (await import('./sessionDouble.test-helpers')).createSessionDouble(),
 )
 vi.mock('../../editor/projectSession', () => session)
+const making = vi.hoisted(() => ({
+  makeBookFromFolder: vi.fn(),
+  pickFolderWithDirectoryPicker: vi.fn(),
+}))
+vi.mock('../../editor/session/bookFromFolder', () => making)
+vi.mock('../../photo/pickPhotos', () => making)
 
 const { FirstRunScreen } = await import('./FirstRunScreen')
 const { firstRunStep, forgetFirstRunStepForTests } =
@@ -100,7 +113,7 @@ describe('FirstRunScreen', () => {
     const photos = screen.getByRole('button', {
       name: 'Choose a photo folder…',
     })
-    expect(photos.hasAttribute('disabled')).toBe(true)
+    expect(photos.hasAttribute('disabled')).toBe(false)
 
     press('Change', 'link')
     expect(session.changeLibraryFolder).toHaveBeenCalledOnce()
@@ -220,5 +233,110 @@ describe('FirstRunScreen', () => {
 
     expect(yellow()?.textContent).toBe('Try again')
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('FirstRunScreen: a book from a folder (§8 P07b)', () => {
+  const root = () => screen.getByRole('region', { name: 'Start' })
+  const files = { dataTransfer: { types: ['Files'] } }
+
+  it('A02: the folder is read with the button off, then no photos until Back', async () => {
+    session.patch({ surface: 'library', libraryLabel: 'Polka' })
+    let made!: (value: unknown) => void
+    making.pickFolderWithDirectoryPicker.mockResolvedValue({
+      directory: { kind: 'directory', name: 'Trip' },
+    })
+    making.makeBookFromFolder.mockReturnValue(
+      new Promise((resolve) => {
+        made = resolve
+      }),
+    )
+    render(<FirstRunScreen />)
+
+    press('Choose a photo folder…')
+    await waitFor(() => {
+      expect(making.makeBookFromFolder).toHaveBeenCalledOnce()
+    })
+    expect(
+      screen
+        .getByRole('button', { name: 'Choose a photo folder…' })
+        .hasAttribute('disabled'),
+    ).toBe(true)
+
+    await act(async () => {
+      made({ ok: false, reason: 'no-photos', folder: 'Trip', files: null })
+      await Promise.resolve()
+    })
+    const h1 = await screen.findByRole('heading', {
+      name: 'No photos in Trip.',
+    })
+    expect(h1).toBeTruthy()
+    expect(screen.getByText('The folder is empty.')).toBeTruthy()
+    expect(document.activeElement).toBe(yellow())
+    expect(yellow()?.textContent).toContain('Choose a folder…')
+
+    // another folder with no photo: its screen takes the focus again
+    making.makeBookFromFolder.mockResolvedValue({
+      ok: false,
+      reason: 'no-photos',
+      folder: 'Trip',
+      files: { count: 2, heic: 0 },
+    })
+    act(() => {
+      yellow()?.blur()
+    })
+    press('Choose a folder…')
+    await screen.findByText(
+      'Polka found 2 files in the folder, and none of them is a photo it can open.',
+    )
+    expect(document.activeElement).toBe(yellow())
+
+    // Chrome asks again: its screen, not the folder's
+    act(() => {
+      session.patch({ accessPhase: 'permission-required' })
+    })
+    expect(
+      screen.queryByRole('heading', { name: 'No photos in Trip.' }),
+    ).toBeNull()
+    act(() => {
+      session.patch({ accessPhase: 'idle' })
+    })
+
+    press('Back to your books', 'link')
+    expect(
+      screen.getByRole('heading', { name: 'Books are kept in Polka' }),
+    ).toBeTruthy()
+  })
+
+  it('A02: a folder carried over lifts the book and shows the frame', () => {
+    session.patch({ surface: 'library', libraryLabel: 'Polka' })
+    render(<FirstRunScreen />)
+
+    fireEvent.dragEnter(root(), files)
+    expect(document.querySelector('.pk-ebook[data-lifted]')).not.toBeNull()
+    expect(document.querySelector('.pk-dropframe[data-over]')).not.toBeNull()
+  })
+
+  it.each([
+    ['first run', {}],
+    ['Chrome asks again', { accessPhase: 'permission-required' }],
+  ])('%s: no frame, a drop is refused', (_name, patch) => {
+    session.patch(patch)
+    render(<FirstRunScreen />)
+
+    fireEvent.dragEnter(root(), files)
+    expect(document.querySelector('.pk-dropframe[data-over]')).toBeNull()
+    expect(document.querySelector('.pk-ebook[data-lifted]')).toBeNull()
+
+    // the refusal is said in the screen's own toasts
+    act(() => {
+      fireEvent.drop(root(), files)
+    })
+    expect(
+      screen.getByText(
+        'Choose the library folder first: the book needs somewhere to be kept.',
+      ),
+    ).toBeTruthy()
+    expect(making.makeBookFromFolder).not.toHaveBeenCalled()
   })
 })

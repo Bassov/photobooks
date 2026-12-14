@@ -275,7 +275,7 @@ test('L1 B01: head, grid and tile parts equal the kit; covers 160 tall', async (
   await expect(page).toHaveTitle('Polka')
   await expect(shown(page)).toHaveText(TITLES)
   await expect(page.locator('.pk-foldername')).toHaveText('Polka')
-  await expect(page.getByRole('button', { name: 'New book…' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'New book…' })).toBeEnabled()
   await expect(page.locator('.pk-bookshead-search')).not.toHaveAttribute(
     'data-disabled',
   )

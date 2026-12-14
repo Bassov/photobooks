@@ -27,6 +27,7 @@ import {
   NoMatch,
   RemoveBookDialog,
   type SortKey,
+  useFolderDrop,
 } from '../kitStart'
 import {
   failureText,
@@ -35,9 +36,11 @@ import {
   shelfOrder,
   toShelfBooks,
 } from './booksView'
+import { NoPhotos } from './NoPhotos'
 import { StartFrame } from './StartFrame'
 import { StartToasts, useProjectSnapshot } from './startState'
 import { TileCover } from './TileCover'
+import { useMakeBook } from './useMakeBook'
 import './BooksScreen.css'
 
 /** How long `Books are now kept in <name>` stands, and its key (§6 B10, B11). */
@@ -89,9 +92,6 @@ const tilesOf = () => [
 const COVER = ':scope > button'
 const MORE = '.pk-iconbtn'
 
-/** Until P07b `New book…` is the kit's off button (§2 "Until P07 and P08"). */
-const NO_NEW_BOOK = () => undefined
-
 export interface BooksScreenProps {
   /** This library's books; `null` while they are read (B13). */
   listing: Listing | null
@@ -116,6 +116,12 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
   const head = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const focusAfter = useRef<FocusAfter | null>(null)
+  const make = useMakeBook(toasts)
+  const drop = useFolderDrop({
+    library: true,
+    onMakeBook: make.dropped,
+    toasts,
+  })
   const name = libraryLabel ?? 'library folder'
   const reading = listing === null
   const all = useMemo(
@@ -132,13 +138,20 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
     setArriving(!reading)
   }
 
-  // `New book…` stays off until P07b: the kit's head has no prop for it alone
+  // `New book…` is off while a folder is read (§8), as the kit's head puts
+  // it off while the books are read: the head has no prop for it alone
+  const newOff = make.reading || reading
   useLayoutEffect(() => {
     const button =
       head.current?.querySelector<HTMLButtonElement>('.pk-bookshead-new')
-    if (button) {
-      button.disabled = true
+    if (!button) {
+      return
+    }
+    button.disabled = newOff
+    if (newOff) {
       button.dataset.disabled = 'true'
+    } else {
+      delete button.dataset.disabled
     }
   })
 
@@ -273,9 +286,12 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
 
   return (
     <StartToasts.Provider value={toasts}>
-      <StartFrame>
+      <StartFrame drop={drop}>
+        {make.noPhotos !== null ? (
+          <NoPhotos found={make.noPhotos} make={make} />
+        ) : null}
         {/* the part under the bar scrolls as a whole; the bar stays */}
-        <div className="po-books-scroll">
+        <div className="po-books-scroll" hidden={make.noPhotos !== null}>
           <div className="po-books" ref={list}>
             <BooksHead
               ref={head}
@@ -288,7 +304,7 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
               onSort={setSort}
               query={query}
               onSearch={setQuery}
-              onNewBook={NO_NEW_BOOK}
+              onNewBook={make.choose}
             />
             {reading ? (
               <BookGrid busy>
