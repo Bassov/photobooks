@@ -83,7 +83,6 @@ function setStateOfA(): void {
   const spreadId = getBookStoreSnapshot().book.spreads[0]?.id ?? 'spread-1'
   setSelectedAssetIds([SHARED_ASSET])
   startTextEdit({ spreadId, frameId: 'text-a' })
-  commitZoom(2.5, 400, 300)
   appendImportErrors([
     {
       id: 'err-a',
@@ -105,12 +104,6 @@ function stateSeen() {
     selectedAsset: getSelectedAssetId(),
     selectedAssets: getSelectedAssetIds(),
     textEdit: getTextEdit(),
-    camera: {
-      zoom: getCommittedCamera().zoom,
-      left: getCommittedCamera().scrollLeft,
-      top: getCommittedCamera().scrollTop,
-      live: getLiveZoom(),
-    },
     importErrors: getImportErrors().map((error) => error.id),
     importErrorsPanelOpen: isImportErrorsPanelOpen(),
     relinkStatuses: [...getRelinkStatuses().keys()],
@@ -125,7 +118,6 @@ const NOTHING_OF_A = {
   selectedAsset: null,
   selectedAssets: [],
   textEdit: null,
-  camera: { zoom: 1, left: 0, top: 0, live: 1 },
   importErrors: [],
   importErrorsPanelOpen: false,
   relinkStatuses: [],
@@ -178,5 +170,30 @@ describe('per-book editor state across a book switch', () => {
     await leaveEditorForLibrary()
 
     expect(stateSeen()).toEqual(NOTHING_OF_A)
+  })
+
+  it('a selection made in book B after the switch stays', async () => {
+    const { bookB } = await openBookA()
+    const opened = await openBookFromLibrary(bookB)
+    assert(opened.ok, 'expected book B open')
+
+    setSelectedAssetIds([SHARED_ASSET])
+    await Promise.resolve()
+
+    expect(getSelectedAssetIds()).toEqual([SHARED_ASSET])
+  })
+
+  it('a switch leaves the camera to the canvas, which fits it on mount', async () => {
+    const { bookB } = await openBookA()
+    commitZoom(2.5, 400, 300)
+
+    const opened = await openBookFromLibrary(bookB)
+    assert(opened.ok, 'expected book B open')
+
+    expect({
+      zoom: getCommittedCamera().zoom,
+      left: getCommittedCamera().scrollLeft,
+      live: getLiveZoom(),
+    }).toEqual({ zoom: 2.5, left: 400, live: 2.5 })
   })
 })

@@ -114,7 +114,6 @@ describe('resetOpenBookState', () => {
       'textEdit',
       'frameSelection',
       'gallerySelection',
-      'camera',
       'importErrors',
       'relink',
       'filmstripGridFocus',

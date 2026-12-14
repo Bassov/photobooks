@@ -1,5 +1,4 @@
 import { resetBookStore, type BookStoreInit } from '../bookStore'
-import { resetCameraStore } from '../cameraStore'
 import { resetFilmstripGridFocus } from '../filmstripGridFocus'
 import { resetFrameSelection } from '../frameSelection'
 import { resetGallerySelection } from '../gallerySelection'
@@ -18,13 +17,17 @@ const resets = new Map<string, () => void>()
 /**
  * The editor stores that hold the open book's ids. Built per call (not a
  * module-load registration) so each reset reads the current list.
+ *
+ * The camera (`cameraStore`) is left out on purpose: the canvas fits the
+ * camera only when it mounts, and some paths (activation, the session-only
+ * sample) reset with the canvas already mounted, so a camera reset there
+ * leaves the canvas at zoom 1, unfitted. Fitting on book change is a follow-up.
  */
 function editorStoreResets(): [string, () => void][] {
   return [
     ['textEdit', cancelTextEdit],
     ['frameSelection', resetFrameSelection],
     ['gallerySelection', resetGallerySelection],
-    ['camera', resetCameraStore],
     [
       'importErrors',
       () => {
