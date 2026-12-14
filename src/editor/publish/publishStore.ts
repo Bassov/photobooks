@@ -6,18 +6,32 @@ import {
   type JobClock,
   type JobStore,
 } from '../export/jobStore'
-import type { PublishFailure, PublishSummary } from './publishText'
+import type {
+  PublishFailure,
+  PublishPhase,
+  PublishSummary,
+} from './publishText'
+
+/**
+ * P42a: the phase and its counters behind a progress percent (the Finish
+ * sheet's step). All three or none: absent until a progress names them.
+ */
+interface PublishStep {
+  phase: PublishPhase
+  done: number
+  total: number
+}
 
 /** Designer spec in-app-publish §1: pill / dialog run state. */
 export type PublishState =
   | { kind: 'idle' }
-  | { kind: 'running'; percent: number }
+  | ({ kind: 'running'; percent: number } & Partial<PublishStep>)
   | { kind: 'done'; summary: PublishSummary; bookUrl: string; homeUrl: string }
   | { kind: 'failed'; failure: PublishFailure }
 
 export type PublishEvent =
   | { type: 'start' }
-  | { type: 'progress'; percent: number }
+  | { type: 'progress'; percent: number; step?: PublishStep }
   | { type: 'done'; summary: PublishSummary; bookUrl: string; homeUrl: string }
   | { type: 'failed'; failure: PublishFailure }
   /** "Published" has been shown long enough. */
@@ -32,7 +46,18 @@ export const PUBLISH_PROGRESS_MS = JOB_PROGRESS_MS
 /** The check stays on the pill this long. */
 export const PUBLISH_DONE_MS = JOB_DONE_MS
 
-/** Pure transitions; one run at a time, percent never goes back. */
+function sameStep(state: Partial<PublishStep>, step: PublishStep): boolean {
+  return (
+    state.phase === step.phase &&
+    state.done === step.done &&
+    state.total === step.total
+  )
+}
+
+/**
+ * Pure transitions; one run at a time, percent never goes back. A progress
+ * at the same percent is taken only when it moves the step's counters.
+ */
 export function reducePublish(
   state: PublishState,
   event: PublishEvent,
@@ -40,10 +65,19 @@ export function reducePublish(
   switch (event.type) {
     case 'start':
       return state.kind === 'running' ? state : { kind: 'running', percent: 0 }
-    case 'progress':
-      return state.kind !== 'running' || event.percent <= state.percent
-        ? state
-        : { kind: 'running', percent: event.percent }
+    case 'progress': {
+      if (state.kind !== 'running' || event.percent < state.percent) {
+        return state
+      }
+      const { step } = event
+      if (
+        event.percent === state.percent &&
+        (step === undefined || sameStep(state, step))
+      ) {
+        return state
+      }
+      return { kind: 'running', percent: event.percent, ...step }
+    }
     case 'done': {
       const { summary, bookUrl, homeUrl } = event
       return state.kind === 'running'
