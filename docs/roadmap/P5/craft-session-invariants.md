@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item craft-session-invariants
+Status: done
 
 Step 1 of `openspec/changes/craft-session-state/tasks.md`: record today's session behaviour before craft-session-state moves its state. Plan of record: `openspec/changes/craft-session-state/design.md` (snapshot tuple, invariants, `## Touch-set & Test Plan`). Lite: new test-side files only, no product edit, no spec delta (the delta belongs to craft-session-state).
 
