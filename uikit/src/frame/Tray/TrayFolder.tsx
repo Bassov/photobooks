@@ -5,7 +5,7 @@ import { Dialog } from "../../ui/Dialog/Dialog"
 import { Icon } from "../../ui/Icon/Icon"
 import { Menu, MenuItem, MenuTrigger } from "../../ui/Menu/Menu"
 import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
-import { changeFolderWords, checkNote, nextTrayFolder } from "./trayFolder"
+import { changeFolderWords, checkNote, nextTrayFolder, trayFolders } from "./trayFolder"
 
 export interface TrayFolderProps {
   /** The book's photo folder as the page gives it. */
@@ -85,7 +85,7 @@ export function TrayFolder({ folder, busy, onCheck, onChangeFolder }: TrayFolder
             title="Change the photo folder?"
             confirm="Choose a folder…"
             onConfirm={() => {
-              setChosen(nextTrayFolder(shown))
+              setChosen(nextTrayFolder(shown, trayFolders(folder)))
             }}
           >
             {changeFolderWords(shown)}
