@@ -1,5 +1,5 @@
 import { FOCUS } from "../../demo/book"
-import { makingDemo } from "../../Making/MakingDemo"
+import { makingDemo } from "../../demo/MakingDemo"
 import type { BookScenario } from "../../scenarios"
 
 /* B18 rd-book-making-fly: the photos fly from the sorted sheet into the whole book, 900 ms in (Studio `02f`,

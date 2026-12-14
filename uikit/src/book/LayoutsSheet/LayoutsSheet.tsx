@@ -8,9 +8,8 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
 import { Stepper } from "../../ui/Stepper/Stepper"
-import { customName, framesWord } from "../demo/custom"
-import type { Layout } from "../demo/layouts"
 import { TemplateCell } from "../TemplateCell/TemplateCell"
+import type { Layout } from "../types"
 import {
   BACKGROUNDS,
   CHIPS,
@@ -21,7 +20,8 @@ import {
   type Sheet,
   type SheetChip,
   type SheetTab,
-} from "../demo/useSheet"
+} from "./sheet"
+import { chipsName, customName, framesWord, noTemplates } from "./words"
 import "./LayoutsSheet.css"
 
 const pct = (v: number) => `${String(v * 100)}%`
@@ -58,10 +58,15 @@ function Tile({ layout, onHover }: { layout: Layout; onHover: (id: string, on: b
 
 /** The spread's own arrangement before `Save as template` (rd-book-1 2.5, `04c`): a picture of what the spread has,
  *  not a button (a press could do nothing), and its name, `Custom` over `10 frames`. */
-function OwnLine({ layout }: { layout: Layout }) {
+function OwnLine({ layout, page }: { layout: Layout; page: boolean }) {
   return (
     <>
-      <div className="pk-lsheet-own" role="img" aria-label={customName(layout.frames.length)}>
+      <div
+        className="pk-lsheet-own"
+        role="img"
+        aria-label={customName(layout.frames.length)}
+        data-page={page ? "" : undefined}
+      >
         {layout.frames.map((f, i) => (
           <i key={i} style={{ left: pct(f.x), top: pct(f.y), width: pct(f.w), height: pct(f.h) }} />
         ))}
@@ -74,16 +79,13 @@ function OwnLine({ layout }: { layout: Layout }) {
   )
 }
 
-/** The empty state's title on My templates (hand-off 4.6; Designer spec rd-book 4.6): none at all, or none that
- *  holds the chip's number of photos. */
-function noTemplates(photos: number | null) {
-  if (photos === null) return "No templates yet"
-  return photos >= 4 ? "No templates for 4 or more photos" : `No templates for ${String(photos)} photo${photos === 1 ? "" : "s"}`
-}
-
 /** The Layouts sheet beside the spread (Studio `.k-sheet`, `04`; hand-off 4.6): 356 wide at the table's right,
- *  the table's height. The head and the tabs with the chips stay; the rest scrolls inside in a short window. */
+ *  the table's height. The head and the tabs with the chips stay; the rest scrolls inside in a short window.
+ *  `sheet.page`: a single page's tiles, three a row, and its words (rd-prod-w2-2 §3.3); `sheet.saveOff`:
+ *  `Save as template` off in its place. */
 export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
+  const page = sheet.page === true
+  const empty = noTemplates(page, sheet.noTemplates, sheet.photos)
   return (
     <aside className="pk-lsheet" aria-label="Layouts">
       <div className="pk-lsheet-h">
@@ -101,7 +103,7 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
           onSelectionChange={(k) => sheet.setTab(k as SheetTab)}
         />
         <ChipGroup
-          aria-label="Photos on the spread"
+          aria-label={chipsName(page)}
           disallowEmptySelection
           selectedKeys={[sheet.chip]}
           onSelectionChange={(keys) => {
@@ -118,14 +120,11 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
       </div>
       <div className="pk-lsheet-body">
         {sheet.tiles.length === 0 ? (
-          <EmptyState
-            className="pk-lsheet-none"
-            title={noTemplates(sheet.noTemplates ? null : sheet.photos)}
-            text="Save as template keeps this spread’s frames for other spreads."
-          />
+          <EmptyState className="pk-lsheet-none" title={empty.title} text={empty.text} />
         ) : (
           <ToggleButtonGroup
             className="pk-lsheet-tiles"
+            data-page={page ? "" : undefined}
             aria-label={sheet.tab === "all" ? "Layouts" : "My templates"}
             selectionMode="single"
             selectedKeys={sheet.pressed === null ? [] : [sheet.pressed]}
@@ -153,8 +152,12 @@ export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
           </ToggleButtonGroup>
         )}
         <div className="pk-lsheet-acts" data-own={sheet.custom ? "" : undefined}>
-          {sheet.custom ? <OwnLine layout={sheet.custom} /> : null}
-          <Button size={28} onPress={sheet.save}>
+          {sheet.custom ? <OwnLine layout={sheet.custom} page={page} /> : null}
+          <Button
+            size={28}
+            onPress={sheet.save}
+            {...(sheet.saveOff === true && { isDisabled: true, "aria-disabled": "true" as const })}
+          >
             Save as template
           </Button>
         </div>

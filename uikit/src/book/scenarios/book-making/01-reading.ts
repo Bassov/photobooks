@@ -1,5 +1,5 @@
 import { FOCUS } from "../../demo/book"
-import { makingDemo } from "../../Making/MakingDemo"
+import { makingDemo } from "../../demo/MakingDemo"
 import type { BookScenario } from "../../scenarios"
 
 /* B17 rd-book-making: the folder being read, 23 of its 38 photos on the table in the contact sheet (Studio `02e`,

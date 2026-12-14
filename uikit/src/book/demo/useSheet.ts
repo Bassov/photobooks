@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react"
+import { BACKGROUNDS, type SheetChip, type SheetTab } from "../LayoutsSheet/sheet"
 import { contactSheet, gridOf, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
 import {
   deletedWords,
@@ -15,18 +16,17 @@ import {
    leaves; a click keeps it. `Contact sheet` lays the spread out as a grid inside the Spacing margins; then no tile
    is pressed and the steppers and sliders change the grid as they move. */
 
-export type SheetTab = "all" | "mine"
-export type SheetChip = "any" | "1" | "2" | "3" | "4+"
-
-export const CHIPS: readonly SheetChip[] = ["any", "1", "2", "3", "4+"]
-/** The six grounds of `Background` (Studio kit.js `swatches`), white first. */
-export const BACKGROUNDS = ["#ffffff", "#f2ecdf", "#d9d9d5", "#8e908b", "#3a3a38", "#111111"] as const
-/** Steppers of `Contact sheet`: 1 to 6 (Designer spec rd-book 4.6). */
-export const GRID_MIN = 1
-export const GRID_MAX = 6
-/** Spacing in mm: the Studio's sliders stand at 60 % (18 mm) and 25 % (5 mm). */
-export const MARGIN_MAX = 30
-export const GAP_MAX = 20
+export {
+  BACKGROUNDS,
+  CHIPS,
+  GAP_MAX,
+  GRID_MAX,
+  GRID_MIN,
+  MARGIN_MAX,
+  type Sheet,
+  type SheetChip,
+  type SheetTab,
+} from "../LayoutsSheet/sheet"
 
 /** Where a scenario opens the sheet. `contact`: `Contact sheet` applied with these columns × rows. `templates`: the
  *  book's templates (the Studio's two when not given); `menu`: the template whose menu is open; `naming`: the
@@ -216,5 +216,3 @@ export function useSheet(
     shown,
   }
 }
-
-export type Sheet = ReturnType<typeof useSheet>
