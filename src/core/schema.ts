@@ -200,6 +200,11 @@ function makeParentSpreadsSchema() {
   const parent = z.object({
     id: nonEmptyString,
     name: z.string(),
+    /** Stored letter (`A`…`Z`, `AA`…); absent reads by place in the list. */
+    letter: z
+      .string()
+      .regex(/^[A-Z]+$/)
+      .optional(),
     frames: z.array(frameSchema),
     guides: z.array(guideSchema),
     /** Partial grid between the book grid and the spread override. */

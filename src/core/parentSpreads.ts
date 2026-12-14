@@ -93,15 +93,77 @@ export function nextParentId(book: Book): string {
   return `parent-${String(n)}`
 }
 
+/** A letter as a spreadsheet column counts: `A` = 1 … `Z` = 26, `AA` = 27. */
+function letterValue(letter: string): number {
+  let value = 0
+  for (const char of letter) {
+    value = value * 26 + char.charCodeAt(0) - 64
+  }
+  return value
+}
+
+/** The letter of column `n` (≥ 1): 1 → `A`, 26 → `Z`, 27 → `AA`. */
+function letterOf(n: number): string {
+  let out = ''
+  for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) {
+    out = String.fromCharCode(65 + ((rest - 1) % 26)) + out
+  }
+  return out
+}
+
+/**
+ * The letter a parent reads: the stored one, else its place in the book's
+ * list (A, B, …); a parent not in the list reads the place after the last.
+ */
+export function parentLetter(book: Book, parent: ParentSpread): string {
+  if (parent.letter !== undefined) {
+    return parent.letter
+  }
+  const parents = book.parents ?? []
+  const index = parents.findIndex((item) => item.id === parent.id)
+  return letterOf((index === -1 ? parents.length : index) + 1)
+}
+
+/** The letter after the highest one any parent reads: `A` first; after `Z`, `AA`. */
+export function nextParentLetter(book: Book): string {
+  const values = (book.parents ?? []).map((parent) =>
+    letterValue(parentLetter(book, parent)),
+  )
+  return letterOf(Math.max(0, ...values) + 1)
+}
+
+/** Every parent without a stored letter stores the one it reads now. */
+function storeParentLetters(book: Book): readonly ParentSpread[] {
+  return (book.parents ?? []).map((parent) =>
+    parent.letter === undefined
+      ? { ...parent, letter: parentLetter(book, parent) }
+      : parent,
+  )
+}
+
+/** `addParent` fields only the new tree sends; without them the result is the old one. */
+export interface AddParentOptions {
+  /** The new parent's name instead of the next free `Master <letter>`. */
+  readonly name?: string
+  /** Store letters: every parent without one first, then the new one's `nextParentLetter`. */
+  readonly letter?: true
+}
+
 /** New empty parent at the end of the list; an `id` taken by a spread or parent leaves the book. */
-export function addParent(book: Book, id = nextParentId(book)): Book {
+export function addParent(
+  book: Book,
+  id = nextParentId(book),
+  options: AddParentOptions = {},
+): Book {
   if (editableSpread(book, id) !== undefined) {
     return book
   }
-  const parents = book.parents ?? []
+  const lettered = options.letter === true
+  const parents = lettered ? storeParentLetters(book) : (book.parents ?? [])
   const parent: ParentSpread = {
     id,
-    name: nextParentName(parents),
+    name: options.name ?? nextParentName(parents),
+    ...(lettered ? { letter: nextParentLetter(book) } : {}),
     frames: [],
     guides: [],
   }
@@ -153,25 +215,28 @@ export function renameParent(book: Book, id: string, name: string): Book {
 }
 
 /**
- * Delete a parent: spreads that stored its id fall back to None, and the
- * spreads whose grid changes re-align. The book default is never deleted.
+ * Delete a parent: spreads that stored its id fall back to None (with
+ * `to: 'default'`, to the book default, and every other parent first stores
+ * the letter it reads so the letters after it stay), and the spreads whose
+ * grid changes re-align. The book default is never deleted.
  */
-export function removeParent(book: Book, id: string): Book {
-  const parents = book.parents
-  if (id === book.defaultParentId || !parents?.some((p) => p.id === id)) {
+export function removeParent(book: Book, id: string, to?: 'default'): Book {
+  if (id === book.defaultParentId || !book.parents?.some((p) => p.id === id)) {
     return book
   }
+  const toDefault = to === 'default'
+  const parents = toDefault ? storeParentLetters(book) : book.parents
   const next: Book = {
     ...book,
     parents: parents.filter((parent) => parent.id !== id),
   }
   // Stored like setSpreadParent: absent already means None without a default.
-  const none = (spread: Spread): Spread =>
-    next.defaultParentId === undefined
+  const fallBack = (spread: Spread): Spread =>
+    toDefault || next.defaultParentId === undefined
       ? omitKey(spread, 'parentId')
       : { ...spread, parentId: null }
   next.spreads = book.spreads.map((spread) =>
-    spread.parentId === id ? none(spread) : spread,
+    spread.parentId === id ? fallBack(spread) : spread,
   )
   return realignResolvedGrids(book, keepOverridesOnParentChange(book, next))
 }
