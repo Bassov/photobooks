@@ -15,16 +15,16 @@ unedited. At most 6 source files change in content. Off limits: `scripts/check-p
 `uikit/src/shelf/**`, `uikit/src/start/**`, `src/polka/**` else, `src/render/**`, `src/shelf/**`, `src/core/**`,
 `src/editor/**`; every `e2e/kit-*.spec.ts` unedited. Product slots (P36a, P37b) are not wired here. D8, D9 apply.
 
-- [ ] New `EndpaperPhoto/EndpaperPhotoView.tsx`, as `CoverPhotoView`: the state it reads as an interface it
+- [x] New `EndpaperPhoto/EndpaperPhotoView.tsx`, as `CoverPhotoView`: the state it reads as an interface it
       declares, its own photo type `{ id, src, alt, ratio, crop }`, `picture?: ReactNode`. `EndpaperPhoto.tsx`
       the demo's wrapper with today's signature.
-- [ ] `EndpaperSheet/EndpaperSheet.tsx` only if it needs more than an import path.
-- [ ] `BookSettings/BookSettings.tsx`: `shops: readonly Shop[]`, `pagesTaken?` and the lists it passes down, by
+- [x] `EndpaperSheet/EndpaperSheet.tsx` only if it needs more than an import path.
+- [x] `BookSettings/BookSettings.tsx`: `shops: readonly Shop[]`, `pagesTaken?` and the lists it passes down, by
       props (a `BookSettingsDemo.tsx` wrapper under today's export name if a caller outside `cover/` would change).
-- [ ] `PagesGroup.tsx`, `PrintGroup.tsx`, `ShopList/ShopList.tsx`: the shops and what they read by props.
-- [ ] Door lines in `src/polka/kitCover.ts` (EndpaperPhotoView, BookSettings parts, ShopList, their prop types),
+- [x] `PagesGroup.tsx`, `PrintGroup.tsx`, `ShopList/ShopList.tsx`: the shops and what they read by props.
+- [x] Door lines in `src/polka/kitCover.ts` (EndpaperPhotoView, BookSettings parts, ShopList, their prop types),
       unless `check:polka-tree` would need a script edit (then listed in the PR body).
-- [ ] No pixel change: with default props every kit page and scenario paints as today; no baseline renewed.
+- [x] No pixel change: with default props every kit page and scenario paints as today; no baseline renewed.
 - **Browser check:** none (no product user yet); the kit's endpaper and book-settings e2e specs pass unedited.
 
 ## Done when
