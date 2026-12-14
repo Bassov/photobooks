@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-paper-under
+Status: done
 
 P24p of the Designer Spec `rd-prod-w3` §5: `SpreadView`'s `under` prop, which P24a (`polka-design-grid`) fills with the
 kit's `GridUnder` beneath the photos. Lane `design-core`, after P09p (`polka-paper`, #1183). Kind `[prep]`, no proposal:
