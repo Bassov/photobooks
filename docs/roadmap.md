@@ -430,6 +430,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [review-f14-open-parses-twice](roadmap/P5/review-f14-open-parses-twice.md) — Bug: /next-roadmap-item review-f14-open-parses-twice
 - [ ] [feature] [review-f13-library-two-tabs](roadmap/P5/review-f13-library-two-tabs.md) — Bug: /next-roadmap-item review-f13-library-two-tabs
 - [ ] [lite] [demo-master-edit](roadmap/P5/demo-master-edit.md) — Bug: /next-roadmap-item demo-master-edit
+- [ ] [lite] [main-red-sample-host](roadmap/P5/main-red-sample-host.md) — Bug: /next-roadmap-item main-red-sample-host
 - [ ] [lite] [demo-start-shortcuts](roadmap/P5/demo-start-shortcuts.md) — Bug: /next-roadmap-item demo-start-shortcuts
 - [ ] [feature] [design-r93-design-sample-spread](roadmap/P5/design-r93-design-sample-spread.md) — Bug: /next-roadmap-item design-r93-design-sample-spread
 - [ ] [feature] [craft-flag-stores-c](roadmap/P5/craft-flag-stores-c.md) — Bug: /next-roadmap-item craft-flag-stores-c
