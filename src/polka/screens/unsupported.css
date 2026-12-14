@@ -1,0 +1,6 @@
+/* The product's root is the window (Spec rd-prod-w1 §5, A06): the kit's Start fills it, no stand-in padding. */
+.po-root[data-surface='unsupported'] {
+  display: block;
+  height: 100%;
+  padding: 0;
+}
