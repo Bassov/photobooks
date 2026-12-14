@@ -1,0 +1,27 @@
+import { physicalZoom } from '../../../editor/camera'
+import { SPREAD_PX_PER_MM } from '../../../render/frameBox'
+import type { EditorView } from '../state/view'
+
+/** A spread at 100 %: two pages of the book's trim at physical size, in CSS px (today's camera basis). */
+export function spreadBox(trim: { widthMm: number; heightMm: number }): {
+  width: number
+  height: number
+} {
+  const pxPerMm = physicalZoom() * SPREAD_PX_PER_MM
+  return { width: trim.widthMm * 2 * pxPerMm, height: trim.heightMm * pxPerMm }
+}
+
+/** Px between the table's lower edge (the tray's upper one) and the lowest toast: 26 on the whole book, 76 on a
+ *  spread, 12 above the bar under it (the kit's `ABOVE_TRAY`, spec rd-frame 4.1). */
+const ABOVE_TRAY = 26
+const ABOVE_SPREAD_BAR = 76
+
+/** Px from the window's lower edge to the toasts' lowest edge for a view, from the table's lower edge. */
+export function toastBottom(
+  tableBottom: number,
+  windowHeight: number,
+  view: EditorView,
+): number {
+  const above = view === 'spread' ? ABOVE_SPREAD_BAR : ABOVE_TRAY
+  return Math.max(0, windowHeight - tableBottom) + above
+}
