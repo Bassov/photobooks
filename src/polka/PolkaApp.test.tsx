@@ -48,7 +48,20 @@ describe('PolkaApp', () => {
     expect(session.startProductSession).toHaveBeenCalledOnce()
   })
 
-  it.each(['unsupported', 'welcome', 'library', 'editor'])(
+  it('shows the kit unsupported screen for surface unsupported', () => {
+    const { container } = render(<PolkaApp />)
+
+    act(() => {
+      session.setSurface('unsupported')
+    })
+
+    const main = container.querySelector('main')
+    expect(main?.dataset.surface).toBe('unsupported')
+    expect(screen.getByRole('region', { name: 'Start' })).toBeTruthy()
+    expect(screen.queryByText('This screen is not rebuilt yet')).toBeNull()
+  })
+
+  it.each(['welcome', 'library', 'editor'])(
     'shows the stand-in for surface %s',
     (surface) => {
       const { container } = render(<PolkaApp />)
