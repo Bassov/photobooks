@@ -12,10 +12,10 @@ Re-exporting them fails `pnpm typecheck` with 13 errors inside `uikit/src/frame/
 
 ## Scope
 
-- [ ] `src/polka/kitFrame.ts`: door lines for `TopBarView` (with its prop types), `EditorFrame` and the closed parts they need that `FRAME_MODULES` held back.
-- [ ] `uikit/src/frame/**` prop types: optional props take `| undefined` (or the call narrows); the two `useFrameNarrow.ts` errors fixed. Types only, no behaviour change.
-- [ ] `scripts/check-polka-tree.mjs` `FRAME_MODULES` lists the new door lines in order.
-- [ ] Unit test: `kitFrame.ts` exports `TopBarView` and `EditorFrame`.
+- [x] `src/polka/kitFrame.ts`: door lines for `TopBarView` (with its prop types), `EditorFrame` and the closed parts they need that `FRAME_MODULES` held back.
+- [x] `uikit/src/frame/**` prop types: optional props take `| undefined` (or the call narrows); the two `useFrameNarrow.ts` errors fixed. Types only, no behaviour change.
+- [x] `scripts/check-polka-tree.mjs` `FRAME_MODULES` lists the new door lines in order.
+- [x] Unit test: `kitFrame.ts` exports `TopBarView` and `EditorFrame`.
 - **Browser check:** none (types and re-exports only; 0 pixel changes). The kit's top-bar e2e specs pass unedited.
 
 ## Done when
