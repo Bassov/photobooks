@@ -18,3 +18,10 @@
    Back returns to Start with focus on `More`.
 2. In a book, open with `back = 'book'`: Back reads `Back to the book`; Esc closes; the book is as left.
 3. Change folder… → Choose a folder… → toast `Books are now kept in …`, `Switch back` restores the values.
+
+`pnpm agent manual-qa` cannot open Settings (the "…" rows are off until P43c; its harness stops at Start's
+welcome), so the scenarios cite the e2e that walks them, 11 passed:
+
+- OK 1: `L5 LS09` (from Start, Back reads `Books`, kit parity, Start's scroll kept, focus on `More`), `L6`.
+- OK 2: `L1` (kit parity from a book), `L5 Back and Esc` (the editor's bar is the same element, focus on `More`).
+- OK 3: `L4` (question, `Albums`, toast, `Switch back` → `Polka`, 3 books; focus back on `Change folder…`).
