@@ -1,8 +1,7 @@
 import { Fragment, useLayoutEffect, useRef } from "react"
 import { useUNSAFE_PortalContext } from "react-aria"
 import { createPortal } from "react-dom"
-import { toneOf } from "../../frame/demo/sampleBook"
-import { winBox, winOf } from "../../kit/win"
+import { winBox, winOf } from "../../core/win"
 import { groundOf, Picture } from "../../ui/Picture/Picture"
 import "./Carried.css"
 
@@ -15,8 +14,9 @@ export interface CarriedBox {
 }
 
 export interface CarriedProps {
-  /** What is carried, first on top; three are drawn, however many. */
-  photos: readonly { src: string }[]
+  /** What is carried, first on top; three are drawn, however many. Each print's ground until its picture is there
+   *  is its `tone`; none: the `Picture`'s own waiting ground (`groundOf`, the table). */
+  photos: readonly CarriedPhoto[]
   /** The pointer, in window px: the first photo hangs centred on it. */
   x: number
   y: number
@@ -28,6 +28,15 @@ export interface CarriedProps {
   /** Dropped on nothing, or Esc: the place it goes back to in 240 ms, then `onBack`. */
   back?: CarriedBox | null
   onBack?: () => void
+  /** The box `fixed` hangs in, in window px (its corner is taken from the pointer's px): without it the product's
+   *  window on `#/demo`, else the viewport (as the Tray's `bounds`). */
+  bounds?: () => DOMRect
+}
+
+/** A carried photograph: its file and the colour of its place while the picture is on its way. */
+export interface CarriedPhoto {
+  src: string
+  tone?: string | undefined
 }
 
 const SPRING_MS = 300
@@ -41,7 +50,7 @@ const token = (name: string, or: string) =>
  *  radius 2 on the lifted shadow, turned −2°, centred on the pointer; several are fanned out behind the first
  *  (8 / 7 px and 5°, 16 / 14 px and 10°) with their count 10 px out at the top right. It hangs in the window over
  *  everything and takes no pointer. */
-export function Carried({ photos, x, y, width, height, grow = 1, back = null, onBack }: CarriedProps) {
+export function Carried({ photos, x, y, width, height, grow = 1, back = null, onBack, bounds }: CarriedProps) {
   const root = useRef<HTMLDivElement>(null)
   const stack = useRef<HTMLDivElement>(null)
   // it lifts from its source's size on the spring, once, as it mounts
@@ -49,7 +58,7 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
   // inside the product's window on `#/demo` it hangs in the window, which is its `fixed` containing block: the
   // pointer's window px less the window's corner (Designer spec rd-demo 4.3); elsewhere in the browser's window
   const win = winOf(useUNSAFE_PortalContext().getContainer?.())
-  const at = winBox(win)
+  const at = bounds ? bounds() : winBox(win)
   const corner = useRef(at)
   corner.current = at
   useLayoutEffect(() => {
@@ -102,7 +111,7 @@ export function Carried({ photos, x, y, width, height, grow = 1, back = null, on
         {drawn
           .map((p, n) => (
             <Fragment key={n}>
-              <i className="pk-carried-ground" data-n={n} style={groundOf(toneOf(p.src))} />
+              <i className="pk-carried-ground" data-n={n} style={groundOf(p.tone)} />
               <Picture src={p.src} alt="" draggable={false} data-n={n} />
             </Fragment>
           ))

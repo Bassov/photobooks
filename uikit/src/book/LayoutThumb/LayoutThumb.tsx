@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { LayoutThumb as Thumb } from "../../ui/Toolbar/Toolbar"
-import type { Layout } from "../demo/layouts"
+import type { Layout } from "../types"
 import "./LayoutThumb.css"
 
 export interface LayoutThumbProps {

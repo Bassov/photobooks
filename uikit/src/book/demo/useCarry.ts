@@ -1,6 +1,7 @@
 import { createElement, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TableStatus } from "../../frame/Table/Table"
-import type { CarriedBox } from "../Carried/Carried"
+import { toneOf } from "../../frame/demo/sampleBook"
+import type { CarriedBox, CarriedPhoto } from "../Carried/Carried"
 import { type Gap, gapAt, type PageSide } from "./dropPlaces"
 
 /* Photos in the pointer's hand on a spread in Arrange (spec rd-book 4.3, hand-off 4.3): from the tray (a tile, or
@@ -52,7 +53,8 @@ export interface CarryStart {
 /** What the hand holds now. */
 export interface Hand {
   from: CarryFrom
-  photos: readonly { src: string }[]
+  /** The sample's photos, each with its tone (`toneOf`): the print's ground while its picture is on its way. */
+  photos: readonly CarriedPhoto[]
   x: number
   y: number
   width: number
@@ -195,7 +197,8 @@ export function useCarry(start: CarryStart | undefined, { photosOf, onLift, onDr
     opts.current.onLift()
     const box = lifted(boxOf(source), what.ratio)
     const p = opts.current.place
-    setHand({ from, photos: what.photos, x, y, ...box, target: held ?? targetAt(x, y, from, p), back: null })
+    const photos = what.photos.map((p) => ({ ...p, tone: toneOf(p.src) }))
+    setHand({ from, photos, x, y, ...box, target: held ?? targetAt(x, y, from, p), back: null })
     clearTimeout(timer.current)
     setStatus((s) => ({ text: sentence(from, p), id: (s?.id ?? 0) + 1 }))
     return true

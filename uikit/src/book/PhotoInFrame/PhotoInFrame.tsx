@@ -1,10 +1,10 @@
-import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { PhotoBar, ZOOM_MAX, ZOOM_MIN, type PhotoBarToggle } from "../../frame/PhotoBar/PhotoBar"
 import { levelBox, placePhotoBar, type Box, type PhotoBarPlace } from "../../frame/PhotoBar/placePhotoBar"
-import type { Frame } from "../demo/layouts"
 import { ExtentCorners, extentPlace, PhotoExtent, usePhotoRatio } from "../PhotoExtent/PhotoExtent"
 import { paperSrc } from "../SpreadPaper/paperSrc"
-import { type Crop, straightenScale } from "../SpreadPaper/SpreadPaper"
+import { type Crop, straightenScale } from "../SpreadPaper/Slot"
+import type { Frame } from "../types"
 import "./PhotoInFrame.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
@@ -227,6 +227,9 @@ export interface PhotoInFrameProps {
    *  turns with the frame, the bar stays level by the frame's level box, a drag moves the photo along the frame's
    *  own axes. */
   angle?: number
+  /** The picture of the photo's pale extent, drawn in place of `PhotoExtent`'s own `img` (rd-prod-w2 §3 K5). None:
+   *  the extent draws `photo.src` itself. */
+  picture?: ReactNode
 }
 
 /** The pointer's move `(dx, dy)` on the screen as a move along a frame turned `angle` degrees (spec rd-demo-1 4.3):
@@ -285,6 +288,7 @@ export function PhotoInFrame({
   missing,
   photo,
   angle = 0,
+  picture,
 }: PhotoInFrameProps) {
   const ring = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -425,7 +429,7 @@ export function PhotoInFrame({
       {file && aspect && extent ? (
         // under the ring (z-index 1): the pale photo and its 1 px line, over the paper and the table past it
         <div className="pk-pif-extent" style={spot}>
-          <PhotoExtent frame={WHOLE} photo={file} crop={crop} contain={false} aspect={aspect} />
+          <PhotoExtent frame={WHOLE} photo={file} crop={crop} contain={false} aspect={aspect} picture={picture} />
         </div>
       ) : null}
       <div

@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react"
-import type { Frame } from "../demo/layouts"
+import type { Frame } from "../types"
 import "./CaptionField.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`
