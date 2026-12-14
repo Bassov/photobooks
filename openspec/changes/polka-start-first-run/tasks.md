@@ -11,3 +11,5 @@
 1. `/?ui=polka` on clean storage: A01 with the kit's words, three prints (tones if offline), no focus; Tab → "…" → `Choose the library folder…`.
 2. Choose a folder: A02 `Books are kept in <name>`, `Change`, step 2 off.
 3. 880 and 390 wide: book on top, no sideways scroll.
+
+manual-qa (2026-12-14): problem ×3, harness: it clicks the old tree's hidden `start-session` proxy on `/` (header intercepts), never reaches `?ui=polka`. Evidence instead: `e2e/polka-start-first-run.spec.ts` F1 (1), F2 (2), F5 (3), F9 (Tab), 10/10 green locally.
