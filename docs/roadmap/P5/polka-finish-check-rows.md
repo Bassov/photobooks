@@ -13,17 +13,17 @@ only, no UI. `[lite]`: one new pure module and its test, no spec delta. Files: `
 later), this item's roadmap doc. Not edited: `preflightText.ts`, `preflight.ts`, `uikit/**`, `src/polka/**`,
 `src/editor/**`, `knip.json`, `.dependency-cruiser.cjs`.
 
-- [ ] `finishRows({ issues, colors, profile, pageCount })` (pure, zod-free) maps the check's issues and the
+- [x] `finishRows({ issues, colors, profile, pageCount })` (pure, zod-free) maps the check's issues and the
       `color-space` photos to the kit's rows `{ kind, text, pages?, shows?, cover?, spreadId?, itemId? }`.
       Severity → kind: `error` → `refuse`, `warning` → `look`, `info` → `told`.
-- [ ] Every sentence exactly as the spec §4 table says, with singular forms per its Designer decisions. `<Shop>`
+- [x] Every sentence exactly as the spec §4 table says, with singular forms per its Designer decisions. `<Shop>`
       is the profile's name and numbers print through `fmtN`. Safe zone and bleed use today's sentences, because
       rd-cover 4.7 has none for them. A cover row has `cover: true`.
-- [ ] Two `fine` rows: `<n> pages, within <Shop>’s <min>–<max>` when no page-count rule fired, and `Nothing to
+- [x] Two `fine` rows: `<n> pages, within <Shop>’s <min>–<max>` when no page-count rule fired, and `Nothing to
 look at in the photos, the text and the cover` when no other row exists.
-- [ ] Order by the kit's `ordered`; pages by the kit's `pagesWords` (five numbers, then `+N`). `src/core` may
+- [x] Order by the kit's `ordered`; pages by the kit's `pagesWords` (five numbers, then `+N`). `src/core` may
       not import `uikit/` (`kit-through-the-door`), so both are copied into `finishCheck.ts` with the same results.
-- [ ] Not here: `Text overflows on page 8`, `The cover’s title font did not load` (P27 and P38 add them).
+- [x] Not here: `Text overflows on page 8`, `The cover’s title font did not load` (P27 and P38 add them).
 - **Browser check:** none (no UI).
 
 ## Done when
@@ -32,3 +32,9 @@ look at in the photos, the text and the cover` when no other row exists.
   plural); `45` fig 4's order (`ROWS_REFUSE` without the font row, which waits for P38) from shuffled input;
   `pagesWords` with five pages, then `+N`.
 - `pnpm typecheck`, `pnpm deps`, `pnpm knip` green; the existing preflight tests stay unedited and green.
+
+## Done note
+
+`finishRows`, `orderedRows`, `pagesWords` in `src/core/print/finishCheck.ts`, exported from the `src/core` barrel
+(knip's ignored-exports entry, `knip.json` unedited). The input's page count is `pageCount`. stryker-diff 100 %
+(171 killed); the module's tables are built per call, as `preflightRules()`.
