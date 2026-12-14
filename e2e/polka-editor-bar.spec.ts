@@ -165,22 +165,43 @@ async function hover(page: Page, loc: Locator) {
 /** The tooltip's words, rect relative to its control, and type. */
 async function tipOf(page: Page, loc: Locator) {
   await hover(page, loc)
-  const anchor = await loc.boundingBox()
   const t = tip(page)
-  const box = await t.boundingBox()
-  if (anchor === null || box === null) throw new Error('no tooltip box')
-  const type = await t.evaluate((el) => {
+  const anchor = await loc.elementHandle()
+  // fonts loaded, the tooltip settled (two reads one frame apart agree),
+  // then the control and the tooltip read in the same frame
+  const m = await t.evaluate(async (el, a) => {
+    await document.fonts.ready
+    const frame = () =>
+      new Promise<void>((r) => {
+        requestAnimationFrame(() => {
+          r()
+        })
+      })
+    const same = (p: DOMRect, q: DOMRect) =>
+      p.x === q.x && p.y === q.y && p.width === q.width && p.height === q.height
+    let prev = el.getBoundingClientRect()
+    for (let i = 0; i < 120; i++) {
+      await frame()
+      const next = el.getBoundingClientRect()
+      if (same(prev, next)) break
+      prev = next
+    }
+    const box = el.getBoundingClientRect()
+    const at = a.getBoundingClientRect()
     const cs = getComputedStyle(el)
-    return `${cs.fontSize} ${cs.fontWeight} ${cs.fontFamily}`
-  })
+    return {
+      dx: box.x - at.x,
+      dy: box.y - at.y,
+      w: box.width,
+      h: box.height,
+      type: `${cs.fontSize} ${cs.fontWeight} ${cs.fontFamily}`,
+    }
+  }, anchor)
+  await anchor.dispose()
   const out = {
     // the words as read: the step, then its keys
     text: (await t.innerText()).replace(/\s+/g, ' ').trim(),
-    dx: box.x - anchor.x,
-    dy: box.y - anchor.y,
-    w: box.width,
-    h: box.height,
-    type,
+    ...m,
   }
   await page.mouse.move(700, 400)
   await expect(tip(page)).toHaveCount(0)
