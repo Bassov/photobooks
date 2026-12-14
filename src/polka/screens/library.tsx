@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   listLibraryBooks,
   STORAGE_UNAVAILABLE_MESSAGE,
@@ -67,9 +67,11 @@ function useLibraryListing(
 /** Surface `library` (Designer Spec rd-prod-w1 §2, §6): Start's books
  *  (B01–B18), or Start before a book is made (A02) and when the library cannot
  *  be read (A03, A04). The toasts outlive the switch between the two. After
- *  the last book is removed the focus is not moved: A02's yellow button,
- *  where kit rd-start 4.2 sends it, is off until P07b. */
+ *  the last book is removed the focus goes to A02's yellow button in the
+ *  frame A02 appears (kit rd-start 4.2 "Remove"). */
 export function LibraryScreen() {
+  // the last book was removed: A02, when it comes, takes the focus
+  const emptied = useRef(false)
   const { accessPhase, libraryMissing, libraryId, recentsRevision } =
     useProjectSnapshot()
   const [toasts] = useState(() => new ToastQueue())
@@ -80,12 +82,29 @@ export function LibraryScreen() {
     toasts,
   )
   const firstRun = away || listing?.books.length === 0
+  // A02's layout runs before this one: its yellow button is there to focus
+  useLayoutEffect(() => {
+    if (!emptied.current || !firstRun) {
+      return
+    }
+    emptied.current = false
+    document
+      .querySelector<HTMLElement>('.pk-start .pk-btn[data-form="main"]')
+      ?.focus()
+  }, [firstRun])
   return (
     <StartToasts.Provider value={toasts}>
       {firstRun ? (
         <FirstRunScreen />
       ) : (
-        <BooksScreen listing={listing} places={places} relist={relist} />
+        <BooksScreen
+          listing={listing}
+          places={places}
+          relist={relist}
+          onEmptied={() => {
+            emptied.current = true
+          }}
+        />
       )}
     </StartToasts.Provider>
   )

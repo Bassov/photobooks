@@ -27,6 +27,7 @@ import {
   NoMatch,
   RemoveBookDialog,
   type SortKey,
+  useBookGridMotion,
   useFolderDrop,
 } from '../kitStart'
 import {
@@ -105,12 +106,20 @@ export interface BooksScreenProps {
   places: readonly { id: string; width: number }[]
   /** Reads the books again (after a command). */
   relist: () => void
+  /** The last book has been removed: A02 comes next, its yellow button
+   *  takes the focus (kit rd-start 4.2 "Remove"). */
+  onEmptied?: () => void
 }
 
 /** Start with books (Designer Spec rd-prod-w1 §6, kit `recents-home`
  *  B01–B18): the head, the grid of `BookTile`s, the questions, built from
  *  the session. */
-export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
+export function BooksScreen({
+  listing,
+  places,
+  relist,
+  onEmptied,
+}: BooksScreenProps) {
   const { libraryLabel, libraryId } = useProjectSnapshot()
   const [own] = useState(() => new ToastQueue())
   const toasts = useContext(StartToasts) ?? own
@@ -130,11 +139,24 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
   })
   const name = libraryLabel ?? 'library folder'
   const reading = listing === null
+  // a removed book leaves the grid at once (the kit's Remove), before the
+  // listing without it is back; a removal that fails brings it back
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set())
   const all = useMemo(
-    () => (listing === null ? [] : toShelfBooks(listing.books, listing.at)),
-    [listing],
+    () =>
+      listing === null
+        ? []
+        : toShelfBooks(listing.books, listing.at).filter(
+            (b) => !gone.has(b.id),
+          ),
+    [listing, gone],
   )
   const books = shelfOrder(all, sort, query)
+  // after a Duplicate or a Remove the others move to their new places
+  const motion = useBookGridMotion(
+    list,
+    books.map((b) => b.id),
+  )
 
   // the books fade in together once the folder is read (kit `BookGrid`)
   const [arriving, setArriving] = useState(false)
@@ -213,10 +235,12 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
     })
   }
   const duplicate = (id: string) => () => {
+    motion.duplicating()
     void duplicateBookInLibrary(id).then((result) => {
       if (result.ok) {
         relist()
       } else {
+        motion.cancel()
         failed(toasts, 'Could not duplicate the book.')(result.code)
       }
     })
@@ -239,13 +263,27 @@ export function BooksScreen({ listing, places, relist }: BooksScreenProps) {
         return covers[at] ?? covers.at(-1)
       },
     }
+    // the last book goes with the screen (A02 comes), the others close up
+    const last = all.length === 1
+    if (!last) {
+      motion.removing(at)
+      setGone((was) => new Set(was).add(id))
+    }
     void deleteBookInLibrary(id).then((result) => {
       if (!result.ok) {
         focusAfter.current = null
+        setGone((was) => {
+          const back = new Set(was)
+          back.delete(id)
+          return back
+        })
         failed(toasts, 'Could not remove the book.')(result.code)
         return
       }
       toasts.add({ text: `“${title}” removed` })
+      if (last) {
+        onEmptied?.()
+      }
       relist()
     })
   }
