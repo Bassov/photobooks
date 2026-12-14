@@ -11,13 +11,19 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/book/RemovePhotosDialog/RemovePhotosDialog.tsx',
     '../../uikit/src/book/SpreadMenu/SpreadMenu.tsx',
     '../../uikit/src/book/TemplateCell/TemplateCell.tsx',
+    // K6 (#1181): the layouts sheet and the making screen.
+    '../../uikit/src/book/LayoutsSheet/LayoutsSheet.tsx',
+    '../../uikit/src/book/LayoutsSheet/sheet.ts',
+    '../../uikit/src/book/LayoutsSheet/words.ts',
+    '../../uikit/src/book/Making/Making.tsx',
+    '../../uikit/src/book/Making/timing.ts',
   ],
   { eager: true },
 )
 
 describe('polka kit book door', () => {
-  it('resolves each of the 7 book modules', () => {
-    expect(Object.keys(modules)).toHaveLength(7)
+  it('resolves each of the 12 book modules', () => {
+    expect(Object.keys(modules)).toHaveLength(12)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

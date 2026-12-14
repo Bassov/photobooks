@@ -10,13 +10,18 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/cover/BookSettings/parts.tsx',
     '../../uikit/src/cover/CoverSet/layout.ts',
     '../../uikit/src/cover/CoverPhoto/slot.ts',
+    // KC2 (#1182): the spine and the cover's text; its CoverFaceView, CoverSetView and
+    // CoverPhotoView are held back (the app's strict tsc, T6 via paperSrc).
+    '../../uikit/src/cover/SpineField/Spine.tsx',
+    '../../uikit/src/cover/SpineField/SpineField.tsx',
+    '../../uikit/src/cover/CoverText/CoverText.tsx',
   ],
   { eager: true },
 )
 
 describe('polka kit Cover door', () => {
-  it('resolves each of the 6 Cover modules', () => {
-    expect(Object.keys(modules)).toHaveLength(6)
+  it('resolves each of the 9 Cover modules', () => {
+    expect(Object.keys(modules)).toHaveLength(9)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

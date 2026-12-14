@@ -15,6 +15,7 @@
  *   `COVER_MODULES` entry, in order (rd-prod-w5 §3); `kitSettings.ts` one
  *   per `SETTINGS_MODULES` entry, in order (rd-prod-w7 §3); `kitShelf.ts`
  *   one per `KIT_SHELF_MODULES` entry (none until KH4, rd-prod-w8 §3);
+ *   `kitDesign.ts` one per `DESIGN_MODULES` entry, in order (rd-prod-w3 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  *   The site's tree `src/shelf/` (rd-prod-w8 §2 R2) takes T1 and T2 too: its
  *   door `kit.ts` holds one line per `SHELF_MODULES` entry, in order, its
@@ -40,8 +41,11 @@
  *   `finish/CheckList/`, `finish/FailBlock/`, `finish/check` (rd-prod-w7
  *   §3); of every line of `src/shelf/kit.ts` in `shelf/site/`,
  *   `shelf/PreviewBook/preview`, `core/arrival`, `book/SpreadPaper/paperTone`,
- *   and of `kitShelf.ts` in those and `frame/Preview/` (rd-prod-w8 §3); no
- *   closure holds a `demo/` or `scenarios/` file.
+ *   and of `kitShelf.ts` in those and `frame/Preview/` (rd-prod-w8 §3); of
+ *   every line of `kitDesign.ts` in `ui/`, `core/`, `design/`, `book/types`,
+ *   `book/place`, `book/PhotoInFrame/`, `book/PhotoExtent/`,
+ *   `book/SpreadPaper/Slot`, `book/SpreadPaper/PaperBox`, `frame/Table/`
+ *   (rd-prod-w3 §3); no closure holds a `demo/` or `scenarios/` file.
  *
  * Markdown files are not scanned (the tree's README names the rules).
  */
@@ -158,6 +162,11 @@ export const BOOK_MODULES = Object.freeze([
   'book/RemovePhotosDialog/RemovePhotosDialog',
   'book/SpreadMenu/SpreadMenu',
   'book/TemplateCell/TemplateCell',
+  'book/LayoutsSheet/LayoutsSheet',
+  'book/LayoutsSheet/sheet',
+  'book/LayoutsSheet/words',
+  'book/Making/Making',
+  'book/Making/timing',
 ])
 /** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
 export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`
@@ -172,7 +181,13 @@ export const FINISH_MODULES = Object.freeze([
 ])
 /** The Cover door (Designer Spec rd-prod-w5 §3 KC0): closed parts of `uikit/src/cover/`. */
 export const KIT_COVER_TS = `${TREE}/kitCover.ts`
-/** Modules of `uikit/src/` the Cover door opens, in this order; each KC item adds what it closed. */
+/**
+ * Modules of `uikit/src/` the Cover door opens, in this order; each KC item adds what it closed.
+ * Held back of KC2 (#1182), with all three on the door: the app's strict tsc refuses
+ * `CoverSetView` and the `PhotoInFrame`, `PhotoBar` closure, and T6 refuses
+ * `CoverPhotoView` (it reaches `book/SpreadPaper/paperSrc`); so CoverFaceView,
+ * CoverSetView, CoverPhotoView wait for a KC item that fixes them.
+ */
 export const COVER_MODULES = Object.freeze([
   'cover/BarSwitch/BarSwitch',
   'cover/TableNote/TableNote',
@@ -180,6 +195,9 @@ export const COVER_MODULES = Object.freeze([
   'cover/BookSettings/parts',
   'cover/CoverSet/layout',
   'cover/CoverPhoto/slot',
+  'cover/SpineField/Spine',
+  'cover/SpineField/SpineField',
+  'cover/CoverText/CoverText',
 ])
 /** The Settings door (Designer Spec rd-prod-w7 §3 KS0): closed parts of `uikit/src/settings/`. */
 export const KIT_SETTINGS_TS = `${TREE}/kitSettings.ts`
@@ -207,6 +225,14 @@ export const SHELF_MODULES = Object.freeze([
   'shelf/site/root',
   'shelf/site/toast',
 ])
+/** The Design door (Designer Spec rd-prod-w3 §3 KD0): closed parts of `uikit/src/design/`. */
+export const KIT_DESIGN_TS = `${TREE}/kitDesign.ts`
+/** Modules of `uikit/src/` the Design door opens, in this order; each KD item adds what it closed. */
+export const DESIGN_MODULES = Object.freeze([
+  'design/SaveStyleDialog/SaveStyleDialog',
+  'design/SnapLabel/SnapLabel',
+  'design/SnapLine/SnapLine',
+])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
   /^uikit\/src\/(?:ui|core|frame|book|start\/(?:FirstRun|SampleLine|Steps))\//
@@ -223,6 +249,35 @@ const SHELF_ALLOW_RE =
 const KIT_SHELF_ALLOW_RE =
   /^uikit\/src\/(?:(?:shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
 /**
+ * Where a closed door's closure may go: whole folders and single modules (any extension) below `uikit/src/`.
+ * @param {readonly string[]} folders
+ * @param {readonly string[]} modules
+ */
+function allowBelowKit(folders, modules) {
+  return new RegExp(
+    `^uikit/src/(?:(?:${folders.join('|')})/|(?:${modules.join('|')})\\.)`,
+  )
+}
+/** The Design door's closure, as the Spec lists it (rd-prod-w3 §3): folders, then modules. */
+const DESIGN_ALLOW_FOLDERS = Object.freeze([
+  'ui',
+  'core',
+  'design',
+  'book/PhotoInFrame',
+  'book/PhotoExtent',
+  'frame/Table',
+])
+const DESIGN_ALLOW_MODULES = Object.freeze([
+  'book/types',
+  'book/place',
+  'book/SpreadPaper/Slot',
+  'book/SpreadPaper/PaperBox',
+])
+const DESIGN_ALLOW_RE = allowBelowKit(
+  DESIGN_ALLOW_FOLDERS,
+  DESIGN_ALLOW_MODULES,
+)
+/**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
  * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
  */
@@ -235,6 +290,7 @@ const CLOSED_ALLOW = Object.freeze({
   [KIT_SETTINGS_TS]: SETTINGS_ALLOW_RE,
   [KIT_SHELF_TS]: KIT_SHELF_ALLOW_RE,
   [SHELF_KIT_TS]: SHELF_ALLOW_RE,
+  [KIT_DESIGN_TS]: DESIGN_ALLOW_RE,
 })
 export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
@@ -249,6 +305,7 @@ const MODULE_DOORS = Object.freeze({
   [KIT_SETTINGS_TS]: SETTINGS_MODULES,
   [KIT_SHELF_TS]: KIT_SHELF_MODULES,
   [SHELF_KIT_TS]: SHELF_MODULES,
+  [KIT_DESIGN_TS]: DESIGN_MODULES,
 })
 const LISTED = Object.keys(MODULE_DOORS)
 /** Every door: the files that may import `uikit/` (besides the `kit.css` files). */
