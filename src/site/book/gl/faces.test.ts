@@ -271,16 +271,14 @@ describe('createFaceSource', () => {
   })
 
   it('yields to the next task by default', async () => {
-    vi.useFakeTimers()
     const s = createFaceSource({ book, images, pagePx: 40 })
     const done = vi.fn()
 
-    void s.face(0).then(done)
+    const face = s.face(0).then(done)
     for (let i = 0; i < 10; i++) await Promise.resolve()
     expect(painted).not.toHaveBeenCalled()
-    await vi.runAllTimersAsync()
+    await face
 
     expect(done).toHaveBeenCalledTimes(1)
-    vi.useRealTimers()
   })
 })

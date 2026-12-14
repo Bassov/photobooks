@@ -70,8 +70,18 @@ export function rowBands(
   return bands
 }
 
-/** the next task (`setTimeout` 0) */
+/**
+ * The next task, by a message on a fresh channel: `setTimeout` 0 nested 5
+ * deep (every face yields ~23 times) is clamped to 4 ms, which added ~90 ms
+ * idle per face and stretched 6 faces past the reader's settle timeout
+ * (gl-faces-longtask). A message task has no clamp.
+ */
 export const nextTask = (): Promise<void> =>
   new Promise<void>((resolve) => {
-    setTimeout(resolve, 0)
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
   })

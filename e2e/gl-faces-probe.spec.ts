@@ -19,6 +19,7 @@ const PAGE_PX = 1200
 
 const HARNESS = `
 import { createFaceSource } from ${src('site/book/gl/faces.ts')}
+import { nextTask } from ${src('site/book/gl/canvas.ts')}
 import { makeBook, makeFrame, makeSpread } from ${src('core/testing/fixtures.ts')}
 
 async function photo(w, h, hue) {
@@ -63,14 +64,12 @@ window.__glFaces = {
       ? new PerformanceObserver((list) => frames.push(...list.getEntries()))
       : undefined
     loaf?.observe({ type: 'long-animation-frame' })
-    // the default \`nextTask\` (setTimeout 0), with each slice's start and the line that yielded
+    // the default \`nextTask\`, with each slice's start and the line that yielded
     const slices = []
-    const yieldTask = () => {
+    const yieldTask = async () => {
       const at = (new Error().stack ?? '').split('\\n')[2]?.trim() ?? '?'
-      return new Promise((resolve) => setTimeout(() => {
-        slices.push({ t: performance.now(), at })
-        resolve()
-      }, 0))
+      await nextTask()
+      slices.push({ t: performance.now(), at })
     }
     const start = performance.now()
     const source = createFaceSource({ book, images: async () => images, pagePx, yieldTask })
@@ -96,7 +95,7 @@ window.__glFaces = {
       const [r, g, b] = c.getContext('2d').getImageData(c.width / 4, c.height / 2, 1, 1).data
       return r + g + b < 3 * 240
     })
-    return { sizes: faces.map((c) => [c.width, c.height]), painted, longest, held }
+    return { sizes: faces.map((c) => [c.width, c.height]), painted, longest, held, ms: Math.round(end - start) }
   },
 }
 `
@@ -106,6 +105,8 @@ interface FacesHarness {
     sizes: [number, number][]
     painted: boolean[]
     longest: number
+    /** 6 faces: first request to the last face, ms */
+    ms: number
     held: { duration: number; at: string[]; scripts: string[] }[]
   }>
 }
@@ -160,7 +161,7 @@ test.describe('GL book faces', () => {
     const run = await page.evaluate((px) => window.__glFaces.run(px), PAGE_PX)
     test.info().annotations.push({
       type: 'longest',
-      description: `${String(run.longest)} ms ${JSON.stringify(run.held)}`,
+      description: `${String(run.longest)} ms, faces ${String(run.ms)} ms ${JSON.stringify(run.held)}`,
     })
 
     expect(run.sizes).toEqual(Array.from({ length: 6 }, () => [1200, 1600]))

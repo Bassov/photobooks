@@ -26,7 +26,7 @@ export interface FaceSourceOptions {
   images: (page: number) => Promise<ReadonlyMap<string, PageImage>>
   /** face width in device px (css page width × devicePixelRatio) */
   pagePx: number
-  /** the next task; default `setTimeout` 0 */
+  /** the next task; default `nextTask` (a channel message) */
   yieldTask?: () => Promise<void>
 }
 

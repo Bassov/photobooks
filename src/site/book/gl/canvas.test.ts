@@ -129,16 +129,25 @@ describe('rowBands', () => {
 })
 
 describe('nextTask', () => {
-  it('resolves on the next timer task', async () => {
-    vi.useFakeTimers()
+  it('resolves in a later task, not a microtask', async () => {
     const done = vi.fn()
 
-    void nextTask().then(done)
+    const next = nextTask().then(done)
+    await Promise.resolve()
     await Promise.resolve()
     expect(done).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(0)
+    await next
 
     expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('needs no timer (no setTimeout nesting clamp)', async () => {
+    vi.useFakeTimers()
+    const timeout = vi.spyOn(globalThis, 'setTimeout')
+
+    await nextTask()
+
+    expect(timeout).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
 })
