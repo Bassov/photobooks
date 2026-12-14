@@ -10,6 +10,11 @@ function nameCollator(): Intl.Collator {
   return collator
 }
 
+/** The product's file-name order: numeric, case- and accent-blind. */
+export function compareFileNames(a: string, b: string): number {
+  return nameCollator().compare(a, b)
+}
+
 /** Build the collator and run one compare so ICU data loads off the sort path. */
 export function warmNameCollator(): void {
   nameCollator().compare('a', 'b')

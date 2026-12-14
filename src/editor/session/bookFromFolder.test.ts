@@ -5,7 +5,14 @@ import { makeBook } from '../../core/testing/fixtures'
 import type { StorageResult } from '../../project/types'
 import { createImportFileError } from '../../photo/assetPool'
 import { getEditorStatus, setEditorStatus } from '../editorStatus'
-import { getBookStoreSnapshot, resetBookStore } from '../bookStore'
+import {
+  getBookStoreSnapshot,
+  getHistorySnapshot,
+  resetBookStore,
+  subscribeBookStore,
+  type AssetSessionMeta,
+} from '../bookStore'
+import type { ImportProgress } from '../importPhotos'
 import {
   getImportErrors,
   resetImportErrorsStoreForTests,
@@ -22,6 +29,12 @@ import {
   makeBookFromFiles,
   makeBookFromFolder,
 } from './bookFromFolder'
+import {
+  clearMaking,
+  getMakingSnapshot,
+  skipMaking,
+  subscribeMaking,
+} from './makingStore'
 
 const io = vi.hoisted(() => ({
   scan: vi.fn<() => Promise<unknown>>(),
@@ -288,6 +301,234 @@ describe('makeBookFromFolder', () => {
 
     expect(getImportErrors()).toHaveLength(1)
     expect(getEditorStatus()).not.toBe('')
+  })
+})
+
+interface LandingPhoto {
+  id: string
+  name: string
+  capturedAt?: string
+}
+
+/** The import lands `photos` in the open book (gallery order as given). */
+function importLands(
+  photos: readonly LandingPhoto[],
+  during: () => void = () => undefined,
+): void {
+  io.importEntries.mockImplementation((_dir, _list, options) => {
+    const { onProgress } = options as {
+      onProgress: (progress: ImportProgress) => void
+    }
+    const total = photos.length
+    onProgress({ total, completed: 0, errors: [], running: true })
+    during()
+    onProgress({ total, completed: total, errors: [], running: false })
+    const sessionMeta = new Map<string, AssetSessionMeta>()
+    const assets: Book['assets'] = {}
+    for (const photo of photos) {
+      if (photo.capturedAt !== 'no record') {
+        assets[photo.id] =
+          photo.capturedAt === undefined ? {} : { capturedAt: photo.capturedAt }
+      }
+      sessionMeta.set(photo.id, {
+        name: photo.name,
+        correctedWidth: 150,
+        correctedHeight: 100,
+        orientation: 1,
+        aspect: 1.5,
+      })
+    }
+    resetBookStore({
+      book: {
+        ...getBookStoreSnapshot().book,
+        assets,
+        gallery: photos.map((photo) => photo.id),
+      },
+      sessionMeta,
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    return Promise.resolve({ imported: total, skipped: 0, errors: [] })
+  })
+}
+
+/** The open book's placed photos, spread by spread, frame by frame. */
+function placedOrder(): string[] {
+  return getBookStoreSnapshot().book.spreads.flatMap((spread) =>
+    spread.frames.flatMap((frame) =>
+      frame.assetId === undefined ? [] : [frame.assetId],
+    ),
+  )
+}
+
+describe('the making of a new book', () => {
+  afterEach(() => {
+    clearMaking()
+  })
+
+  it('a dated folder lands in date order, whatever the names say', async () => {
+    scanFinds('a.jpg', 'b.jpg', 'c.jpg')
+    importLands([
+      { id: 'a', name: 'a.jpg', capturedAt: '2024:05:02 09:00:00' },
+      { id: 'b', name: 'b.jpg', capturedAt: '2024-05-03T09:00:00' },
+      { id: 'c', name: 'c.jpg', capturedAt: '2024:05:01 09:00:00' },
+    ])
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(placedOrder()).toEqual(['c', 'a', 'b'])
+    expect(getMakingSnapshot()?.ids).toEqual(['c', 'a', 'b'])
+  })
+
+  it('a folder with no date lands in name order (numeric, any case)', async () => {
+    scanFinds('img10.jpg', 'img2.jpg', 'IMG1.jpg')
+    importLands([
+      { id: 'ten', name: 'img10.jpg' },
+      { id: 'two', name: 'img2.jpg' },
+      { id: 'one', name: 'IMG1.jpg' },
+    ])
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(placedOrder()).toEqual(['one', 'two', 'ten'])
+  })
+
+  it('undated photos land after the dated ones, by name', async () => {
+    scanFinds('z.jpg', 'b.jpg', 'c.jpg', 'a.jpg')
+    importLands([
+      { id: 'z', name: 'z.jpg' },
+      { id: 'b', name: 'b.jpg', capturedAt: '2024:05:02 09:00:00' },
+      { id: 'c', name: 'c.jpg', capturedAt: 'no record' },
+      { id: 'a', name: 'a.jpg', capturedAt: '2023:01:01 09:00:00' },
+    ])
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(getMakingSnapshot()?.ids).toEqual(['a', 'b', 'c', 'z'])
+    // `c` has no asset record: the fill leaves it out.
+    expect(placedOrder()).toEqual(['a', 'b', 'z'])
+  })
+
+  it('photos taken at the same time land by name', async () => {
+    scanFinds('b.jpg', 'a.jpg', 'c.jpg')
+    importLands([
+      { id: 'b', name: 'b.jpg', capturedAt: '2024:05:02 09:00:00' },
+      { id: 'c', name: 'c.jpg', capturedAt: '2024:05:01 09:00:00' },
+      { id: 'a', name: 'a.jpg', capturedAt: '2024:05:02 09:00:00' },
+    ])
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(placedOrder()).toEqual(['c', 'a', 'b'])
+  })
+
+  it('the files seam starts reading at the files count', async () => {
+    const seen: number[] = []
+    const stop = subscribeMaking(() => {
+      seen.push(getMakingSnapshot()?.total ?? -1)
+    })
+
+    await makeBookFromFiles('Trip', [
+      new File(['x'], 'a.jpg'),
+      new File(['x'], 'b.jpg'),
+    ])
+
+    stop()
+    expect(seen[0]).toBe(2)
+    expect(getMakingSnapshot()?.phase).toBe('done')
+  })
+
+  it('the fill is one change with nothing to undo', async () => {
+    scanFinds('a.jpg', 'b.jpg')
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
+    const books: Book[] = []
+    const stop = subscribeBookStore(() => {
+      const { book } = getBookStoreSnapshot()
+      if (books.at(-1) !== book) {
+        books.push(book)
+      }
+    })
+
+    await makeBookFromFolder(folder('Trip'))
+
+    stop()
+    const filled = books.filter((book) =>
+      book.spreads.some((spread) =>
+        spread.frames.some((frame) => frame.assetId !== undefined),
+      ),
+    )
+    expect(filled).toHaveLength(1)
+    expect(placedOrder()).toEqual(['a', 'b'])
+    expect(getHistorySnapshot()).toEqual(
+      expect.objectContaining({ canUndo: false, canRedo: false }),
+    )
+  })
+
+  it('goes reading → sorting → placing → done, read reaching total', async () => {
+    scanFinds('a.jpg', 'b.jpg', 'notes.txt')
+    importLands([
+      { id: 'a', name: 'a.jpg' },
+      { id: 'b', name: 'b.jpg' },
+    ])
+    const seen: string[] = []
+    const stop = subscribeMaking(() => {
+      const making = getMakingSnapshot()
+      if (making !== null) {
+        seen.push(
+          `${making.phase} ${String(making.read)}/${String(making.total)}`,
+        )
+      }
+    })
+    const onImportProgress = vi.fn()
+
+    await makeBookFromFolder(folder('Trip'), { onImportProgress })
+
+    stop()
+    expect(seen).toEqual([
+      'reading 0/3',
+      'reading 0/1',
+      'reading 0/2',
+      'reading 2/2',
+      'sorting 2/2',
+      'placing 2/2',
+      'done 2/2',
+    ])
+    expect(onImportProgress).toHaveBeenCalledWith(
+      expect.objectContaining({ completed: 2, total: 2 }),
+    )
+  })
+
+  it('Skip while reading does not stop it: the book is still filled', async () => {
+    scanFinds('a.jpg', 'b.jpg')
+    importLands(
+      [
+        { id: 'b', name: 'b.jpg' },
+        { id: 'a', name: 'a.jpg' },
+      ],
+      skipMaking,
+    )
+
+    await makeBookFromFolder(folder('Trip'))
+
+    expect(getMakingSnapshot()).toMatchObject({
+      phase: 'done',
+      read: 2,
+      total: 2,
+      skipped: true,
+    })
+    expect(placedOrder()).toEqual(['a', 'b'])
+  })
+
+  it('an import that throws forgets the making', async () => {
+    scanFinds('a.jpg')
+    io.importEntries.mockRejectedValue(new Error('gone'))
+
+    await expect(makeBookFromFolder(folder('Trip'))).rejects.toThrow('gone')
+
+    expect(getMakingSnapshot()).toBeNull()
   })
 })
 
