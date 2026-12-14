@@ -192,6 +192,22 @@ export function blockedAndPendingCleared(): SessionLockPatch {
   return { blockedBookId: null, ...regrantSettled() }
 }
 
+/** Access idle; out of book-blocked and access-required. */
+export function accessCleared(): SessionLockPatch {
+  return { accessPhase: 'idle', ...blockedAndPendingCleared() }
+}
+
+/** → access-required: the ids a regrant reopens; access needs a grant. */
+export function permissionRequired(
+  libraryId: string | null,
+  bookId: string | null,
+): SessionLockPatch {
+  return {
+    ...regrantPending(libraryId, bookId),
+    accessPhase: 'permission-required',
+  }
+}
+
 /** The bound library of any phase, or `null`. */
 export function boundLibraryOf(state: EditorSessionState): BoundLibrary | null {
   switch (state.phase) {

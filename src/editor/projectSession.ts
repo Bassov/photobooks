@@ -33,7 +33,6 @@ import {
   type LibraryStorage,
   type SessionDirectoryHandle,
   type SessionState,
-  type StorageFailureCode,
   type StorageResult,
 } from '../project'
 import {
@@ -107,9 +106,13 @@ import {
 } from './photoRootSession'
 import {
   createLibraryActivation,
+  humanMessageForCode,
+  STORAGE_UNAVAILABLE_MESSAGE,
   type LibraryActivation,
   type LibraryActivationHost,
 } from './session/libraryActivation'
+
+export { STORAGE_UNAVAILABLE_MESSAGE }
 import { upgradeSessionAssetsForLibrary } from './upgradeSessionAssets'
 import { bindSavedTemplatesLibrary } from './savedTemplates'
 import {
@@ -369,37 +372,9 @@ let bookLocks: BookLockController =
 
 function buildLibraryActivationHost(): LibraryActivationHost {
   return {
-    withActionBusy: (task) => withActionBusy(task),
     pickDirectory: () => pickDirectory(),
     createStorageFromHandle: (handle) => createStorageFromHandle(handle),
     resolveLibraryIdForHandle: (handle) => resolveLibraryIdForHandle(handle),
-    flushPendingSaveBeforeRelease: () => flushPendingSaveBeforeRelease(),
-    releaseHeldBookLock: () => bookLocks.releaseHeldBookLock(),
-    takeBookLock: (id) => bookLocks.takeBookLock(id),
-    setPendingRegrant: (nextLibraryId, nextBookId) => {
-      bookLocks.setPendingRegrant(nextLibraryId, nextBookId)
-    },
-    clearBlockedAndPending: () => {
-      bookLocks.clearBlockedAndPending()
-    },
-    resetAutosave: () => {
-      autosave.reset()
-    },
-    cancelAutosave: () => {
-      autosave.cancel()
-    },
-    persistIds: () => {
-      sessionStore.persistIds()
-    },
-    clearPersistedIdKeys: () => {
-      if (storageKey) {
-        storageKey.removeItem(ACTIVE_BOOK_KEY)
-        storageKey.removeItem(LIBRARY_ID_KEY)
-      }
-    },
-    setActiveIds: (ids) => {
-      void session.setActiveIds(ids)
-    },
     getActiveIds: () => session.getActiveIds(),
     rememberLibraryHandle: (id, handle, label) =>
       rememberLibraryHandle(id, handle, label),
@@ -407,80 +382,48 @@ function buildLibraryActivationHost(): LibraryActivationHost {
     peekLibraryHandle: (id) => session.peekLibraryHandle(id),
     getLibraryLabel: (id) => session.getLibraryLabel(id),
     libraryFolderMissing: (handle) => libraryFolderMissing(handle),
-    setLibraryMissing: (next) => {
-      sessionStore.apply({ libraryMissing: next })
-    },
-    handleDisplayLabel: (handle) => handleDisplayLabel(handle),
-    humanMessageForCode: (code, fallback) =>
-      humanMessageForCode(code, fallback),
-    setHomeError: (message) => {
-      setHomeError(message)
-    },
-    setStatus: (next) => {
-      setStatus(next)
-    },
     setEditorStatus: (message) => {
       setEditorStatus(message)
     },
-    setPermissionRequiredAccess: () => {
-      setPermissionRequiredAccess()
-    },
-    getAccessPhase: () => current().accessPhase,
-    setAccessPhase: (phase) => {
-      sessionStore.apply({ accessPhase: phase })
-    },
-    setSurface: (next) => {
-      sessionStore.apply({ surface: next })
-    },
-    emit: () => {
-      emit()
-    },
-    getStorage: () => current().storage,
-    setStorage: (next) => {
-      sessionStore.setStorage(next)
-    },
-    getLibraryId: () => current().libraryId,
-    setLibraryId: (id) => {
-      sessionStore.setLibraryId(id)
-    },
-    getBookId: () => current().bookId,
-    setBookId: (id) => {
-      sessionStore.apply({ bookId: id })
-    },
-    setDirty: (next) => {
-      dirty = next
-    },
-    getBook: () => getBookStoreSnapshot().book,
-    resetBookStore: (book) => {
-      resetOpenBookState({
-        book,
-        sessionMeta: new Map(),
-        importRunning: false,
-        importExpectedCount: 0,
-      })
-    },
-    withoutDirtyTracking: (fn) => {
-      withoutDirtyTracking(fn)
-    },
-    withoutDirtyTrackingAsync: (fn) => withoutDirtyTrackingAsync(fn),
-    clearAssetSources: () => {
-      clearRegisteredAssetSources()
-    },
-    createEmptyLibraryBook: (id) => createEmptyLibraryBook(id),
-    nowId: () => nowId(),
     upgradeSessionAssets: () =>
       upgradeSessionAssetsForLibrary(registerAssetSource),
     readPersistedIds: () => readPersistedIds(),
-    setRestorePending: (next) => {
-      sessionStore.apply({ restorePending: next })
+    store: sessionStore,
+    save: {
+      flushBeforeRelease: () => flushPendingSaveBeforeRelease(),
+      cancel: () => {
+        autosave.cancel()
+      },
+      reset: () => {
+        dirty = false
+        autosave.reset()
+      },
     },
-    setPreferredLibraryId: (id) => {
-      sessionStore.apply({ preferredLibraryId: id })
+    doc: {
+      getBook: () => getBookStoreSnapshot().book,
+      withoutDirtyTrackingAsync: (fn) => withoutDirtyTrackingAsync(fn),
+      resetOpenBookState: (book) => {
+        withoutDirtyTracking(() => {
+          resetOpenBookState({
+            book: book ?? createEmptyLibraryBook(nowId()),
+            sessionMeta: new Map(),
+            importRunning: false,
+            importExpectedCount: 0,
+          })
+        })
+      },
+      clearAssetSources: () => {
+        clearRegisteredAssetSources()
+      },
+      activated: () => {
+        recoverLeaveCopy()
+        return restorePhotoFolderForActiveBook()
+      },
     },
-    defaultLibraryId: () => DEFAULT_LIBRARY_ID,
-    onBookActivated: () => {
-      recoverLeaveCopy()
-      return restorePhotoFolderForActiveBook()
+    // Lazy: `bookLocks` is rebuilt by `resetProjectSessionForTests`.
+    locks: {
+      releaseHeldBookLock: () => bookLocks.releaseHeldBookLock(),
+      takeBookLock: (id) => bookLocks.takeBookLock(id),
     },
   }
 }
@@ -489,28 +432,6 @@ let libraryActivation: LibraryActivation = createLibraryActivation(
   buildLibraryActivationHost(),
 )
 bookLocks.setHost(buildBookLockHost())
-
-/** Home error when browser site storage (IndexedDB) cannot be read; the welcome screen offers Retry. */
-export const STORAGE_UNAVAILABLE_MESSAGE =
-  'Browser storage is unavailable, so your saved library cannot be read. Check that site data is allowed, then retry.'
-
-function humanMessageForCode(
-  code: StorageFailureCode,
-  fallback: string,
-): string {
-  switch (code) {
-    case 'locked-elsewhere':
-      return LOCK_BANNER_MESSAGE
-    case 'storage-unavailable':
-      return STORAGE_UNAVAILABLE_MESSAGE
-    case 'permission-required':
-      return 'Folder access is required. Use Grant access and allow write permission.'
-    case 'not-found':
-      return fallback
-    default:
-      return fallback
-  }
-}
 
 /**
  * Chromium keeps `granted` on a deleted or unplugged folder and throws
