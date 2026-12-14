@@ -3,10 +3,12 @@ import {
   SPINE_WIDTH_MIN_MM,
   type Book,
   type Cover,
+  type CoverPanel,
   type CoverPrint,
   type CoverStyle,
   type Endpapers,
 } from './schema'
+import { MAX_CROP_ZOOM } from './geometry/cropRect'
 import { omitKey } from './omitKey'
 
 /** Kit cover defaults: serif italic title, paper-white back, printed matte. */
@@ -164,6 +166,89 @@ export function setCoverPhoto(book: Book, assetId: string): Book {
       },
     },
   }
+}
+
+type PhotoCrop = NonNullable<CoverPanel['crop']>
+
+function unit(value: number): number {
+  return Math.min(1, Math.max(0, value))
+}
+
+/**
+ * A crop as `setCrop` stores a frame's: zoom and centre clamped, turns mod 4,
+ * angle in ±45; zero turns / angle and false flips stay absent.
+ */
+function normalCrop(crop: PhotoCrop): PhotoCrop {
+  const quarterTurns = (((crop.quarterTurns ?? 0) % 4) + 4) % 4
+  const straightenDeg = Math.min(45, Math.max(-45, crop.straightenDeg ?? 0))
+  return {
+    zoom: Math.min(MAX_CROP_ZOOM, Math.max(1, crop.zoom)),
+    center: { x: unit(crop.center.x), y: unit(crop.center.y) },
+    ...(quarterTurns === 0 ? {} : { quarterTurns }),
+    ...(straightenDeg === 0 ? {} : { straightenDeg }),
+    ...(crop.flipH === true ? { flipH: true } : {}),
+    ...(crop.flipV === true ? { flipV: true } : {}),
+  }
+}
+
+function sameCrop(a: PhotoCrop | undefined, b: PhotoCrop): boolean {
+  return (
+    a?.zoom === b.zoom &&
+    a.center.x === b.center.x &&
+    a.center.y === b.center.y &&
+    a.quarterTurns === b.quarterTurns &&
+    a.straightenDeg === b.straightenDeg &&
+    a.flipH === b.flipH &&
+    a.flipV === b.flipV
+  )
+}
+
+/**
+ * Crop (or turn: `quarterTurns`) the front cover photo. No photo, or the same
+ * crop, returns the same book.
+ */
+export function setCoverCrop(book: Book, crop: PhotoCrop): Book {
+  const front = book.cover.front
+  const next = normalCrop(crop)
+  if (front.assetId === undefined || sameCrop(front.crop, next)) {
+    return book
+  }
+  return { ...book, cover: { ...book.cover, front: { ...front, crop: next } } }
+}
+
+/** The front cover loses its photo and crop; its text stays. */
+export function removeCoverPhoto(book: Book): Book {
+  const front = book.cover.front
+  if (front.assetId === undefined && front.crop === undefined) {
+    return book
+  }
+  return { ...book, cover: { ...book.cover, front: { text: front.text } } }
+}
+
+/**
+ * Crop (or turn) one endpaper's photo; both sides when
+ * `settings.endpapers.same` (they show one photo). A side with no photo, or
+ * the same crop, is left as it is.
+ */
+export function setEndpaperCrop(
+  book: Book,
+  side: 'front' | 'back',
+  crop: PhotoCrop,
+): Book {
+  const next = normalCrop(crop)
+  const sides: ('front' | 'back')[] = book.settings.endpapers.same
+    ? ['front', 'back']
+    : [side]
+  const endpapers = { ...book.endpapers }
+  let changed = false
+  for (const key of sides) {
+    const paper = endpapers[key]
+    if (paper.assetId !== undefined && !sameCrop(paper.crop, next)) {
+      endpapers[key] = { ...paper, crop: next }
+      changed = true
+    }
+  }
+  return changed ? { ...book, endpapers } : book
 }
 
 /** Drop cover and endpaper photos whose assets left the book. */

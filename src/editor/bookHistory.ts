@@ -88,6 +88,17 @@ function framesLabel(verb: string, count: number): string {
   return count > 1 ? `${verb} ${String(count)} frames` : `${verb} frame`
 }
 
+/**
+ * A cover / endpaper crop op: a quarter turn is its own `Rotate photo` step;
+ * a crop is `Crop photo`, one step per gesture (`key`), or per op without one.
+ */
+function photoCropStep(
+  op: { readonly turn?: boolean },
+  key: string | undefined,
+): OpHistoryFacts {
+  return op.turn === true ? step('Rotate photo') : step('Crop photo', key)
+}
+
 function patchKeys(patch: object): string {
   return Object.keys(patch).join(',')
 }
@@ -99,7 +110,7 @@ function patchKeys(patch: object): string {
  * profile reaching the book (`refreshPrintProfile`). An unknown type
  * (ill-typed input) is an unnamed step.
  *
- * The table is built per call (78 closures, microseconds): a module-level one
+ * The table is built per call (81 closures, microseconds): a module-level one
  * is evaluated once at import, so the mutation gate cannot test its entries.
  */
 function opHistoryFacts(op: BookOp): OpHistoryFacts {
@@ -157,6 +168,12 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
     setTitle: () => step('Rename book', 'setTitle'),
     setCoverText: (op) => step('Edit cover text', `cover:${op.panel}`),
     setCoverPhoto: () => step('Cover photo'),
+    setCoverCrop: (op) =>
+      photoCropStep(
+        op,
+        op.gesture === undefined ? undefined : `coverCrop:${op.gesture}`,
+      ),
+    removeCoverPhoto: () => step('Remove photo'),
     setCoverStyle: (op) =>
       step('Cover style', `coverStyle:${patchKeys(op.patch)}`),
     setTrim: () => step('Page size', 'setTrim'),
@@ -165,6 +182,13 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
     setEndpapersEnabled: () => step('Endpapers'),
     setEndpapersSame: () => step('Endpapers'),
     setEndpaperPhoto: () => step('Endpaper photo'),
+    setEndpaperCrop: (op) =>
+      photoCropStep(
+        op,
+        op.gesture === undefined
+          ? undefined
+          : `endpaperCrop:${op.side}:${op.gesture}`,
+      ),
     setPageColor: () => step('Page colour'),
     setFrameCaption: (op) =>
       step('Edit caption', `caption:${op.spreadId}:${op.frameId}`),
