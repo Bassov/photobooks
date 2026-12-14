@@ -42,11 +42,21 @@ export interface OnTableProps {
   children?: ReactNode
   /** A click anywhere on the table's area. */
   onClick?: (e: MouseEvent<HTMLDivElement>) => void
+  /** A single page (rd-prod-w2-1 §3.3): the spread's box is found as for a spread, the paper is its half on this
+   *  side; `frames` and what stands over it are then fractions of the page. Nothing is drawn in the other half. */
+  side?: "left" | "right" | undefined
+}
+
+/** The page's half of the spread's place: `W / 2` wide, moved right by `W / 2` for a right-hand page. */
+function pageOf(place: Place, side: "left" | "right" | undefined): Place {
+  if (!side) return place
+  const width = place.width / 2
+  return { left: place.left + (side === "right" ? width : 0), top: place.top, width }
 }
 
 /** A spread on the table in Arrange (Studio `03`, editor.css `.st-paper`; rd-prod-w2 §3 K4): the paper, lifted,
  *  centred above the bar, the quiet `+` of its `frames` and what stands over it. */
-export function OnTable({ paper, frames, label, children, onClick }: OnTableProps) {
+export function OnTable({ paper, frames, label, children, onClick, side }: OnTableProps) {
   const area = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Place | null>(null)
   useLayoutEffect(() => {
@@ -58,10 +68,11 @@ export function OnTable({ paper, frames, label, children, onClick }: OnTableProp
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  const at = place ? pageOf(place, side) : null
   return (
     <div ref={area} className="pk-ontable" aria-label={label} onClick={onClick}>
-      {place ? (
-        <div className="pk-ontable-paper" style={{ left: place.left, top: place.top, width: place.width }}>
+      {at ? (
+        <div className="pk-ontable-paper" style={{ left: at.left, top: at.top, width: at.width }}>
           {paper}
           {frames?.map((frame, i) => (
             <QuietOver key={i} frame={frame} />

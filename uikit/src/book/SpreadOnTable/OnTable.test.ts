@@ -48,6 +48,27 @@ describe("OnTable (rd-prod-w2 K4): the spread on the table with slots", () => {
     expect(container.querySelector(".pk-quiet-over-box")).toBeNull()
   })
 
+  it("a single page (rd-prod-w2-1 KS1): the spread's box found as for a spread, the paper its half on the side", () => {
+    /* a table 1440 × 900: the spread's box 1384 wide at 28, 153 (the even-pixel rule keeps both) */
+    const w = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    const ht = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900)
+    try {
+      const paperAt = (side: "left" | "right" | undefined) => {
+        const { container } = render(h(OnTable, { paper: h("i"), side }))
+        const s = one<HTMLElement>(container, ".pk-ontable-paper").style
+        const out = [s.left, s.top, s.width]
+        cleanup()
+        return out
+      }
+      expect(paperAt(undefined)).toEqual(["28px", "153px", "1384px"])
+      expect(paperAt("right")).toEqual(["720px", "153px", "692px"])
+      expect(paperAt("left")).toEqual(["28px", "153px", "692px"])
+    } finally {
+      w.mockRestore()
+      ht.mockRestore()
+    }
+  })
+
   it("SpreadOnTable puts the sample's paper on it", () => {
     const { container } = render(h(SpreadOnTable, { book: BOOK, index: 3 }, h("b", { className: "ring" })))
     const paper = one(container, ".pk-ontable-paper")

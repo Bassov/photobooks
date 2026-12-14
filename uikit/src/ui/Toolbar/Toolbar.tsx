@@ -120,12 +120,14 @@ export interface LayoutThumbProps extends Omit<ToggleButtonProps, "children" | "
   slots: readonly LayoutSlot[]
   /** A specimen's forced state: `hover`, `focus`. */
   "data-force"?: string
+  /** A single page's layout (rd-prod-w2-1 §3.4; `slots` are fractions of the page): 43 × 32, no fold line. */
+  page?: boolean | undefined
 }
 
 /** One layout drawn small (Studio editor.css `.lay`, `.k-bar .lay`): 85 × 32, its frames grey, ink when current. */
-export function LayoutThumb({ label, slots, ...props }: LayoutThumbProps) {
+export function LayoutThumb({ label, slots, page, ...props }: LayoutThumbProps) {
   return (
-    <ToggleButton {...props} aria-label={label} className="pk-lay">
+    <ToggleButton {...props} aria-label={label} className="pk-lay" data-page={page ? "" : undefined}>
       {slots.map((s, i) => (
         <i
           key={i}
