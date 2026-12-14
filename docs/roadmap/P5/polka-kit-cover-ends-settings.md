@@ -35,3 +35,9 @@ unedited. At most 6 source files change in content. Off limits: `scripts/check-p
 - `pnpm uikit:typecheck`, `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green; the kit e2e
   specs that `git grep -l` in `e2e/` finds for the EndpaperPhoto / EndpaperSheet / BookSettings / PagesGroup /
   PrintGroup / ShopList classes pass unedited; the PR body lists each Spec KC4 line and how it is met.
+
+## Done note
+
+- `BookSettingsView.tsx` holds the View and `BookSettings.tsx` stays the wrapper (R1's `<Name>View` pattern), so no
+  `BookSettingsDemo.tsx` and no caller outside `cover/` changes. No door lines: the door is held to
+  `COVER_MODULES` in `scripts/check-polka-tree.mjs` (off limits); they are listed in the PR body for P43a.
