@@ -441,6 +441,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [demo-tray-folder](roadmap/P5/demo-tray-folder.md) — Bug: /next-roadmap-item demo-tray-folder
 - [ ] [lite] [review-f12b-opfs-eviction](roadmap/P5/review-f12b-opfs-eviction.md) — Bug: /next-roadmap-item review-f12b-opfs-eviction
 - [ ] [lite] [demo-master-book-settings](roadmap/P5/demo-master-book-settings.md) — Bug: /next-roadmap-item demo-master-book-settings
+- [ ] [feature] [polka-plan-model](roadmap/P5/polka-plan-model.md) — Bug: /next-roadmap-item polka-plan-model
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
 - [ ] [lite] [review-f18b-test-hooks-off-prod-path](roadmap/P5/review-f18b-test-hooks-off-prod-path.md) — Bug: /next-roadmap-item review-f18b-test-hooks-off-prod-path
 - [ ] [lite] [review-f18c-e2e-enter-with-library](roadmap/P5/review-f18c-e2e-enter-with-library.md) — Bug: /next-roadmap-item review-f18c-e2e-enter-with-library
