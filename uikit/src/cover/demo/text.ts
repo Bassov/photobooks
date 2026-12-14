@@ -1,28 +1,19 @@
 import { useEffect, useState } from "react"
 import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { type History, redoStep, redone, sampleHistory, type Step, undoStep, undone, withStep } from "../../frame/demo/state"
-import { type Cover, type CoverPhotoShot, spineText, titleColour, withPhotoShot } from "./cover"
+import { spineText, titleColour } from "../designs"
+import { lightOn } from "../tone"
+import { type Cover, PLACES, type TypedPlace } from "../types"
+import { type CoverPhotoShot, withPhotoShot } from "./cover"
 import { type FontChange, withFont } from "./fonts"
-import { lightOn } from "./tone"
 
 /* The text places of the cover (Designer spec rd-cover 3 `CoverText`, 4.4, 4.8; rd-cover-2 4.10.1, 4.10.2; Studio
    hand-off rd-cover 4.4): the front's title and the back's text, typed in place. The text being typed is a draft
    the faces draw at once; Enter or a click elsewhere keeps it, Esc brings the old one back; a kept change is one
    step of the top bar's Undo. The spine (C6) is typed in its field beside the cover, the same way. */
 
-/** A text place the Cover screen types in place. */
-export type TextPlace = "title" | "back"
-
-/** A place whose text is typed: the two in place and the spine's (C6, in its field). */
-export type TypedPlace = TextPlace | "spine"
-
-/** Per place: its name (`Back text: Bangkok…`, spec 4.8), the words of an empty place, the step a change makes. An
- *  empty spine draws nothing (hand-off rd-cover 4.4): its words are its name's only. */
-export const PLACES: Record<TypedPlace, { name: string; empty: string; step: string }> = {
-  title: { name: "Front title", empty: "Add a title", step: "Change the title" },
-  back: { name: "Back text", empty: "Add text on the back", step: "Change the back text" },
-  spine: { name: "Spine text", empty: "Add text on the spine", step: "Change the spine text" },
-}
+export type { TextPlace, TypedPlace } from "../types"
+export { PLACES }
 
 /** A scenario's start: a place being typed (with a draft and words of it picked), a place under the pointer, the
  *  places empty. */

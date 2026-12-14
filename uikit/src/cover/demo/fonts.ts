@@ -1,8 +1,10 @@
 import { createContext, type CSSProperties, useCallback, useEffect, useRef, useState } from "react"
 import type { Step } from "../../frame/demo/state"
-import { type Cover, FONTS } from "./cover"
-import { fileKind, type Refusal } from "./fileKind"
-import { fontNameOf } from "./fontName"
+import { titleFace as faceOf } from "../designs"
+import { fileKind, type Refusal } from "../fileKind"
+import { fontNameOf } from "../fontName"
+import type { AddedFont, Cover } from "../types"
+import { FONTS } from "./cover"
 import { type FontWords, fontWords, refusedToast } from "./fontWords"
 
 /* The book's added fonts (Designer spec rd-cover-1 2, 4.9.1, 4.9.5; Studio hand-off rd-cover-1 4.3): a font file
@@ -13,17 +15,8 @@ import { type FontWords, fontWords, refusedToast } from "./fontWords"
    (C17), the refusals (C18), a font that did not load (C19: `state`; the title in the first built-in face; the
    same file added again mends it). */
 
-/** Why a book's added font did not load (rd-cover-1 4.9.5): its file was not found, or cannot be read. */
-export type FontLoss = "gone" | "unread"
-
-/** A font the book holds from a file: the row's words (its own name, `fontName.ts`), its private family, the
- *  file's name; `state` when its file did not load as the book opened (C19). */
-export interface AddedFont {
-  name: string
-  family: string
-  file: string
-  state?: FontLoss
-}
+export type { AddedFont, FontLoss } from "../types"
+export { addedFont, addedStyle } from "../designs"
 
 /** The private family of the book's n-th added font. */
 export const addedFamily = (n: number) => `pk-added-${String(n)}`
@@ -36,19 +29,6 @@ export const LATO: AddedFont = { name: "Lato", family: addedFamily(1), file: "La
 /** The book's added fonts, for the Title font list's `In this book` (the Cover screen provides them). */
 export const BookFontsContext = createContext<readonly AddedFont[]>([])
 
-/** Text set in an added face: its private family (the interface face until the face has loaded), weight 400,
- *  upright, `font-synthesis: none`. */
-export const addedStyle = (font: AddedFont): CSSProperties => ({
-  fontFamily: `'${font.family}', var(--font-ui)`,
-  fontWeight: 400,
-  fontStyle: "normal",
-  fontSynthesis: "none",
-})
-
-/** The added font of this name, if the book holds one. */
-export const addedFont = (cover: Cover, name: string | undefined) =>
-  name === undefined ? undefined : cover.fonts?.find((f) => f.name === name)
-
 /** The added font of this name whose file did not load, if the book holds one. */
 export const lostFont = (fonts: readonly AddedFont[], name: string) =>
   fonts.find((f) => f.name === name && f.state !== undefined)
@@ -60,16 +40,8 @@ export function withAdded(fonts: readonly AddedFont[], font: AddedFont): AddedFo
     : [...fonts, font]
 }
 
-/** The title's face, as the cover, the spine, the bar's designs and the Cover cell set it: an added font's face,
- *  a built-in font's family (and its italic); none while no font is picked (the design's own face, CoverFace.css).
- *  An added font whose file did not load: the first built-in face, upright, at the design's own weight (C19). */
-export function titleFace(cover: Cover): CSSProperties | null {
-  const added = addedFont(cover, cover.font)
-  if (added?.state) return { fontFamily: FONTS[0]?.family, fontStyle: "normal" }
-  if (added) return addedStyle(added)
-  const built = FONTS.find((f) => f.name === cover.font)
-  return built ? { fontFamily: built.family, fontStyle: built.italic ? "italic" : "normal" } : null
-}
+/** The title's face among the sample's `FONTS` (`../designs.ts` `titleFace`). */
+export const titleFace = (cover: Cover): CSSProperties | null => faceOf(cover, FONTS)
 
 /** The cover with the title set in a font, or in the design's own face (`undefined`). */
 export function withFont(cover: Cover, font: string | undefined): Cover {
