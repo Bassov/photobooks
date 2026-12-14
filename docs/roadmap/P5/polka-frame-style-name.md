@@ -7,9 +7,9 @@ Status: done
 
 ## Scope
 
-- [ ] Core only, no UI (rd-prod-w3 §5 P25a): a person's frame style may hold `name` (`src/core/schema.ts`); the `newFrameStyle` op takes `name?` (trimmed, at most 60 letters, blank = none; the source style's name is never copied); `frameStyleName(id, style?)` gives the name, else the preset name, else today's `Style <n>`.
-- [ ] Old books open unchanged: `name` is an optional field, no schema version step (no prod users, Owner 2026-11-02).
-- [ ] Callers of `frameStyleName` / `newFrameStyle` in `src/editor/` stay unchanged (no UI yet sets a name, so the shown words are today's).
+- [x] Core only, no UI (rd-prod-w3 §5 P25a): a person's frame style may hold `name` (`src/core/schema.ts`); the `newFrameStyle` op takes `name?` (trimmed, at most 60 letters, blank = none; the source style's name is never copied); `frameStyleName(id, style?)` gives the name, else the preset name, else today's `Style <n>`.
+- [x] Old books open unchanged: `name` is an optional field, no schema version step (no prod users, Owner 2026-11-02).
+- [x] Callers of `frameStyleName` / `newFrameStyle` in `src/editor/` stay unchanged (no UI yet sets a name, so the shown words are today's).
 - **Browser check:** N/A (core only; no UI sets a name yet).
 
 ## Done when
