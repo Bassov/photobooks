@@ -1,17 +1,11 @@
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react"
-import { PLACES } from "../demo/text"
+import { type CoverTextState, PLACES } from "../types"
 import { SpineField } from "./SpineField"
 
-/** The Cover screen's spine as a place to type (C6): its state and what it does. */
-export interface SpinePlace {
-  /** The spine's text is being typed: the field, the 2 px line, the draft on the spine. */
-  typing: boolean
-  /** The spine is dark (`lightOn` of the cover's colour): the typed line is the pair (rd-cover-2 4.10.1). */
-  light: boolean
-  /** The spine starts under the pointer (a scenario's still); the real pointer takes over. */
-  defaultHover?: boolean
-  onBegin: () => void
-  onDraft: (text: string) => void
+/** The Cover screen's spine as a place to type (C6): its state and what it does. Typed: the field, the 2 px line,
+ *  the draft on the spine; light: the spine is dark (`lightOn` of the cover's colour), the typed line is the pair
+ *  (rd-cover-2 4.10.1). */
+export interface SpinePlace extends CoverTextState {
   /** The field closed: the text kept, or `null` (Esc: the old text stays). */
   onDone: (text: string | null) => void
 }

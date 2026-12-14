@@ -8,6 +8,8 @@
 .pk-cover, .pk-cover * { box-sizing: border-box; }
 .pk-cover img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; }
 .pk-cover-photo { position: absolute; inset: 0; }
+/* a caller's picture of the photo (rd-prod-w5 KC2): the image's own box */
+.pk-cover-picture { display: block; width: 100%; height: 100%; }
 /* the photo's crop in its place (C7): zoomed and moved as one box, a size container for a quarter turn */
 .pk-cover-crop { display: block; position: absolute; inset: 0; container-type: size; }
 .pk-cover-B .pk-cover-plate, .pk-cover-D .pk-cover-top { overflow: hidden; }
@@ -96,3 +98,7 @@
   font: italic 400 var(--pk-cover-back-size, calc(100cqw * 4.2 / 133)) / 1.45 var(--font-book);
   text-align: center;
 }
+
+/* the safe frame beside a face (Studio kit.css `.k-safe`): the shop's safe margin, the hinge on the spine's side, in
+   the print guides' cyan */
+.pk-coverset-safe { position: absolute; outline: 1px dashed rgb(0, 163, 224); pointer-events: none; }
