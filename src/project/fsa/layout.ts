@@ -121,7 +121,10 @@ export async function writeRawBookJson(
   await file.writeText(JSON.stringify(raw))
 }
 
-/** A file beside the book: its bytes, or why not (rd-cover-1 4.9.5). */
+/**
+ * A file beside the book: its bytes, or why not (rd-cover-1 4.9.5). The same
+ * shape as core's `BookFileRead` (`pdfFonts.ts`; core may not import this).
+ */
 export type BookFileRead =
   { kind: 'read'; bytes: Uint8Array } | { kind: 'gone' } | { kind: 'unread' }
 
