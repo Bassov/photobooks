@@ -3,6 +3,7 @@
 Tag: prep
 Milestone: P5
 Title: Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
+Status: done
 
 ## Scope
 
