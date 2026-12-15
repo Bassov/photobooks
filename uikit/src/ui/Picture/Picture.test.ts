@@ -179,6 +179,77 @@ describe("larger over smaller", () => {
   })
 })
 
+describe("larger over smaller at rest", () => {
+  /* The element's running animations: none is a fade that never ran (no first style at opacity 0). */
+  const animating = (running: boolean) => {
+    const proto = Element.prototype as { getAnimations?: unknown }
+    const had = Object.getOwnPropertyDescriptor(proto, "getAnimations")
+    Object.defineProperty(proto, "getAnimations", { configurable: true, value: () => (running ? [{}] : []) })
+    return () => {
+      if (had) Object.defineProperty(proto, "getAnimations", had)
+      else delete proto.getAnimations
+    }
+  }
+  const frames = () => new Promise((done) => setTimeout(done, 100))
+
+  it("drops the narrower file after a failed load is retried and the big file arrives with no fade run", async () => {
+    const restore = animating(false)
+    try {
+      const at = host()
+      note(`${at}91-160.webp`, "there")
+      const { container } = draw({ src: `${at}91-1600.webp`, alt: "" })
+      fireEvent.error(main(container))
+      expect(main(container).dataset.pic).toBe("failed")
+      act(() => retry())
+      const img = main(container)
+      expect(img.getAttribute("src")).toBe(`${at}91-1600.webp`)
+      fireEvent.load(img)
+      expect(main(container).dataset.pic).toBe("there")
+      expect(imgs(container)).toHaveLength(2)
+      await act(frames)
+      expect(imgs(container)).toHaveLength(1)
+      expect(main(container).getAttribute("src")).toBe(`${at}91-1600.webp`)
+      expect(main(container).hasAttribute("data-over")).toBe(false)
+    } finally {
+      restore()
+    }
+  })
+
+  it("keeps the narrower file while the fade runs, until it ends", async () => {
+    const restore = animating(true)
+    try {
+      const at = host()
+      note(`${at}91-160.webp`, "there")
+      const { container } = draw({ src: `${at}91-1600.webp`, alt: "" })
+      fireEvent.load(main(container))
+      await act(frames)
+      expect(imgs(container)).toHaveLength(2)
+      ended(main(container), "opacity")
+      expect(imgs(container)).toHaveLength(1)
+    } finally {
+      restore()
+    }
+  })
+
+  it("drops the narrower file when the fade is cancelled", () => {
+    const at = host()
+    note(`${at}91-160.webp`, "there")
+    const { container } = draw({ src: `${at}91-1600.webp`, alt: "" })
+    fireEvent.load(main(container))
+    const cancel = (propertyName: string) => {
+      const ev = new Event("transitioncancel", { bubbles: true })
+      Object.defineProperty(ev, "propertyName", { value: propertyName })
+      act(() => {
+        main(container).dispatchEvent(ev)
+      })
+    }
+    cancel("transform")
+    expect(imgs(container)).toHaveLength(2)
+    cancel("opacity")
+    expect(imgs(container)).toHaveLength(1)
+  })
+})
+
 describe("PictureHold", () => {
   const held = (late: string[] | undefined, fail: string[] | "all" | undefined, src: string) =>
     render(h(PictureHold, { late, fail, children: h(Picture, { src, alt: "" }) }))
