@@ -132,8 +132,8 @@ export const KIT_FRAME_TS = `${TREE}/kitFrame.ts`
 export const KIT_BOOK_TS = `${TREE}/kitBook.ts`
 /**
  * Modules of `uikit/src/` the frame door opens, in this order; each K item adds what it closed.
- * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: PhotoBar,
- * Preview, TrayLine, ZoomItem; ShortcutsSheet imports `react-aria`, which the product does not list.
+ * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: Preview,
+ * TrayLine; ShortcutsSheet imports `react-aria`, which the product does not list.
  */
 export const FRAME_MODULES = Object.freeze([
   'frame/BookTitle/BookTitle',
@@ -149,6 +149,10 @@ export const FRAME_MODULES = Object.freeze([
   'frame/TopBar/HistoryButton',
   'frame/TopBar/TopBarView',
   'frame/EditorFrame/EditorFrame',
+  'frame/SpreadBar/SpreadBar',
+  'frame/ZoomItem/ZoomItem',
+  'frame/PhotoBar/PhotoBar',
+  'frame/PhotoBar/placePhotoBar',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
@@ -167,6 +171,10 @@ export const BOOK_MODULES = Object.freeze([
   'book/LayoutsSheet/words',
   'book/Making/Making',
   'book/Making/timing',
+  'book/SpreadPaper/PaperBox',
+  'book/SpreadPaper/Slot',
+  'book/SpreadOnTable/OnTable',
+  'book/CaptionField/CaptionField',
 ])
 /** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
 export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`
