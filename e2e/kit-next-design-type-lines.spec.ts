@@ -137,11 +137,12 @@ test.describe('D27: a Title shows the whole lines its frame holds (rd-design-2 1
     await expectHidden(page, 1)
     await expect(field(page, 'H')).toHaveValue('39.8')
 
-    // 26 px down (H 47.2, clear of row 2's top at H 44.75): still two lines, the + and the warning
+    // 26 px down: row 2's top (H 44.75) catches the bottom within the grid's 16 px (rd-prod-w3 KD6; H 47.2 with
+    // the old 6 px): still two lines, the + and the warning
     await page.mouse.move(S.x, S.y)
     await page.mouse.down()
     await page.mouse.move(S.x, S.y + 26, { steps: 8 })
-    await expect(field(page, 'H')).toHaveValue('47.2')
+    await expect(field(page, 'H')).toHaveValue('44.7')
     await expect.poll(async () => (await lines(titleLines(page))).shown).toBe(2)
     await expectHidden(page, 1)
     expect(await thirdLineInk(page)).toBe(0)
