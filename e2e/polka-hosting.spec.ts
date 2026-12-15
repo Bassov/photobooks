@@ -157,8 +157,17 @@ const PARTS = {
   modal: '.pk-modal',
 }
 
-/** Rects relative to the bar's corner, type and words of the section's parts. */
-function measure(page: Page): Promise<Parts> {
+/** Rects relative to the bar's corner, type and words of the section's parts, once every colour and rise has settled
+ *  (the spinner's endless turn aside). */
+async function measure(page: Page): Promise<Parts> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
   return page.evaluate((parts) => {
     const bar = document.querySelector('.pk-set-bar')
     if (!bar) throw new Error('no .pk-set-bar')
@@ -506,11 +515,11 @@ test('HK09, HK10: Check again: busy; a failed re-check: the third sentence and C
   await expect(
     settings(page).getByRole('button', { name: 'Replace key…' }),
   ).toBeDisabled()
-  // the kit's still scenario has no pointer over the button
+  // the kit's still scenario has no pointer over the button; busy reads in --ink-2 once the colour settles
   await page.mouse.move(0, 0)
   await expect(
     settings(page).getByRole('button', { name: 'Checking…' }),
-  ).toHaveCSS('color', 'rgb(18, 19, 17)')
+  ).toHaveCSS('color', 'rgb(91, 95, 89)')
   const checking = await measure(page)
   await answerCheck(page, 'key')
   await expect(settings(page).locator('.pk-fail-r')).toHaveText(
@@ -572,6 +581,8 @@ test('HK12: Forget key…: the kit’s question; Forget key → the keys way, em
   })
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('The site you published stays online.')
+  // the question rises in (420 ms): measure where it stands, as the kit's still scenario does
+  await expect(page.locator('.pk-modal[data-entering]')).toHaveCount(0)
   const product = await measure(page)
   await dialog.getByRole('button', { name: 'Forget key' }).click()
   await expect(field(page, 'Account ID')).toHaveValue('')
