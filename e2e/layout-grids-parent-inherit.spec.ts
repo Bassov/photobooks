@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { expect, test } from './fixtures/coverage'
 import { dispatchCtrlWheel } from './fixtures/dispatchCtrlWheel'
+import { waitForFramePhotosReady } from './fixtures/framePhotosReady'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 
 // layout-grids-parent-inherit (Designer Spec GP1–GP6): `&parent=a` makes
@@ -255,6 +256,8 @@ test('a two-page spread paints the Master A grid on both pages, over every frame
   const pages = view.getByTestId('grid-overlay-page')
   await expect(pages).toHaveCount(2)
   await view.scrollIntoViewIfNeeded()
+  // The photos swap from the preview to their tier: sample after it.
+  await waitForFramePhotosReady(view)
   const v = await box(view)
   // First column of each page, a quarter down (the 4-grid gap is mid-height).
   const points = await Promise.all(

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { waitForFramePhotosReady } from './fixtures/framePhotosReady'
 import { pixelsAt, type Point } from './fixtures/paintProbe'
 
 // principles-cover-delete-hidden: frames selected on spread 2, then the Cover
@@ -53,6 +54,8 @@ interface SpreadPaint {
 }
 
 async function selectedPaint(page: Page): Promise<SpreadPaint> {
+  // The photos swap from the preview to their tier: sample after it.
+  await waitForFramePhotosReady(spread(page))
   const at = await selectedCentres(page)
   return { at, rgba: await pixelsAt(spread(page), at) }
 }
