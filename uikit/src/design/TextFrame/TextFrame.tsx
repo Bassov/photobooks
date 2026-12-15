@@ -1,11 +1,11 @@
-import { Fragment, type ReactNode, useEffect, useState } from "react"
+import { useEffect, useRef } from "react"
 import type { Frame } from "../../book/demo/layouts"
 import { PaperText } from "../../book/SpreadPaper/PaperText"
 import { place } from "../demo/place"
 import { SPREAD_MM } from "../demo/spreads"
-import { PASS, type PartValues, pickOf, shownAt, shownText } from "../demo/typing"
+import { type PartValues, pickOf } from "../typing"
 import { setHidden } from "./hidden"
-import { type PickRow, pickRows } from "./pickRows"
+import { caretLines, TextMarks } from "./TextMarks"
 import "./TextFrame.css"
 
 /** What a text frame of the demo adds to its box (D17): its id (the inspector reads its lines left out), its
@@ -28,7 +28,7 @@ export function titleLines(hMm: number): number {
 export interface TextFrameProps {
   /** The frame's box: fractions of the spread (or of its turned box). */
   frame: Frame
-  /** Its lines; none for an empty frame. A live part is one character (`demo/typing.ts`), shown as what it says. */
+  /** Its lines; none for an empty frame. A live part is one character (`design/typing.ts`), shown as what it says. */
   lines?: readonly string[]
   /** `title` (the serif 2.2cqw), `body` (0.92cqw, lines that wrap) or `caption` (the engine's caption, 0.8cqw). */
   textStyle?: "title" | "body" | "caption"
@@ -53,79 +53,52 @@ export function TextFrame({ frame, lines = [], textStyle = "title", caret = null
   const values = of?.values
   const fit = textStyle === "title" && of?.h !== undefined ? titleLines(of.h * SPREAD_MM.h) : undefined
   const pick = caret === null ? null : pickOf(from === undefined ? { caret } : { caret, from })
-  // the picked words' ground (addendum rd-design-2-1 1.2), measured with the type
-  const [rows, setRows] = useState<readonly PickRow[]>(NO_ROWS)
-  const ground = (el: HTMLElement, inner: Element) => {
-    const next = pick
-      ? pickRows(el, inner, shownAt(text, pick[0], values), shownAt(text, pick[1], values), entersOf(text, values, textStyle))
-      : NO_ROWS
-    setRows((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
-  }
+  // the type's box, as the paper measured it: the marks read it
+  const box = useRef<HTMLElement | null>(null)
   useEffect(
     () => () => {
       if (id !== undefined) setHidden(id, 0)
     },
     [id],
   )
-  // the paper's type (`PaperText`) with what Design adds: the caret, live parts said, the empty frame's edge and word
+  // the paper's type (`PaperText`) with what Design adds: the caret, live parts said, the empty frame's edge and word;
+  // the caret, the picked ground and the lines left out are `TextMarks`'
   return (
-    <PaperText
-      frame={frame}
-      lines={lines}
-      textStyle={textStyle}
-      align={of?.align}
-      empty={empty && caret === null}
-      fit={fit}
-      textId={id}
-      onOver={onOver}
-      onMeasure={(el, inner) => {
-        if (id !== undefined) setHidden(id, hiddenLines(el, inner))
-        ground(el, inner)
-      }}
-      watch={`${String(caret)} ${String(pick?.[0] ?? "")}-${String(pick?.[1] ?? "")} ${id ?? ""} ${JSON.stringify(values ?? null)}`}
-      after={
-        pick && rows.length > 0
-          ? rows.map((r) => (
-              <i
-                key={`${String(r.left)} ${String(r.top)}`}
-                className="pk-text-pick"
-                aria-hidden
-                style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
-              />
-            ))
-          : undefined
-      }
-    >
-      {withCaret(text, caret, values)}
-    </PaperText>
+    <>
+      <PaperText
+        frame={frame}
+        lines={lines}
+        textStyle={textStyle}
+        align={of?.align}
+        empty={empty && caret === null}
+        fit={fit}
+        textId={id}
+        onOver={onOver}
+        onMeasure={(el) => {
+          box.current = el
+        }}
+        watch={`${String(caret)} ${String(pick?.[0] ?? "")}-${String(pick?.[1] ?? "")} ${id ?? ""} ${JSON.stringify(values ?? null)}`}
+      >
+        {caretLines(text, caret, values)}
+      </PaperText>
+      <TextMarks
+        measure={() => box.current}
+        at={caret}
+        from={from}
+        text={text}
+        values={values}
+        textStyle={textStyle}
+        watch={`${String(frame.w)} ${String(frame.h)} ${String(fit)} ${of?.align ?? ""} ${id ?? ""}`}
+        onHidden={
+          id === undefined
+            ? undefined
+            : (n) => {
+                setHidden(id, n)
+              }
+        }
+      />
+    </>
   )
-}
-
-const NO_ROWS: readonly PickRow[] = []
-
-/** The shown offsets of the line breaks a pick draws a piece for (addendum rd-design-2-1 1.2): every Enter of the
- *  text in Body and Caption; in a Title (set in its sample lines) only an Enter on an empty line. */
-function entersOf(text: string, values: PartValues | undefined, textStyle: string): ReadonlySet<number> {
-  const shown = shownText(text, values)
-  const out = new Set<number>()
-  for (let i = 0; i < text.length; i++) {
-    if (text.charAt(i) !== "\n") continue
-    const s = shownAt(text, i, values)
-    if (shown.charAt(s) !== "\n") continue
-    if (textStyle !== "title" || s === 0 || shown.charAt(s - 1) === "\n") out.add(s)
-  }
-  return out
-}
-
-/** The lines left out: all the text's lines less those that show whole in the box (and, for the title, its two). */
-function hiddenLines(el: HTMLElement, inner: Element): number {
-  const lh = parseFloat(getComputedStyle(inner).lineHeight)
-  if (!(lh > 0) || inner.scrollHeight === 0) return 0
-  const cs = getComputedStyle(el)
-  const room = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
-  const all = Math.round(inner.scrollHeight / lh)
-  const shown = Math.min(Math.floor((inner.clientHeight + 0.5) / lh), Math.floor((room + 0.5) / lh))
-  return Math.max(0, all - Math.max(shown, 0))
 }
 
 /** The `+` of a text frame whose text is left out (Studio kit.css `.k-over`, kit.js `overflowMark`), on the
@@ -139,29 +112,4 @@ export function TextOver({ frame, mark }: { frame: Frame; mark: "rest" | "handle
       </span>
     </div>
   )
-}
-
-/** The text's lines as the page shows them (live parts said), with the caret at its place. */
-function withCaret(text: string, caret: number | null, values: PartValues | undefined): ReactNode {
-  const at = caret === null ? -1 : Math.min(Math.max(caret, 0), text.length)
-  const marked = at < 0 ? text : text.slice(0, at) + PASS + text.slice(at)
-  const parts: ReactNode[] = []
-  shownText(marked, values).split("\n").forEach((line, n) => {
-    if (n > 0) parts.push(<br key={`br-${String(n)}`} />)
-    const i = line.indexOf(PASS)
-    parts.push(
-      <Fragment key={`l-${String(n)}`}>
-        {i < 0 ? (
-          line
-        ) : (
-          <>
-            {line.slice(0, i)}
-            <span className="pk-text-caret" data-caret="" />
-            {line.slice(i + 1)}
-          </>
-        )}
-      </Fragment>,
-    )
-  })
-  return parts
 }
