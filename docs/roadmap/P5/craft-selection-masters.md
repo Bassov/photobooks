@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Masters tab context joins the editor selection union
+Status: done
 
 ## Scope
 
