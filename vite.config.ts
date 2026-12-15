@@ -126,6 +126,8 @@ export default defineConfig({
       input: {
         main: 'index.html',
         site: 'site.html',
+        // The new site (rd-prod-w8 §4), seen here until P49b swaps it in.
+        shelf: 'shelf.html',
         ...(withTestFixtures ? { lab: 'dev/derivative-lab.html' } : {}),
       },
       output: {
