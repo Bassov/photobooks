@@ -8,17 +8,22 @@
 
 ## Touch-set & Test Plan
 
-| path                                        |
-| ------------------------------------------- |
-| `src/polka/cover/settingsModel.ts`          |
-| `src/polka/cover/settingsModel.test.ts`     |
-| `src/polka/cover/BookSettingsHost.tsx`      |
-| `src/polka/cover/BookSettingsHost.test.tsx` |
-| `src/polka/editor/slots/BookSettings.tsx`   |
-| `src/polka/kitCover.ts`                     |
-| `src/polka/kitCover.test.ts`                |
-| `scripts/check-polka-tree.mjs`              |
-| `e2e/polka-book-settings.spec.ts`           |
+| path                                          |
+| --------------------------------------------- |
+| `src/polka/cover/settingsModel.ts`            |
+| `src/polka/cover/settingsModel.test.ts`       |
+| `src/polka/cover/BookSettingsHost.tsx`        |
+| `src/polka/cover/BookSettingsHost.test.tsx`   |
+| `src/polka/editor/slots/BookSettings.tsx`     |
+| `src/polka/kitCover.ts`                       |
+| `src/polka/kitCover.test.ts`                  |
+| `scripts/check-polka-tree.mjs`                |
+| `e2e/polka-book-settings.spec.ts`             |
+| `uikit/src/cover/BookSettings/SizeGroup.tsx`  |
+| `uikit/src/cover/BookSettings/PagesGroup.tsx` |
+| `uikit/src/cover/BookSettings/PrintGroup.tsx` |
+
+- Kit rows: types only (`| undefined`, conditional spreads), which the app's strict tsc needs for the door.
 
 - Unit: a round-trip for every mapped field; the host's ops and its toast.
 - e2e (1440): the Done-when list, plus the Size and Pages rows' rects against the kit's `Book settings` scenario (≤ 0.5 px).
