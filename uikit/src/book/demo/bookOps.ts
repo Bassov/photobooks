@@ -15,8 +15,9 @@ import { label, onSpread } from "./singleBook"
    A book with a single first and last page (`ends: "single"`, Designer Spec rd-prod-w2-1 §3.6, §4): the cells are
    labelled by the product's rule (`1`, `2–3` … `110`), the two ends keep their places (no move takes them or
    lands beyond them), and adding, duplicating or deleting at an end lays the cell that changes its page count out
-   again (a page that becomes a pair takes `One per page`, a pair that becomes a page the page's `One per page` with
-   its first photo, the rest back to the tray). */
+   again (a page that becomes a pair takes `One per page`; a pair that becomes a page takes a page layout by its
+   number of photos, rd-prod-w2-2 §4: 1 `One per page`, 2 `Offset pair`, 3 `Hero + two`, 4 or more `Hero + grid`,
+   photos past five back to the tray). */
 
 /** A book takes up to 120 pages (hand-off 4.7). */
 export const MAX_PAGES = 120
@@ -78,8 +79,18 @@ function laidOn(spread: Spread, layout: Layout): Spread {
   return { ...spread, layout, photos: layout.frames.map((_, k) => photos[k] ?? null), ...(made ? { made } : {}) }
 }
 
-/** A pair laid out again as the single page on `side` (§4): the page's `One per page`, its first photo. */
-export const asPage = (spread: Spread, side: PageSide): Spread => laidOn(spread, pageRelaid(1, side))
+/** The page layout a pair of `n` photos takes when it becomes a page (rd-prod-w2-2 §4), by the product's id. */
+const asPageId = (n: number): string =>
+  n >= 4 ? "hero-grid" : n === 3 ? "hero-two" : n === 2 ? "offset-pair" : "one-per-page"
+
+/** A pair laid out again as the single page on `side` (rd-prod-w2-2 §4): the page layout its number of photos
+ *  takes (`asPageId`), its photos in order; past the layout's frames (five) back to the tray. */
+export function asPage(spread: Spread, side: PageSide): Spread {
+  const id = asPageId(photosOn(spread))
+  const page = pageLayouts(side).find((l) => l.id === id)
+  if (!page) throw new Error(`no page layout ${id}`)
+  return laidOn(spread, { ...page, frames: page.frames.map((f) => onSpread(f, side)) })
+}
 
 /** A single page laid out again as a pair (§4): `One per page`; past two photos as a drop lays them, so none goes. */
 export function asPair(spread: Spread): Spread {

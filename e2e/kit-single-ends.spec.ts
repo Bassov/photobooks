@@ -182,7 +182,9 @@ test.describe('kit single ends (rd-prod-w2-1 KS4)', () => {
     await expect(page.locator('.pk-spreadhand')).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
     const cursor = await css(page1(page).locator('.pk-fp-label'), 'cursor')
-    expect(['auto', 'default']).toContain(cursor)
+    // the browser's default cursor, no grab (w2-1 §3: "no `data-carries` and the default cursor"; the computed
+    // value is `auto`, as `kit-single-cell.spec.ts` S4 pins for the same row)
+    expect(cursor).toBe('auto')
     expect(
       await page1(page).locator('.pk-fp-label').getAttribute('data-carries'),
     ).toBeNull()
@@ -347,10 +349,12 @@ test.describe('kit single ends (rd-prod-w2-1 KS4)', () => {
     await open(page, 'Page 1 deleted')
     const words = page.locator('.pk-toast')
     await expect(words).toHaveCount(1)
-    await expect(words).toContainText(
-      /^Page deleted\. (Pages 2–3 are page 1 now\. \d+ photos? (is|are) back in the tray\.|Its .*)?/,
-    )
-    await expect(words).toContainText('Pages 2–3 are page 1 now.')
+    // page 1 had no photo; 2–3's two photos stay on it as `Offset pair` (rd-prod-w2-2 §4): none goes back
+    // one sentence, so the toast's short form: no second line
+    await expect(words.locator('.pk-toast-words')).toHaveCount(0)
+    await expect(words.locator(':scope > span')).toHaveText('Page deleted.')
+    await expect(words).toHaveText(/^Page deleted\.\s*Undo$/)
+    await expect(words.getByRole('button', { name: 'Undo' })).toBeVisible()
     // the new page 1 is one page, the right half, laid out again
     await expect(page1(page)).toHaveCount(1)
     const now = await looks(page)

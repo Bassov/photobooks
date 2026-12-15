@@ -7,8 +7,8 @@ import type { BookScenario } from "../../scenarios"
    sample's ends keep their places. 8: pages 4–5 in the hand over the gap after page 1, the line there and the two
    cells beside it 5 px aside; no gap before page 1 nor after `110`; a click drops them before 2–3. 9: page 1's row
    pressed and moved: nothing lifts, the status line says `Page 1 stays the first page` while the button is held.
-   11: page 1 deleted: pages 2–3 are page 1 now, laid out again as one page; the toast counts the photos that went
-   back to the tray, its `Undo` puts both back. */
+   11: page 1 deleted: pages 2–3 are page 1 now, laid out again as one page (its two photos as `Offset pair`,
+   rd-prod-w2-2 §4), so none goes back and the toast reads `Page deleted.`; its `Undo` puts both back. */
 
 /** The press a person makes on page 1's label row, held and moved 6 px (the pointer stays down). */
 const POINTER = 9

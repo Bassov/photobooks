@@ -175,17 +175,34 @@ describe("a single book's cells (rd-prod-w2-1 §3.6, §4)", () => {
     expect(pairCopy.cells[2]).toBe(pairs.cells[2])
   })
 
-  it("a page that becomes a pair loses no photo; a pair that becomes a page keeps its first", () => {
+  it("a page that becomes a pair loses no photo; a pair that becomes a page takes a layout by its photos (w2-2 §4)", () => {
     const three = spreadOf(3)
     expect(photosOn(asPair(three))).toBe(3)
     expect(asPair(three).layout.frames).toHaveLength(3)
     const two = asPair({ ...three, photos: three.photos.slice(0, 2), layout: relaid(2) })
     expect(two.layout).toBe(layoutById("one-per-page"))
-    const page = asPage(three, "right")
-    expect(page.photos).toEqual([three.photos[0]])
-    expect(page.layout.id).toBe("one-per-page")
-    expect(onRight(page)).toBe(true)
-    expect(asPage({ ...three, photos: [] }, "left").photos).toEqual([null])
+    // 1 one-per-page, 2 offset-pair, 3 hero-two, 4 or more hero-grid (five frames)
+    const want: readonly (readonly [number, string, number])[] = [
+      [1, "one-per-page", 1],
+      [2, "offset-pair", 2],
+      [3, "hero-two", 3],
+      [4, "hero-grid", 4],
+      [5, "hero-grid", 5],
+      [6, "hero-grid", 5],
+    ]
+    for (const [n, id, kept] of want) {
+      for (const side of ["left", "right"] as const) {
+        const pair = spreadOf(n)
+        const page = asPage(pair, side)
+        expect(page.layout.id).toBe(id)
+        expect(page.photos.filter((p) => p !== null)).toEqual(pair.photos.slice(0, kept))
+        expect(side === "left" ? onLeft(page) : onRight(page)).toBe(true)
+      }
+    }
+    expect(asPage(spreadOf(4), "right").photos).toEqual([...spreadOf(4).photos, null])
+    const none = asPage({ ...three, photos: [] }, "left")
+    expect(none.layout.id).toBe("one-per-page")
+    expect(none.photos).toEqual([null])
   })
 
   it("the page's layouts for 1 to 6 photos stay on its half", () => {
@@ -208,7 +225,8 @@ describe("a single book's cells (rd-prod-w2-1 §3.6, §4)", () => {
     const now = need(state.cells[0])
     expect(now.key).toBe(1)
     expect(onRight(now.spread)).toBe(true)
-    expect(now.spread.photos).toHaveLength(1)
+    expect(now.spread.layout.id).toBe("offset-pair")
+    expect(now.spread.photos).toEqual(need(single.cells[1]).spread.photos.filter((p) => p !== null))
     expect(labels(state)[0]).toBe("1")
     const end = ok(removeAt(single, SINGLE_LAST))
     const last = need(end.cells.at(-1))
@@ -227,34 +245,28 @@ describe("a single book's cells (rd-prod-w2-1 §3.6, §4)", () => {
     expect(deletedText(empty, "Page")).toBe("Page deleted.")
     expect(deletedText(spreadOf(1), "Page")).toBe("Page deleted. Its photo is back in the tray.")
     expect(deletedText(spreadOf(3), "Spread")).toBe("Spread deleted. Its 3 photos are back in the tray.")
-    // page 1 (no photo) before 2–3 with k photos: k − 1 go back
-    const k = photosOn(need(single.cells[1]).spread)
-    const first = need(single.cells[0]).spread
-    expect(deletedWords(single, 0, first)).toBe(
-      k <= 1
-        ? "Page deleted."
-        : `Page deleted. Pages 2–3 are page 1 now. ${k - 1 === 1 ? "1 photo is" : `${String(k - 1)} photos are`} back in the tray.`,
+    // the sample's page 1 (no photo) before 2–3 (two photos, offset-pair keeps both): the kit's form (scenario 11)
+    expect(photosOn(need(single.cells[1]).spread)).toBe(2)
+    expect(deletedWords(single, 0, need(single.cells[0]).spread)).toBe("Page deleted.")
+    const lastPage = need(single.cells[SINGLE_LAST]).spread
+    const near = (spread: Spread, at: number): BookCells => ({
+      ...single,
+      cells: single.cells.map((c, i) => (i === at ? { ...c, spread } : c)),
+    })
+    // a neighbour of six photos (hero-grid keeps five), a deleted page of one: 2 back
+    expect(deletedWords(near(spreadOf(6), SINGLE_LAST - 1), SINGLE_LAST, lastPage)).toBe(
+      "Page deleted. Pages 108–109 are page 108 now. 2 photos are back in the tray.",
     )
-    // a neighbour of three photos, a deleted page of one: 3 back
-    const three: BookCells = {
-      ...single,
-      cells: single.cells.map((c, i) => (i === SINGLE_LAST - 1 ? { ...c, spread: spreadOf(3) } : c)),
-    }
-    const lastPage = need(three.cells[SINGLE_LAST]).spread
-    expect(deletedWords(three, SINGLE_LAST, lastPage)).toBe(
-      "Page deleted. Pages 108–109 are page 108 now. 3 photos are back in the tray.",
+    expect(deletedWords(near(spreadOf(6), 1), 0, empty)).toBe(
+      "Page deleted. Pages 2–3 are page 1 now. 1 photo is back in the tray.",
     )
-    const two: BookCells = {
-      ...single,
-      cells: single.cells.map((c, i) => (i === 1 ? { ...c, spread: spreadOf(2) } : c)),
+    // the neighbour kept all (1 to 5 photos): the kit's forms
+    for (const n of [1, 2, 3, 4, 5]) {
+      expect(deletedWords(near(spreadOf(n), SINGLE_LAST - 1), SINGLE_LAST, lastPage)).toBe(
+        "Page deleted. Its photo is back in the tray.",
+      )
     }
-    expect(deletedWords(two, 0, empty)).toBe("Page deleted. Pages 2–3 are page 1 now. 1 photo is back in the tray.")
-    // the neighbour kept all: the kit's forms
-    const one: BookCells = {
-      ...single,
-      cells: single.cells.map((c, i) => (i === SINGLE_LAST - 1 ? { ...c, spread: spreadOf(1) } : c)),
-    }
-    expect(deletedWords(one, SINGLE_LAST, lastPage)).toBe("Page deleted. Its photo is back in the tray.")
+    expect(deletedWords(near(spreadOf(2), 1), 0, empty)).toBe("Page deleted.")
     // a pair: the spread's words
     expect(deletedWords(single, 4, spreadOf(2))).toBe("Spread deleted. Its 2 photos are back in the tray.")
     expect(deletedWords(pairs, 0, spreadOf(2))).toBe("Spread deleted. Its 2 photos are back in the tray.")
