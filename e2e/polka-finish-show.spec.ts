@@ -5,10 +5,14 @@ import { expect, test } from './fixtures/coverage'
 // page: the sheet closes onto that spread, the first frame the row is about picked, the focus in the table. Several
 // pages: the whole book. A place not built yet (P18, P34, P37, P38, P45): no `Show`, the pages at the right edge.
 // The check's rows come through the sheet's seam (`__polkaFinish.rows`, the old check's grouped rows); the frames
-// are the test book's own. The whole book on the table is P11b's (a stand-in on main): the first cell scrolled to
-// the middle is `reveal.test.ts`'s until it draws.
+// are the test book's own. The whole book on the table is P11b's (the kit's flatplan over the book store): W2 checks
+// its first cell scrolled to the middle of it.
 
 const PAGES = 20
+/** W2's book: 31 cells of the whole book, five a row, so its middle row stands well below the fold. */
+const LONG = 60
+/** W2's first page: the left page of the spread in the whole book's middle row. */
+const MIDDLE = 30
 const HALF = 0.5
 
 /** The old check's grouped row, as `checkOpenBook` returns it (only what the sheet reads). */
@@ -44,7 +48,7 @@ const finishButton = (page: Page) =>
   page.locator('.pk-topbar').getByRole('button', { name: 'Finish' })
 
 /** `?ui=polka` opens the test library's book into the new editor, 20 pages. */
-async function openProduct(page: Page) {
+async function openProduct(page: Page, pages = PAGES) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?ui=polka&testLibrary')
   await expect(page.locator('main.po-root')).toHaveAttribute(
@@ -76,7 +80,7 @@ async function openProduct(page: Page) {
     const api = (window as unknown as ShowWindow).__photobooksProject
     if (!api?.dispatchBookOpForTests) throw new Error('no test api')
     api.dispatchBookOpForTests({ type: 'setPageCount', pages })
-  }, PAGES)
+  }, pages)
 }
 
 /** The sheet open on `forced` rows, its check done. */
@@ -189,49 +193,39 @@ test('W2: a row of several pages’ Show closes onto the whole book, the focus i
 test('W2: the first page’s cell of the whole book scrolled to the middle of its scrollport', async ({
   page,
 }) => {
-  await openProduct(page)
-  // P11b's whole book is a stand-in on main: the kit's flatplan as it names itself (a `Whole book` section, a list
-  // item per spread named by its pages), in a scrollport 300 tall that shows two of its ten cells
-  await page.evaluate(() => {
-    const port = document.body.appendChild(document.createElement('div'))
-    port.id = 'e2e-port'
-    port.style.cssText =
-      'position:fixed;left:0;top:0;width:300px;height:300px;overflow:auto;z-index:1'
-    const plan = port.appendChild(document.createElement('section'))
-    plan.setAttribute('aria-label', 'Whole book')
-    const list = plan.appendChild(document.createElement('div'))
-    list.setAttribute('role', 'list')
-    for (let i = 0; i < 10; i++) {
-      const cell = list.appendChild(document.createElement('div'))
-      cell.setAttribute('role', 'listitem')
-      cell.setAttribute(
-        'aria-label',
-        i === 0
-          ? '1'
-          : `Pages ${String(2 * i)}–${String(2 * i + 1)}${i === 7 ? ', 1 missing' : ''}`,
-      )
-      cell.style.height = '150px'
-    }
-  })
-  await openSheet(page, [old('dpi-below-warn', 3, [14, 16, 18])])
+  // P11b's whole book on the table (the kit's flatplan, a `Whole book` section that is its own scrollport, a list
+  // item per spread named by its pages): a book long enough that its middle cells stand below the fold
+  await openProduct(page, LONG)
+  await openSheet(page, [old('dpi-below-warn', 3, [MIDDLE, MIDDLE + 4])])
   await sheet(page)
     .getByRole('link', { name: 'Show: 3 photos under 200 ppi' })
     .click()
   await expect(sheet(page)).toHaveCount(0)
-  const cell = page
-    .getByRole('region', { name: 'Whole book' })
-    .getByRole('listitem', { name: 'Pages 14–15, 1 missing' })
-  // by the boxes, not the DOM: the cell stands in the middle of the scrollport
+  const plan = page.getByRole('region', { name: 'Whole book' })
+  const cell = plan.getByRole('listitem', {
+    name: new RegExp(`^Pages ${String(MIDDLE)}–${String(MIDDLE + 1)}(,|$)`),
+  })
+  await expect(cell).toHaveCount(1)
+  // by the boxes, not the DOM: the cell stands in the middle of the whole book's scrollport
   await expect
     .poll(async () => {
-      const port = await box(page.locator('#e2e-port'))
+      const port = await box(plan)
       const r = await box(cell)
       return Math.abs(r.y + r.height / 2 - (port.y + port.height / 2))
     })
     .toBeLessThan(1)
+  // the whole book did scroll to get there: the cell was not in its middle at the top
+  expect(await plan.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
   expect(
     await page.evaluate(() => [window.scrollX, window.scrollY]),
   ).toStrictEqual([0, 0])
+  // paint: the cell is what stands at the middle of the whole book
+  const port = await box(plan)
+  const hit = await cell.evaluate(
+    (el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
+    [port.x + port.width / 2, port.y + port.height / 2] as const,
+  )
+  expect(hit).toBe(true)
 })
 
 test('W3: a row whose place is not built has no Show; its pages stand at the right edge as the kit’s', async ({
