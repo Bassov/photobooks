@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { designOf, type Book, type CoverDesign } from '../../core'
 import { unpublishBook } from '../../project'
-import type { SitePageAssets, SitePageInput } from '../siteInput'
+import type {
+  SiteBookData,
+  SiteMeta,
+  SitePageAssets,
+  SitePageInput,
+} from '../siteInput'
 import { siteMetaOf } from '../siteModel'
 import { buildSiteTree, SITE_MANIFEST_PATH } from './buildSiteTree'
 import type { SiteExportInput, SiteTree } from './types'
@@ -93,11 +99,11 @@ describe('buildSiteTree', () => {
         "assets/bf621cdd1f3c1fc4758f4796dc7fa3206fb7c5f82b5e0a978432e1a1bace6d57.jpg (75 B)",
         "assets/ce0ca0b8db36493cf4fcc8b960bcdfcffb9ae80a7a375880105bfddbcd87880a.webp (75 B)",
         "assets/dbd5c370258b773cdbdd43046464945c6e37fd469d45f76dd6ee5704439420bf.webp (77 B)",
-        "books/4bd1c37bb40aa516/book.json (2734 B)",
-        "books/4bd1c37bb40aa516/index.html (5329 B)",
-        "books/91f8c6c636f0b969/book.json (2171 B)",
-        "books/91f8c6c636f0b969/index.html (4760 B)",
-        "index.html (3986 B)",
+        "books/4bd1c37bb40aa516/book.json (2750 B)",
+        "books/4bd1c37bb40aa516/index.html (5345 B)",
+        "books/91f8c6c636f0b969/book.json (2187 B)",
+        "books/91f8c6c636f0b969/index.html (4776 B)",
+        "index.html (4018 B)",
         "site.json
       {"version":1,"viewer":"viewer/main.js","books":[{"id":"book-sea","title":"Sea","path":"books/91f8c6c636f0b969/","assets":["0000000000000000000000000000000000000000000000000000000000000003","0000000000000000000000000000000000000000000000000000000000000004"],"spreads":[{"id":"book-sea-spread-0","images":["0000000000000000000000000000000000000000000000000000000000000003","0000000000000000000000000000000000000000000000000000000000000004"]}]},{"id":"book-alps","title":"Alps","path":"books/4bd1c37bb40aa516/","assets":["0000000000000000000000000000000000000000000000000000000000000001","0000000000000000000000000000000000000000000000000000000000000002","0000000000000000000000000000000000000000000000000000000000000003"],"spreads":[{"id":"book-alps-spread-0","images":["0000000000000000000000000000000000000000000000000000000000000001","0000000000000000000000000000000000000000000000000000000000000002"]},{"id":"book-alps-spread-1","images":["0000000000000000000000000000000000000000000000000000000000000003"]}]}],"assets":[{"hash":"0000000000000000000000000000000000000000000000000000000000000001","files":[{"preset":"site-thumb","path":"assets/a28c7bbdd1ab04137021db6f45e83440ee033428f97671d095984e4e8ee48ce5.webp","width":160,"height":120},{"preset":"site-display","path":"assets/1bb7fd15bc7f25afe356d3f8babc7fed6bb6126f657db6e2091b6c78ff061fdc.webp","width":160,"height":120},{"preset":"site-large","path":"assets/89c6d954b459d27e934a3e23f502c80ff6861b4af6c0e0467ea6f792118c7833.webp","width":160,"height":120},{"preset":"site-share","path":"assets/560cd55110945e7b6d126e9becab89709fa197a708dd82bb93d3bb6249a9154d.jpg","width":160,"height":120}]},{"hash":"0000000000000000000000000000000000000000000000000000000000000002","files":[{"preset":"site-thumb","path":"assets/218e3e3a0e1b57bd293262a65067fb9df352472e3a9ddac6116c34d4722540ef.webp","width":160,"height":120},{"preset":"site-display","path":"assets/be138880457e2a48dd3f527a186e11d58da43090fc2798ad02133b48d1f85067.webp","width":160,"height":120},{"preset":"site-large","path":"assets/9613e727e0a8e27b6d5d6137a9e09f9d067c229b40390bdf629cef9d515e757e.webp","width":160,"height":120},{"preset":"site-share","path":"assets/ad259fcd599c50c77dcc654336fafaa01324bd5c6916b5ce0a04e07d26cd82e4.jpg","width":160,"height":120}]},{"hash":"0000000000000000000000000000000000000000000000000000000000000003","files":[{"preset":"site-thumb","path":"assets/ce0ca0b8db36493cf4fcc8b960bcdfcffb9ae80a7a375880105bfddbcd87880a.webp","width":160,"height":120},{"preset":"site-display","path":"assets/dbd5c370258b773cdbdd43046464945c6e37fd469d45f76dd6ee5704439420bf.webp","width":160,"height":120},{"preset":"site-large","path":"assets/25d3da1664df0d17a8e37d935176b3f18c2d22c56728f689ca353c3ec57f95df.webp","width":160,"height":120},{"preset":"site-share","path":"assets/214cb6774dbb5222b2be5e02440b7cf9a3d362f636b576f2f9b83c17ee306751.jpg","width":160,"height":120}]},{"hash":"0000000000000000000000000000000000000000000000000000000000000004","files":[{"preset":"site-thumb","path":"assets/bc01d13df6ec8705ec67073a384672a7f906dc8f8594e4f58e8c4eecf6627777.webp","width":160,"height":120},{"preset":"site-display","path":"assets/4a4541838d7867e75286072761dfc473f7dbbc12d6dda003cb4ab815fa67c2db.webp","width":160,"height":120},{"preset":"site-large","path":"assets/3c424d013c99bcc2a9cdb09210ff5f3bb8f354ce1f9e8e59135de637730d12d8.webp","width":160,"height":120},{"preset":"site-share","path":"assets/bf621cdd1f3c1fc4758f4796dc7fa3206fb7c5f82b5e0a978432e1a1bace6d57.jpg","width":160,"height":120}]}]}
       ",
@@ -539,5 +545,232 @@ describe('buildSiteTree book data (D38, D41)', () => {
         viewer: { ...VIEWER, preload: ['fonts/a.woff2'] },
       }),
     ).rejects.toThrow('Viewer entry not in bundle: fonts/a.woff2')
+  })
+})
+
+/** Every page `buildSiteTree` renders, with its assets, book pages first. */
+async function renderedPages(
+  input: SiteExportInput,
+): Promise<[SitePageInput, SitePageAssets][]> {
+  const pages: [SitePageInput, SitePageAssets][] = []
+  await buildSiteTree({
+    ...input,
+    renderer: (page, assets) => {
+      pages.push([page, assets])
+      return ''
+    },
+  })
+  return pages
+}
+
+function withDesign(book: Book, design: CoverDesign): Book {
+  return {
+    ...book,
+    cover: { ...book.cover, style: { ...book.cover.style, design } },
+  }
+}
+
+describe('buildSiteTree site tree (P49a)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('O1: writes each cover design on its catalog entry and book.json', async () => {
+    const typed = withDesign(
+      makePhotoBook('book-type', 'Type', [[photoHash(1)]]),
+      'type',
+    )
+    const banded = withDesign(
+      makePhotoBook('book-band', 'Band', [[photoHash(2)]]),
+      'band',
+    )
+    const unsaved = makePhotoBook('book-none', 'None', [[photoHash(3)]])
+    const { meta, revisions } = publishAll([typed, banded, unsaved])
+    const input = {
+      meta,
+      revisions,
+      derivatives: [1, 2, 3].flatMap((n) => derivativesFor(photoHash(n))),
+    }
+
+    const pages = await renderedPages(input)
+    const tree = await buildSiteTree(input)
+
+    const expected = {
+      'book-band': 'band',
+      'book-none': designOf(unsaved),
+      'book-type': 'type',
+    }
+    const catalog = pages.find(([page]) => page.kind === 'catalog')?.[0]
+    expect(
+      Object.fromEntries(
+        (catalog?.kind === 'catalog' ? catalog.books : []).map((book) => [
+          book.id,
+          book.design,
+        ]),
+      ),
+    ).toEqual(expected)
+    const data = tree.files
+      .filter((file) => file.path.endsWith('/book.json'))
+      .map(
+        (file) => JSON.parse(fileText(tree, file.path) ?? '') as SiteBookData,
+      )
+    expect(
+      Object.fromEntries(data.map(({ entry }) => [entry.id, entry.design])),
+    ).toEqual(expected)
+  })
+
+  const madeWithOf = async (
+    site: SiteMeta | undefined,
+  ): Promise<(string | undefined)[]> =>
+    (await renderedPages({ ...sampleInput(), ...(site ? { site } : {}) })).map(
+      ([page]) => ('madeWith' in page.site ? page.site.madeWith : undefined),
+    )
+
+  it('O2: madeWith is the given origin, on every page, reduced to the origin', async () => {
+    vi.stubGlobal('location', { origin: 'https://worker.example' })
+
+    expect(
+      await madeWithOf({
+        title: 'Alps',
+        madeWith: 'https://polka.example:8443/app/?x=1#y',
+      }),
+    ).toEqual(Array(3).fill('https://polka.example:8443'))
+    expect(
+      await madeWithOf({ title: 'Alps', madeWith: 'http://polka.example' }),
+    ).toEqual(Array(3).fill('http://polka.example'))
+  })
+
+  it("O2: madeWith absent → the worker's origin; no settings → the default title with it", async () => {
+    vi.stubGlobal('location', { origin: 'https://polka.example' })
+
+    expect(await madeWithOf({ title: 'Alps' })).toEqual(
+      Array(3).fill('https://polka.example'),
+    )
+    const pages = await renderedPages(sampleInput())
+    expect(pages.map(([page]) => page.site)).toStrictEqual(
+      Array(3).fill({ title: 'Polka', madeWith: 'https://polka.example' }),
+    )
+  })
+
+  it.each([
+    ['http://localhost:5173'],
+    ['https://app.localhost'],
+    ['http://127.0.0.1:4173'],
+    ['http://[::1]:5173'],
+    ['ftp://polka.example'],
+    ['file:///home/polka/index.html'],
+    ['not a url'],
+  ])(
+    'O2: no madeWith for %s, given or as the worker origin',
+    async (origin) => {
+      vi.stubGlobal('location', { origin })
+      expect(await madeWithOf({ title: 'Alps' })).toEqual(
+        Array(3).fill(undefined),
+      )
+      vi.stubGlobal('location', { origin: 'https://worker.example' })
+      expect(await madeWithOf({ title: 'Alps', madeWith: origin })).toEqual(
+        Array(3).fill(undefined),
+      )
+    },
+  )
+
+  it('O2: no madeWith without a worker location or from a non-string value', async () => {
+    vi.stubGlobal('location', undefined)
+    const pages = await renderedPages(sampleInput())
+    expect(pages.map(([page]) => page.site)).toStrictEqual(
+      Array(3).fill({ title: 'Polka' }),
+    )
+
+    vi.stubGlobal('location', {
+      origin: { toString: () => 'https://polka.example' },
+    })
+    expect(await madeWithOf({ title: 'Alps' })).toEqual(
+      Array(3).fill(undefined),
+    )
+  })
+
+  it('O3: puts the tab icons at the root and links them from every page; the fonts stay under viewer/', async () => {
+    const file = (path: string) => ({ path, bytes: encoder.encode(path) })
+    // Bundle path (the build renames the ICO) → site root path.
+    const bundled = {
+      'icons/favicon-48.ico': 'favicon.ico',
+      'icons/favicon.svg': 'favicon.svg',
+      'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+    }
+    const icons = Object.values(bundled)
+    const fonts = [
+      'fonts/fonts.css',
+      'fonts/inter-latin-wght-normal.woff2',
+      'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
+      'fonts/schibsted-grotesk-latin-wght-normal.woff2',
+    ]
+    const input = {
+      ...sampleInput(),
+      viewer: {
+        ...VIEWER,
+        files: [
+          ...VIEWER.files,
+          ...Object.entries(bundled).map(([path, icon]) => ({
+            path,
+            bytes: encoder.encode(icon),
+          })),
+          ...fonts.map(file),
+        ],
+      },
+    }
+
+    const tree = await buildSiteTree(input)
+    const pages = await renderedPages(input)
+
+    const paths = tree.files.map((entry) => entry.path)
+    const expected = [...icons, ...fonts.map((font) => `viewer/${font}`)]
+    expect(
+      expected.map((path) => paths.filter((found) => found === path)),
+    ).toEqual(expected.map((path) => [path]))
+    expect(icons.map((icon) => fileText(tree, icon))).toEqual(icons)
+    expect(paths.filter((path) => /^(viewer\/)?icons\//.test(path))).toEqual([])
+    const links = (prefix: string) => [
+      { rel: 'icon', href: `${prefix}favicon.ico`, sizes: '48x48' },
+      { rel: 'icon', href: `${prefix}favicon.svg`, type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: `${prefix}apple-touch-icon.png` },
+    ]
+    expect(pages.map(([, assets]) => assets.icons)).toStrictEqual([
+      links('../../'),
+      links('../../'),
+      links(''),
+    ])
+  })
+
+  it('O3: links only the icons the bundle holds, and none without them', async () => {
+    const svg = { path: 'icons/favicon.svg', bytes: encoder.encode('<svg/>') }
+    // Not the bundle paths of icons: they stay under viewer/, unlinked.
+    const stray = [
+      { path: 'favicon.ico', bytes: encoder.encode('ico') },
+      { path: 'icons/favicon.ico', bytes: encoder.encode('ico') },
+    ]
+    const input = {
+      ...sampleInput(),
+      viewer: { ...VIEWER, files: [...VIEWER.files, svg, ...stray] },
+    }
+
+    const one = await renderedPages(input)
+    const paths = (await buildSiteTree(input)).files.map((file) => file.path)
+    const none = await renderedPages(sampleInput())
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'favicon.svg',
+        'viewer/favicon.ico',
+        'viewer/icons/favicon.ico',
+      ]),
+    )
+    expect(paths).not.toContain('favicon.ico')
+
+    expect(one.map(([, assets]) => assets.icons)).toStrictEqual([
+      [{ rel: 'icon', href: '../../favicon.svg', type: 'image/svg+xml' }],
+      [{ rel: 'icon', href: '../../favicon.svg', type: 'image/svg+xml' }],
+      [{ rel: 'icon', href: 'favicon.svg', type: 'image/svg+xml' }],
+    ])
+    expect(none.every(([, assets]) => !('icons' in assets))).toBe(true)
   })
 })
