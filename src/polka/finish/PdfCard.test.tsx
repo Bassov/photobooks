@@ -48,6 +48,9 @@ const book = makeBook({
 
 const onShow = vi.fn()
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
+/** The card's own hidden status line. */
+const cardStatus = () =>
+  document.querySelector('.pk-out-status')?.textContent ?? null
 
 beforeEach(() => {
   checkSeam.run = () => Promise.resolve([])
@@ -99,8 +102,12 @@ describe('PdfCard', () => {
     })
   })
 
-  it('running: the step, the percent, the button busy', async () => {
+  it('running: the step, the percent, the button busy and focused', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     render(<PdfCard onShow={onShow} />)
+    // at rest the card takes no focus and says nothing
+    expect(focus).not.toHaveBeenCalled()
+    expect(cardStatus()).toBe('')
     act(() => {
       printStore.dispatch({ type: 'start', sheets: 26 })
       printStore.dispatch({ type: 'progress', painted: 13 })
@@ -110,8 +117,46 @@ describe('PdfCard', () => {
         screen.getByRole('progressbar').getAttribute('aria-valuetext'),
       ).toBe('Page 14 of 26, 46 %')
     })
-    expect(button(/Saving PDF…/)).toBeTruthy()
-    expect(screen.getByText('Saving the PDF')).toBeTruthy()
+    const busy = button(/Saving PDF…/)
+    expect(busy.getAttribute('data-pending')).toBe('true')
+    expect(document.activeElement).toBe(busy)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(cardStatus()).toBe('Saving the PDF')
+    focus.mockRestore()
+  })
+
+  it('done: the pages are the book’s at the press, an edit after it aside', () => {
+    render(<PdfCard onShow={onShow} />)
+    fireEvent.click(button('Save PDF'))
+    act(() => {
+      resetBookStore({
+        book: makeBook({
+          spreads: Array.from({ length: 20 }, (_, i) =>
+            makeSpread({ id: `t${String(i)}` }),
+          ),
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      printStore.dispatch({ type: 'start', sheets: 18 })
+      printStore.dispatch({
+        type: 'done',
+        file: 'ruby-A5.pdf',
+        layout: 'single',
+        sheets: 18,
+        bytes: 1_048_576,
+        skipped: NO_SKIP,
+        handle: PAGES,
+        cover: null,
+        library: 'Family',
+      })
+    })
+    expect(screen.getByText('18 pages, 1 MB')).toBeTruthy()
+    expect(cardStatus()).toBe('The PDF is ready')
+    expect(document.activeElement).toBe(button('Open pages'))
+    // no cover file: no Open cover
+    expect(screen.queryByRole('button', { name: 'Open cover' })).toBeNull()
   })
 
   it('done: one row a file with the pages at the press; Open pages and Open cover open each', () => {

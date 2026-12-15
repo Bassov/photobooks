@@ -249,6 +249,7 @@ describe('the card', () => {
   it('says where a done run’s files are', () => {
     expect(wordsOf(done()).saved).toBe('Saved in Family/exports.')
     expect(wordsOf({ at: 'rest' }).go).toBe('Save PDF')
+    expect(wordsOf({ at: 'rest' }).saved).toBe('')
   })
 
   it('draws a done run with the layout it ran with', () => {

@@ -22,40 +22,39 @@ function keptIds(): string[] {
   }
 }
 
-/** The library's book ids, read once while a library is open (`null` until read, or with none). */
-function useLibraryIds(): readonly string[] | null {
+/** The open library's book ids, read again for each book (`null` until read, or with no library open). */
+function useLibraryIds(bookId: string): readonly string[] | null {
   const [ids, setIds] = useState<readonly string[] | null>(null)
   useEffect(() => {
     if (!getProjectSessionSnapshot().libraryOpen) return
-    let live = true
-    void listLibraryBooks()
-      .then((listed) => {
-        if (live && listed.ok) setIds(listed.value.map(({ id }) => id))
-      })
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [])
+    // a listing that ends after the card closed is set on nothing (React drops it)
+    void listLibraryBooks().then(
+      (listed) => {
+        if (listed.ok) setIds(listed.value.map(({ id }) => id))
+      },
+      () => undefined,
+    )
+  }, [bookId])
   return ids
 }
 
 /**
  * The PDF options kept for the book (Spec rd-prod-w6 §6 P40, P42a's `pdfOptions`): read for `bookId`, written at
- * each change, the open row included, so they are as left at the next visit and after a reload.
+ * each change, the open row included, so they are as left at the next visit and after a reload. A store that
+ * keeps nothing (full, blocked) leaves the choice to this card until it closes.
  */
 export function usePdfOptions(
   bookId: string,
 ): [PdfOptionsValue, (value: PdfOptionsValue) => void] {
-  const [kept, setKept] = useState(() => ({
-    bookId,
-    value: optionsOf(readPdfOptions(bookId)),
-  }))
-  const ids = useLibraryIds()
+  const [chosen, setChosen] = useState<{
+    bookId: string
+    value: PdfOptionsValue
+  } | null>(null)
+  const ids = useLibraryIds(bookId)
   const value =
-    kept.bookId === bookId ? kept.value : optionsOf(readPdfOptions(bookId))
+    chosen?.bookId === bookId ? chosen.value : optionsOf(readPdfOptions(bookId))
   const set = (next: PdfOptionsValue) => {
-    setKept({ bookId, value: next })
+    setChosen({ bookId, value: next })
     writePdfOptions(bookId, storedOf(next), ids ?? keptIds())
   }
   return [value, set]

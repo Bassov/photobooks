@@ -39,17 +39,18 @@ export type PdfCardShown =
 type Running = Extract<PdfRun, { at: 'run' }>
 type Done = Extract<PdfRun, { at: 'done' }>
 
-const BOOKLET_OF: Readonly<Record<PrintLayout, Booklet>> = {
-  single: 'None',
-  '2up': '2 pages a side',
-  '4up': '4 pages a side',
+/** The kit's booklet setting of a print layout. */
+function bookletOf(layout: PrintLayout): Booklet {
+  if (layout === '2up') return '2 pages a side'
+  if (layout === '4up') return '4 pages a side'
+  return 'None'
 }
 
 /** The options kept for the book (P42a's `pdfOptions`) as the kit's value. */
 export function optionsOf(stored: PdfOptions): PdfOptionsValue {
   return {
     open: stored.open,
-    booklet: BOOKLET_OF[stored.layout],
+    booklet: bookletOf(stored.layout),
     bleed: stored.bleed,
   }
 }
@@ -109,8 +110,9 @@ export function stepOf(run: Running): string {
   return `Page ${String(Math.min(run.painted + 1, run.sheets))} of ${String(run.sheets)}`
 }
 
-const listOf = (pages: readonly number[]): string =>
-  pages.map(String).join(', ')
+function listOf(pages: readonly number[]): string {
+  return pages.map(String).join(', ')
+}
 
 /** The triangle row of photos the painter could not read (they print as empty frames). */
 export function skippedRow(skipped: PrintSkipped): ResultRow | null {
@@ -131,8 +133,9 @@ export function skippedRow(skipped: PrintSkipped): ResultRow | null {
     : { kind: 'look', text }
 }
 
-const pagesWord = (pages: number): string =>
-  `${String(pages)} ${pages === 1 ? 'page' : 'pages'}`
+function pagesWord(pages: number): string {
+  return `${String(pages)} ${pages === 1 ? 'page' : 'pages'}`
+}
 
 /** One row a file, the product's names; `pages`: the book's pages at the press. */
 export function doneRows(run: Done, pages: number): ResultRow[] {
@@ -202,6 +205,6 @@ export function drawnOptions(
   options: PdfOptionsValue,
 ): PdfOptionsValue {
   return run.at === 'done'
-    ? { ...options, booklet: BOOKLET_OF[run.layout] }
+    ? { ...options, booklet: bookletOf(run.layout) }
     : options
 }

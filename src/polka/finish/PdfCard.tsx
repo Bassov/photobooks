@@ -12,6 +12,7 @@ import {
   startPrint,
 } from '../../editor/print/startPrint'
 import type { PrintLayout } from '../../editor/print/printText'
+import type { ExportFileHandle } from '../../project'
 import { Button } from '../kit'
 import {
   checkFor,
@@ -24,6 +25,7 @@ import {
   ResultList,
   RunBlock,
   type CheckState,
+  type PdfCardWords,
   type Shown,
 } from '../kitFinish'
 import {
@@ -38,8 +40,13 @@ import {
 import { useCheck } from './useCheck'
 import { usePdfOptions } from './usePdfOptions'
 
-const readBook = () => getBookStoreSnapshot().book
-const readRuns = () => finishRuns.getSnapshot()
+function readBook() {
+  return getBookStoreSnapshot().book
+}
+
+function readRuns() {
+  return finishRuns.getSnapshot()
+}
 
 /** The book's pages at the press: the PDF is the book as it was then (a done row says how many). */
 let pressedPages: number | null = null
@@ -60,13 +67,29 @@ function savePdf(
 }
 
 /** The done row's pages: the book's at the press, else (a run started elsewhere) the book's now. */
-const pagesShown = (now: () => number): number => pressedPages ?? now()
+function pagesShown(now: () => number): number {
+  return pressedPages ?? now()
+}
 
-/** Which file an open button opens: the cover's for `Open cover`, else the pages' (or the booklet's). */
-function openOf(run: PdfRun, cover: boolean): void {
-  if (run.at !== 'done') return
-  void openPrintedPdf(
-    cover && run.cover !== null ? run.cover.handle : run.handle,
+/** An open button's press: the file in a tab. */
+function opens(handle: ExportFileHandle) {
+  return () => {
+    void openPrintedPdf(handle)
+  }
+}
+
+/** A done run's buttons: `Open pages` and, with a cover file, `Open cover`; a booklet `Open PDF`. */
+function openButtons(run: Extract<PdfRun, { at: 'done' }>, W: PdfCardWords) {
+  const { cover } = run
+  return (
+    <>
+      <Button data-autofocus="" onPress={opens(run.handle)}>
+        {run.layout === 'single' ? W.open.pages : W.open.pdf}
+      </Button>
+      {cover === null ? null : (
+        <Button onPress={opens(cover.handle)}>{W.open.cover}</Button>
+      )}
+    </>
   )
 }
 
@@ -148,35 +171,8 @@ export function PdfCard({
     )
   const go = shown.at === 'run' ? W.busy : shown.at === 'fail' ? W.again : W.go
   const buttons =
-    shown.at === 'done' ? (
-      drawn.booklet === 'None' ? (
-        <>
-          <Button
-            data-autofocus=""
-            onPress={() => {
-              openOf(run, false)
-            }}
-          >
-            {W.open.pages}
-          </Button>
-          <Button
-            onPress={() => {
-              openOf(run, true)
-            }}
-          >
-            {W.open.cover}
-          </Button>
-        </>
-      ) : (
-        <Button
-          data-autofocus=""
-          onPress={() => {
-            openOf(run, false)
-          }}
-        >
-          {W.open.pdf}
-        </Button>
-      )
+    run.at === 'done' ? (
+      openButtons(run, W)
     ) : (
       <Button
         form="main"
