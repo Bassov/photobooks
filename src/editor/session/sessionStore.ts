@@ -77,6 +77,11 @@ export interface SessionStore<Snapshot extends object> {
    * `setLibraryId(null)`, no book, then the persisted ids are cleared (effect).
    */
   unbindLibrary: () => void
+  /**
+   * Back to the initial value with nothing restoring (tests):
+   * `setStorage(null)` (effect), then every field; never emits.
+   */
+  reset: () => void
   /** Runs `task` with `actionBusy` set; `undefined` while one already runs. */
   busy: <T>(task: () => Promise<T>) => Promise<T | undefined>
   subscribe: (listener: () => void) => () => void
@@ -162,6 +167,10 @@ export function createSessionStore<Snapshot extends object>(
       setLibraryId(null)
       apply({ bookId: null })
       persistIds()
+    },
+    reset: () => {
+      setStorage(null)
+      apply({ ...options.initial, restorePending: false })
     },
     busy: async (task) => {
       if (value.actionBusy) {
