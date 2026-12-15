@@ -6,7 +6,14 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../editor/bookStore'
-import { captionPhoto, photoCaption } from './photoActions'
+import {
+  captionPhoto,
+  photoCaption,
+  photoZoom,
+  removePhoto,
+  rotatePhoto,
+  zoomPhoto,
+} from './photoActions'
 
 beforeEach(() => {
   resetBookStore({
@@ -41,6 +48,66 @@ describe('photoCaption', () => {
     expect(photoCaption({ spreadId: 's1', frameId: 'text' })).toBe('')
     expect(photoCaption({ spreadId: 's1', frameId: 'gone' })).toBe('')
     expect(photoCaption({ spreadId: 'nope', frameId: 'photo' })).toBe('')
+  })
+})
+
+const PHOTO = { spreadId: 's1', frameId: 'photo' }
+const BARE = { spreadId: 's1', frameId: 'bare' }
+
+function frame(id: string) {
+  return getBookStoreSnapshot().book.spreads[0]?.frames.find((f) => f.id === id)
+}
+
+describe('photoZoom / zoomPhoto', () => {
+  it('reads 100 with no crop and the crop zoom in whole percent', () => {
+    expect(photoZoom(PHOTO)).toBe(100)
+    expect(photoZoom({ spreadId: 's1', frameId: 'gone' })).toBe(100)
+    zoomPhoto(PHOTO, 163.4)
+    expect(photoZoom(PHOTO)).toBe(163)
+    zoomPhoto(PHOTO, 163.6)
+    expect(photoZoom(PHOTO)).toBe(164)
+    expect(getHistorySnapshot().undoLabel).toBe('Crop')
+  })
+
+  it('a drag of the slider is one step; an empty frame takes no zoom', () => {
+    zoomPhoto(PHOTO, 150)
+    zoomPhoto(PHOTO, 200)
+    zoomPhoto(BARE, 200)
+    expect(frame('bare')?.crop).toBeUndefined()
+    undoBook()
+    expect(frame('photo')?.crop).toBeUndefined()
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+})
+
+describe('rotatePhoto', () => {
+  it('turns the photo a quarter clockwise, each turn its own step `Rotate photo`', () => {
+    rotatePhoto(PHOTO)
+    expect(frame('photo')?.crop?.quarterTurns).toBe(1)
+    rotatePhoto(PHOTO)
+    expect(frame('photo')?.crop?.quarterTurns).toBe(2)
+    expect(getHistorySnapshot().undoLabel).toBe('Rotate photo')
+    undoBook()
+    expect(frame('photo')?.crop?.quarterTurns).toBe(1)
+  })
+
+  it('a turn after a zoom is a step of its own; an empty frame is not turned', () => {
+    zoomPhoto(PHOTO, 200)
+    rotatePhoto(PHOTO)
+    rotatePhoto(BARE)
+    expect(frame('bare')?.crop).toBeUndefined()
+    undoBook()
+    expect(photoZoom(PHOTO)).toBe(200)
+  })
+})
+
+describe('removePhoto', () => {
+  it('empties the frame in one step `Remove photo`', () => {
+    removePhoto(PHOTO)
+    expect(frame('photo')?.assetId).toBeUndefined()
+    expect(getHistorySnapshot().undoLabel).toBe('Remove photo')
+    undoBook()
+    expect(frame('photo')?.assetId).toBe('a')
   })
 })
 
