@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item finish-show-w2-red
+Status: done
 
 ## Scope
 
