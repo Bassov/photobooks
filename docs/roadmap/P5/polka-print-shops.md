@@ -17,16 +17,16 @@ stores in `src/editor/**` / `src/core/**`. Off limits: `uikit/**`, `src/polka/se
 `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `src/polka/README.md`,
 `src/editor/session/**`, `src/editor/projectSession.ts`, `src/shelf/**`, `src/site/**`.
 
-- [ ] `src/polka/settings/sections/Shops.tsx` replaces the stand-in (kit `ShopList`, `ShopCard` through
+- [x] `src/polka/settings/sections/Shops.tsx` replaces the stand-in (kit `ShopList`, `ShopCard` through
       `kitSettings.ts`); Shops is listed, Site / Hosting stand-ins unchanged.
-- [ ] `src/polka/settings/shopModel.ts` (+ unit test): profile ↔ kit `Shop` with §6's field map (`trimMinMm` →
+- [x] `src/polka/settings/shopModel.ts` (+ unit test): profile ↔ kit `Shop` with §6's field map (`trimMinMm` →
       `smallest` … `dpi.warn / min` → `warnUnder / minimum`); hidden fields kept.
-- [ ] `Built in` = the product's catalog (today `Generic`); `Your own` = `customs` in saved order; PS02 line when none.
-- [ ] Facts under a name by kit `factsOf` (3.175 printed 3.175).
-- [ ] `Duplicate` → `duplicatePrintProfile` named by kit `copyName`, saved at once, picked. `New print shop` (PS06)
+- [x] `Built in` = the product's catalog (today `Generic`); `Your own` = `customs` in saved order; PS02 line when none.
+- [x] Facts under a name by kit `factsOf` (3.175 printed 3.175).
+- [x] `Duplicate` → `duplicatePrintProfile` named by kit `copyName`, saved at once, picked. `New print shop` (PS06)
       → `newPrintProfile()` with the kit's free name, saved at once, picked.
-- [ ] PS09 `For new books` → `setDefaultPrintProfileId`; a book already made keeps its shop.
-- [ ] `e2e/polka-print-shops.spec.ts` against `/uikit/#/full/settings-print-shops?scenario=<name>&still=1`: S1
+- [x] PS09 `For new books` → `setDefaultPrintProfileId`; a book already made keeps its shop.
+- [x] `e2e/polka-print-shops.spec.ts` against `/uikit/#/full/settings-print-shops?scenario=<name>&still=1`: S1
       (as far as P44a draws, read-only), S2, S9, PS09 (kept across reload), S11 (1024, 900, 480). S3–S8, S10 left
       for P44b.
 - **Browser check:** `?ui=polka`, open Settings → Print shops: the list matches the kit page; Duplicate twice
