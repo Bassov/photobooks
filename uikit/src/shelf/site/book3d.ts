@@ -3,7 +3,7 @@
 // site's prefix `ps-` (spec rd-shelf 2). CSS 3D transforms only. Faces come from engine.ts; motion is
 // spring-driven and interruptible. Styles: book3d.css.
 import { logoInline } from "./brand"
-import { renderCover, renderPage, spineWidthCm, type Book, type PhotosById, type PhotoSize } from "./engine"
+import { dropFaces, holdFace, refaceAt, renderCover, renderPage, spineWidthCm, type Book, type FaceOf, type PhotosById, type PhotoSize } from "./engine"
 
 /* ───────────────────────── springs ───────────────────────── */
 
@@ -107,9 +107,11 @@ const proj = ([X, Y, Z]: Vec3, cam: Camera = camera): [number, number] => {
 /* ───────────────────────── views: what is printed on which page ───────────────────────── */
 
 export type View = { kind: "title" } | { kind: "spread"; spread: number } | { kind: "end" }
-// A book is read as a list of views: the title spread, every photo spread, the end spread.
+// A book is read as a list of views: the title spread, every photo spread, the end spread. A book not opened yet
+// (no spreads) that says how many views it has (`views`) is counted by that.
 export function viewsOf(book: Book): View[] {
-  return [{ kind: "title" }, ...book.spreads.map((_, i): View => ({ kind: "spread", spread: i })), { kind: "end" }]
+  const n = !book.spreads.length && book.views ? Math.max(0, book.views - 2) : book.spreads.length
+  return [{ kind: "title" }, ...Array.from({ length: n }, (_, i): View => ({ kind: "spread", spread: i })), { kind: "end" }]
 }
 export function viewLabel(book: Book, v: number): string {
   const views = viewsOf(book)
@@ -142,12 +144,14 @@ let hasFile: (url: string) => boolean = () => true
 export function knowFiles(fn: (url: string) => boolean) {
   hasFile = fn
 }
-// swap a face's images for a larger file once the small one is no longer enough for the size it is shown at
+// swap a face's images for a larger file once the small one is no longer enough for the size it is shown at; a page
+// drawn by its owner's face (`RenderOptions.face`) is asked again at `res` instead
 const upgrade = (root: ParentNode, res: PhotoSize, from: PhotoSize) => {
+  refaceAt(root, res)
   const tail = `-${String(from)}.webp`
   for (const img of root.querySelectorAll("img")) {
     // a narrower file lying under a picture on its way goes when the picture arrives (`arrive.ts`): not swapped
-    if (!img.src.endsWith(tail) || img.dataset.hi || img.classList.contains("ps-pic-under")) continue
+    if (!img.src.endsWith(tail) || img.dataset.hi || img.classList.contains("ps-pic-under") || img.closest("[data-face]")) continue
     const hi = img.src.slice(0, -tail.length) + "-" + String(res) + ".webp"
     if (!hasFile(hi)) continue
     img.dataset.hi = String(res)
@@ -165,12 +169,19 @@ export interface SideOptions {
   res?: PhotoSize
   author?: string
   credit?: string
+  /** Given, every page of every view is this face (`RenderOptions.face`); `null`: the paper alone. */
+  face?: FaceOf
 }
 /** One page (side "L" or "R") of view v, as an element that fills its positioned parent. */
-export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosById, res = 640, author = "", credit = "" }: SideOptions): HTMLElement {
+export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosById, res = 640, author = "", credit = "", face }: SideOptions): HTMLElement {
   const view = viewsOf(book)[v]
   if (!view) return div("ps-b3d-paper")
-  if (view.kind === "spread") return eager(renderPage(book, view.spread * 2 + (side === "R" ? 1 : 0), { photosById, res }))
+  if (view.kind === "spread") return eager(renderPage(book, view.spread * 2 + (side === "R" ? 1 : 0), { photosById, res, face }))
+  if (face) {
+    const paper = div("ps-b3d-paper")
+    holdFace(paper, side, res, (r) => face(book, v, side, r))
+    return paper
+  }
   const end = () => {
     const e = div("ps-b3d-paper ps-b3d-paper-end")
     e.style.setProperty("--b3d-end", endColor(book))
@@ -231,6 +242,8 @@ export interface Book3DOptions {
   credit?: string
   minSpineCm?: number
   shadowLayer?: HTMLElement | null
+  /** The book's pages as their owner draws them (`SideOptions.face`). */
+  face?: FaceOf
 }
 interface LeafEls {
   leaf: HTMLDivElement
@@ -246,6 +259,7 @@ export class Book3D {
   photosById: PhotosById
   author: string
   credit: string
+  face?: FaceOf
   views: View[]
   N: number
   spineCm: number
@@ -297,11 +311,12 @@ export class Book3D {
   private _rt?: ReturnType<typeof setTimeout>
   private _shade: Record<string, number> = {}
 
-  constructor({ book, photosById, cm = 16, pagesToShow = 12, author = "", credit = "", minSpineCm = 0, shadowLayer = null }: Book3DOptions) {
+  constructor({ book, photosById, cm = 16, pagesToShow = 12, author = "", credit = "", minSpineCm = 0, shadowLayer = null, face: faceOf }: Book3DOptions) {
     this.book = book
     this.photosById = photosById
     this.author = author
     this.credit = credit
+    this.face = faceOf
     this.views = viewsOf(book)
     this.N = Math.max(1, Math.min(pagesToShow, this.views.length - 1))
     this.spineCm = Math.max(minSpineCm, spineWidthCm({ ...book, pageCount: book.pageCount || book.spreads.length * 2 }))
@@ -333,7 +348,7 @@ export class Book3D {
       return f
     }
     const cover = (f: "front" | "spine" | "back") => eager(renderCover(book, { photosById, face: f, res: 640 }))
-    const side = (v: number, sd: "L" | "R") => renderViewSide(book, v, sd, { photosById, res: 640, author, credit })
+    const side = (v: number, sd: "L" | "R") => renderViewSide(book, v, sd, { photosById, res: 640, author, credit, face: faceOf })
 
     this.front = div("ps-b3d-front")
     this.frontOut = face("ps-b3d-front-out", cover("front"))
@@ -425,7 +440,10 @@ export class Book3D {
     if (this._sampleKey === key) return sample
     this._sampleKey = key
     this.sample = sample
-    const opts = { photosById: this.photosById, res: 640 as const, author: this.author, credit: this.credit }
+    const opts = { photosById: this.photosById, res: 640 as const, author: this.author, credit: this.credit, face: this.face }
+    dropFaces(this.leavesEl)
+    dropFaces(this.frontIn)
+    dropFaces(this.blockFace)
     this.leavesEl.textContent = ""
     const leafEls: LeafEls[] = (this.leafEls = [])
     for (let k = 0; k < this.N; k++) {
@@ -452,6 +470,7 @@ export class Book3D {
   }
   unmountLeaves() {
     if (!this.leafEls) return
+    dropFaces(this.leavesEl)
     this.leavesEl.textContent = ""
     this.leafEls = null
     this._sampleKey = null
@@ -862,6 +881,7 @@ export class Book3D {
   destroy() {
     live.delete(this)
     clearTimeout(this._rt)
+    dropFaces(this.el)
     this.el.remove()
     this.shSoft?.remove()
     this.shContact?.remove()

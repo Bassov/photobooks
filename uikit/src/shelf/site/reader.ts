@@ -8,7 +8,7 @@
 import "./reader.css"
 import { askAgain } from "./arrive"
 import { renderViewSide, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
-import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
+import { dropFaces, renderCover, renderSpread, type Book, type FaceOf, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
 import { createPlay } from "./play"
 import { siteRoot } from "./root"
@@ -119,6 +119,8 @@ export interface ReaderOptions {
   /** `site`: the published shelf's reader. `preview`: the editor's Preview (spec rd-shelf 4.7): there is no shelf
    *  to go back to and nothing to share yet, so the way back reads `Close the book` and `Copy link` is absent. */
   form?: "site" | "preview"
+  /** The book's pages as their owner draws them (`SideOptions.face`); dropped faces are disposed. */
+  face?: FaceOf
 }
 
 export interface Reader {
@@ -148,7 +150,7 @@ export interface Reader {
 /** Build the reader into the site's root `host` (`.pk-site`): its dark room `.ps-reader` and its front. */
 export function createReader(
   host: HTMLElement,
-  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, form = "site" }: ReaderOptions,
+  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, form = "site", face }: ReaderOptions,
 ): Reader {
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const COARSE = matchMedia("(pointer: coarse)").matches
@@ -465,7 +467,7 @@ export function createReader(
     let el = cache.get(key)
     if (!el) {
       const b = cur()
-      el = renderViewSide(b, v, side, { photosById, res: 1600, author, credit: creditOf(b) })
+      el = renderViewSide(b, v, side, { photosById, res: 1600, author, credit: creditOf(b), face })
       // print sizes are true to the page (a caption is 1.85% of its height); on a screen they get a floor
       for (const c of el.querySelectorAll<HTMLElement>(".ps-pb-caption")) c.style.fontSize = `max(var(--rd-cap, 12px), ${c.style.fontSize || "0px"})`
       for (const c of el.querySelectorAll<HTMLElement>(".ps-pb-folio")) c.style.fontSize = `max(var(--rd-fol, 10px), ${c.style.fontSize || "0px"})`
@@ -515,7 +517,11 @@ export function createReader(
       page(w, "L")
       page(w, "R")
     }
-    for (const key of cache.keys()) if (Math.abs(parseInt(key) - v) > 4) cache.delete(key)
+    for (const [key, el] of cache) {
+      if (Math.abs(parseInt(key) - v) <= 4) continue
+      dropFaces(el)
+      cache.delete(key)
+    }
   }
 
   function layout() {
@@ -752,18 +758,19 @@ export function createReader(
     const view = views[v]
     const t = h("div", "ps-rd-th")
     t.style.aspectRatio = `${2 * b.page.w}/${b.page.h}`
-    if (view.kind === "spread") t.append(renderSpread(b, view.spread, { photosById, res, folios: false }))
+    if (view.kind === "spread") t.append(renderSpread(b, view.spread, { photosById, res, folios: false, face }))
     else {
       const l = h("div", "ps-rd-th-half"),
         r = h("div", "ps-rd-th-half")
-      l.append(renderViewSide(b, v, "L", { photosById, res, author }))
-      r.append(renderViewSide(b, v, "R", { photosById, res, author }))
+      l.append(renderViewSide(b, v, "L", { photosById, res, author, face }))
+      r.append(renderViewSide(b, v, "R", { photosById, res, author, face }))
       t.append(l, r)
     }
     for (const img of t.querySelectorAll("img")) img.loading = "eager"
     return t
   }
   function buildStrip() {
+    dropFaces(strip)
     strip.textContent = ""
     views.forEach((_, v) => {
       const b = h("button", "ps-rd-tab") as HTMLButtonElement
@@ -776,6 +783,7 @@ export function createReader(
     })
   }
   function buildGrid() {
+    dropFaces(gridIn)
     gridIn.textContent = ""
     views.forEach((_, v) => {
       const b = h("button", "ps-rd-cell") as HTMLButtonElement
@@ -1081,6 +1089,7 @@ export function createReader(
   function open(b: Book, view: number) {
     book = b
     views = viewsOf(b)
+    for (const el of cache.values()) dropFaces(el)
     cache.clear()
     gridBuilt = false
     seq = []
@@ -1207,6 +1216,8 @@ export function createReader(
       zoom.destroy()
       full.destroy()
       box.destroy()
+      for (const el of cache.values()) dropFaces(el)
+      dropFaces(root)
       root.remove()
       front.remove()
     },
