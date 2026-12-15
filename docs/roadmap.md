@@ -491,6 +491,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-paper](roadmap/P5/polka-kit-paper.md) — Bug: /next-roadmap-item polka-kit-paper
 - [ ] [feature] [polka-paper](roadmap/P5/polka-paper.md) — Bug: /next-roadmap-item polka-paper
 - [ ] [lite] [polka-paper-under](roadmap/P5/polka-paper-under.md) — Bug: /next-roadmap-item polka-paper-under
+- [ ] [lite] [stryker-polka-related](roadmap/P5/stryker-polka-related.md) — Bug: /next-roadmap-item stryker-polka-related
 - [ ] [feature] [polka-kit-single-paper](roadmap/P5/polka-kit-single-paper.md) — Bug: /next-roadmap-item polka-kit-single-paper
 - [ ] [feature] [polka-kit-photo](roadmap/P5/polka-kit-photo.md) — Bug: /next-roadmap-item polka-kit-photo
 - [ ] [feature] [polka-kit-sheet-making](roadmap/P5/polka-kit-sheet-making.md) — Bug: /next-roadmap-item polka-kit-sheet-making
