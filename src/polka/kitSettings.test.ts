@@ -4,7 +4,8 @@ import * as kitSettings from './kitSettings'
 // The closed Settings parts the door opens (Designer Spec rd-prod-w7 §1 row 1, §3 KS0),
 // but the two the app's strict tsc refuses (AddressField, SetupSteps); P43a opens
 // LibraryRows, SectionList, SettingsPage and words; P43b opens SiteFields; P44a
-// opens ShopList, shops and shopRules (ShopCard too fails the app's strict tsc).
+// opens ShopList, shops and shopRules (ShopCard too fails the app's strict tsc);
+// KS4 opens KeysWayView (SetupWayView waits on AddressField and SetupSteps).
 const modules = import.meta.glob<Record<string, unknown>>(
   [
     '../../uikit/src/settings/Site/SiteFields.tsx',
@@ -23,13 +24,14 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/settings/SettingsCard/SettingsCard.tsx',
     '../../uikit/src/settings/SettingsRows/SettingsRows.tsx',
     '../../uikit/src/settings/SetupRun/SetupRun.tsx',
+    '../../uikit/src/settings/Hosting/KeysWayView.tsx',
   ],
   { eager: true },
 )
 
 describe('polka kit Settings door', () => {
-  it('resolves each of the 16 Settings modules', () => {
-    expect(Object.keys(modules)).toHaveLength(16)
+  it('resolves each of the 17 Settings modules', () => {
+    expect(Object.keys(modules)).toHaveLength(17)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
