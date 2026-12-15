@@ -6,17 +6,23 @@ import { previewOf } from './previewBook'
 
 const JUNE_2026 = Date.UTC(2026, 5, 1)
 
-function lakeTrip(withCover = true): Book {
+type Asset = Book['assets'][string]
+
+function lakeTrip(
+  front: string | null = 'here',
+  here: Asset = { widthPx: 4000, heightPx: 3000 },
+): Book {
   const cover = defaultCover('Lake trip')
   return makeBook({
     id: 'lake',
     title: 'Lake trip',
     settings: { trim: { widthMm: 280, heightMm: 210 }, pageColor: '#fbf7ef' },
-    assets: { here: { widthPx: 4000, heightPx: 3000 }, there: {} },
+    assets: { here, there: {} },
     gallery: ['here', 'there'],
-    cover: withCover
-      ? { ...cover, front: { ...cover.front, assetId: 'here' } }
-      : cover,
+    cover:
+      front === null
+        ? cover
+        : { ...cover, front: { ...cover.front, assetId: front } },
     spreads: [
       makeSpread({ id: 'a', frames: [makeFrame({ assetId: 'here' })] }),
       makeSpread({
@@ -30,12 +36,15 @@ function lakeTrip(withCover = true): Book {
   })
 }
 
+const coverOf = (book: Book, url: string | undefined = 'blob:c') =>
+  previewOf(book, {}, url, JUNE_2026).entry.cover
+
 describe('previewOf', () => {
   it('makes the live book the kit’s Book: the entry the site would write, its spreads and the cover’s picture', () => {
     const data = previewOf(
       lakeTrip(),
       { author: 'Nora Vale' },
-      { url: 'blob:cover', widthPx: 4000, heightPx: 3000 },
+      'blob:cover',
       JUNE_2026,
     )
     expect(data.title).toBe('Lake trip')
@@ -48,6 +57,7 @@ describe('previewOf', () => {
       trimMm: { w: 280, h: 210 },
       paper: '#fbf7ef',
       design: 'photo',
+      ink: data.entry.spine.ink,
       cover: {
         src: 'blob:cover',
         srcset: 'blob:cover 1600w',
@@ -74,7 +84,7 @@ describe('previewOf', () => {
   })
 
   it('keeps the plain cloth with no Front photo, or before its picture is there', () => {
-    const bare = previewOf(lakeTrip(false), {}, undefined, JUNE_2026)
+    const bare = previewOf(lakeTrip(null), {}, 'blob:x', JUNE_2026)
     expect(bare.entry.cover).toBeNull()
     expect(bare.entry.design).toBe('type')
     expect(bare.book.cover.photoId).toBe('')
@@ -82,36 +92,18 @@ describe('previewOf', () => {
     const waiting = previewOf(lakeTrip(), {}, undefined, JUNE_2026)
     expect(waiting.entry.cover).toBeNull()
     expect(waiting.photosById).toEqual({})
-    // a url with no Front photo on the book is not a cover
-    const stray = previewOf(
-      lakeTrip(false),
-      {},
-      { url: 'blob:x', widthPx: 1, heightPx: 1 },
-      JUNE_2026,
-    )
-    expect(stray.entry.cover).toBeNull()
   })
 
-  it('lists a portrait cover by its long edge and an asset of no size as a square', () => {
-    const tall = previewOf(
-      lakeTrip(),
-      {},
-      { url: 'blob:tall', widthPx: 3000, heightPx: 4000 },
-      JUNE_2026,
+  it('lists a portrait cover by its long edge; an asset of no size, or none, is a square', () => {
+    expect(
+      coverOf(lakeTrip('here', { widthPx: 3000, heightPx: 4000 }))?.srcset,
+    ).toBe('blob:c 1200w')
+    const square = { src: 'blob:c', srcset: 'blob:c 1600w', w: 1, h: 1 }
+    expect(coverOf(lakeTrip('here', {}))).toEqual(square)
+    expect(coverOf(lakeTrip('here', { widthPx: -4, heightPx: 0 }))).toEqual(
+      square,
     )
-    expect(tall.entry.cover?.srcset).toBe('blob:tall 1200w')
-    const none = previewOf(
-      lakeTrip(),
-      {},
-      { url: 'blob:none', widthPx: 0, heightPx: 0 },
-      JUNE_2026,
-    )
-    expect(none.entry.cover).toEqual({
-      src: 'blob:none',
-      srcset: 'blob:none 1600w',
-      w: 1,
-      h: 1,
-    })
+    expect(coverOf(lakeTrip('gone'))).toEqual(square)
   })
 
   it('names the author as the site does: the author, else the site’s title', () => {

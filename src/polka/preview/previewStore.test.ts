@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   closePreview,
   getPreview,
@@ -36,6 +36,19 @@ describe('previewStore', () => {
     expect(getPreview()).toBe(closed)
     openPreview()
     expect(getPreview()).toEqual({ open: true, opener: null })
+  })
+
+  it('starts closed and stops telling a listener once it unsubscribes', async () => {
+    vi.resetModules()
+    const fresh = await import('./previewStore')
+    expect(fresh.getPreview()).toEqual({ open: false, opener: null })
+    const told = vi.fn()
+    const stop = fresh.subscribePreview(told)
+    fresh.openPreview()
+    expect(told).toHaveBeenCalledOnce()
+    stop()
+    fresh.closePreview()
+    expect(told).toHaveBeenCalledOnce()
   })
 
   it('counts the layers mounted', () => {

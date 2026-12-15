@@ -20,7 +20,8 @@ export function getPreview(): PreviewState {
   return state
 }
 
-function subscribePreview(fn: () => void): () => void {
+/** @public outside React (P50b's bar). */
+export function subscribePreview(fn: () => void): () => void {
   listeners.add(fn)
   return () => {
     listeners.delete(fn)

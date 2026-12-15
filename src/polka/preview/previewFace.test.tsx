@@ -4,7 +4,7 @@ import type { Book } from '../../core'
 import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 import { resetBookStore } from '../../editor/bookStore'
 import * as holds from '../../editor/holdDisplayTiers'
-import { resetThumbCache } from '../../editor/thumbCache'
+import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import type { FaceData } from '../../shelf/faces/faceOf'
 import { previewOf } from './previewBook'
 import { previewFaceOf } from './previewFace'
@@ -66,13 +66,20 @@ describe('previewFaceOf', () => {
     // nothing tells it what is in sight: it mounts at once
     vi.stubGlobal('IntersectionObserver', undefined)
     vi.stubGlobal('ResizeObserver', undefined)
-    const hold = vi.spyOn(holds, 'holdDisplayTiers')
+    const release = vi.fn()
+    const hold = vi
+      .spyOn(holds, 'holdDisplayTiers')
+      .mockImplementation(() => release)
     const face = need(previewFaceOf(load(threeSpreads()))(null, 2, 'R', 640))
     document.body.append(face)
     const page = face.querySelector<HTMLElement>('.po-preview-page')
     expect(page?.style.width).toBe('640px')
     expect(page?.style.height).toBe('480px')
-    const view = page?.querySelector('.spread-view')
+    // scaled to the face at once (no size yet in jsdom)
+    expect(page?.style.transform).toBe('scale(0)')
+    const view = page?.querySelector<HTMLElement>('.spread-view')
+    // the pair at two pages of res
+    expect(view?.style.width).toBe('1280px')
     expect(view?.getAttribute('data-chrome')).toBe('none')
     expect(page?.querySelector('img')?.getAttribute('src')).toBe('blob:here')
     expect(page?.querySelector('[data-testid="sel-handle"]')).toBeNull()
@@ -81,29 +88,38 @@ describe('previewFaceOf', () => {
       expect.any(Map),
     )
     face.dispose?.()
+    expect(release).toHaveBeenCalledOnce()
     expect(face.querySelector('.po-preview-page')).toBeNull()
     face.remove()
   })
 
   it('mounts a page once it is near the screen and scales it to the face', () => {
     const observers: {
-      fire: (hit: boolean) => void
+      fire: (...hits: boolean[]) => void
       disconnect: ReturnType<typeof vi.fn>
+      options: unknown
+      watched: Element[]
     }[] = []
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         disconnect = vi.fn()
-        constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+        watched: Element[] = []
+        constructor(
+          cb: (entries: { isIntersecting: boolean }[]) => void,
+          options: unknown,
+        ) {
           observers.push({
-            fire: (hit) => {
-              cb([{ isIntersecting: hit }])
+            fire: (...hits) => {
+              cb(hits.map((hit) => ({ isIntersecting: hit })))
             },
             disconnect: this.disconnect,
+            options,
+            watched: this.watched,
           })
         }
-        observe() {
-          return undefined
+        observe(el: Element) {
+          this.watched.push(el)
         }
       },
     )
@@ -125,9 +141,14 @@ describe('previewFaceOf', () => {
     const ask = previewFaceOf(load(threeSpreads()))
     const face = need(ask(null, 2, 'L', 640))
     expect(face.querySelector('.po-preview-page')).toBeNull()
+    expect(observers[0]?.watched).toEqual([face])
+    expect(observers[0]?.options).toEqual({
+      rootMargin: '50% 0px',
+      scrollMargin: '50% 0px',
+    })
     observers[0]?.fire(false)
     expect(face.querySelector('.po-preview-page')).toBeNull()
-    observers[0]?.fire(true)
+    observers[0]?.fire(false, true)
     expect(observers[0]?.disconnect).toHaveBeenCalled()
     const page = face.querySelector<HTMLElement>('.po-preview-page')
     expect(page?.querySelector('.spread-view')).not.toBeNull()
@@ -146,6 +167,7 @@ describe('PreviewPage', () => {
   it('follows the store: an edit redraws the page, a spread gone leaves it blank', () => {
     const book = threeSpreads()
     load(book)
+    const hold = vi.spyOn(holds, 'holdDisplayTiers')
     const { container, rerender } = render(
       <PreviewPage book={book} spread={1} side="left" res={640} />,
     )
@@ -156,12 +178,50 @@ describe('PreviewPage', () => {
       load({ ...book, settings: { ...book.settings, pageColor: '#203040' } })
     })
     expect(container.querySelector('.spread-view')).not.toBeNull()
+    const held = hold.mock.calls.length
     rerender(<PreviewPage book={book} spread={1} side="left" res={320} />)
     expect(container.querySelector('img')).not.toBeNull()
+    // a smaller page holds its tiers again, for the new size
+    expect(hold.mock.calls.length).toBeGreaterThan(held)
     act(() => {
       load(makeBook({ spreads: [makeSpread({ id: 'other' })] }))
     })
     expect(container.querySelector('.spread-view')).toBeNull()
+  })
+
+  it('shows a thumb that arrives after it is drawn', async () => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:late' }),
+    )
+    const book = makeBook({
+      assets: { late: {} },
+      gallery: ['late'],
+      spreads: [
+        makeSpread({
+          id: 'pair',
+          frames: [makeFrame({ id: 'photo', assetId: 'late' })],
+        }),
+      ],
+    })
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      previewUrls: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const { container } = render(
+      <PreviewPage book={book} spread={0} side="right" res={640} />,
+    )
+    expect(container.querySelector('img[src="blob:late"]')).toBeNull()
+    act(() => {
+      setThumbUrl('late', new ArrayBuffer(4), 'image/jpeg')
+    })
+    // the cache tells its tiles in a batch
+    await vi.waitFor(() => {
+      expect(container.querySelector('img[src="blob:late"]')).not.toBeNull()
+    })
   })
 
   it('draws nothing for a spread the book does not have', () => {

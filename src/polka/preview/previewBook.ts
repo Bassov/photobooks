@@ -12,13 +12,6 @@ import { photoOf } from '../../shelf/model/photos'
 import type { ImageRef } from '../../site/siteInput'
 import { siteBookFacts, siteMetaOf } from '../../site/siteModel'
 
-/** The cover's picture as the editor shows it: its url and the asset's size. */
-export interface PreviewCover {
-  url: string
-  widthPx: number
-  heightPx: number
-}
-
 /** What the Preview shows of the live book (Designer Spec rd-prod-w8 §9 P50a). */
 export interface PreviewData {
   /** The strip's title: the book's, as the bar shows it. */
@@ -33,10 +26,14 @@ export interface PreviewData {
 /** The long edge the cover's one file is listed at: the kit's 1600 size (`photoOf`). */
 const COVER_EDGE = 1600
 
-/** The cover's picture as an `ImageRef`: one file, listed at the display size. */
-function coverRef({ url, widthPx, heightPx }: PreviewCover): ImageRef {
-  const w = widthPx > 0 ? widthPx : 1
-  const h = heightPx > 0 ? heightPx : 1
+/** The cover's picture at `url` as an `ImageRef`: one file of its asset's size, listed at the display size. */
+function coverRef(
+  url: string,
+  asset:
+    { widthPx?: number | undefined; heightPx?: number | undefined } | undefined,
+): ImageRef {
+  const w = Math.max(asset?.widthPx ?? 0, 0) || 1
+  const h = Math.max(asset?.heightPx ?? 0, 0) || 1
   const listed = Math.round((COVER_EDGE * w) / Math.max(w, h))
   return { src: url, srcset: `${url} ${String(listed)}w`, w, h }
 }
@@ -44,20 +41,21 @@ function coverRef({ url, widthPx, heightPx }: PreviewCover): ImageRef {
 /**
  * The live book (not a published one) as the kit's `Book`: the entry the site
  * writes (`siteBookFacts`, `designOf`), `bookOf` and its spreads, the cover's
- * picture from the editor (`cover`, none without a Front photo), the author
+ * picture at `coverUrl` (the editor's; none without a Front photo), the author
  * from the site's settings. `now` is the year's clock. Nothing is written.
  */
 export function previewOf(
   core: CoreBook,
   site: SiteSettings,
-  cover: PreviewCover | undefined,
+  coverUrl: string | undefined,
   now: number,
 ): PreviewData {
   const title = displayBookTitle(core.title)
+  const coverId = core.cover.front.assetId
   const ref =
-    cover === undefined || core.cover.front.assetId === undefined
+    coverId === undefined || coverUrl === undefined
       ? null
-      : coverRef(cover)
+      : coverRef(coverUrl, core.assets[coverId])
   const facts = siteBookFacts(core, now)
   const entry: ShelfEntry = {
     id: core.id,

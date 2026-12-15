@@ -1,18 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Book as CoreBook } from '../../core'
 import { getBookStoreSnapshot } from '../../editor/bookStore'
 import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { getSiteSettings } from '../../editor/siteSettingsStore'
 import { useTierPreviewUrl } from '../../editor/useTierPreviewUrl'
 import { mountPreview, Preview, type PreviewBookApi } from '../kitShelf'
 import { previewFaceOf } from './previewFace'
-import { previewOf, type PreviewCover } from './previewBook'
+import { previewOf } from './previewBook'
 import { closePreview } from './previewStore'
 import './preview.css'
-
-/** Where focus goes back to on close: the opener, else the bar's `Preview`, else `More` (the kit's `PreviewHost`). */
-const RETURN_TO = ['.pk-topbar-preview', '[aria-label="More"]']
 
 function shown(el: Element | null | undefined): el is HTMLElement {
   return (
@@ -21,23 +17,6 @@ function shown(el: Element | null | undefined): el is HTMLElement {
     el.checkVisibility() &&
     !el.matches(':disabled')
   )
-}
-
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** The cover's picture at `url` with its asset's size. */
-function coverOf(
-  core: CoreBook,
-  url: string | undefined,
-): PreviewCover | undefined {
-  const id = core.cover.front.assetId
-  if (id === undefined || url === undefined) return undefined
-  const asset = core.assets[id]
-  return {
-    url,
-    widthPx: asset?.widthPx ?? 1,
-    heightPx: asset?.heightPx ?? 1,
-  }
 }
 
 /** The tiers the Preview's cover holds, apart from the editor's. */
@@ -64,17 +43,13 @@ export default function PreviewOpen({
     now: Date.now(),
   }))
   // the cover's picture as the editor shows it (its tier, else the thumb), taken once it is there
-  const coverId = core.cover.front.assetId
-  const shownCover = useTierPreviewUrl(
-    coverId,
-    coverId === undefined ? undefined : COVER_HOLD,
-  ).url
+  const shownCover = useTierPreviewUrl(core.cover.front.assetId, COVER_HOLD).url
   const [coverUrl, setCoverUrl] = useState(shownCover)
   if (coverUrl === undefined && shownCover !== undefined) {
     setCoverUrl(shownCover)
   }
   const data = useMemo(
-    () => previewOf(core, site, coverOf(core, coverUrl), now),
+    () => previewOf(core, site, coverUrl, now),
     [core, site, coverUrl, now],
   )
   const box = useRef<HTMLDivElement>(null)
@@ -114,16 +89,20 @@ export default function PreviewOpen({
       window.removeEventListener('keydown', onKey, true)
       resume()
       for (const el of others) el.inert = false
+      // the opener, else the bar's `Preview`, else `More` (the kit's `PreviewHost`)
       const to = [
         opener,
-        ...RETURN_TO.map((sel) => document.querySelector(sel)),
+        document.querySelector('.pk-topbar-preview'),
+        document.querySelector('[aria-label="More"]'),
       ].find(shown)
       to?.focus({ preventScroll: true })
     }
   }, [leaving, opener])
 
   useEffect(() => {
-    if (leaving && reduced()) onLeft()
+    if (leaving && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onLeft()
+    }
   }, [leaving, onLeft])
 
   useEffect(() => {

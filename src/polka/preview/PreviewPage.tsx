@@ -9,7 +9,6 @@ import {
   subscribeAssetIds,
   thumbSnapshotFor,
   tierDisplayKeyFor,
-  tierNumberFromKey,
 } from '../../editor/spreadPreviewKeys'
 import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
 import {
@@ -76,9 +75,7 @@ function PreviewSpread({
           snapshot.previewUrlFor(assetId),
         )
       }
-      tierFor={(assetId) => tierNumberFromKey(tierKey, assetId)}
       pxPerMm={pxPerMm}
-      lowDpiBadge={false}
       chrome="none"
     />
   )

@@ -519,7 +519,7 @@ test('V6 the cover wears its Front photo; no handle, guide or badge on a face', 
     '[data-testid="snap-line"]',
     '.spread-frame[aria-pressed="true"]',
     '.spread-frame-override',
-    '[data-testid="low-dpi-badge"]',
+    '[data-testid="dpi-badge"]',
   ]) {
     await expect(site(page).locator(sel), sel).toHaveCount(0)
   }

@@ -156,7 +156,10 @@ describe('PreviewLayer', () => {
     act(() => {
       setThumbUrl('here', new ArrayBuffer(4), 'image/jpeg')
     })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     const dialog = await open()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    focus.mockRestore()
     const box = dialog.closest('.po-preview')
     expect(box?.parentElement).toBe(document.body)
     expect(dialog.textContent).toContain('Lake trip')
@@ -179,7 +182,7 @@ describe('PreviewLayer', () => {
       1600: 'blob:thumb',
     })
     expect(opts?.creditOf(opts.book)).toBe('')
-    expect(typeof opts?.face).toBe('function')
+    expect(() => opts?.face?.(opts.book, 1, 'L', 640)).not.toThrow()
 
     act(() => {
       screen.getByRole('button', { name: 'Open the book' }).click()
@@ -193,6 +196,8 @@ describe('PreviewLayer', () => {
     await open(opener)
     const later = vi.fn()
     window.addEventListener('keydown', later, true)
+    const inner = vi.fn()
+    document.activeElement?.addEventListener('keydown', inner)
     api.key.mockReturnValueOnce(true)
     press('Escape')
     expect(later).not.toHaveBeenCalled()
@@ -203,9 +208,17 @@ describe('PreviewLayer', () => {
     press('Escape', { altKey: true })
     expect(screen.getByRole('dialog').hasAttribute('data-leaving')).toBe(false)
     expect(later).toHaveBeenCalledTimes(4)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     const esc = press('Escape')
     window.removeEventListener('keydown', later, true)
     expect(esc.defaultPrevented).toBe(true)
+    // the editor below never sees the Esc that closed the Preview
+    expect(inner).toHaveBeenCalledTimes(4)
+    expect(api.key).toHaveBeenCalledTimes(6)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    focus.mockRestore()
+    // closed, the book is not asked again
+    press('x')
     expect(api.key).toHaveBeenCalledTimes(6)
 
     // it fades out: the editor is live again at once, the layer goes when the fade ends
@@ -233,6 +246,31 @@ describe('PreviewLayer', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'More' }),
     )
+  })
+
+  it('closes with nothing to take focus back', async () => {
+    reduced = true
+    render(<PreviewLayer />)
+    await open()
+    act(() => {
+      screen.getByRole('button', { name: 'Back to editing' }).click()
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('takes the cover’s picture once it arrives after the Preview opened', async () => {
+    mountEditor()
+    await open()
+    expect(vi.mocked(mountPreview).mock.lastCall?.[1].photosById).toEqual({})
+    act(() => {
+      setThumbUrl('here', new ArrayBuffer(4), 'image/jpeg')
+    })
+    await vi.waitFor(() => {
+      expect(
+        vi.mocked(mountPreview).mock.lastCall?.[1].photosById['book-1-cover']
+          ?.src,
+      ).toEqual({ 1600: 'blob:thumb' })
+    })
   })
 
   it('keeps the plain cloth when the book has no Front photo', async () => {

@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { holdLayer, previewLayerMounted } from './previewStore'
 
 // The layer itself is PreviewLayer.test.tsx's: here it only has to be mounted.
-vi.mock('./PreviewLayer', () => ({
-  PreviewLayer: () => null,
-}))
+vi.mock('./PreviewLayer', async () => {
+  const { createElement } = await import('react')
+  return {
+    PreviewLayer: () => createElement('i', { className: 'stand-in-layer' }),
+  }
+})
 
 afterEach(() => {
   act(() => {
@@ -39,6 +42,7 @@ describe('previewTestApi', () => {
     })
     expect(seam?.isOpen()).toBe(true)
     expect(document.body.childElementCount).toBe(before + 1)
+    expect(document.querySelector('.stand-in-layer')).not.toBeNull()
     act(() => {
       seam?.close()
       seam?.open()
