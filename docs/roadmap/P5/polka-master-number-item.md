@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-master-number-item
+Status: done
 
 P30c (Spec `rd-prod-w4` §4, lane `masters-core`, after P30b and w3 P27a): a master's page number can be hidden, reset and copied onto a spread as a live `{page}` text frame. Engine prep, no caller and no UI (P31/P33 wire it).
 
