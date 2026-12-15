@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PreflightRow } from '../../core'
 import type { HostingSummary } from '../../publish/credentials'
 
 const hosting = vi.hoisted(() => ({
@@ -18,7 +19,10 @@ vi.mock('../../editor/finish/hosting', () => ({
 
 const { finishRuns } = await import('../../editor/finish/finishRuns')
 const { resetBookStore } = await import('../../editor/bookStore')
-const { makeBook } = await import('../../core/testing/fixtures')
+const { makeBook, makeFrame, makeSpread } =
+  await import('../../core/testing/fixtures')
+const { preflightRules } = await import('../../core')
+const { getView, open, resetView } = await import('../editor/state/view')
 const { checkSeam } = await import('./useCheck')
 const { openFinish } = await import('./useFinishButton')
 const { FinishHost } = await import('./FinishHost')
@@ -195,6 +199,115 @@ describe('FinishHost', () => {
     unmount()
     expect(closed).not.toHaveBeenCalled()
     closed.mockRestore()
+  })
+
+  describe('Show', () => {
+    const forced = (
+      id: PreflightRow['id'],
+      count: number,
+      pages: number[],
+    ): PreflightRow => ({
+      id,
+      ...preflightRules()[id as Exclude<typeof id, 'color-space'>],
+      count,
+      text: 'x',
+      pages,
+      pageList: '',
+    })
+
+    /** The editor with its table, a book of three spreads with an empty frame each; the sheet open on `rows`. */
+    async function openOn(rows: PreflightRow[]) {
+      resetBookStore({
+        book: makeBook({
+          spreads: ['a', 'b', 'c'].map((id) =>
+            makeSpread({ id, frames: [makeFrame({ id: `f-${id}` })] }),
+          ),
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      checkSeam.run = () => Promise.resolve(rows)
+      render(
+        <>
+          <div data-testid="frame">
+            <header className="pk-topbar">
+              <button type="button" data-form="main">
+                Finish
+              </button>
+            </header>
+            <main className="pk-frame-table" aria-label="Table" />
+          </div>
+          <FinishHost />
+        </>,
+      )
+      act(() => {
+        openFinish()
+      })
+      await waitFor(() => {
+        expect(document.querySelector('[data-kind="checking"]')).toBeNull()
+      })
+    }
+
+    afterEach(() => {
+      resetView()
+    })
+
+    it('one page: the sheet closes onto the spread, its frame picked, the focus in the table', async () => {
+      await openOn([forced('empty-image-frame', 1, [2])])
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Show: 1 empty frame on page 2' }),
+      )
+      expect(sheet()).toBeNull()
+      expect(getView()).toMatchObject({
+        view: 'spread',
+        spreadId: 'b',
+        pickedFrame: 'f-b',
+      })
+      expect(document.activeElement).toBe(
+        screen.getByRole('main', { name: 'Table' }),
+      )
+    })
+
+    it('several pages: the sheet closes onto the whole book, the focus in the table', async () => {
+      open('a')
+      await openOn([forced('empty-image-frame', 2, [2, 4])])
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Show: 2 empty frames' }),
+      )
+      expect(sheet()).toBeNull()
+      expect(getView().view).toBe('book')
+      expect(document.activeElement).toBe(
+        screen.getByRole('main', { name: 'Table' }),
+      )
+    })
+
+    it('a place not built: no Show, or one named for it that keeps the sheet open', async () => {
+      await openOn([
+        forced('page-count-below-min', 1, []),
+        forced('asset-missing', 2, [3, 4]),
+      ])
+      const links = screen.getAllByRole('link')
+      expect(links.map((l) => l.getAttribute('data-shows'))).toStrictEqual([
+        'missing',
+      ])
+      fireEvent.click(links[0] ?? document.body)
+      expect(sheet()).not.toBeNull()
+    })
+
+    it('the next closing gives Finish the focus again', async () => {
+      await openOn([forced('empty-image-frame', 1, [2])])
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Show: 1 empty frame on page 2' }),
+      )
+      act(() => {
+        openFinish()
+      })
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Finish' }),
+      )
+    })
   })
 
   it('installs the e2e seam only in a test-fixtures build', async () => {

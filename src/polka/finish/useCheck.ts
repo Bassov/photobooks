@@ -3,6 +3,7 @@ import {
   bookPrintProfile,
   finishRows,
   pagesOf,
+  preflight,
   preflightRules,
   type Book,
   type FinishCheckInput,
@@ -16,7 +17,8 @@ import {
   getBookStoreSnapshot,
 } from '../../editor/bookStore'
 import type { PrintLayout } from '../../editor/print/printText'
-import { CHECKING, type CheckRow, type CheckState } from '../kitFinish'
+import { CHECKING, type CheckState } from '../kitFinish'
+import { kitRow, places, type ShowRow } from './shows'
 
 /** What the check reads of the book's print shop. */
 type CheckProfile = Pick<
@@ -66,23 +68,32 @@ function limitsOf(
   }
 }
 
-/** The row's `i`-th issue's page: one per page, the last page again for more issues than pages. */
+/** The row's `i`-th issue's page: one per page, the last page again for more issues than pages; with the spread and
+ *  the frame of the first of `places` of its rule on that page. */
 function pageAt(
   pages: readonly number[],
   i: number,
+  rule: PreflightRow['id'],
+  places: readonly PreflightIssue[],
 ): PreflightIssue['location'] {
   const page = pages[Math.min(i, pages.length - 1)]
-  return page === undefined ? {} : { page }
+  if (page === undefined) return {}
+  const placed = places.find(
+    (issue) => issue.rule === rule && issue.location.page === page,
+  )
+  return placed === undefined ? { page } : { ...placed.location, page }
 }
 
 /**
  * The old check's rows (`checkOpenBook`, grouped per rule) back into `finishRows`' input (Spec rd-prod-w6 §5 P39a
- * "Check"): one issue per counted one, on the row's pages, with the profile's limits.
+ * "Check"): one issue per counted one, on the row's pages, with the profile's limits. The old rows carry no spread
+ * or frame: `places` (core `preflight` of the book) gives them where it found the same rule on the same page.
  */
 export function checkInputOf(
   rows: readonly PreflightRow[],
   profile: CheckProfile,
   pageCount: number,
+  places: readonly PreflightIssue[] = [],
 ): FinishCheckInput {
   const issues: PreflightIssue[] = []
   const colors: FinishCheckInput['colors'][number][] = []
@@ -101,29 +112,42 @@ export function checkInputOf(
         ...spec,
         ...limits,
         rule: row.id,
-        location: pageAt(row.pages, i),
+        location: pageAt(row.pages, i, row.id, places),
       })
     }
   }
   return { issues, colors, profile, pageCount }
 }
 
-/** P40c's rows as the kit's: a place not built yet loses its `Show` (Spec rd-prod-w6 §2). */
-export function kitRowsOf(rows: readonly FinishCheckRow[]): CheckRow[] {
-  // built per call, so mutation testing reaches it
-  const NOT_BUILT: ReadonlySet<string> = new Set([
-    'cover',
-    'settings',
-    'font',
-    'missing',
-  ])
-  return rows.map(({ kind, text, pages, shows, cover }) => ({
-    kind,
-    text,
-    ...(pages === undefined ? {} : { pages }),
-    ...(shows === undefined || NOT_BUILT.has(shows) ? {} : { shows }),
-    ...(cover === undefined ? {} : { cover }),
-  }))
+/** P40c's rows as the kit's, with where each is: a place not built yet loses its `Show` (Spec rd-prod-w6 §2,
+ *  `shows.ts`). */
+export function kitRowsOf(rows: readonly FinishCheckRow[]): ShowRow[] {
+  const table = places()
+  return rows.map(({ kind, text, pages, shows, cover, spreadId, itemId }) =>
+    kitRow(
+      {
+        kind,
+        text,
+        ...(pages === undefined ? {} : { pages }),
+        ...(shows === undefined ? {} : { shows }),
+        ...(cover === undefined ? {} : { cover }),
+        ...(spreadId === undefined ? {} : { spreadId }),
+        ...(itemId === undefined ? {} : { itemId }),
+      },
+      table,
+    ),
+  )
+}
+
+/** Where the book's issues sit, read only when a row is of one page (its `Show` picks a frame there). */
+function placesOf(
+  rows: readonly PreflightRow[],
+  book: Book,
+  profile: PrintProfile,
+): PreflightIssue[] {
+  return rows.some((row) => row.pages.length === 1)
+    ? preflight(book, profile)
+    : []
 }
 
 /** What the check runs on: the open book and the custom print shops. */
@@ -164,13 +188,14 @@ export const checkSeam: { run: RunCheck } = { run: runOldCheck }
 export async function checkList(
   on: CheckBook,
   layout: PrintLayout,
-): Promise<CheckRow[]> {
+): Promise<ShowRow[]> {
   try {
     const rows = await checkSeam.run(on, layout)
     if (rows === null) return []
     const profile = bookPrintProfile(on.book, on.printProfiles)
     const pageCount = pagesOf(on.book.spreads.length)
-    return kitRowsOf(finishRows(checkInputOf(rows, profile, pageCount)))
+    const places = placesOf(rows, on.book, profile)
+    return kitRowsOf(finishRows(checkInputOf(rows, profile, pageCount, places)))
   } catch {
     return []
   }
@@ -190,7 +215,7 @@ export function useCheck(layout: PrintLayout): CheckState {
   // the rows are kept with their layout: a check of another layout is still `checking`
   const [list, setList] = useState<{
     layout: PrintLayout
-    rows: CheckRow[]
+    rows: ShowRow[]
   } | null>(null)
   useEffect(() => {
     void checkList(readOpenBook(), layout).then((rows) => {
