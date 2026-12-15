@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
-// Print shops in the new tree (Designer Spec rd-prod-w7 §6 P44a, Musts S1, S2, S9, S11 and PS09): the section on the
-// library's print profiles, compared with `/uikit/#/full/settings-print-shops?scenario=<name>&still=1` (rects
-// relative to the bar's corner within 0.5 px, type and words). Known differences: the product brings one built-in
-// shop for the kit's two (the kit's second row is taken out and what stands under it moves up a row), the card is
-// P44b's (the list stands alone), the shops' own numbers, and the list of sections holds the built ones only.
-// S3–S8 and S10 are P44b's; S12 is dropped by D8 (no interface size).
+// Print shops in the new tree (Designer Spec rd-prod-w7 §6 P44a, P44b; Musts S1–S9, S11, PS08 and PS09): the
+// section on the library's print profiles, compared with `/uikit/#/full/settings-print-shops?scenario=<name>&still=1`
+// (rects relative to the bar's corner within 0.5 px, type and words). Known differences: the product brings one
+// built-in shop for the kit's two (the kit's second row is taken out and what stands under it in the column moves up
+// a row), the shops' own numbers, and the list of sections holds the built ones only. S10 waits on P37c
+// (polka-book-settings-print); S12 is dropped by D8 (no interface size).
 
 declare global {
   interface Window {
@@ -80,7 +80,27 @@ const PARTS = {
   ends: '.pk-shops-list .pk-li-end',
   none: '.pk-shops-none > p',
   create: '.pk-shops > button',
+  card: '.pk-set-card',
+  cardHead: '.pk-shop-head',
+  cardName: '.pk-shop-name',
+  groups: '.pk-shop-group',
+  groupHeads: '.pk-shop-group-head',
+  rowsOfCard: '.pk-set-card .pk-numberfield',
+  fields: '.pk-set-card .pk-fld',
+  units: '.pk-set-card .pk-fld-unit',
 }
+
+/** The card's parts: beside the column, they do not move with its rows. */
+const CARD = new Set([
+  'card',
+  'cardHead',
+  'cardName',
+  'groups',
+  'groupHeads',
+  'rowsOfCard',
+  'fields',
+  'units',
+])
 
 /** Rects relative to the bar's corner, type and words of the section's parts. */
 function measure(page: Page): Promise<Parts> {
@@ -137,7 +157,8 @@ async function measureKit(page: Page, scenario: string): Promise<Parts> {
 }
 
 /** The kit's parts with its second built-in shop taken out: its row's parts go, what spans it is a row shorter,
- *  what stands under it moves up a row. */
+ *  what stands under it moves up a row; the card's parts stay (under the column in the `under` and `one` forms,
+ *  they move up a row too). */
 function oneBuiltIn(kit: Parts): Parts {
   const [first, second] = kit.rows ?? []
   if (first === undefined || second === undefined) {
@@ -146,20 +167,26 @@ function oneBuiltIn(kit: Parts): Parts {
   const from = second.y as number
   const pitch = from - (first.y as number)
   const to = from + pitch
+  const form = kit.page?.[0]?.form
+  const beside = form === 'full' || form === 'fluid'
+  const up = (p: Part): Part => ({ ...p, y: (p.y as number) - pitch })
+  const column = (parts: Part[]) =>
+    parts
+      .filter(
+        (p) => !((p.y as number) >= from - 0.5 && (p.y as number) < to - 0.5),
+      )
+      .map((p) => {
+        const y = p.y as number
+        const h = p.h as number
+        if (y >= to - 0.5) return up(p)
+        if (y < from && y + h > from) return { ...p, h: h - pitch }
+        return p
+      })
+  const card = (parts: Part[]) => (beside ? parts : parts.map(up))
   return Object.fromEntries(
     Object.entries(kit).map(([name, parts]) => [
       name,
-      parts
-        .filter(
-          (p) => !((p.y as number) >= from - 0.5 && (p.y as number) < to - 0.5),
-        )
-        .map((p) => {
-          const y = p.y as number
-          const h = p.h as number
-          if (y >= to - 0.5) return { ...p, y: y - pitch }
-          if (y < from && y + h > from) return { ...p, h: h - pitch }
-          return p
-        }),
+      CARD.has(name) ? card(parts) : column(parts),
     ]),
   )
 }
@@ -207,6 +234,30 @@ const own = (page: Page) =>
   settings(page).getByRole('grid', { name: 'Your print shops' })
 const forNew = (page: Page) =>
   settings(page).getByRole('button', { name: /For new books/ })
+const card = (page: Page) => settings(page).locator('.pk-set-card')
+const field = (page: Page, label: string) =>
+  card(page).getByRole('textbox', { name: label, exact: true })
+/** A row of the card: its field, its unit and its message. */
+const row = (page: Page, label: string) =>
+  card(page)
+    .locator('.pk-numberfield')
+    .filter({ has: page.getByRole('textbox', { name: label, exact: true }) })
+const more = (page: Page) =>
+  card(page).getByRole('button', { name: 'Rename, Duplicate, Delete…' })
+
+/** Types into a field of the card and leaves it with Tab. */
+async function typeAndTab(page: Page, label: string, value: string) {
+  await field(page, label).fill(value)
+  await field(page, label).press('Tab')
+}
+
+/** Reloads, opens Print shops again and waits for the card of the first shop of one's own. */
+async function reopen(page: Page) {
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your books' })).toBeVisible()
+  await openShops(page)
+  await expect(card(page)).toBeVisible()
+}
 
 /** Duplicates Generic once per name and waits for the names. */
 async function duplicateGeneric(page: Page, names: readonly string[]) {
@@ -242,7 +293,7 @@ test('S2 PS02: none of your own: Generic built in, the none line, New print shop
   expectParity(product, await measureKit(page, 'None of your own'))
 })
 
-test('S1 PS01: a shop of your own: the list’s rects, type and units equal the kit; no card until P44b', async ({
+test('S1 PS01: a shop of your own: the list’s and the card’s rects, type and units equal the kit; the card 392 wide', async ({
   page,
 }) => {
   await library(page)
@@ -253,9 +304,22 @@ test('S1 PS01: a shop of your own: the list’s rects, type and units equal the 
     'aria-selected',
     'true',
   )
-  await expect(settings(page).locator('.pk-set-card')).toHaveCount(0)
+  await expect(card(page).locator('.pk-shop-name')).toHaveText('Generic copy')
   const product = await measure(page)
   expect(product.page?.[0]?.form).toBe('full')
+  expect(product.card?.[0]?.w).toBe(392)
+  expect(product.units?.map((u) => u.text)).toEqual([
+    ...Array<string>(4).fill('mm'),
+    ...Array<string>(4).fill('mm'),
+    'ppi',
+    'ppi',
+  ])
+  expect(product.groupHeads?.map((g) => g.text)).toEqual([
+    'Page',
+    'Pages',
+    'Cover',
+    'Image quality',
+  ])
   // every part is drawn: no selector stands empty on both sides
   expect(
     Object.fromEntries(
@@ -276,6 +340,14 @@ test('S1 PS01: a shop of your own: the list’s rects, type and units equal the 
     ends: 2,
     none: 0,
     create: 1,
+    card: 1,
+    cardHead: 1,
+    cardName: 1,
+    groups: 4,
+    groupHeads: 4,
+    rowsOfCard: 13,
+    fields: 13,
+    units: 10,
   })
   expectParity(product, await measureKit(page, 'A shop of your own'))
 })
@@ -348,3 +420,187 @@ for (const [width, form] of [
     expectParity(product, await measureKit(page, 'A shop of your own'))
   })
 }
+
+test('S3, S6: a 0 stays with its sentence, outlined, not kept; leaving the section puts the kept number back; 150 is kept at once, through a reload', async ({
+  page,
+}) => {
+  await library(page)
+  await openShops(page)
+  await duplicateGeneric(page, ['Generic copy'])
+  const label = 'Smallest page side'
+  const kept = await field(page, label).inputValue()
+  await typeAndTab(page, label, '0')
+  await expect(row(page, label).locator('.pk-msg')).toHaveText(
+    'Enter a number above 0.',
+  )
+  await expect(row(page, label).locator('.pk-fld-wrong')).toHaveCount(1)
+  await expect(field(page, label)).toHaveValue('0')
+
+  // another section and back: the wrong 0 is gone, the kept number stands
+  const nav = settings(page).getByRole('navigation', { name: 'Settings' })
+  await nav.getByRole('link', { name: 'Library' }).click()
+  await nav.getByRole('link', { name: 'Print shops' }).click()
+  await expect(field(page, label)).toHaveValue(kept)
+  await expect(row(page, label).locator('.pk-msg')).toHaveCount(0)
+
+  // wrong again, then right: the kit's number field hands a value over on leave or Enter, where it is checked
+  // again; the sentence goes and the value is kept
+  await typeAndTab(page, label, '0')
+  await expect(row(page, label).locator('.pk-msg')).toHaveCount(1)
+  await field(page, label).fill('150')
+  await field(page, label).press('Enter')
+  await expect(row(page, label).locator('.pk-msg')).toHaveCount(0)
+  await expect(field(page, label)).toBeFocused()
+
+  // S6: no Save, Cancel or Done; kept through a reload
+  await expect(
+    settings(page).getByRole('button', { name: /^(Save|Cancel|Done)$/ }),
+  ).toHaveCount(0)
+  await reopen(page)
+  await expect(field(page, label)).toHaveValue('150')
+})
+
+test('S4, S5: Most 41 by steps of 2 from 20, Minimum above Warn under, Spine per page 0: their sentences', async ({
+  page,
+}) => {
+  await library(page)
+  await openShops(page)
+  await duplicateGeneric(page, ['Generic copy'])
+  await expect(field(page, 'Fewest')).toHaveValue('20')
+  await expect(field(page, 'Step')).toHaveValue('2')
+  await typeAndTab(page, 'Most', '41')
+  await expect(row(page, 'Most').locator('.pk-msg')).toHaveText(
+    '20 to 41 is not whole steps of 2. Try 40 or 42.',
+  )
+  const warn = Number(await field(page, 'Warn under').inputValue())
+  await typeAndTab(page, 'Minimum', String(warn + 1))
+  await expect(row(page, 'Minimum').locator('.pk-msg')).toHaveText(
+    'Minimum cannot be above Warn under.',
+  )
+  await typeAndTab(page, 'Spine per page', '0')
+  await expect(row(page, 'Spine per page').locator('.pk-msg')).toHaveText(
+    'Enter a number above 0.',
+  )
+  // none of them kept
+  await reopen(page)
+  await expect(field(page, 'Most')).toHaveValue('120')
+  await expect(card(page).locator('.pk-msg')).toHaveCount(0)
+})
+
+test('S7 PS05: Rename in place: the 61st letter is not taken; a long name is cut, its tooltip on the pointer', async ({
+  page,
+}) => {
+  await library(page)
+  await openShops(page)
+  await duplicateGeneric(page, ['Generic copy'])
+  await more(page).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const name = field(page, 'Name')
+  await expect(name).toBeFocused()
+  const long = `Printing house ${'x'.repeat(46)}`
+  expect(long).toHaveLength(61)
+  await name.fill(long)
+  await expect(name).toHaveValue(long.slice(0, 60))
+  await name.press('Enter')
+  await expect(name).toHaveCount(0)
+  await expect(own(page).locator('.pk-li-name')).toHaveText([long.slice(0, 60)])
+
+  const shown = card(page).locator('.pk-shop-name-text')
+  await expect(shown).toHaveText(long.slice(0, 60))
+  expect(await shown.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true,
+  )
+  await page.mouse.move(0, 0)
+  await shown.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(long.slice(0, 60))
+
+  await reopen(page)
+  await expect(card(page).locator('.pk-shop-name-text')).toHaveText(
+    long.slice(0, 60),
+  )
+})
+
+test('S8 PS04, PS07: Delete… of the default: its sentence, the next shop picked, For new books reads Generic', async ({
+  page,
+}) => {
+  await library(page)
+  await openShops(page)
+  await duplicateGeneric(page, ['Generic copy', 'Generic copy 2'])
+  await own(page).getByRole('row').first().click()
+  await expect(card(page).locator('.pk-shop-name')).toHaveText('Generic copy')
+  await forNew(page).click()
+  await page.getByRole('option', { name: 'Generic copy', exact: true }).click()
+  await expect(forNew(page)).toContainText('Generic copy')
+
+  await more(page).click()
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Rename',
+    'Duplicate',
+    'Delete…',
+  ])
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  const ask = page.getByRole('alertdialog')
+  await expect(ask.getByRole('heading')).toHaveText('Delete “Generic copy”?')
+  await expect(ask.locator('p')).toHaveText(
+    'Books that use it keep its numbers. New books will start with Generic.',
+  )
+  await ask.getByRole('button', { name: 'Delete print shop' }).click()
+  await expect(ask).toHaveCount(0)
+  await expect(own(page).locator('.pk-li-name')).toHaveText(['Generic copy 2'])
+  await expect(card(page).locator('.pk-shop-name')).toHaveText('Generic copy 2')
+  await expect(forNew(page)).toContainText('Generic')
+  await expect(forNew(page)).not.toContainText('Generic copy')
+
+  // the last one: the list alone
+  await more(page).click()
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  await expect(ask.locator('p')).toHaveText(
+    'Books that use it keep its numbers.',
+  )
+  await ask.getByRole('button', { name: 'Delete print shop' }).click()
+  await expect(card(page)).toHaveCount(0)
+  await expect(settings(page).locator('.pk-shops-none')).toBeVisible()
+})
+
+test('PS06: New print shop: its card opens with the name in hand', async ({
+  page,
+}) => {
+  await library(page)
+  await openShops(page)
+  await settings(page).getByRole('button', { name: 'New print shop' }).click()
+  const name = field(page, 'Name')
+  await expect(name).toBeFocused()
+  await expect(name).toHaveValue('New print shop')
+  await page.keyboard.type('Lab')
+  await page.keyboard.press('Enter')
+  await expect(card(page).locator('.pk-shop-name')).toHaveText('Lab')
+  await expect(own(page).locator('.pk-li-name')).toHaveText(['Lab'])
+})
+
+test('PS08: three of your own in a window lower than the page: Settings scrolls under the bar, not the document', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await library(page)
+  await openShops(page)
+  await duplicateGeneric(page, [
+    'Generic copy',
+    'Generic copy 2',
+    'Generic copy 3',
+  ])
+  await expect(card(page)).toBeVisible()
+  const m = await settings(page)
+    .locator('.pk-set-scroll')
+    .evaluate((el) => ({
+      over: el.scrollHeight - el.clientHeight,
+      doc:
+        document.documentElement.scrollHeight -
+        document.documentElement.clientHeight,
+      wide:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    }))
+  expect(m.over).toBeGreaterThan(0)
+  expect(m.doc).toBeLessThanOrEqual(0)
+  expect(m.wide).toBeLessThanOrEqual(0)
+})

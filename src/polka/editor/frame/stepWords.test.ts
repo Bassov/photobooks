@@ -66,6 +66,9 @@ describe('stepWord', () => {
         }),
       ),
     ).toBe('Change the layout')
+    expect(stepWord(opLabel({ type: 'setPrintProfile', id: 'generic' }))).toBe(
+      'Print shop',
+    )
   })
 
   it('keeps every other label as today writes it', () => {

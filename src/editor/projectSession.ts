@@ -1256,9 +1256,11 @@ export function regrantLibrary(): Promise<StorageResult<void>> {
 }
 
 /** Test seam: complete re-grant without a real directory picker. */
-export function regrantLibraryWithHandleForTests(
+export async function regrantLibraryWithHandleForTests(
   handle: SessionDirectoryHandle = { id: 'regrant-test-handle' },
 ): Promise<StorageResult<void>> {
+  // A restore landing after this seam would overwrite it (see seedHomeRecentsForTests).
+  await libraryActivation.whenRestoreSettled()
   return bookLocks.regrantWithHandle(handle)
 }
 
@@ -1353,9 +1355,10 @@ export function setAccessPhaseForTests(phase: AccessPhase): void {
 }
 
 /** Test seam: release this tab's book lock, then hold it externally. */
-export function holdExternalBookLockForTests(
+export async function holdExternalBookLockForTests(
   nextBookId: string,
 ): Promise<StorageResult<void>> {
+  await libraryActivation.whenRestoreSettled()
   return bookLocks.holdExternalBookLock(nextBookId)
 }
 
@@ -1363,6 +1366,7 @@ export function holdExternalBookLockForTests(
 export async function tryActivateLibraryBookForTests(
   nextBookId: string,
 ): Promise<StorageResult<Book>> {
+  await libraryActivation.whenRestoreSettled()
   const { storage, libraryId } = current()
   if (!storage || !libraryId) {
     return { ok: false, code: 'not-found' }
@@ -1376,6 +1380,9 @@ export async function tryActivateLibraryBookForTests(
 
 /** Test seam: memory library with many books (library scrollport smoke). */
 async function seedHomeRecentsForTests(count: number): Promise<void> {
+  // The boot restore writes `surface: 'welcome'` after its handle recall; a
+  // seed that lands first would be overwritten. Seed after it, like a bind.
+  await libraryActivation.whenRestoreSettled()
   const next = createMemorySessionState()
   const label = `Library overflow label for scrollport smoke testing path (${String(count)})`
   await next.rememberLibraryHandle(DEFAULT_LIBRARY_ID, {

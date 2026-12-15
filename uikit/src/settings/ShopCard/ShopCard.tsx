@@ -69,7 +69,7 @@ function NumberRow({
       key={drawn}
       {...settingsRow}
       label={row.label}
-      unit={row.unit}
+      {...(row.unit === undefined ? {} : { unit: row.unit })}
       minValue={0}
       value={kept.value}
       message={kept.field.message}
@@ -122,7 +122,7 @@ function NameField({
     <TextField
       {...kept.field}
       aria-label={SHOPS.name}
-      maxLength={max}
+      {...(max === undefined ? {} : { maxLength: max })}
       className="pk-shop-namefld"
       autoFocus
       spellCheck="false"
@@ -177,7 +177,7 @@ function DeleteQuestion({
   )
   return (
     <OverlayTriggerStateContext.Provider value={state}>
-      <Dialog tone="loss" title={SHOPS.ask(shop.name)} confirm={SHOPS.confirmDelete} onConfirm={shop.edit?.remove}>
+      <Dialog tone="loss" title={SHOPS.ask(shop.name)} confirm={SHOPS.confirmDelete} {...(shop.edit ? { onConfirm: shop.edit.remove } : {})}>
         <p>
           {SHOPS.keeps}
           {shop.edit?.isForNew ? ` ${SHOPS.fallsBack(fallback)}` : null}
@@ -231,7 +231,7 @@ export function ShopCard({ shop, onKeep, fallback, nameMax }: ShopCardProps) {
           </h2>
         )}
         {shop.edit ? (
-          <MenuTrigger defaultOpen={opening.menu}>
+          <MenuTrigger defaultOpen={opening.menu === true}>
             <IconButton icon="more" size={28} label={SHOPS.more} />
             <Menu width={184} placement="bottom end" onAction={act}>
               <MenuItem id="rename">{SHOPS.rename}</MenuItem>

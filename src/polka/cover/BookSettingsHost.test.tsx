@@ -1,9 +1,35 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { genericPrintProfile, printIssues, type PrintProfile } from '../../core'
 import { largeBook, makeBook } from '../../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from '../../editor/bookStore'
+import {
+  resetPrintProfilesForTests,
+  savePrintProfile,
+} from '../../editor/printProfilesStore'
 import { clearToasts, editorToasts } from '../editor/state/toasts'
 import { BookSettingsHost } from './BookSettingsHost'
+import { NOT_HERE, shopWords } from './shopWords'
+
+/** Lulu's numbers as a shop of the library's own, its name with a middot. */
+const LULU: PrintProfile = {
+  ...genericPrintProfile(),
+  id: 'custom-lulu',
+  name: 'Lulu · Photo book',
+  basedOn: 'Generic',
+  trimMinMm: 152,
+  trimMaxMm: 305,
+  bleedMinMm: 3.175,
+  bleedMaxMm: 3.175,
+  safeMarginMm: 12.7,
+  pageCount: { min: 24, step: 2, max: 240 },
+}
+
+/** The warnings drawn, each as one line. */
+const warnings = () =>
+  [...document.querySelectorAll('.pk-bs-warn')].map((el) =>
+    el.textContent.replace(/\s+/g, ' ').trim(),
+  )
 
 /** 13 spreads (24 pages), 4 photos on each, landscape A4. */
 function seed() {
@@ -39,6 +65,7 @@ beforeEach(seed)
 afterEach(() => {
   cleanup()
   clearToasts()
+  resetPrintProfilesForTests()
   resetBookStore()
 })
 
@@ -112,6 +139,56 @@ describe('BookSettingsHost', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(book().spreads).toHaveLength(14)
     expect(editorToasts.visible).toHaveLength(0)
+  })
+
+  it('draws the book’s printIssues as shopWords writes them, the shop’s line under the shop', () => {
+    savePrintProfile(LULU)
+    resetBookStore({
+      book: makeBook({
+        ...largeBook(11, 0),
+        settings: { trim: { widthMm: 150, heightMm: 230 }, bleedMm: 3 },
+        printProfile: { id: LULU.id, overrides: {} },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    open()
+    const words = shopWords(printIssues(book(), [LULU]), 'Lulu Photo book')
+    expect(words.map((w) => w.lead)).toEqual([
+      'Lulu Photo book takes pages from 15.2 cm.',
+      'Lulu Photo book takes a bleed of 3.175 mm.',
+      'Lulu Photo book prints 24 pages or more.',
+    ])
+    expect(warnings()).toEqual(words.map((w) => `${w.lead} ${w.rest}`))
+    expect(screen.getByText('Bleed 3.175 mm, safe 12.7 mm')).toBeTruthy()
+  })
+
+  it('a shop not in this library: its one warning alone', () => {
+    resetBookStore({
+      book: makeBook({
+        ...largeBook(11, 0),
+        printProfile: { id: 'photo-world-classic', overrides: {} },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    open()
+    expect(warnings()).toEqual([`${NOT_HERE.lead} ${NOT_HERE.rest}`])
+    expect(shopWords(printIssues(book()), 'Generic')).toEqual([NOT_HERE])
+  })
+
+  it('a book that fits its shop has no warning', () => {
+    open()
+    expect(warnings()).toEqual([])
+  })
+
+  it('Show off: the page numbers’ rows go off', () => {
+    open()
+    const position = screen.getByRole('radio', { name: 'Inner' })
+    fireEvent.click(screen.getByRole('switch', { name: 'Show' }))
+    expect(position.hasAttribute('disabled')).toBe(true)
   })
 
   it('Esc closes it', () => {

@@ -18,7 +18,16 @@ import type { DesignFrame } from "../../design/demo/spreads"
 import { MasterInspector } from "../MasterInspector/MasterInspector"
 import { type MasterItemStart, MasterSurface } from "../MasterSurface/MasterSurface"
 import { hasDesign, TakingSurface } from "../MasterSurface/TakingSurface"
-import { type Master, pagesOfMaster, textsOf, withMasterGrid, withMasterSame } from "./masters"
+import {
+  gridOfMaster,
+  type Master,
+  numbersOn,
+  pagesOfMaster,
+  sameOn,
+  textsOf,
+  withMasterGrid,
+  withMasterSame,
+} from "./masters"
 import { addMaster, FIRST, type MastersBook, renameMaster } from "./masterOps"
 import { type Opener, tagDemo, type TagDemoBack, type TagDemoStart } from "./TagDemo"
 
@@ -343,6 +352,9 @@ export function MasterEditor({
         master ? (
           <MasterInspector
             master={master}
+            grid={gridOfMaster(master)}
+            same={sameOn(master)}
+            numbers={numbersOn(master)}
             used={used}
             picked={open.made === true && master.letter === open.letter}
             onRename={(name) => {

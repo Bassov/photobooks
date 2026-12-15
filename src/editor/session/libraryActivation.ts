@@ -134,6 +134,8 @@ export interface LibraryActivation {
     nextBookId: string,
   ) => Promise<StorageResult<Book>>
   tryRestore: () => Promise<StorageResult<Book | null>>
+  /** Settles once every restore started so far has landed (test seams wait on it). */
+  whenRestoreSettled: () => Promise<void>
   /** After a `not-found` read of the open library: flag it missing when its folder is gone. */
   checkLibraryFolder: () => Promise<void>
   setHost: (next: LibraryActivationHost) => void
@@ -879,6 +881,9 @@ export function createLibraryActivation(
     selectRecentLibrary,
     openBookFromHome,
     tryRestore,
+    async whenRestoreSettled(): Promise<void> {
+      await restoreSettled
+    },
     checkLibraryFolder,
     setHost(next): void {
       host = next
