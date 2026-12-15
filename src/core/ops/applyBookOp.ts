@@ -408,9 +408,9 @@ export type BookOp =
     }
   | { type: 'setSpreadBackground'; spreadId: string; color: string | undefined }
   | { type: 'setSpreadParent'; spreadId: string; parentId: string | null }
-  | { type: 'addParent'; id?: string }
+  | { type: 'addParent'; id?: string; name?: string; letter?: true }
   | { type: 'renameParent'; parentId: string; name: string }
-  | { type: 'removeParent'; parentId: string }
+  | { type: 'removeParent'; parentId: string; to?: 'default' }
   | { type: 'setDefaultParent'; parentId: string | null }
   | {
       type: 'overrideParentFrame'
@@ -622,11 +622,11 @@ function applyRaw(book: Book, op: BookOp): Book {
     case 'setSpreadParent':
       return setSpreadParent(book, op.spreadId, op.parentId)
     case 'addParent':
-      return addParent(book, op.id)
+      return addParent(book, op.id, op)
     case 'renameParent':
       return renameParent(book, op.parentId, op.name)
     case 'removeParent':
-      return removeParent(book, op.parentId)
+      return removeParent(book, op.parentId, op.to)
     case 'setDefaultParent':
       return setDefaultParent(book, op.parentId)
     case 'overrideParentFrame':
