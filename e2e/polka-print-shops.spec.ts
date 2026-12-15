@@ -279,7 +279,7 @@ test('S2 PS02: none of your own: Generic built in, the none line, New print shop
     settings(page)
       .getByRole('navigation', { name: 'Settings' })
       .getByRole('link'),
-  ).toHaveText(['Library', 'Print shops', 'Site'])
+  ).toHaveText(['Library', 'Hosting', 'Print shops', 'Site'])
   await expect(builtIn(page).locator('.pk-li-name')).toHaveText(['Generic'])
   await expect(builtIn(page).locator('.pk-li-facts')).toHaveText([
     'Bleed 3 mm, safe 5 mm, 20–120 pages',

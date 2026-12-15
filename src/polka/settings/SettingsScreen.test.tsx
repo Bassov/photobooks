@@ -16,6 +16,9 @@ vi.mock('./sections/Library', async () => {
   }
 })
 
+// A section not built yet: Hosting stands in for one (its own tests cover the built one).
+vi.mock('./sections/Hosting', () => ({ Hosting: null }))
+
 const { SettingsScreen } = await import('./SettingsScreen')
 const store = await import('./settingsStore')
 
