@@ -37,7 +37,6 @@ These items left **M2.1** in the owner-directed trim of 2026-10-18 and the pipel
 | [`codecov-validate-timeout`](codecov-validate-timeout.md)     | AbortSignal.timeout for Codecov YAML validate fetch                               | M2.1               | CI run 39250896481              |
 | [`mutation-reinclude-small`](mutation-reinclude-small.md)     | mutate the small files that already have tests (issue #72 B)                      | M2.1               | #72 B                           |
 | [`mutation-reinclude-camera`](mutation-reinclude-camera.md)   | mutate `usePasteboardCamera.ts` again (issue #72 B)                               | M2.1               | #72 B                           |
-| [`project-session-mutation`](project-session-mutation.md)     | mutate what is left of `projectSession.ts` (issue #72 B)                          | M2.1               | #72 B                           |
 | [`agent-pipeline-run-audit`](agent-pipeline-run-audit.md)     | Check one /next-roadmap-item run against the #77 and #79 targets                  | M2.1               | #77, #79                        |
 
 ## Held at the kit v0.10.0 roadmap update (2026-10-30)
