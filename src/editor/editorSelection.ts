@@ -45,8 +45,12 @@ export type EditorSelection =
       readonly crop?: CropSelection
       readonly masters?: MastersContext
     }
-  | { readonly kind: 'cover' }
-  | { readonly kind: 'endpaper'; readonly side: EndpaperSide }
+  | { readonly kind: 'cover'; readonly masters?: undefined }
+  | {
+      readonly kind: 'endpaper'
+      readonly side: EndpaperSide
+      readonly masters?: undefined
+    }
   | { readonly kind: 'book'; readonly masters?: MastersContext }
 
 export type EditorSelectionKind = EditorSelection['kind']
@@ -80,9 +84,7 @@ export function cropOf(selection: EditorSelection): CropSelection | undefined {
 export function mastersOf(
   selection: EditorSelection,
 ): MastersContext | undefined {
-  return selection.kind === 'cover' || selection.kind === 'endpaper'
-    ? undefined
-    : selection.masters
+  return selection.masters
 }
 
 /** `next` in the Masters context `masters` when its kind can carry one. */

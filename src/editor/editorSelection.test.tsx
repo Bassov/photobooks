@@ -19,8 +19,11 @@ import {
   subscribeCoverSelection,
 } from './coverSelection'
 import {
+  cropOf,
   getEditorSelection,
   setEditorSelection,
+  setMastersContext,
+  subscribeEditorSlice,
   useEditorSelection,
   type EditorSelectionKind,
 } from './editorSelection'
@@ -218,6 +221,66 @@ describe('editorSelection', () => {
       kind: 'none',
       masters: { parentId: null },
     })
+  })
+
+  it('stores a cover or endpaper picked in Masters without the context', () => {
+    setLeftPanelTab('masters')
+    expect(getEditorSelection()).toStrictEqual({
+      kind: 'none',
+      masters: { parentId: null },
+    })
+    setCoverSelected(true)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'cover' })
+    setLeftPanelTab('masters')
+    setEndpaperSelected('back')
+    expect(getEditorSelection()).toStrictEqual({
+      kind: 'endpaper',
+      side: 'back',
+    })
+    setCoverSelected(false)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'none' })
+    setBookSettingsSelected(true)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'book' })
+  })
+
+  it('keeps a Masters context the next selection brings', () => {
+    setLeftPanelTab('masters')
+    setPickedParentId('p1')
+    setEditorSelection({ kind: 'book', masters: { parentId: 'p2' } })
+    expect(getPickedParentId()).toBe('p2')
+  })
+
+  it('keeps a crop the next frame selection brings', () => {
+    setFrameSource(CROP)
+    pick.crop()
+    const own = { ...CROP, assetId: 'other' }
+    setEditorSelection({
+      kind: 'frames',
+      frames: { spreadId: CROP.spreadId, frameIds: [CROP.frameId] },
+      crop: own,
+    })
+    expect(cropOf(getEditorSelection())).toBe(own)
+  })
+
+  it('leaving Masters while on Pages keeps the selection', () => {
+    setCoverSelected(true)
+    setMastersContext(null)
+    expect(isCoverSelected()).toBe(true)
+  })
+
+  it('re-picking the shown parent drops a crop but not the selection object', () => {
+    setLeftPanelTab('masters')
+    const whole = vi.fn()
+    const stop = subscribeEditorSlice((selection) => selection, whole)
+    setMastersContext({ parentId: null })
+    expect(whole).not.toHaveBeenCalled()
+    pick.crop()
+    setMastersContext({ parentId: null })
+    expect(getCropTarget()).toBeNull()
+    setFrameSelection(FRAMES)
+    setMastersContext({ parentId: null })
+    expect(getFrameSelection()).toBeNull()
+    stop()
   })
 
   it('keeps crop mode only on its own frame selected alone', () => {
