@@ -34,6 +34,14 @@ describe("pageMarkup", () => {
     expect(pageMarkup(OWNER)).toContain('<h1 class="ps-who-name">Nora &quot;Vale&quot; &amp; &lt;Co&gt;</h1>')
   })
 
+  it("escapes & < > \" once each, an entity is not escaped twice, ' is left as it is", () => {
+    const name = (s: string) => pageMarkup({ ...OWNER, name: s })
+    expect(name("Tom & Jerry")).toContain('<h1 class="ps-who-name">Tom &amp; Jerry</h1>')
+    expect(name(`a&b<c>d"e'f &amp;`)).toContain(
+      `<h1 class="ps-who-name">a&amp;b&lt;c&gt;d&quot;e'f &amp;amp;</h1>`,
+    )
+  })
+
   it("writes Make your own with its link, without one, or not at all", () => {
     const make = (makeHref?: string | null) => parse(pageMarkup(OWNER, { makeHref })).querySelectorAll(".ps-make")
     expect(make('#/a?b=1&c="2"')[0]?.getAttribute("href")).toBe('#/a?b=1&c="2"')

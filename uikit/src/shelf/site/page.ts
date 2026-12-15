@@ -51,9 +51,9 @@ export interface NoScriptOptions {
   book?: (Pick<Book, "title" | "year" | "page" | "pageCount" | "spreads"> & { shelfHref: string }) | undefined
 }
 
-/** One escape for every text and attribute the page writes (`&` first, so no entity is escaped twice). */
-const esc = (s: string | number) =>
-  String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
+const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
+/** One escape for every text and attribute the page writes (one pass, so no entity is escaped twice). */
+const esc = (s: string | number) => String(s).replace(/[&<>"]/g, (c) => ESC[c] ?? c)
 
 const SVG_OPEN =
   '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
