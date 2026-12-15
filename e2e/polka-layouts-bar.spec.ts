@@ -281,6 +281,68 @@ for (const size of SIZES) {
     near(pb.x + pb.width / 2, tb.x + tb.width / 2, 'tooltip centre')
   })
 
+  test(`Y1 a single page: the page thumbs, 43 × 32 with no fold line, one pressed, painted (${at})`, async ({
+    page,
+  }) => {
+    await openSpread(page, size)
+    // the last page (page 20) alone, a photo on it
+    const last = await page.evaluate(
+      () =>
+        ((
+          window as unknown as TestWindow
+        ).__photobooksProject?.getBookStoreSnapshot().book.spreads.length ??
+          0) - 1,
+    )
+    const { id: spreadId } = await spreadAt(page, last)
+    const [frame] = await photoFrames(page, last)
+    await dispatch(page, {
+      type: 'place',
+      spreadId,
+      frameId: frame?.id,
+      assetId: 'e2e-c',
+    })
+    await turnTo(page, last)
+    const pageRow = bar(page).getByRole('radiogroup', {
+      name: 'Layouts for this page',
+    })
+    await expect(pageRow).toBeVisible()
+    await expect(
+      bar(page).getByRole('radiogroup', { name: 'Layouts for this spread' }),
+    ).toHaveCount(0)
+    const pageTiles = pageRow.getByRole('radio')
+    expect(await pageTiles.count()).toBeGreaterThanOrEqual(2)
+    await expect
+      .poll(() =>
+        pageTiles.evaluateAll(
+          (els) =>
+            els.filter((e) => e.getAttribute('aria-checked') === 'true').length,
+        ),
+      )
+      .toBe(1)
+    await page.mouse.move(2, 400)
+    const all = await pageTiles.all()
+    const boxes = await Promise.all(all.map((t) => box(t)))
+    for (const [i, b] of boxes.slice(1).entries()) {
+      const before = boxes[i]
+      expect(before).toBeDefined()
+      near(b.x - ((before?.x ?? 0) + (before?.width ?? 0)), 8, 'tile gap')
+    }
+    for (const t of all) {
+      const b = await box(t)
+      near(b.width, 43, 'page tile width')
+      near(b.height, 32, 'page tile height')
+      // no fold line on a page thumb
+      expect(
+        await t.evaluate((el) => getComputedStyle(el, '::after').content),
+      ).toBe('none')
+      // paint: the tile is what the pointer meets at its centre
+      expect(await paints(t)).toBe(true)
+      expect(await paintedAt(page, t, '.pk-lay')).toBe(
+        await t.getAttribute('aria-label'),
+      )
+    }
+  })
+
   test(`Y2 Shuffle walks every layout once from the first, then returns; one named step each (${at})`, async ({
     page,
   }) => {
