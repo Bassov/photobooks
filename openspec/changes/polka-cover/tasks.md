@@ -10,3 +10,5 @@
 
 1. `?ui=polka&testLibrary`, whole book → click the Cover cell: back, spine, front and `Spine … mm for … pages`.
 2. Open the Title font list: Lora Italic, Lora, Inter; no `Add a font file…`; pick Inter, Ctrl Z.
+
+Results: `pnpm agent manual-qa` fails both at "editor-shell visible" (the harness waits for the old tree's shell, `?ui=polka` has none); covered instead by `e2e/polka-cover.spec.ts` V1/V9 (scenario 1) and V4 (scenario 2), 10/10 passed. ui-review: kit parts only, no new tokens; empty/happy/interact checked in e2e; [low] Enter on the Cover cell waits for the `CoverOpenContext` door line (decision 5).
