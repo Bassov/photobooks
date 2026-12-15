@@ -2,6 +2,13 @@
 .po-settings-under {
   display: contents;
 }
+/* The holder sits between the root and the screen: Start's full-window root (`start.css`,
+   `.po-root:has(> .pk-start)`) must still match through it. */
+.po-root:has(> .po-settings-under > .pk-start) {
+  display: block;
+  height: 100%;
+  padding: 0;
+}
 .po-settings-under[inert] {
   visibility: hidden;
 }
