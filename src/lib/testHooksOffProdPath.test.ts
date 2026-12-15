@@ -15,6 +15,9 @@ const ALLOWED_HOOK_USERS: Record<string, string> = {
   'src/photo/assetPool.ts': 'test reset',
   // Barrel re-export, not a call.
   'src/assets/index.ts': 're-export',
+  // holdLibraryReadsForTests behind the session test-API guard.
+  'src/polka/settings/settingsTestApi.ts':
+    'test API object (DEV || VITE_TEST_FIXTURES)',
 }
 
 const SRC_ROOT = join(process.cwd(), 'src')
