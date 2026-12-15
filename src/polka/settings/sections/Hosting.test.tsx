@@ -228,6 +228,52 @@ describe('Hosting', () => {
     expect(document.activeElement).toBe(connect())
   })
 
+  it('outlines, the block and the marked step belong to a failed check only; a shape is said on leave, not while typing or checking', () => {
+    // a code left from an earlier check draws nothing outside `failed`
+    const stale = draw({ phase: 'none', code: 'cors', message: 'm' })
+    expect(stale.container.querySelector('.pk-fail')).toBeNull()
+    expect(stale.container.querySelector('[data-marked]')).toBeNull()
+    expect(
+      stale.container.querySelectorAll('.pk-field-root[data-invalid]'),
+    ).toHaveLength(0)
+    // typing is not leaving: no sentence yet
+    fireEvent.change(input('Account ID'), { target: { value: '0f3a' } })
+    expect(
+      screen.queryByText('The account ID is 32 characters, 0–9 and a–f.'),
+    ).toBeNull()
+    // nor is a leave while checking
+    act(() => {
+      set({ phase: 'checking' })
+    })
+    fireEvent.blur(input('Account ID'))
+    expect(
+      screen.queryByText('The account ID is 32 characters, 0–9 and a–f.'),
+    ).toBeNull()
+    cleanup()
+    document.body.replaceChildren()
+
+    // a form opened over a failed check: its fields outlined, focus left where it was
+    const { container } = draw({ phase: 'failed', code: 'key', message: 'm' })
+    expect(
+      container.querySelectorAll('.pk-field-root[data-invalid]'),
+    ).toHaveLength(2)
+    expect(document.activeElement).toBe(document.body)
+    // another field changing keeps both outlines
+    fireEvent.change(input('Bucket'), { target: { value: 'other-books' } })
+    expect(
+      container.querySelectorAll('.pk-field-root[data-invalid]'),
+    ).toHaveLength(2)
+  })
+
+  it('the kept key says no failure outside a failed re-check', () => {
+    const { container } = draw({
+      phase: 'connected',
+      summary: KEPT,
+      code: 'key',
+    })
+    expect(container.querySelector('.pk-fail-r')).toBeNull()
+  })
+
   it('HK08–HK10: the kept key; Check again; focus on Check again when connected, on Replace when failed', () => {
     const { container } = draw({ phase: 'connected', summary: KEPT })
     expect(container.querySelector('.pk-set-card')).toBeNull()
