@@ -1,5 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { builtInPrintProfiles, type PrintProfile } from '../../core'
+import {
+  builtInPrintProfiles,
+  parsePrintProfile,
+  type PrintProfile,
+} from '../../core'
 import { draftBleed, isTableSpine } from '../../editor/printProfileDraft'
 import {
   duplicatePrintProfile,
@@ -80,6 +84,17 @@ export function withNumbers(
     coverHingeMm: numbers.hinge,
     dpi: { warn: numbers.warnUnder, min: numbers.minimum },
   }
+}
+
+/** P44b: `profile` with the card's numbers when the print-profile schema takes them, else `null` (a value the
+ *  kit's rules pass and the schema still refuses is not written). The fields the card does not show are kept as
+ *  saved. */
+export function fromDraft(
+  profile: PrintProfile,
+  numbers: ShopNumbers,
+): PrintProfile | null {
+  const next = withNumbers(profile, numbers)
+  return parsePrintProfile(next).ok ? next : null
 }
 
 /** The section's lists: `Built in` is the product's catalog, `Your own` the library's customs in saved order. */
