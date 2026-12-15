@@ -9,6 +9,6 @@
 
 ## Manual test scenarios
 
-1. Open a spread: the paper stands centred above the bar's zone; page 1 and the last page are halves on their side.
-2. Click a photo, click the table, Esc, ← →, Esc back to the whole book.
-3. Double click a photo, type a caption, Enter; Undo names `Edit caption`.
+1. Open a spread: the paper stands centred above the bar's zone; page 1 and the last page are halves on their side. — manual-qa blocked at the welcome screen (header intercepts start); covered by e2e A1 ×2 sizes: OK.
+2. Click a photo, click the table, Esc, ← →, Esc back to the whole book. — manual-qa blocked (same); e2e A2 + pick: OK.
+3. Double click a photo, type a caption, Enter; Undo names `Edit caption`. — manual-qa blocked (same); e2e A4: OK.
