@@ -81,6 +81,7 @@ describe('followCamera', () => {
   })
   it('no fit yet: none', () => {
     expect(followCamera(fit, { scale: 0, x: 0, y: 0 })).toBe('none')
+    expect(followCamera(fit, null)).toBe('none')
   })
 })
 

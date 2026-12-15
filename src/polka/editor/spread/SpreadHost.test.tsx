@@ -200,6 +200,39 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
   })
 })
 
+describe('SpreadHost: the table’s camera', () => {
+  const transform = () =>
+    document.querySelector<HTMLElement>('.po-spread')?.style.transform
+  const ctrl = (k: string) => {
+    act(() => {
+      fireEvent.keyDown(window, { key: k, ctrlKey: true })
+    })
+  }
+
+  it('at fit the spread stands still; Ctrl = carries it from the fit, Ctrl 0 stands it back', () => {
+    // the spread's box the camera fits: 500 × 200 in a 1000 × 600 table
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(500)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    draw()
+    expect(transform()).toBe('none')
+    ctrl('=')
+    expect(transform()).toMatch(/^translate\(.+px, .+px\) scale\(1\.\d+\)$/)
+    ctrl('0')
+    expect(transform()).toBe('none')
+    ctrl('-')
+    expect(transform()).toMatch(/scale\(0\.\d+\)$/)
+  })
+
+  it('outside a table: no camera, nothing drawn', () => {
+    act(() => {
+      open('s1')
+    })
+    render(<Spread />)
+    expect(document.querySelector('.po-spread')).toBeNull()
+    expect(document.querySelector('.pk-spreadbar')).toBeNull()
+  })
+})
+
 describe('SpreadHost', () => {
   it('stands the kit’s OnTable with the paper over the table view, outside the camera', () => {
     draw()

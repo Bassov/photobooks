@@ -85,7 +85,7 @@ function useFollow(cam: Camera | null): string {
   ) {
     setFit(now)
   }
-  if (fitted || fit === null) return 'none'
+  // at fit the kept fit is now (the render above re-runs with it): none
   return followCamera(now, fit)
 }
 

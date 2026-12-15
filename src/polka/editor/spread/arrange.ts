@@ -58,10 +58,11 @@ export interface CameraView {
 /**
  * The transform that carries what stands at the camera's fit to where the
  * camera is now (origin: the table's top left): the spread keeps the kit's
- * place at fit (`OnTable`) and follows a zoom or a pan of the camera.
+ * place at fit (`OnTable`) and follows a zoom or a pan of the camera. No fit
+ * kept yet: none.
  */
-export function followCamera(now: CameraView, fit: CameraView): string {
-  if (!(fit.scale > 0)) {
+export function followCamera(now: CameraView, fit: CameraView | null): string {
+  if (fit === null || !(fit.scale > 0)) {
     return 'none'
   }
   const k = now.scale / fit.scale
