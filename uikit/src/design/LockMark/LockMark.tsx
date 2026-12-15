@@ -1,4 +1,4 @@
-import type { Frame } from "../../book/demo/layouts"
+import type { Frame } from "../../book/types"
 import { Icon } from "../../ui/Icon/Icon"
 import "./LockMark.css"
 

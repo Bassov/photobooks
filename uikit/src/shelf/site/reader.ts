@@ -116,6 +116,10 @@ export interface ReaderOptions {
   toast?: (text: string) => void
   /** The page allows full screen (`document.fullscreenEnabled`; a scenario of a browser without it says false). */
   fullscreen?: boolean
+  /** What goes full screen; default the site's root `host`. */
+  fullRoot?: HTMLElement
+  /** The view on the screen changed (the counter's view: a turn, a jump, the book opened). */
+  onView?: (view: number) => void
   /** `site`: the published shelf's reader. `preview`: the editor's Preview (spec rd-shelf 4.7): there is no shelf
    *  to go back to and nothing to share yet, so the way back reads `Close the book` and `Copy link` is absent. */
   form?: "site" | "preview"
@@ -150,7 +154,7 @@ export interface Reader {
 /** Build the reader into the site's root `host` (`.pk-site`): its dark room `.ps-reader` and its front. */
 export function createReader(
   host: HTMLElement,
-  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, form = "site", face }: ReaderOptions,
+  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, fullRoot = host, onView, form = "site", face }: ReaderOptions,
 ): Reader {
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const COARSE = matchMedia("(pointer: coarse)").matches
@@ -252,7 +256,7 @@ export function createReader(
 
   /* ── Play and Full screen (item H8) ── */
   // built before the reader's own key listener: a key that wakes the bar at rest goes no further
-  const full = createFullscreen({ root: host, front, active: () => isOpen, enabled: fullscreen })
+  const full = createFullscreen({ root: fullRoot, front, active: () => isOpen, enabled: fullscreen })
   const play = createPlay({
     atRest: () => revealed && gridEl.hidden && !hop && !q.held && q.x === q.t && !drag?.moved,
     atEnd: () => seq.length > 0 && seq[Math.round(q.t)].v === views.length - 1,
@@ -639,6 +643,7 @@ export function createReader(
       const bk = cur()
       const v = seq[at].v,
         side = seq[at].side
+      onView?.(v)
       // the counter says what is on the screen: one page number when one page is shown
       const view = views[v],
         total = bk.spreads.length * 2

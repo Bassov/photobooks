@@ -16,16 +16,13 @@ import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
 import { Book3D, onFrame, POSES, renderViewSide, setCamera } from "./book3d"
-import { logo } from "./brand"
 import { displaySpineCm, spineWidthCm, type Book, type PhotosById } from "./engine"
+import { pageMarkup, type ShelfOwner } from "./page"
 import { siteRoot, type SiteRoot } from "./root"
 import { makeMap, PHONE_MAP, WIDE_MAP, type ShelfMap } from "./map"
 import { arriveAt, clampStart, GAP, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
 
-export interface ShelfOwner {
-  name: string
-  line: string
-}
+export type { ShelfOwner } from "./page"
 
 /** One series' credit, as the sample library holds it (the fields the credits sheet reads). */
 export interface ShelfSeries {
@@ -62,11 +59,14 @@ export interface ShelfOptions {
   seriesBySlug: Record<string, ShelfSeries | undefined>
   creditOf: (book: Book) => string
   start?: ShelfStart
+  /** `false`: the footer has no `Photo credits` (nor does `start.credits` open the sheet), whatever `seriesBySlug`
+   *  holds. */
+  credits?: boolean
   /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript`: the
    *  page as a browser without scripts has it, the markup and the no-script line, the scene not started (SH19). */
   hold?: "loading" | "noscript"
-  /** Where "Make your own" leads. */
-  makeHref?: string
+  /** Where "Make your own" leads; `null`: it is not drawn and `Made with Polka` stands alone (`page.ts`). */
+  makeHref?: string | null
   /** The book is opened at a view (the reader is item H4's; until then the shelf only says it was asked). */
   onOpen?: (book: Book, view: number) => void
   /** The site's message (the reader's toast, `reading.ts`): the shelf says a lost link through it. */
@@ -89,41 +89,6 @@ type Item = Book3D & {
   open?: { hinge: number; extent: number; lean: number; cover: number; k: number; Wk: number }
 }
 
-const SVG_OPEN =
-  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-const SVG_X =
-  '<svg viewBox="0 0 16 16" width="16" height="16"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
-const MARKUP = `
-  <div class="ps-wash" aria-hidden="true"><i></i><i></i></div>
-  <header class="ps-top">
-    <div class="ps-who"><h1 class="ps-who-name"></h1><p class="ps-who-line"></p></div>
-    <div class="ps-top-r"><p class="ps-count"></p></div>
-  </header>
-  <main class="ps-room" aria-label="Shelf"></main>
-  <div class="ps-hits"></div>
-  <section class="ps-label" aria-live="polite">
-    <div class="ps-label-in is-out">
-      <div class="ps-label-text"><h2 class="ps-label-title"></h2><p class="ps-label-meta"></p><p class="ps-label-note"></p></div>
-      <div class="ps-label-act"><button class="ps-btn ps-btn-ink ps-open" type="button">Open${SVG_OPEN}</button><p class="ps-hint"></p></div>
-    </div>
-  </section>
-  <div class="ps-rack"><p class="ps-rack-hint">Run your thumb along the spines</p></div>
-  <footer class="ps-foot">
-    <p class="ps-made"><span class="ps-made-t"><span class="ps-w-xs-hide">Made with</span><span class="ps-made-logo">${logo("15px")}</span></span><button class="ps-link ps-credits-btn" type="button" aria-label="Photo credits"><span class="ps-w-wide">Photo credits</span><span class="ps-w-narrow">Credits</span></button></p>
-    <a class="ps-btn ps-btn-yellow ps-make">Make your own</a>
-  </footer>
-  <div class="ps-b3d-shadows" aria-hidden="true"></div>
-  <div class="ps-b3d-stage" aria-hidden="true"></div>
-  <div class="ps-b3d-stage ps-hand-out is-out" aria-hidden="true"></div>
-  <div class="ps-b3d-stage ps-hand" aria-hidden="true"></div>
-  <div class="ps-sheet" hidden>
-    <div class="ps-sheet-in" role="dialog" aria-labelledby="ps-credits-h">
-      <div class="ps-sheet-head"><h2 id="ps-credits-h">Photo credits</h2><button class="ps-icon ps-credits-x" type="button" aria-label="Close">${SVG_X}</button></div>
-      <p class="ps-sheet-lead">Nora Vale is not a real person. The photographs in these books are by the people below, used under their licences and cropped to fit the pages.</p>
-      <ul class="ps-sheet-list"></ul>
-    </div>
-  </div>`
-
 const rad = (d: number) => (d * Math.PI) / 180
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
@@ -143,10 +108,7 @@ export const linkOf = (book: Book) =>
 function emptyShelf(app: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
   const q = (sel: string) => app.querySelector<HTMLElement>(sel) as HTMLElement
   app.classList.add("is-empty")
-  q(".ps-who-name").textContent = opts.owner.name
-  q(".ps-who-line").textContent = opts.owner.line
   for (const sel of [".ps-count", ".ps-label", ".ps-credits-btn"]) q(sel).hidden = true
-  if (opts.makeHref) q(".ps-make").setAttribute("href", opts.makeHref)
   app.append(Object.assign(document.createElement("p"), { className: "ps-empty", textContent: NO_BOOKS }))
   let dead = false
   void (document.fonts?.ready || Promise.resolve()).then(() =>
@@ -175,18 +137,15 @@ const OPEN = { ry: 10, leanMin: 56, leanMax: 74, fan: -0.3 } // the turned leave
 export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   const { books, owner, photosById, creditOf } = opts
   const root = siteRoot(host)
-  // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws
-  const app = document.createElement("div")
-  app.className = "ps-app"
-  app.tabIndex = -1
-  app.innerHTML = MARKUP
-  host.append(app)
+  // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws. The demo's
+  // <noscript> (`hold: "noscript"`) shows the page's markup as it stands, with the line, and makes no book; the
+  // header's owner is written by the script there, so the no-script page has none.
+  const noscript = opts.hold === "noscript"
+  host.insertAdjacentHTML("beforeend", pageMarkup(noscript ? { name: "", line: "" } : owner, { makeHref: opts.makeHref, hold: opts.hold }))
+  const app = host.lastElementChild as HTMLElement
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
-  if (opts.hold === "noscript") {
-    // the demo's <noscript>: the page's markup is shown as it stands, with the line, and no book is made
-    app.classList.add("is-noscript")
-    if (opts.makeHref) q<HTMLAnchorElement>(".ps-make").href = opts.makeHref // (the demo's markup has the link)
-    app.append(Object.assign(document.createElement("p"), { className: "ps-nojs", textContent: "The books on this shelf are stood up by a script, and scripts are turned off in this browser." }))
+  if (opts.credits === false) q(".ps-credits-btn").hidden = true
+  if (noscript) {
     return {
       sel: -1,
       select: () => {},
@@ -300,10 +259,6 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
 
   /* ───────────────────────── page furniture ───────────────────────── */
 
-  const make = q<HTMLAnchorElement>(".ps-make")
-  if (opts.makeHref) make.href = opts.makeHref
-  q(".ps-who-name").textContent = owner.name
-  q(".ps-who-line").textContent = owner.line
   {
     const years = books.map((b) => +b.year).filter(Boolean)
     const y0 = Math.min(...years),
@@ -1753,7 +1708,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       app.classList.add("is-kbd")
       hitEls[s.focus].focus({ preventScroll: true, focusVisible: true } as FocusOptions)
     } else if (host.closest(".pk-full")) app.focus({ preventScroll: true }) // full view: the keys are the shelf's
-    if (s?.credits) openCredits()
+    if (s?.credits && opts.credits !== false) openCredits()
   }
 
   let rs = 0

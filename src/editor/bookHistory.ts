@@ -61,7 +61,11 @@ type OpOf<T extends OpType> = Extract<BookOp, { type: T }>
 
 /** History facts of one op. */
 type OpHistoryFacts =
-  | { readonly undoable: false }
+  | {
+      readonly undoable: false
+      /** The history stays even when the op changes the spreads. */
+      readonly keepsHistory?: true
+    }
   | {
       readonly undoable: true
       /** Short name of the step, for the undo / redo tooltip. */
@@ -77,6 +81,11 @@ type OpFacts<T extends OpType> = {
 
 function notAStep(): OpHistoryFacts {
   return { undoable: false }
+}
+
+/** Not a step, and nothing is cleared: every page looks the same after it. */
+function notAStepKeepingHistory(): OpHistoryFacts {
+  return { undoable: false, keepsHistory: true }
 }
 
 function step(label: string, coalesce?: string): OpHistoryFacts {
@@ -225,6 +234,7 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
     hideParentItem: () => step('Hide parent item'),
     resetParentItem: () => step('Reset to parent'),
     resetSpreadToParent: () => step('Reset spread to parent'),
+    moveParentPhotosToSpreads: notAStepKeepingHistory,
     setParentPageNumbers: () => step('Page numbers'),
     setPageNumbering: () => step('Page numbering'),
     setBookPageNumbers: () => step('Page numbers'),
@@ -239,6 +249,15 @@ function opHistoryFacts(op: BookOp): OpHistoryFacts {
 /** Ops that edit the undoable slice (see `opHistoryFacts`). */
 export function isUndoableOp(op: BookOp): boolean {
   return opHistoryFacts(op).undoable
+}
+
+/**
+ * A non-step op that changes the spreads empties the history (older
+ * snapshots would reference what it removed), unless it keeps it.
+ */
+export function clearsHistory(op: BookOp): boolean {
+  const facts = opHistoryFacts(op)
+  return !facts.undoable && facts.keepsHistory !== true
 }
 
 /** Short name of the step an op creates, for the undo / redo tooltip. */

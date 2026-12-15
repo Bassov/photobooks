@@ -211,6 +211,10 @@ export const SETTINGS_MODULES = Object.freeze([
   'settings/SettingsCard/SettingsCard',
   'settings/SettingsRows/SettingsRows',
   'settings/SetupRun/SetupRun',
+  'settings/Library/LibraryRows',
+  'settings/SectionList/SectionList',
+  'settings/SettingsPage/SettingsPage',
+  'settings/words',
 ])
 /** The polka tree's Shelf door (Designer Spec rd-prod-w8 §3): the Preview's parts, from KH4. */
 export const KIT_SHELF_TS = `${TREE}/kitShelf.ts`
@@ -221,6 +225,7 @@ export const SHELF_MODULES = Object.freeze([
   'shelf/site/arrive',
   'shelf/site/brand',
   'shelf/site/fullscreen',
+  'shelf/site/page',
   'shelf/site/play',
   'shelf/site/root',
   'shelf/site/toast',

@@ -28,6 +28,7 @@ import type { ExifOrientation } from '../photo/types'
 import {
   canRedo,
   canUndo,
+  clearsHistory,
   coalesceKey,
   dropStep,
   EMPTY_HISTORY,
@@ -1067,7 +1068,7 @@ export function dispatchBookOp(
         label ?? opLabel(op),
       ),
     )
-  } else if (book.spreads !== prev.book.spreads) {
+  } else if (book.spreads !== prev.book.spreads && clearsHistory(op)) {
     // Gallery removal also unplaced frames: older snapshots would reference
     // assets that are gone.
     setHistory(EMPTY_HISTORY)

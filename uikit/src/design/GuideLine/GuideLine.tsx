@@ -1,5 +1,5 @@
 import type { MouseEvent, PointerEvent } from "react"
-import type { DesignGuide } from "../demo/spreads"
+import type { DesignGuide } from "../types"
 import "./GuideLine.css"
 
 export interface GuideLineProps {

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { BookOp } from '../core'
-import { coalesceKey, isUndoableOp, opLabel } from './bookHistory'
+import {
+  clearsHistory,
+  coalesceKey,
+  isUndoableOp,
+  opLabel,
+} from './bookHistory'
 
 type OpType = BookOp['type']
 
@@ -112,6 +117,7 @@ const LABELS: Record<OpType, string | null> = {
   hideParentItem: 'Hide parent item',
   resetParentItem: 'Reset to parent',
   resetSpreadToParent: 'Reset spread to parent',
+  moveParentPhotosToSpreads: null,
   setParentPageNumbers: 'Page numbers',
   setPageNumbering: 'Page numbering',
   setBookPageNumbers: 'Page numbers',
@@ -134,8 +140,20 @@ const KEYS: Partial<Record<OpType, string>> = {
 }
 
 describe('op history table', () => {
-  it('covers all 82 op types', () => {
-    expect(types).toHaveLength(82)
+  it('covers all 83 op types', () => {
+    expect(types).toHaveLength(83)
+  })
+
+  it('keeps the history only for the master photos move among non-steps', () => {
+    const keeping = types.filter(
+      (type) => !isUndoableOp(sample(type)) && !clearsHistory(sample(type)),
+    )
+    expect(keeping).toEqual(['moveParentPhotosToSpreads'])
+    expect(types.filter((type) => clearsHistory(sample(type)))).toEqual(
+      types.filter(
+        (type) => LABELS[type] === null && type !== 'moveParentPhotosToSpreads',
+      ),
+    )
   })
 
   it('names every undoable op; none falls back to Edit', () => {

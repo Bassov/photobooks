@@ -1,7 +1,7 @@
-import type { Frame } from "../../book/demo/layouts"
+import { place } from "../../book/place"
+import type { Frame } from "../../book/types"
 import { Handles } from "../Handles/Handles"
-import type { HandleMode } from "../demo/selection"
-import { place } from "../demo/place"
+import type { HandleMode } from "../types"
 import "./GroupBox.css"
 
 export interface GroupBoxProps {

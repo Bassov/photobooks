@@ -41,6 +41,20 @@ import {
   type SessionUi,
   type SettledState,
 } from './sessionState'
+import {
+  accessForced,
+  bookClosed,
+  bookCreated,
+  bookLeftToLibrary,
+  editorEntered,
+  libraryKept,
+  libraryLabelRead,
+  librarySeeded,
+  recentsBumped,
+  snapshotPatched,
+  surfaceForced,
+  unsupportedEntered,
+} from './sessionState'
 import { checkSessionInvariants } from './testing/sessionInvariants'
 
 const gates = JSON.parse(
@@ -446,6 +460,102 @@ describe('EditorSessionState transitions (design.md rows)', () => {
       phase: 'no-library',
       remembered: null,
       view: 'welcome',
+    })
+  })
+})
+
+describe('projectSession path patches (step 6)', () => {
+  it('unsupportedEntered: unsupported surface, nothing restoring', () => {
+    expect(unsupportedEntered()).toStrictEqual({
+      surface: 'unsupported',
+      restorePending: false,
+    })
+  })
+
+  it('editorEntered: the editor surface only', () => {
+    expect(editorEntered()).toStrictEqual({ surface: 'editor' })
+  })
+
+  it('bookClosed: no book id', () => {
+    expect(bookClosed()).toStrictEqual({ bookId: null })
+  })
+
+  it('bookCreated: the new book id', () => {
+    expect(bookCreated('book-7')).toStrictEqual({ bookId: 'book-7' })
+  })
+
+  it('libraryKept: the kept library id only', () => {
+    expect(libraryKept('library-2')).toStrictEqual({ libraryId: 'library-2' })
+  })
+
+  it('libraryLabelRead: the label, null included', () => {
+    expect(libraryLabelRead('Trips')).toStrictEqual({ libraryLabel: 'Trips' })
+    expect(libraryLabelRead(null)).toStrictEqual({ libraryLabel: null })
+  })
+
+  it('bookLeftToLibrary: library screen with an id, else welcome; recents +1', () => {
+    expect(bookLeftToLibrary('library', 4)).toStrictEqual({
+      homeError: null,
+      surface: 'library',
+      recentsRevision: 5,
+    })
+    expect(bookLeftToLibrary(null, 0)).toStrictEqual({
+      homeError: null,
+      surface: 'welcome',
+      recentsRevision: 1,
+    })
+  })
+
+  it('recentsBumped: revision + 1', () => {
+    expect(recentsBumped(2)).toStrictEqual({ recentsRevision: 3 })
+  })
+
+  it('surfaceForced: off the editor nothing restores; editor keeps restore', () => {
+    expect(surfaceForced('library')).toStrictEqual({
+      surface: 'library',
+      restorePending: false,
+    })
+    expect(surfaceForced('editor')).toStrictEqual({ surface: 'editor' })
+  })
+
+  it('accessForced: the access phase only', () => {
+    expect(accessForced('locked-elsewhere')).toStrictEqual({
+      accessPhase: 'locked-elsewhere',
+    })
+  })
+
+  it('snapshotPatched: given fields only, in restore/label/error/busy order', () => {
+    expect(snapshotPatched({})).toStrictEqual({})
+    const all = snapshotPatched({
+      actionBusy: false,
+      homeError: null,
+      libraryLabel: null,
+      restorePending: false,
+    })
+    expect(all).toStrictEqual({
+      restorePending: false,
+      libraryLabel: null,
+      homeError: null,
+      actionBusy: false,
+    })
+    expect(Object.keys(all)).toEqual([
+      'restorePending',
+      'libraryLabel',
+      'homeError',
+      'actionBusy',
+    ])
+    expect(
+      snapshotPatched({ homeError: 'Nope', actionBusy: true }),
+    ).toStrictEqual({ homeError: 'Nope', actionBusy: true })
+  })
+
+  it('librarySeeded: library screen of the seeded library, no book, idle', () => {
+    expect(librarySeeded('library', 'Seeded')).toStrictEqual({
+      libraryId: 'library',
+      libraryLabel: 'Seeded',
+      bookId: null,
+      surface: 'library',
+      accessPhase: 'idle',
     })
   })
 })

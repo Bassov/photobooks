@@ -123,8 +123,9 @@ test('a served export ships the UI fonts and every page loads them', async ({
     path.startsWith('viewer/fonts/'),
   )
   expect(fonts).toContain('viewer/fonts/fonts.css')
-  // 9 UI faces + the home's 3 Site Inter Display (opsz) subsets
-  expect(fonts.filter((path) => path.endsWith('.woff2'))).toHaveLength(12)
+  // 9 UI faces + the home's 3 Site Inter Display (opsz) subsets + the
+  // chrome face's Latin and Latin Extended files
+  expect(fonts.filter((path) => path.endsWith('.woff2'))).toHaveLength(14)
   const site = JSON.parse(
     Buffer.from(files['site.json'] ?? '', 'base64').toString(),
   ) as { books: { path: string }[] }

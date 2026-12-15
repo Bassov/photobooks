@@ -4,14 +4,21 @@ import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
 import type { SnapEdge } from "./snap"
 import type { DesignFrame, DesignGuide, DesignSpread } from "./spreads"
 import type { FrameStyle } from "./styles"
-import type { TurnCorner } from "./turn"
+import type { Angles, DesignTool, DesignView, PhotoFit, TurnPointer } from "../types"
 import type { Typing } from "./typing"
 
 /* Design's demo state (Designer spec rd-design 2): the spread on the table, the bar's view switches and the
    selection (D3), the tool (D7). Kit only: the product keeps its own. */
 
-/** The bar's view switches (`SpreadBar` keys). */
-export type DesignView = "grid" | "guides" | "snap" | "rulers"
+/* The view switches, the tools and their keys, turns and the photo's fit live in `design/types.ts` (rd-prod-w3 KD1). */
+export {
+  type Angles,
+  type DesignTool,
+  type DesignView,
+  type PhotoFit,
+  TOOL_KEYS,
+  type TurnPointer,
+} from "../types"
 
 /** A scenario's start: which spread (index in the sample book: 3 is pages 7–8) and which switches are on. */
 /** A camera a scenario opens at: the zoom (1 is 100 %) and the paper's top left corner on the table, in px. */
@@ -124,10 +131,6 @@ export interface DesignStart {
   stack?: readonly string[]
 }
 
-/** How a photo sits in its frame (the Photo section's `Fill` / `Fit`, rd-design 4.7): it covers the frame, or the
- *  whole photo shows inside it. */
-export type PhotoFit = "fill" | "fit"
-
 /** What the Photo and Caption sections put on the page, by frame id (rd-design 4.7): a photo shown whole (`Fit`;
  *  `Fill` when not named) and the caption printed under it (none when empty). */
 export interface PhotoLooks {
@@ -172,26 +175,11 @@ export interface DesignLeft {
   crops?: Readonly<Record<number, Crops>>
 }
 
-/** The bar's tools (Designer spec rd-design 4.0): `Select` `V`, `Frame` `F`, `Text` `T`. */
-export type DesignTool = "select" | "frame" | "text"
-
-/** A tool's key, lower case (the bar's tooltips). */
-export const TOOL_KEYS: Readonly<Record<string, DesignTool>> = { v: "select", f: "frame", t: "text" }
-
 /** Whether a key of the bar is a tool (`SpreadBar`'s `Tools` group). */
 export const isTool = (k: unknown): k is DesignTool => k === "select" || k === "frame" || k === "text"
 
-/** The pointer's picture beside a corner of a frame (its id). */
-export interface TurnPointer {
-  id: string
-  corner: TurnCorner
-}
-
-/** Frames turned, by id: degrees clockwise about the frame's middle. */
-export type Angles = Readonly<Record<string, number>>
-
-/** A frame's angle; 0 when it is not turned. */
-export const angleOf = (angles: Angles, id: string) => angles[id] ?? 0
+/* A frame's angle lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { angleOf } from "../types"
 
 /** `Ctrl L` (Designer spec rd-design 4.1): the selection locked, or unlocked when every frame of it is locked. */
 export function lockToggled(locked: ReadonlySet<string>, selected: readonly string[]): ReadonlySet<string> {

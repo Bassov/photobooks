@@ -35,6 +35,7 @@ describe('STEP_WORDS', () => {
       'removeFromGallery',
       'removeManyFromGallery',
       'refreshPrintProfile',
+      'moveParentPhotosToSpreads',
     ])
   })
 

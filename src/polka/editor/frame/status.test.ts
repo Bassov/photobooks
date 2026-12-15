@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import {
+  fillBookStatus,
+  leftInFilmstripStatus,
+  STATUS_FRAME_DRAG,
+} from '../../../editor/editorStatus'
+import { statusParts, tableStatus, trayWords } from './status'
+
+describe('trayWords', () => {
+  it('the filmstrip reads the tray, in either case', () => {
+    expect(trayWords(leftInFilmstripStatus(2))).toBe(
+      '2 photos left in the tray',
+    )
+    expect(trayWords('Filmstrip sorted')).toBe('Tray sorted')
+    expect(trayWords('Photo unplaced')).toBe('Photo unplaced')
+  })
+})
+
+describe('statusParts', () => {
+  it('marks each measure as the live value', () => {
+    expect(statusParts('Vertical guide at 62.6 mm on the left page')).toEqual([
+      { text: 'Vertical guide at ', live: false },
+      { text: '62.6 mm', live: true },
+      { text: ' on the left page', live: false },
+    ])
+    expect(statusParts('Horizontal guide at -4 mm')).toEqual([
+      { text: 'Horizontal guide at ', live: false },
+      { text: '-4 mm', live: true },
+    ])
+    expect(statusParts('Copied frame')).toEqual([
+      { text: 'Copied frame', live: false },
+    ])
+  })
+})
+
+describe('tableStatus', () => {
+  it('a sentence today’s pill shows stands on the line, in the tray’s words', () => {
+    expect(tableStatus(STATUS_FRAME_DRAG)).toBe(
+      'Drag onto another frame to swap, or onto the tray to take the photo back',
+    )
+    expect(tableStatus(fillBookStatus(3, 1, 2))).toBe(
+      'Placed 3 photos · added 1 spread · 2 stay in the tray',
+    )
+    expect(tableStatus('Vertical guide at 62.6 mm')).toBe(
+      'Vertical guide at 62.6 mm',
+    )
+  })
+
+  it('an announcement or nothing: no line', () => {
+    expect(tableStatus('Book renamed')).toBeNull()
+    expect(tableStatus('')).toBeNull()
+  })
+})
