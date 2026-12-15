@@ -1,7 +1,8 @@
 ## Implementation
 
-- [ ] 1. `kitBook.ts` door lines `Plan`, `PaperBox`, `Slot`; `kitBook.test.ts` count. Lines written and resolve
-      (`kitBook.test.ts`); blocked: T1 `BOOK_MODULES` (off limits) and `Plan.tsx` fails app tsc (`uikit/**` off limits).
+- [x] 1. `kitBook.ts` door line `Flatplan/Plan` (main's P12 brought `PaperBox`, `Slot`), `BOOK_MODULES` entry in
+      `check-polka-tree.mjs`, `kitBook.test.ts` count; kit `Plan` / `FlatplanCell` / `InsertLine` optional props take
+      `| undefined` (types only) so the app's `exactOptionalPropertyTypes` passes.
 - [x] 2. `plan/planCells.ts`: P11a's cells → the kit's `PlanCell[]` (number keys, single-page sides, reused objects) + tests
       (`planCells.test.ts`, Stryker in place 100 %).
 - [x] 3. `plan/spreadActions.ts`: menu rows → ops, refused Delete, toast `Pages <label> deleted` + `Undo` + tests
