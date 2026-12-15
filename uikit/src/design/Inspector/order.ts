@@ -2,7 +2,7 @@ import type { DesignFrame } from "../types"
 
 /* A spread's stack (hand-off rd-design 4.4, Designer spec rd-design 6 D14): the frames' ids from the back to the
    front, which the frame menu's order rows and the inspector's Order buttons move. Pure, no sample: the stack a
-   sample spread starts with stays in `design/demo/order.ts`. */
+   sample spread starts with stays with the kit's demo. */
 
 /** An order command. */
 export type StackMove = "front" | "forward" | "backward" | "back"
