@@ -8,7 +8,7 @@ import "../site/engine.css"
 import "../site/book3d.css"
 import "./preview.css"
 import { Book3D, setCamera } from "../site/book3d"
-import { displaySpineCm, type Book, type PhotosById } from "../site/engine"
+import { displaySpineCm, type Book, type FaceOf, type PhotosById } from "../site/engine"
 import { createReader } from "../site/reader"
 import type { ReaderStart } from "../site/reading"
 import { siteRoot } from "../site/root"
@@ -28,6 +28,8 @@ export type PreviewState = "hand" | "opening" | "reading" | "closing"
  *  view, with the reader's own scenario states (`site/reading.ts`). */
 export type PreviewStart = "hand" | ReaderStart
 
+/** Everything the Preview shows, by value: this module reads no sample and no demo (the kit's come from
+ *  `PreviewMount.tsx`, the demo's wrapper). */
 export interface PreviewOptions {
   book: Book
   photosById: PhotosById
@@ -35,6 +37,11 @@ export interface PreviewOptions {
   credit: string
   creditOf: (book: Book) => string
   start?: PreviewStart
+  /** The book's pages as their owner draws them (`RenderOptions.face`), in the hand and in the reader: given, no
+   *  page has the kit's slots or folios. */
+  face?: FaceOf
+  /** What goes full screen (`ReadingOptions.root`); default the Preview's site root. */
+  root?: HTMLElement
 }
 
 export interface PreviewBookApi {
@@ -93,10 +100,22 @@ export function mountPreview(host: HTMLElement, opts: PreviewOptions): PreviewBo
     onClose: () => void closeBook(),
     nextOf: () => undefined,
     form: "preview",
+    face: opts.face,
+    fullRoot: opts.root,
     ...(typeof opts.start === "object" && opts.start.fullscreen === false ? { fullscreen: false } : null),
   })
 
-  const it = new Book3D({ book, photosById: opts.photosById, cm: 16, pagesToShow: 12, author: opts.author, credit: opts.credit, minSpineCm: displaySpineCm(book), shadowLayer: shadows })
+  const it = new Book3D({
+    book,
+    photosById: opts.photosById,
+    cm: 16,
+    pagesToShow: 12,
+    author: opts.author,
+    credit: opts.credit,
+    minSpineCm: displaySpineCm(book),
+    shadowLayer: shadows,
+    face: opts.face,
+  })
   stage.append(it.el)
   let state: PreviewState = "hand",
     ajar = false,
