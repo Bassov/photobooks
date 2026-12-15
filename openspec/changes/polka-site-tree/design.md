@@ -7,13 +7,14 @@
 
 ## Touch-set & Test Plan
 
-| Path                                         | Why          |
-| -------------------------------------------- | ------------ |
-| `src/site/siteInput.ts`                      | new fields   |
-| `src/site/export/buildSiteTree.ts`           | writes them  |
-| `src/site/export/buildSiteTree.test.ts`      | O1–O3        |
-| `scripts/vite-site-viewer-manifest.mjs`      | fonts, icons |
-| `scripts/vite-site-viewer-manifest.test.mjs` | O3           |
+| Path                                         | Why                    |
+| -------------------------------------------- | ---------------------- |
+| `src/site/siteInput.ts`                      | new fields             |
+| `src/site/export/buildSiteTree.ts`           | writes them            |
+| `src/site/export/buildSiteTree.test.ts`      | O1–O3                  |
+| `scripts/vite-site-viewer-manifest.mjs`      | fonts, icons           |
+| `scripts/vite-site-viewer-manifest.test.mjs` | O3                     |
+| `e2e/static-export-viewer.spec.ts`           | font count pin 12 → 14 |
 
 Spec delta: `site-export` (three MODIFIED requirements).
 
