@@ -17,17 +17,17 @@ kit page and scenario paints and reads as today; no baseline renewed. Off limits
 `.dependency-cruiser.cjs`, `knip.json`, `uikit/scripts/qa.mjs`, `e2e/**`. D8: no interface-size checks; D9: no
 Cyrillic gaps raised.
 
-- [ ] `masters/MasterInspector/MasterInspector.tsx`: grid values, `same`, `numbers`, `used` by props; `clampGrid`,
+- [x] `masters/MasterInspector/MasterInspector.tsx`: grid values, `same`, `numbers`, `used` by props; `clampGrid`,
       `GridKey`, `gridValue` from `design/Inspector/grid`; `Master` from `masters/types`; the link's `off?: boolean`
       (drawn off when true); no `demo/` import. The kit's `masters/demo/EditDemo.tsx` passes the values.
-- [ ] `masters/MasterInspector/MasterTextPanel.tsx`: types and helpers from `design/types`, `design/typing`,
+- [x] `masters/MasterInspector/MasterTextPanel.tsx`: types and helpers from `design/types`, `design/typing`,
       `design/Inspector/{values,styles,order}`; the book's own styles by prop `own` (the kit's `MasterSurface`
       passes `SAMPLE_OWN`), `spreadMm?` for the Frame numbers; no `demo/` import.
-- [ ] `design/demo/order.ts` → `design/Inspector/order.ts` (pure, `design/types`); the demo file re-exports it and
+- [x] `design/demo/order.ts` → `design/Inspector/order.ts` (pure, `design/types`); the demo file re-exports it and
       keeps the sample's `startStack`.
-- [ ] New `masters/MasterSurface/insets.ts`: `MASTER_INSETS`, `MASTER_RULER_INSETS` moved from `MasterSurface.tsx`
+- [x] New `masters/MasterSurface/insets.ts`: `MASTER_INSETS`, `MASTER_RULER_INSETS` moved from `MasterSurface.tsx`
       (which imports them; `TakingSurface.tsx` never did).
-- [ ] Unit tests: MasterInspector by props (values, `same`, `numbers`, `used`, link `off`), `order.ts` at its new
+- [x] Unit tests: MasterInspector by props (values, `same`, `numbers`, `used`, link `off`), `order.ts` at its new
       path, `insets.ts`.
 - **Browser check:** none beyond the kit masters / design e2e below (no pixel or text change).
 
@@ -39,3 +39,10 @@ Cyrillic gaps raised.
   finds nothing.
 - Kit masters e2e that `git grep -l` in `e2e/` finds for the changed parts pass unedited.
 - `pnpm uikit:build` green; PR body lists each Spec KM3 line and how it is met.
+
+## Done note
+
+2026-12-15: MasterInspector by props (`grid`, `same`, `numbers`, `used`, `off`); MasterTextPanel off `demo/`
+(`own`, `spreadMm?` props); `design/Inspector/order.ts` (demo file re-exports, keeps `startStack`);
+`MasterSurface/insets.ts`. Unit tests: `MasterInspector.test.ts`, `order.test.ts`, `insets.test.ts`. Kit masters
+e2e (7 specs, 30 tests) pass unedited. KM0 owns the `kitMasters.ts` door lines.
