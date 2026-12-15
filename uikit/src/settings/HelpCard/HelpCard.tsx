@@ -41,7 +41,7 @@ export function HelpCard({ cors, marked = 0 }: { cors: string; marked?: number }
             {i === 2 ? (
               <div>
                 <span>{step}</span>
-                <CopyBlock text={cors}copy={copy} copied={copied} />
+                <CopyBlock text={cors} copy={copy} copied={copied} />
               </div>
             ) : (
               <span>{step}</span>
