@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { CopyBlock } from "../CopyBlock/CopyBlock"
 import { OutLink } from "../OutLink/OutLink"
 import { SettingsCard } from "../SettingsCard/SettingsCard"
-import { CORS, HOST } from "../demo/hosting"
+import { HOST } from "../hosting"
 import "./HelpCard.css"
 
 /** Cloudflare's own words stand in ink 600. */
@@ -28,8 +28,8 @@ const STEPS: readonly ReactNode[] = [
 
 /** How to get the keys (Designer spec rd-settings 3; hand-off 4.4; Studio kit.css `.is-help`, `.k-help`): the card
  *  at the right while keys are typed. `marked`: the step a failed check points at (3, the CORS policy), on
- *  `--fill`. */
-export function HelpCard({ marked = 0 }: { marked?: number }) {
+ *  `--fill`. `cors`: the policy step 3 copies (`corsOf(origin)`). */
+export function HelpCard({ cors, marked = 0 }: { cors: string; marked?: number }) {
   const { title, link, href, copy, copied } = HOST.help
   return (
     <SettingsCard label={title} className="pk-set-help">
@@ -41,7 +41,7 @@ export function HelpCard({ marked = 0 }: { marked?: number }) {
             {i === 2 ? (
               <div>
                 <span>{step}</span>
-                <CopyBlock text={CORS} copy={copy} copied={copied} />
+                <CopyBlock text={cors}copy={copy} copied={copied} />
               </div>
             ) : (
               <span>{step}</span>
