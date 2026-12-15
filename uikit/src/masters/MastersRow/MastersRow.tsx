@@ -2,6 +2,7 @@ import {
   type ContextType,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useId,
   useMemo,
@@ -11,9 +12,10 @@ import {
 import { TooltipTriggerStateContext } from "react-aria-components"
 import { Icon } from "../../ui/Icon/Icon"
 import { Tooltip } from "../../ui/Tooltip/Tooltip"
-import type { Master } from "../demo/masters"
+import type { SpreadMm } from "../../design/types"
+import type { Master } from "../types"
 import { MasterMenu } from "../MasterMenu/MasterMenu"
-import { MasterPaper } from "../MasterPaper/MasterPaper"
+import { type MasterLook, MasterPaper, type MasterPaperSlot } from "../MasterPaper/MasterPaper"
 import { NameInPlace } from "../NameInPlace/NameInPlace"
 import "./MastersRow.css"
 
@@ -63,6 +65,12 @@ const SHOWN: NonNullable<ContextType<typeof TooltipTriggerStateContext>> = {
 
 export interface MasterCellProps {
   master: RowMaster
+  /** Its paper's grid, page-number switch and texts (`MasterPaper`). */
+  look: MasterLook
+  /** The spread's size in mm (`MasterPaper`). */
+  spreadMm: SpreadMm
+  /** The host's drawing in place of the paper's texts (`MasterPaper`'s `paper`). */
+  paper?: ReactNode
   /** Drawn under the pointer (MR02, MR03). */
   hovered?: boolean
   isDefault: boolean
@@ -93,6 +101,9 @@ export interface MasterCellProps {
  *  keys are `MastersRow`'s); with the keyboard's focus it has the 2 px ring, 4 px off. */
 export function MasterCell({
   master,
+  look,
+  spreadMm,
+  paper,
   hovered,
   isDefault,
   current,
@@ -155,7 +166,7 @@ export function MasterCell({
       }}
       onBlur={hide}
     >
-      <MasterPaper master={master} width={CELL} />
+      <MasterPaper master={master} width={CELL} spreadMm={spreadMm} {...look} paper={paper} />
       <div className="pk-mcell-label">
         <span className="pk-mcell-name">
           <i>{master.letter}</i>
@@ -232,6 +243,12 @@ export function walk(cells: readonly HTMLElement[], from: number, key: string): 
 export interface MastersRowProps {
   /** The book's masters in their order. */
   masters: readonly RowMaster[]
+  /** A master's paper by value: its grid, its page-number switch, its texts and their live parts' values. */
+  look: (master: RowMaster) => MasterLook
+  /** The spread's size in mm: the papers' shape and grid. */
+  spreadMm: SpreadMm
+  /** The host's drawing of a master's paper, handed to each cell in place of its texts (the kit passes none). */
+  paper?: MasterPaperSlot
   /** The master new spreads take: its menu has the tick and its `Delete` is off. */
   def: string
   /** The master drawn under the pointer as a scenario opens (MR02), by letter; the first real move hands over. */
@@ -273,6 +290,9 @@ export interface MastersRowProps {
  *  opens its menu, Del deletes it (the default says why instead). A master deleted hands focus to the one before. */
 export function MastersRow({
   masters,
+  look,
+  spreadMm,
+  paper,
   def,
   under,
   folded: foldedAtStart = false,
@@ -392,6 +412,9 @@ export function MastersRow({
           <MasterCell
             key={m.letter}
             master={m}
+            look={look(m)}
+            spreadMm={spreadMm}
+            paper={paper?.(m, CELL)}
             hovered={forced === m.letter}
             isDefault={m.letter === def}
             current={stop === m.letter}

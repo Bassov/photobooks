@@ -2,12 +2,19 @@ import { useLayoutEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import "../../book/Carried/Carried.css"
 import type { CarriedBox } from "../../book/Carried/Carried"
-import type { Master } from "../demo/masters"
-import { MasterPaper } from "../MasterPaper/MasterPaper"
+import type { SpreadMm } from "../../design/types"
+import type { Master } from "../types"
+import { type MasterLook, MasterPaper, type MasterPaperSlot } from "../MasterPaper/MasterPaper"
 import "./CarriedMaster.css"
 
 export interface CarriedMasterProps {
   master: Master
+  /** Its paper by value: its grid, its page-number switch, its texts and their live parts' values. */
+  look: MasterLook
+  /** The spread's size in mm: the picture's shape and grid. */
+  spreadMm: SpreadMm
+  /** The host's drawing of the master's paper, in place of its texts (the kit passes none). */
+  paper?: MasterPaperSlot
   /** The pointer, in window px: the picture hangs centred on it. */
   x: number
   y: number
@@ -29,9 +36,9 @@ const token = (name: string, or: string) =>
  *  −2° as rd-book's `Carried` is, with rd-book's ink chip on its top right corner holding the master's letter. It
  *  wears `Carried`'s own rules (`.pk-carried`, `.pk-carried-n`), hangs in the window over everything, takes no
  *  pointer and is not read (the row's master is). */
-export function CarriedMaster({ master, x, y, back = null, onBack }: CarriedMasterProps) {
+export function CarriedMaster({ master, look, spreadMm, paper, x, y, back = null, onBack }: CarriedMasterProps) {
   const root = useRef<HTMLDivElement>(null)
-  const height = (CARRIED_W * 210) / 560
+  const height = (CARRIED_W * spreadMm.h) / spreadMm.w
   // back to its place in the row: the box flies onto the master's paper and straightens (as `Carried`'s way back)
   const done = useRef(onBack)
   done.current = onBack
@@ -64,7 +71,13 @@ export function CarriedMaster({ master, x, y, back = null, onBack }: CarriedMast
       data-back={back ? "" : undefined}
       style={{ left: x - CARRIED_W / 2, top: y - height / 2, width: CARRIED_W, height }}
     >
-      <MasterPaper master={master} width={CARRIED_W} />
+      <MasterPaper
+        master={master}
+        width={CARRIED_W}
+        spreadMm={spreadMm}
+        {...look}
+        paper={paper?.(master, CARRIED_W)}
+      />
       <b className="pk-carried-n">{master.letter}</b>
     </div>,
     document.body,

@@ -1,7 +1,9 @@
 import { BOOK } from "../../book/demo/book"
 import { type DesignFrame, type DesignGrid, SPREAD_MM } from "../../design/demo/spreads"
 import { clampGrid, type GridKey } from "../../design/demo/spreadPanel"
-import { partChar } from "../../design/demo/typing"
+import { liveValues, partChar } from "../../design/demo/typing"
+import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import type { MasterLook } from "../MasterPaper/MasterPaper"
 import type { Master } from "../types"
 
 /* The sample book's masters (Studio kit.js `MASTERS`, `MASTER_OF`; hand-off rd-masters 4.1, 4.2, 4.4; Designer
@@ -103,6 +105,14 @@ export const masterOf = (letter: string | null) => MASTERS.find((m) => m.letter 
 export const gridOfMaster = (m: Master | undefined): DesignGrid => m?.grid ?? GRID_A
 /** Whether a master shows its page numbers; on for a master with no switch of its own. */
 export const numbersOn = (m: Master | undefined): boolean => m?.numbers ?? true
+/** A master's paper as the sample draws it (`MasterPaper`'s values): its grid, its page-number switch, its texts and
+ *  their live parts read on the first spread that takes it in the sample book. */
+export const lookOf = (m: Master): MasterLook => ({
+  grid: gridOfMaster(m),
+  numbers: numbersOn(m),
+  texts: textsOf(m),
+  values: liveValues(undefined, SAMPLE_BOOK.title, pagesOfMaster(MASTER_OF, m.letter)),
+})
 /** Whether a master's margins go together; on for a master with no switch of its own. */
 export const sameOn = (m: Master | undefined): boolean => m?.same ?? true
 
