@@ -179,6 +179,7 @@ export {
   nextParentLetter,
   parentAsSpread,
   parentLetter,
+  parentPhotosToSpreads,
   removeParent,
   renameParent,
   resolveParentFrames,
