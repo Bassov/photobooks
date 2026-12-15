@@ -38,3 +38,12 @@ Only the files below and `e2e/kit-next-shelf-noscript.spec.ts`. Off limits: `src
 ## Perf
 
 - Kit only; the no-script page is a static string with no scene. No budget moves.
+
+## Done
+
+- 2026-12-15: SH22 at 390 × 844 and SH24 at 1440 × 900 match §2.4 within 0.5 px (SH24: columns at 28, 381, 734,
+  1087, each 325, 25 rows, footer 1355.8, root `scrollHeight` 1419, the wheel scrolls the root); SH23 one row, tick
+  18; SH25 on SH18's line box, no `ol`; 19 books one column 640 (footer 1139.8, page 1203), 20 `is-long` 4 × 5;
+  pointer underline, Tab ring, a press keeps the address; 844 × 390 footer 63. SH28: Scotland is the kit's portrait
+  (28 of 28), so its tick is 18 from 405.1, its foot at §6's 423.1 (409.1 + 14). KH5's `page.ts` / `noscript.css`
+  needed no edit.
