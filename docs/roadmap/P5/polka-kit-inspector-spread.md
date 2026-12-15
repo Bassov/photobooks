@@ -18,13 +18,13 @@ demo/drag.ts,demo/snap.ts,FrameMenu/**}`, `scripts/check-polka-tree.mjs`, `.depe
 `src/editor/**`, `src/main.tsx`, `src/oldTree*`. `MasterSection.tsx` is wave 4's (unedited). D8: no
 interface-size checks; D9: no Cyrillic gaps.
 
-- [ ] `demo/spreadPanel.ts` → `design/Inspector/grid.ts`, the pure part only (`GridKey`, `GridSource`,
+- [x] `demo/spreadPanel.ts` → `design/Inspector/grid.ts`, the pure part only (`GridKey`, `GridSource`,
       `GRID_RANGES`, `clampGrid`, `gridValue`, `BACKGROUNDS`; nothing of `demo/`, `sample/`, `book/demo/`,
       `frame/demo/`); the sample's `MASTER_GRID`, `BOOK_GRID` and the panel's state stay in the demo file, which
       re-exports the rest.
-- [ ] `GridSection.tsx`, `BackgroundSection.tsx`, `TextSection.tsx`: parts, `From photo` rows and the frame's lines
+- [x] `GridSection.tsx`, `BackgroundSection.tsx`, `TextSection.tsx`: parts, `From photo` rows and the frame's lines
       by props, no import of `design/demo/` or sample data (the demo wrappers pass the sample's values).
-- [ ] Door lines in `src/polka/kitDesign.ts` for `grid` and the three sections, with `kitDesign.test.ts` lines; a
+- [x] Door lines in `src/polka/kitDesign.ts` for `grid` and the three sections, with `kitDesign.test.ts` lines; a
       line that needs a `check-polka-tree.mjs` edit is held back and named in the PR body.
 - **Browser check:** none beyond the kit design e2e specs that `git grep -l` in `e2e/` finds for the grid,
   background and text inspector classes, run unedited; the built `uikit/dist` stylesheet is byte-identical.
@@ -39,3 +39,12 @@ interface-size checks; D9: no Cyrillic gaps.
 - The kit design e2e specs found by `git grep -l` in `e2e/` for the grid / background / text inspector classes
   pass unedited; `pnpm uikit:build` + `pnpm uikit:typecheck` green.
 - PR body lists each Spec KD5 line and how it is met.
+
+## Done
+
+`design/Inspector/grid.ts` (`GridKey`, `GridSource`, `GRID_RANGES`, `clampGrid`, `gridValue`, `BACKGROUNDS`;
+nothing of `design/demo/` or the sample; `demo/spreadPanel.ts` re-exports); `GridSection` imports `./grid`,
+`TextSection` the pure `design/typing`; `BackgroundSection` already took its swatches by props. The four door
+lines are held back: each needs a `DESIGN_MODULES` entry in `scripts/check-polka-tree.mjs` (off limits), and the
+`TextSection` line also needs app-tsc fixes in `Inspector/Inspector.tsx` and `design/typing.ts` (out of lane). No
+CSS or CSS import changed; 29 inspector kit e2e tests pass unedited.
