@@ -250,9 +250,9 @@ test('E1 the bar’s parts and order are the kit’s “Whole book”', async ({
   const product = await measure(page)
 
   expectParity(product, kit)
-  // the parts not built yet stand off (Spec §2); the history has steps
+  // the parts not built yet stand off (Spec §2), the size button is on (P37c); the history has steps
   await expect(btn(page, 'Preview')).toBeDisabled()
-  await expect(bar(page).locator('.pk-size')).toBeDisabled()
+  await expect(bar(page).locator('.pk-size')).toBeEnabled()
   await expect(
     page.getByRole('radio', { name: 'Design', exact: true }),
   ).toBeDisabled()

@@ -46,13 +46,13 @@ describe('size button', () => {
 describe('parts not built yet', () => {
   // the name predates P39a (Finish is `useFinishButton()` now); kept for the test ratchet
   it('draws Design, Preview, Finish and the size off, and two "…" rows', () => {
-    expect(BAR_OFF).toEqual(['design', 'preview', 'size'])
+    expect(BAR_OFF).toEqual(['design', 'preview'])
   })
 
   it('leaves Finish on, read at the module’s load', async () => {
     vi.resetModules()
     const fresh = await import('./barModel')
-    expect(fresh.BAR_OFF).toEqual(['design', 'preview', 'size'])
+    expect(fresh.BAR_OFF).toEqual(['design', 'preview'])
     expect(MORE_OFF).toEqual(['shortcuts', 'settings'])
   })
 })
