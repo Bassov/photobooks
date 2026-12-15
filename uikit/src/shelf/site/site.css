@@ -7,3 +7,9 @@
   container: pk-site / size;
   overflow: hidden;
 }
+/* the no-script page (rd-prod-w8-1 §2.1, shelf/noscript.css): a document that grows with its block, so the root asks
+   only its width and scrolls inside its box */
+.pk-site.is-doc {
+  container-type: inline-size;
+  overflow: hidden auto;
+}

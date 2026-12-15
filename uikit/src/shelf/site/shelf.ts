@@ -15,14 +15,17 @@
 import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
+import "./noscript.css"
 import { Book3D, onFrame, POSES, renderViewSide, setCamera } from "./book3d"
 import { displaySpineCm, spineWidthCm, type Book, type PhotosById } from "./engine"
-import { pageMarkup, type ShelfOwner } from "./page"
+import { labelFacts, NO_BOOKS, noScriptMarkup, pageMarkup, type ShelfOwner } from "./page"
 import { siteRoot, type SiteRoot } from "./root"
 import { makeMap, PHONE_MAP, WIDE_MAP, type ShelfMap } from "./map"
 import { arriveAt, clampStart, GAP, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
 
 export type { ShelfOwner } from "./page"
+/** A shelf with no books (spec rd-shelf 4.6): the line where the no-script line stands (`page.ts` holds it). */
+export { NO_BOOKS } from "./page"
 
 /** One series' credit, as the sample library holds it (the fields the credits sheet reads). */
 export interface ShelfSeries {
@@ -49,8 +52,6 @@ export interface ShelfStart {
 
 /** A link to a book that is not on the shelf (spec rd-shelf 4.6): the newest is in hand, and the shelf says this. */
 export const LOST_LINK = "That book is not on this shelf any more"
-/** A shelf with no books (spec rd-shelf 4.6): the line where the no-script line stands. */
-export const NO_BOOKS = "No books on this shelf yet."
 
 export interface ShelfOptions {
   books: Book[]
@@ -62,8 +63,9 @@ export interface ShelfOptions {
   /** `false`: the footer has no `Photo credits` (nor does `start.credits` open the sheet), whatever `seriesBySlug`
    *  holds. */
   credits?: boolean
-  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript`: the
-   *  page as a browser without scripts has it, the markup and the no-script line, the scene not started (SH19). */
+  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript` (the
+   *  kit only): the page a browser without scripts reads, `noScriptMarkup` in a root that scrolls, the scene not
+   *  started (SH19, rd-prod-w8-1 §2.5). */
   hold?: "loading" | "noscript"
   /** Where "Make your own" leads; `null`: it is not drawn and `Made with Polka` stands alone (`page.ts`). */
   makeHref?: string | null
@@ -101,6 +103,44 @@ export const linkOf = (book: Book) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || book.slug
 
+/** The page a browser without scripts reads (rd-prod-w8-1 §2.5, the kit's `No script` scenarios): no `.ps-app` of
+ *  the shelf's own; the root becomes a document (`is-doc`) whose window is the box's height (`--ps-doc-h`, again on
+ *  resize) and holds `noScriptMarkup`: with `start.link` naming a book of `books`, that book's address, else the
+ *  shelf's. The kit writes no address, so every `href` of the block is `#` and a press on it does nothing; `Make
+ *  your own` keeps its link. No scene, no `is-ready`. */
+function noScriptPage(host: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
+  const want = opts.start?.link
+  const book = want ? opts.books.find((b) => linkOf(b) === want || b.slug === want) : undefined
+  const markup = noScriptMarkup(opts.owner, {
+    makeHref: opts.makeHref ?? null,
+    ...(book
+      ? { book: { ...book, shelfHref: "#" } }
+      : { books: opts.books.map((b) => ({ title: b.title, year: b.year, color: b.color, page: b.page, href: "#" })) }),
+  })
+  host.classList.add("is-doc")
+  const docH = () => host.style.setProperty("--ps-doc-h", `${String(root.box.h)}px`)
+  docH()
+  const offResize = root.onResize(docH)
+  host.insertAdjacentHTML("beforeend", markup)
+  const app = host.lastElementChild as HTMLElement
+  const still = (e: MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest('.ps-ns a[href="#"]')) e.preventDefault()
+  }
+  app.addEventListener("click", still)
+  return {
+    sel: -1,
+    select: () => {},
+    destroy() {
+      offResize()
+      app.removeEventListener("click", still)
+      app.remove()
+      host.classList.remove("is-doc")
+      host.style.removeProperty("--ps-doc-h")
+      root.destroy()
+    },
+  }
+}
+
 /** A shelf with no books (spec rd-shelf 4.6): the header without a count (the line says it), the footer, and
  *  `No books on this shelf yet.` where the no-script line stands; no row, label or map. With no photographs on the
  *  shelf there is nothing to credit, so the footer has no `Photo credits`. Shown once the fonts are in, as a shelf
@@ -137,24 +177,12 @@ const OPEN = { ry: 10, leanMin: 56, leanMax: 74, fan: -0.3 } // the turned leave
 export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   const { books, owner, photosById, creditOf } = opts
   const root = siteRoot(host)
-  // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws. The demo's
-  // <noscript> (`hold: "noscript"`) shows the page's markup as it stands, with the line, and makes no book; the
-  // header's owner is written by the script there, so the no-script page has none.
-  const noscript = opts.hold === "noscript"
-  host.insertAdjacentHTML("beforeend", pageMarkup(noscript ? { name: "", line: "" } : owner, { makeHref: opts.makeHref, hold: opts.hold }))
+  if (opts.hold === "noscript") return noScriptPage(host, root, opts)
+  // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws
+  host.insertAdjacentHTML("beforeend", pageMarkup(owner, { makeHref: opts.makeHref }))
   const app = host.lastElementChild as HTMLElement
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
   if (opts.credits === false) q(".ps-credits-btn").hidden = true
-  if (noscript) {
-    return {
-      sel: -1,
-      select: () => {},
-      destroy() {
-        app.remove()
-        root.destroy()
-      },
-    }
-  }
   if (!books.length) return emptyShelf(app, root, opts)
   const room = q(".ps-room"),
     stage = q(".ps-b3d-stage:not(.ps-hand):not(.ps-hand-out)"),
@@ -309,7 +337,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   function labelText(book: Book) {
     const title = q(".ps-label-title")
     title.textContent = book.title
-    facts(q(".ps-label-meta"), [book.year, `${book.page.w} × ${book.page.h} cm`, `${book.pageCount || book.spreads.length * 2} pages`])
+    facts(q(".ps-label-meta"), labelFacts(book))
     title.style.setProperty("--chars", String(Math.max(8, book.title.length))) // a long title is set smaller on a phone, not cut
     q(".ps-label-note").textContent = book.note || ""
     openBtn.setAttribute("aria-label", `Open ${book.title}`)
