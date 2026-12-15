@@ -691,14 +691,20 @@ test('the swap links: the keys way and back; at 480 wide the setup way stands in
     .click()
   await expect(tokenField(page)).toBeVisible()
   await page.setViewportSize({ width: 480, height: 900 })
-  const scroll = await page.evaluate(() => ({
-    page:
+  // the page lays out again for the narrow window: one column inside it, no page scroll
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.querySelector('.pk-set-steps')?.getBoundingClientRect()
+            .right ?? Infinity,
+      ),
+    )
+    .toBeLessThanOrEqual(480)
+  const pageScroll = await page.evaluate(
+    () =>
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
-    col:
-      document.querySelector('.pk-set-steps')?.getBoundingClientRect().right ??
-      0,
-  }))
-  expect(scroll.page).toBeLessThanOrEqual(0)
-  expect(scroll.col).toBeLessThanOrEqual(480)
+  )
+  expect(pageScroll).toBeLessThanOrEqual(0)
 })

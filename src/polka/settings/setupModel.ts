@@ -62,17 +62,16 @@ function stepOneStop(state: SetupState): StepOneStop {
   if (stop.kind === 'r2-off') return { stop: 'r2off' }
   const said = stop.message ?? CHECK_WORDS.other
   if (stop.kind === 'refused') {
-    return stop.code === 'missing-permission' && said.includes(KIT_REFUSED)
+    // only `discover`'s missing permission names one (`This token is missing API Tokens · Edit.…`)
+    return said.includes(KIT_REFUSED)
       ? { stop: 'refused' }
       : { fail: { head: SETUP.stops.refused[0] ?? '', reason: said } }
   }
   return { fail: { head: said, reason: '' } }
 }
 
-/** The row in hand: the failed one, the running one, else the first not done (6 once all are). */
+/** The row in hand: the first not done (the failed one, the running one, the next); 6 once all are. */
 function rowAt(rows: SetupState['progress']['rows']): number {
-  const failed = rows.indexOf('failed')
-  if (failed !== -1) return failed
   const next = rows.findIndex((row) => row !== 'done' && row !== 'warn')
   return next === -1 ? rows.length : next
 }

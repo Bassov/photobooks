@@ -84,6 +84,10 @@ function draw(start: Partial<SetupState> = {}) {
 const tokenField = () =>
   screen.getByLabelText<HTMLInputElement>('Setup token', { selector: 'input' })
 const button = (name: string) => screen.getByRole('button', { name })
+function need<T>(value: T | null): T {
+  if (value === null) throw new Error('not found')
+  return value
+}
 
 describe('SetupHost', () => {
   it('HS01, HS02: the token read once at Continue, the field empty in the same frame, handed to the machine only', () => {
@@ -153,6 +157,34 @@ describe('SetupHost', () => {
       screen.getByText('Already have a bucket? Enter its keys yourself'),
     )
     expect(swap).toHaveBeenCalledOnce()
+  })
+
+  it('HS07: the first part’s sentence: none at first or while typing; said on a wrong leave, kept while wrong, gone once right', () => {
+    const { container } = draw(STEP_TWO)
+    const WRONG = 'Use a–z, 0–9 and hyphens, like books.'
+    const first = screen.getByRole('textbox', {
+      name: 'First part of the address',
+    })
+    expect(container.textContent).not.toContain(WRONG)
+    fireEvent.change(first, { target: { value: 'bad_part' } })
+    expect(container.textContent).not.toContain(WRONG)
+    fireEvent.blur(first)
+    expect(container.textContent).toContain(WRONG)
+    fireEvent.change(first, { target: { value: 'still_bad' } })
+    expect(container.textContent).toContain(WRONG)
+    fireEvent.change(first, { target: { value: 'fine' } })
+    fireEvent.blur(first)
+    expect(container.textContent).not.toContain(WRONG)
+  })
+
+  it('HS06: a domain picked goes to the machine', () => {
+    const { container } = draw(STEP_TWO)
+    fireEvent.change(need(container.querySelector('select')), {
+      target: { value: 'nora.photo' },
+    })
+    expect(machine.setAddress).toHaveBeenCalledExactlyOnceWith({
+      zone: 'nora.photo',
+    })
   })
 
   it('the account read: focus on the address; Change: an empty token field takes focus', () => {

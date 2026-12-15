@@ -85,6 +85,15 @@ describe('setupModel', () => {
     expect(view.account).toBeUndefined()
     expect(view.rows).toHaveLength(6)
     expect(view.hrefs).toEqual(setupHrefs(''))
+    // after Change the account read before stays in the machine, but no account is known: the chooser's links,
+    // no site from a domain picked before
+    const changed = setupView({
+      ...STEP_ONE,
+      accountId: ACCOUNT,
+      zone: 'example.com',
+    })
+    expect(changed.hrefs).toEqual(setupHrefs(''))
+    expect(changed.site).toBe('')
   })
 
   it('HS04, HS05: R2 off; refused for API Tokens (the kit’s block); refused otherwise and other failures (the product’s words)', () => {
@@ -155,6 +164,15 @@ describe('setupModel', () => {
       there: true,
     })
     expect(setupView({ ...STEP_TWO, first: '' }).site).toBe('example.com')
+    // a token with two accounts: the one in hand is named
+    const OTHER = 'abcdefabcdefabcdefabcdefabcdefab'
+    const two = {
+      ...DISCOVERY,
+      accounts: [{ id: OTHER, name: 'Studio Lind' }, ...DISCOVERY.accounts],
+    }
+    expect(setupView({ ...STEP_TWO, discovery: two }).account).toBe(
+      'Nora Lind’s account',
+    )
   })
 
   it('HS07: a first part of the wrong shape, or no domain picked: Set up hosting off', () => {
@@ -204,7 +222,15 @@ describe('setupModel', () => {
       ),
     })
     expect(running).toMatchObject({ step: 3, checking: true, at: 2 })
-    expect(running.reason).toBeUndefined()
+    expect(Object.hasOwn(running, 'reason')).toBe(false)
+    // the run's step names no stop, even with no domain left in the account
+    expect(
+      setupView({
+        ...STEP_TWO,
+        step: 3,
+        discovery: { ...DISCOVERY, zonesByAccount: {} },
+      }).stop,
+    ).toBeUndefined()
     expect(running.rows[2]?.text).toBe('Connect books.example.com')
     expect(running.rows[0]?.code).toBe('pb-books-example-com')
     const failed = setupView({
@@ -270,6 +296,23 @@ describe('setupModel', () => {
       focusAfter(checking, { ...STEP_ONE, stop: { kind: 'failed' } }),
     ).toBe('token')
     expect(focusAfter(checking, STEP_ONE)).toBeUndefined()
+    // the kit's own refused block: back to the token
+    expect(
+      focusAfter(checking, {
+        ...STEP_ONE,
+        stop: {
+          kind: 'refused',
+          message: 'This token is missing API Tokens · Edit.',
+        },
+      }),
+    ).toBe('token')
+    // a failed row standing, drawn again: nothing moves
+    const failedRow = {
+      ...STEP_TWO,
+      step: 3 as const,
+      progress: { ...PENDING_PROGRESS, message: 'No.' },
+    }
+    expect(focusAfter(failedRow, failedRow)).toBeUndefined()
     expect(focusAfter(STEP_ONE, checking)).toBeUndefined()
     expect(focusAfter(checking, checking)).toBeUndefined()
   })
