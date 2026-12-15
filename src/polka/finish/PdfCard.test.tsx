@@ -159,6 +159,38 @@ describe('PdfCard', () => {
     expect(screen.queryByRole('button', { name: 'Open cover' })).toBeNull()
   })
 
+  it('done on another book: its own pages now, not the pressed book’s', () => {
+    render(<PdfCard onShow={onShow} />)
+    fireEvent.click(button('Save PDF'))
+    act(() => {
+      resetBookStore({
+        book: makeBook({
+          id: 'book-2',
+          spreads: Array.from({ length: 20 }, (_, i) =>
+            makeSpread({ id: `t${String(i)}` }),
+          ),
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      printStore.dispatch({ type: 'start', sheets: 38 })
+      printStore.dispatch({
+        type: 'done',
+        file: 'other.pdf',
+        layout: 'single',
+        sheets: 38,
+        bytes: 1_048_576,
+        skipped: NO_SKIP,
+        handle: PAGES,
+        cover: null,
+        library: 'Family',
+      })
+    })
+    expect(screen.queryByText('18 pages, 1 MB')).toBeNull()
+    expect(screen.getByText(/^\d+ pages, 1 MB$/)).toBeTruthy()
+  })
+
   it('done: one row a file with the pages at the press; Open pages and Open cover open each', () => {
     render(<PdfCard onShow={onShow} />)
     fireEvent.click(button('Save PDF'))

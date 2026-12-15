@@ -81,10 +81,26 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
   }, [host, open])
 }
 
+/** Esc with the focus out of the sheet (Tab past its last stop, on the page's `body`) closes it too (P39a Must
+ *  S6): the kit's sheet hears Esc only inside it, and stops the ones it closes on before they reach the document. */
+function onEscOutside(e: KeyboardEvent): void {
+  if (e.key === 'Escape') closeFinish()
+}
+
+function useEscOutside(): void {
+  useEffect(() => {
+    document.addEventListener('keydown', onEscOutside)
+    return () => {
+      document.removeEventListener('keydown', onEscOutside)
+    }
+  }, [])
+}
+
 /** The three cards (Spec rd-prod-w6 §2, §6): the PDF card (P40); Publish and the website at rest, every button of
  *  a place not built yet drawn off, from the kit's closed parts as its `Cards/*View` draw them at rest. */
 function OpenSheet() {
   const f = useFinish()
+  useEscOutside()
   return (
     <FinishSheet
       title={SHEET_WORDS.title}

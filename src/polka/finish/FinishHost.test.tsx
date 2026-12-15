@@ -171,6 +171,37 @@ describe('FinishHost', () => {
     expect(sheet()).toBeNull()
   })
 
+  it('closes on Esc with the focus out of the sheet, once; Esc does nothing after', () => {
+    render(<Editor />)
+    const finish = screen.getByRole('button', { name: 'Finish' })
+    act(() => {
+      openFinish()
+    })
+    act(() => {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    })
+    const closed = vi.spyOn(finishRuns, 'sheetClosed')
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(sheet()).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(sheet()).toBeNull()
+    expect(document.activeElement).toBe(finish)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(closed).toHaveBeenCalledTimes(1)
+    closed.mockRestore()
+  })
+
+  it('closes once on Esc inside the sheet', () => {
+    render(<Editor />)
+    act(() => {
+      openFinish()
+    })
+    const closed = vi.spyOn(finishRuns, 'sheetClosed')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(closed).toHaveBeenCalledTimes(1)
+    closed.mockRestore()
+  })
+
   it('leaves an element made inert by another alone', () => {
     const { container } = render(
       <>

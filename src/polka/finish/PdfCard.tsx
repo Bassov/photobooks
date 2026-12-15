@@ -49,26 +49,27 @@ function readRuns() {
 }
 
 /** The book's pages at the press: the PDF is the book as it was then (a done row says how many). */
-let pressedPages: number | null = null
+let pressed: { bookId: string; pages: number } | null = null
 
 /** `Save PDF` (the book now, its pages kept for the done row) or, failed, `Try again` (the same snapshot). */
 function savePdf(
   run: PdfRun,
   marks: boolean,
   layout: PrintLayout,
+  bookId: string,
   pages: () => number,
 ): void {
   if (run.at === 'fail') {
     retryPrint(marks, layout)
     return
   }
-  pressedPages = pages()
+  pressed = { bookId, pages: pages() }
   startPrint(marks, layout)
 }
 
-/** The done row's pages: the book's at the press, else (a run started elsewhere) the book's now. */
-function pagesShown(now: () => number): number {
-  return pressedPages ?? now()
+/** The done row's pages: this book's at the press, else (a run started elsewhere, another book) the book's now. */
+function pagesShown(bookId: string, now: () => number): number {
+  return pressed?.bookId === bookId ? pressed.pages : now()
 }
 
 /** An open button's press: the file in a tab. */
@@ -129,10 +130,10 @@ export function PdfCard({
   const W = wordsOf(run)
   const drawn = drawnOptions(run, options)
   const pagesNow = () => printCounts(book, profiles, layout).pages
-  const shown = shownOf(run, pagesShown(pagesNow))
+  const shown = shownOf(run, pagesShown(book.id, pagesNow))
   const list = checkFor(check, options)
   const save = () => {
-    savePdf(run, options.bleed, layout, pagesNow)
+    savePdf(run, options.bleed, layout, book.id, pagesNow)
   }
   const block =
     shown.at === 'rest' ? (
