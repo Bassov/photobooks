@@ -38,7 +38,7 @@ export function Preview({ title, book, hint, onOpenBook, onClose, leaving, onLef
         <b className="pk-preview-title">{title}</b>
         <span className="pk-preview-word">Preview</span>
         <span className="pk-preview-gap" />
-        <Button form="main" onPress={onOpenBook}>
+        <Button form="main" {...(onOpenBook ? { onPress: onOpenBook } : null)}>
           <span>Open the book</span>
           <Icon name="arrow" />
         </Button>

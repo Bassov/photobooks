@@ -100,8 +100,8 @@ export function mountPreview(host: HTMLElement, opts: PreviewOptions): PreviewBo
     onClose: () => void closeBook(),
     nextOf: () => undefined,
     form: "preview",
-    face: opts.face,
-    fullRoot: opts.root,
+    ...(opts.face ? { face: opts.face } : null),
+    ...(opts.root ? { fullRoot: opts.root } : null),
     ...(typeof opts.start === "object" && opts.start.fullscreen === false ? { fullscreen: false } : null),
   })
 
@@ -114,7 +114,7 @@ export function mountPreview(host: HTMLElement, opts: PreviewOptions): PreviewBo
     credit: opts.credit,
     minSpineCm: displaySpineCm(book),
     shadowLayer: shadows,
-    face: opts.face,
+    ...(opts.face ? { face: opts.face } : null),
   })
   stage.append(it.el)
   let state: PreviewState = "hand",

@@ -259,8 +259,11 @@ export const SETTINGS_MODULES = Object.freeze([
 ])
 /** The polka tree's Shelf door (Designer Spec rd-prod-w8 §3): the Preview's parts, from KH4. */
 export const KIT_SHELF_TS = `${TREE}/kitShelf.ts`
-/** Modules of `uikit/src/` the polka tree's Shelf door opens; empty until KH4. */
-export const KIT_SHELF_MODULES = Object.freeze([])
+/** Modules of `uikit/src/` the polka tree's Shelf door opens, in this order (rd-prod-w8 §3, P50a). */
+export const KIT_SHELF_MODULES = Object.freeze([
+  'frame/Preview/Preview',
+  'shelf/PreviewBook/preview',
+])
 /** Modules of `uikit/src/` the site's door `src/shelf/kit.ts` opens, in this order; each KH item adds what it closed. */
 export const SHELF_MODULES = Object.freeze([
   'shelf/site/arrive',
@@ -293,7 +296,7 @@ const SHELF_ALLOW_RE =
   /^uikit\/src\/(?:shelf\/site\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
 /** Where the polka tree's Shelf door's closure may go: the site's parts and `frame/Preview/`. */
 const KIT_SHELF_ALLOW_RE =
-  /^uikit\/src\/(?:(?:shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
+  /^uikit\/src\/(?:(?:ui|shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone|cover\/tone)\.)/
 /**
  * Where a closed door's closure may go: whole folders and single modules (any extension) below `uikit/src/`.
  * @param {readonly string[]} folders

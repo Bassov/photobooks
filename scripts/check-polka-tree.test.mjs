@@ -20,6 +20,7 @@ import {
   KIT_CSS_IMPORTS,
   KIT_SAMPLE_TS,
   KIT_SETTINGS_TS,
+  KIT_SHELF_MODULES,
   KIT_SHELF_TS,
   KIT_START_TS,
   KIT_TS,
@@ -108,6 +109,7 @@ const goodCoverDoor = doorOf(COVER_MODULES)
 const goodSettingsDoor = doorOf(SETTINGS_MODULES)
 const goodShelfDoor = doorOf(SHELF_MODULES)
 const goodDesignDoor = doorOf(DESIGN_MODULES)
+const goodKitShelfDoor = doorOf(KIT_SHELF_MODULES)
 /** A stand-in file for every closed module. */
 const closedStandIns = Object.fromEntries(
   [
@@ -118,6 +120,7 @@ const closedStandIns = Object.fromEntries(
     ...SETTINGS_MODULES,
     ...SHELF_MODULES,
     ...DESIGN_MODULES,
+    ...KIT_SHELF_MODULES,
   ].map((m) => [`uikit/src/${m}.tsx`, 'export const part = 1\n']),
 )
 const goodStartDoor = [
@@ -136,7 +139,7 @@ const goodDoors = {
   [KIT_FINISH_TS]: goodFinishDoor,
   [KIT_COVER_TS]: goodCoverDoor,
   [KIT_SETTINGS_TS]: goodSettingsDoor,
-  [KIT_SHELF_TS]: '',
+  [KIT_SHELF_TS]: goodKitShelfDoor,
   [SHELF_KIT_TS]: goodShelfDoor,
   [KIT_DESIGN_TS]: goodDesignDoor,
 }
@@ -374,6 +377,9 @@ describe('checkPolkaTree', () => {
         (m) =>
           `src/polka/kitSettings.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...KIT_SHELF_MODULES.map(
+        (m) => `src/polka/kitShelf.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       ...SHELF_MODULES.map(
         (m) => `src/shelf/kit.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
@@ -393,7 +399,8 @@ describe('checkPolkaTree', () => {
         COVER_MODULES.length +
         SETTINGS_MODULES.length +
         SHELF_MODULES.length +
-        DESIGN_MODULES.length,
+        DESIGN_MODULES.length +
+        KIT_SHELF_MODULES.length,
     )
   })
 
@@ -790,15 +797,16 @@ describe('the shelf tree src/shelf/', () => {
   })
 
   it('T1 holds kitShelf.ts empty until its modules are listed', () => {
-    expect(rules(KIT_SHELF_TS, '')).toEqual([])
+    expect(rules(KIT_SHELF_TS, goodKitShelfDoor)).toEqual([])
     expect(
       checkPolkaFile(
         KIT_SHELF_TS,
-        "export * from '../../uikit/src/frame/Preview/Preview'\n",
+        "export * from '../../uikit/src/frame/Preview/PreviewHost'\n",
         ctx,
       ).map((f) => f.detail),
     ).toEqual([
-      "not a door line: export * from '../../uikit/src/frame/Preview/Preview'",
+      "not a door line: export * from '../../uikit/src/frame/Preview/PreviewHost'",
+      ...KIT_SHELF_MODULES.map((m) => `no line for uikit/src/${m}`),
     ])
   })
 
@@ -874,19 +882,23 @@ describe('the shelf tree src/shelf/', () => {
       'uikit/src/core/win.ts',
       'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
       'uikit/src/cover/demo/tone.ts',
-      'uikit/src/cover/tone.ts',
       'uikit/src/sample/photos.ts',
-      'uikit/src/ui/Button/Button.tsx',
       'uikit/src/settings/a.ts',
       'uikit/src/finish/a.ts',
       'uikit/src/start/a.ts',
       'uikit/src/demo/walk.ts',
     ]
-    for (const t of [...ok, 'uikit/src/frame/Preview/PreviewHost.tsx']) {
+    /** The Preview's own parts reach the kit's ui/ and cover/tone; the site door does not. */
+    const previewOnly = [
+      'uikit/src/frame/Preview/PreviewHost.tsx',
+      'uikit/src/cover/tone.ts',
+      'uikit/src/ui/Button/Button.tsx',
+    ]
+    for (const t of [...ok, ...previewOnly]) {
       expect(reach(KIT_SHELF_TS, t), t).toEqual([])
     }
     for (const t of ok) expect(reach(SHELF_KIT_TS, t), t).toEqual([])
-    for (const t of [...bad, 'uikit/src/frame/Preview/PreviewHost.tsx']) {
+    for (const t of [...bad, ...previewOnly]) {
       expect(reach(SHELF_KIT_TS, t), t).toEqual([t])
     }
     for (const t of [...bad, 'uikit/src/frame/Preview/demo/a.ts']) {
