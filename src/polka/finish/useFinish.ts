@@ -26,17 +26,16 @@ import {
 import { bookSideOf, type BookSideOf } from './bookSide'
 import { useCheck } from './useCheck'
 
-const BOOKLET_OF: Readonly<Record<PdfOptions['layout'], Booklet>> = {
-  single: 'None',
-  '2up': '2 pages a side',
-  '4up': '4 pages a side',
-}
-
 /** The options kept for the book (P42a's `pdfOptions`) as the kit's value. */
 export function optionsOf(stored: PdfOptions): PdfOptionsValue {
+  const bookletOf: Readonly<Record<PdfOptions['layout'], Booklet>> = {
+    single: 'None',
+    '2up': '2 pages a side',
+    '4up': '4 pages a side',
+  }
   return {
     open: stored.open,
-    booklet: BOOKLET_OF[stored.layout],
+    booklet: bookletOf[stored.layout],
     bleed: stored.bleed,
   }
 }
@@ -48,20 +47,15 @@ export function layoutOf(booklet: Booklet): PrintLayout {
   return 'single'
 }
 
-/** Pages on one sheet printed both sides. */
-const PAGES_PER_SHEET: Readonly<Record<Booklet, number>> = {
-  None: 1,
-  '2 pages a side': 4,
-  '4 pages a side': 8,
-}
-
-/** The line under the open options: the book's pages, the booklet's sheets, the cover file with its spine. */
+/** The line under the open options: the book's pages, the booklet's sheets (a sheet printed both sides holds 4
+ *  pages of `2 pages a side`, 8 of `4 pages a side`; none for no booklet), the cover file with its spine. */
 export function makesOf(value: PdfOptionsValue, book: Book): string {
   const pages = pagesOf(book.spreads.length)
   const cover = bookCoverGeometry(book)
+  const perSheet = value.booklet === '4 pages a side' ? 8 : 4
   return makes(value, {
     pages,
-    sheets: Math.ceil(pages / PAGES_PER_SHEET[value.booklet]),
+    sheets: Math.ceil(pages / perSheet),
     cover: `${fmtN(mmToCm(cover.coverW))} × ${fmtN(mmToCm(cover.trimH))} cm`,
   })
 }
@@ -101,15 +95,10 @@ const readBook = () => getBookStoreSnapshot().book
 function useHosting(): HostingSummary | null {
   const [hosting, setHosting] = useState<HostingSummary | null>(null)
   useEffect(() => {
-    let live = true
+    // a summary read after the sheet closed is set on nothing (React drops it)
     void loadFinishHosting()
       .catch(() => null)
-      .then((summary) => {
-        if (live) setHosting(summary)
-      })
-    return () => {
-      live = false
-    }
+      .then(setHosting)
   }, [])
   return hosting
 }

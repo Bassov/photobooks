@@ -93,6 +93,9 @@ describe('FinishHost', () => {
       'Untitled book',
     )
     expect(screen.getByTestId('frame').hasAttribute('inert')).toBe(true)
+    expect(
+      document.querySelector('.po-finish-host')?.hasAttribute('inert'),
+    ).toBe(false)
     for (const label of ['Save PDF', 'Connect hosting', 'Choose folder…']) {
       expect(
         screen.getByRole('button', { name: label }).hasAttribute('disabled'),
@@ -128,6 +131,16 @@ describe('FinishHost', () => {
           .hasAttribute('disabled'),
       ).toBe(true)
     })
+    expect(screen.getByText(/photos\.example\.com/)).toBeTruthy()
+    expect(screen.queryByText(/^Publishing sends the book/)).toBeNull()
+  })
+
+  it('takes no focus while closed', () => {
+    const other = document.body.appendChild(document.createElement('input'))
+    other.focus()
+    render(<Editor />)
+    expect(document.activeElement).toBe(other)
+    other.remove()
   })
 
   it('closes on Esc and on the cross, the focus back on Finish', () => {
@@ -174,5 +187,31 @@ describe('FinishHost', () => {
     })
     unmount()
     expect(finishRuns.getSnapshot().open).toBe(false)
+  })
+
+  it('leaves the runs alone when the editor leaves with the sheet closed', () => {
+    const closed = vi.spyOn(finishRuns, 'sheetClosed')
+    const { unmount } = render(<Editor />)
+    unmount()
+    expect(closed).not.toHaveBeenCalled()
+    closed.mockRestore()
+  })
+
+  it('installs the e2e seam only in a test-fixtures build', async () => {
+    delete window.__polkaFinish
+    vi.stubEnv('VITE_TEST_FIXTURES', '')
+    vi.resetModules()
+    await import('./FinishHost')
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50)
+    })
+    expect(window.__polkaFinish).toBeUndefined()
+    vi.stubEnv('VITE_TEST_FIXTURES', '1')
+    vi.resetModules()
+    await import('./FinishHost')
+    await vi.waitFor(() => {
+      expect(window.__polkaFinish).toBeDefined()
+    })
+    vi.unstubAllEnvs()
   })
 })

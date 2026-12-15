@@ -40,10 +40,8 @@ const FINISH_BUTTON = ".pk-topbar [data-form='main']"
 function useUnder(host: { current: HTMLElement | null }, open: boolean) {
   const was = useRef(open)
   useLayoutEffect(() => {
-    const el = host.current
     const opened = was.current
     was.current = open
-    if (!el) return
     if (!open) {
       if (opened) {
         document
@@ -52,12 +50,11 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
       }
       return
     }
-    const made: Element[] = []
-    for (const sibling of el.parentElement?.children ?? []) {
-      if (sibling === el || sibling.hasAttribute('inert')) continue
-      sibling.setAttribute('inert', '')
-      made.push(sibling)
-    }
+    const el = host.current
+    const made = [...(el?.parentElement?.children ?? [])].filter(
+      (sibling) => sibling !== el && !sibling.hasAttribute('inert'),
+    )
+    for (const sibling of made) sibling.setAttribute('inert', '')
     return () => {
       for (const sibling of made) sibling.removeAttribute('inert')
     }

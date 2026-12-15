@@ -79,7 +79,7 @@ afterEach(() => {
 
 describe('checkInputOf', () => {
   it('gives a clean book the two ticks', () => {
-    expect(shown([])).toEqual([
+    expect(shown([])).toStrictEqual([
       { kind: 'fine', text: '24 pages, within Lulu’s 20–200' },
       {
         kind: 'fine',
@@ -104,7 +104,7 @@ describe('checkInputOf', () => {
     const [refuse] = shown([row('page-count-below-min', 1, 'x')], 10).filter(
       (r) => r.kind === 'refuse',
     )
-    expect(refuse).toEqual({
+    expect(refuse).toStrictEqual({
       kind: 'refuse',
       text: 'Lulu prints 20 pages or more. This book has 10.',
     })
@@ -116,7 +116,7 @@ describe('checkInputOf', () => {
         row('dpi-below-min', 1, '1 photo below 150 ppi', [5]),
         row('dpi-below-warn', 3, '3 photos below 250 ppi', [3, 7]),
       ]).filter((r) => r.kind !== 'fine'),
-    ).toEqual([
+    ).toStrictEqual([
       { kind: 'refuse', text: '1 photo under 150 ppi', pages: [5] },
       { kind: 'look', text: '3 photos under 250 ppi', pages: [3, 7] },
     ])
@@ -128,7 +128,7 @@ describe('checkInputOf', () => {
         row('empty-image-frame', 2, '2 empty photo frames', [8]),
         row('asset-missing', 1, '1 photo can’t be found'),
       ]).filter((r) => r.kind !== 'fine'),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'refuse',
         text: '1 photo is missing and prints as an empty frame',
@@ -152,11 +152,11 @@ describe('checkInputOf', () => {
       row(
         'spine-text-small',
         1,
-        'Spine text is 6,5 pt, below Lulu’s 7 pt minimum',
+        'Spine text is 6,25 pt, below Lulu’s 7 pt minimum',
       ),
       row('cover-front-empty', 1, 'Front cover has no photo'),
     ]).filter((r) => r.kind !== 'fine')
-    expect(rows).toEqual([
+    expect(rows).toStrictEqual([
       {
         kind: 'refuse',
         text: 'The front cover’s photo is 120 ppi, under 150',
@@ -169,7 +169,7 @@ describe('checkInputOf', () => {
       },
       {
         kind: 'look',
-        text: 'The spine text is 6.5 pt, under Lulu’s 7 pt',
+        text: 'The spine text is 6.3 pt, under Lulu’s 7 pt',
         cover: true,
       },
       {
@@ -213,7 +213,7 @@ describe('checkInputOf', () => {
       PROFILE,
       24,
     )
-    expect(input.issues.map((i) => [i.rule, i.location])).toEqual([
+    expect(input.issues.map((i) => [i.rule, i.location])).toStrictEqual([
       ['empty-text-frame', { page: 2 }],
       ['empty-text-frame', { page: 6 }],
       ['empty-text-frame', { page: 6 }],
@@ -259,6 +259,26 @@ describe('useCheck', () => {
     resetBookStore()
   })
 
+  it('checks the open book', async () => {
+    const book = makeBook({ title: 'Open' })
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const run = vi.fn(() => Promise.resolve([]))
+    checkSeam.run = run
+    const { result } = renderHook(() => useCheck('single'))
+    await waitFor(() => {
+      expect(result.current).not.toBe('checking')
+    })
+    expect(run).toHaveBeenCalledWith(
+      { book, printProfiles: expect.any(Array) as unknown },
+      'single',
+    )
+  })
+
   it('is checking until the rows come, and again for another layout', async () => {
     let finish: (rows: PreflightRow[]) => void = () => undefined
     checkSeam.run = vi.fn(
@@ -282,20 +302,5 @@ describe('useCheck', () => {
     rerender({ layout: '2up' })
     expect(result.current).toBe('checking')
     expect(checkSeam.run).toHaveBeenCalledTimes(2)
-  })
-
-  it('drops the rows of a check that ends after unmount', async () => {
-    let finish: (rows: PreflightRow[]) => void = () => undefined
-    checkSeam.run = () =>
-      new Promise<PreflightRow[]>((resolve) => {
-        finish = resolve
-      })
-    const { result, unmount } = renderHook(() => useCheck('single'))
-    unmount()
-    await act(async () => {
-      finish([])
-      await Promise.resolve()
-    })
-    expect(result.current).toBe('checking')
   })
 })

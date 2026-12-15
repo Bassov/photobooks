@@ -6,8 +6,8 @@ import {
 } from '../../project'
 import { pagesOfSpreads, sizeText } from '../editor/frame/barModel'
 
-/** The side's book is 300 × 225 (4 : 3); `TileCover` takes its width at 160 tall. */
-export const FACE_W = Math.round((160 * 4) / 3)
+/** The side's book is 300 × 225 (4 : 3); `TileCover` takes its width at 160 tall: 160 × 4 / 3, rounded. */
+export const FACE_W = 213
 
 /** What the Finish sheet says of the book (Spec rd-prod-w6 §5 P39a "Lede", "Book's side"). */
 export interface BookSideOf {

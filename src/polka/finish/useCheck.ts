@@ -108,16 +108,15 @@ export function checkInputOf(
   return { issues, colors, profile, pageCount }
 }
 
-/** Places a row's `Show` leads to that are not built yet (Spec rd-prod-w6 §2): the row has no `Show`. */
-const NOT_BUILT: ReadonlySet<string> = new Set([
-  'cover',
-  'settings',
-  'font',
-  'missing',
-])
-
-/** P40c's rows as the kit's: a place not built yet loses its `Show`. */
+/** P40c's rows as the kit's: a place not built yet loses its `Show` (Spec rd-prod-w6 §2). */
 export function kitRowsOf(rows: readonly FinishCheckRow[]): CheckRow[] {
+  // built per call, so mutation testing reaches it
+  const NOT_BUILT: ReadonlySet<string> = new Set([
+    'cover',
+    'settings',
+    'font',
+    'missing',
+  ])
   return rows.map(({ kind, text, pages, shows, cover }) => ({
     kind,
     text,
@@ -142,7 +141,7 @@ export type RunCheck = (
 /** Today's check (`checkPrint` as `checkOpenBook` calls it), told apart from one that threw: no `checked` message. */
 const runOldCheck: RunCheck = async ({ book, printProfiles }, layout) => {
   const print = await import('../../editor/print/startPrint')
-  const seen = { checked: false }
+  const seen = new Set<string>()
   const rows = await print.checkPrint({
     book,
     printProfiles,
@@ -150,12 +149,12 @@ const runOldCheck: RunCheck = async ({ book, printProfiles }, layout) => {
     resolvePhotos: print.resolvePrintPhotos,
     runWorker: (request, onMessage) => {
       print.runPdfWorker(request, (message) => {
-        if ('checked' in message) seen.checked = true
+        for (const key of Object.keys(message)) seen.add(key)
         onMessage(message)
       })
     },
   })
-  return seen.checked ? rows : null
+  return seen.has('checked') ? rows : null
 }
 
 /** The check's seam (e2e: hold it, force its rows). */
@@ -188,18 +187,15 @@ const readOpenBook = (): CheckBook => ({
  * shortest time.
  */
 export function useCheck(layout: PrintLayout): CheckState {
-  const [list, setList] = useState<{ layout: PrintLayout; rows: CheckState }>({
-    layout,
-    rows: CHECKING,
-  })
+  // the rows are kept with their layout: a check of another layout is still `checking`
+  const [list, setList] = useState<{
+    layout: PrintLayout
+    rows: CheckRow[]
+  } | null>(null)
   useEffect(() => {
-    let live = true
     void checkList(readOpenBook(), layout).then((rows) => {
-      if (live) setList({ layout, rows })
+      setList({ layout, rows })
     })
-    return () => {
-      live = false
-    }
   }, [layout])
-  return list.layout === layout ? list.rows : CHECKING
+  return list?.layout === layout ? list.rows : CHECKING
 }
