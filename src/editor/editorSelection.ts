@@ -17,22 +17,41 @@ export interface CropSelection {
 }
 
 /**
+ * The Masters tab: the left panel lists masters and the canvas shows one
+ * parent (`null` → the first parent).
+ */
+export interface MastersContext {
+  readonly parentId: string | null
+}
+
+/**
  * What the editor has selected: one kind at a time, so a cover with an
  * endpaper or Book settings with frames cannot be represented. Setting a kind
  * replaces the previous one. Crop mode rides on `none` (a double-click drops
  * the selection) or on `frames` holding just the crop frame; any other kind
- * ends it.
+ * ends it. The Masters tab rides on `none`, `frames` (master frames) and
+ * `book` (opened from a master's page-number hint); a cover or endpaper
+ * cannot be selected in Masters.
  */
 export type EditorSelection =
-  | { readonly kind: 'none'; readonly crop?: CropSelection }
+  | {
+      readonly kind: 'none'
+      readonly crop?: CropSelection
+      readonly masters?: MastersContext
+    }
   | {
       readonly kind: 'frames'
       readonly frames: FrameSelection
       readonly crop?: CropSelection
+      readonly masters?: MastersContext
     }
-  | { readonly kind: 'cover' }
-  | { readonly kind: 'endpaper'; readonly side: EndpaperSide }
-  | { readonly kind: 'book' }
+  | { readonly kind: 'cover'; readonly masters?: undefined }
+  | {
+      readonly kind: 'endpaper'
+      readonly side: EndpaperSide
+      readonly masters?: undefined
+    }
+  | { readonly kind: 'book'; readonly masters?: MastersContext }
 
 export type EditorSelectionKind = EditorSelection['kind']
 
@@ -42,11 +61,46 @@ function noSelection(): EditorSelection {
   return { kind: 'none' }
 }
 
+/** Nothing selected, with the crop and Masters context that ride on it. */
+function noneWith(
+  crop: CropSelection | undefined,
+  masters: MastersContext | undefined,
+): EditorSelection {
+  return {
+    kind: 'none',
+    ...(crop === undefined ? {} : { crop }),
+    ...(masters === undefined ? {} : { masters }),
+  }
+}
+
 /** The crop part of the selection; undefined outside crop mode. */
 export function cropOf(selection: EditorSelection): CropSelection | undefined {
   return selection.kind === 'none' || selection.kind === 'frames'
     ? selection.crop
     : undefined
+}
+
+/** The Masters context of the selection; undefined on the Pages tab. */
+export function mastersOf(
+  selection: EditorSelection,
+): MastersContext | undefined {
+  return selection.masters
+}
+
+/** `next` in the Masters context `masters` when its kind can carry one. */
+function carryMasters(
+  next: EditorSelection,
+  masters: MastersContext | undefined,
+): EditorSelection {
+  if (
+    masters === undefined ||
+    next.kind === 'cover' ||
+    next.kind === 'endpaper' ||
+    next.masters !== undefined
+  ) {
+    return next
+  }
+  return { ...next, masters }
 }
 
 /** Whether `frames` is exactly the crop frame (crop may stay on it). */
@@ -66,20 +120,24 @@ export const getEditorSelection = store.get
 
 /**
  * Replaces the selection, whatever kind it held. Crop mode stays only when
- * `next` selects the crop frame alone; any other selection ends it.
+ * `next` selects the crop frame alone; any other selection ends it. Frames,
+ * Book settings or nothing stay in the Masters context; a cover or endpaper
+ * leaves it.
  */
 export function setEditorSelection(next: EditorSelection): void {
-  const crop = cropOf(store.get())
+  const current = store.get()
+  const crop = cropOf(current)
+  const carried = carryMasters(next, mastersOf(current))
   if (
     crop !== undefined &&
-    next.kind === 'frames' &&
-    next.crop === undefined &&
-    holdsCropFrame(next.frames, crop)
+    carried.kind === 'frames' &&
+    carried.crop === undefined &&
+    holdsCropFrame(carried.frames, crop)
   ) {
-    store.set({ ...next, crop })
+    store.set({ ...carried, crop })
     return
   }
-  store.set(next)
+  store.set(carried)
 }
 
 /**
@@ -88,26 +146,28 @@ export function setEditorSelection(next: EditorSelection): void {
  */
 export function setCropSelection(crop: CropSelection | null): void {
   const current = store.get()
+  const masters = mastersOf(current)
   if (crop === null) {
     if (cropOf(current) !== undefined) {
       store.set(
         current.kind === 'frames'
-          ? { kind: 'frames', frames: current.frames }
-          : noSelection(),
+          ? carryMasters({ kind: 'frames', frames: current.frames }, masters)
+          : noneWith(undefined, masters),
       )
     }
     return
   }
   store.set(
     current.kind === 'frames' && holdsCropFrame(current.frames, crop)
-      ? { kind: 'frames', frames: current.frames, crop }
-      : { kind: 'none', crop },
+      ? carryMasters({ kind: 'frames', frames: current.frames, crop }, masters)
+      : noneWith(crop, masters),
   )
 }
 
 /**
  * Clears the selection when its kind is one of `kinds`; another kind stays.
- * Crop mode outlives a cleared frame selection (it keeps its own frame).
+ * Crop mode outlives a cleared frame selection (it keeps its own frame), and
+ * the Masters context stays.
  */
 export function clearEditorSelection(
   kinds: readonly EditorSelectionKind[],
@@ -116,8 +176,33 @@ export function clearEditorSelection(
   if (!kinds.includes(current.kind)) {
     return
   }
-  const crop = cropOf(current)
-  store.set(crop === undefined ? noSelection() : { kind: 'none', crop })
+  store.set(noneWith(cropOf(current), mastersOf(current)))
+}
+
+/**
+ * Enters the Masters context (or picks another parent in it), or leaves it
+ * (null). A frame, crop or Book settings belongs to the canvas it was picked
+ * on, so any change drops the selection; re-picking the shown parent does too
+ * but keeps the context object (tab listeners stay quiet).
+ */
+export function setMastersContext(next: MastersContext | null): void {
+  const current = store.get()
+  const was = mastersOf(current)
+  if (next === null) {
+    if (was !== undefined) {
+      store.set(noSelection())
+    }
+    return
+  }
+  const kept = was?.parentId === next.parentId ? was : next
+  if (
+    current.kind === 'none' &&
+    current.crop === undefined &&
+    current.masters === kept
+  ) {
+    return
+  }
+  store.set(noneWith(undefined, kept))
 }
 
 /** Calls `listener` only when `select` of the selection changes (Object.is). */

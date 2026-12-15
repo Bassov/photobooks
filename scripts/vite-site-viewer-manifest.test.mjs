@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  CHROME_FACES,
+  KIT_PUBLIC_DIR,
   SITE_FONTS_CSS,
-  SITE_SYSTEM_FACE,
+  SITE_ICONS,
   SITE_VIEWER_MANIFEST,
   siteFonts,
   siteViewerManifest,
@@ -118,7 +120,7 @@ describe('siteViewerManifest', () => {
     expect(siteViewerManifest(bundle(), 'site', FONTS)).toEqual({
       entry: 'assets/site.js',
       css: ['fonts/fonts.css', 'assets/view.css', 'assets/site.css'],
-      preload: ['fonts/a-latin-wght-normal.woff2', SITE_SYSTEM_FACE],
+      preload: ['fonts/a-latin-wght-normal.woff2'],
       files: [
         'assets/gl.js',
         'assets/glShared.css',
@@ -133,9 +135,37 @@ describe('siteViewerManifest', () => {
         'fonts/a-latin-wght-normal.woff2',
         'fonts/b.woff2',
         'fonts/fonts.css',
-        'fonts/inter-latin-opsz-normal.woff2',
+        'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
+        'fonts/schibsted-grotesk-latin-wght-normal.woff2',
+        'icons/apple-touch-icon.png',
+        'icons/favicon-48.ico',
+        'icons/favicon.svg',
       ],
     })
+  })
+
+  it('lists the tab icons and the chrome face once each; no web manifest, no app icons, no Site Inter Display', () => {
+    const { files, preload } = siteViewerManifest(bundle(), 'site', {
+      ...FONTS,
+      files: [...FONTS.files, ...CHROME_FACES],
+    })
+    const listed = [...CHROME_FACES, ...Object.keys(SITE_ICONS)]
+
+    expect(listed.map((file) => files.filter((f) => f === file))).toEqual(
+      listed.map((file) => [file]),
+    )
+    expect(SITE_ICONS).toEqual({
+      'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+      'icons/favicon-48.ico': 'favicon.ico',
+      'icons/favicon.svg': 'favicon.svg',
+    })
+    // No `…/favicon.ico` URL: Chromium request interception fails those.
+    expect(
+      files.filter((file) =>
+        /webmanifest|(^|\/)icon-\d|opsz|(^|\/)favicon\.ico$/.test(file),
+      ),
+    ).toEqual([])
+    expect(preload).toEqual(FONTS.preload)
   })
 
   it('throws when the entry is not in the bundle', () => {
@@ -146,14 +176,34 @@ describe('siteViewerManifest', () => {
 })
 
 describe('siteViewerManifestPlugin', () => {
-  it('emits the manifest with the public UI fonts as a build asset', async () => {
+  it('emits the manifest with the public UI fonts and the kit chrome face as build assets', async () => {
     const plugin = siteViewerManifestPlugin('site')
     const emitFile = vi.fn()
 
-    plugin.configResolved({ publicDir: 'public' })
+    plugin.configResolved({ publicDir: 'public', root: '.' })
     await plugin.generateBundle.call({ emitFile }, {}, bundle())
 
     expect(plugin.apply).toBe('build')
+    for (const face of CHROME_FACES) {
+      expect(emitFile).toHaveBeenCalledWith({
+        type: 'asset',
+        fileName: face,
+        source: await readFile(`${KIT_PUBLIC_DIR}/${face}`),
+      })
+    }
+    for (const [icon, name] of [
+      ['icons/apple-touch-icon.png', 'apple-touch-icon.png'],
+      ['icons/favicon-48.ico', 'favicon.ico'],
+      ['icons/favicon.svg', 'favicon.svg'],
+    ]) {
+      const source = await readFile(`public/${name}`)
+      expect(source.byteLength).toBeGreaterThan(0)
+      expect(emitFile).toHaveBeenCalledWith({
+        type: 'asset',
+        fileName: icon,
+        source,
+      })
+    }
     const fonts = siteFonts(await readFile('public/fonts/fonts.css', 'utf8'))
     expect(fonts.files).toHaveLength(9)
     expect(fonts.preload).toEqual([

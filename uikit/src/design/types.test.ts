@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import * as drag from "./demo/drag"
 import * as guides from "./demo/guides"
 import * as selection from "./demo/selection"
 import * as snap from "./demo/snap"
@@ -7,12 +8,15 @@ import * as state from "./demo/state"
 import * as demoTurn from "./demo/turn"
 import * as turn from "./turn"
 import {
+  angleOf,
+  boundsOf,
   DEFAULT_SPREAD_MM,
   type DesignGrid,
   gridOf,
   HANDLE_SETS,
   HANDLES,
   handleSet,
+  LABEL_ROOM_PX,
   LINE_PAST,
   lineOf,
   lyingLineOf,
@@ -162,8 +166,33 @@ describe("mmText", () => {
   })
 })
 
+describe("angleOf", () => {
+  it("reads a turned frame's angle and 0 for one not turned", () => {
+    expect(angleOf({ a: -15, b: 30 }, "b")).toBe(30)
+    expect(angleOf({ a: -15 }, "c")).toBe(0)
+  })
+})
+
+describe("boundsOf", () => {
+  it("is the box from the leftmost, topmost edge to the rightmost, lowest one", () => {
+    const frames = [
+      { x: 0.25, y: 0.5, w: 0.125, h: 0.25 },
+      { x: 0.5, y: 0.125, w: 0.25, h: 0.125 },
+    ]
+    expect(boundsOf(frames)).toEqual({ x: 0.25, y: 0.125, w: 0.5, h: 0.625 })
+  })
+
+  it("is the frame itself for one frame", () => {
+    const one = { x: 0.125, y: 0.25, w: 0.5, h: 0.25 }
+    expect(boundsOf([one])).toEqual(one)
+  })
+})
+
 describe("the demo modules re-export what moved", () => {
   it("keeps every old name on the same value", () => {
+    expect(drag.boundsOf).toBe(boundsOf)
+    expect(state.angleOf).toBe(angleOf)
+    expect(snap.LABEL_ROOM_PX).toBe(LABEL_ROOM_PX)
     expect(selection.HANDLES).toBe(HANDLES)
     expect(selection.HANDLE_SETS).toBe(HANDLE_SETS)
     expect(selection.handleSet).toBe(handleSet)

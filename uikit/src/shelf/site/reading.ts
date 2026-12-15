@@ -38,11 +38,18 @@ export interface ReadingOptions {
   /** The link a scenario names (the shelf's `start.link`): the book `start` opens. */
   link?: string
   start?: ReaderStart
+  /** Where the reader is, for the page's address: the book and the view on the screen when the reader opens and
+   *  each time it turns; `null` (and the view it closed at) when it closes. */
+  onAt?: (book: Book | null, view: number) => void
+  /** What goes full screen; default the site's root. */
+  root?: HTMLElement
 }
 
 export interface Reading {
   /** The shelf's `onOpen`. */
   open: (book: Book, view: number) => void
+  /** The reader closes, as `Shelf` closes it (an address without a book). */
+  close: () => void
   /** The site's message (the shelf's `say`: a lost link). */
   say: (text: string, o?: { held?: boolean }) => void
   destroy: () => void
@@ -54,6 +61,15 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
   let current: Book | null = null,
     dead = false,
     token = 0
+  // what `onAt` was last told: it hears a place once, however often the reader draws it
+  let toldBook: Book | null = null,
+    toldView = -1
+  const tell = (book: Book | null, view: number) => {
+    if (book === toldBook && view === toldView) return
+    toldBook = book
+    toldView = view
+    opts.onAt?.(book, view)
+  }
   const app = () => host.querySelector<HTMLElement>(".ps-app")
   const toast = createToast(host, () => host.querySelector(".ps-reader-front"))
   const reader = createReader(host, {
@@ -65,6 +81,10 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
     nextOf: (book) => books[(books.indexOf(book) + 1) % books.length],
     toast: (text) => toast.say(text),
     ...(opts.start?.fullscreen === false ? { fullscreen: false } : null),
+    fullRoot: opts.root,
+    onView: (view) => {
+      if (current) tell(current, view)
+    },
   })
 
   async function open(book: Book, view: number, then?: () => void) {
@@ -84,6 +104,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
     if (!current) return
     current = null
     token++
+    tell(null, reader.view)
     reader.close()
     app()?.classList.remove("is-reading")
     toast.reading(false)
@@ -125,6 +146,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
 
   return {
     open: (book, view) => void open(book, view),
+    close,
     say: (text, o) => toast.say(text, o),
     destroy() {
       dead = true

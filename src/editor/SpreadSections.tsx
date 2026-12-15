@@ -8,7 +8,6 @@ import {
   getLayoutBookSnapshot,
   subscribeBookStore,
 } from './bookStore'
-import { setFrameSource } from './frameSelection'
 import { InspectorSlider } from './InspectorControls'
 import { spreadMasterStatus } from './inspectorModel'
 import { parentChanges, type ParentChange } from './parentChanges'
@@ -97,8 +96,7 @@ export function MasterSpacingSection({ spreadId }: { spreadId: string }) {
                   className="spread-master-edit"
                   data-testid="spread-master-edit"
                   onClick={() => {
-                    // A frame picked on a page is not on the master canvas.
-                    setFrameSource(null)
+                    // Entering Masters drops the page's frame selection.
                     setPickedParentId(shown.id)
                     setLeftPanelTab('masters')
                   }}

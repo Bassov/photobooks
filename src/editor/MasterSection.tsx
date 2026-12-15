@@ -15,7 +15,6 @@ import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { setBookSettingsSelected } from './bookSettingsSelection'
-import { setCoverSelected } from './coverSelection'
 import { SUB } from './editorChromeTokens'
 import { GridFields } from './GridFields'
 import {
@@ -131,7 +130,6 @@ const POSITIONS: { id: PageNumberPosition; label: string }[] = [
 
 /** As the top-bar title: Book settings replaces the other inspector contexts. */
 function openBookSettings(): void {
-  setCoverSelected(false)
   setBookSettingsSelected(true)
 }
 

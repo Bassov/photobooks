@@ -19,7 +19,7 @@ export function SectionList<S extends string>({ sections, current, onPick }: Sec
         <Link
           key={s}
           className="pk-set-nav-row"
-          aria-current={s === current ? "page" : undefined}
+          {...(s === current ? { "aria-current": "page" as const } : {})}
           onPress={() => {
             onPick(s)
           }}
