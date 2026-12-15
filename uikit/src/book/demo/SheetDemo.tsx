@@ -17,6 +17,7 @@ import { SpreadPaper } from "../SpreadPaper/SpreadPaper"
 import { BOOK, type SampleBook, type Spread } from "./book"
 import { BookDemo, type BookStart } from "./BookDemo"
 import { clearOfText } from "./paper"
+import { sideOf } from "./singleBook"
 import { BACKGROUNDS, type SheetStart, useSheet } from "./useSheet"
 
 /* rd-book B11: the stage's demo with the Layouts sheet (hand-off 4.6, `04`). The sheet stands in the frame's body
@@ -74,12 +75,19 @@ export function sheetDemo(sheetStart: SheetStart) {
     usePhotoTrouble(queue)
     const trayH = useTrayHeight(start.mode)
     const region = { "--pk-toast-bottom": `${String(trayH + ABOVE_TRAY[start.view])}px` } as CSSProperties
-    const sheet = useSheet(onTable.layout, sheetStart, (toast) => {
-      queue.add({
-        text: toast.text,
-        action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined,
-      })
-    })
+    // a single page on the table: the page's tiles (rd-prod-w2-2 §4)
+    const sheet = useSheet(
+      onTable.layout,
+      sheetStart,
+      (toast) => {
+        queue.add({
+          text: toast.text,
+          action: toast.undo ? { label: "Undo", onAction: toast.undo } : undefined,
+        })
+      },
+      undefined,
+      sideOf(opened, start.spread),
+    )
     const root = useRef<HTMLDivElement>(null)
     const [t, setT] = useState<Targets>(NONE)
 

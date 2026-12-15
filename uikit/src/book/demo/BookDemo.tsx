@@ -169,7 +169,8 @@ function BookFrame({
 }: {
   start: BookStart
   wholeBook: boolean
-  onOpen: (index: number, book: SampleBook) => void
+  /** `sheet`: the Layouts sheet as the pager's turn leaves it (rd-prod-w2-2 §5); none from the whole book. */
+  onOpen: (index: number, book: SampleBook, sheet?: SheetStart) => void
 } & BookDemoFinish) {
   const [s, setS] = useState<FrameStart>(start)
   // the cover's missing file is the file's, not the cover's (M237): every frame holding it is missing too, and once
@@ -333,6 +334,7 @@ function BookFrame({
       own: (t) => setTie(t.id),
       ground,
     },
+    side,
   )
   useEffect(() => {
     tiedRef.current = sheet.tied !== null
@@ -713,13 +715,15 @@ function BookFrame({
   // collection) must not hold up a cell's Shuffle move, 240 ms from the press (rd-book R68 M224)
   const trayLater = useDeferredValue(trayNow)
   const bookView = wholeBook && s.view === "book"
-  // the pager's two ways: the cell before or after, or the cover stage's ends past the first and the last
+  // the pager's two ways: the cell before or after, or the cover stage's ends past the first and the last. The
+  // Layouts sheet goes along as it is (rd-prod-w2-2 §5): open, its tab and chip, the next cell's tiles at once and
+  // its list at the top (the frame is a fresh one); a name being typed was kept as the press took the focus
   const goPrevious = () => {
-    if (live > 0) onOpen(live - 1, book)
+    if (live > 0) onOpen(live - 1, book, sheet.carry())
     else ends?.open("front")
   }
   const goNext = () => {
-    if (live < book.spreads.length - 1) onOpen(live + 1, book)
+    if (live < book.spreads.length - 1) onOpen(live + 1, book, sheet.carry())
     else ends?.open("back")
   }
   const turnRef = useRef({ goPrevious, goNext })
@@ -948,9 +952,19 @@ function BookFrame({
  *  again on that spread in Arrange, with the scenario's book. `window` puts the frame in a window of that width
  *  × 768 (or of that width × height) on the stage, as rd-frame's A10 does, so its width rules and the whole book's columns apply. */
 export function BookDemo({ start, finish, toasts }: { start: BookStart } & BookDemoFinish) {
-  const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook } | null>(null)
+  const [opened, setOpened] = useState<{ spread: number; n: number; book: SampleBook; sheet?: SheetStart } | null>(
+    null,
+  )
   const wholeBook = start.view === "book" || start.wholeBook === true
-  const at: BookStart = opened ? { mode: "arrange", view: "spread", spread: opened.spread, book: opened.book } : start
+  const at: BookStart = opened
+    ? {
+        mode: "arrange",
+        view: "spread",
+        spread: opened.spread,
+        book: opened.book,
+        ...(opened.sheet && { sheet: opened.sheet }),
+      }
+    : start
   const frame = (
     <BookFrame
       key={opened?.n ?? 0}
@@ -958,8 +972,8 @@ export function BookDemo({ start, finish, toasts }: { start: BookStart } & BookD
       wholeBook={wholeBook}
       finish={finish}
       toasts={toasts}
-      onOpen={(spread, book) => {
-        setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1, book }))
+      onOpen={(spread, book, sheet) => {
+        setOpened((o) => ({ spread, n: (o?.n ?? 0) + 1, book, ...(sheet && { sheet }) }))
       }}
     />
   )
