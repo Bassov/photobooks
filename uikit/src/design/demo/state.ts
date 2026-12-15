@@ -178,8 +178,8 @@ export interface DesignLeft {
 /** Whether a key of the bar is a tool (`SpreadBar`'s `Tools` group). */
 export const isTool = (k: unknown): k is DesignTool => k === "select" || k === "frame" || k === "text"
 
-/** A frame's angle; 0 when it is not turned. */
-export const angleOf = (angles: Angles, id: string) => angles[id] ?? 0
+/* A frame's angle lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { angleOf } from "../types"
 
 /** `Ctrl L` (Designer spec rd-design 4.1): the selection locked, or unlocked when every frame of it is locked. */
 export function lockToggled(locked: ReadonlySet<string>, selected: readonly string[]): ReadonlySet<string> {

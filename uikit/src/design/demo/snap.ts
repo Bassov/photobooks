@@ -33,9 +33,8 @@ export {
 
 /** A moved or sized edge, or a moved frame's middle, catches within 6 px on the screen. */
 export const SNAP_PX = 6
-/** The lying line's label stands at its left end when this much table (screen px) is there, else at its right end
- *  (Designer spec rd-design 4.5). */
-export const LABEL_ROOM_PX = 60
+/* The lying line's label room lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { LABEL_ROOM_PX } from "../types"
 
 /** What an edge catches (`SnapKind`, `design/types.ts`), in order at the same distance. */
 const RANK: Readonly<Record<SnapKind, number>> = {

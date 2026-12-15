@@ -15,14 +15,8 @@ export const MIN_SIZE = { w: 5 / SPREAD_MM.w, h: 5 / SPREAD_MM.h } as const
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-/** The box around frames (the moved selection's, for the snap). */
-export function boundsOf(frames: readonly Frame[]): Frame {
-  const l = Math.min(...frames.map((f) => f.x))
-  const t = Math.min(...frames.map((f) => f.y))
-  const r = Math.max(...frames.map((f) => f.x + f.w))
-  const b = Math.max(...frames.map((f) => f.y + f.h))
-  return { x: l, y: t, w: r - l, h: b - t }
-}
+/* The box around frames lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { boundsOf } from "../types"
 
 /** How far a box may move and stay on the spread. */
 export function keepOnSpread(box: Frame, dx: number, dy: number): readonly [number, number] {
