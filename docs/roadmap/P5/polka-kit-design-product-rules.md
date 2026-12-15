@@ -16,13 +16,13 @@ but `limits.ts`, `uikit/src/design/demo/spreadPanel.ts`, `src/polka/kitDesign.ts
 only), `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`,
 `uikit/src/{masters,shelf,book,settings,ui,finish}/**`. D8: no interface-size checks; D9: no Cyrillic gaps.
 
-- [ ] `demo/drag.ts`: `keepOnSpread` lets a frame reach the bleed and past it, keeping `KEEP_MM` 5 mm on the
+- [x] `demo/drag.ts`: `keepOnSpread` lets a frame reach the bleed and past it, keeping `KEEP_MM` 5 mm on the
       spread (plan §7 decision 6); the numbers match the product's rule in `src/editor/`.
-- [ ] `demo/snap.ts`: `SNAP_PX` 8; columns and rows catch at 16 px and only while the grid shows (plan §7
+- [x] `demo/snap.ts`: `SNAP_PX` 8; columns and rows catch at 16 px and only while the grid shows (plan §7
       decision 8; product `FRAME_SNAP_PULL_PX`, `GRID_SNAP_PULL_PX`).
-- [ ] `Inspector/limits.ts`: `STYLE_RANGES` mat 0–10, line 0–2, corners 0–12 mm (product `FrameLookSections.tsx`).
-- [ ] `FrameMenu/rows.ts`: on a `fitted` photo the fit row reads `Fill frame` (product `frameMenuModel.ts`).
-- [ ] Unit tests for each: a frame dragged past the bleed stops with 5 mm on the spread; snap catches at 8 px and
+- [x] `Inspector/limits.ts`: `STYLE_RANGES` mat 0–10, line 0–2, corners 0–12 mm (product `FrameLookSections.tsx`).
+- [x] `FrameMenu/rows.ts`: on a `fitted` photo the fit row reads `Fill frame` (product `frameMenuModel.ts`).
+- [x] Unit tests for each: a frame dragged past the bleed stops with 5 mm on the spread; snap catches at 8 px and
       not at 9; grid snap off when the grid is hidden; range clamps; the `fitted` row label.
 - **Browser check:** the `e2e/kit-*` specs whose pins these numbers move (found by `git grep -n` for the symbols,
   the old range maxima and the menu words), updated and run; each named in the PR body with its reason; no other
