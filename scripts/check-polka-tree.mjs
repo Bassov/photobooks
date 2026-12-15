@@ -132,8 +132,8 @@ export const KIT_FRAME_TS = `${TREE}/kitFrame.ts`
 export const KIT_BOOK_TS = `${TREE}/kitBook.ts`
 /**
  * Modules of `uikit/src/` the frame door opens, in this order; each K item adds what it closed.
- * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: PhotoBar,
- * Preview, TrayLine, ZoomItem; ShortcutsSheet imports `react-aria`, which the product does not list.
+ * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: Preview,
+ * TrayLine; ShortcutsSheet imports `react-aria`, which the product does not list.
  */
 export const FRAME_MODULES = Object.freeze([
   'frame/BookTitle/BookTitle',
@@ -149,6 +149,10 @@ export const FRAME_MODULES = Object.freeze([
   'frame/TopBar/HistoryButton',
   'frame/TopBar/TopBarView',
   'frame/EditorFrame/EditorFrame',
+  'frame/SpreadBar/SpreadBar',
+  'frame/ZoomItem/ZoomItem',
+  'frame/PhotoBar/PhotoBar',
+  'frame/PhotoBar/placePhotoBar',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
@@ -167,10 +171,19 @@ export const BOOK_MODULES = Object.freeze([
   'book/LayoutsSheet/words',
   'book/Making/Making',
   'book/Making/timing',
+  'book/SpreadPaper/PaperBox',
+  'book/SpreadPaper/Slot',
+  'book/SpreadOnTable/OnTable',
+  'book/CaptionField/CaptionField',
+  'book/Flatplan/Plan',
 ])
 /** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
 export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`
-/** Modules of `uikit/src/` the Finish door opens, in this order; each KF item adds what it closed. */
+/**
+ * Modules of `uikit/src/` the Finish door opens, in this order; each KF item adds what it closed.
+ * Held back until they pass the product's `exactOptionalPropertyTypes` (KF2's cards and their
+ * `Cards/shared`): PdfCardView, PublishCardView, SiteCardView.
+ */
 export const FINISH_MODULES = Object.freeze([
   'finish/CopyLine/CopyLine',
   'finish/FailBlock/FailBlock',
@@ -178,7 +191,29 @@ export const FINISH_MODULES = Object.freeze([
   'finish/OutcomeCard/OutcomeCard',
   'finish/ResultFoot/ResultFoot',
   'finish/FinishSheet/grow',
+  'finish/BookSide/BookSide',
+  'finish/CheckList/CheckList',
+  'finish/PdfOptions/PdfOptions',
+  'finish/RunBlock/RunBlock',
+  'finish/words',
+  'finish/check',
+  'finish/options',
+  'finish/run',
+  'finish/cards',
+  'finish/hidden',
+  'finish/FinishSheet/useGrow',
 ])
+/**
+ * Named re-export lines the Finish door holds after its module lines, in this order: each
+ * settles a name two `export *` lines both export (TS2308). `CheckList` is the part; the
+ * check's own `CheckList` type goes through as `CheckState`.
+ */
+export const FINISH_PICKS = Object.freeze([
+  "export { CheckList } from '../../uikit/src/finish/CheckList/CheckList'",
+  "export type { CheckList as CheckState } from '../../uikit/src/finish/check'",
+])
+/** Doors that hold named re-export lines after their module lines, each with its lines (T1). */
+const DOOR_PICKS = Object.freeze({ [KIT_FINISH_TS]: FINISH_PICKS })
 /** The Cover door (Designer Spec rd-prod-w5 §3 KC0): closed parts of `uikit/src/cover/`. */
 export const KIT_COVER_TS = `${TREE}/kitCover.ts`
 /**
@@ -198,6 +233,8 @@ export const COVER_MODULES = Object.freeze([
   'cover/SpineField/Spine',
   'cover/SpineField/SpineField',
   'cover/CoverText/CoverText',
+  'cover/BookSettings/BookSettingsView',
+  'cover/settings',
 ])
 /** The Settings door (Designer Spec rd-prod-w7 §3 KS0): closed parts of `uikit/src/settings/`. */
 export const KIT_SETTINGS_TS = `${TREE}/kitSettings.ts`
@@ -211,25 +248,49 @@ export const SETTINGS_MODULES = Object.freeze([
   'settings/SettingsCard/SettingsCard',
   'settings/SettingsRows/SettingsRows',
   'settings/SetupRun/SetupRun',
+  'settings/Library/LibraryRows',
+  'settings/SectionList/SectionList',
+  'settings/SettingsPage/SettingsPage',
+  'settings/words',
+  'settings/Site/SiteFields',
+  'settings/ShopList/ShopList',
+  'settings/shops',
+  'settings/shopRules',
+  'settings/Hosting/KeysWayView',
 ])
 /** The polka tree's Shelf door (Designer Spec rd-prod-w8 §3): the Preview's parts, from KH4. */
 export const KIT_SHELF_TS = `${TREE}/kitShelf.ts`
-/** Modules of `uikit/src/` the polka tree's Shelf door opens; empty until KH4. */
-export const KIT_SHELF_MODULES = Object.freeze([])
+/** Modules of `uikit/src/` the polka tree's Shelf door opens, in this order (rd-prod-w8 §3, P50a). */
+export const KIT_SHELF_MODULES = Object.freeze([
+  'frame/Preview/Preview',
+  'shelf/PreviewBook/preview',
+])
 /** Modules of `uikit/src/` the site's door `src/shelf/kit.ts` opens, in this order; each KH item adds what it closed. */
 export const SHELF_MODULES = Object.freeze([
   'shelf/site/arrive',
+  'shelf/site/book3d',
   'shelf/site/brand',
+  'shelf/site/engine',
   'shelf/site/fullscreen',
+  'shelf/site/map',
   'shelf/site/page',
   'shelf/site/play',
+  'shelf/site/reader',
+  'shelf/site/reading',
   'shelf/site/root',
+  'shelf/site/row',
+  'shelf/site/shelf',
   'shelf/site/toast',
+  'shelf/site/zoom',
 ])
 /** The Design door (Designer Spec rd-prod-w3 §3 KD0): closed parts of `uikit/src/design/`. */
 export const KIT_DESIGN_TS = `${TREE}/kitDesign.ts`
 /** Modules of `uikit/src/` the Design door opens, in this order; each KD item adds what it closed. */
 export const DESIGN_MODULES = Object.freeze([
+  'design/Inspector/MasterSection',
+  'design/Inspector/master',
+  'design/MasterItem/MasterItem',
+  'design/MasterItem/live',
   'design/SaveStyleDialog/SaveStyleDialog',
   'design/SnapLabel/SnapLabel',
   'design/SnapLine/SnapLine',
@@ -248,7 +309,7 @@ const SHELF_ALLOW_RE =
   /^uikit\/src\/(?:shelf\/site\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
 /** Where the polka tree's Shelf door's closure may go: the site's parts and `frame/Preview/`. */
 const KIT_SHELF_ALLOW_RE =
-  /^uikit\/src\/(?:(?:shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone)\.)/
+  /^uikit\/src\/(?:(?:ui|shelf\/site|frame\/Preview)\/|(?:shelf\/PreviewBook\/preview|core\/arrival|book\/SpreadPaper\/paperTone|cover\/tone)\.)/
 /**
  * Where a closed door's closure may go: whole folders and single modules (any extension) below `uikit/src/`.
  * @param {readonly string[]} folders
@@ -274,9 +335,10 @@ const DESIGN_ALLOW_MODULES = Object.freeze([
   'book/SpreadPaper/Slot',
   'book/SpreadPaper/PaperBox',
 ])
-const DESIGN_ALLOW_RE = allowBelowKit(
-  DESIGN_ALLOW_FOLDERS,
-  DESIGN_ALLOW_MODULES,
+/** Stylesheets alone (not their modules): the paper's, the master item's type and place (rd-prod-w4 KM4). */
+const DESIGN_ALLOW_SHEETS = Object.freeze(['book/SpreadPaper/SpreadPaper.css'])
+const DESIGN_ALLOW_RE = new RegExp(
+  `${allowBelowKit(DESIGN_ALLOW_FOLDERS, DESIGN_ALLOW_MODULES).source}|^uikit/src/(?:${DESIGN_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
 )
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
@@ -346,9 +408,14 @@ function doorEntries(rel, ctx) {
   const modules = /** @type {Record<string, readonly string[]>} */ (
     MODULE_DOORS
   )[rel]
-  return modules
-    ? modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` }))
-    : null
+  if (!modules) return null
+  /** @type {readonly string[]} */
+  const picks =
+    /** @type {Record<string, readonly string[]>} */ (DOOR_PICKS)[rel] ?? []
+  return [
+    ...modules.map((m) => ({ line: kitLine(m), name: `uikit/src/${m}` })),
+    ...picks.map((line) => ({ line, name: line })),
+  ]
 }
 
 const RESOLVE_SUFFIXES = Object.freeze([

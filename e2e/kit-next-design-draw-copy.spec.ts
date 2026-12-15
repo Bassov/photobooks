@@ -350,14 +350,15 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     await page.keyboard.down('Alt')
     await dragTo(page, HERO_MIDDLE, {
       x: HERO_MIDDLE.x + 40,
-      y: HERO_MIDDLE.y + 120,
+      y: HERO_MIDDLE.y + 60,
     })
     // carrying: the hero stays where it was, its line and handles travel with the copy
     await expectBox(frame(page, 'hero'), HERO)
     await expectBox(copies(page), {
-      x: HERO.x + 40,
-      // the hero is the page's full 210 mm: kept on the spread, the copy goes across only
-      y: HERO.y,
+      // across, its right edge caught by page 8's inside margin (21 mm; the grid's 16 px pull, rd-prod-w3 KD6)
+      x: HERO.x + 21 * PX,
+      // a frame reaches the bleed and past it, 5 mm kept on the spread (rd-prod-w3 KD6): the copy goes down too
+      y: HERO.y + 60,
       width: HERO.width,
       height: HERO.height,
     })
@@ -375,9 +376,9 @@ test.describe('kit next: Design, a frame drawn and a copy carried (rd-design D7)
     await expect(copy).toHaveCount(1)
     await expect(copy).toHaveAttribute('data-frame', /^hero-copy-/)
     await expectBox(copy, {
-      x: HERO.x + 40,
-      // the hero is the page's full 210 mm: kept on the spread, the copy goes across only
-      y: HERO.y,
+      x: HERO.x + 21 * PX,
+      // let go in the bleed, it stays there
+      y: HERO.y + 60,
       width: HERO.width,
       height: HERO.height,
     })

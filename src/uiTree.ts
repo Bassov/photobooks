@@ -77,6 +77,25 @@ export function treeChunkRecovery(): Promise<StaleChunkOutcome> {
 }
 
 /**
+ * Loads a lazy part of a mounted tree (`React.lazy`): a chunk that is gone
+ * goes the stale-chunk way as the tree's own chunk does; while the page
+ * reloads the part never resolves (its Suspense fallback stays).
+ */
+export async function loadTreePart<T>(
+  load: () => Promise<T>,
+  recover: () => Promise<StaleChunkOutcome>,
+): Promise<T> {
+  try {
+    return await load()
+  } catch (error) {
+    if (isChunkLoadError(error) && (await recover()) === 'reloading') {
+      return new Promise<T>(() => undefined)
+    }
+    throw error
+  }
+}
+
+/**
  * Loads a tree's chunk. A chunk that is gone (a deploy under an open tab)
  * goes the stale-chunk way (one reload per window); other errors stay loud.
  */

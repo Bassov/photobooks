@@ -24,7 +24,7 @@ void loadUiTree(
       }
     : async () => {
         const { mountOldTree } = await import('./oldTree')
-        mountOldTree()
+        await mountOldTree()
       },
   treeChunkRecovery,
 )

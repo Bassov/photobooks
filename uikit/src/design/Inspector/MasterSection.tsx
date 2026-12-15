@@ -7,7 +7,7 @@ import { ListBoxItem } from "../../ui/ListBox/ListBox"
 import { Section } from "../../ui/Section/Section"
 import { Select } from "../../ui/Select/Select"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
-import { type MasterChange, type MasterChoice, masterWord } from "../demo/spreadPanel"
+import { type MasterChange, type MasterChoice, masterWord } from "./master"
 
 /* The Master section of a spread (Designer spec rd-design 3 row MasterSection; hand-off 4.7 "Spread, at rest",
    "A spread with no master"; Studio `_insp.js` `spread`, `_design.js` `spreadSecs`, kit.css `.k-sub`, `.k-change`,
@@ -111,7 +111,7 @@ export function MasterSection({
               None
             </ListBoxItem>
           </Select>
-          <Button form="command" size={28} isDisabled={master === null} onPress={onEdit}>
+          <Button form="command" size={28} isDisabled={master === null} onPress={() => onEdit?.()}>
             Edit master
           </Button>
         </div>

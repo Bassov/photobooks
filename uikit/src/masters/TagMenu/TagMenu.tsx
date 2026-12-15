@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
-import type { Master } from "../demo/masters"
+import type { Master } from "../types"
 import { MasterTagButton, type MasterTagButtonProps } from "../MasterTagButton/MasterTagButton"
 import "./TagMenu.css"
 

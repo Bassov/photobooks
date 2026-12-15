@@ -113,18 +113,20 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
       win.style.width = (last - first + 1) * step - MAP_GAP + 2 * MAP_CLEAR + "px"
     },
     hand(i) {
-      if (atHand >= 0) ticks[atHand].classList.remove("is-hand")
+      if (atHand >= 0) ticks[atHand]?.classList.remove("is-hand")
       atHand = i
-      if (i < 0) return
-      ticks[i].classList.add("is-hand")
+      const t = ticks[i],
+        b = books[i]
+      if (i < 0 || !t || !b) return
+      t.classList.add("is-hand")
       map.setAttribute("aria-valuenow", String(i + 1))
-      map.setAttribute("aria-valuetext", `${books[i].title}, ${books[i].year}`)
+      map.setAttribute("aria-valuetext", `${b.title}, ${b.year}`)
     },
     over(i) {
       if (i === atOver) return
-      if (atOver >= 0) ticks[atOver].classList.remove("is-over")
+      if (atOver >= 0) ticks[atOver]?.classList.remove("is-over")
       atOver = i
-      if (i >= 0) ticks[i].classList.add("is-over")
+      if (i >= 0) ticks[i]?.classList.add("is-over")
       if (form.phone) return
       tip.hidden = i < 0
       if (i < 0) {
@@ -132,8 +134,10 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
         under()
         return
       }
-      tipTitle.textContent = books[i].title
-      tipYear.textContent = String(books[i].year)
+      const b = books[i]
+      if (!b) return
+      tipTitle.textContent = b.title
+      tipYear.textContent = String(b.year)
       // centred on its tick, never past the map's two ends; the stem stays on the tick (spec 4.3, mockup.png); a name
       // wider than the map ends at its right end and grows to the left (spec rd-shelf-1 2.2)
       const mid = i * step + form.tick / 2
@@ -150,7 +154,9 @@ export function makeMap(books: readonly Book[], form: MapForm): ShelfMap {
       yearsDone = true
       // the newest, then each fifth year under its first book unless it starts within 34 px of the year before;
       // the oldest at the map's end when it clears the year before it (spec 4.3)
-      const oldest = +books[books.length - 1].year
+      const last = books.at(-1)
+      if (!last) return
+      const oldest = +last.year
       const seen = new Set<number>()
       let lastX = -99,
         lastSpan: HTMLElement | null = null

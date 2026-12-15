@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { TITLE } from "../../sample/book"
-import { changeRows, changeWord, guideName, guideWord, type ItemLook, itemName } from "./changeWord"
+import { changeRows, changeWord, guideName, guideWord, type ItemLook, itemName } from "../changeWord"
 
 /* rd-masters Spec 4.5 "The list" (Designer decision): place, size or angle → `moved`; text, style or alignment →
    `edited`; both → `moved, edited`; nothing → `changed`. */

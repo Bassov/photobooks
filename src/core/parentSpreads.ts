@@ -1,7 +1,7 @@
 import { getSpreadPageCount } from './geometry/spreadSize'
 import { mergeGridLevels } from './grid/layoutGrid'
 import { omitKey } from './omitKey'
-import { realignResolvedGrids } from './ops/grid'
+import { realign, realignResolvedGrids } from './ops/grid'
 import type { Guide } from './ops/guides'
 import type {
   Book,
@@ -11,6 +11,7 @@ import type {
   Spread,
 } from './schema'
 import { spreadParent } from './spreadParent'
+import { isTextFrame } from './text/resolveText'
 import { updateSpread } from './update'
 
 /** Where a resolved item comes from: the parent, a spread-local copy of a parent item, or the spread itself. */
@@ -333,7 +334,7 @@ export function resolveParentGuides(
 }
 
 /** First `copy-<n>` not in `taken`. */
-function nextCopyId(taken: ReadonlySet<string>): string {
+function nextCopyId(taken: ReadonlySet<string | undefined>): string {
   let n = 1
   while (taken.has(`copy-${String(n)}`)) {
     n += 1
@@ -376,7 +377,7 @@ function overrideParentItem(
   return updateSpread(book, spreadId, (spread) => {
     const items: readonly { id: string }[] =
       spreadParent(book, spread)?.[kind] ?? []
-    const source = items.find((item) => item.id === parentItemId)
+    const source = placed ?? items.find((item) => item.id === parentItemId)
     if (source === undefined || suppressedIds(spread).has(parentItemId)) {
       return spread
     }
@@ -391,7 +392,7 @@ function overrideParentItem(
       return spread
     }
     const copy = {
-      ...(placed ?? source),
+      ...source,
       id: copyId,
       overridesId: parentItemId,
     }
@@ -405,14 +406,67 @@ function overrideParentItem(
   })
 }
 
-/** Override a parent frame on the spread: a local copy the spread edits on its own. */
+/**
+ * The text frame page-number item `itemId` of the spread's parent becomes on
+ * the spread: the folio's box in spread mm (as `spreadFolios` draws it; a
+ * single page 1 starts at x 0) and align, caption style, the live tag
+ * `{page}`. No such item, or one on none of the spread's pages → undefined.
+ */
+function folioFrame(
+  book: Book,
+  spreadIndex: number,
+  itemId: string,
+): Frame | undefined {
+  const spread = book.spreads[spreadIndex]
+  const item =
+    spread === undefined
+      ? undefined
+      : spreadParent(book, spread)?.pageNumbers?.find(
+          (candidate) => candidate.id === itemId,
+        )
+  if (item === undefined) {
+    return undefined
+  }
+  const pageWidth = book.settings.trim.widthMm
+  const onRight = item.rect.x >= pageWidth
+  const single = getSpreadPageCount(spreadIndex, book.spreads.length) === 1
+  // A single spread is page 1 (right) or the last page (left).
+  if (single && onRight !== (spreadIndex === 0)) {
+    return undefined
+  }
+  return {
+    id: itemId,
+    rect: {
+      ...item.rect,
+      x: item.rect.x - (single && onRight ? pageWidth : 0),
+    },
+    z: 0,
+    kind: 'text',
+    content: { type: 'template', template: '{page}' },
+    styleId: 'caption',
+    align: item.align ?? 'left',
+  }
+}
+
+/**
+ * Override a parent frame on the spread: a local copy the spread edits on its
+ * own. A page-number item's copy is its folio as a live `{page}` text frame.
+ */
 export function overrideParentFrame(
   book: Book,
   spreadId: string,
   parentFrameId: string,
   id?: string,
 ): Book {
-  return overrideParentItem(book, spreadId, parentFrameId, id, 'frames')
+  const spreadIndex = book.spreads.findIndex((s) => s.id === spreadId)
+  return overrideParentItem(
+    book,
+    spreadId,
+    parentFrameId,
+    id,
+    'frames',
+    folioFrame(book, spreadIndex, parentFrameId),
+  )
 }
 
 /**
@@ -454,9 +508,10 @@ function withoutItem(
 }
 
 /**
- * Hide a parent frame or guide on the spread ("not on this spread"): its
- * copy, if any, goes and the id joins `hiddenIds`. An id that is neither a
- * parent item nor copied, or one already hidden, leaves the book.
+ * Hide a parent frame, guide or page-number item on the spread ("not on
+ * this spread"): its copy, if any, goes and the id joins `hiddenIds`. An
+ * id that is neither a parent item nor copied, or one already hidden,
+ * leaves the book.
  */
 export function hideParentItem(
   book: Book,
@@ -470,10 +525,9 @@ export function hideParentItem(
       ...(overrides.frames ?? []),
       ...(overrides.guides ?? []),
     ].some((copy) => copy.overridesId === parentItemId)
-    const inherited = [
-      ...(parent?.frames ?? []),
-      ...(parent?.guides ?? []),
-    ].some((item) => item.id === parentItemId)
+    const inherited = [parent?.frames, parent?.guides, parent?.pageNumbers]
+      .flat()
+      .some((item) => item?.id === parentItemId)
     const hidden = overrides.hiddenIds?.includes(parentItemId) === true
     if (!copied && (hidden || !inherited)) {
       return spread
@@ -512,15 +566,37 @@ export function resetSpreadToParent(book: Book, spreadId: string): Book {
   )
 }
 
+/** `id`, else a free `copy-<n>` when it is taken; the result joins `taken`. */
+function ownId(id: string, taken: Set<string | undefined>): string {
+  const free = taken.has(id) ? nextCopyId(taken) : id
+  taken.add(free)
+  return free
+}
+
 /** `item` without `overridesId`, renamed to a free `copy-<n>` when its id is taken. */
 function asOwn<T extends { id: string; overridesId: string }>(
   item: T,
   taken: Set<string>,
 ): Omit<T, 'overridesId'> {
-  const own = omitKey(item, 'overridesId')
-  const id = taken.has(item.id) ? nextCopyId(taken) : item.id
-  taken.add(id)
-  return { ...own, id }
+  return { ...omitKey(item, 'overridesId'), id: ownId(item.id, taken) }
+}
+
+/**
+ * `frames` (in paint order) as own frames beneath every frame of `own`,
+ * relative order kept: z just under the lowest own z, or their own z when
+ * the spread has no frame; ids `taken` are renamed.
+ */
+function beneathOwn(
+  frames: readonly Frame[],
+  own: readonly Frame[],
+  taken: Set<string | undefined>,
+): Frame[] {
+  const bottom = Math.min(...own.map((frame) => frame.z))
+  return frames.map((frame, rank) => ({
+    ...frame,
+    id: ownId(frame.id, taken),
+    z: own.length === 0 ? frame.z : bottom - frames.length + rank,
+  }))
 }
 
 /**
@@ -537,11 +613,11 @@ export function keepOverridesAsOwn(spread: Spread): Spread {
   const copies = byZ(overrides.frames ?? [])
   if (copies.length > 0) {
     const taken = new Set(spread.frames.map((frame) => frame.id))
-    const bottom = Math.min(...spread.frames.map((frame) => frame.z))
-    const frames = copies.map((copy, rank) => ({
-      ...asOwn(copy, taken),
-      z: spread.frames.length === 0 ? copy.z : bottom - copies.length + rank,
-    }))
+    const frames = beneathOwn(
+      copies.map((copy) => omitKey(copy, 'overridesId')),
+      spread.frames,
+      taken,
+    )
     next = omitKey(
       { ...next, frames: [...frames, ...spread.frames] },
       'templateId',
@@ -572,6 +648,99 @@ function keepOverridesOnParentChange(before: Book, after: Book): Book {
   return spreads.some((spread, index) => spread !== after.spreads[index])
     ? { ...after, spreads }
     : after
+}
+
+/** The parent's photo frames (every frame that is not text, empty ones too). */
+function parentPhotos(parent: ParentSpread): Frame[] {
+  return parent.frames.filter((frame) => !isTextFrame(frame))
+}
+
+/**
+ * The spread with its parent's photo frames as own frames: the copy where it
+ * has one, else the parent's frame (photo and crop with it), beneath its own
+ * frames in the order the parent layer painted them; a hidden one is dropped
+ * and its id forgotten. An own frame's id, or one a parent text (and so its
+ * copies) reads its photo from, is renamed; own texts read own frames only,
+ * and copy ids never repeat a parent id. Text copies, guides and their hidden
+ * ids stay.
+ */
+function parentPhotosAsOwn(book: Book, spread: Spread): Spread {
+  const parent = spreadParent(book, spread)
+  if (parent === undefined) {
+    return spread
+  }
+  const photos = parentPhotos(parent)
+  if (photos.length === 0) {
+    return spread
+  }
+  const ids = new Set(photos.map((frame) => frame.id))
+  const suppressed = suppressedIds(spread)
+  const overrides = spread.parentOverrides ?? {}
+  const copies = overrides.frames ?? []
+  const painted = byZ([
+    ...byZ(photos.filter((frame) => !suppressed.has(frame.id))),
+    ...byZ(copies.filter((copy) => ids.has(copy.overridesId))).map((copy) =>
+      omitKey(copy, 'overridesId'),
+    ),
+  ])
+  const textCopies = copies.filter((copy) => !ids.has(copy.overridesId))
+  const rest = withOverrides(spread, {
+    hiddenIds: overrides.hiddenIds?.filter((id) => !ids.has(id)),
+    frames: textCopies,
+    guides: overrides.guides,
+  })
+  if (painted.length === 0) {
+    return rest
+  }
+  const taken = new Set([
+    ...spread.frames.map((frame) => frame.id),
+    ...parent.frames.map((frame) => frame.anchorFrameId),
+  ])
+  return {
+    ...rest,
+    frames: [...beneathOwn(painted, spread.frames, taken), ...spread.frames],
+  }
+}
+
+/**
+ * Every parent photo frame (empty ones too) leaves its parent for the spreads
+ * that take the parent (`parentPhotosAsOwn`); texts, guides, the grid and
+ * page numbers stay. Nothing moves on any page while no parent text, text
+ * copy or page number painted above one of those photos. A spread `realign`
+ * would change with the extra frames loses its template (it reads Custom);
+ * one it leaves alone keeps it. A book without parent photos is returned as is.
+ */
+export function parentPhotosToSpreads(book: Book): Book {
+  const parents = book.parents ?? []
+  if (parents.every((parent) => parentPhotos(parent).length === 0)) {
+    return book
+  }
+  const grown: string[] = []
+  const spreads = book.spreads.map((spread) => {
+    const moved = parentPhotosAsOwn(book, spread)
+    if (moved.frames !== spread.frames) {
+      grown.push(spread.id)
+    }
+    return moved
+  })
+  const next: Book = {
+    ...book,
+    parents: parents.map((parent) =>
+      parentPhotos(parent).length === 0
+        ? parent
+        : { ...parent, frames: parent.frames.filter(isTextFrame) },
+    ),
+    spreads,
+  }
+  const realigned = realign(next, grown)
+  return {
+    ...next,
+    spreads: spreads.map((spread, index) =>
+      realigned.spreads[index] === spread
+        ? spread
+        : omitKey(spread, 'templateId'),
+    ),
+  }
 }
 
 /** A parent guide (two-page mm) on this spread's page, or `undefined` when off it. */

@@ -159,6 +159,8 @@ export function createZoom({ front, area, cam, away, box, shown, local, allowed,
   }
   const middle = () => {
     const [a, b] = [...pts.values()]
+    // both callers hold two pointers or more
+    if (!a || !b) return { x: 0, y: 0, d: 1 }
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
   }
   function startPan(id: number) {

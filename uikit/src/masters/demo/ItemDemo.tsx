@@ -32,9 +32,6 @@ import { ItemMenu, type ItemMenuCommand } from "../ItemMenu/ItemMenu"
 import { ChangedPanel, type ChangedText } from "./ChangedPanel"
 import {
   changesOf,
-  followSentence,
-  guideHiddenSentence,
-  hiddenSentence,
   MASTER_GUIDE,
   hide,
   idsOf,
@@ -44,9 +41,18 @@ import {
   rowsOf,
   type SpreadChanges,
   type TextOfMaster,
-  thingOf,
-  type ThingKind,
 } from "./changes"
+import {
+  clickSentence,
+  followSentence,
+  guideHiddenSentence,
+  guideOwnSentence,
+  hiddenSentence,
+  keptSentence,
+  ownSentence,
+  type ThingKind,
+} from "../words"
+import { bolded } from "./bold"
 import { MasterText } from "./MasterText"
 import { useMasterToast } from "./masterToast"
 import { openFromSpread, type SpreadHostProps } from "./OpenFromSpread"
@@ -54,7 +60,6 @@ import { sceneMasterOf as masterOf } from "./heads"
 import { textsOf } from "./masters"
 import { itemsOfMaster } from "./spreadItems"
 import { panelOnMaster, SpreadPanel } from "./SpreadPanel"
-import { keptSentence } from "./TagDemo"
 
 /* A master's items on pages 7–8 in Design (rd-masters M12, M13; Spec 4.5, hand-off 4.5, Studio `06`, `06d`, `06e`,
    `49`): rd-design's whole Design demo as it is, its master items made live through `MasterItemContext`. The line
@@ -193,17 +198,6 @@ const guideSentence = (at: number) => {
     </>
   )
 }
-
-const clickSentence = (master: string) => (
-  <>
-    Right-click to change this on the spread. It comes from <b>master {master}</b>
-  </>
-)
-const ownSentence = (item: { kind: ThingKind }, master: string) => (
-  <>
-    This {thingOf(item).toLowerCase()} is the spread’s own now. <b>Master {master}</b> no longer changes it
-  </>
-)
 
 /** A key the page answers is left to what has focus when that is a field or a control. */
 const typedIn = (target: EventTarget | null) =>
@@ -395,7 +389,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       (item: { kind: ThingKind }) => {
         if (told.has(item.kind)) return
         told.add(item.kind)
-        say(ownSentence(item, master))
+        say(bolded(ownSentence(item, master)))
       },
       [master, say],
     )
@@ -578,11 +572,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
       setGuidePos(MASTER_GUIDE.at)
       if (told.has("guide")) return
       told.add("guide")
-      say(
-        <>
-          This guide is the spread’s own now. <b>Master {master}</b> no longer changes it
-        </>,
-      )
+      say(bolded(guideOwnSentence(master)))
     }, [master, say])
 
     /** The guide's Hide: gone, the toast with `Undo` (as an item's). */
@@ -699,7 +689,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
             void document.fonts.ready.then(() => {
               toLetterNow.current(masterAt)
             })
-          if (saidAt) say(clickSentence(master))
+          if (saidAt) say(bolded(clickSentence(master)))
           const owned = itemOf(ownAt)
           if (owned && !rest) tell(owned)
           // overridden as the scenario opens: a text of the spread's own once its type is in (M249)
@@ -766,7 +756,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
         // the list's scenarios: the tag reads the spread's master (a kept frame is a text of the spread's own, M251)
         tagOf: sample ? (item) => item.tag.replace(/A$/, master) : undefined,
         under,
-        onSay: () => say(clickSentence(master)),
+        onSay: () => say(bolded(clickSentence(master))),
         onMenu: (item, x, y) => setMenu({ item, x, y }),
         onOverride: toOwn,
         master,
@@ -907,7 +897,7 @@ export function itemDemo(start: ItemDemoStart = {}): ComponentType<{
               // hidden, or a running head the spread keeps as its own item
               if (!f || changes[t.id] === "hidden" || (!t.own && own.has(t.id))) return []
               const textLive = {
-                onSay: () => say(clickSentence(master)),
+                onSay: () => say(bolded(clickSentence(master))),
                 onMenu: (x: number, y: number) => setMenu({ item: null, text: f, x, y }),
                 onOverride: () => textToOwn(f),
               }

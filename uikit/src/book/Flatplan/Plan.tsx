@@ -168,9 +168,9 @@ function useCloseUp(grid: RefObject<HTMLDivElement | null>, keys: readonly numbe
 /** What a spread cell calls back, read at the moment of the event: the latest handlers, so the cell's props stay
  *  the same across the book's renders. */
 interface CellCalls {
-  actions?: SpreadActions
+  actions?: SpreadActions | undefined
   onShuffle: (index: number) => void
-  onCarry?: (e: PointerEvent, index: number) => void
+  onCarry?: ((e: PointerEvent, index: number) => void) | undefined
   onOpen: (index: number) => void
   onMenuClose: () => void
 }
@@ -182,11 +182,11 @@ interface SpreadCellProps {
   paper: (cell: PlanCell, index: number) => ReactNode
   hovered: boolean
   tabIndex: 0 | -1
-  aside?: "l" | "r"
+  aside?: "l" | "r" | undefined
   source: boolean
   carries: boolean
-  tag?: ReactNode
-  take?: ReactNode
+  tag?: ReactNode | undefined
+  take?: ReactNode | undefined
   withActions: boolean
   off: boolean
   menuOpen: boolean
@@ -245,7 +245,7 @@ const SpreadCell = memo(
                 className="pk-shuffle"
                 excludeFromTabOrder
                 aria-label={`Shuffle pages ${pages}`}
-                aria-disabled={off ? "true" : undefined}
+                {...(off ? { "aria-disabled": "true" as const } : {})}
                 onPress={() => {
                   calls.current.onShuffle(i)
                 }}

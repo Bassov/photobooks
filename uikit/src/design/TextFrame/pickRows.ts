@@ -1,3 +1,4 @@
+import { type PartValues, shownAt, shownText } from "../typing"
 import { charRect, shownBottom, shownChars } from "./caretAt"
 
 /* The ground under picked words (addendum rd-design-2-1 1.2; Studio `screens/_pick.js`; D28): one row per line of the
@@ -29,6 +30,11 @@ interface Row {
  *  not above the lines' shown bottom is dropped (hidden). A turned frame (`[data-turned]`) is read upright. */
 export function pickRows(box: HTMLElement, inner: Element, a: number, b: number, enters: ReadonlySet<number>): PickRow[] {
   if (b <= a) return []
+  return upright(box, () => read(box, inner, a, b, enters))
+}
+
+/** What `read` reads of `box` with its turned frame (`[data-turned]`) set upright for the reading. */
+export function upright<T>(box: Element, read: () => T): T {
   const turned = box.closest<HTMLElement>("[data-turned]")
   const was = turned ? { rotate: turned.style.rotate, transform: turned.style.transform } : null
   if (turned) {
@@ -36,13 +42,27 @@ export function pickRows(box: HTMLElement, inner: Element, a: number, b: number,
     turned.style.transform = "none"
   }
   try {
-    return read(box, inner, a, b, enters)
+    return read()
   } finally {
     if (turned && was) {
       turned.style.rotate = was.rotate
       turned.style.transform = was.transform
     }
   }
+}
+
+/** The shown offsets of the line breaks a pick draws a piece for (addendum rd-design-2-1 1.2): every Enter of the
+ *  text in Body and Caption; in a Title (set in its sample lines) only an Enter on an empty line. */
+export function entersOf(text: string, values: PartValues | undefined, textStyle: string): ReadonlySet<number> {
+  const shown = shownText(text, values)
+  const out = new Set<number>()
+  for (let i = 0; i < text.length; i++) {
+    if (text.charAt(i) !== "\n") continue
+    const s = shownAt(text, i, values)
+    if (shown.charAt(s) !== "\n") continue
+    if (textStyle !== "title" || s === 0 || shown.charAt(s - 1) === "\n") out.add(s)
+  }
+  return out
 }
 
 function read(box: HTMLElement, inner: Element, a: number, b: number, enters: ReadonlySet<number>): PickRow[] {

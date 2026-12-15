@@ -27,11 +27,33 @@ export const SITE_FONTS_CSS = 'fonts/fonts.css'
 /** Faces every page preloads (as `site.html` does): Latin upright. */
 const PRELOAD_FACE = /-latin-wght-normal\.woff2$/
 
+/** The kit's public dir (rooted at the Vite root): the chrome face's files live in its `fonts/`. */
+export const KIT_PUBLIC_DIR = 'uikit/public'
+
 /**
- * The home's Site Inter Display Latin face (`src/site/siteSystem.css`, D43):
- * copied and preloaded on every page, so the prerendered lead keeps its lines.
+ * The chrome face (Schibsted Grotesk, `--font-ui` and `--font-mono`; Latin and
+ * Latin Extended, no Cyrillic): emitted from the kit's public dir next to the
+ * book faces, so the site serves them from `viewer/fonts/`.
  */
-export const SITE_SYSTEM_FACE = 'fonts/inter-latin-opsz-normal.woff2'
+export const CHROME_FACES = [
+  'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
+  'fonts/schibsted-grotesk-latin-wght-normal.woff2',
+]
+
+/**
+ * The tab's icons of `public/`, as `index.html` links them: bundle path →
+ * `public/` name. Emitted under `icons/` and the ICO renamed, so the export
+ * never fetches a `…/favicon.ico` URL (Chromium request interception, as in
+ * the e2e routes, fails those); the site writes them at its root under their
+ * `public/` names. No `site.webmanifest` or `icon-192/512`: a person's site is
+ * not an app to install (Designer decision, rd-prod-w8 P49a).
+ * @type {Readonly<Record<string, string>>}
+ */
+export const SITE_ICONS = {
+  'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+  'icons/favicon-48.ico': 'favicon.ico',
+  'icons/favicon.svg': 'favicon.svg',
+}
 
 /** `url('./x')` / `url(x)` in the fonts stylesheet. */
 const FONT_URL = /url\((['"]?)(?:\.\/)?([^'")/]+)\1\)/g
@@ -68,7 +90,8 @@ const PAGE_NEVER_LOADS = new Set(['sampleShell', 'exposePerf'])
  * Viewer manifest from an output bundle: `entry` and `css` are among
  * `files`; files are sorted. Lazy chunks (the home's GL books) are copied
  * with their CSS but not linked; `PAGE_NEVER_LOADS` chunks are left out.
- * The fonts stylesheet links first; its faces are copied as they are.
+ * The fonts stylesheet links first; its faces, the chrome face and the
+ * tab's icons are copied as they are.
  * @param {Record<string, BundleItem>} bundle
  * @param {string} entryName
  * @param {SiteFonts} fonts
@@ -112,13 +135,18 @@ export function siteViewerManifest(bundle, entryName, fonts) {
   for (let next = lazy.shift(); next !== undefined; next = lazy.shift()) {
     visit(next, false)
   }
-  for (const file of [fonts.css, ...fonts.files, SITE_SYSTEM_FACE]) {
+  for (const file of [
+    fonts.css,
+    ...fonts.files,
+    ...CHROME_FACES,
+    ...Object.keys(SITE_ICONS),
+  ]) {
     files.add(file)
   }
   return {
     entry: entry.fileName,
     css: [fonts.css, ...css],
-    preload: [...fonts.preload, SITE_SYSTEM_FACE],
+    preload: fonts.preload,
     files: [...files].sort(),
   }
 }
@@ -129,16 +157,32 @@ export function siteViewerManifest(bundle, entryName, fonts) {
  */
 export function siteViewerManifestPlugin(entryName) {
   let publicDir = ''
+  let root = ''
   return {
     name: 'photobooks-site-viewer-manifest',
     apply: 'build',
     configResolved(config) {
       publicDir = config.publicDir
+      root = config.root
     },
     async generateBundle(_options, bundle) {
       const fonts = siteFonts(
         await readFile(join(publicDir, SITE_FONTS_CSS), 'utf8'),
       )
+      for (const face of CHROME_FACES) {
+        this.emitFile({
+          type: 'asset',
+          fileName: face,
+          source: await readFile(join(root, KIT_PUBLIC_DIR, face)),
+        })
+      }
+      for (const [fileName, name] of Object.entries(SITE_ICONS)) {
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source: await readFile(join(publicDir, name)),
+        })
+      }
       this.emitFile({
         type: 'asset',
         fileName: SITE_VIEWER_MANIFEST,

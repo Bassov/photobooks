@@ -62,10 +62,10 @@ export function SpreadBar({
       <Toolbar aria-label="Spread">
         <Pager
           label={<NumRange>{pager}</NumRange>}
-          onPrevious={onPrevious}
-          onNext={onNext}
-          isFirst={isFirst}
-          isLast={isLast}
+          {...(onPrevious === undefined ? {} : { onPrevious })}
+          {...(onNext === undefined ? {} : { onNext })}
+          {...(isFirst === undefined ? {} : { isFirst })}
+          {...(isLast === undefined ? {} : { isLast })}
         />
         <ToolbarRule />
         {mode === "arrange" ? (
@@ -73,8 +73,8 @@ export function SpreadBar({
             <Button
               form="bar"
               className="pk-shuffle"
-              aria-disabled={shuffleOff ? "true" : undefined}
-              onPress={shuffleOff ? undefined : onShuffle}
+              {...(shuffleOff ? { "aria-disabled": "true" as const } : {})}
+              {...(shuffleOff || onShuffle === undefined ? {} : { onPress: onShuffle })}
             >
               <Icon name="shuffle" />
               <span>Shuffle</span>
@@ -94,8 +94,7 @@ export function SpreadBar({
             )}
             <Button
               form="bar"
-              onPress={onAllLayouts}
-              aria-pressed={onAllLayouts ? (allLayoutsOn ?? false) : undefined}
+              {...(onAllLayouts ? { onPress: onAllLayouts, "aria-pressed": allLayoutsOn ?? false } : {})}
             >
               All layouts
             </Button>
@@ -110,9 +109,8 @@ export function SpreadBar({
             <ToolbarRule />
             <ViewToggleGroup
               aria-label="View"
-              defaultSelectedKeys={views === undefined ? DEFAULT_VIEWS : undefined}
-              selectedKeys={views}
-              onSelectionChange={onViews}
+              {...(views === undefined ? { defaultSelectedKeys: DEFAULT_VIEWS } : { selectedKeys: views })}
+              {...(onViews === undefined ? {} : { onSelectionChange: onViews })}
             >
               <ViewToggle id="grid" icon="grid" label="Grid" keys="Ctrl '" />
               <ViewToggle id="guides" icon="guides" label="Guides" keys="Ctrl ;" />

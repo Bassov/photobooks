@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import type { Key } from "react-aria-components"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
 import { DesignWindow, useInspectorKey } from "./DesignWindow"
-import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { pagerLabel, SAMPLE_BOOK, toneOf } from "../../frame/demo/sampleBook"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
 import { Table } from "../../frame/Table/Table"
 import { TopBar } from "../../frame/TopBar/TopBar"
@@ -286,6 +286,7 @@ function PanelFor({
         key={frame.id}
         state={photoState(photo, ppi)}
         photo={photo}
+        tone={photo && toneOf(photo.src)}
         file={file}
         ppi={ppi}
         folder={SAMPLE_BOOK.folder}

@@ -8,7 +8,7 @@ import {
   guideWord,
   type ItemKind,
   type ItemLook,
-} from "./changeWord"
+} from "../changeWord"
 import { HEAD_ITEMS } from "./heads"
 
 /* A spread's changes to its master's items (rd-masters Spec 4.5, M12): an item overridden is the spread's own
@@ -35,36 +35,9 @@ export const hide = (c: SpreadChanges, id: string): SpreadChanges => ({ ...c, [i
 export const reset = (c: SpreadChanges, id: string): SpreadChanges =>
   Object.fromEntries(Object.entries(c).filter(([k]) => k !== id))
 
-/** The page a changed item stands on, as its panel names it (`Page 8, changed from master A`): a right-hand item
- *  is on the spread's right page. */
-export function changedWord(item: Pick<MasterItemData, "side">, pages: string, master: string): string {
-  return `${pageWord(item, pages)}, changed from master ${master}`
-}
-
-/** The page a thing stands on (`Page 7`): a kept item's panel says only that, as a text frame's (rd-masters M250). */
-export function pageWord(item: Pick<MasterItemData, "side">, pages: string): string {
-  const [left = pages, right = left] = pages.split("–")
-  return `Page ${item.side === "r" ? right : left}`
-}
-
 /** The ids that are in one state. */
 export const idsOf = (c: SpreadChanges, how: ItemChange): ReadonlySet<string> =>
   new Set(Object.keys(c).filter((id) => c[id] === how))
-
-/** What a master adds to a spread: one of its items, or (`text`) a text of its with no item of the spread's own. */
-export type ThingKind = MasterItemData["kind"] | "text"
-
-/** What the item is, in a sentence's words (`Running head`, `Page number`; `Text` for a master's text that is not a
- *  running head: Designer decision, rd-masters M245). */
-export const thingOf = (item: { kind: ThingKind }): string =>
-  item.kind === "head" ? "Running head" : item.kind === "number" ? "Page number" : "Text"
-
-/** The toast after Hide (hand-off 4.5): `Page number hidden on pages 7–8`, `Text hidden on pages 7–8`. */
-export const hiddenSentence = (item: { kind: ThingKind }, pages: string): string =>
-  `${thingOf(item)} hidden on pages ${pages}`
-
-/** The toast after `Reset to master` under the list (hand-off 4.5): `Pages 7–8 follow master A again`. */
-export const followSentence = (pages: string, master: string): string => `Pages ${pages} follow master ${master} again`
 
 /** Master A's items as the masters' scenarios have them: the running heads typed there (`heads.ts`) and the page
  *  numbers drawn on a spread that changes nothing of them (pages 11–12). */
@@ -95,9 +68,6 @@ const lookOf = (item: MasterItemData): ItemLook => ({
 /** Master A's guide on its spreads (rd-masters M15, Spec 4.5; the hand-off's `Guide at 14 mm, across`): 14 mm below
  *  the spread's top, lying across it. On a spread it is in `SpreadChanges` by its id as an item is. */
 export const MASTER_GUIDE: DesignGuide = { id: "master-across", axis: "h", at: 14 / SPREAD_MM.h }
-
-/** The toast after a guide's Hide (as an item's, Spec 4.5): `Guide hidden on pages 7–8`. */
-export const guideHiddenSentence = (pages: string): string => `Guide hidden on pages ${pages}`
 
 /** What a master's text looks like (rd-masters M245): its box, words, type and alignment. */
 const frameLook = (f: DesignFrame): ItemLook => ({

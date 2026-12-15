@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { BACKGROUNDS, type SheetChip, type SheetTab } from "../LayoutsSheet/sheet"
 import { contactSheet, gridOf, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
+import { PAGE_TEMPLATES, pageContactSheet, pageLayouts, type PageSide } from "./pageLayouts"
+import { onPage, onSpread } from "./singleBook"
 import {
   deletedWords,
   duplicateTemplate,
@@ -14,7 +16,10 @@ import {
    closed, the tab, the chip, the layout kept and the one under the pointer, `Contact sheet` with its columns and
    rows, Spacing and Background. A tile under the pointer shows on the spread at once and goes when the pointer
    leaves; a click keeps it. `Contact sheet` lays the spread out as a grid inside the Spacing margins; then no tile
-   is pressed and the steppers and sliders change the grid as they move. */
+   is pressed and the steppers and sliders change the grid as they move.
+   On a single page (rd-prod-w2-2 §4, KS6) the sheet holds the page's ten layouts, its templates and its contact
+   sheet, all in fractions of the page as its tiles draw them; what it lays on the table is that page's half of the
+   spread. */
 
 export {
   BACKGROUNDS,
@@ -28,15 +33,25 @@ export {
   type SheetTab,
 } from "../LayoutsSheet/sheet"
 
+/** The book's templates of each shape: a pair's (two pages) and a single page's. */
+export interface SheetLists {
+  pair: readonly Layout[]
+  page: readonly Layout[]
+}
+
 /** Where a scenario opens the sheet. `contact`: `Contact sheet` applied with these columns × rows. `templates`: the
- *  book's templates (the Studio's two when not given); `menu`: the template whose menu is open; `naming`: the
- *  template whose name is open for typing (rd-book B12). */
+ *  book's templates of the shape on the table (the Studio's two when not given: a pair's or a page's); `menu`: the
+ *  template whose menu is open; `naming`: the template whose name is open for typing (rd-book B12). `lists`,
+ *  `margin`, `gap`: what the pager's turn carries to the next cell (rd-prod-w2-2 §5). */
 export interface SheetStart {
   open?: boolean
   tab?: SheetTab
   chip?: SheetChip
   contact?: { cols: number; rows: number }
   templates?: readonly Layout[]
+  lists?: SheetLists
+  margin?: number
+  gap?: number
   menu?: string
   naming?: string
   /** The spread's own arrangement (rd-book-1 2.5, `Layouts sheet, custom`): no tile pressed, the line of
@@ -74,18 +89,45 @@ export function savedFrames(custom: Layout | null, shown: Layout): Layout["frame
 
 const photosOf = (chip: SheetChip) => (chip === "any" ? null : chip === "4+" ? 4 : Number(chip))
 
+/** The two lists as a sheet opens: `start.templates` is the list of the shape on the table. */
+function listsOf(start: SheetStart, side: PageSide | undefined): SheetLists {
+  if (start.lists) return start.lists
+  return side
+    ? { pair: TEMPLATES, page: start.templates ?? PAGE_TEMPLATES }
+    : { pair: start.templates ?? TEMPLATES, page: PAGE_TEMPLATES }
+}
+
+/** A layout of the sheet as the table lays it: on a single page, that page's half of the spread. */
+const onTable = (l: Layout, side: PageSide | undefined): Layout =>
+  side ? { ...l, frames: l.frames.map((f) => onSpread(f, side)) } : l
+
+/** A layout of the table as the sheet draws it: on a single page, in fractions of the page. */
+const onSheet = (l: Layout, side: PageSide | undefined): Layout =>
+  side ? { ...l, frames: l.frames.map((f) => onPage(f, side)) } : l
+
+/** `Contact sheet` as the table lays it: across the spread, or across a single page (`pageContactSheet`). */
+const contactLaid = (side: PageSide | undefined, cols: number, rows: number, margin: number, gap: number): Layout =>
+  side ? onTable(pageContactSheet(side, cols, rows, margin, gap), side) : contactSheet(cols, rows, margin, gap)
+
 /** `own`: the layout the spread has. `notify`: shows a toast (the demo's region). `held`: the layout kept is held
- *  outside (a tile or `Apply` goes to `held.keep`); without it the sheet keeps its own. */
+ *  outside (a tile or `Apply` goes to `held.keep`); without it the sheet keeps its own. `side`: the table holds a
+ *  single page on this side (rd-prod-w2-2 §4): the page's layouts and templates, `page` on; none for a pair. */
 export function useSheet(
   own: Layout,
   start: SheetStart,
   notify: (toast: SheetToast) => void = () => undefined,
   held?: SheetHeld,
+  side?: PageSide,
 ) {
   const [open, setOpen] = useState(start.open ?? true)
   const [tab, setTab] = useState<SheetTab>(start.tab ?? "all")
   const [chip, setChip] = useState<SheetChip>(start.chip ?? "any")
-  const [templates, setTemplates] = useState<readonly Layout[]>(start.templates ?? TEMPLATES)
+  const [lists, setLists] = useState<SheetLists>(() => listsOf(start, side))
+  const shape = side ? "page" : "pair"
+  const templates = lists[shape]
+  const setTemplates = (next: (now: readonly Layout[]) => readonly Layout[]) =>
+    setLists((l) => ({ ...l, [shape]: next(l[shape]) }))
+  const layouts = useMemo(() => (side ? pageLayouts(side) : LAYOUTS), [side])
   const [naming, setNaming] = useState<string | null>(start.naming ?? null)
   const [menuAt, setMenuAt] = useState<string | null>(start.menu ?? null)
   const made = useRef(0)
@@ -98,8 +140,8 @@ export function useSheet(
   const [ownContact, setContactOn] = useState(start.contact !== undefined)
   const [ownCols, setOwnCols] = useState(start.contact?.cols ?? 3)
   const [ownRows, setOwnRows] = useState(start.contact?.rows ?? 2)
-  const [margin, setMargin] = useState(18)
-  const [gap, setGap] = useState(5)
+  const [margin, setMargin] = useState(start.margin ?? 18)
+  const [gap, setGap] = useState(start.gap ?? 5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
 
   const photos = photosOf(chip)
@@ -108,28 +150,41 @@ export function useSheet(
   const cols = heldGrid?.cols ?? ownCols
   const rows = heldGrid?.rows ?? ownRows
   // one layout a grid: a new one each render would lay the spread out again each render (React #185)
-  const contact = useMemo(() => contactSheet(cols, rows, margin, gap), [cols, rows, margin, gap])
-  const all = [...LAYOUTS, ...templates]
+  const contact = useMemo(() => contactLaid(side, cols, rows, margin, gap), [side, cols, rows, margin, gap])
+  // every layout of the sheet as the table lays it, one object each while the lists stand (the spread's paper
+  // follows `shown` by identity)
+  const all = useMemo(() => [...layouts, ...templates].map((l) => onTable(l, side)), [layouts, templates, side])
   const kept = held ? held.layout.id : ownKept
   const contactOn = held ? heldGrid !== null : ownContact
   /** A stepper moved: held, the grid on the spread is kept anew (one step of Undo); the steppers keep it too. */
   const setGrid = (c: number, r: number) => {
     setOwnCols(c)
     setOwnRows(r)
-    if (held && heldGrid && (c !== cols || r !== rows)) held.keep(contactSheet(c, r, margin, gap))
+    if (held && heldGrid && (c !== cols || r !== rows)) held.keep(contactLaid(side, c, r, margin, gap))
   }
+  /** A layout by its id as the table lays it. */
   const byId = (id: string) => all.find((l) => l.id === id) ?? (held && id === kept ? held.layout : own)
-  const shown = hovered !== null ? byId(hovered) : contactOn ? contact : byId(kept)
-  // the spread's own arrangement and its template are held outside (BookDemo's Arrange, SheetDemo's `custom`)
-  const custom = held?.custom ?? null
+  const keptLayout = byId(kept)
+  const shown = hovered !== null ? byId(hovered) : contactOn ? contact : keptLayout
+  // the spread's own arrangement and its template are held outside (BookDemo's Arrange, SheetDemo's `custom`); the
+  // sheet draws a page's in fractions of the page
+  const heldCustom = held?.custom ?? null
+  const custom = useMemo(() => (heldCustom ? onSheet(heldCustom, side) : null), [heldCustom, side])
   const tiedId = held?.tied ?? null
   // the spread's tie lives as long as its template does
   const tied = tiedId === null ? null : (templates.find((l) => l.id === tiedId) ?? null)
+  // the scenario's `Contact sheet` on a held layout: kept once as the sheet opens (rd-prod-w2-2 §6, 16)
+  const opening = useRef(held && start.contact ? { keep: held.keep, grid: contact } : null)
+  useEffect(() => {
+    const o = opening.current
+    opening.current = null
+    o?.keep(o.grid)
+  }, [])
 
   const remove = (id: string) => {
     const { list, removed } = removeTemplate(templates, id)
     if (!removed) return
-    setTemplates(list)
+    setTemplates(() => list)
     setHovered((h) => (h === id ? null : h))
     notify({
       text: deletedWords(removed.template.name),
@@ -140,7 +195,7 @@ export function useSheet(
    *  `Template N` on My templates, its name open for typing. Its own arrangement: the spread has the template now,
    *  pressed, and nothing on the paper moves (rd-book-1 2.5). */
   const save = () => {
-    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: savedFrames(custom, shown) }
+    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: savedFrames(custom, onSheet(shown, side)) }
     setTemplates((now) => [...now, t])
     setTab("mine")
     if (layoutsFor(photos, [t]).length === 0) setChip("any")
@@ -164,8 +219,15 @@ export function useSheet(
     chip,
     setChip,
     /** The tiles of the tab, narrowed by the chip; the tabs' counts do not narrow. */
-    tiles: layoutsFor(photos, tab === "all" ? LAYOUTS : templates),
-    counts: { all: LAYOUTS.length, mine: templates.length },
+    tiles: layoutsFor(photos, tab === "all" ? layouts : templates),
+    counts: { all: layouts.length, mine: templates.length },
+    /** A single page on the table: its tiles three a row and its words (rd-prod-w2-2 §3.3). */
+    page: side !== undefined,
+    /** Nothing to keep: the layout kept has no photo frame (page 1; a pair with none too, §5). */
+    saveOff: custom === null && !contactOn && keptLayout.frames.length === 0,
+    /** What the pager's turn carries to the next cell (rd-prod-w2-2 §5): open, tab, chip, both shapes' templates
+     *  and the Spacing; the layout shown under the pointer, a menu and the list's scroll stay behind. */
+    carry: (): SheetStart => ({ open, tab, chip, lists, margin, gap }),
     photos,
     /** The book has no templates at all (not only none for the chip). */
     noTemplates: templates.length === 0,

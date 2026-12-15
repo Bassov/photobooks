@@ -1,4 +1,5 @@
 import type { Frame } from "../../book/demo/layouts"
+import { KEEP_MM } from "../Inspector/limits"
 import type { DesignFrame } from "./spreads"
 import { HANDLES, type HandleId, nudge, type Selection } from "./selection"
 import { SPREAD_MM } from "./spreads"
@@ -15,18 +16,21 @@ export const MIN_SIZE = { w: 5 / SPREAD_MM.w, h: 5 / SPREAD_MM.h } as const
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-/** The box around frames (the moved selection's, for the snap). */
-export function boundsOf(frames: readonly Frame[]): Frame {
-  const l = Math.min(...frames.map((f) => f.x))
-  const t = Math.min(...frames.map((f) => f.y))
-  const r = Math.max(...frames.map((f) => f.x + f.w))
-  const b = Math.max(...frames.map((f) => f.y + f.h))
-  return { x: l, y: t, w: r - l, h: b - t }
-}
+/* The box around frames lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { boundsOf } from "../types"
 
-/** How far a box may move and stay on the spread. */
-export function keepOnSpread(box: Frame, dx: number, dy: number): readonly [number, number] {
-  return [clamp(dx, -box.x, 1 - box.x - box.w), clamp(dy, -box.y, 1 - box.y - box.h)]
+/** How far a box may move: to the bleed and past it, as the product lets a frame (`src/core/ops/transform.ts` has no
+ *  clamp to the page; a full-bleed photo needs it), keeping `KEEP_MM` of it on the spread each way (rd-prod-plan §7
+ *  decision 6, rd-prod-w3 KD6; the Inspector's X and Y keep the same, `Inspector/values.ts`). */
+export function keepOnSpread(
+  box: Frame,
+  dx: number,
+  dy: number,
+  spreadMm: { readonly w: number; readonly h: number } = SPREAD_MM,
+): readonly [number, number] {
+  const kx = KEEP_MM / spreadMm.w
+  const ky = KEEP_MM / spreadMm.h
+  return [clamp(dx, kx - box.x - box.w, 1 - kx - box.x), clamp(dy, ky - box.y - box.h, 1 - ky - box.y)]
 }
 
 /** The selected frames moved together from where they stood when the drag began (`from`, by id). */
@@ -44,18 +48,19 @@ export function moveFrames(
 }
 
 /** A frame sized by one of its handles: the handle's edges follow the pointer by `dx`, `dy`, the opposite ones
- *  stay; never under 5 × 5 mm and never off the spread. Shift keeps the proportion: a corner follows the axis that
- *  grew most, a side's middle sizes the other axis around the frame's middle. */
+ *  stay; never under 5 × 5 mm and never further off the spread than the edge stood (a frame moved into the bleed
+ *  keeps its place there, `keepOnSpread`). Shift keeps the proportion: a corner follows the axis that grew most, a
+ *  side's middle sizes the other axis around the frame's middle. */
 export function sizeBox(from: Frame, handle: HandleId, dx: number, dy: number, shift: boolean): Frame {
   const spec = HANDLES.find((h) => h.id === handle) ?? HANDLES[0]
   let l = from.x
   let r = from.x + from.w
   let t = from.y
   let b = from.y + from.h
-  if (spec.fx === 0) l = clamp(l + dx, 0, r - MIN_SIZE.w)
-  if (spec.fx === 1) r = clamp(r + dx, l + MIN_SIZE.w, 1)
-  if (spec.fy === 0) t = clamp(t + dy, 0, b - MIN_SIZE.h)
-  if (spec.fy === 1) b = clamp(b + dy, t + MIN_SIZE.h, 1)
+  if (spec.fx === 0) l = clamp(l + dx, Math.min(0, l), r - MIN_SIZE.w)
+  if (spec.fx === 1) r = clamp(r + dx, l + MIN_SIZE.w, Math.max(1, r))
+  if (spec.fy === 0) t = clamp(t + dy, Math.min(0, t), b - MIN_SIZE.h)
+  if (spec.fy === 1) b = clamp(b + dy, t + MIN_SIZE.h, Math.max(1, b))
   if (!shift) return { x: l, y: t, w: r - l, h: b - t }
   const ratio = from.w / from.h
   const corner = spec.fx !== 0.5 && spec.fy !== 0.5

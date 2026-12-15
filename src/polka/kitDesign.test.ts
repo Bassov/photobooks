@@ -3,7 +3,7 @@ import * as kitDesign from './kitDesign'
 
 // The closed Design parts the door opens today (Designer Spec rd-prod-w3 §3 KD0);
 // each KD item adds the parts it closes.
-const modules = import.meta.glob<Record<string, unknown>>(
+const designModules = import.meta.glob<Record<string, unknown>>(
   [
     '../../uikit/src/design/SaveStyleDialog/SaveStyleDialog.tsx',
     '../../uikit/src/design/SnapLabel/SnapLabel.tsx',
@@ -11,13 +11,33 @@ const modules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
+// The master's parts of Design (Designer Spec rd-prod-w4 §3 KM4).
+const masterModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/Inspector/MasterSection.tsx',
+    '../../uikit/src/design/Inspector/master.ts',
+    '../../uikit/src/design/MasterItem/MasterItem.tsx',
+    '../../uikit/src/design/MasterItem/live.ts',
+  ],
+  { eager: true },
+)
+const modules = { ...designModules, ...masterModules }
+
+const resolvesAll = (mods: Record<string, Record<string, unknown>>) => {
+  for (const [file, mod] of Object.entries(mods)) {
+    expect(Object.keys(mod).length, file).toBeGreaterThan(0)
+  }
+}
 
 describe('polka kit Design door', () => {
   it('resolves each of the 3 Design modules', () => {
-    expect(Object.keys(modules)).toHaveLength(3)
-    for (const [file, mod] of Object.entries(modules)) {
-      expect(Object.keys(mod).length, file).toBeGreaterThan(0)
-    }
+    expect(Object.keys(designModules)).toHaveLength(3)
+    resolvesAll(designModules)
+  })
+
+  it('resolves each of the 4 master modules of Design', () => {
+    expect(Object.keys(masterModules)).toHaveLength(4)
+    resolvesAll(masterModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

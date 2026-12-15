@@ -31,11 +31,20 @@ export {
    bottom edges and the lying guides (rd-design 4.5). Equal gaps are looked for across when nothing else caught
    there (D5). */
 
-/** A moved or sized edge, or a moved frame's middle, catches within 6 px on the screen. */
-export const SNAP_PX = 6
-/** The lying line's label stands at its left end when this much table (screen px) is there, else at its right end
- *  (Designer spec rd-design 4.5). */
-export const LABEL_ROOM_PX = 60
+/** A moved or sized edge, or a moved frame's middle, catches within 8 px on the screen: frames, guides, page
+ *  middles, equal gaps (the product's `FRAME_SNAP_PULL_PX`, `src/editor/snapIndex.ts`; rd-prod-w3 KD6). */
+export const SNAP_PX = 8
+
+/** The grid's lines (margins, columns, rows) catch within 16 px, and only while the grid shows (the product's
+ *  `GRID_SNAP_PULL_PX`, `src/editor/gridSnap.ts`; `snapTargets` gives them only with `Grid` on). */
+export const GRID_SNAP_PX = 16
+
+/** A grid line's reach against the `reach` the callers give for `SNAP_PX`. */
+const GRID_REACH = GRID_SNAP_PX / SNAP_PX
+
+const onGrid = (kind: SnapKind) => kind === "margin" || kind === "column" || kind === "row"
+/* The lying line's label room lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { LABEL_ROOM_PX } from "../types"
 
 /** What an edge catches (`SnapKind`, `design/types.ts`), in order at the same distance. */
 const RANK: Readonly<Record<SnapKind, number>> = {
@@ -120,8 +129,9 @@ export function snapTargetsY(
 /** Floating-point slack for "the same distance". */
 const SAME = 1e-9
 
-/** The nearest catch for the given edges within `reach` (fractions along the axis): the shift that puts the edge on
- *  its target, or null. Nearest wins; at the same distance the target's kind decides, then the edges' order. */
+/** The nearest catch for the given edges within `reach` (fractions along the axis, `SNAP_PX` on the screen; the
+ *  grid's lines reach `GRID_SNAP_PX`): the shift that puts the edge on its target, or null. Nearest wins; at the
+ *  same distance the target's kind decides, then the edges' order. */
 export function catchAt(
   edges: readonly { edge: SnapEdge; at: number }[],
   targets: readonly SnapTarget[],
@@ -132,7 +142,7 @@ export function catchAt(
     for (const t of targets) {
       const shift = t.at - e.at
       const d = Math.abs(shift)
-      if (d > reach) continue
+      if (d > (onGrid(t.kind) ? reach * GRID_REACH : reach)) continue
       const bd = best ? Math.abs(best.shift) : Infinity
       if (d < bd - SAME || (d <= bd + SAME && best && RANK[t.kind] < RANK[best.target.kind]))
         best = { shift, edge: e.edge, target: t }

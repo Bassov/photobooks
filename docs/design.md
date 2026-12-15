@@ -184,55 +184,56 @@ A row per folder of `uikit/src/ui/` (43 folders). Cards: the cards of the Compon
 
 ## Screens and features
 
-A row per feature of `uikit/src/pages/index.ts` (`SCREENS`, in program order): 11 screens, 46 features. A screen is at `uikit#/screen/<id>` and `uikit#/full/<id>`, a feature at `uikit#/feature/<slug>`. Scenarios: the feature's scenario count. Hidden: reachable by address, not on the index.
+A row per feature of `uikit/src/pages/index.ts` (`SCREENS`, in program order): 12 screens, 47 features. A screen is at `uikit#/screen/<id>` and `uikit#/full/<id>`, a feature at `uikit#/feature/<slug>`. Scenarios: the feature's scenario count. Hidden: reachable by address, not on the index.
 
-| Screen                 | Title                   | Stage         | Feature slug               | Feature                                    | Kind        | Scenarios | Built |
-| ---------------------- | ----------------------- | ------------- | -------------------------- | ------------------------------------------ | ----------- | --------- | ----- |
-| `start`                | Start                   | rd-start      | `open-save-project`        | First run and the library folder           | interactive | 7         | yes   |
-|                        |                         |               | `recents-home`             | Your books                                 | interactive | 20        | yes   |
-|                        |                         |               | `unsupported-browser`      | The browser cannot run Polka               | interactive | 7         | yes   |
-| `frame`                | Editor frame            | rd-frame      | `editor-chrome-toolbar`    | Top bar and Preview                        | interactive | 16        | yes   |
-|                        |                         |               | `editor-shell-filmstrip`   | Photo tray                                 | interactive | 11        | yes   |
-|                        |                         |               | `photo-bar`                | Photo bar                                  | interactive | 6         | yes   |
-| `book`                 | Whole book and spreads  | rd-book       | `spread-list-panel`        | Whole book                                 | interactive | 15        | yes   |
-|                        |                         |               | `book-making`              | The book is made                           | interactive | 7         | yes   |
-|                        |                         |               | `drag-place-replace`       | Place and replace photos                   | interactive | 8         | yes   |
-|                        |                         |               | `crop-in-frame`            | Crop in the frame                          | interactive | 2         | yes   |
-|                        |                         |               | `pasteboard-workspace`     | Spread on the table                        | interactive | 7         | yes   |
-|                        |                         |               | `layouts-shuffle`          | Layouts and Shuffle                        | interactive | 12        | yes   |
-|                        |                         |               | `missing-files`            | Missing files                              | interactive | 10        | yes   |
-|                        |                         |               | `tray-photos`              | Remove photos and folder access            | interactive | 9         | yes   |
-|                        |                         |               | `designed-spread`          | A spread made in Design                    | interactive | 10        | yes   |
-| `design`               | Design                  | rd-design     | `frame-selection-handles`  | Frames and handles                         | interactive | 20        | yes   |
-|                        |                         |               | `frame-context-menu`       | Frame menu, copy and delete                | interactive | 10        | yes   |
-|                        |                         |               | `layout-grids-settings`    | Grid settings                              | interactive | 4         | yes   |
-|                        |                         |               | `layout-grids-render-snap` | Grid, guides and snap                      | interactive | 8         | yes   |
-|                        |                         |               | `text-frames`              | Text frames                                | interactive | 20        | yes   |
-|                        |                         |               | `inspector`                | Inspector                                  | interactive | 13        | yes   |
-|                        |                         |               | `photos-in-design`         | Photos in Design                           | interactive | 13        | yes   |
-|                        |                         |               | `design-cover-narrow`      | Design on the cover and in a narrow window | interactive | 5         | yes   |
-| `masters`              | Masters                 | rd-masters    | `masters-row`              | Masters row                                | interactive | 11        | yes   |
-|                        |                         |               | `parent-spreads`           | Editing a master                           | interactive | 12        | yes   |
-|                        |                         |               | `master-tag`               | A spread's master                          | interactive | 7         | yes   |
-|                        |                         |               | `master-items`             | A master's items on a spread               | interactive | 17        | yes   |
-| `cover`                | Cover and Book settings | rd-cover      | `cover-editor`             | Cover and spine                            | interactive | 57        | yes   |
-|                        |                         |               | `endpapers`                | Endpapers                                  | interactive | 11        | yes   |
-|                        |                         |               | `book-settings`            | Book settings                              | interactive | 11        | yes   |
-| `finish`               | Finish                  | rd-finish     | `finish-sheet`             | The Finish sheet                           | interactive | 11        | yes   |
-|                        |                         |               | `pdf-export`               | Print-ready PDF                            | interactive | 15        | yes   |
-|                        |                         |               | `in-app-publish`           | Publish online                             | interactive | 8         | yes   |
-|                        |                         |               | `static-export`            | Save website to a folder                   | interactive | 7         | yes   |
-| `settings`             | Settings                | rd-settings   | `site-settings`            | Settings                                   | interactive | 12        | yes   |
-|                        |                         |               | `settings-hosting`         | Hosting key                                | interactive | 12        | yes   |
-|                        |                         |               | `settings-hosting-setup`   | Setting hosting up                         | interactive | 12        | yes   |
-|                        |                         |               | `settings-print-shops`     | Print shops                                | interactive | 9         | yes   |
-| `shelf`                | Shelf                   | rd-shelf      | `personal-site`            | The shelf                                  | interactive | 21        | yes   |
-|                        |                         |               | `site-lightbox`            | Reader, full screen and zoom               | interactive | 17        | yes   |
-|                        |                         |               | `site-preview-mode`        | Preview from the editor                    | interactive | 6         | yes   |
-| `shelf-parts` (hidden) | Shelf parts             | rd-shelf      | `shelf-book` (hidden)      | The book object                            | interactive | 3         | yes   |
-|                        |                         |               | `shelf-limit` (hidden)     | The long row's limit                       | interactive | 3         | yes   |
-| `kit-sample` (hidden)  | Kit sample              | rd-foundation | `kit-sample`               | Kit sample                                 | interactive | 2         | yes   |
-|                        |                         |               | `kit-sample-long` (hidden) | Kit sample, many scenarios                 | interactive | 16        | yes   |
+| Screen                 | Title                      | Stage         | Feature slug               | Feature                                    | Kind        | Scenarios | Built |
+| ---------------------- | -------------------------- | ------------- | -------------------------- | ------------------------------------------ | ----------- | --------- | ----- |
+| `start`                | Start                      | rd-start      | `open-save-project`        | First run and the library folder           | interactive | 7         | yes   |
+|                        |                            |               | `recents-home`             | Your books                                 | interactive | 20        | yes   |
+|                        |                            |               | `unsupported-browser`      | The browser cannot run Polka               | interactive | 7         | yes   |
+| `frame`                | Editor frame               | rd-frame      | `editor-chrome-toolbar`    | Top bar and Preview                        | interactive | 16        | yes   |
+|                        |                            |               | `editor-shell-filmstrip`   | Photo tray                                 | interactive | 11        | yes   |
+|                        |                            |               | `photo-bar`                | Photo bar                                  | interactive | 6         | yes   |
+| `book`                 | Whole book and spreads     | rd-book       | `spread-list-panel`        | Whole book                                 | interactive | 15        | yes   |
+|                        |                            |               | `book-making`              | The book is made                           | interactive | 7         | yes   |
+|                        |                            |               | `drag-place-replace`       | Place and replace photos                   | interactive | 8         | yes   |
+|                        |                            |               | `crop-in-frame`            | Crop in the frame                          | interactive | 2         | yes   |
+|                        |                            |               | `pasteboard-workspace`     | Spread on the table                        | interactive | 7         | yes   |
+|                        |                            |               | `layouts-shuffle`          | Layouts and Shuffle                        | interactive | 12        | yes   |
+|                        |                            |               | `missing-files`            | Missing files                              | interactive | 10        | yes   |
+|                        |                            |               | `tray-photos`              | Remove photos and folder access            | interactive | 9         | yes   |
+|                        |                            |               | `designed-spread`          | A spread made in Design                    | interactive | 10        | yes   |
+| `book-ends` (hidden)   | Single first and last page | rd-book       | `single-pages`             | Single first and last page                 | interactive | 11        | yes   |
+| `design`               | Design                     | rd-design     | `frame-selection-handles`  | Frames and handles                         | interactive | 20        | yes   |
+|                        |                            |               | `frame-context-menu`       | Frame menu, copy and delete                | interactive | 10        | yes   |
+|                        |                            |               | `layout-grids-settings`    | Grid settings                              | interactive | 4         | yes   |
+|                        |                            |               | `layout-grids-render-snap` | Grid, guides and snap                      | interactive | 8         | yes   |
+|                        |                            |               | `text-frames`              | Text frames                                | interactive | 20        | yes   |
+|                        |                            |               | `inspector`                | Inspector                                  | interactive | 13        | yes   |
+|                        |                            |               | `photos-in-design`         | Photos in Design                           | interactive | 13        | yes   |
+|                        |                            |               | `design-cover-narrow`      | Design on the cover and in a narrow window | interactive | 5         | yes   |
+| `masters`              | Masters                    | rd-masters    | `masters-row`              | Masters row                                | interactive | 11        | yes   |
+|                        |                            |               | `parent-spreads`           | Editing a master                           | interactive | 12        | yes   |
+|                        |                            |               | `master-tag`               | A spread's master                          | interactive | 7         | yes   |
+|                        |                            |               | `master-items`             | A master's items on a spread               | interactive | 17        | yes   |
+| `cover`                | Cover and Book settings    | rd-cover      | `cover-editor`             | Cover and spine                            | interactive | 57        | yes   |
+|                        |                            |               | `endpapers`                | Endpapers                                  | interactive | 11        | yes   |
+|                        |                            |               | `book-settings`            | Book settings                              | interactive | 11        | yes   |
+| `finish`               | Finish                     | rd-finish     | `finish-sheet`             | The Finish sheet                           | interactive | 11        | yes   |
+|                        |                            |               | `pdf-export`               | Print-ready PDF                            | interactive | 15        | yes   |
+|                        |                            |               | `in-app-publish`           | Publish online                             | interactive | 8         | yes   |
+|                        |                            |               | `static-export`            | Save website to a folder                   | interactive | 7         | yes   |
+| `settings`             | Settings                   | rd-settings   | `site-settings`            | Settings                                   | interactive | 12        | yes   |
+|                        |                            |               | `settings-hosting`         | Hosting key                                | interactive | 12        | yes   |
+|                        |                            |               | `settings-hosting-setup`   | Setting hosting up                         | interactive | 12        | yes   |
+|                        |                            |               | `settings-print-shops`     | Print shops                                | interactive | 9         | yes   |
+| `shelf`                | Shelf                      | rd-shelf      | `personal-site`            | The shelf                                  | interactive | 21        | yes   |
+|                        |                            |               | `site-lightbox`            | Reader, full screen and zoom               | interactive | 17        | yes   |
+|                        |                            |               | `site-preview-mode`        | Preview from the editor                    | interactive | 6         | yes   |
+| `shelf-parts` (hidden) | Shelf parts                | rd-shelf      | `shelf-book` (hidden)      | The book object                            | interactive | 3         | yes   |
+|                        |                            |               | `shelf-limit` (hidden)     | The long row's limit                       | interactive | 3         | yes   |
+| `kit-sample` (hidden)  | Kit sample                 | rd-foundation | `kit-sample`               | Kit sample                                 | interactive | 2         | yes   |
+|                        |                            |               | `kit-sample-long` (hidden) | Kit sample, many scenarios                 | interactive | 16        | yes   |
 
 ## How the product reads the kit
 

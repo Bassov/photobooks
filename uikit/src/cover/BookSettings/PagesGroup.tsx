@@ -19,12 +19,12 @@ export interface PagesGroupProps {
    *  stepper; none: no range is written. */
   shops: readonly Shop[]
   /** The stepper's range; by default the kit's, whatever the shop. */
-  pages?: PagesRange
+  pages?: PagesRange | undefined
   /** Fewer pages: the count before and after, after `onChange` (the stage takes the spreads that go and says the
    *  kit's sentence, `takenText`). */
-  pagesTaken?: (from: number, to: number) => void
+  pagesTaken?: ((from: number, to: number) => void) | undefined
   /** The stepper's field takes the focus as the popover opens (it stands again after more or fewer pages). */
-  autoFocus?: boolean
+  autoFocus?: boolean | undefined
 }
 
 /** The shop the book names in the library, else the first built in (the book prints as Generic); none in an empty
@@ -43,7 +43,7 @@ export function PagesGroup({ value: v, onChange, shops, pages = PAGES, pagesTake
       <Row label="Pages">
         <Stepper
           aria-label="Pages"
-          autoFocus={autoFocus}
+          {...(autoFocus !== undefined && { autoFocus })}
           minValue={pages.least}
           maxValue={pages.most}
           step={pages.step}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDerivedCache, setDerivedCacheForTests } from '../assets'
+import type { TemplateId } from '../core'
 import { makeBook, makeCustomPrintProfile } from '../core/testing/fixtures'
 import assert from 'node:assert/strict'
 import {
@@ -40,7 +41,9 @@ import {
   deleteBookInLibrary,
   duplicateBookInLibrary,
   exposeProjectSessionTestApi,
+  getOpenLibrary,
   getOpenLibraryHandle,
+  getRegisteredAssetSource,
   getProjectSessionSnapshot,
   holdExternalBookLockForTests,
   isLibraryBacked,
@@ -51,6 +54,7 @@ import {
   openLibrary,
   regrantLibrary,
   regrantLibraryWithHandleForTests,
+  registerAssetSource,
   renameBookInLibrary,
   retryLibrary,
   flushBeforeReload,
@@ -2496,6 +2500,35 @@ describe('projectSession', () => {
       expect(snapshot.bookId).toBeNull()
     })
 
+    it('a home seed issued while a restore is pending ends on the library surface', async () => {
+      const session = createMemorySessionState()
+      let releaseRecall!: (value: StorageResult<SessionDirectoryHandle>) => void
+      const recallGate = new Promise<StorageResult<SessionDirectoryHandle>>(
+        (resolve) => {
+          releaseRecall = resolve
+        },
+      )
+      configureProjectSession({
+        session: { ...session, recallLibraryHandle: () => recallGate },
+      })
+      exposeProjectSessionTestApi()
+      const seedHomeRecents =
+        window.__photobooksProject?.seedHomeRecentsForTests
+      assert.ok(seedHomeRecents)
+      const restorePromise = tryRestore()
+      expect(getProjectSessionSnapshot().restorePending).toBe(true)
+      const seeded = seedHomeRecents(0)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      releaseRecall({ ok: false, code: 'not-found' })
+      await restorePromise
+      await seeded
+
+      const snapshot = getProjectSessionSnapshot()
+      expect(snapshot.surface).toBe('library')
+      expect(snapshot.libraryOpen).toBe(true)
+      expect(snapshot.restorePending).toBe(false)
+    })
+
     it('locked-elsewhere from home clears accessPhase on home', async () => {
       const storage = createMemoryLibraryStorage()
       const session = createMemorySessionState()
@@ -2850,5 +2883,903 @@ describe('projectSession', () => {
       expect(created.ok).toBe(true)
       expect(getProjectSessionSnapshot().libraryId).toBe('library')
     })
+  })
+})
+
+/** A `Storage` over a map, to read what the session persisted. */
+function memoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear: () => {
+      map.clear()
+    },
+    getItem: (key) => map.get(key) ?? null,
+    key: (index) => [...map.keys()][index] ?? null,
+    removeItem: (key) => {
+      map.delete(key)
+    },
+    // Like `Storage`: a non-string value is stored as its string.
+    setItem: (key: string, value: unknown) => {
+      map.set(key, String(value))
+    },
+  }
+}
+
+const LIBRARY_ID_KEY = 'photobooks.libraryId'
+const ACTIVE_BOOK_KEY = 'photobooks.activeBookId'
+const LEAVE_BLOCKED =
+  'Could not save changes. Fix the save error before leaving the editor.'
+const LOCK_BANNER =
+  'This book is open in another tab. Close it there and try again.'
+
+describe('projectSession public paths', () => {
+  beforeEach(() => {
+    resetBookStore()
+    resetProjectSessionForTests()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    resetBookStore()
+    resetProjectSessionForTests()
+  })
+
+  async function bindLibrary(options?: { debounceMs?: number }) {
+    const storage = createMemoryLibraryStorage()
+    const session = createMemorySessionState()
+    const ids = memoryStorage()
+    configureProjectSession({
+      session,
+      createStorage: () => storage,
+      storageKey: ids,
+      autosaveDebounceMs: options?.debounceMs ?? 60_000,
+    })
+    const attached = await attachLibraryForTests({
+      storage,
+      session,
+      handle: { name: 'Lib' },
+    })
+    assert(attached.ok, 'expected attach')
+    const bookId = getProjectSessionSnapshot().bookId
+    assert(bookId !== null, 'expected an open book')
+    return { storage, session, ids, bookId }
+  }
+
+  function edit(templateId: TemplateId): void {
+    const spreadId = getBookStoreSnapshot().book.spreads[0]?.id
+    assert(spreadId !== undefined, 'expected a spread')
+    dispatchBookOp({ type: 'applyTemplate', spreadId, templateId })
+  }
+
+  it('getOpenLibrary and isLibraryBacked need both a library and an open book', async () => {
+    expect(getOpenLibrary()).toBeNull()
+    expect(isLibraryBacked()).toBe(false)
+    const { storage, ids, session } = await bindLibrary()
+    expect(getOpenLibrary()).toEqual({ storage, libraryId: 'library' })
+    expect(isLibraryBacked()).toBe(true)
+    expect(ids.getItem(LIBRARY_ID_KEY)).toBe('library')
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBe(
+      getProjectSessionSnapshot().bookId,
+    )
+
+    await leaveEditorForLibrary()
+
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryOpen: true,
+      libraryId: 'library',
+      bookId: null,
+      status: { kind: 'idle' },
+    })
+    expect(getOpenLibrary()).toBeNull()
+    expect(isLibraryBacked()).toBe(false)
+    expect(ids.getItem(LIBRARY_ID_KEY)).toBe('library')
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBeNull()
+    expect(await session.getActiveIds()).toEqual({
+      libraryId: 'library',
+      bookId: null,
+    })
+  })
+
+  it('leaving resets the book, its photo sources and the save state', async () => {
+    const { bookId } = await bindLibrary()
+    const source = { id: 'src' } as unknown as Parameters<
+      typeof registerAssetSource
+    >[1]
+    registerAssetSource('root-a', source)
+    edit('2-up')
+    expect(getProjectSessionSnapshot().dirty).toBe(true)
+
+    await leaveEditorForLibrary()
+
+    expect(getRegisteredAssetSource('root-a')).toBeUndefined()
+    expect(getBookStoreSnapshot().book.id).not.toBe(bookId)
+    expect(getBookStoreSnapshot().book.spreads[0]?.templateId).not.toBe('2-up')
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: false,
+      savePhase: 'idle',
+      surface: 'library',
+      libraryLabel: 'Lib',
+    })
+  })
+
+  it('leaving with no bound storage rebinds the remembered library', async () => {
+    const storage = createMemoryLibraryStorage()
+    const session = createMemorySessionState()
+    await session.rememberLibraryHandle('lib-x', { name: 'X' }, 'Label X')
+    await session.setActiveIds({ libraryId: 'lib-x', bookId: null })
+    configureProjectSession({ session, createStorage: () => storage })
+    startSessionEditor()
+    expect(getProjectSessionSnapshot().libraryOpen).toBe(false)
+
+    await leaveEditorForLibrary()
+
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryOpen: true,
+      libraryId: 'lib-x',
+      libraryLabel: 'Label X',
+      bookId: null,
+    })
+    expect(await listLibraryBooks()).toEqual({ ok: true, value: [] })
+  })
+
+  it('leaving with no bound storage and nothing remembered stays unbound', async () => {
+    startSessionEditor()
+    await leaveEditorForLibrary()
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryOpen: false,
+      libraryId: null,
+      libraryLabel: null,
+    })
+  })
+
+  it('a failed save blocks leaving and flushing; nothing is written again', async () => {
+    vi.useFakeTimers()
+    const { storage, bookId } = await bindLibrary({ debounceMs: 1000 })
+    storage.setPermissionRequired(true)
+    edit('2-up')
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('error')
+    })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: true,
+      accessPhase: 'permission-required',
+      status: { kind: 'error', code: 'permission-required', action: 'save' },
+    })
+    const save = vi.spyOn(storage, 'saveBook')
+
+    expect(await flushBeforeReload()).toBe(false)
+    expect(getEditorStatus()).toBe(LEAVE_BLOCKED)
+    await leaveEditorForLibrary()
+
+    expect(getProjectSessionSnapshot().bookId).toBe(bookId)
+    expect(getEditorStatus()).toBe(LEAVE_BLOCKED)
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('a flush whose save fails reports it and keeps the edit pending', async () => {
+    const { storage } = await bindLibrary()
+    vi.spyOn(storage, 'saveBook').mockResolvedValueOnce({
+      ok: false,
+      code: 'corrupted',
+    })
+    edit('2-up')
+
+    expect(await flushBeforeReload()).toBe(false)
+
+    expect(getEditorStatus()).toBe(LEAVE_BLOCKED)
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: true,
+      savePhase: 'error',
+      status: { kind: 'error', code: 'corrupted', action: 'save' },
+    })
+  })
+
+  it('a successful flush leaves no save pending', async () => {
+    vi.useFakeTimers()
+    const { storage, bookId } = await bindLibrary({ debounceMs: 1000 })
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+
+    expect(await flushBeforeReload()).toBe(true)
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: false,
+      savePhase: 'idle',
+      status: { kind: 'open', libraryId: 'library', bookId },
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('a clean book flushes without writing', async () => {
+    const { storage } = await bindLibrary()
+    const save = vi.spyOn(storage, 'saveBook')
+    expect(await flushBeforeReload()).toBe(true)
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('flush and leave do not write a book whose lock another tab holds', async () => {
+    const { storage, bookId } = await bindLibrary()
+    await holdExternalBookLockForTests(bookId)
+    edit('2-up')
+    expect(getProjectSessionSnapshot().dirty).toBe(true)
+    const save = vi.spyOn(storage, 'saveBook')
+
+    expect(await flushBeforeReload()).toBe(true)
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('a leave event during a failed save neither saves nor replaces the status', async () => {
+    vi.useFakeTimers()
+    const { storage } = await bindLibrary({ debounceMs: 1000 })
+    configureProjectSession({ leaveCopyStorage: memoryStorage() })
+    storage.setPermissionRequired(true)
+    edit('2-up')
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('error')
+    })
+    const save = vi.spyOn(storage, 'saveBook')
+    setEditorStatus('Kept')
+
+    expect(saveBeforePageLeave()).toBe(true)
+
+    expect(getEditorStatus()).toBe('Kept')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('repeated leave events of one edit save it once', async () => {
+    const { storage } = await bindLibrary()
+    configureProjectSession({ leaveCopyStorage: memoryStorage() })
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+
+    expect(saveBeforePageLeave()).toBe(false)
+    expect(saveBeforePageLeave()).toBe(false)
+
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot()).toMatchObject({
+        dirty: false,
+        savePhase: 'idle',
+      })
+    })
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaving re-reads the library label and clears the access phase', async () => {
+    const { session } = await bindLibrary()
+    await session.rememberLibraryHandle('library', { name: 'Lib' }, 'Renamed')
+    setAccessPhaseForTests('permission-required')
+
+    await leaveEditorForLibrary()
+
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryLabel: 'Renamed',
+      accessPhase: 'idle',
+      surface: 'library',
+    })
+  })
+
+  it('an edit during a save is saved again after it', async () => {
+    vi.useFakeTimers()
+    const { storage, bookId } = await bindLibrary({ debounceMs: 1000 })
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+    saveBookNow()
+    expect(getProjectSessionSnapshot().savePhase).toBe('saving')
+    edit('4-grid')
+    expect(getProjectSessionSnapshot().dirty).toBe(true)
+
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: true,
+      savePhase: 'pending',
+    })
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot()).toMatchObject({
+        dirty: false,
+        savePhase: 'idle',
+      })
+    })
+    expect(save).toHaveBeenCalledTimes(2)
+    const saved = await storage.loadBook(bookId)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.spreads[0]?.templateId).toBe('4-grid')
+  })
+
+  it('saves run on the background scheduler when there is one', async () => {
+    const postTask = vi.fn((task: () => void, options: object) => {
+      expect(options).toEqual({ priority: 'background' })
+      task()
+      return Promise.resolve()
+    })
+    vi.stubGlobal('scheduler', { postTask })
+    const { storage, bookId } = await bindLibrary()
+    edit('2-up')
+
+    saveBookNow()
+
+    expect(postTask).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().dirty).toBe(false)
+    })
+    const saved = await storage.loadBook(bookId)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.spreads[0]?.templateId).toBe('2-up')
+  })
+
+  it('Save without a library reports it; Save on a book held elsewhere shows the lock banner', async () => {
+    saveBookNow()
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'not-found',
+      action: 'save',
+    })
+
+    const { storage } = await bindLibrary()
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+    setAccessPhaseForTests('locked-elsewhere')
+    setEditorStatus('')
+    saveBookNow()
+    expect(getEditorStatus()).toBe(LOCK_BANNER)
+    await Promise.resolve()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('Save with a library but no book adopts the open book', async () => {
+    const { storage } = await bindLibrary()
+    await leaveEditorForLibrary()
+    const before = await storage.listBooks()
+    assert(before.ok, 'expected list')
+
+    saveBookNow()
+
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().bookId).not.toBeNull()
+    })
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('idle')
+    })
+    const after = await storage.listBooks()
+    assert(after.ok, 'expected list')
+    expect(after.value).toHaveLength(before.value.length + 1)
+  })
+
+  it('a failed adopt on Save leaves the save in error', async () => {
+    const { storage } = await bindLibrary()
+    await leaveEditorForLibrary()
+    vi.spyOn(storage, 'createBook').mockResolvedValue({
+      ok: false,
+      code: 'corrupted',
+    })
+
+    saveBookNow()
+
+    await vi.waitFor(() => {
+      expect(getProjectSessionSnapshot().savePhase).toBe('error')
+    })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      bookId: null,
+      dirty: true,
+    })
+  })
+
+  it('edits without a library or on a locked book do not dirty', async () => {
+    startSessionEditor()
+    edit('2-up')
+    expect(getProjectSessionSnapshot().dirty).toBe(false)
+
+    await bindLibrary()
+    setAccessPhaseForTests('locked-elsewhere')
+    edit('4-grid')
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      dirty: false,
+      savePhase: 'idle',
+    })
+  })
+
+  it('a gesture holds the autosave until it ends', async () => {
+    vi.useFakeTimers()
+    const { storage } = await bindLibrary({ debounceMs: 1000 })
+    const save = vi.spyOn(storage, 'saveBook')
+    setEditorGestureActive(true)
+    edit('2-up')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(save).not.toHaveBeenCalled()
+    expect(getProjectSessionSnapshot().savePhase).toBe('pending')
+
+    setEditorGestureActive(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('configure without a debounce keeps the one set before', async () => {
+    vi.useFakeTimers()
+    const { storage } = await bindLibrary({ debounceMs: 1000 })
+    configureProjectSession({})
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+    await vi.advanceTimersByTimeAsync(999)
+    expect(save).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('createBookInLibrary persists the new ids and clears a pending save', async () => {
+    const { ids, storage } = await bindLibrary()
+    const save = vi.spyOn(storage, 'saveBook')
+    edit('2-up')
+    expect(getProjectSessionSnapshot().savePhase).toBe('pending')
+
+    const created = await createBookInLibrary('Next')
+
+    assert(created.ok, 'expected create')
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBe(created.value.id)
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      bookId: created.value.id,
+      dirty: false,
+      savePhase: 'idle',
+    })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('createBookInLibrary without a library reports it', async () => {
+    expect(await createBookInLibrary()).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'not-found',
+      action: 'create book',
+    })
+  })
+
+  it('createBookInLibrary stops when the new book is locked elsewhere', async () => {
+    const { session } = await bindLibrary()
+    configureProjectSession({ nowId: () => 'book-held' })
+    const held = await session.acquireBookLock('book-held')
+    assert(held.ok, 'expected lock')
+
+    const created = await createBookInLibrary()
+
+    expect(created).toEqual({ ok: false, code: 'locked-elsewhere' })
+    expect(getProjectSessionSnapshot().bookId).not.toBe('book-held')
+    expect(getBookStoreSnapshot().book.id).not.toBe('book-held')
+  })
+
+  it('deleting the open book clears its id', async () => {
+    const { ids, bookId } = await bindLibrary()
+    const revision = getProjectSessionSnapshot().recentsRevision
+    setEditorStatus('')
+
+    expect(await deleteBookInLibrary(bookId)).toEqual({
+      ok: true,
+      value: undefined,
+    })
+
+    expect(getEditorStatus()).toBe('Book removed')
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBeNull()
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      bookId: null,
+      recentsRevision: revision + 1,
+    })
+  })
+
+  it('deleting another book keeps the open one', async () => {
+    const { ids, bookId, storage } = await bindLibrary()
+    const other = await storage.createBook(makeBook({ id: 'other' }))
+    assert(other.ok, 'expected create')
+    await deleteBookInLibrary('other')
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBe(bookId)
+    expect(getProjectSessionSnapshot().bookId).toBe(bookId)
+  })
+
+  it('duplicating bumps the recents once and names copies in turn', async () => {
+    const { storage } = await bindLibrary()
+    const source = await storage.createBook(
+      makeBook({ id: 'src', title: 'Trip' }),
+    )
+    assert(source.ok, 'expected create')
+    const revision = getProjectSessionSnapshot().recentsRevision
+
+    const first = await duplicateBookInLibrary('src')
+    const second = await duplicateBookInLibrary('src')
+
+    assert(first.ok && second.ok, 'expected duplicates')
+    expect(first.value.title).toBe('Trip (copy)')
+    expect(second.value.title).toBe('Trip (copy 2)')
+    expect(getEditorStatus()).toBe('Book duplicated')
+    expect(getProjectSessionSnapshot().recentsRevision).toBe(revision + 2)
+  })
+
+  it('duplicating when the listing fails still names a first copy', async () => {
+    const { storage } = await bindLibrary()
+    const source = await storage.createBook(
+      makeBook({ id: 'src', title: 'Trip' }),
+    )
+    assert(source.ok, 'expected create')
+    vi.spyOn(storage, 'listBooks').mockResolvedValue({
+      ok: false,
+      code: 'corrupted',
+    })
+    const copy = await duplicateBookInLibrary('src')
+    assert(copy.ok, 'expected duplicate')
+    expect(copy.value.title).toBe('Trip (copy)')
+  })
+
+  it('duplicating fails when the copy cannot be written', async () => {
+    const { storage } = await bindLibrary()
+    await storage.createBook(makeBook({ id: 'src', title: 'Trip' }))
+    vi.spyOn(storage, 'createBook').mockResolvedValue({
+      ok: false,
+      code: 'corrupted',
+    })
+    const revision = getProjectSessionSnapshot().recentsRevision
+    expect(await duplicateBookInLibrary('src')).toEqual({
+      ok: false,
+      code: 'corrupted',
+    })
+    expect(getProjectSessionSnapshot().homeError).not.toBeNull()
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'corrupted',
+      action: 'duplicate book',
+    })
+    expect(getProjectSessionSnapshot().recentsRevision).toBe(revision)
+  })
+
+  it('loadLibraryBook refuses an empty id without reading', async () => {
+    expect(await loadLibraryBook('x')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    const { storage } = await bindLibrary()
+    const load = vi.spyOn(storage, 'loadBook')
+    expect(await loadLibraryBook('')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('renaming an untitled book to an empty title writes nothing', async () => {
+    const { storage } = await bindLibrary()
+    const untitled = makeBook({ id: 'untitled' })
+    Reflect.deleteProperty(untitled, 'title')
+    await storage.createBook(untitled)
+    const save = vi.spyOn(storage, 'saveBook')
+
+    expect(await renameBookInLibrary('untitled', '')).toEqual({
+      ok: true,
+      value: undefined,
+    })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('renaming another book in the bound library saves it under its lock', async () => {
+    const { storage, session } = await bindLibrary()
+    await storage.createBook(makeBook({ id: 'other', title: 'Old' }))
+    setEditorStatus('')
+
+    expect(await renameBookInLibrary('other', 'New')).toEqual({
+      ok: true,
+      value: undefined,
+    })
+
+    expect(getEditorStatus()).toBe('Book renamed')
+    const loaded = await storage.loadBook('other')
+    assert(loaded.ok, 'expected load')
+    expect(loaded.value.title).toBe('New')
+    const again = await session.acquireBookLock('other')
+    expect(again.ok).toBe(true)
+  })
+
+  it('renaming without a library or a recent library reports it', async () => {
+    const session = createMemorySessionState()
+    const recall = vi
+      .spyOn(session, 'recallLibraryHandle')
+      .mockResolvedValue({ ok: true, value: { name: 'Any' } })
+    configureProjectSession({ session })
+    expect(await renameBookInLibrary('b', 'T')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      homeError: 'Could not rename book.',
+      status: { kind: 'error', code: 'not-found', action: 'rename book' },
+    })
+    expect(recall).not.toHaveBeenCalled()
+  })
+
+  it('renaming in a recent library that cannot be recalled reports it', async () => {
+    const session = createMemorySessionState()
+    vi.spyOn(session, 'recallLibraryHandle').mockRejectedValue(
+      new Error('gone'),
+    )
+    configureProjectSession({ session })
+    expect(await renameBookInLibrary('b', 'T', 'lib-gone')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'not-found',
+      action: 'rename book',
+    })
+  })
+
+  it('renaming reports a save failure', async () => {
+    const { storage } = await bindLibrary()
+    await storage.createBook(makeBook({ id: 'other', title: 'Old' }))
+    vi.spyOn(storage, 'saveBook').mockResolvedValueOnce({
+      ok: false,
+      code: 'corrupted',
+    })
+    expect(await renameBookInLibrary('other', 'New')).toEqual({
+      ok: false,
+      code: 'corrupted',
+    })
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'corrupted',
+      action: 'rename book',
+    })
+  })
+
+  it('the lock-test seams report their phase in the status', async () => {
+    expect(await tryActivateLibraryBookForTests('x')).toEqual({
+      ok: false,
+      code: 'not-found',
+    })
+    setEditorStatus('')
+    setAccessPhaseForTests('locked-elsewhere')
+    expect(getEditorStatus()).toBe(LOCK_BANNER)
+    setAccessPhaseForTests('permission-required')
+    expect(getProjectSessionSnapshot().status).toEqual({
+      kind: 'error',
+      code: 'permission-required',
+      action: 'restore library',
+    })
+  })
+
+  it('the window test API seeds a library with many books', async () => {
+    const win = {} as Window
+    exposeProjectSessionTestApi(win)
+    const api = win.__photobooksProject
+    assert(api !== undefined, 'expected the test API')
+    const ids = memoryStorage()
+    ids.setItem(LIBRARY_ID_KEY, 'old')
+    ids.setItem(ACTIVE_BOOK_KEY, 'old-book')
+    configureProjectSession({ storageKey: ids })
+    const revision = getProjectSessionSnapshot().recentsRevision
+
+    await api.seedHomeRecentsForTests(2.7)
+
+    const listed = await listLibraryBooks()
+    assert(listed.ok, 'expected list')
+    expect(listed.value.map((book) => book.title).sort()).toEqual([
+      'Book 1',
+      'Book 2',
+    ])
+    expect(getProjectSessionSnapshot()).toMatchObject({
+      libraryOpen: true,
+      libraryId: 'library',
+      libraryLabel:
+        'Library overflow label for scrollport smoke testing path (2.7)',
+      recentsRevision: revision + 1,
+    })
+    expect(ids.getItem(LIBRARY_ID_KEY)).toBeNull()
+    expect(ids.getItem(ACTIVE_BOOK_KEY)).toBeNull()
+
+    await api.seedHomeRecentsForTests(-3)
+    const none = await listLibraryBooks()
+    expect(none).toEqual({ ok: true, value: [] })
+  })
+
+  it('the window test API dispatches book ops and re-grants with a default handle', async () => {
+    const win = {} as Window
+    exposeProjectSessionTestApi(win)
+    const api = win.__photobooksProject
+    assert(api !== undefined, 'expected the test API')
+    api.dispatchBookOpForTests({
+      type: 'setBookGrid',
+      patch: { columns: 5 },
+    })
+    expect(getBookStoreSnapshot().book.layoutGrid.columns).toBe(5)
+    const createStorage = vi.fn(() => createMemoryLibraryStorage())
+    configureProjectSession({ createStorage })
+    await api.regrantLibraryWithHandleForTests()
+    expect(createStorage).toHaveBeenCalledWith({ id: 'regrant-test-handle' })
+  })
+
+  it('the window test API defaults to window and loads its lazy parts', async () => {
+    exposeProjectSessionTestApi()
+    try {
+      const api = window.__photobooksProject
+      assert(api !== undefined, 'expected the test API on window')
+      const placeholder = api.setFolderRescanProgressForTests
+      await vi.waitFor(() => {
+        expect(window.__photobooksRelink).toBeDefined()
+        expect(window.__photobooksDecode).toBeDefined()
+        expect(api.setFolderRescanProgressForTests).not.toBe(placeholder)
+      })
+      await expect(api.makeBookFromFiles('Trip', [])).resolves.toBeDefined()
+    } finally {
+      Reflect.deleteProperty(window, '__photobooksProject')
+      Reflect.deleteProperty(window, '__photobooksThumbs')
+      Reflect.deleteProperty(window, '__photobooksRelink')
+      Reflect.deleteProperty(window, '__photobooksDecode')
+    }
+  })
+
+  it('the window test API skips the rescan hook once the API is gone', async () => {
+    const win = {} as Window
+    exposeProjectSessionTestApi(win)
+    Reflect.deleteProperty(win, '__photobooksProject')
+    await vi.waitFor(() => {
+      expect(win.__photobooksDecode).toBeDefined()
+      expect(win.__photobooksRelink).toBeDefined()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(win.__photobooksProject).toBeUndefined()
+  })
+})
+
+describe('projectSession on a fresh module load', () => {
+  // The store, the controller hosts and the save / doc bridges are built at
+  // module load: only a fresh import runs that wiring inside a test.
+  afterEach(() => {
+    window.sessionStorage.clear()
+    vi.resetModules()
+  })
+
+  it('starts on welcome and wires a library round trip end to end', async () => {
+    vi.resetModules()
+    const ps = await import('./projectSession')
+    const books = await import('./bookStore')
+    const status = await import('./editorStatus')
+    const project = await import('../project')
+
+    expect(ps.getProjectSessionSnapshot()).toEqual({
+      libraryOpen: false,
+      bookId: null,
+      libraryId: null,
+      status: { kind: 'idle' },
+      dirty: false,
+      savePhase: 'idle',
+      saving: false,
+      accessPhase: 'idle',
+      blockedBookId: null,
+      surface: 'welcome',
+      restorePending: true,
+      actionBusy: false,
+      recentsRevision: 0,
+      homeError: null,
+      preferredLibraryId: null,
+      libraryLabel: null,
+      libraryMissing: false,
+    })
+
+    const storage = project.createMemoryLibraryStorage()
+    const session = project.createMemorySessionState()
+    const handle = {
+      name: 'Lib',
+      isSameEntry: (other: unknown) => Promise.resolve(other === handle),
+    }
+    const asHandle = handle as unknown as FileSystemDirectoryHandle
+    const permission = vi.fn(() => Promise.resolve('granted' as const))
+    ps.configureProjectSession({
+      session,
+      createStorage: () => storage,
+      pickDirectory: () => Promise.resolve(asHandle),
+      requestReadwritePermission: permission,
+      autosaveDebounceMs: 5,
+    })
+
+    const opened = await ps.chooseLibraryFolder()
+    expect(opened).toEqual({ ok: true, value: undefined })
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      libraryOpen: true,
+      libraryId: 'library',
+      libraryLabel: 'Lib',
+    })
+    const first = await ps.createBookInLibrary('First')
+    assert(first.ok, 'expected create')
+    const bookId = first.value.id
+    expect(bookId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    )
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      bookId,
+      surface: 'editor',
+    })
+    expect(window.sessionStorage.getItem(LIBRARY_ID_KEY)).toBe('library')
+    expect(window.sessionStorage.getItem(ACTIVE_BOOK_KEY)).toBe(bookId)
+    expect(await session.getActiveIds()).toEqual({
+      libraryId: 'library',
+      bookId,
+    })
+
+    const spreadId = books.getBookStoreSnapshot().book.spreads[0]?.id
+    assert(spreadId !== undefined, 'expected a spread')
+    books.dispatchBookOp({
+      type: 'applyTemplate',
+      spreadId,
+      templateId: '2-up',
+    })
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      dirty: true,
+      savePhase: 'pending',
+      saving: false,
+    })
+    await vi.waitFor(() => {
+      expect(ps.getProjectSessionSnapshot()).toMatchObject({
+        dirty: false,
+        savePhase: 'idle',
+      })
+    })
+    expect(status.getEditorStatus()).toBe('Book saved')
+    const saved = await storage.loadBook(bookId)
+    assert(saved.ok, 'expected the saved book')
+    expect(saved.value.spreads[0]?.templateId).toBe('2-up')
+
+    const created = await ps.createBookInLibrary('Second')
+    assert(created.ok, 'expected create')
+    expect(created.value.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    )
+    expect(books.getBookStoreSnapshot().book.id).toBe(created.value.id)
+
+    await ps.leaveEditorForLibrary()
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      bookId: null,
+      surface: 'library',
+      libraryLabel: 'Lib',
+      dirty: false,
+    })
+    expect(window.sessionStorage.getItem(ACTIVE_BOOK_KEY)).toBeNull()
+
+    const reopened = await ps.openBookFromLibrary(bookId)
+    assert(reopened.ok, 'expected reopen')
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      bookId,
+      surface: 'editor',
+    })
+    expect(books.getBookStoreSnapshot().book.spreads[0]?.templateId).toBe(
+      '2-up',
+    )
+
+    ps.setAccessPhaseForTests('permission-required')
+    const regranted = await ps.regrantLibrary()
+    expect(regranted).toEqual({ ok: true, value: undefined })
+    expect(permission).toHaveBeenCalled()
+    expect(ps.getProjectSessionSnapshot()).toMatchObject({
+      accessPhase: 'idle',
+      bookId,
+    })
+
+    const other = await session.acquireBookLock(created.value.id)
+    assert(other.ok, 'expected the second book free')
+    await other.value.release()
+    const switched = await ps.openBookFromLibrary(created.value.id)
+    assert(switched.ok, 'expected switch')
+    expect(ps.getProjectSessionSnapshot().bookId).toBe(created.value.id)
+    const released = await session.acquireBookLock(bookId)
+    expect(released.ok).toBe(true)
   })
 })

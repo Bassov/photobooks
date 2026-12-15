@@ -9,6 +9,7 @@ import {
   hideParentItem,
   overrideParentFrame,
   overrideParentGuide,
+  parentPhotosToSpreads,
   removeParent,
   renameParent,
   resetParentItem,
@@ -427,6 +428,8 @@ export type BookOp =
   | { type: 'hideParentItem'; spreadId: string; parentItemId: string }
   | { type: 'resetParentItem'; spreadId: string; parentItemId: string }
   | { type: 'resetSpreadToParent'; spreadId: string }
+  /** Parents' photo frames become the spreads' own; nothing moves on a page. */
+  | { type: 'moveParentPhotosToSpreads' }
   | {
       type: 'setParentPageNumbers'
       parentId: string
@@ -639,6 +642,8 @@ function applyRaw(book: Book, op: BookOp): Book {
       return resetParentItem(book, op.spreadId, op.parentItemId)
     case 'resetSpreadToParent':
       return resetSpreadToParent(book, op.spreadId)
+    case 'moveParentPhotosToSpreads':
+      return parentPhotosToSpreads(book)
     case 'setParentPageNumbers':
       return setParentPageNumbers(book, op.parentId, op.position)
     case 'setPageNumbering':

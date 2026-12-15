@@ -9,9 +9,11 @@ vi.mock('../App', () => ({
 }))
 
 describe('createRootTree', () => {
-  it('renders the specimen page for ?specimen', () => {
+  it('renders the specimen page for ?specimen', async () => {
     render(createRootTree('?specimen'))
-    expect(screen.getByTestId('specimen')).toBeTruthy()
+    expect(
+      await screen.findByTestId('specimen', undefined, { timeout: 10_000 }),
+    ).toBeTruthy()
   })
 
   it('renders App otherwise', () => {

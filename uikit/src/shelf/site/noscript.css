@@ -1,0 +1,33 @@
+/* The page a browser without scripts reads (Designer Spec rd-prod-w8-1 §2.2, `page.ts` `noScriptMarkup`): the
+   header, one block (the shelf's list, a book's address or the empty line) 40 % down the window, the footer at its
+   foot. The app is a document here, not a fixed screen: it grows with its block and scrolls (in the kit inside its
+   root, `.pk-site.is-doc`; in the product the window). `--ps-doc-h` is the window's height (default 100svh; the
+   kit's mount sets the box's). The form goes by width only. */
+.pk-site .ps-app.is-doc { display: flex; flex-direction: column; height: auto; min-height: var(--ps-doc-h, 100svh); overflow: visible; -webkit-user-select: text; user-select: text; overscroll-behavior: auto; }
+.pk-site .ps-app.is-doc:not(.is-ready) > * { visibility: visible; }
+.pk-site .ps-app.is-doc .ps-top { position: absolute; left: 0; right: 0; top: 0; }
+.pk-site .ps-app.is-doc .ps-foot { margin-top: auto; }
+.pk-site .ps-ns { position: relative; z-index: 1; padding: calc(var(--ps-doc-h, 100svh) * 0.4) max(28px, env(safe-area-inset-right, 0px)) 56px max(28px, env(safe-area-inset-left, 0px)); }
+.pk-site .ps-ns-line { margin: 0; color: var(--ink-2); text-wrap: pretty; }
+.pk-site .ps-ns-list { list-style: none; margin: 18px 0 0; padding: 0; max-width: 640px; }
+.pk-site .ps-ns-list li { display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 7px 0; line-height: 22px; break-inside: avoid; }
+.pk-site .ps-ns-tick { flex: none; display: block; width: 4px; height: 18px; color: var(--ink-3); }
+.pk-site .ps-ns-t { display: block; min-width: 0; font: 600 17px/22px var(--font-ui); }
+.pk-site .ps-ns-list a { color: var(--ink); letter-spacing: -0.01em; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--edge); text-underline-offset: 4px; }
+.pk-site .ps-ns-list a:hover { text-decoration-color: currentColor; }
+.pk-site .ps-ns-y { margin-left: 14px; font: 400 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+.pk-site .ps-ns-list.is-long { max-width: none; columns: 300px; column-gap: 28px; }
+.pk-site .ps-ns-title { margin: 0; font: 800 clamp(26px, 2.9cqw, 40px)/1 var(--font-ui); letter-spacing: -0.03em; padding-bottom: 0.08em; max-width: 24ch; text-wrap: balance; color: var(--ink); }
+.pk-site .ps-label-meta + .ps-ns-line { margin-top: 18px; }
+.pk-site .ps-ns-back { margin-top: 24px; padding: 0 22px 0 16px; background: var(--tint); color: var(--ink); }
+.pk-site .ps-ns-back:hover { background: var(--tint-hover); }
+@container pk-site (max-width: 719px) {
+  .pk-site .ps-ns { padding: calc(var(--ps-doc-h, 100svh) * 0.4) max(18px, env(safe-area-inset-right, 0px)) 40px max(18px, env(safe-area-inset-left, 0px)); }
+  .pk-site .ps-ns-list { margin-top: 14px; }
+  .pk-site .ps-ns-list li { min-height: 44px; padding: 11px 0; }
+  .pk-site .ps-ns-t { font-size: 16px; }
+  .pk-site .ps-ns-tick { margin-top: -1px; }
+  .pk-site .ps-ns-title { font-size: min(7.4cqw, 32px); }
+  .pk-site .ps-label-meta + .ps-ns-line { margin-top: 14px; }
+  .pk-site .ps-ns-back { margin-top: 20px; height: 42px; }
+}

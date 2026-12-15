@@ -152,13 +152,14 @@ test.describe('GR04 Snap on a guide', () => {
   }) => {
     await open(page, 'Snap on a guide')
     const mid = { x: HAND.x + HAND.width / 2, y: HAND.y + HAND.height / 2 }
-    // 30 px left keeps every upright edge clear of a column, a frame and the page's middle; 28 px down every lying
-    // edge clear of a row, a margin and a frame's edge. 1 px left of the guide the right edge is the nearest to one
+    // 40 px left keeps every upright edge clear of a column (16 px), a frame and the page's middle (8 px; rd-prod-w3
+    // KD6: at 30 px column 6 catches); 28 px down every lying edge clear of a row, a margin and a frame's edge. 1 px
+    // left of the guide the right edge is the nearest to one
     await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
-    await page.mouse.move(mid.x - 30, mid.y + 28, { steps: 6 })
+    await page.mouse.move(mid.x - 40, mid.y + 28, { steps: 6 })
     await expect(snapLine(page)).toHaveCount(0)
-    await expectBox(selectedLine(page), { x: HAND.x - 30, y: HAND.y + 28 })
+    await expectBox(selectedLine(page), { x: HAND.x - 40, y: HAND.y + 28 })
     await page.mouse.move(mid.x - 1, mid.y + 28, { steps: 4 })
     await expectBox(selectedLine(page), { x: HAND.x, y: HAND.y + 28 })
     await expectGuideLine(page)

@@ -1,5 +1,5 @@
 import { BOOK, FOCUS, type Photo, type SampleBook } from "../../book/demo/book"
-import { DEFAULT_SPREAD_MM, type DesignFrame, type DesignGrid, type DesignGuide } from "../types"
+import { DEFAULT_SPREAD_MM, type DesignFrame, type DesignGrid, type DesignGuide, type MasterItemData } from "../types"
 import { masterItems as paperItems, TITLE_BOX, TITLE_LINES } from "../../book/demo/paper"
 import { HERO_GRID } from "../../book/demo/r2"
 import { TRAY } from "../../sample/thailand.data"
@@ -13,22 +13,7 @@ import { TRAY } from "../../sample/thailand.data"
 export const SPREAD_MM = DEFAULT_SPREAD_MM
 
 /* The frame, the grid, the guide and `gridOf` live in `design/types.ts` (rd-prod-w3 KD1). */
-export { type DesignFrame, type DesignGrid, type DesignGuide, gridOf } from "../types"
-
-/** Something the master adds to the spread (a running head, a page number), drawn behind the photographs. */
-export interface MasterItemData {
-  id: string
-  kind: "head" | "number"
-  /** The anchor: the left edge (or the right edge with `side: "r"`), and the item's middle line. */
-  x: number
-  y: number
-  side: "l" | "r"
-  text: string
-  /** The tag beside it: `A`, or spelled out (`from master A`). */
-  tag: string
-  /** Changed on this spread (rd-masters M13): the tag's `changed` look. */
-  changed?: boolean
-}
+export { type DesignFrame, type DesignGrid, type DesignGuide, gridOf, type MasterItemData } from "../types"
 
 export interface DesignSpread {
   /** Index in the sample book: 3 is pages 7–8. */
