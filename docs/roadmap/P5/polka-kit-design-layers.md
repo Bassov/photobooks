@@ -14,19 +14,19 @@ change, no kit baseline renewed, every `e2e/kit-*.spec.ts` unedited. In lane: `u
 `uikit/src/{masters,cover,settings,shelf,book,frame,finish}/**`, `uikit/src/ui/Picture/**`, `src/polka/**` else,
 `src/core/**`, `src/editor/**`, `src/shelf/**`, `src/site/**`. D8: no interface-size checks; D9: no Cyrillic gaps.
 
-- [ ] New `uikit/src/design/DesignSurface/Layers.tsx`: everything `DesignSurface` draws that does not print (hover
+- [x] New `uikit/src/design/DesignSurface/Layers.tsx`: everything `DesignSurface` draws that does not print (hover
       and selected outlines, handles by `handles`, group box, marquee, lock marks, the new frame, snap lines, labels,
       gap measures, guides, the turn pointers) over `paper: ReactNode`, with `frames` as boxes and angles; slots
       `under` (the grid), `masters`, `typing`, `crop`, `carried`. Nothing of the sample book or `design/demo/`
       imported by `Layers.tsx`.
-- [ ] `DesignSurface.tsx` becomes the wrapper: the sample spread → `Layers` with the sample's paper. It re-exports
+- [x] `DesignSurface.tsx` becomes the wrapper: the sample spread → `Layers` with the sample's paper. It re-exports
       `DesignTable`, `pressedFrame`, `pressedHandle`, `pressedGuide` (callers, `uikit/src/masters/**` included,
       unedited).
-- [ ] `DesignTable` moves to its own file `DesignSurface/DesignTable.tsx`.
-- [ ] `CropBox.tsx`: `picture?: ReactNode` slot drawn in place of its own image (as K5 did for `PhotoInFrame`); the
+- [x] `DesignTable` moves to its own file `DesignSurface/DesignTable.tsx`.
+- [x] `CropBox.tsx`: `picture?: ReactNode` slot drawn in place of its own image (as K5 did for `PhotoInFrame`); the
       kit passes none.
-- [ ] `CarriedCopy.tsx`: `paper: ReactNode` in place of the sample spread's `Slot`; its call site passes the `Slot`.
-- [ ] Door lines in `src/polka/kitDesign.ts` for `Layers`, `DesignTable`, `CropBox`, `CarriedCopy`, with
+- [x] `CarriedCopy.tsx`: `paper: ReactNode` in place of the sample spread's `Slot`; its call site passes the `Slot`.
+- [x] Door lines in `src/polka/kitDesign.ts` for `Layers`, `DesignTable`, `CropBox`, `CarriedCopy`, with
       `kitDesign.test.ts` lines; a line that needs a `check-polka-tree.mjs` edit is held back and named in the PR
       body.
 - **Browser check:** none beyond the kit design e2e specs that `git grep -l` in `e2e/` finds for `DesignSurface`,
@@ -40,3 +40,10 @@ change, no kit baseline renewed, every `e2e/kit-*.spec.ts` unedited. In lane: `u
 - The kit design e2e specs found by `git grep -l` in `e2e/` for `DesignSurface` / `pk-design` / carried / crop
   classes pass unedited; `pnpm uikit:build` + `pnpm uikit:typecheck` green.
 - PR body lists each Spec KD2 line and how it is met.
+
+## Done
+
+`Layers.tsx` (no `design/demo/` or sample import), `DesignTable.tsx`, `CropBox` `picture?`, `CarriedCopy` `paper`;
+`boundsOf`, `angleOf`, `LABEL_ROOM_PX` moved to `design/types.ts`. The four door lines are held back: each needs a
+`DESIGN_MODULES` entry in `scripts/check-polka-tree.mjs` (off limits). The built kit stylesheet is byte-identical
+(`DesignSurface.tsx` keeps the parts' sheets in their old order); 332 kit design e2e tests pass unedited.
