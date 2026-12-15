@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { sampleSiteInput } from '../../site/sampleSite'
+import type { SitePageInput } from '../../site/siteInput'
 import { shelfDataOf } from './bookOf'
 import { sampleShelf } from './sampleShelf'
 
-function catalog(n: number, origin = 'https://app.example') {
-  const input = sampleShelf(n, origin)
+function asCatalog(input: SitePageInput) {
   if (input.kind !== 'catalog') throw new Error('not a catalog')
   return input
 }
+const catalog = (n: number, origin = 'https://app.example') =>
+  asCatalog(sampleShelf(n, origin))
 
 const EIGHT = [
   ['Ruby', 2026, 210, 210, 14],
@@ -18,6 +21,84 @@ const EIGHT = [
   ['Utah, by Beetle', 2020, 280, 210, 12],
   ['Iceland, ring road', 2019, 280, 210, 14],
 ]
+
+interface KitBook {
+  slug: string
+  title: string
+  year: number | string
+  page: { w: number; h: number }
+  pageCount: number
+  format: string
+  cover: { design: string }
+}
+// The kit's own sample sets, read through a glob so the kit's demo stays out of the site's import graph.
+const kit = Object.values(
+  import.meta.glob<{ sets: { first: (n: number) => KitBook[] } }>(
+    '../../../uikit/src/shelf/demo/books.ts',
+    { eager: true },
+  ),
+)[0]
+
+/** What the shelf's boxes and label read of a book: title, year, page (cm), pages, class and cover design. */
+const facts = (b: KitBook) => [
+  b.title,
+  Number(b.year),
+  b.page.w,
+  b.page.h,
+  b.pageCount,
+  b.format,
+  b.cover.design,
+]
+
+describe("sampleShelf against the kit's sets", () => {
+  it.each([1, 3, 8, 12, 30, 100])(
+    'the first %i books have the kit’s titles, years, pages, counts, classes and designs',
+    async (n) => {
+      // a fresh module graph: the table is read at load
+      vi.resetModules()
+      const fresh = asCatalog(
+        (await import('./sampleShelf')).sampleShelf(n, ''),
+      )
+      const ours = shelfDataOf(fresh.site, fresh.books, '').books
+      const want = need(kit, 'kit').sets.first(n)
+      expect(ours.map((b) => facts(b))).toEqual(want.map(facts))
+    },
+  )
+
+  it("names each book of the hundred by the kit's slug (the eight keep their series' names)", () => {
+    const eight = new Set(
+      need(kit, 'kit')
+        .sets.first(8)
+        .map((b) => b.title),
+    )
+    const want = need(kit, 'kit')
+      .sets.first(100)
+      .filter((b) => !eight.has(b.title))
+      .map((b) => b.slug)
+    const ours = catalog(100)
+      .books.filter((b) => !eight.has(b.title))
+      .map((b) => b.id)
+    expect(ours).toEqual(want)
+    expect(ours).toContain('kitzbuhel')
+  })
+
+  it("dresses the books in the product sample's covers, cloths and papers in turn", () => {
+    const sample = asCatalog(sampleSiteInput(''))
+    const looks = catalog(8).books.map((b) => [b.cover, b.spine.cloth, b.paper])
+    expect(looks).toEqual(
+      looks.map((_, i) => {
+        const look = need(sample.books[i % sample.books.length], 'look')
+        return [look.cover, look.spine.cloth, look.paper]
+      }),
+    )
+    expect(new Set(looks.map(([, cloth]) => cloth)).size).toBeGreaterThan(1)
+  })
+})
+
+function need<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`no ${what}`)
+  return value
+}
 
 describe('sampleShelf', () => {
   it("is the kit's eight up to 8: titles, years, pages in mm and page counts", () => {

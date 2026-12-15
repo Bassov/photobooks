@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sampleSiteInput } from '../site/sampleSite'
 import type { SitePageInput } from '../site/siteInput'
-import type { ReadingOptions } from './kit'
+import type { Reading, ReadingOptions, Shelf, ShelfOptions } from './kit'
 import { sampleShelf } from './model/sampleShelf'
 import { mountSite } from './mountSite'
 import type { AddressPart } from './slots/address'
@@ -16,18 +16,28 @@ const slots = vi.hoisted(() => ({
 vi.mock('./slots/reader', () => ({ readerSlot: slots.reader }))
 vi.mock('./slots/address', () => ({ addressSlot: slots.address }))
 vi.mock('./slots/head', () => ({ headSlot: slots.head }))
-// the kit's own reading, its options kept to ask what the shelf does at its `select`
-const readings = vi.hoisted(() => [] as ReadingOptions[])
+// the kit's own reading and shelf, their options and the mounted objects kept
+const mounted = vi.hoisted(() => ({
+  readings: [] as { opts: ReadingOptions; reading: Reading }[],
+  shelves: [] as { opts: ShelfOptions; shelf: Shelf }[],
+}))
 vi.mock('./kit', async (original) => {
   const kit = await original<typeof import('./kit')>()
   return {
     ...kit,
     mountReading: (host: HTMLElement, opts: ReadingOptions) => {
-      readings.push(opts)
-      return kit.mountReading(host, opts)
+      const reading = kit.mountReading(host, opts)
+      mounted.readings.push({ opts, reading })
+      return reading
+    },
+    mountShelf: (host: HTMLElement, opts: ShelfOptions) => {
+      const shelf = kit.mountShelf(host, opts)
+      mounted.shelves.push({ opts, shelf })
+      return shelf
     },
   }
 })
+const last = <T>(list: T[]) => need(list.at(-1), 'mount')
 
 function host(): HTMLElement {
   const el = document.createElement('div')
@@ -90,37 +100,43 @@ describe('mountSite', () => {
     const onAt = vi.fn()
     const stop = vi.fn()
     const attach = vi.fn(() => stop)
+    const start = { link: 'the-garden-year' }
     slots.reader.mockReturnValueOnce({ open })
-    slots.address.mockReturnValueOnce({ attach, reading: { onAt } })
+    slots.address.mockReturnValueOnce({ attach, start, reading: { onAt } })
     const el = host()
     const site = mountSite(el, sampleShelf(2, ''))
-    const [reading] = need(open.mock.calls[0] as unknown[], 'open')
-    expect(reading).toEqual(
-      expect.objectContaining({
-        open: expect.any(Function),
-        close: expect.any(Function),
-      }),
-    )
-    const [both] = need(attach.mock.calls[0] as unknown[], 'attach')
-    expect(both).toEqual({
-      shelf: expect.objectContaining({ select: expect.any(Function) }),
-      reading,
-    })
+    const { opts: readingOpts, reading } = last(mounted.readings)
+    const { opts: shelfOpts, shelf } = last(mounted.shelves)
+    expect(open).toHaveBeenCalledWith(reading)
+    expect(readingOpts.onAt).toBe(onAt)
+    expect(shelfOpts.onOpen).toBe(onOpen)
+    expect(shelfOpts.start).toBe(start)
+    expect(attach).toHaveBeenCalledWith({ shelf, reading })
     expect(stop).not.toHaveBeenCalled()
+    const destroyReading = vi.spyOn(reading, 'destroy')
     site.destroy()
     expect(stop).toHaveBeenCalledTimes(1)
+    expect(destroyReading).toHaveBeenCalledTimes(1)
     expect(el.querySelector('.ps-app')).toBeNull()
   })
 
-  it("the reader's next book comes to hand on the shelf", () => {
-    const attach = vi.fn(() => () => undefined)
-    slots.address.mockReturnValueOnce({ attach })
+  it('stand-ins: the shelf has no onOpen and no start; no credits; the reading names the owner', () => {
+    mountSite(host(), sampleShelf(2, ''))
+    const { opts } = last(mounted.shelves)
+    expect('onOpen' in opts).toBe(false)
+    expect('start' in opts).toBe(false)
+    expect(opts.credits).toBe(false)
+    expect(opts.creditOf(need(opts.books[0], 'book'))).toBe('')
+    expect(last(mounted.readings).opts.author).toBe('Nora Vale')
+  })
+
+  it("the reader's next book comes to hand on the shelf at once", () => {
     mountSite(host(), sampleShelf(3, ''))
-    const [both] = need(attach.mock.calls[0] as unknown[], 'attach') as [
-      { shelf: { sel: number } },
-    ]
-    need(readings.at(-1), 'reading').select(2)
-    expect(both.shelf.sel).toBe(2)
+    const { shelf } = last(mounted.shelves)
+    const select = vi.spyOn(shelf, 'select')
+    last(mounted.readings).opts.select(2)
+    expect(select).toHaveBeenCalledWith(2, { instant: true })
+    expect(shelf.sel).toBe(2)
   })
 
   it("shows a book page's own entry on the shelf until the address reads it", () => {

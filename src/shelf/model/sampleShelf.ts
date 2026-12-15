@@ -110,8 +110,13 @@ const slugOf = (title: string) =>
   title
     .toLowerCase()
     .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
+    .replace(/^-+|-+$/g, '')
+
+/** The origin over `https:`. */
+const overHttps = (origin: string) =>
+  origin.startsWith('http:') ? `https:${origin.slice('http:'.length)}` : origin
 
 function entryOf(
   [title, year, fmt, pages, design]: Row,
@@ -146,7 +151,7 @@ export function sampleShelf(n: number, appOrigin: string): SitePageInput {
       : HUNDRED.slice(0, count)
   return {
     kind: 'catalog',
-    site: { ...SITE, madeWith: appOrigin.replace(/^http:/, 'https:') },
+    site: { ...SITE, madeWith: overHttps(appOrigin) },
     path: '',
     books: rows.map((row, i) => entryOf(row, lookOf(i))),
   }

@@ -6,7 +6,6 @@ import {
   type Shelf,
 } from './kit'
 import { shelfDataOf } from './model/bookOf'
-import type { Book as ShelfBook } from './model/kitShape'
 import { addressSlot } from './slots/address'
 import type { SlotContext } from './slots/context'
 import { headSlot } from './slots/head'
@@ -36,7 +35,8 @@ export function mountSite(host: HTMLElement, input: SitePageInput): Site {
   )
   // the model writes the kit's `Book` out by shape (`kitShape.ts`)
   const books = data.books as KitBook[]
-  const creditOf = (book: KitBook) => data.creditOf(book as ShelfBook)
+  // no photo credits on a real site: the model's `creditOf` reads no book
+  const creditOf = data.creditOf as unknown as (book: KitBook) => string
   const ctx: SlotContext = { doc: host.ownerDocument, host, input, data }
   headSlot(ctx)
   const reader = readerSlot(ctx)
