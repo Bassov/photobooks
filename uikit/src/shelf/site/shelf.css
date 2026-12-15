@@ -32,11 +32,9 @@
 .pk-site .ps-app [hidden] { display: none !important; }
 /* nothing is shown until the shelf is whole (shelf.ts sets .is-ready): the first frame is the finished one */
 .pk-site .ps-app:not(.is-ready) > * { visibility: hidden; }
-/* the demo's <noscript>: the page's markup as it stands and one line (spec rd-shelf SH19, `hold: "noscript"`) */
-.pk-site .ps-app.is-noscript:not(.is-ready) > * { visibility: visible; }
-.pk-site .ps-nojs, .pk-site .ps-empty { position: absolute; left: 28px; right: 28px; top: 40%; margin: 0; color: var(--ink-2); }
-/* a shelf with no books (shelf.ts sets .is-empty, spec rd-shelf 4.6): its line stands where the no-script line does */
-.pk-site .ps-empty { font: 400 15px/1.45 var(--font-ui); }
+/* a shelf with no books (shelf.ts sets .is-empty, spec rd-shelf 4.6): its line stands where the no-script line does
+   (noscript.css: 40 % down, the header's side padding) */
+.pk-site .ps-empty { position: absolute; left: 28px; right: 28px; top: 40%; margin: 0; color: var(--ink-2); font: 400 15px/1.45 var(--font-ui); }
 
 /* the page takes a faint wash of the book in hand */
 .pk-site .ps-wash { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -159,6 +157,8 @@
   .pk-site .ps-w-wide { display: none; }
   .pk-site .ps-w-narrow { display: inline; }
   .pk-site .ps-btn-yellow { height: 32px; padding: 0 13px; font-size: 12px; }
+  /* the empty shelf is the same page with scripts or without (rd-prod-w8-1 §2.2): its line under the name */
+  .pk-site .ps-empty { left: max(18px, env(safe-area-inset-left, 0px)); right: max(18px, env(safe-area-inset-right, 0px)); }
 }
 
 /* An upright phone (shelf.ts sets .is-strip): the book in hand above, its label, then every book as a spine in a
