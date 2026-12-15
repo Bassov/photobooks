@@ -16,15 +16,15 @@ line each in `src/polka/editor/EditorScreen.tsx` and `src/polka/editor/frame/bar
 `.dependency-cruiser.cjs`, `knip.json`, `src/polka/README.md`, `src/polka/settings/**`, `PolkaApp.tsx`,
 `src/core/**`, `src/editor/**`, `src/site/**`, `src/shelf/**`, the rest of `src/polka/editor/**`.
 
-- [ ] `finish/FinishHost.tsx`: the kit's `FinishSheet`, `BookSide` and the three card views, open and closed; the
+- [x] `finish/FinishHost.tsx`: the kit's `FinishSheet`, `BookSide` and the three card views, open and closed; the
       frame under it `inert`; Esc, the cross and the scrim close it; focus returns to Finish; `sheetOpened()` /
       `sheetClosed()` of `finishRuns`.
-- [ ] `finish/useFinish.ts`, `finish/bookSide.ts`, `finish/useCheck.ts`: the cards' props from `finishRuns`, the
+- [x] `finish/useFinish.ts`, `finish/bookSide.ts`, `finish/useCheck.ts`: the cards' props from `finishRuns`, the
       book and the kit's words; the side's face is P05's `TileCover`, facts `<w> × <h> cm`, `<n> pages`,
       `<Shop> print shop`; the check runs on each opening, rows by P40c, `checking` while it runs, nothing when it
       throws. Options row closed with its summary; cards at rest with §2's off buttons.
-- [ ] `finish/useFinishButton.ts`: `{ state: "rest", onPress: open }`; the bar's `finish` reads it.
-- [ ] `e2e/polka-finish-sheet.spec.ts`: Musts S1–S7, S9, S10 against
+- [x] `finish/useFinishButton.ts`: `{ state: "rest", onPress: open }`; the bar's `finish` reads it.
+- [x] `e2e/polka-finish-sheet.spec.ts`: Musts S1–S7, S9, S10 against
       `/uikit/#/full/<slug>?scenario=<name>&still=1`; S1, S2, S7 with a paint check.
 - **Browser check:** `?ui=polka` editor: Finish opens the kit's sheet over the frame with the book's title, cover,
   facts, check rows and three cards at rest; Esc / cross / scrim close it and focus returns to Finish.
