@@ -99,7 +99,8 @@ describe('EditorScreen', () => {
     expect(frame()?.getAttribute('data-view')).toBe('book')
     expect(frame()?.querySelector('header.pk-topbar')).not.toBeNull()
     expect(frame()?.querySelector('main.pk-frame-table')).not.toBeNull()
-    expect(frame()?.querySelector('.pk-frame-tray')?.textContent).toBe('')
+    // the tray slot holds the kit's tray (P10)
+    expect(frame()?.querySelector('.pk-frame-tray > .pk-tray')).not.toBeNull()
     // the view's slot stands on the kit's table; the settings slot floats over it
     expect(
       frame()?.querySelector(

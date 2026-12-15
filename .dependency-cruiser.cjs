@@ -64,7 +64,7 @@ module.exports = {
       from: {
         path: '^src/',
         pathNot: [
-          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings|Shelf|Design)?\\.ts$',
+          '^src/polka/kit(Start|Sample|Frame|Book|Finish|Cover|Settings|Shelf|Design|Masters)?\\.ts$',
           '^src/shelf/kit\\.ts$',
         ],
       },
@@ -167,6 +167,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/polka/kitDesign\\.ts$' },
       to: { path: '^uikit/', pathNot: '^uikit/src/design/' },
+    },
+    {
+      name: 'door-takes-components',
+      comment:
+        'The Masters door (src/polka/kitMasters.ts) opens closed parts of uikit/src/masters/ only; check-polka-tree T6 guards their closure (Designer Spec rd-prod-w4 §3).',
+      severity: 'error',
+      from: { path: '^src/polka/kitMasters\\.ts$' },
+      to: { path: '^uikit/', pathNot: '^uikit/src/masters/' },
     },
     {
       name: 'kit-start-stays-closed',
