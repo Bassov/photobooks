@@ -1,5 +1,6 @@
 import { sha256HexSync } from '../../assets/sha256Sync'
 import {
+  designOf,
   pagesOf,
   resolveParentFrames,
   resolveTextContent,
@@ -19,6 +20,7 @@ import type {
   ImageRef,
   SiteBookData,
   SiteCatalogBook,
+  SiteIconLink,
   SiteMeta,
   SitePageAssets,
 } from '../siteInput'
@@ -62,6 +64,41 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 const DEFAULT_SITE: SiteMeta = { title: 'Polka' }
+
+/** Hosts a site never names as the app that wrote it. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * `value` as the origin a site may name (`SiteMeta.madeWith`): an `http(s)`
+ * URL reduced to its origin; anything else, or a local host, → absent.
+ */
+function madeWithOf(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !URL.canParse(value)) {
+    return undefined
+  }
+  const url = new URL(value)
+  const local =
+    LOCAL_HOSTS.has(url.hostname) || url.hostname.endsWith('.localhost')
+  return (url.protocol === 'https:' || url.protocol === 'http:') && !local
+    ? url.origin
+    : undefined
+}
+
+/** The origin of the app running the export (its worker), when it has one. */
+function runningOrigin(): unknown {
+  return (globalThis as { location?: { origin?: unknown } }).location?.origin
+}
+
+/**
+ * The tab's icons as `index.html` links them, by their path in the viewer
+ * bundle; the site holds them at its root, not under `viewer/`.
+ */
+const SITE_ICONS: readonly (Omit<SiteIconLink, 'href'> & { path: string })[] = [
+  { path: 'favicon.ico', rel: 'icon', sizes: '48x48' },
+  { path: 'favicon.svg', rel: 'icon', type: 'image/svg+xml' },
+  { path: 'apple-touch-icon.png', rel: 'apple-touch-icon' },
+]
+const ICON_PATHS = new Set(SITE_ICONS.map((icon) => icon.path))
 
 /** `<img>` / book page source and the catalog cover source. */
 const DISPLAY_PRESET = 'site-display'
@@ -154,9 +191,24 @@ function viewerFiles(viewer: SiteViewerBundle): SiteFile[] {
     }
   }
   return viewer.files.map(({ path, bytes }) => ({
-    path: `viewer/${path}`,
+    path: ICON_PATHS.has(path) ? path : `viewer/${path}`,
     bytes,
   }))
+}
+
+/** `icons`: page-relative links of the icons the bundle holds; `{}` when none. */
+function iconLinks(
+  viewer: SiteViewerBundle | undefined,
+  prefix: string,
+): Pick<SitePageAssets, 'icons'> {
+  const paths = new Set(viewer?.files.map((file) => file.path))
+  const icons = SITE_ICONS.filter((icon) => paths.has(icon.path)).map(
+    ({ path, ...link }): SiteIconLink => ({
+      ...link,
+      href: `${prefix}${path}`,
+    }),
+  )
+  return icons.length === 0 ? {} : { icons }
 }
 
 interface ExportedBook {
@@ -345,7 +397,10 @@ function manifest(
  */
 export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
   const renderer = input.renderer ?? renderSitePage
-  const site = input.site ?? DEFAULT_SITE
+  const { madeWith: givenOrigin, ...settings } = input.site ?? DEFAULT_SITE
+  const madeWith = madeWithOf(givenOrigin ?? runningOrigin())
+  const site: SiteMeta =
+    madeWith === undefined ? settings : { ...settings, madeWith }
   const derivatives = indexDerivatives(input.derivatives)
   const exported = publishedRevisions(input).map(exportedBook)
   const wanted = [
@@ -361,6 +416,7 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
     input.viewer === undefined ? undefined : `viewer/${input.viewer.entry}`
   const pageAssets = (prefix: string): SitePageAssets => ({
     css: (input.viewer?.css ?? []).map((path) => `${prefix}viewer/${path}`),
+    ...iconLinks(input.viewer, prefix),
     ...(viewerSrc === undefined ? {} : { js: `${prefix}${viewerSrc}` }),
     ...(input.viewer?.preload === undefined
       ? {}
@@ -391,6 +447,7 @@ export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
       ink: cover === undefined ? INK_ON_CLOTH : INK_ON_PHOTO,
       place: 'top',
       ...siteBookFacts(book, revision.publishedAtMs),
+      design: designOf(book),
     }
   }
 
