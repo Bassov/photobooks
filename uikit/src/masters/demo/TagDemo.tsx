@@ -28,7 +28,9 @@ import { DEFAULT_FIRST } from "../MasterMenu/MasterMenu"
 import { addMaster, deleteMaster, FIRST, makeDefault, type MastersBook, renameMaster } from "./masterOps"
 import { useMasterToast } from "./masterToast"
 import type { MasterState } from "./state"
-import { type MasterCarryStart, useMasterCarry } from "./useMasterCarry"
+import { type MasterCarryStart, useMasterCarry } from "../CarriedMaster/useMasterCarry"
+import { defaultMovedSentence, keptSentence } from "../words"
+import { bolded } from "./bold"
 
 /* The whole book with live tags and the live Masters row (rd-masters M6, M3; Spec 4.1, 4.2): a spread's master
    changes from its tag's menu, and a spread with changed items keeps them as its own frames, the toast counting them
@@ -37,13 +39,6 @@ import { type MasterCarryStart, useMasterCarry } from "./useMasterCarry"
 
 /** The index of a spread of the sample book by its pages (`7–8`). */
 export const spreadAt = (pages: string) => BOOK.spreads.findIndex((s) => s.pages === pages)
-
-/** Hand-off 4.2 with the Spec's Designer decision on the words: the work is kept. */
-export function keptSentence(pages: string, letter: string | null, n: number): string {
-  const uses = letter ? `use master ${letter}` : "use no master"
-  const stays = n === 1 ? "1 changed item stays" : `${String(n)} changed items stay`
-  return `Pages ${pages} ${uses}. ${stays} as the spread’s own`
-}
 
 /** How long the status line stands after the default moved (hand-off 4.1). */
 const SAID_MS = 2500
@@ -256,11 +251,7 @@ export function tagDemo({
     const toDefault = useCallback(
       (letter: string) => {
         setBook((b) => makeDefault(b, letter))
-        say(
-          <>
-            New spreads take <b>master {letter}</b> now
-          </>,
-        )
+        say(bolded(defaultMovedSentence(letter)))
       },
       [say],
     )

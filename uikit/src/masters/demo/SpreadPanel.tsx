@@ -14,7 +14,7 @@ import { BackgroundSection } from "../../design/Inspector/BackgroundSection"
 import { GridSection } from "../../design/Inspector/GridSection"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { MasterSection } from "../../design/Inspector/MasterSection"
-import type { ChangeRow } from "./changeWord"
+import type { ChangeRow } from "../changeWord"
 import { gridOfMaster, type Master, sameOn } from "./masters"
 
 /* The Spread panel of pages 7–8 with nothing selected, read from rd-masters' own changes (M14; Spec 4.5, hand-off
