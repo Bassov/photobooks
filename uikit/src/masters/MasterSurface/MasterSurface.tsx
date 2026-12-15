@@ -6,6 +6,7 @@ import { reorder, withMm } from "../../design/demo/inspector"
 import { ARROWS, nudge, pressGroup, type Selection, SHIFT_STEP } from "../../design/demo/selection"
 import { type DesignFrame, type DesignSpread, SPREAD_MM } from "../../design/demo/spreads"
 import { DEFAULT_VIEWS, type DesignStart, viewsFrom } from "../../design/demo/state"
+import { SAMPLE_OWN } from "../../design/demo/styles"
 import { RULER_PX } from "../../design/demo/guides"
 import { Rulers } from "../../design/Rulers/Rulers"
 import { clickedTextBox, liveValues, textOf } from "../../design/demo/typing"
@@ -22,22 +23,12 @@ import { TopBar } from "../../frame/TopBar/TopBar"
 import { EditBand } from "../EditBand/EditBand"
 import { MasterTextPanel } from "../MasterInspector/MasterTextPanel"
 import { gridOfMaster, type Master, numbersOn } from "../demo/masters"
+import { MASTER_INSETS, MASTER_RULER_INSETS } from "./insets"
 import { MasterBar, type MasterTool } from "./MasterBar"
 // the master's type for its texts (Caption, Title), shared with its picture in the row
 import "../MasterPaper/MasterPaper.css"
 import "./MasterSurface.css"
 
-/** Room the Fit keeps clear under the band (Studio kit.js `canvas` with a band: the canvas 40 px down, the spread
- *  centred above the bar's 76): at 1440 × 900 the spread is 1056 × 396 at 42, 262 of the window, the table 1140 ×
- *  844 with no photos line. The top is the band's 40 and the 18 that centring in the Studio's shorter canvas leaves. */
-export const MASTER_INSETS = { top: 58, right: 42, bottom: 94, left: 42 } as const
-/** With `Rulers` on, the room their 22 px take along the top and the left, as Design's `RULER_INSETS` keeps it. */
-export const MASTER_RULER_INSETS = {
-  top: MASTER_INSETS.top + RULER_PX,
-  right: 30,
-  bottom: MASTER_INSETS.bottom,
-  left: 54,
-} as const
 /** The status line stands 12 px under the band (Spec 4.4; rd-frame `Table` `statusTop`), under the top ruler with
  *  `Rulers` on. */
 const STATUS_TOP = 52
@@ -349,6 +340,7 @@ export function MasterSurface({
               }}
               typing={typing.typing}
               setTyping={typing.setTyping}
+              own={SAMPLE_OWN}
             />
           ) : (
             inspector
