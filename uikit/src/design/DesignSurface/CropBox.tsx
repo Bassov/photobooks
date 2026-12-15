@@ -1,5 +1,5 @@
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
-import type { Frame } from "../../book/demo/layouts"
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { place } from "../../book/place"
 import { ExtentCorners } from "../../book/PhotoExtent/PhotoExtent"
 import {
   alongFrame,
@@ -9,9 +9,9 @@ import {
   photoUnder,
   sized,
 } from "../../book/PhotoInFrame/PhotoInFrame"
-import type { Crop } from "../../book/SpreadPaper/SpreadPaper"
+import type { Crop } from "../../book/SpreadPaper/Slot"
+import type { Frame } from "../../book/types"
 import { dragged, wheeled } from "../demo/crop"
-import { place } from "../demo/place"
 
 interface Drag {
   id: number
@@ -46,6 +46,10 @@ export interface CropBoxProps {
   extent?:
     | { box: Frame; place: CSSProperties; size: { w: number; h: number }; photo: PannedPhoto; contain: boolean }
     | undefined
+  /** A picture of the photo's whole extent, drawn in the extent's box under its corners (as `PhotoInFrame`'s
+   *  `picture`, rd-prod-w3 KD2). The kit passes none: its pale photo is the surface's `PhotoExtent`, under the
+   *  frames' boxes. */
+  picture?: ReactNode
   /** The photo moves or zooms: the change is given the crop as it stands. */
   onMove: (change: (c: Crop) => Crop) => void
 }
@@ -56,7 +60,7 @@ export interface CropBoxProps {
  *  The photo's extent (rd-design-3 3.2) is a second press box in it, so a press there is the frame's own (`[data-crop]`
  *  holds it) and reads the photo at the frame's middle; a wheel over the extent but off the frame is the camera's.
  *  Its four corners size the photo (`sized`): the opposite corner stays, Alt the middle; not an Undo step (3.3). */
-export function CropBox({ frame, crop, screen, angle, extent, onMove }: CropBoxProps) {
+export function CropBox({ frame, crop, screen, angle, extent, picture, onMove }: CropBoxProps) {
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const sizing = useRef<Sizing | null>(null)
@@ -141,6 +145,7 @@ export function CropBox({ frame, crop, screen, angle, extent, onMove }: CropBoxP
       {extent ? (
         <div className="pk-design-crop-at" style={place(extent.box)}>
           <div className="pk-design-crop-extent" style={extent.place}>
+            {picture}
             <ExtentCorners
               sides={{ w: extent.size.w * screen.w * extent.box.w, h: extent.size.h * screen.h * extent.box.h }}
               onPress={press}

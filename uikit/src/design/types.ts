@@ -111,6 +111,18 @@ export interface TurnPointer {
 /** Frames turned, by id: degrees clockwise about the frame's middle. */
 export type Angles = Readonly<Record<string, number>>
 
+/** A frame's angle; 0 when it is not turned. */
+export const angleOf = (angles: Angles, id: string) => angles[id] ?? 0
+
+/** The box around frames (the moved selection's, for the snap; the group's box). */
+export function boundsOf(frames: readonly Frame[]): Frame {
+  const l = Math.min(...frames.map((f) => f.x))
+  const t = Math.min(...frames.map((f) => f.y))
+  const r = Math.max(...frames.map((f) => f.x + f.w))
+  const b = Math.max(...frames.map((f) => f.y + f.h))
+  return { x: l, y: t, w: r - l, h: b - t }
+}
+
 /** How a photo sits in its frame (the Photo section's `Fill` / `Fit`, rd-design 4.7): it covers the frame, or the
  *  whole photo shows inside it. */
 export type PhotoFit = "fill" | "fit"
@@ -228,6 +240,10 @@ export interface SnapState {
   lines: readonly Caught[]
   gaps: EqualGaps | null
 }
+
+/** The lying line's label stands at its left end when this much table (screen px) is there, else at its right end
+ *  (Designer spec rd-design 4.5). */
+export const LABEL_ROOM_PX = 60
 
 /** The upright snap line for a target: the height of its page's margin box (of `spread`'s grid on a spread
  *  `spreadMm` large) and `LINE_PAST` beyond. */
