@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react"
-import type { Frame } from "../../book/demo/layouts"
-import { type DesignGrid, gridOf } from "../demo/spreads"
+import type { Frame } from "../../book/types"
+import { DEFAULT_SPREAD_MM, type DesignGrid, gridOf, type SpreadMm } from "../types"
 import "./GridUnder.css"
 
 const pct = (f: number) => `${(f * 100).toFixed(4)}%`
@@ -12,9 +12,10 @@ const place = (r: Partial<Frame> & { x: number; y: number }): CSSProperties => (
 })
 
 /** The layout grid behind the photographs on both pages (Studio kit.css `.k-col`, `.k-rowline`, `.k-margin`;
- *  kit.js `gridInto`): a cyan band a column, the two lines of each row gap, the margin box. */
-export function GridUnder({ grid }: { grid: DesignGrid }) {
-  const g = gridOf(grid)
+ *  kit.js `gridInto`): a cyan band a column, the two lines of each row gap, the margin box. `spreadMm`: the
+ *  spread's size the grid's millimetres are of (the kit's 560 × 210 when not given). */
+export function GridUnder({ grid, spreadMm = DEFAULT_SPREAD_MM }: { grid: DesignGrid; spreadMm?: SpreadMm }) {
+  const g = gridOf(grid, spreadMm)
   const sides = [0, 1] as const
   return (
     <div className="pk-grid-under" aria-hidden="true">

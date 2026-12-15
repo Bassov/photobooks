@@ -1,5 +1,5 @@
-import type { Frame } from "../../book/demo/layouts"
-import { place } from "../demo/place"
+import { place } from "../../book/place"
+import type { Frame } from "../../book/types"
 import "./FrameOutline.css"
 
 /** An edge of the frame: left, right, top, bottom. */
@@ -11,7 +11,7 @@ export interface FrameOutlineProps {
   /** `hover`: under the pointer, 1 px; `selected`: 2 px. */
   state: "hover" | "selected"
   /** Edges drawn without their line: a snap line stands there (D4). */
-  open?: readonly FrameEdge[]
+  open?: readonly FrameEdge[] | undefined
 }
 
 /** The ink line around a frame in Design (Studio kit.css `.k-hov`, `.k-sel`, `.k-sel.is-open-l`): outside its
