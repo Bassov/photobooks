@@ -22,6 +22,8 @@ describe('main entry', () => {
   })
 
   afterEach(() => {
+    vi.doUnmock('./oldTree')
+    vi.doUnmock('./uiTree')
     window.history.replaceState(null, '', '/')
     localStorage.removeItem(TREE_KEY)
     delete document.documentElement.dataset.ui
@@ -45,6 +47,30 @@ describe('main entry', () => {
     expect(document.documentElement.dataset.ui).toBe('old')
     expect(holdUiScaleAtOne).not.toHaveBeenCalled()
     expect(mountPolka).not.toHaveBeenCalled()
+  })
+
+  it('sends a slice that fails to load to stale-chunk recovery', async () => {
+    // Arrange: the tree's chunk loads, one of its slices does not
+    const recover = vi.fn(() => Promise.resolve('reloading' as const))
+    vi.doMock('./oldTree', () => ({
+      mountOldTree: () =>
+        Promise.reject(
+          new Error('Failed to fetch dynamically imported module: /a.js'),
+        ),
+    }))
+    vi.doMock('./uiTree', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('./uiTree')>()),
+      treeChunkRecovery: recover,
+    }))
+
+    // Act
+    await import('./main')
+
+    // Assert
+    await vi.waitFor(() => {
+      expect(recover).toHaveBeenCalledOnce()
+    })
+    expect(mountPhotobooks).not.toHaveBeenCalled()
   })
 
   it('mounts the new tree at one size for ?ui=polka', async () => {

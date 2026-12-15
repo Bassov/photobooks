@@ -7,6 +7,7 @@ import IstanbulPlugin from 'vite-plugin-istanbul'
 import { defineConfig } from 'vitest/config'
 import { loadGates } from '@albasov/ts-agent-rig/load-gates'
 import { siteViewerManifestPlugin } from './scripts/vite-site-viewer-manifest.mjs'
+import { slicePreload } from './scripts/vite-slice-preload.mjs'
 import { uikitDevMiddleware } from './scripts/vite-uikit-middleware.mjs'
 
 const gates = loadGates()
@@ -40,6 +41,15 @@ const codecovToken = process.env.CODECOV_TOKEN
 const withE2eCoverage = process.env.VITE_COVERAGE === '1'
 const withTestFixtures = process.env.VITE_TEST_FIXTURES === '1'
 
+// src/oldTree.ts evaluates the tree in slices, one import() a task apart; its
+// import and its first slices preload all the slices' files, a share each, so
+// the slices do not fetch one round trip after another. Only oldTreeMount may
+// carry CSS (the build fails otherwise): the cascade keeps one import's order.
+const oldTreePreload = slicePreload({
+  hosts: [{ host: '/src/oldTree.ts', styled: '/src/oldTreeMount.ts' }],
+  perImport: 12,
+})
+
 /** Shared Vitest + Istanbul exclude globs (tests, benches, decls, helpers, bootstrap, thin CLIs). */
 export const coverageExcludeGlobs = [
   'src/**/*.{test,spec}.{ts,tsx}',
@@ -69,6 +79,7 @@ export default defineConfig({
     uikitDevMiddleware(),
     // Export site copies the `site` entry's files listed here into dist/viewer/.
     siteViewerManifestPlugin('site'),
+    oldTreePreload.plugin,
     codecovVitePlugin({
       enableBundleAnalysis: Boolean(codecovToken),
       bundleName: 'photobooks',
@@ -106,6 +117,9 @@ export default defineConfig({
     ],
   },
   build: {
+    modulePreload: {
+      resolveDependencies: oldTreePreload.resolveDependencies,
+    },
     // Second entry: the static site viewer (prerendered pages hydrate it).
     // The derivative lab is dev-only: test builds (e2e) add it, deploy never.
     rolldownOptions: {
