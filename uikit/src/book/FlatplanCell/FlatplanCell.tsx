@@ -41,37 +41,37 @@ export interface FlatplanCellProps {
   label: string
   /** The warning in the notes group, right after the page numbers, with the 11 px triangle (`1 missing`; rd-book
    *  hand-off 4.8, rd-cover-3 B13): before the quiet count. */
-  warning?: string
+  warning?: string | undefined
   /** The quiet count after the notes (`1 empty`); its box stands empty without it. */
-  count?: string
+  count?: string | undefined
   /** The label row's right end: a spread's `Shuffle` and "…" (rd-book B3). Shown under the pointer, with focus
    *  inside and while its menu is open; else away, taking no room (rd-cover-3 B3). */
   end?: ReactNode
   /** The right end's third place, after the "…" (rd-masters M1: the spread's master tag, in Design only): the right
    *  end then stands at rest with the tag alone, `Shuffle` and "…" before it as above. Empty in Arrange. */
-  tag?: ReactNode
+  tag?: ReactNode | undefined
   /** Drawn as under the pointer as a scenario opens (WB02); the first real move hands over. */
   hovered?: boolean
   /** The cell's one note in place of `warning` and `count` (the Cover cell's), given whether the cell is narrower
    *  than `NOTE_NARROW` (rd-cover-3 4.10.2, C22: the cell's own width, watched only while this is given). */
-  note?: (narrow: boolean) => CellNote | null
+  note?: ((narrow: boolean) => CellNote | null) | undefined
   /** The paper: a spread, an endpaper (with its picture) or a cover's face. */
   children: ReactNode
   /** A click on the paper, or Enter on the focused cell, opens the spread. */
-  onOpen?: () => void
+  onOpen?: (() => void) | undefined
   /** The book's one Tab stop is the cell with 0, every other cell has -1 (rd-book Spec 4.7: roving focus). The
    *  focus is the cell's own `:focus-visible` (the ring 2 px ink, 4 px away, radius 3). Without it the cell takes
    *  no focus. */
   tabIndex?: 0 | -1
   /** Beside the line between spreads while photos are carried (rd-book B6): it steps 5 px to the left or right. */
-  aside?: "l" | "r"
+  aside?: "l" | "r" | undefined
   /** The spread is in the pointer's hand (rd-book B7): its own place stays, the paper at 32 % with no shadow. */
   source?: boolean
   /** A press on the label row, not on its right end: a spread is carried by it (rd-book B7). */
-  onCarry?: (e: PointerEvent<HTMLDivElement>) => void
+  onCarry?: ((e: PointerEvent<HTMLDivElement>) => void) | undefined
   /** The spread takes what is in the hand (rd-masters M5, Studio kit.css `.fp-cell.is-take`): its paper has the 3 px
    *  yellow 3 px off it, and this drop word in its middle. */
-  take?: ReactNode
+  take?: ReactNode | undefined
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,

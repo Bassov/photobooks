@@ -7,7 +7,7 @@ export interface InsertLineProps {
   top: number
   height: number
   /** The word on its middle (`New spread`); none for a spread carried (B7). */
-  word?: string
+  word?: string | undefined
 }
 
 /** Where what is carried lands between two spreads of the whole book (rd-book hand-off 4.3 `02g`, Studio kit.css
