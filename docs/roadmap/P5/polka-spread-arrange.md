@@ -40,3 +40,9 @@ Lane boundaries: only the files above (+ `state/replace.ts` if its API needs a l
 - `e2e/polka-spread-arrange.spec.ts` covers A1–A5 at 1440 × 900 and 1024 × 768 and passes;
   `pnpm test:e2e:changed:quiet` green.
 - PR body lists each Must A1–A5 with its test and the kit parts opened in the doors.
+
+## Done
+
+Shipped A1, A2 (keys, back), A4 Caption, and the doors PaperBox, Slot, OnTable, CaptionField. Not shipped: the pager
+bar, A3, A4 Rotate/Remove and A5. They wait on the kit `SpreadBar`/`PhotoBar`/`ZoomItem` passing
+`exactOptionalPropertyTypes` (uikit lane) and on the P10 tray tiles.
