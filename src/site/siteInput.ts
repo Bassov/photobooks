@@ -1,4 +1,4 @@
-import type { Book, CoverStyle } from '../core'
+import type { Book, CoverDesign, CoverStyle } from '../core'
 import type { BookObjectFmt } from '../render/bookObjectLayout'
 
 /** Site settings shown on every page. */
@@ -9,6 +9,11 @@ export interface SiteMeta {
   url?: string
   /** Home lead (D37); absent → `Books by {author}.`. */
   intro?: string
+  /**
+   * The origin of the app that wrote the site (`Made with Polka`); absent on
+   * `localhost`, in sites written before it and when the origin is unknown.
+   */
+  madeWith?: string
 }
 
 /** One photo: page-relative `src` + `srcset` (`a.webp 480w, …`) and its size. */
@@ -30,6 +35,8 @@ export interface SiteBookFacts {
   titleFont?: CoverStyle['titleFont']
   paper: string
   endpaper: string
+  /** The cover's design (`designOf` the book); absent in sites written before it. */
+  design?: CoverDesign
 }
 
 export interface SiteCatalogBook extends SiteBookFacts {
@@ -73,9 +80,19 @@ export type SitePageInput =
 /** `books/<key>/book.json` (D41): the book page input, read by the home. */
 export type SiteBookData = Extract<SitePageInput, { kind: 'book' }>
 
-/** Page-relative stylesheet, viewer entry and font preload URLs. */
+/** One `<link>` of the tab's icon; `href` page-relative. */
+export interface SiteIconLink {
+  rel: 'icon' | 'apple-touch-icon'
+  href: string
+  type?: string
+  sizes?: string
+}
+
+/** Page-relative stylesheet, viewer entry, font preload and tab icon URLs. */
 export interface SitePageAssets {
   css: readonly string[]
   js?: string
   preload?: readonly string[]
+  /** The tab's icon links, in `index.html`'s order; absent when the bundle has none. */
+  icons?: readonly SiteIconLink[]
 }
