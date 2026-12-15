@@ -59,9 +59,9 @@ export function clampStart(x: number, row: RowPlaces, W: number) {
 /** A book brought to hand keeps its place's left edge at `left`; then, if the place is not inside [EDGE, W − EDGE],
  *  the row moves the shortest way until it is, and never past its stops. Returns the row's start. */
 export function startFor(row: RowPlaces, i: number, left: number, W: number) {
-  let x = left - row.at[i]
+  let x = left - (row.at[i] ?? NaN)
   const l = left,
-    r = left + row.w[i]
+    r = left + (row.w[i] ?? NaN)
   if (l < EDGE) x += EDGE - l
   else if (r > W - EDGE) x -= r - (W - EDGE)
   return clampStart(x, row, W)
@@ -74,9 +74,9 @@ export function seenRange(row: RowPlaces, W: number, a: number, b = a): [number,
     hi = Math.max(a, b)
   const n = row.at.length
   let first = 0
-  while (first < n - 1 && hi + row.at[first] + row.w[first] <= -SEEN) first++
+  while (first < n - 1 && hi + (row.at[first] ?? NaN) + (row.w[first] ?? NaN) <= -SEEN) first++
   let last = n - 1
-  while (last > first && lo + row.at[last] >= W + SEEN) last--
+  while (last > first && lo + (row.at[last] ?? NaN) >= W + SEEN) last--
   return [first, last]
 }
 
