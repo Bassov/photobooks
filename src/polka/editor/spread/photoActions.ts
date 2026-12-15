@@ -13,12 +13,7 @@ export interface PhotoTarget {
 }
 
 /** Each caption kept and each turn is its own step: a fresh coalesce key. */
-let steps = 0
-
-function nextKey(kind: string): string {
-  steps += 1
-  return `${kind}:${String(steps)}`
-}
+const nextKey = (kind: string): string => `${kind}:${crypto.randomUUID()}`
 
 function frameOf(target: PhotoTarget): Frame | undefined {
   return getBookStoreSnapshot()

@@ -96,6 +96,11 @@ describe('rotatePhoto', () => {
     rotatePhoto(PHOTO)
     rotatePhoto(BARE)
     expect(frame('bare')?.crop).toBeUndefined()
+    // a frame no longer there: nothing
+    expect(() => {
+      rotatePhoto({ spreadId: 's1', frameId: 'gone' })
+      zoomPhoto({ spreadId: 's1', frameId: 'gone' }, 200)
+    }).not.toThrow()
     undoBook()
     expect(photoZoom(PHOTO)).toBe(200)
   })

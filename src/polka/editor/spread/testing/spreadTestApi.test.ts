@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeBook,
   makeFrame,
@@ -44,5 +44,15 @@ describe('spreadTestApi', () => {
     spreadTestApi.choose('b')
     expect(getBookStoreSnapshot().book.spreads[0]?.frames[0]?.assetId).toBe('b')
     expect(getReplace().on).toBeNull()
+  })
+
+  it('a fresh load sets the seam with the replace store’s choose', async () => {
+    vi.resetModules()
+    const fresh = await import('./spreadTestApi')
+    const replace = await import('../../state/replace')
+    expect(window.__polkaSpread).toBe(fresh.spreadTestApi)
+    replace.replaceIn({ spreadId: 's1', frameId: 'f' })
+    window.__polkaSpread?.choose('b')
+    expect(replace.getReplace().on).toBeNull()
   })
 })

@@ -14,6 +14,7 @@ import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts } from '../state/toasts'
 import { getView, open, pickFrame, resetView } from '../state/view'
 import { photoZoom, zoomPhoto } from './photoActions'
+import { PhotoBarHost } from './PhotoBarHost'
 
 const LEFT = { spreadId: 's1', frameId: 'left' }
 
@@ -21,9 +22,11 @@ const LEFT = { spreadId: 's1', frameId: 'left' }
 const RECT = { x: 0, y: 0, left: 0, top: 0, width: 1000, height: 375 }
 
 let observed: Element[] = []
+let disconnected = 0
 
 beforeEach(() => {
   observed = []
+  disconnected = 0
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -31,7 +34,7 @@ beforeEach(() => {
         observed.push(el)
       }
       disconnect() {
-        return undefined
+        disconnected += 1
       }
     },
   )
@@ -65,6 +68,11 @@ beforeEach(() => {
               id: 'right',
               assetId: 'b',
               rect: { x: 336, y: 0, width: 112, height: 210 },
+            }),
+            // no photo: no pick, no bar
+            makeFrame({
+              id: 'empty',
+              rect: { x: 500, y: 0, width: 60, height: 210 },
             }),
           ],
         }),
@@ -262,5 +270,114 @@ describe('PhotoBarHost', () => {
     const hidden = document.querySelector<HTMLElement>('.pk-pbar')
     expect(hidden?.style.visibility).toBe('hidden')
     expect(screen.queryByRole('toolbar', { name: 'Photo' })).toBeNull()
+  })
+})
+
+describe('PhotoBarHost on a table of its own', () => {
+  /** A table with the paper (and the spread's bar) as `SpreadHost` stands them. */
+  function table({ paper = true, spreadBar = true } = {}): HTMLElement {
+    const t = document.createElement('div')
+    t.className = 'pk-table'
+    const spread = t.appendChild(document.createElement('div'))
+    spread.className = 'po-spread'
+    if (paper)
+      spread.appendChild(document.createElement('div')).className = 'pk-spread'
+    if (spreadBar)
+      t.appendChild(document.createElement('div')).className = 'pk-spreadbar'
+    document.body.append(t)
+    return t
+  }
+  const host = (
+    t: HTMLElement,
+    { spreadId = 's1', frameId = 'left', follow = 'none' } = {},
+  ) => (
+    <PhotoBarHost
+      spreadId={spreadId}
+      frameId={frameId}
+      table={t}
+      caption={false}
+      onCaption={() => undefined}
+      follow={follow}
+    />
+  )
+  const barIn = (t: HTMLElement) => t.querySelector<HTMLElement>('.pk-pbar')
+
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('a spread, a frame or a photo not there: no bar', () => {
+    const t = table()
+    render(host(t, { spreadId: 'nope' }))
+    render(host(t, { frameId: 'gone' }))
+    render(host(t, { frameId: 'empty' }))
+    expect(barIn(t)).toBeNull()
+  })
+
+  it('no bar under the spread: inside the photo’s lower edge', () => {
+    const t = table({ spreadBar: false })
+    render(host(t))
+    expect(barIn(t)?.dataset.place).toBe('lower')
+    expect(barIn(t)?.style.top).toBe('365px')
+  })
+
+  it('waits hidden for the paper, a frame at a time, then stands on it', async () => {
+    const t = table({ paper: false })
+    render(host(t))
+    expect(barIn(t)?.style.visibility).toBe('hidden')
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done))
+    })
+    expect(barIn(t)?.style.visibility).toBe('hidden')
+    t.querySelector('.po-spread')
+      ?.appendChild(document.createElement('div'))
+      .classList.add('pk-spread')
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done))
+    })
+    expect(barIn(t)?.style.left).toBe('250px')
+  })
+
+  it('gone before the paper: its wait is cancelled; gone after: its watch ends', () => {
+    const cancel = vi.fn()
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+    vi.stubGlobal('requestAnimationFrame', () => 7)
+    const waiting = render(host(table({ paper: false })))
+    waiting.unmount()
+    expect(cancel).toHaveBeenLastCalledWith(7)
+    const placed = render(host(table()))
+    expect(disconnected).toBe(0)
+    placed.unmount()
+    expect(disconnected).toBe(1)
+  })
+
+  it('the camera moved: placed again', () => {
+    const t = table()
+    const view = render(host(t, { follow: 'a' }))
+    expect(barIn(t)?.style.left).toBe('250px')
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      ...RECT,
+      width: 500,
+      right: 500,
+      bottom: RECT.height,
+      toJSON: () => RECT,
+    })
+    view.rerender(host(t, { follow: 'b' }))
+    expect(barIn(t)?.style.left).toBe('125px')
+  })
+
+  it('the frame turned: placed by its new level box', () => {
+    const t = table()
+    render(host(t, { frameId: 'right' }))
+    expect(barIn(t)?.style.top).toBe('10px')
+    act(() => {
+      dispatchBookOp({
+        type: 'rotateFrame',
+        spreadId: 's1',
+        frameId: 'right',
+        rotationDeg: 90,
+      })
+    })
+    expect(barIn(t)?.style.top).toBe('97.5px')
   })
 })
