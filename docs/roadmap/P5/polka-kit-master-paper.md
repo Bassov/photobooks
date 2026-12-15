@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-kit-master-paper
+Status: done
 
 ## Scope
 
@@ -15,13 +16,13 @@ their unit tests. Off limits: `src/**`, `scripts/check-polka-tree.mjs`, `.depend
 `uikit/src/{design,book,settings,shelf,ui,frame,finish}/**`, `uikit/scripts/qa.mjs`. D8: no interface-size checks;
 D9: no Cyrillic gaps raised.
 
-- [ ] `MasterPaper.tsx`: `spreadMm`, the grid and the numbers switch come by value (props), plus an optional slot
+- [x] `MasterPaper.tsx`: `spreadMm`, the grid and the numbers switch come by value (props), plus an optional slot
       `paper?: ReactNode` drawn in place of its own texts. The kit passes none; the `#` chips and `GridUnder` stay
       the part's own.
-- [ ] `MastersRow.tsx`: optional `paper?: (master, width) => ReactNode` handed to each cell; `usedOn`,
+- [x] `MastersRow.tsx`: optional `paper?: (master, width) => ReactNode` handed to each cell; `usedOn`,
       `nextLetter`, `cellName` stay where they are.
-- [ ] `CarriedMaster.tsx`: the same `paper` slot.
-- [ ] Demo callers pass today's values so nothing changes on screen; no demo, scenario or sample import left in the
+- [x] `CarriedMaster.tsx`: the same `paper` slot.
+- [x] Demo callers pass today's values so nothing changes on screen; no demo, scenario or sample import left in the
       three part files.
 - **Browser check:** none beyond the kit masters e2e below (no pixel or text change).
 
