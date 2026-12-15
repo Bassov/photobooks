@@ -14,13 +14,13 @@ Lane files: `src/polka/finish/shows.ts`, `src/polka/finish/reveal.ts` (+ unit te
 edited), `src/polka/cover/**`, `src/polka/settings/**`, `src/polka/kit*.ts` doors, `scripts/check-polka-tree.mjs`,
 `uikit/**`, `src/core/**`, `src/editor/**`, `src/shelf/**`, `src/site/**`.
 
-- [ ] `finish/shows.ts`: where a check row's `Show` goes. One page → close the sheet, `view.open(spreadId)`, the
+- [x] `finish/shows.ts`: where a check row's `Show` goes. One page → close the sheet, `view.open(spreadId)`, the
       first frame the row is about picked. Several pages → close the sheet, `view.back()`, then `reveal`. `missing`,
       `cover`, `settings`, `font`, `settings:hosting`: one line each; `null` where the place does not exist on main.
-- [ ] `finish/reveal.ts`: finds the kit's cell of the first page by role and accessible name and scrolls it to the
+- [x] `finish/reveal.ts`: finds the kit's cell of the first page by role and accessible name and scrolls it to the
       middle; no test id added to any kit file.
-- [ ] `finish/FinishHost.tsx`: passes `onShow` to the kit's check rows; a row whose place is `null` gets no `Show`.
-- [ ] `e2e/polka-finish-show.spec.ts`: W1 one-page row: the sheet closes, the spread is open, the frame picked,
+- [x] `finish/FinishHost.tsx`: passes `onShow` to the kit's check rows; a row whose place is `null` gets no `Show`.
+- [x] `e2e/polka-finish-show.spec.ts`: W1 one-page row: the sheet closes, the spread is open, the frame picked,
       focus in the table (paint check); W2 a three-page row: the whole book, the first cell inside the viewport by
       `getBoundingClientRect`; W3 a row whose place is `null` has no `Show`, its facts at the right edge as the kit;
       W4 `Show` is named `Show: <sentence>`.
