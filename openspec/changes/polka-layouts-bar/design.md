@@ -13,6 +13,7 @@
 
 | Path                                                      |
 | --------------------------------------------------------- |
+| `src/polka/editor/layouts/useLayoutsBar.ts`               |
 | `src/polka/editor/layouts/useLayoutsBar.tsx`              |
 | `src/polka/editor/layouts/useLayoutsBar.test.tsx`         |
 | `src/polka/editor/layouts/thumbs.ts`                      |
