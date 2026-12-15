@@ -23,9 +23,11 @@ import {
   getThumbPublishGeneration,
   getThumbUrl,
   hasThumbData,
+  holdThumbBulkHydrateForTests,
   hydrateGalleryThumbs,
   noteFilmstripScroll,
   putCachedThumbForHash,
+  releaseThumbBulkHydrateForTests,
   resetThumbCache,
   setThumbCacheByteBudgetForTests,
   setThumbUrl,
@@ -913,6 +915,44 @@ describe('thumbCache', () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       }
     }
+
+    it('a held pass reads nothing until the release seam, then hydrates', async () => {
+      mockObjectUrls('held')
+      const { ids, readIds } = await cachedGallery(3)
+      holdThumbBulkHydrateForTests()
+
+      const pass = hydrateGalleryThumbs()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(readIds()).toEqual([])
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('idle')
+      releaseThumbBulkHydrateForTests()
+      await pass
+
+      expect(getThumbBulkHydrateStatsForTests()).toMatchObject({
+        state: 'done',
+        hydrated: 3,
+      })
+      expect(ids.every((id) => getThumbUrl(id) !== undefined)).toBe(true)
+    })
+
+    it('reset drops a held pass without a read', async () => {
+      mockObjectUrls('held-reset')
+      const { readIds } = await cachedGallery(3)
+      holdThumbBulkHydrateForTests()
+
+      const pass = hydrateGalleryThumbs()
+      resetThumbCache()
+      await pass
+
+      expect(readIds()).toEqual([])
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('idle')
+      // The hold is gone: the next pass runs at once.
+      await hydrateGalleryThumbs()
+      expect(getThumbBulkHydrateStatsForTests()).toMatchObject({
+        state: 'done',
+        hydrated: 3,
+      })
+    })
 
     it('keeps 24 reads in flight outward from the filmstrip window; each finished read starts the next', async () => {
       const create = vi

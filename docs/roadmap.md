@@ -509,6 +509,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-kit-finish-parts](roadmap/P5/polka-kit-finish-parts.md) — Bug: /next-roadmap-item polka-kit-finish-parts
 - [ ] [feature] [polka-kit-cover-face](roadmap/P5/polka-kit-cover-face.md) — Bug: /next-roadmap-item polka-kit-cover-face
 - [ ] [feature] [old-tree-long-task](roadmap/P5/old-tree-long-task.md) — Bug: /next-roadmap-item old-tree-long-task
+- [ ] [lite] [perf-hydrate-running](roadmap/P5/perf-hydrate-running.md) — Bug: /next-roadmap-item perf-hydrate-running
 - [ ] [feature] [polka-kit-cover-bar](roadmap/P5/polka-kit-cover-bar.md) — Bug: /next-roadmap-item polka-kit-cover-bar
 - [ ] [feature] [polka-kit-cover-ends-settings](roadmap/P5/polka-kit-cover-ends-settings.md) — Bug: /next-roadmap-item polka-kit-cover-ends-settings
 - [ ] [lite] [kit-picture-leftover](roadmap/P5/kit-picture-leftover.md) — Bug: /next-roadmap-item kit-picture-leftover

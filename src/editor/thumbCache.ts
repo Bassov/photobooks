@@ -92,6 +92,9 @@ let bulkGeneration = 0
 let bulkStats = idleBulkStats()
 /** Ids the current bulk pass is reading; removal deletes so the read drops. */
 let bulkInflight = new Set<string>()
+/** Test seam: while set, a new bulk pass waits here before it starts. */
+let bulkHold: Promise<void> | undefined
+let releaseBulkHold = (): void => undefined
 
 subscribeAssetRemovals((assetIds) => {
   for (const assetId of assetIds) {
@@ -597,6 +600,12 @@ export async function hydrateGalleryThumbs(): Promise<void> {
   bulkGeneration += 1
   const generation = bulkGeneration
   const current = (): boolean => generation === bulkGeneration
+  if (bulkHold !== undefined) {
+    await bulkHold
+    if (!current()) {
+      return
+    }
+  }
   const inflight = new Set<string>()
   bulkInflight = inflight
   bulkStats = { ...idleBulkStats(), state: 'running' }
@@ -688,6 +697,23 @@ export function getThumbBulkHydrateStatsForTests(): ThumbBulkHydrateStats {
   return { ...bulkStats }
 }
 
+/**
+ * Test seam: bulk passes started from now wait (state stays as it was)
+ * until `releaseThumbBulkHydrateForTests`, so an e2e can start the pass
+ * once the filmstrip is on screen.
+ */
+export function holdThumbBulkHydrateForTests(): void {
+  bulkHold = new Promise((resolve) => {
+    releaseBulkHold = resolve
+  })
+}
+
+/** Test seam: start the passes held by `holdThumbBulkHydrateForTests`. */
+export function releaseThumbBulkHydrateForTests(): void {
+  bulkHold = undefined
+  releaseBulkHold()
+}
+
 /** Test seam: shrink the byte budget (undefined restores the default). */
 export function setThumbCacheByteBudgetForTests(bytes?: number): void {
   byteBudget = bytes ?? DEFAULT_BYTE_BUDGET
@@ -710,6 +736,8 @@ export function getThumbCacheStatsForTests(): {
 export function resetThumbCache(): void {
   bulkGeneration += 1
   bulkStats = idleBulkStats()
+  // A held pass is stale now: let it return.
+  releaseThumbBulkHydrateForTests()
   putCacheKeys.clear()
   pendingNotify.clear()
   flushScheduled = false
