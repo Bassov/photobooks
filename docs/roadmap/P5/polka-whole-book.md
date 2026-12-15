@@ -15,16 +15,16 @@ P11b of `rd-prod-w2` (spec §7 P11b paragraph and Musts B1–B4, B7; lane `plan`
 `src/core/**`, `src/editor/session/**`, `projectSession.ts`, `check-polka-tree.mjs`, `knip.json`,
 `.dependency-cruiser.cjs`, `src/polka/README.md`.
 
-- [ ] `src/polka/editor/slots/Plan.tsx` replaces the stand-in; `src/polka/plan/PlanHost.tsx`: the kit's `Plan` over
+- [x] `src/polka/editor/slots/Plan.tsx` replaces the stand-in; `src/polka/plan/PlanHost.tsx`: the kit's `Plan` over
       `planCells`; `paper` = `Paper` in `thumb` form; `cover` = `TileCover` front; `endpaper` = its photo in the
       kit's `Picture`, else its paper. Cover and endpaper cells do not open yet (P34, P36); a spread opens with
       `view.open(id)`. Masters `above` / `tag`: none (no `slots/Masters.tsx` on main).
-- [ ] `src/polka/plan/spreadActions.ts`: the "…" menu rows → `addSpread`, `duplicateSpread`, `removeSpread`; a row the
+- [x] `src/polka/plan/spreadActions.ts`: the "…" menu rows → `addSpread`, `duplicateSpread`, `removeSpread`; a row the
       engine refuses is off; a toast with `Undo` → `undoBook`.
-- [ ] `src/polka/plan/planKeys.ts`: the kit's `useBookKeys` on the store: arrows, Enter opens, Del, Alt ↑ ↓ →
+- [x] `src/polka/plan/planKeys.ts`: the kit's `useBookKeys` on the store: arrows, Enter opens, Del, Alt ↑ ↓ →
       `moveSpread` by `altArrowTarget`.
-- [ ] `src/polka/kitBook.ts`: door lines only, for kit parts imported that it lacks.
-- [ ] `e2e/polka-whole-book.spec.ts`: B1–B4, B7 against the kit's full page (`?scenario=<name>&still=1`), rects
+- [x] `src/polka/kitBook.ts`: door lines only, for kit parts imported that it lacks.
+- [x] `e2e/polka-whole-book.spec.ts`: B1–B4, B7 against the kit's full page (`?scenario=<name>&still=1`), rects
       within 0.5 px, same words; B8 (the four `spread-list-panel` behaviours) for the new screen.
 - **Browser check:** `?ui=polka` editor, whole book: real spreads, cover, endpapers; "…" Delete → toast → Undo; keys.
 
