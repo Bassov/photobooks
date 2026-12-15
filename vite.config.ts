@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { basename, dirname } from 'node:path'
 import { codecovVitePlugin } from '@codecov/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -8,6 +10,25 @@ import { siteViewerManifestPlugin } from './scripts/vite-site-viewer-manifest.mj
 import { uikitDevMiddleware } from './scripts/vite-uikit-middleware.mjs'
 
 const gates = loadGates()
+
+/**
+ * Directory of package `name` as `via` (a root dependency) resolves it. The
+ * kit imports `react-aria`, declared only in uikit/package.json; resolving it
+ * through the root's react-aria-components (the same pnpm instance) lets a
+ * tree without uikit/node_modules, like the Stryker sandbox, resolve the kit
+ * the way the worktree does.
+ */
+function packageDirVia(name: string, via: string): string {
+  const fromVia = createRequire(createRequire(import.meta.url).resolve(via))
+  let dir = dirname(fromVia.resolve(name))
+  while (basename(dir) !== name) {
+    if (dirname(dir) === dir) throw new Error(`${name} not found via ${via}`)
+    dir = dirname(dir)
+  }
+  return dir
+}
+
+const reactAriaDir = packageDirVia('react-aria', 'react-aria-components')
 
 const isolationHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -36,7 +57,10 @@ const e2eIstanbulExcludeGlobs = [
 
 export default defineConfig({
   // The product reads kit components in place (src/polka/kit.ts): one copy of each library for both sides.
-  resolve: { dedupe: ['react', 'react-dom', 'react-aria-components'] },
+  resolve: {
+    dedupe: ['react', 'react-dom', 'react-aria-components'],
+    alias: { 'react-aria': reactAriaDir },
+  },
   plugins: [
     react({
       compiler: true,

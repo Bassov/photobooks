@@ -1,8 +1,8 @@
 import type { MouseEvent } from "react"
 import { Link as AriaLink } from "react-aria-components"
-import { useWalk } from "../../demo/walk"
 import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
+import { useOutGate } from "./outGate"
 import "../../ui/Button/Button.css"
 import "./OutLink.css"
 
@@ -10,14 +10,14 @@ import "./OutLink.css"
 export const hostIn = (href: string): string =>
   /^[a-z][a-z0-9+.-]*:\/\//i.test(href) ? new URL(href).host : (href.split("/")[0] ?? href)
 
-/** In the demo's walk (Designer spec rd-demo 4.5, X10) a link that leaves Polka goes nowhere: the strip's line says
- *  `leaves` with the link's host. Outside the demo the link opens its new tab. */
+/** Under a gate (`outGate.ts`; the demo's walk gives one) a link that leaves Polka goes nowhere and the gate takes
+ *  the press. With none the link opens its new tab. */
 function useLeaves(href: string) {
-  const walk = useWalk()
-  if (!walk) return undefined
+  const gate = useOutGate()
+  if (!gate) return undefined
   return (e: MouseEvent) => {
     e.preventDefault()
-    walk.say("leaves", { host: hostIn(href) })
+    gate(href)
   }
 }
 
@@ -43,7 +43,7 @@ export function OutLink({
       rel={rel}
       aria-label={`${children}, opens in a new tab`}
       className={className ? `pk-set-out ${className}` : "pk-set-out"}
-      onClick={onClick}
+      {...(onClick ? { onClick } : {})}
     >
       <span>{children}</span>
       <Icon name="out" />
@@ -68,16 +68,16 @@ export function OutCommand({
   const onClick = useLeaves(href)
   return (
     <AriaLink
-      id={id}
+      {...(id === undefined ? {} : { id })}
       href={href}
       target="_blank"
       rel="noreferrer"
       aria-label={`${children}, opens in a new tab`}
-      isDisabled={isDisabled}
+      isDisabled={isDisabled === true}
       className="pk-btn pk-set-outcmd"
       data-form="command"
       data-size={28}
-      onClick={onClick}
+      {...(onClick ? { onClick } : {})}
     >
       <span>{children}</span>
       <Icon name="out" />

@@ -313,6 +313,72 @@ describe('BooksScreen', () => {
     expect(relist).not.toHaveBeenCalled()
   })
 
+  it('a removed book leaves the grid at once; a removal that fails brings it back', async () => {
+    let answer: ((result: { ok: false; code: string }) => void) | undefined
+    session.deleteBookInLibrary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    const { relist } = show(FOUR)
+    await menu('Lake', 'Remove…')
+    press(await screen.findByRole('button', { name: 'Remove book' }))
+
+    expect(screen.queryByRole('button', { name: 'Open Lake' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Open / })).toHaveLength(3)
+
+    await act(async () => {
+      answer?.({ ok: false, code: 'corrupted' })
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('button', { name: 'Open Lake' })).toBeTruthy()
+    expect(toastText()).toContain('Could not remove the book.')
+    expect(relist).not.toHaveBeenCalled()
+  })
+
+  it('a removed book fades out where it stood, a copy out of the list', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const animate = vi.fn(() => ({ finished: new Promise(() => undefined) }))
+    Element.prototype.animate = animate as unknown as Element['animate']
+    try {
+      show(FOUR)
+      await menu('Lake', 'Remove…')
+      press(await screen.findByRole('button', { name: 'Remove book' }))
+
+      const ghost = document.querySelector<HTMLElement>('.is-leaving')
+      expect(ghost?.getAttribute('aria-hidden')).toBe('true')
+      expect(ghost?.textContent).toContain('Lake')
+      expect(animate).toHaveBeenCalledWith(
+        [{ opacity: 1 }, { opacity: 0 }],
+        expect.objectContaining({ fill: 'forwards' }),
+      )
+    } finally {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(Element.prototype, 'animate')
+    }
+  })
+
+  it('the only book stays drawn until the listing without it is back', async () => {
+    let answer: ((result: { ok: true; value: undefined }) => void) | undefined
+    session.deleteBookInLibrary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    show(BOOKS.slice(0, 1))
+    await menu('Ruby', 'Remove…')
+    press(await screen.findByRole('button', { name: 'Remove book' }))
+
+    expect(screen.getByRole('button', { name: 'Open Ruby' })).toBeTruthy()
+    await act(async () => {
+      answer?.({ ok: true, value: undefined })
+      await Promise.resolve()
+    })
+    expect(toastText()).toContain('“Ruby” removed')
+  })
+
   it('Cancel removes nothing; the "…" that asked has the focus', async () => {
     show(FOUR)
     await menu('Hill', 'Remove…')

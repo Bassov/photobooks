@@ -206,6 +206,85 @@ describe('LibraryScreen', () => {
     ).toBeTruthy()
   })
 
+  it('the last book removed: A02 comes with its yellow button focused', async () => {
+    session.listLibraryBooks
+      .mockResolvedValueOnce({ ok: true, value: [RUBY] })
+      .mockResolvedValueOnce({ ok: true, value: [] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    const tile = (
+      await screen.findByRole('button', { name: 'Open Ruby' })
+    ).closest<HTMLElement>('.pk-booktile')
+
+    act(() => {
+      within(tile ?? document.body)
+        .getByRole('button', { name: 'More' })
+        .click()
+    })
+    const remove = await screen.findByRole('menuitem', { name: 'Remove…' })
+    act(() => {
+      remove.click()
+    })
+    const confirm = await screen.findByRole('button', { name: 'Remove book' })
+    act(() => {
+      confirm.click()
+    })
+
+    const main = await screen.findByRole('button', {
+      name: 'Choose a photo folder…',
+    })
+    expect(document.activeElement).toBe(main)
+    expect(session.deleteBookInLibrary).toHaveBeenCalledWith('r')
+  })
+
+  it('a removal that leaves books does not focus a later A02', async () => {
+    const LAKE: BookSummary = { ...RUBY, id: 'l', title: 'Lake' }
+    session.listLibraryBooks
+      .mockResolvedValueOnce({ ok: true, value: [RUBY, LAKE] })
+      .mockResolvedValueOnce({ ok: true, value: [RUBY] })
+      .mockResolvedValueOnce({ ok: true, value: [] })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    const tile = (
+      await screen.findByRole('button', { name: 'Open Lake' })
+    ).closest<HTMLElement>('.pk-booktile')
+    act(() => {
+      within(tile ?? document.body)
+        .getByRole('button', { name: 'More' })
+        .click()
+    })
+    const remove = await screen.findByRole('menuitem', { name: 'Remove…' })
+    act(() => {
+      remove.click()
+    })
+    const confirm = await screen.findByRole('button', { name: 'Remove book' })
+    act(() => {
+      confirm.click()
+    })
+    await waitFor(() => {
+      expect(session.listLibraryBooks).toHaveBeenCalledTimes(2)
+    })
+
+    // the library empties another way (a new revision): no focus is moved
+    act(() => {
+      session.patch({ recentsRevision: 1 })
+    })
+    const main = await screen.findByRole('button', {
+      name: 'Choose a photo folder…',
+    })
+    expect(document.activeElement).not.toBe(main)
+  })
+
+  it('A02 on a first listing takes no focus', async () => {
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+
+    const main = await screen.findByRole('button', {
+      name: 'Choose a photo folder…',
+    })
+    expect(document.activeElement).not.toBe(main)
+  })
+
   it('lists again after a command on the books', async () => {
     session.listLibraryBooks
       .mockResolvedValueOnce({ ok: true, value: [RUBY] })

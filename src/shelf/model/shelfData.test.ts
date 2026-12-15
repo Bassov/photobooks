@@ -1,0 +1,245 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { designOf } from '../../core/coverDesign'
+import { makeBook } from '../../core/testing/fixtures'
+import { sampleSiteInput } from '../../site/sampleSite'
+import type { SiteCatalogBook } from '../../site/siteInput'
+import {
+  bookOf,
+  formatOf,
+  shelfDataOf,
+  slugOf,
+  spreadsOf,
+  viewsOf,
+  type ShelfData,
+} from './bookOf'
+import { coverOf } from './coverOf'
+import { makeHrefOf, ownerOf } from './owner'
+import { photoOf } from './photos'
+
+// The kit's own mountShelf, read through a glob so the kit stays out of the
+// site's import graph (the door opens runtime modules only).
+const kit = Object.values(
+  import.meta.glob<{
+    mountShelf: (host: HTMLElement, opts: ShelfData) => { destroy: () => void }
+  }>('../../../uikit/src/shelf/site/shelf.ts', { eager: true }),
+)[0]
+
+/** Every entry the sample site holds: the catalog and the unlisted book. */
+function sampleEntries(): SiteCatalogBook[] {
+  const catalog = sampleSiteInput('')
+  if (catalog.kind !== 'catalog') throw new Error('sample catalog')
+  const unlisted = sampleSiteInput('?book=crop')
+  if (unlisted.kind !== 'book') throw new Error('sample crop')
+  return [...catalog.books, unlisted.entry]
+}
+
+const SITE = { title: 'Sample photobooks', author: 'A. Photographer' }
+
+function entry(over: Partial<SiteCatalogBook> = {}): SiteCatalogBook {
+  const [first] = sampleEntries()
+  if (first === undefined) throw new Error('no sample entry')
+  return { ...first, ...over }
+}
+
+const REF = {
+  src: 'assets/d.webp',
+  srcset: 'assets/t.webp 480w, assets/d.webp 1600w, assets/l.webp 3200w',
+  w: 3200,
+  h: 2133,
+}
+
+describe('the published catalog as the shelf', () => {
+  it('D1 mounts every sample entry through the kit without a throw', () => {
+    expect(kit).toBeDefined()
+    const entries = sampleEntries()
+    expect(entries.length).toBeGreaterThan(0)
+    const data = shelfDataOf(SITE, entries, '')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shelf = kit?.mountShelf(host, data)
+    expect(host.querySelectorAll('.ps-app')).toHaveLength(1)
+    shelf?.destroy()
+    host.remove()
+  })
+
+  it('keeps the catalog order, owner, no credits and no make link by default', () => {
+    const entries = sampleEntries()
+    const data = shelfDataOf(SITE, entries, '')
+    expect(data.books.map((b) => b.title)).toEqual(entries.map((e) => e.title))
+    expect(data.books[0]?.cover.photoId).toBe('alps-cover')
+    expect(data.owner).toEqual({
+      name: 'A. Photographer',
+      line: 'Books by A. Photographer.',
+    })
+    expect(data.seriesBySlug).toEqual({})
+    const [first] = data.books
+    expect(first && data.creditOf(first)).toBe('')
+    expect(data.start).toEqual({ credits: false })
+    expect('makeHref' in data).toBe(false)
+    expect(data.books.every((b) => b.spreads.length === 0)).toBe(true)
+    expect(
+      data.books.every((b) => data.photosById[b.cover.photoId] !== undefined),
+    ).toBe(true)
+  })
+
+  it('D2 a 200 × 250 mm book has a 20 × 25 cm portrait page', () => {
+    const book = bookOf(entry({ trimMm: { w: 200, h: 250 } }))
+    expect(book.page).toEqual({ w: 20, h: 25 })
+    expect(book.format).toBe('portrait')
+  })
+
+  it('classes a page by its ratio at 0.9 and 1.1', () => {
+    expect(formatOf({ w: 89, h: 100 })).toBe('portrait')
+    expect(formatOf({ w: 90, h: 100 })).toBe('square')
+    expect(formatOf({ w: 110, h: 100 })).toBe('square')
+    expect(formatOf({ w: 111, h: 100 })).toBe('landscape')
+  })
+
+  it('D3 a site written before designs reads as designOf of a book with none', () => {
+    const withPhoto = makeBook({ id: 'a' })
+    const photoBook = {
+      ...withPhoto,
+      cover: {
+        ...withPhoto.cover,
+        front: { ...withPhoto.cover.front, assetId: 'x' },
+      },
+    }
+    expect(designOf(photoBook)).toBe('photo')
+    expect(coverOf(entry(), 's', '#ffffff').design).toBe('A')
+    const bare = makeBook({ id: 'b' })
+    expect(designOf(bare)).toBe('type')
+    expect(coverOf(entry({ cover: null }), 's', '#ffffff').design).toBe('C')
+    expect(coverOf({ ...entry(), design: 'band' }, 's', '#ffffff').design).toBe(
+      'D',
+    )
+  })
+
+  it('D4 coverOf takes its rules from coverDesign.ts and coverTone.ts', () => {
+    const text = readFileSync('src/shelf/model/coverOf.ts', 'utf8')
+    expect(text).toMatch(/from '\.\.\/\.\.\/core\/coverDesign'/)
+    expect(text).toMatch(/from '\.\.\/\.\.\/core\/coverTone'/)
+    // no colour sum of its own: no hex parsing, no channel arithmetic
+    expect(text).not.toMatch(/parseInt|Math\.|#[0-9a-fA-F]{3,8}\b/)
+  })
+
+  it('D5 a missing site-large leaves the 3840 key out', () => {
+    const photo = photoOf(
+      'p',
+      { ...REF, srcset: 'assets/t.webp 480w, assets/d.webp 1600w' },
+      '#f7f4ee',
+    )
+    expect(Object.keys(photo.src)).toEqual(['160', '640', '1600'])
+    expect(photo.dominant).toBe('#f7f4ee')
+  })
+
+  it('maps the sizes of a full srcset and a portrait picture by its long edge', () => {
+    expect(photoOf('p', REF, '#fff').src).toEqual({
+      160: 'assets/t.webp',
+      640: 'assets/t.webp',
+      1600: 'assets/d.webp',
+      3840: 'assets/l.webp',
+    })
+    const tall = photoOf(
+      'q',
+      { src: 'd', srcset: 't 320w, d 1067w, l 2133w', w: 2133, h: 3200 },
+      '#fff',
+    )
+    expect(tall.src).toEqual({ 160: 't', 640: 't', 1600: 'd', 3840: 'l' })
+    expect(tall).toMatchObject({ focus: { x: 0.5, y: 0.5 }, palette: [] })
+    expect(tall.ratio).toBeCloseTo(2133 / 3200)
+    expect(photoOf('e', { ...REF, srcset: '' }, '#fff').src).toEqual({})
+  })
+
+  it('a book without a cover picture has no photo; one with it carries its ratio', () => {
+    const bare = { ...entry(), cover: null }
+    const data = shelfDataOf(SITE, [bare, entry()], '')
+    expect(data.books[0]?.photos).toStrictEqual({})
+    expect(data.books[0]?.cover.photoId).toBe('')
+    expect(Object.keys(data.photosById)).toEqual(['alps-cover'])
+    expect(data.books[1]?.photos).toStrictEqual({
+      'alps-cover': {
+        ratio: 1400 / 933,
+        focus: { x: 0.5, y: 0.5 },
+        span: undefined,
+      },
+    })
+  })
+
+  it('takes the key of books/<key>/ as the slug', () => {
+    const key = 'aaaaaaaaaaaaaaaa'
+    expect(slugOf(entry({ href: `books/${key}/` }))).toBe(key)
+    expect(slugOf(entry({ href: 'site.html?book=alps', id: 'alps' }))).toBe(
+      'alps',
+    )
+  })
+
+  it('spine, title place and cover colours', () => {
+    const book = bookOf(
+      entry({
+        spine: { cloth: '#1d2a44', ink: '#f2efe6', text: 'T' },
+        place: 'bottom',
+      }),
+    )
+    expect(book.color).toBe('#1d2a44')
+    expect(book.ink).toBe('#f2efe6')
+    expect(book.cover).toMatchObject({
+      color: '#1d2a44',
+      wash: '#1d2a44',
+      titleAt: 'low',
+      onPhoto: 'white',
+      scrim: false,
+    })
+    const top = entry({ place: 'top' })
+    expect(coverOf(top, 's', '#f7f4ee')).toMatchObject({
+      titleAt: 'top',
+      onSpine: 'ink',
+    })
+    expect(coverOf(top, 's', '#1d2a44').onSpine).toBe('white')
+  })
+
+  it('opens into one spread per product spread on the paper', () => {
+    const core = makeBook({
+      id: 'o',
+      spreads: [
+        { id: 's0', frames: [] },
+        {
+          id: 's1',
+          frames: [
+            {
+              id: 'f',
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+              z: 0,
+              assetId: 'a1',
+            },
+            {
+              id: 'empty',
+              rect: { x: 0, y: 0, width: 1, height: 1 },
+              z: 1,
+            },
+          ],
+        },
+      ],
+    })
+    const spreads = spreadsOf(core, entry({ paper: '#f7f4ee' }))
+    expect(spreads.map((s) => [s.id, s.photoIds, s.ground])).toEqual([
+      ['s0', [], '#f7f4ee'],
+      ['s1', ['a1'], '#f7f4ee'],
+    ])
+    expect(viewsOf(spreads.length)).toBe(4)
+  })
+
+  it('owner falls back to Polka with no line; make link only for https apps', () => {
+    expect(ownerOf({ title: '' })).toEqual({ name: 'Polka', line: '' })
+    expect(makeHrefOf('https://polka.example/app')).toBe(
+      'https://polka.example',
+    )
+    expect(makeHrefOf('http://polka.example')).toBeNull()
+    expect(makeHrefOf('https://localhost:5173')).toBeNull()
+    expect(makeHrefOf('not a url')).toBeNull()
+    expect(makeHrefOf('')).toBeNull()
+    expect(shelfDataOf(SITE, [], 'https://polka.example').makeHref).toBe(
+      'https://polka.example',
+    )
+  })
+})

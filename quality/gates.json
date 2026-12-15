@@ -26,10 +26,6 @@
     "disableBudget": 10,
     "temporaryExcludes": [
       {
-        "path": "src/editor/projectSession.ts",
-        "until": "project-session-mutation"
-      },
-      {
         "path": "src/editor/usePasteboardCamera.ts",
         "until": "mutation-reinclude-camera"
       },

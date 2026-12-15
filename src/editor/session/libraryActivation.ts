@@ -1,41 +1,89 @@
 import { ensureDefaultParent, type Book } from '../../core'
-import type {
-  BookSummary,
-  LibraryStorage,
-  SessionDirectoryHandle,
-  StorageFailureCode,
-  StorageResult,
+import {
+  DEFAULT_LIBRARY_ID,
+  type BookSummary,
+  type LibraryStorage,
+  type SessionDirectoryHandle,
+  type StorageFailureCode,
+  type StorageResult,
 } from '../../project'
-import type {
-  AccessPhase,
-  ProjectSessionStatus,
-  ProjectSessionSurface,
+import { handleDisplayLabel, LOCK_BANNER_MESSAGE } from './bookLockController'
+import {
+  accessCleared,
+  permissionRequired,
+  regrantPending,
+  type ProjectSessionStatus,
 } from './sessionState'
+import type { SessionStore } from './sessionStore'
 
-export type LibraryActivationAccessPhase = AccessPhase
+/** Home error when browser site storage (IndexedDB) cannot be read; the welcome screen offers Retry. */
+export const STORAGE_UNAVAILABLE_MESSAGE =
+  'Browser storage is unavailable, so your saved library cannot be read. Check that site data is allowed, then retry.'
 
-export type LibraryActivationSurface = ProjectSessionSurface
+/** The message the home screen and editor status show for a failure code. */
+export function humanMessageForCode(
+  code: StorageFailureCode,
+  fallback: string,
+): string {
+  switch (code) {
+    case 'locked-elsewhere':
+      return LOCK_BANNER_MESSAGE
+    case 'storage-unavailable':
+      return STORAGE_UNAVAILABLE_MESSAGE
+    case 'permission-required':
+      return 'Folder access is required. Use Grant access and allow write permission.'
+    default:
+      return fallback
+  }
+}
 
-export type LibraryActivationStatus = ProjectSessionStatus
+/** The session store's members the activation reads and writes. */
+export type LibraryActivationStore = Pick<
+  SessionStore<object>,
+  | 'get'
+  | 'apply'
+  | 'setStorage'
+  | 'setLibraryId'
+  | 'persistIds'
+  | 'bindLibrary'
+  | 'unbindLibrary'
+  | 'busy'
+  | 'emit'
+>
+
+/** Autosave and the dirty flag behind named operations (design Decision 3 `save`). */
+interface LibraryActivationSavePort {
+  /** Saves pending edits before the open book is released. */
+  flushBeforeRelease: () => Promise<StorageResult<void>>
+  cancel: () => void
+  /** The session is clean: dirty false, then autosave reset. */
+  reset: () => void
+}
+
+/** The book-store bridge (design Decision 3 `doc`). */
+interface LibraryActivationDocPort {
+  getBook: () => Book
+  withoutDirtyTrackingAsync: <T>(fn: () => Promise<T>) => Promise<T>
+  /**
+   * `resetOpenBookState` (f17) onto `book`, without dirty tracking; with no
+   * book, onto an empty library book with a fresh id.
+   */
+  resetOpenBookState: (book?: Book) => void
+  clearAssetSources: () => void
+  /** After a book is in the editor: leave copy and photo-folder restore. */
+  activated: () => Promise<void>
+}
+
+/** The book lock controller (direct dependency). */
+interface LibraryActivationLocksPort {
+  releaseHeldBookLock: () => Promise<void>
+  takeBookLock: (bookId: string) => Promise<StorageResult<void>>
+}
 
 export interface LibraryActivationHost {
-  withActionBusy: <T>(task: () => Promise<T>) => Promise<T | undefined>
   pickDirectory: () => Promise<FileSystemDirectoryHandle | null>
   createStorageFromHandle: (handle: SessionDirectoryHandle) => LibraryStorage
   resolveLibraryIdForHandle: (handle: SessionDirectoryHandle) => Promise<string>
-  flushPendingSaveBeforeRelease: () => Promise<StorageResult<void>>
-  releaseHeldBookLock: () => Promise<void>
-  takeBookLock: (bookId: string) => Promise<StorageResult<void>>
-  setPendingRegrant: (libraryId: string | null, bookId: string | null) => void
-  clearBlockedAndPending: () => void
-  resetAutosave: () => void
-  cancelAutosave: () => void
-  persistIds: () => void
-  clearPersistedIdKeys: () => void
-  setActiveIds: (ids: {
-    libraryId: string | null
-    bookId: string | null
-  }) => void
   getActiveIds: () => Promise<{
     libraryId: string | null
     bookId: string | null
@@ -56,38 +104,13 @@ export interface LibraryActivationHost {
   getLibraryLabel: (libraryId: string) => Promise<string | null>
   /** True when reading the folder's root says it is gone (deleted, unplugged). */
   libraryFolderMissing: (handle: SessionDirectoryHandle) => Promise<boolean>
-  setLibraryMissing: (next: boolean) => void
-  handleDisplayLabel: (handle: SessionDirectoryHandle) => string | undefined
-  humanMessageForCode: (code: StorageFailureCode, fallback: string) => string
-  setHomeError: (message: string | null) => void
-  setStatus: (next: LibraryActivationStatus) => void
   setEditorStatus: (message: string) => void
-  setPermissionRequiredAccess: () => void
-  getAccessPhase: () => LibraryActivationAccessPhase
-  setAccessPhase: (phase: LibraryActivationAccessPhase) => void
-  setSurface: (surface: LibraryActivationSurface) => void
-  emit: () => void
-  getStorage: () => LibraryStorage | null
-  setStorage: (next: LibraryStorage | null) => void
-  getLibraryId: () => string | null
-  setLibraryId: (id: string | null) => void
-  getBookId: () => string | null
-  setBookId: (id: string | null) => void
-  setDirty: (next: boolean) => void
-  getBook: () => Book
-  resetBookStore: (book: Book) => void
-  withoutDirtyTracking: (fn: () => void) => void
-  withoutDirtyTrackingAsync: <T>(fn: () => Promise<T>) => Promise<T>
-  clearAssetSources: () => void
-  createEmptyLibraryBook: (id: string) => Book
-  nowId: () => string
   upgradeSessionAssets: () => Promise<void>
   readPersistedIds: () => { libraryId: string | null; bookId: string | null }
-  setRestorePending: (next: boolean) => void
-  setPreferredLibraryId: (id: string | null) => void
-  defaultLibraryId: () => string
-  /** Optional: restore durable photo-folder handle after book is in the editor. */
-  onBookActivated?: () => Promise<void>
+  store: LibraryActivationStore
+  save: LibraryActivationSavePort
+  doc: LibraryActivationDocPort
+  locks: LibraryActivationLocksPort
 }
 
 export interface LibraryActivation {
@@ -130,6 +153,30 @@ export function createLibraryActivation(
   // The library the last change of folder left (`Switch back`).
   let leftLibrary: BoundLibrary | null = null
 
+  function setHomeError(message: string | null): void {
+    host.store.apply({ homeError: message })
+    host.store.emit()
+  }
+
+  function setStatus(next: ProjectSessionStatus): void {
+    host.store.apply({ status: next })
+    if (next.kind === 'error') {
+      host.setEditorStatus(
+        humanMessageForCode(next.code, `Could not ${next.action}.`),
+      )
+    }
+    host.store.emit()
+  }
+
+  /** Writes access-required (regrant ids + permission), then emits. */
+  function setPermissionRequired(
+    libraryId: string | null,
+    bookId: string | null,
+  ): void {
+    host.store.apply(permissionRequired(libraryId, bookId))
+    host.store.emit()
+  }
+
   function bookHasContent(book: Book): boolean {
     if (book.gallery.length > 0) {
       return true
@@ -145,70 +192,64 @@ export function createLibraryActivation(
     // Every opened book has a default master; an added one is empty, so the
     // book looks the same and saves with the next edit.
     const book = ensureDefaultParent(loaded)
-    const libraryId = host.getLibraryId()
+    const libraryId = host.store.get().libraryId
     if (!libraryId) {
       return { ok: false, code: 'not-found' }
     }
-    const locked = await host.takeBookLock(book.id)
+    const locked = await host.locks.takeBookLock(book.id)
     if (!locked.ok) {
       return { ok: false, code: locked.code }
     }
-    host.setBookId(book.id)
-    host.persistIds()
-    host.withoutDirtyTracking(() => {
-      host.resetBookStore(book)
-    })
-    host.setDirty(false)
-    host.resetAutosave()
-    host.setStatus({ kind: 'open', libraryId, bookId: book.id })
-    host.setSurface('editor')
+    host.store.apply({ bookId: book.id })
+    host.store.persistIds()
+    host.doc.resetOpenBookState(book)
+    host.save.reset()
+    setStatus({ kind: 'open', libraryId, bookId: book.id })
+    host.store.apply({ surface: 'editor' })
     host.setEditorStatus('Book restored')
-    if (host.onBookActivated !== undefined) {
-      await host.onBookActivated()
-    }
+    await host.doc.activated()
     return { ok: true, value: book }
   }
 
   async function adoptCurrentBookInLibrary(): Promise<StorageResult<Book>> {
-    const storage = host.getStorage()
-    const libraryId = host.getLibraryId()
+    const { storage, libraryId } = host.store.get()
     if (!storage || !libraryId) {
       const failure = { ok: false as const, code: 'not-found' as const }
-      host.setStatus({ kind: 'error', code: 'not-found', action: 'adopt book' })
+      setStatus({ kind: 'error', code: 'not-found', action: 'adopt book' })
       return failure
     }
     await host.upgradeSessionAssets()
-    const current = host.getBook()
+    const current = host.doc.getBook()
     const existing = await storage.loadBook(current.id)
     if (existing.ok) {
       if (!bookHasContent(current)) {
         return activateLoadedBook(existing.value)
       }
-      const locked = await host.takeBookLock(current.id)
+      const locked = await host.locks.takeBookLock(current.id)
       if (!locked.ok) {
         return { ok: false, code: locked.code }
       }
-      host.setBookId(current.id)
-      host.persistIds()
-      host.setStatus({ kind: 'open', libraryId, bookId: current.id })
+      host.store.apply({ bookId: current.id })
+      host.store.persistIds()
+      setStatus({ kind: 'open', libraryId, bookId: current.id })
       return existing
     }
     const created = await storage.createBook(current)
     if (!created.ok) {
-      host.setStatus({
+      setStatus({
         kind: 'error',
         code: created.code,
         action: 'adopt book',
       })
       return created
     }
-    const locked = await host.takeBookLock(created.value.id)
+    const locked = await host.locks.takeBookLock(created.value.id)
     if (!locked.ok) {
       return { ok: false, code: locked.code }
     }
-    host.setBookId(created.value.id)
-    host.persistIds()
-    host.setStatus({
+    host.store.apply({ bookId: created.value.id })
+    host.store.persistIds()
+    setStatus({
       kind: 'open',
       libraryId,
       bookId: created.value.id,
@@ -220,11 +261,11 @@ export function createLibraryActivation(
   async function pickAndActivateLibraryBook(
     summaries: readonly { id: string }[],
   ): Promise<StorageResult<Book>> {
-    const storage = host.getStorage()
+    const { storage } = host.store.get()
     if (!storage) {
       return { ok: false, code: 'not-found' }
     }
-    const currentId = host.getBook().id
+    const currentId = host.doc.getBook().id
     let first: Book | null = null
     let withContent: Book | null = null
     for (const summary of summaries) {
@@ -253,22 +294,20 @@ export function createLibraryActivation(
   ): Promise<StorageResult<void>> {
     if (mode === 'browse') {
       // Bind only — library screen lists books / empty create.
-      if (bookHasContent(host.getBook())) {
-        host.withoutDirtyTracking(() => {
-          host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-        })
-        host.clearAssetSources()
+      if (bookHasContent(host.doc.getBook())) {
+        host.doc.resetOpenBookState()
+        host.doc.clearAssetSources()
       }
       return { ok: true, value: undefined }
     }
     if (mode === 'open') {
-      const storage = host.getStorage()
+      const { storage } = host.store.get()
       if (!storage) {
         return { ok: false, code: 'not-found' }
       }
       const listed = await storage.listBooks()
       if (!listed.ok) {
-        host.setStatus({
+        setStatus({
           kind: 'error',
           code: listed.code,
           action: 'open library',
@@ -283,11 +322,9 @@ export function createLibraryActivation(
         return { ok: true, value: undefined }
       }
       // Empty library: never import a foreign in-memory document.
-      if (bookHasContent(host.getBook())) {
-        host.withoutDirtyTracking(() => {
-          host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-        })
-        host.clearAssetSources()
+      if (bookHasContent(host.doc.getBook())) {
+        host.doc.resetOpenBookState()
+        host.doc.clearAssetSources()
       }
     }
     const adopted = await adoptCurrentBookInLibrary()
@@ -306,107 +343,87 @@ export function createLibraryActivation(
     // A restore still recalling the stored handle would clear this library
     // (and its new book) when it lands; bind after it instead.
     await restoreSettled
-    await host.releaseHeldBookLock()
-    host.setStorage(nextStorage)
-    host.setLibraryMissing(false)
-    host.setLibraryId(nextLibraryId)
-    host.setBookId(null)
-    host.persistIds()
-    host.setStatus({
+    await host.locks.releaseHeldBookLock()
+    host.store.bindLibrary(nextStorage, nextLibraryId)
+    host.store.apply({ bookId: null })
+    host.store.persistIds()
+    setStatus({
       kind: 'open',
       libraryId: nextLibraryId,
       bookId: null,
     })
-    const activated = await host.withoutDirtyTrackingAsync(() =>
+    const activated = await host.doc.withoutDirtyTrackingAsync(() =>
       activateLibraryAfterBind(mode),
     )
     if (!activated.ok) {
-      host.setStorage(null)
-      host.setLibraryId(null)
-      host.setBookId(null)
-      host.persistIds()
-      host.setStatus({
+      host.store.unbindLibrary()
+      setStatus({
         kind: 'error',
         code: activated.code,
         action: 'open library',
       })
-      host.emit()
+      host.store.emit()
       return activated
     }
     const remembered = await host.rememberLibraryHandle(
       nextLibraryId,
       handle,
-      host.handleDisplayLabel(handle),
+      handleDisplayLabel(handle),
     )
     if (!remembered.ok) {
-      await host.releaseHeldBookLock()
-      host.setStorage(null)
-      host.setLibraryId(null)
-      host.setBookId(null)
-      host.persistIds()
-      host.setAccessPhase('idle')
-      host.clearBlockedAndPending()
-      host.withoutDirtyTracking(() => {
-        host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-      })
-      host.clearAssetSources()
-      host.setDirty(false)
-      host.resetAutosave()
-      host.setSurface('library')
-      host.setHomeError(
-        host.humanMessageForCode(
+      await host.locks.releaseHeldBookLock()
+      host.store.unbindLibrary()
+      host.store.apply(accessCleared())
+      host.doc.resetOpenBookState()
+      host.doc.clearAssetSources()
+      host.save.reset()
+      host.store.apply({ surface: 'library' })
+      setHomeError(
+        humanMessageForCode(
           remembered.code,
           'Could not remember this library. Try again.',
         ),
       )
-      host.setStatus({
+      setStatus({
         kind: 'error',
         code: remembered.code,
         action: 'open library',
       })
-      host.emit()
+      host.store.emit()
       return remembered
     }
     leftLibrary = null
-    host.setDirty(false)
-    host.resetAutosave()
-    if (host.getAccessPhase() === 'permission-required') {
-      host.setAccessPhase('idle')
+    host.save.reset()
+    if (host.store.get().accessPhase === 'permission-required') {
+      host.store.apply({ accessPhase: 'idle' })
     }
-    host.setSurface(mode === 'browse' ? 'library' : 'editor')
-    host.emit()
+    host.store.apply({ surface: mode === 'browse' ? 'library' : 'editor' })
+    host.store.emit()
     return { ok: true, value: undefined }
   }
 
   async function releaseOpenBookForNewLibrary(): Promise<void> {
-    if (host.getStorage() === null && host.getBookId() === null) {
+    if (host.store.get().storage === null && host.store.get().bookId === null) {
       return
     }
-    await host.releaseHeldBookLock()
-    host.setStorage(null)
-    host.setLibraryId(null)
-    host.setBookId(null)
-    host.persistIds()
-    host.setActiveIds({ libraryId: null, bookId: null })
-    host.setAccessPhase('idle')
-    host.clearBlockedAndPending()
-    host.withoutDirtyTracking(() => {
-      host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-    })
-    host.setDirty(false)
-    host.resetAutosave()
-    host.setStatus({ kind: 'idle' })
+    await host.locks.releaseHeldBookLock()
+    // The persist effect clears the stored and active ids (ids are null now).
+    host.store.unbindLibrary()
+    host.store.apply(accessCleared())
+    host.doc.resetOpenBookState()
+    host.save.reset()
+    setStatus({ kind: 'idle' })
   }
 
   async function createLibrary(): Promise<StorageResult<void>> {
-    const result = await host.withActionBusy(async () => {
-      host.setHomeError(null)
+    const result = await host.store.busy(async () => {
+      setHomeError(null)
       const handle = await host.pickDirectory()
       if (!handle) {
-        host.setHomeError('Library folder was not selected.')
+        setHomeError('Library folder was not selected.')
         return { ok: false as const, code: 'not-found' as const }
       }
-      const flushed = await host.flushPendingSaveBeforeRelease()
+      const flushed = await host.save.flushBeforeRelease()
       if (!flushed.ok) {
         return flushed
       }
@@ -416,12 +433,12 @@ export function createLibraryActivation(
       // (rewritten as read, under the library lock); a new one is created.
       const written = await nextStorage.updateLibrary((stored) => stored)
       if (!written.ok) {
-        const message = host.humanMessageForCode(
+        const message = humanMessageForCode(
           written.code,
           'Could not create the library folder.',
         )
-        host.setHomeError(message)
-        host.setStatus({
+        setHomeError(message)
+        setStatus({
           kind: 'error',
           code: written.code,
           action: 'create library',
@@ -438,8 +455,8 @@ export function createLibraryActivation(
   // regrant). Read before a bind: it may overwrite the same id's handle.
   async function currentLibrary(): Promise<BoundLibrary | null> {
     await restoreSettled
-    const currentId = host.getLibraryId()
-    if (host.getStorage() === null || currentId === null) {
+    const currentId = host.store.get().libraryId
+    if (host.store.get().storage === null || currentId === null) {
       return null
     }
     const peeked = await host.peekLibraryHandle(currentId)
@@ -464,13 +481,13 @@ export function createLibraryActivation(
   }
 
   async function switchBackLibrary(): Promise<StorageResult<void>> {
-    const result = await host.withActionBusy(async () => {
+    const result = await host.store.busy(async () => {
       const target = leftLibrary
       if (target === null) {
         return { ok: false as const, code: 'not-found' as const }
       }
-      host.setHomeError(null)
-      const flushed = await host.flushPendingSaveBeforeRelease()
+      setHomeError(null)
+      const flushed = await host.save.flushBeforeRelease()
       if (!flushed.ok) {
         return flushed
       }
@@ -481,26 +498,26 @@ export function createLibraryActivation(
   }
 
   async function openLibrary(): Promise<StorageResult<void>> {
-    const result = await host.withActionBusy(async () => {
-      host.setHomeError(null)
+    const result = await host.store.busy(async () => {
+      setHomeError(null)
       const handle = await host.pickDirectory()
       if (!handle) {
-        host.setHomeError('Library folder was not selected.')
+        setHomeError('Library folder was not selected.')
         return { ok: false as const, code: 'not-found' as const }
       }
-      const flushed = await host.flushPendingSaveBeforeRelease()
+      const flushed = await host.save.flushBeforeRelease()
       if (!flushed.ok) {
         return flushed
       }
       const nextStorage = host.createStorageFromHandle(handle)
       const meta = await nextStorage.getLibrary()
       if (!meta.ok) {
-        const message = host.humanMessageForCode(
+        const message = humanMessageForCode(
           meta.code,
           'Could not open the library folder.',
         )
-        host.setHomeError(message)
-        host.setStatus({
+        setHomeError(message)
+        setStatus({
           kind: 'error',
           code: meta.code,
           action: 'open library',
@@ -516,8 +533,8 @@ export function createLibraryActivation(
   async function selectRecentLibrary(
     recentLibraryId: string,
   ): Promise<StorageResult<readonly BookSummary[]>> {
-    const result = await host.withActionBusy(async () => {
-      host.setHomeError(null)
+    const result = await host.store.busy(async () => {
+      setHomeError(null)
       let recalled: StorageResult<SessionDirectoryHandle>
       try {
         recalled = await host.recallLibraryHandle(recentLibraryId)
@@ -526,16 +543,15 @@ export function createLibraryActivation(
       }
       if (!recalled.ok) {
         if (recalled.code === 'permission-required') {
-          host.setPendingRegrant(recentLibraryId, null)
-          host.setPermissionRequiredAccess()
-          host.setStatus({
+          setPermissionRequired(recentLibraryId, null)
+          setStatus({
             kind: 'error',
             code: 'permission-required',
             action: 'open recent library',
           })
         } else {
-          host.setHomeError(
-            host.humanMessageForCode(
+          setHomeError(
+            humanMessageForCode(
               recalled.code,
               'Could not open that recent library.',
             ),
@@ -546,19 +562,17 @@ export function createLibraryActivation(
       const nextStorage = host.createStorageFromHandle(recalled.value)
       const listed = await nextStorage.listBooks()
       if (!listed.ok) {
-        host.setHomeError(
-          host.humanMessageForCode(listed.code, 'Could not list books.'),
-        )
-        host.setStatus({
+        setHomeError(humanMessageForCode(listed.code, 'Could not list books.'))
+        setStatus({
           kind: 'error',
           code: listed.code,
           action: 'list books',
         })
         return listed
       }
-      if (host.getAccessPhase() === 'permission-required') {
-        host.setAccessPhase('idle')
-        host.emit()
+      if (host.store.get().accessPhase === 'permission-required') {
+        host.store.apply({ accessPhase: 'idle' })
+        host.store.emit()
       }
       return listed
     })
@@ -570,12 +584,12 @@ export function createLibraryActivation(
     nextBookId: string,
     nextStorage: LibraryStorage,
   ): Promise<StorageResult<Book>> {
-    await host.releaseHeldBookLock()
-    host.setBookId(null)
-    if (host.getAccessPhase() === 'permission-required') {
-      host.setAccessPhase('idle')
+    await host.locks.releaseHeldBookLock()
+    host.store.apply({ bookId: null })
+    if (host.store.get().accessPhase === 'permission-required') {
+      host.store.apply({ accessPhase: 'idle' })
     }
-    host.setStatus({
+    setStatus({
       kind: 'open',
       libraryId: libraryKey,
       bookId: null,
@@ -585,39 +599,35 @@ export function createLibraryActivation(
       if (loaded.code === 'not-found') {
         await checkLibraryFolder()
       }
-      host.setAccessPhase('idle')
-      host.clearBlockedAndPending()
-      host.setHomeError(
-        host.humanMessageForCode(loaded.code, 'Could not open that book.'),
+      host.store.apply(accessCleared())
+      setHomeError(
+        humanMessageForCode(loaded.code, 'Could not open that book.'),
       )
-      host.setStatus({
+      setStatus({
         kind: 'error',
         code: loaded.code,
         action: 'open book',
       })
-      host.setSurface('library')
-      host.emit()
+      host.store.apply({ surface: 'library' })
+      host.store.emit()
       return loaded
     }
     const activated = await activateLoadedBook(loaded.value)
     if (!activated.ok) {
-      host.setAccessPhase('idle')
-      host.clearBlockedAndPending()
-      host.withoutDirtyTracking(() => {
-        host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-      })
-      host.clearAssetSources()
-      host.setSurface('library')
+      host.store.apply(accessCleared())
+      host.doc.resetOpenBookState()
+      host.doc.clearAssetSources()
+      host.store.apply({ surface: 'library' })
       host.setEditorStatus('')
-      host.setHomeError(
-        host.humanMessageForCode(activated.code, 'Could not open that book.'),
+      setHomeError(
+        humanMessageForCode(activated.code, 'Could not open that book.'),
       )
-      host.emit()
+      host.store.emit()
       return activated
     }
-    host.setSurface('editor')
-    host.setHomeError(null)
-    host.emit()
+    host.store.apply({ surface: 'editor' })
+    setHomeError(null)
+    host.store.emit()
     return activated
   }
 
@@ -625,10 +635,13 @@ export function createLibraryActivation(
     recentLibraryId: string,
     nextBookId: string,
   ): Promise<StorageResult<Book>> {
-    const result = await host.withActionBusy(async () => {
-      host.setHomeError(null)
-      const boundStorage = host.getStorage()
-      if (boundStorage !== null && host.getLibraryId() === recentLibraryId) {
+    const result = await host.store.busy(async () => {
+      setHomeError(null)
+      const boundStorage = host.store.get().storage
+      if (
+        boundStorage !== null &&
+        host.store.get().libraryId === recentLibraryId
+      ) {
         return openBoundLibraryBook(recentLibraryId, nextBookId, boundStorage)
       }
       let recalled: StorageResult<SessionDirectoryHandle>
@@ -639,75 +652,58 @@ export function createLibraryActivation(
       }
       if (!recalled.ok) {
         if (recalled.code === 'permission-required') {
-          host.setPendingRegrant(recentLibraryId, nextBookId)
-          host.setPermissionRequiredAccess()
-          host.setStatus({
+          setPermissionRequired(recentLibraryId, nextBookId)
+          setStatus({
             kind: 'error',
             code: 'permission-required',
             action: 'open book',
           })
         } else {
-          host.setHomeError(
-            host.humanMessageForCode(
-              recalled.code,
-              'Could not open that book.',
-            ),
+          setHomeError(
+            humanMessageForCode(recalled.code, 'Could not open that book.'),
           )
         }
         return { ok: false as const, code: recalled.code }
       }
       const nextStorage = host.createStorageFromHandle(recalled.value)
-      host.setStorage(nextStorage)
-      host.setLibraryMissing(false)
-      host.setLibraryId(recentLibraryId)
+      host.store.bindLibrary(nextStorage, recentLibraryId)
       const opened = await openBoundLibraryBook(
         recentLibraryId,
         nextBookId,
         nextStorage,
       )
       if (!opened.ok) {
-        host.setStorage(null)
-        host.setLibraryId(null)
-        host.setBookId(null)
-        host.persistIds()
-        host.setAccessPhase('idle')
-        host.clearBlockedAndPending()
-        host.setSurface('library')
-        host.emit()
+        host.store.unbindLibrary()
+        host.store.apply(accessCleared())
+        host.store.apply({ surface: 'library' })
+        host.store.emit()
         return opened
       }
       const remembered = await host.rememberLibraryHandle(
         recentLibraryId,
         recalled.value,
-        host.handleDisplayLabel(recalled.value),
+        handleDisplayLabel(recalled.value),
       )
       if (!remembered.ok) {
-        await host.releaseHeldBookLock()
-        host.setStorage(null)
-        host.setLibraryId(null)
-        host.setBookId(null)
-        host.persistIds()
-        host.setAccessPhase('idle')
-        host.clearBlockedAndPending()
-        host.withoutDirtyTracking(() => {
-          host.resetBookStore(host.createEmptyLibraryBook(host.nowId()))
-        })
-        host.clearAssetSources()
-        host.setDirty(false)
-        host.resetAutosave()
-        host.setSurface('library')
-        host.setHomeError(
-          host.humanMessageForCode(
+        await host.locks.releaseHeldBookLock()
+        host.store.unbindLibrary()
+        host.store.apply(accessCleared())
+        host.doc.resetOpenBookState()
+        host.doc.clearAssetSources()
+        host.save.reset()
+        host.store.apply({ surface: 'library' })
+        setHomeError(
+          humanMessageForCode(
             remembered.code,
             'Could not remember this library. Try again.',
           ),
         )
-        host.setStatus({
+        setStatus({
           kind: 'error',
           code: remembered.code,
           action: 'open book',
         })
-        host.emit()
+        host.store.emit()
         return remembered
       }
       return opened
@@ -716,80 +712,72 @@ export function createLibraryActivation(
   }
 
   async function clearStaleRestoreState(): Promise<void> {
-    await host.releaseHeldBookLock()
-    host.setStorage(null)
-    host.setLibraryId(null)
-    host.setBookId(null)
-    host.clearPersistedIdKeys()
-    host.setActiveIds({ libraryId: null, bookId: null })
-    host.setDirty(false)
-    host.resetAutosave()
-    host.setAccessPhase('idle')
-    host.clearBlockedAndPending()
-    host.setStatus({ kind: 'idle' })
+    await host.locks.releaseHeldBookLock()
+    // The persist effect clears the stored and active ids (ids are null now).
+    host.store.unbindLibrary()
+    host.save.reset()
+    host.store.apply(accessCleared())
+    setStatus({ kind: 'idle' })
   }
 
   /** A remembered library whose folder is gone: keep its id and label, show welcome. */
   async function keepMissingLibrary(id: string): Promise<void> {
-    await host.releaseHeldBookLock()
-    host.setStorage(null)
-    host.setLibraryId(id)
-    host.setBookId(null)
-    host.setDirty(false)
-    host.resetAutosave()
-    host.setAccessPhase('idle')
-    host.clearBlockedAndPending()
-    host.setStatus({ kind: 'idle' })
-    host.setSurface('welcome')
+    await host.locks.releaseHeldBookLock()
+    host.store.setStorage(null)
+    host.store.setLibraryId(id)
+    host.store.apply({ bookId: null })
+    host.save.reset()
+    host.store.apply(accessCleared())
+    setStatus({ kind: 'idle' })
+    host.store.apply({ surface: 'welcome' })
   }
 
   async function checkLibraryFolder(): Promise<void> {
-    const id = host.getLibraryId()
-    if (host.getStorage() === null || id === null) {
+    const id = host.store.get().libraryId
+    if (host.store.get().storage === null || id === null) {
       return
     }
     const peeked = await host.peekLibraryHandle(id)
     if (!peeked.ok || !(await host.libraryFolderMissing(peeked.value))) {
       return
     }
-    host.setLibraryMissing(true)
-    host.emit()
+    host.store.apply({ libraryMissing: true })
+    host.store.emit()
   }
 
   async function tryRestore(): Promise<StorageResult<Book | null>> {
     let missing = false
-    const running = host.withActionBusy(async () => {
-      host.setRestorePending(true)
-      host.setHomeError(null)
-      host.emit()
+    const running = host.store.busy(async () => {
+      host.store.apply({ restorePending: true })
+      setHomeError(null)
+      host.store.emit()
       try {
-        host.cancelAutosave()
-        const id = host.readPersistedIds().libraryId ?? host.defaultLibraryId()
+        host.save.cancel()
+        const id = host.readPersistedIds().libraryId ?? DEFAULT_LIBRARY_ID
         let recalled: StorageResult<SessionDirectoryHandle>
         try {
           recalled = await host.recallLibraryHandle(id)
         } catch {
           await clearStaleRestoreState()
-          host.setSurface('welcome')
-          host.emit()
+          host.store.apply({ surface: 'welcome' })
+          host.store.emit()
           return { ok: true as const, value: null }
         }
         if (!recalled.ok) {
           if (recalled.code === 'storage-unavailable') {
             // Keep persisted ids: the browser store is only unreachable, not stale.
-            await host.releaseHeldBookLock()
-            host.setStorage(null)
-            host.setBookId(null)
-            host.setDirty(false)
-            host.resetAutosave()
-            host.setSurface('welcome')
-            host.setHomeError(
-              host.humanMessageForCode(
+            await host.locks.releaseHeldBookLock()
+            host.store.setStorage(null)
+            host.store.apply({ bookId: null })
+            host.save.reset()
+            host.store.apply({ surface: 'welcome' })
+            setHomeError(
+              humanMessageForCode(
                 'storage-unavailable',
                 'Could not read saved folder access.',
               ),
             )
-            host.setStatus({
+            setStatus({
               kind: 'error',
               code: 'storage-unavailable',
               action: 'restore library',
@@ -797,16 +785,16 @@ export function createLibraryActivation(
             return { ok: true as const, value: null }
           }
           if (recalled.code === 'permission-required') {
-            await host.releaseHeldBookLock()
-            host.setStorage(null)
-            host.setBookId(null)
-            host.setLibraryId(id)
-            host.setPendingRegrant(id, host.readPersistedIds().bookId)
-            host.setDirty(false)
-            host.resetAutosave()
-            host.setSurface('welcome')
-            host.setPermissionRequiredAccess()
-            host.setStatus({
+            await host.locks.releaseHeldBookLock()
+            host.store.setStorage(null)
+            host.store.apply({ bookId: null })
+            host.store.setLibraryId(id)
+            host.store.apply(regrantPending(id, host.readPersistedIds().bookId))
+            host.save.reset()
+            host.store.apply({ surface: 'welcome' })
+            host.store.apply({ accessPhase: 'permission-required' })
+            host.store.emit()
+            setStatus({
               kind: 'error',
               code: 'permission-required',
               action: 'restore library',
@@ -823,8 +811,8 @@ export function createLibraryActivation(
             return { ok: true as const, value: null }
           }
           await clearStaleRestoreState()
-          host.setSurface('welcome')
-          host.emit()
+          host.store.apply({ surface: 'welcome' })
+          host.store.emit()
           return { ok: true as const, value: null }
         }
         // Chromium keeps `granted` on a deleted folder; only a read tells.
@@ -834,30 +822,29 @@ export function createLibraryActivation(
           return { ok: true as const, value: null }
         }
         const nextStorage = host.createStorageFromHandle(recalled.value)
-        host.setStorage(nextStorage)
-        host.setLibraryId(id)
+        host.store.setStorage(nextStorage)
+        host.store.setLibraryId(id)
         const persistedBookId = host.readPersistedIds().bookId
         if (!persistedBookId) {
-          host.setSurface('library')
-          host.setAccessPhase('idle')
-          host.emit()
+          host.store.apply({ surface: 'library', accessPhase: 'idle' })
+          host.store.emit()
           return { ok: true as const, value: null }
         }
-        host.setSurface('editor')
-        host.emit()
+        host.store.apply({ surface: 'editor' })
+        host.store.emit()
         const loaded = await nextStorage.loadBook(persistedBookId)
         if (!loaded.ok) {
           await clearStaleRestoreState()
-          host.setStorage(nextStorage)
-          host.setLibraryId(id)
-          host.setSurface('library')
-          host.setHomeError(
-            host.humanMessageForCode(
+          host.store.setStorage(nextStorage)
+          host.store.setLibraryId(id)
+          host.store.apply({ surface: 'library' })
+          setHomeError(
+            humanMessageForCode(
               loaded.code,
               'Could not restore the previous book.',
             ),
           )
-          host.setStatus({
+          setStatus({
             kind: 'error',
             code: loaded.code,
             action: 'restore book',
@@ -868,13 +855,12 @@ export function createLibraryActivation(
       } finally {
         try {
           const active = await host.getActiveIds()
-          host.setPreferredLibraryId(active.libraryId)
+          host.store.apply({ preferredLibraryId: active.libraryId })
         } catch {
-          host.setPreferredLibraryId(null)
+          host.store.apply({ preferredLibraryId: null })
         }
-        host.setLibraryMissing(missing)
-        host.setRestorePending(false)
-        host.emit()
+        host.store.apply({ libraryMissing: missing, restorePending: false })
+        host.store.emit()
       }
     })
     // Chain: a call dropped by the busy guard must not shorten the wait.

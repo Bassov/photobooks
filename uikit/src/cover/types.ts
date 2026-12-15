@@ -1,6 +1,8 @@
 /* The cover's model (Designer spec rd-cover 2, 3, 4.4; rd-cover-1 4.9): the types the cover's parts take and the
    text places' words. Plain data, no sample: the kit's sample cover is `demo/cover.ts`'s. */
 
+import type { FontWords } from "./fontWords"
+
 /** The four designs, in the bar's order (Studio `coverBar`: A, B, C, D). */
 export type CoverDesign = "A" | "B" | "C" | "D"
 
@@ -41,6 +43,27 @@ export interface AddedFont {
   family: string
   file: string
   state?: FontLoss
+}
+
+/** What the Title font list says at its foot (the warning block of Book settings): its first sentence (600) and
+ *  the rest. */
+export type FontFoot = FontWords
+
+/** A file being read: its name, and whether the row shows busy yet (after 120 ms). */
+export interface FontReading {
+  file: string
+  shown: boolean
+}
+
+/** The reader of font files as the list draws it: the read under way, the status line's words, a count of the
+ *  fonts that came in with the name of the last (the list moves focus to it), the words of a file refused while
+ *  the list was open (C18: the foot's alert, until the list closes or another file is chosen), and the way in. */
+export interface FontReader {
+  reading: FontReading | null
+  said: string
+  landed: { n: number; name: string }
+  refused: FontWords | null
+  read: (file: File) => void
 }
 
 /** A face the Title font list offers: its name, its CSS family, whether the book uses it (`In this book`) or it is

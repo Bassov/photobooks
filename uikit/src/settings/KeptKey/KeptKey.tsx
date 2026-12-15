@@ -5,7 +5,17 @@ import { Dialog } from "../../ui/Dialog/Dialog"
 import { KeyState } from "../KeyState/KeyState"
 import { OutLink } from "../OutLink/OutLink"
 import { ReadRow, ReadRows, ReadValue } from "../ReadRows/ReadRows"
-import { HOST, type HostPhase, type KeyValues, type Why, WHY } from "../demo/hosting"
+import {
+  checkedWords,
+  failedAt,
+  HOST,
+  type HostPhase,
+  type KeyValues,
+  setUpWords,
+  tokenLeftWords,
+  type Why,
+  why as whyOf,
+} from "../hosting"
 import "./KeptKey.css"
 
 export interface KeptKeyProps {
@@ -14,6 +24,13 @@ export interface KeptKeyProps {
   /** `connected`, `checking` (Check again runs) or `failed` (the re-check). */
   phase: HostPhase
   why?: Why
+  /** The bucket the key writes to, as a failed check's reason names it (`denied`, `bucket`). */
+  bucket: string
+  /** When the kept key was last checked, or set up on the fresh page (`today at 14:02`, `a minute ago`): the row's
+   *  facts and the time after a failed re-check's reason. */
+  checked: string
+  /** The setup token's name in Cloudflare, said when it could not be deleted. */
+  tokenName: string
   /** Just set up in steps (hand-off 4.5 `51` fig 6): `Set up a minute ago` in the row, the note under it 24 in;
    *  its second line only when the setup token could not be deleted. */
   fresh?: { tokenLeft: boolean }
@@ -64,6 +81,9 @@ export function KeptKey({
   kept,
   phase,
   why,
+  bucket,
+  checked,
+  tokenName,
   fresh,
   checkId,
   replaceId,
@@ -77,15 +97,16 @@ export function KeptKey({
     setAsking(false)
   }, [])
   const checking = phase === "checking"
-  const failed = phase === "failed" && why ? { head: WHY[why][0], reason: `${WHY[why][2]} ${HOST.kept.failedAt}` } : undefined
+  const reason = why ? whyOf(bucket)[why] : undefined
+  const failed = phase === "failed" && reason ? { head: reason[0], reason: `${reason[2]} ${failedAt(checked)}` } : undefined
   const r = HOST.rows
   return (
     <>
       <KeyState
         label={HOST.kept.list}
         state={HOST.kept.connected}
-        facts={fresh ? HOST.kept.setUp : HOST.kept.checked}
-        failed={failed}
+        facts={fresh ? setUpWords(checked) : checkedWords(checked)}
+        {...(failed ? { failed } : {})}
       />
       {fresh && !failed ? (
         <p className="pk-set-state-note">
@@ -93,7 +114,7 @@ export function KeptKey({
           {fresh.tokenLeft ? (
             <>
               <br />
-              {HOST.kept.tokenLeft}
+              {tokenLeftWords(tokenName)}
             </>
           ) : null}
         </p>

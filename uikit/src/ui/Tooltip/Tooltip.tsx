@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import {
   Tooltip as AriaTooltip,
   TooltipTrigger as AriaTooltipTrigger,
@@ -6,9 +6,14 @@ import {
   type TooltipTriggerComponentProps,
 } from "react-aria-components"
 import "./Tooltip.css"
+import { loadKeyFace } from "./keyFace"
 
-/** Opens 300 ms after the pointer comes in: the product's timing (`src/ui/Tooltip.tsx`), spec 3. */
+/** Opens 300 ms after the pointer comes in: the product's timing (`src/ui/Tooltip.tsx`), spec 3. The keys' face loads
+ *  when the first trigger stands, so a keyed tooltip opens at its final width and place. */
 export function TooltipTrigger({ delay = 300, ...props }: TooltipTriggerComponentProps) {
+  useEffect(() => {
+    loadKeyFace()
+  }, [])
   return <AriaTooltipTrigger delay={delay} {...props} />
 }
 

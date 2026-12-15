@@ -1,0 +1,11 @@
+/* The Finish sheet's holder (Spec rd-prod-w6 §5 P39a "The box"): the window is the sheet's frame. The kit's
+   scrim fills it; closed, the holder is empty and takes no room or press. */
+.po-finish-host {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+
+.po-finish-host:empty {
+  display: none;
+}

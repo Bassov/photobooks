@@ -1,6 +1,6 @@
 import { TextField } from "../../ui/TextField/TextField"
 import { SettingsRows, settingsRow } from "../SettingsRows/SettingsRows"
-import { HOST, KEY_FIELDS, type KeyField, type KeyValues } from "../demo/hosting"
+import { HOST, KEY_FIELDS, type KeyField, type KeyValues } from "../hosting"
 import "./KeyForm.css"
 
 /** What is copied letter for letter is set in the code face (hand-off 4.4); the address in the interface face. */
@@ -63,7 +63,7 @@ export function KeyForm({
           },
         } as const
         return field === "secret" ? (
-          <TextField key={field} {...look} type="password" defaultValue={secretAtStart} />
+          <TextField key={field} {...look} type="password" {...(secretAtStart === undefined ? {} : { defaultValue: secretAtStart })} />
         ) : (
           <TextField key={field} {...look} value={values[field]} />
         )

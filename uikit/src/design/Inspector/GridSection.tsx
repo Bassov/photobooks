@@ -4,7 +4,7 @@ import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Switch } from "../../ui/Switch/Switch"
-import { clampGrid, type GridKey, type GridSource } from "../demo/spreadPanel"
+import { clampGrid, type GridKey, type GridSource } from "./grid"
 
 /* The Grid section of a spread (Designer spec rd-design 3 row GridSection, 4.7; hand-off 4.7 "Spread, at rest";
    Studio `_insp.js` `gridFields`, `_design.js` `spreadSecs`, kit.css `.k-wf`, `.k-g2`, `.k-sub`, `.k-dot`,
@@ -80,7 +80,7 @@ export function GridSection({ master, source, onSource, values, onValue, differs
                 label
               )
             }
-            unit={unit}
+            {...(unit ? { unit } : {})}
             value={values[key]}
             formatOptions={unit ? MM : COUNT}
             isReadOnly={read}

@@ -1,6 +1,6 @@
 import type { Ref } from "react"
 import { Button } from "react-aria-components"
-import type { Master } from "../demo/masters"
+import type { Master } from "../types"
 import "./MasterTagButton.css"
 
 export interface MasterTagButtonProps {

@@ -109,16 +109,24 @@ export const PhotoBar = forwardRef<HTMLDivElement, PhotoBarProps>(function Photo
         onChange={(v) => onZoomChange(v)}
         formatOptions={PERCENT}
         format={(v) => `${String(v)} %`}
-        data-force={force.zoom}
+        {...(force.zoom === undefined ? {} : { "data-force": force.zoom })}
       />
       <i className="pk-pbar-rule" aria-hidden="true" />
-      <AriaButton className="pk-pbar-btn" onPress={onRotate} data-force={force.rotate}>
+      <AriaButton
+        className="pk-pbar-btn"
+        {...(onRotate === undefined ? {} : { onPress: onRotate })}
+        {...(force.rotate === undefined ? {} : { "data-force": force.rotate })}
+      >
         Rotate
       </AriaButton>
       {caption ? toggle("caption", "Caption") : null}
       </>}
       {toggle("replace", "Replace")}
-      <AriaButton className="pk-pbar-btn" onPress={onRemove} data-force={force.remove}>
+      <AriaButton
+        className="pk-pbar-btn"
+        {...(onRemove === undefined ? {} : { onPress: onRemove })}
+        {...(force.remove === undefined ? {} : { "data-force": force.remove })}
+      >
         Remove
       </AriaButton>
     </div>

@@ -1,25 +1,41 @@
 import { useEffect, useRef, useState } from "react"
+import {
+  accountWords,
+  corsOf,
+  FORMAT,
+  type HostPhase,
+  type KeyField,
+  type KeyValues,
+  runRows as rowsOf,
+  SETUP as SETUP_WORDS,
+  type SetupStop,
+  waitingWords,
+  type Why,
+  why as whyOf,
+} from "../hosting"
 
 /* The hosting key (Designer spec rd-settings 4.4; hand-off 4.3, 4.4; Studio editor/full/screens/_settings.js `HOST`,
    `WHY`, `FORMAT`, `CORS`). One machine: `none (way: "steps" | "keys") → checking → connected | failed`. Nothing is
    sent anywhere: the kit's check waits and answers. T6 brings the keys way not connected, T7 the connected page
-   (Check again, Replace, Forget); the steps are T8, T9. */
+   (Check again, Replace, Forget); the steps are T8, T9. The types and the words are the kit's (`../hosting`); the
+   sample's values are put in them here. */
+
+export {
+  FORMAT,
+  HOST,
+  type HostPhase,
+  KEY_FIELDS,
+  type KeyField,
+  type KeyValues,
+  type RunRow,
+  SETUP_STOPS,
+  type SetupStop,
+  type Why,
+  WHYS,
+} from "../hosting"
 
 /** How the key is made: set up in steps, or typed by hand. */
 export type HostWay = "steps" | "keys"
-
-/** Why a check failed (`WHY`, six). */
-export const WHYS = ["key", "denied", "bucket", "cors", "offline", "timeout"] as const
-export type Why = (typeof WHYS)[number]
-
-/** The key form's fields, in their order. */
-export const KEY_FIELDS = ["account", "bucket", "key", "secret", "site"] as const
-export type KeyField = (typeof KEY_FIELDS)[number]
-
-/** What the form holds in state: everything but the secret, which is read from its field (spec 4.4). */
-export type KeyValues = Record<Exclude<KeyField, "secret">, string>
-
-export type HostPhase = "none" | "checking" | "connected" | "failed"
 
 /** Where focus goes after a step of the machine (spec 4.4 Focus): the form's account or key field, `Check again`,
  *  `Replace key…`; in steps the setup token, the address's first part, a stop's first command, `Continue`. */
@@ -27,10 +43,6 @@ export type HostFocus = "account" | "key" | "check" | "replace" | "token" | "add
 
 /** The setup's step in hand: 1 the account, 2 the address, 3 the run. */
 export type SetupStepNo = 1 | 2 | 3
-/** Why the setup stopped: the token is refused (the fail block over the foot), R2 is off (step 1's stop), the
- *  account has no domain (step 2's stop), the address points somewhere else already (step 3's row 3 fails). */
-export const SETUP_STOPS = ["refused", "r2off", "nozone", "taken"] as const
-export type SetupStop = (typeof SETUP_STOPS)[number]
 
 export interface HostState {
   phase: HostPhase
@@ -95,138 +107,24 @@ export interface HostingStart {
 
 /** The bucket of the samples (rd-finish's). */
 const BUCKET = "thailand-books"
+/** The sample account's name (step 1's result). */
+const ACCOUNT_NAME = "Nora Vale"
+/** The sample account's domain still waiting for its nameservers (step 2's stop). */
+const WAITING_DOMAIN = "mybooks.org"
+/** The origin the sample's CORS policy allows (the product writes its own). */
+const ORIGIN = "https://polka.example"
+/** The setup token's name in Cloudflare (Studio's). */
+export const TOKEN_NAME = "Polka setup"
 
-/** Every sentence of the keys way. */
-export const HOST = {
-  rows: {
-    account: {
-      label: "Account ID",
-      placeholder: "32 characters",
-      hint: "In Cloudflare: R2 › Overview › Account details. The S3 endpoint’s address works too.",
-    },
-    bucket: { label: "Bucket", placeholder: "my-books", hint: undefined },
-    key: { label: "Access key ID", placeholder: "32 characters", hint: undefined },
-    secret: { label: "Secret access key", placeholder: "64 characters", hint: "Cloudflare shows it once. Polka never shows it again." },
-    site: { label: "Site address", placeholder: "https://books.example.com", hint: "The custom domain connected to this bucket." },
-  },
-  foot: "Kept on this computer. Sent only to Cloudflare.",
-  connect: "Connect",
-  checking: "Checking…",
-  swap: "Set up automatically instead",
-  /** The hidden status line of the form (spec 4.4 ARIA). */
-  said: { checking: "Checking the key", connected: "Connected", setUp: "Hosting is set up" },
-  /** The connected page (hand-off 4.4 `14e`, `14f`, `50` figs 2, 4, 6; Studio `connected`, `forgetDialog`). */
-  kept: {
-    list: "The hosting key",
-    connected: "Connected",
-    checked: "Checked today at 14:02",
-    /** The fresh page (hand-off 4.5 `51` fig 6): when it was set up, the note under the row, the second line
-     *  only when the setup token could not be deleted. */
-    setUp: "Set up a minute ago",
-    isNew: "The address is new: it can take a few minutes to start working.",
-    tokenLeft: "The setup token could not be deleted. Delete “Polka setup” in Cloudflare, under API Tokens.",
-    failedAt: "Checked a minute ago.",
-    secret: "Kept on this computer, never shown",
-    checkAgain: "Check again",
-    replace: "Replace key…",
-    forget: "Forget key…",
-    cancel: "Cancel",
-    ask: "Forget the hosting key?",
-    askWhy:
-      "Polka deletes the key from this computer. The site you published stays online. To publish again, connect hosting again. The key still works in Cloudflare: delete it there if you no longer need it.",
-    confirm: "Forget key",
-  },
-  help: {
-    title: "How to get the keys",
-    link: "Cloudflare’s page about R2 tokens",
-    href: "https://developers.cloudflare.com/r2/api/tokens/",
-    copy: "Copy",
-    copied: "Copied",
-  },
-} as const
-
-/** Every sentence of setting up in steps (hand-off 4.5 `14c`, `51`; Studio `setup`, `RUN`). */
+/** The sample's sentences of setting up in steps: the kit's, with the account's name and the domain waiting. */
 export const SETUP = {
-  list: "Set up hosting",
-  change: "Change",
-  checkAgain: "Check again",
-  checking: "Checking…",
-  one: {
-    title: "Connect your Cloudflare account",
-    done: "Cloudflare account",
-    result: "Nora Vale’s account",
-    lead: "Create a setup token in Cloudflare. The link fills in the three permissions Polka needs, and setting up deletes the token when it ends.",
-    create: "Create a setup token",
-    createHref: "https://dash.cloudflare.com/profile/api-tokens",
-    signUp: "No Cloudflare account? Sign up",
-    signUpHref: "https://dash.cloudflare.com/sign-up",
-    token: "Setup token",
-    placeholder: "Paste the token",
-    hint: "It may edit R2 storage and API tokens, and read your domains.",
-    wrong: "This does not look like a Cloudflare API token.",
-    foot: "Sent to Cloudflare through Polka. Never kept.",
-    next: "Continue",
-    turnOn: "Turn on R2",
-    turnOnHref: "https://dash.cloudflare.com/?to=/:account/r2",
-    said: "Checking the token",
-  },
-  two: {
-    title: "Choose the site address",
-    done: "Site address",
-    label: "Site address",
-    first: "First part of the address",
-    domain: "Domain",
-    wrong: "Use a–z, 0–9 and hyphens, like books.",
-    foot: "Nothing changes in Cloudflare until you press Set up hosting.",
-    next: "Set up hosting",
-    addDomain: "Add a domain",
-    addDomainHref: "https://dash.cloudflare.com/?to=/:account/add-site",
-    buyDomain: "Buy a domain",
-    buyDomainHref: "https://dash.cloudflare.com/?to=/:account/domains/register",
-    said: "Checking the account’s domains",
-  },
-  three: {
-    title: "Set up",
-    list: "Setting up",
-    /** The hidden word before each row (spec 4.4 ARIA). */
-    word: { done: "Done:", now: "Now:", todo: "To come:", failed: "Failed:" },
-    running: "Keep this page open. It takes about a minute.",
-    failed: "The steps that are done are kept. Trying again goes on from this one.",
-    cancel: "Cancel",
-    retry: "Try again",
-    said: "Setting up hosting",
-  },
-  /** The link from the steps to the keys typed by hand (hand-off 4.5). */
-  swap: "Already have a bucket? Enter its keys yourself",
-  /** What did not happen, then what to do (a second paragraph for the domain). `taken` is the reason under the
-   *  run's row 3, after the address. */
-  stops: {
-    refused: ["The token cannot do what setting up needs", "It is missing the permission API Tokens, edit. Create it again from the link above."],
-    r2off: ["R2 is off in this account", "Turn it on in Cloudflare. It asks for a card; the free tier holds about 25 books (10 GB)."],
-    nozone: [
-      "This account has no active domain yet",
-      "Your site needs a domain on Cloudflare. Add one you own, or buy one there. When Cloudflare shows it as Active, check again.",
-      "Waiting for nameservers: mybooks.org. It can take up to 24 hours.",
-    ],
-    taken: ["already points somewhere else in your DNS. Choose another address, or delete that record in Cloudflare."],
-  } satisfies Record<SetupStop, readonly string[]>,
+  ...SETUP_WORDS,
+  one: { ...SETUP_WORDS.one, result: accountWords(ACCOUNT_NAME) },
+  stops: { ...SETUP_WORDS.stops, nozone: [...SETUP_WORDS.stops.nozone, waitingWords(WAITING_DOMAIN)] as const },
 } as const
 
-/** The run's six rows (Studio `RUN`): the bucket is set in the code face. */
-export interface RunRow {
-  text: string
-  code?: string
-}
-export function runRows(site: string): readonly RunRow[] {
-  return [
-    { text: "Create the bucket ", code: bucketOf(site) },
-    { text: "Allow uploads from Polka" },
-    { text: `Connect ${site}` },
-    { text: "Create a key for this bucket only" },
-    { text: "Test an upload" },
-    { text: "Delete the setup token" },
-  ]
-}
+/** The run's six rows for the address: its bucket is the one setting up makes. */
+export const runRows = (site: string) => rowsOf(site, bucketOf(site))
 /** The row that fails when the address points somewhere else (`Connect <site>`). */
 export const TAKEN_ROW = 2
 
@@ -253,50 +151,16 @@ export function addressLines(first: string, domain: string): { site: string; buc
 export const SAMPLE_TOKEN = "cfut_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 export const WRONG_TOKEN = "my token from cloudflare"
 
-/** The CORS policy of the card's step 3 (the origin is the sample's; the product writes its own). */
-export const CORS = `[{
-  "AllowedOrigins": ["https://polka.example"],
-  "AllowedMethods": ["GET", "HEAD", "PUT", "DELETE"],
-  "AllowedHeaders": ["*"],
-  "ExposeHeaders": ["ETag"],
-  "MaxAgeSeconds": 3600
-}]`
+/** The CORS policy of the card's step 3, for the sample's origin. */
+export const CORS = corsOf(ORIGIN)
 
-/** A reason: what did not happen, what is said in the form, what is said about a kept key. */
-export const WHY: Record<Why, readonly [string, string, string]> = {
-  key: [
-    "Cloudflare does not recognise the key",
-    "Check the access key ID and the secret.",
-    "It may have been deleted or replaced. Replace the key to publish again.",
-  ],
-  denied: [
-    `The key cannot write to “${BUCKET}”`,
-    "Give it Object Read and Write on this bucket.",
-    "Give it Object Read and Write on this bucket.",
-  ],
-  bucket: [
-    `There is no bucket “${BUCKET}” in this account`,
-    "Check the account ID and the bucket’s name.",
-    "It may have been deleted. Replace the key, or set hosting up again.",
-  ],
-  cors: [
-    "Cloudflare blocked the upload from this page",
-    "Add the CORS policy of step 3, then connect again.",
-    "Check the CORS policy of the bucket.",
-  ],
-  offline: ["This computer is offline", "Connect to the internet and try again.", "Connect to the internet and check again."],
-  timeout: ["Cloudflare did not answer in 15 seconds", "Try again.", "Check again."],
-}
+/** The six reasons, for the sample's bucket. */
+export const WHY = whyOf(BUCKET)
 
-/** The messages of a value of the wrong shape (`FORMAT`). */
-export const FORMAT = {
-  account: "The account ID is 32 characters, 0–9 and a–f.",
-  bucket: "A bucket’s name is 3 to 63 characters: a–z, 0–9 and hyphens.",
-  key: "The access key ID is 32 characters, 0–9 and a–f.",
-  secret: "The secret is 64 characters, 0–9 and a–f.",
-  site: "Use the domain alone, without a path.",
-  r2dev: "Use the custom domain. The r2.dev address is for testing only.",
-} as const
+/** When the kept key was last checked, as the connected page says it: a minute ago on the fresh page and after a
+ *  failed re-check, else the sample's time. */
+export const checkedWhen = (s: { fresh?: unknown; phase: HostPhase }) =>
+  s.fresh !== undefined || s.phase === "failed" ? "a minute ago" : "today at 14:02"
 
 /** Designer decision (spec 4.4): `key` and `denied` outline the two key fields, `bucket` the account and the
  *  bucket; `cors` marks step 3 of the card; `offline` and `timeout` outline nothing. */

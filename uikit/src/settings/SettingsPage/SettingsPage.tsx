@@ -23,7 +23,7 @@ function useSettingsForm<T extends HTMLElement>() {
     // layout width, not the box on screen: the feature page scales its stage
     setForm(formOf(el.clientWidth))
     const ro = new ResizeObserver(([entry]) => {
-      setForm(formOf(entry.contentRect.width))
+      if (entry) setForm(formOf(entry.contentRect.width))
     })
     ro.observe(el)
     return () => {

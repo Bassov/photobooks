@@ -330,29 +330,83 @@ test.describe('tablet upright, 768 × 1024', () => {
   })
 })
 
-test('SH19 No script: the markup and the no-script line, no book', async ({
+// rd-prod-w8-1 §2.4, 1440 × 900, eight books (Ruby's page 21 of the tallest 28)
+const SH19: Record<string, Box> = {
+  '.ps-top': { x: 0, y: 0, w: 1440, h: 71.1 },
+  '.ps-ns-line': { x: 28, y: 360, w: 1384, h: 21.75 },
+  '.ps-ns-list': { x: 28, y: 399.8, w: 640, h: 288 },
+  '.ps-ns-list li >> nth=0': { x: 28, y: 399.8, w: 640, h: 36 },
+  '.ps-ns-list li >> nth=7': { x: 28, y: 651.8, w: 640, h: 36 },
+  // the 18-tall marks; the drawn ticks stand at their foot (TICKS: 14 → 28, 410.8; 18 → 28, 442.8)
+  '.ps-ns-tick >> nth=0': { x: 28, y: 406.8, w: 4, h: 18 },
+  '.ps-ns-tick >> nth=1': { x: 28, y: 442.8, w: 4, h: 18 },
+  '.ps-ns-list a >> nth=0': { x: 44, y: 406.8, w: 40.3, h: 21 },
+  '.ps-ns-y >> nth=0': { x: 98.3, y: 411.8, w: 32, h: 15 },
+  '.ps-foot': { x: 0, y: 837, w: 1440, h: 63 },
+}
+
+test('SH19 No script: the owner, the no-script line and the eight titles as a list, the footer; no book', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'No script')
-  const line = site(page).locator('.ps-nojs')
+  const line = site(page).locator('.ps-ns-line')
   await expect(line).toHaveText(
     'The books on this shelf are stood up by a script, and scripts are turned off in this browser.',
   )
-  // the Studio demo without scripts at 1440 × 900: the line 40 % down, the footer at the foot
-  near(await boxIn(page, line), { x: 28, y: 360, w: 1384, h: 21.75 }, 'line')
-  near(
-    await boxIn(page, site(page).locator('.ps-foot')),
-    { x: 0, y: 837, w: 1440, h: 63 },
-    'foot',
-  )
+  // the page a browser without scripts reads (rd-prod-w8-1 §2.3, mock-up 85): the header with the owner, the line
+  // 40 % down, the list of the eight under it, the footer at the foot
+  await expect(site(page).locator('.ps-who-name')).toHaveText('Nora Vale')
+  for (const [sel, xy] of [
+    ['.ps-who-name', { x: 28, y: 26 }],
+    ['.ps-who-line', { x: 28, y: 49.4 }],
+  ] as const) {
+    const b = await boxIn(page, site(page).locator(sel))
+    expect(Math.abs(b.x - xy.x), `${sel} x`).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(b.y - xy.y), `${sel} y`).toBeLessThanOrEqual(0.5)
+  }
+  await rects(page, SH19)
+  const ticks = site(page).locator('.ps-ns-tick rect')
+  const want: [string, string][] = [
+    ['4', '14'],
+    ['0', '18'],
+  ]
+  for (const [i, [y, h]] of want.entries()) {
+    await expect(ticks.nth(i)).toHaveAttribute('y', y)
+    await expect(ticks.nth(i)).toHaveAttribute('height', h)
+  }
+  const list = site(page).getByRole('list', { name: 'Books' })
+  await expect(list.getByRole('listitem')).toHaveCount(8)
+  await expect(list.getByRole('link').first()).toHaveText('Ruby')
+  await expect(site(page).locator('.ps-ns-y').first()).toHaveText('2026')
   await expect(site(page).locator('.ps-b3d')).toHaveCount(0)
+  await expect(site(page).locator('.ps-label-in')).toHaveCount(0)
   await expect(site(page).locator('.ps-app')).not.toHaveClass(/\bis-ready\b/)
-  await expect(site(page).locator('.ps-label-in')).toHaveCSS('opacity', '0')
-  // painted: paper where the books would stand
-  const px = await pixelsAt(site(page), [{ x: 700, y: 200 }])
+  // painted: paper where the books would stand; Ruby's tick in its cloth
+  const px = await pixelsAt(site(page), [
+    { x: 700, y: 200 },
+    { x: 30, y: 418 },
+  ])
   expect(far(px[0], PAPER)).toBeLessThan(6)
+  expect(far(px[1], PAPER), 'tick painted').toBeGreaterThan(40)
   await expect(
     site(page).getByRole('link', { name: 'Make your own' }),
   ).toBeVisible()
+})
+
+test('SH18 No books at 390 × 844: the line under the name, at 18', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'No books')
+  await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-ready\b/)
+  const line = site(page).locator('.ps-empty')
+  await expect(line).toHaveText('No books on this shelf yet.')
+  // the empty shelf is the same page with scripts or without (rd-prod-w8-1 §2.2): 40 % down, the phone's 18
+  near(await boxIn(page, line), { x: 18, y: 337.6, w: 354, h: 21.75 }, 'line')
+  const name = await boxIn(page, site(page).locator('.ps-who-name'))
+  expect(
+    Math.abs(name.x - 18),
+    `name x: ${String(name.x)}`,
+  ).toBeLessThanOrEqual(0.5)
 })

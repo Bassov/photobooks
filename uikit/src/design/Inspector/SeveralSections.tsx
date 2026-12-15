@@ -2,8 +2,8 @@ import { useId } from "react"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
-import type { AlignMove, OrderMove } from "../demo/inspector"
 import { IconGroup } from "./Inspector"
+import type { AlignMove, OrderMove } from "./values"
 
 /* The sections for several frames (Designer spec rd-design 3 rows AlignSection, DistributeSection, OrderSection;
    hand-off 4.3; Studio `_design.js` `severalSecs`, kit.css `.k-iseg.is-two`, `.k-order`, `.k-val.is-quiet`; `08`,

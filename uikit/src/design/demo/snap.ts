@@ -1,7 +1,29 @@
 import type { Frame } from "../../book/demo/layouts"
-import { mmText } from "./guides"
+import {
+  type Caught,
+  type EqualGaps,
+  lineOf,
+  lyingLineOf,
+  mmText,
+  type SnapEdge,
+  type SnapKind,
+  type SnapState,
+  type SnapTarget,
+} from "../types"
 import { type DesignFrame, type DesignGuide, type DesignSpread, gridOf, SPREAD_MM } from "./spreads"
 import type { DesignView } from "./state"
+
+export {
+  type Caught,
+  type EqualGaps,
+  LINE_PAST,
+  lineOf,
+  lyingLineOf,
+  type SnapEdge,
+  type SnapKind,
+  type SnapState,
+  type SnapTarget,
+} from "../types"
 
 /* Snapping a moved or sized frame (Designer spec rd-design 4.5, hand-off rd-design 4.5, `05`, `37` row 3). Pure.
    One line an axis at most: the upright one catches the margins, the columns, the frames' edges, the pages' middles
@@ -9,17 +31,22 @@ import type { DesignView } from "./state"
    bottom edges and the lying guides (rd-design 4.5). Equal gaps are looked for across when nothing else caught
    there (D5). */
 
-/** A moved or sized edge, or a moved frame's middle, catches within 6 px on the screen. */
-export const SNAP_PX = 6
-/** How far the upright line runs past the page's margin box, above and below, as a share of the spread's height
- *  (kit.js `snap(…, G.my - 0.02, 1 - G.my + 0.02)`): 344 px at Fit with the 174 mm margin box. */
-export const LINE_PAST = 0.02
-/** The lying line's label stands at its left end when this much table (screen px) is there, else at its right end
- *  (Designer spec rd-design 4.5). */
-export const LABEL_ROOM_PX = 60
+/** A moved or sized edge, or a moved frame's middle, catches within 8 px on the screen: frames, guides, page
+ *  middles, equal gaps (the product's `FRAME_SNAP_PULL_PX`, `src/editor/snapIndex.ts`; rd-prod-w3 KD6). */
+export const SNAP_PX = 8
 
-/** What an edge catches, in order at the same distance. */
-export type SnapKind = "guide" | "margin" | "column" | "row" | "frame edge" | "page middle"
+/** The grid's lines (margins, columns, rows) catch within 16 px, and only while the grid shows (the product's
+ *  `GRID_SNAP_PULL_PX`, `src/editor/gridSnap.ts`; `snapTargets` gives them only with `Grid` on). */
+export const GRID_SNAP_PX = 16
+
+/** A grid line's reach against the `reach` the callers give for `SNAP_PX`. */
+const GRID_REACH = GRID_SNAP_PX / SNAP_PX
+
+const onGrid = (kind: SnapKind) => kind === "margin" || kind === "column" || kind === "row"
+/* The lying line's label room lives in `design/types.ts` (rd-prod-w3 KD2). */
+export { LABEL_ROOM_PX } from "../types"
+
+/** What an edge catches (`SnapKind`, `design/types.ts`), in order at the same distance. */
 const RANK: Readonly<Record<SnapKind, number>> = {
   guide: 0,
   margin: 1,
@@ -29,44 +56,6 @@ const RANK: Readonly<Record<SnapKind, number>> = {
   "page middle": 4,
 }
 
-/** A place an edge can catch, along its axis (a fraction of the spread's width or height), with its line's label. */
-export interface SnapTarget {
-  at: number
-  kind: SnapKind
-  label: string
-}
-
-/** The part of the moved box that caught: its left or right edge or middle across; its top or bottom edge or
- *  middle down. */
-export type SnapEdge = "l" | "r" | "m" | "t" | "b" | "c"
-
-interface CaughtBase {
-  label: string
-  edge: SnapEdge
-  /** The frame whose edge caught (one frame moved or sized), so its line is left open there. */
-  frame?: string
-}
-
-/** The snap line as it stands, in fractions of the spread: upright at `x` from `y0` to `y1`, or lying at `y` from
- *  `x0` to `x1`; its label, and the frame and edge that caught. */
-export type Caught =
-  | (CaughtBase & { axis: "v"; x: number; y0: number; y1: number })
-  | (CaughtBase & { axis: "h"; y: number; x0: number; x1: number })
-
-/** Equal gaps (`37` 3.2), in fractions of the spread: the two gaps (left to right) measured at `y`, the frames'
- *  lowest edge `under` (the label stands 8 px below it, under the first gap) and the label. */
-export interface EqualGaps {
-  gaps: readonly [readonly [number, number], readonly [number, number]]
-  y: number
-  under: number
-  label: string
-}
-
-/** What the snap draws while a frame is held: a line an axis at most and the equal gaps. */
-export interface SnapState {
-  lines: readonly Caught[]
-  gaps: EqualGaps | null
-}
 
 export const NO_SNAP: SnapState = { lines: [], gaps: null }
 
@@ -140,8 +129,9 @@ export function snapTargetsY(
 /** Floating-point slack for "the same distance". */
 const SAME = 1e-9
 
-/** The nearest catch for the given edges within `reach` (fractions along the axis): the shift that puts the edge on
- *  its target, or null. Nearest wins; at the same distance the target's kind decides, then the edges' order. */
+/** The nearest catch for the given edges within `reach` (fractions along the axis, `SNAP_PX` on the screen; the
+ *  grid's lines reach `GRID_SNAP_PX`): the shift that puts the edge on its target, or null. Nearest wins; at the
+ *  same distance the target's kind decides, then the edges' order. */
 export function catchAt(
   edges: readonly { edge: SnapEdge; at: number }[],
   targets: readonly SnapTarget[],
@@ -152,7 +142,7 @@ export function catchAt(
     for (const t of targets) {
       const shift = t.at - e.at
       const d = Math.abs(shift)
-      if (d > reach) continue
+      if (d > (onGrid(t.kind) ? reach * GRID_REACH : reach)) continue
       const bd = best ? Math.abs(best.shift) : Infinity
       if (d < bd - SAME || (d <= bd + SAME && best && RANK[t.kind] < RANK[best.target.kind]))
         best = { shift, edge: e.edge, target: t }
@@ -176,22 +166,6 @@ export const movedEdgesY = (b: Frame) => [
 
 /** Whether an edge lies across (it catches a lying guide). */
 export const isAcross = (edge: SnapEdge) => edge === "t" || edge === "b" || edge === "c"
-
-/** The upright snap line for a target: the height of its page's margin box and `LINE_PAST` beyond. */
-export function lineOf(spread: DesignSpread, target: SnapTarget, edge: SnapEdge, frame?: string): Caught {
-  const box = gridOf(spread.grid).box(target.at < 0.5 ? 0 : 1)
-  return { axis: "v", x: target.at, y0: box.y - LINE_PAST, y1: box.y + box.h + LINE_PAST, label: target.label, edge, frame }
-}
-
-/** The lying snap line for a target: from the caught box's far end to its page's nearer edge (the page is the one
- *  the box's middle stands on). */
-export function lyingLineOf(target: SnapTarget, box: Frame, edge: SnapEdge, frame?: string): Caught {
-  const left = box.x + box.w / 2 < 0.5 ? 0 : 0.5
-  const right = left + 0.5
-  const toLeft = box.x - left <= right - (box.x + box.w)
-  const [x0, x1] = toLeft ? [left, box.x + box.w] : [box.x, right]
-  return { axis: "h", y: target.at, x0, x1, label: target.label, edge, frame }
-}
 
 /** Equal gaps for a box moved across among `others` (the frames not moved): the frames beside it on its height,
  *  in order (not a frame the box lies inside, its ground); for two neighbours with a gap between them, the box at that gap left of them, right of them, or

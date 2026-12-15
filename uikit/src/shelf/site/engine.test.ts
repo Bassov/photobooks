@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest"
 import { photosById, sets } from "../demo/books"
-import { type Book, renderPage, renderSpread, type Slot, type Spread } from "./engine"
+import {
+  _geom,
+  type Book,
+  dropFaces,
+  type Face,
+  type FaceOf,
+  FORMATS,
+  holdFace,
+  type Photo,
+  photoUrl,
+  type PhotoSize,
+  planBook,
+  refaceAt,
+  renderPage,
+  renderSpread,
+  type Slot,
+  type Spread,
+} from "./engine"
 
 const A = "tyrol-in-march/07"
 const B = "tyrol-in-march/09"
@@ -162,5 +179,121 @@ describe("renderSpread", () => {
     const page = renderPage(bookWith(sp), 1, { photosById })
     expect(page.querySelectorAll(".ps-pb-folio")).toHaveLength(0)
     expect(page.querySelectorAll(".ps-pb-text")).toHaveLength(1)
+  })
+})
+
+describe("photoUrl", () => {
+  const at = (...sizes: PhotoSize[]): Photo => ({
+    id: "p",
+    ratio: 1,
+    dominant: "#000",
+    palette: [],
+    focus: { x: 0.5, y: 0.5 },
+    src: Object.fromEntries(sizes.map((s) => [s, `f${s}`])),
+  })
+
+  it("takes the file at the size asked, 640 when none is named", () => {
+    expect(photoUrl(at(160, 640, 1600, 3840), 1600)).toBe("f1600")
+    expect(photoUrl(at(160, 640, 1600, 3840))).toBe("f640")
+  })
+
+  it("takes the nearest size the photo has, the larger first", () => {
+    expect(photoUrl(at(160, 640, 3840), 1600)).toBe("f3840")
+    expect(photoUrl(at(160, 640), 1600)).toBe("f640")
+    expect(photoUrl(at(160, 1600), 640)).toBe("f1600")
+    expect(photoUrl(at(160, 640, 1600), 3840)).toBe("f1600")
+    expect(photoUrl(at(640, 3840), 160)).toBe("f640")
+    expect(photoUrl(at(160, 3840), 640)).toBe("f160")
+    expect(photoUrl(at(3840), 160)).toBe("f3840")
+    expect(photoUrl(at(160), 3840)).toBe("f160")
+  })
+
+  it("asks nothing for a photo with no file", () => {
+    expect(photoUrl(at(), 640)).toBe("")
+    expect(photoUrl({ ...at(640), src: { 640: "" } }, 640)).toBe("")
+  })
+})
+
+describe("geom", () => {
+  const sums = (page: { w: number; h: number }) => {
+    const { pw, ph, k, a, mx, mi, my, gx, gy, box } = _geom({ page })
+    return [pw, ph, k, a, mx, mi, my, gx, gy, ...Object.values(box(0)), ...Object.values(box(1))].map((v) => +v.toFixed(6))
+  }
+
+  it("reads the book's own page: a 200 × 250 mm page", () => {
+    expect(sums({ w: 20, h: 25 })).toEqual([20, 25, 1.6, 0.8, 0.0325, 0.0375, 0.052, 0.009, 0.0144, 0.0325, 0.052, 0.43, 0.896, 0.5375, 0.052, 0.43, 0.896])
+    const book: Book = { ...bookWith(spread()), page: { w: 20, h: 25 } }
+    expect(renderSpread(book, 0, { photosById }).style.aspectRatio).toBe("40 / 25")
+    expect(renderPage(book, 1, { photosById }).style.aspectRatio).toBe("20 / 25")
+  })
+
+  it("gives the sample formats' pages the sums it gave their formats", () => {
+    expect(sums(FORMATS.landscape)).toEqual([28, 21, 2.666667, 1.333333, 0.0325, 0.0375, 0.086667, 0.009, 0.024, 0.0325, 0.086667, 0.43, 0.826667, 0.5375, 0.086667, 0.43, 0.826667])
+    expect(sums(FORMATS.square)).toEqual([21, 21, 2, 1, 0.0325, 0.0375, 0.065, 0.009, 0.018, 0.0325, 0.065, 0.43, 0.87, 0.5375, 0.065, 0.43, 0.87])
+    expect(sums(FORMATS.portrait)).toEqual([21, 28, 1.5, 0.75, 0.0325, 0.0375, 0.04875, 0.009, 0.0135, 0.0325, 0.04875, 0.43, 0.9025, 0.5375, 0.04875, 0.43, 0.9025])
+    const photos = Object.values(photosById).slice(0, 8)
+    for (const format of ["landscape", "square", "portrait"] as const) {
+      const book = planBook(photos, { format })
+      expect(book.page).toEqual(FORMATS[format])
+      expect(book.format).toBe(format)
+    }
+  })
+})
+
+describe("face", () => {
+  const faceOf = (log: string[]) => {
+    const fn: FaceOf = (_book, view, side, res) => {
+      const f: Face = Object.assign(document.createElement("div"), { dispose: () => log.push(`dispose ${String(view)}${side}${String(res)}`) })
+      f.className = "my-face"
+      f.dataset.at = `${String(view)}${side}${String(res)}`
+      log.push(`ask ${f.dataset.at}`)
+      return f
+    }
+    return fn
+  }
+  const sp = () => spread({ items: [{ kind: "number", side: "l", x: 0.1, y: 0.9, text: "1" }], texts: [{ x: 0.6, y: 0.1, w: 0.2, h: 0.2, lines: ["R"], style: "title", under: 0 }] })
+
+  it("puts the face of each page in its paper and draws no slot, text, item or folio", () => {
+    const log: string[] = []
+    const root = renderSpread(bookWith(spread()), 0, { photosById, res: 1600, face: faceOf(log) })
+    expect(kinds(root)).toEqual(["ps-pb-paper", "ps-pb-paper", "ps-pb-gutter"])
+    expect([...root.querySelectorAll<HTMLElement>(".ps-pb-paper > .my-face")].map((f) => f.dataset.at)).toEqual(["1L1600", "1R1600"])
+    expect(renderSpread(bookWith(sp()), 0, { photosById, face: faceOf(log) }).querySelectorAll(".ps-pb-text, .ps-pb-item, .ps-pb-folio, .ps-pb-slot")).toHaveLength(0)
+  })
+
+  it("asks a page only for its own side", () => {
+    const log: string[] = []
+    const page = renderPage(bookWith(spread()), 1, { photosById, face: faceOf(log) })
+    expect(log).toEqual(["ask 1R640"])
+    expect(page.querySelector(".ps-pb-paper-r > .my-face")).not.toBeNull()
+    expect(page.querySelector(".ps-pb-paper-l")?.childElementCount).toBe(0)
+  })
+
+  it("leaves the paper alone when the face is null, and a spread not there when there is no face", () => {
+    const root = renderSpread(bookWith(spread()), 0, { photosById, face: () => null })
+    expect(kinds(root)).toEqual(["ps-pb-paper", "ps-pb-paper", "ps-pb-gutter"])
+    expect(root.querySelectorAll(".ps-pb-paper")[0].childElementCount).toBe(0)
+    expect(kinds(renderSpread({ ...bookWith(spread()), spreads: [] }, 0, { photosById }))).toEqual(["ps-pb-paper", "ps-pb-paper", "ps-pb-gutter"])
+  })
+
+  it("disposes a dropped face once, and asks again only at a larger size", () => {
+    const log: string[] = []
+    const root = renderPage(bookWith(spread()), 0, { photosById, face: faceOf(log) })
+    refaceAt(root, 640)
+    refaceAt(root, 3840)
+    expect(root.querySelector<HTMLElement>(".my-face")?.dataset.at).toBe("1L3840")
+    expect(root.querySelectorAll(".my-face")).toHaveLength(1)
+    dropFaces(root)
+    dropFaces(root)
+    expect(log).toEqual(["ask 1L640", "dispose 1L640", "ask 1L3840", "dispose 1L3840"])
+  })
+
+  it("asks again a face that was null", () => {
+    let n = 0
+    const paper = document.createElement("div")
+    holdFace(paper, "L", 640, () => (n++ ? document.createElement("i") : null))
+    dropFaces(paper)
+    refaceAt(paper, 1600)
+    expect(paper.childElementCount).toBe(1)
   })
 })

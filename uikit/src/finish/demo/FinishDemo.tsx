@@ -15,7 +15,7 @@ import { viewOf, type Shown } from "./check"
 import { FinishCards } from "./FinishCards"
 import { DONE_TOAST_MS, finishOf, type HiddenEnd, pdfEnd, publishEnd, SHOW, siteEnd, TOAST_KEY } from "./hidden"
 import type { SayKey } from "../../demo/say"
-import { DEMO_PDF_MS, PDF_MS, useRunClock } from "./run"
+import { DEMO_PDF_MS, PDF_MS, pdfStep, publishStep, siteStep, useRunClock } from "./run"
 import { closed, opened, PDF_RUN, pdfStepped, type FinishStart } from "./state"
 import { useUploads } from "./UploadsHost"
 import { FACTS, WORDS } from "./words"
@@ -114,20 +114,22 @@ export function FinishDemo({
   // A result reached with the sheet closed (or a scenario that starts there) is told by a toast; with the sheet
   // open the card tells it, and the sheet's closing puts it back to rest. The done toast leaves after 8 s, the
   // failed one stays; opening the sheet takes them all. The card keeps its result until the sheet has shown it.
-  useEndToast(toasts, TOAST_KEY.pdf, pdfEnd(s.open, s.pdf), open)
-  useEndToast(toasts, TOAST_KEY.publish, publishEnd(s.open, uploads.publish), open)
-  useEndToast(toasts, TOAST_KEY.site, siteEnd(s.open, uploads.site), open)
+  useEndToast(toasts, TOAST_KEY.pdf, pdfEnd(s.open, s.pdf, WORDS.pdf), open)
+  useEndToast(toasts, TOAST_KEY.publish, publishEnd(s.open, uploads.publish, WORDS.publish), open)
+  useEndToast(toasts, TOAST_KEY.site, siteEnd(s.open, uploads.site, WORDS.site), open)
   useEffect(() => {
     if (!s.open) return
     for (const key of Object.values(TOAST_KEY)) toasts.close(key)
   }, [s.open, toasts])
-  const cards = { pdf: s.pdf, booklet: s.options.booklet, publish: uploads.publish, site: uploads.site }
+  const cards = { pdf: s.pdf, publish: uploads.publish, site: uploads.site }
+  const booklet = s.options.booklet
+  const steps = { pdf: (pct: number) => pdfStep(pct, booklet), publish: publishStep, site: siteStep }
   const press = () => {
     const el = host.current
     if (onFinish && el) onFinish(open, el)
     else open()
   }
-  const finish = { ...finishOf(s.open, cards), onPress: press }
+  const finish = { ...finishOf(s.open, cards, steps), onPress: press }
   useEffect(() => {
     if (wasOpen.current && !s.open) {
       host.current?.querySelector<HTMLElement>(".pk-topbar [data-form='main']")?.focus({ preventScroll: true })

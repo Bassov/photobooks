@@ -68,12 +68,15 @@ export function Paper({
   width,
   parts,
   thumb = false,
+  under,
 }: {
   spreadId: string
   width: number
   parts: PaperParts
   /** A cell of the whole book: the engine's thumb form. */
   thumb?: boolean
+  /** Over the page colour, under every frame (`SpreadView`'s `under`). */
+  under?: ReactNode
 }) {
   const paper = usePaper(spreadId, width)
   if (paper === undefined) {
@@ -109,6 +112,7 @@ export function Paper({
             previewUrlFor={paper.previewUrlFor}
             tierFor={paper.tierFor}
             isMissingAsset={paper.isMissingAsset}
+            under={under}
           />
         </div>
         {slotFrames(frames).map((frame) => (

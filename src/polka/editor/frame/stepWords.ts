@@ -87,6 +87,7 @@ export const STEP_WORDS = {
   hideParentItem: 'Hide parent item',
   resetParentItem: 'Reset to parent',
   resetSpreadToParent: 'Reset spread to parent',
+  moveParentPhotosToSpreads: null,
   setParentPageNumbers: 'Page numbers',
   setPageNumbering: 'Page numbering',
   setBookPageNumbers: 'Page numbers',

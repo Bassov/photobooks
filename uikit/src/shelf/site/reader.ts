@@ -8,7 +8,7 @@
 import "./reader.css"
 import { askAgain } from "./arrive"
 import { renderViewSide, viewLabel, viewsOf, zoomFiles, type View } from "./book3d"
-import { renderCover, renderSpread, type Book, type PhotosById } from "./engine"
+import { dropFaces, renderCover, renderSpread, type Book, type FaceOf, type PhotosById } from "./engine"
 import { createFullscreen, moved } from "./fullscreen"
 import { createPlay } from "./play"
 import { siteRoot } from "./root"
@@ -116,9 +116,15 @@ export interface ReaderOptions {
   toast?: (text: string) => void
   /** The page allows full screen (`document.fullscreenEnabled`; a scenario of a browser without it says false). */
   fullscreen?: boolean
+  /** What goes full screen; default the site's root `host`. */
+  fullRoot?: HTMLElement | undefined
+  /** The view on the screen changed (the counter's view: a turn, a jump, the book opened). */
+  onView?: (view: number) => void
   /** `site`: the published shelf's reader. `preview`: the editor's Preview (spec rd-shelf 4.7): there is no shelf
    *  to go back to and nothing to share yet, so the way back reads `Close the book` and `Copy link` is absent. */
   form?: "site" | "preview"
+  /** The book's pages as their owner draws them (`SideOptions.face`); dropped faces are disposed. */
+  face?: FaceOf
 }
 
 export interface Reader {
@@ -148,7 +154,7 @@ export interface Reader {
 /** Build the reader into the site's root `host` (`.pk-site`): its dark room `.ps-reader` and its front. */
 export function createReader(
   host: HTMLElement,
-  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, form = "site" }: ReaderOptions,
+  { photosById, author, creditOf, onClose, onNext, nextOf, toast, fullscreen = document.fullscreenEnabled, fullRoot = host, onView, form = "site", face }: ReaderOptions,
 ): Reader {
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const COARSE = matchMedia("(pointer: coarse)").matches
@@ -250,10 +256,10 @@ export function createReader(
 
   /* ── Play and Full screen (item H8) ── */
   // built before the reader's own key listener: a key that wakes the bar at rest goes no further
-  const full = createFullscreen({ root: host, front, active: () => isOpen, enabled: fullscreen })
+  const full = createFullscreen({ root: fullRoot, front, active: () => isOpen, enabled: fullscreen })
   const play = createPlay({
     atRest: () => revealed && gridEl.hidden && !hop && !q.held && q.x === q.t && !drag?.moved,
-    atEnd: () => seq.length > 0 && seq[Math.round(q.t)].v === views.length - 1,
+    atEnd: () => seq.length > 0 && entryAt(Math.round(q.t)).v === views.length - 1,
     next: () => step(1),
     restart: () => jump(0),
     tab: () => strip.querySelector<HTMLElement>(".ps-rd-tab.on"),
@@ -311,7 +317,7 @@ export function createReader(
     box: () => box.box,
     shown,
     local,
-    allowed: () => isOpen && revealed && gridEl.hidden && seq.length > 0 && seq[Math.round(q.t)].v !== views.length - 1,
+    allowed: () => isOpen && revealed && gridEl.hidden && seq.length > 0 && entryAt(Math.round(q.t)).v !== views.length - 1,
     onStart() {
       play.stop()
       // the pages in view are drawn at 1600; zoomed, their pictures are asked at 3840 where the file is there
@@ -330,7 +336,7 @@ export function createReader(
   /** What is shown at fit, in the root's pixels: the spread, or on a narrow box the page (computed, as `geom`). */
   function shown(): Rect {
     const gg = geo()
-    const e = seq[clamp(Math.round(q.t), 0, seq.length - 1)]
+    const e = entryAt(clamp(Math.round(q.t), 0, seq.length - 1))
     const { hingeX, s } = camOf(e)
     const w = gg.pageW * s,
       ht = gg.pageH * s,
@@ -395,9 +401,11 @@ export function createReader(
         bc = 0.5
       const view = vs[e.v]
       if (e.side === "B") z = Math.min(1, (W - 20) / (2 * pw1))
-      else if (view.kind === "spread") {
+      else if (view?.kind === "spread") {
+        // a narrow sequence is built from the spreads themselves, so its spread views all have one
         const sp = b.spreads[view.spread],
           off0 = e.side === "R" ? 0.5 : 0
+        if (!sp) continue
         let x0 = 1,
           x1 = 0
         for (const sl of sp.slots) {
@@ -454,6 +462,12 @@ export function createReader(
     const left = w > gg.W ? clamp(gg.W / 2 - bc * w, gg.W - w, 0) : (gg.W - w) / 2
     return { hingeX: e.side === "R" ? left : left + w, s }
   }
+  // the entry at a place in the sequence; a place outside it is a broken invariant (it always threw)
+  function entryAt(i: number): Entry {
+    const e = seq[i]
+    if (!e) throw new Error(`reader: no entry ${i} of ${seq.length}`)
+    return e
+  }
   function indexOfView(view: number) {
     const i = seq.findIndex((e) => e.v === view)
     return i < 0 ? 0 : i
@@ -465,7 +479,7 @@ export function createReader(
     let el = cache.get(key)
     if (!el) {
       const b = cur()
-      el = renderViewSide(b, v, side, { photosById, res: 1600, author, credit: creditOf(b) })
+      el = renderViewSide(b, v, side, { photosById, res: 1600, author, credit: creditOf(b), face })
       // print sizes are true to the page (a caption is 1.85% of its height); on a screen they get a floor
       for (const c of el.querySelectorAll<HTMLElement>(".ps-pb-caption")) c.style.fontSize = `max(var(--rd-cap, 12px), ${c.style.fontSize || "0px"})`
       for (const c of el.querySelectorAll<HTMLElement>(".ps-pb-folio")) c.style.fontSize = `max(var(--rd-fol, 10px), ${c.style.fontSize || "0px"})`
@@ -515,7 +529,11 @@ export function createReader(
       page(w, "L")
       page(w, "R")
     }
-    for (const key of cache.keys()) if (Math.abs(parseInt(key) - v) > 4) cache.delete(key)
+    for (const [key, el] of cache) {
+      if (Math.abs(parseInt(key) - v) <= 4) continue
+      dropFaces(el)
+      cache.delete(key)
+    }
   }
 
   function layout() {
@@ -525,7 +543,7 @@ export function createReader(
     const b = cur()
     const gg = (g = geom(b))
     single = gg.narrow
-    const keepView = seq.length ? seq[clamp(Math.round(q.x), 0, seq.length - 1)].v : 0
+    const keepView = seq.length ? entryAt(clamp(Math.round(q.x), 0, seq.length - 1)).v : 0
     seq = seqFor(b, single)
     const i = indexOfView(keepView)
     q.x = q.t = i
@@ -567,16 +585,16 @@ export function createReader(
     if (hop) {
       const lo = Math.min(hop.from, hop.to),
         hi = Math.max(hop.from, hop.to)
-      a = seq[lo]
-      b = seq[hi]
+      a = entryAt(lo)
+      b = entryAt(hi)
       f = clamp(q.x, 0, 1)
       at = hop.to
     } else {
       const x = clamp(q.x, 0, n - 1)
       const i = Math.min(n - 1, Math.floor(x + 1e-6))
       f = x - i
-      a = seq[i]
-      b = seq[Math.min(n - 1, i + 1)]
+      a = entryAt(i)
+      b = entryAt(Math.min(n - 1, i + 1))
       at = Math.round(x)
     }
     if (f < 0.0005) f = 0
@@ -631,13 +649,13 @@ export function createReader(
     if (key !== drawnKey) {
       drawnKey = key
       const bk = cur()
-      const v = seq[at].v,
-        side = seq[at].side
+      const { v, side } = entryAt(at)
+      onView?.(v)
       // the counter says what is on the screen: one page number when one page is shown
       const view = views[v],
         total = bk.spreads.length * 2
       num.textContent =
-        view.kind !== "spread" ? viewLabel(bk, v) : side === "B" ? `${view.spread * 2 + 1}–${view.spread * 2 + 2} / ${total}` : `${view.spread * 2 + (side === "L" ? 1 : 2)} / ${total}`
+        view?.kind !== "spread" ? viewLabel(bk, v) : side === "B" ? `${view.spread * 2 + 1}–${view.spread * 2 + 2} / ${total}` : `${view.spread * 2 + (side === "L" ? 1 : 2)} / ${total}`
       for (const t of strip.children as HTMLCollectionOf<HTMLElement>) {
         const on = Number(t.dataset.v) === v
         t.classList.toggle("on", on)
@@ -717,12 +735,13 @@ export function createReader(
     i = clamp(i, 0, seq.length - 1)
     cancelHop()
     const from = clamp(Math.round(q.x), 0, seq.length - 1)
-    if (REDUCED || Math.abs(i - from) <= 1 || seq[i].v === seq[from].v) return go(i)
+    if (REDUCED || Math.abs(i - from) <= 1 || entryAt(i).v === entryAt(from).v) return go(i)
     q.x = q.t = from
     q.v = 0
     const token = hopToken
-    for (const t of strip.children as HTMLCollectionOf<HTMLElement>) t.classList.toggle("on", Number(t.dataset.v) === seq[i].v)
-    void imgsReady([page(seq[i].v, "L"), page(seq[i].v, "R")], 900).then(() => {
+    const to = entryAt(i).v
+    for (const t of strip.children as HTMLCollectionOf<HTMLElement>) t.classList.toggle("on", Number(t.dataset.v) === to)
+    void imgsReady([page(to, "L"), page(to, "R")], 900).then(() => {
       if (token !== hopToken || !isOpen) return
       hop = { from, to: i }
       q.x = i > from ? 0 : 1
@@ -752,18 +771,19 @@ export function createReader(
     const view = views[v]
     const t = h("div", "ps-rd-th")
     t.style.aspectRatio = `${2 * b.page.w}/${b.page.h}`
-    if (view.kind === "spread") t.append(renderSpread(b, view.spread, { photosById, res, folios: false }))
+    if (view?.kind === "spread") t.append(renderSpread(b, view.spread, { photosById, res, folios: false, face }))
     else {
       const l = h("div", "ps-rd-th-half"),
         r = h("div", "ps-rd-th-half")
-      l.append(renderViewSide(b, v, "L", { photosById, res, author }))
-      r.append(renderViewSide(b, v, "R", { photosById, res, author }))
+      l.append(renderViewSide(b, v, "L", { photosById, res, author, face }))
+      r.append(renderViewSide(b, v, "R", { photosById, res, author, face }))
       t.append(l, r)
     }
     for (const img of t.querySelectorAll("img")) img.loading = "eager"
     return t
   }
   function buildStrip() {
+    dropFaces(strip)
     strip.textContent = ""
     views.forEach((_, v) => {
       const b = h("button", "ps-rd-tab") as HTMLButtonElement
@@ -776,6 +796,7 @@ export function createReader(
     })
   }
   function buildGrid() {
+    dropFaces(gridIn)
     gridIn.textContent = ""
     views.forEach((_, v) => {
       const b = h("button", "ps-rd-cell") as HTMLButtonElement
@@ -833,7 +854,7 @@ export function createReader(
     gridEl.hidden = !on
     front.classList.toggle("ps-has-grid", on)
     if (on) {
-      const c = gridIn.querySelector<HTMLElement>(`[data-v="${seq[Math.round(q.t)].v}"]`)
+      const c = gridIn.querySelector<HTMLElement>(`[data-v="${entryAt(Math.round(q.t)).v}"]`)
       for (const x of gridIn.children) x.classList.toggle("on", x === c)
       c?.focus({ preventScroll: true })
       c?.scrollIntoView({ block: "center" })
@@ -925,7 +946,7 @@ export function createReader(
     else nx = lo + Math.acos(clamp(Math.cos(Math.PI * (d.f0 ?? 0)) + (x - (d.x0 ?? 0)) / (d.r ?? 1), -1, 1)) / Math.PI
     nx = clamp(nx, lo, hi)
     d.pts.push({ x: nx, t: e.timeStamp })
-    while (d.pts.length > 2 && e.timeStamp - d.pts[0].t > 110) d.pts.shift()
+    for (let p = d.pts[0]; p && d.pts.length > 2 && e.timeStamp - p.t > 110; p = d.pts[0]) d.pts.shift()
     q.x = nx
     q.v = 0
     kick()
@@ -1064,7 +1085,7 @@ export function createReader(
   function requestClose() {
     if (!isOpen) return
     cancelHop()
-    const view = seq[clamp(Math.round(q.x), 0, seq.length - 1)].v
+    const view = entryAt(clamp(Math.round(q.x), 0, seq.length - 1)).v
     go(indexOfView(view), { instant: true })
     draw()
     onClose?.(view)
@@ -1081,6 +1102,7 @@ export function createReader(
   function open(b: Book, view: number) {
     book = b
     views = viewsOf(b)
+    for (const el of cache.values()) dropFaces(el)
     cache.clear()
     gridBuilt = false
     seq = []
@@ -1104,12 +1126,15 @@ export function createReader(
     const fresh = !root.classList.contains("is-on")
     if (fresh) for (const l of backs) l.style.transition = "none"
     backOn = 1 - backOn
-    backs[backOn].style.setProperty("--bk1", bk1)
-    backs[backOn].style.setProperty("--bk2", bk2)
-    backs[backOn].classList.add("on")
-    backs[1 - backOn].classList.remove("on")
+    // two layers, both in the root's markup
+    const backIn = backs[backOn],
+      backOut = backs[1 - backOn]
+    backIn?.style.setProperty("--bk1", bk1)
+    backIn?.style.setProperty("--bk2", bk2)
+    backIn?.classList.add("on")
+    backOut?.classList.remove("on")
     if (fresh) {
-      void backs[0].offsetWidth
+      void backs[0]?.offsetWidth
       for (const l of backs) l.style.transition = ""
     }
     front.style.setProperty("--bk2", bk2)
@@ -1194,7 +1219,7 @@ export function createReader(
       return isOpen
     },
     get view() {
-      return !seq.length ? 0 : hop ? seq[hop.to].v : seq[Math.round(q.t)].v
+      return !seq.length ? 0 : hop ? entryAt(hop.to).v : entryAt(Math.round(q.t)).v
     },
     destroy() {
       dead = true
@@ -1207,6 +1232,8 @@ export function createReader(
       zoom.destroy()
       full.destroy()
       box.destroy()
+      for (const el of cache.values()) dropFaces(el)
+      dropFaces(root)
       root.remove()
       front.remove()
     },

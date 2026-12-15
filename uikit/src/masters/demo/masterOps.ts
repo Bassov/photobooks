@@ -3,6 +3,7 @@ import { nextLetter } from "../MastersRow/MastersRow"
 import { SPREADS } from "../../sample/book"
 import { SCENE_MASTERS } from "./heads"
 import { DEFAULT_MASTER, type Master } from "./masters"
+import { deletedSentence } from "../words"
 import { type MasterState, START } from "./state"
 
 /* What a master's menu does to the sample book (rd-masters M3; hand-off 4.1, Spec 4.1): the default moved, a master
@@ -49,14 +50,6 @@ export function renameMaster(book: MastersBook, letter: string, name: string): M
   const next = name.trim()
   if (next === "") return book
   return { ...book, list: book.list.map((m) => (m.letter === letter ? { ...m, name: next } : m)) }
-}
-
-/** The toast after a master is deleted (hand-off 4.1): by how many spreads took it. */
-export function deletedSentence(letter: string, pages: readonly string[], def: string): string {
-  const gone = `Master ${letter} deleted`
-  if (pages.length === 0) return gone
-  if (pages.length === 1) return `${gone}. Pages ${pages[0] ?? ""} use master ${def} now`
-  return `${gone}. Its ${String(pages.length)} spreads use master ${def} now`
 }
 
 /** `Delete`: the master leaves the row, the letters after it stay; its spreads take the default master and keep

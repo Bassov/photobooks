@@ -2,9 +2,8 @@
 // core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged. Classes carry the
 // site's prefix `ps-` (spec rd-shelf 2). CSS 3D transforms only. Faces come from engine.ts; motion is
 // spring-driven and interruptible. Styles: book3d.css.
-import { isSample } from "../../sample/photos"
 import { logoInline } from "./brand"
-import { renderCover, renderPage, spineWidthCm, type Book, type PhotosById, type PhotoSize } from "./engine"
+import { dropFaces, holdFace, refaceAt, renderCover, renderPage, spineWidthCm, type Book, type FaceOf, type PhotosById, type PhotoSize } from "./engine"
 
 /* ───────────────────────── springs ───────────────────────── */
 
@@ -108,9 +107,11 @@ const proj = ([X, Y, Z]: Vec3, cam: Camera = camera): [number, number] => {
 /* ───────────────────────── views: what is printed on which page ───────────────────────── */
 
 export type View = { kind: "title" } | { kind: "spread"; spread: number } | { kind: "end" }
-// A book is read as a list of views: the title spread, every photo spread, the end spread.
+// A book is read as a list of views: the title spread, every photo spread, the end spread. A book not opened yet
+// (no spreads) that says how many views it has (`views`) is counted by that.
 export function viewsOf(book: Book): View[] {
-  return [{ kind: "title" }, ...book.spreads.map((_, i): View => ({ kind: "spread", spread: i })), { kind: "end" }]
+  const n = !book.spreads.length && book.views ? Math.max(0, book.views - 2) : book.spreads.length
+  return [{ kind: "title" }, ...Array.from({ length: n }, (_, i): View => ({ kind: "spread", spread: i })), { kind: "end" }]
 }
 export function viewLabel(book: Book, v: number): string {
   const views = viewsOf(book)
@@ -127,7 +128,7 @@ const div = (cls: string, html?: string | null): HTMLDivElement => {
   return e
 }
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c])
+const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ESC[c] ?? c)
 const eager = <T extends ParentNode>(root: T): T => {
   for (const img of root.querySelectorAll("img")) {
     img.loading = "eager"
@@ -137,23 +138,20 @@ const eager = <T extends ParentNode>(root: T): T => {
 }
 const endColor = (book: Book) => book.color || book.cover.color
 
-// Which larger files exist. The kit holds 1600 files for three books only (spec rd-shelf 2): "a photo without a
-// 1600 file is asked at 640", so the sample library tells the object which ones there are.
-// The sample book's host has every picture at 160, 640, 1600 and 3840 (spec rd-demo-book 2): yes for those addresses.
+// Which larger files exist. Until told otherwise every file a photo's `src` names is there; whoever mounts the site
+// gives the whole rule (the kit's: the sample's host and its three books' 1600 files, `demo/books.ts` `sampleFiles`).
 let hasFile: (url: string) => boolean = () => true
-export const withSampleFiles =
-  (fn: (url: string) => boolean) =>
-  (url: string): boolean =>
-    isSample(url) || fn(url)
 export function knowFiles(fn: (url: string) => boolean) {
-  hasFile = withSampleFiles(fn)
+  hasFile = fn
 }
-// swap a face's images for a larger file once the small one is no longer enough for the size it is shown at
+// swap a face's images for a larger file once the small one is no longer enough for the size it is shown at; a page
+// drawn by its owner's face (`RenderOptions.face`) is asked again at `res` instead
 const upgrade = (root: ParentNode, res: PhotoSize, from: PhotoSize) => {
+  refaceAt(root, res)
   const tail = `-${String(from)}.webp`
   for (const img of root.querySelectorAll("img")) {
     // a narrower file lying under a picture on its way goes when the picture arrives (`arrive.ts`): not swapped
-    if (!img.src.endsWith(tail) || img.dataset.hi || img.classList.contains("ps-pic-under")) continue
+    if (!img.src.endsWith(tail) || img.dataset.hi || img.classList.contains("ps-pic-under") || img.closest("[data-face]")) continue
     const hi = img.src.slice(0, -tail.length) + "-" + String(res) + ".webp"
     if (!hasFile(hi)) continue
     img.dataset.hi = String(res)
@@ -171,12 +169,19 @@ export interface SideOptions {
   res?: PhotoSize
   author?: string
   credit?: string
+  /** Given, every page of every view is this face (`RenderOptions.face`); `null`: the paper alone. */
+  face?: FaceOf | undefined
 }
 /** One page (side "L" or "R") of view v, as an element that fills its positioned parent. */
-export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosById, res = 640, author = "", credit = "" }: SideOptions): HTMLElement {
+export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosById, res = 640, author = "", credit = "", face }: SideOptions): HTMLElement {
   const view = viewsOf(book)[v]
   if (!view) return div("ps-b3d-paper")
-  if (view.kind === "spread") return eager(renderPage(book, view.spread * 2 + (side === "R" ? 1 : 0), { photosById, res }))
+  if (view.kind === "spread") return eager(renderPage(book, view.spread * 2 + (side === "R" ? 1 : 0), { photosById, res, face }))
+  if (face) {
+    const paper = div("ps-b3d-paper")
+    holdFace(paper, side, res, (r) => face(book, v, side, r))
+    return paper
+  }
   const end = () => {
     const e = div("ps-b3d-paper ps-b3d-paper-end")
     e.style.setProperty("--b3d-end", endColor(book))
@@ -216,10 +221,10 @@ export const POSES: Record<PoseName, { ry: number; rx: number; rz: number; cover
   flat: { ry: 0, rx: 0, rz: 0, cover: 180, flat: 1, fan: 0 },
 }
 
-const L = (() => {
-  const v = [-0.2, -0.63, 0.75],
+const L = ((): [number, number, number] => {
+  const v: [number, number, number] = [-0.2, -0.63, 0.75],
     n = Math.hypot(...v)
-  return v.map((x) => x / n)
+  return [v[0] / n, v[1] / n, v[2] / n]
 })()
 const AMBIENT = 0.52
 const shadeOf = (nx: number, ny: number, nz: number) => {
@@ -237,6 +242,8 @@ export interface Book3DOptions {
   credit?: string
   minSpineCm?: number
   shadowLayer?: HTMLElement | null
+  /** The book's pages as their owner draws them (`SideOptions.face`). */
+  face?: FaceOf
 }
 interface LeafEls {
   leaf: HTMLDivElement
@@ -252,6 +259,7 @@ export class Book3D {
   photosById: PhotosById
   author: string
   credit: string
+  face?: FaceOf | undefined
   views: View[]
   N: number
   spineCm: number
@@ -303,11 +311,12 @@ export class Book3D {
   private _rt?: ReturnType<typeof setTimeout>
   private _shade: Record<string, number> = {}
 
-  constructor({ book, photosById, cm = 16, pagesToShow = 12, author = "", credit = "", minSpineCm = 0, shadowLayer = null }: Book3DOptions) {
+  constructor({ book, photosById, cm = 16, pagesToShow = 12, author = "", credit = "", minSpineCm = 0, shadowLayer = null, face: faceOf }: Book3DOptions) {
     this.book = book
     this.photosById = photosById
     this.author = author
     this.credit = credit
+    this.face = faceOf
     this.views = viewsOf(book)
     this.N = Math.max(1, Math.min(pagesToShow, this.views.length - 1))
     this.spineCm = Math.max(minSpineCm, spineWidthCm({ ...book, pageCount: book.pageCount || book.spreads.length * 2 }))
@@ -339,7 +348,7 @@ export class Book3D {
       return f
     }
     const cover = (f: "front" | "spine" | "back") => eager(renderCover(book, { photosById, face: f, res: 640 }))
-    const side = (v: number, sd: "L" | "R") => renderViewSide(book, v, sd, { photosById, res: 640, author, credit })
+    const side = (v: number, sd: "L" | "R") => renderViewSide(book, v, sd, { photosById, res: 640, author, credit, face: faceOf })
 
     this.front = div("ps-b3d-front")
     this.frontOut = face("ps-b3d-front-out", cover("front"))
@@ -431,7 +440,10 @@ export class Book3D {
     if (this._sampleKey === key) return sample
     this._sampleKey = key
     this.sample = sample
-    const opts = { photosById: this.photosById, res: 640 as const, author: this.author, credit: this.credit }
+    const opts = { photosById: this.photosById, res: 640 as const, author: this.author, credit: this.credit, face: this.face }
+    dropFaces(this.leavesEl)
+    dropFaces(this.frontIn)
+    dropFaces(this.blockFace)
     this.leavesEl.textContent = ""
     const leafEls: LeafEls[] = (this.leafEls = [])
     for (let k = 0; k < this.N; k++) {
@@ -440,8 +452,8 @@ export class Book3D {
         b = div("ps-b3d-face ps-b3d-leaf-back")
       const fc = div("ps-b3d-cast"),
         bc = div("ps-b3d-cast")
-      f.append(renderViewSide(this.book, sample[k], "R", opts), fc)
-      b.append(renderViewSide(this.book, sample[k + 1], "L", opts), bc)
+      f.append(renderViewSide(this.book, sample[k] ?? -1, "R", opts), fc)
+      b.append(renderViewSide(this.book, sample[k + 1] ?? -1, "L", opts), bc)
       leaf.append(f, b)
       this.leavesEl.append(leaf)
       leafEls.push({ leaf, f, b, fc, bc })
@@ -450,14 +462,15 @@ export class Book3D {
     // what lies under everything, and inside the front cover
     this.frontCast = div("ps-b3d-cast")
     this.blockCast = div("ps-b3d-cast")
-    this.frontIn.replaceChildren(renderViewSide(this.book, sample[0], "L", opts), this.frontCast)
-    this.blockFace.replaceChildren(renderViewSide(this.book, sample[this.N], "R", opts), this.blockCast)
+    this.frontIn.replaceChildren(renderViewSide(this.book, sample[0] ?? -1, "L", opts), this.frontCast)
+    this.blockFace.replaceChildren(renderViewSide(this.book, sample[this.N] ?? -1, "R", opts), this.blockCast)
     this._castOn = {}
     wake(this)
     return sample
   }
   unmountLeaves() {
     if (!this.leafEls) return
+    dropFaces(this.leavesEl)
     this.leavesEl.textContent = ""
     this.leafEls = null
     this._sampleKey = null
@@ -571,8 +584,7 @@ export class Book3D {
       N = this.N
     // loose: the thumb is moving, so a few leaves are in the air at once; otherwise one clean boundary
     const w = this.loose && this.pose === "ajar" ? 2.6 : 1
-    for (let i = 0; i < this.leaf.length; i++) {
-      const sp = this.leaf[i]
+    for (const [i, sp] of this.leaf.entries()) {
       let t = w === 1 ? f - i : (f - i - 0.5) / w + 0.5
       if (f <= 0.02) t = 0
       else if (f >= N - 0.02) t = 1
@@ -679,19 +691,20 @@ export class Book3D {
         reachL = 0,
         firstRight = -1,
         lastLeft = -1
-      for (let i = 0; i < this.leafEls.length; i++) {
-        const t = this.leaf[i].x
+      for (const [i, { leaf, f, b }] of this.leafEls.entries()) {
+        const sp = this.leaf[i]
+        if (!sp) continue
+        const t = sp.x
         const restAngle = Math.max(0, cover - (i + 1) * fan - 0.6 * (1 - fl) - 0.03)
         const e = t * t * (3 - 2 * t)
         // unturned leaves lift a little as the thumb gets near, so the block looks loose
         const lift = t <= 0 ? Math.max(0, 1 - (i - this.rp * this.N)) * 1.3 * (1 - p.flat.x) : 0
         const a = e * restAngle + lift
         const d = (this.board + this.gap * (i + 1)) * squash + 0.35
-        const { leaf, f, b } = this.leafEls[i]
         // paper in the air bows: seen from the front it reaches less far than a stiff board would
         const bow = 1 - 0.4 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 2 * (1 - p.flat.x)
         // a leaf with another lying on it stops a hair short, so its edge never shows past the one on top
-        const under = i + 1 < this.leafEls.length ? 0.016 * Math.max(0, Math.min(1, this.leaf[i + 1].x)) : 0
+        const under = i + 1 < this.leafEls.length ? 0.016 * Math.max(0, Math.min(1, this.leaf[i + 1]?.x ?? 0)) : 0
         const sx = bow - under
         leaf.style.transform = `rotateY(${(-a).toFixed(2)}deg) translateZ(${(-d).toFixed(2)}px)` + (sx < 0.999 ? ` scaleX(${sx.toFixed(4)})` : "")
         // same light as the boards: a leaf in the air turns away from it and comes back
@@ -719,8 +732,8 @@ export class Book3D {
         }
       }
       // the pages on either side receive the shadow of whatever is in the air above them
-      this._cast("R", firstRight >= 0 ? this.leafEls[firstRight].fc : this.blockCast, castR * (1 - fl), reachR)
-      this._cast("L", lastLeft >= 0 ? this.leafEls[lastLeft].bc : this.frontCast, castL * (1 - fl), reachL)
+      this._cast("R", firstRight >= 0 ? this.leafEls[firstRight]?.fc : this.blockCast, castR * (1 - fl), reachR)
+      this._cast("L", lastLeft >= 0 ? this.leafEls[lastLeft]?.bc : this.frontCast, castL * (1 - fl), reachL)
     }
 
     // light
@@ -838,7 +851,7 @@ export class Book3D {
         if (!Lq || q[1] > Lq[1]) Lq = q
       } else if (!Rq || q[1] > Rq[1]) Rq = q
     }
-    if (!Lq || !Rq) Lq = Rq = base.reduce((m, q) => (q[1] > m[1] ? q : m), base[0])
+    if (!Lq || !Rq) Lq = Rq = base.reduce((m, q) => (q[1] > m[1] ? q : m))
     const w = Math.max(8, Math.hypot(Rq[0] - Lq[0], Rq[1] - Lq[1]))
     const ang = Lq === Rq ? 0 : Math.atan2(Rq[1] - Lq[1], Rq[0] - Lq[0])
     const lift = Math.max(0, this.p.lift.x)
@@ -868,6 +881,7 @@ export class Book3D {
   destroy() {
     live.delete(this)
     clearTimeout(this._rt)
+    dropFaces(this.el)
     this.el.remove()
     this.shSoft?.remove()
     this.shContact?.remove()

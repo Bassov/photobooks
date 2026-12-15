@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -100,12 +101,40 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   const pic = late ? "wait" : state === "there" ? "there" : state === "failed" ? "failed" : "wait"
   const asked = !late && held !== "fail" && state !== "failed"
   const below = pic === "there" && (cur.still || cur.faded) ? undefined : underText || undefined
+  const main = useRef<HTMLImageElement | null>(null)
+
+  /* A picture there whose fade never runs or is cancelled ends its fade, so the narrower file leaves (Spec 2.2: a
+     place at rest holds one picture). A new element (the key after a failure, `retry`, a forced failure forgotten)
+     noted there before its first style starts at opacity 1: no transition, so no `transitionend`. Two frames on, the
+     element's style is computed; with no animation running, nothing is fading. React has no `transitioncancel`. */
+  const settling = pic === "there" && !cur.still && !cur.faded
+  useEffect(() => {
+    const el = main.current
+    if (!settling || !el) return
+    const done = () => {
+      setShown((s) => (s.src === src && !s.faded ? { ...s, faded: true } : s))
+    }
+    const cancelled = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === "opacity") done()
+    }
+    el.addEventListener("transitioncancel", cancelled)
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (typeof el.getAnimations === "function" && el.getAnimations().length === 0) done()
+      })
+    })
+    return () => {
+      el.removeEventListener("transitioncancel", cancelled)
+      cancelAnimationFrame(frame)
+    }
+  }, [settling, src])
 
   /* A picture complete before the first paint (the memory cache) shows without the fade: the attributes are written
      on the element here, before the paint. Only at the element's first commit with this address: a later render can
      land after the file is in (`complete`) but before its `load` task, and that picture has been waiting on screen,
      so it fades. */
   const ref = (el: HTMLImageElement | null) => {
+    main.current = el
     if (!el || !asked || checked.get(el) === src) return
     checked.set(el, src)
     if (stateOf(src) === "there") return

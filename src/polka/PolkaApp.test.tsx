@@ -43,10 +43,19 @@ vi.mock('./screens/editor', () => ({
   EditorScreen: () => <p>Editor screen</p>,
 }))
 
+// Settings reads the library; its own tests cover it.
+vi.mock('./settings/SettingsScreen', () => ({
+  SettingsScreen: ({ section, back }: { section: string; back: string }) => (
+    <p className="po-settings">{`Settings ${section} back ${back}`}</p>
+  ),
+}))
+
 const { PolkaApp } = await import('./PolkaApp')
+const settings = await import('./settings/settingsStore')
 
 afterEach(() => {
   cleanup()
+  settings.resetSettingsForTests()
   session.setSurface('editor')
   session.startProductSession.mockClear()
   window.history.replaceState(null, '', '/')
@@ -94,5 +103,54 @@ describe('PolkaApp', () => {
     expect(screen.getByText('Editor screen')).toBeTruthy()
     expect(screen.queryByText('This screen is not rebuilt yet')).toBeNull()
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('draws Settings over the standing screen, which stays mounted, inert and hidden', () => {
+    const { container } = render(<PolkaApp />)
+    const editor = screen.getByText('Editor screen')
+
+    act(() => {
+      settings.open('Library', 'book')
+    })
+
+    expect(screen.getByText('Settings Library back book')).toBeTruthy()
+    expect(screen.getByText('Editor screen')).toBe(editor)
+    const under = container.querySelector('.po-settings-under')
+    expect(under?.hasAttribute('inert')).toBe(true)
+    expect(under?.contains(editor)).toBe(true)
+
+    act(() => {
+      settings.close()
+    })
+
+    expect(screen.queryByText(/^Settings /)).toBeNull()
+    expect(under?.hasAttribute('inert')).toBe(false)
+    expect(screen.getByText('Editor screen')).toBe(editor)
+  })
+
+  it('reads Back as books on Start, and closes Settings on the unsupported surface', () => {
+    render(<PolkaApp />)
+
+    act(() => {
+      settings.open(undefined, 'book')
+      session.setSurface('library')
+    })
+    expect(screen.getByText('Settings Library back books')).toBeTruthy()
+
+    act(() => {
+      session.setSurface('unsupported')
+    })
+    expect(screen.queryByText(/^Settings /)).toBeNull()
+    expect(settings.getSettings().open).toBe(false)
+  })
+
+  it('exposes the Settings test API', () => {
+    render(<PolkaApp />)
+
+    act(() => {
+      window.__polkaSettings?.open(undefined, 'books')
+    })
+
+    expect(screen.getByText('Settings Library back books')).toBeTruthy()
   })
 })

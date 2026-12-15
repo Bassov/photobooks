@@ -17,17 +17,20 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/book/LayoutsSheet/words.ts',
     '../../uikit/src/book/Making/Making.tsx',
     '../../uikit/src/book/Making/timing.ts',
-    // P11b: the whole book and the paper's box and slot.
-    '../../uikit/src/book/Flatplan/Plan.tsx',
+    // P12 (polka-spread-arrange): the spread on the table, its paper box and slots, the caption field.
     '../../uikit/src/book/SpreadPaper/PaperBox.tsx',
     '../../uikit/src/book/SpreadPaper/Slot.tsx',
+    '../../uikit/src/book/SpreadOnTable/OnTable.tsx',
+    '../../uikit/src/book/CaptionField/CaptionField.tsx',
+    // P11b (polka-whole-book): the whole book.
+    '../../uikit/src/book/Flatplan/Plan.tsx',
   ],
   { eager: true },
 )
 
 describe('polka kit book door', () => {
-  it('resolves each of the 15 book modules', () => {
-    expect(Object.keys(modules)).toHaveLength(15)
+  it('resolves each of the 17 book modules', () => {
+    expect(Object.keys(modules)).toHaveLength(17)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

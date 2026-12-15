@@ -241,13 +241,14 @@ test.describe('FH04 Moving a frame', () => {
     await drag(page, mid, { x: 2, y: 0 })
     await expect(snapLine(page)).toHaveCount(0)
     await expectBox(selectedLine(page), HERO_A)
-    // 20 px right keeps its edges and middle clear of the columns, margins, guides and frames
-    await drag(page, mid, { x: 20, y: 0 }, true)
+    // 30 px right keeps its edges and middle clear of the columns, margins (16 px), guides and frames (8 px;
+    // rd-prod-w3 KD6: at 20 px column 5 catches it now)
+    await drag(page, mid, { x: 30, y: 0 }, true)
     await expect(
       page.locator('.pk-frame-outline[data-state="hover"]'),
     ).toHaveCount(0)
     await page.mouse.up()
-    const moved = { ...HERO_A, x: HERO_A.x + 20 }
+    const moved = { ...HERO_A, x: HERO_A.x + 30 }
     await expectBox(selectedLine(page), moved)
     await expectBox(page.locator('[data-frame="hero"]'), moved)
     await expect(page.locator('[data-frame="hero"]')).toHaveAttribute(
@@ -261,14 +262,10 @@ test.describe('FH04 Moving a frame', () => {
     page,
   }) => {
     await open(page, 'frame-selection-handles', 'Frame selected')
-    // 20 px right: the hero's left edge stays 14 px short of the 18 mm margin
-    await drag(
-      page,
-      { x: HERO.x + 100, y: HERO.y + 50 },
-      { x: 20, y: 20 },
-      true,
-    )
-    await expectBox(selectedLine(page), { x: HERO.x + 20 })
+    // 44 px right: with the grid's 16 px pull (rd-prod-w3 KD6) the page-wide hero always catches a line across;
+    // here its right edge catches page 8's inside margin, 21 mm right of where it stood
+    await drag(page, { x: HERO.x + 100, y: HERO.y + 50 }, { x: 44, y: 0 }, true)
+    await expectBox(selectedLine(page), { x: HERO.x + 21 * MM })
     await page.keyboard.press('Escape')
     await expectBox(selectedLine(page), HERO)
     await page.mouse.up()
@@ -310,26 +307,28 @@ test.describe('A 5 × 5 mm frame while dragging', () => {
     await open(page, 'frame-selection-handles', 'Small frame, four corners')
     const small = page.locator('[data-frame="small"]')
     const b = await box(small)
-    // 25 px up and then its bottom 30 px down keep its edges clear of the top margin (it stands on it). Pressed
+    // 20 px right, 25 px down and then its corner 70, 20 px out keep its edges clear of the margins, columns and rows
+    // (16 px, rd-prod-w3 KD6: the old 20 px left, 25 px up caught the margin it stands on, the old 40, 30 px corner
+    // column 1 and row 1). Pressed
     // under its middle: the lying guide (18.9 mm, 06's top) crosses it there and takes a press on it
     await drag(
       page,
       { x: b.x + b.width / 2, y: b.y + b.height * 0.85 },
-      { x: -20, y: -25 },
+      { x: 20, y: 25 },
     )
     await expectBox(small, {
-      x: b.x - 20,
-      y: b.y - 25,
+      x: b.x + 20,
+      y: b.y + 25,
       width: b.width,
       height: b.height,
     })
-    const c = { x: b.x - 20 + b.width, y: b.y - 25 + b.height }
-    await drag(page, { x: c.x + 3, y: c.y + 3 }, { x: 40, y: 30 })
+    const c = { x: b.x + 20 + b.width, y: b.y + 25 + b.height }
+    await drag(page, { x: c.x + 3, y: c.y + 3 }, { x: 70, y: 20 })
     await expectBox(small, {
-      x: b.x - 20,
-      y: b.y - 25,
-      width: b.width + 40,
-      height: b.height + 30,
+      x: b.x + 20,
+      y: b.y + 25,
+      width: b.width + 70,
+      height: b.height + 20,
     })
   })
 })

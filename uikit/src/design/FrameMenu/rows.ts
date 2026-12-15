@@ -45,6 +45,9 @@ export interface FrameMenuState {
   atBack?: boolean
   /** The selection is at the front: `Bring to front`, `Bring forward` off. */
   atFront?: boolean
+  /** The photo is fitted inside its frame (not filling it): the fit row reads `Fill frame` (the product's
+   *  `src/editor/frameMenuModel.ts`; rd-prod-w3 §9, KD6). */
+  fitted?: boolean
 }
 
 /** The menu's width (`_design.js` `MENU_W`). */
@@ -60,7 +63,7 @@ export function menuRows(kind: FrameMenuKind, state: FrameMenuState = {}): Frame
       ? [
           { id: "replace", label: "Replace photo…" },
           { id: "remove", label: "Remove photo" },
-          { id: "fit", label: "Fit photo to frame" },
+          { id: "fit", label: state.fitted === true ? "Fill frame" : "Fit photo to frame" },
           { id: "crop", label: "Crop", keys: "Enter" },
         ]
       : kind === "empty"

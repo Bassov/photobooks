@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
-import { creditOf, OWNER, photosById, sets } from "../demo/books"
+import { creditOf, OWNER, photosById, sampleFiles, sets } from "../demo/books"
+import { knowFiles } from "../site/book3d"
 import { mountPreview, type PreviewBookApi, type PreviewStart } from "./preview"
 
 export interface PreviewMountProps {
@@ -17,6 +18,7 @@ export default function PreviewMount({ start, book: set, onApi }: PreviewMountPr
   useEffect(() => {
     const host = ref.current
     if (!host) return
+    knowFiles(sampleFiles)
     // the book being edited: in the kit the sample hero (spec rd-shelf 2, `hero`)
     const [book] = sets[set]()
     const api = mountPreview(host, {

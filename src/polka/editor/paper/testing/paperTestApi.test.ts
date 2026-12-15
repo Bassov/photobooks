@@ -9,7 +9,11 @@ import {
 import { resetBookStore } from '../../../../editor/bookStore'
 import './paperTestApi'
 import { PAPER_TEST_IDS } from './paperTestBook.test-helpers'
-import { PaperTestPage } from './PaperTestPage'
+import {
+  PaperTestPage,
+  UNDER_PROBE_COLOR,
+  type PaperTestView,
+} from './PaperTestPage'
 
 /** jsdom has no 2d canvas: a context that draws nothing. */
 function stubCanvas(blob: Blob | null) {
@@ -29,7 +33,7 @@ function stubCanvas(blob: Blob | null) {
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:paper-test')
 }
 
-async function show(view?: 'all' | 'old' | 'new') {
+async function show(view?: PaperTestView) {
   await act(async () => {
     await window.__polkaPaper?.show(view)
   })
@@ -148,6 +152,28 @@ describe('paper test page', () => {
     await show('new')
     expect(testIds()).toEqual(['paper-new'])
     expect(document.querySelectorAll('.po-paper-test')).toHaveLength(1)
+  })
+
+  it('draws the pair and the last page with a probe under, or none', async () => {
+    await show('under')
+    expect(testIds()).toEqual(['paper-under-pair', 'paper-under-last'])
+    const probes = document.querySelectorAll<HTMLElement>(
+      '.spread-view-under > [data-testid="under-probe"]',
+    )
+    expect(probes).toHaveLength(2)
+    expect(probes[0]?.style).toMatchObject({
+      position: 'absolute',
+      inset: '0',
+    })
+    expect(probes[0]?.style.background).toBe(UNDER_PROBE_COLOR)
+    // The last page's photo covers it, edge to edge.
+    const bleed = document.querySelector<HTMLElement>(
+      '[data-testid="paper-under-last"] [data-frame-id="bleed"]',
+    )
+    expect(bleed?.querySelector('img')).not.toBeNull()
+    await show('plain')
+    expect(testIds()).toEqual(['paper-under-pair', 'paper-under-last'])
+    expect(document.querySelector('.spread-view-under')).toBeNull()
   })
 
   it('fails with no canvas to draw the photos', async () => {

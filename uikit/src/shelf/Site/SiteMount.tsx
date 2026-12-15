@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { leave } from "../site/arrive"
-import { creditOf, OWNER, photosById, sets, seriesBySlug } from "../demo/books"
+import { creditOf, OWNER, photosById, sampleFiles, sets, seriesBySlug } from "../demo/books"
+import { knowFiles } from "../site/book3d"
 import type { Book, PhotosById } from "../site/engine"
 import { mountReading, type ReaderStart } from "../site/reading"
 import { mountShelf, type Shelf, type ShelfOwner, type ShelfStart } from "../site/shelf"
@@ -94,6 +95,7 @@ export default function SiteMount({ books, owner = OWNER, start, read, hold, box
   useEffect(() => {
     const host = ref.current
     if (!host) return
+    knowFiles(sampleFiles)
     const list = typeof books === "number" ? sets.first(books) : typeof books === "string" ? sets[books]() : [...books]
     const begin = JSON.parse(startKey) as ShelfStart | null
     const gone = JSON.parse(lostKey) as string[]

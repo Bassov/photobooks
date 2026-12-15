@@ -9,6 +9,7 @@ import {
   hideParentItem,
   overrideParentFrame,
   overrideParentGuide,
+  parentPhotosToSpreads,
   removeParent,
   renameParent,
   resetParentItem,
@@ -408,9 +409,9 @@ export type BookOp =
     }
   | { type: 'setSpreadBackground'; spreadId: string; color: string | undefined }
   | { type: 'setSpreadParent'; spreadId: string; parentId: string | null }
-  | { type: 'addParent'; id?: string }
+  | { type: 'addParent'; id?: string; name?: string; letter?: true }
   | { type: 'renameParent'; parentId: string; name: string }
-  | { type: 'removeParent'; parentId: string }
+  | { type: 'removeParent'; parentId: string; to?: 'default' }
   | { type: 'setDefaultParent'; parentId: string | null }
   | {
       type: 'overrideParentFrame'
@@ -427,6 +428,8 @@ export type BookOp =
   | { type: 'hideParentItem'; spreadId: string; parentItemId: string }
   | { type: 'resetParentItem'; spreadId: string; parentItemId: string }
   | { type: 'resetSpreadToParent'; spreadId: string }
+  /** Parents' photo frames become the spreads' own; nothing moves on a page. */
+  | { type: 'moveParentPhotosToSpreads' }
   | {
       type: 'setParentPageNumbers'
       parentId: string
@@ -622,11 +625,11 @@ function applyRaw(book: Book, op: BookOp): Book {
     case 'setSpreadParent':
       return setSpreadParent(book, op.spreadId, op.parentId)
     case 'addParent':
-      return addParent(book, op.id)
+      return addParent(book, op.id, op)
     case 'renameParent':
       return renameParent(book, op.parentId, op.name)
     case 'removeParent':
-      return removeParent(book, op.parentId)
+      return removeParent(book, op.parentId, op.to)
     case 'setDefaultParent':
       return setDefaultParent(book, op.parentId)
     case 'overrideParentFrame':
@@ -639,6 +642,8 @@ function applyRaw(book: Book, op: BookOp): Book {
       return resetParentItem(book, op.spreadId, op.parentItemId)
     case 'resetSpreadToParent':
       return resetSpreadToParent(book, op.spreadId)
+    case 'moveParentPhotosToSpreads':
+      return parentPhotosToSpreads(book)
     case 'setParentPageNumbers':
       return setParentPageNumbers(book, op.parentId, op.position)
     case 'setPageNumbering':

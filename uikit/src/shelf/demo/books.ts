@@ -3,7 +3,7 @@
 // line. Nothing is planned on import: each set is planned by the ported planBook on first use, as the Studio does.
 // Sets: `one` (_shelf-one.js), `eight` (the demo), `first(n)` (of the eight up to 8, else of the hundred), `hero`
 // (_shelf-hero.js). Sample content: Nora Vale is not a real person.
-import { photoSrc } from "../../sample/photos"
+import { isSample, photoSrc } from "../../sample/photos"
 import { PHOTOS as SAMPLE_PHOTOS, WIDTHS as SAMPLE_WIDTHS } from "../../sample/thailand.data"
 import { knowFiles } from "../site/book3d"
 import { guessTitle, planBook, type Book, type CoverDesign, type Format, type Photo, type PhotosById } from "../site/engine"
@@ -205,10 +205,15 @@ const SAMPLE_SERIES: ManifestSeries = {
 
 // The kit holds a 1600 file only for the photographs of three books: the object asks the others at 640.
 const BIG = new Set(MANIFEST.series.flatMap((s) => s.photos.flatMap((p) => (p.src[1600] ? [p.src[1600].replace(/^\.\//, "")] : []))))
-knowFiles((url) => {
+/** Which files the sample library has (the site's `knowFiles` rule): every sample picture at its four widths (its
+ *  host has them, spec rd-demo-book 2), and the 1600 files of the kit's three books. */
+export const sampleFiles = (url: string): boolean => {
+  if (isSample(url)) return true
   const m = /shelf\/[^/]+\/\d+-1600\.webp$/.exec(url)
   return !!m && BIG.has(m[0])
-})
+}
+// the mounts give it again; set here too for the kit's stages that draw the object without a mount (Poses, Gather)
+knowFiles(sampleFiles)
 
 // Order on the shelf, newest first; unknown series are appended in manifest order.
 const SHELF_ORDER = [

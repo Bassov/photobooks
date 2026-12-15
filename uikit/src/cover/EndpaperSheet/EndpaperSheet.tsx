@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { PAGE_MM } from "../CoverSet/layout"
-import { tintOf, wordsOn } from "../demo/tone"
+import { tintOf, wordsOn } from "../tone"
 import { TableNote } from "../TableNote/TableNote"
 // the fold: rd-book's `.pk-spread-gutter` (engine.css `.pb-gutter`)
 import "../../book/SpreadPaper/SpreadPaper.css"

@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useContext, useState } from "react"
 import { EditMasterContext } from "./editMaster"
 import { getSession } from "../../demo/session"
-import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
+import { SAMPLE_BOOK, toneOf } from "../../frame/demo/sampleBook"
 import { MASTERS } from "../../masters/demo/masters"
 import { CaptionSection } from "../Inspector/CaptionSection"
 import { FrameSection } from "../Inspector/FrameSection"
@@ -123,6 +123,7 @@ export function FramePanel({
         <PhotoSection
           key={id}
           photo={frame.photo}
+          tone={toneOf(frame.photo.src)}
           file={file}
           ppi={ppiOf(file, mm.w)}
           fit={looks.fits[id] ?? "fill"}

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -8,9 +9,12 @@ import {
   getProjectSessionSnapshot,
   subscribeProjectSession,
 } from '../../editor/projectSession'
+import { FinishHost } from '../finish/FinishHost'
 import { EditorFrame } from '../kitFrame'
 import './editor.css'
 import { Bar } from './frame/Bar'
+import { TableArea } from './frame/TableArea'
+import { Toasts } from './frame/Toasts'
 import { reviewSlot } from './missing/reviewSlot'
 import { BookSettings } from './slots/BookSettings'
 import { Cover } from './slots/Cover'
@@ -33,6 +37,11 @@ const ON_TABLE: Record<EditorView, () => ReactNode> = {
   endpaper: Endpaper,
 }
 
+// TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
+if (import.meta.env.VITE_TEST_FIXTURES === '1') {
+  void import('./frame/testing/frameTestApi')
+}
+
 /** The editor (Spec rd-prod-w2 §4, §6): the kit's frame with the bar, the view's slot on the table, the Layouts
  *  sheet beside it and the tray. Leaving it or opening another book ends the carry and replace, clears the toasts
  *  and resets the view. */
@@ -44,6 +53,7 @@ export function EditorScreen() {
     getProjectSessionSnapshot,
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const table = useRef<HTMLElement>(null)
 
   // another book, or the editor left: the editor's own state starts again
   useEffect(
@@ -58,33 +68,43 @@ export function EditorScreen() {
 
   const OnTable = ON_TABLE[view]
   return (
-    <EditorFrame
-      mode="arrange"
-      view={view === 'book' ? 'book' : view === 'cover' ? 'cover' : 'spread'}
-      bar={
-        <Bar
-          onSize={() => {
-            setSettingsOpen((open) => !open)
-          }}
-        />
-      }
-      table={
-        <>
-          <OnTable />
-          <Making />
-          {reviewSlot()}
-          {settingsOpen ? (
-            <BookSettings
-              onClose={() => {
-                setSettingsOpen(false)
-              }}
-            />
-          ) : null}
-          <Shortcuts />
-        </>
-      }
-      beside={<Sheet />}
-      tray={<Tray />}
-    />
+    <>
+      <EditorFrame
+        mode="arrange"
+        view={view === 'book' ? 'book' : view === 'cover' ? 'cover' : 'spread'}
+        bar={
+          <Bar
+            onSize={() => {
+              setSettingsOpen((open) => !open)
+            }}
+          />
+        }
+        table={
+          <TableArea
+            over={
+              <>
+                <Making />
+                {reviewSlot()}
+                {settingsOpen ? (
+                  <BookSettings
+                    onClose={() => {
+                      setSettingsOpen(false)
+                    }}
+                  />
+                ) : null}
+                <Shortcuts />
+              </>
+            }
+          >
+            <OnTable />
+          </TableArea>
+        }
+        tableRef={table}
+        beside={<Sheet />}
+        tray={<Tray />}
+      />
+      <Toasts table={table} view={view} />
+      <FinishHost />
+    </>
   )
 }

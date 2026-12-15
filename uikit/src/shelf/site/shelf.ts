@@ -15,17 +15,17 @@
 import "./engine.css"
 import "./book3d.css"
 import "./shelf.css"
+import "./noscript.css"
 import { Book3D, onFrame, POSES, renderViewSide, setCamera } from "./book3d"
-import { logo } from "./brand"
 import { displaySpineCm, spineWidthCm, type Book, type PhotosById } from "./engine"
+import { labelFacts, NO_BOOKS, noScriptMarkup, pageMarkup, type ShelfOwner } from "./page"
 import { siteRoot, type SiteRoot } from "./root"
 import { makeMap, PHONE_MAP, WIDE_MAP, type ShelfMap } from "./map"
 import { arriveAt, clampStart, GAP, GONE_MS, isLong, placesOf, seenRange, SEEN, startFor, stopsOf, wheelPx, type RowPlaces } from "./row"
 
-export interface ShelfOwner {
-  name: string
-  line: string
-}
+export type { ShelfOwner } from "./page"
+/** A shelf with no books (spec rd-shelf 4.6): the line where the no-script line stands (`page.ts` holds it). */
+export { NO_BOOKS } from "./page"
 
 /** One series' credit, as the sample library holds it (the fields the credits sheet reads). */
 export interface ShelfSeries {
@@ -52,8 +52,6 @@ export interface ShelfStart {
 
 /** A link to a book that is not on the shelf (spec rd-shelf 4.6): the newest is in hand, and the shelf says this. */
 export const LOST_LINK = "That book is not on this shelf any more"
-/** A shelf with no books (spec rd-shelf 4.6): the line where the no-script line stands. */
-export const NO_BOOKS = "No books on this shelf yet."
 
 export interface ShelfOptions {
   books: Book[]
@@ -62,11 +60,15 @@ export interface ShelfOptions {
   seriesBySlug: Record<string, ShelfSeries | undefined>
   creditOf: (book: Book) => string
   start?: ShelfStart
-  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript`: the
-   *  page as a browser without scripts has it, the markup and the no-script line, the scene not started (SH19). */
+  /** `false`: the footer has no `Photo credits` (nor does `start.credits` open the sheet), whatever `seriesBySlug`
+   *  holds. */
+  credits?: boolean
+  /** `loading`: the shelf is not whole yet, so nothing but the paper is shown (spec rd-shelf SH20). `noscript` (the
+   *  kit only): the page a browser without scripts reads, `noScriptMarkup` in a root that scrolls, the scene not
+   *  started (SH19, rd-prod-w8-1 §2.5). */
   hold?: "loading" | "noscript"
-  /** Where "Make your own" leads. */
-  makeHref?: string
+  /** Where "Make your own" leads; `null`: it is not drawn and `Made with Polka` stands alone (`page.ts`). */
+  makeHref?: string | null
   /** The book is opened at a view (the reader is item H4's; until then the shelf only says it was asked). */
   onOpen?: (book: Book, view: number) => void
   /** The site's message (the reader's toast, `reading.ts`): the shelf says a lost link through it. */
@@ -89,41 +91,6 @@ type Item = Book3D & {
   open?: { hinge: number; extent: number; lean: number; cover: number; k: number; Wk: number }
 }
 
-const SVG_OPEN =
-  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-const SVG_X =
-  '<svg viewBox="0 0 16 16" width="16" height="16"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
-const MARKUP = `
-  <div class="ps-wash" aria-hidden="true"><i></i><i></i></div>
-  <header class="ps-top">
-    <div class="ps-who"><h1 class="ps-who-name"></h1><p class="ps-who-line"></p></div>
-    <div class="ps-top-r"><p class="ps-count"></p></div>
-  </header>
-  <main class="ps-room" aria-label="Shelf"></main>
-  <div class="ps-hits"></div>
-  <section class="ps-label" aria-live="polite">
-    <div class="ps-label-in is-out">
-      <div class="ps-label-text"><h2 class="ps-label-title"></h2><p class="ps-label-meta"></p><p class="ps-label-note"></p></div>
-      <div class="ps-label-act"><button class="ps-btn ps-btn-ink ps-open" type="button">Open${SVG_OPEN}</button><p class="ps-hint"></p></div>
-    </div>
-  </section>
-  <div class="ps-rack"><p class="ps-rack-hint">Run your thumb along the spines</p></div>
-  <footer class="ps-foot">
-    <p class="ps-made"><span class="ps-made-t"><span class="ps-w-xs-hide">Made with</span><span class="ps-made-logo">${logo("15px")}</span></span><button class="ps-link ps-credits-btn" type="button" aria-label="Photo credits"><span class="ps-w-wide">Photo credits</span><span class="ps-w-narrow">Credits</span></button></p>
-    <a class="ps-btn ps-btn-yellow ps-make">Make your own</a>
-  </footer>
-  <div class="ps-b3d-shadows" aria-hidden="true"></div>
-  <div class="ps-b3d-stage" aria-hidden="true"></div>
-  <div class="ps-b3d-stage ps-hand-out is-out" aria-hidden="true"></div>
-  <div class="ps-b3d-stage ps-hand" aria-hidden="true"></div>
-  <div class="ps-sheet" hidden>
-    <div class="ps-sheet-in" role="dialog" aria-labelledby="ps-credits-h">
-      <div class="ps-sheet-head"><h2 id="ps-credits-h">Photo credits</h2><button class="ps-icon ps-credits-x" type="button" aria-label="Close">${SVG_X}</button></div>
-      <p class="ps-sheet-lead">Nora Vale is not a real person. The photographs in these books are by the people below, used under their licences and cropped to fit the pages.</p>
-      <ul class="ps-sheet-list"></ul>
-    </div>
-  </div>`
-
 const rad = (d: number) => (d * Math.PI) / 180
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
@@ -136,6 +103,44 @@ export const linkOf = (book: Book) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || book.slug
 
+/** The page a browser without scripts reads (rd-prod-w8-1 §2.5, the kit's `No script` scenarios): no `.ps-app` of
+ *  the shelf's own; the root becomes a document (`is-doc`) whose window is the box's height (`--ps-doc-h`, again on
+ *  resize) and holds `noScriptMarkup`: with `start.link` naming a book of `books`, that book's address, else the
+ *  shelf's. The kit writes no address, so every `href` of the block is `#` and a press on it does nothing; `Make
+ *  your own` keeps its link. No scene, no `is-ready`. */
+function noScriptPage(host: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
+  const want = opts.start?.link
+  const book = want ? opts.books.find((b) => linkOf(b) === want || b.slug === want) : undefined
+  const markup = noScriptMarkup(opts.owner, {
+    makeHref: opts.makeHref ?? null,
+    ...(book
+      ? { book: { ...book, shelfHref: "#" } }
+      : { books: opts.books.map((b) => ({ title: b.title, year: b.year, color: b.color, page: b.page, href: "#" })) }),
+  })
+  host.classList.add("is-doc")
+  const docH = () => host.style.setProperty("--ps-doc-h", `${String(root.box.h)}px`)
+  docH()
+  const offResize = root.onResize(docH)
+  host.insertAdjacentHTML("beforeend", markup)
+  const app = host.lastElementChild as HTMLElement
+  const still = (e: MouseEvent) => {
+    if (e.target instanceof Element && e.target.closest('.ps-ns a[href="#"]')) e.preventDefault()
+  }
+  app.addEventListener("click", still)
+  return {
+    sel: -1,
+    select: () => {},
+    destroy() {
+      offResize()
+      app.removeEventListener("click", still)
+      app.remove()
+      host.classList.remove("is-doc")
+      host.style.removeProperty("--ps-doc-h")
+      root.destroy()
+    },
+  }
+}
+
 /** A shelf with no books (spec rd-shelf 4.6): the header without a count (the line says it), the footer, and
  *  `No books on this shelf yet.` where the no-script line stands; no row, label or map. With no photographs on the
  *  shelf there is nothing to credit, so the footer has no `Photo credits`. Shown once the fonts are in, as a shelf
@@ -143,10 +148,7 @@ export const linkOf = (book: Book) =>
 function emptyShelf(app: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
   const q = (sel: string) => app.querySelector<HTMLElement>(sel) as HTMLElement
   app.classList.add("is-empty")
-  q(".ps-who-name").textContent = opts.owner.name
-  q(".ps-who-line").textContent = opts.owner.line
   for (const sel of [".ps-count", ".ps-label", ".ps-credits-btn"]) q(sel).hidden = true
-  if (opts.makeHref) q(".ps-make").setAttribute("href", opts.makeHref)
   app.append(Object.assign(document.createElement("p"), { className: "ps-empty", textContent: NO_BOOKS }))
   let dead = false
   void (document.fonts?.ready || Promise.resolve()).then(() =>
@@ -175,27 +177,12 @@ const OPEN = { ry: 10, leanMin: 56, leanMax: 74, fan: -0.3 } // the turned leave
 export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   const { books, owner, photosById, creditOf } = opts
   const root = siteRoot(host)
+  if (opts.hold === "noscript") return noScriptPage(host, root, opts)
   // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws
-  const app = document.createElement("div")
-  app.className = "ps-app"
-  app.tabIndex = -1
-  app.innerHTML = MARKUP
-  host.append(app)
+  host.insertAdjacentHTML("beforeend", pageMarkup(owner, { makeHref: opts.makeHref }))
+  const app = host.lastElementChild as HTMLElement
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
-  if (opts.hold === "noscript") {
-    // the demo's <noscript>: the page's markup is shown as it stands, with the line, and no book is made
-    app.classList.add("is-noscript")
-    if (opts.makeHref) q<HTMLAnchorElement>(".ps-make").href = opts.makeHref // (the demo's markup has the link)
-    app.append(Object.assign(document.createElement("p"), { className: "ps-nojs", textContent: "The books on this shelf are stood up by a script, and scripts are turned off in this browser." }))
-    return {
-      sel: -1,
-      select: () => {},
-      destroy() {
-        app.remove()
-        root.destroy()
-      },
-    }
-  }
+  if (opts.credits === false) q(".ps-credits-btn").hidden = true
   if (!books.length) return emptyShelf(app, root, opts)
   const room = q(".ps-room"),
     stage = q(".ps-b3d-stage:not(.ps-hand):not(.ps-hand-out)"),
@@ -252,12 +239,14 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const had = items[i]
     if (had) return had
     const book = books[i]
+    if (!book) throw new RangeError(`no book at ${i}`)
     const it: Item = new Book3D({ book, photosById, author: owner.name, credit: creditOf(book), shadowLayer: shadows, minSpineCm: displaySpineCm(book), pagesToShow: 12 })
     if (size.cm) it.setSize(size.cm, size.pad)
     stage.append(it.el)
     items[i] = it
     fresh.add(i)
-    hitEls[i].hidden = false
+    const hit = hitEls[i]
+    if (hit) hit.hidden = false
     return it
   }
   function unmake(i: number) {
@@ -269,7 +258,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     it.destroy()
     items[i] = undefined
     fresh.delete(i)
-    hitEls[i].hidden = true
+    const hit = hitEls[i]
+    if (hit) hit.hidden = true
   }
   const makeAll = () => books.map((_, i) => bookAt(i))
   const each = (fn: (it: Item, i: number) => void) => items.forEach((it, i) => it && fn(it, i))
@@ -283,6 +273,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     let h = hands.get(i)
     if (!h) {
       const book = books[i]
+      if (!book) throw new RangeError(`no book at ${i}`)
       const made: Item = new Book3D({ book, photosById, author: owner.name, credit: creditOf(book), shadowLayer: shadows, minSpineCm: displaySpineCm(book), pagesToShow: 12 })
       tune0.set(made, Object.fromEntries((Object.keys(HAND_FAST) as Tuned[]).map((k) => [k, [made.p[k].k, made.p[k].c]])) as Record<Tuned, [number, number]>)
       made.setShadow(0)
@@ -300,10 +291,6 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
 
   /* ───────────────────────── page furniture ───────────────────────── */
 
-  const make = q<HTMLAnchorElement>(".ps-make")
-  if (opts.makeHref) make.href = opts.makeHref
-  q(".ps-who-name").textContent = owner.name
-  q(".ps-who-line").textContent = owner.line
   {
     const years = books.map((b) => +b.year).filter(Boolean)
     const y0 = Math.min(...years),
@@ -341,16 +328,16 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   let washOn = 0
   function wash(color: string) {
     washOn = 1 - washOn
-    washEls[washOn].style.setProperty("--w", color)
-    washEls[washOn].classList.add("on")
-    washEls[1 - washOn].classList.remove("on")
+    washEls[washOn]?.style.setProperty("--w", color)
+    washEls[washOn]?.classList.add("on")
+    washEls[1 - washOn]?.classList.remove("on")
   }
 
   let labelTimer: ReturnType<typeof setTimeout> | undefined
   function labelText(book: Book) {
     const title = q(".ps-label-title")
     title.textContent = book.title
-    facts(q(".ps-label-meta"), [book.year, `${book.page.w} × ${book.page.h} cm`, `${book.pageCount || book.spreads.length * 2} pages`])
+    facts(q(".ps-label-meta"), labelFacts(book))
     title.style.setProperty("--chars", String(Math.max(8, book.title.length))) // a long title is set smaller on a phone, not cut
     q(".ps-label-note").textContent = book.note || ""
     openBtn.setAttribute("aria-label", `Open ${book.title}`)
@@ -548,10 +535,10 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const kOf = (b: Book) => Math.min(HAND, maxHcm / b.page.h)
     const selBook = sel >= 0 ? books[sel] : null
     const K = selBook ? kOf(selBook) : HAND
-    const fcm = selBook ? (selBook.page.w * Math.cos(rad(fy)) + spineCm[sel] * Math.sin(rad(fy)) + selBook.page.w * 0.3) * K : 0
+    const fcm = selBook ? (selBook.page.w * Math.cos(rad(fy)) + (spineCm[sel] ?? 0) * Math.sin(rad(fy)) + selBook.page.w * 0.3) * K : 0
     const othersCm = spineCm.reduce((s, t, i) => s + (i === sel ? 0 : t), 0)
     // one scale for every book: as large as the room allows, whichever book is in hand
-    const widest = Math.max(...books.map((b, i) => (b.page.w * Math.cos(rad(fy)) + b.page.w * 0.3 + spineCm[i]) * kOf(b) - spineCm[i])) + spineCm.reduce((s, t) => s + t, 0)
+    const widest = Math.max(...books.map((b, i) => (b.page.w * Math.cos(rad(fy)) + b.page.w * 0.3 + (spineCm[i] ?? 0)) * kOf(b) - (spineCm[i] ?? 0))) + spineCm.reduce((s, t) => s + t, 0)
     // under a finger a spine needs some width to be hit: on touch screens thin spines are drawn a little thicker
     const minSpine = Math.min(...spineCm)
     const padOf = (c: number) => (coarse ? Math.max(0, Math.round(30 - minSpine * c)) : 0)
@@ -603,7 +590,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
               : pin
                 ? startFor(row, pin.i, pin.left, W)
                 : null
-      const x0 = want ?? clampStart(rowX ?? arriveAt(W) - row.at[Math.max(0, sel)], row, W)
+      const x0 = want ?? clampStart(rowX ?? arriveAt(W) - (row.at[Math.max(0, sel)] ?? 0), row, W)
       from = rowX == null ? 0 : rowX - x0
       rowX = x = x0
       geo.row = { ...row, x: x0 }
@@ -617,9 +604,9 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       }
       const [sa, sb] = seenRange(row, W, x0)
       each((_, i) => (i < sa || i > sb) && i !== sel && gone(i))
-      room.dataset.place = (x0 + row.at[Math.max(0, sel)]).toFixed(2)
+      room.dataset.place = (x0 + (row.at[Math.max(0, sel)] ?? 0)).toFixed(2)
       // the map: the frame holds the books whole in the box (`_shelf-row.js` `whole`)
-      const whole = row.at.map((at, i) => x0 + at >= 0 && x0 + at + row.w[i] <= W)
+      const whole = row.at.map((at, i) => x0 + at >= 0 && x0 + at + (row.w[i] ?? 0) <= W)
       const map = wide()
       map.frame(whole.indexOf(true), whole.lastIndexOf(true))
       map.hand(sel)
@@ -632,7 +619,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       pushed = 0
     if (selIt && ajar) {
       let left = x
-      for (let i = 0; i < sel; i++) left += T[i] + gapPx
+      for (let i = 0; i < sel; i++) left += (T[i] ?? 0) + gapPx
       const leftBooks = left - x
       const EDGE = 28,
         gapL = leftBooks ? 30 : 0
@@ -676,7 +663,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     books.forEach((_, i) => {
       const it = items[i]
       if (!it) {
-        x += T[i] + gapPx // (a long row: a place out of sight, with no book made)
+        x += (T[i] ?? 0) + gapPx // (a long row: a place out of sight, with no book made)
         return
       }
       if (fresh.delete(i) && long) {
@@ -712,7 +699,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     if (selIt) {
       // where the book stands when it is shut; the label does not move when it opens in the hand
       let bx = startX + selIt.W * K * 0.15
-      for (let i = 0; i < sel; i++) bx += T[i] + gapPx
+      for (let i = 0; i < sel; i++) bx += (T[i] ?? 0) + gapPx
       const lpad = parseFloat(getComputedStyle(labelEl).paddingLeft) || 28
       const width = Math.min(m.W - 2 * lpad, Math.max(facingWidth(selIt, fy) * K, 620))
       geo.label = { left: clamp(bx, lpad, m.W - lpad - width) - lpad, width }
@@ -858,6 +845,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     let y = pileBottom
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]
+      if (!it) continue
       if (i === sel) {
         it.shadowK = 1
         if (ajar) {
@@ -1027,7 +1015,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     decideMode()
     // a long row: the book comes to hand where its place stands and the row follows; Home and End take it to its end
     const r = mode === "row" ? geo?.row : undefined
-    pin = r ? (edge ?? { i, left: r.x + r.at[i] }) : null
+    pin = r ? (edge ?? { i, left: r.x + (r.at[i] ?? 0) }) : null
     if (i === sel) {
       if (pin && edge) layout({ immediate: instant })
       pin = null
@@ -1125,12 +1113,14 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const inStrip = mode === "strip"
     books.forEach((book, i) => {
       const b = hitEls[i]
+      if (!b) return
       b.classList.toggle("is-facing", !inStrip && i === sel)
       if (inStrip && i === sel) b.setAttribute("aria-current", "true")
       else b.removeAttribute("aria-current")
       b.setAttribute("aria-label", inStrip ? `${book.title}, ${book.year}` : i === sel ? `Open ${book.title}` : `Pull out ${book.title}, ${book.year}`)
     })
-    if (sel >= 0) handHit.setAttribute("aria-label", `Open ${books[sel].title}`)
+    const selBook = sel >= 0 ? books[sel] : undefined
+    if (selBook) handHit.setAttribute("aria-label", `Open ${selBook.title}`)
   }
   const hitKey = new WeakMap<HTMLElement, string>()
   function putHit(b: HTMLElement, r: { left: number; top: number; width: number; height: number }) {
@@ -1156,7 +1146,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       let r = it.rect()
       if (it.slot && i !== sel)
         r = mode === "row" ? { ...r, left: it.slot.x, width: it.slot.w } : { ...r, top: it.slot.y ?? r.top, height: it.slot.h ?? r.height }
-      putHit(hitEls[i], r)
+      const hit = hitEls[i]
+      if (hit) putHit(hit, r)
     })
   }
   const offFrame = onFrame(placeHits)
@@ -1222,7 +1213,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const sample = it.sample
     let lo = sample.findIndex((v) => v >= 1),
       hi = sample.length - 1
-    while (hi > lo && sample[hi] > lastSpread) hi--
+    while (hi > lo && (sample[hi] ?? -Infinity) > lastSpread) hi--
     if (lo < 0) lo = hi = 0
     const at = (lo + p * (hi - lo)) / it.N
     it.riffle(at, { loose: true })
@@ -1432,7 +1423,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     }
     const on = document.activeElement
     const onHit = !!on && on.classList.contains("ps-hit") && on !== handHit
-    const follow = () => onHit && hitEls[sel].focus({ preventScroll: true })
+    const follow = () => onHit && hitEls[sel]?.focus({ preventScroll: true })
     // the pile stands up and down: ↓ is the next book, ↑ the one before (← → as everywhere)
     const fwd = mode === "pile" ? "ArrowDown" : "ArrowRight",
       back = mode === "pile" ? "ArrowUp" : "ArrowLeft"
@@ -1484,7 +1475,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     const r = geo?.row,
       s = geo?.strip,
       W = geo?.W ?? app.clientWidth
-    if (mode === "row" && r) return r.at.filter((at, i) => r.x + at >= 0 && r.x + at + r.w[i] <= W).length
+    if (mode === "row" && r) return r.at.filter((at, i) => r.x + at >= 0 && r.x + at + (r.w[i] ?? 0) <= W).length
     if (mode === "strip" && s) return Math.max(1, Math.floor((W - Math.max(0, s.x0)) / s.slot))
     return 1
   }
@@ -1511,17 +1502,19 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   const placeAt = (r: RowPlaces, f: number) => {
     const n = r.at.length
     if (f <= 0) return f * ((r.w[0] ?? 0) + GAP)
-    if (f >= n - 1) return r.at[n - 1] + (f - n + 1) * (r.w[n - 1] + GAP)
+    if (f >= n - 1) return (r.at[n - 1] ?? 0) + (f - n + 1) * ((r.w[n - 1] ?? 0) + GAP)
     const i = Math.floor(f)
-    return r.at[i] + (f - i) * (r.at[i + 1] - r.at[i])
+    const a = r.at[i] ?? 0
+    return a + (f - i) * ((r.at[i + 1] ?? 0) - a)
   }
   const indexOfPlace = (r: RowPlaces, v: number) => {
     const n = r.at.length
     if (v <= 0) return v / ((r.w[0] ?? 0) + GAP)
     let i = 0
-    while (i < n - 1 && r.at[i + 1] <= v) i++
-    if (i >= n - 1) return n - 1 + (v - r.at[n - 1]) / (r.w[n - 1] + GAP)
-    return i + (v - r.at[i]) / (r.at[i + 1] - r.at[i])
+    while (i < n - 1 && (r.at[i + 1] ?? Infinity) <= v) i++
+    if (i >= n - 1) return n - 1 + (v - (r.at[n - 1] ?? 0)) / ((r.w[n - 1] ?? 0) + GAP)
+    const a = r.at[i] ?? 0
+    return i + (v - a) / ((r.at[i + 1] ?? 0) - a)
   }
   function hearWide(map: ShelfMap) {
     let press: { id: number; x: number; far: boolean; grab: number } | null = null
@@ -1536,7 +1529,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       }
       // where the frame was caught, in columns from the row's start at the box's left (outside the frame: its middle)
       const x = mapX(map, e) / map.step
-      const first = r.at.findIndex((at, i) => r.x + at >= 0 && r.x + at + r.w[i] <= (geo?.W ?? 0))
+      const first = r.at.findIndex((at, i) => r.x + at >= 0 && r.x + at + (r.w[i] ?? 0) <= (geo?.W ?? 0))
       const n = framed()
       const inside = first >= 0 && x >= first && x <= first + n
       press = { id: e.pointerId, x: e.clientX, far: false, grab: inside ? x - indexOfPlace(r, -r.x) : n / 2 }
@@ -1712,7 +1705,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
 
     decideMode()
     syncHits()
-    labelText(books[first]) // gives the label its height before the room is measured
+    const firstBook = books[first]
+    if (firstBook) labelText(firstBook) // gives the label its height before the room is measured
     select(first, { instant: true })
     const seenFirst = [inHand()?.frontOut, ...items.filter((it, i) => !!it && (mode === "strip" || i !== first)).map((it) => it?.el.querySelector(".ps-b3d-spine"))].filter(
       (el): el is HTMLElement => !!el,
@@ -1747,13 +1741,15 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     // (those whose spines are made: a long strip makes only the spines in sight)
     books.forEach((_, i) => after(() => mode === "strip" && !dead && items[i] && handOf(i), 200 + i * 40))
     app.classList.add("is-ready")
-    if (lost) opts.say?.(LOST_LINK, { held: opts.start?.held })
+    const held = opts.start?.held
+    if (lost) opts.say?.(LOST_LINK, { ...(held !== undefined && { held }) })
     const s = opts.start
-    if (s?.focus != null && hitEls[s.focus]) {
+    const focusEl = s?.focus != null ? hitEls[s.focus] : undefined
+    if (focusEl) {
       app.classList.add("is-kbd")
-      hitEls[s.focus].focus({ preventScroll: true, focusVisible: true } as FocusOptions)
+      focusEl.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
     } else if (host.closest(".pk-full")) app.focus({ preventScroll: true }) // full view: the keys are the shelf's
-    if (s?.credits) openCredits()
+    if (s?.credits && opts.credits !== false) openCredits()
   }
 
   let rs = 0

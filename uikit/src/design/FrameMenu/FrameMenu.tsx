@@ -1,7 +1,7 @@
 import { Fragment, useRef } from "react"
 import { useUNSAFE_PortalContext } from "react-aria"
 import { createPortal } from "react-dom"
-import { winBox, winOf } from "../../kit/win"
+import { winBox, winOf } from "../../core/win"
 import { Menu, MenuItem, MenuRule } from "../../ui/Menu/Menu"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import { type FrameMenuCommand, type FrameMenuKind, type FrameMenuState, MENU_W, menuRows } from "./rows"
@@ -80,7 +80,7 @@ export function FrameMenu({ kind, at, onAction, onClose, label = "Frame", ...sta
             <Fragment key={rows[0]?.id ?? g}>
               {g > 0 ? <MenuRule /> : null}
               {rows.map((r) => (
-                <MenuItem key={r.id} id={r.id} keys={r.keys}>
+                <MenuItem key={r.id} id={r.id} {...(r.keys === undefined ? {} : { keys: r.keys })}>
                   {r.label}
                 </MenuItem>
               ))}

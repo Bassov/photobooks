@@ -192,6 +192,128 @@ export function blockedAndPendingCleared(): SessionLockPatch {
   return { blockedBookId: null, ...regrantSettled() }
 }
 
+/** Access idle; out of book-blocked and access-required. */
+export function accessCleared(): SessionLockPatch {
+  return { accessPhase: 'idle', ...blockedAndPendingCleared() }
+}
+
+/** → access-required: the ids a regrant reopens; access needs a grant. */
+export function permissionRequired(
+  libraryId: string | null,
+  bookId: string | null,
+): SessionLockPatch {
+  return {
+    ...regrantPending(libraryId, bookId),
+    accessPhase: 'permission-required',
+  }
+}
+
+/**
+ * A `projectSession.ts` path's writes to the store's flat fields
+ * (craft-session-state step 6), in the order today's setters made them.
+ */
+export type SessionPathPatch = SessionLockPatch &
+  Partial<SessionUi> & {
+    libraryId?: string | null
+    libraryLabel?: string | null
+    surface?: ProjectSessionSurface
+    restorePending?: boolean
+  }
+
+/** Any → unsupported; nothing left to restore. */
+export function unsupportedEntered(): SessionPathPatch {
+  return { surface: 'unsupported', restorePending: false }
+}
+
+/** → the editor surface (session-only editor, new book, sample book). */
+export function editorEntered(): SessionPathPatch {
+  return { surface: 'editor' }
+}
+
+/** The open book is left or deleted: no book id. */
+export function bookClosed(): SessionPathPatch {
+  return { bookId: null }
+}
+
+/** A new library book is created and locked: it is the open book. */
+export function bookCreated(bookId: string): SessionPathPatch {
+  return { bookId }
+}
+
+/** Leaving the book keeps (or rebinds) the library under `libraryId`. */
+export function libraryKept(libraryId: string): SessionPathPatch {
+  return { libraryId }
+}
+
+/** The kept library's label, read after the rebind. */
+export function libraryLabelRead(label: string | null): SessionPathPatch {
+  return { libraryLabel: label }
+}
+
+/**
+ * The leave settles: no home error, the library screen when a library id is
+ * kept (else welcome), recents re-read.
+ */
+export function bookLeftToLibrary(
+  libraryId: string | null,
+  recentsRevision: number,
+): SessionPathPatch {
+  return {
+    homeError: null,
+    surface: libraryId !== null ? 'library' : 'welcome',
+    recentsRevision: recentsRevision + 1,
+  }
+}
+
+/** The library's book list changed: recents re-read. */
+export function recentsBumped(recentsRevision: number): SessionPathPatch {
+  return { recentsRevision: recentsRevision + 1 }
+}
+
+/** Test seam: force the surface; off the editor nothing is restoring. */
+export function surfaceForced(
+  surface: ProjectSessionSurface,
+): SessionPathPatch {
+  if (surface === 'editor') return { surface }
+  return { surface, restorePending: false }
+}
+
+/** Test seam: force the access phase. */
+export function accessForced(accessPhase: AccessPhase): SessionPathPatch {
+  return { accessPhase }
+}
+
+/** Test seam: the given snapshot fields only, in this order. */
+export function snapshotPatched(patch: {
+  restorePending?: boolean
+  libraryLabel?: string | null
+  homeError?: string | null
+  actionBusy?: boolean
+}): SessionPathPatch {
+  const next: SessionPathPatch = {}
+  if (patch.restorePending !== undefined) {
+    next.restorePending = patch.restorePending
+  }
+  if (patch.libraryLabel !== undefined) next.libraryLabel = patch.libraryLabel
+  if (patch.homeError !== undefined) next.homeError = patch.homeError
+  if (patch.actionBusy !== undefined) next.actionBusy = patch.actionBusy
+  return next
+}
+
+/** Test seam: a seeded library on its library screen, no book, access idle. */
+export function librarySeeded(
+  libraryId: string,
+  libraryLabel: string,
+): SessionPathPatch {
+  return {
+    libraryId,
+    libraryLabel,
+    bookId: null,
+    surface: 'library',
+    accessPhase: 'idle',
+  }
+}
+
 /** The bound library of any phase, or `null`. */
 export function boundLibraryOf(state: EditorSessionState): BoundLibrary | null {
   switch (state.phase) {
