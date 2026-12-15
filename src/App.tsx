@@ -1,5 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { EditorShell } from './editor/EditorShell'
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { LibraryScreen } from './editor/LibraryScreen'
 import { UnsupportedBrowserScreen } from './editor/UnsupportedBrowserScreen'
 import { WelcomeScreen } from './editor/WelcomeScreen'
@@ -8,6 +7,19 @@ import {
   subscribeProjectSession,
 } from './editor/projectSession'
 import { startProductSession } from './editor/session/startProductSession'
+import { loadTreePart, treeChunkRecovery } from './uiTree'
+
+// The editor's own chunk, its CSS with it: the welcome and library screens
+// mount without evaluating it (one ~100 ms task on CI inside the tree's).
+const EditorShell = lazy(() =>
+  loadTreePart(
+    () =>
+      import('./editor/EditorShell').then(({ EditorShell }) => ({
+        default: EditorShell,
+      })),
+    treeChunkRecovery,
+  ),
+)
 
 function App() {
   const project = useSyncExternalStore(
@@ -29,7 +41,11 @@ function App() {
   if (project.surface === 'library') {
     return <LibraryScreen />
   }
-  return <EditorShell />
+  return (
+    <Suspense fallback={null}>
+      <EditorShell />
+    </Suspense>
+  )
 }
 
 export default App
