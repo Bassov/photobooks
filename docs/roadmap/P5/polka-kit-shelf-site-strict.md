@@ -3,6 +3,7 @@
 Tag: prep
 Milestone: P5
 Title: The kit's site modules pass the app's strict tsc (KH8a)
+Status: done
 
 Why: polka-site-mount (P46c) stopped before any edit: opening `reading` and `shelf` in the shelf door `src/shelf/kit.ts` gave 308 errors of the app's strict tsc (`noUncheckedIndexedAccess`, `strictNullChecks`, `exactOptionalPropertyTypes`) in `uikit/src/shelf/site/*.ts`. This item fixes the types; KH8b opens the door lines. Kind `[prep]`: no behaviour and no pixel change.
 
