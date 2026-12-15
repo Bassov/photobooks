@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-kit-single-ends
+Status: done
 
 ## Scope
 
@@ -14,7 +15,7 @@ KS4 of `rd-prod-w2-1` (§2, §3.6, §4, §5's KS4 row with S9–S13, §7, §8; l
 interface-size checks; D9: no Cyrillic gaps.
 
 - [ ] `Flatplan/Plan.tsx`: a single page's row pressed and moved 4 px lifts nothing and says `Page 1 stays the first
-  page` / `Page 110 stays the last page` while the button is held.
+page` / `Page 110 stays the last page` while the button is held.
 - [ ] `Flatplan/useBookKeys.ts`: Alt ↑ ↓ on a single page, Alt ↑ on the first pair, Alt ↓ on the last pair move
       nothing and say the two sentences.
 - [ ] `demo/bookOps.ts` + test: labels and move sentences by the product's labels; the ends' add, duplicate and
