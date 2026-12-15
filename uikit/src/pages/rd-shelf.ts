@@ -105,7 +105,10 @@ const site = feature("personal-site", "The shelf", [
   "No script, 1 book", // SH23
   "No script, 100 books", // SH24
   "No script, no books", // SH25
+  "No script, a book’s address", // SH26
+  "No script, a book’s address, phone", // SH27
   "No script, long titles", // SH28
+  "No script, a book’s address, long title", // SH29
   "Before the shelf is whole", // SH20
     "Photo credits", // SH21
   ],
