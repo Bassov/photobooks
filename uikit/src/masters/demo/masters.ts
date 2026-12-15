@@ -2,26 +2,13 @@ import { BOOK } from "../../book/demo/book"
 import { type DesignFrame, type DesignGrid, SPREAD_MM } from "../../design/demo/spreads"
 import { clampGrid, type GridKey } from "../../design/demo/spreadPanel"
 import { partChar } from "../../design/demo/typing"
+import type { Master } from "../types"
 
 /* The sample book's masters (Studio kit.js `MASTERS`, `MASTER_OF`; hand-off rd-masters 4.1, 4.2, 4.4; Designer
    Spec rd-demo-book 4): the default A on 53 spreads, B on pages 1–2, none on 109–110. Kit only: the product keeps
    its own. */
 
-/** A master of the book: its letter (its place in the row, never typed), its name and what its panel sets (rd-masters
- *  M9): its grid, `Same on all sides` and the page-number switch. A master made in the row has none of its own yet
- *  and takes A's (`gridOfMaster`, `numbersOn`). */
-export interface Master {
-  letter: string
-  name: string
-  grid?: DesignGrid
-  /** `Same on all sides`: a margin typed sets all four. */
-  same?: boolean
-  /** `Show on this master`: the page numbers' `#` chips on the master and the numbers of its spreads. */
-  numbers?: boolean
-  /** Its texts, text frames of its own spread (rd-masters M11), as typed, moved and drawn there; its letter's sample
-   *  texts when not set (`textsOf`). */
-  texts?: readonly DesignFrame[]
-}
+export type { Master }
 
 const MX = 18 / SPREAD_MM.w
 const MY = 18 / SPREAD_MM.h
