@@ -19,6 +19,7 @@ Title: Bug: /next-roadmap-item polka-kit-preview-book
       what goes full screen) by value; nothing in `preview.ts`'s closure reads the sample or the demo. The sample's
       values come from `PreviewMount.tsx` and `SessionPreview.tsx`.
 - [x] `frame/Preview/PreviewHost*`: untouched if it does not read the demo.
+- [x] `book/SpreadPaper/paperTone.ts` (one import line): only if the closure test finds a `demo/` module through it.
 - **Browser check:** none beyond the kit e2e below (no pixel change).
 
 ## Done when
