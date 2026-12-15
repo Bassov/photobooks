@@ -337,14 +337,7 @@ const DESIGN_ALLOW_RE = new RegExp(
 )
 /** The Masters door (Designer Spec rd-prod-w4 §3 KM0): closed parts of `uikit/src/masters/`. */
 export const KIT_MASTERS_TS = `${TREE}/kitMasters.ts`
-/**
- * Modules of `uikit/src/` the Masters door opens, in this order; each KM item adds what it closed.
- * Held back: `ItemMenu` (the app's strict tsc refuses its `keys` prop under
- * `exactOptionalPropertyTypes`); by T6: `MasterSurface/MasterBar` (reaches `frame/SpreadBar/`, and
- * `frame/Table/` through `frame/ZoomItem/`); `types`, `MasterTagButton`, `TagMenu`,
- * `CarriedMaster`, `MasterPaper`, `MastersRow`, `ChangedPanel` (reach `design/types`,
- * which `kitDesign.ts` does not name, and more `design/` parts).
- */
+/** Modules of `uikit/src/` the Masters door opens, in this order; each KM item adds what it closed. */
 export const MASTERS_MODULES = Object.freeze([
   'masters/CarriedMaster/useMasterCarry',
   'masters/EditBand/EditBand',
@@ -353,6 +346,24 @@ export const MASTERS_MODULES = Object.freeze([
   'masters/changeWord',
   'masters/words',
 ])
+/**
+ * Parts of `uikit/src/masters/` KM0 to KM4 made door-ready that the door holds back, each with why;
+ * a KM item that fixes one moves it to `MASTERS_MODULES`.
+ */
+export const MASTERS_HELD_BACK = Object.freeze({
+  'masters/ItemMenu/ItemMenu':
+    "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
+  'masters/MasterSurface/MasterBar':
+    'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
+  'masters/types': 'T6: design/types',
+  'masters/MasterTagButton/MasterTagButton': 'T6: design/types',
+  'masters/TagMenu/TagMenu': 'T6: design/types',
+  'masters/CarriedMaster/CarriedMaster': 'T6: design/types, MasterPaper',
+  'masters/MasterPaper/MasterPaper':
+    'T6: design/GridUnder/, design/TextFrame/, design/types, design/typing',
+  'masters/MastersRow/MastersRow': 'T6: design/types, MasterPaper',
+  'masters/ChangedPanel/ChangedPanel': 'T6: design/Inspector/',
+})
 /** The Masters door's closure, as the Spec lists it (rd-prod-w4 §3): folders, then modules. */
 const MASTERS_ALLOW_FOLDERS = Object.freeze([
   'ui',

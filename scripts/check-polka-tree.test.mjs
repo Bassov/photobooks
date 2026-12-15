@@ -25,6 +25,7 @@ import {
   KIT_SHELF_TS,
   KIT_START_TS,
   KIT_TS,
+  MASTERS_HELD_BACK,
   MASTERS_MODULES,
   SAMPLE_MODULES,
   SETTINGS_MODULES,
@@ -1019,6 +1020,15 @@ describe('the Design door kitDesign.ts', () => {
 })
 
 describe('the Masters door kitMasters.ts', () => {
+  it('holds back the named parts: none is a door line, each says why', () => {
+    const real = fs.readFileSync(path.join(ROOT, KIT_MASTERS_TS), 'utf8')
+    for (const [m, why] of Object.entries(MASTERS_HELD_BACK)) {
+      expect(MASTERS_MODULES, m).not.toContain(m)
+      expect(real, m).not.toContain(`uikit/src/${m}'`)
+      expect(why, m).toMatch(/^(?:T6|app strict tsc): /)
+    }
+  })
+
   it('T1 fails a Masters door line out of order or not its own', () => {
     const [first, second] = MASTERS_MODULES
     const swapped = doorOf([second, first, ...MASTERS_MODULES.slice(2)])
