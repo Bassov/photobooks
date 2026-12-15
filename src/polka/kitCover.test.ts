@@ -18,13 +18,21 @@ const modules = import.meta.glob<Record<string, unknown>>(
     // P37b: Book settings by props and its values' rules
     '../../uikit/src/cover/BookSettings/BookSettingsView.tsx',
     '../../uikit/src/cover/settings.ts',
+    // P34a: the cover's rules, the face, the set and the bar by props
+    '../../uikit/src/cover/types.ts',
+    '../../uikit/src/cover/designs.ts',
+    '../../uikit/src/cover/shop.ts',
+    '../../uikit/src/cover/fontWords.ts',
+    '../../uikit/src/cover/CoverFace/CoverFaceView.tsx',
+    '../../uikit/src/cover/CoverSet/CoverSetView.tsx',
+    '../../uikit/src/cover/CoverBar/CoverBarView.tsx',
   ],
   { eager: true },
 )
 
 describe('polka kit Cover door', () => {
-  it('resolves each of the 11 Cover modules', () => {
-    expect(Object.keys(modules)).toHaveLength(11)
+  it('resolves each of the 18 Cover modules', () => {
+    expect(Object.keys(modules)).toHaveLength(18)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

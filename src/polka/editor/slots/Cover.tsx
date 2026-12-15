@@ -1,4 +1,2 @@
-/** Stand-in (Spec rd-prod-w5): the cover on the table. Draws nothing until P34a replaces this file. */
-export function Cover() {
-  return null
-}
+/** The cover on the table (Spec rd-prod-w5 §5 P34a): the kit's set and bar over the open book. */
+export { CoverScreen as Cover } from '../../cover/CoverScreen'

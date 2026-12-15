@@ -38,6 +38,10 @@ vi.mock('./slots/BookSettings', () => ({
     </div>
   ),
 }))
+// The Cover's own tests cover it (it measures fonts the DOM here has none of).
+vi.mock('./slots/Cover', () => ({
+  Cover: () => <div aria-label="Cover screen" />,
+}))
 
 const { EditorScreen } = await import('./EditorScreen')
 const { getView, open, openCover, openEndpaper, resetView } =
@@ -133,6 +137,7 @@ describe('EditorScreen', () => {
       openCover()
     })
     expect(frame()?.getAttribute('data-view')).toBe('cover')
+    expect(screen.getByLabelText('Cover screen')).toBeTruthy()
     act(() => {
       openEndpaper('front')
     })

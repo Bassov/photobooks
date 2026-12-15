@@ -42,9 +42,9 @@ export interface FontListProps {
   /** Its left edge from the bar's, in px (the left-edge rule, worked out by `CoverBar`). */
   crossOffset: number
   /** The reader of font files (C17, held by `CoverBar`); without it the last row reads nothing. */
-  reader?: FontReader
+  reader?: FontReader | undefined
   /** What the list says at its foot, under the last row. */
-  foot?: FontFoot
+  foot?: FontFoot | undefined
   /** The built-in faces the list offers, `inBook` ones under `In this book`. */
   faces: readonly CoverFont[]
   /** The book's fonts added from files (C16): last under `In this book`, each in its own face. */
@@ -52,7 +52,7 @@ export interface FontListProps {
   /** The words for a font that did not load, with its file's name (`fontWords` with the caller's fallback). */
   words: (kind: FontSaying, file: string) => FontWords
   /** `Add a font file…` and the rule above it are drawn (default); `false`: neither, nor the file input. */
-  canAdd?: boolean
+  canAdd?: boolean | undefined
 }
 
 /** A row's font: a built-in one in its family (and italic), or a font added from a file in its own face. */
@@ -123,7 +123,7 @@ function FontRow({
   words,
 }: {
   row: RowFont
-  describedBy?: string
+  describedBy?: string | undefined
   words: FontListProps["words"]
 }) {
   const { name } = row.font
@@ -138,7 +138,7 @@ function FontRow({
       id={name}
       textValue={name}
       className="pk-list-row pk-fontlist-row"
-      style={rowStyle(row)}
+      style={rowStyle(row) ?? {}}
     >
       {({ isSelected }) => (
         <>
@@ -382,7 +382,7 @@ export function FontList({
                     }}
                     className="pk-fontlist-add"
                     aria-label={busy === null ? "Add a font file" : `Adding ${busy}`}
-                    aria-describedby={busy !== null ? undefined : refused ? `${exts} ${warn}` : exts}
+                    {...(busy === null && { "aria-describedby": refused ? `${exts} ${warn}` : exts })}
                     isPending={busy !== null}
                     onPress={() => {
                       if (reader && !reader.reading) file.current?.click()

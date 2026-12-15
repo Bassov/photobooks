@@ -173,7 +173,7 @@ export function CoverBarView({
   return (
     <div className="pk-coverbar">
       <div ref={bar} className="pk-bar" role="toolbar" aria-label="Cover">
-        <Pager label="Cover" isFirst onNext={onNext} />
+        <Pager label="Cover" isFirst {...(onNext !== undefined && { onNext })} />
         <ToolbarRule />
         <div className="pk-coverbar-group" role="group" aria-label="Title font">
           <span className="pk-coverbar-label" aria-hidden="true">

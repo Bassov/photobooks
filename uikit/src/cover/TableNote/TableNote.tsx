@@ -6,7 +6,7 @@ export interface TableNoteProps {
   at: number | string
   children: ReactNode
   /** The note's element, for what keeps clear of it (the Title font list, C3). */
-  ref?: Ref<HTMLSpanElement>
+  ref?: Ref<HTMLSpanElement> | undefined
 }
 
 /** A note on the table under a paper (Studio kit.css `.k-spine-note`): one line, centred on its point, 14 px under

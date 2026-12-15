@@ -225,6 +225,9 @@ export const KIT_COVER_TS = `${TREE}/kitCover.ts`
  * `CoverSetView` and the `PhotoInFrame`, `PhotoBar` closure, and T6 refuses
  * `CoverPhotoView` (it reaches `book/SpreadPaper/paperSrc`); so CoverFaceView,
  * CoverSetView, CoverPhotoView wait for a KC item that fixes them.
+ * P34a opens the face, the set and the bar (type-only fixes in the kit) with their
+ * rules: the cover's types, designs, shop and the font list's words.
+ * `CoverPhotoView` stays held back (T6, paperSrc).
  */
 export const COVER_MODULES = Object.freeze([
   'cover/BarSwitch/BarSwitch',
@@ -238,6 +241,13 @@ export const COVER_MODULES = Object.freeze([
   'cover/CoverText/CoverText',
   'cover/BookSettings/BookSettingsView',
   'cover/settings',
+  'cover/types',
+  'cover/designs',
+  'cover/shop',
+  'cover/fontWords',
+  'cover/CoverFace/CoverFaceView',
+  'cover/CoverSet/CoverSetView',
+  'cover/CoverBar/CoverBarView',
 ])
 /** The Settings door (Designer Spec rd-prod-w7 §3 KS0): closed parts of `uikit/src/settings/`. */
 export const KIT_SETTINGS_TS = `${TREE}/kitSettings.ts`
