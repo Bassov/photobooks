@@ -15,10 +15,10 @@ export const NO_SCRIPT = "The books on this shelf are stood up by a script, and 
 export interface PageOptions {
   /** Where `Make your own` leads; absent: the button stands without a link; `null`: it is not drawn, and
    *  `Made with Polka` stands alone in the footer. */
-  makeHref?: string | null
+  makeHref?: string | null | undefined
   /** `noscript`: the page as a browser without scripts has it, with the no-script line. `loading` writes the same
    *  markup as no hold (the shelf holds it at the paper by class, once mounted). */
-  hold?: "loading" | "noscript"
+  hold?: "loading" | "noscript" | undefined
 }
 
 /** One escape for every text and attribute the page writes (`&` first, so no entity is escaped twice). */

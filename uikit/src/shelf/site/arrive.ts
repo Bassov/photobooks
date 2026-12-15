@@ -23,14 +23,14 @@ export interface Arrive {
   /** The element that clips the picture and holds its colour; the picture is appended to it. */
   ground: HTMLElement
   /** The place's colour (`tone ?? dominant`); none: a picture that does not arrive calls `lost`. */
-  colour?: string
+  colour?: string | undefined
   /** The picture's address. */
   src: string
   /** A demo's hold: the picture is never asked and waits for as long as the page is open. */
-  late?: boolean
+  late?: boolean | undefined
   /** A demo's forced failure (`Site`'s `lost`): the failure is noted on behalf of this set (`arrival.failHeld`), so
    *  it is forgotten when the demo leaves (`leave`); a real failure stays by address (Spec 4). */
-  forced?: Set<string>
+  forced?: Set<string> | undefined
   /** A picture with no colour that did not arrive (rd-shelf 4.6: the place takes its empty look). */
   lost?: (img: HTMLImageElement) => void
 }
