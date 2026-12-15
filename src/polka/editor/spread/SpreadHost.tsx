@@ -19,8 +19,14 @@ import { sideOf } from '../paper/usePaper'
 import { useView } from '../state/view'
 import { followCamera, pagerWords, type CameraView } from './arrange'
 import { CaptionHost } from './CaptionHost'
+import { PhotoBarHost } from './PhotoBarHost'
 import { turnPager, usePick } from './usePick'
 import './spread.css'
+
+// TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
+if (import.meta.env.VITE_TEST_FIXTURES === '1') {
+  void import('./testing/spreadTestApi')
+}
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
 
@@ -147,6 +153,17 @@ export function SpreadHost({
             />,
             table,
           )}
+      {table === null || index < 0 || pickedFrame === null ? null : (
+        <PhotoBarHost
+          key={pickedFrame}
+          spreadId={spreadId}
+          frameId={pickedFrame}
+          table={table}
+          caption={caption}
+          onCaption={onCaption}
+          follow={transform}
+        />
+      )}
       {view === null || index < 0
         ? null
         : createPortal(
