@@ -167,6 +167,10 @@ export const BOOK_MODULES = Object.freeze([
   'book/LayoutsSheet/words',
   'book/Making/Making',
   'book/Making/timing',
+  'book/SpreadPaper/PaperBox',
+  'book/SpreadPaper/Slot',
+  'book/SpreadOnTable/OnTable',
+  'book/CaptionField/CaptionField',
 ])
 /** The Finish door (Designer Spec rd-prod-w6 §3 KF0): closed parts of `uikit/src/finish/`. */
 export const KIT_FINISH_TS = `${TREE}/kitFinish.ts`

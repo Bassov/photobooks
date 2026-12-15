@@ -5,7 +5,7 @@
 - [x] 3. `spread/SpreadHost.tsx` + `spread.css` + `slots/Spread.tsx`: `OnTable` over the table, product paper, camera follow (`SpreadHost.test.tsx`, e2e A1, camera).
 - [x] 4. `spread/usePick.ts`: click pick / let go, Esc, ← → (`SpreadHost.test.tsx`, e2e A2, pick).
 - [x] 5. `spread/CaptionHost.tsx` + `photoActions.ts`: kit `CaptionField`, one step `Edit caption`, no-room toast (`SpreadHost.test.tsx`, e2e A4).
-- [ ] 6. `scripts/check-polka-tree.mjs` BOOK_MODULES lines (held by #1211).
+- [x] 6. `scripts/check-polka-tree.mjs` BOOK_MODULES lines (after #1211 merged).
 
 ## Manual test scenarios
 
