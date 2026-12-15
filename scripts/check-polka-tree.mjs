@@ -153,6 +153,9 @@ export const FRAME_MODULES = Object.freeze([
   'frame/ZoomItem/ZoomItem',
   'frame/PhotoBar/PhotoBar',
   'frame/PhotoBar/placePhotoBar',
+  'frame/Tray/Tray',
+  'frame/Tray/trayModel',
+  'frame/Tray/trayFolder',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
