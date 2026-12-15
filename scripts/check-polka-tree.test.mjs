@@ -971,6 +971,23 @@ describe('the Design door kitDesign.ts', () => {
     ]) {
       expect(reach(ok), ok).toEqual([])
     }
+    /** @param {string} sheet repo-relative stylesheet the part imports */
+    const reachSheet = (sheet) => {
+      const root = tmpRoot({
+        'uikit/src/design/MasterItem/MasterItem.tsx': `import '../../../../${sheet}'\nexport const m = 1\n`,
+        [sheet]: '.a { color: red; }\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_DESIGN_TS,
+        "export * from '../../uikit/src/design/MasterItem/MasterItem'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    // the paper's sheet alone (the master item's type and place, KM4), not another of SpreadPaper's
+    expect(reachSheet('uikit/src/book/SpreadPaper/SpreadPaper.css')).toEqual([])
+    expect(reachSheet('uikit/src/book/SpreadPaper/Other.css')).toEqual([
+      'uikit/src/book/SpreadPaper/Other.css',
+    ])
     for (const bad of [
       'uikit/src/design/demo/state.ts',
       'uikit/src/design/scenarios/snap/a.ts',

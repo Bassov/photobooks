@@ -1,9 +1,10 @@
 import { type MouseEvent, type PointerEvent, useContext, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import type { Frame } from "../../book/demo/layouts"
-import { PaperItem } from "../../book/SpreadPaper/PaperItem"
+import type { Frame } from "../../book/types"
+// the item's type and place are the paper's (`PaperItem`'s rules), here before Design's marks as they always were
+import "../../book/SpreadPaper/SpreadPaper.css"
 import { useTableCamera } from "../../frame/Table/Table"
-import type { MasterItemData } from "../demo/spreads"
+import type { MasterItemData } from "../types"
 import { FrameOutline } from "../FrameOutline/FrameOutline"
 import { Handles } from "../Handles/Handles"
 import { MasterItemContext } from "./live"
@@ -30,6 +31,15 @@ export function MasterTag({ text, changed = false }: MasterTagProps) {
 /** The Select tool is in hand and the hand does not pan (rd-masters 4.5: the item answers the Select tool only). */
 const selecting = (el: Element) => !el.closest(".pk-design-table[data-tool], .pk-table-view[data-hand]")
 
+const pct = (f: number) => `${(f * 100).toFixed(4)}%`
+
+export interface MasterItemProps {
+  item: MasterItemData
+  /** `false`: the item's words are not drawn, for a host that paints them itself (rd-prod-w4 KM4, R8); the box keeps
+   *  their size (they stand in it unseen) and the dashed line, the tag and the lines are drawn as ever. */
+  words?: false
+}
+
 /** Something the master adds (Studio kit.css `.k-mhead`, `.k-mnum`, `.is-inh`): a running head or a page number
  *  set in the book's type, its dashed outline and its tag. Behind the photographs. Under a `MasterItemContext`
  *  (rd-masters M12, Spec 4.5) it answers the Select tool: the 1 px ink line under the pointer, a click says where
@@ -37,8 +47,9 @@ const selecting = (el: Element) => !el.closest(".pk-design-table[data-tool], .pk
  *  item is not drawn. Changed on this spread (M13) it is the spread's own: a press or a right click selects it,
  *  selected it shows the 2 px line and the handles of its size on the screen (addendum rd-masters-1) over the
  *  dashed line and its tag spelled out, `changed from master A`; at rest it looks as any item from the master.
- *  Without a context it is drawn only. */
-export function MasterItem({ item: sample }: { item: MasterItemData }) {
+ *  Without a context it is drawn only. The item itself is `book/SpreadPaper/PaperItem`'s markup (its rules in
+ *  `SpreadPaper.css`), drawn here so the part needs no sample type. */
+export function MasterItem({ item: sample, words }: MasterItemProps) {
   const live = useContext(MasterItemContext)
   const item = live?.drawn?.[sample.id] ?? sample
   const cam = useTableCamera()
@@ -113,9 +124,13 @@ export function MasterItem({ item: sample }: { item: MasterItemData }) {
   const zoom = cam?.zoom ?? 1
   const tag = picked ? `changed from master ${live?.master ?? "A"}` : live?.tagOf ? live.tagOf(item) : item.tag
   return (
-    <PaperItem
+    <div
       ref={el}
-      item={item}
+      className="pk-master-item"
+      data-item={item.id}
+      data-kind={item.kind}
+      data-side={item.side}
+      style={{ left: pct(item.x), top: pct(item.y) }}
       data-marks=""
       data-live={usable ? "" : undefined}
       data-look={(usable && usable.under === item.id) || live?.lined === item.id ? "hover" : undefined}
@@ -123,6 +138,13 @@ export function MasterItem({ item: sample }: { item: MasterItemData }) {
       data-picked={picked ? "" : undefined}
       {...handlers}
     >
+      {words === false ? (
+        <span data-words="off" style={{ visibility: "hidden" }}>
+          {item.text}
+        </span>
+      ) : (
+        item.text
+      )}
       {picked && sel
         ? createPortal(
             <div className="pk-master-item-sel" data-sel-item={item.id}>
@@ -132,7 +154,7 @@ export function MasterItem({ item: sample }: { item: MasterItemData }) {
             sel.host,
           )
         : null}
-      {tag === null ? null : <MasterTag text={tag} changed={live ? picked : item.changed} />}
-    </PaperItem>
+      {tag === null ? null : <MasterTag text={tag} changed={live ? picked : item.changed === true} />}
+    </div>
   )
 }

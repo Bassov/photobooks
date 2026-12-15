@@ -1,5 +1,5 @@
 import { createContext } from "react"
-import type { MasterItemData } from "../demo/spreads"
+import type { MasterItemData } from "../types"
 
 /** What a host that lets a master's items be used gives them (rd-masters M12, Spec 4.5). Without it (rd-design's
  *  pages) an item is drawn only: nothing under the pointer, no click, no menu. */
