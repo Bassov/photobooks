@@ -9,20 +9,20 @@ Title: Bug: /next-roadmap-item polka-tray
 P10 of `rd-prod-w2` (spec §8, §2 "Tray data", §4 slots, §13 lane `tray`): the product's photo tray on the kit's
 `Tray`. UI ref `editor-shell-filmstrip`. After K2 `polka-kit-tray` (#1155) and P09a `polka-editor-frame` (#1174).
 
-- [ ] `src/polka/editor/slots/Tray.tsx` replaces the stand-in; `tray/TrayHost.tsx` feeds the kit `Tray`.
-- [ ] `tray/trayPhotos.ts`: `deriveGalleryView` → kit `TrayPhoto`; `placed` = in a frame of a **spread** only (cover
+- [x] `src/polka/editor/slots/Tray.tsx` replaces the stand-in; `tray/TrayHost.tsx` feeds the kit `Tray`.
+- [x] `tray/trayPhotos.ts`: `deriveGalleryView` → kit `TrayPhoto`; `placed` = in a frame of a **spread** only (cover
       and endpapers not counted, filtered here; `core/selectors/placements.ts` unedited); `lowRes` =
       `isAssetLowRes`; `taken` = `getAssetTimeMs`; `missing` from the relink status; `src` the thumb; no `tone`.
-- [ ] `tray/useTrayRun.ts`: `importProgressStore` → `Reading photos`; import errors → `leftOut` with the kit's three
+- [x] `tray/useTrayRun.ts`: `importProgressStore` → `Reading photos`; import errors → `leftOut` with the kit's three
       reasons: unsupported type `format`, HEIC `heic`, else `unread`.
-- [ ] `tray/trayPrefs.ts`: the tile height under the new key `photobooks.polka.tray.v1` (Designer decision).
-- [ ] Folder menu: `Check for new photos` → `checkForNewPhotos()`, then the kit's note with the number;
+- [x] `tray/trayPrefs.ts`: the tile height under the new key `photobooks.polka.tray.v1` (Designer decision).
+- [x] Folder menu: `Check for new photos` → `checkForNewPhotos()`, then the kit's note with the number;
       `Change photo folder…` → the kit's question, then Chrome's folder dialog and `changePhotoFolder()`.
-- [ ] Sort `added | captured | name` (not remembered); counts, `Unplaced`, one low-res counter (no tile badge).
-- [ ] A click on a placed tile (the tick) → the photo's next frame on a spread → `view.open(spread)` with the frame
+- [x] Sort `added | captured | name` (not remembered); counts, `Unplaced`, one low-res counter (no tile badge).
+- [x] A click on a placed tile (the tick) → the photo's next frame on a spread → `view.open(spread)` with the frame
       picked. `onCarry`, `sources`, `onChoose` → `state/carry`, `state/replace`.
-- [ ] `Fill empty frames` → op `fillBook` in the tray's present order; the kit's off reasons.
-- [ ] Door lines in `src/polka/kitFrame.ts` (+ test) for `Tray`, `trayModel`, `trayFolder`, with their
+- [x] `Fill empty frames` → op `fillBook` in the tray's present order; the kit's off reasons.
+- [x] Door lines in `src/polka/kitFrame.ts` (+ test) for `Tray`, `trayModel`, `trayFolder`, with their
       `FRAME_MODULES` entries in `scripts/check-polka-tree.mjs` (tray lines only).
 - **Browser check:** `e2e/polka-tray.spec.ts` at 1440 × 900: T1 "Photos placed" rects and counts with a 12-photo
   folder; T2 `Reading photos`, files not added with three reasons; T3 `Unplaced`, "Every photo placed", the sort
