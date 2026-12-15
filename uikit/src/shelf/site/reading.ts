@@ -120,7 +120,8 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
     if (dead) return
     current = null
     opts.select(n)
-    void open(books[n], 0)
+    const book = books[n]
+    if (book) void open(book, 0)
   }
 
   // a scenario's still: the linked book open at its view, once the shelf under it is whole (its start takes the

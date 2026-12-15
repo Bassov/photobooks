@@ -475,8 +475,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-design-text](roadmap/P5/polka-kit-design-text.md) — Bug: /next-roadmap-item polka-kit-design-text
 - [ ] [lite] [review-f18a-test-build-honest-writes](roadmap/P5/review-f18a-test-build-honest-writes.md) — Bug: /next-roadmap-item review-f18a-test-build-honest-writes
 - [ ] [lite] [review-f18b-test-hooks-off-prod-path](roadmap/P5/review-f18b-test-hooks-off-prod-path.md) — Bug: /next-roadmap-item review-f18b-test-hooks-off-prod-path
+- [ ] [feature] [polka-kit-inspector-frame](roadmap/P5/polka-kit-inspector-frame.md) — Bug: /next-roadmap-item polka-kit-inspector-frame
 - [ ] [lite] [polka-kit-settings-library-site](roadmap/P5/polka-kit-settings-library-site.md) — Bug: /next-roadmap-item polka-kit-settings-library-site
 - [ ] [lite] [polka-kit-settings-shops](roadmap/P5/polka-kit-settings-shops.md) — Bug: /next-roadmap-item polka-kit-settings-shops
+- [ ] [lite] [polka-kit-settings-key](roadmap/P5/polka-kit-settings-key.md) — Bug: /next-roadmap-item polka-kit-settings-key
 - [ ] [lite] [polka-kit-cover-model](roadmap/P5/polka-kit-cover-model.md) — Bug: /next-roadmap-item polka-kit-cover-model
 - [ ] [feature] [polka-kit-tray](roadmap/P5/polka-kit-tray.md) — Bug: /next-roadmap-item polka-kit-tray
 - [ ] [feature] [polka-kit-site-files](roadmap/P5/polka-kit-site-files.md) — Bug: /next-roadmap-item polka-kit-site-files
@@ -485,6 +487,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-kit-preview-book](roadmap/P5/polka-kit-preview-book.md) — Bug: /next-roadmap-item polka-kit-preview-book
 - [ ] [feature] [polka-frame-style-name](roadmap/P5/polka-frame-style-name.md) — Bug: /next-roadmap-item polka-frame-style-name
 - [ ] [feature] [polka-making-core](roadmap/P5/polka-making-core.md) — Bug: /next-roadmap-item polka-making-core
+- [ ] [prep] [polka-kit-shelf-site-strict](roadmap/P5/polka-kit-shelf-site-strict.md) — The kit's site modules pass the app's strict tsc (KH8a)
 - [ ] [feature] [polka-master-letters](roadmap/P5/polka-master-letters.md) — Bug: /next-roadmap-item polka-master-letters
 - [ ] [feature] [polka-master-photos-out](roadmap/P5/polka-master-photos-out.md) — Bug: /next-roadmap-item polka-master-photos-out
 - [ ] [lite] [polka-kit-finish-parts](roadmap/P5/polka-kit-finish-parts.md) — Bug: /next-roadmap-item polka-kit-finish-parts
@@ -499,6 +502,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-plan](roadmap/P5/polka-kit-plan.md) — Bug: /next-roadmap-item polka-kit-plan
 - [ ] [feature] [polka-kit-paper](roadmap/P5/polka-kit-paper.md) — Bug: /next-roadmap-item polka-kit-paper
 - [ ] [lite] [polka-kit-finish-hidden](roadmap/P5/polka-kit-finish-hidden.md) — Bug: /next-roadmap-item polka-kit-finish-hidden
+- [ ] [lite] [polka-finish-door-parts](roadmap/P5/polka-finish-door-parts.md) — Bug: /next-roadmap-item polka-finish-door-parts
 - [ ] [feature] [polka-paper](roadmap/P5/polka-paper.md) — Bug: /next-roadmap-item polka-paper
 - [ ] [lite] [polka-paper-under](roadmap/P5/polka-paper-under.md) — Bug: /next-roadmap-item polka-paper-under
 - [ ] [lite] [stryker-polka-related](roadmap/P5/stryker-polka-related.md) — Bug: /next-roadmap-item stryker-polka-related
@@ -519,6 +523,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r93-making-pace](roadmap/P5/design-r93-making-pace.md) — Bug: /next-roadmap-item design-r93-making-pace
 - [ ] [feature] [polka-cover-pdf](roadmap/P5/polka-cover-pdf.md) — Bug: /next-roadmap-item polka-cover-pdf
 - [ ] [lite] [polka-cover-fonts](roadmap/P5/polka-cover-fonts.md) — Bug: /next-roadmap-item polka-cover-fonts
+- [ ] [lite] [polka-bar-tooltip-pixel](roadmap/P5/polka-bar-tooltip-pixel.md) — Bug: /next-roadmap-item polka-bar-tooltip-pixel
 - [ ] [prep] [polka-cover-font-file](roadmap/P5/polka-cover-font-file.md) — Bug: /next-roadmap-item polka-cover-font-file
 - [ ] [feature] [craft-hit-testing](roadmap/P5/craft-hit-testing.md) — Bug: /next-roadmap-item craft-hit-testing
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace

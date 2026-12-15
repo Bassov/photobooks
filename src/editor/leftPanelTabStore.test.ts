@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getFrameSelection, setFrameSelection } from './frameSelection'
 import {
   getLeftPanelTab,
   getPickedParentId,
@@ -44,6 +45,23 @@ describe('leftPanelTabStore', () => {
 
     expect(getPickedParentId()).toBe('p1')
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-entering Masters keeps the frame and the picked parent', () => {
+    setLeftPanelTab('masters')
+    setPickedParentId('p1')
+    setFrameSelection({ spreadId: 'p1', frameIds: ['f1'] })
+    setLeftPanelTab('masters')
+    expect(getPickedParentId()).toBe('p1')
+    expect(getFrameSelection()).toEqual({ spreadId: 'p1', frameIds: ['f1'] })
+    setFrameSelection(null)
+  })
+
+  it('stops hearing Pages parent picks after unsubscribing', () => {
+    const listener = vi.fn()
+    subscribeLeftPanelTab(listener)()
+    setPickedParentId('p1')
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it.each([
