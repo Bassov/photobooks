@@ -5,7 +5,6 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -14,6 +13,7 @@ import {
 } from '../../../editor/bookStore'
 import { OnTable, PaperBox, Slot } from '../../kitBook'
 import { SpreadBar, useTableCamera, type Camera } from '../../kitFrame'
+import type { LayoutsBar } from '../layouts/useLayoutsBar'
 import { Paper, type PaperParts } from '../paper/Paper'
 import { sideOf } from '../paper/usePaper'
 import { useView } from '../state/view'
@@ -107,7 +107,7 @@ export function SpreadHost({
   layouts,
 }: {
   spreadId: string
-  layouts: ReactNode
+  layouts: LayoutsBar | null
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
   const [view, setTableView] = useState<HTMLElement | null>(null)
@@ -148,8 +148,9 @@ export function SpreadHost({
               onNext={next}
               isFirst={index === 0}
               isLast={index === ids.length - 1}
-              layouts={layouts}
+              layouts={layouts?.row ?? null}
               shuffleOff={layouts === null}
+              {...(layouts !== null && { onShuffle: layouts.shuffle })}
             />,
             table,
           )}
