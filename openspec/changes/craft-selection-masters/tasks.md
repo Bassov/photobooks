@@ -1,10 +1,10 @@
 ## Implementation
 
-- [ ] 1. Masters context in the `EditorSelection` union + `setMastersContext` (`editorSelection.ts`).
-- [ ] 2. `leftPanelTabStore` exports become views over the union (same API).
-- [ ] 3. Drop redundant caller clears: `LeftPanel`, `MastersPanel`, `SpreadSections`, `MasterSection`.
-- [ ] 4. Order matrix gains the Masters pick; store unit tests.
-- [ ] 5. e2e `craft-selection-masters.spec.ts`: Browser check with a paint probe.
+- [x] 1. Masters context in the `EditorSelection` union + `setMastersContext` (`editorSelection.ts`; `editorSelection.test.tsx` "a tab switch drops the selection and crop mode").
+- [x] 2. `leftPanelTabStore` exports become views over the union (same API; `leftPanelTabStore.test.ts` unchanged and green).
+- [x] 3. Drop redundant caller clears: `LeftPanel`, `MastersPanel`, `SpreadSections`, `MasterSection` (5 Masters clears + 1 cover clear → 0).
+- [x] 4. Order matrix gains the Masters pick; store unit tests (`editorSelection.test.tsx`, 64 cases).
+- [x] 5. e2e `craft-selection-masters.spec.ts`: Browser check with a `topAt` paint probe (fails on `origin/main` at the cover-under-Masters step).
 
 ## Manual test scenarios
 
