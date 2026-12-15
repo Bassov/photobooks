@@ -3,9 +3,9 @@ import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
 import type { SavePhase } from '../../../editor/session/autosaveController'
 import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
 
-/** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Design` P22, `Preview` P50, the size button
- *  P37. `Finish` is `useFinishButton()` (rd-prod-w6 §5 P39a). */
-export const BAR_OFF: readonly TopBarOff[] = ['design', 'preview', 'size']
+/** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Design` P22, `Preview` P50. The size button
+ *  opens Book settings (rd-prod-w5 §8 P37c). `Finish` is `useFinishButton()` (rd-prod-w6 §5 P39a). */
+export const BAR_OFF: readonly TopBarOff[] = ['design', 'preview']
 
 /** Rows of the "…" menu not built yet: `Shortcuts` P20, `Settings` P43. */
 export const MORE_OFF: readonly MoreAction[] = ['shortcuts', 'settings']

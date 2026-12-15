@@ -1,13 +1,16 @@
 import { useState, useSyncExternalStore, type RefObject } from 'react'
 import { PopoverContext } from 'react-aria-components'
-import { bookPrintProfile } from '../../core'
+import { bookPrintProfile, printIssues } from '../../core'
 import {
   dispatchBookOp,
-  getBookPrintProfiles,
   getBookStoreSnapshot,
   subscribeBookStore,
   undoBook,
 } from '../../editor/bookStore'
+import {
+  getPrintProfiles,
+  subscribePrintProfiles,
+} from '../../editor/printProfilesStore'
 import { say } from '../editor/state/toasts'
 import {
   BookSettingsView,
@@ -18,7 +21,7 @@ import {
   opsOf,
   pagesRange,
   pinnedOf,
-  shopOf,
+  shopsOf,
   takenOf,
   valueOf,
   type Pinned,
@@ -37,20 +40,26 @@ const SIZE_BUTTON: RefObject<Element | null> = {
 const TAKEN_KEY = 'pages-taken'
 
 /**
- * Book settings in the product (Designer Spec rd-prod-w5 §8 P37b): the kit's `BookSettingsView` on the open book,
- * hanging from the size button. Size and Pages write the book's ops at once; fewer pages say how many spreads went and
- * the photos back in the tray, with `Undo`. Esc or a click outside calls `onClose`.
+ * Book settings in the product (Designer Spec rd-prod-w5 §8 P37b, P37c): the kit's `BookSettingsView` on the open
+ * book, hanging from the size button. Every row writes the book's ops at once; fewer pages say how many spreads went
+ * and the photos back in the tray, with `Undo`. The shops are the built-in ones and the library's own
+ * (`printProfilesStore`); the kit's warnings follow the book's `printIssues`. Esc or a click outside calls `onClose`.
  */
 export function BookSettingsHost({ onClose }: { onClose: () => void }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const customs = useSyncExternalStore(
+    subscribePrintProfiles,
+    getPrintProfiles,
+    getPrintProfiles,
+  )
   const [pinned, setPinned] = useState<Pinned | null>(null)
-  const profile = bookPrintProfile(book, getBookPrintProfiles())
-  const value = valueOf(book, profile, pinned)
+  const profile = bookPrintProfile(book, customs)
+  const value = valueOf(book, profile, printIssues(book, customs), pinned)
 
   const onChange = (next: BookSettingsValue) => {
     setPinned(pinnedOf(next))
     const before = readBook()
-    for (const op of opsOf(value, next)) dispatchBookOp(op)
+    for (const op of opsOf(value, next, customs)) dispatchBookOp(op)
     // the stepper's least step is two pages: fewer always take a spread
     if (next.pages >= value.pages) return
     const taken = takenOf(before, readBook())
@@ -73,7 +82,7 @@ export function BookSettingsHost({ onClose }: { onClose: () => void }) {
       <BookSettingsView
         value={value}
         onChange={onChange}
-        shops={[shopOf(book, profile)]}
+        shops={shopsOf(book, profile, customs)}
         pages={pagesRange(profile)}
       />
     </PopoverContext.Provider>

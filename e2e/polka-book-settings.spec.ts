@@ -1,10 +1,18 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import {
+  dispatch,
+  openProduct as openBook,
+  openSettings,
+  pageSize,
+  pop,
+  settled,
+  topSize,
+} from './fixtures/polkaBookSettings'
 
 // Designer Spec rd-prod-w5 §8 P37b (polka-book-settings): Book settings in the product, Size and Pages, against the
-// kit's `book-settings` feature. The size button stays off until P37c (`frame/barModel.ts`), so the test calls the
-// bar's `onSize` the way the button will. The test book takes the kit's sample book's size and pages (280 × 210 mm,
-// 110 pages) so its rows read and stand as the kit's `Book settings` scenario.
+// kit's `book-settings` feature, opened by the bar's size button (P37c). The test book takes the kit's sample book's
+// size and pages (280 × 210 mm, 110 pages) so its rows read and stand as the kit's `Book settings` scenario.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -17,11 +25,6 @@ interface BookRead {
   placed: number
 }
 
-const pop = (page: Page) => page.locator('.pk-bs')
-const topSize = (page: Page) =>
-  page.locator('.pk-topbar .pk-size .pk-size-parts > span').first()
-const pageSize = (page: Page) =>
-  pop(page).getByRole('button', { name: /Page size/ })
 const list = (page: Page) => page.locator('.pk-select-pop .pk-list')
 const option = (page: Page, name: string) =>
   list(page)
@@ -41,14 +44,6 @@ const more = (page: Page) => pop(page).getByRole('button', { name: 'More' })
 const endpapers = (page: Page) =>
   pop(page).getByRole('switch', { name: 'Endpapers' })
 const toast = (page: Page) => page.locator('.pk-toast')
-
-async function dispatch(page: Page, op: Record<string, unknown>) {
-  await page.evaluate((bookOp) => {
-    const api = window.__photobooksProject
-    if (!api?.dispatchBookOpForTests) throw new Error('no test api')
-    api.dispatchBookOpForTests(bookOp)
-  }, op)
-}
 
 interface Frame {
   id: string
@@ -114,72 +109,7 @@ const takenOne = (photos: number) =>
 const trim = async (page: Page) => (await readBook(page)).trim
 
 /** `?ui=polka&testLibrary` opens the test library's book in the new editor, at the kit's sample size and pages. */
-async function openProduct(page: Page) {
-  await page.goto('/?ui=polka&testLibrary')
-  await expect(page.locator('main.po-root')).toHaveAttribute(
-    'data-surface',
-    'editor',
-  )
-  await expect(page.locator('header.pk-topbar')).toBeVisible()
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const s = window.__photobooksProject?.getSnapshot() as
-          | {
-              restorePending: boolean
-              actionBusy: boolean
-              bookId: string | null
-            }
-          | undefined
-        return (
-          s !== undefined &&
-          !s.restorePending &&
-          !s.actionBusy &&
-          s.bookId !== null
-        )
-      }),
-    )
-    .toBe(true)
-  await dispatch(page, {
-    type: 'setTrim',
-    widthMm: SAMPLE.widthMm,
-    heightMm: SAMPLE.heightMm,
-  })
-  await dispatch(page, { type: 'setPageCount', pages: SAMPLE.pages })
-  await page.evaluate(() => document.fonts.ready)
-}
-
-/** Book settings opened as the size button will open it (P37c turns the button on): the bar's `onSize`. */
-async function openSettings(page: Page) {
-  await page.evaluate(() => {
-    const button = document.querySelector('.pk-topbar .pk-size')
-    if (!button) throw new Error('no size button')
-    const key = Object.keys(button).find((k) => k.startsWith('__reactFiber$'))
-    interface Fiber {
-      memoizedProps?: { onSize?: unknown }
-      return: Fiber | null
-    }
-    let fiber = key
-      ? ((button as unknown as Record<string, Fiber | null>)[key] ?? null)
-      : null
-    while (fiber && typeof fiber.memoizedProps?.onSize !== 'function')
-      fiber = fiber.return
-    const onSize = fiber?.memoizedProps?.onSize
-    if (typeof onSize !== 'function') throw new Error('no onSize')
-    ;(onSize as () => void)()
-  })
-  await settled(pop(page))
-}
-
-const css = (loc: Locator, prop: string) =>
-  loc.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
-
-/** A faded-in layer's settled state. */
-async function settled(loc: Locator) {
-  await expect(loc).toBeVisible()
-  await expect(loc).not.toHaveAttribute('data-entering')
-  await expect.poll(() => css(loc, 'opacity')).toBe('1')
-}
+const openProduct = (page: Page) => openBook(page, SAMPLE)
 
 async function pick(page: Page, name: string) {
   await pageSize(page).click()

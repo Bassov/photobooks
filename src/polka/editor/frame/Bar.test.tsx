@@ -86,7 +86,8 @@ function renameTo(next: string) {
 
 describe('Bar', () => {
   it('draws the kit’s bar from the book: title, size, pages, saved, steps off', () => {
-    render(<Bar onSize={vi.fn()} />)
+    const onSize = vi.fn()
+    render(<Bar onSize={onSize} />)
     expect(bar()).not.toBeNull()
     expect(btn('Books')).toBeTruthy()
     expect(title()).toBe('Untitled book')
@@ -97,7 +98,11 @@ describe('Bar', () => {
     expect(btn('Undo').getAttribute('aria-disabled')).toBe('true')
     expect(btn('Redo').getAttribute('aria-disabled')).toBe('true')
     expect(btn('Preview')).toHaveProperty('disabled', true)
-    expect(document.querySelector('.pk-size')).toHaveProperty('disabled', true)
+    // the size button opens Book settings (rd-prod-w5 §8 P37c)
+    const size = screen.getByRole('button', { name: /28 × 21 cm/ })
+    expect(size).toHaveProperty('disabled', false)
+    fireEvent.click(size)
+    expect(onSize).toHaveBeenCalledTimes(1)
   })
 
   it('installs today’s keys: Ctrl S with the library, Ctrl Z, the leave save', () => {
