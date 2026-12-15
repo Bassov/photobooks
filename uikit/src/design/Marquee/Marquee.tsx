@@ -1,5 +1,5 @@
-import type { Frame } from "../../book/demo/layouts"
-import { place } from "../demo/place"
+import { place } from "../../book/place"
+import type { Frame } from "../../book/types"
 import "./Marquee.css"
 
 export interface MarqueeProps {

@@ -1,4 +1,4 @@
-import type { EqualGaps } from "../demo/snap"
+import type { EqualGaps } from "../types"
 import { SnapLabel } from "../SnapLabel/SnapLabel"
 import "./GapMeasure.css"
 

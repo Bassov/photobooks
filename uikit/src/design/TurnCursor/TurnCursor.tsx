@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { imageAngle, TURN, TURN_PATH } from "../demo/turn"
+import { imageAngle, TURN, TURN_PATH } from "../turn"
 import "../DesignSurface/DesignSurface.css"
 
 export interface TurnCursorProps {

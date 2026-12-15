@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { useTableCamera } from "../../frame/Table/Table"
-import { RULER_PX, ticks } from "../demo/guides"
-import { SPREAD_MM } from "../demo/spreads"
+import { DEFAULT_SPREAD_MM, RULER_PX, type SpreadMm, ticks } from "../types"
 import "./Rulers.css"
 
 export interface RulersProps {
   /** The spread's width at 100 % (DesignSurface's `DESIGN_SIZE.w`): with the camera's zoom it gives px a mm. */
   spreadW: number
+  /** The spread's size in millimetres (the kit's 560 × 210 when not given). */
+  spreadMm?: SpreadMm
 }
 
 const R = RULER_PX
@@ -16,7 +17,7 @@ const R = RULER_PX
  *  millimetres of the spread from its top left corner, a tick every 5 mm and a figure every 50, the spine's mark on
  *  the top ruler. They follow the table's camera. A press on one pulls a guide out (`data-ruler`: the left ruler's
  *  guides stand upright, the top ruler's lie across). */
-export function Rulers({ spreadW }: RulersProps) {
+export function Rulers({ spreadW, spreadMm = DEFAULT_SPREAD_MM }: RulersProps) {
   const cam = useTableCamera()
   const root = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -32,12 +33,12 @@ export function Rulers({ spreadW }: RulersProps) {
   }, [])
 
   const zoom = cam?.zoom ?? 1
-  const px = (spreadW * zoom) / SPREAD_MM.w
+  const px = (spreadW * zoom) / spreadMm.w
   const left = (cam?.x ?? 0) - R
   const top = (cam?.y ?? 0) - R
   const wc = Math.max(0, size.w - R)
   const hc = Math.max(0, size.h - R)
-  const spine = left + (SPREAD_MM.w / 2) * px
+  const spine = left + (spreadMm.w / 2) * px
 
   return (
     <div ref={root} className="pk-rulers">

@@ -1,6 +1,6 @@
-import type { Frame } from "../../book/demo/layouts"
-import { place } from "../demo/place"
-import { HANDLE_SETS, type HandleMode, handleSet } from "../demo/selection"
+import { place } from "../../book/place"
+import type { Frame } from "../../book/types"
+import { HANDLE_SETS, type HandleMode, handleSet } from "../types"
 import "./Handles.css"
 
 export interface HandlesProps {
@@ -9,7 +9,7 @@ export interface HandlesProps {
   /** Its size on the screen in pixels: it picks the set (a side under 48 px is short). */
   screen: { w: number; h: number }
   /** The set a sizing drag began with, held while the handle is dragged; the box's own set when not given. */
-  set?: HandleMode
+  set?: HandleMode | undefined
 }
 
 const at = (f: number, d: number) => `calc(${String(f * 100)}% + ${String(d)} * var(--pk-px))`
