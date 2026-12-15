@@ -77,12 +77,20 @@ const connectButton = (page: Page) =>
   settings(page).getByRole('button', { name: /^(Connect|Checking…)$/ })
 const card = (page: Page) => settings(page).locator('.pk-set-card')
 
-/** Opens Settings on Hosting through its test API. */
+/** Opens Settings on Hosting through its test API; with no key, the setup way opens first (P45c): its link opens
+ *  the keys way, which then stands for the rest of the tab. */
 async function openHosting(page: Page) {
   await page.evaluate(() => {
     window.__polkaSettings?.open('Hosting', 'books')
   })
   await expect(settings(page).locator('.pk-set-title')).toHaveText('Hosting')
+  const keysWay = settings(page).getByRole('link', {
+    name: 'Already have a bucket? Enter its keys yourself',
+  })
+  await expect(
+    settings(page).locator('.pk-set-col .pk-set-row').or(keysWay).first(),
+  ).toBeVisible()
+  if (await keysWay.isVisible()) await keysWay.click()
   await expect(
     settings(page).locator('.pk-set-col .pk-set-row').first(),
   ).toBeVisible()
@@ -319,8 +327,10 @@ test('HK01: no key: the five fields, the help card with this origin’s CORS pol
   ).toHaveText(['Library', 'Hosting', 'Print shops', 'Site'])
   await expect(settings(page).locator('.pk-set-col .pk-set-row')).toHaveCount(5)
   await expect(connectButton(page)).toBeDisabled()
-  // P45c draws the swap link
-  await expect(settings(page).locator('.pk-set-swap')).toHaveCount(0)
+  // the link to the setup way (P45c)
+  await expect(settings(page).locator('.pk-set-swap')).toHaveText(
+    'Set up automatically instead',
+  )
   const origin = await page.evaluate(() => location.origin)
   await expect(card(page).locator('.pk-set-copy')).toContainText(
     `"AllowedOrigins": ["${origin}"]`,

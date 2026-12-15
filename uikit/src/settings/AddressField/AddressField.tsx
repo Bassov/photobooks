@@ -58,7 +58,7 @@ export function AddressField({
           className="pk-set-code pk-set-addr-first"
           aria-label={firstLabel}
           aria-describedby={linesId}
-          id={id}
+          {...(id !== undefined && { id })}
           value={first}
           isInvalid={message !== undefined}
           isReadOnly={readOnly}

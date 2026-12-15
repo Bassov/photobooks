@@ -72,6 +72,41 @@ describe("SetupWayView", () => {
     expect(again.container.textContent).toContain(SETUP.one.wrong)
   })
 
+  it("step 1: the token lives in its input only: no value attribute, not in the markup, typed or after Continue", () => {
+    const TOKEN = "tok3n-in-the-field-only"
+    const tokenRef = createRef<HTMLInputElement>()
+    // whoever checks reads the token once and empties the field
+    const onCheck = vi.fn(() => {
+      const field = tokenRef.current
+      if (field) field.value = ""
+    })
+    const { container } = render(h(SetupWayView, props({ tokenRef, onCheck })))
+    const field = container.querySelector("#t-token") as HTMLInputElement
+    const leaks = () => ({
+      markup: container.innerHTML.includes(TOKEN),
+      valueAttr: [...container.querySelectorAll("input")].some((el) => el.getAttribute("value")?.includes(TOKEN) === true),
+    })
+    fireEvent.change(field, { target: { value: TOKEN } })
+    fireEvent.blur(field)
+    expect(field.value).toBe(TOKEN)
+    expect(field.type).toBe("password")
+    expect(leaks()).toEqual({ markup: false, valueAttr: false })
+    expect(off(button(SETUP.one.next))).toBe(false)
+    fireEvent.click(button(SETUP.one.next))
+    expect(onCheck).toHaveBeenCalledOnce()
+    expect(field.value).toBe("")
+    expect(leaks()).toEqual({ markup: false, valueAttr: false })
+    // emptied by the caller: Continue follows what is left
+    expect(off(button(SETUP.one.next))).toBe(true)
+  })
+
+  it("step 1: a failure the stops do not name stands as the fail block with the caller's words", () => {
+    const { container } = render(h(SetupWayView, props({ fail: { head: "Cloudflare said no", reason: "Try again." } })))
+    expect(container.querySelector(".pk-fail")?.textContent).toContain("Cloudflare said no")
+    expect(container.querySelector(".pk-fail")?.textContent).toContain("Try again.")
+    expect(container.querySelector(".pk-set-foot > p")?.textContent).toBe("")
+  })
+
   it("step 1 refused: the fail block over a foot with no note", () => {
     const { container } = render(h(SetupWayView, props({ stop: "refused" })))
     expect(container.querySelector(".pk-fail")?.textContent).toContain(SETUP.stops.refused[0])

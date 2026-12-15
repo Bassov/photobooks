@@ -1,8 +1,10 @@
-import { type ReactNode, type RefObject, useEffect, useState } from "react"
+import { type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useState } from "react"
+import { Group, InputContext, TextField as AriaTextField } from "react-aria-components"
 import { FailBlock } from "../../finish/FailBlock/FailBlock"
 import { Button } from "../../ui/Button/Button"
+import { Field, rootClass } from "../../ui/Field/Field"
+import { Icon } from "../../ui/Icon/Icon"
 import { Link } from "../../ui/Link/Link"
-import { TextField } from "../../ui/TextField/TextField"
 import { AddressField } from "../AddressField/AddressField"
 import { FormFoot } from "../FormFoot/FormFoot"
 import { type RunRow, SETUP, type SetupStop } from "../hosting"
@@ -31,6 +33,9 @@ export interface SetupWayViewProps {
   checking: boolean
   /** Why the setup stopped, while it stands (failed) or is checked again. */
   stop?: SetupStop | undefined
+  /** Step 1's check failed in a way the kit's stops do not name: rd-finish's fail block over the foot, with these
+   *  words (as `refused` draws its own). */
+  fail?: { head: string; reason: string } | undefined
   /** Step 1's result once it is done (`accountWords(name)`). */
   account?: string | undefined
   /** Step 1's stop for no domain, its third paragraph (`waitingWords(domain)`). */
@@ -78,16 +83,77 @@ export interface SetupWayViewProps {
 /** A stop's head: what did not happen (the first of its sentences). */
 const headOf = (stop: SetupStop) => SETUP.stops[stop][0] ?? ""
 
+interface TokenFieldProps {
+  id: string
+  message: string | undefined
+  hint: string | undefined
+  isReadOnly: boolean
+  atStart: string | undefined
+  onChange: (value: string) => void
+  onBlur: () => void
+}
+
+/** The setup token's row: `TextField`'s look and wiring (label, hint, message, wrong, read only), but the input is a
+ *  native uncontrolled one, as `KeyForm`'s secret. React Aria's field keeps its value in state and React mirrors a
+ *  controlled value into the `value` attribute, so the token would sit in the markup; here it lives in the element
+ *  only. */
+function TokenField({ id, message, hint, isReadOnly, atStart, onChange, onBlur }: TokenFieldProps) {
+  const wrong = message !== undefined
+  return (
+    <AriaTextField
+      validationBehavior="aria"
+      id={id}
+      type="password"
+      autoComplete="off"
+      isReadOnly={isReadOnly}
+      isInvalid={wrong}
+      onBlur={onBlur}
+      className={rootClass("pk-textfield", "pk-set-secret")}
+    >
+      <Field label={SETUP.one.token} hint={hint} message={message} size={28}>
+        <Group role="presentation" className="pk-fld" data-size={28} isInvalid={wrong}>
+          <TokenInput atStart={atStart} onChange={onChange} />
+          {wrong ? <Icon name="tri" className="pk-fld-wrong" /> : null}
+        </Group>
+      </Field>
+    </AriaTextField>
+  )
+}
+
+/** The field's input props from React Aria without its value and its change handler (both would hold the token). */
+function TokenInput({ atStart, onChange }: Pick<TokenFieldProps, "atStart" | "onChange">) {
+  const context = useContext(InputContext) as (Record<string, unknown> & { ref?: (el: HTMLInputElement | null) => void }) | null
+  const { value: _value, defaultValue: _defaultValue, onChange: _onChange, ref: wire, ...aria } = context ?? {}
+  const [own, setOwn] = useState<HTMLInputElement | null>(null)
+  useLayoutEffect(() => {
+    if (own && atStart !== undefined) own.value = atStart
+  }, [own, atStart])
+  return (
+    <input
+      {...aria}
+      ref={(el) => {
+        setOwn(el)
+        wire?.(el)
+      }}
+      className="pk-fld-input"
+      placeholder={SETUP.one.placeholder}
+      onChange={(e) => {
+        onChange(e.target.value)
+      }}
+    />
+  )
+}
+
 type TokenProps = Pick<
   SetupWayViewProps,
-  "checking" | "stop" | "hrefs" | "tokenRef" | "tokenAtStart" | "tokenChecked" | "tokenRight" | "idOf" | "onCheck"
+  "checking" | "stop" | "fail" | "hrefs" | "tokenRef" | "tokenAtStart" | "tokenChecked" | "tokenRight" | "idOf" | "onCheck"
 >
 
 /** Step 1 at rest (hand-off 4.5 `14c`, `50` fig 1): the sentence, the two ways to Cloudflare, the setup token
  *  (an uncontrolled password field: what is typed never reaches state; only whether its shape is right does),
  *  the foot with `Continue`. Wrong shape: the field's message once it is left, checked again on every change while
  *  wrong. Checking: the field read only, `Continue` busy. Refused: rd-finish's fail block over the foot. */
-function TokenForm({ checking, stop, hrefs, tokenRef, tokenAtStart, tokenChecked, tokenRight, idOf, onCheck }: TokenProps) {
+function TokenForm({ checking, stop, fail, hrefs, tokenRef, tokenAtStart, tokenChecked, tokenRight, idOf, onCheck }: TokenProps) {
   const id = idOf("token")
   const [right, setRight] = useState(() => tokenRight(tokenAtStart ?? ""))
   const [wrong, setWrong] = useState(
@@ -100,7 +166,11 @@ function TokenForm({ checking, stop, hrefs, tokenRef, tokenAtStart, tokenChecked
       tokenRef.current = null
     }
   }, [tokenRef, id])
-  const refused = !checking && stop === "refused"
+  const block = checking
+    ? undefined
+    : stop === "refused"
+      ? { head: headOf("refused"), reason: SETUP.stops.refused[1] }
+      : fail
   return (
     <>
       <p>{SETUP.one.lead}</p>
@@ -110,16 +180,12 @@ function TokenForm({ checking, stop, hrefs, tokenRef, tokenAtStart, tokenChecked
         </OutCommand>
         <OutLink href={hrefs.signUp}>{SETUP.one.signUp}</OutLink>
       </div>
-      <TextField
-        className="pk-set-secret"
+      <TokenField
         id={id}
-        label={SETUP.one.token}
-        placeholder={SETUP.one.placeholder}
-        type="password"
-        autoComplete="off"
-        {...(tokenAtStart !== undefined && { defaultValue: tokenAtStart })}
-        {...(wrong ? { message: SETUP.one.wrong } : { hint: SETUP.one.hint })}
+        message={wrong ? SETUP.one.wrong : undefined}
+        hint={wrong ? undefined : SETUP.one.hint}
         isReadOnly={checking}
+        atStart={tokenAtStart}
         onChange={(value) => {
           setRight(tokenRight(value))
           if (wrong) setWrong(value.trim() !== "" && !tokenRight(value))
@@ -130,15 +196,19 @@ function TokenForm({ checking, stop, hrefs, tokenRef, tokenAtStart, tokenChecked
           setWrong(value.trim() !== "" && !tokenRight(value))
         }}
       />
-      {refused ? <FailBlock head={headOf("refused")} reason={SETUP.stops.refused[1]} /> : null}
-      <FormFoot {...(!refused && { note: SETUP.one.foot })}>
+      {block ? <FailBlock head={block.head} reason={block.reason} /> : null}
+      <FormFoot {...(!block && { note: SETUP.one.foot })}>
         <Button
           id={idOf("continue")}
           form="main"
           size={28}
           isDisabled={!checking && !right}
           isPending={checking}
-          onPress={onCheck}
+          onPress={() => {
+            onCheck()
+            // whoever checks may empty the field as it reads it: `Continue` follows what is left
+            setRight(tokenRight(tokenRef.current?.value ?? ""))
+          }}
         >
           {checking ? SETUP.checking : SETUP.one.next}
         </Button>
@@ -218,6 +288,7 @@ export function SetupWayView(props: SetupWayViewProps) {
             <TokenForm
               checking={checking}
               stop={stop}
+              fail={props.fail}
               hrefs={hrefs}
               tokenRef={props.tokenRef}
               tokenAtStart={props.tokenAtStart}
