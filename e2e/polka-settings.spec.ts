@@ -7,7 +7,7 @@ import { exportToDone, useOpfsFolder } from './fixtures/siteExport'
 // Settings in the new tree (Designer Spec rd-prod-w7 §5 P43a, Musts L1–L7, L9): the Library section on the
 // session's library, compared with `/uikit/#/full/site-settings?scenario=<name>&still=1` (rects relative to the
 // bar's corner within 0.5 px, type and words). Known differences: the library's own values (the folder's name
-// line has no place, the count, the cache's size), and the list holds the built sections only (Library, Site).
+// line has no place, the count, the cache's size), and the list holds the built sections only (Library, Print shops, Site).
 // L8 is dropped by D8 (no interface size). LS03 (the folder not found) has no seam outside the session's lane:
 // `libraryModel.test.ts` covers it. Until P43c the "…" rows are off: Settings opens through its test API.
 // P43b, Musts I1–I6: the Site section on the library's site settings (LS06–LS08, the limits).
@@ -256,7 +256,7 @@ test('L1 LS01: bar, list, title, lead and the four rows equal the kit; the libra
     settings(page)
       .getByRole('navigation', { name: 'Settings' })
       .getByRole('link'),
-  ).toHaveText(['Library', 'Site'])
+  ).toHaveText(['Library', 'Print shops', 'Site'])
   const product = await measure(page)
   expectParity(product, await measureKit(page, 'Library'))
 })
@@ -560,7 +560,7 @@ test('I1 LS06: the Site column’s rects and type equal the kit’s', async ({
   const product = await measure(page, SITE_PARTS)
   expect(product.rows).toHaveLength(3)
   expectParity(product, await measureKit(page, 'Site', SITE_PARTS), {
-    // the list holds the built sections only: Site is its second row, the kit's fourth
+    // the list holds the built sections only: Site is its third row, the kit's fourth
     navNow: ['y', 'h'],
   })
 })
@@ -623,7 +623,7 @@ test('I3 LS07: empty fields show the fallbacks and equal the kit; the author cha
   await expect(count(page)).toHaveText('0 / 160')
   const product = await measure(page, SITE_PARTS)
   expectParity(product, await measureKit(page, 'Site, no values', SITE_PARTS), {
-    // the list holds the built sections only: Site is its second row, the kit's fourth
+    // the list holds the built sections only: Site is its third row, the kit's fourth
     navNow: ['y', 'h'],
   })
 
