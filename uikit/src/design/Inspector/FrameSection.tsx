@@ -5,10 +5,10 @@ import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Select } from "../../ui/Select/Select"
 import { Switch } from "../../ui/Switch/Switch"
-import type { FrameKey, OrderMove } from "../demo/inspector"
-import { BUILT_IN_STYLES, STYLE_RANGES, type StyleLook } from "../demo/limits"
-import { type OwnStyle, SAVE_ROW } from "../demo/styles"
 import { IconGroup, InspRow } from "./Inspector"
+import { BUILT_IN_STYLES, STYLE_RANGES, type StyleLook } from "./limits"
+import { type OwnStyle, SAVE_ROW } from "./styles"
+import type { FrameKey, OrderMove } from "./values"
 
 /* The Frame section (Designer spec rd-design 3 row FrameSection, 4.7; addendum rd-design-1: the Angle field reads
    the state as X and Y do; Studio `_design.js` `frameSec`, `styleMenu`, kit.css `.k-xy`, `.k-capline`; `05`,

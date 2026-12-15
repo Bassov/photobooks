@@ -1,10 +1,8 @@
 import { useState } from "react"
 import { Button as AriaButton, DialogTrigger, Disclosure, DisclosurePanel, type Key } from "react-aria-components"
-import type { Photo } from "../../book/demo/book"
 import { MissingReview } from "../../book/MissingReview/MissingReview"
 import { clampCrop } from "../../book/PhotoInFrame/PhotoInFrame"
-import { type Crop, NO_CROP, Slot } from "../../book/SpreadPaper/SpreadPaper"
-import { toneOf } from "../../frame/demo/sampleBook"
+import { type Crop, NO_CROP, Slot } from "../../book/SpreadPaper/Slot"
 import { groundOf, Picture } from "../../ui/Picture/Picture"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
@@ -12,11 +10,11 @@ import { Link } from "../../ui/Link/Link"
 import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Slider } from "../../ui/Slider/Slider"
-import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "../demo/inspector"
-import { cropReset, flipped, rotated } from "../demo/crop"
-import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "../demo/limits"
-import type { PhotoFit } from "../demo/state"
+import type { DesignPhoto, PhotoFit } from "../types"
+import { cropReset, flipped, rotated } from "./crop"
 import { IconGroup } from "./Inspector"
+import { STRAIGHTEN_LIMIT, STRAIGHTEN_STEP, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from "./limits"
+import { type Adjust, ADJUST, NO_ADJUST, type PhotoFile, type PhotoState, signed } from "./values"
 
 /* The Photo section of a frame (Designer spec rd-design 3 row PhotoSection, 4.7; Studio `_insp.js` `photo`,
    `_design.js` `photoSec`, `photoSecEmpty`, `photoSecMissing`; `05`, `05e`, `38`). Four states:
@@ -34,14 +32,20 @@ export interface PhotoSectionProps {
   /** Default `photo`. */
   state?: PhotoState
   /** The photo in the frame (not read when `empty`). */
-  photo?: Photo
-  file?: PhotoFile
+  photo?: DesignPhoto | undefined
+  /** The photo's colour while its picture is on its way (the thumb's ground); `--table` when left out. */
+  tone?: string | undefined
+  /** The file's facts: its name and pixels. */
+  file?: PhotoFile | undefined
   /** Pixels per inch at the frame's printed width. */
   ppi?: number
   /** The book's folder (`missing`: `Not in <folder>`). */
   folder?: string
   /** Where the frame is (`missing`: the review's row, `Page 7`); `this frame` when left out. */
   where?: string
+  /** `missing`: `Review missing files` asks the host for its review; the kit's own `MissingReview` of this file
+   *  opens when left out. */
+  onReview?: () => void
   /** Adjust starts opened. */
   defaultAdjustOpen?: boolean
   /** The three adjustments at the start (`38`: +12, 0, −8). */
@@ -78,7 +82,7 @@ const WHOLE = { x: 0, y: 0, w: 1, h: 1 }
 const degrees = (v: number) => `${v < 0 ? "−" : ""}${String(Math.abs(v))}°`
 
 /** The place, the name and what is said under it (`.k-r` with `.k-thumb`, `.k-file`). */
-function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
+function FileRow({ state, photo, tone, file, ppi, folder }: PhotoSectionProps) {
   if (state === "empty")
     return (
       <div className="pk-insp-file-row">
@@ -108,7 +112,7 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
   return (
     <div className="pk-insp-file-row">
       {/* the thumb's own box is the photo's colour until its picture is there (Designer Spec rd-demo-book-1 3) */}
-      <span className="pk-insp-thumb" style={photo ? groundOf(toneOf(photo.src)) : undefined}>
+      <span className="pk-insp-thumb" style={photo ? groundOf(tone) : undefined}>
         {photo ? <Picture src={photo.src} alt="" /> : null}
       </span>
       <div className="pk-insp-file">
@@ -128,8 +132,9 @@ function FileRow({ state, photo, file, ppi, folder }: PhotoSectionProps) {
 /** `Review missing files` (rd-book hand-off 4.8): rd-book's review of the frame's file over the link. Its cross takes
  *  the photo out of the frame (`Remove from frame`); looking in another folder or checking it again finds nothing in
  *  the kit, so they close the review, as Stop and Relink do. */
-function Review({ photo, file, folder, where, onRemove }: PhotoSectionProps) {
+function Review({ photo, file, folder, where, onRemove, onReview }: PhotoSectionProps) {
   const [open, setOpen] = useState(false)
+  if (onReview) return <Link onPress={onReview}>Review missing files</Link>
   const close = () => {
     setOpen(false)
   }
