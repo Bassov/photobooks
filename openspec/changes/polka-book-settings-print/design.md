@@ -24,7 +24,10 @@
 | `src/polka/cover/BookSettingsHost.test.tsx`    | drawn warnings = `shopWords` |
 | `src/polka/editor/frame/barModel.ts`           | size on                      |
 | `src/polka/editor/frame/barModel.test.ts`      | pin                          |
+| `src/polka/editor/frame/Bar.test.tsx`          | size button pin              |
 | `src/polka/editor/frame/stepWords.ts`          | `Print shop`                 |
+| `src/polka/editor/frame/stepWords.test.ts`     | pin                          |
+| `e2e/fixtures/polkaBookSettings.ts`            | open, seed shops, spread     |
 | `e2e/polka-book-settings-print.spec.ts`        | S1, S2, S4–S8                |
 | `e2e/polka-book-settings.spec.ts`              | opens by the size button     |
 | `e2e/polka-editor-bar.spec.ts`                 | size button on               |
