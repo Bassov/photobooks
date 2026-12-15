@@ -15,7 +15,9 @@ import type { FrameMode } from "../../frame/types"
 import { Button } from "../../ui/Button/Button"
 import { Icon } from "../../ui/Icon/Icon"
 import { StatusLine } from "../../ui/StatusLine/StatusLine"
+import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { type CellNote, FlatplanCell } from "../FlatplanCell/FlatplanCell"
+import { ShuffleSignContext } from "../FlatplanCell/rowFit"
 import type { EndpaperSide } from "../FlatplanCell/endpapers"
 // the table's Shuffle move (`.pk-lays-move[data-moving]`), which a cell's photos take too (hand-off 4.6)
 import "../LayoutThumb/LayoutThumb.css"
@@ -97,6 +99,9 @@ export interface PlanProps extends PlanViewProps {
   onOpenEndpaper?: (side: EndpaperSide) => void
   /** Whether a spread's Shuffle is off (one layout suits its photos); default on. */
   shuffleOff?: (index: number) => boolean
+  /** A spread cell with `side` is drawn as a single page (rd-prod-w2-1 §3.1: its half of the cell, `Page 1`, not
+   *  carried). Without it such a cell is drawn as a pair, as before (the product's whole book until P11d). */
+  singlePages?: boolean
 }
 
 /** An endpaper as the whole book shows it (kit.js `flatplan`'s `endpaper`): two leaves of the book's tint, the fold.
@@ -168,30 +173,61 @@ function useCloseUp(grid: RefObject<HTMLDivElement | null>, keys: readonly numbe
 /** What a spread cell calls back, read at the moment of the event: the latest handlers, so the cell's props stay
  *  the same across the book's renders. */
 interface CellCalls {
-  actions?: SpreadActions
+  actions?: SpreadActions | undefined
   onShuffle: (index: number) => void
-  onCarry?: (e: PointerEvent, index: number) => void
+  onCarry?: ((e: PointerEvent, index: number) => void) | undefined
   onOpen: (index: number) => void
   onMenuClose: () => void
 }
 
 interface SpreadCellProps {
   cell: PlanCell
+  /** The cell's `side` makes it a single page (`PlanProps.singlePages`). */
+  single: boolean
   index: number
   /** The paper slot: not compared, the cell is drawn again only when its other props change. */
   paper: (cell: PlanCell, index: number) => ReactNode
   hovered: boolean
   tabIndex: 0 | -1
-  aside?: "l" | "r"
+  aside?: "l" | "r" | undefined
   source: boolean
   carries: boolean
-  tag?: ReactNode
-  take?: ReactNode
+  tag?: ReactNode | undefined
+  take?: ReactNode | undefined
   withActions: boolean
   off: boolean
   menuOpen: boolean
   moving: boolean
   calls: RefObject<CellCalls>
+}
+
+/** A single page's `Shuffle` (rd-prod-w2-1 §3.1, hand-off 4.3 step 3): its word in a span, away while the row
+ *  stands with the sign (`ShuffleSignContext`, given by the cell); the sign has the tooltip `Shuffle` with `S`. Its
+ *  name is always `Shuffle page <label>`. Out of the Tab order, as a spread's. */
+function PageShuffle({ pages, off, onPress }: { pages: string; off: boolean; onPress: () => void }) {
+  const sign = useContext(ShuffleSignContext)
+  const button = (
+    <Button
+      form="bar"
+      size={22}
+      className="pk-shuffle"
+      excludeFromTabOrder
+      aria-label={`Shuffle page ${pages}`}
+      {...(off ? { "aria-disabled": "true" as const } : {})}
+      onPress={onPress}
+    >
+      <Icon name="shuffle" />
+      {sign ? null : <span>Shuffle</span>}
+    </Button>
+  )
+  return sign ? (
+    <TooltipTrigger>
+      {button}
+      <Tooltip label="Shuffle" keys="S" />
+    </TooltipTrigger>
+  ) : (
+    button
+  )
 }
 
 /** One spread of the whole book, drawn again only when its own values change: its cell (a new object when its
@@ -200,6 +236,7 @@ interface SpreadCellProps {
 const SpreadCell = memo(
   function SpreadCell({
     cell,
+    single,
     index: i,
     paper,
     hovered,
@@ -216,10 +253,13 @@ const SpreadCell = memo(
     calls,
   }: SpreadCellProps) {
     const pages = cell.label
+    // a single first or last page (rd-prod-w2-1 §3.1, 4.6, 4.7): `Page 1`, not carried
+    const side = single ? cell.side : undefined
     return (
       <FlatplanCell
         kind="spread"
         label={pages}
+        side={side}
         warning={missingWord(cell.missing)}
         count={emptyWord(cell.empty)}
         hovered={hovered}
@@ -227,7 +267,7 @@ const SpreadCell = memo(
         aside={aside}
         source={source}
         onCarry={
-          carries
+          carries && !side
             ? (e) => {
                 calls.current.onCarry?.(e, i)
               }
@@ -238,23 +278,33 @@ const SpreadCell = memo(
         end={
           withActions ? (
             <>
-              {/* out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it */}
-              <Button
-                form="bar"
-                size={22}
-                className="pk-shuffle"
-                excludeFromTabOrder
-                aria-label={`Shuffle pages ${pages}`}
-                aria-disabled={off ? "true" : undefined}
-                onPress={() => {
-                  calls.current.onShuffle(i)
-                }}
-              >
-                <Icon name="shuffle" />
-                Shuffle
-              </Button>
+              {side ? (
+                <PageShuffle
+                  pages={pages}
+                  off={off}
+                  onPress={() => {
+                    calls.current.onShuffle(i)
+                  }}
+                />
+              ) : (
+                // out of the Tab order: the cell is the book's one Tab stop, `S` shuffles it
+                <Button
+                  form="bar"
+                  size={22}
+                  className="pk-shuffle"
+                  excludeFromTabOrder
+                  aria-label={`Shuffle pages ${pages}`}
+                  {...(off ? { "aria-disabled": "true" as const } : {})}
+                  onPress={() => {
+                    calls.current.onShuffle(i)
+                  }}
+                >
+                  <Icon name="shuffle" />
+                  Shuffle
+                </Button>
+              )}
               <SpreadMenu
-                name={`Pages ${pages}`}
+                name={`${side ? "Page" : "Pages"} ${pages}`}
                 menuOpen={menuOpen}
                 onMenuClose={() => {
                   calls.current.onMenuClose()
@@ -300,6 +350,7 @@ export function Plan({
   coverNote,
   onOpenEndpaper,
   shuffleOff = () => false,
+  singlePages = false,
   onOpen,
   actions,
   hovered,
@@ -394,6 +445,7 @@ export function Plan({
         <SpreadCell
           key={c.key}
           cell={c}
+          single={singlePages}
           index={i}
           paper={paper}
           hovered={forced !== null && forced === c.key}

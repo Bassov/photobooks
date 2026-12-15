@@ -325,7 +325,7 @@ export function Tray({
             </ToggleButton>
           ) : null}
           {leftOut.length > 0 ? (
-            <DialogTrigger isOpen={leftOutOpen && armed} onOpenChange={onLeftOutOpen}>
+            <DialogTrigger isOpen={leftOutOpen && armed} {...(onLeftOutOpen ? { onOpenChange: onLeftOutOpen } : {})}>
               <LeftOutLink ref={link}>{`${String(leftOut.length)} not added`}</LeftOutLink>
               <LeftOutPopover
                 folder={folder}
@@ -342,7 +342,7 @@ export function Tray({
           ) : null}
           {/* what it opens, the review of missing files, is stage rd-book's (hand-off 9, `MissingReview`) */}
           {missing > 0 && missingReview ? (
-            <DialogTrigger isOpen={missingOpen && armed} onOpenChange={onMissingOpen}>
+            <DialogTrigger isOpen={missingOpen && armed} {...(onMissingOpen ? { onOpenChange: onMissingOpen } : {})}>
               <LeftOutLink ref={missLink}>{`${String(missing)} missing`}</LeftOutLink>
               {missingReview}
             </DialogTrigger>
@@ -356,7 +356,7 @@ export function Tray({
               label={runLabel(run.kind)}
               value={Math.round((run.done / run.all) * 100)}
               count={`${String(run.done)} of ${String(run.all)}`}
-              file={photos[run.done]?.file}
+              {...(photos[run.done] ? { file: photos[run.done]?.file ?? "" } : {})}
             />
           ) : (
             // the filter and the sort are not in the DOM while the row stands
@@ -369,7 +369,7 @@ export function Tray({
               >
                 Unplaced
               </Switch>
-              <MenuTrigger defaultOpen={start.sortOpen}>
+              <MenuTrigger {...(start.sortOpen === undefined ? {} : { defaultOpen: start.sortOpen })}>
                 <ChipTrigger aria-label={`Sort: ${sortLabel(sort)}`} isDisabled={withheld !== undefined}>
                   {sortLabel(sort)}
                 </ChipTrigger>
@@ -436,14 +436,14 @@ export function Tray({
                     src={p.src}
                     ratio={p.ratio}
                     alt={p.alt}
-                    tone={p.tone}
+                    {...(p.tone === undefined ? {} : { tone: p.tone })}
                     status={
                       p.missing ? "missing" : placing && !placing.unplacedIn && !p.placed ? "arriving" : "ready"
                     }
                     // a missing tile keeps its place among the placed: no tick, full opacity (Studio `31` row 6)
                     placed={p.placed && !p.missing}
                     data-photo={p.id}
-                    className={
+                    {...classOf(
                       reading && !initial.has(p.id)
                         ? "pk-tray-arrive"
                         : sources?.includes(p.id)
@@ -452,9 +452,9 @@ export function Tray({
                             ? "pk-tray-leave"
                             : placing?.landed.includes(p.id)
                               ? "pk-tray-landed"
-                              : undefined
-                    }
-                    data-force={hover.forced && hover.id === p.id ? "hover" : undefined}
+                              : undefined,
+                    )}
+                    {...(hover.forced && hover.id === p.id ? { "data-force": "hover" } : {})}
                   />
                 ))}
                 {part === strip.unplaced
@@ -471,8 +471,7 @@ export function Tray({
           <Button
             className="pk-tray-fill"
             isDisabled={run !== null || placing !== null}
-            aria-disabled={fill.off === null ? undefined : "true"}
-            onPress={fill.off === null ? fill.onFill : undefined}
+            {...(fill.off === null ? { onPress: fill.onFill } : { "aria-disabled": "true" as const })}
           >
             Fill empty frames
           </Button>
@@ -483,7 +482,12 @@ export function Tray({
           Fill empty frames
         </Button>
       )}
-      <TrayFolder folder={folder} busy={run !== null} onCheck={onCheck} onChangeFolder={onChangeFolder} />
+      <TrayFolder
+        folder={folder}
+        busy={run !== null}
+        {...(onCheck ? { onCheck } : {})}
+        {...(onChangeFolder ? { onChangeFolder } : {})}
+      />
       {onHide ? (
         <AriaButton className="pk-trayline-show pk-tray-hide" onPress={onHide}>
           <span>Hide photos</span>
@@ -666,6 +670,11 @@ function useHoverTile(
     }
   }, [root, mounted])
   return { id, forced, cell }
+}
+
+/** A tile's class as a prop, or none (the product's `exactOptionalPropertyTypes` takes no `undefined`). */
+function classOf(className: string | undefined): { className?: string } {
+  return className === undefined ? {} : { className }
 }
 
 /** The tray's top hairline as the handle for its height (spec 4.2): a 6 px strip on the line, `ns-resize`;

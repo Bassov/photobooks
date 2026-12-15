@@ -5,8 +5,10 @@ import {
   type RefObject,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react"
 import { Icon } from "../../ui/Icon/Icon"
 import { NumRange } from "../../ui/NumRange/NumRange"
@@ -15,11 +17,46 @@ import { CoverOpenContext } from "./coverOpen"
 import { CoverTipContext } from "./coverTip"
 import { EndpapersContext } from "./endpapers"
 import { useNarrowCell, useNoteTip } from "./noteTip"
+import { needsSign, ShuffleSignContext } from "./rowFit"
 import { WarnTipContext } from "./warnTip"
 import "./FlatplanCell.css"
 
 /** Whether the warning's words have wrapped out of their 24 px box (the fold, rd-masters 4.3). */
 const wordsOut = (words: HTMLElement | null) => words !== null && words.scrollHeight > words.clientHeight
+
+/** A single page's row (rd-prod-w2-1 §3.1, `rowFit`): whether `Shuffle` stands as its sign, read from the row's
+ *  content width and the number's, at rest too (no change at the first hover frame), again when either is resized
+ *  or the label or the warning changes. Always false off a single page. */
+function useShuffleSign(
+  on: boolean,
+  row: RefObject<HTMLDivElement | null>,
+  number: RefObject<HTMLSpanElement | null>,
+  label: string,
+  warning: boolean,
+) {
+  const [sign, setSign] = useState(false)
+  useLayoutEffect(() => {
+    const r = row.current
+    const n = number.current
+    if (!on || !r || !n) {
+      setSign(false)
+      return
+    }
+    const read = () => {
+      const s = getComputedStyle(r)
+      const room = r.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+      setSign(needsSign({ numberWidth: n.getBoundingClientRect().width, warning, room }))
+    }
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(r)
+    watch.observe(n)
+    return () => {
+      watch.disconnect()
+    }
+  }, [on, row, number, label, warning])
+  return sign
+}
 
 /** What a cell of the whole book holds: the cover and the back cover are one page (the right and the left half
  *  of the cell), an endpaper and a spread two. */
@@ -41,37 +78,41 @@ export interface FlatplanCellProps {
   label: string
   /** The warning in the notes group, right after the page numbers, with the 11 px triangle (`1 missing`; rd-book
    *  hand-off 4.8, rd-cover-3 B13): before the quiet count. */
-  warning?: string
+  warning?: string | undefined
   /** The quiet count after the notes (`1 empty`); its box stands empty without it. */
-  count?: string
+  count?: string | undefined
   /** The label row's right end: a spread's `Shuffle` and "…" (rd-book B3). Shown under the pointer, with focus
    *  inside and while its menu is open; else away, taking no room (rd-cover-3 B3). */
   end?: ReactNode
   /** The right end's third place, after the "…" (rd-masters M1: the spread's master tag, in Design only): the right
    *  end then stands at rest with the tag alone, `Shuffle` and "…" before it as above. Empty in Arrange. */
-  tag?: ReactNode
+  tag?: ReactNode | undefined
   /** Drawn as under the pointer as a scenario opens (WB02); the first real move hands over. */
   hovered?: boolean
   /** The cell's one note in place of `warning` and `count` (the Cover cell's), given whether the cell is narrower
    *  than `NOTE_NARROW` (rd-cover-3 4.10.2, C22: the cell's own width, watched only while this is given). */
-  note?: (narrow: boolean) => CellNote | null
+  note?: ((narrow: boolean) => CellNote | null) | undefined
   /** The paper: a spread, an endpaper (with its picture) or a cover's face. */
   children: ReactNode
   /** A click on the paper, or Enter on the focused cell, opens the spread. */
-  onOpen?: () => void
+  onOpen?: (() => void) | undefined
   /** The book's one Tab stop is the cell with 0, every other cell has -1 (rd-book Spec 4.7: roving focus). The
    *  focus is the cell's own `:focus-visible` (the ring 2 px ink, 4 px away, radius 3). Without it the cell takes
    *  no focus. */
   tabIndex?: 0 | -1
   /** Beside the line between spreads while photos are carried (rd-book B6): it steps 5 px to the left or right. */
-  aside?: "l" | "r"
+  aside?: "l" | "r" | undefined
   /** The spread is in the pointer's hand (rd-book B7): its own place stays, the paper at 32 % with no shadow. */
   source?: boolean
   /** A press on the label row, not on its right end: a spread is carried by it (rd-book B7). */
-  onCarry?: (e: PointerEvent<HTMLDivElement>) => void
+  onCarry?: ((e: PointerEvent<HTMLDivElement>) => void) | undefined
   /** The spread takes what is in the hand (rd-masters M5, Studio kit.css `.fp-cell.is-take`): its paper has the 3 px
    *  yellow 3 px off it, and this drop word in its middle. */
-  take?: ReactNode
+  take?: ReactNode | undefined
+  /** A single page of the book (kind `spread`; rd-prod-w2-1 §3.1): page 1 in the right half of the cell, the last
+   *  page in the left one. Its paper and its row are that half; the other half is the table and takes no pointer.
+   *  Named `Page <label>`; the focus ring goes around the half; `Shuffle` folds to its sign by measure (`rowFit`). */
+  side?: "left" | "right" | undefined
 }
 
 /** One cell of the whole book (Studio editor.css `.fp-cell`, `.fp-paper`, `.fp-label`; kit.css `.k-single`,
@@ -94,8 +135,9 @@ export function FlatplanCell({
   source,
   onCarry,
   take,
+  side,
 }: FlatplanCellProps) {
-  const name = kind === "spread" ? `Pages ${label}` : label
+  const name = side ? `Page ${label}` : kind === "spread" ? `Pages ${label}` : label
   // the Cover cell's one note (rd-cover-3 3.1, rd-cover C4): ▲ `missing` in the warning's place, `no photo` in the
   // quiet count's
   const cell = useRef<HTMLDivElement>(null)
@@ -142,6 +184,9 @@ export function FlatplanCell({
   const away = kind === "endpaper" && !shown.shown
   const toCover = !onOpen && (kind === "cover" || kind === "back") ? openCover : null
   const open = onOpen ?? toCover ?? undefined
+  const row = useRef<HTMLDivElement>(null)
+  const numberRef = useRef<HTMLSpanElement>(null)
+  const sign = useShuffleSign(side !== undefined, row, numberRef, label, warnText !== undefined)
   const keys = toCover
     ? {
         role: "link",
@@ -163,6 +208,7 @@ export function FlatplanCell({
       aria-label={said.filter(Boolean).join(", ")}
       aria-describedby={lost ? lostId : undefined}
       data-kind={kind}
+      data-side={side}
       data-hovered={hovered || tip.held || undefined}
       data-aside={aside}
       data-source={source || undefined}
@@ -187,6 +233,7 @@ export function FlatplanCell({
         </div>
       </div>
       <div
+        ref={row}
         className="pk-fp-label"
         data-carries={onCarry ? "" : undefined}
         onPointerDown={
@@ -204,7 +251,7 @@ export function FlatplanCell({
       >
         <span className="pk-fp-notes" aria-hidden="true">
           {/* rd-book M202: `1–2` with the wide digit dash */}
-          <span>
+          <span ref={numberRef}>
             <NumRange>{label}</NumRange>
           </span>
           {warnText ? (
@@ -221,12 +268,14 @@ export function FlatplanCell({
         </span>
         {tag ? (
           // Design (rd-masters M1): the tag is the last thing of the right end, which stands at rest with it alone
-          <span className="pk-fp-end" data-tag="">
-            {end}
+          <span className="pk-fp-end" data-tag="" data-sign={sign ? "" : undefined}>
+            <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
             <span className="pk-fp-tag">{tag}</span>
           </span>
         ) : end ? (
-          <span className="pk-fp-end">{end}</span>
+          <span className="pk-fp-end" data-sign={sign ? "" : undefined}>
+            <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
+          </span>
         ) : null}
       </div>
       {lost ? (

@@ -8,6 +8,7 @@ import {
 import {
   createShop,
   duplicateShop,
+  fromDraft,
   pickForNew,
   shopLists,
   shopNumbers,
@@ -109,6 +110,15 @@ describe('shopModel', () => {
       dpi: { warn: 12, min: 13 },
     })
     expect(shopNumbers(next).spinePerPage).toBe(9)
+  })
+
+  it('fromDraft: the numbers the schema takes, the hidden fields byte-equal; else null', () => {
+    const next = fromDraft(CUSTOM, { ...NUMBERS, smallest: 150, hinge: 0 })
+    expect(JSON.stringify(next)).toBe(
+      JSON.stringify({ ...CUSTOM, trimMinMm: 150, coverHingeMm: 0 }),
+    )
+    expect(fromDraft(CUSTOM, { ...NUMBERS, smallest: 0 })).toBeNull()
+    expect(fromDraft(CUSTOM, { ...NUMBERS, most: 201 })).toBeNull()
   })
 
   it('shows Generic’s bleed range as its 3 mm and keeps the range', () => {

@@ -136,6 +136,33 @@ describe("Plan (rd-prod-w2 K3): the whole book over cells with slots", () => {
     expect(onShuffle).toHaveBeenCalledWith(1)
   })
 
+  it("a spread cell with `side`: a single page only with `singlePages` (rd-prod-w2-1 §3.1), else a pair as before", () => {
+    const ends = [COVER, FRONT, spread(10, "1", { side: "right" }), spread(11, "2–3"), spread(12, "4", { side: "left" })]
+    const actions = { onShuffle: vi.fn(), onAdd: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn() }
+    const onCarry = vi.fn()
+    const pairs = draw({ cells: ends, actions, onCarry }).container
+    expect(cellsOf(pairs).map((c) => c.getAttribute("data-side"))).toEqual([null, null, null, null, null])
+    expect(one(pairs, '[aria-label="Shuffle pages 1"]')).toBeTruthy()
+    cleanup()
+    const { container } = draw({ cells: ends, actions, onCarry, singlePages: true })
+    const cells = cellsOf(container)
+    expect(cells.map((c) => c.getAttribute("data-side"))).toEqual([null, null, "right", null, "left"])
+    expect(cells.map((c) => c.getAttribute("aria-label"))).toEqual(["Cover", "Endpaper", "Page 1", "Pages 2–3", "Page 4"])
+    // not carried: page 1's row has no carry, the pair's has
+    expect(cells.map((c) => c.querySelector(".pk-fp-label")?.hasAttribute("data-carries"))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ])
+    const shuffle = one<HTMLElement>(container, '[aria-label="Shuffle page 1"]')
+    expect(shuffle.querySelector("span")?.textContent).toBe("Shuffle")
+    expect(one(container, '[aria-label="Shuffle pages 2–3"]')).toBeTruthy()
+    fireEvent.click(shuffle)
+    expect(actions.onShuffle).toHaveBeenCalledWith(0)
+  })
+
   it("no actions: no right end in the label rows", () => {
     const { container } = draw()
     expect(container.querySelector(".pk-fp-end")).toBeNull()

@@ -83,6 +83,26 @@ describe('createLibraryActivation', () => {
     expect(t.surface).toBe('editor')
   })
 
+  it('whenRestoreSettled waits for a pending restore to land', async () => {
+    let releaseRecall!: (value: StorageResult<SessionDirectoryHandle>) => void
+    t.host.recallLibraryHandle = () =>
+      new Promise((resolve) => {
+        releaseRecall = resolve
+      })
+    const restoring = controller.tryRestore()
+    let settled = false
+    const waiting = controller.whenRestoreSettled().then(() => {
+      settled = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(settled).toBe(false)
+    releaseRecall(failure('not-found'))
+    await restoring
+    await waiting
+    expect(settled).toBe(true)
+    expect(t.surface).toBe('welcome')
+  })
+
   it('openLibrary picker cancel leaves state unchanged', async () => {
     t.pickDirectory = () => Promise.resolve(null)
     const result = await controller.openLibrary()

@@ -9,3 +9,10 @@
 .po-finish-host:empty {
   display: none;
 }
+
+/* A check row whose place does not exist yet has no `Show` (Spec rd-prod-w6 §5 P39b, `shows.ts`): a row with pages
+   keeps the place's name so the kit does not send it to its pages, and its `Show` is not drawn; the pages then stand
+   at the right edge, as the kit's. Only the missing photos' review (P18) has rows with pages; P18 drops this rule. */
+.po-finish-host .pk-finish-check-show[data-shows='missing'] {
+  display: none;
+}

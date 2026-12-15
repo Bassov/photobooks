@@ -7,11 +7,12 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { genericPrintProfile } from '../../../core'
+import { genericPrintProfile, type PrintProfile } from '../../../core'
 import {
   getPrintProfilesState,
   resetPrintProfilesForTests,
   savePrintProfile,
+  setDefaultPrintProfileId as pickForNewForTest,
 } from '../../../editor/printProfilesStore'
 import { Shops } from './Shops'
 
@@ -91,5 +92,185 @@ describe('Print shops section', () => {
       within(own()).getByText('New print shop', { selector: '.pk-li-name' }),
     )
     expect(selected()).toEqual(['New print shop'])
+  })
+})
+
+/** The section in the page's grid, where its card stands (`.pk-set-card`). */
+function renderPage() {
+  return render(
+    <section className="pk-set">
+      <div className="pk-set-col">
+        <Shops />
+      </div>
+    </section>,
+  )
+}
+
+const card = () => document.querySelector<HTMLElement>('.pk-set > .pk-set-card')
+const field = (label: string) =>
+  within(card() ?? document.body).getByRole('textbox', {
+    name: label,
+  })
+const lab = (spine?: PrintProfile['spine']) => ({
+  ...genericPrintProfile(),
+  id: 'custom-a',
+  name: 'Lab',
+  ...(spine ? { spine } : {}),
+})
+const saved = () => getPrintProfilesState().customs[0]
+
+/** Types `value` into the field and leaves it (React Aria's number field hands it over on blur). */
+function typeAndLeave(label: string, value: string) {
+  const input = field(label)
+  act(() => {
+    input.focus()
+  })
+  fireEvent.change(input, { target: { value } })
+  act(() => {
+    input.blur()
+  })
+}
+
+describe('Print shops: the picked shop’s card (P44b)', () => {
+  it('no shop of one’s own: no card', () => {
+    renderPage()
+    expect(card()).toBeNull()
+  })
+
+  it('S3: a 0 is not kept, the kit’s sentence stays; 150 is written at once', () => {
+    act(() => {
+      savePrintProfile(lab())
+    })
+    renderPage()
+    expect(card()?.textContent).toContain('Lab')
+    typeAndLeave('Smallest page side', '0')
+    expect(card()?.textContent).toContain('Enter a number above 0.')
+    expect(saved()?.trimMinMm).toBe(genericPrintProfile().trimMinMm)
+    typeAndLeave('Smallest page side', '150')
+    expect(saved()?.trimMinMm).toBe(150)
+    expect(card()?.textContent).not.toContain('Enter a number above 0.')
+    expect(saved()?.coverBleedMm).toBe(genericPrintProfile().coverBleedMm)
+  })
+
+  it('a table spine: a number typed comes back, the table saved untouched', () => {
+    const spine: PrintProfile['spine'] = {
+      width: { kind: 'table', rows: [{ maxPages: 200, widthMm: 11 }] },
+      manualOverride: false,
+    }
+    act(() => {
+      savePrintProfile(lab(spine))
+    })
+    renderPage()
+    expect(document.activeElement).toBe(document.body)
+    typeAndLeave('Spine base', '12')
+    expect(field('Spine base')).toHaveProperty('value', '11')
+    expect(saved()?.spine).toEqual(spine)
+    // left for no field: focus is put nowhere
+    expect(document.activeElement).toBe(document.body)
+    // Enter: the kept number back, focus stays in its field
+    const input = field('Spine per page')
+    act(() => {
+      input.focus()
+    })
+    fireEvent.change(input, { target: { value: '0.2' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(field('Spine per page')).toHaveProperty('value', '0')
+    expect(document.activeElement).toBe(field('Spine per page'))
+    expect(saved()?.spine).toEqual(spine)
+  })
+
+  it('the card’s "…": Duplicate picks the copy, Delete… of the default falls back to Generic', () => {
+    act(() => {
+      savePrintProfile(lab())
+      pickForNewForTest('custom-a')
+    })
+    renderPage()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rename, Duplicate, Delete…' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
+    expect(getPrintProfilesState().customs.map((p) => p.name)).toEqual([
+      'Lab',
+      'Lab copy',
+    ])
+    expect(selected()).toEqual(['Lab copy'])
+    fireEvent.click(within(own()).getByText('Lab', { selector: '.pk-li-name' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rename, Duplicate, Delete…' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const ask = screen.getByRole('alertdialog')
+    expect(ask.textContent).toContain('Delete “Lab”?')
+    expect(ask.textContent).toContain('New books will start with Generic.')
+    fireEvent.click(
+      within(ask).getByRole('button', { name: 'Delete print shop' }),
+    )
+    expect(getPrintProfilesState()).toMatchObject({ defaultId: 'generic' })
+    expect(getPrintProfilesState().customs.map((p) => p.name)).toEqual([
+      'Lab copy',
+    ])
+    expect(selected()).toEqual(['Lab copy'])
+  })
+
+  it('PS07: Delete… of a shop not the default: one sentence, the next of one’s own picked', () => {
+    act(() => {
+      savePrintProfile({ ...lab(), id: 'a', name: 'A' })
+      savePrintProfile({ ...lab(), id: 'b', name: 'B' })
+      savePrintProfile({ ...lab(), id: 'c', name: 'C' })
+    })
+    renderPage()
+    fireEvent.click(within(own()).getByText('B', { selector: '.pk-li-name' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rename, Duplicate, Delete…' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const ask = screen.getByRole('alertdialog')
+    expect(ask.querySelector('p')?.textContent).toBe(
+      'Books that use it keep its numbers.',
+    )
+    fireEvent.click(
+      within(ask).getByRole('button', { name: 'Delete print shop' }),
+    )
+    expect(getPrintProfilesState().customs.map((p) => p.id)).toEqual(['a', 'c'])
+    expect(selected()).toEqual(['C'])
+  })
+
+  it('a new shop’s card drawn again does not take the name in hand again', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'New print shop' }))
+    fireEvent.keyDown(field('Name'), { key: 'Escape' })
+    expect(card()?.querySelector('.pk-shop-namefld')).toBeNull()
+    // a number past the schema's whole numbers: the kit passes it, nothing is written, the card is drawn again
+    typeAndLeave('Most', String(2 ** 60))
+    expect(field('Most')).toHaveProperty('value', '120')
+    expect(card()?.querySelector('.pk-shop-namefld')).toBeNull()
+    expect(saved()?.pageCount.max).toBe(120)
+  })
+
+  it('PS05: Rename in place, at most 60 letters; empty keeps the name', () => {
+    act(() => {
+      savePrintProfile(lab())
+    })
+    renderPage()
+    const rename = (name: string) => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Rename, Duplicate, Delete…' }),
+      )
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+      const input = field('Name')
+      expect(input.getAttribute('maxlength')).toBe('60')
+      fireEvent.change(input, { target: { value: name } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+    rename('Printer')
+    expect(saved()?.name).toBe('Printer')
+    rename('  ')
+    expect(saved()?.name).toBe('Printer')
+  })
+
+  it('PS06: New print shop opens with its name in hand', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'New print shop' }))
+    expect(field('Name')).toHaveProperty('value', 'New print shop')
   })
 })

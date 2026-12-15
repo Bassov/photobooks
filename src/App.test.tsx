@@ -5,7 +5,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import App from './App'
 import { resetScanWorker } from './assets'
 import { stubScanWorker } from './assets/scanWorkerMock.test-helpers'
@@ -35,6 +43,12 @@ async function enterEditor(): Promise<void> {
 }
 
 describe('App editor shell', () => {
+  // The editor is a lazy chunk: transform it once, before the first test
+  // waits for it.
+  beforeAll(async () => {
+    await import('./editor/EditorShell')
+  })
+
   beforeEach(() => {
     stubScanWorker()
     resetBookStore()

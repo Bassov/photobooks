@@ -56,7 +56,7 @@ export const STEP_WORDS = {
   removeCoverPhoto: 'Remove photo',
   setCoverStyle: 'Cover style',
   setTrim: 'Page size',
-  setPrintProfile: 'Printer',
+  setPrintProfile: 'Print shop',
   refreshPrintProfile: null,
   setEndpapersEnabled: 'Endpapers',
   setEndpapersSame: 'Endpapers',
@@ -99,6 +99,7 @@ export const STEP_WORDS = {
 const KIT_WORD_OF_LABEL: ReadonlyMap<string, string> = new Map([
   ['Rename book', STEP_WORDS.setTitle],
   ['Apply layout', STEP_WORDS.applyTemplate],
+  ['Printer', STEP_WORDS.setPrintProfile],
 ])
 
 /** The tooltip's step name for today's history label; null stays null (nothing to undo or redo). */
