@@ -8,7 +8,8 @@
    `onOpen` reads the pressed label (`Open cover` → the cover's handle) → `openPrintedPdf`.
 4. Security: no new file or blob code; PDF work stays in the existing worker path; the seam calls
    `exposeFinishTestApi` only in the fixtures build.
-5. UI: kit `PdfCardView` as is, no new token; `ui-review` before push.
+5. UI: `PdfCardView` fails the app's `exactOptionalPropertyTypes` (kit read only), so no door line; `PdfCard`
+   draws it as the view does from the door's closed parts, no new token; `ui-review` before push.
 
 ## Touch-set & Test Plan
 
@@ -24,10 +25,7 @@
   | `src/polka/finish/useFinish.ts` |
   | `src/polka/finish/useFinish.test.ts` |
   | `src/polka/finish/testing/finishTestApi.ts` |
-  | `src/polka/kitFinish.ts` |
-  | `src/polka/kitFinish.test.ts` |
-  | `scripts/check-polka-tree.mjs` |
-  | `scripts/check-polka-tree.test.mjs` |
+  | `src/polka/finish/testing/finishTestApi.test.ts` |
   | `e2e/polka-finish-pdf.spec.ts` |
 - Reuse: kit words and `makes`; print store and starts; `fixtures/printJob.ts`.
 - Tests: unit per file; e2e P1–P10.

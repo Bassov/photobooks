@@ -28,6 +28,10 @@ the list), `e2e/polka-finish-pdf.spec.ts`. Off limits: `src/polka/editor/**`, `s
 - [ ] `finish/PdfCard.tsx`: the kit's `PdfCardView` wired to `startPrint(marks, layout)`,
       `retryPrint(marks, layout)` and `openPrintedPdf`; `FinishHost.tsx` mounts it in place of the off `Save PDF`.
 - [ ] Door: `PdfCardView` through `src/polka/kitFinish.ts` (one `export *` line, one `FINISH_MODULES` entry).
+- Scope note (not Owner-approved; per the brief's "kit gap goes in the PR body"): the door line is held back. `Cards/PdfCardView.tsx` and `Cards/shared.tsx` fail
+  the app's `exactOptionalPropertyTypes` (`isDisabled: true | undefined`) and `uikit/**` is read only here, so
+  `PdfCard.tsx` draws the card as `PdfCardView` does from the door's closed parts; the two lines wait for the kit
+  fix (PR body).
 - [ ] `e2e/polka-finish-pdf.spec.ts`: Musts P1–P10 (P1 body heights 106.13 one line / 124.25 two lines ±0.5 px;
       P4 `aria-valuetext` `Page 14 of 26, 46 %`; P6/P7 a real run, files in `exports/`; P8 skipped photos forced;
       P9 each failure and `Try again` with the same snapshot; P10 an edit during the run keeps the page count).
