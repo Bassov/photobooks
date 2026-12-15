@@ -18,6 +18,9 @@ export const RELAID = "Added. The spread laid itself out again."
 export const relaidToast = (added: number, carried: number) =>
   added === carried ? RELAID : `${String(added)} of ${String(carried)} photos added. The spread laid itself out again.`
 
+/** The toast after photos joined a single first or last page (rd-prod-w2-1 4.7): "page" where it says "spread". */
+export const pageWords = (text: string) => text.replace("The spread laid itself", "The page laid itself")
+
 /** The toast after photos made a new spread in the whole book. */
 export const newSpreadToast = (pages: string, n: number) =>
   `Pages ${pages} added with ${n === 1 ? "1 photo" : `${String(n)} photos`}.`
@@ -109,15 +112,20 @@ const AFTER = 7.5
 const BEFORE = 10.5
 
 /** The gap of the whole book's grid under the pointer (Designer spec rd-book 4.3): between two spreads, before the
- *  first and after the last, never beside the cover nor past the back endpaper. Where a row ends between the two the
- *  line stands after the row's last cell or before the next row's first, whichever is nearer the pointer. The
- *  cells' own boxes are read (the cells beside the line step aside by their children's `translate`). */
+ *  first and after the last, never beside the cover nor past the back endpaper. A single first or last page (its cell
+ *  `data-side`, rd-prod-w2-1 §3.6) keeps its place: no gap before page 1 nor after the last page. Where a row ends
+ *  between the two the line stands after the row's last cell or before the next row's first, whichever is nearer
+ *  the pointer. The cells' own boxes are read (the cells beside the line step aside by their children's
+ *  `translate`). */
 export function gapAt(grid: HTMLElement, x: number, y: number): Gap | null {
   const wrap = grid.parentElement
   if (!wrap) return null
   const o = wrap.getBoundingClientRect()
   const kids = Array.from(grid.children)
   const spreads = kids.length - 4
+  const single = (i: number) => kids[i]?.hasAttribute("data-side") === true
+  const from = single(2) ? 1 : 0
+  const to = single(spreads + 1) ? spreads - 1 : spreads
   const box = (i: number) => {
     const el = kids[i]
     if (!el) return null
@@ -133,7 +141,7 @@ export function gapAt(grid: HTMLElement, x: number, y: number): Gap | null {
     found.gap = { ...gap, left: left - o.left, top: row.top - o.top, height: row.paper }
     found.d = d
   }
-  for (let at = 0; at <= spreads; at++) {
+  for (let at = from; at <= to; at++) {
     const a = box(at + 1)
     const b = box(at + 2)
     if (!a || !b) continue

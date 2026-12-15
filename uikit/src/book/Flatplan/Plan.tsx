@@ -25,7 +25,7 @@ import { InsertLine } from "../InsertLine/InsertLine"
 import { SpreadMenu } from "../SpreadMenu/SpreadMenu"
 import type { Gap, PlanCell } from "../types"
 import { FlatplanTakeContext, MOVE_MS } from "./take"
-import { useBookKeys } from "./useBookKeys"
+import { staysWords, useBookKeys } from "./useBookKeys"
 import "./Flatplan.css"
 
 /** Room above the grid (rd-book Spec 4.11): 0.44 of what the table leaves free, at least 24, when the grid fits
@@ -127,6 +127,12 @@ const DESIGN_TOP = 12
 /** How long the other cells take to close up after a delete, or open up for a new spread (hand-off 4.7). */
 const CLOSE_UP_MS = 240
 const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)"
+/** A press on a label row moved this far is a carry (rd-book Spec 4.3). */
+const CARRY_PX = 4
+/** The pointer's sentence leaves this long after the button is let go (rd-frame 4.1; rd-prod-w2-1 §3.6). */
+const SAID_MS = 240
+/** A book of pairs: no single page keeps its place. */
+const NO_ENDS: readonly PlanCell[] = []
 
 /** Each spread cell's place in the grid, by key: its layout place (`offsetLeft`, `offsetTop`), not where a running
  *  close-up draws it. A commit that lands while the cells glide (the tray's deferred one) must not store their
@@ -393,7 +399,44 @@ export function Plan({
       moveTimer.current = window.setTimeout(() => setMoving(null), MOVE_MS)
     },
   }
-  const kb = useBookKeys(grid, keys, cellActions, focusAt)
+  const kb = useBookKeys(grid, keys, cellActions, focusAt, singlePages ? spreads : NO_ENDS)
+  // a single first or last page is not carried (rd-prod-w2-1 §3.6): its label row pressed and moved 4 px lifts
+  // nothing, and the status line says why while the button is held; let go, it leaves in 240 ms (at once with
+  // reduced motion). Only where a spread would be carried (Arrange, nothing in the hand)
+  const onPress = (e: PointerEvent<HTMLElement>) => {
+    kb.hush()
+    const t = e.target
+    const g = grid.current
+    if (!singlePages || !onCarry || e.button !== 0 || !g || !(t instanceof Element) || t.closest(".pk-fp-end")) return
+    const cell = t.closest(".pk-fp-label")?.closest(".pk-fp-cell[data-side]")
+    if (cell?.parentElement !== g) return
+    const text = staysWords(spreads, Array.prototype.indexOf.call(g.children, cell) - lead, 0)
+    if (!text) return
+    // no text selection while it is pressed, as on a row that carries
+    if (e.pointerType === "mouse") e.preventDefault()
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let said = 0
+    const move = (m: globalThis.PointerEvent) => {
+      if (m.pointerId !== e.pointerId || said || Math.hypot(m.clientX - x0, m.clientY - y0) < CARRY_PX) return
+      said = kb.say(text)
+    }
+    const up = (u: globalThis.PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
+      if (!said) return
+      const id = said
+      const leave = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SAID_MS
+      window.setTimeout(() => {
+        kb.hush(id)
+      }, leave)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
+  }
   // a scenario's cell under the pointer and its open menu, by key: both spent once the pointer moves elsewhere or
   // the menu closes
   const [forced, setForced] = useState<number | null>(() => keys[hovered ?? menuAt ?? -1] ?? null)
@@ -497,7 +540,7 @@ export function Plan({
         className="pk-flatplan"
         aria-label="Whole book"
         onPointerMove={onPointerMove}
-        onPointerDown={kb.hush}
+        onPointerDown={onPress}
       >
         <div className="pk-fp-wrap" style={{ paddingTop: design ? DESIGN_TOP : top }}>
           {design ? above : null}
