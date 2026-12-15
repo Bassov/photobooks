@@ -498,6 +498,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [polka-kit-shelf-site-strict](roadmap/P5/polka-kit-shelf-site-strict.md) — The kit's site modules pass the app's strict tsc (KH8a)
 - [ ] [feature] [polka-kit-site-noscript](roadmap/P5/polka-kit-site-noscript.md) — Bug: /next-roadmap-item polka-kit-site-noscript
 - [ ] [feature] [polka-kit-site-noscript-shelf](roadmap/P5/polka-kit-site-noscript-shelf.md) — Bug: /next-roadmap-item polka-kit-site-noscript-shelf
+- [ ] [lite] [polka-kit-site-noscript-book](roadmap/P5/polka-kit-site-noscript-book.md) — Bug: /next-roadmap-item polka-kit-site-noscript-book
 - [ ] [feature] [polka-master-letters](roadmap/P5/polka-master-letters.md) — Bug: /next-roadmap-item polka-master-letters
 - [ ] [feature] [polka-master-photos-out](roadmap/P5/polka-master-photos-out.md) — Bug: /next-roadmap-item polka-master-photos-out
 - [ ] [lite] [polka-kit-shelf-door-site](roadmap/P5/polka-kit-shelf-door-site.md) — Bug: /next-roadmap-item polka-kit-shelf-door-site
