@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const project = vi.hoisted(() => {
   let snapshot = { bookId: 'b1' as string | null }
@@ -46,7 +46,22 @@ const { end, getCarry, start } = await import('./state/carry')
 const { getReplace, replaceIn } = await import('./state/replace')
 const { editorToasts, say } = await import('./state/toasts')
 
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {
+        return undefined
+      }
+      disconnect() {
+        return undefined
+      }
+    },
+  )
+})
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   cleanup()
   resetView()
   end()
@@ -85,6 +100,26 @@ describe('EditorScreen', () => {
     expect(frame()?.querySelector('header.pk-topbar')).not.toBeNull()
     expect(frame()?.querySelector('main.pk-frame-table')).not.toBeNull()
     expect(frame()?.querySelector('.pk-frame-tray')?.textContent).toBe('')
+    // the view's slot stands on the kit's table; the settings slot floats over it
+    expect(
+      frame()?.querySelector(
+        'main.pk-frame-table > .pk-table > .pk-table-view',
+      ),
+    ).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+    expect(settings()?.closest('.pk-table-view')).toBeNull()
+    expect(settings()?.closest('.pk-table')).not.toBeNull()
+  })
+
+  it('the editor’s toasts stand in one region outside the frame', () => {
+    render(<EditorScreen />)
+    act(() => {
+      say({ key: 'k', text: 'Kept' })
+    })
+    const regions = document.querySelectorAll('.pk-toasts')
+    expect(regions).toHaveLength(1)
+    expect(regions[0]?.closest('.pk-frame')).toBeNull()
+    expect(regions[0]?.textContent).toContain('Kept')
   })
 
   it('follows the view: a spread, the cover, an endpaper', () => {
@@ -130,5 +165,36 @@ describe('EditorScreen', () => {
     busy()
     unmount()
     expectFresh()
+  })
+})
+
+describe('EditorScreen test seam', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    delete window.__polkaFrame
+  })
+
+  it('a test build installs the frame test API when the module loads', async () => {
+    delete window.__polkaFrame
+    vi.stubEnv('VITE_TEST_FIXTURES', '1')
+    vi.resetModules()
+
+    await import('./EditorScreen')
+
+    await vi.waitFor(() => {
+      expect(window.__polkaFrame).toBeDefined()
+    })
+  })
+
+  it('a deploy build carries no frame test API', async () => {
+    delete window.__polkaFrame
+    vi.stubEnv('VITE_TEST_FIXTURES', '')
+    vi.resetModules()
+
+    await import('./EditorScreen')
+    // the seam's dynamic import would have settled by now
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(window.__polkaFrame).toBeUndefined()
   })
 })

@@ -23,7 +23,7 @@ import {
 import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
 import { TopBarView } from '../../kitFrame'
 import { back, useView } from '../state/view'
-import { editorToasts } from '../state/toasts'
+import { loadKeyFont } from './keyFont'
 import {
   BAR_OFF,
   MORE_OFF,
@@ -62,6 +62,8 @@ export function Bar({ onSize }: { onSize: () => void }) {
   )
 
   useEffect(() => {
+    // the keys' face before the first keyed tooltip stands (E4)
+    loadKeyFont()
     const offs = [
       installEditorSaveShortcut(project.libraryOpen),
       installEditorHistoryShortcut(),
@@ -93,7 +95,6 @@ export function Bar({ onSize }: { onSize: () => void }) {
       onUndo={undoBook}
       onRedo={redoBook}
       more={{ off: MORE_OFF }}
-      toasts={editorToasts}
       off={BAR_OFF}
     />
   )

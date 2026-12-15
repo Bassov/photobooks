@@ -36,6 +36,8 @@ const keys = vi.hoisted(() => ({
 vi.mock('../../../editor/projectSession', () => project)
 vi.mock('../../../editor/installEditorSaveShortcut', () => keys)
 vi.mock('../../../editor/installEditorHistoryShortcut', () => keys)
+const keyFont = vi.hoisted(() => ({ loadKeyFont: vi.fn() }))
+vi.mock('./keyFont', () => keyFont)
 
 const { getBookStoreSnapshot, resetBookStore, undoBook } =
   await import('../../../editor/bookStore')
@@ -105,6 +107,9 @@ describe('Bar', () => {
     expect(keys.installEditorSaveShortcut).toHaveBeenCalledWith(true)
     expect(keys.installEditorHistoryShortcut).toHaveBeenCalledOnce()
     expect(keys.installEditorLeaveSave).toHaveBeenCalledOnce()
+    // the keys' face loads before the first keyed tooltip; the bar holds no toast region
+    expect(keyFont.loadKeyFont).toHaveBeenCalledOnce()
+    expect(document.querySelector('.pk-toasts')).toBeNull()
     unmount()
     expect(off).toHaveBeenCalledOnce()
   })
