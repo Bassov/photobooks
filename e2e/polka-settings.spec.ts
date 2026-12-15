@@ -256,7 +256,7 @@ test('L1 LS01: bar, list, title, lead and the four rows equal the kit; the libra
     settings(page)
       .getByRole('navigation', { name: 'Settings' })
       .getByRole('link'),
-  ).toHaveText(['Library', 'Print shops', 'Site'])
+  ).toHaveText(['Library', 'Hosting', 'Print shops', 'Site'])
   const product = await measure(page)
   expectParity(product, await measureKit(page, 'Library'))
 })

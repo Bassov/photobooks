@@ -5,9 +5,13 @@ import * as kitSettings from './kitSettings'
 // but the two the app's strict tsc refuses (AddressField, SetupSteps); P43a opens
 // LibraryRows, SectionList, SettingsPage and words; P43b opens SiteFields; P44a
 // opens ShopList, shops and shopRules; KS4 opens KeysWayView (SetupWayView waits
-// on AddressField and SetupSteps); P44b opens ShopCard.
+// on AddressField and SetupSteps); P44b opens ShopCard; P45b opens hosting, HelpCard
+// and KeptKey.
 const modules = import.meta.glob<Record<string, unknown>>(
   [
+    '../../uikit/src/settings/hosting.ts',
+    '../../uikit/src/settings/HelpCard/HelpCard.tsx',
+    '../../uikit/src/settings/KeptKey/KeptKey.tsx',
     '../../uikit/src/settings/Site/SiteFields.tsx',
     '../../uikit/src/settings/ShopList/ShopList.tsx',
     '../../uikit/src/settings/shops.ts',
@@ -31,8 +35,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
 )
 
 describe('polka kit Settings door', () => {
-  it('resolves each of the 18 Settings modules', () => {
-    expect(Object.keys(modules)).toHaveLength(18)
+  it('resolves each of the 21 Settings modules', () => {
+    expect(Object.keys(modules)).toHaveLength(21)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
