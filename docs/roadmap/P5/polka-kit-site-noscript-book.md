@@ -33,3 +33,13 @@ north coast` of the hundred by value, `start.link` its slug).
 ## Perf
 
 - Kit only; the no-script page is a static string with no scene. No budget moves.
+
+## Done
+
+- 2026-12-15: SH26 at 1440 × 900 and SH27 at 390 × 844 match §2.4's book row within 0.5 px (title 40 / 28.86 px,
+  facts, line, `Shelf` 100.6 × 44 / 42, header, footer); SH26's facts equal SH16's label with Dublin in hand;
+  `Shelf` 0.07 → 0.11 under the pointer, ring 2 px, offset 3, radius 10, a press keeps the address. SH29: the
+  hundred's `Scotland, the north coast` is one line at 390 (339 of 354; `designer-port.txt` `book-long` h2 31.2
+  too), so the scenario retitles it by value to `Scotland, the north coast, with the tent` (the start of SH28's
+  title; the whole of it runs to three lines): two lines, painted to each line's end, the rest 28.86 lower. KH5's
+  `page.ts` / `noscript.css` needed no edit.
