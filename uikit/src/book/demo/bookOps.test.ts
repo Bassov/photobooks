@@ -311,7 +311,7 @@ describe("useBookOps on the single book", () => {
     const toast = need(queue.visible[0])
     expect(toast.text).toBe(deletedWords(before, 0, need(before.cells[0]).spread))
     act(() => {
-      toast.action?.onAction()
+      need(toast.action?.onAction, "Undo")()
     })
     expect(result.current.state.cells).toEqual(before.cells)
   })
@@ -329,7 +329,7 @@ describe("useBookOps on the single book", () => {
       result.current.change(8, spreadOf(2), "Changed.")
     })
     act(() => {
-      toast.action?.onAction()
+      need(toast.action?.onAction, "Undo")()
     })
     expect(result.current.state.cells[4]).toBe(before.cells[4])
     // index 8 after the delete is the spread keyed 9: changed, and still changed after the Undo
