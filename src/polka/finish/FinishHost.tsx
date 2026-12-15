@@ -18,6 +18,7 @@ import {
 import { TileCover } from '../start/TileCover'
 import { FACE_W } from './bookSide'
 import './finish.css'
+import { places, show } from './shows'
 import { useFinish } from './useFinish'
 
 // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
@@ -28,6 +29,22 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
 /** Esc, the cross and the scrim. */
 const closeFinish = () => {
   finishRuns.sheetClosed()
+}
+
+/** What a closing by `Show` does in place of giving Finish the focus. */
+let afterClose: (() => void) | null = null
+
+/** `Show`: the sheet closes, then `after` runs on the frame given back (Spec rd-prod-w6 §5 P39b). */
+const closeThen = (after: () => void) => {
+  afterClose = after
+  finishRuns.sheetClosed()
+}
+
+/** The closing's own step, once: taken by the closing it was set for. */
+function takeAfterClose(): (() => void) | null {
+  const after = afterClose
+  afterClose = null
+  return after
 }
 
 /** The frame's Finish button: where the focus goes back to (as the kit's demo). */
@@ -43,7 +60,9 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
     const opened = was.current
     was.current = open
     if (!open) {
-      if (opened) {
+      const after = takeAfterClose()
+      if (after !== null) after()
+      else if (opened) {
         document
           .querySelector<HTMLElement>(FINISH_BUTTON)
           ?.focus({ preventScroll: true })
@@ -70,6 +89,7 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
  *  from the kit's closed parts as the kit's `Cards/*View` draw them at rest: those three have no door line yet. */
 function OpenSheet() {
   const f = useFinish()
+  const list = checkFor(f.check, f.options)
   return (
     <FinishSheet
       title={SHEET_WORDS.title}
@@ -84,7 +104,12 @@ function OpenSheet() {
       }
     >
       <OutcomeCard title={PDF_WORDS.title} layout="stack">
-        <CheckList list={checkFor(f.check, f.options)} />
+        <CheckList
+          list={list}
+          onShow={(shown) => {
+            show(list, shown, closeThen, places())
+          }}
+        />
         <PdfOptions
           value={f.options}
           onChange={f.onOptions}

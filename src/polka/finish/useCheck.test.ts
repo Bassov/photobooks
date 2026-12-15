@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   genericPrintProfile,
   preflightRules,
+  type PreflightIssue,
   type PreflightRow,
   type PrintProfile,
 } from '../../core'
-import { makeBook, makeSpread } from '../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../core/testing/fixtures'
 
 interface FakeCheckDeps {
   runWorker: (request: unknown, onMessage: (message: object) => void) => void
@@ -108,6 +109,48 @@ describe('checkInputOf', () => {
       kind: 'refuse',
       text: 'Lulu prints 20 pages or more. This book has 10.',
     })
+  })
+
+  it('keeps the missing photos’ name on a row with pages: its Show is not drawn', () => {
+    expect(
+      shown([row('asset-missing', 2, 'x', [3, 12])]).filter(
+        (r) => r.kind === 'refuse',
+      ),
+    ).toStrictEqual([
+      {
+        kind: 'refuse',
+        text: '2 photos are missing and print as empty frames',
+        pages: [3, 12],
+        shows: 'missing',
+      },
+    ])
+  })
+
+  it('puts each issue where the book’s check found its rule on its page', () => {
+    const place = (
+      rule: PreflightIssue['rule'],
+      page: number,
+      itemId: string,
+    ): PreflightIssue => ({
+      rule,
+      ...preflightRules()[rule],
+      location: { spreadId: `s${String(page)}`, page, itemId },
+    })
+    const input = checkInputOf(
+      [row('dpi-below-warn', 2, 'x', [4, 6])],
+      PROFILE,
+      24,
+      [
+        place('dpi-below-min', 4, 'other-rule'),
+        place('dpi-below-warn', 5, 'other-page'),
+        place('dpi-below-warn', 4, 'first'),
+        place('dpi-below-warn', 4, 'second'),
+      ],
+    )
+    expect(input.issues.map((i) => i.location)).toStrictEqual([
+      { spreadId: 's4', page: 4, itemId: 'first' },
+      { page: 6 },
+    ])
   })
 
   it('counts photos on their pages with the shop’s ppi', () => {
@@ -243,6 +286,48 @@ describe('checkList', () => {
     expect(await checkList(on, 'single')).toEqual([])
     checkSeam.run = () => Promise.reject(new Error('boom'))
     expect(await checkList(on, 'single')).toEqual([])
+  })
+
+  it('finds the spread and the frame of a one-page row in the book', async () => {
+    const book = makeBook({
+      spreads: ['a', 'b', 'c'].map((id) =>
+        makeSpread({ id, frames: [makeFrame({ id: `f-${id}` })] }),
+      ),
+    })
+    checkSeam.run = () =>
+      Promise.resolve([row('empty-image-frame', 1, 'x', [2])])
+    expect(
+      (await checkList({ book, printProfiles: [] }, 'single')).filter(
+        (r) => r.kind !== 'fine',
+      ),
+    ).toStrictEqual([
+      {
+        kind: 'look',
+        text: '1 empty frame on page 2',
+        shows: 'spread:2',
+        spreadId: 'b',
+        itemId: 'f-b',
+      },
+    ])
+  })
+
+  it('reads no places for rows of several pages or none', async () => {
+    const book = makeBook({
+      spreads: ['a', 'b', 'c'].map((id) =>
+        makeSpread({ id, frames: [makeFrame({ id: `f-${id}` })] }),
+      ),
+    })
+    checkSeam.run = () =>
+      Promise.resolve([
+        row('empty-image-frame', 2, 'x', [2, 4]),
+        row('page-count-below-min', 1, 'x'),
+      ])
+    const rows = await checkList({ book, printProfiles: [] }, 'single')
+    expect(rows.find((r) => r.pages !== undefined)).toStrictEqual({
+      kind: 'look',
+      text: '2 empty frames',
+      pages: [2, 4],
+    })
   })
 
   it('runs today’s check and tells a failed worker from a clean book', async () => {
