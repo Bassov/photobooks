@@ -1,3 +1,5 @@
+import { getSpreadPageCount } from '../geometry/spreadSize'
+import { pageNumberText } from '../pageNumberFormat'
 import { pageLabel } from '../pages'
 import type { Asset, Book, Frame, Spread, TextStyleId } from '../schema'
 
@@ -101,20 +103,41 @@ function spreadPages(book: Book, spread: Spread): string {
   return index < 0 ? '' : pageLabel(index, book.spreads.length)
 }
 
+/**
+ * `{page}`: the number of the page the frame's middle stands on, in the
+ * book's format (page 1 alone on the right, a single last page on the left);
+ * a spread not in the book or a roman zero → ''. `skipFirst` is the folio's.
+ */
+function pageOfFrame(book: Book, spread: Spread, frame: Frame): string {
+  const index = book.spreads.findIndex((s) => s.id === spread.id)
+  if (index < 0) {
+    return ''
+  }
+  const middle = frame.rect.x + frame.rect.width / 2
+  const page =
+    getSpreadPageCount(index, book.spreads.length) === 1
+      ? Math.max(1, index * 2)
+      : index * 2 + (middle >= book.settings.trim.widthMm ? 1 : 0)
+  return pageNumberText(book, page) ?? ''
+}
+
 function resolveTemplate(
   book: Book,
   spread: Spread,
   frame: Frame,
   template: string,
 ): string {
-  const spreadLabel = spreadPages(book, spread)
+  const where = {
+    spread: spreadPages(book, spread),
+    page: pageOfFrame(book, spread, frame),
+  }
   if (frame.anchorFrameId === undefined) {
     return fillTemplate(template, {
       date: '',
       title: book.title ?? '',
       caption: '',
       camera: '',
-      spread: spreadLabel,
+      ...where,
     })
   }
   const anchorId = frame.anchorFrameId
@@ -123,12 +146,12 @@ function resolveTemplate(
     const dashes = Object.fromEntries(
       PHOTO_TOKENS.map((name) => [name, NO_PHOTO_VALUE]),
     )
-    return fillTemplate(template, { ...dashes, spread: spreadLabel })
+    return fillTemplate(template, { ...dashes, ...where })
   }
   return dropEmptyParts(
     fillTemplate(template, {
       ...photoValues(book.assets[assetId]),
-      spread: spreadLabel,
+      ...where,
     }),
   )
 }
