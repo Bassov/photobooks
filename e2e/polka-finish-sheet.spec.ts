@@ -347,9 +347,13 @@ test('S1 FS01: the sheet, the side, the three cards, the cross and the title as 
     'Save website to a folder',
   ])
   // §2's off buttons; Publish says where the book goes, the website's line is the kit's
-  for (const name of ['Save PDF', 'Publish', 'Choose folder…']) {
+  for (const name of ['Publish', 'Choose folder…']) {
     await expect(sheet(page).getByRole('button', { name })).toBeDisabled()
   }
+  // P40 (rd-prod-w6 §6) turns the PDF card on: `Save PDF` prints the book as it is now
+  await expect(
+    sheet(page).getByRole('button', { name: 'Save PDF' }),
+  ).toBeEnabled()
   await expect(cards(page).nth(1)).toContainText('photos.example.com')
   await expect(cards(page).nth(2)).toContainText('Nothing is uploaded.')
   // the Options row closed, with its summary

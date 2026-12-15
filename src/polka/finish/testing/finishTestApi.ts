@@ -1,4 +1,5 @@
 import type { PreflightRow } from '../../../core'
+import { exposeFinishTestApi } from '../../../editor/finish/finishTestApi'
 import { forceFinishHosting } from '../../../editor/finish/hosting'
 import type { HostingSummary } from '../../../publish/credentials'
 import { checkSeam, type RunCheck } from '../useCheck'
@@ -50,3 +51,5 @@ declare global {
 }
 
 window.__polkaFinish = finishTestApi
+// the runs' own seam (P42a, `__photobooksFinish`): the PDF run held or forced at a step (Spec rd-prod-w6 §6 P40)
+exposeFinishTestApi(window)

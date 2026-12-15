@@ -15,6 +15,7 @@ const hosting = vi.hoisted(() => ({
 }))
 vi.mock('../../editor/finish/hosting', () => ({
   loadFinishHosting: () => hosting.load(),
+  forceFinishHosting: () => undefined,
 }))
 
 const { finishRuns } = await import('../../editor/finish/finishRuns')
@@ -100,11 +101,15 @@ describe('FinishHost', () => {
     expect(
       document.querySelector('.po-finish-host')?.hasAttribute('inert'),
     ).toBe(false)
-    for (const label of ['Save PDF', 'Connect hosting', 'Choose folder…']) {
+    for (const label of ['Connect hosting', 'Choose folder…']) {
       expect(
         screen.getByRole('button', { name: label }).hasAttribute('disabled'),
       ).toBe(true)
     }
+    // the PDF card is P40's: Save PDF is on
+    expect(
+      screen.getByRole('button', { name: 'Save PDF' }).hasAttribute('disabled'),
+    ).toBe(false)
     expect(screen.getByText('Nothing is uploaded.')).toBeTruthy()
     await waitFor(() => {
       expect(
@@ -164,6 +169,37 @@ describe('FinishHost', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(sheet()).toBeNull()
+  })
+
+  it('closes on Esc with the focus out of the sheet, once; Esc does nothing after', () => {
+    render(<Editor />)
+    const finish = screen.getByRole('button', { name: 'Finish' })
+    act(() => {
+      openFinish()
+    })
+    act(() => {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    })
+    const closed = vi.spyOn(finishRuns, 'sheetClosed')
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(sheet()).not.toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(sheet()).toBeNull()
+    expect(document.activeElement).toBe(finish)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(closed).toHaveBeenCalledTimes(1)
+    closed.mockRestore()
+  })
+
+  it('closes once on Esc inside the sheet', () => {
+    render(<Editor />)
+    act(() => {
+      openFinish()
+    })
+    const closed = vi.spyOn(finishRuns, 'sheetClosed')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(closed).toHaveBeenCalledTimes(1)
+    closed.mockRestore()
   })
 
   it('leaves an element made inert by another alone', () => {
