@@ -1,14 +1,23 @@
+import { clampGrid, type GridKey, type GridSource, gridValue, isMargin } from "../Inspector/grid"
 import type { DesignGrid, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
+
+export {
+  BACKGROUNDS,
+  clampGrid,
+  GRID_RANGES,
+  type GridKey,
+  type GridSource,
+  gridValue,
+} from "../Inspector/grid"
 
 /* What the inspector's Spread panel shows and does (Designer spec rd-design 3 rows MasterSection, GridSection,
    BackgroundSection; 4.7; hand-off rd-design 4.7 "Spread, at rest", "A spread with no master"; Studio `_insp.js`
    `spread`, `_design.js` `spreadSecs`, `spreadInsp`; `06`, `06c`, `38`). Pure: the demo keeps the state, these say
    what it starts from and what a choice or a typed number does. Sample data of the panel's own: the live surface's
-   spreads are not read for it (wiring into rd-design's state is a later item). */
-
-/** A number of the Grid section. */
-export type GridKey = "cols" | "rows" | "gutter" | "rowGap" | "top" | "bottom" | "inside" | "outside"
+   spreads are not read for it (wiring into rd-design's state is a later item). The pure numbers (`GridKey`,
+   `GRID_RANGES`, `clampGrid`, `gridValue`, `BACKGROUNDS`) live in `design/Inspector/grid.ts` (rd-prod-w3 §3 KD5),
+   re-exported here. */
 
 /** The masters a spread can follow (the select's rows); `null` is `None`. */
 export interface MasterChoice {
@@ -46,9 +55,6 @@ export const BOOK_GRID: DesignGrid = {
   rowGap: 5,
   margins: { top: 18, bottom: 18, inside: 18, outside: 18 },
 }
-
-/** Where the Grid section's numbers come from. */
-export type GridSource = "master" | "custom"
 
 /** The panel's state for one spread. */
 export interface SpreadPanelState {
@@ -126,35 +132,6 @@ export function gridShown(s: SpreadPanelState): DesignGrid {
 /** Whether the fields are the master's, read, not typed (`From master`). */
 export const isRead = (s: SpreadPanelState) => s.master !== null && s.source === "master"
 
-const MARGINS = ["top", "bottom", "inside", "outside"] as const
-const isMargin = (k: GridKey): k is (typeof MARGINS)[number] => (MARGINS as readonly string[]).includes(k)
-
-/** A grid number. */
-export function gridValue(g: DesignGrid, k: GridKey): number {
-  return isMargin(k) ? g.margins[k] : g[k]
-}
-
-/** Each number's range (spec 4.7, Designer decision): Columns and Rows 1–12, Gutter and Row gap 0–50 mm, margins
- *  0–100 mm. */
-export const GRID_RANGES: Readonly<Record<GridKey, { min: number; max: number }>> = {
-  cols: { min: 1, max: 12 },
-  rows: { min: 1, max: 12 },
-  gutter: { min: 0, max: 50 },
-  rowGap: { min: 0, max: 50 },
-  top: { min: 0, max: 100 },
-  bottom: { min: 0, max: 100 },
-  inside: { min: 0, max: 100 },
-  outside: { min: 0, max: 100 },
-}
-
-/** A typed number into its range: counts whole, millimetres to one decimal; the nearest allowed one on leaving. */
-export function clampGrid(k: GridKey, v: number): number {
-  const { min, max } = GRID_RANGES[k]
-  const step = k === "cols" || k === "rows" ? 1 : 10
-  const r = Math.round(v * step) / step
-  return Math.min(max, Math.max(min, r))
-}
-
 /** The panel after a typed number (`Same on all sides` sets the four margins). */
 export function withGrid(s: SpreadPanelState, k: GridKey, v: number): SpreadPanelState {
   const n = clampGrid(k, v)
@@ -203,13 +180,3 @@ export function spreadSub(spread: DesignSpread): string {
   if (empty === 0) return pages
   return `${pages}, ${String(empty)} empty frame${empty === 1 ? "" : "s"}`
 }
-
-/** The background swatches (Studio kit.js `swatches`): paper white to near black. */
-export const BACKGROUNDS: readonly { color: string; name: string }[] = [
-  { color: "#ffffff", name: "White" },
-  { color: "#f2ecdf", name: "Cream" },
-  { color: "#d9d9d5", name: "Light grey" },
-  { color: "#8e908b", name: "Grey" },
-  { color: "#3a3a38", name: "Charcoal" },
-  { color: "#111111", name: "Black" },
-]
