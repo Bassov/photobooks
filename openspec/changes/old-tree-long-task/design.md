@@ -13,6 +13,7 @@
 | `src/oldTree.ts`                        | slices, a task before each                     | `src/oldTree.test.ts`                 |
 | `src/oldTreeMount.ts`                   | old `oldTree.ts` body                          | `src/oldTreeMount.test.ts`            |
 | `src/main.tsx`                          | awaits `mountOldTree()` (stale-chunk recovery) | `src/main.test.ts`                    |
+| `src/main.test.ts`                      | a failing slice reaches recovery               | —                                     |
 | `scripts/vite-slice-preload.mjs`        | preload shares, CSS guard (+ `.d.mts`)         | `scripts/vite-slice-preload.test.mjs` |
 | `scripts/vite-slice-preload.d.mts`      | types                                          | —                                     |
 | `src/oldTree.test.ts`                   | new                                            | —                                     |
