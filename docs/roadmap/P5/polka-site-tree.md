@@ -14,15 +14,15 @@ tests, `scripts/vite-site-viewer-manifest.mjs` + its test. Off limits: `src/shel
 `.dependency-cruiser.cjs`, `package.json`, `vite.config.ts`, `site.html`, `src/site/{startSite,main}.tsx`.
 D9: book-page faces stay Inter, Lora.
 
-- [ ] Catalog entries carry `design` from `designOf(book)` (the tone fields `coverOf` reads, `spine.cloth` and
+- [x] Catalog entries carry `design` from `designOf(book)` (the tone fields `coverOf` reads, `spine.cloth` and
       `ink`, are written already); `SiteMeta.madeWith?`: the input's, else the worker's `location.origin`;
       absent on `localhost`.
-- [ ] The viewer bundle lists the chrome face (`schibsted-grotesk-latin-wght-normal.woff2`, `-latin-ext-`) in
+- [x] The viewer bundle lists the chrome face (`schibsted-grotesk-latin-wght-normal.woff2`, `-latin-ext-`) in
       `fonts/` next to Inter and Lora as `public/fonts/fonts.css` lists them; `inter-latin-opsz-normal` is no longer
       listed or preloaded.
-- [ ] `favicon.ico`, `favicon.svg`, `apple-touch-icon.png` at the site root, with their three `<link>` lines as
+- [x] `favicon.ico`, `favicon.svg`, `apple-touch-icon.png` at the site root, with their three `<link>` lines as
       page assets; no `site.webmanifest`, no `icon-192/512` (Designer decision).
-- [ ] Same input in any order → identical bytes (`buildSiteTree.pbt` edited only for new paths).
+- [x] Same input in any order → identical bytes (`buildSiteTree.pbt` edited only for new paths).
 - **Browser check:** none (nothing wired to a screen; P49b swaps the site).
 
 ## Done when
