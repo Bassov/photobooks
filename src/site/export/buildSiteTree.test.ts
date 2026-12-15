@@ -691,7 +691,13 @@ describe('buildSiteTree site tree (P49a)', () => {
 
   it('O3: puts the tab icons at the root and links them from every page; the fonts stay under viewer/', async () => {
     const file = (path: string) => ({ path, bytes: encoder.encode(path) })
-    const icons = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']
+    // Bundle path (the build renames the ICO) → site root path.
+    const bundled = {
+      'icons/favicon-48.ico': 'favicon.ico',
+      'icons/favicon.svg': 'favicon.svg',
+      'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+    }
+    const icons = Object.values(bundled)
     const fonts = [
       'fonts/fonts.css',
       'fonts/inter-latin-wght-normal.woff2',
@@ -702,7 +708,14 @@ describe('buildSiteTree site tree (P49a)', () => {
       ...sampleInput(),
       viewer: {
         ...VIEWER,
-        files: [...VIEWER.files, ...[...icons, ...fonts].map(file)],
+        files: [
+          ...VIEWER.files,
+          ...Object.entries(bundled).map(([path, icon]) => ({
+            path,
+            bytes: encoder.encode(icon),
+          })),
+          ...fonts.map(file),
+        ],
       },
     }
 
@@ -714,8 +727,8 @@ describe('buildSiteTree site tree (P49a)', () => {
     expect(
       expected.map((path) => paths.filter((found) => found === path)),
     ).toEqual(expected.map((path) => [path]))
-    expect(fileText(tree, 'favicon.svg')).toBe('favicon.svg')
-    expect(paths.filter((path) => /^viewer\/.*icon/.test(path))).toEqual([])
+    expect(icons.map((icon) => fileText(tree, icon))).toEqual(icons)
+    expect(paths.filter((path) => /^(viewer\/)?icons\//.test(path))).toEqual([])
     const links = (prefix: string) => [
       { rel: 'icon', href: `${prefix}favicon.ico`, sizes: '48x48' },
       { rel: 'icon', href: `${prefix}favicon.svg`, type: 'image/svg+xml' },
@@ -729,12 +742,29 @@ describe('buildSiteTree site tree (P49a)', () => {
   })
 
   it('O3: links only the icons the bundle holds, and none without them', async () => {
-    const svg = { path: 'favicon.svg', bytes: encoder.encode('<svg/>') }
-    const one = await renderedPages({
+    const svg = { path: 'icons/favicon.svg', bytes: encoder.encode('<svg/>') }
+    // Not the bundle paths of icons: they stay under viewer/, unlinked.
+    const stray = [
+      { path: 'favicon.ico', bytes: encoder.encode('ico') },
+      { path: 'icons/favicon.ico', bytes: encoder.encode('ico') },
+    ]
+    const input = {
       ...sampleInput(),
-      viewer: { ...VIEWER, files: [...VIEWER.files, svg] },
-    })
+      viewer: { ...VIEWER, files: [...VIEWER.files, svg, ...stray] },
+    }
+
+    const one = await renderedPages(input)
+    const paths = (await buildSiteTree(input)).files.map((file) => file.path)
     const none = await renderedPages(sampleInput())
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'favicon.svg',
+        'viewer/favicon.ico',
+        'viewer/icons/favicon.ico',
+      ]),
+    )
+    expect(paths).not.toContain('favicon.ico')
 
     expect(one.map(([, assets]) => assets.icons)).toStrictEqual([
       [{ rel: 'icon', href: '../../favicon.svg', type: 'image/svg+xml' }],

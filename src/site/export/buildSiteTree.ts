@@ -90,15 +90,35 @@ function runningOrigin(): unknown {
 }
 
 /**
- * The tab's icons as `index.html` links them, by their path in the viewer
- * bundle; the site holds them at its root, not under `viewer/`.
+ * The tab's icons as `index.html` links them: `path` at the site root (not
+ * under `viewer/`), `bundle` in the viewer bundle (`SITE_ICONS` of
+ * `scripts/vite-site-viewer-manifest.mjs`; the ICO renamed there).
  */
-const SITE_ICONS: readonly (Omit<SiteIconLink, 'href'> & { path: string })[] = [
-  { path: 'favicon.ico', rel: 'icon', sizes: '48x48' },
-  { path: 'favicon.svg', rel: 'icon', type: 'image/svg+xml' },
-  { path: 'apple-touch-icon.png', rel: 'apple-touch-icon' },
+const SITE_ICONS: readonly {
+  path: string
+  bundle: string
+  link: Omit<SiteIconLink, 'href'>
+}[] = [
+  {
+    path: 'favicon.ico',
+    bundle: 'icons/favicon-48.ico',
+    link: { rel: 'icon', sizes: '48x48' },
+  },
+  {
+    path: 'favicon.svg',
+    bundle: 'icons/favicon.svg',
+    link: { rel: 'icon', type: 'image/svg+xml' },
+  },
+  {
+    path: 'apple-touch-icon.png',
+    bundle: 'icons/apple-touch-icon.png',
+    link: { rel: 'apple-touch-icon' },
+  },
 ]
-const ICON_PATHS = new Set(SITE_ICONS.map((icon) => icon.path))
+/** Bundle path → site root path. */
+const ICON_SITE_PATHS = new Map(
+  SITE_ICONS.map(({ bundle, path }) => [bundle, path]),
+)
 
 /** `<img>` / book page source and the catalog cover source. */
 const DISPLAY_PRESET = 'site-display'
@@ -191,7 +211,7 @@ function viewerFiles(viewer: SiteViewerBundle): SiteFile[] {
     }
   }
   return viewer.files.map(({ path, bytes }) => ({
-    path: ICON_PATHS.has(path) ? path : `viewer/${path}`,
+    path: ICON_SITE_PATHS.get(path) ?? `viewer/${path}`,
     bytes,
   }))
 }
@@ -202,8 +222,8 @@ function iconLinks(
   prefix: string,
 ): Pick<SitePageAssets, 'icons'> {
   const paths = new Set(viewer?.files.map((file) => file.path))
-  const icons = SITE_ICONS.filter((icon) => paths.has(icon.path)).map(
-    ({ path, ...link }): SiteIconLink => ({
+  const icons = SITE_ICONS.filter((icon) => paths.has(icon.bundle)).map(
+    ({ path, link }): SiteIconLink => ({
       ...link,
       href: `${prefix}${path}`,
     }),

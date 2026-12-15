@@ -122,7 +122,6 @@ describe('siteViewerManifest', () => {
       css: ['fonts/fonts.css', 'assets/view.css', 'assets/site.css'],
       preload: ['fonts/a-latin-wght-normal.woff2'],
       files: [
-        'apple-touch-icon.png',
         'assets/gl.js',
         'assets/glShared.css',
         'assets/glShared.js',
@@ -133,13 +132,14 @@ describe('siteViewerManifest', () => {
         'assets/three.js',
         'assets/view.css',
         'assets/view.js',
-        'favicon.ico',
-        'favicon.svg',
         'fonts/a-latin-wght-normal.woff2',
         'fonts/b.woff2',
         'fonts/fonts.css',
         'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
         'fonts/schibsted-grotesk-latin-wght-normal.woff2',
+        'icons/apple-touch-icon.png',
+        'icons/favicon-48.ico',
+        'icons/favicon.svg',
       ],
     })
   })
@@ -149,18 +149,21 @@ describe('siteViewerManifest', () => {
       ...FONTS,
       files: [...FONTS.files, ...CHROME_FACES],
     })
-    const listed = [...CHROME_FACES, ...SITE_ICONS]
+    const listed = [...CHROME_FACES, ...Object.keys(SITE_ICONS)]
 
     expect(listed.map((file) => files.filter((f) => f === file))).toEqual(
       listed.map((file) => [file]),
     )
-    expect(SITE_ICONS).toEqual([
-      'apple-touch-icon.png',
-      'favicon.ico',
-      'favicon.svg',
-    ])
+    expect(SITE_ICONS).toEqual({
+      'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+      'icons/favicon-48.ico': 'favicon.ico',
+      'icons/favicon.svg': 'favicon.svg',
+    })
+    // No `…/favicon.ico` URL: Chromium request interception fails those.
     expect(
-      files.filter((file) => /webmanifest|icon-\d|opsz/.test(file)),
+      files.filter((file) =>
+        /webmanifest|(^|\/)icon-\d|opsz|(^|\/)favicon\.ico$/.test(file),
+      ),
     ).toEqual([])
     expect(preload).toEqual(FONTS.preload)
   })
@@ -188,8 +191,18 @@ describe('siteViewerManifestPlugin', () => {
         source: await readFile(`${KIT_PUBLIC_DIR}/${face}`),
       })
     }
-    for (const icon of SITE_ICONS) {
-      expect((await readFile(`public/${icon}`)).byteLength).toBeGreaterThan(0)
+    for (const [icon, name] of [
+      ['icons/apple-touch-icon.png', 'apple-touch-icon.png'],
+      ['icons/favicon-48.ico', 'favicon.ico'],
+      ['icons/favicon.svg', 'favicon.svg'],
+    ]) {
+      const source = await readFile(`public/${name}`)
+      expect(source.byteLength).toBeGreaterThan(0)
+      expect(emitFile).toHaveBeenCalledWith({
+        type: 'asset',
+        fileName: icon,
+        source,
+      })
     }
     const fonts = siteFonts(await readFile('public/fonts/fonts.css', 'utf8'))
     expect(fonts.files).toHaveLength(9)

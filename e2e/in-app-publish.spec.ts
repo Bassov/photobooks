@@ -54,8 +54,29 @@ function s3Error(code: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code></Error>`
 }
 
+/**
+ * Playwright aborts every routed request whose URL ends in `/favicon.ico`
+ * (playwright-core `_isFavicon`), so the fake bucket can never take the
+ * site's root ICO. The publish specs drop the ICO from the viewer bundle; the
+ * site's other files, the SVG icon included, publish as they are.
+ */
+async function withoutFaviconIco(page: Page): Promise<void> {
+  await page.route('**/site-viewer.json', async (route) => {
+    const response = await route.fetch()
+    const manifest = (await response.json()) as { files: string[] }
+    await route.fulfill({
+      response,
+      json: {
+        ...manifest,
+        files: manifest.files.filter((file) => !file.endsWith('.ico')),
+      },
+    })
+  })
+}
+
 /** An in-memory bucket behind the R2 endpoint (path style: /bucket/key). */
 async function routeR2(page: Page): Promise<FakeR2> {
+  await withoutFaviconIco(page)
   const held: (() => void)[] = []
   const r2: FakeR2 = {
     objects: new Map([[FOREIGN, Buffer.from('mine')]]),
@@ -115,11 +136,18 @@ async function routeR2(page: Page): Promise<FakeR2> {
   return r2
 }
 
-/** Every PUT of the first asset (not JSON / HTML) answers 503 SlowDown. */
+/**
+ * Every PUT of the first asset (in a folder, not JSON / HTML; the tab icons
+ * at the root are not assets) answers 503 SlowDown.
+ */
 function failFirstAsset(r2: FakeR2): { key: string } {
   const failing = { key: '' }
   r2.failKey = (key) => {
-    if (failing.key === '' && !/\.(json|html)$/.test(key)) {
+    if (
+      failing.key === '' &&
+      key.includes('/') &&
+      !/\.(json|html)$/.test(key)
+    ) {
       failing.key = key
     }
     return key === failing.key

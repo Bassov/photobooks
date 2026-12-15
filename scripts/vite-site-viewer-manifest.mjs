@@ -41,11 +41,19 @@ export const CHROME_FACES = [
 ]
 
 /**
- * The tab's icons of `public/` (build root), as `index.html` links them; the
- * site writes them at its root. No `site.webmanifest` or `icon-192/512`: a
- * person's site is not an app to install (Designer decision, rd-prod-w8 P49a).
+ * The tab's icons of `public/`, as `index.html` links them: bundle path →
+ * `public/` name. Emitted under `icons/` and the ICO renamed, so the export
+ * never fetches a `…/favicon.ico` URL (Chromium request interception, as in
+ * the e2e routes, fails those); the site writes them at its root under their
+ * `public/` names. No `site.webmanifest` or `icon-192/512`: a person's site is
+ * not an app to install (Designer decision, rd-prod-w8 P49a).
+ * @type {Readonly<Record<string, string>>}
  */
-export const SITE_ICONS = ['apple-touch-icon.png', 'favicon.ico', 'favicon.svg']
+export const SITE_ICONS = {
+  'icons/apple-touch-icon.png': 'apple-touch-icon.png',
+  'icons/favicon-48.ico': 'favicon.ico',
+  'icons/favicon.svg': 'favicon.svg',
+}
 
 /** `url('./x')` / `url(x)` in the fonts stylesheet. */
 const FONT_URL = /url\((['"]?)(?:\.\/)?([^'")/]+)\1\)/g
@@ -131,7 +139,7 @@ export function siteViewerManifest(bundle, entryName, fonts) {
     fonts.css,
     ...fonts.files,
     ...CHROME_FACES,
-    ...SITE_ICONS,
+    ...Object.keys(SITE_ICONS),
   ]) {
     files.add(file)
   }
@@ -166,6 +174,13 @@ export function siteViewerManifestPlugin(entryName) {
           type: 'asset',
           fileName: face,
           source: await readFile(join(root, KIT_PUBLIC_DIR, face)),
+        })
+      }
+      for (const [fileName, name] of Object.entries(SITE_ICONS)) {
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source: await readFile(join(publicDir, name)),
         })
       }
       this.emitFile({
