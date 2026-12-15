@@ -86,6 +86,26 @@
   display: none;
 }
 
+/* a single page of the book (rd-prod-w2-1 §3.1, hand-off 4.2, 4.3): page 1 in the right half of its cell, the last
+   page in the left one, as the cover and the back cover. Its paper and its row are that half (content 131 at 266);
+   the other half is the table: no pointer, no click, no hover, no focus by click. The focus ring goes around the
+   half, 2 px ink 4 px away, radius 9. With too little room `Shuffle` stands as its sign (`rowFit.ts`) */
+.pk-fp-cell[data-side] { pointer-events: none; }
+.pk-fp-cell[data-side] .pk-fp-half { display: flex; aspect-ratio: 560 / 210; }
+.pk-fp-cell[data-side="right"] .pk-fp-half { justify-content: flex-end; }
+.pk-fp-cell[data-side] .pk-fp-paper { width: 50%; aspect-ratio: 280 / 210; overflow: hidden; pointer-events: auto; }
+.pk-fp-cell[data-side] .pk-fp-label { width: 50%; pointer-events: auto; }
+.pk-fp-cell[data-side="right"] .pk-fp-label { margin-left: 50%; }
+.pk-fp-cell[data-side]:focus-visible { outline: none; }
+.pk-fp-cell[data-side]:focus-visible::after {
+  content: ""; position: absolute; top: -6px; bottom: -6px; border: 2px solid var(--ink); border-radius: 9px;
+  pointer-events: none;
+}
+.pk-fp-cell[data-side="right"]:focus-visible::after { left: calc(50% - 6px); right: -6px; }
+.pk-fp-cell[data-side="left"]:focus-visible::after { left: -6px; right: calc(50% - 6px); }
+.pk-fp-end[data-sign] > .pk-shuffle { width: 24px; padding: 0; justify-content: center; }
+.pk-fp-end[data-sign] > .pk-shuffle > svg { width: 14px; height: 14px; }
+
 /* while something is carried (rd-book B6; Studio kit.css 1097–1099 `.fp-cell.is-aside-l`, `.is-aside-r`): the two
    cells beside the line between spreads step 5 px aside in 240 ms on the spring. Their paper and label move (the CSS
    `translate`), the cell's own box stays, so the gap under the pointer stays where it was */

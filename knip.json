@@ -27,6 +27,7 @@
     // P46b page faces, wired by P48a: drop with that item.
     "src/shelf/faces/faceOf.ts!",
     "src/polka/kitDesign.ts!",
+    "src/polka/kitMasters.ts!",
     // P11a plan core, imported by P11b's plan view: drop when P11b imports them.
     "src/polka/plan/planModel.ts!",
     "src/polka/plan/planWindow.ts!",

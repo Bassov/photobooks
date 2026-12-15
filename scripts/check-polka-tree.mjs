@@ -16,6 +16,7 @@
  *   per `SETTINGS_MODULES` entry, in order (rd-prod-w7 §3); `kitShelf.ts`
  *   one per `KIT_SHELF_MODULES` entry (none until KH4, rd-prod-w8 §3);
  *   `kitDesign.ts` one per `DESIGN_MODULES` entry, in order (rd-prod-w3 §3);
+ *   `kitMasters.ts` one per `MASTERS_MODULES` entry, in order (rd-prod-w4 §3);
  *   `kit.css` imports only the kit's fonts, tokens, type and base.
  *   The site's tree `src/shelf/` (rd-prod-w8 §2 R2) takes T1 and T2 too: its
  *   door `kit.ts` holds one line per `SHELF_MODULES` entry, in order, its
@@ -45,7 +46,10 @@
  *   every line of `kitDesign.ts` in `ui/`, `core/`, `design/`, `book/types`,
  *   `book/place`, `book/PhotoInFrame/`, `book/PhotoExtent/`,
  *   `book/SpreadPaper/Slot`, `book/SpreadPaper/PaperBox`, `frame/Table/`
- *   (rd-prod-w3 §3); no closure holds a `demo/` or `scenarios/` file.
+ *   (rd-prod-w3 §3); of every line of `kitMasters.ts` in `ui/`, `core/`,
+ *   `masters/`, `book/types`, `book/Carried/`, `frame/ZoomItem/`,
+ *   `frame/SizeButton/sizePopover` and the `design/` modules `kitDesign.ts`
+ *   names (rd-prod-w4 §3); no closure holds a `demo/` or `scenarios/` file.
  *
  * Markdown files are not scanned (the tree's README names the rules).
  */
@@ -153,6 +157,9 @@ export const FRAME_MODULES = Object.freeze([
   'frame/ZoomItem/ZoomItem',
   'frame/PhotoBar/PhotoBar',
   'frame/PhotoBar/placePhotoBar',
+  'frame/Tray/Tray',
+  'frame/Tray/trayModel',
+  'frame/Tray/trayFolder',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
@@ -257,6 +264,7 @@ export const SETTINGS_MODULES = Object.freeze([
   'settings/shops',
   'settings/shopRules',
   'settings/Hosting/KeysWayView',
+  'settings/ShopCard/ShopCard',
 ])
 /** The polka tree's Shelf door (Designer Spec rd-prod-w8 §3): the Preview's parts, from KH4. */
 export const KIT_SHELF_TS = `${TREE}/kitShelf.ts`
@@ -340,6 +348,53 @@ const DESIGN_ALLOW_SHEETS = Object.freeze(['book/SpreadPaper/SpreadPaper.css'])
 const DESIGN_ALLOW_RE = new RegExp(
   `${allowBelowKit(DESIGN_ALLOW_FOLDERS, DESIGN_ALLOW_MODULES).source}|^uikit/src/(?:${DESIGN_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
 )
+/** The Masters door (Designer Spec rd-prod-w4 §3 KM0): closed parts of `uikit/src/masters/`. */
+export const KIT_MASTERS_TS = `${TREE}/kitMasters.ts`
+/** Modules of `uikit/src/` the Masters door opens, in this order; each KM item adds what it closed. */
+export const MASTERS_MODULES = Object.freeze([
+  'masters/CarriedMaster/useMasterCarry',
+  'masters/EditBand/EditBand',
+  'masters/MasterMenu/MasterMenu',
+  'masters/NameInPlace/NameInPlace',
+  'masters/changeWord',
+  'masters/words',
+])
+/**
+ * Parts of `uikit/src/masters/` KM0 to KM4 made door-ready that the door holds back, each with why;
+ * a KM item that fixes one moves it to `MASTERS_MODULES`.
+ */
+export const MASTERS_HELD_BACK = Object.freeze({
+  'masters/ItemMenu/ItemMenu':
+    "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
+  'masters/MasterSurface/MasterBar':
+    'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
+  'masters/types': 'T6: design/types',
+  'masters/MasterTagButton/MasterTagButton': 'T6: design/types',
+  'masters/TagMenu/TagMenu': 'T6: design/types',
+  'masters/CarriedMaster/CarriedMaster': 'T6: design/types, MasterPaper',
+  'masters/MasterPaper/MasterPaper':
+    'T6: design/GridUnder/, design/TextFrame/, design/types, design/typing',
+  'masters/MastersRow/MastersRow': 'T6: design/types, MasterPaper',
+  'masters/ChangedPanel/ChangedPanel': 'T6: design/Inspector/',
+})
+/** The Masters door's closure, as the Spec lists it (rd-prod-w4 §3): folders, then modules. */
+const MASTERS_ALLOW_FOLDERS = Object.freeze([
+  'ui',
+  'core',
+  'masters',
+  'book/Carried',
+  'frame/ZoomItem',
+])
+/** Single modules, and the `design/` modules `kitDesign.ts` names. */
+const MASTERS_ALLOW_MODULES = Object.freeze([
+  'book/types',
+  'frame/SizeButton/sizePopover',
+  ...DESIGN_MODULES,
+])
+const MASTERS_ALLOW_RE = allowBelowKit(
+  MASTERS_ALLOW_FOLDERS,
+  MASTERS_ALLOW_MODULES,
+)
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each
  * with where its closure may go below `uikit/src/` (no `demo/`, `scenarios/` anywhere).
@@ -354,6 +409,7 @@ const CLOSED_ALLOW = Object.freeze({
   [KIT_SHELF_TS]: KIT_SHELF_ALLOW_RE,
   [SHELF_KIT_TS]: SHELF_ALLOW_RE,
   [KIT_DESIGN_TS]: DESIGN_ALLOW_RE,
+  [KIT_MASTERS_TS]: MASTERS_ALLOW_RE,
 })
 export const CLOSED_DOORS = Object.freeze(Object.keys(CLOSED_ALLOW))
 const CLOSED_DENY_RE = /(?:^|\/)(?:demo|scenarios)\//
@@ -369,6 +425,7 @@ const MODULE_DOORS = Object.freeze({
   [KIT_SHELF_TS]: KIT_SHELF_MODULES,
   [SHELF_KIT_TS]: SHELF_MODULES,
   [KIT_DESIGN_TS]: DESIGN_MODULES,
+  [KIT_MASTERS_TS]: MASTERS_MODULES,
 })
 const LISTED = Object.keys(MODULE_DOORS)
 /** Every door: the files that may import `uikit/` (besides the `kit.css` files). */

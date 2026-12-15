@@ -16,6 +16,7 @@ import {
   KIT_DESIGN_TS,
   KIT_FINISH_TS,
   KIT_FRAME_TS,
+  KIT_MASTERS_TS,
   KIT_CSS,
   KIT_CSS_IMPORTS,
   KIT_SAMPLE_TS,
@@ -24,6 +25,8 @@ import {
   KIT_SHELF_TS,
   KIT_START_TS,
   KIT_TS,
+  MASTERS_HELD_BACK,
+  MASTERS_MODULES,
   SAMPLE_MODULES,
   SETTINGS_MODULES,
   SHELF_KIT_CSS,
@@ -110,6 +113,7 @@ const goodSettingsDoor = doorOf(SETTINGS_MODULES)
 const goodShelfDoor = doorOf(SHELF_MODULES)
 const goodDesignDoor = doorOf(DESIGN_MODULES)
 const goodKitShelfDoor = doorOf(KIT_SHELF_MODULES)
+const goodMastersDoor = doorOf(MASTERS_MODULES)
 /** A stand-in file for every closed module. */
 const closedStandIns = Object.fromEntries(
   [
@@ -121,6 +125,7 @@ const closedStandIns = Object.fromEntries(
     ...SHELF_MODULES,
     ...DESIGN_MODULES,
     ...KIT_SHELF_MODULES,
+    ...MASTERS_MODULES,
   ].map((m) => [`uikit/src/${m}.tsx`, 'export const part = 1\n']),
 )
 const goodStartDoor = [
@@ -142,6 +147,7 @@ const goodDoors = {
   [KIT_SHELF_TS]: goodKitShelfDoor,
   [SHELF_KIT_TS]: goodShelfDoor,
   [KIT_DESIGN_TS]: goodDesignDoor,
+  [KIT_MASTERS_TS]: goodMastersDoor,
 }
 
 describe('T1 door', () => {
@@ -386,6 +392,10 @@ describe('checkPolkaTree', () => {
       ...DESIGN_MODULES.map(
         (m) => `src/polka/kitDesign.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...MASTERS_MODULES.map(
+        (m) =>
+          `src/polka/kitMasters.ts:1: T1 door (no line for uikit/src/${m})`,
+      ),
       'src/polka/a.tsx:2: T2 no Tailwind (class flex)',
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -400,7 +410,8 @@ describe('checkPolkaTree', () => {
         SETTINGS_MODULES.length +
         SHELF_MODULES.length +
         DESIGN_MODULES.length +
-        KIT_SHELF_MODULES.length,
+        KIT_SHELF_MODULES.length +
+        MASTERS_MODULES.length,
     )
   })
 
@@ -1000,6 +1011,99 @@ describe('the Design door kitDesign.ts', () => {
       'uikit/src/frame/TopBar/TopBar.tsx',
       'uikit/src/frame/demo/sampleBook.ts',
       'uikit/src/cover/CoverSet/CoverSet.tsx',
+      'uikit/src/sample/photos.ts',
+      'uikit/src/demo/walk.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
+    }
+  })
+})
+
+describe('the Masters door kitMasters.ts', () => {
+  it('holds back the named parts: none is a door line, each says why', () => {
+    const real = fs.readFileSync(path.join(ROOT, KIT_MASTERS_TS), 'utf8')
+    for (const [m, why] of Object.entries(MASTERS_HELD_BACK)) {
+      expect(MASTERS_MODULES, m).not.toContain(m)
+      expect(real, m).not.toContain(`uikit/src/${m}'`)
+      expect(why, m).toMatch(/^(?:T6|app strict tsc): /)
+    }
+  })
+
+  it('T1 fails a Masters door line out of order or not its own', () => {
+    const [first, second] = MASTERS_MODULES
+    const swapped = doorOf([second, first, ...MASTERS_MODULES.slice(2)])
+    expect(
+      checkPolkaFile(KIT_MASTERS_TS, swapped, ctx).map((f) => f.detail),
+    ).toEqual([
+      `out of folder order: export * from '../../uikit/src/${second}'`,
+    ])
+    expect(
+      checkPolkaFile(
+        KIT_MASTERS_TS,
+        `${goodMastersDoor}export * from '../../uikit/src/masters/demo/state'\n`,
+        ctx,
+      ).map((f) => f.detail),
+    ).toEqual([
+      "not a door line: export * from '../../uikit/src/masters/demo/state'",
+    ])
+  })
+
+  it('T6 refuses a Masters door line reaching masters/demo/ or scenarios/', () => {
+    const root = tmpRoot({
+      ...closedStandIns,
+      ...goodDoors,
+      'uikit/src/masters/EditBand/EditBand.tsx':
+        "import { M } from '../demo/masters'\nexport const e = M\n",
+      'uikit/src/masters/demo/masters.ts': 'export const M = 1\n',
+      'uikit/src/masters/MasterMenu/MasterMenu.tsx':
+        "import type { S } from '../scenarios/master-tag/a'\nexport const m = 1\n",
+      'uikit/src/masters/scenarios/master-tag/a.ts': 'export type S = 1\n',
+    })
+    expect(checkPolkaTree(root).map(formatFinding)).toEqual([
+      `src/polka/kitMasters.ts:${MASTERS_MODULES.indexOf('masters/EditBand/EditBand') + 1}: T6 closed door (../../uikit/src/masters/EditBand/EditBand reaches uikit/src/masters/demo/masters.ts)`,
+      `src/polka/kitMasters.ts:${MASTERS_MODULES.indexOf('masters/MasterMenu/MasterMenu') + 1}: T6 closed door (../../uikit/src/masters/MasterMenu/MasterMenu reaches uikit/src/masters/scenarios/master-tag/a.ts)`,
+    ])
+  })
+
+  it('T6 allows the Masters door ui, core, masters, the named book and frame parts and the Design door modules only', () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/masters/EditBand/EditBand.tsx': `export * from '../../../../${target.replace(/\.(?:tsx?|css)$/, '')}'\n`,
+        [target]: 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_MASTERS_TS,
+        "export * from '../../uikit/src/masters/EditBand/EditBand'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    for (const ok of [
+      'uikit/src/ui/Button/Button.tsx',
+      'uikit/src/core/win.ts',
+      'uikit/src/masters/words.ts',
+      'uikit/src/masters/MasterMenu/MasterMenu.tsx',
+      'uikit/src/book/types.ts',
+      'uikit/src/book/Carried/Carried.tsx',
+      'uikit/src/frame/ZoomItem/ZoomItem.tsx',
+      'uikit/src/frame/SizeButton/sizePopover.ts',
+      ...DESIGN_MODULES.map((m) => `uikit/src/${m}.tsx`),
+    ]) {
+      expect(reach(ok), ok).toEqual([])
+    }
+    for (const bad of [
+      'uikit/src/masters/demo/state.ts',
+      'uikit/src/masters/scenarios/master-tag/a.ts',
+      'uikit/src/design/types.ts',
+      'uikit/src/design/GridUnder/GridUnder.tsx',
+      'uikit/src/design/Inspector/Inspector.tsx',
+      'uikit/src/design/demo/spreadPanel.ts',
+      'uikit/src/book/typesExtra.ts',
+      'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
+      'uikit/src/frame/SpreadBar/SpreadBar.tsx',
+      'uikit/src/frame/Table/Table.tsx',
+      'uikit/src/frame/SizeButton/SizeButton.tsx',
+      'uikit/src/frame/demo/sampleBook.ts',
       'uikit/src/sample/photos.ts',
       'uikit/src/demo/walk.ts',
     ]) {

@@ -1,4 +1,6 @@
-/** Stand-in (Spec rd-prod-w2 §4): the photo tray. Draws nothing until P10 replaces this file. */
+import { TrayHost } from '../tray/TrayHost'
+
+/** The photo tray (Spec rd-prod-w2 §4, §8 P10): the kit's `Tray` on today's stores. */
 export function Tray() {
-  return null
+  return <TrayHost />
 }

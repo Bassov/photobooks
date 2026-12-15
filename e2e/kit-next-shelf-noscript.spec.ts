@@ -327,6 +327,237 @@ test('a title: underline in ink under the pointer, the ring on Tab, a press goes
   await expect(link).toBeVisible()
 })
 
+// Item KH7 polka-kit-site-noscript-book (rd-prod-w8-1 §2.4 book row, §3, §6): a book's own address with scripts
+// off. SH26 (1440 × 900) and SH27 (390 × 844) `Dublin, on foot` of the eight; SH29 the hundred's `Scotland, the
+// north coast` on a phone, its title on two lines; `Shelf`'s pointer and keyboard states; the facts as SH16's label.
+
+// §2.4 the book row: title, facts, line, `Shelf`; the header and the footer (with `Make your own`)
+const SH26: Record<string, Partial<Box>> = {
+  '.ps-top': { x: 0, y: 0, w: 1440, h: 71.1 },
+  '.ps-ns-title': { x: 28, y: 360, w: 624, h: 43.2 },
+  '.ps-label-meta': { x: 28, y: 413.2, h: 16.8 },
+  '.ps-ns-line': { x: 28, y: 448 },
+  '.ps-ns-back': { x: 28, y: 493.7, w: 100.6, h: 44 },
+  '.ps-foot': { x: 0, y: 837, w: 1440, h: 63 },
+}
+const SH27: Record<string, Partial<Box>> = {
+  '.ps-top': { x: 0, y: 0, w: 390, h: 34 },
+  '.ps-ns-title': { x: 18, y: 337.6, w: 354, h: 31.2 },
+  '.ps-label-meta': { x: 18, y: 375.8, h: 15.4 },
+  '.ps-ns-line': { x: 18, y: 405.1 },
+  '.ps-ns-back': { x: 18, y: 468.6, w: 100.6, h: 42 },
+  '.ps-foot': { x: 0, y: 793, w: 390, h: 51 },
+}
+const DUBLIN = 'Dublin, on foot'
+const NO_SCRIPT_BOOK =
+  'This book is opened by a script, and scripts are turned off in this browser.'
+
+function need<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`no ${what}`)
+  return value
+}
+/** The boxes of `sels` in the site's pixels, read by selector. */
+async function bookParts(page: Page, sels: string[]) {
+  const out = new Map<string, Box>()
+  for (const sel of sels)
+    out.set(sel, await boxIn(page, site(page).locator(sel)))
+  return (sel: string) => need(out.get(sel), sel)
+}
+/** The line boxes of a block's text, in the site's pixels (one box per line, by a Range over its text). */
+async function textLines(page: Page, loc: Locator) {
+  const s = await site(page).boundingBox()
+  if (s === null) throw new Error('no site')
+  return loc.evaluate((el, at) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const byTop = new Map<number, DOMRect[]>()
+    for (const r of range.getClientRects()) {
+      if (r.width === 0) continue
+      const top = Math.round(r.top)
+      byTop.set(top, [...(byTop.get(top) ?? []), r])
+    }
+    return [...byTop.values()].map((rs) => {
+      const x = Math.min(...rs.map((r) => r.left))
+      const right = Math.max(...rs.map((r) => r.right))
+      const y = Math.min(...rs.map((r) => r.top))
+      const bottom = Math.max(...rs.map((r) => r.bottom))
+      return { x: x - at.x, y: y - at.y, w: right - x, h: bottom - y }
+    })
+  }, s)
+}
+
+for (const [id, scenario, size, want, line] of [
+  [
+    'SH26',
+    'No script, a book’s address',
+    { width: 1440, height: 900 },
+    SH26,
+    { fs: '40px', lines: 1 },
+  ],
+  [
+    'SH27',
+    'No script, a book’s address, phone',
+    { width: 390, height: 844 },
+    SH27,
+    { fs: '28.86px', lines: 2 },
+  ],
+] as const) {
+  test(`${id} ${scenario}: §2.4's book row`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, scenario)
+    const box = await boxIn(page, site(page))
+    near(box, { w: size.width, h: size.height }, 'root')
+    const title = site(page).locator('.ps-ns-title')
+    await expect(title).toHaveText(DUBLIN)
+    await expect(title).toHaveCSS('font-size', line.fs)
+    await expect(site(page).locator('.ps-label-meta span')).toHaveCount(3)
+    await expect(site(page).locator('.ps-ns-line')).toHaveText(NO_SCRIPT_BOOK)
+    expect(
+      (await textLines(page, site(page).locator('.ps-ns-line'))).length,
+      'the line',
+    ).toBe(line.lines)
+    const back = site(page).getByRole('link', { name: 'Shelf' })
+    await expect(back).toHaveClass(/\bps-ns-back\b/)
+    await expect(back).toHaveAttribute('href', '#')
+    for (const [sel, box] of Object.entries(want))
+      near(await boxIn(page, site(page).locator(sel)), box, sel)
+    await expect(site(page).locator('ol')).toHaveCount(0)
+    await expect(
+      site(page).getByRole('link', { name: 'Make your own' }),
+    ).toBeVisible()
+  })
+}
+
+test('SH26: the facts are SH16’s label for the same book', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`${NEXT}#/full/personal-site?scenario=Link%20to%20a%20book`)
+  await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-ready\b/)
+  const label = site(page).locator('.ps-label-title')
+  await expect(label).toHaveText('Japan, in the rain')
+  // Dublin stands left of Japan (data-i 3 of the eight): Enter on its spine puts it in hand
+  const dublin = site(page).locator('.ps-hit[data-i="3"]')
+  await dublin.focus()
+  await page.keyboard.press('Enter')
+  await expect(label).toHaveText(DUBLIN)
+  const facts = await site(page)
+    .locator('.ps-label-meta span')
+    .allTextContents()
+  expect(facts).toHaveLength(3)
+  await open(page, 'No script, a book’s address')
+  await expect(site(page).locator('.ps-label-meta span')).toHaveText(facts)
+})
+
+test('SH29 a book’s address, long title: two lines, never cut, the rest one line lower', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'No script, a book’s address, phone')
+  const below = ['.ps-label-meta', '.ps-ns-line', '.ps-ns-back']
+  const at = () => bookParts(page, ['.ps-ns-title', ...below])
+  const short = await at()
+  await open(page, 'No script, a book’s address, long title')
+  const title = site(page).locator('.ps-ns-title')
+  // the hundred's `Scotland, the north coast` fits one line at 390 (339 of 354; designer-port.txt `book-long` h2 31.2
+  // too), so SH29 retitles it by value to the start of SH28's long title, two lines at 28.86 px
+  await expect(title).toHaveText('Scotland, the north coast, with the tent')
+  await expect(title).toHaveCSS('font-size', '28.86px')
+  const long = await at()
+  const box = long('.ps-ns-title')
+  const lines = await textLines(page, title)
+  expect(lines, 'the title on two lines').toHaveLength(2)
+  // one line of the title is its font size (line-height 1)
+  const step = box.h - short('.ps-ns-title').h
+  expect(
+    Math.abs(step - 28.86),
+    `the title grows by one line: ${String(step)}`,
+  ).toBeLessThanOrEqual(0.5)
+  near(box, { x: 18, y: 337.6, w: 354 }, 'title')
+  for (const sel of below)
+    near(
+      long(sel),
+      { ...short(sel), y: short(sel).y + step },
+      `${sel} one line lower`,
+    )
+  // never cut: both lines inside the block's 354, the title's box holds them, no sideways overflow
+  for (const l of lines) {
+    expect(l.x).toBeGreaterThanOrEqual(18 - 0.5)
+    expect(l.x + l.w).toBeLessThanOrEqual(372 + 0.5)
+  }
+  // the glyphs' boxes stand a line (28.86, line-height 1) apart; they reach past the 1 / 1 line box, so the paint
+  // below, not the box, says they are whole
+  const [one, two] = [
+    need(lines.at(0), 'line one'),
+    need(lines.at(-1), 'line two'),
+  ]
+  near(two, { y: one.y + 28.86 }, 'line two one line under line one')
+  expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  expect(
+    await site(page).evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBe(0)
+  // painted: ink at the end of each line, paper past the end of line two
+  const probe = (b: Box, fx: number) =>
+    Array.from({ length: Math.floor(b.h) }, (_, i) => ({
+      x: b.x + b.w * fx,
+      y: b.y + i + 0.5,
+    }))
+  for (const [k, l] of lines.entries()) {
+    const ink = await pixelsAt(site(page), [
+      ...probe(l, 0.93),
+      ...probe(l, 0.97),
+    ])
+    expect(
+      Math.max(...ink.map((p) => far(p, PAPER))),
+      `line ${String(k + 1)} painted to its end`,
+    ).toBeGreaterThan(120)
+  }
+  const past = await pixelsAt(
+    site(page),
+    probe({ ...two, x: two.x + two.w + 4, w: 1 }, 0),
+  )
+  expect(Math.max(...past.map((p) => far(p, PAPER)))).toBeLessThan(6)
+  await expect(site(page).locator('.ps-label-meta span').first()).toHaveText(
+    '2017',
+  )
+})
+
+test('Shelf: the tint under the pointer, the ring on Tab (radius 10), a press goes nowhere', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'No script, a book’s address')
+  const back = site(page).locator('.ps-ns-back')
+  const css = (prop: string) =>
+    back.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
+  expect(await css('background-color')).toBe('rgba(18, 19, 17, 0.07)')
+  expect(await css('border-radius')).toBe('10px')
+  await back.hover()
+  await expect
+    .poll(() => css('background-color'))
+    .toBe('rgba(18, 19, 17, 0.11)')
+  await page.mouse.move(700, 150)
+  await expect
+    .poll(() => css('background-color'))
+    .toBe('rgba(18, 19, 17, 0.07)')
+  await page.locator('body').focus()
+  expect(await tabTo(page, back), 'Tab reaches Shelf').toBe(true)
+  expect(await back.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+  expect(await css('outline-style')).toBe('solid')
+  expect(await css('outline-width')).toBe('2px')
+  expect(await css('outline-color')).toBe(INK)
+  expect(await css('outline-offset')).toBe('3px')
+  expect(await css('border-radius')).toBe('10px')
+  const url = page.url()
+  await page.evaluate(() => {
+    window.addEventListener('click', (e) => {
+      document.body.dataset.pressed = String(e.defaultPrevented)
+    })
+  })
+  await back.click()
+  await expect(page.locator('body')).toHaveAttribute('data-pressed', 'true')
+  expect(page.url()).toBe(url)
+  await expect(back).toBeVisible()
+})
+
 test('a phone on its side (844 × 390) is the wide form: the footer is 63 tall', async ({
   page,
 }) => {
