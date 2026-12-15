@@ -12,14 +12,14 @@ P15b of `rd-prod-w2` (spec §10 P15, the layout-change rule, Musts Y1, Y2, Y5, Y
 kit's `#/demo` Arrange bar: `LayoutPicker` of `LayoutThumb`s). D8 override: no interface size checks. P15c (the
 Layouts sheet) and P16b (Custom) are later items.
 
-- [ ] `src/polka/editor/layouts/useLayoutsBar.ts` (replaces the stand-in, + test): the row = the first of
+- [x] `src/polka/editor/layouts/useLayoutsBar.ts` (replaces the stand-in, + test): the row = the first of
       `layoutsThatSuit` that fit the bar (the kit's three), the present one marked; a click → the layout (one undo
       step, named); `Shuffle` → `nextShuffle`; off (`null`, Shuffle off) with one layout or no photo; keys ⇧[ ⇧]
       through `installLayoutCycleKeys` (called, not edited). Wired in `slots/Spread.tsx` and `SpreadHost.tsx`
       (the `onShuffle` prop of the kit `SpreadBar`).
-- [ ] `src/polka/editor/layouts/thumbs.ts` (+ test): the engine's slots → the kit's `Layout` fractions; a single
+- [x] `src/polka/editor/layouts/thumbs.ts` (+ test): the engine's slots → the kit's `Layout` fractions; a single
       page draws the page (43 × 32, `Layouts for this page`).
-- [ ] Layout change rule: photo and its settings stay, a turn resets, frame style stays, text frames stay; a photo
+- [x] Layout change rule: photo and its settings stay, a turn resets, frame style stays, text frames stay; a photo
       with no frame returns to the tray and the editor says `<n> photos left in the tray`.
 - [ ] Door: `LayoutThumb` through `src/polka/kitBook.ts` (one line after `LayoutsSheet/words`) and
       `scripts/check-polka-tree.mjs` `BOOK_MODULES` (one line), `kitBook.test.ts` count.
@@ -39,3 +39,13 @@ in the PR body.
 - `e2e/polka-layouts-bar.spec.ts` covers Y1, Y2, Y5, Y6 at both sizes and passes; `e2e/polka-spread-arrange.spec.ts`
   and `e2e/polka-photo-bar.spec.ts` still green; `pnpm test:e2e:changed:quiet` green.
 - PR body lists each Must with its test and any kit/door gap left out.
+
+## Done
+
+Shipped Y1 (three tiles as "01", the present one pressed, tooltips 14 px above, no native title), Y2 (Shuffle walks
+the list that suits once and returns, one `Change the layout` step each), Y5 (through the layouts seam `take`: the
+sheet is P15c), Y6 (⇧[ ⇧] through `installLayoutCycleKeys`, the presses one step, caption kept; no photo: no row,
+Shuffle off; a change that drops none says nothing). Not shipped: the `LayoutThumb` door line: kit
+`book/LayoutThumb` fails the app's strict typecheck (`data-force` under `exactOptionalPropertyTypes`) and `uikit/**`
+was off limits, so the tile is composed from `ui/Toolbar` `LayoutThumb` + `Tooltip`. The sentence is a toast (the
+table's status line shows pill statuses only, `frame/status.ts` off limits).
