@@ -309,6 +309,28 @@ export function ticks(len: number, off: number, px: number): Tick[] {
   return out
 }
 
+/** A press on the table that may become a drag: a frame, a handle or the marquee. */
+export type Grab =
+  | { frame: string; shift: boolean; alt?: boolean }
+  | { handle: HandleId }
+  | { marquee: true; shift: boolean }
+
+/** A press on a guide or pulled out of a ruler. */
+export type GuideGrab = { guide: string } | { ruler: DesignGuide["axis"] }
+
+/** Where the turn pointer stands: the frame, its corner and the picture. */
+export interface TurnPlace {
+  id: string
+  corner: TurnCorner
+  image: number
+}
+
+/** A press on a text frame: the click count and Shift. */
+export interface TextPress {
+  count: number
+  shift: boolean
+}
+
 /** A number as the status line says it: one decimal when it is not whole, minus as U+2212. */
 export function mmText(mm: number): string {
   const v = Math.round(mm * 10) / 10

@@ -1,5 +1,6 @@
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
 import { caretAt, letterAt, placeAt } from "../TextFrame/caretAt"
+import type { TextPress } from "../types"
 import type { DesignFrame } from "./spreads"
 import type { DesignStart } from "./state"
 import {
@@ -29,10 +30,7 @@ export interface TypingDeps {
 
 /** How a press on the typed-in frame's words came (rd-design-2-1 1.5): its click count (2 a double click, 3 a
  *  triple) and Shift. */
-export interface TextPress {
-  count: number
-  shift: boolean
-}
+export type { TextPress } from "../types"
 
 /** The typing of a frame (its id) at a caret and a pick's start; a start at the caret picks nothing. */
 const at = (id: string, { caret, from }: TypingAt): Typing =>

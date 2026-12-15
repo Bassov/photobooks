@@ -16,8 +16,10 @@ import { Bar } from './frame/Bar'
 import { TableArea } from './frame/TableArea'
 import { Toasts } from './frame/Toasts'
 import { reviewSlot } from './missing/reviewSlot'
+import { TrayLine } from './design/slots/TrayLine'
 import { BookSettings } from './slots/BookSettings'
 import { Cover } from './slots/Cover'
+import { Design } from './slots/Design'
 import { Endpaper } from './slots/Endpaper'
 import { Making } from './slots/Making'
 import { Plan } from './slots/Plan'
@@ -26,6 +28,7 @@ import { Shortcuts } from './slots/Shortcuts'
 import { Spread } from './slots/Spread'
 import { Tray } from './slots/Tray'
 import { end } from './state/carry'
+import { resetMode, useMode } from './state/mode'
 import { cancelReplace } from './state/replace'
 import { clearToasts } from './state/toasts'
 import { resetView, useView, type EditorView } from './state/view'
@@ -47,6 +50,7 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
  *  and resets the view. */
 export function EditorScreen() {
   const { view } = useView()
+  const mode = useMode()
   const { bookId } = useSyncExternalStore(
     subscribeProjectSession,
     getProjectSessionSnapshot,
@@ -62,15 +66,32 @@ export function EditorScreen() {
       cancelReplace()
       clearToasts()
       resetView()
+      resetMode()
     },
     [bookId],
   )
 
   const OnTable = ON_TABLE[view]
+  // Design shows on a spread; elsewhere the bar reads Design over the wave 2 slots (rd-prod-w3 §2)
+  const design = mode === 'design' && view === 'spread'
+  const over = (
+    <>
+      <Making />
+      {reviewSlot()}
+      {settingsOpen ? (
+        <BookSettings
+          onClose={() => {
+            setSettingsOpen(false)
+          }}
+        />
+      ) : null}
+      <Shortcuts />
+    </>
+  )
   return (
     <>
       <EditorFrame
-        mode="arrange"
+        mode={design ? 'design' : 'arrange'}
         view={view === 'book' ? 'book' : view === 'cover' ? 'cover' : 'spread'}
         bar={
           <Bar
@@ -80,28 +101,17 @@ export function EditorScreen() {
           />
         }
         table={
-          <TableArea
-            over={
-              <>
-                <Making />
-                {reviewSlot()}
-                {settingsOpen ? (
-                  <BookSettings
-                    onClose={() => {
-                      setSettingsOpen(false)
-                    }}
-                  />
-                ) : null}
-                <Shortcuts />
-              </>
-            }
-          >
-            <OnTable />
-          </TableArea>
+          design ? (
+            <Design over={over} />
+          ) : (
+            <TableArea over={over}>
+              <OnTable />
+            </TableArea>
+          )
         }
         tableRef={table}
-        beside={<Sheet />}
-        tray={<Tray />}
+        beside={design ? null : <Sheet />}
+        tray={design ? <TrayLine /> : <Tray />}
       />
       <Toasts table={table} view={view} />
       <FinishHost />

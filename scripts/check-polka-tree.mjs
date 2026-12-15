@@ -315,6 +315,8 @@ export const DESIGN_MODULES = Object.freeze([
   'design/SaveStyleDialog/SaveStyleDialog',
   'design/SnapLabel/SnapLabel',
   'design/SnapLine/SnapLine',
+  'design/DesignSurface/Layers',
+  'design/DesignSurface/DesignTable',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =

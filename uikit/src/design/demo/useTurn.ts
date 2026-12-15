@@ -18,12 +18,9 @@ import {
 } from "./turn"
 import type { StepActions } from "./useHistory"
 
+import type { TurnPlace } from "../types"
 /** The place beside a corner under the pointer: the frame, the corner and the image (0 … 345). */
-export interface TurnPlace {
-  id: string
-  corner: TurnCorner
-  image: number
-}
+export type { TurnPlace } from "../types"
 
 /** How long the line takes to leave after the turn is let go (spec rd-frame 4.1, `--t-move`). */
 const OUT_MS = 240
