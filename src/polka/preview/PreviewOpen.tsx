@@ -1,14 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Book as CoreBook } from '../../core'
 import { getBookStoreSnapshot } from '../../editor/bookStore'
 import { suspendEditorKeys } from '../../editor/editorKeysGate'
 import { getSiteSettings } from '../../editor/siteSettingsStore'
-import { getThumbUrl } from '../../editor/thumbCache'
-import { getTierDisplaySnapshot } from '../../editor/tierDisplay'
+import { useTierPreviewUrl } from '../../editor/useTierPreviewUrl'
 import { mountPreview, Preview, type PreviewBookApi } from '../kitShelf'
 import { previewFaceOf } from './previewFace'
-import { previewOf, type PreviewCover, type PreviewData } from './previewBook'
+import { previewOf, type PreviewCover } from './previewBook'
 import { closePreview } from './previewStore'
 import './preview.css'
 
@@ -26,12 +25,13 @@ function shown(el: Element | null | undefined): el is HTMLElement {
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** The cover's picture as the editor shows it now: the tier on screen, else the thumb. */
-function coverOf(core: CoreBook): PreviewCover | undefined {
+/** The cover's picture at `url` with its asset's size. */
+function coverOf(
+  core: CoreBook,
+  url: string | undefined,
+): PreviewCover | undefined {
   const id = core.cover.front.assetId
-  if (id === undefined) return undefined
-  const url = getTierDisplaySnapshot().urls.get(id)?.url ?? getThumbUrl(id)
-  if (url === undefined) return undefined
+  if (id === undefined || url === undefined) return undefined
   const asset = core.assets[id]
   return {
     url,
@@ -40,14 +40,8 @@ function coverOf(core: CoreBook): PreviewCover | undefined {
   }
 }
 
-/** The live book as it stands when the Preview opens: read once, nothing written. */
-function readPreview(): { core: CoreBook; data: PreviewData } {
-  const core = getBookStoreSnapshot().book
-  return {
-    core,
-    data: previewOf(core, getSiteSettings(), coverOf(core), Date.now()),
-  }
-}
+/** The tiers the Preview's cover holds, apart from the editor's. */
+const COVER_HOLD = 'polka-preview:cover'
 
 /**
  * The open Preview (loaded with the first one): the kit's `Preview` in a fixed box on `body`, the book in the hand
@@ -63,7 +57,26 @@ export default function PreviewOpen({
   opener: HTMLElement | null
   onLeft: () => void
 }) {
-  const [{ core, data }] = useState(readPreview)
+  // the live book as it stands when the Preview opens: read once, nothing written
+  const [{ core, site, now }] = useState(() => ({
+    core: getBookStoreSnapshot().book,
+    site: getSiteSettings(),
+    now: Date.now(),
+  }))
+  // the cover's picture as the editor shows it (its tier, else the thumb), taken once it is there
+  const coverId = core.cover.front.assetId
+  const shownCover = useTierPreviewUrl(
+    coverId,
+    coverId === undefined ? undefined : COVER_HOLD,
+  ).url
+  const [coverUrl, setCoverUrl] = useState(shownCover)
+  if (coverUrl === undefined && shownCover !== undefined) {
+    setCoverUrl(shownCover)
+  }
+  const data = useMemo(
+    () => previewOf(core, site, coverOf(core, coverUrl), now),
+    [core, site, coverUrl, now],
+  )
   const box = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLSpanElement>(null)
   const host = useRef<HTMLDivElement>(null)

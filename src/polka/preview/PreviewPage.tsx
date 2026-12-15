@@ -99,8 +99,9 @@ export function PreviewPage({
   side: 'left' | 'right'
   res: number
 }) {
+  const spreadId = book.spreads[spread]?.id
+  if (spreadId === undefined) return null
   const { widthMm } = book.settings.trim
-  const hold = `polka-preview:${book.spreads[spread]?.id ?? ''}:${side}`
   return (
     <PageFace
       book={book}
@@ -108,17 +109,14 @@ export function PreviewPage({
       spread={spread}
       side={side}
       pw={res}
-      renderSlide={(slide, w) => {
-        const id = book.spreads[slide - 1]?.id
-        return id === undefined ? null : (
-          <PreviewSpread
-            spreadId={id}
-            width={w}
-            trimWidthMm={widthMm}
-            hold={hold}
-          />
-        )
-      }}
+      renderSlide={(_slide, w) => (
+        <PreviewSpread
+          spreadId={spreadId}
+          width={w}
+          trimWidthMm={widthMm}
+          hold={`polka-preview:${spreadId}:${side}`}
+        />
+      )}
     />
   )
 }
