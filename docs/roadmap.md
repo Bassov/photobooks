@@ -487,6 +487,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-frame-style-name](roadmap/P5/polka-frame-style-name.md) — Bug: /next-roadmap-item polka-frame-style-name
 - [ ] [feature] [polka-making-core](roadmap/P5/polka-making-core.md) — Bug: /next-roadmap-item polka-making-core
 - [ ] [prep] [polka-kit-shelf-site-strict](roadmap/P5/polka-kit-shelf-site-strict.md) — The kit's site modules pass the app's strict tsc (KH8a)
+- [ ] [feature] [polka-kit-site-noscript](roadmap/P5/polka-kit-site-noscript.md) — Bug: /next-roadmap-item polka-kit-site-noscript
 - [ ] [feature] [polka-master-letters](roadmap/P5/polka-master-letters.md) — Bug: /next-roadmap-item polka-master-letters
 - [ ] [feature] [polka-master-photos-out](roadmap/P5/polka-master-photos-out.md) — Bug: /next-roadmap-item polka-master-photos-out
 - [ ] [lite] [polka-kit-finish-parts](roadmap/P5/polka-kit-finish-parts.md) — Bug: /next-roadmap-item polka-kit-finish-parts
