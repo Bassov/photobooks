@@ -261,6 +261,10 @@ export const SHELF_MODULES = Object.freeze([
 export const KIT_DESIGN_TS = `${TREE}/kitDesign.ts`
 /** Modules of `uikit/src/` the Design door opens, in this order; each KD item adds what it closed. */
 export const DESIGN_MODULES = Object.freeze([
+  'design/Inspector/MasterSection',
+  'design/Inspector/master',
+  'design/MasterItem/MasterItem',
+  'design/MasterItem/live',
   'design/SaveStyleDialog/SaveStyleDialog',
   'design/SnapLabel/SnapLabel',
   'design/SnapLine/SnapLine',
@@ -305,9 +309,10 @@ const DESIGN_ALLOW_MODULES = Object.freeze([
   'book/SpreadPaper/Slot',
   'book/SpreadPaper/PaperBox',
 ])
-const DESIGN_ALLOW_RE = allowBelowKit(
-  DESIGN_ALLOW_FOLDERS,
-  DESIGN_ALLOW_MODULES,
+/** Stylesheets alone (not their modules): the paper's, the master item's type and place (rd-prod-w4 KM4). */
+const DESIGN_ALLOW_SHEETS = Object.freeze(['book/SpreadPaper/SpreadPaper.css'])
+const DESIGN_ALLOW_RE = new RegExp(
+  `${allowBelowKit(DESIGN_ALLOW_FOLDERS, DESIGN_ALLOW_MODULES).source}|^uikit/src/(?:${DESIGN_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
 )
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each

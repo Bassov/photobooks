@@ -44,6 +44,22 @@ export interface DesignFrame extends Frame {
   values?: Readonly<Partial<Record<string, string>>>
 }
 
+/** Something the master adds to the spread (a running head, a page number), drawn behind the photographs
+ *  (rd-prod-w4 KM4: moved from `demo/spreads.ts`, which re-exports it). */
+export interface MasterItemData {
+  id: string
+  kind: "head" | "number"
+  /** The anchor: the left edge (or the right edge with `side: "r"`), and the item's middle line. */
+  x: number
+  y: number
+  side: "l" | "r"
+  text: string
+  /** The tag beside it: `A`, or spelled out (`from master A`). */
+  tag: string
+  /** Changed on this spread (rd-masters M13): the tag's `changed` look. */
+  changed?: boolean
+}
+
 /** The layout grid of a page pair, in millimetres. */
 export interface DesignGrid {
   cols: number

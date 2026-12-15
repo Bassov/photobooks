@@ -1,3 +1,7 @@
+export * from '../../uikit/src/design/Inspector/MasterSection'
+export * from '../../uikit/src/design/Inspector/master'
+export * from '../../uikit/src/design/MasterItem/MasterItem'
+export * from '../../uikit/src/design/MasterItem/live'
 export * from '../../uikit/src/design/SaveStyleDialog/SaveStyleDialog'
 export * from '../../uikit/src/design/SnapLabel/SnapLabel'
 export * from '../../uikit/src/design/SnapLine/SnapLine'

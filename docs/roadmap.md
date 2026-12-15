@@ -486,7 +486,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-site-files](roadmap/P5/polka-kit-site-files.md) — Bug: /next-roadmap-item polka-kit-site-files
 - [ ] [feature] [polka-kit-site-page](roadmap/P5/polka-kit-site-page.md) — Bug: /next-roadmap-item polka-kit-site-page
 - [ ] [lite] [polka-kit-design-product-rules](roadmap/P5/polka-kit-design-product-rules.md) — Bug: /next-roadmap-item polka-kit-design-product-rules
-- [ ] [feature] [polka-kit-master-items](roadmap/P5/polka-kit-master-items.md) — Bug: /next-roadmap-item polka-kit-master-items
+- [ ] [lite] [polka-kit-master-items](roadmap/P5/polka-kit-master-items.md) — Bug: /next-roadmap-item polka-kit-master-items
 - [ ] [feature] [polka-kit-site-address](roadmap/P5/polka-kit-site-address.md) — Bug: /next-roadmap-item polka-kit-site-address
 - [ ] [lite] [polka-kit-preview-book](roadmap/P5/polka-kit-preview-book.md) — Bug: /next-roadmap-item polka-kit-preview-book
 - [ ] [feature] [polka-frame-style-name](roadmap/P5/polka-frame-style-name.md) — Bug: /next-roadmap-item polka-frame-style-name

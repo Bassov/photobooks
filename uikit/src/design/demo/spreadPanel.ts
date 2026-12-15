@@ -1,4 +1,5 @@
 import { clampGrid, type GridKey, type GridSource, gridValue, isMargin } from "../Inspector/grid"
+import type { MasterChange, MasterChoice } from "../Inspector/master"
 import type { DesignGrid, DesignSpread } from "./spreads"
 import type { DesignStart } from "./state"
 
@@ -10,6 +11,8 @@ export {
   type GridSource,
   gridValue,
 } from "../Inspector/grid"
+/* The Master section's names live in `design/Inspector/master.ts` (rd-prod-w4 KM4). */
+export { type MasterChange, type MasterChoice, masterWord } from "../Inspector/master"
 
 /* What the inspector's Spread panel shows and does (Designer spec rd-design 3 rows MasterSection, GridSection,
    BackgroundSection; 4.7; hand-off rd-design 4.7 "Spread, at rest", "A spread with no master"; Studio `_insp.js`
@@ -19,26 +22,9 @@ export {
    `GRID_RANGES`, `clampGrid`, `gridValue`, `BACKGROUNDS`) live in `design/Inspector/grid.ts` (rd-prod-w3 §3 KD5),
    re-exported here. */
 
-/** The masters a spread can follow (the select's rows); `null` is `None`. */
-export interface MasterChoice {
-  id: string
-  /** `A`. */
-  letter: string
-  /** `Default`. */
-  name: string
-}
-
 /** The select's rows from the book's masters (the list the Masters place and the tag menu show), in their order. */
 export const masterChoices = (list: readonly { letter: string; name: string }[]): MasterChoice[] =>
   list.map(({ letter, name }) => ({ id: letter, letter, name }))
-
-/** What a spread changed of its master (`Changed on this spread`): the thing, then how. rd-masters M14 feeds these
- *  from its own `masters/demo/changes.ts`; the kit's sample has the two of `06`. */
-export interface MasterChange {
-  id: string
-  what: string
-  how: string
-}
 
 /** The sample masters' grids: A's (`06c`'s numbers: 6 × 4, gutters 5, margins 18) and B's (three rows under a deep
  *  top margin, 76 mm); the numbers of `masters/demo/masters.ts` `GRID_A`, `GRID_B` (that module reads this one). */
@@ -169,9 +155,6 @@ export function differs(s: SpreadPanelState, k: GridKey): boolean {
   const m = MASTER_GRID[s.master]
   return m !== undefined && gridValue(m, k) !== gridValue(s.own, k)
 }
-
-/** The master's word in the select: `A` and its name with an em space (`A Default`). */
-export const masterWord = (m: MasterChoice) => `${m.letter} ${m.name}`
 
 /** The header's second line: the pages and the empty frames (`Pages 7–8, 1 empty frame`). */
 export function spreadSub(spread: DesignSpread): string {
