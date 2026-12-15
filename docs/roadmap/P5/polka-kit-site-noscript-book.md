@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-kit-site-noscript-book
+Status: done
 
 ## Scope
 
@@ -15,7 +16,7 @@ SH26, SH27 and SH29 (§3), on the existing page `personal-site`, mounting KH5's 
 - [ ] `scenarios/personal-site/26-noscript-book.tsx` (`No script, a book’s address`: eight, `start.link`
       `dublin-on-foot`), `27-noscript-book-phone.tsx` (the same in `Boxed` 390 × 844),
       `29-noscript-book-long.tsx` (`No script, a book’s address, long title`: `Boxed` 390 × 844, `Scotland, the
-  north coast` of the hundred by value, `start.link` its slug).
+north coast` of the hundred by value, `start.link` its slug).
 - [ ] `pages/rd-shelf.ts`: the three names in Spec order around the KH6 lines.
 - **Browser check:** `e2e/kit-next-shelf-noscript.spec.ts`: §2.4's book row for SH26 (1440 × 900) and SH27
   (390 × 844); SH29 the title on two lines, never cut (paint), facts, line and `Shelf` one line lower than SH27;
