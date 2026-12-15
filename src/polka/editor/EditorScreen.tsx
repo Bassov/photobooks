@@ -9,6 +9,7 @@ import {
   getProjectSessionSnapshot,
   subscribeProjectSession,
 } from '../../editor/projectSession'
+import { FinishHost } from '../finish/FinishHost'
 import { EditorFrame } from '../kitFrame'
 import './editor.css'
 import { Bar } from './frame/Bar'
@@ -103,6 +104,7 @@ export function EditorScreen() {
         tray={<Tray />}
       />
       <Toasts table={table} view={view} />
+      <FinishHost />
     </>
   )
 }

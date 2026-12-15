@@ -495,10 +495,8 @@ test('E10 the bar’s Tab order is rd-frame’s, the off parts left out', async 
   ])
 
   await openProduct(page)
-  // the size button, Preview and Finish are off until P37, P50, P39: they leave the order (rd-frame 4.10)
+  // the size button and Preview are off until P37, P50: they leave the order (rd-frame 4.10); Finish is P39's
   expect(await tabStops(page)).toEqual(
-    kit.filter(
-      (s) => !['28 × 21 cm110 pages', 'Preview', 'Finish'].includes(s),
-    ),
+    kit.filter((s) => !['28 × 21 cm110 pages', 'Preview'].includes(s)),
   )
 })
