@@ -95,8 +95,13 @@ async function saveBookWithCachedThumbs(page: Page): Promise<void> {
   })
 }
 
-async function reloadUntilRestored(page: Page): Promise<void> {
-  await page.reload()
+/** Reload, or open `url` (same tab, same storage), until the book is back. */
+async function reloadUntilRestored(page: Page, url?: string): Promise<void> {
+  if (url === undefined) {
+    await page.reload()
+  } else {
+    await page.goto(url)
+  }
   await expect(page.getByTestId('editor-status')).toHaveText('Book restored', {
     timeout: 60_000,
   })
@@ -149,9 +154,16 @@ test.describe('frame-budget gates', () => {
     })
     await saveBookWithCachedThumbs(page)
 
-    await reloadUntilRestored(page)
+    // Reload with the restore pass held until the filmstrip is on screen.
+    await reloadUntilRestored(page, '/?testLibrary=1&perf=1&holdBulkHydrate=1')
     // Same rate again in case the reload dropped the emulation.
     await applyCpuThrottling(page)
+    // The pass was held at boot: on CI it used to finish while the lazy
+    // editor chunk loaded, before the strip could scroll (#1221).
+    expect((await thumbStats(page)).state).toBe('idle')
+    await page.evaluate(() => {
+      window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
+    })
     await expect
       .poll(async () => (await thumbStats(page)).state, {
         intervals: [16],

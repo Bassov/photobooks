@@ -61,6 +61,8 @@ import { getBackgroundWarmStatsForTests } from './thumbBackgroundWarm'
 import {
   getThumbBulkHydrateStatsForTests,
   getThumbCacheStatsForTests,
+  holdThumbBulkHydrateForTests,
+  releaseThumbBulkHydrateForTests,
   type ThumbBulkHydrateStats,
 } from './thumbCache'
 import { awaitPendingHashes, resetPendingHashesForTests } from './pendingHashes'
@@ -1427,6 +1429,14 @@ export function exposeProjectSessionTestApi(
     getBackgroundWarmStatsForTests,
     getThumbCacheStatsForTests,
     getThumbBulkHydrateStatsForTests,
+    releaseThumbBulkHydrateForTests,
+  }
+  // `?holdBulkHydrate`: the restore pass waits for the release seam.
+  if (
+    'location' in win &&
+    new URLSearchParams(win.location.search).has('holdBulkHydrate')
+  ) {
+    holdThumbBulkHydrateForTests()
   }
   exposeDerivativesTestApi(win)
   win.__photobooksProject = {
@@ -1546,6 +1556,7 @@ declare global {
         pending: number
       }
       getThumbBulkHydrateStatsForTests: () => ThumbBulkHydrateStats
+      releaseThumbBulkHydrateForTests: () => void
     }
     /** Worker decode entry on the main thread (e2e/perf thumb-decode bench). */
     __photobooksDecode?: {

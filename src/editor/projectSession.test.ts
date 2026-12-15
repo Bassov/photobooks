@@ -28,6 +28,7 @@ import {
   ensureThumb,
   getThumbBulkHydrateStatsForTests,
   getThumbUrl,
+  hydrateGalleryThumbs,
   resetThumbCache,
 } from './thumbCache'
 import {
@@ -1129,6 +1130,21 @@ describe('projectSession', () => {
     expect(window.__photobooksDerivatives?.requestDerivatives).toBeTypeOf(
       'function',
     )
+  })
+
+  it('?holdBulkHydrate holds the restore pass until the release seam', async () => {
+    window.history.replaceState(null, '', '/?holdBulkHydrate=1')
+    try {
+      exposeProjectSessionTestApi()
+      const pass = hydrateGalleryThumbs()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('idle')
+      window.__photobooksThumbs?.releaseThumbBulkHydrateForTests()
+      await pass
+      expect(getThumbBulkHydrateStatsForTests().state).toBe('done')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
   })
 
   it('setBookGridForTests patches the book-wide layout grid', () => {

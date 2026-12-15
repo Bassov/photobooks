@@ -253,6 +253,7 @@ declare global {
         missed: number
         ms: number
       }
+      releaseThumbBulkHydrateForTests: () => void
     }
     __photobooksProject?: {
       attachMemoryLibraryForTests: () => Promise<{
