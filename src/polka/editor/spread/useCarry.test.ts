@@ -1,0 +1,618 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Book } from '../../../core'
+import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
+import {
+  getBookStoreSnapshot,
+  getHistorySnapshot,
+  getSpreadPaintSnapshot,
+  resetBookStore,
+} from '../../../editor/bookStore'
+import { end, getCarry, start } from '../state/carry'
+import { clearToasts, editorToasts } from '../state/toasts'
+import { getView, open, pickFrame, resetView } from '../state/view'
+import { FULL } from './dropPlaces'
+import {
+  createCarryHand,
+  dropOf,
+  lifted,
+  useCarry,
+  type CarryHand,
+  type HandFrom,
+} from './useCarry'
+
+const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+
+/** s1 (a pair, between two others) holds `a` in f0; f1, f2 are empty. With `full`, f3–f7 hold five more. */
+function book(full = false): Book {
+  const frames = Array.from({ length: full ? 8 : 3 }, (_, i) =>
+    makeFrame({
+      id: `f${String(i)}`,
+      z: i,
+      rect: { x: 10 + i * 30, y: 10, width: 20, height: 40 },
+      ...((i === 0 || (full && i > 2)) && { assetId: IDS[i] }),
+    }),
+  )
+  return makeBook({
+    assets: Object.fromEntries(
+      IDS.map((id) => [id, { widthPx: 300, heightPx: 200 }]),
+    ),
+    gallery: IDS,
+    spreads: [
+      makeSpread({ id: 's0', frames: [] }),
+      makeSpread({ id: 's1', frames }),
+      makeSpread({ id: 's2', frames: [] }),
+    ],
+  })
+}
+
+function load(b: Book) {
+  resetBookStore({
+    book: b,
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+}
+
+const PAPER = { x: 100, y: 100, width: 1000, height: 500 }
+
+function setBox(
+  el: Element,
+  {
+    x,
+    y,
+    width,
+    height,
+  }: { x: number; y: number; width: number; height: number },
+) {
+  el.getBoundingClientRect = () =>
+    ({
+      x,
+      y,
+      left: x,
+      top: y,
+      width,
+      height,
+      right: x + width,
+      bottom: y + height,
+    }) as DOMRect
+}
+
+function el(tag: string, attrs: Record<string, string>, parent: Element) {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
+  parent.append(node)
+  return node
+}
+
+/** The table: the paper with the engine's frames, and the tray's strip of tiles. */
+function table() {
+  const spread = el('div', { class: 'po-spread' }, document.body)
+  const paper = el('div', { class: 'pk-spread' }, spread)
+  setBox(paper, PAPER)
+  for (const id of ['f0', 'f1', 'f2']) {
+    const frame = el('div', { 'data-frame-id': id }, paper)
+    setBox(frame, { x: 120, y: 120, width: 50, height: 50 })
+  }
+  const tray = el('div', { class: 'pk-tray' }, document.body)
+  const strip = el('div', { class: 'pk-tray-strip' }, tray)
+  for (const id of IDS) {
+    const tile = el('div', { 'data-photo': id }, strip)
+    setBox(tile, { x: 10, y: 700, width: 80, height: 60 })
+  }
+  return { paper, tray }
+}
+
+/** The point on the paper at a frame's middle. */
+function middleOf(frameId: string) {
+  const r = getSpreadPaintSnapshot('s1')?.resolved
+  const item = r?.items.find((i) => i.frameId === frameId)
+  if (r === undefined || item === undefined) throw new Error(frameId)
+  const { x, y, width, height } = item.rectMm
+  return {
+    x: PAPER.x + ((x + width / 2) / r.spreadWidthMm) * PAPER.width,
+    y: PAPER.y + ((y + height / 2) / r.spreadHeightMm) * PAPER.height,
+  }
+}
+
+let under: Element | null = null
+const pointer = (
+  type: string,
+  at: { x: number; y: number },
+  target: EventTarget = document.body,
+) => {
+  const e = new PointerEvent(type, {
+    clientX: at.x,
+    clientY: at.y,
+    pointerId: 1,
+    button: 0,
+    bubbles: true,
+    cancelable: true,
+  })
+  target.dispatchEvent(e)
+  return e
+}
+const esc = () => {
+  const e = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  })
+  document.body.dispatchEvent(e)
+  return e
+}
+
+const photos = () =>
+  getBookStoreSnapshot()
+    .book.spreads[1]?.frames.slice(0, 3)
+    .map((f) => f.assetId ?? null)
+const toastTexts = () => editorToasts.visible.map((t) => t.text)
+
+let hand: CarryHand
+let detach: () => void
+
+beforeEach(() => {
+  load(book())
+  vi.spyOn(document, 'elementFromPoint').mockImplementation(() => under)
+  hand = createCarryHand()
+  detach = () => undefined
+})
+
+afterEach(() => {
+  detach()
+  end()
+  clearToasts()
+  resetView()
+  resetBookStore()
+  document.body.innerHTML = ''
+  under = null
+  vi.restoreAllMocks()
+})
+
+describe('lifted', () => {
+  it('carries the source’s width between 110 and 168 px, at the photo’s proportions', () => {
+    expect(lifted({ x: 0, y: 0, width: 140, height: 10 }, 2)).toEqual({
+      width: 140,
+      height: 70,
+      grow: 1,
+    })
+    expect(lifted({ x: 0, y: 0, width: 50, height: 10 }, 1)).toEqual({
+      width: 110,
+      height: 110,
+      grow: 0.6,
+    })
+    expect(lifted({ x: 0, y: 0, width: 77, height: 10 }, 1).grow).toBe(0.7)
+    expect(lifted({ x: 0, y: 0, width: 400, height: 10 }, 1)).toEqual({
+      width: 168,
+      height: 168,
+      grow: 1.6,
+    })
+    expect(lifted({ x: 0, y: 0, width: 252, height: 10 }, 1).grow).toBe(1.5)
+  })
+})
+
+describe('dropOf', () => {
+  const tray: HandFrom = { kind: 'tray', assetIds: ['b', 'c'] }
+  const frame: HandFrom = {
+    kind: 'frame',
+    spreadId: 's1',
+    frameId: 'f0',
+    assetId: 'a',
+  }
+  const gap = { at: 2, left: 0, top: 0, height: 10 }
+
+  it('asks nothing of nothing', () => {
+    expect(dropOf(tray, null)).toBeNull()
+    expect(dropOf(frame, null)).toBeNull()
+  })
+
+  it('turns tray photos into a drop on a frame, a page, a gap or a full spread', () => {
+    expect(
+      dropOf(tray, {
+        kind: 'frame',
+        spreadId: 's1',
+        frameId: 'f1',
+        filled: true,
+      }),
+    ).toEqual({
+      kind: 'frame',
+      spreadId: 's1',
+      frameId: 'f1',
+      assetIds: ['b', 'c'],
+    })
+    expect(
+      dropOf(tray, { kind: 'page', spreadId: 's1', side: 'R', frameId: 'f2' }),
+    ).toEqual({
+      kind: 'page',
+      spreadId: 's1',
+      frameId: 'f2',
+      assetIds: ['b', 'c'],
+    })
+    expect(dropOf(tray, { kind: 'gap', gap })).toEqual({
+      kind: 'gap',
+      index: 2,
+      assetIds: ['b', 'c'],
+    })
+    expect(dropOf(tray, { kind: 'full', spreadId: 's1' })).toEqual({
+      kind: 'full',
+    })
+    expect(dropOf(tray, { kind: 'tray' })).toBeNull()
+  })
+
+  it('turns a frame’s photo into a swap on a frame, out on the tray, and nothing elsewhere', () => {
+    expect(
+      dropOf(frame, {
+        kind: 'frame',
+        spreadId: 's1',
+        frameId: 'f2',
+        filled: false,
+      }),
+    ).toEqual({ kind: 'swap', spreadId: 's1', from: 'f0', to: 'f2' })
+    expect(dropOf(frame, { kind: 'tray' })).toEqual({
+      kind: 'out',
+      spreadId: 's1',
+      frameId: 'f0',
+    })
+    expect(
+      dropOf(frame, { kind: 'page', spreadId: 's1', side: 'L', frameId: 'f1' }),
+    ).toBeNull()
+    expect(dropOf(frame, { kind: 'gap', gap })).toBeNull()
+  })
+})
+
+describe('a tray carry on the spread', () => {
+  beforeEach(() => {
+    table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+  })
+
+  it('lifts the carried photos from the first tile, lets the frame go, and lights the frame under the pointer', () => {
+    open('s1')
+    pickFrame('f0')
+    start({ kind: 'photos', assetIds: ['b', 'c'] })
+    expect(hand.get()).toMatchObject({
+      from: { kind: 'tray', assetIds: ['b', 'c'] },
+      width: 110,
+      height: 110 / 1.5,
+      // the tile is 80 wide
+      grow: 80 / 110,
+      aim: null,
+      back: null,
+    })
+    expect(hand.get()?.photos).toHaveLength(2)
+    expect(getView().pickedFrame).toBeNull()
+
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    expect(hand.get()).toMatchObject({
+      ...middleOf('f1'),
+      aim: { kind: 'frame', spreadId: 's1', frameId: 'f1', filled: false },
+    })
+    expect(getCarry().over).toEqual({
+      kind: 'frame',
+      spreadId: 's1',
+      frameId: 'f1',
+    })
+    // the same aim a pixel on: the hand follows, the store is not told again
+    const told = getCarry()
+    pointer('pointermove', { x: middleOf('f1').x + 1, y: middleOf('f1').y })
+    expect(getCarry()).toBe(told)
+    // a page's white
+    pointer('pointermove', {
+      x: middleOf('f1').x,
+      y: PAPER.y + PAPER.height - 5,
+    })
+    expect(hand.get()?.aim?.kind).toBe('page')
+    expect(getCarry().over).toEqual({ kind: 'spread', spreadId: 's1' })
+  })
+
+  it('a release on an empty frame places the photo and lets the hand go', () => {
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    pointer('pointerup', middleOf('f1'))
+    expect(photos()).toEqual(['a', 'b', null])
+    expect(getHistorySnapshot().undoLabel).toBe('Place photo')
+    expect(hand.get()).toBeNull()
+    expect(getCarry().over).toBeNull()
+  })
+
+  it('a release on a filled frame replaces its photo', () => {
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = document.querySelector('.pk-spread')
+    pointer('pointerup', middleOf('f0'))
+    expect(photos()).toEqual(['b', null, null])
+    expect(getHistorySnapshot().undoLabel).toBe('Replace photo')
+  })
+
+  it('a release off the spread sends the photos back to their tile, and the carry ends there', () => {
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = document.body
+    pointer('pointerup', { x: 5, y: 5 })
+    expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
+    expect(photos()).toEqual(['a', null, null])
+    // the tray's own release ends the store's carry: the way back stays
+    end()
+    expect(hand.get()?.back).not.toBeNull()
+    hand.settle()
+    expect(hand.get()).toBeNull()
+  })
+
+  it('Esc sends the photos back before anything else hears it, and the settled carry ends', () => {
+    start({ kind: 'photos', assetIds: ['c'] })
+    const heard = vi.fn()
+    document.body.addEventListener('keydown', heard)
+    const e = esc()
+    expect(e.defaultPrevented).toBe(true)
+    expect(heard).not.toHaveBeenCalled()
+    expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
+    // a second Esc, a move or a release on the way back changes nothing
+    expect(esc().defaultPrevented).toBe(false)
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    pointer('pointerup', middleOf('f1'))
+    expect(photos()).toEqual(['a', null, null])
+    hand.settle()
+    expect(hand.get()).toBeNull()
+    expect(getCarry().what).toBeNull()
+  })
+
+  it('another key passes', () => {
+    start({ kind: 'photos', assetIds: ['c'] })
+    const e = new KeyboardEvent('keydown', { key: 'a', cancelable: true })
+    window.dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(false)
+    expect(hand.get()?.back).toBeNull()
+  })
+
+  it('a lost pointer sends the photos back', () => {
+    start({ kind: 'photos', assetIds: ['c'] })
+    pointer('pointercancel', { x: 0, y: 0 })
+    expect(hand.get()?.back).not.toBeNull()
+  })
+
+  it('a carry with no tile left settles at once', () => {
+    start({ kind: 'photos', assetIds: ['gone'] })
+    expect(hand.get()?.width).toBe(110)
+    esc()
+    expect(hand.get()).toBeNull()
+  })
+
+  it('the store’s end lets a held hand go; a spread carry is not taken', () => {
+    start({ kind: 'photos', assetIds: ['b'] })
+    end()
+    expect(hand.get()).toBeNull()
+    start({ kind: 'spread', spreadId: 's0' })
+    expect(hand.get()).toBeNull()
+  })
+
+  it('detached, it hears nothing and lets its hand go', () => {
+    start({ kind: 'photos', assetIds: ['b'] })
+    detach()
+    expect(hand.get()).toBeNull()
+    end()
+    start({ kind: 'photos', assetIds: ['b'] })
+    expect(hand.get()).toBeNull()
+    detach = () => undefined
+  })
+})
+
+describe('a tray carry onto a full spread', () => {
+  it('is refused with the kit’s sentence, and goes back', () => {
+    load(book(true))
+    table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    start({ kind: 'photos', assetIds: ['h'] })
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    expect(hand.get()?.aim).toEqual({ kind: 'full', spreadId: 's1' })
+    expect(getCarry().over).toBeNull()
+    pointer('pointerup', middleOf('f1'))
+    expect(toastTexts()).toEqual([FULL])
+    expect(hand.get()?.back).not.toBeNull()
+  })
+})
+
+describe('a frame carry', () => {
+  let paper: Element
+  let tray: Element
+  beforeEach(() => {
+    ;({ paper, tray } = table())
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    under = paper
+  })
+
+  it('starts once a press on a photo moves 4 px, then swaps on a frame as one step', () => {
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x + 3, y: at.y })
+    expect(hand.get()).toBeNull()
+    expect(getCarry().what).toBeNull()
+    pointer('pointermove', { x: at.x + 4, y: at.y })
+    expect(getCarry().what).toEqual({ kind: 'photos', assetIds: ['a'] })
+    expect(hand.get()?.from).toEqual({
+      kind: 'frame',
+      spreadId: 's1',
+      frameId: 'f0',
+      assetId: 'a',
+    })
+    pointer('pointermove', middleOf('f2'))
+    expect(hand.get()?.aim).toMatchObject({ kind: 'frame', frameId: 'f2' })
+    pointer('pointerup', middleOf('f2'))
+    expect(photos()).toEqual([null, null, 'a'])
+    expect(getHistorySnapshot().undoLabel).toBe('Swap photos')
+    expect(hand.get()).toBeNull()
+    expect(getCarry().what).toBeNull()
+    // the click that ends the release is not a click on the frame under it
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    paper.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+  })
+
+  it('on the tray takes the photo out', () => {
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    under = tray
+    pointer('pointermove', { x: 20, y: 710 })
+    expect(hand.get()?.aim).toEqual({ kind: 'tray' })
+    expect(getCarry().over).toEqual({ kind: 'tray' })
+    pointer('pointerup', { x: 20, y: 710 })
+    expect(photos()).toEqual([null, null, null])
+    expect(getHistorySnapshot().undoLabel).toBe('Remove photo')
+  })
+
+  it('on its own frame or a page’s white goes back to its frame', () => {
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    pointer('pointerup', { x: at.x, y: at.y + 10 })
+    expect(hand.get()?.back).toEqual({ x: 120, y: 120, width: 50, height: 50 })
+    hand.settle()
+    expect(getCarry().what).toBeNull()
+    expect(photos()).toEqual(['a', null, null])
+  })
+
+  it('off the spread aims at nothing', () => {
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    under = document.body
+    pointer('pointermove', { x: 5, y: 5 })
+    expect(hand.get()?.aim).toBeNull()
+  })
+
+  it('is not started by a press on an empty frame, off the paper, another button, another pointer, or a release first', () => {
+    pointer('pointerdown', middleOf('f1'), paper)
+    pointer('pointermove', { x: 0, y: 0 })
+    pointer('pointerdown', middleOf('f0'), document.body)
+    pointer('pointermove', { x: 0, y: 0 })
+    paper.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        clientX: middleOf('f0').x,
+        clientY: middleOf('f0').y,
+        button: 2,
+        bubbles: true,
+      }),
+    )
+    pointer('pointermove', { x: 0, y: 0 })
+    expect(hand.get()).toBeNull()
+
+    pointer('pointerdown', middleOf('f0'), paper)
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientX: 0, clientY: 0, pointerId: 2 }),
+    )
+    expect(hand.get()).toBeNull()
+    pointer('pointerup', middleOf('f0'))
+    pointer('pointermove', { x: 0, y: 0 })
+    expect(hand.get()).toBeNull()
+    pointer('pointerdown', middleOf('f0'), paper)
+    pointer('pointercancel', middleOf('f0'))
+    pointer('pointermove', { x: 0, y: 0 })
+    expect(hand.get()).toBeNull()
+  })
+})
+
+describe('a tray carry over the whole book', () => {
+  function plan() {
+    const flatplan = el('div', { class: 'pk-flatplan' }, document.body)
+    const wrap = el('div', { class: 'pk-fp-wrap' }, flatplan)
+    setBox(wrap, { x: 0, y: 0, width: 800, height: 400 })
+    const grid = el('div', { class: 'pk-fp-grid' }, wrap)
+    const cells = [0, 1, 2].map((i) => {
+      const cell = el(
+        'div',
+        { class: 'pk-fp-cell', 'data-kind': 'spread' },
+        grid,
+      )
+      setBox(cell, { x: 20 + i * 118, y: 50, width: 100, height: 80 })
+      const paper = el('div', { class: 'pk-fp-paper' }, cell)
+      setBox(paper, { x: 20 + i * 118, y: 50, width: 100, height: 60 })
+      return paper
+    })
+    el('div', { class: 'pk-fp-cell', 'data-kind': 'cover' }, grid)
+    // a cell with no paper box reads its own height
+    const bare = el('div', { class: 'pk-fp-cell', 'data-kind': 'spread' }, grid)
+    setBox(bare, { x: 400, y: 50, width: 100, height: 80 })
+    return { grid, paper: cells[0] }
+  }
+
+  it('lights a gap between two spreads, and a release there makes a new spread', () => {
+    const { grid, paper } = plan()
+    detach = hand.attach({ kind: 'book' })
+    start({ kind: 'photos', assetIds: ['g', 'h'] })
+    under = grid
+    pointer('pointermove', { x: 129, y: 60 })
+    expect(hand.get()?.aim).toEqual({
+      kind: 'gap',
+      gap: { at: 1, left: 127.5, top: 50, height: 60 },
+    })
+    expect(getCarry()).toMatchObject({ over: null, gap: 1 })
+    under = paper ?? null
+    pointer('pointermove', { x: 60, y: 60 })
+    expect(hand.get()?.aim).toBeNull()
+    expect(getCarry().gap).toBeNull()
+    under = grid
+    pointer('pointermove', { x: 129 + 118, y: 60 })
+    expect(hand.get()?.aim).toMatchObject({ kind: 'gap', gap: { at: 2 } })
+    pointer('pointerup', { x: 129 + 118, y: 60 })
+    expect(getBookStoreSnapshot().book.spreads).toHaveLength(4)
+    expect(getHistorySnapshot().undoLabel).toBe('Insert spread')
+    expect(hand.get()).toBeNull()
+  })
+
+  it('finds no gap off the whole book, nor on the spread on the table', () => {
+    plan()
+    table()
+    detach = hand.attach({ kind: 'book' })
+    start({ kind: 'photos', assetIds: ['g'] })
+    under = document.body
+    pointer('pointermove', { x: 129, y: 60 })
+    expect(hand.get()?.aim).toBeNull()
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    expect(hand.get()?.aim).toBeNull()
+    under = null
+    pointer('pointermove', middleOf('f1'))
+    expect(hand.get()?.aim).toBeNull()
+  })
+
+  it('a frame press there is not a carry', () => {
+    const { paper } = table()
+    detach = hand.attach({ kind: 'book' })
+    under = paper
+    pointer('pointerdown', middleOf('f0'), paper)
+    pointer('pointermove', { x: 0, y: 0 })
+    expect(hand.get()).toBeNull()
+  })
+})
+
+describe('useCarry', () => {
+  it('holds the hand of its place, and keeps a carried frame faint until it settles', () => {
+    const { paper } = table()
+    under = paper
+    detach = () => undefined
+    const { result, unmount } = renderHook(() =>
+      useCarry({ kind: 'spread', spreadId: 's1' }),
+    )
+    expect(result.current.hand).toBeNull()
+    const at = middleOf('f0')
+    act(() => {
+      pointer('pointerdown', at, paper)
+      pointer('pointermove', { x: at.x, y: at.y + 10 })
+    })
+    const source = document.querySelector<HTMLElement>('[data-frame-id="f0"]')
+    expect(result.current.hand?.from.kind).toBe('frame')
+    expect(source?.dataset.source).toBe('')
+    expect(source?.style.opacity).toBe('0.32')
+    act(() => {
+      esc()
+      result.current.settle()
+    })
+    expect(result.current.hand).toBeNull()
+    expect(source?.dataset.source).toBeUndefined()
+    expect(source?.style.opacity).toBe('')
+    unmount()
+  })
+})
