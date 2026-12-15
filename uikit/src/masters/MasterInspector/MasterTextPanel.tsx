@@ -3,11 +3,11 @@ import { FrameSection } from "../../design/Inspector/FrameSection"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { TextSection } from "../../design/Inspector/TextSection"
 import { useHidden } from "../../design/TextFrame/hidden"
-import { type FrameKey, frameMm, onRightPage, type OrderMove, rangeOf } from "../../design/demo/inspector"
-import { atBack, atFront, layerOf } from "../../design/demo/order"
-import type { DesignFrame } from "../../design/demo/spreads"
-import { chosenStyle, type FrameStyle, NONE, SAMPLE_OWN, withLook } from "../../design/demo/styles"
-import { linesOf, type Part, partChar, textOf, type Typing } from "../../design/demo/typing"
+import { atBack, atFront, layerOf } from "../../design/Inspector/order"
+import { chosenStyle, type FrameStyle, NONE, type OwnStyle, withLook } from "../../design/Inspector/styles"
+import { type FrameKey, frameMm, onRightPage, type OrderMove, rangeOf } from "../../design/Inspector/values"
+import type { DesignFrame, SpreadMm } from "../../design/types"
+import { linesOf, type Part, partChar, textOf, type Typing } from "../../design/typing"
 
 const KEYS: readonly FrameKey[] = ["x", "y", "w", "h"]
 /** What a master can know (rd-masters Spec 3 `TextSection` on a master, 4.4): no photo, so no Date, Caption or
@@ -31,6 +31,10 @@ export interface MasterTextPanelProps {
   /** Typing on the page: `Insert` puts the part at its caret. */
   typing: Typing | null
   setTyping: (t: Typing | null) => void
+  /** The book's own frame styles (the Frame section's `Your own` rows). */
+  own: readonly OwnStyle[]
+  /** The spread's size in mm, which the Frame numbers measure; the kit's 560 × 210 when left out. */
+  spreadMm?: SpreadMm
 }
 
 /** The panel of a master's text selected on its own master (rd-masters Spec 3, 4.4; Studio `10c`, `_masters.js`
@@ -50,12 +54,14 @@ export function MasterTextPanel({
   onLocked,
   typing,
   setTyping,
+  own,
+  spreadMm,
 }: MasterTextPanelProps) {
   const [styles, setStyles] = useState<Readonly<Record<string, FrameStyle>>>({})
   const hidden = useHidden(frame.id)
   const id = frame.id
   const text = textOf(frame.lines)
-  const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k)])) as Record<
+  const ranges = Object.fromEntries(KEYS.map((k) => [k, rangeOf(frame, k, spreadMm)])) as Record<
     FrameKey,
     { min: number; max: number }
   >
@@ -101,16 +107,16 @@ export function MasterTextPanel({
         parts={MASTER_PARTS}
       />
       <FrameSection
-        mm={frameMm(frame)}
+        mm={frameMm(frame, spreadMm)}
         ranges={ranges}
         onMm={onMm}
         angle={angle}
         onAngle={onAngle}
         style={style.key}
         onStyle={(k) => {
-          setStyles((s) => ({ ...s, [id]: chosenStyle(k, SAMPLE_OWN) }))
+          setStyles((s) => ({ ...s, [id]: chosenStyle(k, own) }))
         }}
-        own={SAMPLE_OWN}
+        own={own}
         look={style.look}
         onLook={(k, v) => {
           setStyles((s) => ({ ...s, [id]: withLook(s[id] ?? NONE, k, v) }))

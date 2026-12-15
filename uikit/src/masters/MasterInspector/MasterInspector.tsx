@@ -2,14 +2,15 @@ import { type CSSProperties, type KeyboardEvent, useCallback, useContext, useEff
 import { DialogTrigger } from "react-aria-components"
 import { Inspector, InspectorHeader } from "../../design/Inspector/Inspector"
 import { SizePopoverContext } from "../../frame/SizeButton/sizePopover"
-import { clampGrid, type GridKey, gridValue } from "../../design/demo/spreadPanel"
+import { clampGrid, type GridKey, gridValue } from "../../design/Inspector/grid"
+import type { DesignGrid } from "../../design/types"
 import { Link } from "../../ui/Link/Link"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { Section } from "../../ui/Section/Section"
 import { Switch } from "../../ui/Switch/Switch"
 import { TextField } from "../../ui/TextField/TextField"
-import { gridOfMaster, type Master, numbersOn, sameOn } from "../demo/masters"
 import { usedOn } from "../MastersRow/MastersRow"
+import type { Master } from "../types"
 import "./MasterInspector.css"
 
 /* The panel of a master being edited (rd-masters Spec 3 `MasterInspector`, 4.4; Studio `_insp.js` `master`,
@@ -21,9 +22,18 @@ import "./MasterInspector.css"
    spreads print no page numbers` and no link. Every change reaches the master, its picture and its spreads at once. */
 
 export interface MasterInspectorProps {
-  master: Master
+  /** The master's letter and name (the header, the Name field). */
+  master: Pick<Master, "letter" | "name">
+  /** The master's grid as it stands (the eight numbers of Grid). */
+  grid: DesignGrid
+  /** `Same on all sides`. */
+  same: boolean
+  /** `Show on this master`. */
+  numbers: boolean
   /** How many spreads take it (the header's second line). */
   used: number
+  /** `Change in Book settings` drawn off: no Book settings to open yet. */
+  off?: boolean
   /** A master just made: the Name field has the keyboard, its name picked (ink 16 %) to be typed over. */
   picked?: boolean
   /** The Name field kept (Enter or leaving), trimmed and not empty. */
@@ -143,9 +153,10 @@ function NameField({ name, picked, onRename }: { name: string; picked: boolean; 
 
 /** `Change in Book settings`: where the demo gives the size button its Book settings (`SizePopoverContext`), the
  *  link opens that same popover with its Page numbers group scrolled into view; Esc or a click outside closes it and
- *  the master stays open. Without one (a specimen) the link goes nowhere. */
-function BookSettingsLink() {
+ *  the master stays open. Without one (a specimen) the link goes nowhere; `off` draws it off. */
+function BookSettingsLink({ off }: { off: boolean }) {
   const pop = useContext(SizePopoverContext)
+  if (off) return <Link isDisabled>Change in Book settings</Link>
   if (!pop) return <Link onPress={() => undefined}>Change in Book settings</Link>
   return (
     <DialogTrigger
@@ -169,15 +180,17 @@ function showNumbers() {
 
 export function MasterInspector({
   master,
+  grid,
+  same,
+  numbers,
   used,
+  off = false,
   picked = false,
   onRename,
   onNumbers,
   onGrid,
   onSame,
 }: MasterInspectorProps) {
-  const grid = gridOfMaster(master)
-  const numbers = numbersOn(master)
   const bigStep = (e: KeyboardEvent, key: GridKey) => {
     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return
     e.preventDefault()
@@ -219,7 +232,7 @@ export function MasterInspector({
         {block(BLOCKS[0] ?? [])}
         <div className="pk-insp-subhead">Margins</div>
         {block(BLOCKS[1] ?? [])}
-        <Switch className="pk-insp-switch" isSelected={sameOn(master)} onChange={onSame}>
+        <Switch className="pk-insp-switch" isSelected={same} onChange={onSame}>
           Same on all sides
         </Switch>
       </Section>
@@ -231,7 +244,7 @@ export function MasterInspector({
           <>
             <p className="pk-mi-note">In the outer corners, as 1, 2, 3</p>
             <div className="pk-insp-links">
-              <BookSettingsLink />
+              <BookSettingsLink off={off} />
             </div>
           </>
         ) : (
