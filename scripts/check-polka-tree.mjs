@@ -221,6 +221,7 @@ export const SHELF_MODULES = Object.freeze([
   'shelf/site/arrive',
   'shelf/site/brand',
   'shelf/site/fullscreen',
+  'shelf/site/page',
   'shelf/site/play',
   'shelf/site/root',
   'shelf/site/toast',

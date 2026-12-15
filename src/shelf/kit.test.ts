@@ -9,6 +9,7 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/shelf/site/arrive.ts',
     '../../uikit/src/shelf/site/brand.ts',
     '../../uikit/src/shelf/site/fullscreen.ts',
+    '../../uikit/src/shelf/site/page.ts',
     '../../uikit/src/shelf/site/play.ts',
     '../../uikit/src/shelf/site/root.ts',
     '../../uikit/src/shelf/site/toast.ts',
@@ -17,8 +18,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
 )
 
 describe('shelf kit door', () => {
-  it('resolves each of the 6 site modules', () => {
-    expect(Object.keys(modules)).toHaveLength(6)
+  it('resolves each of the 7 site modules', () => {
+    expect(Object.keys(modules)).toHaveLength(7)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
