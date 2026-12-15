@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -12,16 +13,23 @@ import {
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { OnTable, PaperBox, Slot } from '../../kitBook'
-import { useTableCamera, type Camera } from '../../kitFrame'
+import { SpreadBar, useTableCamera, type Camera } from '../../kitFrame'
 import { Paper, type PaperParts } from '../paper/Paper'
 import { sideOf } from '../paper/usePaper'
 import { useView } from '../state/view'
-import { followCamera, type CameraView } from './arrange'
+import { followCamera, pagerWords, type CameraView } from './arrange'
 import { CaptionHost } from './CaptionHost'
-import { usePick } from './usePick'
+import { turnPager, usePick } from './usePick'
 import './spread.css'
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
+
+const previous = () => {
+  turnPager(-1)
+}
+const next = () => {
+  turnPager(1)
+}
 
 /**
  * The product's paper at the width of the kit's paper box it stands in: a pair's width is twice a single page's,
@@ -84,9 +92,17 @@ function useFollow(cam: Camera | null): string {
 /**
  * One spread in Arrange (Spec rd-prod-w2 §9 P12): the kit's `OnTable` with the product's paper, placed over the
  * whole table as the kit's Arrange places it, and carried along by the table's camera (zoom, pan) from its fit.
- * A click picks a photo, a click elsewhere lets it go (`usePick`); a double click opens its caption.
+ * A click picks a photo, a click elsewhere lets it go (`usePick`); a double click opens its caption. The kit's
+ * `SpreadBar` floats under it in the table's bars (not under the camera): the pager's words over the book's
+ * spreads, its arrows off at the first and the last, the layouts row (`useLayoutsBar`; none: Shuffle off).
  */
-export function SpreadHost({ spreadId }: { spreadId: string }) {
+export function SpreadHost({
+  spreadId,
+  layouts,
+}: {
+  spreadId: string
+  layouts: ReactNode
+}) {
   const anchor = useRef<HTMLSpanElement>(null)
   const [view, setTableView] = useState<HTMLElement | null>(null)
   const [caption, setCaption] = useState(false)
@@ -112,9 +128,25 @@ export function SpreadHost({ spreadId }: { spreadId: string }) {
   }, [])
 
   const style = { transform } as CSSProperties
+  const table = view?.parentElement ?? null
   return (
     <>
       <span ref={anchor} hidden />
+      {table === null || index < 0
+        ? null
+        : createPortal(
+            <SpreadBar
+              mode="arrange"
+              pager={pagerWords(index, ids.length)}
+              onPrevious={previous}
+              onNext={next}
+              isFirst={index === 0}
+              isLast={index === ids.length - 1}
+              layouts={layouts}
+              shuffleOff={layouts === null}
+            />,
+            table,
+          )}
       {view === null || index < 0
         ? null
         : createPortal(

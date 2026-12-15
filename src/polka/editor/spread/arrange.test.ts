@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ResolvedItem } from '../../../core'
-import { followCamera, frameAt, pickBoxes } from './arrange'
+import { followCamera, frameAt, pagerWords, pickBoxes } from './arrange'
 
 const item = (over: Partial<ResolvedItem>): ResolvedItem =>
   ({
@@ -81,5 +81,13 @@ describe('followCamera', () => {
   })
   it('no fit yet: none', () => {
     expect(followCamera(fit, { scale: 0, x: 0, y: 0 })).toBe('none')
+  })
+})
+
+describe('pagerWords', () => {
+  it('the open spread’s pages over the book’s: page 1, a pair, the single last page', () => {
+    expect(pagerWords(0, 11)).toBe('1 / 20')
+    expect(pagerWords(1, 11)).toBe('2–3 / 20')
+    expect(pagerWords(10, 11)).toBe('20 / 20')
   })
 })

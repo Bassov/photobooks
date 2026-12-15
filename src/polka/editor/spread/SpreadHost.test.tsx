@@ -13,6 +13,7 @@ import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { getView, open, pickFrame, resetView } from '../state/view'
 import { captionPhoto } from './photoActions'
+import { SpreadHost } from './SpreadHost'
 import { spreadKey } from './usePick'
 
 /** Every box measures 1000 × 375 at the window's top left: a pair's paper. */
@@ -119,6 +120,83 @@ describe('spreadKey', () => {
     expect(spreadKey('ArrowRight', { ...off, picked: true })).toBeNull()
     expect(spreadKey('ArrowLeft', { ...off, caption: true })).toBeNull()
     expect(spreadKey('Enter', off)).toBeNull()
+  })
+})
+
+describe('SpreadHost: the kit’s SpreadBar', () => {
+  const bar = () => {
+    const el = document.querySelector<HTMLElement>('.pk-spreadbar')
+    if (el === null) throw new Error('no .pk-spreadbar')
+    return el
+  }
+  const arrow = (name: 'Previous spread' | 'Next spread') =>
+    screen.getByRole('button', { name })
+
+  it('floats in the table’s bars, outside the view and its camera, in Arrange', () => {
+    draw()
+    expect(bar().parentElement?.classList.contains('pk-table')).toBe(true)
+    expect(bar().closest('.pk-table-view')).toBeNull()
+    expect(bar().dataset.mode).toBe('arrange')
+    expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('2–3 / 4')
+  })
+
+  it('its arrows turn the pager; off at the first and the last spread', () => {
+    draw()
+    expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(false)
+    expect(arrow('Next spread').hasAttribute('data-disabled')).toBe(false)
+    fireEvent.click(arrow('Next spread'))
+    expect(getView().spreadId).toBe('s2')
+    expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('4 / 4')
+    expect(arrow('Next spread').hasAttribute('data-disabled')).toBe(true)
+    expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(false)
+    fireEvent.click(arrow('Previous spread'))
+    fireEvent.click(arrow('Previous spread'))
+    expect(getView().spreadId).toBe('s0')
+    expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('1 / 4')
+    expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(true)
+    expect(arrow('Next spread').hasAttribute('data-disabled')).toBe(false)
+  })
+
+  it('no layout suits (the stand-in): no picker, Shuffle off', () => {
+    draw()
+    expect(
+      bar().querySelector('[aria-label="Layouts for this spread"]'),
+    ).toBeNull()
+    expect(
+      screen
+        .getByRole('button', { name: 'Shuffle' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true')
+  })
+
+  it('layouts given: they stand in the bar, Shuffle on', () => {
+    act(() => {
+      open('s1')
+    })
+    render(
+      <TableArea>
+        <SpreadHost spreadId="s1" layouts={<i data-testid="lays" />} />
+      </TableArea>,
+    )
+    expect(bar().contains(screen.getByTestId('lays'))).toBe(true)
+    expect(
+      screen
+        .getByRole('button', { name: 'Shuffle' })
+        .hasAttribute('aria-disabled'),
+    ).toBe(false)
+  })
+
+  it('a spread no longer in the book: no bar, no paper', () => {
+    act(() => {
+      open('s1')
+    })
+    render(
+      <TableArea>
+        <SpreadHost spreadId="gone" layouts={null} />
+      </TableArea>,
+    )
+    expect(document.querySelector('.pk-spreadbar')).toBeNull()
+    expect(document.querySelector('.pk-ontable')).toBeNull()
   })
 })
 

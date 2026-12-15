@@ -26,7 +26,7 @@ export function ZoomItem({ defaultOpen }: ZoomItemProps) {
     else if (key === "actual") cam.actualSize()
   }
   return (
-    <MenuTrigger defaultOpen={defaultOpen}>
+    <MenuTrigger {...(defaultOpen === undefined ? {} : { defaultOpen })}>
       <ZoomButton value={zoomLabel(cam.zoom)} />
       <FloatingPopover className="pk-menu-pop" placement="top end" offset={16}>
         <Menu standing width={196} aria-label="Zoom" onAction={onAction}>

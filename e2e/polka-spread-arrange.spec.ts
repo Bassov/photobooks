@@ -329,6 +329,68 @@ test('A2 ← → move through the spreads, off at the ends; Esc and the kit’s 
   await expect(page.locator('.pk-ontable')).toHaveCount(0)
 })
 
+for (const size of SIZES) {
+  const at = `${String(size.width)} × ${String(size.height)}`
+
+  test(`A2 ${at}: the kit’s SpreadBar under the paper: pager words over the book, arrows turn it, off at the ends`, async ({
+    page,
+  }) => {
+    await openProduct(page, size)
+    await openSpread(page, 1)
+    const bar = page.locator('.pk-spreadbar')
+    const words = bar.locator('.pk-pager-label')
+    const prev = bar.getByRole('button', { name: 'Previous spread' })
+    const next = bar.getByRole('button', { name: 'Next spread' })
+    await expect(words).toHaveText(`2–3 / ${String(PAGES)}`)
+
+    // painted under the paper: centred on the table, 16 px above its lower edge, on top at its middle
+    const table = await rect(page, '.pk-table')
+    const box = await rect(page, '.pk-spreadbar')
+    const pair = await rect(page, '.pk-ontable-paper')
+    expect(
+      Math.abs(box.x + box.width / 2 - (table.x + table.width / 2)),
+    ).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(table.y + table.height - 16 - (box.y + box.height)),
+    ).toBeLessThanOrEqual(1)
+    expect(box.y).toBeGreaterThan(pair.y + pair.height)
+    const label = await rect(page, '.pk-spreadbar .pk-pager-label')
+    const hit = await page.evaluate(
+      ([x, y]) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest('.pk-spreadbar .pk-pager-label') !== null,
+      [label.x + label.width / 2, label.y + label.height / 2] as const,
+    )
+    expect(hit).toBe(true)
+
+    await next.click()
+    await expect(page.locator('.pk-ontable .pk-spread')).toHaveAttribute(
+      'aria-label',
+      'Pages 4–5',
+    )
+    await expect(words).toHaveText(`4–5 / ${String(PAGES)}`)
+    await prev.click()
+    await prev.click()
+    await expect(page.locator('.pk-ontable .pk-spread')).toHaveAttribute(
+      'aria-label',
+      'Page 1',
+    )
+    await expect(words).toHaveText(`1 / ${String(PAGES)}`)
+    await expect(prev).toBeDisabled()
+    await expect(next).toBeEnabled()
+    // off: faded as the kit draws it
+    expect(await prev.evaluate((el) => getComputedStyle(el).opacity)).toBe(
+      '0.28',
+    )
+
+    await openSpread(page, PAGES / 2)
+    await expect(words).toHaveText(`${String(PAGES)} / ${String(PAGES)}`)
+    await expect(next).toBeDisabled()
+    await expect(prev).toBeEnabled()
+  })
+}
+
 test('a click picks a photo, a click on the table and Esc let it go; ← → wait while it is picked', async ({
   page,
 }) => {

@@ -1,4 +1,4 @@
-import type { ResolvedItem } from '../../../core'
+import { pageLabel, pagesOf, type ResolvedItem } from '../../../core'
 
 /** A frame's box in fractions of the paper's box (the kit's `Frame`). */
 export interface PickBox {
@@ -71,4 +71,12 @@ export function followCamera(now: CameraView, fit: CameraView): string {
   const x = now.x - k * fit.x
   const y = now.y - k * fit.y
   return `translate(${String(x)}px, ${String(y)}px) scale(${String(k)})`
+}
+
+/**
+ * The words of the bar's pager (the kit's `NumRange`, rd-prod-w2-1 §2): the open spread's pages over the
+ * book's, `1 / 20`, `2–3 / 20`, …, `20 / 20`.
+ */
+export function pagerWords(index: number, spreadCount: number): string {
+  return `${pageLabel(index, spreadCount)} / ${String(pagesOf(spreadCount))}`
 }
