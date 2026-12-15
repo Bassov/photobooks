@@ -129,6 +129,7 @@ export function Flatplan({ book, keys, ...view }: FlatplanProps) {
         )
       }}
       coverNote={note}
+      singlePages
       onOpenEndpaper={ends ? (side) => ends.open(side) : undefined}
       shuffleOff={(i) => {
         const s = book.spreads[i]

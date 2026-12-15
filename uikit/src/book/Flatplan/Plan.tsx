@@ -99,6 +99,9 @@ export interface PlanProps extends PlanViewProps {
   onOpenEndpaper?: (side: EndpaperSide) => void
   /** Whether a spread's Shuffle is off (one layout suits its photos); default on. */
   shuffleOff?: (index: number) => boolean
+  /** A spread cell with `side` is drawn as a single page (rd-prod-w2-1 §3.1: its half of the cell, `Page 1`, not
+   *  carried). Without it such a cell is drawn as a pair, as before (the product's whole book until P11d). */
+  singlePages?: boolean
 }
 
 /** An endpaper as the whole book shows it (kit.js `flatplan`'s `endpaper`): two leaves of the book's tint, the fold.
@@ -179,6 +182,8 @@ interface CellCalls {
 
 interface SpreadCellProps {
   cell: PlanCell
+  /** The cell's `side` makes it a single page (`PlanProps.singlePages`). */
+  single: boolean
   index: number
   /** The paper slot: not compared, the cell is drawn again only when its other props change. */
   paper: (cell: PlanCell, index: number) => ReactNode
@@ -231,6 +236,7 @@ function PageShuffle({ pages, off, onPress }: { pages: string; off: boolean; onP
 const SpreadCell = memo(
   function SpreadCell({
     cell,
+    single,
     index: i,
     paper,
     hovered,
@@ -248,7 +254,7 @@ const SpreadCell = memo(
   }: SpreadCellProps) {
     const pages = cell.label
     // a single first or last page (rd-prod-w2-1 §3.1, 4.6, 4.7): `Page 1`, not carried
-    const side = cell.side
+    const side = single ? cell.side : undefined
     return (
       <FlatplanCell
         kind="spread"
@@ -344,6 +350,7 @@ export function Plan({
   coverNote,
   onOpenEndpaper,
   shuffleOff = () => false,
+  singlePages = false,
   onOpen,
   actions,
   hovered,
@@ -438,6 +445,7 @@ export function Plan({
         <SpreadCell
           key={c.key}
           cell={c}
+          single={singlePages}
           index={i}
           paper={paper}
           hovered={forced !== null && forced === c.key}
