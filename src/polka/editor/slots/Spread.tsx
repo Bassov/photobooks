@@ -1,7 +1,17 @@
 import { useLayoutsBar } from '../layouts/useLayoutsBar'
+import { SpreadHost } from '../spread/SpreadHost'
+import { useView } from '../state/view'
 
-/** Stand-in (Spec rd-prod-w2 §4): the open spread on the table, with the layouts row (off). Draws nothing until
- *  P12 replaces this file. */
+/** The open spread on the table (Spec rd-prod-w2 §9 P12), with the layouts row (P15b's stand-in: off). */
 export function Spread() {
-  return useLayoutsBar()
+  const { spreadId } = useView()
+  const layouts = useLayoutsBar()
+  return spreadId === null ? (
+    layouts
+  ) : (
+    <>
+      <SpreadHost key={spreadId} spreadId={spreadId} />
+      {layouts}
+    </>
+  )
 }

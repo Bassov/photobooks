@@ -1,0 +1,23 @@
+/* One spread in Arrange (rd-prod-w2 §9 P12): the kit's `OnTable` over the whole table view, carried by the
+   camera from its fit (origin: the view's top left). */
+.po-spread {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+/* The product's paper in the kit's paper box: a single page's paper is drawn on its side of a pair's width,
+   so the box holds the pair, shifted left by a page for the right-hand page 1. */
+.po-spread-paper[data-side] {
+  width: 200%;
+  pointer-events: none;
+}
+
+/* the other half is the table: only the page takes the pointer */
+.po-spread-paper[data-side] .pk-spread {
+  pointer-events: auto;
+}
+
+.po-spread-paper[data-side='right'] {
+  margin-left: -100%;
+}
