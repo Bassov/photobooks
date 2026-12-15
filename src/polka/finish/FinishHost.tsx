@@ -3,21 +3,17 @@ import { finishRuns } from '../../editor/finish/finishRuns'
 import { Button } from '../kit'
 import {
   BookSide,
-  CheckList,
-  checkFor,
   FinishSheet,
   OutcomeCard,
   OutcomeLine,
-  PdfOptions,
-  PDF_WORDS,
   PUBLISH_WORDS,
-  ResultFoot,
   SHEET_WORDS,
   SITE_WORDS,
 } from '../kitFinish'
 import { TileCover } from '../start/TileCover'
 import { FACE_W } from './bookSide'
 import './finish.css'
+import { PdfCard } from './PdfCard'
 import { places, show } from './shows'
 import { useFinish } from './useFinish'
 
@@ -85,11 +81,10 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
   }, [host, open])
 }
 
-/** The three cards at rest (Spec rd-prod-w6 §2): every button of a place not built yet is drawn off. Drawn here
- *  from the kit's closed parts as the kit's `Cards/*View` draw them at rest: those three have no door line yet. */
+/** The three cards (Spec rd-prod-w6 §2, §6): the PDF card (P40); Publish and the website at rest, every button of
+ *  a place not built yet drawn off, from the kit's closed parts as its `Cards/*View` draw them at rest. */
 function OpenSheet() {
   const f = useFinish()
-  const list = checkFor(f.check, f.options)
   return (
     <FinishSheet
       title={SHEET_WORDS.title}
@@ -103,25 +98,11 @@ function OpenSheet() {
         />
       }
     >
-      <OutcomeCard title={PDF_WORDS.title} layout="stack">
-        <CheckList
-          list={list}
-          onShow={(shown) => {
-            show(list, shown, closeThen, places())
-          }}
-        />
-        <PdfOptions
-          value={f.options}
-          onChange={f.onOptions}
-          bleedNote={f.bleedNote}
-          makes={f.makes}
-        />
-        <ResultFoot>
-          <Button form="main" isDisabled>
-            {PDF_WORDS.go}
-          </Button>
-        </ResultFoot>
-      </OutcomeCard>
+      <PdfCard
+        onShow={(list, shown) => {
+          show(list, shown, closeThen, places())
+        }}
+      />
       <OutcomeCard
         title={PUBLISH_WORDS.title}
         layout="row"

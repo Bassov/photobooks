@@ -15,6 +15,7 @@ const hosting = vi.hoisted(() => ({
 }))
 vi.mock('../../editor/finish/hosting', () => ({
   loadFinishHosting: () => hosting.load(),
+  forceFinishHosting: () => undefined,
 }))
 
 const { finishRuns } = await import('../../editor/finish/finishRuns')
@@ -100,11 +101,15 @@ describe('FinishHost', () => {
     expect(
       document.querySelector('.po-finish-host')?.hasAttribute('inert'),
     ).toBe(false)
-    for (const label of ['Save PDF', 'Connect hosting', 'Choose folder…']) {
+    for (const label of ['Connect hosting', 'Choose folder…']) {
       expect(
         screen.getByRole('button', { name: label }).hasAttribute('disabled'),
       ).toBe(true)
     }
+    // the PDF card is P40's: Save PDF is on
+    expect(
+      screen.getByRole('button', { name: 'Save PDF' }).hasAttribute('disabled'),
+    ).toBe(false)
     expect(screen.getByText('Nothing is uploaded.')).toBeTruthy()
     await waitFor(() => {
       expect(

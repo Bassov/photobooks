@@ -44,6 +44,10 @@ describe('finishTestApi', () => {
     expect(window.__polkaFinish).toBe(finishTestApi)
   })
 
+  it('opens the runs’ seam too: the PDF run is driven through it (P40)', () => {
+    expect(typeof window.__photobooksFinish?.dispatch.pdf).toBe('function')
+  })
+
   it('lets checks through until held; a release with none waiting is fine', async () => {
     expect(() => {
       finishTestApi.release()
