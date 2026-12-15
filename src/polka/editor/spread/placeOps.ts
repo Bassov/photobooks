@@ -121,7 +121,9 @@ function toastAfter(drop: Drop, before: Book, after: Book): string | null {
 }
 
 /** A fresh history key: each drop is its own step, never merged with the last one. */
-const stepKey = (): string => `carry:${crypto.randomUUID()}`
+function stepKey(): string {
+  return `carry:${crypto.randomUUID()}`
+}
 
 /**
  * Carries out a drop: one book op, one undo step named by the op (`Place photo`, `Replace photo`, `Fill spread`,

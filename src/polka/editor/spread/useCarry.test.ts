@@ -8,6 +8,7 @@ import {
   getSpreadPaintSnapshot,
   resetBookStore,
 } from '../../../editor/bookStore'
+import { sideOf } from '../paper/usePaper'
 import { end, getCarry, start } from '../state/carry'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { getView, open, pickFrame, resetView } from '../state/view'
@@ -23,7 +24,17 @@ import {
 
 const IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 
-/** s1 (a pair, between two others) holds `a` in f0; f1, f2 are empty. With `full`, f3–f7 hold five more. */
+/** The assets' proportions: 2 : 1, `g` unknown, `h` of no height. */
+function asset(id: string) {
+  if (id === 'g') return {}
+  if (id === 'h') return { widthPx: 100, heightPx: 0 }
+  return { widthPx: 400, heightPx: 200 }
+}
+
+/**
+ * s1 (a pair, between two others) holds `a` in f0; f1, f2 are empty. With `full`, f3–f7 hold five more. The single
+ * pages s0 and s2 have one empty frame, e0.
+ */
 function book(full = false): Book {
   const frames = Array.from({ length: full ? 8 : 3 }, (_, i) =>
     makeFrame({
@@ -33,15 +44,17 @@ function book(full = false): Book {
       ...((i === 0 || (full && i > 2)) && { assetId: IDS[i] }),
     }),
   )
+  const single = makeFrame({
+    id: 'e0',
+    rect: { x: 10, y: 10, width: 20, height: 20 },
+  })
   return makeBook({
-    assets: Object.fromEntries(
-      IDS.map((id) => [id, { widthPx: 300, heightPx: 200 }]),
-    ),
+    assets: Object.fromEntries(IDS.map((id) => [id, asset(id)])),
     gallery: IDS,
     spreads: [
-      makeSpread({ id: 's0', frames: [] }),
+      makeSpread({ id: 's0', frames: [single] }),
       makeSpread({ id: 's1', frames }),
-      makeSpread({ id: 's2', frames: [] }),
+      makeSpread({ id: 's2', frames: [single] }),
     ],
   })
 }
@@ -105,8 +118,8 @@ function table() {
 }
 
 /** The point on the paper at a frame's middle. */
-function middleOf(frameId: string) {
-  const r = getSpreadPaintSnapshot('s1')?.resolved
+function middleOf(frameId: string, spreadId = 's1') {
+  const r = getSpreadPaintSnapshot(spreadId)?.resolved
   const item = r?.items.find((i) => i.frameId === frameId)
   if (r === undefined || item === undefined) throw new Error(frameId)
   const { x, y, width, height } = item.rectMm
@@ -270,11 +283,16 @@ describe('a tray carry on the spread', () => {
   it('lifts the carried photos from the first tile, lets the frame go, and lights the frame under the pointer', () => {
     open('s1')
     pickFrame('f0')
+    expect(getView().pickedFrame).toBe('f0')
     start({ kind: 'photos', assetIds: ['b', 'c'] })
     expect(hand.get()).toMatchObject({
       from: { kind: 'tray', assetIds: ['b', 'c'] },
+      photos: [{ src: '' }, { src: '' }],
+      // where the pointer is, none moved yet
+      x: 0,
+      y: 0,
       width: 110,
-      height: 110 / 1.5,
+      height: 110 / 2,
       // the tile is 80 wide
       grow: 80 / 110,
       aim: null,
@@ -316,6 +334,14 @@ describe('a tray carry on the spread', () => {
     expect(getHistorySnapshot().undoLabel).toBe('Place photo')
     expect(hand.get()).toBeNull()
     expect(getCarry().over).toBeNull()
+    // the tray ends its own carry; detached before it does, the hand leaves it alone
+    expect(getCarry().what).not.toBeNull()
+    detach()
+    expect(getCarry().what).not.toBeNull()
+    // the click after a tray drop is the page's own
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    document.body.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(false)
   })
 
   it('a release on a filled frame replaces its photo', () => {
@@ -334,7 +360,7 @@ describe('a tray carry on the spread', () => {
     expect(photos()).toEqual(['a', null, null])
     // the tray's own release ends the store's carry: the way back stays
     end()
-    expect(hand.get()?.back).not.toBeNull()
+    expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
     hand.settle()
     expect(hand.get()).toBeNull()
   })
@@ -369,7 +395,7 @@ describe('a tray carry on the spread', () => {
   it('a lost pointer sends the photos back', () => {
     start({ kind: 'photos', assetIds: ['c'] })
     pointer('pointercancel', { x: 0, y: 0 })
-    expect(hand.get()?.back).not.toBeNull()
+    expect(hand.get()?.back).toBeTruthy()
   })
 
   it('a carry with no tile left settles at once', () => {
@@ -410,7 +436,7 @@ describe('a tray carry onto a full spread', () => {
     expect(getCarry().over).toBeNull()
     pointer('pointerup', middleOf('f1'))
     expect(toastTexts()).toEqual([FULL])
-    expect(hand.get()?.back).not.toBeNull()
+    expect(hand.get()?.back).toBeTruthy()
   })
 })
 
@@ -431,6 +457,8 @@ describe('a frame carry', () => {
     expect(getCarry().what).toBeNull()
     pointer('pointermove', { x: at.x + 4, y: at.y })
     expect(getCarry().what).toEqual({ kind: 'photos', assetIds: ['a'] })
+    expect(hand.get()).toMatchObject({ x: at.x + 4, y: at.y })
+    expect(hand.get()?.photos).toEqual([{ src: '' }])
     expect(hand.get()?.from).toEqual({
       kind: 'frame',
       spreadId: 's1',
@@ -444,10 +472,17 @@ describe('a frame carry', () => {
     expect(getHistorySnapshot().undoLabel).toBe('Swap photos')
     expect(hand.get()).toBeNull()
     expect(getCarry().what).toBeNull()
-    // the click that ends the release is not a click on the frame under it
+    // the click that ends the release is not a click on the frame under it; the next one is
+    const heard = vi.fn()
+    paper.addEventListener('click', heard)
     const click = new MouseEvent('click', { bubbles: true, cancelable: true })
     paper.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(true)
+    expect(heard).not.toHaveBeenCalled()
+    const next = new MouseEvent('click', { bubbles: true, cancelable: true })
+    paper.dispatchEvent(next)
+    expect(next.defaultPrevented).toBe(false)
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it('on the tray takes the photo out', () => {
@@ -493,6 +528,7 @@ describe('a frame carry', () => {
         clientX: middleOf('f0').x,
         clientY: middleOf('f0').y,
         button: 2,
+        pointerId: 1,
         bubbles: true,
       }),
     )
@@ -586,6 +622,211 @@ describe('a tray carry over the whole book', () => {
     pointer('pointermove', { x: 0, y: 0 })
     expect(hand.get()).toBeNull()
   })
+
+  it('finds no gap away from the gaps, nor in a whole book not drawn yet', () => {
+    const { grid } = plan()
+    detach = hand.attach({ kind: 'book' })
+    start({ kind: 'photos', assetIds: ['g'] })
+    under = grid
+    pointer('pointermove', { x: 60, y: 300 })
+    expect(hand.get()?.aim).toBeNull()
+    expect(getCarry().gap).toBeNull()
+    grid.remove()
+    pointer('pointermove', { x: 129, y: 60 })
+    expect(hand.get()?.aim).toBeNull()
+    const bare = el('div', { class: 'pk-flatplan' }, document.body)
+    under = bare
+    pointer('pointermove', { x: 129, y: 60 })
+    expect(hand.get()?.aim).toBeNull()
+  })
+
+  it('useCarry over the whole book reads its gaps', () => {
+    const { grid } = plan()
+    const { result, unmount } = renderHook(() => useCarry({ kind: 'book' }))
+    act(() => {
+      start({ kind: 'photos', assetIds: ['g'] })
+    })
+    under = grid
+    act(() => {
+      pointer('pointermove', { x: 129, y: 60 })
+    })
+    expect(result.current.hand?.aim).toMatchObject({ kind: 'gap' })
+    unmount()
+  })
+})
+
+describe('a single page', () => {
+  it('takes tray photos on its own side', () => {
+    table()
+    const ids = ['s0', 's2']
+    for (const spreadId of ids) {
+      const side = sideOf(ids.indexOf(spreadId) * 2, 3) === 'left' ? 'L' : 'R'
+      const h = createCarryHand()
+      const off = h.attach({ kind: 'spread', spreadId })
+      start({ kind: 'photos', assetIds: ['b'] })
+      under = document.querySelector('.pk-spread')
+      pointer('pointermove', {
+        x: middleOf('e0', spreadId).x,
+        y: PAPER.y + PAPER.height - 5,
+      })
+      expect(h.get()?.aim).toEqual({
+        kind: 'page',
+        side,
+        frameId: 'e0',
+        spreadId,
+      })
+      off()
+      end()
+    }
+  })
+})
+
+describe('the table not drawn', () => {
+  it('aims at nothing with no paper, a paper of no size, or a spread gone', () => {
+    const { paper } = table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = paper
+    const at = middleOf('f1')
+    setBox(paper, { ...PAPER, width: 0 })
+    pointer('pointermove', at)
+    expect(hand.get()?.aim).toBeNull()
+    setBox(paper, { ...PAPER, height: 0 })
+    pointer('pointermove', at)
+    expect(hand.get()?.aim).toBeNull()
+    setBox(paper, PAPER)
+    // covered by something else over the paper
+    under = document.body
+    pointer('pointermove', at)
+    expect(hand.get()?.aim).toBeNull()
+    under = paper
+    pointer('pointermove', at)
+    expect(hand.get()?.aim).toMatchObject({ kind: 'frame', frameId: 'f1' })
+    const spread = paper.parentElement
+    paper.remove()
+    under = spread
+    pointer('pointermove', { x: at.x + 1, y: at.y })
+    expect(hand.get()?.aim).toBeNull()
+
+    detach()
+    end()
+    const gone = createCarryHand()
+    detach = gone.attach({ kind: 'spread', spreadId: 'gone' })
+    table()
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', at)
+    expect(gone.get()?.aim).toBeNull()
+  })
+})
+
+describe('the hand’s listeners', () => {
+  it('reads the window in its capture phase, and lets every listener go', () => {
+    const { paper } = table()
+    under = paper
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    pointer('pointerup', middleOf('f2'))
+    pointer('pointerdown', at, paper)
+    pointer('pointercancel', at)
+    detach()
+    const added = add.mock.calls.filter(([type]) => type !== 'click')
+    expect(new Set(added.map(([type]) => type))).toEqual(
+      new Set([
+        'pointerdown',
+        'pointermove',
+        'pointerup',
+        'pointercancel',
+        'keydown',
+      ]),
+    )
+    for (const [type, fn, options] of added) {
+      expect(options).toBe(true)
+      expect(remove).toHaveBeenCalledWith(type, fn, true)
+    }
+  })
+
+  it('a hand’s watcher stops hearing it once it lets go', () => {
+    table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    const fn = vi.fn()
+    const off = hand.subscribe(fn)
+    start({ kind: 'photos', assetIds: ['b'] })
+    expect(fn).toHaveBeenCalled()
+    off()
+    fn.mockClear()
+    esc()
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('a press while photos are carried starts nothing', () => {
+    const { paper } = table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    start({ kind: 'photos', assetIds: ['b'] })
+    const what = getCarry().what
+    under = paper
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    expect(hand.get()?.from.kind).toBe('tray')
+    expect(getCarry().what).toBe(what)
+  })
+
+  it('carries the pressed frame’s own photo', () => {
+    load(book(true))
+    const { paper } = table()
+    el('div', { 'data-frame-id': 'f3' }, paper)
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    under = paper
+    const at = middleOf('f3')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    expect(hand.get()?.from).toMatchObject({ frameId: 'f3', assetId: 'd' })
+  })
+
+  it('a frame’s photo off any frame aims at nothing', () => {
+    const { paper } = table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    under = paper
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    pointer('pointermove', { x: at.x, y: PAPER.y + PAPER.height - 5 })
+    expect(hand.get()?.aim).toBeNull()
+    // over the paper, under something else
+    under = document.body
+    pointer('pointermove', middleOf('f2'))
+    expect(hand.get()?.aim).toBeNull()
+  })
+
+  it('a carry ended elsewhere on the way back is not ended again', () => {
+    table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    start({ kind: 'photos', assetIds: ['b'] })
+    under = document.querySelector('.pk-spread')
+    pointer('pointermove', middleOf('f1'))
+    expect(getCarry().over).not.toBeNull()
+    esc()
+    expect(getCarry().over).toBeNull()
+    // the whole book's carry of a spread takes the store
+    start({ kind: 'spread', spreadId: 's0' })
+    hand.settle()
+    expect(getCarry().what).toEqual({ kind: 'spread', spreadId: 's0' })
+  })
+
+  it('photos of unknown or no height are carried at 3 : 2', () => {
+    table()
+    detach = hand.attach({ kind: 'spread', spreadId: 's1' })
+    start({ kind: 'photos', assetIds: ['g'] })
+    expect(hand.get()?.height).toBe(110 / 1.5)
+    end()
+    start({ kind: 'photos', assetIds: ['h'] })
+    expect(hand.get()?.height).toBe(110 / 1.5)
+  })
 })
 
 describe('useCarry', () => {
@@ -613,6 +854,43 @@ describe('useCarry', () => {
     expect(result.current.hand).toBeNull()
     expect(source?.dataset.source).toBeUndefined()
     expect(source?.style.opacity).toBe('')
+    unmount()
+  })
+
+  it('follows its spread when it changes', () => {
+    const { paper } = table()
+    under = paper
+    const { result, rerender, unmount } = renderHook(
+      ({ spreadId }) => useCarry({ kind: 'spread', spreadId }),
+      { initialProps: { spreadId: 's0' } },
+    )
+    rerender({ spreadId: 's1' })
+    const at = middleOf('f0')
+    act(() => {
+      pointer('pointerdown', at, paper)
+      pointer('pointermove', { x: at.x, y: at.y + 10 })
+    })
+    expect(result.current.hand?.from).toMatchObject({ frameId: 'f0' })
+    unmount()
+  })
+
+  it('carries a frame whose element is gone, and lets it go at once', () => {
+    const { paper } = table()
+    under = paper
+    document.querySelector('[data-frame-id="f0"]')?.remove()
+    const { result, unmount } = renderHook(() =>
+      useCarry({ kind: 'spread', spreadId: 's1' }),
+    )
+    const at = middleOf('f0')
+    act(() => {
+      pointer('pointerdown', at, paper)
+      pointer('pointermove', { x: at.x, y: at.y + 10 })
+    })
+    expect(result.current.hand).toMatchObject({ width: 110 })
+    act(() => {
+      esc()
+    })
+    expect(result.current.hand).toBeNull()
     unmount()
   })
 })

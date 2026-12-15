@@ -110,6 +110,11 @@ describe('dropFrames', () => {
     expect(f?.side).toBe('L')
   })
 
+  it('puts a frame whose middle is on the fold on the right page', () => {
+    const [f] = dropFrames([item('f', 50, 0, 100, 10)], 200, 100, null)
+    expect(f?.side).toBe('R')
+  })
+
   it('puts every frame of a single page on its side', () => {
     const frames = dropFrames(
       [item('a', 0, 0, 10, 10), item('b', 150, 0, 10, 10)],
@@ -168,6 +173,17 @@ describe('aimOnSpread', () => {
       [0.5, 1.01],
     ] as const)
       expect(aimOnSpread(frames, x, y, tray, null)).toBeNull()
+  })
+
+  it('takes the paper’s very edges', () => {
+    const all: DropFrame[] = [
+      { frameId: 'all', x: 0, y: 0, w: 1, h: 1, filled: true, side: 'L' },
+    ]
+    for (const [x, y] of [
+      [0, 0],
+      [1, 1],
+    ] as const)
+      expect(aimOnSpread(all, x, y, tray, null)?.kind).toBe('frame')
   })
 
   it('takes a tray photo on the topmost frame under the pointer, filled or empty', () => {
@@ -313,5 +329,35 @@ describe('gapAt', () => {
     ]
     // lines at 107.5 (middle 109) and 109.5 (middle 111): the pointer at 110 is 1 from both
     expect(gapAt(tie, { left: 0, top: 0 }, 110, 10)?.at).toBe(1)
+    // the later one nearer
+    expect(gapAt(tie, { left: 0, top: 0 }, 110.5, 10)?.at).toBe(2)
+  })
+
+  it('in a row, stands only after the cell before the gap', () => {
+    // a gap of 30: the line after cell 0 at 107.5 (middle 109); none before cell 1 (it would be at 119.5)
+    const first: CellBox = {
+      left: 0,
+      right: 100,
+      top: 50,
+      bottom: 130,
+      paper: 60,
+    }
+    const wide: CellBox[] = [
+      first,
+      { left: 130, right: 230, top: 50, bottom: 130, paper: 60 },
+    ]
+    expect(gapAt(wide, { left: 0, top: 0 }, 121, 60)).toBeNull()
+    expect(gapAt(wide, { left: 0, top: 0 }, 109, 60)?.at).toBe(1)
+    // a pixel lower is another row
+    const lower: CellBox[] = [
+      first,
+      { left: 130, right: 230, top: 51, bottom: 131, paper: 60 },
+    ]
+    expect(gapAt(lower, { left: 0, top: 0 }, 121, 60)).toEqual({
+      at: 1,
+      left: 119.5,
+      top: 51,
+      height: 60,
+    })
   })
 })

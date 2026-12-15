@@ -261,6 +261,28 @@ describe('drop', () => {
     expect(now().spreads).toHaveLength(3)
   })
 
+  it('says how many when several photos are dropped on a frame', () => {
+    drop({ kind: 'frame', spreadId: 's2', frameId: 'x', assetIds: ['b', 'c'] })
+    expect(photosOf('s2')).toEqual(['b', 'c'])
+    expect(toasts()).toEqual([{ text: '2 photos added', undo: false }])
+  })
+
+  it('says nothing of a gap’s spread that took no photo', () => {
+    drop({ kind: 'gap', index: 1, assetIds: ['nope'] })
+    expect(toasts()).toEqual([])
+  })
+
+  it('places one photo on a frame the spread no longer has', () => {
+    expect(
+      dropOp(now(), {
+        kind: 'frame',
+        spreadId: 's2',
+        frameId: 'gone',
+        assetIds: ['b'],
+      }),
+    ).toEqual({ type: 'place', spreadId: 's2', frameId: 'gone', assetId: 'b' })
+  })
+
   it('each drop is its own step', () => {
     drop({ kind: 'frame', spreadId: 's2', frameId: 'x', assetIds: ['b'] })
     drop({ kind: 'frame', spreadId: 's2', frameId: 'y', assetIds: ['c'] })

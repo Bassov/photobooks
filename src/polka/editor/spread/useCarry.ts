@@ -126,8 +126,11 @@ const boxOf = (el: Element): CarriedBox => {
 const PAPER = '.po-spread .pk-spread'
 
 /** The engine's element of a frame on the table. */
-const frameEl = (frameId: string) =>
-  document.querySelector(`.po-spread [data-frame-id="${CSS.escape(frameId)}"]`)
+function frameEl(frameId: string): Element | null {
+  return document.querySelector(
+    `.po-spread [data-frame-id="${CSS.escape(frameId)}"]`,
+  )
+}
 
 /** The source's element: the frame, or the tray tile of the first photo. */
 function sourceEl(from: HandFrom): Element | null {
@@ -222,9 +225,9 @@ function aimAt(
       ? null
       : aimOnTable(place.spreadId, { kind: 'tray' }, x, y)
   }
-  const grid = el.closest('.pk-flatplan')?.querySelector('.pk-fp-grid')
-  const wrap = grid?.parentElement
-  if (!grid || !wrap || el.closest('.pk-fp-paper') !== null) return null
+  const wrap = el.closest('.pk-flatplan')?.querySelector('.pk-fp-wrap')
+  const grid = wrap?.querySelector('.pk-fp-grid')
+  if (!wrap || !grid || el.closest('.pk-fp-paper') !== null) return null
   const found = gapAt(cellBoxes(grid), wrap.getBoundingClientRect(), x, y)
   return found === null ? null : { kind: 'gap', gap: found }
 }
@@ -252,8 +255,9 @@ function tell(aim: Aim | null) {
   setGap(aim?.kind === 'gap' ? aim.gap.at : null)
 }
 
-const sameAim = (a: Aim | null, b: Aim | null) =>
-  JSON.stringify(a) === JSON.stringify(b)
+function sameAim(a: Aim | null, b: Aim | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
 
 /** A click that ends a carry from a frame is not a click on what lies under it. */
 function swallowClick() {
@@ -380,7 +384,8 @@ export function createCarryHand(): CarryHand {
       return
     const { spreadId } = place
     const aim = aimOnTable(spreadId, { kind: 'tray' }, d.clientX, d.clientY)
-    if (aim?.kind !== 'frame' || !aim.filled) return
+    // an empty frame has no photo to carry
+    if (aim?.kind !== 'frame') return
     const assetId = getSpreadPaintSnapshot(spreadId)?.resolved.items.find(
       (item) => item.frameId === aim.frameId,
     )?.assetId

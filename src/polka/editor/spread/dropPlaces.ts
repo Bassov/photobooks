@@ -18,14 +18,16 @@ export const FULL =
 export const NEW_SPREAD = 'New spread'
 
 /** The toast after several photos were dropped on a spread: all of them, or how many of the carried ones. */
-export const addedToast = (added: number, carried: number): string =>
-  added === carried
+export function addedToast(added: number, carried: number): string {
+  return added === carried
     ? `${String(added)} photos added`
     : `${String(added)} of ${String(carried)} photos added. The rest stay in the tray`
+}
 
 /** The toast after photos made a new spread in the whole book. */
-export const newSpreadToast = (pages: string, n: number): string =>
-  `Pages ${pages} added with ${n === 1 ? '1 photo' : `${String(n)} photos`}.`
+export function newSpreadToast(pages: string, n: number): string {
+  return `Pages ${pages} added with ${n === 1 ? '1 photo' : `${String(n)} photos`}.`
+}
 
 /** A page of a spread: the kit's `PageSide`. */
 export type PageSide = 'L' | 'R'
@@ -73,8 +75,9 @@ export function dropFrames(
 }
 
 /** How many photos a spread holds. */
-export const placedOn = (frames: readonly DropFrame[]): number =>
-  frames.filter((f) => f.filled).length
+export function placedOn(frames: readonly DropFrame[]): number {
+  return frames.filter((f) => f.filled).length
+}
 
 /** The first empty frame on page `side`, else null. */
 export function firstEmptyOn(
@@ -102,8 +105,9 @@ export type SpreadAim =
   | { kind: 'page'; side: PageSide; frameId: string }
   | { kind: 'full' }
 
-const inside = (f: DropFrame, x: number, y: number) =>
-  x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h
+function inside(f: DropFrame, x: number, y: number): boolean {
+  return x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h
+}
 
 /**
  * What lies under the pointer at (`x`, `y`), fractions of the paper's box: the topmost frame that takes a photo
@@ -185,12 +189,11 @@ export function gapAt(
     }
     best = d
   }
-  for (let at = 1; at < cells.length; at++) {
+  cells.forEach((b, at) => {
     const a = cells[at - 1]
-    const b = cells[at]
-    if (a === undefined || b === undefined) continue
+    if (a === undefined) return
     consider(a.right + AFTER, a, at)
     if (Math.abs(a.top - b.top) >= 1) consider(b.left - BEFORE, b, at)
-  }
+  })
   return found
 }
