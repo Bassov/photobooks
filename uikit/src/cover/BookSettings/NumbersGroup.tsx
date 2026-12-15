@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { NumberField } from "../../ui/NumberField/NumberField"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Switch } from "../../ui/Switch/Switch"
-import { type BookSettingsValue, FORMATS, POSITIONS, START_WRONG, startIsGood } from "../demo/settings"
+import { type BookSettingsValue, FORMATS, POSITIONS, START_WRONG, startIsGood } from "../settings"
 import { Group, keyOf, LABEL_W, Row } from "./parts"
 
 type Numbers = BookSettingsValue["numbers"]

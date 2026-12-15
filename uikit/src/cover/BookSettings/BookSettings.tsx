@@ -1,55 +1,11 @@
-import { Dialog as AriaDialog } from "react-aria-components"
-import { FloatingPopover } from "../../ui/Popover/Popover"
-import type { BookSettingsValue } from "../demo/settings"
-import { NumbersGroup } from "./NumbersGroup"
-import { PagesGroup } from "./PagesGroup"
-import { PrintGroup } from "./PrintGroup"
-import { SizeGroup, type WrongSides } from "./SizeGroup"
-import "./BookSettings.css"
+import { SHOPS } from "../demo/shops"
+import { BookSettingsView, type BookSettingsViewProps } from "./BookSettingsView"
 
-/** The popover stands this far under the size button (Studio `12`: the button's bottom + 8). */
-const GAP = 8
+export { focusInside } from "./BookSettingsView"
 
-export interface BookSettingsProps {
-  value: BookSettingsValue
-  /** Every change applies at once (spec 4.7: no Save). */
-  onChange: (next: BookSettingsValue) => void
-  /** A scenario: `Page size`'s list starts open (BS03). */
-  sizeListOpen?: boolean
-  /** A scenario: `Print shop`'s list starts open (BS09). */
-  shopListOpen?: boolean
-  /** A scenario: W or H starts holding a wrong number (BS04). */
-  wrong?: WrongSides
-  /** The popover was open before the stage drew the book again (more or fewer pages): it stands at once, with no
-   *  fade, and the focus goes back to the Pages field. */
-  again?: boolean
+export type BookSettingsProps = Omit<BookSettingsViewProps, "shops" | "pages" | "pagesTaken">
+
+/** The kit's Book settings (`BookSettingsView`) on the sample library's shops. */
+export function BookSettings(props: BookSettingsProps) {
+  return <BookSettingsView {...props} shops={SHOPS} />
 }
-
-/** Book settings (Studio kit.css `.k-pop`, `.k-grp`, `.k-sec-h`, `.k-r`; `12-book-settings.js`; Designer spec
- *  rd-cover 3, 4.7): a popover 348 wide from the top bar's size button, 8 px under it, left edges in line. Four
- *  groups, a hairline above each but the first: Size (Page size, Orientation, W × H), Pages (the stepper with the
- *  shop's range, Endpapers), Page numbers (Show, Position, Start at, Format, Skip first page), Print (Print shop,
- *  its line, its warnings, Cover material, Lamination). On opening the focus is on `Page size`; Tab runs top to
- *  bottom; Esc or a click outside closes it. In a short window it is the window's height less its top and 8 px,
- *  and scrolls inside. Render it as the size button's popover (`SizePopoverContext`). */
-export function BookSettings({ value: v, onChange, sizeListOpen, shopListOpen, wrong, again }: BookSettingsProps) {
-  return (
-    <FloatingPopover
-      className={again ? "pk-pop pk-bs pk-bs-again" : "pk-pop pk-bs"}
-      placement="bottom start"
-      offset={GAP}
-    >
-      <AriaDialog className="pk-pop-dialog pk-bs-dialog" aria-label="Book settings">
-        <SizeGroup value={v} onChange={onChange} listOpen={sizeListOpen} wrong={wrong} focusFirst={!again} />
-        {/* the Pages field is the only control that draws the book again (the stepper's buttons give React Aria's
-            focus to it): it takes the focus back */}
-        <PagesGroup value={v} onChange={onChange} autoFocus={again} />
-        <NumbersGroup value={v} onChange={onChange} />
-        <PrintGroup value={v} onChange={onChange} listOpen={shopListOpen} />
-      </AriaDialog>
-    </FloatingPopover>
-  )
-}
-
-/** Whether the focus is in Book settings (the popover is open and in use), for `again`. */
-export const focusInside = () => document.activeElement?.closest(".pk-bs") != null
