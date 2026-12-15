@@ -51,9 +51,14 @@ function useUnder(host: { current: HTMLElement | null }, open: boolean) {
       return
     }
     const el = host.current
-    const made = [...(el?.parentElement?.children ?? [])].filter(
-      (sibling) => sibling !== el && !sibling.hasAttribute('inert'),
-    )
+    const made: Element[] = []
+    for (
+      let sibling = el?.parentElement?.firstElementChild ?? null;
+      sibling !== null;
+      sibling = sibling.nextElementSibling
+    ) {
+      if (sibling !== el && !sibling.hasAttribute('inert')) made.push(sibling)
+    }
     for (const sibling of made) sibling.setAttribute('inert', '')
     return () => {
       for (const sibling of made) sibling.removeAttribute('inert')
