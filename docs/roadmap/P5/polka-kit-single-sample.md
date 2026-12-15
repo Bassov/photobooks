@@ -15,17 +15,17 @@ useSpreadCarry,dropPlaces,useSheet,SheetDemo}.*`, `uikit/src/{frame,design,maste
 every `src/**`, `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `uikit/scripts/qa.mjs`.
 D8: no interface-size checks; D9: no Cyrillic gaps.
 
-- [ ] `book/demo/book.ts`: `SampleBook.ends?: "single"` (absent: pairs, drawn as today).
-- [ ] New `book/demo/singleBook.ts` + test: `SINGLE_BOOK` (56 cells, 110 pages; page 1 the title spread's
+- [x] `book/demo/book.ts`: `SampleBook.ends?: "single"` (absent: pairs, drawn as today).
+- [x] New `book/demo/singleBook.ts` + test: `SINGLE_BOOK` (56 cells, 110 pages; page 1 the title spread's
       right-hand page, 2–3 … 108–109 the sample's spreads one page earlier, 110 the closing photo `thailand/88`),
       `label`, `named`, `pagerWords`; the tray reads `89 of 91 placed`.
-- [ ] New `book/demo/pageLayouts.ts` + test: `pageLayouts(side)` (the ten one-page layouts, hand-off 4.2's table
+- [x] New `book/demo/pageLayouts.ts` + test: `pageLayouts(side)` (the ten one-page layouts, hand-off 4.2's table
       on both sides), `PAGE_TEMPLATES`, `pageContactSheet` (3 × 2 → 77 × 84.5 mm), `PAGE_OWN`. `demo/layouts.ts`
       is not edited.
-- [ ] `SpreadOnTable.tsx` and `demo/BookDemo.tsx`: the page of a spread on the table (`side`), pager words, the
+- [x] `SpreadOnTable.tsx` and `demo/BookDemo.tsx`: the page of a spread on the table (`side`), pager words, the
       picker `Layouts for this page` with page thumbs; `pages/rd-book.ts` registers the page `single-pages`;
       scenarios `single-pages/06-table.ts` (6 `Page 1`, 7 `Last page, photo selected`).
-- [ ] New `e2e/kit-single-pages.spec.ts`: S1–S3 of the w2-1 KS2 row, S2 as corrected by w2-2 (pressed thumb
+- [x] New `e2e/kit-single-pages.spec.ts`: S1–S3 of the w2-1 KS2 row, S2 as corrected by w2-2 (pressed thumb
       `One per page`, the second `Full bleed`), by rects.
 - **Browser check:** `e2e/kit-single-pages.spec.ts` S1–S3 at 1440 × 900; the existing book pages paint as today.
 
