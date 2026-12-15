@@ -82,15 +82,17 @@ export interface LayoutsStart {
 }
 
 /** `live`: the keys work (Arrange, the spread on the table). `kept`: the layout the spread has (Arrange keeps it,
- *  with Undo). `onKeep`: a layout of the bar kept (`keep`) or shuffled to (`shuffle`). */
+ *  with Undo). `onKeep`: a layout of the bar kept (`keep`) or shuffled to (`shuffle`). `row`: the bar's layouts
+ *  when the caller has its own (a single page's, `singleBook.ts` `pageRow`); `rowFor` when left out. */
 export function useLayouts(
   spread: Spread,
   live: boolean,
   start: LayoutsStart,
   kept: Layout,
   onKeep: (layout: Layout, how: "keep" | "shuffle") => void,
+  row?: readonly Layout[],
 ) {
-  const fitting = useMemo(() => rowFor(spread, kept), [spread, kept])
+  const fitting = useMemo(() => row ?? rowFor(spread, kept), [row, spread, kept])
   const [preview, setPreview] = useState<string | null>(start.hovered ?? null)
   const [forced, setForced] = useState(start.hovered ?? null)
   const [moving, setMoving] = useState(false)

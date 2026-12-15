@@ -61,6 +61,7 @@ import { bookId, coverGone, missingIds, missingToast, withMissing, withMissingFi
 import { MissingReview } from "../MissingReview/MissingReview"
 import { sameFields, useSame } from "./useSame"
 import { coverOn, onPages, trayOf } from "./trayOf"
+import { onPage, pageRow, pagerWords, sideOf, singleFrom } from "./singleBook"
 import { RemovePhotosDialog } from "../RemovePhotosDialog/RemovePhotosDialog"
 import { type CoverFix, type ReviewStart, useMissingReview } from "./useMissingReview"
 import { Carried } from "../Carried/Carried"
@@ -254,9 +255,12 @@ function BookFrame({
   // the Layouts sheet's Background sets a spread's ground, by the spread's key (`null`: back to the kit's paper), so a
   // spread with its own ground (White, Black) takes the swatch too (Designer Spec rd-demo-book 6, B11)
   const [grounds, setGrounds] = useState<ReadonlyMap<number, string | null>>(() => new Map())
-  const plainBook = useMemo(() => bookFrom(base, ops.state), [base, ops.state])
+  // the ops label in pairs; a book with a single first and last page is labelled again by the product's rule
+  const plainBook = useMemo(() => singleFrom(bookFrom(base, ops.state)), [base, ops.state])
   const opsBook = useMemo(() => withGrounds(plainBook, ops.keys, grounds), [plainBook, ops.keys, grounds])
   const live = ops.keys.indexOf(start.spread)
+  // a single page on the table (rd-prod-w2-1 §2, §3.3): the half of its spread on this side
+  const side = sideOf(plainBook, live)
   const ownGround = plainBook.spreads[live]?.ground
   const ground = {
     value: opsBook.spreads[live]?.ground,
@@ -293,8 +297,15 @@ function BookFrame({
   useEffect(() => {
     if (ownNow) queue.close(LAYOUT_GONE)
   }, [ownNow, queue])
-  const lay = useLayouts(spread, arrange && s.view === "spread", start, keptLayout, (l, how) =>
-    take(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
+  // a single page's bar holds the layouts of one page (none on a page with no photo frame)
+  const row = useMemo(() => (side ? pageRow(spread, side) : undefined), [side, spread])
+  const lay = useLayouts(
+    spread,
+    arrange && s.view === "spread",
+    start,
+    keptLayout,
+    (l, how) => take(l, how === "shuffle" ? "Shuffle the layout" : "Change the layout"),
+    row,
   )
   // the scenario's layout taken as it opens (`Custom, a layout taken`)
   const keepRef = useRef(lay.keep)
@@ -352,7 +363,9 @@ function BookFrame({
   }, [sheetOn])
   // on its own layout the spread keeps each photo's frame; on another the photos fill the frames in order. Photos
   // dropped on a white page laid it out again (B6) until a layout of the bar or the sheet is kept or shown
-  const picked = lay.previewing ? lay.shown : sheet.shown
+  const named = lay.previewing ? lay.shown : sheet.shown
+  // the sheet names a layout by its id among the pair's; on a single page it is that layout of the page's row
+  const picked = row?.find((l) => l.id === named.id) ?? named
   const raw = a.state.layout && picked.id === spread.layout.id ? a.state.layout : picked
   // its frames stay clear of the spread's text frames (the photo starts under the title)
   // (a Custom spread's own frames are the person's, as Design left them)
@@ -434,7 +447,9 @@ function BookFrame({
     [book, live, selAt],
   )
   const selTurn = selLayer?.kind === "frame" ? selLayer : undefined
-  const selFrame = selTurn?.box ?? shown.frames[selAt]
+  const spreadFrame = selTurn?.box ?? shown.frames[selAt]
+  // over a single page the ring, the bar and the caption field stand in fractions of the page
+  const selFrame = spreadFrame && side ? onPage(spreadFrame, side) : spreadFrame
   // the caption being typed is the field's, not the paper's; the paper's captions go by frame
   const captions = useMemo(
     () => shown.frames.map((_, k) => {
@@ -445,16 +460,19 @@ function BookFrame({
   )
   const layouts = (
     <LayoutPicker
-      aria-label="Layouts for this spread"
+      aria-label={side ? "Layouts for this page" : "Layouts for this spread"}
       selectedKey={lay.kept}
       onSelectionChange={(k) => lay.keep(String(k))}
     >
       {lay.fitting.map((l) => {
         const own = ownNow && l.id === spread.layout.id
+        // a single page's thumb draws the page: 43 × 32, its frames in fractions of the page (rd-prod-w2-1 §3.4)
+        const drawn = side ? { ...l, frames: l.frames.map((f) => onPage(f, side)) } : l
         return (
           <LayoutThumb
             key={l.id}
-            layout={own && ownName ? { ...l, name: ownName } : l}
+            page={side !== undefined}
+            layout={own && ownName ? { ...drawn, name: ownName } : drawn}
             forced={lay.forced === l.id}
             own={own}
             onHover={lay.hover}
@@ -695,6 +713,36 @@ function BookFrame({
   // collection) must not hold up a cell's Shuffle move, 240 ms from the press (rd-book R68 M224)
   const trayLater = useDeferredValue(trayNow)
   const bookView = wholeBook && s.view === "book"
+  // the pager's two ways: the cell before or after, or the cover stage's ends past the first and the last
+  const goPrevious = () => {
+    if (live > 0) onOpen(live - 1, book)
+    else ends?.open("front")
+  }
+  const goNext = () => {
+    if (live < book.spreads.length - 1) onOpen(live + 1, book)
+    else ends?.open("back")
+  }
+  const turnRef = useRef({ goPrevious, goNext })
+  useEffect(() => {
+    turnRef.current = { goPrevious, goNext }
+  })
+  // ← and → walk the single book's cells from page 1 to the last page (rd-prod-w2-1 §3.5); nothing past either end.
+  // Not from a field, a toolbar, a slider, the photo's bar or the sheet, which take the arrows themselves
+  const walkKeys = book.ends === "single" && s.view === "spread"
+  useEffect(() => {
+    if (!walkKeys) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+      const t = e.target instanceof Element ? e.target : null
+      if (t?.closest('input, textarea, select, [contenteditable="true"], [role="toolbar"], [role="slider"], .pk-pbar, .pk-lsheet')) return
+      e.preventDefault()
+      if (e.key === "ArrowLeft") turnRef.current.goPrevious()
+      else turnRef.current.goNext()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [walkKeys])
   return (
     <DropsContext.Provider value={drops}>
       {withPreview(<EditorFrame
@@ -735,15 +783,13 @@ function BookFrame({
               bars={
                 <SpreadBar
                   mode={s.mode}
-                  pager={pagerLabel(book.spreads[live]?.pages ?? spread.pages, book.pages)}
-                  onPrevious={() => {
-                    if (live > 0) onOpen(live - 1, book)
-                    else ends?.open("front")
-                  }}
-                  onNext={() => {
-                    if (live < book.spreads.length - 1) onOpen(live + 1, book)
-                    else ends?.open("back")
-                  }}
+                  pager={
+                    book.ends === "single"
+                      ? pagerWords(live, book.spreads.length)
+                      : pagerLabel(book.spreads[live]?.pages ?? spread.pages, book.pages)
+                  }
+                  onPrevious={goPrevious}
+                  onNext={goNext}
                   isFirst={live === 0 && !ends}
                   isLast={live === book.spreads.length - 1 && !ends}
                   onShuffle={lay.shuffle}
@@ -759,7 +805,14 @@ function BookFrame({
                 data-moving={lay.moving ? "" : undefined}
                 onPointerDown={onPressFrame}
               >
-                <SpreadOnTable book={book} index={live} crops={crops} captions={captions} onClick={onClick}>
+                <SpreadOnTable
+                  book={book}
+                  index={live}
+                  crops={crops}
+                  captions={captions}
+                  onClick={onClick}
+                  side={side}
+                >
                   {sel !== null && photo && selFrame ? (
                     <PhotoInFrame
                       key={sel}

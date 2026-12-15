@@ -109,6 +109,17 @@ const designed: KitNotes = {
   ],
 }
 
+const singlePages: KitNotes = {
+  what: "The book as it prints: page 1 alone on the right, pairs, the last page alone on the left. A single page on the table is its spread's half.",
+  where: "The whole book and a page on the table, in Arrange.",
+  why: "The first and the last page keep their places, so the book reads as it will print.",
+  keys: [[["←", "→"], "Previous and next page or spread; nothing past page 1 or the last page"]],
+  edges: [
+    "A page with no photo frame: no layouts in the bar, Shuffle off.",
+    "The fold's shade stays on the page's bound edge; nothing is drawn in the other half.",
+  ],
+}
+
 function feature(
   slug: string,
   name: string,
@@ -276,5 +287,37 @@ export const screens: readonly KitScreen[] = [
     // B20, the stage's last item: the eight pages fit every width (`e2e/kit-next-widths.spec.ts`)
     built: true,
     features,
+  },
+  // rd-prod-w2-1 §2 (KS2): the single sample's page, by address only (`#/feature/single-pages`) until the index's
+  // counts take it: the pair sample, its scenarios and every baseline stay as they are
+  {
+    id: "book-ends",
+    title: "Single first and last page",
+    stage: "rd-book",
+    shot: "",
+    built: true,
+    hidden: true,
+    lead: "The book with a single first and last page, reachable by address only.",
+    features: [
+      feature(
+        "single-pages",
+        "Single first and last page",
+        null,
+        [
+          "Whole book: single pages",
+          "Whole book: the last page, focus",
+          "Single page, notes",
+          "Single page, notes under the pointer",
+          "Single page, narrow cell",
+          "Page 1",
+          "Last page, photo selected",
+          "Spread carried to the start",
+          "Page 1 does not move",
+          "Endpapers off",
+          "Page 1 deleted",
+        ],
+        singlePages,
+      ),
+    ],
   },
 ]

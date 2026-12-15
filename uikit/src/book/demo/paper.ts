@@ -183,9 +183,10 @@ function fits(made: Made, n: number): boolean {
   return slots.length === n && new Set(slots).size === n && slots.every((s) => s >= 0 && s < n)
 }
 
-/** A page number's text at the spread's place in the book (it follows the spread when it moves). */
-const numbered = (item: PaperItem, index: number): PaperItem =>
-  item.kind === "number" ? { ...item, text: String(index * 2 + (item.side === "l" ? 1 : 2)) } : item
+/** A page number's text at the spread's place in the book (it follows the spread when it moves); one page earlier
+ *  in a book with a single first page (`ends: "single"`). */
+const numbered = (item: PaperItem, index: number, earlier: number): PaperItem =>
+  item.kind === "number" ? { ...item, text: String(index * 2 + (item.side === "l" ? 1 : 2) - earlier) } : item
 
 /** The paper of spread `index` of `book` on master `master` (`A` draws its heads and numbers; any other, or none,
  *  draws no item; a master the book's `masterList` has with its page numbers off draws no number). Without `made`:
@@ -203,7 +204,7 @@ export function paperOf(book: SampleBook, index: number, master: string | null):
       ? []
       : (made?.items ?? masterItems(index, null))
           .filter((i) => numbers || i.kind !== "number")
-          .map((i) => numbered(i, index))
+          .map((i) => numbered(i, index, book.ends === "single" ? 1 : 0))
   return { items, layers, photos: spread.photos, ...(spread.ground ? { ground: spread.ground } : {}) }
 }
 

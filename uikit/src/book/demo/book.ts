@@ -52,6 +52,9 @@ export interface SampleBook {
   /** The book's masters as edited (rd-masters' `Master`: its letter and whether it shows its page numbers); a master
    *  not named shows them. */
   masterList?: readonly { letter: string; numbers?: boolean }[]
+  /** `single`: the book starts and ends with one page, as the product prints it (page 1 a right-hand page, pairs
+   *  between, the last page a left-hand one; `singleBook.ts`); absent: pairs from pages 1–2, drawn as always. */
+  ends?: "single"
 }
 
 /** The book's id of the sample's picture `nn` ("05" → `thailand/05`); the tray numbers them bare. */
