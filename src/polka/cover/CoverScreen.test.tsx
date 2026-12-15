@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp } from '../../core'
 import { makeBook } from '../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -77,5 +78,65 @@ describe('CoverScreen', () => {
       undoBook()
     })
     expect(titleFont()).toBe('serif-italic')
+  })
+
+  it('the texts are typed in place: Enter keeps, one undo step; Esc returns the words', () => {
+    const { container } = render(<CoverScreen />)
+    const text = (panel: 'front' | 'back' | 'spine') =>
+      getBookStoreSnapshot().book.cover[panel].text
+    // the empty back says what goes there; a click starts typing it
+    fireEvent.click(screen.getByRole('button', { name: /^Back text: / }))
+    const back = screen.getByRole('textbox', { name: 'Back text' })
+    fireEvent.change(back, { target: { value: 'Ten days north' } })
+    expect(
+      container.querySelector('.pk-covertext[data-place="back"]')?.textContent,
+    ).toContain('Ten days north')
+    fireEvent.keyDown(back, { key: 'Enter' })
+    expect(text('back')).toBe('Ten days north')
+    // Esc on the title: its words stay
+    const before = text('front')
+    fireEvent.click(screen.getByRole('button', { name: /^Front title: / }))
+    const title = screen.getByRole('textbox', { name: 'Front title' })
+    fireEvent.change(title, { target: { value: 'Gone' } })
+    fireEvent.keyDown(title, { key: 'Escape' })
+    expect(text('front')).toBe(before)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    act(() => {
+      undoBook()
+    })
+    expect(text('back')).toBe('')
+  })
+
+  it('the spine is typed in its field over the front', () => {
+    render(<CoverScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /^Spine text: / }))
+    const field = screen.getByRole('textbox', { name: 'Spine text' })
+    fireEvent.change(field, { target: { value: 'Islands' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(getBookStoreSnapshot().book.cover.spine.text).toBe('Islands')
+    // Esc in the field: the spine's words stay
+    fireEvent.click(screen.getByRole('button', { name: /^Spine text: / }))
+    const again = screen.getByRole('textbox', { name: 'Spine text' })
+    fireEvent.change(again, { target: { value: 'Gone' } })
+    fireEvent.keyDown(again, { key: 'Escape' })
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(getBookStoreSnapshot().book.cover.spine.text).toBe('Islands')
+  })
+
+  it('Type only sets the title place in lines', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'setCoverText',
+        panel: 'front',
+        text: 'Islands of the north',
+      })
+    })
+    const { container } = render(<CoverScreen />)
+    const title = container.querySelector(
+      '.pk-coverset-face[data-face="front"] .pk-covertext[data-place="title"]',
+    )
+    expect(
+      title?.querySelectorAll('.pk-covertext-line').length,
+    ).toBeGreaterThan(0)
   })
 })
