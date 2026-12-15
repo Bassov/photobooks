@@ -14,14 +14,14 @@ dropPlaces,layouts,pageLayouts}.*`, `uikit/src/{frame,design,masters,settings,sh
 `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `uikit/scripts/qa.mjs`, `docs/design.md`.
 D8: no interface-size checks; D9: no Cyrillic gaps.
 
-- [ ] `book/demo/useSheet.ts` + test: with the page's side, tiles from `pageLayouts(side)` or the one-page
+- [x] `book/demo/useSheet.ts` + test: with the page's side, tiles from `pageLayouts(side)` or the one-page
       templates, counts `{ all: 10, mine: <one-page templates> }`, `pageContactSheet`, `page: true`, `saveOff` when
       the page's layout has no frame, `Template N` over the one-page list; without a side the sheet as today.
-- [ ] `book/demo/SheetDemo.tsx` / `book/demo/BookDemo.tsx`: the page's side to the hook; the turn rule of §5 (the
+- [x] `book/demo/SheetDemo.tsx` / `book/demo/BookDemo.tsx`: the page's side to the hook; the turn rule of §5 (the
       sheet stays open, tab and chip kept, tiles of the new shape at once, `.pk-lsheet-body` at its top, a shown
       layout dropped, a menu closed, a typed name kept).
-- [ ] New scenarios `book/scenarios/single-pages/12-sheet.ts` (12–20 of §6).
-- [ ] `e2e/kit-single-pages.spec.ts` gains S14–S22 (1440 × 900, ± 0.5 px, colours exact; paint checks where the
+- [x] New scenarios `book/scenarios/single-pages/12-sheet.ts` (12–20 of §6).
+- [x] `e2e/kit-single-pages.spec.ts` gains S14–S22 (1440 × 900, ± 0.5 px, colours exact; paint checks where the
       check is about what is seen).
 - **Browser check:** `e2e/kit-single-pages.spec.ts` S1–S3 and S14–S22 at 1440 × 900; the pair spreads' sheet
   (`kit-next-book-layouts-sheet` LS03–LS08) as today.
