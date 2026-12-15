@@ -14,12 +14,11 @@ import {
 import { getProblemRevisionSnapshot } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
 import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
-import { bookSummaryFromBook } from '../../project/bookSummary'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
-import { open } from '../editor/state/view'
+import { CoverFaceHost } from '../cover/CoverFaceHost'
+import { open, openCover } from '../editor/state/view'
 import { Picture } from '../kit'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
-import { TileCover } from '../start/TileCover'
 import {
   columnCount,
   createPlaceStore,
@@ -32,10 +31,6 @@ import { planWindow } from './planWindow'
 import { spreadActions } from './spreadActions'
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
-
-/** The cover's width at 160 tall on the cell (the kit's cover half, 280 / 210). */
-const COVER_WIDTH = 213
-
 /** One spread's paper in its cell: drawn while its row is in the window, at the measured width. The kit's cell
  *  keeps its paper slot across its renders, so the place comes from the host's store, not from props. */
 function CellPaper({
@@ -142,9 +137,9 @@ function useMeasure(
 /**
  * The whole book in the new editor (Spec rd-prod-w2 §7 P11b): the kit's
  * `Plan` over the book's cells, each spread's `Paper` (thumb form) in its
- * cell, the cover's front as the shelf's `TileCover`, the endpapers in the
- * cover's cloth with their photos. A spread opens on a click or Enter; the
- * cover and the endpapers open nothing yet (P34, P36). The "…" menu, Del and
+ * cell, the cover's front as the kit's face (`CoverFaceHost`), the endpapers
+ * in the cover's cloth with their photos. A spread opens on a click or Enter,
+ * the cover on a click (P34a); the endpapers open nothing yet (P36). The "…" menu, Del and
  * Alt ↑ ↓ go through the book's ops (`spreadActions`).
  */
 export function PlanHost() {
@@ -171,7 +166,6 @@ export function PlanHost() {
     cells.findIndex((c) => c.kind === 'spread'),
   )
   useMeasure(host, store, (2 * widthMm) / heightMm)
-  const summary = useMemo(() => bookSummaryFromBook(book), [book])
   const cloth = book.cover.style.backFill
   return (
     <div ref={host} style={{ display: 'contents' }}>
@@ -183,7 +177,7 @@ export function PlanHost() {
             <CellPaper store={store} spreadId={id} at={i + lead} />
           )
         }}
-        cover={<TileCover summary={summary} width={COVER_WIDTH} />}
+        cover={<CoverFaceHost onOpen={openCover} />}
         endpaper={(side) => {
           const assetId = book.endpapers[side].assetId
           return (

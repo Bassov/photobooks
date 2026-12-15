@@ -57,6 +57,13 @@ function paperAt(container: HTMLElement, at: number): Element {
   return paper
 }
 
+/** The kit's front face in the Cover cell. */
+function frontAt(container: HTMLElement): Element {
+  const front = paperAt(container, 0).querySelector('.pk-cover')
+  if (front === null) throw new Error('no cover face')
+  return front
+}
+
 /** A layout for happy-dom (it has none): one column of cells 120 tall, spread papers 266 × 99.75, a scrollport
  *  300 tall at the top; `scroll(y)` moves the grid up as a scroll by `y` would. */
 function stubLayout() {
@@ -134,20 +141,27 @@ describe('PlanHost', () => {
       expect.stringContaining('4'),
       expect.stringContaining('Endpaper'),
     ])
-    // the cover is the shelf's front; the endpapers stand in the cover's cloth
-    expect(cells[0]?.querySelector('.po-tilecover')).not.toBeNull()
+    // the cover is the kit's front face in the cover's cloth; so are the endpapers
+    const front = cells[0]?.querySelector<HTMLElement>(
+      '.pk-cover[data-face="front"]',
+    )
+    expect(front?.style.getPropertyValue('--cloth')).toBe('#123456')
     const tint = cells[1]
       ?.querySelector<HTMLElement>('.pk-fp-endpaper')
       ?.style.getPropertyValue('--pk-fp-tint')
     expect(tint).toContain('#123456')
   })
 
-  it('a click on a spread opens it; the cover and the endpapers open nothing', () => {
+  it('a click on a spread opens it, on the cover the Cover; the endpapers open nothing', () => {
     seed()
     const { container } = render(<PlanHost />)
-    fireEvent.click(paperAt(container, 0))
     fireEvent.click(paperAt(container, 1))
     expect(getView().view).toBe('book')
+    fireEvent.click(frontAt(container))
+    expect(getView().view).toBe('cover')
+    act(() => {
+      resetView()
+    })
     fireEvent.click(paperAt(container, 3))
     expect(getView()).toMatchObject({ view: 'spread', spreadId: 'b' })
   })
@@ -227,13 +241,17 @@ describe('PlanHost', () => {
   it('the cover follows the book: a new title is on it', () => {
     seed()
     const { container } = render(<PlanHost />)
+    // Type only (no photo) sets the title in lines, one span each
     const title = () =>
-      container.querySelector('.po-tilecover-title')?.textContent
+      [...container.querySelectorAll('.pk-cover-title > span')]
+        .map((line) => line.textContent)
+        .join(' ')
     const before = title()
     act(() => {
       const book = getBookStoreSnapshot().book
+      const front = { ...book.cover.front, text: 'Lisbon in May' }
       resetBookStore({
-        book: { ...book, title: 'Lisbon in May' },
+        book: { ...book, cover: { ...book.cover, front } },
         sessionMeta: new Map(),
         importRunning: false,
         importExpectedCount: 0,

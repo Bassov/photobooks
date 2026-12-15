@@ -2,6 +2,8 @@
    rest, the lists' words, the named sizes and their measures (C12), the pages' and numbers' rules (C13). The shop's
    line and warnings are `shops.ts`'s (C14). */
 
+import { cm } from "./shop"
+
 export type PageSizeId = "a6" | "a5" | "a4" | "a3" | "letter" | "square-20" | "square-30" | "custom"
 export type Orientation = "portrait" | "landscape"
 export type NumberPosition = "outer" | "centre" | "inner"
@@ -73,8 +75,8 @@ export const SIDE_WRONG = `A page side is ${String(SIDE.least)} to ${String(SIDE
 
 export const sideIsGood = (n: number) => Number.isInteger(n) && n >= SIDE.least && n <= SIDE.most
 
-/** mm as the top bar and the list write cm: one decimal, no trailing zero (297 → 29.7, 210 → 21). */
-export const cm = (n: number) => String(Number((n / 10).toFixed(1)))
+/** mm as the top bar and the list write cm: one decimal, no trailing zero (297 → 29.7, 210 → 21); the shop's. */
+export { cm }
 
 /** W and H of a named size in the book's turn: landscape long side first, portrait short side first. */
 export function sidesOf(mm: readonly [number, number], orientation: Orientation): { w: number; h: number } {
