@@ -1,8 +1,6 @@
 import {
-  createContext,
   type CSSProperties,
   type RefObject,
-  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,6 +20,13 @@ import { open } from '../editor/state/view'
 import { Picture } from '../kit'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
 import { TileCover } from '../start/TileCover'
+import {
+  columnCount,
+  createPlaceStore,
+  drawsAt,
+  gapPx,
+  type PlaceStore,
+} from './paperPlace'
 import { createKitCells } from './planCells'
 import { planWindow } from './planWindow'
 import { spreadActions } from './spreadActions'
@@ -31,54 +36,19 @@ const PARTS: PaperParts = { Box: PaperBox, Slot }
 /** The cover's width at 160 tall on the cell (the kit's cover half, 280 / 210). */
 const COVER_WIDTH = 213
 
-/** Where the papers stand: a pair's width and the grid's cells drawn. */
-interface PaperPlace {
-  /** A pair's width in px (0 until measured). */
-  width: number
-  /** Grid cells `[start, end)` whose papers are drawn. */
-  start: number
-  end: number
-}
-
-interface PlaceStore {
-  get: () => PaperPlace
-  set: (next: PaperPlace) => void
-  subscribe: (fn: () => void) => () => void
-}
-
-function createPlaceStore(): PlaceStore {
-  let place: PaperPlace = { width: 0, start: 0, end: 0 }
-  const listeners = new Set<() => void>()
-  return {
-    get: () => place,
-    set: (next) => {
-      if (
-        next.width === place.width &&
-        next.start === place.start &&
-        next.end === place.end
-      ) {
-        return
-      }
-      place = next
-      for (const fn of listeners) fn()
-    },
-    subscribe: (fn) => {
-      listeners.add(fn)
-      return () => {
-        listeners.delete(fn)
-      }
-    },
-  }
-}
-
-const PlaceContext = createContext<PlaceStore>(createPlaceStore())
-
 /** One spread's paper in its cell: drawn while its row is in the window, at the measured width. The kit's cell
  *  keeps its paper slot across its renders, so the place comes from the host's store, not from props. */
-function CellPaper({ spreadId, at }: { spreadId: string; at: number }) {
-  const store = useContext(PlaceContext)
+function CellPaper({
+  store,
+  spreadId,
+  at,
+}: {
+  store: PlaceStore
+  spreadId: string
+  at: number
+}) {
   const place = useSyncExternalStore(store.subscribe, store.get, store.get)
-  if (place.width <= 0 || at < place.start || at >= place.end) {
+  if (!drawsAt(place, at)) {
     return null
   }
   return <Paper spreadId={spreadId} width={place.width} parts={PARTS} thumb />
@@ -113,13 +83,6 @@ function EndpaperPhoto({ assetId }: { assetId: string }) {
   )
 }
 
-const columnsOf = (grid: Element) =>
-  Math.max(
-    1,
-    getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean)
-      .length,
-  )
-
 /** Measures the grid: a pair's width that fits the cell's paper (the book's spread aspect in the kit's box) and the
  *  rows in view (`planWindow`), on resize and scroll. */
 function useMeasure(
@@ -145,12 +108,12 @@ function useMeasure(
       }
       const box = paper.getBoundingClientRect()
       const gridBox = grid.getBoundingClientRect()
-      const rowGap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0
+      const style = getComputedStyle(grid)
       const window = planWindow({
         count: grid.children.length,
-        columns: columnsOf(grid),
+        columns: columnCount(style.gridTemplateColumns),
         rowPx: cell.getBoundingClientRect().height,
-        gapPx: rowGap,
+        gapPx: gapPx(style.rowGap),
         scrollTop: scroller.getBoundingClientRect().top - gridBox.top,
         viewportPx: scroller.clientHeight,
       })
@@ -211,36 +174,34 @@ export function PlanHost() {
   const summary = useMemo(() => bookSummaryFromBook(book), [book])
   const cloth = book.cover.style.backFill
   return (
-    <PlaceContext.Provider value={store}>
-      <div ref={host} style={{ display: 'contents' }}>
-        <Plan
-          cells={cells}
-          paper={(_, i) => {
-            const id = ids[i]
-            return id === undefined ? null : (
-              <CellPaper spreadId={id} at={i + lead} />
-            )
-          }}
-          cover={<TileCover summary={summary} width={COVER_WIDTH} />}
-          endpaper={(side) => {
-            const assetId = book.endpapers[side].assetId
-            return (
-              <>
-                <EndpaperPaper colour={cloth} opens={false} />
-                {assetId === undefined ? null : (
-                  <EndpaperPhoto assetId={assetId} />
-                )}
-              </>
-            )
-          }}
-          shuffleOff={() => true}
-          onOpen={(i) => {
-            const id = ids[i]
-            if (id !== undefined) open(id)
-          }}
-          actions={spreadActions}
-        />
-      </div>
-    </PlaceContext.Provider>
+    <div ref={host} style={{ display: 'contents' }}>
+      <Plan
+        cells={cells}
+        paper={(_, i) => {
+          const id = ids[i]
+          return id === undefined ? null : (
+            <CellPaper store={store} spreadId={id} at={i + lead} />
+          )
+        }}
+        cover={<TileCover summary={summary} width={COVER_WIDTH} />}
+        endpaper={(side) => {
+          const assetId = book.endpapers[side].assetId
+          return (
+            <>
+              <EndpaperPaper colour={cloth} opens={false} />
+              {assetId === undefined ? null : (
+                <EndpaperPhoto assetId={assetId} />
+              )}
+            </>
+          )
+        }}
+        shuffleOff={() => true}
+        onOpen={(i) => {
+          const id = ids[i]
+          if (id !== undefined) open(id)
+        }}
+        actions={spreadActions}
+      />
+    </div>
   )
 }

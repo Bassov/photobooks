@@ -6,9 +6,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeSpread } from '../../core/testing/fixtures'
-import { getSpreadIdsSnapshot, resetBookStore } from '../../editor/bookStore'
+import {
+  getBookStoreSnapshot,
+  getSpreadIdsSnapshot,
+  resetBookStore,
+} from '../../editor/bookStore'
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
 import { getView, resetView } from '../editor/state/view'
@@ -204,6 +208,41 @@ describe('PlanHost', () => {
     })
   })
 
+  it('stands in the kit frame as no box of its own; Shuffle is off; the endpapers open nothing', () => {
+    seed()
+    const { container } = render(<PlanHost />)
+    expect(
+      container.querySelector<HTMLElement>(':scope > div')?.style.display,
+    ).toBe('contents')
+    const shuffle = screen.getByRole('button', {
+      name: 'Shuffle pages 2–3',
+      hidden: true,
+    })
+    expect(shuffle.getAttribute('aria-disabled')).toBe('true')
+    const ends = container.querySelectorAll('.pk-fp-endpaper')
+    expect(ends).toHaveLength(2)
+    for (const end of ends) expect(end.hasAttribute('data-opens')).toBe(false)
+  })
+
+  it('the cover follows the book: a new title is on it', () => {
+    seed()
+    const { container } = render(<PlanHost />)
+    const title = () =>
+      container.querySelector('.po-tilecover-title')?.textContent
+    const before = title()
+    act(() => {
+      const book = getBookStoreSnapshot().book
+      resetBookStore({
+        book: { ...book, title: 'Lisbon in May' },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    })
+    expect(title()).not.toBe(before)
+    expect(title()).toContain('Lisbon in May')
+  })
+
   it('an endpaper photo lies across its cell once its thumb is in', async () => {
     seed('ph')
     const { container } = render(<PlanHost />)
@@ -215,6 +254,179 @@ describe('PlanHost', () => {
     await waitFor(() => {
       expect(front()).toBeTruthy()
     })
+    const photo = front()
+    expect(photo?.getAttribute('draggable')).toBe('false')
+    expect(photo?.style.position).toBe('absolute')
+    expect(photo?.style.objectFit).toBe('cover')
     expect(cellsOf(container)[5]?.querySelector('img')).toBeFalsy()
   })
 })
+
+/** A ResizeObserver that calls back only when a test resizes an element it watches. */
+class FakeResizeObserver {
+  static all: FakeResizeObserver[] = []
+  readonly watched = new Set<Element>()
+  disconnected = false
+  constructor(private readonly fn: ResizeObserverCallback) {
+    FakeResizeObserver.all.push(this)
+  }
+  observe(target: Element) {
+    this.watched.add(target)
+  }
+  unobserve(target: Element) {
+    this.watched.delete(target)
+  }
+  disconnect() {
+    this.disconnected = true
+    this.watched.clear()
+  }
+  static resize(target: Element) {
+    for (const o of FakeResizeObserver.all) {
+      if (o.watched.has(target)) o.fn([], o)
+    }
+  }
+}
+
+describe('PlanHost measure', () => {
+  let frames: FrameRequestCallback[] = []
+  const flushFrames = () => {
+    const now = frames
+    frames = []
+    act(() => {
+      for (const fn of now) fn(0)
+    })
+  }
+
+  beforeEach(() => {
+    FakeResizeObserver.all = []
+    frames = []
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
+      frames.push(fn)
+      return 40 + frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    cleanup()
+    resetBookStore()
+  })
+
+  const pairWidth = (container: HTMLElement) =>
+    cellAt(container, 3).querySelector<HTMLElement>('.po-paper')?.style.width
+
+  it('measures again on a resize of the scrollport or of the grid', () => {
+    let paperHeight = 99.75
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: Element) {
+        const h = this.classList.contains('pk-fp-paper') ? paperHeight : 120
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width: 266,
+          height: h,
+          right: 266,
+          bottom: h,
+          toJSON: () => ({}),
+        }
+      },
+    )
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+    seed()
+    const { container } = render(<PlanHost />)
+    expect(pairWidth(container)).toBe('199.5px')
+    paperHeight = 90
+    FakeResizeObserver.resize(scrollerOf(container))
+    flushFrames()
+    expect(pairWidth(container)).toBe('180px')
+    paperHeight = 80
+    FakeResizeObserver.resize(need(container.querySelector('.pk-fp-grid')))
+    flushFrames()
+    expect(pairWidth(container)).toBe('160px')
+  })
+
+  it('measures again when the trim changes the pair aspect', () => {
+    stubLayout()
+    seed()
+    const { container } = render(<PlanHost />)
+    expect(pairWidth(container)).toBe('199.5px')
+    act(() => {
+      const book = getBookStoreSnapshot().book
+      resetBookStore({
+        book: {
+          ...book,
+          settings: {
+            ...book.settings,
+            trim: { ...book.settings.trim, widthMm: 150, heightMm: 300 },
+          },
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    })
+    // a 1:1 pair: the cell's 99.75 height is the width
+    expect(pairWidth(container)).toBe('99.75px')
+  })
+
+  it('a burst of scrolls measures once, in a frame; the listener is passive', () => {
+    const listen = vi.spyOn(HTMLElement.prototype, 'addEventListener')
+    stubLayout()
+    seed()
+    const { container } = render(<PlanHost />)
+    const scroller = scrollerOf(container)
+    expect(listen).toHaveBeenCalledWith('scroll', expect.any(Function), {
+      passive: true,
+    })
+    fireEvent.scroll(scroller)
+    fireEvent.scroll(scroller)
+    fireEvent.scroll(scroller)
+    expect(frames).toHaveLength(1)
+    flushFrames()
+    fireEvent.scroll(scroller)
+    expect(frames).toHaveLength(1)
+  })
+
+  it('stops measuring once gone: the frame, the observer, the scroll', () => {
+    stubLayout()
+    seed()
+    const { container, unmount } = render(<PlanHost />)
+    const scroller = scrollerOf(container)
+    fireEvent.scroll(scroller)
+    expect(frames).toHaveLength(1)
+    unmount()
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(41)
+    expect(FakeResizeObserver.all.every((o) => o.disconnected)).toBe(true)
+    frames = []
+    fireEvent.scroll(scroller)
+    expect(frames).toHaveLength(0)
+  })
+
+  it.each(['.pk-fp-grid', '.pk-fp-cell[data-kind="spread"]', '.pk-fp-paper'])(
+    'draws no paper while %s is not there to measure',
+    (missing) => {
+      stubLayout()
+      vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === missing
+          ? null
+          : this.querySelectorAll(selector).item(0)
+      })
+      seed()
+      const { container } = render(<PlanHost />)
+      expect(drawnPapers(container)).not.toContain(true)
+    },
+  )
+})
+
+function need<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing')
+  return value
+}
