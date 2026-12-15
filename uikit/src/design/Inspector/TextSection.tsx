@@ -6,7 +6,7 @@ import { Section } from "../../ui/Section/Section"
 import { Segmented } from "../../ui/Segmented/Segmented"
 import { Select } from "../../ui/Select/Select"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
-import { type Part, PARTS, partChar, partOf } from "../demo/typing"
+import { type Part, PARTS, partChar, partOf } from "../typing"
 import { InspRow } from "./Inspector"
 
 /* The Text section of a text frame (Designer spec rd-design 3 row TextSection, 4.6; hand-off rd-design 4.6; Studio
@@ -167,7 +167,7 @@ export function TextSection(props: TextSectionProps) {
           selectedKey={props.from}
           isDisabled={props.photos.length === 0}
           placeholder="No photo on this spread"
-          defaultOpen={props.fromOpen}
+          defaultOpen={props.fromOpen ?? false}
           onOpenChange={(open) => {
             if (!open) props.onFromHover(null)
           }}
