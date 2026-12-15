@@ -1,4 +1,4 @@
-import { type PartValues, shownAt } from "../demo/typing"
+import { type PartValues, shownAt } from "../typing"
 
 /* Where a click on a typed-in text frame puts the caret (Designer spec rd-design-2 1.4; D28). DOM reads only: the
    shown text's characters are the text nodes and `<br>`s of the lines' `<div>` (`.pk-text-frame-box > div`, its first
