@@ -11,7 +11,7 @@ import "./ChangedPanel.css"
 
 /* The inspector of an item changed on this spread, as drawn (rd-masters M13; Spec 3 "Changed item's panel", hand-off
    4.5; Studio `_masters.js` `changedTextInsp`, `headText({ reset: true })`, `placeSec`; `06e`; rd-prod-w4 KM4: the
-   drawn part of `masters/demo/ChangedPanel.tsx`, every value by props): the header `Text` and its second line;
+   drawn part of the kit demo's changed panel, every value by props): the header `Text` and its second line;
    rd-design's Text section ending with the two ways back, `Reset to master` and `Hide on this spread`, 16 px apart;
    the Frame section with X, Y, W, H, `Angle` and `Lock` only: no Style, no Order (the item keeps its place in the
    master's order, under the spread's own frames). Composed from rd-design's exports, which it does not change: the
