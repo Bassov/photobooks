@@ -30,8 +30,6 @@ export interface PreviewData {
   author: string
 }
 
-/** The catalog entry's spine ink for the place (unused by the kit's book; the old Preview's value). */
-const INK = '#F5F5F5'
 /** The long edge the cover's one file is listed at: the kit's 1600 size (`photoOf`). */
 const COVER_EDGE = 1600
 
@@ -60,6 +58,7 @@ export function previewOf(
     cover === undefined || core.cover.front.assetId === undefined
       ? null
       : coverRef(cover)
+  const facts = siteBookFacts(core, now)
   const entry: ShelfEntry = {
     id: core.id,
     href: '',
@@ -70,9 +69,9 @@ export function previewOf(
       core.settings.trim.heightMm,
     ),
     cover: ref,
-    ink: INK,
+    ink: facts.spine.ink,
     place: 'top',
-    ...siteBookFacts(core, now),
+    ...facts,
     design: designOf(core),
   }
   const book: Book = { ...bookOf(entry), spreads: spreadsOf(core, entry) }

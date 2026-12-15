@@ -27,13 +27,7 @@ function threeSpreads(): Book {
       makeSpread({ id: 'first', frames: [] }),
       makeSpread({
         id: 'pair',
-        frames: [
-          makeFrame({
-            id: 'photo',
-            assetId: 'here',
-            crop: { zoom: 1, center: { x: 0.5, y: 0.5 } },
-          }),
-        ],
+        frames: [makeFrame({ id: 'photo', assetId: 'here' })],
       }),
       makeSpread({ id: 'last', frames: [] }),
     ],
