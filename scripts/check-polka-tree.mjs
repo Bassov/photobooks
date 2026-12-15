@@ -268,12 +268,20 @@ export const KIT_SHELF_MODULES = Object.freeze([
 /** Modules of `uikit/src/` the site's door `src/shelf/kit.ts` opens, in this order; each KH item adds what it closed. */
 export const SHELF_MODULES = Object.freeze([
   'shelf/site/arrive',
+  'shelf/site/book3d',
   'shelf/site/brand',
+  'shelf/site/engine',
   'shelf/site/fullscreen',
+  'shelf/site/map',
   'shelf/site/page',
   'shelf/site/play',
+  'shelf/site/reader',
+  'shelf/site/reading',
   'shelf/site/root',
+  'shelf/site/row',
+  'shelf/site/shelf',
   'shelf/site/toast',
+  'shelf/site/zoom',
 ])
 /** The Design door (Designer Spec rd-prod-w3 §3 KD0): closed parts of `uikit/src/design/`. */
 export const KIT_DESIGN_TS = `${TREE}/kitDesign.ts`

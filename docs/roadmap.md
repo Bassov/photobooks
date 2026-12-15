@@ -499,6 +499,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-site-noscript-shelf](roadmap/P5/polka-kit-site-noscript-shelf.md) — Bug: /next-roadmap-item polka-kit-site-noscript-shelf
 - [ ] [feature] [polka-master-letters](roadmap/P5/polka-master-letters.md) — Bug: /next-roadmap-item polka-master-letters
 - [ ] [feature] [polka-master-photos-out](roadmap/P5/polka-master-photos-out.md) — Bug: /next-roadmap-item polka-master-photos-out
+- [ ] [lite] [polka-kit-shelf-door-site](roadmap/P5/polka-kit-shelf-door-site.md) — Bug: /next-roadmap-item polka-kit-shelf-door-site
 - [ ] [feature] [polka-preview](roadmap/P5/polka-preview.md) — Bug: /next-roadmap-item polka-preview
 - [ ] [feature] [polka-master-number-item](roadmap/P5/polka-master-number-item.md) — Bug: /next-roadmap-item polka-master-number-item
 - [ ] [lite] [polka-kit-finish-parts](roadmap/P5/polka-kit-finish-parts.md) — Bug: /next-roadmap-item polka-kit-finish-parts
