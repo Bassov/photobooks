@@ -25,6 +25,7 @@
 | `src/polka/editor/slots/Plan.tsx`        |
 | `src/polka/kitBook.ts`                   |
 | `scripts/check-polka-tree.mjs`           |
+| `knip.json`                              |
 
 - Tests: `src/polka/kitBook.test.ts`, `spread/{dropPlaces,placeOps,useCarry}.test.ts`,
   `e2e/polka-place-replace.spec.ts` (D1–D7 at 1440 × 900 and 1024 × 768, paint by `elementsFromPoint` / rects).
