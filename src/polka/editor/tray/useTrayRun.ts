@@ -1,7 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import type { ImportProgress } from '../../../editor/importPhotos'
 import {
-  clearImportErrors,
   dismissImportError,
   getImportErrors,
   subscribeImportErrors,
@@ -12,14 +11,6 @@ import {
 } from '../../../editor/importProgressStore'
 import type { ImportFileError } from '../../../photo/assetPool'
 import type { LeftOutFile, LeftOutReason, TrayRun } from '../../kitFrame'
-
-/** Today's import error reasons in the kit's three (Spec rd-prod-w2 §8): a type Polka does not read, HEIC,
- *  everything else could not be read. */
-const REASON: Readonly<Record<ImportFileError['reason'], LeftOutReason>> = {
-  'unsupported-type': 'format',
-  heic: 'heic',
-  'decode-failed': 'unread',
-}
 
 /** A folder being read: `Reading photos`, `completed` of `total`. Nothing when no import runs. */
 export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
@@ -38,9 +29,16 @@ export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
 export function leftOutOf(
   errors: readonly ImportFileError[],
 ): readonly LeftOutFile[] {
+  // today's reasons in the kit's three (Spec rd-prod-w2 §8): a type Polka does not read, HEIC, everything else
+  // could not be read
+  const reason: Readonly<Record<ImportFileError['reason'], LeftOutReason>> = {
+    'unsupported-type': 'format',
+    heic: 'heic',
+    'decode-failed': 'unread',
+  }
   return errors.map((error) => ({
     file: error.name,
-    reason: REASON[error.reason],
+    reason: reason[error.reason],
   }))
 }
 
@@ -79,11 +77,8 @@ export function useTrayRun(): {
   return {
     run: trayRunOf(progress),
     leftOut,
+    // the kit's list after a file is taken off, or emptied by `Clear`
     onLeftOut: (files) => {
-      if (files.length === 0) {
-        clearImportErrors()
-        return
-      }
       for (const error of droppedErrors(getImportErrors(), files)) {
         dismissImportError(error.id)
       }

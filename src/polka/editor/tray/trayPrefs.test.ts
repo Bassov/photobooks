@@ -4,6 +4,7 @@ import {
   readTrayTile,
   tileOfStyle,
   TRAY_KEY,
+  trayParts,
   winForTile,
   writeTrayTile,
 } from './trayPrefs'
@@ -32,6 +33,10 @@ describe('trayPrefs', () => {
     localStorage.setItem(TRAY_KEY, '{"tile":"80"}')
     expect(readTrayTile()).toBeNull()
     localStorage.setItem(TRAY_KEY, 'not json')
+    expect(readTrayTile()).toBeNull()
+    localStorage.setItem(TRAY_KEY, 'null')
+    expect(readTrayTile()).toBeNull()
+    localStorage.setItem(TRAY_KEY, '{"tile":null}')
     expect(readTrayTile()).toBeNull()
   })
 
@@ -63,6 +68,26 @@ describe('trayPrefs', () => {
       expect(tile - got).toBeLessThan(0.002)
       expect(Math.ceil(got + 33)).toBe(Math.ceil(tile + 33 - 1e-9))
     }
+  })
+
+  it('finds the footer and the kit tray around the host marker', () => {
+    const footer = document.createElement('footer')
+    const marker = document.createElement('span')
+    const inner = document.createElement('div')
+    inner.className = 'pk-tray'
+    const wrap = document.createElement('div')
+    wrap.append(inner)
+    footer.append(marker, wrap)
+    expect(() => trayParts(marker)).toThrow('the tray host stands in a footer')
+    const tray = document.createElement('div')
+    tray.className = 'pk-tray'
+    footer.append(tray)
+    expect(trayParts(marker).footer).toBe(footer)
+    expect(trayParts(marker).tray).toBe(tray)
+    expect(() => trayParts(null)).toThrow('the tray host stands in a footer')
+    expect(() => trayParts(document.createElement('span'))).toThrow(
+      'the tray host stands in a footer',
+    )
   })
 
   it('reads the tile of a root style', () => {

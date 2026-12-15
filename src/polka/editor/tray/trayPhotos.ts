@@ -1,17 +1,9 @@
-import { placementsOfAsset, type Book } from '../../../core'
+import { placementsOfAsset, planFillBook, type Book } from '../../../core'
 import {
   deriveGalleryView,
   type GallerySortKey,
 } from '../../../editor/galleryView'
 import type { TrayPhoto, TraySort } from '../../kitFrame'
-
-/** The kit's sort keys in the product's words (Spec rd-prod-w2 §8): `Date taken` is today's `captured`,
- *  `File name` today's `name`. */
-export const GALLERY_SORT: Readonly<Record<TraySort, GallerySortKey>> = {
-  added: 'added',
-  taken: 'captured',
-  file: 'name',
-}
 
 /** A tile with no size yet stands as a 3 : 2 landscape. */
 const NO_RATIO = 1.5
@@ -43,10 +35,11 @@ export function spreadPlacedIds(book: Book): ReadonlySet<string> {
 /** Width over height as the photo is seen (EXIF 5–8 turn it a quarter). */
 export function photoRatio(book: Book, id: string): number {
   const asset = book.assets[id]
-  const w = asset?.widthPx
-  const h = asset?.heightPx
-  if (w === undefined || h === undefined) return NO_RATIO
-  return (asset?.orientation ?? 1) >= 5 ? h / w : w / h
+  if (asset?.widthPx === undefined || asset.heightPx === undefined)
+    return NO_RATIO
+  return (asset.orientation ?? 1) >= 5
+    ? asset.heightPx / asset.widthPx
+    : asset.widthPx / asset.heightPx
 }
 
 /** The book's gallery as the kit's tray photos, in added order (the kit sorts and filters). */
@@ -55,16 +48,7 @@ export function trayPhotos(
   placed: ReadonlySet<string>,
   source: TraySource,
 ): TrayPhoto[] {
-  const ids = deriveGalleryView(
-    book.gallery,
-    { unplacedOnly: false },
-    {
-      name: source.name,
-      timeMs: source.timeMs,
-      isPlaced: (id) => placed.has(id),
-    },
-  )
-  return ids.map((id) => {
+  return book.gallery.map((id) => {
     const file = source.name(id)
     return {
       id,
@@ -87,9 +71,15 @@ export function fillOrder(
   sort: TraySort,
   source: Pick<TraySource, 'name' | 'timeMs' | 'missing'>,
 ): readonly string[] {
+  // the kit's sort keys in the product's words (Spec rd-prod-w2 §8)
+  const gallerySort: Record<TraySort, GallerySortKey> = {
+    added: 'added',
+    taken: 'captured',
+    file: 'name',
+  }
   return deriveGalleryView(
     book.gallery,
-    { sort: GALLERY_SORT[sort], unplacedOnly: true },
+    { sort: gallerySort[sort], unplacedOnly: true },
     {
       name: source.name,
       timeMs: source.timeMs,
@@ -98,13 +88,15 @@ export function fillOrder(
   )
 }
 
-/** The kit's sort from its chip's label (`Sort: Date taken`); `added` when there is none. */
-export function sortFromLabel(
-  label: string | null | undefined,
+/** The sort the kit's tray shows, read off its chip (`Sort: Date taken`) under `root`; `added` without one. */
+export function traySortIn(
+  root: ParentNode,
   sorts: readonly { id: TraySort; label: string }[],
 ): TraySort {
-  const words = label?.replace(/^Sort: /, '')
-  return sorts.find((s) => s.label === words)?.id ?? 'added'
+  const label = root
+    .querySelector('[aria-label^="Sort: "]')
+    ?.getAttribute('aria-label')
+  return sorts.find((s) => label === `Sort: ${s.label}`)?.id ?? 'added'
 }
 
 /** A frame of a spread holding the photo. */
@@ -113,12 +105,12 @@ export interface SpreadFrame {
   frameId: string
 }
 
-/** The tick's jump (today's `jumpToPlacement` places, spreads only): the photo's next frame after `last`, in the
- *  book's order, wrapping; the first when `last` is not one of them. Null when no spread holds it. */
+/** The tick's jump (today's `jumpToPlacement` places, spreads only): the photo's next frame after the picked one,
+ *  in the book's order, wrapping; the first when the picked one is not one of them. Null when no spread holds it. */
 export function nextSpreadFrame(
   book: Book,
   assetId: string,
-  last: SpreadFrame | null,
+  picked: { spreadId: string | null; frameId: string | null },
 ): SpreadFrame | null {
   const frames: SpreadFrame[] = []
   for (const place of placementsOfAsset(book, assetId)) {
@@ -126,18 +118,22 @@ export function nextSpreadFrame(
       frames.push({ spreadId: place.spreadId, frameId: place.frameId })
     }
   }
-  const at =
-    last === null
-      ? -1
-      : frames.findIndex(
-          (f) => f.spreadId === last.spreadId && f.frameId === last.frameId,
-        )
+  const at = frames.findIndex(
+    (f) => f.spreadId === picked.spreadId && f.frameId === picked.frameId,
+  )
   return frames[(at + 1) % frames.length] ?? null
 }
 
-/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos. */
-export function fillOff(usable: number, fits: number): string | null {
-  if (usable === 0) return 'Every photo is placed'
-  if (fits === 0) return 'No empty frames in the book'
-  return null
+/** Why `Fill empty frames` does nothing (the kit's words), or null when it places photos: the first of `usable`
+ *  finds an empty frame or a new spread within `maxPages`. */
+export function fillOff(
+  book: Book,
+  usable: readonly string[],
+  maxPages: number,
+): string | null {
+  if (usable.length === 0) return 'Every photo is placed'
+  const plan = planFillBook(book, usable.slice(0, 1), maxPages)
+  return plan.intoFrames === 0 && plan.onNewSpreads === 0
+    ? 'No empty frames in the book'
+    : null
 }

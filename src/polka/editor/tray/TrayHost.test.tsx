@@ -11,16 +11,36 @@ import {
   changePhotoFolder,
   checkForNewPhotos,
 } from '../../../editor/session/bookFromFolder'
-import { end, getCarry } from '../state/carry'
+import {
+  appendImportErrors,
+  resetImportErrorsStoreForTests,
+} from '../../../editor/importErrorsStore'
+import {
+  replaceRelinkStatuses,
+  resetRelinkStore,
+} from '../../../editor/relink/statusStore'
+import {
+  ensureThumb,
+  getThumbPublishGeneration,
+  resetThumbCache,
+  setThumbUrl,
+} from '../../../editor/thumbCache'
+import { createImportFileError } from '../../../photo/assetPool'
+import { defaultTile } from '../../kitFrame'
+import { end, getCarry, start } from '../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
-import { getView, resetView } from '../state/view'
+import { getView, openCover, resetView } from '../state/view'
 import { TRAY_KEY } from './trayPrefs'
 import { TrayHost } from './TrayHost'
 
 vi.mock('../../../editor/session/bookFromFolder', () => ({
   checkForNewPhotos: vi.fn(() => Promise.resolve(2)),
   changePhotoFolder: vi.fn(() => Promise.resolve()),
+}))
+vi.mock('../../../editor/thumbCache', async (load) => ({
+  ...(await load<typeof import('../../../editor/thumbCache')>()),
+  ensureThumb: vi.fn(),
 }))
 
 const meta = (name: string, w = 3600, h = 2400): AssetSessionMeta => ({
@@ -88,6 +108,8 @@ afterEach(() => {
   cancelReplace()
   clearToasts()
   resetBookStore()
+  resetRelinkStore()
+  resetImportErrorsStoreForTests()
   localStorage.clear()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -111,6 +133,10 @@ const order = () =>
     el.getAttribute('data-photo'),
   )
 const book = () => getBookStoreSnapshot().book
+function need<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing')
+  return value
+}
 
 describe('TrayHost', () => {
   it('draws the gallery with spread-only ticks, the counts and one low-res counter', () => {
@@ -159,6 +185,53 @@ describe('TrayHost', () => {
     expect(getCarry().what).toBeNull()
   })
 
+  it('carries only for its own pointer, from four pixels, until release or cancel', () => {
+    draw()
+    const press = (pointerId: number) => {
+      fireEvent.pointerDown(tileOf('c'), {
+        button: 0,
+        pointerId,
+        clientX: 10,
+        clientY: 10,
+      })
+    }
+    const fire = {
+      pointermove: fireEvent.pointerMove,
+      pointerup: fireEvent.pointerUp,
+      pointercancel: fireEvent.pointerCancel,
+    }
+    const on = (type: keyof typeof fire, pointerId: number, clientX = 10) => {
+      act(() => {
+        fire[type](window, { pointerId, clientX, clientY: 10 })
+      })
+    }
+    press(3)
+    on('pointermove', 4, 40)
+    expect(getCarry().what).toBeNull()
+    on('pointermove', 3, 14)
+    expect(getCarry().what).toEqual({ kind: 'photos', assetIds: ['c'] })
+    on('pointerup', 4)
+    expect(getCarry().what).not.toBeNull()
+    on('pointercancel', 3)
+    expect(getCarry().what).toBeNull()
+    // done with: its pointer no longer reaches the carry
+    act(() => {
+      start({ kind: 'spread', spreadId: 's1' })
+    })
+    on('pointerup', 3)
+    on('pointercancel', 3)
+    expect(getCarry().what).toEqual({ kind: 'spread', spreadId: 's1' })
+    // a press let go where it was puts down nothing it did not carry
+    press(5)
+    on('pointerup', 5)
+    expect(getCarry().what).toEqual({ kind: 'spread', spreadId: 's1' })
+    act(() => {
+      end()
+    })
+    on('pointermove', 5, 40)
+    expect(getCarry().what).toBeNull()
+  })
+
   it('a click with Replace on chooses the photo for the frame', () => {
     act(() => {
       replaceIn({ spreadId: 's1', frameId: 'f2' })
@@ -180,6 +253,26 @@ describe('TrayHost', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill empty frames' }))
     // a.jpg (d) first into the one empty frame
     expect(book().spreads[0]?.frames[1]?.assetId).toBe('d')
+    // the tray follows the book: ticks on, the fill off
+    expect(tileOf('d').hasAttribute('data-placed')).toBe(true)
+    expect(
+      screen
+        .getByRole('button', { name: 'Fill empty frames' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true')
+  })
+
+  it('has no Fill empty frames on the cover', () => {
+    draw()
+    expect(
+      screen.queryByRole('button', { name: 'Fill empty frames' }),
+    ).not.toBeNull()
+    act(() => {
+      openCover()
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Fill empty frames' }),
+    ).toBeNull()
   })
 
   it('Fill empty frames is off once every photo is placed', () => {
@@ -223,6 +316,7 @@ describe('TrayHost', () => {
       .mockResolvedValueOnce(dir)
     vi.stubGlobal('showDirectoryPicker', picker)
     draw()
+    expect(screen.queryByRole('dialog')).toBeNull()
     const ask = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Trip' }))
       fireEvent.click(
@@ -242,9 +336,87 @@ describe('TrayHost', () => {
     await ask()
     expect(changePhotoFolder).not.toHaveBeenCalled()
     await ask()
+    expect(picker).toHaveBeenCalledWith({ mode: 'read' })
     expect(changePhotoFolder).toHaveBeenCalledWith(dir, {
       onImportProgress: expect.any(Function) as unknown,
     })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('changes nothing in a browser with no folder dialog', async () => {
+    draw()
+    fireEvent.click(screen.getByRole('button', { name: 'Trip' }))
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Change photo folder…' }),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Choose a folder…' }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(changePhotoFolder).not.toHaveBeenCalled()
+  })
+
+  it('lists the files not added once their link opens it', () => {
+    appendImportErrors([
+      createImportFileError({
+        name: 'scan.tiff',
+        message: 'x',
+        reason: 'unsupported-type',
+      }),
+    ])
+    draw()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByText('1 not added'))
+    expect(screen.getByRole('dialog').textContent).toContain('scan.tiff')
+  })
+
+  it('marks a photo whose file is missing and leaves it out of the fill', () => {
+    draw()
+    expect(screen.queryByText('1 missing')).toBeNull()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    expect(tileOf('b').getAttribute('data-status')).toBe('missing')
+    expect(screen.getByText('1 missing')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Fill empty frames' }))
+    expect(book().spreads[0]?.frames[1]?.assetId).toBe('c')
+  })
+
+  it('asks for each photo thumb and shows one that lands', async () => {
+    Object.assign(URL, {
+      createObjectURL: () => 'blob:thumb-b',
+      revokeObjectURL: () => undefined,
+    })
+    const { unmount } = draw()
+    expect(vi.mocked(ensureThumb).mock.calls.map(([id]) => id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ])
+    act(() => {
+      setThumbUrl('b', new ArrayBuffer(4), 'image/jpeg')
+    })
+    await vi.waitFor(() => {
+      expect(tileOf('b').querySelector('img')?.getAttribute('src')).toBe(
+        'blob:thumb-b',
+      )
+    })
+    act(() => {
+      resetBookStore({
+        ...getBookStoreSnapshot(),
+        book: { ...book(), gallery: [...book().gallery, 'e'] },
+      })
+    })
+    expect(vi.mocked(ensureThumb).mock.calls.at(-1)?.[0]).toBe('e')
+    // gone, the tray no longer watches its photos
+    unmount()
+    const before = getThumbPublishGeneration()
+    setThumbUrl('c', new ArrayBuffer(4), 'image/jpeg')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(getThumbPublishGeneration()).toBe(before)
+    resetThumbCache()
   })
 
   it('keeps the tray height under its key and forgets it on a double click', async () => {
@@ -266,5 +438,36 @@ describe('TrayHost', () => {
     })
     expect(localStorage.getItem(TRAY_KEY)).toBeNull()
     expect(footer?.style.getPropertyValue('--pk-win-h')).toBe('')
+    expect(handle.getAttribute('aria-valuenow')).toBe(
+      String(Math.round(defaultTile(window.innerHeight))),
+    )
+  })
+
+  it('without a kept height the tray takes the window’s; only the handle forgets', async () => {
+    vi.stubGlobal('innerHeight', 1200)
+    const { container, unmount } = draw()
+    const handle = screen.getByRole('separator', { name: 'Tray height' })
+    const tray = need(container.querySelector<HTMLElement>('.pk-tray'))
+    expect(handle.getAttribute('aria-valuenow')).toBe(
+      String(Math.round(defaultTile(1200))),
+    )
+    localStorage.setItem(TRAY_KEY, JSON.stringify({ tile: 70 }))
+    // a style with no tile keeps what is kept; a double click off the handle too
+    await act(async () => {
+      tray.style.setProperty('color', 'red')
+      await Promise.resolve()
+    })
+    fireEvent.doubleClick(tileOf('b'))
+    expect(localStorage.getItem(TRAY_KEY)).not.toBeNull()
+    // gone, the tray no longer saves nor forgets
+    unmount()
+    await act(async () => {
+      tray.style.setProperty('--pk-tile-h', '90px')
+      await Promise.resolve()
+    })
+    fireEvent.doubleClick(handle)
+    expect(JSON.parse(localStorage.getItem(TRAY_KEY) ?? '{}')).toEqual({
+      tile: 70,
+    })
   })
 })

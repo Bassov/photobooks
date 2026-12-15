@@ -7,8 +7,9 @@
 5. Height `photobooks.polka.tray.v1` = `{ tile }` clamped 56–104; the kit keeps it inside, so the host restores it
    through `bounds` and `--pk-win-h`, saves it from `--pk-tile-h`.
 6. Folder: kit `Dialog` with `trayFolder.ts` words, then today's `showDirectoryPicker` and `changePhotoFolder`;
-   `AbortError` changes nothing; no new permission. `Check for new photos` → toast `runToast`.
+   a closed or refused dialog changes nothing; no new permission. `Check for new photos` → toast `runToast`.
 7. Carry: a press moved 4 px → `carry.start`, release → `end`; Replace on → `onChoose = choose`.
+8. Thumbs: `ensureThumb` + `subscribeThumb` per gallery photo (the cache publishes only watched ids).
 
 UI: kit primitives only (`Tray`, `Dialog`, toasts); skill `ui-review` before push.
 
@@ -19,6 +20,7 @@ UI: kit primitives only (`Tray`, `Dialog`, toasts); skill `ui-review` before pus
 | `src/polka/editor/tray/trayPhotos.ts` |
 | `src/polka/editor/tray/useTrayRun.ts` |
 | `src/polka/editor/tray/trayPrefs.ts` |
+| `src/polka/editor/tray/trayAsk.ts` |
 | `src/polka/kitFrame.ts` |
 | `src/polka/kitFrame.test.ts` |
 | `scripts/check-polka-tree.mjs` |

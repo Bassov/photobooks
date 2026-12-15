@@ -7,7 +7,7 @@ import {
   type PointerEvent,
 } from 'react'
 import { OverlayTriggerStateContext } from 'react-aria-components'
-import { bookPrintProfile, pageCountRange, planFillBook } from '../../../core'
+import { bookPrintProfile, pageCountRange } from '../../../core'
 import {
   dispatchBookOp,
   getAssetCacheKey,
@@ -35,6 +35,7 @@ import {
   ensureThumb,
   getThumbPublishGeneration,
   getThumbUrl,
+  subscribeThumb,
   subscribeThumbPublishes,
 } from '../../../editor/thumbCache'
 import { Dialog } from '../../kit'
@@ -47,17 +48,19 @@ import {
   fillOff,
   fillOrder,
   nextSpreadFrame,
-  sortFromLabel,
   spreadPlacedIds,
   trayPhotos,
+  traySortIn,
   type TraySource,
 } from './trayPhotos'
 import {
   readTrayTile,
   tileOfStyle,
+  trayParts,
   winForTile,
   writeTrayTile,
 } from './trayPrefs'
+import { askState } from './trayAsk'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
@@ -89,14 +92,12 @@ function carryFrom(e: PointerEvent<HTMLElement>, ids: readonly string[]) {
   window.addEventListener('pointercancel', up)
 }
 
-/** Chrome's folder dialog for photos; null when it is closed without a choice or absent. */
+/** Chrome's folder dialog for photos; null when it is closed without a choice, refused or absent. */
 async function pickPhotoFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
     return (await window.showDirectoryPicker?.({ mode: 'read' })) ?? null
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError')
-      return null
-    throw error
+  } catch {
+    return null
   }
 }
 
@@ -106,15 +107,12 @@ function useTrayHeight() {
   const marker = useRef<HTMLSpanElement>(null)
   const [kept, setKept] = useState(readTrayTile)
   useEffect(() => {
-    const footer = marker.current?.parentElement
-    if (!footer) return
+    const { footer } = trayParts(marker.current)
     if (kept === null) footer.style.removeProperty('--pk-win-h')
     else footer.style.setProperty('--pk-win-h', `${String(winForTile(kept))}px`)
   }, [kept])
   useEffect(() => {
-    const footer = marker.current?.parentElement
-    const tray = footer?.querySelector<HTMLElement>(':scope > .pk-tray')
-    if (!footer || !tray) return
+    const { footer, tray } = trayParts(marker.current)
     const watch = new MutationObserver(() => {
       const tile = tileOfStyle(tray.style.getPropertyValue('--pk-tile-h'))
       if (tile !== null) writeTrayTile(tile)
@@ -135,31 +133,28 @@ function useTrayHeight() {
       footer.removeEventListener('dblclick', reset)
     }
   }, [])
-  const bounds = useMemo(
-    () =>
-      kept === null ? undefined : () => new DOMRect(0, 0, 0, winForTile(kept)),
-    [kept],
-  )
+  // the product has no demo window: without a kept height the viewport's
+  const bounds = () =>
+    new DOMRect(
+      0,
+      0,
+      window.innerWidth,
+      kept === null ? window.innerHeight : winForTile(kept),
+    )
   return { marker, bounds }
 }
 
 /** The photo tray (Spec rd-prod-w2 §8 P10): the kit's `Tray` fed by today's book, gallery, import, relink and
  *  photo folder stores. */
 export function TrayHost() {
-  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
-  const relink = useSyncExternalStore(
-    subscribeRelink,
-    getRelinkStatuses,
-    getRelinkStatuses,
-  )
+  const book = useSyncExternalStore(subscribeBookStore, readBook)
+  const relink = useSyncExternalStore(subscribeRelink, getRelinkStatuses)
   const thumbs = useSyncExternalStore(
     subscribeThumbPublishes,
-    getThumbPublishGeneration,
     getThumbPublishGeneration,
   )
   const folder = useSyncExternalStore(
     subscribePhotoRootSession,
-    getPhotoRootSessionSnapshot,
     getPhotoRootSessionSnapshot,
   ).photoFolderLabel
   const view = useView()
@@ -179,44 +174,40 @@ export function TrayHost() {
       missing: (id) => relink.get(id) === 'missing',
       thumb: getThumbUrl,
     }),
-    [relink],
+    // a thumb that lands is a new generation
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [relink, thumbs],
   )
-  // each photo's thumb comes from the derived cache, as a mounted filmstrip tile asks for it
+  // each photo's thumb comes from the derived cache as a mounted filmstrip tile asks for it; the cache publishes
+  // a landing (a new generation) only for a photo someone watches
   useEffect(() => {
-    for (const id of book.gallery) ensureThumb(id, getAssetCacheKey(id))
-  }, [book.gallery, book.assets])
+    const unwatch = book.gallery.map((id) => {
+      ensureThumb(id, getAssetCacheKey(id))
+      return subscribeThumb(id, () => undefined)
+    })
+    return () => {
+      for (const off of unwatch) off()
+    }
+  }, [book.gallery])
   const placed = useMemo(() => spreadPlacedIds(book), [book])
   const photos = useMemo(
     () => trayPhotos(book, placed, source),
-    // a thumb that lands is a new generation
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [book, placed, source, thumbs],
+    [book, placed, source],
   )
-  const off = useMemo(() => {
-    const usable = fillOrder(book, placed, 'added', source)
-    const plan =
-      usable.length === 0
-        ? null
-        : planFillBook(
-            book,
-            usable.slice(0, 1),
-            pageCountRange(bookPrintProfile(book)).max,
-          )
-    return fillOff(
-      usable.length,
-      plan === null ? 0 : plan.intoFrames + plan.onNewSpreads,
-    )
-  }, [book, placed, source])
+  const off = useMemo(
+    () =>
+      fillOff(
+        book,
+        fillOrder(book, placed, 'added', source),
+        pageCountRange(bookPrintProfile(book)).max,
+      ),
+    [book, placed, source],
+  )
   const name = folder ?? book.title ?? ''
 
   const fill = () => {
     const now = readBook()
-    const sort = sortFromLabel(
-      marker.current?.parentElement
-        ?.querySelector('[aria-label^="Sort: "]')
-        ?.getAttribute('aria-label'),
-      TRAY_SORTS,
-    )
+    const sort = traySortIn(trayParts(marker.current).footer, TRAY_SORTS)
     dispatchBookOp({
       type: 'fillBook',
       assetIds: fillOrder(now, spreadPlacedIds(now), sort, source),
@@ -244,35 +235,16 @@ export function TrayHost() {
     await changePhotoFolder(directory, { onImportProgress: setImportProgress })
   }
   const go = (assetId: string) => {
-    const last =
-      view.view === 'spread' &&
-      view.spreadId !== null &&
-      view.pickedFrame !== null
-        ? { spreadId: view.spreadId, frameId: view.pickedFrame }
-        : null
-    const to = nextSpreadFrame(readBook(), assetId, last)
+    // only an open spread has a picked frame
+    const to = nextSpreadFrame(readBook(), assetId, {
+      spreadId: view.spreadId,
+      frameId: view.pickedFrame,
+    })
     if (to === null) return
     open(to.spreadId)
     pickFrame(to.frameId)
   }
-  const question = useMemo(
-    () => ({
-      isOpen: asking,
-      setOpen: setAsking,
-      open: () => {
-        setAsking(true)
-      },
-      close: () => {
-        setAsking(false)
-      },
-      toggle: () => {
-        setAsking((a) => !a)
-      },
-      point: null,
-      setPoint: () => undefined,
-    }),
-    [asking],
-  )
+  const question = askState(asking, setAsking)
 
   return (
     <>
@@ -280,7 +252,7 @@ export function TrayHost() {
       <Tray
         photos={photos}
         folder={name}
-        {...(bounds === undefined ? {} : { bounds })}
+        bounds={bounds}
         cover={view.view === 'cover'}
         run={run}
         leftOut={leftOut}
@@ -289,7 +261,7 @@ export function TrayHost() {
         onLeftOut={onLeftOut}
         onCheck={check}
         onChangeFolder={() => {
-          setAsking(true)
+          question.open()
         }}
         {...(replace.on === null ? {} : { onChoose: choose })}
         onCarry={(e, ids) => {

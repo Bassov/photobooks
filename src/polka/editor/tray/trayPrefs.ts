@@ -12,22 +12,18 @@ const UNDER = 0.001
 
 /** The tile height kept, or null (the kit's default). */
 export function readTrayTile(storage: Storage = localStorage): number | null {
-  let raw: string | null
   try {
-    raw = storage.getItem(TRAY_KEY)
-  } catch {
-    return null
-  }
-  if (raw === null) return null
-  try {
-    const tile = (JSON.parse(raw) as { tile?: unknown }).tile
-    return typeof tile === 'number' && Number.isFinite(tile)
-      ? clampTile(tile)
-      : null
+    // nothing kept reads as `null`, whose `.tile` throws like a refusing storage or a broken value
+    const { tile } = JSON.parse(String(storage.getItem(TRAY_KEY))) as {
+      tile?: unknown
+    }
+    return isTile(tile) ? clampTile(tile) : null
   } catch {
     return null
   }
 }
+
+const isTile = (value: unknown): value is number => Number.isFinite(value)
 
 /** Keep `tile` (null forgets it). A storage that refuses leaves the tray as it is. */
 export function writeTrayTile(
@@ -50,6 +46,17 @@ export function writeTrayTile(
 /** The window height whose default tile is `tile` (the kit's tray takes its default from its `bounds`). */
 export function winForTile(tile: number): number {
   return (tile - UNDER) / TILE_PER_WIN
+}
+
+/** The tray host's footer (its marker's parent) and the kit tray in it; the host stands in one. */
+export function trayParts(marker: Element | null): {
+  footer: HTMLElement
+  tray: HTMLElement
+} {
+  const footer = marker?.parentElement
+  const tray = footer?.querySelector<HTMLElement>(':scope > .pk-tray')
+  if (!footer || !tray) throw new Error('the tray host stands in a footer')
+  return { footer, tray }
 }
 
 /** The tile height in a tray root's own style (`--pk-tile-h: 72px`), or null when it has none. */
