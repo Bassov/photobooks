@@ -35,6 +35,10 @@ describe('pickBoxes', () => {
       { frameId: 'low', x: 0, y: 0, w: 0.25, h: 0.25 },
     ])
   })
+  it('a text frame is not picked even with a photo id on it', () => {
+    const text = {} as NonNullable<ResolvedItem['text']>
+    expect(pickBoxes([item({ assetId: 'a', text })], 400, 200)).toEqual([])
+  })
 })
 
 describe('frameAt', () => {
@@ -45,6 +49,12 @@ describe('frameAt', () => {
   it('takes the first box under the point, edges included', () => {
     expect(frameAt(boxes, 0.3, 0.3)).toBe('top')
     expect(frameAt(boxes, 0.4, 0.4)).toBe('top')
+    expect(frameAt(boxes, 0.2, 0.2)).toBe('top')
+    expect(frameAt(boxes, 0.19, 0.3)).toBe('under')
+    expect(frameAt(boxes, 0.3, 0.19)).toBe('under')
+    expect(frameAt(boxes, 0, 0)).toBe('under')
+    expect(frameAt(boxes, -0.01, 0.1)).toBeNull()
+    expect(frameAt(boxes, 0.1, -0.01)).toBeNull()
     expect(frameAt(boxes, 0.1, 0.1)).toBe('under')
     expect(frameAt(boxes, 0.5, 0.5)).toBe('under')
     expect(frameAt(boxes, 0.51, 0.1)).toBeNull()

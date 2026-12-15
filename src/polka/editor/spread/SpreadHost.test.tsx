@@ -12,6 +12,7 @@ import { Spread } from '../slots/Spread'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { getView, open, pickFrame, resetView } from '../state/view'
+import { captionPhoto } from './photoActions'
 import { spreadKey } from './usePick'
 
 /** Every box measures 1000 × 375 at the window's top left: a pair's paper. */
@@ -140,6 +141,143 @@ describe('SpreadHost', () => {
     expect(area().querySelector('.pk-spread')?.getAttribute('aria-label')).toBe(
       'Page 1',
     )
+  })
+
+  it('the paper is the box’s width for a pair, twice it for a single page', () => {
+    const paperWidth = () =>
+      document.querySelector<HTMLElement>('.po-paper')?.style.width
+    const { unmount } = draw()
+    expect(paperWidth()).toBe('1000px')
+    unmount()
+    draw('s0')
+    expect(paperWidth()).toBe('2000px')
+  })
+
+  it('no spread open: no paper on the table', () => {
+    render(
+      <TableArea>
+        <Spread />
+      </TableArea>,
+    )
+    expect(document.querySelector('.pk-ontable')).toBeNull()
+  })
+
+  it('picks by the paper box’s place in the window', () => {
+    const at = { x: 50, y: 30, left: 50, top: 30, width: 1000, height: 375 }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      ...at,
+      right: 1050,
+      bottom: 405,
+      toJSON: () => at,
+    })
+    draw()
+    const table = area()
+    fireEvent.click(table, { clientX: 40, clientY: 100 })
+    expect(getView().pickedFrame).toBeNull()
+    fireEvent.click(table, { clientX: 100, clientY: 20 })
+    expect(getView().pickedFrame).toBeNull()
+    fireEvent.click(table, { clientX: 60, clientY: 40 })
+    expect(getView().pickedFrame).toBe('left')
+    fireEvent.click(table, { clientX: 100, clientY: 410 })
+    expect(getView().pickedFrame).toBeNull()
+  })
+
+  it('an empty paper box picks nothing', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      ...RECT,
+      width: 0,
+      right: 0,
+      bottom: RECT.height,
+      toJSON: () => RECT,
+    })
+    draw()
+    fireEvent.click(area(), { clientX: 0, clientY: 100 })
+    expect(getView().pickedFrame).toBeNull()
+  })
+
+  it('a press that moves a few pixels still clicks', () => {
+    draw()
+    const table = area()
+    fireEvent.pointerDown(table, { clientX: 100, clientY: 100 })
+    fireEvent.click(table, { clientX: 103, clientY: 100 })
+    expect(getView().pickedFrame).toBe('left')
+    // the press is used up: a later click picks by itself
+    fireEvent.click(table, { clientX: 700, clientY: 100 })
+    expect(getView().pickedFrame).toBeNull()
+  })
+
+  it('a single click does not open the caption; a click on the picked photo keeps Replace on', () => {
+    draw()
+    const table = area()
+    fireEvent.click(table, { clientX: 100, clientY: 100, detail: 1 })
+    expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'left' })
+    })
+    fireEvent.click(table, { clientX: 100, clientY: 100 })
+    expect(getReplace().on).not.toBeNull()
+    fireEvent.click(table, { clientX: 700, clientY: 100 })
+    expect(getReplace().on).toBeNull()
+  })
+
+  it('a double click on an empty frame opens no caption', () => {
+    draw()
+    fireEvent.click(area(), { clientX: 700, clientY: 100, detail: 2 })
+    expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
+  })
+
+  it('a click on another photo closes the caption', () => {
+    draw()
+    const table = area()
+    fireEvent.click(table, { clientX: 100, clientY: 100, detail: 2 })
+    expect(screen.getByRole('textbox', { name: 'Caption' })).toBeTruthy()
+    fireEvent.click(table, { clientX: 700, clientY: 100 })
+    expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
+  })
+
+  it('Esc outside the field closes the caption and keeps the photo picked', () => {
+    draw()
+    fireEvent.click(area(), { clientX: 100, clientY: 100, detail: 2 })
+    expect(screen.getByRole('textbox', { name: 'Caption' })).toBeTruthy()
+    key('Escape')
+    expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
+    expect(getView().pickedFrame).toBe('left')
+    key('ArrowRight')
+    expect(getView().spreadId).toBe('s1')
+  })
+
+  it('keys typed in a field or a menu are not the spread’s', () => {
+    draw()
+    const input = document.createElement('input')
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    const item = document.createElement('span')
+    menu.append(item)
+    document.body.append(input, menu)
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(item, { key: 'Escape' })
+    expect(getView()).toMatchObject({ view: 'spread', spreadId: 's1' })
+    input.remove()
+    menu.remove()
+  })
+
+  it('an unchanged caption keeps no step', () => {
+    act(() => {
+      captionPhoto({ spreadId: 's1', frameId: 'left' }, 'Kept')
+    })
+    draw()
+    fireEvent.click(area(), { clientX: 100, clientY: 100, detail: 2 })
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Caption',
+    })
+    expect(field.value).toBe('Kept')
+    fireEvent.input(field, { target: { value: 'Kept ' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    // one Undo takes the only step: the one kept before the field opened
+    act(() => {
+      undoBook()
+    })
+    expect(getHistorySnapshot().canUndo).toBe(false)
   })
 
   it('a click on a photo picks it, on an empty frame or the table lets go', () => {
