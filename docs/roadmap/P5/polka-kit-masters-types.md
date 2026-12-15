@@ -13,15 +13,15 @@ scenario paints and reads as today; no baseline renewed. Only `uikit/src/masters
 `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `uikit/src/{design,book,settings,shelf,ui,finish}/**`,
 `uikit/scripts/qa.mjs`. D8: no interface-size checks; D9: no Cyrillic gaps raised.
 
-- [ ] New `masters/types.ts`: `Master` (`letter`, `name`, `grid?`, `same?`, `numbers?`, `texts?`), frame and grid
+- [x] New `masters/types.ts`: `Master` (`letter`, `name`, `grid?`, `same?`, `numbers?`, `texts?`), frame and grid
       types from `design/types`; `demo/masters.ts` re-exports it.
-- [ ] New `masters/words.ts`: `deletedSentence`, `keptSentence`, `hiddenSentence`, `followSentence`,
+- [x] New `masters/words.ts`: `deletedSentence`, `keptSentence`, `hiddenSentence`, `followSentence`,
       `guideHiddenSentence`, `thingOf`, `changedWord`, `pageWord`, the click, own and guide-own sentences of
       `ItemDemo.tsx` and the default-moved sentence of `TagDemo.tsx` as functions; unit tests for each (singular /
       plural, each branch).
-- [ ] `demo/changeWord.ts` moves whole to `masters/changeWord.ts`; `demo/useMasterCarry.ts` moves whole to
+- [x] `demo/changeWord.ts` moves whole to `masters/changeWord.ts`; `demo/useMasterCarry.ts` moves whole to
       `masters/CarriedMaster/useMasterCarry.ts`; `MasterTagButton.tsx`, `TagMenu.tsx` take `Master` from `../types`.
-- [ ] `types.ts`, `words.ts`, `changeWord.ts` import nothing from `demo/`, `scenarios/`, `sample/`, `book/demo/`,
+- [x] `types.ts`, `words.ts`, `changeWord.ts` import nothing from `demo/`, `scenarios/`, `sample/`, `book/demo/`,
       `frame/demo/`; no inline copy of the moved sentences left in `ItemDemo.tsx` / `TagDemo.tsx`.
 - **Browser check:** none beyond the kit masters e2e below (no pixel or text change).
 
@@ -31,3 +31,13 @@ scenario paints and reads as today; no baseline renewed. Only `uikit/src/masters
 - Unit tests for the word functions.
 - Kit masters e2e that `git grep -l` in `e2e/` finds for the changed demo files pass unedited.
 - `pnpm uikit:build` green; PR body lists each Spec KM1 line and how it is met.
+
+## Done note
+
+- The sentences with a bold part (`clickSentence`, `ownSentence`, `guideOwnSentence`, `defaultMovedSentence`) come
+  as `Bold` (`lead`, `bold`, `tail`); `masters/demo/bold.tsx` draws them with the middle part in `<b>`, so the
+  status line reads and is marked up as before.
+- No old-path shims: every caller of the moved modules imports the new path; `demo/masters.ts` re-exports `Master`
+  for its many callers. `changeWord.test.ts` stays in `demo/` (a moved test trips the ratchet), importing
+  `../changeWord`.
+- Kit masters e2e (13 `kit-next-masters-*` specs, 65 tests) and `kit-next-widths` (177) pass unedited.
