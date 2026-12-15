@@ -51,9 +51,9 @@ export function BookSettingsHost({ onClose }: { onClose: () => void }) {
     setPinned(pinnedOf(next))
     const before = readBook()
     for (const op of opsOf(value, next)) dispatchBookOp(op)
+    // the stepper's least step is two pages: fewer always take a spread
     if (next.pages >= value.pages) return
     const taken = takenOf(before, readBook())
-    if (taken.spreads === 0) return
     say({
       key: TAKEN_KEY,
       text: takenText(taken.spreads, taken.photos),
@@ -65,10 +65,9 @@ export function BookSettingsHost({ onClose }: { onClose: () => void }) {
     <PopoverContext.Provider
       value={{
         triggerRef: SIZE_BUTTON,
+        // open while drawn: the only change React Aria tells is closing (Esc, a click outside)
         isOpen: true,
-        onOpenChange: (open) => {
-          if (!open) onClose()
-        },
+        onOpenChange: onClose,
       }}
     >
       <BookSettingsView

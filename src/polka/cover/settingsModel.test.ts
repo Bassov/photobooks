@@ -84,6 +84,7 @@ describe('valueOf', () => {
     const b = book(210, 297)
     expect(valueOf(b, generic, { w: 210, h: 297 }).size).toBe('custom')
     expect(valueOf(b, generic, { w: 211, h: 297 }).size).toBe('a4')
+    expect(valueOf(b, generic, { w: 210, h: 298 }).size).toBe('a4')
   })
 })
 
@@ -126,6 +127,16 @@ describe('opsOf: book → value → ops → book', () => {
     const same = roundTrip(book(210, 297), (v) => ({ ...v, size: 'custom' }))
     expect(same.ops).toEqual([])
     expect(same.read.size).toBe('custom')
+  })
+
+  it('a typed H alone', () => {
+    const { ops, read } = roundTrip(book(280, 210), (v) => ({
+      ...v,
+      size: 'custom',
+      h: 200,
+    }))
+    expect(ops).toEqual([{ type: 'setTrim', widthMm: 280, heightMm: 200 }])
+    expect(read).toMatchObject({ size: 'custom', w: 280, h: 200 })
   })
 
   it('Orientation swaps the sides', () => {
@@ -227,5 +238,12 @@ describe('takenOf', () => {
     const after = applyBookOp(before, { type: 'setPageCount', pages: 20 })
     expect(takenOf(before, after)).toEqual({ spreads: 2, photos: 8 })
     expect(takenOf(after, before)).toEqual({ spreads: 0, photos: 0 })
+  })
+
+  it('a photo already in the tray is not counted again', () => {
+    // 53 photos on 52 frames: the last is in the tray before
+    const before = makeBook({ ...largeBook(13, 53) })
+    const after = applyBookOp(before, { type: 'setPageCount', pages: 20 })
+    expect(takenOf(before, after)).toEqual({ spreads: 2, photos: 8 })
   })
 })

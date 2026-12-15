@@ -63,10 +63,34 @@ describe('BookSettingsHost', () => {
     expect(book().settings.trim).toEqual({ widthMm: 210, heightMm: 297 })
   })
 
-  it('Endpapers off writes the book', () => {
+  it('hangs from the size button', () => {
+    open()
+    expect(
+      document.querySelector('.pk-bs')?.getAttribute('data-placement'),
+    ).toBe('bottom')
+  })
+
+  it('a typed W equal to a named size reads Custom', () => {
+    open()
+    const w = screen.getByRole<HTMLInputElement>('textbox', { name: 'Width' })
+    const typeW = (text: string) => {
+      fireEvent.change(w, { target: { value: text } })
+      fireEvent.blur(w)
+    }
+    typeW('280')
+    expect(book().settings.trim).toEqual({ widthMm: 280, heightMm: 210 })
+    typeW('297')
+    expect(book().settings.trim).toEqual({ widthMm: 297, heightMm: 210 })
+    expect(
+      screen.getByRole('button', { name: /Page size/ }).textContent,
+    ).toContain('Custom')
+  })
+
+  it('Endpapers off writes the book and says nothing', () => {
     open()
     fireEvent.click(screen.getByRole('switch', { name: 'Endpapers' }))
     expect(book().settings.endpapers.enabled).toBe(false)
+    expect(editorToasts.visible).toHaveLength(0)
   })
 
   it('fewer pages: the spread goes, the toast counts its photos, Undo puts it back', () => {
