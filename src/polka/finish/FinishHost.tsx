@@ -1,0 +1,143 @@
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { finishRuns } from '../../editor/finish/finishRuns'
+import { Button } from '../kit'
+import {
+  BookSide,
+  CheckList,
+  checkFor,
+  FinishSheet,
+  OutcomeCard,
+  OutcomeLine,
+  PdfOptions,
+  PDF_WORDS,
+  PUBLISH_WORDS,
+  ResultFoot,
+  SHEET_WORDS,
+  SITE_WORDS,
+} from '../kitFinish'
+import { TileCover } from '../start/TileCover'
+import { FACE_W } from './bookSide'
+import './finish.css'
+import { useFinish } from './useFinish'
+
+// TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
+if (import.meta.env.VITE_TEST_FIXTURES === '1') {
+  void import('./testing/finishTestApi')
+}
+
+/** Esc, the cross and the scrim. */
+const closeFinish = () => {
+  finishRuns.sheetClosed()
+}
+
+/** The frame's Finish button: where the focus goes back to (as the kit's demo). */
+const FINISH_BUTTON = ".pk-topbar [data-form='main']"
+
+/**
+ * While the sheet is open everything beside its holder is `inert` (the editor's frame, its toasts); on closing
+ * it is given back and the focus returns to Finish.
+ */
+function useUnder(host: { current: HTMLElement | null }, open: boolean) {
+  const was = useRef(open)
+  useLayoutEffect(() => {
+    const el = host.current
+    const opened = was.current
+    was.current = open
+    if (!el) return
+    if (!open) {
+      if (opened) {
+        document
+          .querySelector<HTMLElement>(FINISH_BUTTON)
+          ?.focus({ preventScroll: true })
+      }
+      return
+    }
+    const made: Element[] = []
+    for (const sibling of el.parentElement?.children ?? []) {
+      if (sibling === el || sibling.hasAttribute('inert')) continue
+      sibling.setAttribute('inert', '')
+      made.push(sibling)
+    }
+    return () => {
+      for (const sibling of made) sibling.removeAttribute('inert')
+    }
+  }, [host, open])
+}
+
+/** The three cards at rest (Spec rd-prod-w6 §2): every button of a place not built yet is drawn off. Drawn here
+ *  from the kit's closed parts as the kit's `Cards/*View` draw them at rest: those three have no door line yet. */
+function OpenSheet() {
+  const f = useFinish()
+  return (
+    <FinishSheet
+      title={SHEET_WORDS.title}
+      lede={f.side.lede}
+      closeLabel={SHEET_WORDS.close}
+      onClose={closeFinish}
+      side={
+        <BookSide
+          face={<TileCover summary={f.side.summary} width={FACE_W} />}
+          facts={f.side.facts}
+        />
+      }
+    >
+      <OutcomeCard title={PDF_WORDS.title} layout="stack">
+        <CheckList list={checkFor(f.check, f.options)} />
+        <PdfOptions
+          value={f.options}
+          onChange={f.onOptions}
+          bleedNote={f.bleedNote}
+          makes={f.makes}
+        />
+        <ResultFoot>
+          <Button form="main" isDisabled>
+            {PDF_WORDS.go}
+          </Button>
+        </ResultFoot>
+      </OutcomeCard>
+      <OutcomeCard
+        title={PUBLISH_WORDS.title}
+        layout="row"
+        action={
+          <Button isDisabled>
+            {f.publishLine === null ? PUBLISH_WORDS.connect : PUBLISH_WORDS.go}
+          </Button>
+        }
+      >
+        <OutcomeLine>{f.publishLine ?? PUBLISH_WORDS.none}</OutcomeLine>
+      </OutcomeCard>
+      <OutcomeCard
+        title={SITE_WORDS.title}
+        layout="row"
+        action={<Button isDisabled>{SITE_WORDS.pick}</Button>}
+      >
+        <OutcomeLine>{SITE_WORDS.line}</OutcomeLine>
+      </OutcomeCard>
+    </FinishSheet>
+  )
+}
+
+/**
+ * The product's Finish sheet (Spec rd-prod-w6 §5 P39a): the kit's `FinishSheet` over the window, open while
+ * `finishRuns` says so (the bar's Finish opens it, `useFinishButton`). The editor's leaving closes it.
+ */
+export function FinishHost() {
+  const { open } = useSyncExternalStore(
+    finishRuns.subscribe,
+    finishRuns.getSnapshot,
+    finishRuns.getSnapshot,
+  )
+  const host = useRef<HTMLDivElement>(null)
+  useUnder(host, open)
+  useEffect(
+    () => () => {
+      if (finishRuns.getSnapshot().open) finishRuns.sheetClosed()
+    },
+    [],
+  )
+  return (
+    <div ref={host} className="po-finish-host">
+      {open ? <OpenSheet /> : null}
+    </div>
+  )
+}

@@ -21,6 +21,7 @@ import {
   type ProjectSessionSnapshot,
 } from '../../../editor/projectSession'
 import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
+import { useFinishButton } from '../../finish/useFinishButton'
 import { TopBarView } from '../../kitFrame'
 import { back, useView } from '../state/view'
 import { loadKeyFont } from './keyFont'
@@ -60,6 +61,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
     getProjectSessionSnapshot,
     getProjectSessionSnapshot,
   )
+  const finish = useFinishButton()
 
   useEffect(() => {
     // the keys' face before the first keyed tooltip stands (E4)
@@ -96,6 +98,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
       onRedo={redoBook}
       more={{ off: MORE_OFF }}
       off={BAR_OFF}
+      finish={finish}
     />
   )
 }
