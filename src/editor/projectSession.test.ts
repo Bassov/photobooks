@@ -2496,6 +2496,35 @@ describe('projectSession', () => {
       expect(snapshot.bookId).toBeNull()
     })
 
+    it('a home seed issued while a restore is pending ends on the library surface', async () => {
+      const session = createMemorySessionState()
+      let releaseRecall!: (value: StorageResult<SessionDirectoryHandle>) => void
+      const recallGate = new Promise<StorageResult<SessionDirectoryHandle>>(
+        (resolve) => {
+          releaseRecall = resolve
+        },
+      )
+      configureProjectSession({
+        session: { ...session, recallLibraryHandle: () => recallGate },
+      })
+      exposeProjectSessionTestApi()
+      const seedHomeRecents =
+        window.__photobooksProject?.seedHomeRecentsForTests
+      assert.ok(seedHomeRecents)
+      const restorePromise = tryRestore()
+      expect(getProjectSessionSnapshot().restorePending).toBe(true)
+      const seeded = seedHomeRecents(0)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      releaseRecall({ ok: false, code: 'not-found' })
+      await restorePromise
+      await seeded
+
+      const snapshot = getProjectSessionSnapshot()
+      expect(snapshot.surface).toBe('library')
+      expect(snapshot.libraryOpen).toBe(true)
+      expect(snapshot.restorePending).toBe(false)
+    })
+
     it('locked-elsewhere from home clears accessPhase on home', async () => {
       const storage = createMemoryLibraryStorage()
       const session = createMemorySessionState()
