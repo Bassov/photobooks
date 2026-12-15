@@ -21,7 +21,15 @@ const masterModules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
-const modules = { ...designModules, ...masterModules }
+// Design's table and its layers over the product's paper (Designer Spec rd-prod-w3 §3 KD2, §6 P22a).
+const surfaceModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/DesignSurface/Layers.tsx',
+    '../../uikit/src/design/DesignSurface/DesignTable.tsx',
+  ],
+  { eager: true },
+)
+const modules = { ...designModules, ...masterModules, ...surfaceModules }
 
 const resolvesAll = (mods: Record<string, Record<string, unknown>>) => {
   for (const [file, mod] of Object.entries(mods)) {
@@ -38,6 +46,11 @@ describe('polka kit Design door', () => {
   it('resolves each of the 4 master modules of Design', () => {
     expect(Object.keys(masterModules)).toHaveLength(4)
     resolvesAll(masterModules)
+  })
+
+  it('resolves each of the 2 Design surface modules', () => {
+    expect(Object.keys(surfaceModules)).toHaveLength(2)
+    resolvesAll(surfaceModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

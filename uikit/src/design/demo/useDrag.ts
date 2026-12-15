@@ -34,12 +34,10 @@ import { type DesignFrame, type DesignGuide, type DesignSpread, SPREAD_MM } from
 import { type DesignStart, type DesignView, movable } from "./state"
 import type { StepActions } from "./useHistory"
 
+import type { Grab } from "../types"
 /** What a press on the table took: a frame (Shift held or not; Alt carries a copy, D7), one of the selected frame's
  *  or the group's handles, or the paper or the table outside every frame, where a marquee starts (D8). */
-export type Grab =
-  | { frame: string; shift: boolean; alt?: boolean }
-  | { handle: HandleId }
-  | { marquee: true; shift: boolean }
+export type { Grab } from "../types"
 
 /** A copy carried with Alt let go: each new frame and the id of the frame it copies. */
 export interface Copied {

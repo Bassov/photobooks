@@ -142,6 +142,9 @@ export function Turned({
   )
 }
 
+/** `open` as a prop only when some edge is open (strict optional props). */
+const openProp = (open: FrameEdge[] | undefined): { open?: FrameEdge[] } => (open ? { open } : {})
+
 /** The edges of a frame its snap lines stand on (a middle leaves no edge open). */
 export function openEdges(lines: SnapState["lines"], id: string): FrameEdge[] | undefined {
   const open = lines.flatMap((l) => (l.frame === id && l.edge !== "m" && l.edge !== "c" ? [l.edge] : []))
@@ -224,7 +227,9 @@ export function Layers({
           />
         ))}
         {view.has("guides")
-          ? guides.map((g) => <GuideLine key={g.id} id={g.id} axis={g.axis} at={g.at} locked={g.locked} />)
+          ? guides.map((g) => (
+              <GuideLine key={g.id} id={g.id} axis={g.axis} at={g.at} {...(g.locked ? { locked: true } : {})} />
+            ))
           : null}
         {hovered ? (
           <Turned frame={hovered} id={hovered.id} angle={angleOf(angles, hovered.id)}>
@@ -243,9 +248,9 @@ export function Layers({
           </Turned>
         ) : null}
         {typing?.(handled)}
-        {group ? <GroupBox frame={group} screen={screen(group)} set={handles ?? undefined} /> : null}
+        {group ? <GroupBox frame={group} screen={screen(group)} {...(handles ? { set: handles } : {})} /> : null}
         {carried}
-        {drawn ? <NewFrame frame={drawn.box} open={openEdges(lines, drawn.id)} /> : null}
+        {drawn ? <NewFrame frame={drawn.box} {...openProp(openEdges(lines, drawn.id))} /> : null}
         {locks.map((f) => (
           <Turned key={f.id} frame={f} id={f.id} angle={angleOf(angles, f.id)}>
             {(box) => {

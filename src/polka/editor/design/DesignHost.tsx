@@ -1,0 +1,114 @@
+import { useSyncExternalStore, type ReactNode } from 'react'
+import { pageLabel } from '../../../core'
+import {
+  getBookStoreSnapshot,
+  getSpreadIdsSnapshot,
+  getSpreadPaintSnapshot,
+  subscribeBookStore,
+  subscribeSpread,
+} from '../../../editor/bookStore'
+import { PaperBox, Slot } from '../../kitBook'
+import { DesignTable, Layers } from '../../kitDesign'
+import { spreadBox } from '../frame/place'
+import { TableArea } from '../frame/TableArea'
+import { Paper } from '../paper/Paper'
+import { useView } from '../state/view'
+import { DesignBar } from './DesignBar'
+import { layerFrames, useBarTool, useViews } from './designView'
+import { Crop } from './slots/Crop'
+import { Grid } from './slots/Grid'
+import { Guides } from './slots/Guides'
+import { MasterItems } from './slots/MasterItems'
+import { Menu } from './slots/Menu'
+import { Select } from './slots/Select'
+import { Typing } from './slots/Typing'
+import { useCrop } from './state/crop'
+import { useHeld } from './state/held'
+import { useTyping } from './state/typing'
+
+export interface DesignHostProps {
+  /** The spread (or, wave 4, the master) on the table; default the view's. */
+  spreadId?: string | undefined
+  /** Above the table (wave 4's "Editing master" band). */
+  band?: ReactNode
+  /** In place of Design's bar (wave 4's master bar). */
+  bar?: ReactNode
+  /** What floats over the table and does not move with the view (the editor's `TableArea` `over`). */
+  over?: ReactNode
+}
+
+/**
+ * Design's table (Spec rd-prod-w3 §4, §6 P22a): the kit's `DesignTable` around P09b's table and camera; under the
+ * camera the kit's `Layers` over the product's `Paper` at the spread's 100 % box; Design's bar under the spread.
+ * The wave's slots stand in until their items replace them. The picked frame is the view's (P23a: the selection).
+ */
+export function DesignHost({ spreadId, band, bar, over }: DesignHostProps) {
+  const view = useView()
+  const id = spreadId ?? view.spreadId ?? ''
+  const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
+  const trim = useSyncExternalStore(
+    subscribeBookStore,
+    () => getBookStoreSnapshot().book.settings.trim,
+  )
+  const snapshot = useSyncExternalStore(
+    (listener) => subscribeSpread(id, listener),
+    () => getSpreadPaintSnapshot(id),
+  )
+  const tool = useBarTool()
+  const views = useViews()
+  const held = useHeld()
+  const typing = useTyping()
+  const crop = useCrop()
+
+  const index = ids.indexOf(id)
+  const pages = index < 0 ? '' : pageLabel(index, ids.length)
+  const box = spreadBox(trim)
+  const { frames, angles } =
+    snapshot === undefined
+      ? { frames: [], angles: {} }
+      : layerFrames(
+          snapshot.resolved.items,
+          snapshot.resolved.spreadWidthMm,
+          snapshot.resolved.spreadHeightMm,
+        )
+  return (
+    <DesignTable pages={pages} tool={tool} typing={typing?.frameId ?? null}>
+      {band}
+      <TableArea
+        over={
+          <>
+            {over}
+            {bar ?? <DesignBar spreadId={id} />}
+          </>
+        }
+      >
+        <Layers
+          paper={
+            <Paper
+              spreadId={id}
+              width={box.width}
+              parts={{ Box: PaperBox, Slot }}
+            />
+          }
+          pages={pages}
+          view={views}
+          frames={frames}
+          angles={angles}
+          size={{ w: box.width, h: box.height }}
+          selected={frames
+            .filter((f) => f.id === view.pickedFrame)
+            .map((f) => f.id)}
+          snap={held.snap}
+          under={<Grid />}
+          masters={<MasterItems />}
+          typed={typing?.frameId ?? null}
+          typing={() => <Typing />}
+          crop={crop === null ? null : { id: crop, box: <Crop /> }}
+        />
+        <Guides />
+        <Select />
+      </TableArea>
+      <Menu />
+    </DesignTable>
+  )
+}

@@ -1,9 +1,13 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef } from "react"
-import type { Grab } from "../demo/useDrag"
-import type { GuideGrab } from "../demo/useGuides"
-import type { TurnPlace } from "../demo/useTurn"
-import type { TextPress } from "../demo/useTyping"
-import { HANDLES, type DesignTool, type HandleId } from "../types"
+import {
+  HANDLES,
+  type DesignTool,
+  type Grab,
+  type GuideGrab,
+  type HandleId,
+  type TextPress,
+  type TurnPlace,
+} from "../types"
 
 /** What a press on the Design table means: a frame's id, `null` for the paper or the table (let go), `undefined`
  *  for what keeps its own press (a handle, the bar, the hand while it pans). */

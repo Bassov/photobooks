@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import type { TableStatus } from "../../frame/Table/Table"
+import type { GuideGrab } from "../types"
 import { DRAG_START_PX } from "./drag"
 import { type Box, dropsGuide, guideAt, guideWords } from "./guides"
 import type { DesignGuide, DesignSpread } from "./spreads"
@@ -8,7 +9,7 @@ import type { Push } from "./useHistory"
 
 /** What a press took: a guide on the spread, or a ruler a new guide is pulled out of (`v`: the left ruler gives an
  *  upright guide; `h`: the top ruler a lying one). */
-export type GuideGrab = { guide: string } | { ruler: DesignGuide["axis"] }
+export type { GuideGrab } from "../types"
 
 /** How long the line takes to leave after the gesture (spec rd-frame 4.1, `--t-move`); how long a note stands. */
 const OUT_MS = 240

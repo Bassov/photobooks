@@ -23,6 +23,7 @@ import {
 import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
 import { useFinishButton } from '../../finish/useFinishButton'
 import { TopBarView } from '../../kitFrame'
+import { setMode, useMode } from '../state/mode'
 import { back, useView } from '../state/view'
 import { loadKeyFont } from './keyFont'
 import {
@@ -50,6 +51,7 @@ function rename(project: ProjectSessionSnapshot, title: string): void {
  *  Ctrl Z, Ctrl Shift Z and Ctrl S are today's installers. */
 export function Bar({ onSize }: { onSize: () => void }) {
   const { view } = useView()
+  const mode = useMode()
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const history = useSyncExternalStore(
     subscribeHistory,
@@ -79,7 +81,8 @@ export function Bar({ onSize }: { onSize: () => void }) {
   return (
     <TopBarView
       view={view === 'book' ? 'book' : 'spread'}
-      mode="arrange"
+      mode={mode}
+      onMode={setMode}
       onBack={() => {
         if (view === 'book') void leaveEditorForLibrary()
         else back()
