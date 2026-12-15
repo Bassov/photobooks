@@ -258,6 +258,54 @@ const rowForms = (page: Page) =>
     }),
   )
 
+/** Paint of each row: the top element at its mark's and text's centres lies in that row, and the mark's clipped
+ *  pixels hold its own ink (near the mark's computed colour) on more than a few pixels, not only the card. */
+async function expectRowsPainted(page: Page) {
+  const tops = await rows(page).evaluateAll((lis) =>
+    lis.map((li) =>
+      [li.firstElementChild, li.querySelector('.pk-finish-check-t')].map(
+        (part) => {
+          const r = part?.getBoundingClientRect()
+          if (!r) return false
+          const top = document.elementFromPoint(
+            r.x + r.width / 2,
+            r.y + r.height / 2,
+          )
+          return top !== null && top.closest('li') === li
+        },
+      ),
+    ),
+  )
+  expect(tops.flat().length).toBeGreaterThan(0)
+  expect(tops.flat().every(Boolean), JSON.stringify(tops)).toBe(true)
+  const n = await rows(page).count()
+  for (let i = 0; i < n; i++) {
+    const mark = rows(page).nth(i).locator(':scope > :first-child')
+    const ink = await mark.evaluate((el) =>
+      (getComputedStyle(el).color.match(/\d+(\.\d+)?/g) ?? [])
+        .slice(0, 3)
+        .map(Number),
+    )
+    const box = await mark.boundingBox()
+    if (box === null) throw new Error(`row ${String(i)}: no mark`)
+    const grid = Array.from(
+      { length: Math.floor(box.width) * Math.floor(box.height) },
+      (_, k) => ({
+        x: k % Math.floor(box.width),
+        y: Math.floor(k / Math.floor(box.width)),
+      }),
+    )
+    const px = await pixelsAt(mark, grid)
+    const near = px.filter((c) =>
+      ink.every((v, k) => Math.abs((c[k] ?? 0) - v) <= 40),
+    ).length
+    expect(
+      near,
+      `row ${String(i)} mark ink ${JSON.stringify(ink)}`,
+    ).toBeGreaterThanOrEqual(6)
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
 })
@@ -368,11 +416,14 @@ test('S2 PE03 / PE02: the rows, their order and marks as the kit’s', async ({
       color: k?.color,
     })
   }
+  // paint: the look triangles and the tick in the kit's colour, the sentences on top in their rows
+  await expectRowsPainted(page)
 
   // a clean book: the two ticks of PE02
   await page.keyboard.press('Escape')
   await openSheet(page, [])
   expect(await rowForms(page)).toEqual(kitClean)
+  await expectRowsPainted(page)
   await expect(rows(page).last().locator('.pk-finish-check-t')).toHaveText(
     'Nothing to look at in the photos, the text and the cover',
   )
