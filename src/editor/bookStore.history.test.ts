@@ -249,6 +249,43 @@ describe('bookStore history: page numbers', () => {
     })
   }
 
+  it('moving master photos to the spreads is no step and keeps the history', () => {
+    const book = makeBook()
+    resetBookStore({
+      book: {
+        ...book,
+        parents: [
+          {
+            id: 'pA',
+            name: 'Master A',
+            frames: [
+              { id: 'logo', rect: { x: 1, y: 1, width: 5, height: 5 }, z: 1 },
+            ],
+            guides: [],
+          },
+        ],
+        defaultParentId: 'pA',
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    dispatchBookOp({ type: 'addSpread', id: 'extra' })
+    dispatchBookOp({ type: 'addSpread', id: 'more' })
+    undoBook()
+    const before = getHistorySnapshot()
+    dispatchBookOp({ type: 'moveParentPhotosToSpreads' })
+    const moved = getBookStoreSnapshot().book
+    expect(moved.parents?.[0]?.frames).toEqual([])
+    expect(
+      moved.spreads.every((s) => s.frames.some((f) => f.id === 'logo')),
+    ).toBe(true)
+    expect(getHistorySnapshot()).toEqual(before)
+    expect(before).toEqual(
+      expect.objectContaining({ canUndo: true, canRedo: true }),
+    )
+  })
+
   it('undo and redo step master page numbers and book numbering', () => {
     loadMasterBook()
     dispatchBookOp({
