@@ -291,8 +291,13 @@ describe('FinishHost', () => {
       expect(links.map((l) => l.getAttribute('data-shows'))).toStrictEqual([
         'missing',
       ])
+      // P18 built the missing files' review: its Show closes the sheet onto it
       fireEvent.click(links[0] ?? document.body)
-      expect(sheet()).not.toBeNull()
+      expect(sheet()).toBeNull()
+      const { isReviewOpen, setReviewOpen } =
+        await import('../editor/missing/missingModel')
+      expect(isReviewOpen()).toBe(true)
+      setReviewOpen(false)
     })
 
     it('the next closing gives Finish the focus again', async () => {

@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+  subscribeBookStore,
+} from '../../../editor/bookStore'
+import {
+  cancelFolderRescan,
+  getPhotoRootSessionSnapshot,
+  rescanPhotoFolderNow,
+  subscribePhotoRootSession,
+} from '../../../editor/photoRootSession'
+import { installRelinkAutoDetect } from '../../../editor/relink/autoDetect'
+import { detectMissingAssets } from '../../../editor/relink/detect'
+import {
+  clearPendingRelinkMatches,
+  rescanRelinkFiles,
+  resolvePendingRelink,
+} from '../../../editor/relink/rescan'
+import {
+  getFoundRelinkIds,
+  getRelinkStatuses,
+  missingCount,
+  replaceRelinkStatuses,
+  subscribeRelink,
+} from '../../../editor/relink/statusStore'
+import { MissingReview } from '../../kitBook'
+import { say } from '../state/toasts'
+import {
+  folderFiles,
+  missingRows,
+  relinkedText,
+  removeOps,
+  setReviewOpen,
+  stillMissingText,
+} from './missingModel'
+
+const readBook = () => getBookStoreSnapshot().book
+
+/** Chrome's folder dialog, read only; closed: null. */
+async function pickFolder(): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return (await window.showDirectoryPicker?.({ mode: 'read' })) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** The toast's key: one cause, one key. */
+const TOAST = 'missing-review'
+
+/** The review closes once no file is missing (the tray's link leaves with it). */
+function closeWhenDone(): boolean {
+  if (missingCount() > 0) return false
+  setReviewOpen(false)
+  return true
+}
+
+/** The review of missing files (Spec rd-prod-w2 §8 P18): the kit's `MissingReview` over today's relink store. */
+export function ReviewHost() {
+  const book = useSyncExternalStore(subscribeBookStore, readBook)
+  const statuses = useSyncExternalStore(subscribeRelink, getRelinkStatuses)
+  const found = useSyncExternalStore(subscribeRelink, getFoundRelinkIds)
+  const folder =
+    useSyncExternalStore(subscribePhotoRootSession, getPhotoRootSessionSnapshot)
+      .photoFolderLabel ??
+    book.title ??
+    ''
+  const [looking, setLooking] = useState<string | null>(null)
+  const [foundIn, setFoundIn] = useState(folder)
+  // a search that is stopped or followed by another one says nothing when it ends
+  const run = useRef(0)
+  const files = missingRows(book, statuses, found, foundIn)
+
+  const check = async () => {
+    const mine = ++run.current
+    setLooking(folder)
+    await rescanPhotoFolderNow()
+    if (mine !== run.current) return
+    detectMissingAssets({ openDialog: false })
+    setLooking(null)
+    if (!closeWhenDone()) say({ key: TOAST, text: stillMissingText(folder) })
+  }
+  const look = async () => {
+    const directory = await pickFolder()
+    if (directory === null) return
+    const mine = ++run.current
+    setLooking(directory.name)
+    // another folder only finds files: the photos it does not hold are not missing for that
+    const before = getRelinkStatuses()
+    const staged = await rescanRelinkFiles(await folderFiles(directory))
+    replaceRelinkStatuses(before)
+    if (mine !== run.current) {
+      clearPendingRelinkMatches()
+      return
+    }
+    setFoundIn(directory.name)
+    setLooking(null)
+    if (staged.matched.length === 0)
+      say({ key: TOAST, text: stillMissingText(folder) })
+  }
+
+  return (
+    <MissingReview
+      folder={folder}
+      files={files}
+      state={looking === null ? 'rest' : 'looking'}
+      {...(looking === null ? {} : { looking })}
+      onLook={() => {
+        void look()
+      }}
+      onCheck={() => {
+        void check()
+      }}
+      onStop={() => {
+        run.current += 1
+        cancelFolderRescan()
+        clearPendingRelinkMatches()
+        setLooking(null)
+      }}
+      onRelink={() => {
+        void resolvePendingRelink().then((n) => {
+          say({ key: TOAST, text: relinkedText(n) })
+          closeWhenDone()
+        })
+      }}
+      onRemove={(id) => {
+        // every place of the photo in one step: one Undo puts it back
+        const key = `missing-remove:${id}:${String(Date.now())}`
+        for (const op of removeOps(readBook(), id))
+          dispatchBookOp(op, key, 'Remove photo')
+      }}
+    />
+  )
+}
+
+/** The open book's files are checked as today's editor does (its `RelinkHost` without the old dialog); leaving the
+ *  editor closes the review. */
+export function MissingWatch() {
+  useEffect(() => {
+    const off = installRelinkAutoDetect()
+    return () => {
+      off()
+      setReviewOpen(false)
+    }
+  }, [])
+  return null
+}

@@ -383,6 +383,18 @@ describe('TrayHost', () => {
     expect(book().spreads[0]?.frames[1]?.assetId).toBe('c')
   })
 
+  it('opens the review of missing files from the link', () => {
+    draw()
+    act(() => {
+      replaceRelinkStatuses(new Map([['b', 'missing']]))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Missing files' })).toBeNull()
+    fireEvent.click(screen.getByText('1 missing'))
+    expect(
+      screen.getByRole('dialog', { name: 'Missing files' }).textContent,
+    ).toContain('1 photo is not in')
+  })
+
   it('asks for each photo thumb and shows one that lands', async () => {
     Object.assign(URL, {
       createObjectURL: () => 'blob:thumb-b',

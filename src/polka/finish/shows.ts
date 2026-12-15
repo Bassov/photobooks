@@ -1,4 +1,5 @@
 import { getSpreadIdsSnapshot } from '../../editor/bookStore'
+import { openReview } from '../editor/missing/missingModel'
 import { back, open, pickFrame } from '../editor/state/view'
 import {
   CHECKING,
@@ -30,8 +31,8 @@ export type CloseThen = (after: () => void) => void
  */
 export function places(): Places {
   return {
-    // P18: the missing photos' review is a stand-in (`editor/missing/reviewSlot.tsx`)
-    missing: null,
+    // P18: the tray's review of missing files opens
+    missing: openReview,
     // P34: the Cover on the table is a stand-in (`editor/slots/Cover.tsx`)
     cover: null,
     // P37: Book settings is a stand-in (`editor/slots/BookSettings.tsx`)

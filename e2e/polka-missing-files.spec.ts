@@ -1,0 +1,455 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures/coverage'
+import { standInPng } from './fixtures/samplePhotos'
+
+// The product's review of missing files on the kit's MissingReview (Designer Spec rd-prod-w2 §8 P18, Musts X1–X5).
+// Books are made from OPFS photo folders behind the folder dialog's double (as `polka-tray.spec.ts`); a file goes
+// missing when it is moved out of the folder and the book is opened again; `move` keeps its size and date, so the
+// relink's match by name, size and date finds it in another folder.
+
+declare global {
+  interface Window {
+    __pickerCalls?: number
+    __pickerAnswers?: string[]
+  }
+}
+
+const SAMPLE_HOST = 'https://polka-demo-photos.photobooks-bassov.workers.dev/'
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+type FileSpec = readonly [name: string, bytes: number[]]
+
+const GROUNDS = [
+  '#c0392b',
+  '#2e86c1',
+  '#28b463',
+  '#d4ac0d',
+  '#8e44ad',
+  '#16a085',
+  '#d35400',
+  '#2c3e50',
+  '#7f8c8d',
+  '#e84393',
+  '#00b894',
+  '#6c5ce7',
+]
+const photos = (n: number): FileSpec[] =>
+  GROUNDS.slice(0, n).map(
+    (ground, i) =>
+      [
+        `p${String(i + 1).padStart(2, '0')}.png`,
+        [...standInPng(1200, 800, ground)],
+      ] as const,
+  )
+
+/** The folder dialog's double: each call answers the next OPFS folder of `window.__pickerAnswers`. */
+async function stubPicker(page: Page, answers: string[]) {
+  await page.addInitScript((given) => {
+    window.__pickerCalls = 0
+    window.__pickerAnswers = given
+    Object.defineProperty(window, 'showDirectoryPicker', {
+      configurable: true,
+      value: async () => {
+        const answer = window.__pickerAnswers?.[window.__pickerCalls ?? 0]
+        window.__pickerCalls = (window.__pickerCalls ?? 0) + 1
+        if (answer === undefined || answer === 'abort') {
+          throw new DOMException('closed', 'AbortError')
+        }
+        const root = await navigator.storage.getDirectory()
+        return root.getDirectoryHandle(answer, { create: true })
+      },
+    })
+  }, answers)
+}
+
+/** The next folder dialogs answer `answers` (a reload starts the double again). */
+const answerNext = (page: Page, answers: string[]) =>
+  page.evaluate((given) => {
+    window.__pickerCalls = 0
+    window.__pickerAnswers = given
+  }, answers)
+
+async function folder(page: Page, name: string, files: readonly FileSpec[]) {
+  await page.evaluate(
+    async ({ name, files }) => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle(name, { create: true })
+      for (const [file, bytes] of files) {
+        const handle = await dir.getFileHandle(file, { create: true })
+        const writable = await handle.createWritable()
+        await writable.write(new Uint8Array(bytes))
+        await writable.close()
+      }
+    },
+    { name, files },
+  )
+}
+
+/** The files `names` move from OPFS folder `from` to `to` (size and date kept). */
+async function move(
+  page: Page,
+  names: readonly string[],
+  from: string,
+  to: string,
+) {
+  await page.evaluate(
+    async ({ names, from, to }) => {
+      const root = await navigator.storage.getDirectory()
+      const source = await root.getDirectoryHandle(from, { create: true })
+      const target = await root.getDirectoryHandle(to, { create: true })
+      for (const name of names) {
+        const handle = (await source.getFileHandle(
+          name,
+        )) as FileSystemFileHandle & {
+          move: (dir: FileSystemDirectoryHandle) => Promise<void>
+        }
+        await handle.move(target)
+      }
+    },
+    { names, from, to },
+  )
+}
+
+interface Api {
+  getBookStoreSnapshot: () => {
+    book: {
+      gallery: string[]
+      assets: Record<string, { relativePath?: string }>
+      spreads: { id: string; frames: { id: string; assetId?: string }[] }[]
+    }
+    importRunning: boolean
+  }
+  dispatchBookOpForTests: (op: Record<string, unknown>) => void
+}
+
+const api = (page: Page) =>
+  page.evaluate(() => {
+    const a = window.__photobooksProject as unknown as Api | undefined
+    if (!a) throw new Error('no test api')
+    const { book, importRunning } = a.getBookStoreSnapshot()
+    const names: Record<string, string> = {}
+    for (const [id, asset] of Object.entries(book.assets)) {
+      names[id] = asset.relativePath?.split('/').pop() ?? id
+    }
+    return { spreads: book.spreads, names, importRunning }
+  })
+
+async function dispatch(page: Page, op: Record<string, unknown>) {
+  await page.evaluate((bookOp) => {
+    const a = window.__photobooksProject as unknown as Api | undefined
+    if (!a) throw new Error('no test api')
+    a.dispatchBookOpForTests(bookOp)
+  }, op)
+}
+
+const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
+const link = (page: Page) =>
+  tray(page).getByRole('button', { name: /missing$/ })
+const review = (page: Page) =>
+  page.getByRole('dialog', { name: 'Missing files' })
+const reviewRows = (page: Page) =>
+  review(page).getByRole('list', { name: 'Files' }).getByRole('listitem')
+const triangles = (page: Page) => page.locator('.pk-slot[data-kind="missing"]')
+
+async function settled(page: Page) {
+  await expect(page.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'editor',
+    { timeout: 30_000 },
+  )
+  await expect(tray(page)).toBeVisible({ timeout: 30_000 })
+  await expect
+    .poll(async () => (await api(page)).importRunning, { timeout: 30_000 })
+    .toBe(false)
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** `?ui=polka`, the library `Polka`, a book from the OPFS folder `Trip` holding `files`. */
+async function makeBook(page: Page, files: readonly FileSpec[]) {
+  await stubPicker(page, ['Polka', 'Trip'])
+  await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
+  await page.goto('/?ui=polka')
+  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Books are kept in Polka' }),
+  ).toBeVisible()
+  await folder(page, 'Trip', files)
+  await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
+  await settled(page)
+}
+
+/** The placed frames, in the book's order. */
+async function placed(page: Page) {
+  const { spreads, names } = await api(page)
+  return spreads.flatMap((s, index) =>
+    s.frames
+      .filter((f) => f.assetId !== undefined)
+      .map((f) => ({
+        index,
+        spreadId: s.id,
+        frameId: f.id,
+        assetId: f.assetId ?? '',
+        name: names[f.assetId ?? ''] ?? '',
+      })),
+  )
+}
+
+/** Two photos of one spread: their files, and the spread's index. */
+async function twoOnOneSpread(page: Page) {
+  const frames = await placed(page)
+  const pair = frames.filter(
+    (f, _, all) => all.filter((g) => g.spreadId === f.spreadId).length >= 2,
+  )
+  const [a, b] = pair.filter((f) => f.spreadId === pair[0]?.spreadId)
+  if (a === undefined || b === undefined) throw new Error('no spread of two')
+  return { a, b }
+}
+
+/** `value`, or a failed run naming `what`. */
+function need<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`no ${what}`)
+  return value
+}
+
+/** A row's pages for spread `index` (its first words: `page 1`, `pages 2–`). */
+const pagesOf = (index: number) =>
+  index === 0 ? 'page 1' : `pages ${String(index * 2)}–`
+
+/** The book saved, then opened again: the files moved away are missing. */
+async function reopen(page: Page) {
+  await page.keyboard.press('Control+s')
+  await page.reload()
+  await settled(page)
+}
+
+/** What stands at the centre of `selector`'s first box is inside it. */
+const onTop = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      )
+      return hit !== null && el.contains(hit)
+    })
+
+test('X1 two files gone: cells say 2 missing, frames show ▲, the tray link opens the review as the kit’s 02', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a, b } = await twoOnOneSpread(page)
+  await move(page, [a.name, b.name], 'Trip', 'Away')
+  await reopen(page)
+
+  await expect(link(page)).toHaveText('2 missing')
+  await expect(
+    page
+      .getByRole('region', { name: 'Whole book' })
+      .getByRole('listitem', { name: /2 missing/ }),
+  ).toHaveCount(1)
+  await expect(triangles(page)).toHaveCount(2)
+  // paint: each ▲ frame is on top at its middle (nothing over it), its triangle drawn
+  expect(await onTop(page, '.pk-slot[data-kind="missing"]')).toBe(true)
+  await expect(triangles(page).first().locator('svg')).toBeVisible()
+
+  await link(page).click()
+  await expect(review(page)).toBeVisible()
+  await expect(review(page).locator('b')).toHaveText('2 photos are not in Trip')
+  await expect(review(page).locator('p')).toHaveText(
+    'The files were moved, renamed or deleted. Their frames print empty until the photos are back.',
+  )
+  await expect(reviewRows(page)).toHaveCount(2)
+  await expect(reviewRows(page).first()).toContainText(a.name)
+  await expect(reviewRows(page).first()).toContainText(pagesOf(a.index))
+  await expect(
+    review(page).getByRole('button', { name: 'Look in another folder…' }),
+  ).toBeFocused()
+  await expect(
+    review(page).getByRole('link', { name: 'Check the folder again' }),
+  ).toBeVisible()
+  // paint: the review stands on top of the table
+  expect(await onTop(page, '.pk-missrev')).toBe(true)
+})
+
+test('X2 Check the folder again after the files return clears all', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a, b } = await twoOnOneSpread(page)
+  await move(page, [a.name, b.name], 'Trip', 'Away')
+  await reopen(page)
+  await expect(link(page)).toHaveText('2 missing')
+  await link(page).click()
+
+  // nothing back yet: the toast says so, the rows stay
+  await review(page)
+    .getByRole('link', { name: 'Check the folder again' })
+    .click()
+  await expect(page.getByText('The files are still not in Trip')).toBeVisible()
+  await expect(reviewRows(page)).toHaveCount(2)
+
+  await move(page, [a.name, b.name], 'Away', 'Trip')
+  await review(page)
+    .getByRole('link', { name: 'Check the folder again' })
+    .click()
+  await expect(link(page)).toHaveCount(0)
+  await expect(review(page)).toHaveCount(0)
+  await expect(triangles(page)).toHaveCount(0)
+  await expect(
+    page
+      .getByRole('region', { name: 'Whole book' })
+      .getByRole('listitem', { name: /missing/ }),
+  ).toHaveCount(0)
+})
+
+test('X3 another folder holding one of the two: Relink leaves one row', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const { a, b } = await twoOnOneSpread(page)
+  await move(page, [a.name], 'Trip', 'Away')
+  await move(page, [b.name], 'Trip', 'Gone')
+  await reopen(page)
+  await answerNext(page, ['Away'])
+  await link(page).click()
+  await review(page)
+    .getByRole('button', { name: 'Look in another folder…' })
+    .click()
+  await expect(review(page).locator('b')).toHaveText('1 of 2 photos found')
+  await expect(reviewRows(page).filter({ hasText: a.name })).toContainText(
+    'Found in Away',
+  )
+  await review(page).getByRole('button', { name: 'Relink 1 photo' }).click()
+  await expect(page.getByText('1 photo relinked')).toBeVisible()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(b.name)
+  await expect(link(page)).toHaveText('1 missing')
+  await expect(triangles(page)).toHaveCount(1)
+})
+
+test('X4 a file on the cover and in a frame has one row saying cover', async ({
+  page,
+}) => {
+  await makeBook(page, photos(6))
+  const first = need((await placed(page))[0], 'a placed photo')
+  await dispatch(page, { type: 'setCoverPhoto', assetId: first.assetId })
+  await move(page, [first.name], 'Trip', 'Away')
+  await reopen(page)
+  await expect(link(page)).toHaveText('1 missing')
+  await link(page).click()
+  await expect(reviewRows(page)).toHaveCount(1)
+  await expect(reviewRows(page).first()).toContainText(first.name)
+  await expect(reviewRows(page).first()).toContainText('cover')
+
+  // its cross: the photo leaves its frames and the cover in one step; one Undo puts it back
+  const before = (await placed(page)).filter(
+    (f) => f.assetId === first.assetId,
+  ).length
+  expect(before).toBeGreaterThan(0)
+  await review(page)
+    .getByRole('button', { name: `Remove ${first.name} from the book` })
+    .click()
+  await expect(reviewRows(page).first()).toContainText('in no frame')
+  expect(
+    (await placed(page)).filter((f) => f.assetId === first.assetId),
+  ).toHaveLength(0)
+  await page.keyboard.press('Escape')
+  await expect(review(page)).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect
+    .poll(
+      async () =>
+        (await placed(page)).filter((f) => f.assetId === first.assetId).length,
+    )
+    .toBe(before)
+})
+
+test.describe('X5 missing-assets-relink on the new screen', () => {
+  test('nothing missing: no link, no ▲', async ({ page }) => {
+    await makeBook(page, photos(4))
+    await reopen(page)
+    await expect(tray(page).locator('[data-photo]')).toHaveCount(4)
+    await expect(link(page)).toHaveCount(0)
+    await expect(triangles(page)).toHaveCount(0)
+  })
+
+  test('a long review scrolls inside its popover, the page does not scroll', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 520 })
+    const all = photos(12)
+    await makeBook(page, all)
+    await move(
+      page,
+      all.map(([name]) => name),
+      'Trip',
+      'Away',
+    )
+    await reopen(page)
+    await expect(link(page)).toHaveText('12 missing')
+    await link(page).click()
+    await expect(reviewRows(page)).toHaveCount(12)
+    const pop = page.locator('.pk-missrev')
+    const scroll = await pop.evaluate((el) => ({
+      overflow: el.scrollHeight > el.clientHeight,
+      bottom: el.getBoundingClientRect().bottom,
+    }))
+    expect(scroll.overflow).toBe(true)
+    expect(scroll.bottom).toBeLessThanOrEqual(520)
+    await pop.hover()
+    await page.mouse.wheel(0, 400)
+    await expect
+      .poll(() => pop.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0)
+    expect(
+      await page.evaluate(() => [
+        window.scrollX,
+        window.scrollY,
+        document.documentElement.scrollHeight <= window.innerHeight,
+      ]),
+    ).toStrictEqual([0, 0, true])
+  })
+
+  test('another folder by name, size and date, then Relink clears the link', async ({
+    page,
+  }) => {
+    await makeBook(page, photos(6))
+    const { a, b } = await twoOnOneSpread(page)
+    await move(page, [a.name, b.name], 'Trip', 'Away')
+    await reopen(page)
+    await answerNext(page, ['Away'])
+    await link(page).click()
+    await review(page)
+      .getByRole('button', { name: 'Look in another folder…' })
+      .click()
+    await review(page).getByRole('button', { name: 'Relink 2 photos' }).click()
+    await expect(page.getByText('2 photos relinked')).toBeVisible()
+    await expect(link(page)).toHaveCount(0)
+    await expect(triangles(page)).toHaveCount(0)
+  })
+
+  test('the tray scrolls while the folder is read, the page does not', async ({
+    page,
+  }) => {
+    const all = photos(12)
+    await makeBook(page, all)
+    await move(page, [need(all[0], 'a photo')[0]], 'Trip', 'Away')
+    await reopen(page)
+    await link(page).click()
+    await review(page)
+      .getByRole('link', { name: 'Check the folder again' })
+      .click()
+    await page.keyboard.press('Escape')
+    const strip = tray(page).locator('.pk-tray-strip')
+    await strip.hover()
+    await page.mouse.wheel(0, 300)
+    expect(
+      await page.evaluate(() => [window.scrollX, window.scrollY]),
+    ).toStrictEqual([0, 0])
+    await expect(link(page)).toHaveText('1 missing')
+  })
+})

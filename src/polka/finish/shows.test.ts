@@ -56,7 +56,19 @@ afterEach(() => {
 
 describe('places', () => {
   it('is null for every place not built on main', () => {
-    expect(places()).toStrictEqual(NONE)
+    const { missing, ...rest } = places()
+    const { missing: none, ...unbuilt } = NONE
+    expect(none).toBeNull()
+    expect(rest).toStrictEqual(unbuilt)
+    expect(missing).not.toBeNull()
+  })
+
+  it('missing: opens the tray’s review of missing files', async () => {
+    const { isReviewOpen, setReviewOpen } =
+      await import('../editor/missing/missingModel')
+    go('missing', ROW, places())()
+    expect(isReviewOpen()).toBe(true)
+    setReviewOpen(false)
   })
 })
 
