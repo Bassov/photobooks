@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react"
-import { FailBlock } from "../../finish/FailBlock/FailBlock"
-import { Button } from "../../ui/Button/Button"
-import { Link } from "../../ui/Link/Link"
-import { FormFoot } from "../FormFoot/FormFoot"
+// FormFoot's rules stand before HelpCard's in the kit's stylesheet, as when this file drew the form itself
+import "../FormFoot/FormFoot.css"
 import { HelpCard } from "../HelpCard/HelpCard"
 import { KeptKey } from "../KeptKey/KeptKey"
+import { KeysWayView, type KeyMessages as Messages } from "../Hosting/KeysWayView"
 import { SetupWay } from "./SetupWay"
-import { KeyForm } from "../KeyForm/KeyForm"
 import {
   allRight,
   checkedWhen,
@@ -29,8 +27,6 @@ import {
   TOKEN_NAME,
   WHY,
 } from "./hosting"
-
-type Messages = Partial<Record<KeyField, string>>
 
 /** The messages of a scenario that opens with its shapes checked (HK03). */
 function messagesAt(start: HostingStart | undefined): Messages {
@@ -63,7 +59,8 @@ interface KeyWayProps {
  *  block over the foot, its reason's fields outlined, focus on the first of them (or on `Connect`). The secret is
  *  read from its field on `Connect` and emptied; only whether it is right reaches state. Over a kept key
  *  (`Replace key…`) the account, bucket and address are filled in, the two key fields empty, `Cancel` stands
- *  before `Connect` and the link to the other way is not shown. */
+ *  before `Connect` and the link to the other way is not shown. `KeysWayView` draws it; the sample's shapes and
+ *  machine live here. */
 function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
   const { phase, why, replacing, round } = hosting.state
   const first = round === 0 && replacing !== true
@@ -112,48 +109,23 @@ function KeyWay({ hosting, start, idOf, connectId }: KeyWayProps) {
     hosting.check(values)
   }
 
-  const right = allRight(values, secretRight)
   return (
-    <>
-      <KeyForm
-        values={values}
-        messages={messages}
-        outlined={outlined}
-        readOnly={checking}
-        idOf={idOf}
-        secretAtStart={first ? start?.secret : undefined}
-        onChange={change}
-        onLeave={leave}
-      />
-      {phase === "failed" && why ? <FailBlock head={WHY[why][0]} reason={WHY[why][1]} /> : null}
-      <FormFoot note={phase === "failed" ? undefined : HOST.foot}>
-        {replacing ? (
-          <Button size={28} isDisabled={checking} onPress={hosting.cancel}>
-            {HOST.kept.cancel}
-          </Button>
-        ) : null}
-        <Button
-          id={connectId}
-          form="main"
-          size={28}
-          isDisabled={!checking && !right}
-          isPending={checking}
-          onPress={connect}
-        >
-          {checking ? HOST.checking : HOST.connect}
-        </Button>
-      </FormFoot>
-      {replacing ? null : (
-        <p className="pk-set-swap">
-          <Link onPress={hosting.swap}>
-            {HOST.swap}
-          </Link>
-        </p>
-      )}
-      <span className="pk-set-said" role="status">
-        {checking ? HOST.said.checking : ""}
-      </span>
-    </>
+    <KeysWayView
+      values={values}
+      messages={messages}
+      outlined={outlined}
+      phase={phase}
+      failed={phase === "failed" && why ? { head: WHY[why][0], reason: WHY[why][1] } : undefined}
+      ready={allRight(values, secretRight)}
+      idOf={idOf}
+      connectId={connectId}
+      secretAtStart={first ? start?.secret : undefined}
+      onChange={change}
+      onLeave={leave}
+      onConnect={connect}
+      onCancel={replacing ? hosting.cancel : undefined}
+      swap={replacing ? undefined : hosting.swap}
+    />
   )
 }
 
