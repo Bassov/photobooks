@@ -22,13 +22,16 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/frame/ZoomItem/ZoomItem.tsx',
     '../../uikit/src/frame/PhotoBar/PhotoBar.tsx',
     '../../uikit/src/frame/PhotoBar/placePhotoBar.ts',
+    '../../uikit/src/frame/Tray/Tray.tsx',
+    '../../uikit/src/frame/Tray/trayModel.ts',
+    '../../uikit/src/frame/Tray/trayFolder.ts',
   ],
   { eager: true },
 )
 
 describe('polka kit frame door', () => {
-  it('resolves each of the 17 frame modules', () => {
-    expect(Object.keys(modules)).toHaveLength(17)
+  it('resolves each of the 20 frame modules', () => {
+    expect(Object.keys(modules)).toHaveLength(20)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
