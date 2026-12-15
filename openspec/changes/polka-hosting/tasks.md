@@ -16,3 +16,7 @@
 
 1. `?ui=polka`, open Settings › Hosting: five fields, help card at the right; type five right values → `Connect` on.
 2. A wrong account + Tab: the kit's sentence under it; a held check answered `key`: key fields outlined.
+
+manual-qa (2026-12-15): harness blocker on both, "expected editor-shell visible / observed missing" (the harness
+waits for the old editor shell, not `?ui=polka`). Evidence instead: e2e `polka-hosting.spec.ts` HK01, HK02, HK03,
+HK05–HK07 `key` (13/13 green locally).
