@@ -158,7 +158,8 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
   })
 
   it('no layout suits (the stand-in): no picker, Shuffle off', () => {
-    draw()
+    // s0 holds no photo: no layout suits it
+    draw('s0')
     expect(
       bar().querySelector('[aria-label="Layouts for this spread"]'),
     ).toBeNull()
@@ -170,20 +171,23 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
   })
 
   it('layouts given: they stand in the bar, Shuffle on', () => {
+    const shuffle = vi.fn()
     act(() => {
       open('s1')
     })
     render(
       <TableArea>
-        <SpreadHost spreadId="s1" layouts={<i data-testid="lays" />} />
+        <SpreadHost
+          spreadId="s1"
+          layouts={{ row: <i data-testid="lays" />, shuffle }}
+        />
       </TableArea>,
     )
     expect(bar().contains(screen.getByTestId('lays'))).toBe(true)
-    expect(
-      screen
-        .getByRole('button', { name: 'Shuffle' })
-        .hasAttribute('aria-disabled'),
-    ).toBe(false)
+    const press = screen.getByRole('button', { name: 'Shuffle' })
+    expect(press.hasAttribute('aria-disabled')).toBe(false)
+    fireEvent.click(press)
+    expect(shuffle).toHaveBeenCalledTimes(1)
   })
 
   it('a spread no longer in the book: no bar, no paper', () => {
