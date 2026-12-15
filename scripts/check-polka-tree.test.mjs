@@ -9,6 +9,7 @@ import {
   COVER_MODULES,
   DESIGN_MODULES,
   FINISH_MODULES,
+  FINISH_PICKS,
   FRAME_MODULES,
   KIT_BOOK_TS,
   KIT_COVER_TS,
@@ -102,7 +103,7 @@ const doorOf = (mods) =>
   `${mods.map((m) => `export * from '../../uikit/src/${m}'`).join('\n')}\n`
 const goodFrameDoor = doorOf(FRAME_MODULES)
 const goodBookDoor = doorOf(BOOK_MODULES)
-const goodFinishDoor = doorOf(FINISH_MODULES)
+const goodFinishDoor = `${doorOf(FINISH_MODULES)}${FINISH_PICKS.join('\n')}\n`
 const goodCoverDoor = doorOf(COVER_MODULES)
 const goodSettingsDoor = doorOf(SETTINGS_MODULES)
 const goodShelfDoor = doorOf(SHELF_MODULES)
@@ -363,6 +364,9 @@ describe('checkPolkaTree', () => {
       ...FINISH_MODULES.map(
         (m) => `src/polka/kitFinish.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
+      ...FINISH_PICKS.map(
+        (l) => `src/polka/kitFinish.ts:1: T1 door (no line for ${l})`,
+      ),
       ...COVER_MODULES.map(
         (m) => `src/polka/kitCover.ts:1: T1 door (no line for uikit/src/${m})`,
       ),
@@ -385,6 +389,7 @@ describe('checkPolkaTree', () => {
         FRAME_MODULES.length +
         BOOK_MODULES.length +
         FINISH_MODULES.length +
+        FINISH_PICKS.length +
         COVER_MODULES.length +
         SETTINGS_MODULES.length +
         SHELF_MODULES.length +
@@ -399,6 +404,45 @@ describe('checkPolkaTree', () => {
       'src/polka/notes.txt': 'flex zoom',
     })
     expect(checkPolkaTree(root)).toEqual([])
+  })
+
+  it('opens the Finish parts P39a needs, the cards held back, and settles CheckList', () => {
+    expect(FINISH_MODULES).toEqual([
+      'finish/CopyLine/CopyLine',
+      'finish/FailBlock/FailBlock',
+      'finish/FinishSheet/FinishSheet',
+      'finish/OutcomeCard/OutcomeCard',
+      'finish/ResultFoot/ResultFoot',
+      'finish/FinishSheet/grow',
+      'finish/BookSide/BookSide',
+      'finish/CheckList/CheckList',
+      'finish/PdfOptions/PdfOptions',
+      'finish/RunBlock/RunBlock',
+      'finish/words',
+      'finish/check',
+      'finish/options',
+      'finish/run',
+      'finish/cards',
+      'finish/hidden',
+      'finish/FinishSheet/useGrow',
+    ])
+    expect(FINISH_PICKS).toEqual([
+      "export { CheckList } from '../../uikit/src/finish/CheckList/CheckList'",
+      "export type { CheckList as CheckState } from '../../uikit/src/finish/check'",
+    ])
+  })
+
+  it('T1 holds the Finish door picks after its module lines, in order', () => {
+    const lines = goodFinishDoor.trimEnd().split('\n')
+    const [pickA, pickB] = lines.splice(-2)
+    const root = tmpRoot({
+      ...closedStandIns,
+      ...goodDoors,
+      [KIT_FINISH_TS]: [...lines, pickB, pickA, ''].join('\n'),
+    })
+    expect(checkPolkaTree(root).map(formatFinding)).toEqual([
+      `src/polka/kitFinish.ts:${lines.length + 1}: T1 door (out of folder order: ${pickB})`,
+    ])
   })
 
   it('T1 fails a Finish door line out of order or not its own', () => {

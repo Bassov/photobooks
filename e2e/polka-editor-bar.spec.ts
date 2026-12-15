@@ -167,10 +167,21 @@ async function tipOf(page: Page, loc: Locator) {
   await hover(page, loc)
   const t = tip(page)
   const anchor = await loc.elementHandle()
-  // fonts loaded, the tooltip settled (two reads one frame apart agree),
-  // then the control and the tooltip read in the same frame
-  const m = await t.evaluate(async (el, a) => {
-    await document.fonts.ready
+  // the tooltip as it first stands; then the faces of its own words loaded
+  // (`fonts.ready` can resolve before a block face that a just-opened tooltip
+  // asked for: polka-bar-tooltip-pixel), the tooltip settled (three reads a
+  // frame apart agree), then the control and the tooltip read in one frame
+  const { first, ...m } = await t.evaluate(async (el, a) => {
+    const first = el.getBoundingClientRect()
+    await Promise.all(
+      [el, ...el.querySelectorAll('*')].map((n) => {
+        const cs = getComputedStyle(n)
+        return document.fonts.load(
+          `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
+          n.textContent,
+        )
+      }),
+    )
     const frame = () =>
       new Promise<void>((r) => {
         requestAnimationFrame(() => {
@@ -180,16 +191,18 @@ async function tipOf(page: Page, loc: Locator) {
     const same = (p: DOMRect, q: DOMRect) =>
       p.x === q.x && p.y === q.y && p.width === q.width && p.height === q.height
     let prev = el.getBoundingClientRect()
-    for (let i = 0; i < 120; i++) {
+    let still = 0
+    for (let i = 0; i < 120 && still < 2; i++) {
       await frame()
       const next = el.getBoundingClientRect()
-      if (same(prev, next)) break
+      still = same(prev, next) ? still + 1 : 0
       prev = next
     }
     const box = el.getBoundingClientRect()
     const at = a.getBoundingClientRect()
     const cs = getComputedStyle(el)
     return {
+      first: { x: first.x - at.x, w: first.width },
       dx: box.x - at.x,
       dy: box.y - at.y,
       w: box.width,
@@ -198,6 +211,11 @@ async function tipOf(page: Page, loc: Locator) {
     }
   }, anchor)
   await anchor.dispose()
+  // it opens at its final width and place: its keys' face was there before it
+  expect(first, 'the tooltip moved after it stood').toEqual({
+    x: m.dx,
+    w: m.w,
+  })
   const out = {
     // the words as read: the step, then its keys
     text: (await t.innerText()).replace(/\s+/g, ' ').trim(),

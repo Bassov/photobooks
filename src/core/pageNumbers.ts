@@ -2,10 +2,10 @@ import { getSpreadPageCount } from './geometry/spreadSize'
 import type { RectMm, ResolvedFolio } from './geometry/types'
 import { effectiveGrid } from './grid/layoutGrid'
 import { omitKey } from './omitKey'
+import { pageNumberingOf, pageNumberText } from './pageNumberFormat'
 import { parentAsSpread, updateParentSpread } from './parentSpreads'
 import type {
   Book,
-  PageNumberFormat,
   PageNumberItem,
   PageNumbering,
   ParentSpread,
@@ -25,57 +25,7 @@ export const FOLIO_HEIGHT_MM = 4.34
 export const PAGE_NUMBER_START_MIN = 1
 export const PAGE_NUMBER_START_MAX = 999
 
-/*
- * Tables are built per call (like the schema's `atParseTime`) so their
- * mutants are reachable by per-test mutant switching.
- */
-
-/** The book's numbering; absent → start 1, decimal, page 1 numbered. */
-export function pageNumberingOf(book: Book): PageNumbering {
-  return book.pageNumbering ?? { start: 1, skipFirst: false, format: 'decimal' }
-}
-
-function toRoman(n: number): string {
-  const table: readonly (readonly [number, string])[] = [
-    [1000, 'M'],
-    [900, 'CM'],
-    [500, 'D'],
-    [400, 'CD'],
-    [100, 'C'],
-    [90, 'XC'],
-    [50, 'L'],
-    [40, 'XL'],
-    [10, 'X'],
-    [9, 'IX'],
-    [5, 'V'],
-    [4, 'IV'],
-    [1, 'I'],
-  ]
-  let rest = n
-  let out = ''
-  for (const [value, digits] of table) {
-    while (rest >= value) {
-      out += digits
-      rest -= value
-    }
-  }
-  return out
-}
-
-/** Folio text of number `n`; roman has no zero (→ `undefined`). */
-export function formatPageNumber(
-  n: number,
-  format: PageNumberFormat,
-): string | undefined {
-  if (format === 'decimal') {
-    return String(n)
-  }
-  if (n < 1) {
-    return undefined
-  }
-  const roman = toRoman(n)
-  return format === 'lower-roman' ? roman.toLowerCase() : roman
-}
+export { formatPageNumber, pageNumberingOf } from './pageNumberFormat'
 
 /** Left- and right-page align of a position. */
 function alignsOf(position: PageNumberPosition): [FolioAlign, FolioAlign] {
@@ -242,18 +192,19 @@ function folioOn(
   const parent = spreadParent(book, spread)
   const id = parent === undefined ? undefined : itemId(parent.id, side)
   const item = parent?.pageNumbers?.find((candidate) => candidate.id === id)
+  const overrides = spread.parentOverrides
   if (
     item === undefined ||
-    spread.parentOverrides?.hiddenIds?.includes(item.id) === true
+    overrides?.hiddenIds?.includes(item.id) === true ||
+    overrides?.frames?.some((copy) => copy.overridesId === item.id) === true
   ) {
     return undefined
   }
   const page = spreadIndex * 2 + (side === 'r' ? 1 : 0)
-  const { start, skipFirst, format } = pageNumberingOf(book)
-  if (skipFirst && page === 1) {
+  if (pageNumberingOf(book).skipFirst && page === 1) {
     return undefined
   }
-  const text = formatPageNumber(start + page - 1, format)
+  const text = pageNumberText(book, page)
   return text === undefined ? undefined : { item, text }
 }
 

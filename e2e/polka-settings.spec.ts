@@ -1,12 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { OPFS_MID_WRITE, readOpfsText } from './fixtures/opfsText'
+import { pixelsAt } from './fixtures/paintProbe'
+import { exportToDone, useOpfsFolder } from './fixtures/siteExport'
 
 // Settings in the new tree (Designer Spec rd-prod-w7 §5 P43a, Musts L1–L7, L9): the Library section on the
 // session's library, compared with `/uikit/#/full/site-settings?scenario=<name>&still=1` (rects relative to the
 // bar's corner within 0.5 px, type and words). Known differences: the library's own values (the folder's name
-// line has no place, the count, the cache's size), and the list holds the built sections only (Library).
+// line has no place, the count, the cache's size), and the list holds the built sections only (Library, Site).
 // L8 is dropped by D8 (no interface size). LS03 (the folder not found) has no seam outside the session's lane:
 // `libraryModel.test.ts` covers it. Until P43c the "…" rows are off: Settings opens through its test API.
+// P43b, Musts I1–I6: the Site section on the library's site settings (LS06–LS08, the limits).
 
 declare global {
   interface Window {
@@ -109,8 +113,23 @@ const PARTS = {
   cmds: '.pk-set-cmds button',
 }
 
+/** Site's column (LS06–LS08). */
+const SITE_PARTS = {
+  navNow: '.pk-set-nav-row[aria-current="page"]',
+  col: '.pk-set-col',
+  title: '.pk-set-title',
+  lead: '.pk-set-lead',
+  rows: '.pk-set-row',
+  fields: '.pk-set-row input, .pk-set-row textarea',
+  hints: '.pk-set-hint-words',
+  count: '.pk-set-count',
+}
+
 /** Rects relative to the bar's corner, type and words of Settings' parts. */
-function measure(page: Page): Promise<Record<string, Part[]>> {
+function measure(
+  page: Page,
+  parts: Record<string, string> = PARTS,
+): Promise<Record<string, Part[]>> {
   return page.evaluate((parts) => {
     const bar = document.querySelector('.pk-set-bar')
     if (!bar) throw new Error('no .pk-set-bar')
@@ -138,11 +157,15 @@ function measure(page: Page): Promise<Record<string, Part[]>> {
         }),
       ]),
     )
-  }, PARTS)
+  }, parts)
 }
 
 /** The kit's scenario at the product's window size (`#/full` stands a bar above the page: the window grows). */
-async function measureKit(page: Page, scenario: string) {
+async function measureKit(
+  page: Page,
+  scenario: string,
+  parts: Record<string, string> = PARTS,
+) {
   const size = page.viewportSize()
   if (size === null) throw new Error('no viewport')
   await page.goto(
@@ -159,7 +182,7 @@ async function measureKit(page: Page, scenario: string) {
       height: size.height + top,
     })
   }
-  const kit = await measure(page)
+  const kit = await measure(page, parts)
   await page.setViewportSize(size)
   return kit
 }
@@ -233,7 +256,7 @@ test('L1 LS01: bar, list, title, lead and the four rows equal the kit; the libra
     settings(page)
       .getByRole('navigation', { name: 'Settings' })
       .getByRole('link'),
-  ).toHaveText(['Library'])
+  ).toHaveText(['Library', 'Site'])
   const product = await measure(page)
   expectParity(product, await measureKit(page, 'Library'))
 })
@@ -456,4 +479,267 @@ test('L9 no Interface anywhere; nothing of the old Settings in the new tree', as
       '[data-testid^="settings-"], [data-testid^="editor-settings"], .settings-screen',
     ),
   ).toHaveCount(0)
+})
+
+// ── P43b: Site ──────────────────────────────────────────────────────────────
+
+const INK = 'rgb(18, 19, 17)'
+const INK_2 = 'rgb(91, 95, 89)'
+/** The kit's `Site` scenario's values (`uikit/src/settings/demo/words.ts` `SITE_VALUES`). */
+const KIT_SITE = {
+  title: 'Books by Nora Vale',
+  author: 'Nora Vale',
+  intro: 'Trips, a dog and the odd city, printed so they get looked at.',
+}
+
+const field = (page: Page, name: string) =>
+  settings(page).getByRole('textbox', { name })
+const count = (page: Page) => settings(page).locator('.pk-set-count')
+
+/** The OPFS test library's book in the editor, Settings open on Site. */
+async function openSite(page: Page) {
+  await page.goto('/?ui=polka&testLibrary=1')
+  await expect(page.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'editor',
+  )
+  await openSettings(page, 'book')
+  await settings(page)
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: 'Site' })
+    .click()
+  await expect(field(page, 'Site title')).toBeVisible()
+  // the pointer leaves the list: the picked row is drawn at rest, as the kit's still
+  await page.mouse.move(1, 899)
+  await expect(
+    settings(page).locator('.pk-set-nav-row[aria-current="page"]'),
+  ).toHaveCSS('color', INK)
+}
+
+/** `library.json` `site` of the OPFS test library (`OPFS_MID_WRITE` mid-save). */
+async function storedSite(page: Page): Promise<unknown> {
+  const text = await readOpfsText(page, [
+    'photobooks-e2e-library',
+    'library.json',
+  ])
+  if (text === OPFS_MID_WRITE) return OPFS_MID_WRITE
+  try {
+    return (JSON.parse(text) as { site?: unknown }).site ?? null
+  } catch {
+    // a file still being written reads empty or cut: poll again
+    return OPFS_MID_WRITE
+  }
+}
+
+const typeStyle = (loc: Locator) =>
+  loc.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { color: cs.color, weight: cs.fontWeight }
+  })
+
+test('I1 LS06: the Site column’s rects and type equal the kit’s', async ({
+  page,
+}) => {
+  await openSite(page)
+  for (const [name, value] of [
+    ['Site title', KIT_SITE.title],
+    ['Author', KIT_SITE.author],
+    ['Intro', KIT_SITE.intro],
+  ] as const) {
+    await field(page, name).fill(value)
+    await field(page, name).press('Enter')
+  }
+  await field(page, 'Intro').blur()
+  await expect
+    .poll(() => storedSite(page))
+    .toEqual({
+      title: KIT_SITE.title,
+      author: KIT_SITE.author,
+      intro: KIT_SITE.intro,
+    })
+  const product = await measure(page, SITE_PARTS)
+  expect(product.rows).toHaveLength(3)
+  expectParity(product, await measureKit(page, 'Site', SITE_PARTS), {
+    // the list holds the built sections only: Site is its second row, the kit's fourth
+    navNow: ['y', 'h'],
+  })
+})
+
+test('I2 LS06: kept on Tab and Enter, trimmed and collapsed, through a reload; Esc puts back and keeps focus', async ({
+  page,
+}) => {
+  await openSite(page)
+  const title = field(page, 'Site title')
+  await title.fill('  Alps   and Sea ')
+  await title.press('Tab')
+  await expect(field(page, 'Author')).toBeFocused()
+  await expect(title).toHaveValue('Alps and Sea')
+  await field(page, 'Author').fill('Ann Lee')
+  await field(page, 'Author').press('Enter')
+  await expect
+    .poll(() => storedSite(page))
+    .toEqual({ title: 'Alps and Sea', author: 'Ann Lee' })
+
+  await page.reload()
+  await expect(page.locator('main.po-root')).toHaveAttribute(
+    'data-surface',
+    'editor',
+  )
+  await openSettings(page, 'book')
+  await settings(page)
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: 'Site' })
+    .click()
+  await expect(field(page, 'Site title')).toHaveValue('Alps and Sea')
+  await expect(field(page, 'Author')).toHaveValue('Ann Lee')
+
+  const author = field(page, 'Author')
+  await author.fill('Not this one')
+  await author.press('Escape')
+  await expect(author).toHaveValue('Ann Lee')
+  await expect(author).toBeFocused()
+  await expect(settings(page)).toBeVisible()
+  await expect
+    .poll(() => storedSite(page))
+    .toEqual({ title: 'Alps and Sea', author: 'Ann Lee' })
+})
+
+test('I3 LS07: empty fields show the fallbacks and equal the kit; the author changes the Intro’s at once', async ({
+  page,
+}) => {
+  await openSite(page)
+  await expect(field(page, 'Site title')).toHaveAttribute(
+    'placeholder',
+    'Polka',
+  )
+  await expect(field(page, 'Author')).toHaveAttribute(
+    'placeholder',
+    'Your name',
+  )
+  await expect(field(page, 'Intro')).toHaveAttribute(
+    'placeholder',
+    'A line or two about your books',
+  )
+  await expect(count(page)).toHaveText('0 / 160')
+  const product = await measure(page, SITE_PARTS)
+  expectParity(product, await measureKit(page, 'Site, no values', SITE_PARTS), {
+    // the list holds the built sections only: Site is its second row, the kit's fourth
+    navNow: ['y', 'h'],
+  })
+
+  await openSite(page)
+  await field(page, 'Author').fill('Ann')
+  await field(page, 'Author').press('Tab')
+  await expect(field(page, 'Intro')).toHaveAttribute(
+    'placeholder',
+    'Books by Ann.',
+  )
+})
+
+test('I4 LS08: the count’s words and weight at 149, 150 and 160; a pasted line break is a space; 80 in a title', async ({
+  page,
+}) => {
+  await openSite(page)
+  const intro = field(page, 'Intro')
+  const left = settings(page).locator('.pk-set-rows [role=status]')
+  await intro.fill('x'.repeat(149))
+  await expect(count(page)).toHaveText('149 / 160')
+  expect(await typeStyle(count(page))).toEqual({ color: INK_2, weight: '400' })
+  await expect(left).toHaveText('')
+
+  await page.keyboard.press('End')
+  await page.keyboard.type('y')
+  await expect(count(page)).toHaveText('150 / 160')
+  await expect
+    .poll(() => typeStyle(count(page)))
+    .toEqual({ color: INK, weight: '600' })
+  await expect(left).toHaveText('10 characters left')
+
+  await page.keyboard.type('z'.repeat(12))
+  await expect(count(page)).toHaveText('160 / 160')
+  expect(await typeStyle(count(page))).toEqual({ color: INK, weight: '600' })
+  await expect(intro).toHaveValue(`${'x'.repeat(149)}y${'z'.repeat(10)}`)
+  // Enter keeps and adds nothing
+  await intro.press('Enter')
+  await expect(intro).toHaveValue(`${'x'.repeat(149)}y${'z'.repeat(10)}`)
+  await expect
+    .poll(() => storedSite(page))
+    .toEqual({ intro: `${'x'.repeat(149)}y${'z'.repeat(10)}` })
+
+  await intro.fill('')
+  await page.keyboard.insertText('One line\nand another\r\nand a third')
+  await expect(intro).toHaveValue('One line and another and a third')
+
+  const title = field(page, 'Site title')
+  await title.click()
+  await page.keyboard.type('t'.repeat(81))
+  await expect(title).toHaveValue('t'.repeat(80))
+})
+
+test('I5 a Cyrillic author is kept and drawn in the chrome face with the system fallback (D9)', async ({
+  page,
+}) => {
+  await openSite(page)
+  const author = field(page, 'Author')
+  await author.fill('Анна Ли')
+  await author.press('Tab')
+  await expect.poll(() => storedSite(page)).toEqual({ author: 'Анна Ли' })
+  await expect(author).toHaveValue('Анна Ли')
+  await expect(field(page, 'Intro')).toHaveAttribute(
+    'placeholder',
+    'Books by Анна Ли.',
+  )
+  const face = await author.evaluate((el) => getComputedStyle(el).fontFamily)
+  expect(face).not.toMatch(/Newsreader/)
+  expect(face).toMatch(/sans-serif|system-ui/)
+  // drawn: the line holds ink, not an empty field
+  const height = await author.evaluate(
+    (el) => el.getBoundingClientRect().height,
+  )
+  const line = Array.from({ length: 60 }, (_, i) => ({
+    x: 12 + i,
+    y: height / 2,
+  }))
+  const inked = (await pixelsAt(author, line)).filter(
+    ([r = 255, g = 255, b = 255]) => r + g + b < 3 * 128,
+  )
+  expect(inked.length).toBeGreaterThan(3)
+
+  const kit = await measureKit(page, 'Site', { fields: SITE_PARTS.fields })
+  expect(face).toBe(kit.fields?.[1]?.font)
+})
+
+test('I6 the exported site takes the new title, author and lead', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const site = {
+    title: 'Alps and Sea',
+    author: 'Ann Lee',
+    intro: 'Books from the mountains and the coast.',
+  }
+  await openSite(page)
+  await field(page, 'Site title').fill(` ${site.title}  `)
+  await field(page, 'Site title').press('Enter')
+  await field(page, 'Author').fill(site.author)
+  await field(page, 'Author').press('Tab')
+  await field(page, 'Intro').fill(site.intro)
+  await field(page, 'Intro').blur()
+  await expect.poll(() => storedSite(page)).toEqual(site)
+
+  // the polka tree has no export yet: the same library under today's tree exports it
+  await page.goto('/?ui=old&testLibrary=1')
+  await expect(page.getByTestId('book-size')).toContainText(/· saved$/, {
+    timeout: 15_000,
+  })
+  await useOpfsFolder(page, 'polka-site-export')
+  await exportToDone(page, true)
+  const html = await readOpfsText(page, [
+    'polka-site-export',
+    'dist',
+    'index.html',
+  ])
+  expect(html).toContain(`<title>${site.title}</title>`)
+  expect(html).toContain(site.author)
+  expect(html).toContain(site.intro)
 })

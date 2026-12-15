@@ -7,8 +7,8 @@ const { listedSections, shownSection, SLOTS } = await import('./sections')
 
 describe('sections', () => {
   it('lists the built sections only, in the kit order', () => {
-    expect(listedSections()).toEqual(['Library'])
-    expect(SLOTS.Site).toBeNull()
+    expect(listedSections()).toEqual(['Library', 'Site'])
+    expect(SLOTS.Site).not.toBeNull()
     expect(SLOTS['Print shops']).toBeNull()
     expect(SLOTS.Hosting).toBeNull()
   })

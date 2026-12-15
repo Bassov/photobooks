@@ -9,6 +9,8 @@ import { SetupWay } from "./SetupWay"
 import { KeyForm } from "../KeyForm/KeyForm"
 import {
   allRight,
+  checkedWhen,
+  CORS,
   EMPTY_KEYS,
   formValues,
   HOST,
@@ -21,8 +23,10 @@ import {
   markedBy,
   normalise,
   outlinedBy,
+  SAMPLE_KEYS,
   shapeOf,
   showsKept,
+  TOKEN_NAME,
   WHY,
 } from "./hosting"
 
@@ -43,7 +47,7 @@ function messagesAt(start: HostingStart | undefined): Messages {
 /** The page's card while the keys are typed (none on the connected page, none in steps). */
 export function hostingCard({ state }: Hosting) {
   if (state.way !== "keys" || showsKept(state)) return undefined
-  return <HelpCard marked={state.phase === "failed" ? markedBy(state.why) : 0} />
+  return <HelpCard cors={CORS} marked={state.phase === "failed" ? markedBy(state.why) : 0} />
 }
 
 interface KeyWayProps {
@@ -191,6 +195,9 @@ export function HostingSection({ hosting, start }: { hosting: Hosting; start: Ho
           kept={state.kept}
           phase={state.phase}
           why={state.why}
+          bucket={SAMPLE_KEYS.bucket}
+          checked={checkedWhen(state)}
+          tokenName={TOKEN_NAME}
           fresh={state.fresh}
           checkId={checkId}
           replaceId={replaceId}

@@ -377,7 +377,7 @@ function overrideParentItem(
   return updateSpread(book, spreadId, (spread) => {
     const items: readonly { id: string }[] =
       spreadParent(book, spread)?.[kind] ?? []
-    const source = items.find((item) => item.id === parentItemId)
+    const source = placed ?? items.find((item) => item.id === parentItemId)
     if (source === undefined || suppressedIds(spread).has(parentItemId)) {
       return spread
     }
@@ -392,7 +392,7 @@ function overrideParentItem(
       return spread
     }
     const copy = {
-      ...(placed ?? source),
+      ...source,
       id: copyId,
       overridesId: parentItemId,
     }
@@ -406,14 +406,67 @@ function overrideParentItem(
   })
 }
 
-/** Override a parent frame on the spread: a local copy the spread edits on its own. */
+/**
+ * The text frame page-number item `itemId` of the spread's parent becomes on
+ * the spread: the folio's box in spread mm (as `spreadFolios` draws it; a
+ * single page 1 starts at x 0) and align, caption style, the live tag
+ * `{page}`. No such item, or one on none of the spread's pages → undefined.
+ */
+function folioFrame(
+  book: Book,
+  spreadIndex: number,
+  itemId: string,
+): Frame | undefined {
+  const spread = book.spreads[spreadIndex]
+  const item =
+    spread === undefined
+      ? undefined
+      : spreadParent(book, spread)?.pageNumbers?.find(
+          (candidate) => candidate.id === itemId,
+        )
+  if (item === undefined) {
+    return undefined
+  }
+  const pageWidth = book.settings.trim.widthMm
+  const onRight = item.rect.x >= pageWidth
+  const single = getSpreadPageCount(spreadIndex, book.spreads.length) === 1
+  // A single spread is page 1 (right) or the last page (left).
+  if (single && onRight !== (spreadIndex === 0)) {
+    return undefined
+  }
+  return {
+    id: itemId,
+    rect: {
+      ...item.rect,
+      x: item.rect.x - (single && onRight ? pageWidth : 0),
+    },
+    z: 0,
+    kind: 'text',
+    content: { type: 'template', template: '{page}' },
+    styleId: 'caption',
+    align: item.align ?? 'left',
+  }
+}
+
+/**
+ * Override a parent frame on the spread: a local copy the spread edits on its
+ * own. A page-number item's copy is its folio as a live `{page}` text frame.
+ */
 export function overrideParentFrame(
   book: Book,
   spreadId: string,
   parentFrameId: string,
   id?: string,
 ): Book {
-  return overrideParentItem(book, spreadId, parentFrameId, id, 'frames')
+  const spreadIndex = book.spreads.findIndex((s) => s.id === spreadId)
+  return overrideParentItem(
+    book,
+    spreadId,
+    parentFrameId,
+    id,
+    'frames',
+    folioFrame(book, spreadIndex, parentFrameId),
+  )
 }
 
 /**
@@ -455,9 +508,10 @@ function withoutItem(
 }
 
 /**
- * Hide a parent frame or guide on the spread ("not on this spread"): its
- * copy, if any, goes and the id joins `hiddenIds`. An id that is neither a
- * parent item nor copied, or one already hidden, leaves the book.
+ * Hide a parent frame, guide or page-number item on the spread ("not on
+ * this spread"): its copy, if any, goes and the id joins `hiddenIds`. An
+ * id that is neither a parent item nor copied, or one already hidden,
+ * leaves the book.
  */
 export function hideParentItem(
   book: Book,
@@ -471,10 +525,9 @@ export function hideParentItem(
       ...(overrides.frames ?? []),
       ...(overrides.guides ?? []),
     ].some((copy) => copy.overridesId === parentItemId)
-    const inherited = [
-      ...(parent?.frames ?? []),
-      ...(parent?.guides ?? []),
-    ].some((item) => item.id === parentItemId)
+    const inherited = [parent?.frames, parent?.guides, parent?.pageNumbers]
+      .flat()
+      .some((item) => item?.id === parentItemId)
     const hidden = overrides.hiddenIds?.includes(parentItemId) === true
     if (!copied && (hidden || !inherited)) {
       return spread

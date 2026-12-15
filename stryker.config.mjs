@@ -23,7 +23,6 @@ const config = {
     '!src/editor/previewAspect.ts',
     '!src/editor/upgradeSessionAssets.ts',
     '!src/editor/usePasteboardCamera.ts',
-    '!src/editor/projectSession.ts',
     '!src/editor/photoRootSession.ts',
     '!src/editor/useChromeImport.tsx',
     '!src/editor/EditorTopBar.tsx',

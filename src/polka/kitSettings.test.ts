@@ -3,9 +3,10 @@ import * as kitSettings from './kitSettings'
 
 // The closed Settings parts the door opens (Designer Spec rd-prod-w7 §1 row 1, §3 KS0),
 // but the two the app's strict tsc refuses (AddressField, SetupSteps); P43a opens
-// LibraryRows, SectionList, SettingsPage and words.
+// LibraryRows, SectionList, SettingsPage and words; P43b opens SiteFields.
 const modules = import.meta.glob<Record<string, unknown>>(
   [
+    '../../uikit/src/settings/Site/SiteFields.tsx',
     '../../uikit/src/settings/Library/LibraryRows.tsx',
     '../../uikit/src/settings/SectionList/SectionList.tsx',
     '../../uikit/src/settings/SettingsPage/SettingsPage.tsx',
@@ -23,8 +24,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
 )
 
 describe('polka kit Settings door', () => {
-  it('resolves each of the 12 Settings modules', () => {
-    expect(Object.keys(modules)).toHaveLength(12)
+  it('resolves each of the 13 Settings modules', () => {
+    expect(Object.keys(modules)).toHaveLength(13)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

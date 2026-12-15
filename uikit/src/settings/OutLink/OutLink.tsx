@@ -43,7 +43,7 @@ export function OutLink({
       rel={rel}
       aria-label={`${children}, opens in a new tab`}
       className={className ? `pk-set-out ${className}` : "pk-set-out"}
-      onClick={onClick}
+      {...(onClick ? { onClick } : {})}
     >
       <span>{children}</span>
       <Icon name="out" />
@@ -68,16 +68,16 @@ export function OutCommand({
   const onClick = useLeaves(href)
   return (
     <AriaLink
-      id={id}
+      {...(id === undefined ? {} : { id })}
       href={href}
       target="_blank"
       rel="noreferrer"
       aria-label={`${children}, opens in a new tab`}
-      isDisabled={isDisabled}
+      isDisabled={isDisabled === true}
       className="pk-btn pk-set-outcmd"
       data-form="command"
       data-size={28}
-      onClick={onClick}
+      {...(onClick ? { onClick } : {})}
     >
       <span>{children}</span>
       <Icon name="out" />
