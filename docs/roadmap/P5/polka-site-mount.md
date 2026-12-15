@@ -17,18 +17,18 @@ D9: book-page faces stay Inter, Lora. Files: `shelf.html`, `src/shelf/main.ts`, 
 PR body), `scripts/check-polka-tree.mjs`, `scripts/vite-site-viewer-manifest.mjs`, `src/polka/**`,
 `src/editor/**`, `uikit/src/shelf/PreviewBook/**`, `uikit/src/shelf/scenarios/personal-site/**`.
 
-- [ ] `shelf.html` + `src/shelf/main.ts`: reads the page's data and calls `mountSite`; with no data it shows the
+- [x] `shelf.html` + `src/shelf/main.ts`: reads the page's data and calls `mountSite`; with no data it shows the
       product's sample site (`sampleSite.ts`, as `site.html` does today); `?books=<n>` gives the first n of
       `sampleShelf(n)` (page sizes and page counts of the kit's `sets`: the eight, then the hundred's table), behind
       the same guard as today's `?sample`.
-- [ ] `src/shelf/mountSite.ts`, the twin of the kit's `SiteMount.tsx`: `siteRoot`, `mountShelf`, `mountReading`;
+- [x] `src/shelf/mountSite.ts`, the twin of the kit's `SiteMount.tsx`: `siteRoot`, `mountShelf`, `mountReading`;
       fixes the signatures of the three slots (`slots/reader.ts` no `onOpen`, `slots/address.ts` writes nothing,
       `slots/head.ts` nothing); later items replace a slot file and never edit `mountSite.ts` / `main.ts`.
-- [ ] `src/shelf/site.css`: `html, body { height: 100% }`, `.pk-site { position: fixed; inset: 0 }`; the footer's
+- [x] `src/shelf/site.css`: `html, body { height: 100% }`, `.pk-site { position: fixed; inset: 0 }`; the footer's
       `--ps-face-*` set so the cover type is the book's (Inter, Lora) and the chrome the kit's face.
-- [ ] `src/shelf/model/sampleShelf.ts` keeps its own page / format / count table (the kit's `sets` live in
+- [x] `src/shelf/model/sampleShelf.ts` keeps its own page / format / count table (the kit's `sets` live in
       `uikit/src/shelf/demo/books.ts`, not behind the door).
-- [ ] `vite.config.ts`: one build entry `shelf`.
+- [x] `vite.config.ts`: one build entry `shelf`.
 - **Browser check:** `/shelf.html?books=8` at 1440 × 900 beside `/uikit/#/full/personal-site?scenario=8 books&still=1`:
   the same header, eight boxes, label, count and footer.
 
@@ -43,3 +43,9 @@ PR body), `scripts/check-polka-tree.mjs`, `scripts/vite-site-viewer-manifest.mjs
 - M4: a saved interface size of 150 % changes nothing.
 - `pnpm typecheck`, `pnpm deps`, `pnpm knip`, `pnpm check:polka-tree` green. A missing kit seam is listed in the PR
   body, not edited.
+
+## Done
+
+`e2e/polka-site-shelf.spec.ts` (M1–M4, empty, sample, →) and unit tests under `src/shelf/`. The sample shelf's
+`Make your own` takes the page's origin over `https:` (the kit's SH01 footer has it). Kit seam for P48a:
+`ReadingOptions` passes no `face` to the reader. `knip.json` needed no entry.
