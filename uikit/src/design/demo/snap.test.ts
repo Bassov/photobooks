@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { catchAt, catchGaps, movedEdges, movedEdgesY, snapTargets, snapTargetsY } from "./snap"
+import {
+  catchAt,
+  catchGaps,
+  GRID_SNAP_PX,
+  movedEdges,
+  movedEdgesY,
+  SNAP_PX,
+  type SnapTarget,
+  snapTargets,
+  snapTargetsY,
+} from "./snap"
 import { type DesignFrame, type DesignSpread, GRID_A, gridOf, SPREAD_MM, spreadAt } from "./spreads"
 import type { DesignView } from "./state"
 
@@ -7,15 +17,15 @@ import type { DesignView } from "./state"
 const SPREAD: DesignSpread = { ...spreadAt(0), grid: GRID_A, guides: [] }
 const G = gridOf(GRID_A)
 const VIEWS: ReadonlySet<DesignView> = new Set<DesignView>(["grid", "guides", "snap"])
-/** 6 px at Fit (396 px tall, 1056 px wide): the reach `useDrag` passes. */
-const REACH_Y = 6 / 396
-const REACH_X = 6 / 1056
+/** `SNAP_PX` at Fit (396 px tall, 1056 px wide): the reach `useDrag` passes. */
+const REACH_Y = SNAP_PX / 396
+const REACH_X = SNAP_PX / 1056
 const MM_Y = 1 / SPREAD_MM.h
 const MM_X = 1 / SPREAD_MM.w
 
 // Down the spread the grid's lines stand at 18, 57.75, 62.75, 102.5, 107.5, 147.25, 152.25 and 192 mm; the other
 // frame's at 130 and 170 mm. The moved frame (30 mm tall, 20 mm wide at 25 mm) stands sideways away from every
-// column, margin, frame edge and page middle; the reach is 3.18 mm either way.
+// column, margin, frame edge and page middle; the reach is 4.24 mm either way, 8.48 mm for the grid's lines.
 const MOVED: DesignFrame = { id: "m", kind: "empty", x: 25 * MM_X, y: 38 * MM_Y, w: 20 * MM_X, h: 30 * MM_Y }
 const OTHER: DesignFrame = { id: "o", kind: "empty", x: 0.6, y: 130 * MM_Y, w: 0.2, h: 40 * MM_Y }
 const FRAMES = [MOVED, OTHER]
@@ -46,7 +56,9 @@ describe("snap down the spread (rd-design 4.5)", () => {
   })
 
   it("does not catch beyond reach, nor with Snap off, nor the moved frame itself", () => {
-    expect(landsY(MOVED.y).label).toBeUndefined()
+    // with the grid hidden nothing lies within 4.24 mm of the frame's top, bottom or middle (38, 53, 68 mm)
+    const noGrid = snapTargetsY(SPREAD, FRAMES, ["m"], new Set<DesignView>(["snap", "guides"]))
+    expect(catchAt(movedEdgesY(MOVED), noGrid, REACH_Y)).toBeNull()
     expect(snapTargetsY(SPREAD, FRAMES, ["m"], new Set<DesignView>(["grid"]))).toEqual([])
     expect(snapTargetsY(SPREAD, FRAMES, ["m"], VIEWS).some((t) => t.at === MOVED.y)).toBe(false)
   })
@@ -56,10 +68,58 @@ describe("snap down the spread (rd-design 4.5)", () => {
     expect([...kinds]).toEqual(["frame edge"])
   })
 
-  it("leaves the sideways catch as it was: a move down catches nothing across", () => {
+  it("leaves the sideways catch to its own targets: a move down catches no row across", () => {
     const targets = snapTargets(SPREAD, FRAMES, ["m"], VIEWS)
-    expect(catchAt(movedEdges({ ...MOVED, y: G.box(0).y }), targets, REACH_X)).toBeNull()
+    // across, the frame's left edge (25 mm) lies 7 mm from the outside margin (18 mm): within the grid's 16 px
+    const hit = catchAt(movedEdges({ ...MOVED, y: G.box(0).y }), targets, REACH_X)
+    expect(hit?.target.kind).toBe("margin")
+    expect((hit?.shift ?? 0) * SPREAD_MM.w).toBeCloseTo(-7, 9)
     expect(targets.some((t) => t.kind === "row")).toBe(false)
+  })
+})
+
+// The product's pulls (rd-prod-w3 KD6): 8 px for frames, guides and page middles (`FRAME_SNAP_PULL_PX`), 16 px for
+// the grid's columns, rows and margins (`GRID_SNAP_PULL_PX`), the grid's only while it shows. A 1024 px wide paper:
+// every distance a whole fraction.
+describe("snap distances, the product's", () => {
+  const W = 1024
+  const reach = SNAP_PX / W
+  const px = (n: number) => n / W
+  const edge = [{ edge: "l" as const, at: 0.5 }]
+  const at = (kind: SnapTarget["kind"], d: number): SnapTarget[] => [{ at: 0.5 + px(d), kind, label: kind }]
+
+  it("are 8 px and 16 px", () => {
+    expect(SNAP_PX).toBe(8)
+    expect(GRID_SNAP_PX).toBe(16)
+  })
+
+  it.each(["frame edge", "guide", "page middle"] as const)("a %s catches at 8 px and not at 9", (kind) => {
+    expect(catchAt(edge, at(kind, 8), reach)?.shift).toBe(px(8))
+    expect(catchAt(edge, at(kind, -8), reach)?.shift).toBe(px(-8))
+    expect(catchAt(edge, at(kind, 9), reach)).toBeNull()
+  })
+
+  it.each(["column", "row", "margin"] as const)("a %s catches at 16 px and not at 17", (kind) => {
+    expect(catchAt(edge, at(kind, 16), reach)?.shift).toBe(px(16))
+    expect(catchAt(edge, at(kind, -16), reach)?.shift).toBe(px(-16))
+    expect(catchAt(edge, at(kind, 17), reach)).toBeNull()
+  })
+
+  it("the nearer wins over the grid's longer pull", () => {
+    const targets = [...at("column", 12), ...at("frame edge", -7)]
+    expect(catchAt(edge, targets, reach)?.target.kind).toBe("frame edge")
+  })
+
+  it("a column 12 px off catches with the grid shown, not with it hidden", () => {
+    const col = G.colX(0, 1)
+    const x = col + 12 / 1056
+    const box = { ...MOVED, x }
+    const shown = catchAt([{ edge: "l", at: x }], snapTargets(SPREAD, [], ["m"], VIEWS), REACH_X)
+    expect(shown?.target.label).toBe("column 2")
+    expect(box.x + (shown?.shift ?? 0)).toBeCloseTo(col, 12)
+    const hidden = snapTargets(SPREAD, [], ["m"], new Set<DesignView>(["snap", "guides"]))
+    expect(hidden.some((t) => t.kind === "column" || t.kind === "margin")).toBe(false)
+    expect(catchAt([{ edge: "l", at: x }], hidden, REACH_X)).toBeNull()
   })
 })
 

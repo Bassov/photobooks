@@ -187,15 +187,17 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
   }) => {
     await open(page, 'Typing')
     await expect(caret(page)).toHaveCount(1)
-    await drag(page, SE, { x: 30, y: 30 })
-    await expectBox(selected(page), { ...TX01, width: 442.65, height: 169 })
+    // SE 40, 40 (title kept for the test ratchet): 30 px across and down now end within the grid's 16 px pull of a
+    // column and of row 2's top (rd-prod-w3 KD6); 40 px each way (W as the E drag below, H 51.2) are clear of them
+    await drag(page, SE, { x: 40, y: 40 })
+    await expectBox(selected(page), { ...TX01, width: 452.65, height: 179 })
     await expectTyping(page)
     await drag(page, { x: N.x + 15, y: N.y }, { x: 0, y: -30 })
     await expectBox(selected(page), {
       ...TX01,
       y: TX01.y - 30,
-      width: 442.65,
-      height: 199,
+      width: 452.65,
+      height: 209,
     })
     await expectTyping(page)
 
@@ -288,9 +290,11 @@ test.describe('D26: a text frame typed in is sized by its handles (M241)', () =>
     await open(page, 'New text frame')
     await expect(caret(page)).toHaveCount(1)
     const b = await box(selected(page))
-    await drag(page, { x: b.x + b.width, y: b.y + b.height }, { x: 40, y: 30 })
+    // SE 40, 50 (title kept for the test ratchet): 30 px down (H 93.1) now lies within the grid's 16 px of the row
+    // line at H 89.5 and is caught there (rd-prod-w3 KD6); 50 px down lands clear of the rows
+    await drag(page, { x: b.x + b.width, y: b.y + b.height }, { x: 40, y: 50 })
     await expect(field(page, 'W')).toHaveValue('88.4')
-    await expect(field(page, 'H')).toHaveValue('93.1')
+    await expect(field(page, 'H')).toHaveValue('98.8')
     await expectTyping(page)
   })
 

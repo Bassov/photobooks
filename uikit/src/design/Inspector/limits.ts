@@ -29,9 +29,10 @@ export const BUILT_IN_STYLES: readonly { id: string; name: string; look: StyleLo
   { id: "soft-corners", name: "Soft corners", look: { mat: 0, line: 0, corners: 4 } },
 ]
 
-/** The style numbers' ranges in mm (spec 4.7, Designer decision): clamped on leaving. */
+/** The style numbers' ranges in mm, the product's (`src/editor/FrameLookSections.tsx`: Mat 0–10, Stroke 0–2, Corner
+ *  radius 0–12; rd-prod-w3 KD6, Designer decision): clamped on leaving. */
 export const STYLE_RANGES: Readonly<Record<keyof StyleLook, { min: number; max: number }>> = {
-  mat: { min: 0, max: 50 },
-  line: { min: 0, max: 10 },
-  corners: { min: 0, max: 100 },
+  mat: { min: 0, max: 10 },
+  line: { min: 0, max: 2 },
+  corners: { min: 0, max: 12 },
 }
