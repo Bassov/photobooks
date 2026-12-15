@@ -19,8 +19,11 @@ import {
   subscribeCoverSelection,
 } from './coverSelection'
 import {
+  cropOf,
   getEditorSelection,
   setEditorSelection,
+  setMastersContext,
+  subscribeEditorSlice,
   useEditorSelection,
   type EditorSelectionKind,
 } from './editorSelection'
@@ -37,13 +40,27 @@ import {
   subscribeFrameSelection,
   toggleFrameSelection,
 } from './frameSelection'
+import {
+  getLeftPanelTab,
+  getPickedParentId,
+  resetLeftPanelTabForTests,
+  setLeftPanelTab,
+  setPickedParentId,
+  subscribeLeftPanelTab,
+} from './leftPanelTabStore'
 
 const FRAMES = { spreadId: 's1', frameIds: ['f1', 'f2'] }
 /** The filled frame of `makeBookWithAsset`. */
 const CROP = { spreadId: 'spread-1', frameId: 'frame-1' }
 
-/** What can be picked: every union kind plus crop mode on no selection. */
-type Pick = EditorSelectionKind | 'crop'
+/**
+ * What can be picked: every union kind, crop mode on no selection and the
+ * Masters tab (a context `none`, `frames` and `book` carry).
+ */
+type Pick = EditorSelectionKind | 'crop' | 'masters'
+
+/** Picks that stay in the Masters context when made after it. */
+const IN_MASTERS: readonly Pick[] = ['frames', 'book', 'crop']
 
 /** Each pick through its public setter, as the editor does. */
 const pick: Record<Pick, () => void> = {
@@ -65,6 +82,9 @@ const pick: Record<Pick, () => void> = {
   crop: () => {
     enterCropMode(CROP.spreadId, CROP.frameId)
   },
+  masters: () => {
+    setLeftPanelTab('masters')
+  },
 }
 
 const KINDS = Object.keys(pick) as Pick[]
@@ -76,13 +96,16 @@ function views(): Record<Pick, boolean> {
   const endpaper = getSelectedEndpaper() !== null
   const book = isBookSettingsSelected()
   const crop = getCropTarget() !== null
+  const masters = getLeftPanelTab() === 'masters'
+  // Nothing selected in Masters reads as the Masters pick alone.
   return {
-    none: !frames && !cover && !endpaper && !book && !crop,
+    none: !frames && !cover && !endpaper && !book && !crop && !masters,
     frames,
     cover,
     endpaper,
     book,
     crop,
+    masters,
   }
 }
 
@@ -97,6 +120,7 @@ describe('editorSelection', () => {
   })
 
   afterEach(() => {
+    resetLeftPanelTabForTests()
     setEditorSelection({ kind: 'none' })
     resetBookStore()
   })
@@ -106,11 +130,158 @@ describe('editorSelection', () => {
     (first, last) => {
       pick[first]()
       pick[last]()
-      expect(getEditorSelection().kind).toBe(last === 'crop' ? 'none' : last)
+      expect(getEditorSelection().kind).toBe(
+        last === 'crop' || last === 'masters' ? 'none' : last,
+      )
       const shown = views()
-      expect(KINDS.filter((kind) => shown[kind])).toEqual([last])
+      // A pick made in Masters keeps the tab (clearing leaves Masters
+      // alone); cover / endpaper leave it.
+      const expected: Pick[] =
+        first !== 'masters'
+          ? [last]
+          : last === 'none'
+            ? ['masters']
+            : IN_MASTERS.includes(last)
+              ? [last, 'masters']
+              : [last]
+      expect(KINDS.filter((kind) => shown[kind])).toEqual(expected)
     },
   )
+
+  it('a tab switch drops the selection and crop mode', () => {
+    setCoverSelected(true)
+    setLeftPanelTab('masters')
+    expect(getEditorSelection()).toEqual({
+      kind: 'none',
+      masters: { parentId: null },
+    })
+    pick.crop()
+    setFrameSource(CROP)
+    expect(getLeftPanelTab()).toBe('masters')
+    setLeftPanelTab('pages')
+    expect(getEditorSelection()).toEqual({ kind: 'none' })
+    expect(getCropTarget()).toBeNull()
+  })
+
+  it('a parent pick drops the selection; re-picking keeps the tab quiet', () => {
+    const tab = vi.fn()
+    const stop = subscribeLeftPanelTab(tab)
+    setLeftPanelTab('masters')
+    setPickedParentId('p1')
+    expect(tab).toHaveBeenCalledTimes(2)
+    setFrameSource({ spreadId: 'p1', frameId: 'f1' })
+    setBookSettingsSelected(true)
+    expect(getLeftPanelTab()).toBe('masters')
+    setPickedParentId('p1')
+    expect(getEditorSelection()).toEqual({
+      kind: 'none',
+      masters: { parentId: 'p1' },
+    })
+    setPickedParentId('p1')
+    expect(tab).toHaveBeenCalledTimes(2)
+    pick.crop()
+    setPickedParentId('p2')
+    expect(getCropTarget()).toBeNull()
+    expect(getPickedParentId()).toBe('p2')
+    expect(tab).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('remembers the parent across a Pages visit', () => {
+    setPickedParentId('p1')
+    expect(getLeftPanelTab()).toBe('pages')
+    setLeftPanelTab('masters')
+    expect(getPickedParentId()).toBe('p1')
+    setPickedParentId('p2')
+    setLeftPanelTab('pages')
+    setLeftPanelTab('pages')
+    expect(getPickedParentId()).toBe('p2')
+    setLeftPanelTab('masters')
+    setLeftPanelTab('masters')
+    expect(getEditorSelection()).toEqual({
+      kind: 'none',
+      masters: { parentId: 'p2' },
+    })
+  })
+
+  it('crop mode keeps the Masters context on and off', () => {
+    setLeftPanelTab('masters')
+    setFrameSource(CROP)
+    pick.crop()
+    exitCropMode()
+    expect(getEditorSelection()).toEqual({
+      kind: 'frames',
+      frames: { spreadId: CROP.spreadId, frameIds: [CROP.frameId] },
+      masters: { parentId: null },
+    })
+    setFrameSource({ spreadId: 's2', frameId: 'f9' })
+    pick.crop()
+    exitCropMode()
+    expect(getEditorSelection()).toEqual({
+      kind: 'none',
+      masters: { parentId: null },
+    })
+  })
+
+  it('stores a cover or endpaper picked in Masters without the context', () => {
+    setLeftPanelTab('masters')
+    expect(getEditorSelection()).toStrictEqual({
+      kind: 'none',
+      masters: { parentId: null },
+    })
+    setCoverSelected(true)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'cover' })
+    setLeftPanelTab('masters')
+    setEndpaperSelected('back')
+    expect(getEditorSelection()).toStrictEqual({
+      kind: 'endpaper',
+      side: 'back',
+    })
+    setCoverSelected(false)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'none' })
+    setBookSettingsSelected(true)
+    expect(getEditorSelection()).toStrictEqual({ kind: 'book' })
+  })
+
+  it('keeps a Masters context the next selection brings', () => {
+    setLeftPanelTab('masters')
+    setPickedParentId('p1')
+    setEditorSelection({ kind: 'book', masters: { parentId: 'p2' } })
+    expect(getPickedParentId()).toBe('p2')
+  })
+
+  it('keeps a crop the next frame selection brings', () => {
+    setFrameSource(CROP)
+    pick.crop()
+    const own = { ...CROP, assetId: 'other' }
+    setEditorSelection({
+      kind: 'frames',
+      frames: { spreadId: CROP.spreadId, frameIds: [CROP.frameId] },
+      crop: own,
+    })
+    expect(cropOf(getEditorSelection())).toBe(own)
+  })
+
+  it('leaving Masters while on Pages keeps the selection', () => {
+    setCoverSelected(true)
+    setMastersContext(null)
+    expect(isCoverSelected()).toBe(true)
+  })
+
+  it('re-picking the shown parent drops a crop but not the selection object', () => {
+    setLeftPanelTab('masters')
+    const whole = vi.fn()
+    const stop = subscribeEditorSlice((selection) => selection, whole)
+    setMastersContext({ parentId: null })
+    expect(whole).not.toHaveBeenCalled()
+    pick.crop()
+    setMastersContext({ parentId: null })
+    expect(getCropTarget()).toBeNull()
+    setFrameSelection(FRAMES)
+    setMastersContext({ parentId: null })
+    expect(getFrameSelection()).toBeNull()
+    stop()
+  })
 
   it('keeps crop mode only on its own frame selected alone', () => {
     setFrameSource(CROP)
