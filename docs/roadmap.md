@@ -493,11 +493,14 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-site-address](roadmap/P5/polka-kit-site-address.md) — Bug: /next-roadmap-item polka-kit-site-address
 - [ ] [lite] [polka-kit-preview-book](roadmap/P5/polka-kit-preview-book.md) — Bug: /next-roadmap-item polka-kit-preview-book
 - [ ] [feature] [polka-print-shops](roadmap/P5/polka-print-shops.md) — Bug: /next-roadmap-item polka-print-shops
+- [ ] [feature] [polka-print-shop-edit](roadmap/P5/polka-print-shop-edit.md) — Bug: /next-roadmap-item polka-print-shop-edit
 - [ ] [feature] [polka-frame-style-name](roadmap/P5/polka-frame-style-name.md) — Bug: /next-roadmap-item polka-frame-style-name
 - [ ] [feature] [polka-making-core](roadmap/P5/polka-making-core.md) — Bug: /next-roadmap-item polka-making-core
+- [ ] [feature] [polka-masters-door](roadmap/P5/polka-masters-door.md) — Bug: /next-roadmap-item polka-masters-door
 - [ ] [prep] [polka-kit-shelf-site-strict](roadmap/P5/polka-kit-shelf-site-strict.md) — The kit's site modules pass the app's strict tsc (KH8a)
 - [ ] [feature] [polka-kit-site-noscript](roadmap/P5/polka-kit-site-noscript.md) — Bug: /next-roadmap-item polka-kit-site-noscript
 - [ ] [feature] [polka-kit-site-noscript-shelf](roadmap/P5/polka-kit-site-noscript-shelf.md) — Bug: /next-roadmap-item polka-kit-site-noscript-shelf
+- [ ] [lite] [polka-kit-site-noscript-book](roadmap/P5/polka-kit-site-noscript-book.md) — Bug: /next-roadmap-item polka-kit-site-noscript-book
 - [ ] [feature] [polka-master-letters](roadmap/P5/polka-master-letters.md) — Bug: /next-roadmap-item polka-master-letters
 - [ ] [feature] [polka-master-photos-out](roadmap/P5/polka-master-photos-out.md) — Bug: /next-roadmap-item polka-master-photos-out
 - [ ] [lite] [polka-kit-shelf-door-site](roadmap/P5/polka-kit-shelf-door-site.md) — Bug: /next-roadmap-item polka-kit-shelf-door-site
@@ -536,6 +539,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-missing-files](roadmap/P5/polka-missing-files.md) — Bug: /next-roadmap-item polka-missing-files
 - [ ] [feature] [polka-settings-site](roadmap/P5/polka-settings-site.md) — Bug: /next-roadmap-item polka-settings-site
 - [ ] [feature] [polka-cover-designs](roadmap/P5/polka-cover-designs.md) — Bug: /next-roadmap-item polka-cover-designs
+- [ ] [feature] [polka-kit-single-cell](roadmap/P5/polka-kit-single-cell.md) — Bug: /next-roadmap-item polka-kit-single-cell
 - [ ] [feature] [polka-page-number-place](roadmap/P5/polka-page-number-place.md) — Bug: /next-roadmap-item polka-page-number-place
 - [ ] [feature] [review-f1-publish-scope](roadmap/P5/review-f1-publish-scope.md) — Bug: /next-roadmap-item review-f1-publish-scope
 - [ ] [feature] [design-r93-table-stand-in](roadmap/P5/design-r93-table-stand-in.md) — Bug: /next-roadmap-item design-r93-table-stand-in
@@ -548,6 +552,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-whole-book](roadmap/P5/polka-whole-book.md) — Bug: /next-roadmap-item polka-whole-book
 - [ ] [feature] [polka-cover-pdf](roadmap/P5/polka-cover-pdf.md) — Bug: /next-roadmap-item polka-cover-pdf
 - [ ] [lite] [polka-cover-fonts](roadmap/P5/polka-cover-fonts.md) — Bug: /next-roadmap-item polka-cover-fonts
+- [ ] [lite] [finish-show-w2-red](roadmap/P5/finish-show-w2-red.md) — Bug: /next-roadmap-item finish-show-w2-red
 - [ ] [lite] [polka-bar-tooltip-pixel](roadmap/P5/polka-bar-tooltip-pixel.md) — Bug: /next-roadmap-item polka-bar-tooltip-pixel
 - [ ] [prep] [polka-cover-font-file](roadmap/P5/polka-cover-font-file.md) — Bug: /next-roadmap-item polka-cover-font-file
 - [ ] [feature] [craft-hit-testing](roadmap/P5/craft-hit-testing.md) — Bug: /next-roadmap-item craft-hit-testing
