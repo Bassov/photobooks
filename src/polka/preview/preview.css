@@ -1,0 +1,7 @@
+/* The Preview's box (Designer Spec rd-prod-w8 §9 P50a): the kit's `Preview` layer over the whole window, above the
+   editor (which stays mounted and inert under it). Its look is the kit's. */
+.po-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
