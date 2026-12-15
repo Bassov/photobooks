@@ -5,7 +5,6 @@ import {
   getSpreadIdsSnapshot,
   getSpreadPaintSnapshot,
   subscribeBookStore,
-  subscribeSpread,
 } from '../../../editor/bookStore'
 import { PaperBox, Slot } from '../../kitBook'
 import { DesignTable, Layers } from '../../kitDesign'
@@ -50,9 +49,9 @@ export function DesignHost({ spreadId, band, bar, over }: DesignHostProps) {
     subscribeBookStore,
     () => getBookStoreSnapshot().book.settings.trim,
   )
-  const snapshot = useSyncExternalStore(
-    (listener) => subscribeSpread(id, listener),
-    () => getSpreadPaintSnapshot(id),
+  // a spread edit is a new spreads list: the book store's call is the spread's too
+  const snapshot = useSyncExternalStore(subscribeBookStore, () =>
+    getSpreadPaintSnapshot(id),
   )
   const tool = useBarTool()
   const views = useViews()

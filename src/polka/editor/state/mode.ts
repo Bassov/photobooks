@@ -41,7 +41,7 @@ function pickedIsPhoto(): boolean {
 }
 
 /** Design's keys, installed while Design is on. */
-let offKeys: (() => void) | null = null
+let offKeys = (): void => undefined
 
 /**
  * The top bar's Arrange / Design (Spec rd-prod-w3 §6 P22a, rd-prod-w4 §2): the view stays as it is, a spread
@@ -56,7 +56,7 @@ export function setMode(next: EditorMode): void {
     seedViews()
     offKeys = installDesignKeys()
   } else {
-    offKeys?.()
+    offKeys()
     if (!pickedIsPhoto()) pickFrame(null)
   }
   for (const fn of listeners) fn()

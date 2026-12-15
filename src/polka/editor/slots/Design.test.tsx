@@ -17,6 +17,14 @@ import { resetMode, setMode } from '../state/mode'
 import { getView, open, pickFrame, resetView } from '../state/view'
 import { Design } from './Design'
 
+// the stand-ins draw nothing; here they show where the host puts them
+vi.mock('../design/slots/Typing', () => ({
+  Typing: () => <i data-testid="typing-slot" />,
+}))
+vi.mock('../design/slots/Crop', () => ({
+  Crop: () => <i data-testid="crop-slot" />,
+}))
+
 const RECT = { x: 0, y: 0, left: 0, top: 0, width: 1000, height: 375 }
 
 beforeEach(() => {
@@ -179,6 +187,13 @@ describe('Design slot', () => {
     expect(table().hasAttribute('data-typing-on')).toBe(true)
     const typed = document.querySelector<HTMLElement>('[data-typing]')
     expect(typed?.dataset.frame).toBe('turned')
+    expect(screen.getByTestId('typing-slot')).toBeTruthy()
+    expect(screen.getByTestId('crop-slot')).toBeTruthy()
+  })
+
+  it('no frame in crop: no crop slot', () => {
+    design()
+    expect(screen.queryByTestId('crop-slot')).toBeNull()
   })
 })
 
