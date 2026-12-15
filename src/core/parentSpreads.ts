@@ -508,8 +508,8 @@ function withoutItem(
 }
 
 /**
- * Hide a parent frame, guide or page-number item on the spread ("not on this spread"): its
- * copy, if any, goes and the id joins `hiddenIds`. An id that is neither a
+ * Hide a parent frame, guide or page-number item on the spread ("not on
+ * this spread"): its copy, if any, goes and the id joins `hiddenIds`. An id that is neither a
  * parent item nor copied, or one already hidden, leaves the book.
  */
 export function hideParentItem(
