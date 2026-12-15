@@ -224,6 +224,8 @@ export const COVER_MODULES = Object.freeze([
   'cover/SpineField/Spine',
   'cover/SpineField/SpineField',
   'cover/CoverText/CoverText',
+  'cover/BookSettings/BookSettingsView',
+  'cover/settings',
 ])
 /** The Settings door (Designer Spec rd-prod-w7 §3 KS0): closed parts of `uikit/src/settings/`. */
 export const KIT_SETTINGS_TS = `${TREE}/kitSettings.ts`

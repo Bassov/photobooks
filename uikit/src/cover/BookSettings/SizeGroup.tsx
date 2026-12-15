@@ -41,9 +41,9 @@ export interface SizeGroupProps {
   value: BookSettingsValue
   onChange: (next: BookSettingsValue) => void
   /** A scenario: the list starts open. */
-  listOpen?: boolean
+  listOpen?: boolean | undefined
   /** A scenario: W or H starts wrong. */
-  wrong?: WrongSides
+  wrong?: WrongSides | undefined
   /** `Page size` takes the focus as the popover opens (spec 4.7); not when it stands again for the Pages field. */
   focusFirst?: boolean
 }
@@ -145,7 +145,7 @@ export function SizeGroup({ value: v, onChange, listOpen, wrong: startWrong, foc
               formatOptions={{ useGrouping: false, maximumFractionDigits: 0 }}
               value={wrong[side] ?? v[side]}
               isInvalid={wrong[side] !== undefined}
-              aria-describedby={wrong[side] !== undefined ? msgId : undefined}
+              {...(wrong[side] !== undefined && { "aria-describedby": msgId })}
               onChange={(n) => {
                 typed(side, n)
               }}

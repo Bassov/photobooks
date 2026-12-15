@@ -17,7 +17,7 @@ export interface PrintGroupProps {
   /** The library's shops, in the list's order (`Built in`, then `Your own`). */
   shops: readonly Shop[]
   /** A scenario: `Print shop`'s list starts open (BS09). */
-  listOpen?: boolean
+  listOpen?: boolean | undefined
 }
 
 /** Book settings' Print group (Studio `12`, `12b`, `36` figures 5 and 6; hand-off 4.7; Designer spec rd-cover 4.7):

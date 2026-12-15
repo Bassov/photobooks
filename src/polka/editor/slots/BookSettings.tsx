@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { BookSettingsHost } from '../../cover/BookSettingsHost'
 
-/** Stand-in (Spec rd-prod-w5): Book settings, opened by the size button; `onClose` closes it. Draws nothing until
- *  P37b replaces this file (the button stays off until P37). */
-export const BookSettings: (props: { onClose: () => void }) => ReactNode = () =>
-  null
+/** Book settings, opened by the size button (Spec rd-prod-w5 §8 P37b); `onClose` closes it. */
+export function BookSettings({ onClose }: { onClose: () => void }) {
+  return <BookSettingsHost onClose={onClose} />
+}
