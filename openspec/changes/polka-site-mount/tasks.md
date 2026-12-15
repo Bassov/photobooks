@@ -1,9 +1,10 @@
 ## Implementation
 
-- [ ] 1. `src/shelf/model/sampleShelf.ts` + unit test.
-- [ ] 2. `src/shelf/slots/{reader,address,head}.ts` stand-ins and `src/shelf/mountSite.ts` + unit test.
-- [ ] 3. `src/shelf/main.ts`, `src/shelf/site.css`, `shelf.html`, the `shelf` entry in `vite.config.ts`.
-- [ ] 4. `e2e/polka-site-shelf.spec.ts`: M1–M4, empty, sample, keyboard.
+- [x] 1. `src/shelf/model/sampleShelf.ts` + unit test (`sampleShelf.test.ts`: the kit's `sets.first(n)` for 1–100).
+- [x] 2. `src/shelf/slots/{reader,address,head}.ts` stand-ins and `src/shelf/mountSite.ts` + unit tests
+      (`mountSite.test.ts`, `slots/slots.test.ts`).
+- [x] 3. `src/shelf/main.ts` (+ `main.test.ts`), `src/shelf/site.css`, `shelf.html`, the `shelf` entry in `vite.config.ts`.
+- [x] 4. `e2e/polka-site-shelf.spec.ts`: M1–M4, empty, sample, keyboard (6 passed locally).
 
 ## Manual test scenarios
 
