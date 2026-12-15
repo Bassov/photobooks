@@ -244,35 +244,31 @@ test('W3: a row whose place is not built has no Show; its pages stand at the rig
     hasText: 'The spine text is longer than the spine and is cut',
   })
   const low = rows(page).filter({ hasText: '3 photos under 200 ppi' })
-  // no Show: not drawn, not named, not in the Tab order
-  await expect(missing.locator('.pk-finish-check-show')).toBeHidden()
-  await expect(missing.getByRole('link')).toHaveCount(0)
+  // the cover's place is not built: no Show, not named, not in the Tab order
   await expect(cover.locator('.pk-finish-check-show')).toHaveCount(0)
-  await expect(sheet(page).getByRole('link')).toHaveCount(1)
-
-  // the pages at the row's right edge, where the Show of a row that has one ends
-  const li = await box(missing)
-  const pages = await box(missing.locator('.pk-finish-check-pages'))
-  const show = await box(low.locator('.pk-finish-check-show'))
-  expect(Math.abs(pages.x + pages.width - (li.x + li.width))).toBeLessThan(HALF)
-  expect(Math.abs(pages.x + pages.width - (show.x + show.width))).toBeLessThan(
-    HALF,
-  )
+  // P18 built the missing files' review: that row has its Show, at the right end as the low-res row's
+  await expect(missing.getByRole('link')).toHaveCount(1)
+  await expect(sheet(page).getByRole('link')).toHaveCount(2)
   await expect(missing.locator('.pk-finish-check-pages')).toHaveText(
     'pages 3, 12',
   )
-  // paint: the right end of the row is the pages' words, nothing over them
+  const show = await box(missing.locator('.pk-finish-check-show'))
+  const lowShow = await box(low.locator('.pk-finish-check-show'))
+  expect(
+    Math.abs(show.x + show.width - (lowShow.x + lowShow.width)),
+  ).toBeLessThan(HALF)
+  // paint: the Show stands on top at its own middle
   const top = await page.evaluate(
     ([x, y]) =>
       document
         .elementFromPoint(x, y)
         ?.closest('.pk-finish-check-pages, .pk-finish-check-show')?.className ??
       '',
-    [pages.x + pages.width - 2, pages.y + pages.height / 2] as const,
+    [show.x + show.width / 2, show.y + show.height / 2] as const,
   )
-  expect(top).toBe('pk-finish-check-pages')
+  expect(top).toContain('pk-finish-check-show')
 
-  // pressing where the Show would be keeps the sheet open
-  await page.mouse.click(li.x + li.width - 2, li.y + li.height / 2)
-  await expect(sheet(page)).toBeVisible()
+  // its press closes the sheet
+  await page.mouse.click(show.x + show.width / 2, show.y + show.height / 2)
+  await expect(sheet(page)).toHaveCount(0)
 })

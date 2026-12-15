@@ -172,9 +172,11 @@ describe('checkInputOf', () => {
         row('asset-missing', 1, '1 photo can’t be found'),
       ]).filter((r) => r.kind !== 'fine'),
     ).toStrictEqual([
+      // P18 built the missing files' review: the row keeps its Show
       {
         kind: 'refuse',
         text: '1 photo is missing and prints as an empty frame',
+        shows: 'missing',
       },
       { kind: 'look', text: '2 empty frames on page 8', shows: 'spread:8' },
     ])

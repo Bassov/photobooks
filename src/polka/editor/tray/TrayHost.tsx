@@ -40,6 +40,8 @@ import {
 } from '../../../editor/thumbCache'
 import { Dialog } from '../../kit'
 import { changeFolderWords, runToast, Tray, TRAY_SORTS } from '../../kitFrame'
+import { useMissingTray } from '../missing/missingModel'
+import { ReviewHost } from '../missing/ReviewHost'
 import { end, start, useCarry } from '../state/carry'
 import { choose, useReplace } from '../state/replace'
 import { say } from '../state/toasts'
@@ -245,6 +247,7 @@ export function TrayHost() {
     pickFrame(to.frameId)
   }
   const question = askState(asking, setAsking)
+  const missing = useMissingTray()
 
   return (
     <>
@@ -272,6 +275,8 @@ export function TrayHost() {
           : {})}
         onGo={go}
         fill={{ off, onFill: fill }}
+        missingReview={<ReviewHost />}
+        {...missing}
       />
       <OverlayTriggerStateContext.Provider value={question}>
         <Dialog
