@@ -168,6 +168,8 @@ export const FRAME_MODULES = Object.freeze([
 export const BOOK_MODULES = Object.freeze([
   'book/DropWord/DropWord',
   'book/InsertLine/InsertLine',
+  'book/Carried/Carried',
+  'book/PageDrop/PageDrop',
   'book/MissRow/MissRow',
   'book/MissingReview/MissingReview',
   'book/RemovePhotosDialog/RemovePhotosDialog',
