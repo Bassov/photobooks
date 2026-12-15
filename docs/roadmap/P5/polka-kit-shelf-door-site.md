@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-kit-shelf-door-site
+Status: done
 
 Why (KH8b, Designer Spec rd-prod-w8 §3 and §5): P46c polka-site-mount stopped because the site door `src/shelf/kit.ts` lacks `reading` and `shelf`; it mounts the kit's shelf through the door only. KH8a (#1214) made `uikit/src/shelf/site/**` pass the app's strict tsc; this item opens the door lines. Kind: groundwork, no behaviour and no pixel change.
 
