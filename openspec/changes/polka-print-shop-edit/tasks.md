@@ -10,3 +10,5 @@
 1. Print shops: duplicate Generic, change `Smallest page side` to 0 and Tab (message, nothing kept), then to 150 and Tab (kept); rename; delete.
 2. No shop of one's own: no card, the none line.
 3. Three of one's own in a 700-high window: Settings scrolls under the bar, not the document.
+
+`pnpm agent manual-qa`: problem (harness) — all three stop at `getByTestId('start-session')`: the welcome header intercepts the click, so no scenario ran. Covered by e2e `e2e/polka-print-shops.spec.ts` instead: 1 → `S3, S6`, `S7 PS05`, `S8 PS04, PS07`; 2 → `S2 PS02`; 3 → `PS08` (13 passed locally). ui-review: pass (kit card only, parity with the kit at 1440/1024/900/480).
