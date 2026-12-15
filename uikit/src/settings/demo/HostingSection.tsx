@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
+// FormFoot's rules stand before HelpCard's in the kit's stylesheet, as when this file drew the form itself
+import "../FormFoot/FormFoot.css"
 import { HelpCard } from "../HelpCard/HelpCard"
 import { KeptKey } from "../KeptKey/KeptKey"
 import { KeysWayView, type KeyMessages as Messages } from "../Hosting/KeysWayView"
