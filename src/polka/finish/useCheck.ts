@@ -19,7 +19,7 @@ import type { PrintLayout } from '../../editor/print/printText'
 import { CHECKING, type CheckRow, type CheckState } from '../kitFinish'
 
 /** What the check reads of the book's print shop. */
-export type CheckProfile = Pick<
+type CheckProfile = Pick<
   PrintProfile,
   'name' | 'safeMarginMm' | 'colorSpace' | 'pageCount' | 'dpi' | 'minFontPt'
 >
@@ -128,7 +128,7 @@ export function kitRowsOf(rows: readonly FinishCheckRow[]): CheckRow[] {
 }
 
 /** What the check runs on: the open book and the custom print shops. */
-export interface CheckBook {
+interface CheckBook {
   book: Book
   printProfiles: readonly PrintProfile[]
 }
