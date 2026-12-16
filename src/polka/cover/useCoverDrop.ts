@@ -9,20 +9,19 @@ export const FRONT = '.pk-coverset-face[data-face="front"]'
 const takesPhoto = () =>
   getBookStoreSnapshot().book.cover.style.design !== 'type'
 
-/** The front under the point while tray photos are carried, if it takes one. */
-export function frontAt(x: number, y: number): HTMLElement | null {
+/** The carried photos the front under the point would take: none off the front, or for a front with no place. */
+export function dropAt(x: number, y: number): readonly string[] | null {
   const { what } = getCarry()
   if (what?.kind !== 'photos' || !takesPhoto()) return null
-  return document.elementFromPoint(x, y)?.closest<HTMLElement>(FRONT) ?? null
+  const over = document.elementFromPoint(x, y)?.closest(FRONT)
+  return over ? what.assetIds : null
 }
 
-function light(front: HTMLElement | null) {
-  for (const el of document.querySelectorAll<HTMLElement>(
-    `${FRONT}[data-target]`,
-  )) {
-    if (el !== front) el.removeAttribute('data-target')
+/** The front lit as the carry's target, or not. */
+function light(on: boolean) {
+  for (const el of document.querySelectorAll(FRONT)) {
+    el.toggleAttribute('data-target', on)
   }
-  front?.setAttribute('data-target', '')
 }
 
 /**
@@ -34,26 +33,26 @@ function light(front: HTMLElement | null) {
 export function useCoverDrop(): void {
   useLayoutEffect(() => {
     const move = (e: PointerEvent) => {
-      light(frontAt(e.clientX, e.clientY))
+      light(dropAt(e.clientX, e.clientY) !== null)
     }
     const up = (e: PointerEvent) => {
-      const front = frontAt(e.clientX, e.clientY)
-      const { what } = getCarry()
-      light(null)
-      if (front === null || what?.kind !== 'photos') return
-      const [assetId] = what.assetIds
+      const ids = dropAt(e.clientX, e.clientY)
+      light(false)
+      if (ids === null) return
+      const [assetId] = ids
       if (assetId !== undefined)
         dispatchBookOp({ type: 'setCoverPhoto', assetId })
       end()
     }
+    // the carry's end (a drop, Esc, the tray's release) puts the light out; its other changes keep it
     const off = subscribeCarry(() => {
-      if (getCarry().what === null) light(null)
+      if (getCarry().what === null) light(false)
     })
     window.addEventListener('pointermove', move, true)
     window.addEventListener('pointerup', up, true)
     return () => {
       off()
-      light(null)
+      light(false)
       window.removeEventListener('pointermove', move, true)
       window.removeEventListener('pointerup', up, true)
     }

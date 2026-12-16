@@ -3,11 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp, type Book } from '../../core'
 import { makeBookWithAsset } from '../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
-import { cancelReplace, choose, getReplace } from '../editor/state/replace'
+import {
+  cancelReplace,
+  choose,
+  getReplace,
+  replaceIn,
+} from '../editor/state/replace'
 import { clearToasts, editorToasts } from '../editor/state/toasts'
 import { coverOf, type CoverPicture } from './coverModel'
 import { useBook } from './useCoverPicture'
@@ -16,7 +22,9 @@ import { REMOVED, useCoverPhoto } from './useCoverPhoto'
 const SHOWN: CoverPicture = { src: 'blob:cover', missing: false }
 
 /** A 280 × 210 book whose front holds `a1` (3000 × 2000); `b2` waits in the gallery. */
-function seed(options: { photo?: boolean; design?: 'type' } = {}): void {
+function seed(
+  options: { photo?: boolean; design?: 'type' | 'photo' } = {},
+): void {
   let book: Book = makeBookWithAsset('a1')
   book = {
     ...book,
@@ -295,6 +303,72 @@ describe('useCoverPhoto', () => {
     press(table.querySelector('[data-face="back"]'))
     expect(result.current.selected).toBe(false)
     table.remove()
+  })
+
+  it('a bare front of a saved Photo all over has nothing to select, also once a photo arrives', () => {
+    seed({ photo: false, design: 'photo' })
+    const { result } = mount()
+    expect(result.current.can).toBe(false)
+    act(() => {
+      result.current.select()
+    })
+    act(() => {
+      dispatchBookOp({ type: 'setCoverPhoto', assetId: 'b2' })
+    })
+    expect(result.current).toMatchObject({ can: true, selected: false })
+  })
+
+  it('a frame’s Replace is not the cover’s: Replace off and leaving keep it', () => {
+    const { result, unmount } = mount()
+    act(() => {
+      replaceIn({ spreadId: 's', frameId: 'f' })
+    })
+    expect(result.current.on).toBeNull()
+    act(() => {
+      result.current.setOn(null)
+    })
+    unmount()
+    expect(getReplace().on).toEqual({ spreadId: 's', frameId: 'f' })
+  })
+
+  it('keys: none before a selection or after another handler; Backspace removes; other keys do nothing', () => {
+    const { result } = mount()
+    const key = (k: string, prevented = false) => {
+      const e = new KeyboardEvent('keydown', { key: k, cancelable: true })
+      if (prevented) e.preventDefault()
+      act(() => {
+        window.dispatchEvent(e)
+      })
+      return e
+    }
+    key('Delete')
+    expect(front().assetId).toBe('a1')
+    act(() => {
+      result.current.select()
+    })
+    key('Escape', true)
+    expect(result.current.selected).toBe(true)
+    expect(key('a').defaultPrevented).toBe(false)
+    expect(front().assetId).toBe('a1')
+    expect(key('Backspace').defaultPrevented).toBe(true)
+    expect(front().assetId).toBeUndefined()
+  })
+
+  it('a zoom after a release is a new step', () => {
+    const { result } = mount()
+    act(() => {
+      result.current.zoomTo(150)
+    })
+    act(() => {
+      result.current.release()
+    })
+    act(() => {
+      result.current.zoomTo(200)
+    })
+    act(() => {
+      undoBook()
+    })
+    expect(zoomNow()).toBe(1.5)
   })
 
   it('leaving the screen ends Replace on the cover', () => {

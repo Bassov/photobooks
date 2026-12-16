@@ -364,12 +364,12 @@ test.describe('polka Cover texts', () => {
       })
     await expect.poll(focused).toBe('Back text')
     const order = []
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab')
       order.push(await focused())
     }
-    // the photo takes no focus until P34d: the bar follows the title
-    expect(order).toEqual(['Spine text', 'Front title', 'bar'])
+    // X2: the photo (P34d) between the title and the bar
+    expect(order).toEqual(['Spine text', 'Front title', 'Cover photo', 'bar'])
   })
 
   test('X3 each place is one undo step, named Edit cover text', async ({

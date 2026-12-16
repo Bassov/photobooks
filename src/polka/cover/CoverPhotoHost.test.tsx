@@ -80,10 +80,21 @@ describe('CoverPhotoHost', () => {
     expect(photo.select).not.toHaveBeenCalled()
     fireEvent.click(container.querySelector('img') as Element)
     expect(photo.select).toHaveBeenCalledTimes(1)
-    fireEvent.keyDown(key(), { key: 'Enter' })
-    fireEvent.keyDown(key(), { key: ' ' })
-    fireEvent.keyDown(key(), { key: 'a' })
+    // fireEvent's result is false when the key's default is prevented
+    expect(fireEvent.keyDown(key(), { key: 'Enter' })).toBe(false)
+    expect(photo.select).toHaveBeenCalledTimes(2)
+    expect(fireEvent.keyDown(key(), { key: ' ' })).toBe(false)
     expect(photo.select).toHaveBeenCalledTimes(3)
+    expect(fireEvent.keyDown(key(), { key: 'a' })).toBe(true)
+    expect(photo.select).toHaveBeenCalledTimes(3)
+  })
+
+  it('selected: a click on the front selects nothing again', () => {
+    const select = vi.fn()
+    const { container, rerenderWith } = mount(photoOf({ select }))
+    rerenderWith(photoOf({ select, selected: true }))
+    fireEvent.click(container.querySelector('img') as Element)
+    expect(select).not.toHaveBeenCalled()
   })
 
   it('a bare front keeps the key out of the Tab order, and nothing selects', () => {
@@ -100,6 +111,7 @@ describe('CoverPhotoHost', () => {
     const { container } = mount(photo)
     expect(ring(container)).not.toBeNull()
     expect(ring(container)?.hasAttribute('data-missing')).toBe(false)
+    expect(ring(container)?.hasAttribute('data-moving')).toBe(false)
     expect(screen.queryByRole('button', { name: 'Caption' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Rotate' }))
     expect(photo.rotate).toHaveBeenCalledTimes(1)
@@ -126,7 +138,12 @@ describe('CoverPhotoHost', () => {
     const photo = photoOf({ selected: true })
     const { container } = mount(photo)
     const r = need(ring(container))
-    r.setPointerCapture = vi.fn()
+    const capture = vi.fn()
+    r.setPointerCapture = capture
+    // a move or a release with no press is nobody's
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 40 })
+    fireEvent.pointerUp(r, { pointerId: 1 })
+    expect(photo.release).not.toHaveBeenCalled()
     fireEvent.pointerDown(r, {
       button: 0,
       pointerId: 1,
@@ -134,11 +151,14 @@ describe('CoverPhotoHost', () => {
       clientY: 10,
     })
     expect(photo.press).toHaveBeenCalledTimes(1)
+    expect(capture).toHaveBeenCalledWith(1)
     fireEvent.pointerMove(r, { pointerId: 2, clientX: 40, clientY: 10 })
-    fireEvent.pointerMove(r, { pointerId: 1, clientX: 12, clientY: 11 })
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 13, clientY: 10 })
     expect(photo.drag).not.toHaveBeenCalled()
-    fireEvent.pointerMove(r, { pointerId: 1, clientX: 30, clientY: 15 })
+    // 4 px: a drag
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 14, clientY: 10 })
     expect(r.hasAttribute('data-moving')).toBe(true)
+    expect(photo.drag).toHaveBeenCalledTimes(1)
     fireEvent.pointerMove(r, { pointerId: 1, clientX: 32, clientY: 15 })
     expect(photo.drag).toHaveBeenLastCalledWith(
       CROP,
@@ -146,7 +166,9 @@ describe('CoverPhotoHost', () => {
       5,
       expect.objectContaining({ width: 0, height: 0 }),
     )
-    expect(photo.drag).toHaveBeenCalledTimes(2)
+    // back near the press: the drag goes on
+    fireEvent.pointerMove(r, { pointerId: 1, clientX: 11, clientY: 10 })
+    expect(photo.drag).toHaveBeenCalledTimes(3)
     fireEvent.pointerUp(r, { pointerId: 1, clientX: 32, clientY: 15 })
     expect(photo.release).toHaveBeenCalledTimes(1)
     expect(r.hasAttribute('data-moving')).toBe(false)
@@ -209,6 +231,12 @@ describe('CoverPhotoHost', () => {
     } as Cover)
     const layer = container.querySelector('.pk-coverphoto')
     expect(layer?.getAttribute('data-tone')).toBe('light')
+    cleanup()
+    // Photo all over on the same colour: the photo is the edge, one line
+    const over = mount(photoOf(), { design: 'A', colour: '#3e3c3b' } as Cover)
+    expect(
+      over.container.querySelector('.pk-coverphoto')?.hasAttribute('data-tone'),
+    ).toBe(false)
     cleanup()
     const light = mount(photoOf(), { design: 'B', colour: '#f4f1ea' } as Cover)
     expect(

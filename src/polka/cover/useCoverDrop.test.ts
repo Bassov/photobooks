@@ -7,8 +7,8 @@ import {
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
-import { end, getCarry, start } from '../editor/state/carry'
-import { FRONT, frontAt, useCoverDrop } from './useCoverDrop'
+import { end, getCarry, over, start } from '../editor/state/carry'
+import { dropAt, FRONT, useCoverDrop } from './useCoverDrop'
 
 function seed(design?: 'type'): void {
   let book: Book = makeBookWithAsset('a1')
@@ -55,25 +55,25 @@ const pointer = (type: 'pointermove' | 'pointerup') => {
 }
 const coverPhoto = () => getBookStoreSnapshot().book.cover.front.assetId
 
-describe('frontAt', () => {
-  it('is the front under carried tray photos only', () => {
+describe('dropAt', () => {
+  it('is the carried tray photos over the front only', () => {
     under = inside()
-    expect(frontAt(5, 5)).toBeNull()
+    expect(dropAt(5, 5)).toBeNull()
     start({ kind: 'spread', spreadId: 's1' })
-    expect(frontAt(5, 5)).toBeNull()
+    expect(dropAt(5, 5)).toBeNull()
     start({ kind: 'photos', assetIds: ['a1'] })
-    expect(frontAt(5, 5)).toBe(front())
+    expect(dropAt(5, 5)).toEqual(['a1'])
     under = back()
-    expect(frontAt(5, 5)).toBeNull()
+    expect(dropAt(5, 5)).toBeNull()
     under = null
-    expect(frontAt(5, 5)).toBeNull()
+    expect(dropAt(5, 5)).toBeNull()
   })
 
   it('a front saved as Type only takes no photo', () => {
     seed('type')
     start({ kind: 'photos', assetIds: ['a1'] })
     under = inside()
-    expect(frontAt(5, 5)).toBeNull()
+    expect(dropAt(5, 5)).toBeNull()
   })
 })
 
@@ -91,6 +91,11 @@ describe('useCoverDrop', () => {
     expect(front()?.hasAttribute('data-target')).toBe(false)
     under = inside()
     pointer('pointermove')
+    // the carry's other changes (the layer's `over`) keep it lit
+    act(() => {
+      over(null)
+    })
+    expect(front()?.hasAttribute('data-target')).toBe(true)
     act(() => {
       end()
     })

@@ -9,7 +9,6 @@ import { panCrop } from '../../editor/cropMath'
 import { turnedCrop } from '../../editor/photoRotate'
 import {
   cancelReplace,
-  COVER_TARGET,
   getReplace,
   replaceIn,
   useReplace,
@@ -32,9 +31,10 @@ interface PlacePx {
   height: number
 }
 
+/** A key typed in a field (the title, the spine) is the field's. */
 const isField = (t: EventTarget | null) =>
-  t instanceof HTMLElement &&
-  (t.isContentEditable || t.closest('input, textarea, select') !== null)
+  t instanceof Element &&
+  t.closest('input, textarea, select, [contenteditable]') !== null
 
 /** A new gesture's key: its `setCoverCrop` ops are one `Crop photo` step. */
 const gestureKey = () => crypto.randomUUID()
@@ -98,7 +98,7 @@ export function useCoverPhoto(book: Book, cover: Cover): CoverPhoto {
   }
   const setOn = (on: PhotoBarToggle | null) => {
     run.current = null
-    if (on === 'replace') replaceIn(COVER_TARGET)
+    if (on === 'replace') replaceIn({ cover: true })
     else if (replacing) cancelReplace()
   }
   const letGo = () => {

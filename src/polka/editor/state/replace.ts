@@ -17,9 +17,6 @@ export interface CoverTarget {
 /** @public A frame's photo or the cover's. */
 export type ReplaceTarget = FrameTarget | CoverTarget
 
-/** @public The cover's target. */
-export const COVER_TARGET: CoverTarget = { cover: true }
-
 /** @public The replace mode. */
 export interface ReplaceState {
   /** Replacing in this frame or on the cover, else null. */
