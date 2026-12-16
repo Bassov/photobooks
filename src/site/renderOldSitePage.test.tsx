@@ -2,7 +2,8 @@ import { fc, test } from '@fast-check/vitest'
 import { act } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderSitePage, siteDataJson } from './renderSitePage'
+import { siteDataJson } from './pageHead'
+import { renderOldSitePage as renderSitePage } from './renderOldSitePage'
 import { sampleSiteInput } from './sampleSite'
 import { SiteApp } from './SiteApp'
 import type { SitePageInput } from './siteInput'
@@ -25,7 +26,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-describe('renderSitePage', () => {
+describe('renderOldSitePage', () => {
   it('renders the catalog and a book page byte-identically every time', () => {
     const catalog = sampleSiteInput('')
     const book = bookInput()

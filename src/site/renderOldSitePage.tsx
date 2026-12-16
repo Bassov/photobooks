@@ -1,80 +1,27 @@
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
-import { pagesOf } from '../core/pages'
-import { displayBookTitle } from '../project/bookTitle'
+import { pageHeadOf, siteDataJson } from './pageHead'
 import { SiteApp } from './SiteApp'
 import type { SitePageAssets, SitePageInput } from './siteInput'
-import { bookMeta, homeHead, homeLead, siteTitle } from './siteModel'
-import { pageHref, sitePageUrl } from './siteUrl'
-
-/** the browser bars: the paper of the home (v7 F) and of the room */
-const THEME = '#f4f3f0'
-
-/** Same value with object keys in code-unit order at every depth. */
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys)
-  if (value !== null && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .map((key) => [key, sortKeys(record[key])]),
-    )
-  }
-  return value
-}
-
-/** `#site-data` text: sorted keys, `<` escaped so it never closes the script. */
-export function siteDataJson(input: SitePageInput): string {
-  return JSON.stringify(sortKeys(input)).replace(/</g, '\\u003c')
-}
-
-function pageHead(input: SitePageInput): {
-  title: string
-  ogTitle: string
-  description: string
-} {
-  const site = siteTitle(input.site.title)
-  if (input.kind === 'catalog') {
-    return {
-      title: site,
-      ogTitle: site,
-      description: homeLead(input.site) ?? homeHead(input.site),
-    }
-  }
-  const book = displayBookTitle(input.book.title)
-  return {
-    title: `${book} · ${site}`,
-    ogTitle: book,
-    description: bookMeta(
-      input.site.author,
-      pagesOf(input.book.spreads.length),
-    ),
-  }
-}
+import { SITE_THEME } from './siteModel'
+import { pageHref } from './siteUrl'
 
 /**
- * One complete, deterministic site page: head, viewer assets, the
- * prerendered `SiteApp` markup the entry hydrates, then `#site-data`.
+ * The old site's page (until rd-prod-w8 P49b swaps the exported viewer for the shelf's): head, viewer assets, the
+ * prerendered `SiteApp` markup the old entry hydrates, then `#site-data`. One complete, deterministic page. The new
+ * page is `renderSitePage`; this one leaves with the old site (P49c).
  */
-export function renderSitePage(
+export function renderOldSitePage(
   input: SitePageInput,
   assets: SitePageAssets,
 ): string {
-  const head = pageHead(input)
-  const pageUrl = sitePageUrl(input.site.url, input.path)
-  const ogImage =
-    input.ogImage === undefined
-      ? undefined
-      : pageUrl === undefined
-        ? input.ogImage
-        : new URL(input.ogImage, pageUrl).href
+  const head = pageHeadOf(input)
   const app = renderToString(<SiteApp input={input} />)
   const document = renderToStaticMarkup(
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content={THEME} />
+        <meta name="theme-color" content={SITE_THEME} />
         <title>{head.title}</title>
         <meta name="description" content={head.description} />
         <meta property="og:title" content={head.ogTitle} />
@@ -82,10 +29,12 @@ export function renderSitePage(
           property="og:type"
           content={input.kind === 'catalog' ? 'website' : 'book'}
         />
-        {ogImage === undefined ? null : (
-          <meta property="og:image" content={ogImage} />
+        {head.ogImage === undefined ? null : (
+          <meta property="og:image" content={head.ogImage} />
         )}
-        {pageUrl === undefined ? null : <link rel="canonical" href={pageUrl} />}
+        {head.canonical === undefined ? null : (
+          <link rel="canonical" href={head.canonical} />
+        )}
         {(assets.preload ?? []).map((href) => (
           <link
             key={href}
