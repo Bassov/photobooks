@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-cover-faces
+Status: done
 
 P35c (rd-prod-w5 §6, lane `cover-faces`): one cover face everywhere. The Books tile and Finish's side draw the same
 face as the whole book's Cover cell and the Cover screen, if they draw a cover of their own today. A surface that
