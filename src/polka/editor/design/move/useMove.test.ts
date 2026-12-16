@@ -18,9 +18,13 @@ import { movable, nudge, startMove } from './useMove'
 /** Spread s1 (560 × 210 mm) drawn 1120 px wide: 2 px a millimetre. */
 const PAPER = new DOMRect(0, 0, 1120, 420)
 
-function reset(frames = [makeFrame({ id: 'a' })]) {
+function reset(
+  frames = [makeFrame({ id: 'a' })],
+  guides: { id: string; orientation: 'vertical'; offsetMm: number }[] = [],
+) {
   resetBookStore({
     book: makeBook({
+      guides,
       settings: { trim: { widthMm: 280, heightMm: 210 } },
       spreads: [
         makeSpread({ id: 's0', frames: [] }),
@@ -125,9 +129,82 @@ describe('startMove', () => {
     reset([makeFrame({ id: 'a', locked: true })])
     const move = grab()
     move.move(150, 100)
+    // nothing is held: no lines drawn for frames that do not move
+    expect(getHeld().kind).toBe('none')
     expect(move.end()).toBe(true)
     expect(rectOf('a')?.x).toBe(10)
     expect(undo()).toBeNull()
+  })
+
+  it('Esc with no drag drops no step of an earlier edit', () => {
+    nudge('s1', ['a'], 1, 0)
+    const move = grab()
+    move.move(101, 100)
+    move.cancel()
+    expect(rectOf('a')).toMatchObject({ x: 11, y: 10 })
+    expect(undo()).toBe('Nudge frame')
+  })
+
+  it("a set snaps by its common box across: its right edge on a neighbour's left; no frame's line left open", () => {
+    reset([
+      makeFrame({ id: 'a', rect: { x: 10, y: 10, width: 50, height: 50 } }),
+      makeFrame({ id: 'b', rect: { x: 200, y: 10, width: 50, height: 50 } }),
+      makeFrame({ id: 'c', rect: { x: 300, y: 120, width: 50, height: 50 } }),
+    ])
+    setSnapOn(true)
+    const move = grab(['a', 'b'])
+    // the set's box 10..250 carried 47 mm: its right edge 3 mm short of c (300)
+    move.move(100 + 2 * 47, 100)
+    expect(rectOf('a')).toMatchObject({ x: 60, y: 10 })
+    expect(rectOf('b')).toMatchObject({ x: 250, y: 10 })
+    const line = getHeld().snap?.lines.find((l) => l.axis === 'v')
+    expect(line).toMatchObject({ label: 'frame edge', edge: 'r' })
+    expect(line?.frame).toBeUndefined()
+    expect(getHeld().carried).toEqual([])
+    move.end()
+    expect(undo()).toBe('Move frames')
+  })
+
+  it("a set snaps by its common box down: its lower edge on a neighbour's top", () => {
+    reset([
+      makeFrame({ id: 'a', rect: { x: 10, y: 10, width: 50, height: 50 } }),
+      makeFrame({ id: 'b', rect: { x: 100, y: 100, width: 50, height: 50 } }),
+      makeFrame({ id: 'c', rect: { x: 400, y: 200, width: 50, height: 5 } }),
+    ])
+    setSnapOn(true)
+    const move = grab(['a', 'b'])
+    // the set's box 10..150 down 47 mm: its lower edge 3 mm short of c's top (200)
+    move.move(100, 100 + 2 * 47)
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 60 })
+    expect(rectOf('b')).toMatchObject({ x: 100, y: 150 })
+    const line = getHeld().snap?.lines.find((l) => l.axis === 'h')
+    expect(line).toMatchObject({ label: 'frame edge', edge: 'b' })
+    move.end()
+  })
+
+  it('a shown guide catches the frame; a hidden one does not', () => {
+    const at = [
+      makeFrame({ id: 'a', rect: { x: 10, y: 120, width: 50, height: 50 } }),
+    ]
+    const guides = [
+      { id: 'g', orientation: 'vertical' as const, offsetMm: 150 },
+    ]
+    reset(at, guides)
+    setSnapOn(true)
+    setGuidesVisible(true)
+    // a's left edge carried to 147 mm: 3 mm short of the guide
+    const shown = grab()
+    shown.move(100 + 2 * 137, 100)
+    expect(rectOf('a')?.x).toBe(150)
+    expect(getHeld().snap?.lines[0]).toMatchObject({ label: 'guide' })
+    shown.end()
+
+    reset(at, guides)
+    setGuidesVisible(false)
+    const hidden = grab()
+    hidden.move(100 + 2 * 137, 100)
+    expect(rectOf('a')?.x).toBe(147)
+    hidden.end()
   })
 
   it("with Snap on the frame lands on a neighbour's edge and the kit's line is held", () => {

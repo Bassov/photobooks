@@ -68,12 +68,15 @@ async function rectOf(page: Page, id: string): Promise<Rect> {
   return f.rect
 }
 
-/** The frames this spec places on pages 2–3 (mm): A and B on the left page, C on the right; nothing else. */
+/** The frames this spec places on pages 2–3 (mm): A and B on the left page, C on the right; nothing else. No edge
+ *  or middle of one lines up with another's (C's middle at 70, clear of A's top at 80). */
 const OWN: Readonly<Record<'A' | 'B' | 'C', Rect>> = {
   A: { x: 150, y: 80, width: 30, height: 30 },
   B: { x: 220, y: 130, width: 30, height: 30 },
-  C: { x: 330, y: 60, width: 40, height: 40 },
+  C: { x: 330, y: 50, width: 40, height: 40 },
 }
+/** Column 2's left edge (mm): margin 20 + a column of 52.5 + the gutter of 10. */
+const COLUMN_2 = 82.5
 
 const modeSide = (page: Page, name: string) =>
   page.locator('.pk-mode').getByRole('radio', { name, exact: true })
@@ -113,7 +116,10 @@ async function openDesign(page: Page) {
   await dispatch(page, {
     type: 'setBookGrid',
     patch: {
-      margins: { top: 20, bottom: 20, inside: 20, outside: 20 },
+      top: 20,
+      bottom: 20,
+      inside: 20,
+      outside: 20,
       columns: 4,
       rows: 1,
       columnGutterMm: 10,
@@ -206,7 +212,14 @@ async function look(page: Page) {
       s: [0.5, 1],
       se: [1, 1],
     }
-    const one = picked.length === 1 ? r(picked[0] as Element) : null
+    const group = document.querySelector('.pk-groupbox')
+    // a frame's handles stand on it; several frames' on the group's box
+    const one =
+      picked.length === 1
+        ? r(picked[0] as Element)
+        : group === null
+          ? null
+          : r(group)
     const handles = [
       ...document.querySelectorAll('.pk-handles [data-handle]'),
     ].map((h) => {
@@ -232,7 +245,6 @@ async function look(page: Page) {
             Math.max(...free.map((b) => b.bottom)) -
               Math.min(...free.map((b) => b.y)),
           )
-    const group = document.querySelector('.pk-groupbox')
     const locks = [...document.querySelectorAll('.pk-lockmark')].map((l) => {
       const b = r(l)
       const f = r(
@@ -241,11 +253,26 @@ async function look(page: Page) {
       )
       return { dl: b.x - f.right, dt: b.y - f.y, w: b.width, h: b.height }
     })
+    // the lines' widths are screen px under the camera's scale (`--cam-scale`): kit still and product differ in
+    // scale, so every length is read as the screen px it paints (the scale read off the paper: a 9 px handle's
+    // whole-px offsetWidth would skew it)
+    const paper = document.querySelector<HTMLElement>('.pk-design-paper')
+    const k =
+      paper === null || paper.offsetWidth === 0
+        ? 1
+        : r(paper).width / paper.offsetWidth
     const paint = (sel: string, props: string[]) => {
-      const el = document.querySelector(sel)
+      const el = document.querySelector<HTMLElement>(sel)
       if (el === null) return null
       const s = getComputedStyle(el)
-      return props.map((p) => s.getPropertyValue(p))
+      return props.map((p) =>
+        s
+          .getPropertyValue(p)
+          .replace(
+            /(-?\d*\.?\d+)px/g,
+            (_, n: string) => `${(Number(n) * k).toFixed(1)}px`,
+          ),
+      )
     }
     return {
       outlines,
@@ -312,13 +339,15 @@ function expectLike(got: Look, kit: Look) {
   expect(got.paint).toEqual(kit.paint)
 }
 
-/** Whether the pixel at (x, y) of the page is near the ink (the kit's lines). */
+/** Whether ink (the kit's lines) is painted at (x, y) of the page: any pixel of the 3 × 3 round it (the probe's
+ *  clip starts at a fractional px, so a point may read its neighbour). Paper and empty frames are light. */
 async function inkAt(page: Page, x: number, y: number): Promise<boolean> {
   const table = await rect(designTable(page))
-  const [px] = await pixelsAt(designTable(page), [
-    { x: x - table.x, y: y - table.y },
-  ])
-  return Math.max(...(px ?? [255]).slice(0, 3)) < 90
+  const near = [-1, 0, 1].flatMap((dy) =>
+    [-1, 0, 1].map((dx) => ({ x: x - table.x + dx, y: y - table.y + dy })),
+  )
+  const pxs = await pixelsAt(designTable(page), near)
+  return pxs.some((px) => Math.max(...px.slice(0, 3)) < 90)
 }
 
 const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
@@ -347,7 +376,14 @@ async function undoWords(page: Page) {
   await undo(page).hover()
   const tip = page.getByRole('tooltip')
   await expect(tip).toBeVisible()
-  const words = (await tip.textContent()) ?? ''
+  // the words without the shortcut's `kbd`
+  const words = await tip.evaluate((el) =>
+    [...el.childNodes]
+      .filter((n) => !(n instanceof HTMLElement && n.tagName === 'KBD'))
+      .map((n) => n.textContent ?? '')
+      .join('')
+      .trim(),
+  )
   await page.mouse.move(5, 450)
   await expect(tip).toHaveCount(0)
   return words
@@ -381,9 +417,14 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     expect(got.handles).toHaveLength(8)
     expectLike(got, kitSelected)
     const a = await rect(frameBox(page, 'A'))
-    // the line just outside the upper edge, a quarter along (clear of the handles), and a handle's middle
-    expect(await inkAt(page, a.x + a.width / 4, a.y - 1)).toBe(true)
-    expect(await inkAt(page, a.x + a.width / 2, a.y + a.height + 1)).toBe(true)
+    // the 2 px line just outside the upper edge, a quarter along (clear of the handles)
+    expect(await inkAt(page, a.x + a.width / 4, a.y - 2)).toBe(true)
+    // the lower middle handle: light inside, its 1.5 px ink ring outside its box
+    const s = await rect(page.locator('.pk-handles [data-handle="s"]'))
+    expect(await inkAt(page, s.x + s.width / 2, s.y + s.height / 2)).toBe(false)
+    expect(await inkAt(page, s.x + s.width / 2, s.y + s.height + 0.75)).toBe(
+      true,
+    )
 
     await page.mouse.click(5, 450)
     await expect(selected(page)).toHaveCount(0)
@@ -393,7 +434,7 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
       page.locator('.pk-frame-outline[data-state="hover"]'),
     ).toHaveCount(1)
     expectLike(await look(page), kitHover)
-    expect(await inkAt(page, b.x + b.width / 4, b.y - 0.5)).toBe(true)
+    expect(await inkAt(page, b.x + b.width / 4, b.y - 1.5)).toBe(true)
   })
 
   test('F1 "Three frames", "Three frames, one locked": a line each, the group box round the free ones, the lock', async ({
@@ -412,11 +453,12 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     await page.mouse.move(5, 450)
     expect(await selectedIds(page)).toEqual(['A', 'B', 'C'])
     const three = await look(page)
-    expect(three.handles).toEqual([])
+    // no frame's own handles: the group box's
+    await expect(page.locator('.pk-handles')).toHaveCount(1)
     expectLike(three, kitThree)
     // the group box's 1 px line just outside A's left edge (A is the group's leftmost)
     const a = await rect(frameBox(page, 'A'))
-    expect(await inkAt(page, a.x - 1, a.y + a.height / 2)).toBe(true)
+    expect(await inkAt(page, a.x - 1.5, a.y + a.height / 2)).toBe(true)
 
     await dispatch(page, {
       type: 'setFramesLocked',
@@ -480,6 +522,8 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     page,
   }) => {
     await openDesign(page)
+    // Snap off: the frame lands where it is carried (snap is F3's)
+    await page.keyboard.press('Shift+S')
     const before = await undoWords(page)
     const px = await pxPerMm(page)
     // 2 px: no drag yet
@@ -508,23 +552,23 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     expect(await undoWords(page)).toBe(before)
   })
 
-  test('F3 move: the line and `column 3` at 12 px with the grid on; nothing with Snap off or the grid hidden; frame edges at 8 px', async ({
+  test('F3 move: the line and `column 2` at 12 px with the grid on; nothing with Snap off or the grid hidden; frame edges at 8 px', async ({
     page,
   }) => {
     await openDesign(page)
     const px = await pxPerMm(page)
     const label = page.locator('.pk-snap-label')
-    // A's left edge 12 px right of column 3's left edge (145 mm): only the grid's 16 px reaches it
-    const toColumn = (145 - OWN.A.x) * px + 12
+    // A's left edge 12 px right of column 2's left edge: only the grid's 16 px reaches it
+    const toColumn = (COLUMN_2 - OWN.A.x) * px + 12
     await hold(page, 'A', toColumn, 0)
-    await expect(label).toHaveText('column 3')
+    await expect(label).toHaveText('column 2')
     await expect(page.locator('.pk-snap-line[data-axis="v"]')).toHaveCount(1)
     // the line stands on A's left edge
     const line = await rect(page.locator('.pk-snap-line'))
     const a = await rect(frameBox(page, 'A'))
     expect(Math.abs(line.x + line.width / 2 - a.x)).toBeLessThanOrEqual(1)
     await page.mouse.up()
-    expect((await rectOf(page, 'A')).x).toBeCloseTo(145, 1)
+    expect((await rectOf(page, 'A')).x).toBeCloseTo(COLUMN_2, 1)
     await expect(label).toHaveCount(0)
     await page.keyboard.press('Control+z')
     await expect.poll(() => rectOf(page, 'A')).toEqual(OWN.A)
@@ -534,7 +578,7 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     await hold(page, 'A', toColumn, 0)
     await expect(label).toHaveCount(0)
     await page.mouse.up()
-    expect((await rectOf(page, 'A')).x).toBeCloseTo(145 + 12 / px, 1)
+    expect((await rectOf(page, 'A')).x).toBeCloseTo(COLUMN_2 + 12 / px, 1)
     await page.keyboard.press('Control+z')
     await expect.poll(() => rectOf(page, 'A')).toEqual(OWN.A)
 
@@ -553,7 +597,7 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     await hold(page, 'A', toColumn, 0)
     await expect(label).toHaveCount(0)
     await page.mouse.up()
-    expect((await rectOf(page, 'A')).x).toBeCloseTo(145 + 12 / px, 1)
+    expect((await rectOf(page, 'A')).x).toBeCloseTo(COLUMN_2 + 12 / px, 1)
   })
 
   test('F4 Alt pressed in the middle of a move changes nothing: still caught, no copy', async ({
@@ -561,15 +605,15 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
   }) => {
     await openDesign(page)
     const px = await pxPerMm(page)
-    const toColumn = (145 - OWN.A.x) * px + 12
+    const toColumn = (COLUMN_2 - OWN.A.x) * px + 12
     const at = await hold(page, 'A', toColumn, 0)
     await page.keyboard.down('Alt')
     await page.mouse.move(at.x + toColumn + 1, at.y)
     await page.mouse.move(at.x + toColumn, at.y)
-    await expect(page.locator('.pk-snap-label')).toHaveText('column 3')
+    await expect(page.locator('.pk-snap-label')).toHaveText('column 2')
     await page.mouse.up()
     await page.keyboard.up('Alt')
-    expect((await rectOf(page, 'A')).x).toBeCloseTo(145, 1)
+    expect((await rectOf(page, 'A')).x).toBeCloseTo(COLUMN_2, 1)
     expect(await frames(page)).toHaveLength(3)
     expect(await undoWords(page)).toBe('Undo Move frame')
   })
@@ -579,11 +623,20 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
   }) => {
     await openDesign(page)
     const px = await pxPerMm(page)
-    // A's left edge to 12 mm before the page's left edge (past the 8 px catch of the edge)
-    await hold(page, 'A', -(OWN.A.x + 12) * px, 0)
+    // A's left edge to 22 mm before the page's left edge: its middle (-7) and right edge (8) past the 8 px catch of
+    // the edge
+    // pressed 2 mm in from A's right edge, so the pointer stays on the screen left of the paper
+    const a = await rect(frameBox(page, 'A'))
+    const from = { x: a.x + a.width - 2 * px, y: a.y + a.height / 2 }
+    const dx = -(OWN.A.x + 22) * px
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    for (const t of [0.25, 0.5, 0.75, 1]) {
+      await page.mouse.move(from.x + dx * t, from.y)
+    }
     await page.mouse.up()
     const r = await rectOf(page, 'A')
-    expect(r.x).toBeCloseTo(-12, 0)
+    expect(r.x).toBeCloseTo(-22, 0)
     const paper = await rect(page.locator('.pk-design-paper'))
     expect((await rect(frameBox(page, 'A'))).x).toBeLessThan(paper.x)
     await page.mouse.click(5, 450)
@@ -594,11 +647,18 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     page,
   }) => {
     const spreadId = await openDesign(page)
+    // Snap off: the set lands by the carried delta
+    await page.keyboard.press('Shift+S')
     await clickFrame(page, 'A')
     await clickFrame(page, 'B', true)
     expect(await selectedIds(page)).toEqual(['A', 'B'])
-    await expect(page.locator('.pk-handles')).toHaveCount(0)
+    // no frame's own handles: one set, on the group's box
     await expect(page.locator('.pk-groupbox')).toHaveCount(1)
+    await expect(page.locator('.pk-handles')).toHaveCount(1)
+    const group = await rect(page.locator('.pk-groupbox'))
+    const handles = await rect(page.locator('.pk-handles'))
+    expect(Math.abs(handles.x - group.x)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(handles.width - group.width)).toBeLessThanOrEqual(0.5)
     // Shift click takes one away
     await clickFrame(page, 'B', true)
     expect(await selectedIds(page)).toEqual(['A'])
@@ -675,6 +735,8 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     page,
   }) => {
     const spreadId = await openDesign(page)
+    // the grid hidden: only B's edge is near
+    await page.keyboard.press("Control+'")
     const px = await pxPerMm(page)
     const toB = (220 - (OWN.A.x + OWN.A.width)) * px - 5
     await hold(page, 'A', toB, 0)

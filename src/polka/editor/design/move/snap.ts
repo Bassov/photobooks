@@ -35,8 +35,8 @@ const SAME_MM = 1e-3
 /** What a held move snaps to, built once at the press. */
 export interface MoveSnap {
   index: SnapIndex
-  /** The grid's bands, for their labels; null while the grid is hidden. */
-  grid: GridAnchors | null
+  /** Whether the grid shows: its bands (in the index) catch only then. */
+  grid: boolean
   /** The frames not moved (mm), for the equal gaps' measures. */
   others: readonly RectMm[]
   widthMm: number
@@ -66,23 +66,21 @@ export function moveSnap(
       input.page,
       input.grid ?? undefined,
     ),
-    grid: input.grid,
+    grid: input.grid !== null,
     others: input.others,
     widthMm: input.page.widthMm,
     heightMm: input.page.heightMm,
   }
 }
 
-/** The band a grid line stands on: the first of that place in the index's order (the one `snapRect` caught). */
-function bandLabel(anchors: GridAnchors['x'], mm: number): string {
-  const at = anchors.filter((a) => Math.abs(a.mm - mm) < SAME_MM)
-  return at.sort((a, b) => a.mm - b.mm)[0]?.label ?? ''
-}
-
+/** What a caught line is called: a grid line by its band's own words (the index's first anchor of that place, the
+ *  one `snapRect` caught). */
 function wordOf(snap: MoveSnap, line: SnapLine): string {
   if (line.kind !== 'grid') return WORDS[line.kind]
-  const bands = snap.grid ?? { x: [], y: [] }
-  return bandLabel(line.axis === 'x' ? bands.x : bands.y, line.mm)
+  const band = snap.index.grid[line.axis].find(
+    (a) => Math.abs(a.mm - line.mm) < SAME_MM,
+  )
+  return band?.label ?? ''
 }
 
 /** The part of the moved box on a line: an edge, else its middle. */
@@ -211,7 +209,7 @@ export function snapMove(
   const hit = snapRect(snap.index, box, {
     pxPerMm,
     altKey: false,
-    grid: snap.grid !== null,
+    grid: snap.grid,
   })
   if (hit.lines.length === 0) return { dx: hit.dx, dy: hit.dy, state: null }
   const moved = { ...box, x: box.x + hit.dx, y: box.y + hit.dy }

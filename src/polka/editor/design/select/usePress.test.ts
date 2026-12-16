@@ -232,6 +232,85 @@ describe('usePress', () => {
     expect(picks()).toEqual(['c'])
   })
 
+  it('a marquee on a paper away from the corner: its box from the press, past 3 px; it follows the pointer back', () => {
+    // the paper's corner at (100, 50): 2 px a millimetre; the press at (10, 5) mm
+    const paper = new DOMRect(100, 50, 1120, 420)
+    const marquee = renderHook(() => useMarquee())
+    const { onPress, onGrab } = table()
+    onPress?.(null, false)
+    onGrab?.({ marquee: true, shift: false }, 120, 60, paper)
+    pointer('pointermove', 122, 61)
+    expect(getHeld().kind).toBe('none')
+    act(() => {
+      // exactly 3 px: the marquee starts
+      pointer('pointermove', 123, 60)
+    })
+    expect(getHeld().kind).toBe('marquee')
+    act(() => {
+      pointer('pointermove', 340, 90)
+    })
+    expect(picks()).toEqual(['a', 'b'])
+    const box = marquee.result.current
+    expect((box?.x ?? 0) * 560).toBeCloseTo(10)
+    expect((box?.y ?? 0) * 210).toBeCloseTo(5)
+    expect((box?.w ?? 0) * 560).toBeCloseTo(110)
+    expect((box?.h ?? 0) * 210).toBeCloseTo(15)
+    act(() => {
+      // back near the press: a small box that touches nothing
+      pointer('pointermove', 121, 61)
+    })
+    expect(picks()).toEqual([])
+    expect((marquee.result.current?.w ?? 0) * 560).toBeCloseTo(0.5)
+    act(() => {
+      key('Escape')
+    })
+    expect(marquee.result.current).toBeNull()
+    expect(getHeld().kind).toBe('none')
+  })
+
+  it('a Shift marquee over a picked frame lists it once', () => {
+    const { onPress, onGrab } = table()
+    choose('s1', ['a'])
+    onPress?.(null, true)
+    onGrab?.({ marquee: true, shift: true }, 0, 0, PAPER)
+    pointer('pointermove', 240, 40)
+    expect(picks()).toEqual(['a', 'b'])
+    pointer('pointerup', 240, 40)
+  })
+
+  it('a plain press on a frame outside the picked set picks it alone', () => {
+    const { onPress } = table()
+    choose('s1', ['a', 'b'])
+    onPress?.('c', false)
+    expect(picks()).toEqual(['c'])
+  })
+
+  it('a cancelled pointer puts the frame back; later moves move nothing', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    onGrab?.({ frame: 'a', shift: false }, 50, 50, PAPER)
+    pointer('pointermove', 90, 50)
+    expect(rectOf('a')?.x).toBe(30)
+    pointer('pointercancel', 90, 50)
+    expect(rectOf('a')?.x).toBe(10)
+    pointer('pointermove', 150, 50)
+    expect(rectOf('a')?.x).toBe(10)
+  })
+
+  it('a new press while one is held ends the first: its frame goes back', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    onGrab?.({ frame: 'a', shift: false }, 50, 50, PAPER)
+    pointer('pointermove', 90, 50)
+    onPress?.('b', false)
+    onGrab?.({ frame: 'b', shift: false }, 250, 50, PAPER)
+    expect(rectOf('a')?.x).toBe(10)
+    pointer('pointermove', 270, 50)
+    pointer('pointerup', 270, 50)
+    expect(rectOf('a')?.x).toBe(10)
+    expect(rectOf('b')?.x).toBe(110)
+  })
+
   it('a marquee off any spread draws nothing', () => {
     const { onGrab } = renderHook(() => usePress('nope')).result.current
     onGrab?.({ marquee: true, shift: false }, 0, 0, PAPER)

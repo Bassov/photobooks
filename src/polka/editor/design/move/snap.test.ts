@@ -132,6 +132,37 @@ describe('snapMove', () => {
   })
 })
 
+describe('snapMove, edge cases', () => {
+  it('equal gaps caught with no line: the kit is given the gaps alone', () => {
+    // the box's top 25, middle 40, bottom 55 clear of the others' 20, 45, 70 by 5 mm (10 px)
+    const others = [rect(10, 20), rect(40, 20)]
+    const got = snapMove(
+      moveSnap(input({ others }), true),
+      rect(70.5, 25, 20, 30),
+      PX,
+    )
+    expect(got.dx).toBeCloseTo(-0.5)
+    expect(got.state?.lines).toEqual([])
+    expect(got.state?.gaps?.label).toBe('equal gaps, 10 mm')
+  })
+
+  it('two bands at one place: the line says the first', () => {
+    const grid = {
+      x: [
+        { mm: 60, label: 'column 1' },
+        { mm: 60, label: 'column 2' },
+      ],
+      y: [],
+    }
+    const got = snapMove(
+      moveSnap(input({ grid }), true),
+      rect(66, 133, 20, 50),
+      PX,
+    )
+    expect(got.state?.lines[0]).toMatchObject({ label: 'column 1' })
+  })
+})
+
 describe('gapsOf', () => {
   const at = { widthMm: 560, heightMm: 210 }
 
