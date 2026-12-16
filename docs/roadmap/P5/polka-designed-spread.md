@@ -12,13 +12,13 @@ spread Design made, in the new editor's Arrange (`src/polka/editor/spread/`). UI
 "01". The drawing is R2's (the engine's `SpreadView`, already on main): not repainted. D8 override: no interface size;
 D9: book faces stay Inter, Lora.
 
-- [ ] `src/polka/editor/spread/quiet.ts` (+ test): what Arrange leaves alone. Text frames and a master's items take no
+- [x] `src/polka/editor/spread/quiet.ts` (+ test): what Arrange leaves alone. Text frames and a master's items take no
       pick (the rule `arrange.ts` keeps, moved here); a text frame whose text is left out (painted taller than its
       whole-line box) gets the kit's quiet `+` through `OnTable`'s `frames` (the kit's `QuietOver`).
-- [ ] `arrange.ts` / `usePick.ts`: a turned frame picks inside its turned box, not its level bounding box.
-- [ ] `CropHost.tsx` (+ test): the pale photo's hole turns with the frame (the ring, line, corners, drag and the bar
+- [x] `arrange.ts` / `usePick.ts`: a turned frame picks inside its turned box, not its level bounding box.
+- [x] `CropHost.tsx` (+ test): the pale photo's hole turns with the frame (the ring, line, corners, drag and the bar
       already follow the kit's `angle` rules: `rotate`, `alongFrame`, `levelBox`).
-- [ ] `src/testFixtures/loadPainterFixture.ts` `&designed=1`: pages 2–3 with a frame at 4°, White mat, Hairline, a
+- [x] `src/testFixtures/loadPainterFixture.ts` `&designed=1`: pages 2–3 with a frame at 4°, White mat, Hairline, a
       Title and a Body text that runs past its box.
 - **Browser check:** `e2e/polka-designed-spread.spec.ts` on `?ui=polka&fixture=painter&designed=1`: G1 the frames'
   boxes, the 4° turn, the mat and line widths in mm × zoom in the whole book's cell and on the table, painted
