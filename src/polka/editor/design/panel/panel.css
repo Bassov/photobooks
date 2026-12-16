@@ -1,0 +1,125 @@
+/* Design's Frame, Caption and Several panels: the kit's Inspector.css rules for the parts they draw (kit
+   `design/Inspector/Inspector.css`), values unchanged but the hover, which is `--tint` at half (the kit's
+   rgba(18, 19, 17, 0.035)); they go when the kit's sections open through kitDesign.ts. */
+
+/* a row: the word 76 wide, the control after 8 px */
+.pk-insp-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+}
+.pk-insp-label {
+  flex: 0 0 76px;
+  color: var(--ink-2);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.pk-insp-r[data-wide] > .pk-insp-label {
+  flex: 1 1 auto;
+}
+
+/* icon buttons in one box (.k-iseg): 30 tall, each 26 with its 15 px icon */
+.pk-insp-iseg {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.pk-insp-iseg-btn {
+  flex: 1 1 0;
+  height: 26px;
+  border-radius: var(--r-in);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: none;
+  cursor: pointer;
+  transition:
+    background var(--t-state),
+    color var(--t-state);
+}
+.pk-insp-iseg-btn > svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+}
+.pk-insp-iseg-btn[data-hovered] {
+  background: color-mix(in srgb, var(--tint) 50%, transparent);
+}
+.pk-insp-iseg-btn[data-pressed] {
+  background: var(--tint-on);
+}
+.pk-insp-iseg-btn[data-focus-visible] {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+.pk-insp-iseg-btn[data-disabled] {
+  color: var(--ink-3);
+  background: none;
+  cursor: default;
+}
+
+/* X, Y, W, H two by two: the letter 10 wide 500, the field 112 */
+.pk-insp-g2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pk-insp-xy .pk-field > .pk-label {
+  font-weight: 500;
+}
+/* locked: an off field's word goes --ink-3 too */
+.pk-insp .pk-field-root[data-disabled] .pk-label {
+  color: var(--ink-3);
+}
+
+/* `layer 2 of 6` under the Order buttons, from x 100 */
+.pk-insp-capline {
+  padding-left: 84px;
+  margin-top: -4px;
+  white-space: nowrap;
+  font: 400 11px/1 var(--font-mono);
+  color: var(--ink-2);
+}
+
+/* Lock: the word takes the row, the switch at its right end */
+.pk-insp .pk-insp-switch {
+  display: flex;
+  width: 100%;
+}
+
+/* Several frames: Distribute's two in 96; Order's four in 136, `layers 3–5 of 6` 10 after; `1 of 3 locked` 8
+   before the switch */
+.pk-insp-two {
+  display: flex;
+}
+.pk-insp-two > .pk-insp-iseg {
+  flex: 0 0 96px;
+}
+.pk-insp-order {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pk-insp-order > .pk-insp-iseg {
+  flex: 0 0 136px;
+}
+.pk-insp-layers {
+  font: 400 11.5px/1 var(--font-mono);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pk-insp-count {
+  flex: none;
+  font: 400 11.5px/1 var(--font-mono);
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-align: right;
+}
+.pk-insp-lock {
+  flex: none;
+}
