@@ -1,4 +1,6 @@
-/** Stand-in (Spec rd-prod-w2 §4): the Layouts sheet beside the table. Draws nothing until P15c replaces this file. */
+import { SheetHost } from '../layouts/SheetHost'
+
+/** The Layouts sheet beside the table (Spec rd-prod-w2 §4, §10 P15c): open while Arrange's `All layouts` is on. */
 export function Sheet() {
-  return null
+  return <SheetHost />
 }
