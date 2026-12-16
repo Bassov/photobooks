@@ -11,3 +11,6 @@
 1. `?ui=polka&testLibrary`, open a spread, `Design`: the panel reads `Spread` and the pages; pick a frame: its header.
 2. Press `I`: the panel goes and the table widens; `I` again: it is back; `I` in a field does nothing.
 3. Window 880 wide: the panel 300, the spread fitted, no sideways scroll.
+
+manual-qa: problem — harness blocked at welcome (the header intercepts the start click); scenarios 1–3 are covered
+by `e2e/polka-design-panel.spec.ts` S4/S1 (1), S5 (2), S7 "880 wide" (3), all green locally. ui-review: pass.
