@@ -262,6 +262,17 @@ test.describe('polka master tags', () => {
     // the product's cells stand at fractional y; the popover lands on whole pixels (the kit's are whole)
     expect(Math.abs(m.y - (t.y + t.height + 6))).toBeLessThanOrEqual(1)
     near(m.x + m.width, t.x + t.width, 'right edges together')
+    // with the pointer away and the focus in the menu the cell stands as under the pointer while its menu is open:
+    // its paper lifted 4 px (the cell's `data-menu`, no `:has()`: flaky-master-tags-t9)
+    await page.mouse.move(720, 890)
+    const cell = spreads(page).filter({
+      has: page.locator('.pk-mtag[aria-label^="Master of pages 4–5:"]'),
+    })
+    await expect(cell).toHaveAttribute('data-menu', '')
+    await expect(cell.locator('.pk-fp-paper')).toHaveCSS(
+      'transform',
+      'matrix(1, 0, 0, 1, 0, -4)',
+    )
 
     // None: the spread has no master; its menu ticks None and has no last row
     await items.filter({ hasText: 'None' }).click()

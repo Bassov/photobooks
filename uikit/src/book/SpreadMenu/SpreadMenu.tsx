@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
+import { useMenuHost } from "../../ui/Menu/menuHost"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 
 /** The menu stands 6 px under the "…", right edges together (Studio kit.js `flatplan`'s `hoverMenu`). */
@@ -23,6 +24,7 @@ export interface SpreadMenuProps {
  *  the menu is open. */
 export function SpreadMenu({ name, menuOpen = false, onMenuClose, onAdd, onDuplicate, onDelete }: SpreadMenuProps) {
   const [open, setOpen] = useState(menuOpen)
+  useMenuHost(open)
   return (
     <MenuTrigger
       isOpen={open}
