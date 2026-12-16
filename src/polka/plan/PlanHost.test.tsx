@@ -15,6 +15,7 @@ import {
 } from '../../editor/bookStore'
 import { resetThumbCache, setThumbUrl } from '../../editor/thumbCache'
 import { clearToasts } from '../editor/state/toasts'
+import { resetMode, setMode } from '../editor/state/mode'
 import { getView, resetView } from '../editor/state/view'
 import { PlanHost } from './PlanHost'
 
@@ -220,6 +221,56 @@ describe('PlanHost', () => {
         false,
       ])
     })
+  })
+
+  it('carries a spread by its label row in Arrange: its paper in the hand, its place faint; Esc sends it back; not in Design', () => {
+    seed()
+    const { container } = render(<PlanHost />)
+    const grid = container.querySelector('.pk-fp-grid')
+    const label = (at: number) =>
+      cellAt(container, at).querySelector('.pk-fp-label') ?? document.body
+    const hand = () => container.querySelector('.pk-spreadhand')
+    // spread `b` (2–3) pressed and moved 20 px
+    fireEvent.pointerDown(label(3), { pointerId: 1, button: 0 })
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {
+          pointerId: 1,
+          clientX: 20,
+          clientY: 0,
+        }),
+      )
+    })
+    expect(hand()?.querySelector('.po-paper')).not.toBeNull()
+    expect(cellAt(container, 3).hasAttribute('data-source')).toBe(true)
+    expect(cellAt(container, 2).hasAttribute('data-source')).toBe(false)
+    expect(grid?.hasAttribute('data-carrying')).toBe(true)
+    // no gap in reach: no line
+    expect(container.querySelector('.pk-insline')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(hand()?.hasAttribute('data-back')).toBe(true)
+    // on its way back nothing is carried
+    expect(grid?.hasAttribute('data-carrying')).toBe(false)
+    // the spread gone meanwhile: no hand
+    act(() => {
+      resetBookStore({
+        book: makeBook({
+          spreads: [makeSpread({ id: 'a', frames: [] })],
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    })
+    expect(hand()).toBeNull()
+    act(() => {
+      setMode('design')
+    })
+    expect(container.querySelector('[data-carries]')).toBeNull()
+    act(() => {
+      resetMode()
+    })
+    expect(container.querySelector('[data-carries]')).not.toBeNull()
   })
 
   it('stands in the kit frame as no box of its own; Shuffle is off; the endpapers open nothing', () => {
