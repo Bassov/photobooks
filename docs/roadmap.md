@@ -599,6 +599,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [feature] [polka-design-tray](roadmap/P5/polka-design-tray.md) — Bug: /next-roadmap-item polka-design-tray
 - [ ] [feature] [polka-name](roadmap/P5/polka-name.md) — Bug: /next-roadmap-item polka-name
+- [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [lite] [polka-paper-under-flake](roadmap/P5/polka-paper-under-flake.md) — Bug: /next-roadmap-item polka-paper-under-flake
 - [ ] [lite] [cover-band-drop-flake](roadmap/P5/cover-band-drop-flake.md) — Bug: /next-roadmap-item cover-band-drop-flake
