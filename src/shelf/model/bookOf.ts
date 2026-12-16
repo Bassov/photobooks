@@ -1,4 +1,5 @@
 import type { Book as CoreBook } from '../../core'
+import { spreadsForPages } from '../../core/pages'
 import type { SiteCatalogBook, SiteMeta } from '../../site/siteInput'
 import { coverOf, coverPhotoId, type ShelfEntry } from './coverOf'
 import type {
@@ -22,6 +23,16 @@ export function formatOf(trimMm: SiteCatalogBook['trimMm']): Format {
 /** The views of an opened book: its title, each spread, its end. */
 export function viewsOf(spreadCount: number): number {
   return 1 + spreadCount + 1
+}
+
+/**
+ * The views of a book not opened yet, from the catalog's page count (`pagesOf` read back): the kit's `Book.views`,
+ * so the book held ajar on the shelf fans as many leaves as an opened one.
+ */
+export function shelvedViewsOf(pageCount: number): number {
+  return viewsOf(
+    pageCount <= 1 ? Math.max(0, pageCount) : spreadsForPages(pageCount),
+  )
 }
 
 const BOOK_KEY = /(?:^|\/)books\/([0-9a-f]{16})\/?$/
@@ -69,6 +80,7 @@ function shelve(entry: ShelfEntry): Shelved {
     color: entry.spine.cloth,
     ink: entry.spine.ink,
     pageCount: entry.pageCount,
+    views: shelvedViewsOf(entry.pageCount),
   }
   return { book, photo }
 }

@@ -8,6 +8,8 @@ body {
 .pk-site {
   position: fixed;
   inset: 0;
+  /* until the data is in and the kit's `.ps-app` paints it (SH20): the paper alone, not the browser's white */
+  background: var(--paper);
 }
 
 /* A book's own type on its cover and spine (D9: Inter, Lora, `/fonts/fonts.css`); the chrome keeps the kit's
