@@ -492,9 +492,11 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-kit-master-panels](roadmap/P5/polka-kit-master-panels.md) — Bug: /next-roadmap-item polka-kit-master-panels
 - [ ] [lite] [polka-masters-door-panels](roadmap/P5/polka-masters-door-panels.md) — Bug: /next-roadmap-item polka-masters-door-panels
 - [ ] [feature] [polka-masters-door-row](roadmap/P5/polka-masters-door-row.md) — Bug: /next-roadmap-item polka-masters-door-row
+- [ ] [feature] [polka-masters-row](roadmap/P5/polka-masters-row.md) — Bug: /next-roadmap-item polka-masters-row
 - [ ] [feature] [polka-kit-site-address](roadmap/P5/polka-kit-site-address.md) — Bug: /next-roadmap-item polka-kit-site-address
 - [ ] [lite] [polka-kit-preview-book](roadmap/P5/polka-kit-preview-book.md) — Bug: /next-roadmap-item polka-kit-preview-book
 - [ ] [lite] [polka-tray-lowres-flake](roadmap/P5/polka-tray-lowres-flake.md) — Bug: /next-roadmap-item polka-tray-lowres-flake
+- [ ] [lite] [polka-s5-warning-flake](roadmap/P5/polka-s5-warning-flake.md) — Bug: /next-roadmap-item polka-s5-warning-flake
 - [ ] [feature] [polka-print-shops](roadmap/P5/polka-print-shops.md) — Bug: /next-roadmap-item polka-print-shops
 - [ ] [feature] [polka-print-shop-edit](roadmap/P5/polka-print-shop-edit.md) — Bug: /next-roadmap-item polka-print-shop-edit
 - [ ] [feature] [polka-hosting](roadmap/P5/polka-hosting.md) — Bug: /next-roadmap-item polka-hosting
@@ -561,6 +563,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-finish-show](roadmap/P5/polka-finish-show.md) — Bug: /next-roadmap-item polka-finish-show
 - [ ] [feature] [polka-finish-pdf](roadmap/P5/polka-finish-pdf.md) — Bug: /next-roadmap-item polka-finish-pdf
 - [ ] [feature] [polka-finish-site](roadmap/P5/polka-finish-site.md) — Bug: /next-roadmap-item polka-finish-site
+- [ ] [feature] [polka-finish-toasts](roadmap/P5/polka-finish-toasts.md) — Bug: /next-roadmap-item polka-finish-toasts
 - [ ] [feature] [polka-hosting-machines](roadmap/P5/polka-hosting-machines.md) — Bug: /next-roadmap-item polka-hosting-machines
 - [ ] [lite] [design-r93-making-pace](roadmap/P5/design-r93-making-pace.md) — Bug: /next-roadmap-item design-r93-making-pace
 - [ ] [lite] [process-e2e-related-names](roadmap/P5/process-e2e-related-names.md) — Bug: /next-roadmap-item process-e2e-related-names
@@ -577,6 +580,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-photo-bar](roadmap/P5/polka-photo-bar.md) — Bug: /next-roadmap-item polka-photo-bar
 - [ ] [feature] [polka-layouts-bar](roadmap/P5/polka-layouts-bar.md) — Bug: /next-roadmap-item polka-layouts-bar
 - [ ] [feature] [polka-place-replace](roadmap/P5/polka-place-replace.md) — Bug: /next-roadmap-item polka-place-replace
+- [ ] [feature] [polka-crop](roadmap/P5/polka-crop.md) — Bug: /next-roadmap-item polka-crop
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
