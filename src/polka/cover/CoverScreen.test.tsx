@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp } from '../../core'
-import { makeBook } from '../../core/testing/fixtures'
+import { makeBook, makeBookWithAsset } from '../../core/testing/fixtures'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -139,4 +139,40 @@ describe('CoverScreen', () => {
       title?.querySelectorAll('.pk-covertext-line').length,
     ).toBeGreaterThan(0)
   })
+
+  it('the front’s photo: selected by Enter on its key, the bar without Caption; Remove leaves the focus on the front', () => {
+    const asset = makeBookWithAsset('a1')
+    act(() => {
+      resetBookStore({
+        book: applyBookOp(
+          { ...getBookStoreSnapshot().book, ...pick(asset) },
+          { type: 'setCoverPhoto', assetId: 'a1' },
+        ),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    })
+    const { container } = render(<CoverScreen />)
+    const front = container.querySelector(
+      '.pk-coverset-face[data-face="front"]',
+    )
+    const key = screen.getByRole('button', { name: 'Cover photo' })
+    expect(front?.contains(key)).toBe(true)
+    fireEvent.keyDown(key, { key: 'Enter' })
+    expect(container.querySelector('.pk-coverphoto-ring')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Caption' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(getBookStoreSnapshot().book.cover.front.assetId).toBeUndefined()
+    expect(container.querySelector('.pk-coverphoto-ring')).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Cover photo' }),
+    )
+  })
+})
+
+/** A fixture book's photo: its asset and gallery. */
+const pick = ({ assets, gallery }: ReturnType<typeof makeBookWithAsset>) => ({
+  assets,
+  gallery,
 })

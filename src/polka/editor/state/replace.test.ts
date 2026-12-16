@@ -32,6 +32,17 @@ describe('replace', () => {
     expect(getReplace()).toEqual({ on: null })
   })
 
+  it('on the cover the chosen photo is the cover’s photo, and the mode ends', () => {
+    replaceIn({ cover: true })
+    expect(getReplace()).toEqual({ on: { cover: true } })
+    choose('a9')
+    expect(dispatchBookOp).toHaveBeenCalledExactlyOnceWith({
+      type: 'setCoverPhoto',
+      assetId: 'a9',
+    })
+    expect(getReplace()).toEqual({ on: null })
+  })
+
   it('a component reads the mode as it changes', () => {
     const { result, unmount } = renderHook(() => useReplace())
     expect(result.current.on).toBeNull()
