@@ -227,16 +227,12 @@ async function assetStatus(
   const ids = new Set(photoPages(book).keys())
   const front = book.cover.front.assetId
   if (request.layout === 'single' && front !== undefined) ids.add(front)
-  const probed = await Promise.all(
-    [...ids].flatMap((assetId) => {
-      const blob = request.photos[assetId]
-      return blob === undefined
-        ? []
-        : [decodesForPrint(blob).then((prints) => [assetId, prints] as const)]
-    }),
-  )
-  for (const [assetId, prints] of probed) {
-    if (!prints) status.set(assetId, 'unreadable')
+  // One at a time: a decoded bitmap of a large photo is big.
+  for (const assetId of ids) {
+    const blob = request.photos[assetId]
+    if (blob !== undefined && !(await decodesForPrint(blob))) {
+      status.set(assetId, 'unreadable')
+    }
   }
   return status
 }
