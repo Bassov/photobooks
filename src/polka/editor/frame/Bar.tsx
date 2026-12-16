@@ -29,6 +29,7 @@ import { loadKeyFont } from './keyFont'
 import {
   BAR_OFF,
   MORE_OFF,
+  onMoreRow,
   pagesOfSpreads,
   savingState,
   sizeText,
@@ -100,6 +101,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
       onUndo={undoBook}
       onRedo={redoBook}
       more={{ off: MORE_OFF }}
+      onMore={onMoreRow}
       off={BAR_OFF}
       finish={finish}
     />
