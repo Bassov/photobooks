@@ -15,19 +15,19 @@ PR body), `src/shelf/slots/{head,address}.ts`, `src/shelf/reader/address.ts`, `s
 `shelf.html`, `vite.config.ts`, `src/polka/**`, `src/editor/**`, `src/core/**`, `src/render/**`,
 `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, old site specs.
 
-- [ ] Opening: Enter or a press on the book in hand asks `book.json` (`fetchBook`'s address rule); the book stays in
+- [x] Opening: Enter or a press on the book in hand asks `book.json` (`fetchBook`'s address rule); the book stays in
       hand until the first pages are decoded, then the kit's opening; a `book.json` that fails: the book stays closed
       in hand and the site's toast says `This book did not open` (today's `SiteApp` has no sentence: it navigates).
-- [ ] RD01/RD11 the bar (words at 1440, icons under 1180); RD02/RD13 Play (the kit's dwell and stop rules).
-- [ ] RD05/RD14 zoom 1 to 3, × 1.5 a step; at zoom the face is asked at 3840 → `site-large`.
-- [ ] RD06 All pages: one cell per view, faces at the thumb size → `site-thumb`.
-- [ ] RD07/RD08 the end card: the next book on the shelf (its data asked as the card comes); one book: the kit's card.
-- [ ] RD15 a file that fails: the engine's empty frame, no message; RD17 pictures on their way hold their colour.
-- [ ] RD16 a designed spread (turned frame, frame style, Lora text) comes through the face (R3).
-- [ ] RD12 phone cards: a page with nothing on it is not a card (D40); on a wide window every spread is a view.
-- [ ] No `Photo credits`; the title card's author is `site.author`, absent → no line.
-- [ ] SH15's Enter-opens case (left by P47a).
-- [ ] Kit seam (unavoidable, the one `uikit/` line): the kit's `mountReading` passes no page face to its reader, so
+- [x] RD01/RD11 the bar (words at 1440, icons under 1180); RD02/RD13 Play (the kit's dwell and stop rules).
+- [x] RD05/RD14 zoom 1 to 3, × 1.5 a step; at zoom the face is asked at 3840 → `site-large`.
+- [x] RD06 All pages: one cell per view, faces at the thumb size → `site-thumb`.
+- [x] RD07/RD08 the end card: the next book on the shelf (its data asked as the card comes); one book: the kit's card.
+- [x] RD15 a file that fails: the engine's empty frame, no message; RD17 pictures on their way hold their colour.
+- [x] RD16 a designed spread (turned frame, frame style, Lora text) comes through the face (R3).
+- [x] RD12 phone cards: a page with nothing on it is not a card (D40); on a wide window every spread is a view.
+- [x] No `Photo credits`; the title card's author is `site.author`, absent → no line.
+- [x] SH15's Enter-opens case (left by P47a).
+- [x] Kit seam (unavoidable, the one `uikit/` line): the kit's `mountReading` passes no page face to its reader, so
       the product's pages (R3, RD16, R8) cannot reach it; `ReadingOptions.face` is added to
       `uikit/src/shelf/site/reading.ts` (+ its test), no kit pixel moves. Named in the PR body.
 - **Browser check:** `/shelf.html?books=8` at 1440 × 900: Enter on the book in hand opens it at its title, → turns,

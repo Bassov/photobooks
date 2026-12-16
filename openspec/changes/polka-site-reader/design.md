@@ -16,6 +16,16 @@ open')` (today's `SiteApp` navigates, no sentence).
 
 ## Touch-set & Test Plan
 
-- Files: `src/shelf/slots/reader.ts` (+ `slots.test.ts`), `src/shelf/reader/{openBook,bookData}.ts` (+ tests),
-  `uikit/src/shelf/site/reading.ts` (+ test), `e2e/polka-site-reader.spec.ts`. No gate config touched.
-- Tests: unit per decision; e2e R1–R9, SH15 Enter, against the kit's `site-lightbox`; skill `ui-review`.
+| Path                                   |
+| -------------------------------------- |
+| `src/shelf/slots/reader.ts`            |
+| `src/shelf/slots/slots.test.ts`        |
+| `src/shelf/reader/openBook.ts`         |
+| `src/shelf/reader/openBook.test.ts`    |
+| `src/shelf/reader/bookData.ts`         |
+| `src/shelf/reader/bookData.test.ts`    |
+| `uikit/src/shelf/site/reading.ts`      |
+| `uikit/src/shelf/site/reading.test.ts` |
+| `e2e/polka-site-reader.spec.ts`        |
+
+- No gate config touched. Tests: unit per decision; e2e R1–R9, SH15 Enter, against the kit's `site-lightbox`; skill `ui-review`.
