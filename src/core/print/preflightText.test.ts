@@ -294,6 +294,15 @@ describe('preflightRows', () => {
     ])
   })
 
+  it('lists only the known families when one cover-not-srgb issue has none', () => {
+    expect(
+      texts([
+        issue('cover-not-srgb'),
+        { ...issue('cover-not-srgb'), family: 'adobe-rgb' },
+      ]),
+    ).toEqual(['Front cover photo isn’t sRGB (Adobe RGB), colours may shift'])
+  })
+
   it('words one non-sRGB photo in the singular', () => {
     const [row] = preflightRows({
       issues: [],

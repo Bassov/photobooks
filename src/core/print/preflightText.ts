@@ -80,9 +80,11 @@ export function pageList(pages: readonly number[]): string {
  * then warnings and info, each in `PREFLIGHT_RULE_IDS` order.
  */
 export function preflightRows(input: PreflightRowsInput): PreflightRow[] {
-  const groups = new Map<PreflightRuleId, PreflightIssue[]>()
+  const groups = new Map<PreflightRuleId, IssueGroup>()
   for (const issue of input.issues) {
-    groups.set(issue.rule, [...(groups.get(issue.rule) ?? []), issue])
+    const group = groups.get(issue.rule)
+    if (group === undefined) groups.set(issue.rule, [issue])
+    else group.push(issue)
   }
   const rows = [...groups].map(([rule, issues]) =>
     row(
@@ -138,12 +140,15 @@ function counted(n: number, noun: string): string {
   return `${String(n)} ${noun}${n === 1 ? '' : 's'}`
 }
 
+/** One rule's issues: a group exists only once it has an issue. */
+type IssueGroup = [PreflightIssue, ...PreflightIssue[]]
+
 /** What a rule's text reads: the grouped issues and the first one's numbers. */
 interface RuleTextInput {
   issues: readonly PreflightIssue[]
   profile: PreflightRowsInput['profile']
   n: number
-  first: PreflightIssue | undefined
+  first: PreflightIssue
   measured: string
   threshold: string
 }
@@ -182,7 +187,7 @@ const RULE_TEXT: Readonly<
   'cover-asset-modified': () =>
     'Front cover photo changed on disk since it was added',
   'cover-asset-unreadable': ({ first }) =>
-    `Front cover photo${first?.file === undefined ? '' : ` ${first.file}`} can’t be read and prints as blank paper`,
+    `Front cover photo${first.file === undefined ? '' : ` ${first.file}`} can’t be read and prints as blank paper`,
   'cover-dpi-below-min': coverBelowPpi,
   'cover-dpi-below-warn': coverBelowPpi,
   'cover-not-srgb': ({ issues, profile }) =>
@@ -196,17 +201,17 @@ const RULE_TEXT: Readonly<
 
 function ruleText(
   rule: PreflightRuleId,
-  issues: readonly PreflightIssue[],
+  issues: Readonly<IssueGroup>,
   profile: PreflightRowsInput['profile'],
 ): string {
-  const first = issues[0]
+  const [first] = issues
   return RULE_TEXT[rule]({
     issues,
     profile,
     n: issues.length,
     first,
-    measured: String(first?.measured),
-    threshold: String(first?.threshold),
+    measured: String(first.measured),
+    threshold: String(first.threshold),
   })
 }
 
