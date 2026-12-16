@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import type { Book, Frame } from '../src/core'
 import { sampleSiteInput } from '../src/site/sampleSite'
 import type {
@@ -205,6 +205,31 @@ async function publish(page: Page, { books, author }: Published) {
     if (b === undefined || typeof b === 'number')
       await route.fulfill({ status: b ?? 404, body: '' })
     else await route.fulfill({ json: { ...b, entry: entries[0] } })
+  })
+  // a book's own page (P48b): the shelf's page with the book's data, as the export writes `books/<key>/index.html`
+  await page.route(/\/books\/[0-9a-f]{16}\/$/, async (route) => {
+    const url = new URL(route.request().url())
+    const key = /books\/([0-9a-f]{16})\//.exec(url.pathname)?.[1] ?? ''
+    const at = KEYS.indexOf(key)
+    const b = books[at]
+    const entry = entries[at]
+    if (b === undefined || typeof b === 'number' || entry === undefined) {
+      await route.fulfill({ status: 404, body: '' })
+      return
+    }
+    const own: SitePageInput = {
+      ...b,
+      path: `books/${key}/`,
+      catalogHref: '../../shelf.html',
+      entry,
+    }
+    const data = JSON.stringify(own).replaceAll('<', '\\u003c')
+    const response = await route.fetch({ url: `${url.origin}/shelf.html` })
+    const body = (await response.text()).replace(
+      '</body>',
+      `<script type="application/json" id="site-data">${data}</script></body>`,
+    )
+    await route.fulfill({ response, body })
   })
   const asked: string[] = []
   await page.route('**/photos/sized/*', async (route: Route) => {
@@ -901,5 +926,198 @@ test.describe('R8 F2 on the phone, 390 × 844', () => {
     expect(cmp.inkMedian).toBeLessThan(12)
     expect(cmp.inkP90).toBeLessThan(45)
     expect(cmp.max).toBeLessThan(cmp.paperDelta + 45)
+  })
+})
+
+/* ── P48b polka-site-address: the address, the link and full screen (rd-prod-w8 §7 P48b, Musts A1–A7) ── */
+
+test.describe('P48b the address', () => {
+  const HOME = '/shelf.html'
+  const pathOf = (page: Page) => {
+    const url = new URL(page.url())
+    return `${url.pathname}${url.hash}`
+  }
+  const book = (i: number) => `/books/${need(KEYS[i])}/`
+  const zoomBar = (page: Page) => site(page).locator('.ps-zoombar')
+  const historyLength = (page: Page) => page.evaluate(() => history.length)
+
+  test('A1 a book taken in hand writes nothing; open → its page, turns → the hash; reload: the same book at the same view', async ({
+    page,
+  }) => {
+    await publish(page, threeBooks())
+    await shelf(page, HOME)
+    const first = (await inHand(page).textContent()) ?? ''
+    await page.keyboard.press('ArrowRight')
+    await expect(inHand(page)).not.toHaveText(first)
+    await page.keyboard.press('ArrowLeft')
+    await expect(inHand(page)).toHaveText(first)
+    expect(pathOf(page)).toBe(HOME)
+    const entries = await historyLength(page)
+    await open(page)
+    await expect.poll(() => pathOf(page)).toBe(book(0))
+    await go(page, 2)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p2`)
+    await go(page, 3)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p4`)
+    // one entry for the book, its turns replace it
+    expect(await historyLength(page)).toBe(entries + 1)
+
+    await page.reload()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await at(page, 3)
+    await expect(inHand(page)).toHaveText(first)
+    expect(pathOf(page)).toBe(`${book(0)}#p4`)
+    // a turn on the book's own page replaces its hash
+    await go(page, 1)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p1`)
+    // closing the book on its own page goes to the home's address
+    await page.keyboard.press('Escape')
+    await expect.poll(() => pathOf(page)).toBe(HOME)
+    await expect(app(page)).toHaveClass(/\bis-ready\b/)
+  })
+
+  test('a book’s page opened with an unknown hash opens at its title', async ({
+    page,
+  }) => {
+    await publish(page, threeBooks())
+    await page.goto(`${book(1)}#nowhere`)
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await expect(num(page)).toHaveText('Title')
+  })
+
+  test('A2 Back closes the book, Forward opens it at the same view; Esc goes back to the home’s address', async ({
+    page,
+  }) => {
+    await publish(page, threeBooks())
+    await shelf(page, HOME)
+    const entries = await historyLength(page)
+    await open(page)
+    await go(page, 2)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p2`)
+    await page.goBack()
+    await expect(front(page)).toBeHidden()
+    expect(pathOf(page)).toBe(HOME)
+    await page.goForward()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await at(page, 2)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p2`)
+    await page.keyboard.press('Escape')
+    await expect(front(page)).toBeHidden()
+    await expect.poll(() => pathOf(page)).toBe(HOME)
+    // Esc went back to the home's entry: no entry was added
+    expect(await historyLength(page)).toBe(entries + 1)
+  })
+
+  test('A3 RD09 Copy link puts the address on the clipboard; Link copied stands where the kit has it', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const toast = site(page).locator('.ps-toast')
+    const rest = async () => {
+      await expect(toast).toBeVisible()
+      await expect
+        .poll(() => toast.evaluate((el) => el.getAnimations().length))
+        .toBe(0)
+      return need(await toast.boundingBox())
+    }
+    await kit(page, 'Link copied')
+    const want = await rest()
+
+    await publish(page, threeBooks())
+    await shelf(page, HOME)
+    await open(page)
+    await go(page, 2)
+    const copy = front(page).getByRole('button', { name: 'Copy link' })
+    await copy.click()
+    await expect(toast).toHaveText('Link copied')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      page.url(),
+    )
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p2`)
+    // the kit's message time, then it goes
+    await expect(toast).toBeHidden({ timeout: 2500 })
+
+    // the toast's box against the kit's still: Dublin at view 4 of the eight
+    await shelf(page)
+    await bring(page, DUBLIN)
+    await open(page)
+    await go(page, 4)
+    await copy.click()
+    near(await rest(), want, 'Link copied')
+  })
+
+  test('A4 A5 full screen is the whole page; Esc ends full screen, then zoom, then the book', async ({
+    page,
+  }) => {
+    await publish(page, threeBooks())
+    await shelf(page, HOME)
+    await open(page)
+    await go(page, 2)
+    await front(page).getByRole('button', { name: 'Full screen' }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.fullscreenElement === document.documentElement,
+        ),
+      )
+      .toBe(true)
+    await page.keyboard.press('+')
+    await expect(site(page).locator('.ps-zoom-n')).toHaveText('150 %')
+
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement === null))
+      .toBe(true)
+    await expect(zoomBar(page)).toBeVisible()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+
+    await page.keyboard.press('Escape')
+    await expect(zoomBar(page)).toBeHidden()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await expect.poll(() => pathOf(page)).toBe(`${book(0)}#p2`)
+
+    await page.keyboard.press('Escape')
+    await expect(front(page)).toBeHidden()
+    await expect.poll(() => pathOf(page)).toBe(HOME)
+  })
+
+  test('A6 RD10 without document.fullscreenEnabled the command is absent: the bar is the kit’s', async ({
+    page,
+  }) => {
+    const names = ['.ps-rd-bar', '.ps-rd-bar .ps-rd-btn']
+    await kit(page, 'No full screen')
+    const want = await parts(page, names)
+    await page.addInitScript(() => {
+      Object.defineProperty(Document.prototype, 'fullscreenEnabled', {
+        configurable: true,
+        get: () => false,
+      })
+    })
+    await shelf(page)
+    await bring(page, DUBLIN)
+    await open(page)
+    await go(page, 4)
+    await expect(front(page).locator('.ps-full')).toHaveCount(0)
+    for (const name of ['Play', 'All pages', 'Copy link'])
+      await expect(
+        front(page).locator('.ps-rd-bar').getByRole('button', { name }),
+      ).toBeVisible()
+    const got = await parts(page, names)
+    expect(got).toHaveLength(want.length)
+    got.forEach((g, i) => {
+      near(g, need(want[i]), `bar part ${String(i)}`)
+    })
+  })
+
+  test('A7 no system Share: no navigator.share in src/shelf', () => {
+    const files = readdirSync('src/shelf', {
+      recursive: true,
+      encoding: 'utf8',
+    })
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
+      .map((f) => readFileSync(`src/shelf/${f}`, 'utf8'))
+    expect(files.length).toBeGreaterThan(10)
+    for (const text of files) expect(text).not.toMatch(/navigator\s*\.\s*share/)
   })
 })
