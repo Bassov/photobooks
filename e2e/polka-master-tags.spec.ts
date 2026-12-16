@@ -2,12 +2,12 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import { dispatch, openProduct } from './fixtures/polkaBookSettings'
-import { standInPng } from './fixtures/samplePhotos'
 
 /* Master tags on the whole book's spreads and the carried master (Designer Spec rd-prod-w4 §6 P31b, Musts T4,
    T6–T9; kit `#/full/master-tag`, `#/full/masters-row` "Master carried"): kit `TagMenu` on every spread in Design,
    a pick, a drop and None through one apply, the kept items' toast with Undo. The product's page 1 and last page
-   are single pages, so its page words follow `pageLabel` and the kit's geometry is compared by rects. */
+   are single pages, so its page words follow `pageLabel` and the kit's geometry is compared by rects. T8 beside a
+   missing file lives in `polka-master-tags-missing.spec.ts`, away from T9's frame budget. */
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -168,170 +168,6 @@ const takeGeometry = (cell: Locator) =>
       wordHeight: w.height,
     }
   })
-
-const LABEL_KEYS = [
-  'numbersX',
-  'triGap',
-  'triY',
-  'triWidth',
-  'tagRight',
-  'tagY',
-  'tagWidth',
-  'tagHeight',
-] as const
-
-/** A spread's label row in Design: the page numbers and the warning's triangle from the row's left, the tag from the
- *  cell's right, and whether the warning's words wrapped out of sight (folded to its triangle). */
-const labelGeometry = (cell: Locator) =>
-  cell.evaluate((el) => {
-    const need = (q: string) => {
-      const found = el.querySelector(q)
-      if (!found) throw new Error(`no ${q}`)
-      return found
-    }
-    const c = el.getBoundingClientRect()
-    const row = need('.pk-fp-label').getBoundingClientRect()
-    const n = need('.pk-fp-notes > :first-child').getBoundingClientRect()
-    const tri = need('.pk-fp-warn > svg').getBoundingClientRect()
-    const tag = need('.pk-mtag')
-    const t = tag.getBoundingClientRect()
-    const words = need('.pk-fp-warn-words')
-    const range = document.createRange()
-    range.selectNodeContents(words)
-    const text = range.getBoundingClientRect()
-    const w = words.getBoundingClientRect()
-    return {
-      numbersX: n.x - row.x,
-      // the product's page words are its own (`100–101` where the kit has `101–102`): the triangle by its gap
-      triGap: tri.x - n.right,
-      triY: tri.y - row.y,
-      triWidth: tri.width,
-      tagRight: c.right - t.right,
-      tagY: t.y - row.y,
-      tagWidth: t.width,
-      tagHeight: t.height,
-      whole: tag.scrollWidth <= tag.clientWidth,
-      out: text.top >= w.bottom - 0.5,
-    }
-  })
-
-/** The folder dialog's double: each call answers the next OPFS folder of `answers`. */
-async function stubPicker(page: Page, answers: string[]) {
-  await page.addInitScript((given) => {
-    let calls = 0
-    Object.defineProperty(window, 'showDirectoryPicker', {
-      configurable: true,
-      value: async () => {
-        const answer = given[calls]
-        calls += 1
-        if (answer === undefined) throw new DOMException('closed', 'AbortError')
-        const root = await navigator.storage.getDirectory()
-        return root.getDirectoryHandle(answer, { create: true })
-      },
-    })
-  }, answers)
-}
-
-const PHOTOS = ['#c0392b', '#2e86c1', '#28b463', '#d4ac0d'].map((ground, i) => [
-  `p${String(i + 1)}.png`,
-  [...standInPng(1200, 800, ground)],
-])
-
-/** `?ui=polka`, a book of 120 pages from the OPFS folder `Trip` (as `polka-missing-files.spec.ts`), master B added,
- *  in Design; a spread's two photos then moved out of the folder and the book opened again. The spread's id. */
-async function bookWithMissing(page: Page): Promise<string> {
-  await stubPicker(page, ['Polka', 'Trip'])
-  await page.route(
-    'https://polka-demo-photos.photobooks-bassov.workers.dev/**',
-    (route) => route.abort(),
-  )
-  await page.goto('/?ui=polka')
-  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
-  await page.evaluate(async (files) => {
-    const root = await navigator.storage.getDirectory()
-    const dir = await root.getDirectoryHandle('Trip', { create: true })
-    for (const [name, bytes] of files) {
-      const out = await (
-        await dir.getFileHandle(name as string, { create: true })
-      ).createWritable()
-      await out.write(new Uint8Array(bytes as number[]))
-      await out.close()
-    }
-  }, PHOTOS)
-  await page.getByRole('button', { name: 'Choose a photo folder…' }).click()
-  const settled = async () => {
-    await expect(page.locator('main.po-root')).toHaveAttribute(
-      'data-surface',
-      'editor',
-      { timeout: 30_000 },
-    )
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () =>
-              (
-                window.__photobooksProject as unknown as {
-                  getBookStoreSnapshot: () => { importRunning: boolean }
-                }
-              ).getBookStoreSnapshot().importRunning,
-          ),
-        { timeout: 30_000 },
-      )
-      .toBe(false)
-    await page.evaluate(() => document.fonts.ready)
-  }
-  await settled()
-  await dispatch(page, { type: 'setPageCount', pages: 120 })
-  await dispatch(page, {
-    type: 'addParent',
-    id: 'master-b',
-    name: 'Chapter',
-    letter: true,
-  })
-  // the photos of the first spread holding two
-  const gone = await page.evaluate(() => {
-    const { book } = (
-      window.__photobooksProject as unknown as {
-        getBookStoreSnapshot: () => {
-          book: {
-            assets: Record<string, { relativePath?: string }>
-            spreads: { id: string; frames: { assetId?: string }[] }[]
-          }
-        }
-      }
-    ).getBookStoreSnapshot()
-    const spread = book.spreads.find(
-      (s) => s.frames.filter((f) => f.assetId !== undefined).length >= 2,
-    )
-    const names = (spread?.frames ?? [])
-      .flatMap((f) => (f.assetId === undefined ? [] : [f.assetId]))
-      .slice(0, 2)
-      .map((id) => book.assets[id]?.relativePath?.split('/').pop() ?? '')
-    return { id: spread?.id ?? '', names }
-  })
-  expect(gone.names).toHaveLength(2)
-  await page.keyboard.press('Control+s')
-  await page.evaluate(async (names) => {
-    const root = await navigator.storage.getDirectory()
-    const from = await root.getDirectoryHandle('Trip')
-    const to = await root.getDirectoryHandle('Away', { create: true })
-    for (const name of names) {
-      const file = (await from.getFileHandle(name)) as FileSystemFileHandle & {
-        move: (dir: FileSystemDirectoryHandle) => Promise<void>
-      }
-      await file.move(to)
-    }
-  }, gone.names)
-  await page.reload()
-  await settled()
-  await modeSide(page, 'Design').click()
-  await expect(modeSide(page, 'Design')).toBeChecked()
-  await expect(
-    grid(page).getByRole('listitem', { name: /2 missing/ }),
-  ).toHaveCount(1)
-  return gone.id
-}
 
 test.describe('polka master tags', () => {
   test('T6 tags in the whole book: one per spread by the kit, none in Arrange', async ({
@@ -614,65 +450,6 @@ test.describe('polka master tags', () => {
     expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     )
-  })
-
-  test('T8 a missing file in the label: in full at 1440, folded to its triangle on a three-digit spread in a narrow cell', async ({
-    page,
-  }) => {
-    const kitAt = async (scenario: string) => {
-      await page.goto(
-        `/uikit/#/full/missing-files?still=1&scenario=${encodeURIComponent(scenario)}`,
-      )
-      await expect(page.locator('main[data-page]')).toBeVisible()
-      await page.evaluate(() => document.fonts.ready)
-      const cell = page.locator('.pk-fp-cell[data-hovered]')
-      await expect(cell).toHaveCount(1)
-      return labelGeometry(cell)
-    }
-    const kitFull = await kitAt('Label in Design')
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const kitFolded = await kitAt('Three digits, narrow cell')
-    expect(kitFull.out).toBe(false)
-    expect(kitFolded.out).toBe(true)
-
-    await page.setViewportSize({ width: 1440, height: 900 })
-    const spreadId = await bookWithMissing(page)
-    // the spread's cell, by its index in the book
-    const at = async () =>
-      spreads(page).nth(
-        (await readBook(page)).spreads.findIndex((s) => s.id === spreadId),
-      )
-    const hoverAt = async () => {
-      const cell = await at()
-      await cell.scrollIntoViewIfNeeded()
-      const p = await box(cell.locator('.pk-fp-paper'))
-      await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2)
-      await expect(cell.locator('.pk-fp-end')).toBeVisible()
-      return cell
-    }
-
-    // at 1440 the warning stays in full beside the page numbers, the tag whole at the right end
-    const full = await labelGeometry(await hoverAt())
-    expect(full.out).toBe(false)
-    for (const k of LABEL_KEYS) near(full[k], kitFull[k], `in full ${k}`)
-
-    // a three-digit spread in a narrow cell: the warning folds to its triangle, the numbers first, the tag whole
-    await dispatch(page, { type: 'moveSpread', spreadId, toIndex: 50 })
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const cell = await hoverAt()
-    await expect(cell.locator('.pk-fp-notes > :first-child')).toHaveText(
-      '100–101',
-    )
-    const folded = await labelGeometry(cell)
-    expect(folded.out).toBe(true)
-    expect(folded.whole).toBe(true)
-    for (const k of LABEL_KEYS) near(folded[k], kitFolded[k], `folded ${k}`)
-    expect(folded.triGap).toBeGreaterThan(0)
-    // painted: the triangle is drawn (ink in its middle), nothing of the words beside it
-    const [tri = []] = await pixelsAt(cell.locator('.pk-fp-warn > svg'), [
-      { x: 5.5, y: 7 },
-    ])
-    expect(Math.max(...tri.slice(0, 3))).toBeLessThan(120)
   })
 
   test('T9 120 pages in Design: the whole book scrolls in budget with its tags drawn', async ({
