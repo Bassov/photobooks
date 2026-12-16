@@ -361,14 +361,25 @@ for (const size of SIZES) {
       x: Math.round(extent.x + extent.width - 20 - t.x),
       y: Math.round(frame.y + frame.height / 2 - t.y),
     }
-    const [ink, dot] = await pixelsAt(table, [
+    const [ink] = await pixelsAt(table, [
       { x: Math.round(frame.x - 1 - t.x), y: Math.round(right.y + 13) },
+    ])
+    expect(ink?.slice(0, 3)).toEqual(INK)
+    // At 160 % the extent's corners run past the view or under the table's floating chrome (the spread bar, z 6,
+    // over the bottom-right one at 1440 × 900): what paints there is the bar's (its layouts' icons), not the
+    // dot's. Read the dot with that chrome hidden for the one shot.
+    const chrome = await page.addStyleTag({
+      content: '.pk-spreadbar, .pk-topbar { visibility: hidden !important }',
+    })
+    const [dot] = await pixelsAt(table, [
       {
         x: Math.round(extent.x + extent.width - t.x),
         y: Math.round(extent.y + extent.height - t.y),
       },
     ])
-    expect(ink?.slice(0, 3)).toEqual(INK)
+    await chrome.evaluate((el) => {
+      el.parentNode?.removeChild(el)
+    })
     for (const [i, v] of SURFACE.entries())
       expect(Math.abs((dot?.[i] ?? 0) - v)).toBeLessThanOrEqual(2)
     const [stack, painted] = await page.evaluate(
