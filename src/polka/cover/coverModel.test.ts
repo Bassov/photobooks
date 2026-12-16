@@ -125,20 +125,47 @@ describe('coverOf', () => {
     expect(coverOf(b, SHOWN).font).toBe('Lora')
   })
 
-  it('gives a zoomed or turned crop as the kit crop in % at the focus', () => {
+  it('gives a zoomed or turned crop as the kit crop in % about the middle', () => {
     const b = book()
     const turned = setCoverCrop(b, { ...scaled(b, 1), quarterTurns: 1 })
     expect(Object.values(coverOf(turned, SHOWN).crop ?? {})).toEqual([
       100, 0, 0, 1,
     ])
+    // 3:2 on 4:3 at 200 %: the window is 4/9 × 1/2 of the photo; its middle at (0.375, 0.625)
     const zoomed = setCoverCrop(b, {
       ...scaled(b, 2),
       center: { x: 0.375, y: 0.625 },
     })
     const cover = coverOf(zoomed, SHOWN)
-    expect(cover.photo.focus).toEqual({ x: 0.375, y: 0.625 })
-    expect(Object.values(cover.crop ?? {})).toEqual([200, 0, 0, 0])
-    expect(cover.photo.focus).toEqual(zoomed.cover.front.crop?.center)
+    expect(cover.photo.focus).toEqual({ x: 0.5, y: 0.5 })
+    const [zoom, x, y, turn] = Object.values(cover.crop ?? {})
+    expect(zoom).toBe(200)
+    expect(x).toBeCloseTo(0.125 / (4 / 9), 12)
+    expect(y).toBeCloseTo(-0.125 / 0.5, 12)
+    expect(turn).toBe(0)
+  })
+
+  it('gives a photo moved at 100 % as a kit crop, and one as placed as none', () => {
+    const b = book()
+    // 3:2 on 4:3: 8/9 of the width shows; the middle can go 1/18 either way
+    const moved = setCoverCrop(b, {
+      ...scaled(b, 1),
+      center: { x: 0.25, y: 0.5 },
+    })
+    const [zoom, x, y] = Object.values(coverOf(moved, SHOWN).crop ?? {})
+    expect(zoom).toBe(100)
+    expect(x).toBeCloseTo((0.5 - 4 / 9) / (8 / 9), 12)
+    expect(y).toBe(0)
+    expect(coverOf(b, SHOWN).crop).toBeUndefined()
+  })
+
+  it('reads the front box as the trim', () => {
+    expect(model.trimOf(book())).toEqual({
+      x: 0,
+      y: 0,
+      width: 280,
+      height: 210,
+    })
   })
 })
 

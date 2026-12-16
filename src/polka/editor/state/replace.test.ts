@@ -5,6 +5,7 @@ const dispatchBookOp = vi.fn()
 vi.mock('../../../editor/bookStore', () => ({ dispatchBookOp }))
 
 const {
+  COVER_TARGET,
   cancelReplace,
   choose,
   getReplace,
@@ -27,6 +28,17 @@ describe('replace', () => {
       type: 'replace',
       spreadId: 's',
       frameId: 'f',
+      assetId: 'a9',
+    })
+    expect(getReplace()).toEqual({ on: null })
+  })
+
+  it('on the cover the chosen photo is the cover’s photo, and the mode ends', () => {
+    replaceIn(COVER_TARGET)
+    expect(getReplace()).toEqual({ on: { cover: true } })
+    choose('a9')
+    expect(dispatchBookOp).toHaveBeenCalledExactlyOnceWith({
+      type: 'setCoverPhoto',
       assetId: 'a9',
     })
     expect(getReplace()).toEqual({ on: null })
