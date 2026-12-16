@@ -45,6 +45,15 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
   void import('./frame/testing/frameTestApi')
 }
 
+/** The editor's own state from the start: no carry or replace, no toasts, the whole book in Arrange. */
+function startAgain(): void {
+  end()
+  cancelReplace()
+  clearToasts()
+  resetView()
+  resetMode()
+}
+
 /** The editor (Spec rd-prod-w2 §4, §6): the kit's frame with the bar, the view's slot on the table, the Layouts
  *  sheet beside it and the tray. Leaving it or opening another book ends the carry and replace, clears the toasts
  *  and resets the view. */
@@ -59,17 +68,14 @@ export function EditorScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const table = useRef<HTMLElement>(null)
 
-  // another book, or the editor left: the editor's own state starts again
-  useEffect(
-    () => () => {
-      end()
-      cancelReplace()
-      clearToasts()
-      resetView()
-      resetMode()
-    },
-    [bookId],
-  )
+  // another book, or the editor left: the editor's own state starts again. A restored book is drawn before the
+  // session knows its id; that id arriving is the same book, so what the user did meanwhile (Design) stays.
+  const shown = useRef(bookId)
+  useEffect(() => {
+    if (shown.current !== null && shown.current !== bookId) startAgain()
+    shown.current = bookId
+  }, [bookId])
+  useEffect(() => startAgain, [])
 
   const OnTable = ON_TABLE[view]
   // Design shows on a spread; elsewhere the bar reads Design over the wave 2 slots (rd-prod-w3 §2)

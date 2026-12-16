@@ -277,12 +277,11 @@ test.describe('polka masters row', () => {
     await expect(cell(page, 'A')).toBeHidden()
     await page.reload()
     await expect(page.locator('.pk-fp-grid')).toBeVisible()
-    // the frame takes the mode once the book is back
-    await expect(async () => {
-      await modeSide(page, 'Design').click()
-      await expect(row(page)).toBeVisible({ timeout: 1000 })
-    }).toPass()
+    // one click holds even while the session is still taking the book's id (the row then opens with its fold)
+    await modeSide(page, 'Design').click()
+    await expect(row(page)).toBeVisible()
     await expect(head(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(modeSide(page, 'Design')).toBeChecked()
     await head(page).click()
     await expect(cell(page, 'A')).toBeVisible()
   })
