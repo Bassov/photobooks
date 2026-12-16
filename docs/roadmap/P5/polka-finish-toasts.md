@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-finish-toasts
+Status: done
 
 P42b of Spec rd-prod-w6 §8 (lane finish-ui, after P41 `polka-finish-site`): the Finish button's number and
 triangle and the toasts of a run that ends with the sheet closed (kit `finish-sheet` FS06–FS10), over P42a's
