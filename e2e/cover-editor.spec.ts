@@ -206,6 +206,7 @@ test('a drop on the front wrap band sets the cover photo; the back band refuses 
   await openCover(page)
   const front = page.getByTestId('cover-front')
   await expect(front).toHaveAttribute('data-photo-id', 'painter-a')
+  await expect(page.getByTestId('cover-front-photo')).toBeVisible()
   // Right band, mid height: outside the front board, inside its photo box.
   const sheet = await rectOf(page, 'cover-sheet')
   const band = (await rectOf(page, 'canvas-cover')).x - sheet.x
@@ -225,14 +226,15 @@ test('a drop on the front wrap band sets the cover photo; the back band refuses 
   await dropAt(page, 'painter-b', fx, 0.5)
   await expect(front).toHaveAttribute('data-photo-id', 'painter-b')
   // Paint check: the band point now shows the new photo under the veil.
-  const hit = await page.evaluate(
-    ({ x, y }) =>
-      document
-        .elementsFromPoint(x, y)
-        .map((el) => el.getAttribute('data-testid')),
-    { x: sheet.x + sheet.width * fx, y: sheet.y + sheet.height / 2 },
-  )
-  expect(hit[0]).toBe('cover-front-photo')
+  const topAtBand = () =>
+    page.evaluate(
+      ({ x, y }) =>
+        document.elementsFromPoint(x, y)[0]?.getAttribute('data-testid'),
+      { x: sheet.x + sheet.width * fx, y: sheet.y + sheet.height / 2 },
+    )
+  // No bare-cloth frame while painter-b's thumb decodes: the front keeps
+  // painter-a until it lands (cover-band-drop-flake).
+  expect(await topAtBand()).toBe('cover-front-photo')
   await expect
     .poll(async () => {
       const after = await page.screenshot({
@@ -246,6 +248,7 @@ test('a drop on the front wrap band sets the cover photo; the back band refuses 
       return after.equals(before)
     })
     .toBe(false)
+  expect(await topAtBand()).toBe('cover-front-photo')
 })
 
 /** Mutation counts under the cover views and under every other painter. */

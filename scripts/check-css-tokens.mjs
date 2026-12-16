@@ -86,6 +86,10 @@ export const TS_COLOUR_EXEMPT = [
   { path: 'src/core/pdf/', reason: 'PDF output paints the printed book' },
   { path: 'src/core/cover.ts', reason: 'cover colours are book content' },
   {
+    path: 'src/polka/cover/colours.ts',
+    reason: 'the cover cloth swatches are book content the user picks',
+  },
+  {
     path: 'src/core/ops/frameLook.ts',
     reason: 'frame looks are page content the user picks',
   },

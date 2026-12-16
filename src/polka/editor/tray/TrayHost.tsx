@@ -65,6 +65,8 @@ import {
   writeTrayTile,
 } from './trayPrefs'
 import { askState } from './trayAsk'
+import { RemoveHost } from './RemoveHost'
+import { useRemove } from './useRemove'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
@@ -219,6 +221,7 @@ export function TrayHost() {
     [book, placed, source],
   )
   const name = folder ?? book.title ?? ''
+  const removing = useRemove(photos, () => trayParts(marker.current).tray)
 
   const fill = () => {
     const now = readBook()
@@ -266,7 +269,7 @@ export function TrayHost() {
     <>
       <span ref={marker} hidden />
       <Tray
-        photos={photos}
+        photos={removing.photos}
         folder={name}
         bounds={bounds}
         cover={view.view === 'cover'}
@@ -288,10 +291,13 @@ export function TrayHost() {
           ? { sources: carry.what.assetIds }
           : {})}
         onGo={go}
+        onRemove={removing.remove}
+        leaving={removing.leaving}
         fill={{ off, onFill: fill }}
         missingReview={<ReviewHost />}
         {...missing}
       />
+      <RemoveHost folder={name} dialog={removing.dialog} />
       <OverlayTriggerStateContext.Provider value={question}>
         <Dialog
           title="Change the photo folder?"

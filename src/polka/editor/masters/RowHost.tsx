@@ -22,6 +22,7 @@ import {
   MastersRow,
   type Bold,
   type MasterPaperSlot,
+  type MastersRowProps,
 } from '../../kitMasters'
 import {
   defaultLetter,
@@ -48,7 +49,7 @@ export const SAID_MS = 2500
  * id (`parentAsSpread`), what prints only, with the kit's grid over the page colour and under the frames (the
  * page colour would hide the cell's own). The cell's `MasterPaper` is the box: its edge, shadow and gutter.
  */
-function MasterThumb({
+export function MasterThumb({
   parentId,
   width,
   grid,
@@ -99,9 +100,18 @@ interface Said {
  * masters, each drawn by the engine (`MasterThumb`) on the kit's grid. `New master`, Rename,
  * `Default for new spreads` and `Delete` go through the book's ops (`rowActions`); the default moved and Del on
  * the default speak in the whole book's status line for 2500 ms; the fold is kept per book. Masters holding photo
- * frames give them to their spreads as the row opens. A click or Enter on a master opens nothing yet (P32a).
+ * frames give them to their spreads as the row opens. A click or Enter on a master opens nothing yet (P32a). A
+ * master in the pointer's hand (`source`) and a press on a master's picture (`onCarry`) are `CarryHost`'s (P31b).
  */
-export function RowHost({ bookId }: { bookId: string | null }) {
+export function RowHost({
+  bookId,
+  source,
+  onCarry,
+}: {
+  bookId: string | null
+  source?: string | undefined
+  onCarry?: MastersRowProps['onCarry']
+}) {
   const book = useSyncExternalStore(subscribeBookStore, getLayoutBookSnapshot)
   const masters = useMemo(() => rowMasters(book), [book])
   const spreadMm = spreadMmOf(book)
@@ -164,6 +174,8 @@ export function RowHost({ bookId }: { bookId: string | null }) {
           if (defaultMaster(letter)) say(bolded(defaultMovedSentence(letter)))
         }}
         onDelete={deleteMaster}
+        {...(source !== undefined && { source })}
+        {...(onCarry !== undefined && { onCarry })}
         onDeleteOff={() => {
           say(DEFAULT_FIRST)
         }}
