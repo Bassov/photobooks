@@ -68,8 +68,6 @@ import { askState } from './trayAsk'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
-/** Decoded sizes land as a meta-only publish: the book object stays the same. */
-const readSizes = () => getBookStoreSnapshot().sessionMeta
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
 const CARRY_SLOP = 4
@@ -155,7 +153,11 @@ function useTrayHeight() {
 export function TrayHost() {
   const book = useSyncExternalStore(subscribeBookStore, readBook)
   // the low-res rule reads sizes and print profiles, which publish without a new book
-  const sizes = useSyncExternalStore(subscribeBookStore, readSizes)
+  // decoded sizes land as a meta-only publish: the book object stays the same
+  const sizes = useSyncExternalStore(
+    subscribeBookStore,
+    () => getBookStoreSnapshot().sessionMeta,
+  )
   const profiles = useSyncExternalStore(
     subscribeBookStore,
     getBookPrintProfiles,
