@@ -7,31 +7,15 @@ import {
 } from '../../editor/bookStore'
 import { loadFinishHosting } from '../../editor/finish/hosting'
 import type { HostingSummary } from '../../publish/credentials'
-import { goesTo } from '../kitFinish'
 import { bookSideOf, type BookSideOf } from './bookSide'
 
-/** The hosting's address as the card names it (`photos.example.com`). */
-export function hostOf(publicBaseUrl: string): string {
-  try {
-    return new URL(publicBaseUrl).host
-  } catch {
-    return publicBaseUrl
-  }
-}
-
-/** Publish's line at rest: where the book goes, `null` with no hosting (the card says what publishing needs). */
-export function publishLineOf(
-  title: string,
-  hosting: HostingSummary | null,
-): string | null {
-  return hosting === null ? null : goesTo(title, hostOf(hosting.publicBaseUrl))
-}
-
-/** What the open sheet draws beside the PDF card (Spec rd-prod-w6 §5 P39a; the PDF card is `PdfCard`). */
+/** What the open sheet draws beside its cards (Spec rd-prod-w6 §5 P39a): the book's side, and what Publish and
+ *  the website card need of the book and the hosting (§7 P41). */
 export interface FinishView {
   side: BookSideOf
-  /** Publish's line, `null` with no hosting (also while the hosting is read). */
-  publishLine: string | null
+  bookId: string
+  /** The hosting summary, `null` with no hosting (also while the hosting is read). */
+  hosting: HostingSummary | null
 }
 
 const readBook = () => getBookStoreSnapshot().book
@@ -48,14 +32,10 @@ function useHosting(): HostingSummary | null {
   return hosting
 }
 
-/** The open sheet's side and Publish's line from the book and the hosting. */
+/** The open sheet's side, the book and the hosting. */
 export function useFinish(): FinishView {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const profile = bookPrintProfile(book, getBookPrintProfiles())
   const hosting = useHosting()
-  const side = bookSideOf(book, profile)
-  return {
-    side,
-    publishLine: publishLineOf(side.lede, hosting),
-  }
+  return { side: bookSideOf(book, profile), bookId: book.id, hosting }
 }

@@ -1,20 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { finishRuns } from '../../editor/finish/finishRuns'
-import { Button } from '../kit'
-import {
-  BookSide,
-  FinishSheet,
-  OutcomeCard,
-  OutcomeLine,
-  PUBLISH_WORDS,
-  SHEET_WORDS,
-  SITE_WORDS,
-} from '../kitFinish'
+import { BookSide, FinishSheet, SHEET_WORDS } from '../kitFinish'
+import { open as openSettings } from '../settings/settingsStore'
 import { TileCover } from '../start/TileCover'
 import { FACE_W } from './bookSide'
 import './finish.css'
 import { PdfCard } from './PdfCard'
+import { PublishCard } from './PublishCard'
 import { places, show } from './shows'
+import { SiteCard } from './SiteCard'
 import { useFinish } from './useFinish'
 
 // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
@@ -96,8 +90,15 @@ function useEscOutside(): void {
   }, [])
 }
 
-/** The three cards (Spec rd-prod-w6 §2, §6): the PDF card (P40); Publish and the website at rest, every button of
- *  a place not built yet drawn off, from the kit's closed parts as its `Cards/*View` draw them at rest. */
+/** `Connect hosting` and `Open Hosting settings`: the sheet closes, then Settings opens on Hosting (the kit's
+ *  "the two that lead to Settings close the sheet"). */
+const toHosting = () => {
+  closeThen(() => {
+    openSettings('Hosting', 'book')
+  })
+}
+
+/** The three cards (Spec rd-prod-w6 §6, §7): the PDF card (P40), Publish and the website (P41). */
 function OpenSheet() {
   const f = useFinish()
   useEscOutside()
@@ -119,24 +120,13 @@ function OpenSheet() {
           show(list, shown, closeThen, places())
         }}
       />
-      <OutcomeCard
-        title={PUBLISH_WORDS.title}
-        layout="row"
-        action={
-          <Button isDisabled>
-            {f.publishLine === null ? PUBLISH_WORDS.connect : PUBLISH_WORDS.go}
-          </Button>
-        }
-      >
-        <OutcomeLine>{f.publishLine ?? PUBLISH_WORDS.none}</OutcomeLine>
-      </OutcomeCard>
-      <OutcomeCard
-        title={SITE_WORDS.title}
-        layout="row"
-        action={<Button isDisabled>{SITE_WORDS.pick}</Button>}
-      >
-        <OutcomeLine>{SITE_WORDS.line}</OutcomeLine>
-      </OutcomeCard>
+      <PublishCard
+        title={f.side.lede}
+        bookId={f.bookId}
+        hosting={f.hosting}
+        onSettings={toHosting}
+      />
+      <SiteCard title={f.side.lede} bookId={f.bookId} />
     </FinishSheet>
   )
 }
