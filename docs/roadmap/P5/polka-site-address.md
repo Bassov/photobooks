@@ -18,16 +18,16 @@ Off limits: `uikit/**` (read only; a kit gap goes in the PR body), `src/site/**`
 `src/render/**`, `package.json`, `eslint.config.js`, `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`,
 `knip.json`, old site specs.
 
-- [ ] The address, today's rule unchanged: a book opens → `pushState` to its page (`pageHref`); a turn →
+- [x] The address, today's rule unchanged: a book opens → `pushState` to its page (`pageHref`); a turn →
       `replaceState` with `hashForSlide`; `Shelf` or Esc → back to the home's address; `popstate` opens or closes
       through `Reading.open` / `close`. A book only taken in hand writes nothing.
-- [ ] A book's page opened directly: the shelf with that book in hand and the reader open at the hash's view
+- [x] A book's page opened directly: the shelf with that book in hand and the reader open at the hash's view
       (`slideForHash`); an unknown hash → the title.
-- [ ] RD09 `Copy link` copies `location.href` (the book's page and the view); `Link copied` for 2000 ms.
-- [ ] RD03/RD04 full screen is the whole page (`root: document.documentElement`); the bar's rest rule is the kit's.
-- [ ] Esc: in full screen the browser takes the first (full screen ends), then zoom, then the book.
-- [ ] RD10 `document.fullscreenEnabled` false: the full-screen command is absent.
-- [ ] No system Share (tracker D36): `Copy link` is the one way.
+- [x] RD09 `Copy link` copies `location.href` (the book's page and the view); `Link copied` for 2000 ms.
+- [x] RD03/RD04 full screen is the whole page (`root: document.documentElement`); the bar's rest rule is the kit's.
+- [x] Esc: in full screen the browser takes the first (full screen ends), then zoom, then the book.
+- [x] RD10 `document.fullscreenEnabled` false: the full-screen command is absent.
+- [x] No system Share (tracker D36): `Copy link` is the one way.
 - **Browser check:** `/shelf.html?books=8` at 1440 × 900: open the book in hand, → twice, reload → the same book at
   the same view; Back closes, Forward opens; `Copy link` shows `Link copied`; full screen covers the page.
 
