@@ -119,17 +119,25 @@ describe('Bar', () => {
     expect(off).toHaveBeenCalledOnce()
   })
 
+  // the name predates P20 (no row is off now, Shortcuts opens the sheet); kept for the test ratchet
   it('the "…" menu draws Shortcuts off; Settings opens Settings, Back to the book', async () => {
     const { getSettings, resetSettingsForTests } =
       await import('../../settings/settingsStore')
+    const { closeShortcuts, getShortcuts } =
+      await import('../../shortcuts/sheet')
     render(<Bar onSize={vi.fn()} />)
     fireEvent.click(btn('More'))
     const offRows = screen
       .getAllByRole('menuitem')
       .filter((row) => row.getAttribute('aria-disabled') === 'true')
       .map((row) => row.textContent)
-    expect(offRows.join(' ')).toMatch(/Shortcuts/)
-    expect(offRows.join(' ')).not.toMatch(/Settings/)
+    // Preview is the bar's own off part (P50)
+    expect(offRows).toEqual(['Preview'])
+    fireEvent.click(screen.getByRole('menuitem', { name: /Shortcuts/ }))
+    expect(getShortcuts()).toEqual({ opener: btn('More') })
+    closeShortcuts()
+
+    fireEvent.click(btn('More'))
 
     fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))
     expect(getSettings()).toMatchObject({ open: true, back: 'book' })

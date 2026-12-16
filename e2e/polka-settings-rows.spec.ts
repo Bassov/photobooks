@@ -85,6 +85,7 @@ test('M1 Start’s "…" › Settings opens Settings; Back returns to the books,
   await expect(startMore(page)).toBeFocused()
 })
 
+// the name predates P20 (polka-shortcuts turned the row on); kept for the test ratchet
 test('M3 Shortcuts stays off in the editor’s menu (P20 not built)', async ({
   page,
 }) => {
@@ -92,5 +93,5 @@ test('M3 Shortcuts stays off in the editor’s menu (P20 not built)', async ({
   await editorMore(page).click()
   await expect(
     page.getByRole('menuitem', { name: /^Shortcuts/ }),
-  ).toHaveAttribute('aria-disabled', 'true')
+  ).not.toHaveAttribute('aria-disabled', 'true')
 })
