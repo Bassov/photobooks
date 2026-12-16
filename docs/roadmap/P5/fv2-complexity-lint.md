@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item fv2-complexity-lint
+Status: done
 
 Factory plan v2 FV2-13, product half: a complexity limit for new functions in `src/**` (the kit half waits for the redesign kit).
 
