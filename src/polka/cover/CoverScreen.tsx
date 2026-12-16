@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { dispatchBookOp } from '../../editor/bookStore'
 import {
   CoverBarView,
+  CoverPhotoSlot,
   CoverSetView,
   CoverText,
   DESIGNS,
@@ -10,10 +11,14 @@ import {
   type CoverBarViewProps,
   type CoverTextSlot,
 } from '../kitCover'
+import { CarryLayer } from '../editor/spread/CarryLayer'
 import { coverOf, measureOf } from './coverModel'
+import { CoverPhotoHost } from './CoverPhotoHost'
 import { FALLBACK_FACE, facesOf, fontOps } from './faces'
 import { spineHost } from './SpineHost'
 import { useBook, useCoverPicture, waiting } from './useCoverPicture'
+import { useCoverDrop } from './useCoverDrop'
+import { useCoverPhoto } from './useCoverPhoto'
 import { useCoverText, type CoverText as TextState } from './useCoverText'
 
 /** The bar's groups not built yet (rd-prod-w5 §2): the design and the colour until P35b. */
@@ -52,7 +57,9 @@ function textSlot(text: TextState): CoverTextSlot {
  * The Cover on the table (Designer Spec rd-prod-w5 §5 P34a, P34b): the kit's `CoverSetView` (back, spine and front,
  * the safe frames, the spine's note) and its `CoverBarView` over the open book. The back's text, the spine and the
  * title are typed in place, each kept text one undo step (P34b). The Title font list offers the book's three faces
- * and adds no file (P38c); the design and the colour are off (P35b); the photo takes no pointer (P34d).
+ * and adds no file (P38c); the design and the colour are off (P35b). The front's photo is selected, cropped,
+ * replaced and removed beside the front (`CoverPhotoHost`, P34d), and the front takes a carried tray photo
+ * (`useCoverDrop` under P13's `CarryLayer`).
  */
 export function CoverScreen() {
   const book = useBook()
@@ -62,8 +69,12 @@ export function CoverScreen() {
   const text = useCoverText(cover)
   const faces = facesOf(book)
   const measure = measureOf(book)
+  const photo = useCoverPhoto(book, cover)
+  useCoverDrop()
   return (
-    <>
+    <CoverPhotoSlot.Provider
+      value={<CoverPhotoHost cover={text.shown} photo={photo} />}
+    >
       <CoverSetView
         cover={text.shown}
         text={textSlot(text)}
@@ -92,6 +103,7 @@ export function CoverScreen() {
         off={OFF}
         canAdd={false}
       />
-    </>
+      <CarryLayer />
+    </CoverPhotoSlot.Provider>
   )
 }

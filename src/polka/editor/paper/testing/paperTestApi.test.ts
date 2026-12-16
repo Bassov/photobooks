@@ -33,6 +33,14 @@ function stubCanvas(blob: Blob | null) {
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:paper-test')
 }
 
+/** jsdom's images have no `decode()`: `decode` stands in for every image's. */
+function stubDecode(decode: () => Promise<void>) {
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+    configurable: true,
+    value: decode,
+  })
+}
+
 async function show(view?: PaperTestView) {
   await act(async () => {
     await window.__polkaPaper?.show(view)
@@ -46,11 +54,13 @@ const testIds = () =>
 
 beforeEach(() => {
   stubCanvas(new Blob(['png'], { type: 'image/png' }))
+  stubDecode(() => Promise.resolve())
 })
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
 })
 
 describe('paper test page', () => {
@@ -179,6 +189,38 @@ describe('paper test page', () => {
   it('fails with no canvas to draw the photos', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     await expect(window.__polkaPaper?.show()).rejects.toThrow('no 2d context')
+  })
+
+  it('draws once its photos are decoded, so the first paint has them', async () => {
+    await show('old')
+    const sources: string[] = []
+    const decoded: (() => void)[] = []
+    stubDecode(function (this: HTMLImageElement) {
+      sources.push(this.src)
+      return new Promise<void>((done) => {
+        decoded.push(done)
+      })
+    })
+    let drawn = false
+    const shown = window.__polkaPaper?.show('new').then(() => {
+      drawn = true
+    })
+    await vi.waitFor(() => {
+      expect(sources).toEqual(['blob:paper-test', 'blob:paper-test'])
+    })
+    expect(drawn).toBe(false)
+    expect(testIds()).toEqual(['paper-old'])
+    await act(async () => {
+      for (const done of decoded) done()
+      await shown
+    })
+    expect(drawn).toBe(true)
+    expect(testIds()).toEqual(['paper-new'])
+  })
+
+  it('fails with a photo it cannot decode', async () => {
+    stubDecode(() => Promise.reject(new Error('cannot decode')))
+    await expect(window.__polkaPaper?.show()).rejects.toThrow('cannot decode')
   })
 
   it('fails with no photo blob', async () => {

@@ -68,6 +68,14 @@ export function siteTitle(title: string): string {
   return title.trim() === '' ? 'Polka' : title
 }
 
+/** The browser bars of a site page (`theme-color`): the paper of the home (v7 F) and of the room. */
+export const SITE_THEME = '#f4f3f0'
+
+/** A book page's `<title>` (and the tab's while that book is open): the book's, then the site's. */
+export function bookPageTitle(book: string, siteName: string): string {
+  return `${book} · ${siteTitle(siteName)}`
+}
+
 /**
  * The site's meta from `library.json` (site-settings S3, S7): the title
  * falls back to "Polka"; `url` (Publish only) loses trailing slashes.

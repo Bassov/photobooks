@@ -85,11 +85,47 @@ function cornerLook(
   }
 }
 
-/** The kit's `.pk-extent-pale` hole: everything but the frame's box (fractions of the paper's box). */
-function hole(f: { x: number; y: number; w: number; h: number }): string {
-  const [l, t, r, b] = [pct(f.x), pct(f.y), pct(f.x + f.w), pct(f.y + f.h)]
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The corners of a frame's box (fractions) turned `angle` degrees about its middle on a paper `aspect` wide per
+ *  unit high: top left, bottom left, bottom right, top right. Level: the box's own. */
+type Point = [number, number]
+function corners(
+  f: Box,
+  angle: number,
+  aspect: number,
+): [Point, Point, Point, Point] {
+  if (angle === 0) {
+    return [
+      [f.x, f.y],
+      [f.x, f.y + f.h],
+      [f.x + f.w, f.y + f.h],
+      [f.x + f.w, f.y],
+    ]
+  }
+  // in units of the paper's height, where a turn keeps its shape
+  const a = (angle * Math.PI) / 180
+  const [cos, sin] = [Math.cos(a), Math.sin(a)]
+  const [cx, cy] = [(f.x + f.w / 2) * aspect, f.y + f.h / 2]
+  const [hw, hh] = [(f.w * aspect) / 2, f.h / 2]
+  const at = (u: number, v: number): Point => [
+    (cx + u * cos - v * sin) / aspect,
+    cy + u * sin + v * cos,
+  ]
+  return [at(-hw, -hh), at(-hw, hh), at(hw, hh), at(hw, -hh)]
+}
+
+/** The kit's `.pk-extent-pale` hole: everything but the frame's box (fractions of the paper's box), turned with it. */
+function hole(f: Box, angle: number, aspect: number): string {
+  const [tl, bl, br, tr] = corners(f, angle, aspect)
+  const points = [tl, bl, br, tr, tl].map(([x, y]) => `${pct(x)} ${pct(y)}`)
   const far = '99999px'
-  return `polygon(evenodd, -${far} -${far}, ${far} -${far}, ${far} ${far}, -${far} ${far}, -${far} -${far}, ${l} ${t}, ${l} ${b}, ${r} ${b}, ${r} ${t}, ${l} ${t})`
+  return `polygon(evenodd, -${far} -${far}, ${far} -${far}, ${far} ${far}, -${far} ${far}, -${far} -${far}, ${points.join(', ')})`
 }
 
 /** Each gesture is its own step: a fresh coalesce key. */
@@ -381,7 +417,12 @@ function Picked({
     <div ref={setLayer} className="po-crop" data-frame-id={frameId}>
       {extent !== null && width > 0 ? (
         <>
-          <div className="po-crop-pale" style={{ clipPath: hole(frame) }}>
+          <div
+            className="po-crop-pale"
+            style={{
+              clipPath: hole(frame, rotation, spreadMm.width / spreadMm.height),
+            }}
+          >
             <PaperPhoto paper={paper} frameId={frameId} opacity={PALE} />
           </div>
           <div className="po-crop-extent" style={spot}>

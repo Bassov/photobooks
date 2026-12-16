@@ -26,6 +26,8 @@
     "src/shelf/model/{bookOf,coverOf,kitShape,owner,photos}.ts!",
     // P46b page faces, wired by P48a: drop with that item.
     "src/shelf/faces/faceOf.ts!",
+    // P47b site page writer, the export's renderer from P49b: drop with that item.
+    "src/site/renderSitePage.tsx!",
     "src/polka/kitDesign.ts!",
     "src/polka/kitMasters.ts!",
     // P11a plan core, imported by P11b's plan view: drop when P11b imports them.

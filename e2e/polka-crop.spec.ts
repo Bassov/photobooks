@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { pixelsAt } from './fixtures/paintProbe'
 import { expect, test } from './fixtures/coverage'
+import { restingAll } from './fixtures/restingBoxes'
 
 // Designer Spec rd-prod-w2 §9 P14 (polka-crop): a picked photo in Arrange is at once movable, zoomable (the bar, a
 // wheel over it) and sizable by its corners; no Crop mode. C1 pick: ring, line, corners and the pale photo with
@@ -18,6 +19,8 @@ const SIZES = [
 const SPREAD_MM = { width: 560, height: 210 }
 const INK = [18, 19, 17]
 const SURFACE = [250, 251, 248]
+/** The pick's marks at rest: the same rects for 6 frames and 100 ms. */
+const PICKED_STILL = { frames: 6, quietMs: 100, capMs: 8000 }
 
 interface Box {
   x: number
@@ -291,6 +294,17 @@ for (const size of SIZES) {
     await expect(ring(page)).toHaveCount(0)
     await setZoom(page, 'e2e-wide', 1.6)
     await pick(page, 'e2e-wide')
+    // the pixels below are read at points measured once: the table, the ring, the line and its corners at rest
+    // first, or a late move puts a point off the dot it samples
+    await restingAll(
+      [
+        page.locator('.pk-table'),
+        ring(page),
+        line(page),
+        page.locator('.po-crop-corner'),
+      ],
+      PICKED_STILL,
+    )
     const frame = await frameBox(page, 'e2e-wide')
     expect(edgesApart(await rect(ring(page)), frame)).toBeLessThan(0.5)
 

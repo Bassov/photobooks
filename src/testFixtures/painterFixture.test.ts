@@ -20,6 +20,7 @@ import { resolveTextItems } from '../core'
 import {
   loadPainterFixture,
   PAINTER_CAPTION_SPREAD_ID,
+  PAINTER_DESIGNED,
 } from './loadPainterFixture'
 import { painterSourceFile } from './painterSourceFile'
 
@@ -228,6 +229,57 @@ describe('loadPainterFixture', () => {
       expect(sizes()).toEqual(
         PAINTER_ASSET_IDS.map(() => [undefined, undefined]),
       )
+    }
+  })
+
+  it('designs spread 2 (White mat, Hairline, a 4° turn, a Title and a Body over the last frame) with designed=1 only', () => {
+    const spread2 = () => {
+      const spread = getBookStoreSnapshot().book.spreads[1]
+      if (spread === undefined) throw new Error('no spread 2')
+      return spread
+    }
+    loadPainterFixture('?fixture=painter&designed=1')
+    const { frames } = spread2()
+    expect(spread2().id).toBe(PAINTER_DESIGNED.spreadId)
+    expect(
+      frames.map((f) => [f.kind, f.frameStyleId, f.rotationDeg, f.styleId]),
+    ).toEqual([
+      [undefined, 'white-mat', undefined, undefined],
+      [undefined, 'hairline', undefined, undefined],
+      [undefined, undefined, 4, undefined],
+      [undefined, undefined, undefined, undefined],
+      ['text', undefined, undefined, 'title'],
+      ['text', undefined, undefined, 'body'],
+    ])
+    expect(getBookStoreSnapshot().book.frameStyles).toMatchObject({
+      'white-mat': { matMm: 3, matColor: '#ffffff' },
+      hairline: { strokeMm: 0.3, strokeColor: '#1c1b1a' },
+    })
+    const last = frames[3]?.rect
+    const [title, body] = frames.slice(4)
+    expect(title?.id).toBe(PAINTER_DESIGNED.titleId)
+    expect(body?.id).toBe(PAINTER_DESIGNED.bodyId)
+    expect(title?.content).toMatchObject({ text: 'By the water' })
+    expect(JSON.stringify(body?.content).length).toBeGreaterThan(400)
+    expect(title?.rect).toEqual({
+      x: (last?.x ?? 0) + 6,
+      y: (last?.y ?? 0) + 6,
+      width: (last?.width ?? 0) - 12,
+      height: 14,
+    })
+    expect(body?.rect).toEqual({
+      x: (last?.x ?? 0) + 6,
+      y: (last?.y ?? 0) + (last?.height ?? 0) - 30,
+      width: (last?.width ?? 0) - 12,
+      height: 24,
+    })
+
+    for (const query of ['', '&designed=0']) {
+      loadPainterFixture(`?fixture=painter${query}`)
+      expect(spread2().frames).toHaveLength(4)
+      expect(
+        spread2().frames.map((f) => [f.frameStyleId, f.rotationDeg]),
+      ).toEqual(Array.from({ length: 4 }, () => [undefined, undefined]))
     }
   })
 
