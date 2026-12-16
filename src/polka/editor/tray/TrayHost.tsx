@@ -13,6 +13,7 @@ import {
   getAssetCacheKey,
   getAssetDisplayName,
   getAssetTimeMs,
+  getBookPrintProfiles,
   getBookStoreSnapshot,
   subscribeBookStore,
 } from '../../../editor/bookStore'
@@ -67,6 +68,8 @@ import { askState } from './trayAsk'
 import { useTrayRun } from './useTrayRun'
 
 const readBook = () => getBookStoreSnapshot().book
+/** Decoded sizes land as a meta-only publish: the book object stays the same. */
+const readSizes = () => getBookStoreSnapshot().sessionMeta
 
 /** A press becomes a carry once the pointer moves this far (a click stays a pick). */
 const CARRY_SLOP = 4
@@ -151,6 +154,12 @@ function useTrayHeight() {
  *  photo folder stores. */
 export function TrayHost() {
   const book = useSyncExternalStore(subscribeBookStore, readBook)
+  // the low-res rule reads sizes and print profiles, which publish without a new book
+  const sizes = useSyncExternalStore(subscribeBookStore, readSizes)
+  const profiles = useSyncExternalStore(
+    subscribeBookStore,
+    getBookPrintProfiles,
+  )
   const relink = useSyncExternalStore(subscribeRelink, getRelinkStatuses)
   const thumbs = useSyncExternalStore(
     subscribeThumbPublishes,
@@ -178,9 +187,9 @@ export function TrayHost() {
       missing: (id) => relink.get(id) === 'missing',
       thumb: getThumbUrl,
     }),
-    // a thumb that lands is a new generation
+    // a thumb that lands is a new generation; a size or print profile that lands recounts low-res
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relink, thumbs],
+    [relink, thumbs, sizes, profiles],
   )
   // each photo's thumb comes from the derived cache as a mounted filmstrip tile asks for it; the cache publishes
   // a landing (a new generation) only for a photo someone watches
