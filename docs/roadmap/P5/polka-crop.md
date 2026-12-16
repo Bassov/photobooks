@@ -24,11 +24,11 @@ engine's: the extent is the box `PaperPhoto` paints (the resolved item's crop wi
 pale photo and the frame's photo are one decoded picture on one box: no kit 0.87 px drift. The kit gap goes in the PR
 body.
 
-- [ ] `src/polka/editor/spread/cropModel.ts` (+ test): the resolved item's crop → the kit's extent (frame
+- [x] `src/polka/editor/spread/cropModel.ts` (+ test): the resolved item's crop → the kit's extent (frame
       fractions), the drag, the corner and the wheel over the engine's crop; limits from `cropMath.ts`.
-- [ ] `src/polka/editor/spread/CropHost.tsx` (+ test): the ring, the pale photo (`PaperPhoto` at 30 %), the
+- [x] `src/polka/editor/spread/CropHost.tsx` (+ test): the ring, the pale photo (`PaperPhoto` at 30 %), the
       extent's line and corners; press-to-release one `Crop photo` step; Esc, Replace, Caption, the bar untouched.
-- [ ] `src/polka/editor/spread/SpreadHost.tsx` mounts it over the paper while a photo is picked.
+- [x] `src/polka/editor/spread/SpreadHost.tsx` mounts it over the paper while a photo is picked.
 - **Browser check:** `e2e/polka-crop.spec.ts` at 1440 × 900 and 1024 × 768: C1 pick: ring, line, corners and the
   pale photo with the kit's values (painted: rects, `elementsFromPoint`, pixels); C2 the pale photo and the frame's
   photo are one picture, edges within 0.01 px at 100 %, 140 %, 400 %; C3 a drag is one step, Ctrl Z restores and
