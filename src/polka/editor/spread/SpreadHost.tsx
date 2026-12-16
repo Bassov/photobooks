@@ -20,6 +20,7 @@ import { useView } from '../state/view'
 import { followCamera, pagerWords, type CameraView } from './arrange'
 import { CaptionHost } from './CaptionHost'
 import { CarryLayer } from './CarryLayer'
+import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
 import { turnPager, usePick } from './usePick'
 import './spread.css'
@@ -181,6 +182,14 @@ export function SpreadHost({
                 side={side}
                 onClick={pick.onClick}
               >
+                {pickedFrame === null ? null : (
+                  <CropHost
+                    key={pickedFrame}
+                    spreadId={spreadId}
+                    frameId={pickedFrame}
+                    hand={cam?.hand != null}
+                  />
+                )}
                 {caption && pickedFrame !== null ? (
                   <CaptionHost
                     key={pickedFrame}
