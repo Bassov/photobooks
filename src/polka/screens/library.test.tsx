@@ -233,7 +233,10 @@ describe('LibraryScreen', () => {
     const main = await screen.findByRole('button', {
       name: 'Choose a photo folder…',
     })
-    expect(document.activeElement).toBe(main)
+    // FirstRunScreen's focus is a passive effect: it may land after findBy
+    await waitFor(() => {
+      expect(document.activeElement).toBe(main)
+    })
     expect(session.deleteBookInLibrary).toHaveBeenCalledWith('r')
   })
 
