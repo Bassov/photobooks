@@ -13,6 +13,12 @@ describe("titleLines (Designer spec rd-design-2 1.4)", () => {
     expect(titleLines(h)).toBe(n)
   })
 
+  it("counts from the spread it is given: half as wide, twice the lines' room", () => {
+    expect(titleLines(48.3, { w: 560, h: 210 })).toBe(3)
+    expect(titleLines(24.15, { w: 280, h: 105 })).toBe(3)
+    expect(titleLines(48.3, { w: 280, h: 105 })).toBe(6)
+  })
+
   it("never shows fewer than one line", () => {
     expect(titleLines(2)).toBe(1)
     expect(titleLines(0)).toBe(1)

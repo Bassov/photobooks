@@ -186,7 +186,7 @@ export function MasterCell({
             if (o) hide()
             onMenuOpenChange(o)
           }}
-          tipOpen={tipOpen}
+          {...(tipOpen === undefined ? {} : { tipOpen })}
           onRename={onRename}
           onDefault={onDefault}
           onDelete={onDelete}
@@ -440,13 +440,13 @@ export function MastersRow({
               remove(i)
             }}
             source={source === m.letter}
-            onCarry={
-              onCarry
-                ? (e) => {
+            {...(onCarry
+              ? {
+                  onCarry: (e: PointerEvent) => {
                     onCarry(e, m.letter)
-                  }
-                : undefined
-            }
+                  },
+                }
+              : {})}
           />
         ))}
         <NewMasterCell current={stop === NEW} onPress={onNew} />
