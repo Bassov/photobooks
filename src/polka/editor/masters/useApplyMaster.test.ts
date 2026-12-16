@@ -121,6 +121,14 @@ describe('applyMaster', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('still takes the spread’s toast away after another spread changed in between', () => {
+    applyMaster('s3', 'B')
+    applyMaster('s2', 'B')
+    expect(toasts()).toHaveLength(1)
+    applyMaster('s3', 'A')
+    expect(toasts()).toEqual([])
+  })
+
   it('leaves another spread’s toast and any other toast standing', () => {
     applyMaster('s3', 'B')
     applyMaster('s2', 'B')

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import {
   getLayoutBookSnapshot,
   subscribeBookStore,
@@ -16,6 +16,7 @@ import {
   rowMasters,
   spreadMmOf,
 } from './mastersModel'
+import { setHeldMaster } from './heldMaster'
 import { MasterThumb, RowHost } from './RowHost'
 import { applyMaster } from './useApplyMaster'
 
@@ -40,6 +41,20 @@ export function CarryHost({ bookId }: { bookId: string | null }) {
     },
   )
   const hand = hold.hand
+  // the hand for the whole book's take line (`TakeProvider`), while carried, not on its way back
+  const heldLetter = hand?.back === null ? hand.letter : null
+  const heldOver = hand?.over ?? null
+  useLayoutEffect(() => {
+    setHeldMaster(
+      heldLetter === null ? null : { letter: heldLetter, over: heldOver },
+    )
+  }, [heldLetter, heldOver])
+  useLayoutEffect(
+    () => () => {
+      setHeldMaster(null)
+    },
+    [],
+  )
   const carried =
     hand === null
       ? undefined

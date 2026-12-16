@@ -17,6 +17,7 @@ import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
 import { masterTag } from '../editor/masters/masterTag'
+import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
 import { useMode } from '../editor/state/mode'
 import { open, openCover } from '../editor/state/view'
@@ -173,36 +174,38 @@ export function PlanHost() {
   const mode = useMode()
   return (
     <div ref={host} style={{ display: 'contents' }}>
-      <Plan
-        cells={cells}
-        paper={(_, i) => {
-          const id = ids[i]
-          return id === undefined ? null : (
-            <CellPaper store={store} spreadId={id} at={i + lead} />
-          )
-        }}
-        cover={<CoverFaceHost onOpen={openCover} />}
-        endpaper={(side) => {
-          const assetId = book.endpapers[side].assetId
-          return (
-            <>
-              <EndpaperPaper colour={cloth} opens={false} />
-              {assetId === undefined ? null : (
-                <EndpaperPhoto assetId={assetId} />
-              )}
-            </>
-          )
-        }}
-        mode={mode}
-        above={<MastersAbove />}
-        tag={masterTag}
-        shuffleOff={() => true}
-        onOpen={(i) => {
-          const id = ids[i]
-          if (id !== undefined) open(id)
-        }}
-        actions={spreadActions}
-      />
+      <TakeProvider>
+        <Plan
+          cells={cells}
+          paper={(_, i) => {
+            const id = ids[i]
+            return id === undefined ? null : (
+              <CellPaper store={store} spreadId={id} at={i + lead} />
+            )
+          }}
+          cover={<CoverFaceHost onOpen={openCover} />}
+          endpaper={(side) => {
+            const assetId = book.endpapers[side].assetId
+            return (
+              <>
+                <EndpaperPaper colour={cloth} opens={false} />
+                {assetId === undefined ? null : (
+                  <EndpaperPhoto assetId={assetId} />
+                )}
+              </>
+            )
+          }}
+          mode={mode}
+          above={<MastersAbove />}
+          tag={masterTag}
+          shuffleOff={() => true}
+          onOpen={(i) => {
+            const id = ids[i]
+            if (id !== undefined) open(id)
+          }}
+          actions={spreadActions}
+        />
+      </TakeProvider>
     </div>
   )
 }

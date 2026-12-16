@@ -22,8 +22,9 @@ let standing: { key: string; text: string } | null = null
 /** The spread's standing master toast leaves at once (the next change of that spread says nothing). */
 function takeStanding(key: string): void {
   const was = standing
-  standing = null
+  // another spread's change leaves this one's standing toast as it is
   if (was?.key !== key) return
+  standing = null
   const toast = editorToasts.visible.find((t) => t.key === UNDO_KEY)
   if (toast?.text === was.text) take(UNDO_KEY)
 }

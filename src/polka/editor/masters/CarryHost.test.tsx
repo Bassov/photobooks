@@ -5,6 +5,7 @@ import { makeBook, makeSpread } from '../../../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
 import { clearToasts } from '../state/toasts'
 import { CarryHost } from './CarryHost'
+import { getHeldMaster } from './heldMaster'
 import { masterOf } from './mastersModel'
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
@@ -106,7 +107,10 @@ describe('CarryHost', () => {
     carry('B')
     expect(source()?.getAttribute('data-letter')).toBe('B')
     expect(carried()?.textContent).toContain('B')
+    // the hand for the whole book's take line
+    expect(getHeldMaster()).toEqual({ letter: 'B', over: 1 })
     fireEvent.pointerUp(window, { pointerId: 1, clientX: 40, clientY: 40 })
+    expect(getHeldMaster()).toBeNull()
     expect(letterOf(1)).toBe('B')
     expect(letterOf(0)).toBe('A')
     expect(carried()).toBeNull()
@@ -122,6 +126,8 @@ describe('CarryHost', () => {
       if (end === 'Escape') fireEvent.keyDown(window, { key: 'Escape' })
       else fireEvent.pointerUp(window, { pointerId: 1, clientX: 5, clientY: 5 })
       expect(carried()?.hasAttribute('data-back')).toBe(true)
+      // on its way back no spread takes it
+      expect(getHeldMaster()).toBeNull()
       await act(async () => {
         finish()
         await Promise.resolve()
@@ -129,5 +135,13 @@ describe('CarryHost', () => {
       expect(carried()).toBeNull()
     }
     expect(book()).toBe(before)
+  })
+
+  it('lets the hand go when it is drawn no more', () => {
+    show()
+    carry('B')
+    expect(getHeldMaster()).toEqual({ letter: 'B', over: null })
+    cleanup()
+    expect(getHeldMaster()).toBeNull()
   })
 })
