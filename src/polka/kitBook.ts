@@ -1,5 +1,7 @@
 export * from '../../uikit/src/book/DropWord/DropWord'
 export * from '../../uikit/src/book/InsertLine/InsertLine'
+export * from '../../uikit/src/book/Carried/Carried'
+export * from '../../uikit/src/book/PageDrop/PageDrop'
 export * from '../../uikit/src/book/MissRow/MissRow'
 export * from '../../uikit/src/book/MissingReview/MissingReview'
 export * from '../../uikit/src/book/RemovePhotosDialog/RemovePhotosDialog'

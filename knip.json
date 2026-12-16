@@ -73,6 +73,7 @@
     "src/perf/exposePerf.ts": ["types"],
     "src/photo/exifSchema.ts": ["types"],
     "uikit/src/ui/ToastRegion/ToastRegion.tsx": ["unlisted"],
-    "uikit/src/start/StartScreen/StartQuestion.tsx": ["unlisted"]
+    "uikit/src/start/StartScreen/StartQuestion.tsx": ["unlisted"],
+    "uikit/src/book/Carried/Carried.tsx": ["unlisted"]
   }
 }

@@ -19,6 +19,7 @@ import { sideOf } from '../paper/usePaper'
 import { useView } from '../state/view'
 import { followCamera, pagerWords, type CameraView } from './arrange'
 import { CaptionHost } from './CaptionHost'
+import { CarryLayer } from './CarryLayer'
 import { PhotoBarHost } from './PhotoBarHost'
 import { turnPager, usePick } from './usePick'
 import './spread.css'
@@ -138,6 +139,7 @@ export function SpreadHost({
   return (
     <>
       <span ref={anchor} hidden />
+      <CarryLayer spreadId={spreadId} />
       {table === null || index < 0
         ? null
         : createPortal(
