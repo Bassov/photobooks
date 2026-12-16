@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
@@ -507,5 +508,71 @@ describe('SpreadHost', () => {
     expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
     expect(getView().pickedFrame).toBe('left')
     expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+})
+
+describe('SpreadHost: the picked photo’s crop', () => {
+  const leftCrop = () =>
+    getBookStoreSnapshot()
+      .book.spreads.find((s) => s.id === 's1')
+      ?.frames.find((f) => f.id === 'left')?.crop
+  const drag = (ring: Element) => {
+    for (const [type, x] of [
+      ['pointerdown', 100],
+      ['pointermove', 160],
+      ['pointerup', 160],
+    ] as const)
+      act(() => {
+        ring.dispatchEvent(
+          new PointerEvent(type, {
+            clientX: x,
+            clientY: 100,
+            pointerId: 1,
+            button: 0,
+            bubbles: true,
+          }),
+        )
+      })
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    // twice the frame: slack every way (the polka tree's T3 reads a keyed zoom as the interface's size)
+    const zoom = 2
+    act(() => {
+      dispatchBookOp({
+        type: 'setCrop',
+        spreadId: 's1',
+        frameId: 'left',
+        crop: { zoom, center: { x: 0.5, y: 0.5 } },
+      })
+    })
+  })
+
+  it('rings the picked photo only, and its drag moves it', () => {
+    draw()
+    expect(document.querySelector('.po-crop-ring')).toBeNull()
+    act(() => {
+      pickFrame('left')
+    })
+    const ring = document.querySelector('.po-crop-ring')
+    expect(
+      ring?.closest('[data-frame-id]')?.getAttribute('data-frame-id'),
+    ).toBe('left')
+    drag(ring ?? area())
+    expect(leftCrop()?.center.x).toBeLessThan(0.5)
+  })
+
+  it('with the table’s hand held a press on it is the camera’s', () => {
+    draw()
+    act(() => {
+      pickFrame('left')
+    })
+    key('h')
+    drag(document.querySelector('.po-crop-ring') ?? area())
+    expect(leftCrop()?.center).toEqual({ x: 0.5, y: 0.5 })
   })
 })

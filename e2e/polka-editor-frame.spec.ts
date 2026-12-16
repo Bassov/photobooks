@@ -272,7 +272,7 @@ function menuRows(page: Page) {
   )
 }
 
-test('E6 the "…" menu: the kit’s rows, Shortcuts and Settings off', async ({
+test('E6 the "…" menu: the kit’s rows, Shortcuts off (Settings is on since P43c)', async ({
   page,
 }) => {
   await openKit(page, 'More menu')
@@ -283,11 +283,12 @@ test('E6 the "…" menu: the kit’s rows, Shortcuts and Settings off', async ({
   await btn(page, 'More').click()
   await expect(page.getByRole('menu')).toBeVisible()
   expectParity(await menuRows(page), kit, 'More menu')
-  for (const name of ['Shortcuts', 'Settings']) {
-    await expect(
-      page.getByRole('menuitem', { name: new RegExp(`^${name}`) }),
-    ).toHaveAttribute('aria-disabled', 'true')
-  }
+  await expect(
+    page.getByRole('menuitem', { name: /^Shortcuts/ }),
+  ).toHaveAttribute('aria-disabled', 'true')
+  await expect(
+    page.getByRole('menuitem', { name: /^Settings/ }),
+  ).not.toHaveAttribute('aria-disabled', 'true')
 })
 
 /** The status line relative to the table, its words, and its live value's type. */
