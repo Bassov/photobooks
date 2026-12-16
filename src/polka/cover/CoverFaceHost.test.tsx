@@ -36,6 +36,24 @@ describe('CoverFaceHost', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
+  it('draws the face with no wrapper and no click when nothing opens (Finish’s side)', () => {
+    resetBookStore({
+      book: makeBook({ title: 'Lake' }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const { container } = render(
+      <div className="po-side">
+        <CoverFaceHost />
+      </div>,
+    )
+    const face = container.querySelector(
+      '.po-side > .pk-cover[data-face="front"]',
+    )
+    expect(face?.querySelector('.pk-cover-title')?.textContent).toBe('Lake')
+  })
+
   it('draws the back with its text for the Back cover cell', () => {
     const book = makeBook()
     resetBookStore({

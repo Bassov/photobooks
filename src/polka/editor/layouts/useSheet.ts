@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   CONTACT_MAX_COLS,
   CONTACT_MAX_ROWS,
@@ -29,6 +29,7 @@ import {
   type SheetTab,
 } from '../../kitBook'
 import { thumbOf, type ThumbLayout } from './thumbs'
+import { customOf, saveAsTemplate } from './useCustom'
 import { takeLayout } from './useLayoutsBar'
 
 /** What the sheet keeps across the pager's turn (rd-prod-w2-2 §5): open, the tab, the chip, the contact grid. */
@@ -96,15 +97,40 @@ function photosOf(chip: SheetChip): number | null {
   return chip === 'any' ? null : Number.parseInt(chip, 10)
 }
 
-/** The tiles a chip leaves: as many frames as its photos (`4+`: four or more). */
-function narrow(tiles: readonly ThumbLayout[], chip: SheetChip): ThumbLayout[] {
+/** A chip leaves a layout of `frames` frames: as many as its photos (`4+`: four or more). */
+function fits(frames: number, chip: SheetChip): boolean {
   const photos = photosOf(chip)
-  return tiles.filter(
-    (tile) =>
-      photos === null ||
-      tile.frames.length === photos ||
-      (chip === '4+' && tile.frames.length > photos),
+  return (
+    photos === null || frames === photos || (chip === '4+' && frames > photos)
   )
+}
+
+function narrow(tiles: readonly ThumbLayout[], chip: SheetChip): ThumbLayout[] {
+  return tiles.filter((tile) => fits(tile.frames.length, chip))
+}
+
+/** Designer spec `user-templates` UT2: how long a template saved already flashes. */
+export const FLASH_MS = 1200
+
+/**
+ * The tile of template `name` on the sheet flashes (the kit's sheet has no flash of its own): it comes into view
+ * and lifts 2 px with the hover edge for {@link FLASH_MS}; with reduced motion only the edge shows.
+ */
+function flashTile(name: string): void {
+  const tile = [
+    ...document.querySelectorAll<HTMLElement>('.pk-lsheet-tile'),
+  ].find((el) => el.getAttribute('aria-label') === name)
+  if (tile === undefined) return
+  tile.scrollIntoView({ block: 'nearest' })
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const up = {
+    boxShadow: '0 0 0 1px var(--edge-hover), var(--shadow-contact)',
+    ...(!still && { transform: 'translateY(-2px)' }),
+  }
+  tile.animate([{}, { ...up, offset: 0.15 }, { ...up, offset: 0.85 }, {}], {
+    duration: FLASH_MS,
+    easing: 'ease-out',
+  })
 }
 
 function clamp(n: number, max: number): number {
@@ -131,6 +157,11 @@ export function useSheet(spreadId: string): Sheet | null {
     readStore,
   )
   const [naming, setNaming] = useState<string | null>(null)
+  // a Save that found its template saved already: that tile flashes once the tab shows it
+  const [flash, setFlash] = useState<{ name: string } | null>(null)
+  useEffect(() => {
+    if (flash !== null) flashTile(flash.name)
+  }, [flash])
 
   const index = book.spreads.findIndex((s) => s.id === spreadId)
   const spread = book.spreads[index]
@@ -149,11 +180,29 @@ export function useSheet(spreadId: string): Sheet | null {
   const tiles = narrow(tab === 'all' ? all : mine, chip)
 
   const framed = spread.frames.some((frame) => !isTextFrame(frame))
+  const custom = customOf(book, spreadId, saved)
   const present = spread.templateId ?? ''
   const shown = aliases.get(present) ?? present
   const pressed =
     // a contact sheet or an own arrangement is no tile: none pressed
-    framed && tiles.some((tile) => tile.id === shown) ? shown : null
+    framed && custom === null && tiles.some((tile) => tile.id === shown)
+      ? shown
+      : null
+
+  /** `Save as template` (rd-book-1 2.5): `My templates` shows the new one with its name open, or flashes the same. */
+  const save = () => {
+    const done = saveAsTemplate(spreadId)
+    if (done === null) return
+    const id = 'added' in done ? done.added : done.same
+    const template = getSavedTemplates().find((t) => t.id === id)
+    set({
+      tab: 'mine',
+      ...(template !== undefined &&
+        !fits(template.slots.length, chip) && { chip: 'any' }),
+    })
+    if ('added' in done) setNaming(id)
+    else if (template !== undefined) setFlash({ name: template.name })
+  }
 
   const grid = effectiveGrid(book, spread).values
   const setGrid = (patch: GridPatch) => {
@@ -186,10 +235,9 @@ export function useSheet(spreadId: string): Sheet | null {
       duplicateSavedTemplate(id)
     },
     remove: deleteSavedTemplate,
-    // P16b: the spread kept as a template
-    save: () => undefined,
+    save,
     pressed,
-    custom: null,
+    custom,
     keep: (id) => {
       takeLayout(spreadId, id)
     },

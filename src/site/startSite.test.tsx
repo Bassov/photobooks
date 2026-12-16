@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderSitePage } from './renderSitePage'
+import { renderOldSitePage as renderSitePage } from './renderOldSitePage'
 import { prerenderSample } from './sampleShell'
 import { sampleSiteInput } from './sampleSite'
 import { sampleLoad, startSite } from './startSite'

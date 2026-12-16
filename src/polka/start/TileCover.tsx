@@ -1,47 +1,54 @@
+import { BARE_PLATE_RATIO, defaultCoverStyle, stampOn } from '../../core'
 import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import type { BookSummary } from '../../project'
-import { Picture } from '../kit'
-import {
-  clothStyle,
-  pictureStyle,
-  tileTitle,
-  tileTitleStyle,
-} from './booksView'
-import './TileCover.css'
+import { faceName, FACES } from '../cover/faces'
+import { CoverFaceView, type Cover } from '../kitCover'
 
 export interface TileCoverProps {
   summary: BookSummary
-  /** The cover's width at 160 tall. */
-  width: number
 }
 
-/** The `face` of a book's tile (Spec rd-prod-w1 §6 "The cover on a tile"):
- *  the front as the product paints it, the photo through the derived cache
- *  over the cloth `coverBackFill`, the title in the cover's own font. While
- *  the photo is on its way, or when its file is gone, the cloth and the title
- *  stand alone (no toast: missing files are P18's). */
-export function TileCover({ summary, width }: TileCoverProps) {
-  const url = useCachedCoverUrl(summary.coverCacheKey)
+/** The design R4 reads for a book with no saved one: `Photo all over` with a front photo, `Type only` without
+ *  (the core's `designOf`; a summary carries no picked design). */
+const designOfSummary = (summary: BookSummary): Cover['design'] =>
+  summary.coverCacheKey === undefined ? 'C' : 'A'
+
+/** The summary as the kit's `Cover`, as the cover's `coverOf` reads the open book: the cloth `coverBackFill` with
+ *  the kit's stamp, the title in the cover's font, the front photo at `coverCenter`. */
+function coverOfSummary(summary: BookSummary, src: string | undefined): Cover {
+  const colour = summary.coverBackFill ?? defaultCoverStyle().backFill
+  return {
+    design: designOfSummary(summary),
+    colour,
+    ink: stampOn(colour),
+    title: summary.title,
+    back: '',
+    font: faceName(summary.coverTitleFont ?? defaultCoverStyle().titleFont),
+    photo: {
+      id: summary.coverCacheKey ?? '',
+      src: src ?? '',
+      alt: '',
+      focus: summary.coverCenter ?? { x: 0.5, y: 0.5 },
+      ratio: BARE_PLATE_RATIO,
+      onPhoto: 'white',
+    },
+    ...(summary.coverCacheKey === undefined
+      ? { photoState: 'none' as const }
+      : {}),
+  }
+}
+
+/** The `face` of a book's tile (Designer Spec rd-prod-w5 §6 P35c): the same kit face as the whole book's Cover
+ *  cell and the Cover screen, drawn from the book's summary (the tile's book is not the open one). The photo comes
+ *  through the derived cache; while it is on its way the face shows its ground. */
+export function TileCover({ summary }: TileCoverProps) {
+  const src = useCachedCoverUrl(summary.coverCacheKey)
   return (
-    <span
-      className="po-tilecover"
-      data-cover={url === undefined ? 'cloth' : 'photo'}
-      style={clothStyle(summary)}
-    >
-      {url === undefined ? null : (
-        <Picture
-          src={url}
-          alt=""
-          draggable={false}
-          style={pictureStyle(summary)}
-        />
-      )}
-      <span
-        className="po-tilecover-title"
-        style={tileTitleStyle(summary, width, url !== undefined)}
-      >
-        {tileTitle(summary)}
-      </span>
-    </span>
+    <CoverFaceView
+      cover={coverOfSummary(summary, src)}
+      face="front"
+      faces={FACES}
+      {...(src === undefined ? { picture: null } : {})}
+    />
   )
 }

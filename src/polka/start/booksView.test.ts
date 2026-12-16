@@ -2,23 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pagesText } from '../../core'
 import { LOCK_BANNER_MESSAGE } from '../../editor/session/bookLockController'
 import type { BookSummary } from '../../project'
-import { COVER_TITLE_FACES, coverInk } from '../../render/coverTitleFace'
 import { bookLine } from '../kitStart'
 import {
-  clothStyle,
   failureText,
   forgetListingForTests,
   lastListing,
   listingFailureText,
   pageOf,
-  pictureStyle,
   placesOf,
   rememberListing,
   sayFailure,
   shelfLine,
   shelfOrder,
-  tileTitle,
-  tileTitleStyle,
   toShelfBooks,
 } from './booksView'
 import { START_ERROR_KEY } from './startState'
@@ -204,62 +199,5 @@ describe('the last listing and the places', () => {
       { id: 'p', width: 120 },
       { id: 'q', width: 160 },
     ])
-  })
-})
-
-describe('cover title', () => {
-  it('reads Untitled book for an empty title', () => {
-    expect(tileTitle(book({ title: '' }))).toBe('Untitled book')
-    expect(tileTitle(book())).toBe('Ruby')
-  })
-
-  const faceOf = (font: keyof typeof COVER_TITLE_FACES) => ({
-    fontFamily: COVER_TITLE_FACES[font].family,
-    fontStyle: COVER_TITLE_FACES[font].style,
-    fontWeight: COVER_TITLE_FACES[font].weight,
-  })
-
-  it('is 14 % of the short side, kit ink and the default face when nothing is known', () => {
-    expect(tileTitleStyle(book(), 213, false)).toStrictEqual({
-      fontSize: 22,
-      ...faceOf('serif-italic'),
-    })
-    expect(tileTitleStyle(book(), 120, false)).toStrictEqual({
-      fontSize: 17,
-      ...faceOf('serif-italic'),
-    })
-    expect(tileTitleStyle(book(), 120, true)).toStrictEqual({
-      fontSize: 17,
-      color: 'var(--on-ink)',
-      ...faceOf('serif-italic'),
-    })
-  })
-
-  it('is light on a photo, coverInk on the cloth, in the book face', () => {
-    const summary = book({ coverBackFill: '#e8e2d6', coverTitleFont: 'sans' })
-    expect(tileTitleStyle(summary, 160, true)).toStrictEqual({
-      fontSize: 22,
-      color: 'var(--on-ink)',
-      ...faceOf('sans'),
-    })
-    expect(tileTitleStyle(summary, 160, false)).toStrictEqual({
-      fontSize: 22,
-      color: coverInk('#e8e2d6'),
-      ...faceOf('sans'),
-    })
-  })
-
-  it('fills the cloth with the back fill, else leaves the kit one', () => {
-    expect(clothStyle(book())).toStrictEqual({})
-    expect(clothStyle(book({ coverBackFill: '#3e3c3b' }))).toStrictEqual({
-      backgroundColor: '#3e3c3b',
-    })
-  })
-
-  it('positions the photo by coverCenter', () => {
-    expect(pictureStyle(book())).toStrictEqual({})
-    expect(
-      pictureStyle(book({ coverCenter: { x: 0.25, y: 0.5 } })),
-    ).toStrictEqual({ objectPosition: '25% 50%' })
   })
 })

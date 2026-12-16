@@ -13,6 +13,32 @@ export type PhotoRasterizer = (
 /** Print JPEG quality: visually lossless at print resolution. */
 export const PRINT_JPEG_QUALITY = 0.95
 
+/** Bytes `decodesForPrint` reads to tell a JPEG or a PNG. */
+const SIGNATURE_BYTES = 8
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+/**
+ * Whether the painter can print `blob`: a JPEG or a PNG goes in as is (by its
+ * signature, not decoded here); any other file (WebP, HEIC) only if this
+ * runtime's `createImageBitmap`, the rasterizer's decoder, opens it.
+ */
+export async function decodesForPrint(blob: Blob): Promise<boolean> {
+  const head = new Uint8Array(
+    await blob.slice(0, SIGNATURE_BYTES).arrayBuffer(),
+  )
+  const jpeg = head[0] === 0xff && head[1] === 0xd8
+  const png = PNG_SIGNATURE.every((byte, i) => head[i] === byte)
+  if (jpeg || png) return true
+  try {
+    const bitmap = await createImageBitmap(blob)
+    bitmap.close()
+    return true
+  } catch {
+    return false
+  }
+}
+
 export const rasterizePhoto: PhotoRasterizer = async (bytes, filter) => {
   let bitmap: ImageBitmap | undefined
   try {

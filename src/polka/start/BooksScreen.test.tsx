@@ -148,7 +148,9 @@ describe('BooksScreen', () => {
     expect(
       screen.getByRole('button', { name: 'Open Ruby' }).textContent,
     ).toContain('Ruby')
-    expect(document.querySelectorAll('.po-tilecover')).toHaveLength(2)
+    expect(
+      document.querySelectorAll('.pk-cover[data-face="front"]'),
+    ).toHaveLength(2)
     const book = document.querySelector<HTMLButtonElement>('.pk-bookshead-new')
     expect(book?.disabled).toBe(false)
     expect(book?.dataset.disabled).toBeUndefined()

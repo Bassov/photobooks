@@ -1,20 +1,12 @@
 import type { Book, PrintProfile } from '../../core'
-import {
-  bookSummaryFromBook,
-  displayBookTitle,
-  type BookSummary,
-} from '../../project'
+import { displayBookTitle } from '../../project'
 import { pagesOfSpreads, sizeText } from '../editor/frame/barModel'
 
-/** The side's book is 300 × 225 (4 : 3); `TileCover` takes its width at 160 tall: 160 × 4 / 3, rounded. */
-export const FACE_W = 213
-
-/** What the Finish sheet says of the book (Spec rd-prod-w6 §5 P39a "Lede", "Book's side"). */
+/** What the Finish sheet says of the book (Spec rd-prod-w6 §5 P39a "Lede", "Book's side"); the side's face is the
+ *  open book's cover face (rd-prod-w5 §6 P35c, `CoverFaceHost`). */
 export interface BookSideOf {
   /** The lede: the book's title, `Untitled book` when the stored one is empty. */
   lede: string
-  /** The front as P05's `TileCover` draws it. */
-  summary: BookSummary
   /** `<w> × <h> cm`, `<n> pages`, `<Shop> print shop` (the bar's size button's words). */
   facts: readonly string[]
 }
@@ -25,7 +17,6 @@ export function bookSideOf(
 ): BookSideOf {
   return {
     lede: displayBookTitle(book.title),
-    summary: bookSummaryFromBook(book),
     facts: [
       sizeText(book.settings.trim),
       pagesOfSpreads(book.spreads.length),

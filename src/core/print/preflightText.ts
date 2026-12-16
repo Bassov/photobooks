@@ -158,6 +158,8 @@ function ruleText(
       return `${counted(n, 'photo')} can’t be found`
     case 'asset-modified':
       return `${counted(n, 'photo')} changed on disk since ${n === 1 ? 'it was' : 'they were'} added`
+    case 'asset-unreadable':
+      return unreadableText(issues)
     case 'dpi-below-min':
     case 'dpi-below-warn':
       return `${counted(n, 'photo')} below ${threshold} ppi`
@@ -173,6 +175,8 @@ function ruleText(
       return 'Front cover photo can’t be found'
     case 'cover-asset-modified':
       return 'Front cover photo changed on disk since it was added'
+    case 'cover-asset-unreadable':
+      return `Front cover photo${first?.file === undefined ? '' : ` ${first.file}`} can’t be read and prints as blank paper`
     case 'cover-dpi-below-min':
     case 'cover-dpi-below-warn':
       return `Front cover photo is ${measured} ppi, below ${threshold} ppi`
@@ -185,6 +189,21 @@ function ruleText(
     case 'cover-front-empty':
       return 'Front cover has no photo and prints in the back fill colour'
   }
+}
+
+/**
+ * Photos the print decoder cannot open (a HEIC in Chromium), by file name:
+ * `IMG_1.HEIC can’t be read…` / `2 photos can’t be read…: IMG_1.HEIC, IMG_2.HEIC`.
+ */
+function unreadableText(issues: readonly PreflightIssue[]): string {
+  const n = issues.length
+  const files = [...new Set(issues.flatMap(({ file }) => file ?? []))]
+  const [file] = files
+  if (n === 1 && file !== undefined) {
+    return `${file} can’t be read and prints as blank paper`
+  }
+  const list = files.length === 0 ? '' : `: ${files.join(', ')}`
+  return `${counted(n, 'photo')} can’t be read and print${n === 1 ? 's' : ''} as blank paper${list}`
 }
 
 function colorText(

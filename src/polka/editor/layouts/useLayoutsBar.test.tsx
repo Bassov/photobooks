@@ -1,6 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { layoutId, layoutsThatSuit, type Book, type Frame } from '../../../core'
+import {
+  applyTemplate,
+  contactSheetId,
+  isTemplateId,
+  layoutId,
+  layoutsThatSuit,
+  type Book,
+  type Frame,
+} from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
@@ -8,6 +16,10 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../editor/bookStore'
+import {
+  addSavedTemplate,
+  resetSavedTemplatesForTests,
+} from '../../../editor/savedTemplates'
 import {
   getActiveSpreadId,
   resetActiveSpreadIdForTests,
@@ -52,13 +64,30 @@ function bookWith(templateId?: string): Book {
   })
 }
 
-const load = (book: Book) => {
+const loadAsIs = (book: Book) => {
   resetBookStore({
     book,
     sessionMeta: new Map(),
     importRunning: false,
     importExpectedCount: 0,
   })
+}
+
+/** Every spread with frames on a layout: its own, else a contact sheet of as many frames (no own arrangement). */
+function laid(book: Book): Book {
+  return book.spreads.reduce((next, spread) => {
+    const n = spread.frames.filter((f) => f.kind !== 'text').length
+    const id =
+      spread.templateId ??
+      (n > 0 ? contactSheetId(Math.min(n, 5), Math.ceil(n / 5)) : undefined)
+    return id === undefined || !isTemplateId(id)
+      ? next
+      : applyTemplate(next, spread.id, id)
+  }, book)
+}
+
+const load = (book: Book) => {
+  loadAsIs(laid(book))
 }
 
 beforeEach(() => {
@@ -69,6 +98,7 @@ afterEach(() => {
   cleanup()
   clearToasts()
   resetBookStore()
+  resetSavedTemplatesForTests()
   resetActiveSpreadIdForTests()
 })
 
@@ -295,6 +325,7 @@ describe('useLayoutsBar', () => {
   })
 
   it('an open spread is the active one: ⇧] steps its layouts; closed, none', () => {
+    load(bookWith(suitsOf(1)[0]))
     const { rerender, unmount } = render(<Host spreadId="s1" />)
     expect(getActiveSpreadId()).toBe('s1')
     const before = templateOf('s1')
@@ -407,5 +438,189 @@ describe('takeLayout', () => {
     takeLayout('gone', 'one-per-page')
     expect(getBookStoreSnapshot().book).toBe(before)
     expect(editorToasts.visible).toHaveLength(0)
+  })
+})
+
+/** A fixture: spread `spreadId`'s frame `frameId` `dx` mm off its layout, the spread still on it (a drag would
+ *  detach the spread from its layout). */
+function moved(spreadId: string, frameId: string, dx: number) {
+  const { book } = getBookStoreSnapshot()
+  act(() => {
+    loadAsIs({
+      ...book,
+      spreads: book.spreads.map((s) =>
+        s.id !== spreadId
+          ? s
+          : {
+              ...s,
+              frames: s.frames.map((f) =>
+                f.id !== frameId
+                  ? f
+                  : { ...f, rect: { ...f.rect, x: f.rect.x + dx } },
+              ),
+            },
+      ),
+    })
+  })
+}
+const firstFrameOf = (index: number) =>
+  need(
+    getBookStoreSnapshot().book.spreads[index]?.frames.find(
+      (f) => f.kind !== 'text',
+    ),
+  ).id
+
+/** A built-in layout's name on spread 1, as the bar's tile reads it. */
+const nameOf = (id: string | undefined) => {
+  const known = need(id)
+  if (!isTemplateId(known)) throw new Error(`not a layout: ${known}`)
+  return thumbOf(getBookStoreSnapshot().book, 1, known).name
+}
+
+describe('the Custom tile (P16b)', () => {
+  beforeEach(() => {
+    load(bookWith(suitsOf(1)[0]))
+  })
+
+  it('a frame 0.6 mm off its layout: Custom first and pressed, the two that suit beside it', () => {
+    const suits = suitsOf(1)
+    moved('s1', firstFrameOf(1), 0.6)
+    render(<Host spreadId="s1" />)
+    expect(names()).toEqual([
+      'Custom, 2 frames',
+      ...suits.slice(0, 2).map(nameOf),
+    ])
+    expect(pressed()).toEqual(['Custom, 2 frames'])
+    expect(tiles()[0]?.hasAttribute('data-own')).toBe(true)
+    expect(tiles()[1]?.hasAttribute('data-own')).toBe(false)
+    // the own frames drawn: the first block moved off the layout's
+    expect(tiles()[0]?.querySelectorAll('i')).toHaveLength(2)
+  })
+
+  it('0.5 mm is still the layout: no Custom tile', () => {
+    moved('s1', firstFrameOf(1), 0.5)
+    render(<Host spreadId="s1" />)
+    expect(names()).not.toContain('Custom, 2 frames')
+    expect(pressed()).toHaveLength(1)
+  })
+
+  it('a press on Custom keeps the arrangement', () => {
+    moved('s1', firstFrameOf(1), 0.6)
+    const before = getBookStoreSnapshot().book
+    render(<Host spreadId="s1" />)
+    fireEvent.click(need(tiles()[0]))
+    expect(getBookStoreSnapshot().book).toBe(before)
+    expect(editorToasts.visible).toHaveLength(0)
+  })
+
+  it('Shuffle from Custom takes the first that suits; the toast says the arrangement is gone and Undo brings it back', () => {
+    const suits = suitsOf(1)
+    moved('s1', firstFrameOf(1), 0.6)
+    const own = getBookStoreSnapshot().book.spreads[1]
+    render(<Host spreadId="s1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+    expect(templateOf('s1')).toBe(suits[0])
+    const [toast] = editorToasts.visible
+    expect(toast?.text).toBe(
+      `Pages 2–3 use ${nameOf(suits[0])}. The arrangement you made is gone`,
+    )
+    expect(toast?.action?.label).toBe('Undo')
+    expect(names()[0]).not.toBe('Custom, 2 frames')
+    act(() => {
+      need(toast?.action?.onAction)()
+    })
+    expect(getBookStoreSnapshot().book.spreads[1]).toEqual(own)
+    expect(names()[0]).toBe('Custom, 2 frames')
+  })
+
+  it('the toast names a single page, a contact sheet, a template, and the photos sent to the tray', () => {
+    loadAsIs(
+      laid(
+        makeBook({
+          settings: { trim: { widthMm: 200, heightMm: 150 } },
+          assets: { a: {}, b: {} },
+          gallery: ['a', 'b'],
+          spreads: [
+            makeSpread({
+              id: 's0',
+              templateId: 'one-per-page',
+              frames: [photo('fa', 'a', 0)],
+            }),
+            makeSpread({
+              id: 's1',
+              frames: [photo('fb', 'b', 0), photo('fc', 'a', 100)],
+            }),
+            makeSpread({ id: 's2', frames: [] }),
+          ],
+        }),
+      ),
+    )
+    const words = () => editorToasts.visible.map((t) => [t.text, t.more])
+    moved('s0', 'fa', 1)
+    takeLayout('s0', 'full-bleed')
+    expect(words()).toEqual([
+      ['Page 1 uses Full bleed. The arrangement you made is gone', undefined],
+    ])
+    moved('s1', firstFrameOf(1), 1)
+    takeLayout('s1', contactSheetId(3, 2))
+    expect(words()[0]?.[0]).toBe(
+      'Pages 2–3 use a contact sheet. The arrangement you made is gone',
+    )
+    moved('s1', firstFrameOf(1), 1)
+    takeLayout('s1', 'full-bleed')
+    expect(words()).toEqual([
+      [
+        'Pages 2–3 use Full bleed. The arrangement you made is gone',
+        '1 photo left in the tray',
+      ],
+    ])
+    act(() => {
+      undoBook()
+    })
+    const { id } = addSavedTemplate(
+      'Wide pair',
+      [{ x: 5, y: 5, w: 90, h: 90 }],
+      2,
+    )
+    takeLayout('s1', id)
+    expect(words()[0]?.[0]).toBe(
+      'Pages 2–3 use Wide pair. The arrangement you made is gone',
+    )
+  })
+
+  it('a template merged away beside a built-in still names the first tile, pressed', () => {
+    const { book } = getBookStoreSnapshot()
+    const spread = need(book.spreads[1])
+    const slots = spread.frames
+      .filter((f) => f.kind !== 'text')
+      .map((f) => ({
+        x: (f.rect.x / 400) * 100,
+        y: (f.rect.y / 150) * 100,
+        w: (f.rect.width / 400) * 100,
+        h: (f.rect.height / 150) * 100,
+      }))
+    addSavedTemplate('Saved before', [{ x: 1, y: 1, w: 9, h: 9 }], 2)
+    const tied = addSavedTemplate('Near the first', slots, 2)
+    takeLayout('s1', tied.id)
+    render(<Host spreadId="s1" />)
+    expect(names()[0]).toBe('Near the first')
+    expect(pressed()).toEqual(['Near the first'])
+    expect(tiles()[0]?.hasAttribute('data-own')).toBe(false)
+    expect(names().slice(1)).toEqual(suitsOf(1).slice(0, 2).map(nameOf))
+  })
+
+  it('a layout taken over a spread on its layout gives no toast', () => {
+    takeLayout('s1', need(suitsOf(1)[1]))
+    expect(editorToasts.visible).toHaveLength(0)
+    // Custom and a layout that changes nothing (unknown): no toast either
+    moved('s1', firstFrameOf(1), 0.6)
+    takeLayout('s1', 'user-unknown')
+    expect(editorToasts.visible).toHaveLength(0)
+  })
+
+  it('a spread whose frames have no layout is its own arrangement', () => {
+    loadAsIs(bookWith())
+    render(<Host spreadId="s1" />)
+    expect(pressed()).toEqual(['Custom, 2 frames'])
   })
 })

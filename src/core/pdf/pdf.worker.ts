@@ -20,6 +20,7 @@ import {
   type PdfFonts,
 } from './pdfFonts'
 import { paintBookPdf, type SkippedPhoto } from './paintPdf'
+import { decodesForPrint } from './rasterizePhoto'
 
 export interface PdfPaintRequest {
   book: Book
@@ -183,7 +184,7 @@ export async function runPdfCheck(
     const { book } = request
     const profile = bookPrintProfile(book, request.printProfiles)
     const issues = preflight(book, profile, {
-      assetStatus: new Map(Object.entries(request.assetStatus ?? {})),
+      assetStatus: await assetStatus(request),
       ...(request.layout === 'single'
         ? { cover: await coverCheck(request, profile) }
         : {}),
@@ -211,6 +212,29 @@ export async function runPdfCheck(
   } catch (error) {
     post({ failed: { message: String(error) } }, [])
   }
+}
+
+/**
+ * The relink scan's statuses plus `unreadable` for each placed photo (and
+ * the front cover photo at 1 per sheet) the painter could not print
+ * (`decodesForPrint`): it would be blank paper.
+ */
+async function assetStatus(
+  request: PdfCheckRequest,
+): Promise<Map<string, PreflightAssetStatus>> {
+  const { book } = request
+  const status = new Map(Object.entries(request.assetStatus ?? {}))
+  const ids = new Set(photoPages(book).keys())
+  const front = book.cover.front.assetId
+  if (request.layout === 'single' && front !== undefined) ids.add(front)
+  // One at a time: a decoded bitmap of a large photo is big.
+  for (const assetId of ids) {
+    const blob = request.photos[assetId]
+    if (blob !== undefined && !(await decodesForPrint(blob))) {
+      status.set(assetId, 'unreadable')
+    }
+  }
+  return status
 }
 
 /**

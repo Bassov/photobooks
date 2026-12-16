@@ -115,6 +115,10 @@ async function openSpread(page: Page, size: { width: number; height: number }) {
     type: 'addToGallery',
     assetIds: ['e2e-a', 'e2e-b', 'e2e-c', 'e2e-d'],
   })
+  // the new trim scales the frames off their layout (a spread of its own, P16b): laid on it again
+  const { id: spreadId, templateId } = await spreadAt(page, 1)
+  if (templateId !== undefined)
+    await dispatch(page, { type: 'applyTemplate', spreadId, templateId })
   await fill(page, ['e2e-a', 'e2e-b'])
   await page.evaluate(() => document.fonts.ready)
   await turnTo(page, 1)

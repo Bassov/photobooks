@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { finishRuns } from '../../editor/finish/finishRuns'
 import { BookSide, FinishSheet, SHEET_WORDS } from '../kitFinish'
 import { open as openSettings } from '../settings/settingsStore'
-import { TileCover } from '../start/TileCover'
-import { FACE_W } from './bookSide'
+import { CoverFaceHost } from '../cover/CoverFaceHost'
 import './finish.css'
 import { PdfCard } from './PdfCard'
 import { PublishCard } from './PublishCard'
@@ -148,12 +147,7 @@ function OpenSheet() {
       lede={f.side.lede}
       closeLabel={SHEET_WORDS.close}
       onClose={closeFinish}
-      side={
-        <BookSide
-          face={<TileCover summary={f.side.summary} width={FACE_W} />}
-          facts={f.side.facts}
-        />
-      }
+      side={<BookSide face={<CoverFaceHost />} facts={f.side.facts} />}
     >
       <PdfCard
         onShow={(list, shown) => {

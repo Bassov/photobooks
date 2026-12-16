@@ -14,7 +14,9 @@ import {
   type PublishedRevision,
 } from '../../project'
 import { bookFormatFromTrim } from '../../render/bookObjectLayout'
-import { renderSitePage, siteDataJson } from '../renderSitePage'
+import { siteDataJson } from '../pageHead'
+// the old viewer is exported until rd-prod-w8 P49b, which takes `renderSitePage` (the shelf's page) instead
+import { renderOldSitePage } from '../renderOldSitePage'
 import { siteBookFacts } from '../siteModel'
 import type {
   ImageRef,
@@ -416,7 +418,7 @@ function manifest(
  * viewer bundle and `site.json`. Same input in any order → identical bytes.
  */
 export async function buildSiteTree(input: SiteExportInput): Promise<SiteTree> {
-  const renderer = input.renderer ?? renderSitePage
+  const renderer = input.renderer ?? renderOldSitePage
   const { madeWith: givenOrigin, ...settings } = input.site ?? DEFAULT_SITE
   const madeWith = madeWithOf(givenOrigin ?? runningOrigin())
   const site: SiteMeta =
