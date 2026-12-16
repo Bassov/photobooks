@@ -19,7 +19,8 @@
   | `src/polka/editor/design/panel/FramePanel.tsx` |, | `src/polka/editor/design/panel/FramePanel.test.tsx` |,
   | `src/polka/editor/design/panel/CaptionPanel.tsx` |, | `src/polka/editor/design/panel/CaptionPanel.test.tsx` |,
   | `src/polka/editor/design/panel/SeveralPanel.tsx` |, | `src/polka/editor/design/panel/SeveralPanel.test.tsx` |,
-  | `src/polka/editor/design/panel/panel.css` |, | `src/polka/editor/design/panel/testing/panelTestApi.ts` |,
+  | `src/polka/editor/design/panel/panel.css` |, | `src/polka/editor/design/panel/IconGroup.tsx` |,
+  | `src/polka/editor/design/panel/usePicked.ts` |, | `src/polka/editor/design/panel/testing/panelTestApi.ts` |,
   | `src/polka/editor/design/panel/slots/Frame.tsx` |, | `src/polka/editor/design/panel/slots/Caption.tsx` |,
   | `src/polka/editor/design/panel/slots/Several.tsx` |, | `src/polka/editor/design/panel/slots/slots.test.ts` |,
   | `e2e/polka-design-inspector.spec.ts` |, | `docs/roadmap/P5/polka-inspector-frame.md` |.

@@ -178,7 +178,7 @@ const PARTS =
 interface Measured {
   title: string
   box: Box
-  parts: (Box & { cls: string })[]
+  parts: (Box & { cls: string; text: string })[]
 }
 
 function measure(page: Page): Promise<Measured[]> {
@@ -193,6 +193,7 @@ function measure(page: Page): Promise<Measured[]> {
           const r = el.getBoundingClientRect()
           return {
             cls: el.classList[0] ?? '',
+            text: el.textContent.trim(),
             x: r.x - b.x,
             y: r.y - b.y,
             width: r.width,
@@ -229,12 +230,15 @@ function expectSectionsLike(got: Measured[], kit: Measured[], atSlot: boolean) {
     sec.parts.forEach((p, i) => {
       const w = want.parts[i]
       if (w !== undefined)
-        expectNear(p, w, `${sec.title} ${p.cls} #${String(i)}`, [
-          'x',
-          'y',
-          'width',
-          'height',
-        ])
+        // a word's width follows its text (the test book's layers are not the kit demo's)
+        expectNear(
+          p,
+          w,
+          `${sec.title} ${p.cls} #${String(i)}`,
+          p.text === w.text || p.cls !== 'pk-insp-layers'
+            ? ['x', 'y', 'width', 'height']
+            : ['x', 'y', 'height'],
+        )
     })
   }
 }
@@ -445,9 +449,10 @@ test.describe('Design inspector (rd-prod-w3 P25b) at 1440 × 900', () => {
       .toBe(start.rect.x)
     await expect(field(page, 'X')).toHaveValue(mm(xOnPage(start)))
 
-    // out of the room: X keeps 5 mm on the spread, W at least 5 mm
+    // out of the room: X keeps 5 mm on the spread (555 of 560), then read from the right page's fold; W at least
+    // 5 mm
     await typeIn(page, 'X', '9999')
-    await expect(field(page, 'X')).toHaveValue('555')
+    await expect(field(page, 'X')).toHaveValue('275')
     expect((await frameNow(page, f.photo)).rect.x).toBe(555)
     await typeIn(page, 'W', '1')
     await expect(field(page, 'W')).toHaveValue('5')
