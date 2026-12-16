@@ -9,6 +9,7 @@ import {
   type SavedTemplate,
 } from '../../../core'
 import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
+import { setEditorStatus } from '../../../editor/editorStatus'
 import {
   addSavedTemplate,
   findSameSavedTemplate,
@@ -75,7 +76,11 @@ export function saveAsTemplate(spreadId: string): SaveResult | null {
   if (slots.length === 0) return null
   const pages = getSpreadPageCount(index, book.spreads.length)
   const same = findSameSavedTemplate(pages, slots)
-  if (same !== undefined) return { same: same.id }
+  if (same !== undefined) {
+    // Designer spec `user-templates` UT2: the flash is announced too (live region)
+    setEditorStatus(`Already in My templates as “${same.name}”`)
+    return { same: same.id }
+  }
   const saved = getSavedTemplates()
   const own = isCustom(book, spreadId, saved)
   const template = addSavedTemplate(templateNameFor(saved, pages), slots, pages)

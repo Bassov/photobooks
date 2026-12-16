@@ -7,6 +7,8 @@
 
 ## Manual test scenarios
 
+`pnpm agent manual-qa`: problem (harness) — "expected editor-shell visible / observed missing" on all three: the harness waits for the old editor's shell, the polka tree never shows it. Covered instead by `e2e/polka-custom.spec.ts` Z1–Z4 (8 passed locally, 1440 × 900 and 1024 × 768).
+
 1. Arrange, a spread with a frame moved 0.6 mm: the bar's first tile is `Custom`, pressed; the sheet shows the own line.
 2. `Save as template`: `Template N` on My templates, pressed; Save again: nothing added, the tile flashes.
 3. From Custom take a layout: the toast `… The arrangement you made is gone` with Undo; Undo brings the frames back.

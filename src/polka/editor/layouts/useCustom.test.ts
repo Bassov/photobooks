@@ -6,6 +6,7 @@ import {
   getHistorySnapshot,
   resetBookStore,
 } from '../../../editor/bookStore'
+import { getEditorStatus } from '../../../editor/editorStatus'
 import {
   getSavedTemplates,
   resetSavedTemplatesForTests,
@@ -179,6 +180,7 @@ describe('saveAsTemplate', () => {
     })
     expect(getSavedTemplates()).toHaveLength(1)
     expect(spreadOf('s1')?.templateId).toBe('one-per-page')
+    expect(getEditorStatus()).toBe('Already in My templates as “Template 1”')
   })
 
   it('no photo frame or no spread: nothing', () => {
