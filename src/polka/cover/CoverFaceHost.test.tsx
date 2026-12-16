@@ -35,4 +35,24 @@ describe('CoverFaceHost', () => {
     fireEvent.click(face ?? container)
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
+
+  it('draws the back with its text for the Back cover cell', () => {
+    const book = makeBook()
+    resetBookStore({
+      book: {
+        ...book,
+        cover: {
+          ...book.cover,
+          back: { ...book.cover.back, text: 'Twelve days in the north' },
+        },
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    const { container } = render(<CoverFaceHost onOpen={vi.fn()} face="back" />)
+    const face = container.querySelector('.pk-cover[data-face="back"]')
+    expect(face?.textContent).toContain('Twelve days in the north')
+    expect(container.querySelector('.pk-cover[data-face="front"]')).toBeNull()
+  })
 })
