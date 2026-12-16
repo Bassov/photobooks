@@ -11,6 +11,7 @@ import {
   carries,
   dropSpread,
   movedWords,
+  shiftOf,
   spreadGapAt,
   takes,
   toIndex,
@@ -110,6 +111,17 @@ describe('the ends rule', () => {
     expect(movedWords(1, 3, 5)).toBe('Pages 2–3 moved before 6–7')
     expect(movedWords(3, 1, 5)).toBe('Pages 6–7 moved before 2–3')
     expect(movedWords(1, 4, 5)).toBe('Pages 2–3 moved after 6–7')
+  })
+})
+
+describe('shiftOf', () => {
+  it('reads the translation of a 2D matrix; none or another form shifts nothing', () => {
+    expect(shiftOf('matrix(1, 0, 0, 1, 2.5, -4)')).toEqual({ x: 2.5, y: -4 })
+    expect(shiftOf('none')).toEqual({ x: 0, y: 0 })
+    expect(shiftOf('')).toEqual({ x: 0, y: 0 })
+    expect(shiftOf('matrix(1, 0, 0, 1)')).toEqual({ x: 0, y: 0 })
+    expect(shiftOf('xmatrix(1, 0, 0, 1, 2, 3)')).toEqual({ x: 0, y: 0 })
+    expect(shiftOf('matrix(1, 0, 0, 1, 2, 3) ')).toEqual({ x: 0, y: 0 })
   })
 })
 
@@ -307,6 +319,22 @@ describe('useSpreadCarry', () => {
     pointer('pointermove', 60, 300)
     expect(hook.result.current.hand?.x).toBe(60 - 20 - 10)
     expect(hook.result.current.hand?.y).toBe(300 - 92 - 20)
+  })
+
+  it('a press while the hovered paper is rising grips it at rest: its transform is not in the grip', () => {
+    const { grid, hook } = setup()
+    const paper = need(grid.children[3]?.firstElementChild) as HTMLElement
+    // spread 1's paper 1.5 px up its hover rise, 0.5 px aside: the box drawn there, the transform that drew it
+    place(paper, rect(10 + 0.5, 168 - 1.5, 100, 80))
+    paper.style.transform = 'matrix(1, 0, 0, 1, 0.5, -1.5)'
+    press(hook)
+    pointer('pointermove', 34, 168 + 92)
+    expect(hook.result.current.hand).toMatchObject({
+      x: 34 - 20 - 10,
+      y: 168 + 92 - 92 - 20,
+      width: 100,
+      height: 80,
+    })
   })
 
   it('over a gap: its line; a drop there moves the spread and the click after it is swallowed', async () => {

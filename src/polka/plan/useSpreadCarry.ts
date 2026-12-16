@@ -184,6 +184,26 @@ function swallowClick() {
   }, 0)
 }
 
+/** The translation of a computed `transform` (`matrix(a, b, c, d, e, f)`); none or any other form: no shift. */
+export function shiftOf(transform: string): { x: number; y: number } {
+  const m = /^matrix\(([^)]*)\)$/.exec(transform)
+  const v = m?.[1]?.split(',').map(Number) ?? []
+  return { x: v[4] ?? 0, y: v[5] ?? 0 }
+}
+
+/** An element's box at rest: without its own transform's shift (the hovered paper rises 4 px over `--t-move`; a
+ *  press during the rise would grip it off by part of that). */
+function restingBox(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  const s = shiftOf(getComputedStyle(el).transform)
+  return {
+    left: r.left - s.x,
+    top: r.top - s.y,
+    width: r.width,
+    height: r.height,
+  }
+}
+
 /** The press the hook takes: a pointer event's fields. */
 export interface CarryPress {
   clientX: number
@@ -327,10 +347,11 @@ export function useSpreadCarry(
       ) {
         return
       }
-      const paper = paperOf(index)?.getBoundingClientRect()
-      if (!paper) {
+      const el = paperOf(index)
+      if (!el) {
         return
       }
+      const paper = restingBox(el)
       const x0 = e.clientX
       const y0 = e.clientY
       let active = false
