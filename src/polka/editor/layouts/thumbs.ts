@@ -17,6 +17,14 @@ export interface ThumbLayout {
   frames: readonly LayoutSlot[]
 }
 
+/**
+ * The kit's words where the old editor's differ (rd-prod-w2-2 §2): the new tree keeps its own names beside the
+ * fractions; `TEMPLATE_NAMES` stays the old editor's.
+ */
+const KIT_NAMES: Readonly<Record<string, string>> = {
+  'landscape-two-portraits': 'Landscape + two portraits',
+}
+
 function unit(v: number): number {
   return Math.min(1, Math.max(0, v))
 }
@@ -56,7 +64,7 @@ export function thumbOf(
     id,
     name:
       typeof layout === 'string'
-        ? (templateName(layout, pageCount) ?? id)
+        ? (KIT_NAMES[layout] ?? templateName(layout, pageCount) ?? id)
         : layout.name,
     frames: rects.map((rect) => fraction(rect, widthMm, heightMm)),
   }

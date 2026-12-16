@@ -6,9 +6,11 @@ import * as kitSettings from './kitSettings'
 // LibraryRows, SectionList, SettingsPage and words; P43b opens SiteFields; P44a
 // opens ShopList, shops and shopRules; KS4 opens KeysWayView (SetupWayView waits
 // on AddressField and SetupSteps); P44b opens ShopCard; P45b opens hosting, HelpCard
-// and KeptKey.
+// and KeptKey; P45c opens SetupWayView (AddressField and SetupSteps pass the app's
+// tsc since then, through it).
 const modules = import.meta.glob<Record<string, unknown>>(
   [
+    '../../uikit/src/settings/Hosting/SetupWayView.tsx',
     '../../uikit/src/settings/hosting.ts',
     '../../uikit/src/settings/HelpCard/HelpCard.tsx',
     '../../uikit/src/settings/KeptKey/KeptKey.tsx',
@@ -35,8 +37,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
 )
 
 describe('polka kit Settings door', () => {
-  it('resolves each of the 21 Settings modules', () => {
-    expect(Object.keys(modules)).toHaveLength(21)
+  it('resolves each of the 22 Settings modules', () => {
+    expect(Object.keys(modules)).toHaveLength(22)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

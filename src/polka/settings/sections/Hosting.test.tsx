@@ -37,7 +37,16 @@ const machine = {
   forget: vi.fn(() => Promise.resolve()),
   replace: vi.fn(),
   cancelReplace: vi.fn(),
+  setWay: vi.fn(),
 }
+// The setup way stands in: its own test is `SetupHost.test.tsx`.
+vi.mock('../SetupHost', () => ({
+  SetupHost: ({ swap }: { swap: () => void }) => (
+    <button type="button" onClick={swap}>
+      the setup way
+    </button>
+  ),
+}))
 vi.mock('../useKeys', () => ({
   useKeys: () => {
     const now = useSyncExternalStore(machine.subscribe, machine.getState)
@@ -61,7 +70,7 @@ const NONE = {
   phase: 'none',
   summary: null,
   replacing: false,
-  way: 'setup',
+  way: 'manual',
 }
 
 afterEach(() => {
@@ -112,7 +121,9 @@ describe('Hosting', () => {
       `"AllowedOrigins": ["${location.origin}"]`,
     )
     expect(card?.querySelector('[data-marked]')).toBeNull()
-    expect(container.querySelector('.pk-set-swap')).toBeNull()
+    expect(container.querySelector('.pk-set-swap')?.textContent).toBe(
+      'Set up automatically instead',
+    )
     expect((connect() as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -343,5 +354,32 @@ describe('Hosting', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(input('Account ID'))
     })
+  })
+
+  it('no key, the setup way: the steps, no keys form; its swap link opens the keys way', () => {
+    draw({ way: 'setup' })
+    expect(screen.queryByLabelText('Account ID')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'the setup way' }))
+    expect(machine.setWay).toHaveBeenCalledExactlyOnceWith('manual')
+  })
+
+  it('the keys way links to the setup way; over a kept key being replaced it does not', () => {
+    const { unmount } = draw()
+    fireEvent.click(screen.getByText('Set up automatically instead'))
+    expect(machine.setWay).toHaveBeenCalledExactlyOnceWith('setup')
+    unmount()
+    draw({ phase: 'none', summary: KEPT, replacing: true, way: 'setup' })
+    expect(screen.queryByRole('button', { name: 'the setup way' })).toBeNull()
+    expect(document.querySelector('.pk-set-swap')).toBeNull()
+  })
+
+  it('a setup that ends while the section stands: the kept key, focus on Check again', () => {
+    draw({ way: 'setup' })
+    act(() => {
+      set({ phase: 'connected', summary: KEPT })
+    })
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Check again' }),
+    )
   })
 })

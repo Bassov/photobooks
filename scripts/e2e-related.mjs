@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 /**
  * Local B companion to the rig's `e2e-changed` gate: runs the existing e2e
- * specs whose test ids appear in the changed `src/` and `uikit/src/` hunks.
+ * specs that look up what the changed `src/` and `uikit/src/` hunks touch:
+ * test ids, accessible names / texts (`name:…`) and CSS classes (`class:…`).
  * The rig selects only changed specs and their changed support files, so a
  * `src/` or kit diff that breaks an untouched spec was found by CI alone.
  *
- * Ids come from hunk lines only (added, removed, context), never whole files.
- * Specs are ranked by matched ids and capped (`E2E_RELATED_MAX`, default 12).
+ * Signals come from hunk lines only (added, removed, context), never whole
+ * files. Specs are ranked by matched signals and capped (`E2E_RELATED_MAX`,
+ * default 12). The specs of the diff's `src/<a>/<b>/` areas count one more
+ * (`area:…`), so an area's own specs rank first and a diff with no names
+ * still selects them.
  *
  * Usage: `node scripts/e2e-related.mjs [--list] [--range <a>..<b>]`
  * (`--list` prints the selection without running; `--range` replays a past
@@ -30,6 +34,31 @@ const PRODUCER =
 const BY_TEST_ID = /getByTestId\(\s*(?:(['"])([^'"\n]+)\1|`([^`\n]*)`)/g
 const ATTR_SELECTOR = /\[data-testid(\^?)=\s*(['"]?)([^'"\]\n]+)\2\]/g
 const IMPORT = /(?:from|import\()\s*['"](\.{1,2}\/[^'"]+)['"]/g
+/**
+ * A name or class more specs than this look up (`Rename`, `pk-topbar`) is
+ * common: it ranks a spec but does not select one on its own.
+ */
+const COMMON = 5
+/** Shortest accessible name or text worth matching. */
+const MIN_NAME = 4
+/** `aria-label="x"`, `title: 'x'`, `label={'x'}` … in source. */
+const NAME_ATTR =
+  /(?<![\w-])(?:aria-label|title|name|label|placeholder|alt)['"]?\s*[:=]\s*\{?\s*(['"`])([^'"`\n]+)\1/g
+/** Spec-style lookups, in e2e specs and in the diff's own unit tests. */
+const NAME_QUERY =
+  /(?:(?<![\w-])(?:name|hasText)\s*:\s*|\b(?:get|query|find)(?:All)?By(?:Text|Label|Title|Placeholder|AltText)(?:Text)?\(\s*)(['"`])([^'"`\n]+)\1/g
+/** JSX text between tags on one line: `<b>Save PDF</b>`. */
+const JSX_TEXT = />([^<>{}\n]+)</g
+/** A line that is JSX text alone: `  Save PDF`. */
+const TEXT_LINE = /^\s*([A-Z][\w ,.'’…:!?-]* [\w ,.'’…:!?-]+)$/
+const QUOTED = /(['"`])([^'"`\n]*)\1/g
+const CLASS_TOKEN = /^-?[a-zA-Z_][\w-]*$/
+/** Specs that open the kit (`/uikit/`) only, never the product. */
+const KIT_SPEC = /(?:^|\/)kit-[^/]*\.spec\.ts$/
+/** `.class` in a CSS selector or a spec locator string. */
+const CLASS_SELECTOR =
+  /(?<![\w.\/-])\.(-?[a-zA-Z_][\w-]*)|(?<=[a-z\]])\.(-?[a-zA-Z_][\w-]*-[\w-]*)/g
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
 
 /**
  * Splits a unified diff into the hunk lines (prefix stripped) of each
@@ -131,6 +160,183 @@ export function matchedIds(srcIds, refs) {
 }
 
 /**
+ * A name worth matching: trimmed, ≥4 chars with a letter, no `${…}`, not a
+ * path (`./x`, `@scope/x`, `a/b` without a space).
+ * @param {string} raw
+ * @returns {string | null}
+ */
+function nameOf(raw) {
+  const name = raw.trim()
+  if (name.length < MIN_NAME || !/[a-zA-Z]/.test(name)) return null
+  if (name.includes('${') || /^[.@/~#]/.test(name)) return null
+  if (name.includes('/') && !name.includes(' ')) return null
+  return name
+}
+
+/**
+ * @param {Iterable<RegExpMatchArray>} matches
+ * @param {number} group
+ * @param {Set<string>} into
+ */
+function addNames(matches, group, into) {
+  for (const match of matches) {
+    const name = nameOf(match[group] ?? '')
+    if (name) into.add(name)
+  }
+}
+
+/**
+ * Accessible names and texts in source lines: `aria-label` / `title` /
+ * `name` / `label` / `placeholder` / `alt` values, JSX text, and the
+ * spec-style lookups of the diff's own unit tests (`{ name: 'Save PDF' }`,
+ * `getByText('…')`).
+ * @param {string[]} lines
+ * @returns {Set<string>}
+ */
+export function extractSrcNames(lines) {
+  const names = new Set()
+  const text = lines.join('\n')
+  addNames(text.matchAll(NAME_ATTR), 2, names)
+  addNames(text.matchAll(NAME_QUERY), 2, names)
+  addNames(text.matchAll(JSX_TEXT), 1, names)
+  for (const line of lines) {
+    const match = TEXT_LINE.exec(line)
+    if (match) addNames([match], 1, names)
+  }
+  return names
+}
+
+/**
+ * Names an e2e file looks elements up by: `name: '…'`, `hasText: '…'`,
+ * `getByText` / `getByLabel` / `getByTitle` / `getByPlaceholder` /
+ * `getByAltText` literals.
+ * @param {string} text
+ * @returns {Set<string>}
+ */
+export function extractE2eNames(text) {
+  const names = new Set()
+  addNames(text.matchAll(NAME_QUERY), 2, names)
+  return names
+}
+
+/**
+ * @param {string} text
+ * @param {Set<string>} into
+ */
+function addSelectorClasses(text, into) {
+  for (const match of text.matchAll(CLASS_SELECTOR)) {
+    into.add(match[1] ?? match[2] ?? '')
+  }
+}
+
+/**
+ * CSS class names in source lines: the tokens of quoted strings on
+ * `className` / `class` / `classList` lines, `.class` in quoted selectors,
+ * and `.class` in the selector lines of a `.css` file (declarations,
+ * which end in `;`, are skipped).
+ * @param {string[]} lines
+ * @param {boolean} [css] the lines are from a `.css` file
+ * @returns {Set<string>}
+ */
+export function extractSrcClasses(lines, css = false) {
+  const classes = new Set()
+  for (const line of lines) {
+    if (css) {
+      if (!/;\s*$/.test(line) && !/^\s*\/?\*/.test(line)) {
+        addSelectorClasses(line, classes)
+      }
+      continue
+    }
+    const onClassLine = /\bclass(?:Name|List)?\b/.test(line)
+    for (const [, , value = ''] of line.matchAll(QUOTED)) {
+      if (onClassLine) {
+        for (const token of value.split(/\s+/)) {
+          if (token.length >= 3 && CLASS_TOKEN.test(token)) classes.add(token)
+        }
+      }
+      addSelectorClasses(value, classes)
+    }
+  }
+  return classes
+}
+
+/**
+ * `.class` selectors in the quoted strings of an e2e file.
+ * @param {string} text
+ * @returns {Set<string>}
+ */
+export function extractE2eClasses(text) {
+  const classes = new Set()
+  for (const [, , value = ''] of text.matchAll(QUOTED)) {
+    addSelectorClasses(value, classes)
+  }
+  return classes
+}
+
+/**
+ * @typedef {{ srcIds: Set<string>, names: Set<string>, classes: Set<string> }} Lookups
+ */
+
+/**
+ * Test ids, names and classes of some files' hunk lines.
+ * @param {[string, string[]][]} files
+ * @returns {Lookups}
+ */
+function lookupsOf(files) {
+  const all = files.flatMap(([, lines]) => lines)
+  const classes = new Set()
+  for (const [path, lines] of files) {
+    for (const name of extractSrcClasses(lines, path.endsWith('.css'))) {
+      classes.add(name)
+    }
+  }
+  return {
+    srcIds: extractSrcIds(all),
+    names: extractSrcNames(all),
+    classes,
+  }
+}
+
+/**
+ * Signals of a diff: test ids, names and classes from all its hunk lines;
+ * the same from its `uikit/src` hunks alone (`kit`, all a kit spec can
+ * see: the kit never imports `src/`); the areas (`src/<a>/<b>/` → `a/b`)
+ * its files sit in.
+ * @param {Map<string, string[]>} files hunk lines by file
+ * @returns {Lookups & { kit: Lookups, areas: Set<string> }}
+ */
+export function diffSignals(files) {
+  const areas = new Set()
+  for (const path of files.keys()) {
+    const area = /^src\/([\w-]+)\/([\w-]+)\//.exec(path)
+    if (area) areas.add(`${area[1]}/${area[2]}`)
+  }
+  return {
+    ...lookupsOf([...files]),
+    kit: lookupsOf([...files].filter(([path]) => path.startsWith('uikit/'))),
+    areas,
+  }
+}
+
+/**
+ * Whether a spec belongs to an area: its file is `<a>-<b>*.spec.ts`
+ * (`polka/finish` → `e2e/polka-finish-sheet.spec.ts`), or it reaches a
+ * support file named `<a><B>` (`site/export` → `e2e/fixtures/siteExport.ts`).
+ * @param {string} spec
+ * @param {Set<string>} reached repo paths the spec reaches through imports
+ * @param {string} area
+ */
+export function specInArea(spec, reached, area) {
+  const [a = '', b = ''] = area.split('/')
+  const base = spec.slice(spec.lastIndexOf('/') + 1)
+  if (base.startsWith(`${a}-${b}-`) || base === `${a}-${b}.spec.ts`) return true
+  const stem = `${a}${b.charAt(0).toUpperCase()}${b.slice(1)}`
+  return [...reached].some(
+    (path) => path.endsWith(`/${stem}.ts`) || path.endsWith(`/${stem}.mjs`),
+  )
+}
+
+/**
  * Relative imports of an e2e file, resolved to repo paths in `files`.
  * @param {string} path
  * @param {string} text
@@ -151,10 +357,17 @@ export function resolveImports(path, text, files) {
 }
 
 /**
- * Ranks specs by the source ids they (or the support files they reach
- * through relative imports) look up; caps the list.
+ * Ranks specs by the source ids, names (`name:…`) and classes (`class:…`)
+ * they (or the support files they reach through relative imports) look up;
+ * caps the list. A kit spec (`e2e/kit-*.spec.ts`) sees only the `kit`
+ * lookups when given. A product spec in one of the diff's areas (`area:…`,
+ * see `specInArea`) counts one more.
  * @param {{
  *   srcIds: Set<string>
+ *   names?: Set<string>
+ *   classes?: Set<string>
+ *   kit?: Lookups
+ *   areas?: Set<string>
  *   e2eFiles: Map<string, string>
  *   skip?: Set<string>
  *   max?: number
@@ -167,38 +380,89 @@ export function resolveImports(path, text, files) {
  */
 export function selectRelated({
   srcIds,
+  names = new Set(),
+  classes = new Set(),
+  kit,
+  areas = new Set(),
   e2eFiles,
   skip = new Set(),
   max = DEFAULT_MAX,
 }) {
+  const all = { srcIds, names, classes }
   const paths = new Set(e2eFiles.keys())
-  /** @type {Map<string, string[]>} */
-  const direct = new Map()
+  /** @type {Map<string, { refs: Set<string>, names: Set<string>, classes: Set<string> }>} */
+  const lookups = new Map()
   /** @type {Map<string, string[]>} */
   const imports = new Map()
   for (const [path, text] of e2eFiles) {
-    direct.set(path, matchedIds(srcIds, extractE2eRefs(text)))
+    lookups.set(path, {
+      refs: extractE2eRefs(text),
+      names: extractE2eNames(text),
+      classes: extractE2eClasses(text),
+    })
     imports.set(path, resolveImports(path, text, paths))
   }
-  const ranked = []
-  const skipped = []
+  /**
+   * @param {string} path
+   * @param {Lookups} from
+   */
+  const matched = (path, from) => {
+    const found = lookups.get(path)
+    if (!found) return []
+    return [
+      ...matchedIds(from.srcIds, found.refs),
+      ...[...from.names]
+        .filter((n) => found.names.has(n))
+        .map((n) => `name:${n}`),
+      ...[...from.classes]
+        .filter((c) => found.classes.has(c))
+        .map((c) => `class:${c}`),
+    ]
+  }
+  /** @type {{ path: string, reasons: Set<string>, reached: Set<string>, kitSpec: boolean }[]} */
+  const specs = []
   for (const path of [...paths].filter((p) => p.endsWith('.spec.ts')).sort()) {
-    const seen = new Set([path])
+    const kitSpec = kit !== undefined && KIT_SPEC.test(path)
+    const reached = new Set([path])
     const queue = [path]
-    const ids = new Set()
+    const reasons = new Set()
     while (queue.length > 0) {
       const current = /** @type {string} */ (queue.shift())
-      for (const id of direct.get(current) ?? []) ids.add(id)
+      for (const reason of matched(current, kitSpec && kit ? kit : all)) {
+        reasons.add(reason)
+      }
       for (const next of imports.get(current) ?? []) {
-        if (!seen.has(next)) {
-          seen.add(next)
+        if (!reached.has(next)) {
+          reached.add(next)
           queue.push(next)
         }
       }
     }
-    if (ids.size === 0) continue
+    specs.push({ path, reasons, reached, kitSpec })
+  }
+  for (const spec of specs) {
+    if (spec.kitSpec) continue
+    for (const area of areas) {
+      if (specInArea(spec.path, spec.reached, area)) {
+        spec.reasons.add(`area:${area}`)
+      }
+    }
+  }
+  /** @type {Map<string, number>} */
+  const spread = new Map()
+  for (const { reasons } of specs) {
+    for (const reason of reasons) {
+      spread.set(reason, (spread.get(reason) ?? 0) + 1)
+    }
+  }
+  const selective = (/** @type {string} */ reason) =>
+    !/^(?:name|class):/.test(reason) || (spread.get(reason) ?? 0) <= COMMON
+  const ranked = []
+  const skipped = []
+  for (const { path, reasons } of specs) {
+    if (![...reasons].some(selective)) continue
     if (skip.has(path)) skipped.push(path)
-    else ranked.push({ path, ids: [...ids].sort() })
+    else ranked.push({ path, ids: [...reasons].sort() })
   }
   ranked.sort(
     (a, b) => b.ids.length - a.ids.length || a.path.localeCompare(b.path),
@@ -319,7 +583,8 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
     }
   }
 
-  const srcIds = extractSrcIds([...hunkLinesByFile(diff).values()].flat())
+  const signals = diffSignals(hunkLinesByFile(diff))
+  const { srcIds } = signals
   const e2eFiles = new Map()
   for (const path of lines(['ls-files', '--', 'e2e'])) {
     if (/\.(?:ts|mjs)$/.test(path) && !path.includes('burn-in-fixtures/')) {
@@ -327,12 +592,15 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
     }
   }
   const selection = selectRelated({
-    srcIds,
+    ...signals,
     e2eFiles,
     skip,
     max: parseMax(env.E2E_RELATED_MAX),
   })
   write(`related-e2e: ${String(srcIds.size)} changed test id(s)\n`)
+  write(
+    `related-e2e: ${String(signals.names.size)} name(s), ${String(signals.classes.size)} class(es), ${String(signals.areas.size)} area(s)\n`,
+  )
   write(formatSelection(selection))
   if (listOnly) return 0
   if (selection.selected.length === 0) {

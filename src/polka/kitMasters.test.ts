@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import * as kitMasters from './kitMasters'
 
 // The closed Masters parts the door opens today (Designer Spec rd-prod-w4 §3 KM0);
@@ -11,13 +11,27 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/masters/NameInPlace/NameInPlace.tsx',
     '../../uikit/src/masters/changeWord.ts',
     '../../uikit/src/masters/words.ts',
+    // the row, the paper, the tags and the carried master (rd-prod-w4 §6 P31a, P31b; KM5)
+    '../../uikit/src/masters/MasterTagButton/MasterTagButton.tsx',
+    '../../uikit/src/masters/TagMenu/TagMenu.tsx',
+    '../../uikit/src/masters/MasterPaper/MasterPaper.tsx',
+    '../../uikit/src/masters/MastersRow/MastersRow.tsx',
+    '../../uikit/src/masters/CarriedMaster/CarriedMaster.tsx',
+    '../../uikit/src/masters/MasterSurface/insets.ts',
   ],
   { eager: true },
 )
 
 describe('polka kit Masters door', () => {
-  it('resolves each of the 6 Masters modules', () => {
-    expect(Object.keys(modules)).toHaveLength(6)
+  it('carries the type-only masters/types: its Master is the kit part props type', () => {
+    expectTypeOf<kitMasters.Master>().toHaveProperty('letter')
+    expectTypeOf<kitMasters.MasterTagButtonProps['master']>().toEqualTypeOf<
+      kitMasters.Master | undefined
+    >()
+  })
+
+  it('resolves each of the 12 Masters modules with runtime exports', () => {
+    expect(Object.keys(modules)).toHaveLength(12)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

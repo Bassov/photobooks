@@ -4,6 +4,7 @@ import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
   resetBookStore,
+  setAssetSessionMeta,
   type AssetSessionMeta,
 } from '../../../editor/bookStore'
 import { countLowResAssets } from '../../../editor/pageFillLowRes'
@@ -148,6 +149,18 @@ describe('TrayHost', () => {
     expect(
       screen.getByText(`${String(countLowResAssets(book().gallery))} low-res`),
     ).toBeTruthy()
+  })
+
+  it('recounts low-res photos when a decoded size lands without a book change', async () => {
+    draw()
+    expect(screen.getByText('1 low-res')).toBeTruthy()
+    const before = book()
+    await act(async () => {
+      setAssetSessionMeta('c', meta('b.jpg', 120, 80))
+      await new Promise((done) => setTimeout(done, 80))
+    })
+    expect(book()).toBe(before)
+    expect(screen.getByText('2 low-res')).toBeTruthy()
   })
 
   it('a tick click opens the photo frame on its spread, the next one on the next click', () => {
