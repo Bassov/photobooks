@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   pageList,
   preflightRows,
@@ -353,5 +353,53 @@ describe('preflightRows: photos the print decoder cannot open', () => {
     ).toEqual([
       'Front cover photo IMG_3.HEIC can’t be read and prints as blank paper',
     ])
+  })
+})
+
+describe('preflightRows: every rule text from a fresh module load', () => {
+  // The per-rule text table is built when the module loads: a fresh import
+  // runs that code inside this test.
+  it('words one issue of each rule', async () => {
+    vi.resetModules()
+    const fresh = await import('./preflightText')
+    const { preflightRules: rules } = await import('./preflight')
+    const issues = Object.entries(rules()).map(
+      ([rule, meta]): PreflightIssue => ({
+        rule: rule as PreflightRuleId,
+        ...meta,
+        location: {},
+        measured: 5,
+        threshold: 6,
+      }),
+    )
+
+    const rows = fresh.preflightRows({ issues, colors: [], profile })
+
+    expect(Object.fromEntries(rows.map(({ id, text }) => [id, text]))).toEqual({
+      'page-count-below-min': 'Shop prints at least 6 pages. This book has 5.',
+      'page-count-above-max': 'Shop prints up to 6 pages. This book has 5.',
+      'page-count-step': 'Shop prints pages in steps of 6. This book has 5.',
+      'asset-missing': '1 photo can’t be found',
+      'asset-modified': '1 photo changed on disk since it was added',
+      'asset-unreadable': '1 photo can’t be read and prints as blank paper',
+      'dpi-below-min': '1 photo below 6 ppi',
+      'dpi-below-warn': '1 photo below 6 ppi',
+      'empty-image-frame': '1 empty photo frame',
+      'empty-text-frame': '1 empty text frame',
+      'safe-zone-intrusion': '1 frame crosses the 4.5 mm safe margin',
+      'bleed-hazard': '1 photo stops short of the bleed',
+      'cover-asset-missing': 'Front cover photo can’t be found',
+      'cover-asset-modified':
+        'Front cover photo changed on disk since it was added',
+      'cover-asset-unreadable':
+        'Front cover photo can’t be read and prints as blank paper',
+      'cover-dpi-below-min': 'Front cover photo is 5 ppi, below 6 ppi',
+      'cover-dpi-below-warn': 'Front cover photo is 5 ppi, below 6 ppi',
+      'cover-not-srgb': 'Front cover photo isn’t sRGB (), colours may shift',
+      'spine-text-small': 'Spine text is 5 pt, below Shop’s 6 pt minimum',
+      'spine-text-cut': 'Spine text is longer than the spine and ends in “…”',
+      'cover-front-empty':
+        'Front cover has no photo and prints in the back fill colour',
+    })
   })
 })
