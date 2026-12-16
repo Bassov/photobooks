@@ -13,10 +13,10 @@ keeps its box … centred" is withdrawn). UI ref "03", "06", the kit's `single-p
 S19, S22). D8 override: no interface size, no 125/150 % checks. P16b (custom line, Save as template naming) is a
 later item.
 
-- [ ] `src/polka/editor/slots/Sheet.tsx` replaces the stand-in with the kit's Layouts sheet driven by the product.
-- [ ] `src/polka/editor/layouts/SheetHost.tsx` (+ test): renders the kit `LayoutsSheet` (through
+- [x] `src/polka/editor/slots/Sheet.tsx` replaces the stand-in with the kit's Layouts sheet driven by the product.
+- [x] `src/polka/editor/layouts/SheetHost.tsx` (+ test): renders the kit `LayoutsSheet` (through
       `src/polka/kitBook.ts`); the pager-turn rule of w2-2 §5 (Y9: tab and chip kept, list to its top).
-- [ ] `src/polka/editor/layouts/useSheet.ts` (+ test): `page: getSpreadPageCount(i, n) === 1`; all layouts by photo
+- [x] `src/polka/editor/layouts/useSheet.ts` (+ test): `page: getSpreadPageCount(i, n) === 1`; all layouts by photo
       count upward, near-duplicates merged, no search, no Suggested / All split (Owner 2026-11-02); tiles from
       `layouts/thumbs.ts`; `saveOff` with no photo frame; `My templates` = `getSavedTemplates()` of that shape
       (`pages: 1` on a page); contact sheet → `applyCustomLayout` through the engine's grid; Spacing →
@@ -40,3 +40,13 @@ is missing). Off limits: `src/polka/kitBook.ts`, `kitBook.test.ts`, `scripts/che
 - `e2e/polka-layouts-sheet.spec.ts` covers Y3, Y4, Y7–Y11 at both sizes and passes; `e2e/polka-layouts-bar.spec.ts`
   still green; `pnpm test:e2e:changed:quiet` green.
 - PR body lists each Must with its test and any gap left out.
+
+## Done
+
+Shipped Y3 (parts in the order of "03", built-in tiles named, opened by click, Enter or Space), Y4 (Margin, Gap and
+Background change the paper, one step each, undone), Y7 (page 20 and page 1 as S14, page 1's frames 3 mm right),
+Y8 (no photo frame: none pressed, Save off, page and pair), Y9 (the turn keeps the sheet, tab and chip, list at its
+top, Save within 1.25 px), Y10 (My templates per shape, S19's line, Duplicate / Rename / Delete), Y11 (contact sheet
+3 × 2: six frames 77 × 84.5 mm, the photo in the first, one step). Gaps: `SpreadHost` passes no `onAllLayouts`
+(off this lane), so the sheet hears the bar's `All layouts` on the document; Save and the hover preview wait for
+P16b and the spread painter.
