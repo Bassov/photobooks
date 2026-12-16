@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { pageLabel, type Book } from '../../../core'
 import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
@@ -14,10 +14,11 @@ import { say } from '../state/toasts'
 export const LEAVE_MS = 240
 
 /** The toast after photos left the book (the kit's words). */
-export const removedText = (n: number): string =>
-  n === 1
+export function removedText(n: number): string {
+  return n === 1
     ? '1 photo removed from the book'
     : `${String(n)} photos removed from the book`
+}
 
 /** The pages of the first spread whose frame holds the photo, or `null` when no spread's frame does: the cover and
  *  endpapers do not count, as the tray's tick does not (plan §7.4). */
@@ -52,16 +53,12 @@ export function nextTile(
   ids: readonly string[],
 ): HTMLElement | null {
   const rows = [...(strip?.querySelectorAll<HTMLElement>('[data-photo]') ?? [])]
-  const out = (el: HTMLElement) => ids.includes(el.dataset.photo ?? '')
-  const first = rows.findIndex(out)
+  const stays = (el: HTMLElement) => !ids.includes(el.dataset.photo ?? '')
+  const first = rows.findIndex((el) => !stays(el))
   if (first < 0) return null
+  // none stays after the first leaving: the last that stays is before it
   return (
-    rows.slice(first).find((el) => !out(el)) ??
-    rows
-      .slice(0, first)
-      .reverse()
-      .find((el) => !out(el)) ??
-    null
+    rows.slice(first).find(stays) ?? [...rows].reverse().find(stays) ?? null
   )
 }
 
@@ -84,34 +81,24 @@ export function useRemove(
     photos: readonly RemovedPhoto[]
   } | null>(null)
   const [leaving, setLeaving] = useState<readonly Leaver[]>([])
-  const timers = useRef<number[]>([])
-  useEffect(() => {
-    const list = timers.current
-    return () => {
-      for (const t of list) window.clearTimeout(t)
-    }
-  }, [])
   const shown = withLeaving(photos, leaving)
 
   const go = (ids: readonly string[]) => {
     const next = nextTile(strip(), ids)
-    const leavers = ids.flatMap((id) => {
-      const at = shown.findIndex((p) => p.id === id)
-      const photo = shown[at]
-      return photo === undefined ? [] : [{ photo, at }]
-    })
+    const leavers = shown.flatMap((photo, at) =>
+      ids.includes(photo.id) ? [{ photo, at }] : [],
+    )
     dispatchBookOp({ type: 'removeManyFromGallery', assetIds: ids })
     say({ key: 'tray-remove', text: removedText(ids.length) })
     setLeaving((was) => [...was, ...leavers])
-    timers.current.push(
-      window.setTimeout(() => {
-        flushSync(() => {
-          setLeaving((was) => was.filter((l) => !ids.includes(l.photo.id)))
-        })
-        // the focused tile left with them: focus would fall to the page
-        if (document.activeElement === document.body) next?.focus()
-      }, LEAVE_MS),
-    )
+    // once the tray is gone this changes nothing: its state is dropped and `next` is out of the page
+    window.setTimeout(() => {
+      flushSync(() => {
+        setLeaving((was) => was.filter((l) => !ids.includes(l.photo.id)))
+      })
+      // the focused tile left with them: focus would fall to the page
+      if (document.activeElement === document.body) next?.focus()
+    }, LEAVE_MS)
   }
 
   const remove = (ids: readonly string[]) => {

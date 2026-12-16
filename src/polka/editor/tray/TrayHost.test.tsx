@@ -513,6 +513,8 @@ describe('TrayHost', () => {
       vi.advanceTimersByTime(240)
     })
     expect(order()).toEqual(['b', 'd', 'a'])
+    // the focused tile left: focus is on the next one, not the page
+    expect(document.activeElement).toBe(tileOf('d'))
     vi.useRealTimers()
   })
 

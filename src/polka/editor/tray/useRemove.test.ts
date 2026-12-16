@@ -126,6 +126,17 @@ describe('withLeaving', () => {
     expect(out.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd'])
     expect(out[1]).toBe(left[0])
   })
+
+  it('puts back the earlier places first, whatever order they left in', () => {
+    const out = withLeaving(
+      [photo('c')],
+      [
+        { photo: photo('b'), at: 1 },
+        { photo: photo('a'), at: 0 },
+      ],
+    )
+    expect(out.map((p) => p.id)).toEqual(['a', 'b', 'c'])
+  })
 })
 
 describe('nextTile', () => {
@@ -259,14 +270,23 @@ describe('useRemove', () => {
     expect(toasts()).toEqual([])
   })
 
-  it('stops its timers when the tray leaves', () => {
-    const { result, unmount } = draw()
+  it('lets each removal go on its own time', () => {
+    const { result } = draw()
     act(() => {
       result.current.remove(['c'])
     })
-    // the toast keeps its own timer
-    const standing = vi.getTimerCount()
-    unmount()
-    expect(vi.getTimerCount()).toBe(standing - 1)
+    act(() => {
+      vi.advanceTimersByTime(100)
+      result.current.remove(['d'])
+    })
+    expect(result.current.leaving).toEqual(['c', 'd'])
+    act(() => {
+      vi.advanceTimersByTime(LEAVE_MS - 100)
+    })
+    expect(result.current.leaving).toEqual(['d'])
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(result.current.leaving).toEqual([])
   })
 })
