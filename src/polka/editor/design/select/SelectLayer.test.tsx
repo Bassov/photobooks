@@ -1,0 +1,152 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  makeBook,
+  makeFrame,
+  makeSpread,
+} from '../../../../core/testing/fixtures'
+import { resetBookStore } from '../../../../editor/bookStore'
+import { resetFrameSelection } from '../../../../editor/frameSelection'
+import { open, pickFrame, resetView } from '../../state/view'
+import { hold, letGo } from '../state/held'
+import { SelectLayer } from './SelectLayer'
+import { choose, usePress } from './usePress'
+
+const FRAMES = [
+  { id: 'a', x: 0.1, y: 0.1, w: 0.2, h: 0.4 },
+  { id: 'b', x: 0.4, y: 0.1, w: 0.2, h: 0.4 },
+  { id: 'c', x: 0.7, y: 0.1, w: 0.2, h: 0.4 },
+]
+
+beforeEach(() => {
+  resetBookStore({
+    book: makeBook({
+      spreads: [
+        makeSpread({ id: 's0', frames: [] }),
+        makeSpread({
+          id: 's1',
+          frames: [
+            makeFrame({ id: 'a' }),
+            makeFrame({ id: 'b' }),
+            makeFrame({ id: 'c', locked: true }),
+          ],
+        }),
+      ],
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+  open('s1')
+})
+
+afterEach(() => {
+  cleanup()
+  letGo()
+  resetFrameSelection()
+  resetView()
+  resetBookStore()
+})
+
+function draw() {
+  return render(
+    <SelectLayer
+      spreadId="s1"
+      paper={null}
+      pages="2–3"
+      view={new Set()}
+      frames={FRAMES}
+      size={{ w: 1000, h: 400 }}
+    />,
+  )
+}
+
+const q = (s: string) => document.querySelectorAll(s)
+const box = (id: string) => {
+  const el = document.querySelector(`.pk-design-frame[data-frame="${id}"]`)
+  if (el === null) throw new Error(`no box ${id}`)
+  return el
+}
+
+describe('SelectLayer', () => {
+  it('nothing picked: frame boxes only, no outline, handles or lock', () => {
+    draw()
+    expect(q('.pk-design-frame')).toHaveLength(3)
+    expect(
+      q('.pk-frame-outline, .pk-handles, .pk-groupbox, .pk-lockmark'),
+    ).toHaveLength(0)
+  })
+
+  it("the view's pick: its 2 px outline and its handles", () => {
+    pickFrame('a')
+    draw()
+    expect(box('a').hasAttribute('data-selected')).toBe(true)
+    expect(q('.pk-frame-outline[data-state="selected"]')).toHaveLength(1)
+    expect(q('.pk-handles')).toHaveLength(1)
+  })
+
+  it('several: an outline each, the group box round the unlocked ones, the locked one shows its lock', () => {
+    draw()
+    act(() => {
+      choose('s1', ['a', 'b', 'c'])
+    })
+    expect(q('.pk-frame-outline[data-state="selected"]')).toHaveLength(3)
+    expect(q('.pk-groupbox')).toHaveLength(1)
+    expect(q('.pk-lockmark')).toHaveLength(1)
+    expect(box('c').hasAttribute('data-locked')).toBe(true)
+  })
+
+  it('a locked frame picked alone: its lock and no handles', () => {
+    pickFrame('c')
+    draw()
+    expect(q('.pk-handles')).toHaveLength(0)
+    expect(q('.pk-lockmark')).toHaveLength(1)
+  })
+
+  it('the frame under the pointer gets the hover line; none while a gesture is held', () => {
+    draw()
+    fireEvent.pointerEnter(box('b'))
+    expect(q('.pk-frame-outline[data-state="hover"]')).toHaveLength(1)
+    act(() => {
+      hold({ kind: 'move', snap: null, carried: [] })
+    })
+    expect(q('.pk-frame-outline[data-state="hover"]')).toHaveLength(0)
+    act(() => {
+      letGo()
+    })
+    fireEvent.pointerLeave(box('b'))
+    expect(q('.pk-frame-outline[data-state="hover"]')).toHaveLength(0)
+  })
+
+  it('the marquee while drawn', () => {
+    const { result } = renderPress()
+    draw()
+    act(() => {
+      result.onPress?.(null, false)
+      result.onGrab?.(
+        { marquee: true, shift: false },
+        0,
+        0,
+        new DOMRect(0, 0, 1000, 400),
+      )
+      window.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 300, clientY: 100 }),
+      )
+    })
+    expect(q('.pk-marquee')).toHaveLength(1)
+    act(() => {
+      window.dispatchEvent(new MouseEvent('pointerup'))
+    })
+    expect(q('.pk-marquee')).toHaveLength(0)
+  })
+})
+
+function renderPress() {
+  let result: ReturnType<typeof usePress> = {}
+  function Probe() {
+    result = usePress('s1')
+    return null
+  }
+  render(<Probe />)
+  return { result }
+}
