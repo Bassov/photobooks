@@ -1,9 +1,15 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  diffSignals,
+  extractE2eClasses,
+  extractE2eNames,
   extractE2eRefs,
+  extractSrcClasses,
   extractSrcIds,
+  extractSrcNames,
   formatSelection,
   hunkLinesByFile,
   main,
@@ -11,6 +17,7 @@ import {
   parseMax,
   resolveImports,
   selectRelated,
+  specInArea,
 } from './e2e-related.mjs'
 
 /** @param {string} path @param {string[]} body */
@@ -490,5 +497,381 @@ describe('main', () => {
     expect(text).toContain(
       'related-e2e: 1 failed (exit 1, 2.5s); full log: .cache/checks/e2e-related.log',
     )
+  })
+})
+
+describe('extractSrcNames', () => {
+  it('reads aria-label, title, name, label, placeholder and alt values', () => {
+    const names = extractSrcNames([
+      '<button aria-label="Close sheet">',
+      "<Card title={'Print shops'} />",
+      "{ name: 'Save PDF', label: 'Paper size' }",
+      '<input placeholder="Search books" alt="Cover photo" />',
+      "const words = { title: 'Done' }",
+    ])
+
+    expect([...names].sort()).toEqual([
+      'Close sheet',
+      'Cover photo',
+      'Done',
+      'Paper size',
+      'Print shops',
+      'Save PDF',
+      'Search books',
+    ])
+  })
+
+  it('reads JSX text on a tag line and on a line of its own', () => {
+    const names = extractSrcNames([
+      '<p className="x">The PDF was not saved</p>',
+      '        <b>',
+      '          Open the folder',
+      '        </b>',
+      '  return value',
+    ])
+
+    expect([...names].sort()).toEqual([
+      'Open the folder',
+      'The PDF was not saved',
+    ])
+  })
+
+  it("reads the diff's own unit-test lookups", () => {
+    const names = extractSrcNames([
+      "screen.getByRole('button', { name: 'Save PDF' })",
+      "expect(screen.getByText('18 pages, 1 MB')).toBeTruthy()",
+      "screen.queryByLabelText('Shop name')",
+      "within(card).getByTitle('Rename shop')",
+    ])
+
+    expect([...names].sort()).toEqual([
+      '18 pages, 1 MB',
+      'Rename shop',
+      'Save PDF',
+      'Shop name',
+    ])
+  })
+
+  it('drops short values, templates and import paths', () => {
+    const names = extractSrcNames([
+      "{ name: 'OK' }",
+      '{ title: `Page ${n}` }',
+      "{ name: './fixtures/panel' }",
+      "{ label: '@scope/pkg' }",
+      "{ name: 'src/polka/finish' }",
+      "{ name: '1234' }",
+      "{ title: 'Saved in Family/exports.' }",
+    ])
+
+    expect([...names]).toEqual(['Saved in Family/exports.'])
+  })
+})
+
+describe('extractE2eNames', () => {
+  it('reads name, hasText and getByText/Label/Title/Placeholder/AltText literals', () => {
+    const names = extractE2eNames(
+      [
+        "page.getByRole('button', { name: 'Save PDF' })",
+        "page.locator('li', { hasText: 'Print shops' })",
+        'page.getByText("Nothing is uploaded.")',
+        "page.getByLabel('Paper size')",
+        "page.getByTitle('Close sheet')",
+        "page.getByPlaceholder('Search books')",
+        "page.getByAltText('Cover photo')",
+        "page.getByRole('link', { name: /^Show/ })",
+        "aria-label='not a lookup'",
+      ].join('\n'),
+    )
+
+    expect([...names].sort()).toEqual([
+      'Close sheet',
+      'Cover photo',
+      'Nothing is uploaded.',
+      'Paper size',
+      'Print shops',
+      'Save PDF',
+      'Search books',
+    ])
+  })
+})
+
+describe('extractSrcClasses', () => {
+  it('reads className tokens and quoted .class selectors', () => {
+    const classes = extractSrcClasses([
+      '<p className="pk-run-note mt-2">',
+      "className={cn('pk-set-card', on && 'is-on')}",
+      "root.closest('.pk-frame [data-x]')",
+      "import './kit.css'",
+      "const label = 'pk-plain-text'",
+    ])
+
+    expect([...classes].sort()).toEqual([
+      'is-on',
+      'mt-2',
+      'pk-frame',
+      'pk-run-note',
+      'pk-set-card',
+    ])
+  })
+
+  it('reads selector lines of a .css file and skips declarations and comments', () => {
+    const classes = extractSrcClasses(
+      [
+        '.pk-sample,',
+        '.pk-frame > .pk-slot:hover {',
+        '  margin: 0.5rem;',
+        '  background: url(font.woff2);',
+        '/* .pk-comment */',
+        'button.pk-tab {',
+      ],
+      true,
+    )
+
+    expect([...classes].sort()).toEqual([
+      'pk-frame',
+      'pk-sample',
+      'pk-slot',
+      'pk-tab',
+    ])
+  })
+})
+
+describe('extractE2eClasses', () => {
+  it('reads .class selectors in quoted strings only', () => {
+    const classes = extractE2eClasses(
+      [
+        "page.locator('.pk-frame')",
+        'page.locator(`.pk-sheet .po-paper`)',
+        "page.locator('button.pk-tab[aria-pressed]')",
+        "import { x } from './fixtures/panel'",
+        "const file = 'e2e/a.spec.ts'",
+        'this.state.value',
+      ].join('\n'),
+    )
+
+    expect([...classes].sort()).toEqual([
+      'pk-frame',
+      'pk-sheet',
+      'pk-tab',
+      'po-paper',
+    ])
+  })
+})
+
+describe('diffSignals', () => {
+  it('reads lookups of all files, of uikit/src files alone, and src/<a>/<b> areas', () => {
+    const signals = diffSignals(
+      new Map([
+        ['src/polka/finish/PdfCard.tsx', ['<p className="pk-run-note">']],
+        ['src/polka/kit.css', ['.pk-root {']],
+        ['uikit/src/book/Card.tsx', ['<b aria-label="Open cover" />']],
+      ]),
+    )
+
+    expect([...signals.classes].sort()).toEqual(['pk-root', 'pk-run-note'])
+    expect([...signals.names]).toEqual(['Open cover'])
+    expect([...signals.kit.names]).toEqual(['Open cover'])
+    expect([...signals.kit.classes]).toEqual([])
+    expect([...signals.areas]).toEqual(['polka/finish'])
+  })
+})
+
+describe('specInArea', () => {
+  it('matches <a>-<b> spec names and <a><B> support files', () => {
+    expect(
+      specInArea('e2e/polka-finish-show.spec.ts', new Set(), 'polka/finish'),
+    ).toBe(true)
+    expect(
+      specInArea('e2e/polka-finish.spec.ts', new Set(), 'polka/finish'),
+    ).toBe(true)
+    expect(
+      specInArea('e2e/polka-finisher.spec.ts', new Set(), 'polka/finish'),
+    ).toBe(false)
+    expect(
+      specInArea(
+        'e2e/csp-connect.spec.ts',
+        new Set(['e2e/fixtures/siteExport.ts']),
+        'site/export',
+      ),
+    ).toBe(true)
+    expect(
+      specInArea(
+        'e2e/csp-connect.spec.ts',
+        new Set(['e2e/fixtures/siteExportMore.ts']),
+        'site/export',
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('selectRelated by names, classes and areas', () => {
+  const none = new Set()
+
+  it('selects by name and class and says why', () => {
+    const e2eFiles = new Map([
+      [
+        'e2e/sheet.spec.ts',
+        "getByRole('button', { name: 'Save PDF' }); locator('.pk-sample')",
+      ],
+      ['e2e/other.spec.ts', "getByRole('button', { name: 'Open' })"],
+    ])
+
+    const { selected } = selectRelated({
+      srcIds: none,
+      names: new Set(['Save PDF']),
+      classes: new Set(['pk-sample']),
+      e2eFiles,
+    })
+
+    expect(selected).toEqual([
+      { path: 'e2e/sheet.spec.ts', ids: ['class:pk-sample', 'name:Save PDF'] },
+    ])
+  })
+
+  it('shows kit specs only the kit lookups', () => {
+    const e2eFiles = new Map([
+      ['e2e/kit-next-sheet.spec.ts', "getByText('Save PDF')"],
+      ['e2e/polka-sheet.spec.ts', "getByText('Save PDF')"],
+    ])
+    const product = { srcIds: none, names: new Set(['Save PDF']), e2eFiles }
+
+    const fromSrc = selectRelated({
+      ...product,
+      kit: { srcIds: none, names: new Set(), classes: new Set() },
+    })
+    const fromKit = selectRelated({
+      ...product,
+      kit: { srcIds: none, names: new Set(['Save PDF']), classes: new Set() },
+    })
+
+    expect(fromSrc.selected.map((s) => s.path)).toEqual([
+      'e2e/polka-sheet.spec.ts',
+    ])
+    expect(fromKit.selected.map((s) => s.path)).toEqual([
+      'e2e/kit-next-sheet.spec.ts',
+      'e2e/polka-sheet.spec.ts',
+    ])
+  })
+
+  it("adds the area's product specs, ranked one higher, never kit specs", () => {
+    const e2eFiles = new Map([
+      ['e2e/polka-finish-sheet.spec.ts', "getByText('Save PDF')"],
+      ['e2e/polka-finish-show.spec.ts', "locator('.pk-frame')"],
+      ['e2e/finish-old.spec.ts', "getByText('Save PDF')"],
+      ['e2e/kit-polka-finish.spec.ts', "getByText('nothing')"],
+    ])
+
+    const { selected } = selectRelated({
+      srcIds: none,
+      names: new Set(['Save PDF']),
+      kit: { srcIds: none, names: new Set(), classes: new Set() },
+      areas: new Set(['polka/finish']),
+      e2eFiles,
+    })
+
+    expect(selected).toEqual([
+      {
+        path: 'e2e/polka-finish-sheet.spec.ts',
+        ids: ['area:polka/finish', 'name:Save PDF'],
+      },
+      { path: 'e2e/finish-old.spec.ts', ids: ['name:Save PDF'] },
+      { path: 'e2e/polka-finish-show.spec.ts', ids: ['area:polka/finish'] },
+    ])
+  })
+
+  it('lets a name more than 5 specs look up rank a spec but not select it', () => {
+    const e2eFiles = new Map(
+      ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => [
+        `e2e/${n}.spec.ts`,
+        n === 'a'
+          ? "getByText('Rename'); getByText('Delete shop')"
+          : "getByText('Rename')",
+      ]),
+    )
+
+    const common = selectRelated({
+      srcIds: none,
+      names: new Set(['Rename', 'Delete shop']),
+      e2eFiles,
+    })
+    const rare = selectRelated({
+      srcIds: none,
+      names: new Set(['Rename']),
+      e2eFiles: new Map([...e2eFiles].slice(0, 5)),
+    })
+
+    expect(common.selected).toEqual([
+      { path: 'e2e/a.spec.ts', ids: ['name:Delete shop', 'name:Rename'] },
+    ])
+    expect(rare.selected).toHaveLength(5)
+  })
+})
+
+describe('main --range replays', () => {
+  /**
+   * `main --list --range` over a diff excerpt, against the repo's own e2e files.
+   * @param {string} diff
+   */
+  function replay(diff) {
+    const out = []
+    const code = main(
+      ['--list', '--range', 'base..head'],
+      {},
+      {
+        git: (args) => {
+          if (args[0] === 'diff') return [diff]
+          const result = spawnSync('git', args, {
+            cwd: join(import.meta.dirname, '..'),
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+          })
+          return [result.stdout]
+        },
+        loadFlaky: () => [],
+        write: (text) => out.push(text),
+      },
+    )
+    expect(code).toBe(0)
+    return out.join('')
+  }
+
+  it('#1247 (polka-finish-pdf): the Finish sheet specs it broke in CI', () => {
+    const text = replay(
+      [
+        fileDiff('src/polka/finish/PdfCard.test.tsx', [
+          '@@ -1,2 +1,2 @@',
+          "+      screen.getByRole('button', { name: 'Save PDF' }).hasAttribute('disabled'),",
+          "     expect(screen.getByText('Nothing is uploaded.')).toBeTruthy()",
+        ]),
+        fileDiff('src/polka/finish/PdfCard.tsx', [
+          '@@ -1,2 +1,2 @@',
+          '+        <ResultList rows={shown.files} label={W.files} />',
+          '+        <p className="pk-run-note">',
+        ]),
+      ].join('\n'),
+    )
+
+    expect(text).toContain('related-e2e: 2 name(s), 1 class(es), 1 area(s)')
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-finish-sheet\.spec\.ts \(\d+: [^)]*name:Save PDF/,
+    )
+    expect(text).toMatch(
+      /\n {2}e2e\/polka-finish-show\.spec\.ts \(\d+: [^)]*area:polka\/finish/,
+    )
+    expect(text).not.toContain('e2e/kit-next-')
+  })
+
+  it('#1201 (polka-site-tree): the export specs it broke in CI', () => {
+    const text = replay(
+      fileDiff('src/site/export/buildSiteTree.ts', [
+        '@@ -63,2 +65,3 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {',
+        " const DEFAULT_SITE: SiteMeta = { title: 'Polka' }",
+        '+/** Hosts a site never names as the app that wrote it. */',
+        "+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])",
+      ]),
+    )
+
+    expect(text).toContain('  e2e/csp-connect.spec.ts (1: area:site/export)')
+    expect(text).toContain('  e2e/in-app-publish.spec.ts (1: area:site/export)')
   })
 })
