@@ -2,14 +2,20 @@ import { pagesOf, pagesText } from '../../../core'
 import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
 import type { SavePhase } from '../../../editor/session/autosaveController'
 import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
+import { open as openSettings } from '../../settings/settingsStore'
 
 /** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Preview` P50. `Design` is the mode's store
  *  (rd-prod-w3 §6 P22a). The size button opens Book settings (rd-prod-w5 §8 P37c). `Finish` is `useFinishButton()`
  *  (rd-prod-w6 §5 P39a). */
 export const BAR_OFF: readonly TopBarOff[] = ['preview']
 
-/** Rows of the "…" menu not built yet: `Shortcuts` P20, `Settings` P43. */
-export const MORE_OFF: readonly MoreAction[] = ['shortcuts', 'settings']
+/** Rows of the "…" menu not built yet: `Shortcuts` P20. */
+export const MORE_OFF: readonly MoreAction[] = ['shortcuts']
+
+/** A row of the editor's "…" menu: `Settings` opens Settings, Back leading to the book (rd-prod-w7 §8 P43c). */
+export function onMoreRow(action: MoreAction): void {
+  if (action === 'settings') openSettings(undefined, 'book')
+}
 
 /**
  * The saving word (today's `saveIndicatorLabel` rule): `Saving…`, `Not saved`,

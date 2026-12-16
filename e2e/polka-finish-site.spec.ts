@@ -248,11 +248,17 @@ async function expectHeight(loc: Locator, want: number, what: string) {
   ).toBeLessThanOrEqual(HALF)
 }
 
-/** Five right values in Settings › Hosting, `Connect`, Settings closed: the hosting is kept. */
+/** Five right values in Settings › Hosting, `Connect`, Settings closed: the hosting is kept. With no key kept,
+ *  Hosting opens on the setup way first (P45c, #1265): its link opens the keys way. */
 async function connectHosting(page: Page) {
   await page.evaluate(() => {
     ;(window as unknown as SiteWindow).__polkaSettings?.open('Hosting', 'book')
   })
+  await settings(page)
+    .getByRole('link', {
+      name: 'Already have a bucket? Enter its keys yourself',
+    })
+    .click()
   const field = (label: string) =>
     settings(page).getByRole('textbox', { name: label, exact: true })
   await field('Account ID').fill(ACCOUNT)
