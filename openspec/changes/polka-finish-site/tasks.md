@@ -17,3 +17,13 @@
 1. `?ui=polka&testLibrary`, Finish: Publish says what it needs without hosting; the website card offers
    `Choose folder…`.
 2. A folder chosen: the card names it; `Save website` writes `dist/` and shows the counts and `npx serve dist`.
+
+- manual-qa: problem (harness) — both scenarios stopped at the welcome screen: the header intercepts the
+  `start-session` click (known harness issue, not product). Covered instead by `e2e/polka-finish-site.spec.ts` N1–N12
+  (12 passed locally: no-hosting card, Connect hosting → Settings › Hosting, publish run/done/fail, Choose folder…,
+  Save website writes `dist/` with counts and `npx serve dist`, foreign `dist`, refused write).
+- ui-review: OK — kit closed parts only, no new tokens or CSS; each state's card height pinned by e2e (empty / happy
+  / run / fail, layout smoke); keyboard path (Enter/Space copy, focus moves to the new state's button), `role=status`
+  and `aria-valuetext` on the run; status is in words, not colour alone.
+- Security (File System Access): write access is asked only inside the `Save website` press; handles stay in
+  IndexedDB as today; the published summary holds no secret (hosting key shown by tail only, as before).
