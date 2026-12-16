@@ -1,0 +1,272 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
+import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
+import type { TrayPhoto } from '../../kitFrame'
+import { clearToasts, editorToasts } from '../state/toasts'
+import {
+  LEAVE_MS,
+  nextTile,
+  pagesOf,
+  removedText,
+  useRemove,
+  withLeaving,
+} from './useRemove'
+
+const photo = (id: string, placed = false): TrayPhoto => ({
+  id,
+  file: `${id}.jpg`,
+  ratio: 1.5,
+  placed,
+  lowRes: false,
+  taken: 0,
+  alt: `${id}.jpg`,
+  src: '',
+})
+
+/** a: spread 1 (pages 2–3); b: on the cover only; c, d: in no frame. */
+const book = () => {
+  const { cover } = makeBook()
+  return makeBook({
+    assets: { a: {}, b: {}, c: {}, d: {} },
+    gallery: ['a', 'b', 'c', 'd'],
+    cover: { ...cover, front: { ...cover.front, assetId: 'b' } },
+    spreads: [
+      makeSpread({ id: 's0', frames: [makeFrame({ id: 'f0' })] }),
+      makeSpread({
+        id: 's1',
+        frames: [makeFrame({ id: 'f1', assetId: 'a' })],
+      }),
+      makeSpread({ id: 's2', frames: [makeFrame({ id: 'f2' })] }),
+    ],
+  })
+}
+
+const PHOTOS = [photo('a', true), photo('b'), photo('c'), photo('d')]
+
+/** A strip of focusable tiles, in this order. */
+function strip(ids: readonly string[]): HTMLElement {
+  const root = document.createElement('div')
+  for (const id of ids) {
+    const tile = document.createElement('div')
+    tile.dataset.photo = id
+    tile.tabIndex = -1
+    root.append(tile)
+  }
+  document.body.append(root)
+  return root
+}
+
+const tileIn = (root: Element, id: string) => {
+  const el = root.querySelector<HTMLElement>(`[data-photo="${id}"]`)
+  if (el === null) throw new Error(`no tile ${id}`)
+  return el
+}
+
+const toasts = () => editorToasts.visible.map((t) => t.text)
+const gallery = () => getBookStoreSnapshot().book.gallery
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  resetBookStore({
+    book: book(),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  clearToasts()
+  resetBookStore()
+  document.body.replaceChildren()
+})
+
+describe('removedText', () => {
+  it('counts the photos', () => {
+    expect(removedText(1)).toBe('1 photo removed from the book')
+    expect(removedText(3)).toBe('3 photos removed from the book')
+  })
+})
+
+describe('pagesOf', () => {
+  it("names the pages of the first spread whose frame holds the photo; the cover's photo has none", () => {
+    expect(pagesOf(book(), 'a')).toBe('2–3')
+    expect(pagesOf(book(), 'b')).toBeNull()
+    expect(pagesOf(book(), 'c')).toBeNull()
+  })
+
+  it('names a single first or last page alone', () => {
+    const one = makeBook({
+      spreads: [
+        makeSpread({ frames: [makeFrame({ assetId: 'x' })] }),
+        makeSpread({ frames: [makeFrame({ assetId: 'y' })] }),
+      ],
+    })
+    expect(pagesOf(one, 'x')).toBe('1')
+    expect(pagesOf(one, 'y')).toBe('2')
+  })
+})
+
+describe('withLeaving', () => {
+  it('gives the photos back as they are while nothing leaves', () => {
+    expect(withLeaving(PHOTOS, [])).toBe(PHOTOS)
+  })
+
+  it('puts the leaving photos back in their places, once each', () => {
+    const left = [photo('b'), photo('d')]
+    const out = withLeaving(
+      [photo('a', true), photo('c'), photo('d')],
+      [
+        { photo: left[1] ?? photo('?'), at: 3 },
+        { photo: left[0] ?? photo('?'), at: 1 },
+      ],
+    )
+    expect(out.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(out[1]).toBe(left[0])
+  })
+})
+
+describe('nextTile', () => {
+  it('is the first tile after the first one leaving that stays', () => {
+    const root = strip(['a', 'b', 'c', 'd'])
+    expect(nextTile(root, ['b', 'c'])).toBe(tileIn(root, 'd'))
+    expect(nextTile(root, ['d', 'a'])).toBe(tileIn(root, 'b'))
+  })
+
+  it('is the nearest tile before when none stays after', () => {
+    const root = strip(['a', 'b', 'c', 'd'])
+    expect(nextTile(root, ['c', 'd'])).toBe(tileIn(root, 'b'))
+  })
+
+  it('is none when no tile leaves, all leave or there is no strip', () => {
+    const root = strip(['a', 'b'])
+    expect(nextTile(root, ['x'])).toBeNull()
+    expect(nextTile(root, ['a', 'b'])).toBeNull()
+    expect(nextTile(null, ['a'])).toBeNull()
+  })
+})
+
+describe('useRemove', () => {
+  const draw = (root: HTMLElement | null = null) =>
+    renderHook(({ photos }) => useRemove(photos, () => root), {
+      initialProps: { photos: PHOTOS },
+    })
+
+  it('removes photos in no frame at once, in one op, with one toast and no Undo', () => {
+    const { result } = draw()
+    act(() => {
+      result.current.remove(['c', 'b'])
+    })
+    expect(result.current.dialog.isOpen).toBe(false)
+    expect(gallery()).toEqual(['a', 'd'])
+    expect(toasts()).toEqual(['2 photos removed from the book'])
+    expect(editorToasts.visible[0]?.action).toBeUndefined()
+  })
+
+  it('keeps the tiles as leaving for 240 ms, then lets them go', () => {
+    const { result, rerender } = draw()
+    act(() => {
+      result.current.remove(['c'])
+    })
+    rerender({ photos: PHOTOS.filter((p) => p.id !== 'c') })
+    expect(result.current.leaving).toEqual(['c'])
+    expect(result.current.photos.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd'])
+    act(() => {
+      vi.advanceTimersByTime(LEAVE_MS - 1)
+    })
+    expect(result.current.leaving).toEqual(['c'])
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(result.current.leaving).toEqual([])
+    expect(result.current.photos.map((p) => p.id)).toEqual(['a', 'b', 'd'])
+  })
+
+  it('puts focus on the next tile once the focused tile left', () => {
+    const root = strip(['a', 'b', 'c', 'd'])
+    const { result } = draw(root)
+    tileIn(root, 'c').focus()
+    act(() => {
+      result.current.remove(['c'])
+    })
+    tileIn(root, 'c').remove()
+    expect(document.activeElement).toBe(document.body)
+    act(() => {
+      vi.advanceTimersByTime(LEAVE_MS)
+    })
+    expect(document.activeElement).toBe(tileIn(root, 'd'))
+  })
+
+  it('leaves focus where it went meanwhile', () => {
+    const root = strip(['a', 'b', 'c', 'd'])
+    const { result } = draw(root)
+    act(() => {
+      result.current.remove(['c'])
+    })
+    tileIn(root, 'a').focus()
+    act(() => {
+      vi.advanceTimersByTime(LEAVE_MS)
+    })
+    expect(document.activeElement).toBe(tileIn(root, 'a'))
+  })
+
+  it('asks first when a photo is in a frame; Cancel changes nothing', () => {
+    const { result } = draw()
+    act(() => {
+      result.current.remove(['a', 'c'])
+    })
+    expect(result.current.dialog).toMatchObject({
+      isOpen: true,
+      photos: [{ pages: '2–3' }, { pages: null }],
+    })
+    act(() => {
+      result.current.dialog.onOpenChange(true)
+    })
+    expect(result.current.dialog.isOpen).toBe(true)
+    act(() => {
+      result.current.dialog.onOpenChange(false)
+    })
+    expect(result.current.dialog).toMatchObject({ isOpen: false, photos: [] })
+    expect(gallery()).toEqual(['a', 'b', 'c', 'd'])
+    expect(toasts()).toEqual([])
+  })
+
+  it('removes the asked photos once confirmed: their frames empty', () => {
+    const { result } = draw()
+    act(() => {
+      result.current.remove(['a', 'c'])
+    })
+    act(() => {
+      result.current.dialog.onConfirm()
+    })
+    expect(result.current.dialog.isOpen).toBe(false)
+    expect(gallery()).toEqual(['b', 'd'])
+    expect(
+      getBookStoreSnapshot().book.spreads[1]?.frames[0]?.assetId,
+    ).toBeUndefined()
+    expect(toasts()).toEqual(['2 photos removed from the book'])
+    expect(result.current.leaving).toEqual(['a', 'c'])
+  })
+
+  it('does nothing on a confirm with no question', () => {
+    const { result } = draw()
+    act(() => {
+      result.current.dialog.onConfirm()
+    })
+    expect(gallery()).toEqual(['a', 'b', 'c', 'd'])
+    expect(toasts()).toEqual([])
+  })
+
+  it('stops its timers when the tray leaves', () => {
+    const { result, unmount } = draw()
+    act(() => {
+      result.current.remove(['c'])
+    })
+    // the toast keeps its own timer
+    const standing = vi.getTimerCount()
+    unmount()
+    expect(vi.getTimerCount()).toBe(standing - 1)
+  })
+})
