@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item fv2-rules-inventory
+Status: done
 
 Factory plan v2, item FV2-7, measuring half: "Measure before setting a budget." Deleting rules or checks is
 left to later items, one PR per deletion, each with the Owner's 12-12 waiver.
