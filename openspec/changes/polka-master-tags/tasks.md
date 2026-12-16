@@ -16,3 +16,10 @@
 1. Open a book in Design: every spread cell's label row has its master tag; Arrange has none.
 2. Open a tag's menu, pick another master on a spread with changed items: the toast's sentence and Undo.
 3. Carry master B from the row onto a spread: it applies; Esc mid-carry flies it back.
+
+manual-qa (blocked by the harness, not the feature: the welcome screen's header intercepts the `start-session`
+click):
+
+- problem 1: locator.click timeout on `start-session` (welcome header intercepts pointer events) — covered by e2e T6
+- problem 2: same timeout — covered by e2e T7
+- problem 3: editor-shell never mounted — covered by e2e T4
