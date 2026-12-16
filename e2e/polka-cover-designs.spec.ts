@@ -273,11 +273,11 @@ const rgb = (hex: string) => [
   parseInt(hex.slice(5, 7), 16),
 ]
 
-function expectColour(got: number[], want: number[]) {
+function expectColour(got: number[], want: number[], at = '') {
   want.forEach((v, i) => {
     expect(
       Math.abs((got[i] ?? -1) - v),
-      `${String(got)} vs ${String(want)}`,
+      `${String(got)} vs ${String(want)} ${at}`.trim(),
     ).toBeLessThanOrEqual(2)
   })
 }
@@ -298,9 +298,34 @@ async function pixelLeftOf(el: Locator, dx: number): Promise<number[]> {
   return px ?? []
 }
 
-/** The double ring of the bar's current swatch: its 2 px of ink, 3 px off the swatch's left edge. */
-const swatchRing = (page: Page, colour: string) =>
-  pixelLeftOf(swatch(page, colour), 3)
+/**
+ * The double ring of the bar's current swatch: the solid ink of its 2 px line (2 to 4 px off the swatch's left edge,
+ * past the 2 px surface gap), read as the darkest pixel across that band at the swatch's middle. One fixed point
+ * lands on a pixel the ring's or the gap's anti-aliased edge still tints by a few levels when the swatch stands at
+ * another sub-pixel offset (CI's kit bar vs the product's), so the band is scanned, not one point. Returns the pixel
+ * and the boxes it was read in, for the failure message.
+ */
+async function swatchRing(
+  page: Page,
+  colour: string,
+): Promise<{ px: number[]; at: string }> {
+  const frame = page.locator('.pk-frame')
+  const b = need(await swatch(page, colour).boundingBox(), 'box')
+  const f = need(await frame.boundingBox(), 'frame')
+  const band = await pixelsAt(
+    frame,
+    [1, 2, 3, 4, 5].map((dx) => ({
+      x: b.x - dx - 0.5 - f.x,
+      y: b.y + b.height / 2 - f.y,
+    })),
+  )
+  const ink = (c: number[]) => (c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0)
+  const px = band.reduce((a, c) => (ink(c) < ink(a) ? c : a))
+  return {
+    px,
+    at: `swatch ${String(b.x)},${String(b.y)} frame ${String(f.x)},${String(f.y)} band ${JSON.stringify(band)}`,
+  }
+}
 
 /** How the product reaches a "Dark colour: …" scenario's start once its design and colour are picked, and the mark
  *  whose paint is read (a pixel `dx` px left of it). */
@@ -497,8 +522,8 @@ test.describe('polka Cover: designs and colours', () => {
       expectColour(await markPixel(page, c), kitMark)
       // the bar's edge: the picked swatch's double ring in ink, painted as the kit's
       const ring = await swatchRing(page, c.colour)
-      expectColour(ring, kitRing)
-      expect(ring).not.toEqual(rgb(c.colour))
+      expectColour(ring.px, kitRing.px, `${ring.at} | kit ${kitRing.at}`)
+      expect(ring.px.slice(0, 3)).not.toEqual(rgb(c.colour))
     })
   }
 
