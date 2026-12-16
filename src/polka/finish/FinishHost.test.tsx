@@ -27,6 +27,9 @@ const { getView, open, resetView } = await import('../editor/state/view')
 const { checkSeam } = await import('./useCheck')
 const { openFinish } = await import('./useFinishButton')
 const { FinishHost } = await import('./FinishHost')
+const { printStore } = await import('../../editor/print/printStore')
+const { exportSiteStore } = await import('../../editor/export/exportSiteStore')
+const { editorToasts, clearToasts } = await import('../editor/state/toasts')
 const { getSettings, resetSettingsForTests } =
   await import('../settings/settingsStore')
 
@@ -386,5 +389,171 @@ describe('FinishHost', () => {
       expect(window.__polkaFinish).toBeDefined()
     })
     vi.unstubAllEnvs()
+  })
+})
+
+describe('FinishHost: a run ended with the sheet closed (P42b)', () => {
+  const scrolled: Element[] = []
+  const scrolledWith: unknown[] = []
+  beforeEach(() => {
+    scrolled.length = 0
+    scrolledWith.length = 0
+    Element.prototype.scrollIntoView = function into(
+      this: Element,
+      arg?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrolled.push(this)
+      scrolledWith.push(arg)
+    }
+  })
+  afterEach(() => {
+    clearToasts()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  const cards = () => [...document.querySelectorAll('.po-finish-host .pk-out')]
+  const failPdf = () => {
+    printStore.dispatch({ type: 'start', sheets: 4 })
+    printStore.dispatch({ type: 'failed', code: 'other', library: 'Books' })
+  }
+  const keys = () => editorToasts.visible.map((t) => t.key)
+
+  it('a hidden done PDF: its card in view (nearest), Open pages focused without a scroll of its own', () => {
+    render(<Editor />)
+    act(() => {
+      printStore.dispatch({ type: 'start', sheets: 4 })
+      printStore.dispatch({
+        type: 'done',
+        file: 'Lake.pdf',
+        layout: 'single',
+        sheets: 4,
+        bytes: 9000,
+        skipped: { count: 0, pages: [], cover: false },
+        handle: {} as FileSystemFileHandle,
+        cover: null,
+        library: 'Books',
+      } as Parameters<typeof printStore.dispatch>[0])
+    })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    act(() => {
+      openFinish()
+    })
+    expect(scrolled).toEqual([cards()[0]])
+    expect(scrolledWith).toEqual([{ block: 'nearest' }])
+    const open = screen.getByRole('button', { name: 'Open pages' })
+    expect(document.activeElement).toBe(open)
+    expect(focus.mock.contexts.at(-1)).toBe(open)
+    expect(focus.mock.lastCall).toEqual([{ preventScroll: true }])
+    focus.mockRestore()
+  })
+
+  it('the website done hidden: its copy link takes the focus (no button there)', () => {
+    render(<Editor />)
+    act(() => {
+      exportSiteStore.dispatch({ type: 'start' })
+      exportSiteStore.dispatch({
+        type: 'done',
+        summary: { books: 1, files: 4, bytes: 10 },
+        folder: 'Sites',
+      })
+    })
+    act(() => {
+      openFinish()
+    })
+    expect(scrolled).toEqual([cards()[2]])
+    expect(document.activeElement?.classList.contains('pk-link')).toBe(true)
+    expect(cards()[2]?.contains(document.activeElement)).toBe(true)
+  })
+
+  it('the PDF still running: its card in view', () => {
+    render(<Editor />)
+    act(() => {
+      printStore.dispatch({ type: 'start', sheets: 4 })
+    })
+    act(() => {
+      openFinish()
+    })
+    expect(scrolled).toEqual([cards()[0]])
+    act(failPdf)
+  })
+
+  it('a hidden failure: its toast, then the opening puts its card in view with focus and takes the toast', () => {
+    render(<Editor />)
+    act(failPdf)
+    expect(keys()).toEqual(['finish:pdf'])
+    act(() => {
+      openFinish()
+    })
+    expect(keys()).toEqual([])
+    expect(scrolled).toEqual([cards()[0]])
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Try again' }),
+    )
+  })
+
+  it('Show puts the card it was for in view, focused (the website)', () => {
+    render(<Editor />)
+    act(() => {
+      failPdf()
+      exportSiteStore.dispatch({ type: 'start' })
+      exportSiteStore.dispatch({
+        type: 'failed',
+        code: 'quota',
+        folder: 'Sites',
+      })
+    })
+    act(() => {
+      editorToasts.act('finish:site')
+    })
+    const site = cards()[2]
+    expect(scrolled).toEqual([site])
+    expect(site?.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement?.textContent).toBe('Try again')
+  })
+
+  it('a run still going: its card in view, the focus left to the sheet', () => {
+    render(<Editor />)
+    act(() => {
+      exportSiteStore.dispatch({ type: 'start' })
+    })
+    act(() => {
+      openFinish()
+    })
+    expect(scrolled).toEqual([cards()[2]])
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Save PDF' }),
+    )
+    act(() => {
+      exportSiteStore.dispatch({
+        type: 'failed',
+        code: 'quota',
+        folder: 'Sites',
+      })
+    })
+  })
+
+  it('a result seen in the open sheet is gone at the next opening (R5)', () => {
+    render(<Editor />)
+    act(failPdf)
+    act(() => {
+      openFinish()
+    })
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    })
+    scrolled.length = 0
+    act(() => {
+      openFinish()
+    })
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save PDF' })).toBeTruthy()
+    expect(scrolled).toEqual([])
+  })
+
+  it('no toast once the editor has left', () => {
+    const { unmount } = render(<Editor />)
+    unmount()
+    act(failPdf)
+    expect(keys()).toEqual([])
   })
 })
