@@ -18,9 +18,18 @@
 
 ## Touch-set & Test Plan
 
-- Files: `src/polka/editor/slots/Shortcuts.tsx`, `src/polka/shortcuts/{rows.ts,sheet.ts,ShortcutsHost.tsx}`,
-  `src/polka/editor/frame/barModel.ts`, `src/polka/start/StartFrame.tsx`, `src/polka/kitFrame.ts`,
-  `scripts/check-polka-tree.mjs` (FRAME_MODULES), `e2e/polka-shortcuts.spec.ts`.
+| File                                    | Why                       |
+| --------------------------------------- | ------------------------- |
+| `src/polka/editor/slots/Shortcuts.tsx`  | the editor's sheet + `?`  |
+| `src/polka/shortcuts/rows.ts`           | kept rows                 |
+| `src/polka/shortcuts/sheet.ts`          | open / close store        |
+| `src/polka/shortcuts/ShortcutsHost.tsx` | the kit sheet in a holder |
+| `src/polka/editor/frame/barModel.ts`    | the row on                |
+| `src/polka/start/StartFrame.tsx`        | the row on in Start       |
+| `src/polka/kitFrame.ts`                 | door lines                |
+| `scripts/check-polka-tree.mjs`          | `FRAME_MODULES` lines     |
+| `e2e/polka-shortcuts.spec.ts`           | H1–H3                     |
+
 - Tests updated: `kitFrame.test.ts` (count 22), `barModel.test.ts`, `Bar.test.tsx`, `StartFrame.test.tsx`,
   `e2e/polka-editor-frame.spec.ts` E6, `e2e/polka-settings-rows.spec.ts` M3 (the row is on now).
 - Unit: `rows.test.tsx` renders `EditorScreen` and presses every kept row's key (or Ctrl wheel / Ctrl click) and
