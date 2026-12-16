@@ -8,6 +8,7 @@ import {
   type CheckState,
   type Shown,
 } from '../kitFinish'
+import { open as openSettings } from '../settings/settingsStore'
 import { reveal } from './reveal'
 
 /** A check row as the sheet keeps it: the kit's, with where its first issue sits (P40c's `spreadId`, `itemId`). */
@@ -25,6 +26,11 @@ export type Places = Record<Place, ((row: ShowRow) => void) | null>
 /** Closes the sheet, then runs `after` (the frame under it no longer `inert`). */
 export type CloseThen = (after: () => void) => void
 
+/** Publish's `Connect hosting` and `Open Hosting settings` (Spec rd-prod-w7 §8 P43c). */
+function toHosting(): void {
+  openSettings('Hosting', 'book')
+}
+
 /**
  * Each named place, one line each (Spec rd-prod-w6 §5 P39b): null until the place exists; the item that builds it
  * writes its line.
@@ -39,8 +45,8 @@ export function places(): Places {
     settings: null,
     // P38: no list of the title's fonts yet
     font: null,
-    // P45: the Hosting section of Settings is not built (`settings/sections/Hosting.tsx`)
-    'settings:hosting': null,
+    // P43c: Settings opens on Hosting; Back leads to the book
+    'settings:hosting': toHosting,
   }
 }
 

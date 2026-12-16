@@ -6,6 +6,8 @@ import {
 } from '../../editor/projectSession'
 import { LOCK_BANNER_MESSAGE } from '../../editor/session/bookLockController'
 import type { ToastContent, ToastQueue } from '../kit'
+import type { StartBarProps } from '../kitStart'
+import { open as openSettings } from '../settings/settingsStore'
 
 type Snapshot = ReturnType<typeof getProjectSessionSnapshot>
 
@@ -82,4 +84,9 @@ export function startErrorToast(
     }
   }
   return { key: START_ERROR_KEY, text: s.homeError }
+}
+
+/** A row of Start's "…" menu: `Settings` opens Settings, Back leading to the books (rd-prod-w7 §8 P43c). */
+export const onStartMenu: NonNullable<StartBarProps['onMenu']> = (action) => {
+  if (action === 'settings') openSettings(undefined, 'books')
 }
