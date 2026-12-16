@@ -346,9 +346,10 @@ test('S1 FS01: the sheet, the side, the three cards, the cross and the title as 
     'Publish online',
     'Save website to a folder',
   ])
-  // §2's off buttons; Publish says where the book goes, the website's line is the kit's
+  // P41 (rd-prod-w6 §7) turns Publish and the website on; Publish says where the book goes, the website's line is
+  // the kit's
   for (const name of ['Publish', 'Choose folder…']) {
-    await expect(sheet(page).getByRole('button', { name })).toBeDisabled()
+    await expect(sheet(page).getByRole('button', { name })).toBeEnabled()
   }
   // P40 (rd-prod-w6 §6) turns the PDF card on: `Save PDF` prints the book as it is now
   await expect(

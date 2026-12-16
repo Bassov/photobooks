@@ -29,7 +29,28 @@ const surfaceModules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
-const modules = { ...designModules, ...masterModules, ...surfaceModules }
+// The Design modules the Masters parts import: types, turn, typing, the grid and the text frame
+// with the modules it reaches (Designer Spec rd-prod-w4 §3 door rule, KM5).
+const mastersUseModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/types.ts',
+    '../../uikit/src/design/turn.ts',
+    '../../uikit/src/design/typing.ts',
+    '../../uikit/src/design/GridUnder/GridUnder.tsx',
+    '../../uikit/src/design/TextFrame/hidden.ts',
+    '../../uikit/src/design/TextFrame/caretAt.ts',
+    '../../uikit/src/design/TextFrame/pickRows.ts',
+    '../../uikit/src/design/TextFrame/TextMarks.tsx',
+    '../../uikit/src/design/TextFrame/TextFrame.tsx',
+  ],
+  { eager: true },
+)
+const modules = {
+  ...designModules,
+  ...masterModules,
+  ...surfaceModules,
+  ...mastersUseModules,
+}
 
 const resolvesAll = (mods: Record<string, Record<string, unknown>>) => {
   for (const [file, mod] of Object.entries(mods)) {
@@ -51,6 +72,11 @@ describe('polka kit Design door', () => {
   it('resolves each of the 2 Design surface modules', () => {
     expect(Object.keys(surfaceModules)).toHaveLength(2)
     resolvesAll(surfaceModules)
+  })
+
+  it('resolves each of the 9 Design modules the Masters parts import', () => {
+    expect(Object.keys(mastersUseModules)).toHaveLength(9)
+    resolvesAll(mastersUseModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

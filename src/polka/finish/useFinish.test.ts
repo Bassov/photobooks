@@ -11,7 +11,7 @@ vi.mock('../../editor/finish/hosting', () => ({
 }))
 
 const { resetBookStore } = await import('../../editor/bookStore')
-const { hostOf, publishLineOf, useFinish } = await import('./useFinish')
+const { useFinish } = await import('./useFinish')
 
 const SUMMARY: HostingSummary = {
   accountId: 'a',
@@ -26,16 +26,6 @@ afterEach(() => {
   resetBookStore()
 })
 
-describe('publishLineOf', () => {
-  it('names the host, none without hosting', () => {
-    expect(hostOf(SUMMARY.publicBaseUrl)).toBe('photos.example.com')
-    expect(hostOf('not a url')).toBe('not a url')
-    expect(publishLineOf('Ruby', SUMMARY)).toContain('photos.example.com')
-    expect(publishLineOf('Ruby', SUMMARY)).toContain('Ruby')
-    expect(publishLineOf('Ruby', null)).toBeNull()
-  })
-})
-
 describe('useFinish', () => {
   it('feeds the sheet from the book and the hosting', async () => {
     const book = makeBook({ title: 'Ruby' })
@@ -48,8 +38,9 @@ describe('useFinish', () => {
     hosting.load = () => Promise.resolve(SUMMARY)
     const { result } = renderHook(() => useFinish())
     expect(result.current.side.lede).toBe('Ruby')
+    expect(result.current.bookId).toBe(book.id)
     await waitFor(() => {
-      expect(result.current.publishLine).toContain('photos.example.com')
+      expect(result.current.hosting).toEqual(SUMMARY)
     })
   })
 
@@ -59,6 +50,6 @@ describe('useFinish', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(result.current.publishLine).toBeNull()
+    expect(result.current.hosting).toBeNull()
   })
 })

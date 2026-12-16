@@ -62,8 +62,12 @@ export function MasterPaper({ master, width, spreadMm, grid, numbers, texts = []
                 key={f.id}
                 frame={f}
                 lines={f.lines}
-                textStyle={f.textStyle}
-                of={{ id: `paper-${master.letter}-${f.id}`, align: f.align, values }}
+                {...(f.textStyle === undefined ? {} : { textStyle: f.textStyle })}
+                of={{
+                  id: `paper-${master.letter}-${f.id}`,
+                  ...(f.align === undefined ? {} : { align: f.align }),
+                  ...(values === undefined ? {} : { values }),
+                }}
               />
             ) : null,
           )}

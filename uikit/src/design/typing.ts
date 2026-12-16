@@ -46,7 +46,7 @@ export function typed(text: string, at: TypingAt, key: string, shift = false): T
   const clamp = (i: number) => Math.min(Math.max(i, 0), text.length)
   const caret = clamp(at.caret)
   const from = at.from === undefined ? undefined : clamp(at.from)
-  const [lo, hi] = pickOf({ caret, from }) ?? [caret, caret]
+  const [lo, hi] = pickOf(from === undefined ? { caret } : { caret, from }) ?? [caret, caret]
   const picked = lo !== hi
   const put = (s: string) => ({ text: text.slice(0, lo) + s + text.slice(hi), caret: lo + s.length })
   const move = (to: number): Typed => {
@@ -88,7 +88,7 @@ export function clipped(
 ): { typed: Typed | null; kept: string } | null {
   const clamp = (i: number) => Math.min(Math.max(i, 0), text.length)
   const caret = clamp(at.caret)
-  const pick = pickOf({ caret, from: at.from === undefined ? undefined : clamp(at.from) })
+  const pick = pickOf(at.from === undefined ? { caret } : { caret, from: clamp(at.from) })
   if (letter === "a") return { typed: text === "" ? { text, caret: 0 } : { text, caret: text.length, from: 0 }, kept: words }
   if (letter === "c") return { typed: null, kept: pick ? text.slice(...pick) : words }
   if (letter === "x") {
