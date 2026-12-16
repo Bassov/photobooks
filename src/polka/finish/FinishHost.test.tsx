@@ -27,6 +27,8 @@ const { getView, open, resetView } = await import('../editor/state/view')
 const { checkSeam } = await import('./useCheck')
 const { openFinish } = await import('./useFinishButton')
 const { FinishHost } = await import('./FinishHost')
+const { getSettings, resetSettingsForTests } =
+  await import('../settings/settingsStore')
 
 const realRun = checkSeam.run
 
@@ -101,10 +103,11 @@ describe('FinishHost', () => {
     expect(
       document.querySelector('.po-finish-host')?.hasAttribute('inert'),
     ).toBe(false)
+    // Publish and the website are P41's: their buttons are on
     for (const label of ['Connect hosting', 'Choose folder…']) {
       expect(
         screen.getByRole('button', { name: label }).hasAttribute('disabled'),
-      ).toBe(true)
+      ).toBe(false)
     }
     // the PDF card is P40's: Save PDF is on
     expect(
@@ -138,10 +141,26 @@ describe('FinishHost', () => {
         screen
           .getByRole('button', { name: 'Publish' })
           .hasAttribute('disabled'),
-      ).toBe(true)
+      ).toBe(false)
     })
     expect(screen.getByText(/photos\.example\.com/)).toBeTruthy()
     expect(screen.queryByText(/^Publishing sends the book/)).toBeNull()
+  })
+
+  it('Connect hosting closes the sheet, then opens Settings on Hosting', () => {
+    resetSettingsForTests()
+    render(<Editor />)
+    act(() => {
+      openFinish()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect hosting' }))
+    expect(sheet()).toBeNull()
+    expect(getSettings()).toEqual({
+      open: true,
+      section: 'Hosting',
+      back: 'book',
+    })
+    resetSettingsForTests()
   })
 
   it('takes no focus while closed', () => {
