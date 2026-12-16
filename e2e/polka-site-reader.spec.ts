@@ -286,6 +286,12 @@ async function parts(page: Page, names = PARTS): Promise<Box[]> {
 const openFaces = (page: Page) =>
   front(page).locator('.ps-rd-half .ps-face-page img')
 
+// a picture route may be between its fetch and its fulfill when a test returns: let every
+// in-flight handler finish before the context closes
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
 test('SH15 Enter on the book in hand opens it at its title; a press on Open does too', async ({
   page,
 }) => {
@@ -608,6 +614,8 @@ test('RD17 a picture on its way holds the paper colour', async ({ page }) => {
     { x: box.width / 2, y: 8 },
   ])
   expect(far(place, paper)).toBeLessThan(8)
+  // the held picture never comes, so the teardown's wait could not settle: let it go here
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('R8 RD16 a designed spread: the turned frame, its style and a Lora title come through the face', async ({
