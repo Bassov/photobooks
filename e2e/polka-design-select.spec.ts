@@ -643,7 +643,7 @@ test.describe('Design select and move (rd-prod-w3 P23a) at 1440 × 900', () => {
     expect(await rectOf(page, 'A')).toEqual(r)
   })
 
-  test('F11 multi-select: Shift picks two with no handles; a click inside the set keeps it for a drag, alone undragged; a set moves by one delta in one step, the locked one stays; Esc mid-move puts all back', async ({
+  test('F11 multi-select: Shift picks two, the handles on their group box alone; a click inside the set keeps it for a drag, alone undragged; a set moves by one delta in one step, the locked one stays; Esc mid-move puts all back', async ({
     page,
   }) => {
     const spreadId = await openDesign(page)
