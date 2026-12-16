@@ -589,6 +589,8 @@ async function poses(page: Page) {
   await page.mouse.move(c.x, c.y, { steps: 8 })
   await expect(site(page).locator('.ps-b3d.is-ajar')).toHaveCount(1)
   await restingAll([site(page).locator('.ps-b3d')], ARRIVED)
+  // the root's box can rest while its cover still swings inside it on a spring: wait for the turns themselves
+  await turnsAtRest(hand)
   return {
     hand: shelf.books[0],
     facing,
@@ -599,6 +601,31 @@ async function poses(page: Page) {
       leaves: await hand.locator('.ps-b3d-leaf').count(),
     },
   }
+}
+
+/** Until the transforms `book`'s springs write (block, cover) stay the same for 12 frames and 600 ms (cap 8 s):
+ * at rest each spring snaps to its pose's exact target. */
+async function turnsAtRest(book: Locator) {
+  const still = await book.evaluate(
+    (el) =>
+      new Promise<boolean>((done) => {
+        const parts = [
+          ...el.querySelectorAll<HTMLElement>('.ps-b3d-body, .ps-b3d-front'),
+        ]
+        const t0 = performance.now()
+        let [prev, since, frames] = ['', t0, 0]
+        const tick = (now: number) => {
+          const cur = parts.map((p) => p.style.transform).join('|')
+          ;[since, frames] = cur === prev ? [since, frames + 1] : [now, 0]
+          prev = cur
+          if (now - since >= 600 && frames >= 12) done(true)
+          else if (now - t0 > 8000) done(false)
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+  expect(still, 'the book in hand stopped turning').toBe(true)
 }
 
 /** Where the focus goes on Tab from the shelf's root, while it stays in the site: class, index and name. */
