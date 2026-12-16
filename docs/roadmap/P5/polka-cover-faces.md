@@ -12,14 +12,14 @@ shows a book other than the open one (Books tile) reuses the face's pure parts w
 
 ## Scope
 
-- [ ] `src/polka/start/TileCover.tsx` (+ test, + `.css` only to remove rules the face replaces): the tile draws the
+- [x] `src/polka/start/TileCover.tsx` (+ test, + `.css` only to remove rules the face replaces): the tile draws the
       kit's cover face from what the book's `BookSummary` holds (the cloth colour, the title and its font, the front
       photo at its centre, the design R4 reads). A picked design (B, D), the photo's crop and a front text other than
       the title are not in `BookSummary` (`src/project`, outside this lane): named in the PR body.
-- [ ] `src/polka/finish/**` face lines (`bookSide.ts`, `shows.ts` or the component drawing the side's face; + tests):
+- [x] `src/polka/finish/**` face lines (`bookSide.ts`, `shows.ts` or the component drawing the side's face; + tests):
       the side draws the same face, if it draws a cover of its own today.
-- [ ] `src/polka/cover/CoverFaceHost.tsx` only if a split is needed (one export, no behaviour change for the cell).
-- [ ] `e2e/polka-cover-faces.spec.ts` (new): the same book's face in the tile, the cell, the sheet and on the table
+- [x] `src/polka/cover/CoverFaceHost.tsx` only if a split is needed (one export, no behaviour change for the cell).
+- [x] `e2e/polka-cover-faces.spec.ts` (new): the same book's face in the tile, the cell, the sheet and on the table
       differs only by size (rects scaled to one width; paint at fixed points: design band, title, photo).
 - **Lane boundaries:** no other `src/polka/cover/**`, `src/polka/plan/**`, `src/polka/editor/**`, `src/core/**`,
   `src/editor/**`, `src/shelf/**`, `src/site/**`, `uikit/**`, `state/**` (call only), check-polka-tree, depcruise,
