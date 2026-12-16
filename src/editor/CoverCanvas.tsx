@@ -1,9 +1,9 @@
-import { useSyncExternalStore, type DragEvent } from 'react'
+import { useState, useSyncExternalStore, type DragEvent } from 'react'
 import { CoverPainter, type CoverEdit } from '../render/CoverView'
 import { dispatchBookOp, subscribeBookStore } from './bookStore'
 import { readCover, readCoverGeometry } from './coverSelectors'
 import { ASSET_DRAG_MIME } from './dropTargets'
-import { useTierPreviewUrl } from './useTierPreviewUrl'
+import { useTierPreviewUrl, type TierPreview } from './useTierPreviewUrl'
 
 const COVER_EDIT: CoverEdit = {
   onDragOver: (event: DragEvent<HTMLElement>): void => {
@@ -43,7 +43,18 @@ export function CoverCanvas({
     readCoverGeometry,
     readCoverGeometry,
   )
-  const { url, tier } = useTierPreviewUrl(cover.front.assetId, tierSlot)
+  const preview = useTierPreviewUrl(cover.front.assetId, tierSlot)
+  // A swapped-in photo has no URL until its thumb is published; keep the old
+  // one on the front meanwhile, so the board and its wrap band never flash
+  // bare cloth with the drop hint. A removed photo is not held.
+  const [held, setHeld] = useState<TierPreview>(preview)
+  const { url, tier } =
+    preview.url === undefined && cover.front.assetId !== undefined
+      ? held
+      : preview
+  if (url !== held.url || tier !== held.tier) {
+    setHeld({ url, tier })
+  }
   return (
     <CoverPainter
       cover={cover}
