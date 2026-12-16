@@ -335,12 +335,11 @@ test.describe('polka Cover', () => {
     await fontButton(page).click()
     await expect(fontList(page)).toBeVisible()
     const product = await measure(page, LIST_PARTS)
-    // the bar's top and height (its design and colour groups are off until P35b, so it is narrower); the list's
-    // left, width and bottom (it opens up from the bar); its rows' size and type (the kit offers six faces, the
-    // book three)
+    // the bar with its design and colour groups (P35b); the list's left, width and bottom (it opens up from the
+    // bar); its rows' size and type (the kit offers six faces, the book three)
     const [kitBar, kitList, ...kitRows] = kit
     const [bar, list, ...rows] = product
-    expectParity([need(bar)], [need(kitBar)], ['x', 'w'])
+    expectParity([need(bar)], [need(kitBar)])
     expectParity([bottomOf(need(list))], [bottomOf(need(kitList))])
     expect(rows).toHaveLength(3)
     rows.forEach((row, i) => {

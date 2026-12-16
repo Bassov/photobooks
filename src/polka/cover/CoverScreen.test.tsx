@@ -39,6 +39,9 @@ function seed(): void {
   })
 }
 
+/** A toggle button's pressed state, as the kit's groups mark the current pick. */
+const pressed = (el: Element) => el.getAttribute('aria-pressed')
+
 const titleFont = () => getBookStoreSnapshot().book.cover.style.titleFont
 
 describe('CoverScreen', () => {
@@ -78,6 +81,72 @@ describe('CoverScreen', () => {
       undoBook()
     })
     expect(titleFont()).toBe('serif-italic')
+  })
+
+  it('the Design group: a pick is the book’s design word, one undo step back to none', () => {
+    const { container } = render(<CoverScreen />)
+    const design = screen.getByRole('group', { name: 'Design' })
+    const picks = design.querySelectorAll('button')
+    expect(picks).toHaveLength(4)
+    // the book has no design: it reads Type only, and that thumbnail is the current one
+    expect(pressed(screen.getByRole('button', { name: 'Type only' }))).toBe(
+      'true',
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Photo with a title band' }),
+    )
+    expect(getBookStoreSnapshot().book.cover.style.design).toBe('band')
+    expect(
+      container.querySelector('.pk-coverset-face[data-face="front"] .pk-cover')
+        ?.className,
+    ).toContain('pk-cover-D')
+    act(() => {
+      undoBook()
+    })
+    expect('design' in getBookStoreSnapshot().book.cover.style).toBe(false)
+  })
+
+  it('the Colour group: six swatches, a pick is the book’s cloth, one undo step', () => {
+    const { container } = render(<CoverScreen />)
+    const colour = screen.getByRole('group', { name: 'Colour' })
+    const names = [...colour.querySelectorAll('button')].map((b) =>
+      b.getAttribute('aria-label'),
+    )
+    expect(names).toEqual([
+      '#3e3c3b',
+      '#1f5a73',
+      '#829394',
+      '#cdb88f',
+      '#eee6df',
+      '#1d1d1f',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: '#1d1d1f' }))
+    expect(getBookStoreSnapshot().book.cover.style.backFill).toBe('#1d1d1f')
+    expect(pressed(screen.getByRole('button', { name: '#1d1d1f' }))).toBe(
+      'true',
+    )
+    // the text places stand light on the near-black at once
+    expect(
+      container
+        .querySelector('.pk-covertext[data-place="back"]')
+        ?.getAttribute('data-tone'),
+    ).toBe('light')
+    act(() => {
+      undoBook()
+    })
+    expect(getBookStoreSnapshot().book.cover.style.backFill).toBe('#3e3c3b')
+  })
+
+  it('a book saved with another colour shows it first', () => {
+    act(() => {
+      dispatchBookOp({ type: 'setCoverStyle', patch: { backFill: '#aa0000' } })
+    })
+    render(<CoverScreen />)
+    const colour = screen.getByRole('group', { name: 'Colour' })
+    const first = colour.querySelector('button')
+    expect(first?.getAttribute('aria-label')).toBe('#aa0000')
+    expect(first && pressed(first)).toBe('true')
+    expect(colour.querySelectorAll('button')).toHaveLength(7)
   })
 
   it('the texts are typed in place: Enter keeps, one undo step; Esc returns the words', () => {

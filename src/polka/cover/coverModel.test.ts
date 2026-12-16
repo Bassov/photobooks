@@ -63,6 +63,17 @@ function scaled(b: Book, k: number) {
   return times
 }
 
+describe('wordOf', () => {
+  it('saves each of the bar’s designs as the book’s word, read back as the same letter', () => {
+    const words = (['A', 'B', 'C', 'D'] as const).map((l) => model.wordOf(l))
+    expect(words).toEqual(['photo', 'cloth-photo', 'type', 'band'])
+    for (const [i, design] of words.entries()) {
+      const b = setCoverStyle(book(), { design })
+      expect(coverOf(b, SHOWN).design).toBe('ABCD'[i])
+    }
+  })
+})
+
 describe('coverOf', () => {
   it('reads a book with no photo as Type only, the bare place, the cloth and its stamp', () => {
     const b = book({ photo: false })

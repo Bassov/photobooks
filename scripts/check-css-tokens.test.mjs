@@ -87,6 +87,9 @@ describe('TS colour scan', () => {
     expect(isTsColourExempt('src/render/paintSpread.ts')).toBe(true)
     expect(isTsColourExempt('src/core/cover.ts')).toBe(true)
     expect(isTsColourExempt('src/core/coverExtra.ts')).toBe(false)
+    // the Cover bar's swatches only, not the rest of its screen
+    expect(isTsColourExempt('src/polka/cover/colours.ts')).toBe(true)
+    expect(isTsColourExempt('src/polka/cover/CoverScreen.tsx')).toBe(false)
     expect(isTsColourExempt('src/editor/editorChromeTokens.ts')).toBe(false)
     for (const e of TS_COLOUR_EXEMPT) expect(e.reason.length).toBeGreaterThan(0)
     expect(isProductTsSource('src/editor/A.tsx')).toBe(true)
