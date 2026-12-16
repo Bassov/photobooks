@@ -11,16 +11,16 @@
 
 ## Touch-set & Test Plan
 
-| path                                              | why                                            |
-| ------------------------------------------------- | ---------------------------------------------- |
-| `src/polka/editor/masters/useApplyMaster.ts`      | one apply function                             |
-| `src/polka/editor/masters/useApplyMaster.test.ts` | unit                                           |
-| `src/polka/editor/masters/TagHost.tsx`            | tag + menu                                     |
-| `src/polka/editor/masters/TagHost.test.tsx`       | unit                                           |
-| `src/polka/editor/masters/CarryHost.tsx`          | carry, the row's source, carried paper         |
-| `src/polka/editor/masters/CarryHost.test.tsx`     | unit                                           |
-| `src/polka/editor/masters/RowHost.tsx`            | export `MasterThumb`; `source`, `onCarry`      |
-| `src/polka/editor/slots/Masters.tsx`              | `masterTag`; `CarryHost` in place of `RowHost` |
-| `src/polka/editor/slots/Masters.test.tsx`         | unit                                           |
-| `src/polka/plan/PlanHost.tsx`                     | `tag={masterTag}` (the missing P11b line)      |
-| `e2e/polka-master-tags.spec.ts`                   | T4, T6–T9 with paint checks                    |
+| path                                              | why                                           |
+| ------------------------------------------------- | --------------------------------------------- |
+| `src/polka/editor/masters/useApplyMaster.ts`      | one apply function                            |
+| `src/polka/editor/masters/useApplyMaster.test.ts` | unit                                          |
+| `src/polka/editor/masters/TagHost.tsx`            | tag + menu                                    |
+| `src/polka/editor/masters/TagHost.test.tsx`       | unit                                          |
+| `src/polka/editor/masters/CarryHost.tsx`          | carry, the row's source, carried paper        |
+| `src/polka/editor/masters/CarryHost.test.tsx`     | unit                                          |
+| `src/polka/editor/masters/RowHost.tsx`            | export `MasterThumb`; `source`, `onCarry`     |
+| `src/polka/editor/masters/masterTag.ts`           | `Plan`'s `tag` (react-refresh: not in a .tsx) |
+| `src/polka/editor/slots/Masters.tsx`              | `CarryHost` in place of `RowHost`             |
+| `src/polka/plan/PlanHost.tsx`                     | `tag={masterTag}` (the missing P11b line)     |
+| `e2e/polka-master-tags.spec.ts`                   | T4, T6–T9 with paint checks                   |
