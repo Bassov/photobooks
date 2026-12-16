@@ -225,21 +225,31 @@ async function openCover(page: Page, sample: Sample, photo: boolean) {
   await page.mouse.move(2, 2)
 }
 
+/** The pointer off a bar button, and the button back at rest: its hover lift (`translateY(-2px)` on a design,
+ *  `scale(1.14)` on a swatch) eases back over `--t-state`, and a ring read mid-ease lands on other pixels. */
+async function leaveBar(page: Page, button: Locator) {
+  await page.mouse.move(2, 2)
+  await expect(button).not.toHaveAttribute('data-hovered')
+  await expect
+    .poll(() => button.evaluate((el) => el.getAnimations().length))
+    .toBe(0)
+}
+
 /** A pick in the bar's Design group, then the pointer off it (its tooltip gone). */
 async function pickDesign(page: Page, letter: Letter) {
-  await page
+  const button = page
     .getByRole('group', { name: 'Design' })
     .getByRole('button', { name: DESIGN_NAMES[letter] })
-    .click()
+  await button.click()
   await expect(front(page)).toHaveAttribute('data-design', letter)
-  await page.mouse.move(2, 2)
+  await leaveBar(page, button)
 }
 
 /** A pick in the bar's Colour group, then the pointer off it. */
 async function pickColour(page: Page, colour: string) {
   await swatch(page, colour).click()
   await expect(swatch(page, colour)).toHaveAttribute('aria-pressed', 'true')
-  await page.mouse.move(2, 2)
+  await leaveBar(page, swatch(page, colour))
 }
 
 /** The front's parts: the face, the plate, the photo's places, the band and the title. */
