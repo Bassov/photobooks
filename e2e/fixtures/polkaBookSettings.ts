@@ -87,11 +87,23 @@ export async function seedLibrary(
   page: Page,
   seed: { printProfiles?: readonly object[]; bookShop?: string },
 ) {
+  // `saveBookNow` only starts the save: the files are written once it has landed, or the save still in flight (or
+  // the leave copy the reload keeps of unsaved edits) puts the book back without the seeded shop.
+  await page.evaluate(() => {
+    ;(
+      window.__photobooksProject as unknown as { saveBookNow: () => void }
+    ).saveBookNow()
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const s = window.__photobooksProject?.getSnapshot() as
+          { savePhase: string; dirty: boolean } | undefined
+        return s?.savePhase === 'idle' && !s.dirty
+      }),
+    )
+    .toBe(true)
   await page.evaluate(async ({ printProfiles, bookShop }) => {
-    const api = window.__photobooksProject as unknown as {
-      saveBookNow: () => Promise<unknown>
-    }
-    await api.saveBookNow()
     const root = await (
       await navigator.storage.getDirectory()
     ).getDirectoryHandle('photobooks-e2e-library')
@@ -128,6 +140,21 @@ export async function seedLibrary(
   }, seed)
   await page.reload()
   await bookOpen(page)
+  if (seed.bookShop !== undefined) {
+    // the book opened again names the seeded shop
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const api = window.__photobooksProject as unknown as {
+            getBookStoreSnapshot: () => {
+              book: { printProfile?: { id: string } }
+            }
+          }
+          return api.getBookStoreSnapshot().book.printProfile?.id
+        }),
+      )
+      .toBe(seed.bookShop)
+  }
   await page.evaluate(() => document.fonts.ready)
 }
 
