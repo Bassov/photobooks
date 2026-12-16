@@ -8,6 +8,10 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from '../../../../editor/bookStore'
+import {
+  getSavedTemplates,
+  resetSavedTemplatesForTests,
+} from '../../../../editor/savedTemplates'
 import { clearToasts } from '../../state/toasts'
 import { layoutsTestApi } from './layoutsTestApi'
 
@@ -32,6 +36,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetSavedTemplatesForTests()
   clearToasts()
   resetBookStore()
 })
@@ -46,6 +51,22 @@ describe('layoutsTestApi', () => {
     expect(getBookStoreSnapshot().book.spreads[1]?.templateId).toBe(
       'one-per-page',
     )
+  })
+
+  it('keeps a template of the page count asked for', () => {
+    const id = layoutsTestApi.addTemplate(
+      'Last page',
+      [{ x: 10, y: 10, w: 80, h: 80 }],
+      1,
+    )
+    expect(getSavedTemplates()).toEqual([
+      {
+        id,
+        name: 'Last page',
+        pages: 1,
+        slots: [{ x: 10, y: 10, w: 80, h: 80 }],
+      },
+    ])
   })
 
   it('a fresh load sets the seam', async () => {
