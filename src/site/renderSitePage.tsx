@@ -1,133 +1,122 @@
-import { renderToStaticMarkup, renderToString } from 'react-dom/server'
-import { pagesOf } from '../core/pages'
-import { displayBookTitle } from '../project/bookTitle'
-import { SiteApp } from './SiteApp'
-import type { SitePageAssets, SitePageInput } from './siteInput'
-import { bookMeta, homeHead, homeLead, siteTitle } from './siteModel'
-import { pageHref, sitePageUrl } from './siteUrl'
+import { noScriptMarkup, pageMarkup, type NoScriptOptions } from '../shelf/kit'
+import { bookOf } from '../shelf/model/bookOf'
+import { makeHrefOf, ownerOf } from '../shelf/model/owner'
+import { pageHeadOf, siteDataJson } from './pageHead'
+import type { SiteIconLink, SitePageAssets, SitePageInput } from './siteInput'
+import { SITE_THEME } from './siteModel'
+import { pageHref } from './siteUrl'
 
-/** the browser bars: the paper of the home (v7 F) and of the room */
-const THEME = '#f4f3f0'
-
-/** Same value with object keys in code-unit order at every depth. */
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys)
-  if (value !== null && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .map((key) => [key, sortKeys(record[key])]),
-    )
-  }
-  return value
+const ESCAPED: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#x27;',
 }
 
-/** `#site-data` text: sorted keys, `<` escaped so it never closes the script. */
-export function siteDataJson(input: SitePageInput): string {
-  return JSON.stringify(sortKeys(input)).replace(/</g, '\\u003c')
+/** Text and attribute values of the head, escaped as React's server markup escaped them. */
+const esc = (text: string) => text.replace(/[&<>"']/g, (c) => ESCAPED[c] ?? c)
+
+/** One element of the head: its attributes in the order given, each value escaped. */
+function tag(name: string, attrs: Readonly<Record<string, string>>): string {
+  const written = Object.entries(attrs)
+    .map(([key, value]) => ` ${key}="${esc(value)}"`)
+    .join('')
+  return `<${name}${written}/>`
 }
 
-function pageHead(input: SitePageInput): {
-  title: string
-  ogTitle: string
-  description: string
-} {
-  const site = siteTitle(input.site.title)
-  if (input.kind === 'catalog') {
+const icon = ({ rel, href, type, sizes }: SiteIconLink) =>
+  tag('link', {
+    rel,
+    href,
+    ...(type === undefined ? {} : { type }),
+    ...(sizes === undefined ? {} : { sizes }),
+  })
+
+function head(input: SitePageInput, assets: SitePageAssets): string {
+  const h = pageHeadOf(input)
+  return [
+    tag('meta', { charset: 'utf-8' }),
+    tag('meta', {
+      name: 'viewport',
+      content: 'width=device-width, initial-scale=1',
+    }),
+    tag('meta', { name: 'theme-color', content: SITE_THEME }),
+    `<title>${esc(h.title)}</title>`,
+    tag('meta', { name: 'description', content: h.description }),
+    tag('meta', { property: 'og:title', content: h.ogTitle }),
+    tag('meta', {
+      property: 'og:type',
+      content: input.kind === 'catalog' ? 'website' : 'book',
+    }),
+    h.ogImage === undefined
+      ? ''
+      : tag('meta', { property: 'og:image', content: h.ogImage }),
+    h.canonical === undefined
+      ? ''
+      : tag('link', { rel: 'canonical', href: h.canonical }),
+    ...(assets.icons ?? []).map(icon),
+    ...(assets.preload ?? []).map((href) =>
+      tag('link', {
+        rel: 'preload',
+        href,
+        as: 'font',
+        type: 'font/woff2',
+        crossorigin: '',
+      }),
+    ),
+    ...assets.css.map((href) => tag('link', { rel: 'stylesheet', href })),
+    assets.js === undefined
+      ? ''
+      : `<script type="module" src="${esc(assets.js)}"></script>`,
+  ].join('')
+}
+
+/**
+ * The no-script page's block (rd-prod-w8-1 §4): a book's own address shows that book and the way back to the
+ * shelf; the shelf's address lists its books in the catalog's order (or says it has none).
+ */
+function noScriptOf(
+  input: SitePageInput,
+  makeHref: string | null,
+): NoScriptOptions {
+  if (input.kind === 'book') {
     return {
-      title: site,
-      ogTitle: site,
-      description: homeLead(input.site) ?? homeHead(input.site),
+      makeHref,
+      book: {
+        ...bookOf(input.entry),
+        shelfHref: pageHref(input.catalogHref),
+      },
     }
   }
-  const book = displayBookTitle(input.book.title)
   return {
-    title: `${book} · ${site}`,
-    ogTitle: book,
-    description: bookMeta(
-      input.site.author,
-      pagesOf(input.book.spreads.length),
-    ),
+    makeHref,
+    books: input.books.map((entry) => {
+      const { title, year, color, page } = bookOf(entry)
+      return { title, year, color, page, href: pageHref(entry.href) }
+    }),
   }
 }
 
 /**
- * One complete, deterministic site page: head, viewer assets, the
- * prerendered `SiteApp` markup the entry hydrates, then `#site-data`.
+ * One complete, deterministic site page as a string, with no DOM and no React (rd-prod-w8 §6 P47b, rd-prod-w8-1
+ * §4): the head; the site's root holding the kit's shelf markup the viewer starts from; on every page a
+ * `<noscript>` with the kit's no-script page in a root of its own; then `#site-data`.
  */
 export function renderSitePage(
   input: SitePageInput,
   assets: SitePageAssets,
 ): string {
-  const head = pageHead(input)
-  const pageUrl = sitePageUrl(input.site.url, input.path)
-  const ogImage =
-    input.ogImage === undefined
-      ? undefined
-      : pageUrl === undefined
-        ? input.ogImage
-        : new URL(input.ogImage, pageUrl).href
-  const app = renderToString(<SiteApp input={input} />)
-  const document = renderToStaticMarkup(
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content={THEME} />
-        <title>{head.title}</title>
-        <meta name="description" content={head.description} />
-        <meta property="og:title" content={head.ogTitle} />
-        <meta
-          property="og:type"
-          content={input.kind === 'catalog' ? 'website' : 'book'}
-        />
-        {ogImage === undefined ? null : (
-          <meta property="og:image" content={ogImage} />
-        )}
-        {pageUrl === undefined ? null : <link rel="canonical" href={pageUrl} />}
-        {(assets.preload ?? []).map((href) => (
-          <link
-            key={href}
-            rel="preload"
-            href={href}
-            as="font"
-            type="font/woff2"
-            crossOrigin=""
-          />
-        ))}
-        {assets.css.map((href) => (
-          <link key={href} rel="stylesheet" href={href} />
-        ))}
-        {assets.js === undefined ? null : (
-          <script type="module" src={assets.js} />
-        )}
-      </head>
-      <body>
-        <div
-          id="site-root"
-          className="site"
-          dangerouslySetInnerHTML={{ __html: app }}
-        />
-        {input.kind === 'catalog' && input.books.length > 0 ? (
-          // the case waits for the client layout (D42): without scripts, plain links
-          <noscript>
-            <ul className="ss-noscript" data-testid="site-noscript">
-              {input.books.map((b) => (
-                <li key={b.id}>
-                  <a href={pageHref(b.href)}>{b.title}</a>
-                </li>
-              ))}
-            </ul>
-          </noscript>
-        ) : null}
-        <script
-          type="application/json"
-          id="site-data"
-          dangerouslySetInnerHTML={{ __html: siteDataJson(input) }}
-        />
-      </body>
-    </html>,
-  )
-  return `<!doctype html>${document}`
+  const owner = ownerOf(input.site)
+  const makeHref = makeHrefOf(input.site.madeWith ?? '')
+  const noScript = noScriptMarkup(owner, noScriptOf(input, makeHref))
+  return [
+    '<!doctype html><html lang="en"><head>',
+    head(input, assets),
+    '</head><body>',
+    `<div id="site-root" class="pk-site">${pageMarkup(owner, { makeHref })}</div>`,
+    `<noscript><div class="pk-site is-doc">${noScript}</div></noscript>`,
+    `<script type="application/json" id="site-data">${siteDataJson(input)}</script>`,
+    '</body></html>',
+  ].join('')
 }

@@ -12,6 +12,18 @@ body {
   background: var(--paper);
 }
 
+/* The no-script page (rd-prod-w8-1 2.1): a root of its own in `<noscript>`, in the document's flow over the
+   scripted root, so the window scrolls it (keys, printing, a phone's bars as on any page). Its own layer: without
+   one Chromium's compositor finds the fixed root's layer under the pointer and a wheel turn scrolls nothing. */
+noscript > .pk-site.is-doc {
+  position: relative;
+  inset: auto;
+  height: auto;
+  overflow: visible;
+  z-index: 1;
+  will-change: transform;
+}
+
 /* A book's own type on its cover and spine (D9: Inter, Lora, `/fonts/fonts.css`); the chrome keeps the kit's
    faces. `html` outranks the kit's own `.pk-site` declarations (engine.css). */
 html .pk-site {
