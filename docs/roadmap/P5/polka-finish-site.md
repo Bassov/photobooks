@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-finish-site
+Status: done
 
 P41 of Spec rd-prod-w6 §7 (lane finish-ui, after P40 `polka-finish-pdf`): the Publish and Website cards on the
 Finish sheet, drawn by the kit's `PublishCardView` / `SiteCardView` (`in-app-publish` IP01–IP08, `static-export`
