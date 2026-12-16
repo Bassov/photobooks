@@ -671,9 +671,12 @@ test('S9 a Cyrillic title: the cover’s title in Inter Variable (D9), the lede 
   const title = 'Лето на море'
   await openProduct(page, W900, title)
   await dispatch(page, { type: 'setCoverStyle', patch: { titleFont: 'sans' } })
+  // the side is the cover's face (P35c): it says the front's text
+  await dispatch(page, { type: 'setCoverText', panel: 'front', text: title })
   await openSheet(page, ROWS_13)
-  const cover = sheet(page).locator('.po-tilecover-title')
-  await expect(cover).toHaveText(title)
+  const cover = sheet(page).locator('.pk-finish-book-cover .pk-cover-title')
+  // Type only sets the title one line per span
+  await expect(cover).toHaveText(/^Лето\s*на\s*море$/)
   const face = await cover.evaluate(async (el, t) => {
     const cs = getComputedStyle(el)
     await document.fonts.load(`${cs.fontSize} "Inter Variable"`, t)

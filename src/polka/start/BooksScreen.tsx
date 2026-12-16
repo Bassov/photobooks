@@ -366,7 +366,7 @@ export function BooksScreen({
                   <BookTile
                     key={b.id}
                     book={b}
-                    face={<TileCover summary={b.summary} width={b.coverW} />}
+                    face={<TileCover summary={b.summary} />}
                     line={b.line}
                     onOpen={open(b.id)}
                     onRename={rename(b.id)}
