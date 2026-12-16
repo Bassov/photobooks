@@ -12,7 +12,9 @@ shows a book other than the open one (Books tile) reuses the face's pure parts w
 ## Scope
 
 - [ ] `src/polka/start/TileCover.tsx` (+ test, + `.css` only to remove rules the face replaces): the tile draws the
-      book's cover face (design, colour, title, front photo) from that book's data.
+      kit's cover face from what the book's `BookSummary` holds (the cloth colour, the title and its font, the front
+      photo at its centre, the design R4 reads). A picked design (B, D), the photo's crop and a front text other than
+      the title are not in `BookSummary` (`src/project`, outside this lane): named in the PR body.
 - [ ] `src/polka/finish/**` face lines (`bookSide.ts`, `shows.ts` or the component drawing the side's face; + tests):
       the side draws the same face, if it draws a cover of its own today.
 - [ ] `src/polka/cover/CoverFaceHost.tsx` only if a split is needed (one export, no behaviour change for the cell).

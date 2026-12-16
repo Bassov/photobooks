@@ -75,6 +75,13 @@ describe('TileCover', () => {
     expect(cover.keys).toContain('k2')
   })
 
+  it('leaves an empty title empty, as the cell does (the tile’s line says Untitled book)', () => {
+    const { container } = render(<TileCover summary={{ id: 'b', title: '' }} />)
+    expect(face(container).querySelector('.pk-cover-title')?.textContent).toBe(
+      '',
+    )
+  })
+
   it('shows the photo’s ground while its picture is on its way', () => {
     const { container } = render(
       <TileCover summary={{ id: 'b', title: 'Hill', coverCacheKey: 'k3' }} />,
