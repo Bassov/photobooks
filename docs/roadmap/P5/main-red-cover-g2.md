@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item main-red-cover-g2
+Status: done
 
 `integration` on main 2a2485f is red in e2e shard 14/16 (run 49816402570, both attempts):
 `e2e/polka-cover-designs.spec.ts:479` G2 "Dark colour: text under the pointer" reads `127,128,126` vs the kit's
