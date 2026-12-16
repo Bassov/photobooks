@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { createElement as h, type ReactNode } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { BOOK, bookOf } from "../demo/book"
@@ -9,6 +9,7 @@ import type { PlanCell } from "../types"
 import { emptyCount, Flatplan, missingCount } from "./Flatplan"
 import { Plan, type PlanProps, roomAbove } from "./Plan"
 import { MOVE_MS } from "./take"
+import { staysWords } from "./useBookKeys"
 
 /* `.test.ts` with `createElement`: the root vitest include takes `uikit/src/**\/*.test.ts` only. */
 
@@ -259,5 +260,212 @@ describe("the moved helpers", () => {
     expect(MOVE_MS).toBe(240)
     expect(DEMO_MOVE_MS).toBe(MOVE_MS)
     expect(NOTE_NARROW).toBe(248)
+  })
+})
+
+/* The ends keep their places (Designer Spec rd-prod-w2-1 §3.6): Alt ↑ ↓ at the four places and a single page's row
+   pressed and moved 4 px say the two sentences and ask nothing of the book. */
+
+const ENDS = [
+  spread(20, "1", { side: "right" }),
+  spread(21, "2–3"),
+  spread(22, "4–5"),
+  spread(23, "6–7"),
+  spread(24, "8", { side: "left" }),
+]
+
+describe("staysWords", () => {
+  it("page 1 and Alt ↑ on the pair after it; the last page and Alt ↓ on the pair before it", () => {
+    expect(staysWords(ENDS, 0, -1)).toBe("Page 1 stays the first page")
+    expect(staysWords(ENDS, 0, 1)).toBe("Page 1 stays the first page")
+    expect(staysWords(ENDS, 0, 0)).toBe("Page 1 stays the first page")
+    expect(staysWords(ENDS, 1, -1)).toBe("Page 1 stays the first page")
+    expect(staysWords(ENDS, 1, 1)).toBeNull()
+    expect(staysWords(ENDS, 1, 0)).toBeNull()
+    expect(staysWords(ENDS, 2, -1)).toBeNull()
+    expect(staysWords(ENDS, 2, 1)).toBeNull()
+    expect(staysWords(ENDS, 3, 1)).toBe("Page 8 stays the last page")
+    expect(staysWords(ENDS, 3, -1)).toBeNull()
+    expect(staysWords(ENDS, 3, 0)).toBeNull()
+    expect(staysWords(ENDS, 4, 1)).toBe("Page 8 stays the last page")
+    expect(staysWords(ENDS, 4, -1)).toBe("Page 8 stays the last page")
+  })
+
+  it("a book of pairs, or an end that is a pair: null", () => {
+    expect(staysWords(SPREADS, 0, -1)).toBeNull()
+    expect(staysWords(SPREADS, 2, 1)).toBeNull()
+    expect(staysWords([], 0, 1)).toBeNull()
+    const leftFirst = [spread(1, "1", { side: "left" }), spread(2, "2–3"), spread(3, "4", { side: "right" })]
+    expect(staysWords(leftFirst, 0, 1)).toBeNull()
+    expect(staysWords(leftFirst, 2, -1)).toBeNull()
+  })
+})
+
+describe("Plan: the single ends keep their places", () => {
+  const cells = [COVER, FRONT, ...ENDS, BACK_END, BACK]
+  const actions = () => ({
+    onShuffle: vi.fn(),
+    onAdd: vi.fn(),
+    onDuplicate: vi.fn(),
+    onDelete: vi.fn(),
+    onMove: vi.fn((i: number, by: -1 | 1) => `moved ${String(i)} ${String(by)}`),
+  })
+  const status = (c: HTMLElement) => c.ownerDocument.querySelector(".pk-fp-status")?.textContent ?? null
+  /** A pointer event as the browser sends it (jsdom has no PointerEvent). */
+  const pointer = (type: string, x: number, y: number, id = 1, button = 0) => {
+    const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button })
+    Object.defineProperty(e, "pointerId", { value: id })
+    return e
+  }
+  const reduced = (matches: boolean) => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches, media: q }))
+  }
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it("Alt ↑ ↓ at the four places: the sentence, no move asked; a pair between moves", () => {
+    const a = actions()
+    const { container } = draw({ cells, actions: a, singlePages: true })
+    const at = cellsOf(container)
+    const alt = (i: number, key: "ArrowUp" | "ArrowDown") => {
+      fireEvent.keyDown(at[i] as HTMLElement, { key, altKey: true })
+      return status(container)
+    }
+    expect(alt(2, "ArrowUp")).toBe("Page 1 stays the first page")
+    expect(alt(2, "ArrowDown")).toBe("Page 1 stays the first page")
+    expect(alt(3, "ArrowUp")).toBe("Page 1 stays the first page")
+    expect(alt(6, "ArrowDown")).toBe("Page 8 stays the last page")
+    expect(alt(6, "ArrowUp")).toBe("Page 8 stays the last page")
+    expect(alt(5, "ArrowDown")).toBe("Page 8 stays the last page")
+    expect(a.onMove).not.toHaveBeenCalled()
+    expect(alt(4, "ArrowUp")).toBe("moved 2 -1")
+    expect(a.onMove).toHaveBeenCalledWith(2, -1)
+    expect(alt(3, "ArrowDown")).toBe("moved 1 1")
+  })
+
+  it("without singlePages the ends are pairs: Alt asks the move", () => {
+    const a = actions()
+    const { container } = draw({ cells, actions: a })
+    fireEvent.keyDown(cellsOf(container)[2] as HTMLElement, { key: "ArrowUp", altKey: true })
+    expect(a.onMove).toHaveBeenCalledWith(0, -1)
+    expect(status(container)).toBe("moved 0 -1")
+  })
+
+  it("page 1's row pressed and moved 4 px: the sentence while held, gone 240 ms after the release", () => {
+    vi.useFakeTimers()
+    reduced(false)
+    const onCarry = vi.fn()
+    const { container } = draw({ cells, actions: actions(), onCarry, singlePages: true })
+    const notes = one<HTMLElement>(cellsOf(container)[2] as HTMLElement, ".pk-fp-notes")
+    notes.dispatchEvent(pointer("pointerdown", 100, 100))
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 103, 100))
+    })
+    expect(status(container)).toBeNull()
+    // another pointer moves nothing
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 120, 100, 2))
+    })
+    expect(status(container)).toBeNull()
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 100, 104))
+    })
+    expect(status(container)).toBe("Page 1 stays the first page")
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 140, 140))
+    })
+    expect(status(container)).toBe("Page 1 stays the first page")
+    expect(onCarry).not.toHaveBeenCalled()
+    act(() => {
+      window.dispatchEvent(pointer("pointerup", 140, 140, 2))
+    })
+    act(() => {
+      window.dispatchEvent(pointer("pointerup", 140, 140))
+    })
+    act(() => {
+      vi.advanceTimersByTime(239)
+    })
+    expect(status(container)).toBe("Page 1 stays the first page")
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(status(container)).toBeNull()
+    // the listeners are gone: a later move says nothing
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 300, 300))
+    })
+    expect(status(container)).toBeNull()
+  })
+
+  it("the last page with reduced motion: gone at the release; a later sentence is not taken by the old timer", () => {
+    vi.useFakeTimers()
+    reduced(true)
+    const { container } = draw({ cells, actions: actions(), onCarry: vi.fn(), singlePages: true })
+    const notes = one<HTMLElement>(cellsOf(container)[6] as HTMLElement, ".pk-fp-notes")
+    notes.dispatchEvent(pointer("pointerdown", 0, 0))
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 4, 0))
+    })
+    expect(status(container)).toBe("Page 8 stays the last page")
+    act(() => {
+      window.dispatchEvent(pointer("pointercancel", 4, 0))
+    })
+    act(() => {
+      vi.advanceTimersByTime(0)
+    })
+    expect(status(container)).toBeNull()
+    // a press released before it moved says nothing
+    notes.dispatchEvent(pointer("pointerdown", 0, 0))
+    act(() => {
+      window.dispatchEvent(pointer("pointerup", 1, 0))
+    })
+    expect(status(container)).toBeNull()
+    // the old sentence's timer does not take a newer one
+    reduced(false)
+    notes.dispatchEvent(pointer("pointerdown", 0, 0))
+    act(() => {
+      window.dispatchEvent(pointer("pointermove", 0, 5))
+      window.dispatchEvent(pointer("pointerup", 0, 5))
+    })
+    fireEvent.keyDown(cellsOf(container)[4] as HTMLElement, { key: "ArrowUp", altKey: true })
+    act(() => {
+      vi.advanceTimersByTime(240)
+    })
+    expect(status(container)).toBe("moved 2 -1")
+  })
+
+  it("no sentence: a pair's row, the row's right end, another button, out of Arrange, a book of pairs", () => {
+    const cases: [Partial<PlanProps>, number, string, number][] = [
+      [{ onCarry: vi.fn(), singlePages: true }, 3, ".pk-fp-notes", 0],
+      [{ onCarry: vi.fn(), singlePages: true }, 2, ".pk-fp-end", 0],
+      [{ onCarry: vi.fn(), singlePages: true }, 2, ".pk-fp-notes", 1],
+      [{ onCarry: vi.fn(), singlePages: true }, 2, ".pk-fp-paper", 0],
+      [{ singlePages: true }, 2, ".pk-fp-notes", 0],
+      [{ onCarry: vi.fn() }, 2, ".pk-fp-notes", 0],
+    ]
+    for (const [props, at, sel, button] of cases) {
+      const { container } = draw({ cells, actions: actions(), ...props })
+      one<HTMLElement>(cellsOf(container)[at] as HTMLElement, sel).dispatchEvent(pointer("pointerdown", 0, 0, 1, button))
+      act(() => {
+        window.dispatchEvent(pointer("pointermove", 20, 20))
+      })
+      expect(status(container), `${sel} of ${String(at)}`).toBeNull()
+      act(() => {
+        window.dispatchEvent(pointer("pointerup", 20, 20))
+      })
+      cleanup()
+    }
+  })
+
+  it("a press hushes the keys' sentence", () => {
+    const { container } = draw({ cells, actions: actions(), onCarry: vi.fn(), singlePages: true })
+    fireEvent.keyDown(cellsOf(container)[2] as HTMLElement, { key: "ArrowUp", altKey: true })
+    expect(status(container)).toBe("Page 1 stays the first page")
+    act(() => {
+      one<HTMLElement>(container, ".pk-fp-grid").dispatchEvent(pointer("pointerdown", 0, 0))
+    })
+    expect(status(container)).toBeNull()
   })
 })

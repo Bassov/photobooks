@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react"
+import type { PlanCell } from "../types"
 import type { SpreadActions } from "./Plan"
 
 /* The whole book's keys (Designer spec rd-book 4.7; hand-off 4.7, `33` row 1). Every cell takes focus; the book is
@@ -27,6 +28,20 @@ const spreadId = (key: number) => `spread-${String(key)}`
 const columnsOf = (grid: HTMLElement) =>
   Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length)
 
+/** The ends keep their places (Designer Spec rd-prod-w2-1 §3.6): the status line's sentence when spread `index` of
+ *  `spreads` would move by `by` (Alt ↑ -1, Alt ↓ 1; a press moved on its row 0) at a single first or last page:
+ *  `Page 1 stays the first page` for page 1 and Alt ↑ on the pair after it, `Page 110 stays the last page` for the
+ *  last page and Alt ↓ on the pair before it; null where a move may go (and in a book of pairs, whose cells have
+ *  no `side`). */
+export function staysWords(spreads: readonly PlanCell[], index: number, by: -1 | 0 | 1): string | null {
+  const first = spreads[0]
+  const last = spreads.at(-1)
+  const end = spreads.length - 1
+  if (first?.side === "right" && (index === 0 || (index === 1 && by < 0))) return `Page ${first.label} stays the first page`
+  if (last?.side === "left" && (index === end || (index === end - 1 && by > 0))) return `Page ${last.label} stays the last page`
+  return null
+}
+
 export interface BookKeys {
   /** The cell's tabIndex: 0 for the book's one Tab stop, -1 for the others. */
   tabIndexAt: (at: number) => 0 | -1
@@ -35,8 +50,11 @@ export interface BookKeys {
   onBlur: (e: FocusEvent<HTMLDivElement>) => void
   /** The status line's sentence after a move, until another key, a press or the focus leaving the book. */
   said: { text: string; id: number } | null
-  /** A press in the book: the status line goes. */
-  hush: () => void
+  /** A press in the book: the status line goes; with `id`, only if that sentence still stands. */
+  hush: (id?: number) => void
+  /** A sentence of the pointer's (a single page's row pressed and moved): it stands, replacing the one standing;
+   *  its id. */
+  say: (text: string) => number
   /** A spread's menu closed: if the keys opened it, the focus goes back to the cell in its place. */
   onMenuClose: () => void
 }
@@ -46,6 +64,7 @@ export function useBookKeys(
   keys: readonly number[],
   actions: SpreadActions | undefined,
   focusAt: number | undefined,
+  spreads: readonly PlanCell[],
 ): BookKeys {
   const ids = useMemo(() => [...FRONT, ...keys.map(spreadId), ...BACK], [keys])
   const [current, setCurrent] = useState(() => {
@@ -79,8 +98,16 @@ export function useBookKeys(
     if (id) setCurrent(id)
   }
 
-  const hush = useCallback(() => {
-    setSaid(null)
+  // the standing sentence's id, read by `say` and `hush` between renders
+  const sid = useRef(0)
+  const tell = useCallback((text: string) => {
+    sid.current += 1
+    const id = sid.current
+    setSaid({ text, id })
+    return id
+  }, [])
+  const hush = useCallback((id?: number) => {
+    if (id === undefined || id === sid.current) setSaid(null)
   }, [])
 
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
@@ -103,10 +130,13 @@ export function useBookKeys(
     if (e.altKey) {
       if (!vertical) return
       e.preventDefault()
-      const text = index >= 0 ? actions?.onMove?.(index, e.key === "ArrowUp" ? -1 : 1) : null
+      const by = e.key === "ArrowUp" ? -1 : 1
+      // at a single end nothing is asked of the book: the sentence says why
+      const stays = index >= 0 ? staysWords(spreads, index, by) : null
+      const text = stays ?? (index >= 0 ? actions?.onMove?.(index, by) : null)
       if (!text) return
       pending.current = true
-      setSaid((s) => ({ text, id: (s?.id ?? 0) + 1 }))
+      tell(text)
       return
     }
     // the arrows walk the cells as drawn: cells away from the book (endpapers off, rd-cover C13) are stepped over
@@ -159,5 +189,5 @@ export function useBookKeys(
     })
   }, [grid])
 
-  return { tabIndexAt, onKeyDown, onFocus, onBlur, said, hush, onMenuClose }
+  return { tabIndexAt, onKeyDown, onFocus, onBlur, said, hush, say: tell, onMenuClose }
 }
