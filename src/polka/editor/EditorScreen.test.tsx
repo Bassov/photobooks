@@ -49,6 +49,7 @@ const { getView, open, openCover, openEndpaper, resetView } =
 const { end, getCarry, start } = await import('./state/carry')
 const { getReplace, replaceIn } = await import('./state/replace')
 const { editorToasts, say } = await import('./state/toasts')
+const { getMode, setMode } = await import('./state/mode')
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -162,6 +163,37 @@ describe('EditorScreen', () => {
     busy()
     act(() => {
       project.setBook('b2')
+    })
+    expectFresh()
+  })
+
+  it('the restored book’s id arriving keeps what was done meanwhile', () => {
+    project.setBook(null)
+    render(<EditorScreen />)
+    act(() => {
+      open('s1')
+      setMode('design')
+      say({ key: 'k', text: 'Kept' })
+    })
+    act(() => {
+      project.setBook('b1')
+    })
+    expect(getView().view).toBe('spread')
+    expect(getMode()).toBe('design')
+    expect(editorToasts.visible).toHaveLength(1)
+    // then another book does start again
+    act(() => {
+      project.setBook('b2')
+    })
+    expectFresh()
+    expect(getMode()).toBe('arrange')
+  })
+
+  it('a book left for no book starts again', () => {
+    render(<EditorScreen />)
+    busy()
+    act(() => {
+      project.setBook(null)
     })
     expectFresh()
   })
