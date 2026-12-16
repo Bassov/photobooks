@@ -331,6 +331,8 @@ test('opening: the book stays in hand until its first pictures are decoded, then
   release()
   await expect(front(page)).toHaveClass(/\bis-revealed\b/)
   await expect(num(page)).toHaveText('Title')
+  // released pictures may still be in flight when the test returns: let their routes go quietly
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('opening: a book.json that does not come leaves the book closed in hand with the site toast', async ({
@@ -505,7 +507,8 @@ test('R5 RD06 All pages: G opens one cell a view at the thumb file; Enter on a c
   // Lake: 5 spreads, the title and the end
   await expect(cells).toHaveCount(7)
   await expect(cells.nth(2).locator('.ps-face-page img').first()).toBeVisible()
-  expect(asked.some((p) => p.endsWith('-480.jpg'))).toBe(true)
+  // the img element shows before its request reaches the route that records it
+  await expect.poll(() => asked.some((p) => p.endsWith('-480.jpg'))).toBe(true)
   await cells.nth(3).focus()
   await page.keyboard.press('Enter')
   await expect(front(page).locator('.ps-rd-grid')).toBeHidden()
