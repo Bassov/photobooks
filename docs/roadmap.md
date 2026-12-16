@@ -404,6 +404,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [craft-dead-modules](roadmap/P5/craft-dead-modules.md) — Bug: /next-roadmap-item craft-dead-modules
 - [ ] [lite] [demo-design-menu-spread](roadmap/P5/demo-design-menu-spread.md) — Bug: /next-roadmap-item demo-design-menu-spread
 - [ ] [feature] [review-f6a-pdf-matches-screen](roadmap/P5/review-f6a-pdf-matches-screen.md) — Bug: /next-roadmap-item review-f6a-pdf-matches-screen
+- [ ] [feature] [review-f6c-heic-print](roadmap/P5/review-f6c-heic-print.md) — Bug: /next-roadmap-item review-f6c-heic-print
 - [ ] [feature] [demo-photo-move](roadmap/P5/demo-photo-move.md) — Bug: /next-roadmap-item demo-photo-move
 - [ ] [lite] [demo-photo-section](roadmap/P5/demo-photo-section.md) — Bug: /next-roadmap-item demo-photo-section
 - [ ] [feature] [craft-ts-colour-check](roadmap/P5/craft-ts-colour-check.md) — Bug: /next-roadmap-item craft-ts-colour-check

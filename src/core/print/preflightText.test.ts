@@ -304,3 +304,45 @@ describe('preflightRows', () => {
     expect(row?.text).toBe('1 photo isn’t sRGB (other RGB), colours may shift')
   })
 })
+
+describe('preflightRows: photos the print decoder cannot open', () => {
+  const named = (page: number, file: string): PreflightIssue => ({
+    ...issue('asset-unreadable', page),
+    file,
+  })
+
+  it('names one file, or counts and lists each file once', () => {
+    expect(texts([named(3, 'IMG_1.HEIC')])).toEqual([
+      'IMG_1.HEIC can’t be read and prints as blank paper · page 3',
+    ])
+    expect(
+      texts([
+        named(3, 'IMG_1.HEIC'),
+        named(5, 'IMG_1.HEIC'),
+        named(6, 'IMG_2.HEIC'),
+      ]),
+    ).toEqual([
+      '3 photos can’t be read and print as blank paper: IMG_1.HEIC, IMG_2.HEIC · pages 3, 5, 6',
+    ])
+  })
+
+  it('counts photos without a path', () => {
+    expect(texts([issue('asset-unreadable', 3)])).toEqual([
+      '1 photo can’t be read and prints as blank paper · page 3',
+    ])
+    expect(
+      texts([issue('asset-unreadable', 3), issue('asset-unreadable', 4)]),
+    ).toEqual(['2 photos can’t be read and print as blank paper · pages 3, 4'])
+  })
+
+  it('names the front cover photo when it has a path', () => {
+    expect(texts([issue('cover-asset-unreadable')])).toEqual([
+      'Front cover photo can’t be read and prints as blank paper',
+    ])
+    expect(
+      texts([{ ...issue('cover-asset-unreadable'), file: 'IMG_3.HEIC' }]),
+    ).toEqual([
+      'Front cover photo IMG_3.HEIC can’t be read and prints as blank paper',
+    ])
+  })
+})
