@@ -16,15 +16,15 @@ Files: `e2e/polka-site-shelf.spec.ts` (keep M1–M4); fixes only in `src/shelf/m
 `src/site/**`, `src/shelf/slots/reader.ts`, `src/shelf/reader/**`, `src/polka/**`, `src/editor/**`, `src/core/**`,
 `src/render/**`, `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, old site specs.
 
-- [ ] SH02, SH01, SH03–SH06: 1, 8, 3, 6, 12, 30 books through `?books=<n>`, boxes as the kit's.
-- [ ] SH07, SH08: 100 books: the long row, the map under the count, the pointer over the map (D10.10).
-- [ ] LM01–LM03: 19 stays a row, 20 is the long row; an upright tablet takes the strip from 9.
-- [ ] BK01–BK03: the three poses with a product book.
-- [ ] SH09–SH14: 390 × 844, 844 × 390, 820 × 1180: the pile, the strip with its map, the side form.
-- [ ] SH15: keys ← → Home End and the Tab order as the kit's (Enter opens only after P48a: left to P48a).
-- [ ] SH18: `?books=0` → `No books on this shelf yet.`; SH20: the paper alone while the data and the chrome font are
+- [x] SH02, SH01, SH03–SH06: 1, 8, 3, 6, 12, 30 books through `?books=<n>`, boxes as the kit's.
+- [x] SH07, SH08: 100 books: the long row, the map under the count, the pointer over the map (D10.10).
+- [x] LM01–LM03: 19 stays a row, 20 is the long row; an upright tablet takes the strip from 9.
+- [x] BK01–BK03: the three poses with a product book.
+- [x] SH09–SH14: 390 × 844, 844 × 390, 820 × 1180: the pile, the strip with its map, the side form.
+- [x] SH15: keys ← → Home End and the Tab order as the kit's (Enter opens only after P48a: left to P48a).
+- [x] SH18: `?books=0` → `No books on this shelf yet.`; SH20: the paper alone while the data and the chrome font are
       held (real time).
-- [ ] SH16 (P48b), SH17 (cannot arise on static addresses), SH21 (`credits: false`): not built here; the PR body
+- [x] SH16 (P48b), SH17 (cannot arise on static addresses), SH21 (`credits: false`): not built here; the PR body
       says why.
 - **Browser check:** `/shelf.html?books=100` at 1440 × 900 beside `/uikit/#/full/personal-site?scenario=100 books`:
   the long row, the map under the count; wheel moves the row.
@@ -40,3 +40,10 @@ Files: `e2e/polka-site-shelf.spec.ts` (keep M1–M4); fixes only in `src/shelf/m
   `Make your own` absent on `localhost`.
 - M1–M4 still green; `pnpm typecheck`, `pnpm deps`, `pnpm knip` green; unit tests for any `src/shelf/model/**`
   change; the PR body lists each table row and each Must with how it is met (or why not built here).
+
+## Done
+
+`e2e/polka-site-shelf.spec.ts` compares every row with the kit's page in the same window (33 tests). Fixes:
+`Book.views` from the page count (`src/shelf/model/bookOf.ts`, the book ajar fanned one leaf), the root's paper
+before the data is in (`src/shelf/site.css`). S4's 50 ms frame target is a perf-lane gate; locally (WSL, load 16–31)
+both the product and the kit's own `100 books` exceed it in render time, not script.
