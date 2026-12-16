@@ -16,13 +16,13 @@ Files: `src/shelf/slots/head.ts`, `src/site/renderSitePage.tsx` (a string writer
 `shelf.html`, `site.html`, `vite.config.ts`, `src/polka/**`, `src/editor/**`, `src/core/**`, `src/render/**`,
 check/dep/knip config, old site specs and `siteSystem.css` (only `static-export` lines that pin the old list).
 
-- [ ] `<head>`: today's, unchanged (title, description, canonical, `og:`, share image, icon) + preload of the chrome
+- [x] `<head>`: today's, unchanged (title, description, canonical, `og:`, share image, icon) + preload of the chrome
       face's latin file and Inter's.
-- [ ] `<body>`: the site's root with `pageMarkup(owner, { makeHref })`, then `<noscript><div class="pk-site is-doc">` + `noScriptMarkup(owner, …)` on every page, then the data and the viewer's script.
-- [ ] SH19: the catalog in its order through `bookOf(entry)` with `href: pageHref(entry.href)`; empty → `NO_BOOKS`.
-- [ ] A book's own address: `book` = `bookOf(input.entry)`, `shelfHref` through today's back-link guard.
-- [ ] The sheet via `assets.css` (nothing inlined); `ul.ss-noscript` / `site-noscript` no longer written.
-- [ ] While a book is open `document.title` is that book page's title; back on the shelf, the home's.
+- [x] `<body>`: the site's root with `pageMarkup(owner, { makeHref })`, then `<noscript><div class="pk-site is-doc">` + `noScriptMarkup(owner, …)` on every page, then the data and the viewer's script.
+- [x] SH19: the catalog in its order through `bookOf(entry)` with `href: pageHref(entry.href)`; empty → `NO_BOOKS`.
+- [x] A book's own address: `book` = `bookOf(input.entry)`, `shelfHref` through today's back-link guard.
+- [x] The sheet via `assets.css` (nothing inlined); `ul.ss-noscript` / `site-noscript` no longer written.
+- [x] While a book is open `document.title` is that book page's title; back on the shelf, the home's.
 - **Browser check:** the written site with scripts off at 1440 × 900 and 390 × 844 beside the kit's `No script`
   and `No script, phone`: header, line, list, footer.
 
