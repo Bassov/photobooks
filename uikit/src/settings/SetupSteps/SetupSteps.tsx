@@ -41,7 +41,7 @@ export function SetupStep({ n, title, state, result, onChange, changeOff, change
         </b>
         {done && result ? <CutText text={result} className="pk-set-step-r" /> : null}
         {done && onChange ? (
-          <Link className="pk-set-step-change" isDisabled={changeOff} onPress={onChange}>
+          <Link className="pk-set-step-change" isDisabled={changeOff === true} onPress={onChange}>
             {changeLabel}
           </Link>
         ) : null}

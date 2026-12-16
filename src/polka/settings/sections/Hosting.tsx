@@ -27,6 +27,7 @@ import {
   whyOf,
   withMessage,
 } from '../hostingModel'
+import { SetupHost } from '../SetupHost'
 import { useKeys } from '../useKeys'
 
 type KeysState = ReturnType<KeysMachine['getState']>
@@ -153,6 +154,13 @@ function KeyWay({ state, keys, ids }: KeyWayProps) {
         onLeave={leave}
         onConnect={connect}
         onCancel={replacing ? keys.cancelReplace : undefined}
+        swap={
+          replacing
+            ? undefined
+            : () => {
+                keys.setWay('setup')
+              }
+        }
       />
       <HelpCardHost marked={phase === 'failed' ? markedBy(code) : 0} />
     </>
@@ -208,6 +216,11 @@ function useStepFocus(state: KeysState, ids: Ids) {
     const before = was.current
     was.current = state
     const kept = state.summary !== null && !state.replacing
+    // a setup that ended while the section stood: the kept key's page, focus on `Check again`
+    if (before.loaded && before.summary === null && kept) {
+      document.getElementById(ids.check)?.focus()
+      return
+    }
     if (before.phase === 'checking' && kept) {
       if (state.phase === 'connected') {
         document.getElementById(ids.check)?.focus()
@@ -232,9 +245,10 @@ function useStepFocus(state: KeysState, ids: Ids) {
   }, [state, ids])
 }
 
-/** Hosting's column (Designer Spec rd-prod-w7 §7 P45b; kit `settings-hosting`): with no key kept, or one being
- *  replaced, the keys typed by hand and the help card beside them; else the kept key's page. The setup way (P45c)
- *  is not built: with no key, and after `Forget key`, the keys way opens. */
+/** Hosting's column (Designer Spec rd-prod-w7 §7 P45b, P45c; kit `settings-hosting`, `settings-hosting-setup`):
+ *  with no key kept, the way the keys machine names (setup first; after `Forget key`, the way the key came from),
+ *  each with the link to the other; over a kept key being replaced, the keys typed by hand; else the kept key's
+ *  page. */
 export function Hosting() {
   const { state, keys } = useKeys()
   const base = useId()
@@ -248,6 +262,15 @@ export function Hosting() {
   if (!state.loaded) return null
   if (state.summary !== null && !state.replacing) {
     return <Kept state={state} keys={keys} ids={ids} />
+  }
+  if (!state.replacing && state.way === 'setup') {
+    return (
+      <SetupHost
+        swap={() => {
+          keys.setWay('manual')
+        }}
+      />
+    )
   }
   return (
     <KeyWay
