@@ -713,3 +713,182 @@ test.describe('R9 the phone, 390 × 844', () => {
     await expect(site(page).locator('.ps-zoom-n')).toHaveText('150 %')
   })
 })
+
+/** A clip of the window as `cols` × `rows` cells of mean RGB, decoded in the page. */
+async function cells(page: Page, box: Box, cols: number, rows: number) {
+  const png = await page.screenshot({ clip: box })
+  return page.evaluate(
+    async ({ bytes, cols, rows }) => {
+      const img = await createImageBitmap(
+        new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
+      )
+      const c = new OffscreenCanvas(img.width, img.height)
+      const ctx = c.getContext('2d')
+      if (!ctx) throw new Error('no 2d')
+      ctx.drawImage(img, 0, 0)
+      const { data, width, height } = ctx.getImageData(
+        0,
+        0,
+        img.width,
+        img.height,
+      )
+      const out: number[][] = []
+      for (let r = 0; r < rows; r++)
+        for (let k = 0; k < cols; k++) {
+          const sum = [0, 0, 0]
+          let n = 0
+          for (
+            let y = Math.floor((r * height) / rows);
+            y < Math.floor(((r + 1) * height) / rows);
+            y++
+          )
+            for (
+              let x = Math.floor((k * width) / cols);
+              x < Math.floor(((k + 1) * width) / cols);
+              x++
+            ) {
+              const i = (y * width + x) * 4
+              for (let j = 0; j < 3; j++)
+                sum[j] = (sum[j] ?? 0) + (data[i + j] ?? 0)
+              n++
+            }
+          out.push(sum.map((s) => s / Math.max(1, n)))
+        }
+      return out
+    },
+    { bytes: [...png], cols, rows },
+  )
+}
+
+/**
+ * Two pages' cells side by side (R8 F2). Left out: the last row (the half clips the face's last px) and the last two
+ * columns (the kit's gutter fade, 7 % of the page, on a left page's spine side). Each picture's own paper is its
+ * top-left cell; an ink cell is one far from its paper in both.
+ */
+function compareFaces(
+  got: number[][],
+  want: number[][],
+  cols: number,
+  rows: number,
+) {
+  const [paperGot, paperWant] = [got[0], want[0]]
+  const at = Array.from({ length: (rows - 1) * cols }, (_, i) => i).filter(
+    (i) => i % cols < cols - 2,
+  )
+  const d = at.map((i) => far(got[i], want[i]))
+  const ink = at.filter(
+    (i) => far(got[i], paperGot) > 40 && far(want[i], paperWant) > 40,
+  )
+  const inkD = ink.map((i) => far(got[i], want[i])).sort((a, b) => a - b)
+  const share = (q: number) => inkD[Math.floor(q * (inkD.length - 1))] ?? 0
+  return {
+    paperDelta: far(paperGot, paperWant),
+    ink,
+    inkMedian: share(0.5),
+    inkP90: share(0.9),
+    max: Math.max(...d),
+  }
+}
+
+/** The face of the page on screen when it holds the designed title, else null. */
+const titleFace = (page: Page) =>
+  front(page).evaluate((f) => {
+    const half = [...f.querySelectorAll('.ps-rd-half')].find((h) => {
+      const r = h.getBoundingClientRect()
+      return r.x >= 0 && r.right <= window.innerWidth + 0.5
+    })
+    const face = half?.querySelector('.ps-face')
+    const box = half?.getBoundingClientRect()
+    const title = [
+      ...(half?.querySelectorAll('.spread-frame-text') ?? []),
+    ].find((t) => {
+      const r = t.getBoundingClientRect()
+      return box !== undefined && r.x >= box.x && r.right <= box.right
+    })
+    if (!face || !title) return null
+    const r = face.getBoundingClientRect()
+    return { x: r.x, y: r.y, width: r.width, height: r.height }
+  })
+
+/** → on the phone until the page on screen holds the title; its face's box at rest. */
+async function toTitlePage(page: Page): Promise<Box> {
+  for (let i = 0; i < 10; i++) {
+    const now = (await num(page).textContent()) ?? ''
+    await page.keyboard.press('ArrowRight')
+    await expect(num(page)).not.toHaveText(now)
+    await restingAll([front(page).locator('.ps-rd-half')], STILL)
+    const face = await titleFace(page)
+    if (face) return face
+  }
+  throw new Error('no page with the title')
+}
+
+/** Every picture in `scope` loaded, decoded and faded in (the kit's 240 ms fade), then a still frame. */
+async function settled(page: Page, scope: string) {
+  await page.waitForFunction(
+    (sel) =>
+      [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)].every(
+        (img) => img.complete && getComputedStyle(img).opacity === '1',
+      ),
+    scope,
+  )
+  await realTime(page, 400)
+}
+
+test.describe('R8 F2 on the phone, 390 × 844', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+
+  test('R8 F2 the page with a Lora title and a 12° frame paints as site.html phone slide paints it', async ({
+    page,
+  }) => {
+    const data = designed(sampleData('alps'))
+    await publish(page, { books: [data] })
+    await shelf(page, '/shelf.html')
+    await open(page)
+    // → until the page on screen holds the title
+    const mine = await toTitlePage(page)
+    await settled(page, '.ps-reader-front .ps-rd-half')
+    const COLS = 24
+    const ROWS = 29
+    const got = await cells(page, mine, COLS, ROWS)
+
+    // the same page in today's site.html phone slide (SpreadView in the DOM)
+    const json = JSON.stringify(data).replaceAll('<', '\\u003c')
+    await page.route('**/site.html*', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(
+        '</body>',
+        `<script type="application/json" id="site-data">${json}</script></body>`,
+      )
+      await route.fulfill({ response, body })
+    })
+    await page.goto('/site.html#p6')
+    const paper = page
+      .getByTestId('ps-paper')
+      .filter({ hasText: 'Morning on the lake' })
+    await expect(paper).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await settled(page, '[data-testid="ps-paper"]')
+    const theirs = need(await paper.boundingBox())
+    const want = await cells(page, theirs, COLS, ROWS)
+
+    // the same page, scaled: the face's box is the slide's within a pixel's share
+    expect(
+      Math.abs(mine.width / mine.height - theirs.width / theirs.height),
+    ).toBeLessThan(0.01)
+    const cmp = compareFaces(got, want, COLS, ROWS)
+    // the papers differ by the kit's page colour only (`--page` under the face, white under the old slide)
+    expect(cmp.paperDelta).toBeLessThan(45)
+    // enough of the page is the photo, its frame and the title for the comparison to mean something
+    expect(cmp.ink.length).toBeGreaterThan(150)
+    // ink and photo cells: the same pixels but at the edges the 3 % scale between the two boxes moves (measured: median
+    // 6, p90 31, max 59 with the papers 35 apart); the same page one cell (15 px) off gives median 52, p90 266, max 497
+    expect(cmp.inkMedian).toBeLessThan(12)
+    expect(cmp.inkP90).toBeLessThan(45)
+    expect(cmp.max).toBeLessThan(cmp.paperDelta + 45)
+  })
+})
