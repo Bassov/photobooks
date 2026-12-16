@@ -56,11 +56,34 @@ afterEach(() => {
 
 describe('places', () => {
   it('is null for every place not built on main', () => {
-    const { missing, ...rest } = places()
-    const { missing: none, ...unbuilt } = NONE
+    const { missing, 'settings:hosting': hosting, ...rest } = places()
+    const { missing: none, 'settings:hosting': noHosting, ...unbuilt } = NONE
     expect(none).toBeNull()
+    expect(noHosting).toBeNull()
     expect(rest).toStrictEqual(unbuilt)
+    expect(hosting).not.toBeNull()
     expect(missing).not.toBeNull()
+  })
+
+  it('settings:hosting: opens Settings on Hosting, Back to the book', async () => {
+    const { getSettings, resetSettingsForTests } =
+      await import('../settings/settingsStore')
+    const closeThen = vi.fn((after: () => void) => {
+      after()
+    })
+    show(
+      [{ ...ROW, shows: 'settings:hosting' }],
+      'settings:hosting',
+      closeThen,
+      places(),
+    )
+    expect(closeThen).toHaveBeenCalledTimes(1)
+    expect(getSettings()).toEqual({
+      open: true,
+      section: 'Hosting',
+      back: 'book',
+    })
+    resetSettingsForTests()
   })
 
   it('missing: opens the tray’s review of missing files', async () => {

@@ -15,6 +15,7 @@ import {
   StartScreen,
 } from '../kitStart'
 import {
+  onStartMenu,
   START_ERROR_KEY,
   startErrorToast,
   StartToasts,
@@ -29,8 +30,8 @@ const retryRestore = () => {
 /** No screen's drop (the session not read yet): no frame, nothing refused. */
 const NO_DROP: FolderDrop = { over: false, handlers: {} }
 
-/** `Shortcuts` and `Settings` are off rows until P20 and P43 ship their screens. */
-const OFF_ROWS: NonNullable<StartBarProps['off']> = ['shortcuts', 'settings']
+/** `Shortcuts` is an off row until P20 ships its screen. */
+const OFF_ROWS: NonNullable<StartBarProps['off']> = ['shortcuts']
 
 export interface StartFrameProps {
   /** The session is not read yet: the bar alone, `aria-busy` on the root. */
@@ -73,7 +74,7 @@ export function StartFrame({
 
   return (
     <StartScreen
-      bar={<StartBar ref={bar} off={OFF_ROWS} />}
+      bar={<StartBar ref={bar} off={OFF_ROWS} onMenu={onStartMenu} />}
       drop={busy ? NO_DROP : drop}
       toasts={toasts}
     >
