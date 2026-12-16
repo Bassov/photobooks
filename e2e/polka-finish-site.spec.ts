@@ -193,6 +193,15 @@ async function openSheet(page: Page, hosting: object | null | undefined) {
   await finishButton(page).click()
   await expect(sheet(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
+  // The sheet rises in (`pk-finish-rise`, scale 0.985 → 1): boxes read mid-rise are ~1 % short.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
 }
 
 async function closeSheet(page: Page) {
