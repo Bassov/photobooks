@@ -300,15 +300,13 @@ async function pixelLeftOf(el: Locator, dx: number): Promise<number[]> {
 
 /**
  * The double ring of the bar's current swatch: the solid ink of its 2 px line (2 to 4 px off the swatch's left edge,
- * past the 2 px surface gap), read as the darkest pixel across that band at the swatch's middle. One fixed point
- * lands on a pixel the ring's or the gap's anti-aliased edge still tints by a few levels when the swatch stands at
- * another sub-pixel offset (CI's kit bar vs the product's), so the band is scanned, not one point. Returns the pixel
- * and the boxes it was read in, for the failure message.
+ * past the 2 px surface gap), read as the darkest pixel across that band at the swatch's middle. Returns the pixel,
+ * the band and the boxes it was read in, for the failure message.
  */
-async function swatchRing(
+async function ringBand(
   page: Page,
   colour: string,
-): Promise<{ px: number[]; at: string }> {
+): Promise<{ px: number[]; band: number[][]; at: string }> {
   const frame = page.locator('.pk-frame')
   const b = need(await swatch(page, colour).boundingBox(), 'box')
   const f = need(await frame.boundingBox(), 'frame')
@@ -323,8 +321,43 @@ async function swatchRing(
   const px = band.reduce((a, c) => (ink(c) < ink(a) ? c : a))
   return {
     px,
+    band,
     at: `swatch ${String(b.x)},${String(b.y)} frame ${String(f.x)},${String(f.y)} band ${JSON.stringify(band)}`,
   }
+}
+
+/**
+ * The swatch ring once the bar is still: its finite animations and transitions ended, then two reads in a row the
+ * same band. A ring read while the bar still eases (the kit page's first frames, a swatch's lift easing back) is a
+ * blend a few levels off its paint, and lands on either side of the tolerance from run to run.
+ */
+async function swatchRing(
+  page: Page,
+  colour: string,
+): Promise<{ px: number[]; at: string }> {
+  await expect
+    .poll(() =>
+      page
+        .locator('.pk-coverbar')
+        .evaluate(
+          (el) =>
+            el
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+              .length,
+        ),
+    )
+    .toBe(0)
+  let last = ''
+  let read = await ringBand(page, colour)
+  await expect
+    .poll(async () => {
+      last = JSON.stringify(read.band)
+      read = await ringBand(page, colour)
+      return JSON.stringify(read.band) === last
+    })
+    .toBe(true)
+  return { px: read.px, at: read.at }
 }
 
 /** How the product reaches a "Dark colour: …" scenario's start once its design and colour are picked, and the mark
