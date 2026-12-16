@@ -24,6 +24,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
     '../../uikit/src/book/CaptionField/CaptionField.tsx',
     // P11b (polka-whole-book): the whole book.
     '../../uikit/src/book/Flatplan/Plan.tsx',
+    // P31b (polka-master-tags): the whole book's take of a carried master.
+    '../../uikit/src/book/Flatplan/take.ts',
     // P13 (polka-place-replace): the carried photos and the white of a page.
     '../../uikit/src/book/Carried/Carried.tsx',
     '../../uikit/src/book/PageDrop/PageDrop.tsx',
@@ -32,8 +34,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
 )
 
 describe('polka kit book door', () => {
-  it('resolves each of the 19 book modules', () => {
-    expect(Object.keys(modules)).toHaveLength(19)
+  it('resolves each of the 20 book modules', () => {
+    expect(Object.keys(modules)).toHaveLength(20)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }
