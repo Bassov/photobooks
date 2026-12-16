@@ -16,6 +16,7 @@ import { subscribeRelink } from '../../editor/relink/statusStore'
 import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
+import { masterTag } from '../editor/masters/masterTag'
 import { MastersAbove } from '../editor/slots/Masters'
 import { useMode } from '../editor/state/mode'
 import { open, openCover } from '../editor/state/view'
@@ -194,6 +195,7 @@ export function PlanHost() {
         }}
         mode={mode}
         above={<MastersAbove />}
+        tag={masterTag}
         shuffleOff={() => true}
         onOpen={(i) => {
           const id = ids[i]
