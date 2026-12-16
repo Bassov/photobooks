@@ -18,6 +18,7 @@ export const PREFLIGHT_RULE_IDS = [
   'page-count-step',
   'asset-missing',
   'asset-modified',
+  'asset-unreadable',
   'dpi-below-min',
   'dpi-below-warn',
   'empty-image-frame',
@@ -26,6 +27,7 @@ export const PREFLIGHT_RULE_IDS = [
   'bleed-hazard',
   'cover-asset-missing',
   'cover-asset-modified',
+  'cover-asset-unreadable',
   'cover-dpi-below-min',
   'cover-dpi-below-warn',
   'cover-not-srgb',
@@ -71,6 +73,7 @@ export function preflightRules(): Record<PreflightRuleId, PreflightRuleSpec> {
     'page-count-step': pages('error', 'add-pages'),
     'asset-missing': pages('error', 'relink-asset'),
     'asset-modified': pages('warning', 'relink-asset'),
+    'asset-unreadable': pages('warning', 'relink-asset'),
     'dpi-below-min': pages('error', 'reduce-photo-scale'),
     'dpi-below-warn': pages('warning', 'reduce-photo-scale'),
     'empty-image-frame': pages('warning', 'fill-or-remove-frame'),
@@ -79,6 +82,7 @@ export function preflightRules(): Record<PreflightRuleId, PreflightRuleSpec> {
     'bleed-hazard': pages('warning', 'extend-to-bleed'),
     'cover-asset-missing': cover('error', 'relink-asset'),
     'cover-asset-modified': cover('warning', 'relink-asset'),
+    'cover-asset-unreadable': cover('warning', 'relink-asset'),
     'cover-dpi-below-min': cover('error', 'reduce-photo-scale'),
     'cover-dpi-below-warn': cover('warning', 'reduce-photo-scale'),
     'cover-not-srgb': cover('warning', 'edit-cover'),
@@ -106,10 +110,23 @@ export interface PreflightIssue extends PreflightRuleSpec {
   threshold?: number
   /** The photo's RGB space (`cover-not-srgb`). */
   family?: ColorWarning['family']
+  /** The photo's file name (`asset-unreadable`, `cover-asset-unreadable`), when the asset has a path. */
+  file?: string
 }
 
-/** Relink scan result (`src/assets` match status) per asset id. */
-export type PreflightAssetStatus = 'ok' | 'missing' | 'modified'
+/**
+ * Relink scan result (`src/assets` match status) per asset id; `unreadable`:
+ * found, but the print decoder cannot open it (a HEIC in Chromium).
+ */
+export type PreflightAssetStatus = 'ok' | 'missing' | 'modified' | 'unreadable'
+
+/** `{ file }` with the basename of the asset's path; empty without one. */
+function fileOf(asset: Book['assets'][string]): { file?: string } {
+  const path = asset.relativePath
+  return path === undefined
+    ? {}
+    : { file: path.slice(path.lastIndexOf('/') + 1) }
+}
 
 /** The cover sheet check (Designer cover-pdf C9). */
 export interface PreflightCoverOptions {
@@ -216,7 +233,12 @@ function frontIssues(
   if (asset === undefined || status === 'missing') {
     return [issue('cover-asset-missing', {})]
   }
-  const found = status === 'modified' ? [issue('cover-asset-modified', {})] : []
+  const found =
+    status === 'modified'
+      ? [issue('cover-asset-modified', {})]
+      : status === 'unreadable'
+        ? [{ ...issue('cover-asset-unreadable', {}), ...fileOf(asset) }]
+        : []
   // The editor's front ppi (`coverPanelPpi` in src/render/coverLayout.ts):
   // cover fit on the photo box, divided by the crop zoom. An unknown pixel
   // size is NaN, which `lowDpi` rates as no issue.
@@ -363,7 +385,9 @@ function itemIssues(
       ? [issue('asset-missing', location)]
       : status === 'modified'
         ? [issue('asset-modified', location)]
-        : []
+        : status === 'unreadable'
+          ? [{ ...issue('asset-unreadable', location), ...fileOf(asset) }]
+          : []
   if (
     asset.widthPx === undefined ||
     asset.heightPx === undefined ||
