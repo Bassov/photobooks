@@ -1,6 +1,20 @@
-import { act, cleanup, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { effectiveGrid, type Book, type Frame } from '../../../core'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  applyTemplate,
+  effectiveGrid,
+  isTemplateId,
+  spreadLayoutSlots,
+  type Book,
+  type Frame,
+} from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import {
   dispatchBookOp,
@@ -14,9 +28,11 @@ import {
   getSavedTemplates,
   resetSavedTemplatesForTests,
 } from '../../../editor/savedTemplates'
+import { LayoutsSheet } from '../../kitBook'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { LEFT_KEY } from './useLayoutsBar'
 import {
+  FLASH_MS,
   closeSheet,
   resetSheetForTests,
   toggleSheet,
@@ -77,13 +93,28 @@ function bookOf(pair: { templateId?: string } = {}, pageColor?: string): Book {
   })
 }
 
-const load = (book: Book) => {
+const loadAsIs = (book: Book) => {
   resetBookStore({
     book,
     sessionMeta: new Map(),
     importRunning: false,
     importExpectedCount: 0,
   })
+}
+
+/** Every spread with a layout has its frames on it (not an own arrangement). */
+const load = (book: Book) => {
+  loadAsIs(
+    book.spreads.reduce(
+      (next, s) =>
+        s.frames.length > 0 &&
+        s.templateId !== undefined &&
+        isTemplateId(s.templateId)
+          ? applyTemplate(next, s.id, s.templateId)
+          : next,
+      book,
+    ),
+  )
 }
 
 const spreadOf = (id: string) =>
@@ -179,7 +210,7 @@ describe('useSheet: the tiles', () => {
       ...bookOf({ templateId: 'one-per-page' }),
     })
     const book = getBookStoreSnapshot().book
-    load({
+    loadAsIs({
       ...book,
       spreads: book.spreads.map((s) =>
         s.id === 's1'
@@ -287,6 +318,7 @@ describe('useSheet: My templates', () => {
 
 describe('useSheet: the acts', () => {
   it('a tile takes its layout in one named step; photos left without a frame go to the tray', () => {
+    load(bookOf({ templateId: 'one-per-page' }))
     const sheet = sheetOf('s1')
     act(() => {
       sheet().keep('full-bleed')
@@ -302,7 +334,7 @@ describe('useSheet: the acts', () => {
     act(() => {
       undoBook()
     })
-    expect(spreadOf('s1')?.templateId).toBeUndefined()
+    expect(spreadOf('s1')?.templateId).toBe('one-per-page')
   })
 
   it('the contact sheet: the engine’s grid of the steppers on that page, one step, nothing pressed', () => {
@@ -427,8 +459,11 @@ describe('useSheet: the acts', () => {
       sheet().hover('full-bleed', true)
       sheet().menuDone()
     })
+    // a page on its layout: Save keeps the template (P16b) and ties nothing
     expect(getBookStoreSnapshot().book).toBe(before)
-    expect(getSavedTemplates()).toEqual([])
+    expect(getSavedTemplates().map((t) => [t.name, t.pages])).toEqual([
+      ['Template 1', 1],
+    ])
   })
 })
 
@@ -457,5 +492,195 @@ describe('the sheet’s store', () => {
     expect(first().close).toBe(closeSheet)
     const next = sheetOf('s1')
     expect([next().chip, next().cols, next().rows]).toEqual(['2', 4, 2])
+  })
+})
+
+const need = <T,>(v: T | undefined): T => {
+  if (v === undefined) throw new Error('missing')
+  return v
+}
+
+/** A fixture: the first photo frame of spread `spreadId` `dx` mm off its layout, the spread still on it. */
+function shifted(spreadId: string, dx: number) {
+  const { book } = getBookStoreSnapshot()
+  loadAsIs({
+    ...book,
+    spreads: book.spreads.map((s) => {
+      const [first, ...rest] = s.frames
+      return s.id !== spreadId || first === undefined
+        ? s
+        : {
+            ...s,
+            frames: [
+              { ...first, rect: { ...first.rect, x: first.rect.x + dx } },
+              ...rest,
+            ],
+          }
+    }),
+  })
+}
+
+describe('useSheet: Custom and Save as template (P16b)', () => {
+  it('a pair off its layout: the own line, no tile pressed', () => {
+    load(bookOf({ templateId: 'one-per-page' }))
+    shifted('s1', 0.6)
+    const sheet = sheetOf('s1')
+    expect(sheet().custom?.id).toBe('custom')
+    expect(sheet().custom?.name).toBe('Custom, 2 frames')
+    expect(sheet().custom?.frames).toHaveLength(2)
+    expect(sheet().pressed).toBeNull()
+    expect(sheet().saveOff).toBe(false)
+  })
+
+  it('a page 0.6 mm off: the own line in the page’s fractions; 0.5 mm is still the layout', () => {
+    shifted('s2', 0.6)
+    const sheet = sheetOf('s2')
+    const frame = need(sheet().custom?.frames[0])
+    const laid = need(sheet().tiles.find((t) => t.id === 'one-per-page'))
+    // the page is 280 mm wide: 0.6 mm is 0.6 / 280 of the picture
+    expect(frame.x - need(laid.frames[0]).x).toBeCloseTo(0.6 / 280, 9)
+    expect(frame.w).toBeCloseTo(need(laid.frames[0]).w, 9)
+    cleanup()
+    shifted('s2', -0.1)
+    expect(sheetOf('s2')().custom).toBeNull()
+    expect(sheetOf('s2')().pressed).toBe('one-per-page')
+  })
+
+  it('Save on Custom: `Template 1` on My templates, its name open, the spread tied in one step', () => {
+    load(bookOf({ templateId: 'one-per-page' }))
+    shifted('s1', 0.6)
+    const frames = spreadOf('s1')?.frames
+    const sheet = sheetOf('s1')
+    act(() => {
+      sheet().save()
+    })
+    const [template] = getSavedTemplates()
+    expect([template?.name, template?.pages]).toEqual(['Template 1', 2])
+    expect(spreadOf('s1')?.templateId).toBe(template?.id)
+    expect(getHistorySnapshot().undoLabel).toBe('Save as template')
+    // nothing on the paper moves
+    const now = need(spreadOf('s1')).frames
+    expect(now.map((f) => [f.id, f.assetId])).toEqual(
+      need(frames).map((f) => [f.id, f.assetId]),
+    )
+    now.forEach((f, i) => {
+      expect(f.rect.x).toBeCloseTo(need(frames?.[i]).rect.x, 9)
+    })
+    expect(sheet().tab).toBe('mine')
+    expect(sheet().naming).toBe(template?.id)
+    expect(sheet().custom).toBeNull()
+    expect(sheet().pressed).toBe(template?.id)
+    act(() => {
+      undoBook()
+    })
+    expect(spreadOf('s1')?.templateId).toBe('one-per-page')
+    expect(sheet().custom?.name).toBe('Custom, 2 frames')
+    expect(getSavedTemplates()).toHaveLength(1)
+  })
+
+  it('the same Save again adds nothing and flashes that tile', () => {
+    const animate = vi.fn()
+    const scroll = vi.fn()
+    Object.assign(HTMLElement.prototype, {
+      animate,
+      scrollIntoView: scroll,
+    })
+    load(bookOf({ templateId: 'one-per-page' }))
+    shifted('s1', 0.6)
+    function Host() {
+      const sheet = useSheet('s1')
+      return sheet === null ? null : (
+        <>
+          <LayoutsSheet sheet={sheet} />
+          <button type="button" onClick={sheet.save}>
+            Save it
+          </button>
+        </>
+      )
+    }
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    act(() => {
+      undoBook()
+    })
+    expect(animate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    expect(getSavedTemplates().map((t) => t.name)).toEqual(['Template 1'])
+    // not tied: the spread is still its own arrangement
+    expect(spreadOf('s1')?.templateId).toBe('one-per-page')
+    expect(animate).toHaveBeenCalledTimes(1)
+    const [frames, timing] = animate.mock.calls[0] ?? []
+    expect(timing).toMatchObject({ duration: FLASH_MS })
+    expect(frames).toContainEqual(
+      expect.objectContaining({ transform: 'translateY(-2px)', offset: 0.15 }),
+    )
+    expect(animate.mock.contexts[0]).toBe(
+      screen.getByRole('radio', { name: 'Template 1' }),
+    )
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
+  it('reduced motion: the flash keeps the tile in place', () => {
+    const animate = vi.fn()
+    Object.assign(HTMLElement.prototype, {
+      animate,
+      scrollIntoView: vi.fn(),
+    })
+    const media = vi
+      .spyOn(window, 'matchMedia')
+      .mockReturnValue({ matches: true } as MediaQueryList)
+    addSavedTemplate(
+      'Kept',
+      spreadLayoutSlots(getBookStoreSnapshot().book, 's2'),
+      1,
+    )
+    function Host() {
+      const sheet = useSheet('s2')
+      return sheet === null ? null : (
+        <>
+          <LayoutsSheet sheet={sheet} />
+          <button type="button" onClick={sheet.save}>
+            Save it
+          </button>
+        </>
+      )
+    }
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    const [frames] = animate.mock.calls[0] ?? []
+    expect(JSON.stringify(frames)).not.toContain('transform')
+    expect(JSON.stringify(frames)).toContain('boxShadow')
+    media.mockRestore()
+  })
+
+  it('Save shows the chip that holds the template; no photo frame saves nothing', () => {
+    const sheet = sheetOf('s2')
+    act(() => {
+      sheet().setChip('2')
+    })
+    act(() => {
+      sheet().save()
+    })
+    expect(sheet().chip).toBe('any')
+    act(() => {
+      sheet().setChip('2')
+    })
+    cleanup()
+    load(bookOf({ templateId: 'one-per-page' }))
+    const pair = sheetOf('s1')
+    act(() => {
+      pair().save()
+    })
+    expect(pair().chip).toBe('2')
+    expect(getSavedTemplates().map((t) => [t.name, t.pages])).toEqual([
+      ['Template 1', 1],
+      ['Template 1', 2],
+    ])
+    const before = getSavedTemplates()
+    const empty = sheetOf('s0')
+    act(() => {
+      empty().save()
+    })
+    expect(getSavedTemplates()).toBe(before)
   })
 })

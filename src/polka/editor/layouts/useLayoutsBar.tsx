@@ -13,6 +13,7 @@ import {
 import {
   getBookStoreSnapshot,
   subscribeBookStore,
+  undoBook,
 } from '../../../editor/bookStore'
 import { leftInFilmstripStatus } from '../../../editor/editorStatus'
 import { installLayoutCycleKeys } from '../../../editor/installLayoutCycleKeys'
@@ -26,6 +27,7 @@ import { LayoutPicker, LayoutThumb, Tooltip, TooltipTrigger } from '../../kit'
 import { trayWords } from '../frame/status'
 import { say } from '../state/toasts'
 import { thumbOf, type ThumbLayout } from './thumbs'
+import { CUSTOM_ID, customOf, GONE_KEY, goneWords } from './useCustom'
 
 // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
 if (import.meta.env.VITE_TEST_FIXTURES === '1') {
@@ -74,12 +76,24 @@ function photosOf(book: Book, assetIds: readonly string[]): AspectClass[] {
  * photos left without a frame go back to the tray and a toast says how many.
  */
 export function takeLayout(spreadId: string, id: string): void {
+  const book = readBook()
+  const own = customOf(book, spreadId, getSavedTemplates()) !== null
   const before = placedIn(framesOf(spreadId))
   applyLayout(spreadId, id)
   const after = new Set(placedIn(framesOf(spreadId)))
   const left = before.filter((assetId) => !after.has(assetId)).length
-  if (left > 0) {
-    say({ key: LEFT_KEY, text: trayWords(leftInFilmstripStatus(left)) })
+  const tray = trayWords(leftInFilmstripStatus(left))
+  if (own && readBook() !== book) {
+    // rd-book-1 2.4: the spread's own arrangement is gone; Undo brings it back
+    const index = book.spreads.findIndex((s) => s.id === spreadId)
+    say({
+      key: GONE_KEY,
+      text: goneWords(book, index, id),
+      ...(left > 0 && { more: tray }),
+      undo: undoBook,
+    })
+  } else if (left > 0) {
+    say({ key: LEFT_KEY, text: tray })
   }
 }
 
@@ -95,7 +109,7 @@ function rowOf(suits: readonly Layout[], present: number): Layout[] {
  * A layout's tile as the kit's `book/LayoutThumb` draws it (its door is held back: the part fails the app's strict
  * types): the foundation's thumb, lifting under the pointer, and a plain tooltip 14 px above naming it.
  */
-function tile(layout: ThumbLayout, page: boolean): ReactNode {
+function tile(layout: ThumbLayout, page: boolean, own = false): ReactNode {
   return (
     <TooltipTrigger key={layout.id}>
       <LayoutThumb
@@ -103,6 +117,8 @@ function tile(layout: ThumbLayout, page: boolean): ReactNode {
         label={layout.name}
         slots={layout.frames}
         page={page}
+        // the kit's `book/LayoutThumb` mark of the own arrangement (rd-book-1 2.3)
+        data-own={own || undefined}
       />
       <Tooltip label={layout.name} offset={14} />
     </TooltipTrigger>
@@ -139,12 +155,30 @@ export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
   if (spread === undefined) return null
   const photos = photosOf(book, placedIn(spread.frames))
   const suits = layoutsThatSuit(book, index, photos, saved)
+  // the kit's Custom tile alone with Shuffle off needs a row without Shuffle from SpreadHost (another lane): none
   if (suits.length < 2) return null
+  const custom = customOf(book, spread.id, saved)
 
   const { id } = spread
-  const present = spread.templateId ?? ''
+  // the own arrangement is pressed in place of the layout it left (rd-book-1 2.2)
+  const present = custom === null ? (spread.templateId ?? '') : CUSTOM_ID
   const page = getSpreadPageCount(index, book.spreads.length) === 1
   const at = suits.findIndex((layout) => layoutId(layout) === present)
+  // a template the spread is tied to that the engine merged away (near a built-in): first, by its name (rd-book-1
+  // 2.5); one of another shape reads Custom (`customOf`)
+  const tie = at < 0 ? saved.find((t) => t.id === present) : undefined
+  const lead = custom ?? (tie === undefined ? null : thumbOf(book, index, tie))
+  const tiles =
+    lead === null
+      ? rowOf(suits, at).map((layout) =>
+          tile(thumbOf(book, index, layout), page),
+        )
+      : [
+          tile(lead, page, custom !== null),
+          ...suits
+            .slice(0, ROW - 1)
+            .map((layout) => tile(thumbOf(book, index, layout), page)),
+        ]
   return {
     row: (
       <LayoutPicker
@@ -152,16 +186,15 @@ export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
         // held by the book: a layout not in the row (or none) presses no tile
         selectedKey={present}
         onSelectionChange={(key) => {
-          takeLayout(id, String(key))
+          // a press on the own arrangement keeps it
+          if (key !== CUSTOM_ID) takeLayout(id, String(key))
         }}
       >
-        {rowOf(suits, at).map((layout) =>
-          tile(thumbOf(book, index, layout), page),
-        )}
+        {tiles}
       </LayoutPicker>
     ),
     shuffle: () => {
-      // never null: the row holds two layouts at least
+      // never null: the row holds two layouts at least; from Custom the first that suits
       const next = nextShuffle(present, suits) ?? 'one-per-page'
       takeLayout(id, layoutId(next))
     },
