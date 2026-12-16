@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { format } from 'prettier'
 import { lineCount, table } from './inventory-rules.mjs'
 
 export const SNAPSHOT_PATH = 'quality/checks-inventory.json'
@@ -526,7 +527,11 @@ export async function main({ argv, log, io }) {
         ...aggregate(got.runs),
       },
     }
-    io.writeFile(SNAPSHOT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`)
+    // Prettier's layout, so `format:check` passes on a fresh snapshot.
+    io.writeFile(
+      SNAPSHOT_PATH,
+      await format(JSON.stringify(snapshot), { parser: 'json' }),
+    )
   }
   const { ci } = JSON.parse(io.readFile(SNAPSHOT_PATH))
   printCi(log, ci)

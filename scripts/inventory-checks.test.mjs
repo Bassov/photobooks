@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { format } from 'prettier'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   aggregate,
@@ -612,7 +613,9 @@ describe('main', () => {
       'run list --created 2026-12-01',
       'run view 3 --json',
     ])
-    const snap = JSON.parse(written['quality/checks-inventory.json'])
+    const text = written['quality/checks-inventory.json']
+    expect(text).toBe(await format(text, { parser: 'json' }))
+    const snap = JSON.parse(text)
     expect(snap.ci.window).toEqual({
       from: '2026-12-01',
       to: '2026-12-02',
