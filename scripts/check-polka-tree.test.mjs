@@ -1110,4 +1110,31 @@ describe('the Masters door kitMasters.ts', () => {
       expect(reach(bad), bad).toEqual([bad])
     }
   })
+
+  it("holds KM3's parts back, and each T6 reason names the module today's tree reaches first", () => {
+    for (const m of [
+      'masters/MasterInspector/MasterInspector',
+      'masters/MasterInspector/MasterTextPanel',
+      'masters/MasterSurface/insets',
+    ]) {
+      expect(Object.keys(MASTERS_HELD_BACK), m).toContain(m)
+    }
+    for (const [m, why] of Object.entries(MASTERS_HELD_BACK)) {
+      const found = checkClosedDoor(
+        ROOT,
+        KIT_MASTERS_TS,
+        `export * from '../../uikit/src/${m}'\n`,
+      )
+      if (!why.startsWith('T6: ')) {
+        expect(found, m).toEqual([])
+        continue
+      }
+      expect(found, m).toHaveLength(1)
+      const reached = found[0].detail.replace(/^.* reaches uikit\/src\//, '')
+      const named =
+        why.includes(reached.replace(/\.[a-z]+$/, '')) ||
+        why.includes(`${path.posix.dirname(reached)}/`)
+      expect(named, `${m} reaches ${reached}`).toBe(true)
+    }
+  })
 })

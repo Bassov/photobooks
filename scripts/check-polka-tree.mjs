@@ -383,14 +383,22 @@ export const MASTERS_HELD_BACK = Object.freeze({
     "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
   'masters/MasterSurface/MasterBar':
     'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
-  'masters/types': 'T6: design/types',
-  'masters/MasterTagButton/MasterTagButton': 'T6: design/types',
-  'masters/TagMenu/TagMenu': 'T6: design/types',
-  'masters/CarriedMaster/CarriedMaster': 'T6: design/types, MasterPaper',
+  'masters/MasterSurface/insets': 'T6: design/types (RULER_PX), design/turn',
+  'masters/MasterInspector/MasterInspector':
+    "T6: design/Inspector/ (Inspector, grid), design/types, design/turn, MastersRow's closure (usedOn)",
+  'masters/MasterInspector/MasterTextPanel':
+    'T6: design/Inspector/ (FrameSection, Inspector, TextSection, order, styles, values, limits), design/TextFrame/hidden, design/types, design/typing, design/turn, book/SpreadPaper/Slot',
+  'masters/types': 'T6: design/types, design/turn',
+  'masters/MasterTagButton/MasterTagButton': 'T6: design/types, design/turn',
+  'masters/TagMenu/TagMenu': 'T6: design/types, design/turn',
+  'masters/CarriedMaster/CarriedMaster':
+    "T6: design/types, design/turn, MasterPaper's closure",
   'masters/MasterPaper/MasterPaper':
-    'T6: design/GridUnder/, design/TextFrame/, design/types, design/typing',
-  'masters/MastersRow/MastersRow': 'T6: design/types, MasterPaper',
-  'masters/ChangedPanel/ChangedPanel': 'T6: design/Inspector/',
+    'T6: design/GridUnder/, design/TextFrame/, design/types, design/typing, book/place, book/SpreadPaper/, and through them design/demo/, book/demo/, frame/demo/, sample/',
+  'masters/MastersRow/MastersRow':
+    "T6: design/types, design/turn, MasterPaper's closure",
+  'masters/ChangedPanel/ChangedPanel':
+    'T6: design/Inspector/ (Inspector, TextSection, values, limits), design/typing, design/types, design/turn, book/SpreadPaper/Slot',
 })
 /** The Masters door's closure, as the Spec lists it (rd-prod-w4 §3): folders, then modules. */
 const MASTERS_ALLOW_FOLDERS = Object.freeze([
