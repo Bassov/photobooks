@@ -284,18 +284,18 @@ describe('CropHost: the picked photo in its frame', () => {
   })
 
   it('keeps the hits a quarter of a side inside a small extent', () => {
-    // a frame of 20 × 10 mm: the extent 40 px wide, 20 px high at 2 px per mm
+    // a frame of 10 × 5 mm: the extent 20 px wide, 10 px high at 2 px per mm
     load({ aspect: 2 })
     dispatchBookOp({
       type: 'setFrameRect',
       spreadId: 's1',
       frameId: 'wide',
-      rect: { x: 56, y: 21, width: 20, height: 10 },
+      rect: { x: 56, y: 21, width: 10, height: 5 },
     } as never)
     const { container } = draw()
     const [nw] = container.querySelectorAll<HTMLElement>('.po-crop-hit')
-    expect(nw?.style.width).toBe('15px')
-    expect(nw?.style.height).toBe('12.5px')
+    expect(nw?.style.width).toBe('12.5px')
+    expect(nw?.style.height).toBe('10px')
   })
 
   it('draws nothing for a spread or a frame it cannot find', () => {

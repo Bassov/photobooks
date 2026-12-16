@@ -188,7 +188,8 @@ export function CropHost({
   hand,
 }: {
   spreadId: string
-  frameId: string
+  /** The picked frame; none picked: nothing drawn. */
+  frameId: string | null
   hand: boolean
 }) {
   const snapshot = useSyncExternalStore(
@@ -326,10 +327,8 @@ function Picked({
     const g = gesture.current
     if (g?.id !== e.pointerId || g.scale <= 0) return
     if (!g.moved && e.clientX === g.x && e.clientY === g.y) return
-    if (!g.moved) {
-      g.moved = true
-      setMoving(true)
-    }
+    g.moved = true
+    setMoving(true)
     const { dx, dy } = alongFrame(e.clientX - g.x, e.clientY - g.y, rotation)
     const crop =
       g.corner === null

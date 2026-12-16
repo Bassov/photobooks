@@ -182,14 +182,12 @@ export function SpreadHost({
                 side={side}
                 onClick={pick.onClick}
               >
-                {pickedFrame === null ? null : (
-                  <CropHost
-                    key={pickedFrame}
-                    spreadId={spreadId}
-                    frameId={pickedFrame}
-                    hand={cam?.hand != null}
-                  />
-                )}
+                <CropHost
+                  key={pickedFrame}
+                  spreadId={spreadId}
+                  frameId={pickedFrame}
+                  hand={cam?.hand != null}
+                />
                 {caption && pickedFrame !== null ? (
                   <CaptionHost
                     key={pickedFrame}
