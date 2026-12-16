@@ -138,57 +138,76 @@ function counted(n: number, noun: string): string {
   return `${String(n)} ${noun}${n === 1 ? '' : 's'}`
 }
 
+/** What a rule's text reads: the grouped issues and the first one's numbers. */
+interface RuleTextInput {
+  issues: readonly PreflightIssue[]
+  profile: PreflightRowsInput['profile']
+  n: number
+  first: PreflightIssue | undefined
+  measured: string
+  threshold: string
+}
+
+const photosBelowPpi = ({ n, threshold }: RuleTextInput): string =>
+  `${counted(n, 'photo')} below ${threshold} ppi`
+
+const coverBelowPpi = ({ measured, threshold }: RuleTextInput): string =>
+  `Front cover photo is ${measured} ppi, below ${threshold} ppi`
+
+/** One text builder per rule; `Record` keeps the table exhaustive. */
+const RULE_TEXT: Readonly<
+  Record<PreflightRuleId, (input: RuleTextInput) => string>
+> = {
+  'page-count-below-min': ({ profile, measured, threshold }) =>
+    `${profile.name} prints at least ${threshold} pages. This book has ${measured}.`,
+  'page-count-above-max': ({ profile, measured, threshold }) =>
+    `${profile.name} prints up to ${threshold} pages. This book has ${measured}.`,
+  'page-count-step': ({ profile, measured, threshold }) =>
+    `${profile.name} prints pages in steps of ${threshold}. This book has ${measured}.`,
+  'asset-missing': ({ n }) => `${counted(n, 'photo')} can’t be found`,
+  'asset-modified': ({ n }) =>
+    `${counted(n, 'photo')} changed on disk since ${n === 1 ? 'it was' : 'they were'} added`,
+  'asset-unreadable': ({ issues }) => unreadableText(issues),
+  'dpi-below-min': photosBelowPpi,
+  'dpi-below-warn': photosBelowPpi,
+  'empty-image-frame': ({ n }) =>
+    `${String(n)} empty photo ${n === 1 ? 'frame' : 'frames'}`,
+  'empty-text-frame': ({ n }) =>
+    `${String(n)} empty text ${n === 1 ? 'frame' : 'frames'}`,
+  'safe-zone-intrusion': ({ n, profile }) =>
+    `${counted(n, 'frame')} ${n === 1 ? 'crosses' : 'cross'} the ${fmtN(profile.safeMarginMm)} mm safe margin`,
+  'bleed-hazard': ({ n }) =>
+    `${counted(n, 'photo')} ${n === 1 ? 'stops' : 'stop'} short of the bleed`,
+  'cover-asset-missing': () => 'Front cover photo can’t be found',
+  'cover-asset-modified': () =>
+    'Front cover photo changed on disk since it was added',
+  'cover-asset-unreadable': ({ first }) =>
+    `Front cover photo${first?.file === undefined ? '' : ` ${first.file}`} can’t be read and prints as blank paper`,
+  'cover-dpi-below-min': coverBelowPpi,
+  'cover-dpi-below-warn': coverBelowPpi,
+  'cover-not-srgb': ({ issues, profile }) =>
+    `Front cover photo isn’t ${SPACE_LABEL[profile.colorSpace]} (${familyList(issues.flatMap(({ family }) => family ?? []))}), colours may shift`,
+  'spine-text-small': ({ profile, measured, threshold }) =>
+    `Spine text is ${fmtN(Number(measured))} pt, below ${profile.name}’s ${threshold} pt minimum`,
+  'spine-text-cut': () => 'Spine text is longer than the spine and ends in “…”',
+  'cover-front-empty': () =>
+    'Front cover has no photo and prints in the back fill colour',
+}
+
 function ruleText(
   rule: PreflightRuleId,
   issues: readonly PreflightIssue[],
   profile: PreflightRowsInput['profile'],
 ): string {
-  const n = issues.length
   const first = issues[0]
-  const measured = String(first?.measured)
-  const threshold = String(first?.threshold)
-  switch (rule) {
-    case 'page-count-below-min':
-      return `${profile.name} prints at least ${threshold} pages. This book has ${measured}.`
-    case 'page-count-above-max':
-      return `${profile.name} prints up to ${threshold} pages. This book has ${measured}.`
-    case 'page-count-step':
-      return `${profile.name} prints pages in steps of ${threshold}. This book has ${measured}.`
-    case 'asset-missing':
-      return `${counted(n, 'photo')} can’t be found`
-    case 'asset-modified':
-      return `${counted(n, 'photo')} changed on disk since ${n === 1 ? 'it was' : 'they were'} added`
-    case 'asset-unreadable':
-      return unreadableText(issues)
-    case 'dpi-below-min':
-    case 'dpi-below-warn':
-      return `${counted(n, 'photo')} below ${threshold} ppi`
-    case 'empty-image-frame':
-      return `${String(n)} empty photo ${n === 1 ? 'frame' : 'frames'}`
-    case 'empty-text-frame':
-      return `${String(n)} empty text ${n === 1 ? 'frame' : 'frames'}`
-    case 'safe-zone-intrusion':
-      return `${counted(n, 'frame')} ${n === 1 ? 'crosses' : 'cross'} the ${fmtN(profile.safeMarginMm)} mm safe margin`
-    case 'bleed-hazard':
-      return `${counted(n, 'photo')} ${n === 1 ? 'stops' : 'stop'} short of the bleed`
-    case 'cover-asset-missing':
-      return 'Front cover photo can’t be found'
-    case 'cover-asset-modified':
-      return 'Front cover photo changed on disk since it was added'
-    case 'cover-asset-unreadable':
-      return `Front cover photo${first?.file === undefined ? '' : ` ${first.file}`} can’t be read and prints as blank paper`
-    case 'cover-dpi-below-min':
-    case 'cover-dpi-below-warn':
-      return `Front cover photo is ${measured} ppi, below ${threshold} ppi`
-    case 'cover-not-srgb':
-      return `Front cover photo isn’t ${SPACE_LABEL[profile.colorSpace]} (${familyList(issues.flatMap(({ family }) => family ?? []))}), colours may shift`
-    case 'spine-text-small':
-      return `Spine text is ${fmtN(Number(measured))} pt, below ${profile.name}’s ${threshold} pt minimum`
-    case 'spine-text-cut':
-      return 'Spine text is longer than the spine and ends in “…”'
-    case 'cover-front-empty':
-      return 'Front cover has no photo and prints in the back fill colour'
-  }
+  return RULE_TEXT[rule]({
+    issues,
+    profile,
+    n: issues.length,
+    first,
+    measured: String(first?.measured),
+    threshold: String(first?.threshold),
+  })
 }
 
 /**
