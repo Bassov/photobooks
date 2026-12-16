@@ -30,13 +30,11 @@ export interface DesignHand {
   back: CarriedBox | null
 }
 
-/** The tray tile of a photo. */
-function tileOf(assetId: string | undefined): Element | null {
-  return assetId === undefined
-    ? null
-    : document.querySelector(
-        `.pk-tray-strip [data-photo="${CSS.escape(assetId)}"]`,
-      )
+/** The tray tile of the first of the photos. */
+function tileOf(assetIds: readonly string[]): Element | null {
+  return document.querySelector(
+    `.pk-tray-strip [data-photo="${CSS.escape(assetIds[0] ?? '')}"]`,
+  )
 }
 
 const boxOf = (el: Element): CarriedBox => {
@@ -86,7 +84,7 @@ export function createDesignCarry(): DesignCarry {
     over(frameId === null ? null : { kind: 'frame', spreadId, frameId })
   }
   const goBack = (h: DesignHand) => {
-    const tile = tileOf(h.assetIds[0])
+    const tile = tileOf(h.assetIds)
     show(tile === null ? null : { ...h, frameId: null, back: boxOf(tile) })
   }
 
@@ -95,11 +93,11 @@ export function createDesignCarry(): DesignCarry {
       const { what } = getCarry()
       if (what?.kind !== 'photos' || hand !== null) return
       const { book } = getBookStoreSnapshot()
-      const first = what.assetIds[0]
-      const tile = tileOf(first)
+      const tile = tileOf(what.assetIds)
+      // a photo the book does not know stands at 3 : 2
       const box = lifted(
         tile === null ? { x: 0, y: 0, width: 0, height: 0 } : boxOf(tile),
-        first === undefined ? 1.5 : photoRatio(book, first),
+        photoRatio(book, what.assetIds[0] ?? ''),
       )
       const frameId = frameAt(spreadId, pointer.x, pointer.y)
       // held first: telling the store calls back here
@@ -118,14 +116,15 @@ export function createDesignCarry(): DesignCarry {
       const h = held()
       if (h === null) return
       const frameId = frameAt(spreadId, m.clientX, m.clientY)
+      // the store's readers hear of a new frame only
       if (frameId !== h.frameId) tell(spreadId, frameId)
       show({ ...h, ...pointer, frameId })
     }
+    // the tray ends the carry on this release (its own listener comes after, in the bubble phase)
     const up = (u: PointerEvent) => {
       const h = held()
       if (h === null) return
       const frameId = frameAt(spreadId, u.clientX, u.clientY)
-      tell(spreadId, null)
       if (frameId === null) {
         goBack(h)
         return
@@ -133,24 +132,25 @@ export function createDesignCarry(): DesignCarry {
       drop({ kind: 'frame', spreadId, frameId, assetIds: h.assetIds })
       show(null)
     }
+    // Esc is the carry's alone: Design's own keys (back to the whole book) do not hear it
     const key = (e: KeyboardEvent) => {
       const h = held()
       if (e.key !== 'Escape' || h === null) return
       e.preventDefault()
       e.stopPropagation()
-      tell(spreadId, null)
       end()
       goBack(h)
     }
     const off = subscribeCarry(onStore)
-    window.addEventListener('pointermove', move, true)
-    window.addEventListener('pointerup', up, true)
-    window.addEventListener('keydown', key, true)
+    // read first, in the capture phase: the table's and the tray's own handlers may stop them
+    const quit = new AbortController()
+    const opts = { capture: true, signal: quit.signal }
+    window.addEventListener('pointermove', move, opts)
+    window.addEventListener('pointerup', up, opts)
+    window.addEventListener('keydown', key, opts)
     return () => {
       off()
-      window.removeEventListener('pointermove', move, true)
-      window.removeEventListener('pointerup', up, true)
-      window.removeEventListener('keydown', key, true)
+      quit.abort()
       show(null)
     }
   }

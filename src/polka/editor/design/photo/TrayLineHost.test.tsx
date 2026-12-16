@@ -166,6 +166,15 @@ describe("Design's tray", () => {
       open('s2')
     })
     expect(usePlace).toHaveBeenLastCalledWith('s2')
+    // the fill button stands only in the full tray
+    expect(watchFill).not.toHaveBeenCalled()
+    act(() => {
+      screen.getByRole('button', { name: 'Show photos' }).click()
+    })
+    expect(watchFill).toHaveBeenCalledTimes(1)
+    act(() => {
+      open('s1')
+    })
     expect(watchFill).toHaveBeenCalledTimes(1)
     expect(unwatch).not.toHaveBeenCalled()
     unmount()

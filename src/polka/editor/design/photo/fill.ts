@@ -35,10 +35,10 @@ function isEmpty(frame: Frame): boolean {
 
 /** The page a frame stands on: the left or the right one, both when it crosses the fold. */
 function pagesOf(f: Frame, pages: string, pageMm: number): string {
-  const [left, right] = pages.split('–')
-  if (left === undefined || right === undefined) return pages
-  if (f.rect.x + f.rect.width <= pageMm) return left
-  return f.rect.x >= pageMm ? right : pages
+  const dash = pages.indexOf('–')
+  if (dash < 0) return pages
+  if (f.rect.x + f.rect.width <= pageMm) return pages.slice(0, dash)
+  return f.rect.x >= pageMm ? pages.slice(dash + 1) : pages
 }
 
 /** The frames of the book's spreads in spread order, each with its pages. */
@@ -57,11 +57,12 @@ function framesInOrder(book: Book) {
   })
 }
 
-/** The book's empty frames in page order (the cover, endpapers and masters are not the fill's). */
-function emptyFrames(book: Book): EmptyFrame[] {
-  return framesInOrder(book)
-    .filter(({ frame }) => isEmpty(frame))
-    .map(({ at }) => at)
+/** How many of the book's spread frames are empty (the cover, endpapers and masters are not the fill's). */
+function emptyCount(book: Book): number {
+  return book.spreads.reduce(
+    (n, s) => n + s.frames.filter((f) => isEmpty(f)).length,
+    0,
+  )
 }
 
 /** What changed from `before` to `after`: the frames that took a photo, the empty ones left, the first filled. */
@@ -79,15 +80,15 @@ function filledBy(before: Book, after: Book): Filled {
   )
   return {
     placed: gone.length,
-    left: emptyFrames(after).length,
+    left: emptyCount(after),
     first: gone[0]?.at ?? null,
   }
 }
 
-const photosWord = (n: number) => `${String(n)} ${n === 1 ? 'photo' : 'photos'}`
-
 /** The toast's sentence (the kit's `fillWords`, hand-off 4.8): one photo names its page; frames left are counted. */
 function fillWords({ placed, left, first }: Filled): string {
+  const photosWord = (n: number) =>
+    `${String(n)} ${n === 1 ? 'photo' : 'photos'}`
   if (left > 0)
     return `${photosWord(placed)} placed. ${String(left)} ${left === 1 ? 'frame is' : 'frames are'} still empty`
   if (placed === 1 && first) {
@@ -138,15 +139,14 @@ export function watchFill(): () => void {
     if (done.placed > 0)
       say({ key: 'design-fill', text: fillWords(done), undo: undoBook })
   })
-  window.addEventListener('pointerdown', arm, true)
-  window.addEventListener('keydown', arm, true)
-  window.addEventListener('pointerup', disarm)
-  window.addEventListener('keyup', disarm)
+  const quit = new AbortController()
+  const { signal } = quit
+  window.addEventListener('pointerdown', arm, { capture: true, signal })
+  window.addEventListener('keydown', arm, { capture: true, signal })
+  window.addEventListener('pointerup', disarm, { signal })
+  window.addEventListener('keyup', disarm, { signal })
   return () => {
     off()
-    window.removeEventListener('pointerdown', arm, true)
-    window.removeEventListener('keydown', arm, true)
-    window.removeEventListener('pointerup', disarm)
-    window.removeEventListener('keyup', disarm)
+    quit.abort()
   }
 }

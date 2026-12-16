@@ -160,15 +160,18 @@ describe('watchFill', () => {
   })
 
   it('is quiet when the fill places nothing, is off, or another press changes the book', () => {
-    bookWith([frame('r')])
+    // a frame taken away changes the book and places none
+    bookWith([frame('r'), frame('l', LEFT)])
     press(button, () => {
-      dispatchBookOp({
-        type: 'setFit',
-        spreadId: 's1',
-        frameId: 'x',
-        fit: 'fit',
-      })
+      dispatchBookOp({ type: 'removeFrames', spreadId: 's1', frameIds: ['l'] })
     })
+    expect(said()).toEqual([])
+    expect(getBookStoreSnapshot().book.spreads[1]?.frames).toHaveLength(1)
+
+    // a key on no element
+    bookWith([frame('r')])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    fill('s1', 'r', ['a'])()
     expect(said()).toEqual([])
 
     button.setAttribute('aria-disabled', 'true')
@@ -204,6 +207,29 @@ describe('watchFill', () => {
       expect(said()).toEqual(['1 photo placed. 2 frames are still empty'])
       clearToasts()
     }
+
+    // the key's release ends the press
+    bookWith([frame('r')])
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+    button.dispatchEvent(
+      new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }),
+    )
+    vi.runAllTimers()
+    fill('s1', 'r', ['a'])()
+    expect(said()).toEqual([])
+  })
+
+  it('reads the press before the button can stop it', () => {
+    bookWith([frame('r')])
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    button.addEventListener('pointerdown', stop)
+    press(button, fill('s1', 'r', ['a']))
+    button.removeEventListener('pointerdown', stop)
+    expect(said()).toEqual(['1 photo placed. 1 frame is still empty'])
   })
 
   it('waits through a publish of the same book, and forgets the press once it ends', () => {
@@ -225,6 +251,15 @@ describe('watchFill', () => {
     off()
     bookWith([frame('r')])
     press(button, fill('s1', 'r', ['a']))
+    expect(said()).toEqual([])
+    off = () => undefined
+  })
+
+  it('stops when uninstalled within a press', () => {
+    bookWith([frame('r')])
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    off()
+    fill('s1', 'r', ['a'])()
     expect(said()).toEqual([])
     off = () => undefined
   })

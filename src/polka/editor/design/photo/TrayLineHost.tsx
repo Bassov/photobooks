@@ -20,11 +20,13 @@ import { useTrayRun } from '../../tray/useTrayRun'
 import { watchFill } from './fill'
 import { usePlace } from './usePlace'
 
-const readBook = () => getBookStoreSnapshot().book
-
 /** The book's photos placed in a spread's frame, of all of them (the tray's counts). */
 function useCounts() {
-  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const book = useSyncExternalStore(
+    subscribeBookStore,
+    () => getBookStoreSnapshot().book,
+    () => getBookStoreSnapshot().book,
+  )
   const placed = spreadPlacedIds(book)
   const n = book.gallery.filter((id) => placed.has(id)).length
   return { placed: n, all: book.gallery.length }
@@ -88,7 +90,8 @@ export function TrayLineHost() {
   const { spreadId } = useView()
   const [shown, setShown] = useState(false)
   const { hand, settle } = usePlace(spreadId)
-  useEffect(() => watchFill(), [])
+  // the fill button stands only in the full tray
+  useEffect(() => (shown ? watchFill() : undefined), [shown])
   return (
     <>
       {shown ? (

@@ -10,7 +10,7 @@ import {
   resetBookStore,
 } from '../../../../editor/bookStore'
 import { useLayoutsBar } from '../../layouts/useLayoutsBar'
-import { end, getCarry, start } from '../../state/carry'
+import { end, getCarry, start, subscribeCarry } from '../../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../../state/replace'
 import { clearToasts } from '../../state/toasts'
 import { createDesignCarry, placePhoto, usePlace } from './usePlace'
@@ -142,16 +142,99 @@ describe('createDesignCarry', () => {
     start({ kind: 'photos', assetIds: ['d'] })
     expect(carry.get()?.assetIds).toEqual(['c', 'z'])
     unsubscribe()
+    seen.mockClear()
     off()
     expect(carry.get()).toBeNull()
+    expect(seen).not.toHaveBeenCalled()
+  })
+
+  it('tells the carry store of a new frame only', () => {
+    const carry = createDesignCarry()
+    const off = carry.attach('s1')
+    start({ kind: 'photos', assetIds: ['c'] })
+    const told = vi.fn()
+    const unsubscribe = subscribeCarry(told)
+    pointer('pointermove', 100)
+    expect(told).toHaveBeenCalledTimes(1)
+    pointer('pointermove', 100, 60)
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(carry.get()?.y).toBe(60)
+    unsubscribe()
+    off()
+  })
+
+  it('reads the pointer before the table can stop it', () => {
+    const carry = createDesignCarry()
+    const off = carry.attach('s1')
+    start({ kind: 'photos', assetIds: ['c'] })
+    const table = document.createElement('div')
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    table.addEventListener('pointermove', stop)
+    table.addEventListener('pointerup', stop)
+    table.addEventListener('keydown', stop)
+    document.body.append(table)
+    table.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 100 }),
+    )
+    expect(carry.get()?.frameId).toBe('f1')
+    table.dispatchEvent(
+      new MouseEvent('pointerup', { bubbles: true, clientX: 100 }),
+    )
+    expect(assetOf('f1')).toBe('c')
+    end()
+    start({ kind: 'photos', assetIds: ['c'] })
+    table.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    )
+    expect(getCarry().what).toBeNull()
+    table.remove()
+    off()
+  })
+
+  it("finds the frame in the open spread's own frames, none in a spread gone", () => {
+    resetBookStore({
+      ...getBookStoreSnapshot(),
+      book: {
+        ...getBookStoreSnapshot().book,
+        spreads: [
+          makeSpread({
+            id: 's0',
+            frames: [makeFrame({ id: 'f1', locked: true })],
+          }),
+          ...getBookStoreSnapshot().book.spreads,
+        ],
+      },
+    })
+    const carry = createDesignCarry()
+    const off = carry.attach('s1')
+    start({ kind: 'photos', assetIds: ['c'] })
+    pointer('pointermove', 100)
+    expect(carry.get()?.frameId).toBe('f1')
+    off()
+    end()
+
+    const gone = createDesignCarry()
+    const offGone = gone.attach('gone')
+    start({ kind: 'photos', assetIds: ['c'] })
+    pointer('pointermove', 100)
+    expect(gone.get()?.frameId).toBeNull()
+    offGone()
   })
 
   it('lifts a photo with no tile from nothing, at its own ratio', () => {
     const carry = createDesignCarry()
     const off = carry.attach('s1')
     start({ kind: 'photos', assetIds: ['d'] })
-    // no tile: the smallest width, 1 : 2
-    expect(carry.get()).toMatchObject({ width: 110, height: 220, grow: 0.6 })
+    // no tile: the smallest width, 1 : 2; no pointer yet: the corner
+    expect(carry.get()).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 110,
+      height: 220,
+      grow: 0.6,
+    })
     expect(carry.get()?.frameId).toBeNull()
     off()
   })
@@ -184,7 +267,6 @@ describe('createDesignCarry', () => {
     pointer('pointerup', 100)
     expect(assetOf('f1')).toBe('c')
     expect(carry.get()).toBeNull()
-    expect(getCarry().over).toBeNull()
     off()
   })
 
@@ -211,7 +293,6 @@ describe('createDesignCarry', () => {
       height: 120,
     })
     expect(carry.get()?.frameId).toBeNull()
-    expect(getCarry().over).toBeNull()
     // going back it follows no pointer and drops nothing
     pointer('pointermove', 100)
     pointer('pointerup', 100)
@@ -228,7 +309,12 @@ describe('createDesignCarry', () => {
     start({ kind: 'photos', assetIds: ['c'] })
     pointer('pointermove', 100)
     expect(key('a').defaultPrevented).toBe(false)
+    // Design's own Esc (bubble phase) does not hear it
+    const design = vi.fn()
+    window.addEventListener('keydown', design)
     expect(key('Escape').defaultPrevented).toBe(true)
+    window.removeEventListener('keydown', design)
+    expect(design).not.toHaveBeenCalled()
     expect(getCarry().what).toBeNull()
     expect(getCarry().over).toBeNull()
     expect(carry.get()?.back).not.toBeNull()
