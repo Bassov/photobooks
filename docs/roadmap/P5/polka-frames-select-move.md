@@ -13,23 +13,23 @@ locked", "Marquee", "Moving a frame"; `layout-grids-render-snap` for the snap wo
 125/150 % checks. D9: never raise missing Cyrillic. D10.6: `hand` is never set; pan is Space or `H` held.
 P23b (size, turn) and P23c (copy, draw, lock keys) are later items.
 
-- [ ] `src/polka/editor/design/slots/Select.tsx` (+ the Select line of `slots/slots.test.ts`): the stand-in
+- [x] `src/polka/editor/design/slots/Select.tsx` (+ the Select line of `slots/slots.test.ts`): the stand-in
       becomes the real select layer.
-- [ ] `src/polka/editor/design/select/usePress.ts` (+ test): click picks, Shift click adds or takes away, a press
+- [x] `src/polka/editor/design/select/usePress.ts` (+ test): click picks, Shift click adds or takes away, a press
       on the table lets go, Esc lets go; marquee by the product's `marquee.ts`; no Ctrl A, no Tab between frames.
-- [ ] `src/polka/editor/design/select/SelectLayer.tsx` (+ test): what the kit `Layers` is given: hover, handles
+- [x] `src/polka/editor/design/select/SelectLayer.tsx` (+ test): what the kit `Layers` is given: hover, handles
       by `handleSet` at the frame's on-screen size, group box, lock marks.
-- [ ] `src/polka/editor/design/move/useMove.ts` (+ test): a drag starts after 3 px and dispatches `moveFrames`
+- [x] `src/polka/editor/design/move/useMove.ts` (+ test): a drag starts after 3 px and dispatches `moveFrames`
       with one coalesce key (one undo step; Esc while held restores by `dropStep`); arrows 1 mm, Shift 10 mm,
       each one step.
-- [ ] `src/polka/editor/design/move/snap.ts` (+ test): the product's `snapIndex` / `gridSnap` → the kit's
+- [x] `src/polka/editor/design/move/snap.ts` (+ test): the product's `snapIndex` / `gridSnap` → the kit's
       `SnapState` with the Designer's words (`page edge`, `fold`, `frame middle`, `spread middle`, `guide`,
       `column N`, `row N`, `frame edge`, `page middle`; no `margin`); Alt is no bypass.
-- [ ] Selection is today's `frameSelection` store; `frameClipboard.ts`, `frameArrange.ts`, `inspectorModel.ts`
+- [x] Selection is today's `frameSelection` store; `frameClipboard.ts`, `frameArrange.ts`, `inspectorModel.ts`
       used as they are (R4); `frameGesture.ts`, `frameHandleGesture.ts` are not used.
-- [ ] Proposal: measure R5 (a held move over 16.7 ms per frame on the 20-page test book → the Spec's fallback);
+- [x] Proposal: measure R5 (a held move over 16.7 ms per frame on the 20-page test book → the Spec's fallback);
       the number in the proposal and the PR body.
-- [ ] `e2e/polka-design-select.spec.ts`: F1 (outline, handles, box rects and colours within 0.5 px of the kit's
+- [x] `e2e/polka-design-select.spec.ts`: F1 (outline, handles, box rects and colours within 0.5 px of the kit's
       still, paint checks), F2, F3's move half, F4, F10, F11 (the select/move behaviours of `multi-select`,
       `free-frames`, `arrange-lock` with a place, each named in the PR body), F12.
 - **Browser check:** `?ui=polka&testLibrary`, open a spread, click `Design`; click a frame: outline and handles;
