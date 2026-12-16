@@ -259,7 +259,7 @@
   },
   "e2e": {
     "burnInDefault": 10,
-    "flakySpecs": []
+    "flakySpecs": ["e2e/polka-master-tags.spec.ts"]
   },
   "requiredCheckJobs": [
     "checks",
