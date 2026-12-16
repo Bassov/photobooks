@@ -21,17 +21,17 @@ ink ring around the whole front, no handles, the frame's `PhotoBar` from `kitFra
 `cropMath.panCrop` on the trim's box, a zoom is the crop's zoom, Rotate is `photoRotate.turnedCrop`. The kit gap
 goes in the PR body.
 
-- [ ] `src/polka/cover/useCoverPhoto.ts` (+ test): select / let go (Esc, a press on the back, spine or table), a
+- [x] `src/polka/cover/useCoverPhoto.ts` (+ test): select / let go (Esc, a press on the back, spine or table), a
       drag and a zoom → `setCoverCrop` with one gesture key (one `Crop photo` step), `Rotate` → `setCoverCrop`
       `turn`, `Replace` → `state/replace` (a cover target) then `setCoverPhoto`, `Remove` (or Del) →
       `removeCoverPhoto` + the kit's toast `Photo removed from the cover` with `Undo`, focus on the empty front.
-- [ ] `src/polka/cover/CoverPhotoHost.tsx` (+ test, `coverPhoto.css`): the kit's selection (ring, key, bar) in
+- [x] `src/polka/cover/CoverPhotoHost.tsx` (+ test, `coverPhoto.css`): the kit's selection (ring, key, bar) in
       `CoverPhotoSlot`; a missing file selects with Replace and Remove only.
-- [ ] `src/polka/cover/useCoverDrop.ts` (+ test): the front is a drop place of `state/carry` (lit `data-target`);
+- [x] `src/polka/cover/useCoverDrop.ts` (+ test): the front is a drop place of `state/carry` (lit `data-target`);
       a release on it → `setCoverPhoto`; a front saved as _Type only_ takes none.
-- [ ] `src/polka/cover/coverModel.ts`: the kit crop is the engine's crop window (zoom, move, turn) on the trim.
-- [ ] `src/polka/editor/state/replace.ts`: a cover target; `choose` → `setCoverPhoto`.
-- [ ] `src/polka/cover/CoverScreen.tsx`: the slot, the drop and P13's `CarryLayer` over the Cover.
+- [x] `src/polka/cover/coverModel.ts`: the kit crop is the engine's crop window (zoom, move, turn) on the trim.
+- [x] `src/polka/editor/state/replace.ts`: a cover target; `choose` → `setCoverPhoto`.
+- [x] `src/polka/cover/CoverScreen.tsx`: the slot, the drop and P13's `CarryLayer` over the Cover.
 - The photo bar has no `Caption` (hand-off 7). A photo on the cover carries no tick in the tray (P10, unchanged).
 - **Browser check:** `e2e/polka-cover-photo.spec.ts`: Y1 "Photo selected" (ring and bar rects, painted), "Replace"
   (a tray tile replaces the photo), "Photo removed" (toast painted, Undo brings it back), "Photo carried to the
