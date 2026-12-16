@@ -10,12 +10,12 @@ Status: done
 P19 of `rd-prod-w2` (spec §8, lane `tray`): removing photos from the product's tray on the kit's `Tray` and
 `RemovePhotosDialog`; the photo folder's access notice. UI ref `tray-photos`. After P18 `polka-missing-files`.
 
-- [ ] `tray/useRemove.ts`: the tray's `onRemove` ids → photos in a spread's frame first ask (the kit's
+- [x] `tray/useRemove.ts`: the tray's `onRemove` ids → photos in a spread's frame first ask (the kit's
       `RemovePhotosDialog` words, the pages of the spread), unplaced ones go without a question; one
       `removeManyFromGallery` op (outside history); one toast `N photos removed from the book` with no `Undo`; the
       tiles stay as `leaving` for 240 ms, then go; focus lands on the next tile, not `body`.
-- [ ] `tray/RemoveHost.tsx`: the kit's `RemovePhotosDialog` for the photos asked about.
-- [ ] `tray/TrayHost.tsx`: `onRemove`, `leaving`, the photos with the leaving ones, `RemoveHost` (no exported prop
+- [x] `tray/RemoveHost.tsx`: the kit's `RemovePhotosDialog` for the photos asked about.
+- [x] `tray/TrayHost.tsx`: `onRemove`, `leaving`, the photos with the leaving ones, `RemoveHost` (no exported prop
       changes).
 - [ ] Held back (kit gap, PR body): the tile cross (kit `TileCross`) and V3 (kit `TrayNotice` `ask` / `gone`,
       `tray/useFolderAccess.ts`). Both parts fail the product's `exactOptionalPropertyTypes` on one kit line each and
@@ -36,3 +36,9 @@ interface size checks.
 - `e2e/polka-tray-remove.spec.ts` covers V1, V2, V4 and passes; `e2e/polka-tray.spec.ts`,
   `e2e/polka-missing-files.spec.ts` still green.
 - PR body lists each Must with its test, and the held-back cross and V3 with the exact kit and door lines they need.
+
+## Done
+
+V1, V2, V4 in `e2e/polka-tray-remove.spec.ts`; unit tests in `tray/useRemove.test.ts`, `tray/TrayHost.test.tsx`.
+Held back: the tile cross and V3 (`useFolderAccess.ts`) until kit `TileCross` and `TrayNotice` pass the product's
+`exactOptionalPropertyTypes` and join `kitBook.ts` (lines in the PR body).
