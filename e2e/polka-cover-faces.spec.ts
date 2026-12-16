@@ -159,11 +159,14 @@ async function drawn(face: Locator, design: 'A' | 'C'): Promise<Drawn> {
       timeout: 30_000,
     })
   }
-  await face.evaluate(async (el) => {
+  // every fade over the face (the editor's, the sheet's, the picture's) has
+  // ended; a ring that turns for ever is not waited on
+  await face.evaluate(async () => {
     await document.fonts.ready
-    await Promise.all(
-      el.getAnimations({ subtree: true }).map((a) => a.finished),
-    )
+    const finite = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    await Promise.all(finite.map((a) => a.finished.catch(() => undefined)))
   })
   const [fx, fy] = PROBES[design]
   return { look: await lookOf(face), paint: await paintAt(face, fx, fy) }
