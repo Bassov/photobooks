@@ -5,10 +5,12 @@
    `exactOptionalPropertyTypes`; its CSS ships with the kit `Tray`), kit `Icon`, counts by `trayCounts` over
    `trayPhotos`, the run by `useTrayRun`. Tokens are the kit CSS's. Shown: `<TrayHost />`, unedited, with its
    height key; the tray scrolls in its own strip.
-2. `photo/usePlace.ts`: calls `useLayoutsBar(spreadId)` (⇧[ ⇧]); the host renders P13's `CarryLayer` so a tile
-   carried onto a frame drops as in Arrange; `placePhoto(target)` → `replaceIn` for P26/P28b. `choose` sends a
-   `replace`, which fills an empty frame as `place` does. The tick's jump is `TrayHost`'s `onGo`.
-3. `photo/fill.ts`: pure empty frames in reading order, `filledBy(before, after)` and the kit's three sentences.
+2. `photo/usePlace.ts`: calls `useLayoutsBar(spreadId)` (⇧[ ⇧]); `createDesignCarry` follows `state/carry`'s
+   tray photos with the kit's `Carried` (Arrange's `lifted`), finds Design's drawn frame under the pointer and
+   drops by `placeOps.drop` (P13's `CarryLayer` reads `.po-spread`, which Design's table has not);
+   `placePhoto(target)` → `replaceIn` for P26/P28b. `choose` sends a `replace`, which fills an empty frame as
+   `place` does. The tick's jump is `TrayHost`'s `onGo`.
+3. `photo/fill.ts`: empty frames in spread order, what a fill changed, and the kit's three sentences.
    `TrayHost` takes no props, so `watchFill` reads a press on the tray's Fill button and toasts the book that
    follows (`undo: undoBook`).
 4. Fill stays the book's (`fillBook`, off words `No empty frames in the book`, `Every photo is placed`).
