@@ -1,10 +1,10 @@
 ## Implementation
 
-- [ ] 1. `panelModel.ts` (+ test): `inspectorView` → panel kind and the kit's header words.
-- [ ] 2. The six stand-ins `design/panel/slots/*.tsx`.
-- [ ] 3. `PanelHost.tsx` + `PanelHost.css` (+ test): the kit's Inspector markup, slots per kind, `I` held for the session.
-- [ ] 4. `DesignHost.tsx`: portal `PanelHost` into the Inspector aside; props `panelRest`, `headerOf`.
-- [ ] 5. `e2e/polka-design-panel.spec.ts`: S1–S9 (S7 at 1024, 880 wide).
+- [x] 1. `panelModel.ts` (+ test): `inspectorView` → panel kind and the kit's header words. (`panelModel.test.ts`, 181f5513)
+- [x] 2. The six stand-ins `design/panel/slots/*.tsx`. (`panel/slots/slots.test.ts`)
+- [x] 3. `PanelHost.tsx` + `PanelHost.css` (+ test): the kit's Inspector markup, slots per kind, `I` held for the session. (`PanelHost.test.tsx`)
+- [x] 4. `DesignHost.tsx`: portal `PanelHost` into the Inspector aside; props `panelRest`, `headerOf`. (`slots/Design.test.tsx`)
+- [x] 5. `e2e/polka-design-panel.spec.ts`: S1–S9 (S7 at 1024, 880 wide). (13 tests pass locally)
 
 ## Manual test scenarios
 

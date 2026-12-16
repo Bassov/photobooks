@@ -14,21 +14,23 @@
 
 ## Touch-set & Test Plan
 
-| Path                                              |
-| ------------------------------------------------- |
-| `src/polka/editor/design/PanelHost.tsx`           |
-| `src/polka/editor/design/PanelHost.css`           |
-| `src/polka/editor/design/PanelHost.test.tsx`      |
-| `src/polka/editor/design/panelModel.ts`           |
-| `src/polka/editor/design/panelModel.test.ts`      |
-| `src/polka/editor/design/panel/slots/Frame.tsx`   |
-| `src/polka/editor/design/panel/slots/Caption.tsx` |
-| `src/polka/editor/design/panel/slots/Several.tsx` |
-| `src/polka/editor/design/panel/slots/Text.tsx`    |
-| `src/polka/editor/design/panel/slots/Spread.tsx`  |
-| `src/polka/editor/design/panel/slots/Photo.tsx`   |
-| `src/polka/editor/design/DesignHost.tsx`          |
-| `e2e/polka-design-panel.spec.ts`                  |
+| Path                                                |
+| --------------------------------------------------- |
+| `src/polka/editor/design/PanelHost.tsx`             |
+| `src/polka/editor/design/PanelHost.css`             |
+| `src/polka/editor/design/PanelHost.test.tsx`        |
+| `src/polka/editor/design/panelModel.ts`             |
+| `src/polka/editor/design/panelModel.test.ts`        |
+| `src/polka/editor/design/panel/slots/Frame.tsx`     |
+| `src/polka/editor/design/panel/slots/Caption.tsx`   |
+| `src/polka/editor/design/panel/slots/Several.tsx`   |
+| `src/polka/editor/design/panel/slots/Text.tsx`      |
+| `src/polka/editor/design/panel/slots/Spread.tsx`    |
+| `src/polka/editor/design/panel/slots/Photo.tsx`     |
+| `src/polka/editor/design/panel/slots/slots.test.ts` |
+| `src/polka/editor/design/DesignHost.tsx`            |
+| `src/polka/editor/slots/Design.test.tsx`            |
+| `e2e/polka-design-panel.spec.ts`                    |
 
 - Unit: each header rule; `I` toggles, skipped in a field, while typing, with a modifier; held across remounts.
 - e2e: S1–S9 at 1440 × 900, S7 at 1024 and 880; rects vs kit stills; paint by `elementsFromPoint`.
