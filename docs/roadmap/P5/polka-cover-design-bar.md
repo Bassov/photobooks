@@ -12,13 +12,13 @@ groups (KC3's `off` until now) are on: a design pick sends `setCoverStyle { desi
 `setCoverStyle { backFill }`; the faces take the core's design (`designOf`, R4) and tone (`stampOn`, `titleInk`).
 UI ref `uikit#/feature/cover-editor` (designs, colours, "Dark colour: …" scenarios).
 
-- [ ] `src/polka/cover/colours.ts` (+ test): the six swatches `#3e3c3b` (the product's own) and the kit's
+- [x] `src/polka/cover/colours.ts` (+ test): the six swatches `#3e3c3b` (the product's own) and the kit's
       `#1f5a73`, `#829394`, `#cdb88f`, `#eee6df`, `#1d1d1f`; a book saved with another colour shows it first.
-- [ ] `src/polka/cover/coverModel.ts` (+ test): the kit's design letter ↔ the book's word both ways (`designOf`
+- [x] `src/polka/cover/coverModel.ts` (+ test): the kit's design letter ↔ the book's word both ways (`designOf`
       read by R4, a pick written as a word); the cloth's stamp from the core.
-- [ ] `src/polka/cover/CoverScreen.tsx` (+ test): the two groups on; a pick is one `Cover style` step; a pick while
+- [x] `src/polka/cover/CoverScreen.tsx` (+ test): the two groups on; a pick is one `Cover style` step; a pick while
       a mark stands (photo selected, text typed) redraws at once.
-- [ ] `src/polka/cover/coverDesign.parity.test.ts`: the core's rules against the door's (`setTitle`, `emWidth`,
+- [x] `src/polka/cover/coverDesign.parity.test.ts`: the core's rules against the door's (`setTitle`, `emWidth`,
       `titleCq` via the title size, `titleColour`, `spineType`) on 4 designs × 6 colours × 5 titles × 3 spine widths.
 - **Browser check:** `e2e/polka-cover-designs.spec.ts` at 1440 × 900 against
   `/uikit/#/full/cover-editor?scenario=<name>&still=1` (rects within 0.5 px): G1 "Cloth with a photo, no photo",
