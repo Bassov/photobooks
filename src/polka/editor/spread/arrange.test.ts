@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { ResolvedItem } from '../../../core'
-import { followCamera, frameAt, pagerWords, pickBoxes } from './arrange'
+import {
+  followCamera,
+  frameAt as frameAtIn,
+  pagerWords,
+  pickBoxes,
+} from './arrange'
 
 const item = (over: Partial<ResolvedItem>): ResolvedItem =>
   ({
@@ -31,9 +36,14 @@ describe('pickBoxes', () => {
       200,
     )
     expect(boxes).toEqual([
-      { frameId: 'high', x: 0.25, y: 0.25, w: 0.5, h: 0.5 },
-      { frameId: 'low', x: 0, y: 0, w: 0.25, h: 0.25 },
+      { frameId: 'high', x: 0.25, y: 0.25, w: 0.5, h: 0.5, angle: 0 },
+      { frameId: 'low', x: 0, y: 0, w: 0.25, h: 0.25, angle: 0 },
     ])
+  })
+  it('keeps a turned frame’s level box and its turn', () => {
+    expect(
+      pickBoxes([item({ frameId: 't', assetId: 'a', rotation: 4 })], 400, 200),
+    ).toEqual([{ frameId: 't', x: 0, y: 0, w: 0.25, h: 0.25, angle: 4 }])
   })
   it('a text frame is not picked even with a photo id on it', () => {
     const text = {} as NonNullable<ResolvedItem['text']>
@@ -42,10 +52,38 @@ describe('pickBoxes', () => {
 })
 
 describe('frameAt', () => {
-  const boxes = [
-    { frameId: 'top', x: 0.2, y: 0.2, w: 0.2, h: 0.2 },
-    { frameId: 'under', x: 0, y: 0, w: 0.5, h: 0.5 },
+  const level = [
+    { frameId: 'top', x: 0.2, y: 0.2, w: 0.2, h: 0.2, angle: 0 },
+    { frameId: 'under', x: 0, y: 0, w: 0.5, h: 0.5, angle: 0 },
   ]
+  const boxes = level
+  const frameAt = (b: typeof level, x: number, y: number) =>
+    frameAtIn(b, x, y, 2)
+  it('a turned frame is hit inside its turned box, not its level bounds', () => {
+    // a paper 2 wide by 1 high; a box 0.2 × 0.4 of it (0.4 × 0.4: square) turned 45°: a diamond
+    const turned = [{ frameId: 't', x: 0.4, y: 0.3, w: 0.2, h: 0.4, angle: 45 }]
+    // the middle, and a point of the diamond past the level box's side
+    expect(frameAtIn(turned, 0.5, 0.5, 2)).toBe('t')
+    expect(frameAtIn(turned, 0.5 + 0.25 / 2, 0.5, 2)).toBe('t')
+    expect(frameAtIn(turned, 0.5, 0.5 + 0.27, 2)).toBe('t')
+    // the level box's corner is off the diamond
+    expect(frameAtIn(turned, 0.41, 0.31, 2)).toBeNull()
+    expect(frameAtIn(turned, 0.59, 0.69, 2)).toBeNull()
+    // the aspect counts: on a square paper the same box is not square
+    expect(frameAtIn(turned, 0.5 + 0.25 / 2, 0.5, 1)).toBe('t')
+    expect(frameAtIn(turned, 0.5, 0.5 + 0.27, 1)).toBeNull()
+  })
+  it('a small turn (4°) moves the edges', () => {
+    const t = [{ frameId: 't', x: 0, y: 0, w: 0.5, h: 1, angle: 4 }]
+    // turned clockwise: the level top left corner is out, and past the right edge the top is in, the bottom out
+    expect(frameAtIn(t, 0.005, 0.005, 1)).toBeNull()
+    expect(frameAtIn(t, 0.25, 0.5, 1)).toBe('t')
+    expect(frameAtIn(t, 0.52, 0.9, 1)).toBeNull()
+    expect(frameAtIn(t, 0.52, 0.1, 1)).toBe('t')
+    // under the middle, just past the turned box's lower edge: out
+    expect(frameAtIn(t, 0.25, 1.05, 1)).toBeNull()
+    expect(frameAtIn(t, 0.25, 0.99, 1)).toBe('t')
+  })
   it('takes the first box under the point, edges included', () => {
     expect(frameAt(boxes, 0.3, 0.3)).toBe('top')
     expect(frameAt(boxes, 0.4, 0.4)).toBe('top')

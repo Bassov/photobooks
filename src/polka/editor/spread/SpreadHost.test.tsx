@@ -298,6 +298,51 @@ describe('SpreadHost', () => {
     expect(getView().pickedFrame).toBeNull()
   })
 
+  it('picks a turned photo by its turned box', () => {
+    dispatchBookOp({
+      type: 'rotateFrame',
+      spreadId: 's1',
+      frameId: 'left',
+      rotationDeg: 4,
+    })
+    draw()
+    const table = area()
+    // the level box's top left corner is off the turned frame
+    fireEvent.click(table, { clientX: 2, clientY: 2 })
+    expect(getView().pickedFrame).toBeNull()
+    // past the level box's right edge, near the top: on the turned frame
+    fireEvent.click(table, { clientX: 505, clientY: 40 })
+    expect(getView().pickedFrame).toBe('left')
+  })
+
+  it('marks a text frame whose words are left out with the quiet +, and never picks it', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(5000)
+    dispatchBookOp({
+      type: 'addTextFrame',
+      spreadId: 's1',
+      rect: { x: 0, y: 0, width: 280, height: 21 },
+      id: 'body',
+    })
+    dispatchBookOp({
+      type: 'editText',
+      spreadId: 's1',
+      frameId: 'body',
+      text: 'Words past the box',
+    })
+    draw()
+    const box = await screen.findByText('+')
+    expect(box.closest('.pk-quiet-over-box')).not.toBeNull()
+    expect(box.getAttribute('aria-hidden')).toBe('true')
+    // a click on the text over the photo picks the photo under it
+    fireEvent.click(area(), { clientX: 100, clientY: 10 })
+    expect(getView().pickedFrame).toBe('left')
+  })
+
+  it('no text: no quiet +', () => {
+    draw()
+    expect(document.querySelector('.pk-quiet-over-box')).toBeNull()
+  })
+
   it('an empty paper box picks nothing', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
       ...RECT,

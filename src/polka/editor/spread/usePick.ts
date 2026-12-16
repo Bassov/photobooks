@@ -66,6 +66,7 @@ function frameUnder(
     pickBoxes(resolved.items, resolved.spreadWidthMm, resolved.spreadHeightMm),
     (e.clientX - r.left) / r.width,
     (e.clientY - r.top) / r.height,
+    r.width / r.height,
   )
 }
 
