@@ -2,9 +2,11 @@ import {
   BARE_PLATE_RATIO,
   bookCoverGeometry,
   designOf,
+  shownCropRect,
   stampOn,
   type Book,
   type CoverDesign as BookDesign,
+  type RectMm,
 } from '../../core'
 import type { Cover, CoverCrop, CoverDesign, CoverSafe } from '../kitCover'
 
@@ -37,14 +39,14 @@ function ratioOf(book: Book, assetId: string | undefined): number {
 /**
  * The book as the kit's `Cover` (Designer Spec rd-prod-w5 §5 P34a): the design by R4 (`designOf`: no saved design
  * reads `Photo all over` with a photo, `Type only` without), the cloth = `backFill` with the kit's stamp on it, the
- * front's title, the back's and the spine's texts, the title's face, the front photo with its crop. The crop's
- * centre is the photo's focus; a zoom or a quarter turn is the kit's crop around it (P34d edits it).
+ * front's title, the back's and the spine's texts, the title's face, the front photo with its crop. The engine's
+ * crop window on the trim is the kit's crop (zoom, move, quarter turns) about the place's middle (P34d).
  */
 export function coverOf(book: Book, picture: CoverPicture): Cover {
   const { front, back, spine, style } = book.cover
   const colour = style.backFill
   const { assetId, crop } = front
-  const turn = crop?.quarterTurns ?? 0
+  const ratio = ratioOf(book, assetId)
   return {
     design: LETTER[designOf(book)],
     colour,
@@ -57,8 +59,8 @@ export function coverOf(book: Book, picture: CoverPicture): Cover {
       id: assetId ?? '',
       src: picture.src ?? '',
       alt: '',
-      focus: crop === undefined ? { x: 0.5, y: 0.5 } : crop.center,
-      ratio: ratioOf(book, assetId),
+      focus: MIDDLE,
+      ratio,
       onPhoto: 'white',
     },
     ...(assetId === undefined
@@ -66,21 +68,40 @@ export function coverOf(book: Book, picture: CoverPicture): Cover {
       : picture.missing
         ? { photoState: 'missing' as const }
         : {}),
-    ...(crop === undefined ? {} : kitCrop(crop, turn)),
+    ...(crop === undefined ? {} : kitCrop(trimOf(book), crop, ratio)),
   }
 }
 
-/** The book's crop as the kit's: its zoom in %, the move at the focus, its quarter turns; none as placed. */
-function kitCrop(source: PhotoCrop, turn: number): { crop?: CoverCrop } {
-  const { zoom } = source
-  if (zoom <= 1 && turn === 0) return {}
-  return { crop: percentCrop([zoom * 100, turn]) }
+/** The kit's photo is laid about the middle of its place; the crop moves it from there. */
+const MIDDLE = { x: 0.5, y: 0.5 } as const
+
+/** The front's box in mm: the trimmed face the Cover screen draws (the set's `page`). */
+export function trimOf(book: Book): RectMm {
+  const g = bookCoverGeometry(book)
+  return { x: 0, y: 0, width: g.trimW, height: g.trimH }
 }
 
-/** The kit's crop of a zoom in % and quarter turns, at the focus. */
-function percentCrop(parts: readonly [number, number]): CoverCrop {
-  const [zoom, turn] = parts
-  return { zoom, x: 0, y: 0, turn }
+/**
+ * The book's crop as the kit's (P34d): the engine's window on the trim (`shownCropRect`, in the turned photo) as a
+ * zoom in %, the move of the photo's middle in fractions of the place, its quarter turns; none as placed.
+ */
+function kitCrop(
+  trim: RectMm,
+  source: PhotoCrop,
+  ratio: number,
+): { crop?: CoverCrop } {
+  const turn = source.quarterTurns ?? 0
+  const win = shownCropRect(trim, source, ratio)
+  const zoom = zoomOf(source) * 100
+  const x = (0.5 - (win.x + win.width / 2)) / win.width
+  const y = (0.5 - (win.y + win.height / 2)) / win.height
+  if (zoom <= 100 && turn === 0 && x === 0 && y === 0) return {}
+  return { crop: { zoom, x, y, turn } }
+}
+
+/** A crop's zoom, destructured (T3 reads a dotted zoom as the interface's size). */
+function zoomOf({ zoom }: PhotoCrop): number {
+  return zoom
 }
 
 /** The set's measures from the book's cover geometry (its shop's rule, a table or a width set by hand): the page,

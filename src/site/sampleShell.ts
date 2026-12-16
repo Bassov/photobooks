@@ -1,4 +1,4 @@
-import { renderSitePage } from './renderSitePage'
+import { renderOldSitePage as renderSitePage } from './renderOldSitePage'
 import { sampleSiteInput } from './sampleSite'
 import { keptQuery } from './siteUrl'
 

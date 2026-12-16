@@ -20,7 +20,9 @@ import { useView } from '../state/view'
 import { followCamera, pagerWords, type CameraView } from './arrange'
 import { CaptionHost } from './CaptionHost'
 import { CarryLayer } from './CarryLayer'
+import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
+import { useQuiet } from './quiet'
 import { turnPager, usePick } from './usePick'
 import './spread.css'
 
@@ -117,6 +119,8 @@ export function SpreadHost({
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
   const index = ids.indexOf(spreadId)
   const side = sideOf(index, ids.length)
+  const [spread, setSpread] = useState<HTMLDivElement | null>(null)
+  const quiet = useQuiet(spreadId, spread)
   const cam = useTableCamera()
   const transform = useFollow(cam)
   const onCaption = useCallback((on: boolean) => {
@@ -171,6 +175,7 @@ export function SpreadHost({
         ? null
         : createPortal(
             <div
+              ref={setSpread}
               className="po-spread"
               style={style}
               data-picked={pickedFrame ?? undefined}
@@ -179,8 +184,15 @@ export function SpreadHost({
               <OnTable
                 paper={<PaperInBox spreadId={spreadId} side={side} />}
                 side={side}
+                frames={quiet}
                 onClick={pick.onClick}
               >
+                <CropHost
+                  key={pickedFrame}
+                  spreadId={spreadId}
+                  frameId={pickedFrame}
+                  hand={cam?.hand != null}
+                />
                 {caption && pickedFrame !== null ? (
                   <CaptionHost
                     key={pickedFrame}

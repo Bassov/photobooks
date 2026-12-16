@@ -16,6 +16,8 @@ import { subscribeRelink } from '../../editor/relink/statusStore'
 import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
+import { MastersAbove } from '../editor/slots/Masters'
+import { useMode } from '../editor/state/mode'
 import { open, openCover } from '../editor/state/view'
 import { Picture } from '../kit'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
@@ -167,6 +169,7 @@ export function PlanHost() {
   )
   useMeasure(host, store, (2 * widthMm) / heightMm)
   const cloth = book.cover.style.backFill
+  const mode = useMode()
   return (
     <div ref={host} style={{ display: 'contents' }}>
       <Plan
@@ -189,6 +192,8 @@ export function PlanHost() {
             </>
           )
         }}
+        mode={mode}
+        above={<MastersAbove />}
         shuffleOff={() => true}
         onOpen={(i) => {
           const id = ids[i]

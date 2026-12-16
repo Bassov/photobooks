@@ -119,14 +119,21 @@ describe('Bar', () => {
     expect(off).toHaveBeenCalledOnce()
   })
 
-  it('the "…" menu draws Shortcuts and Settings off', () => {
+  it('the "…" menu draws Shortcuts off; Settings opens Settings, Back to the book', async () => {
+    const { getSettings, resetSettingsForTests } =
+      await import('../../settings/settingsStore')
     render(<Bar onSize={vi.fn()} />)
     fireEvent.click(btn('More'))
     const offRows = screen
       .getAllByRole('menuitem')
       .filter((row) => row.getAttribute('aria-disabled') === 'true')
       .map((row) => row.textContent)
-    expect(offRows.join(' ')).toMatch(/Shortcuts.*Settings/)
+    expect(offRows.join(' ')).toMatch(/Shortcuts/)
+    expect(offRows.join(' ')).not.toMatch(/Settings/)
+
+    fireEvent.click(screen.getByRole('menuitem', { name: /Settings/ }))
+    expect(getSettings()).toMatchObject({ open: true, back: 'book' })
+    resetSettingsForTests()
   })
 
   it('a library with no book open yet renames by the op', () => {

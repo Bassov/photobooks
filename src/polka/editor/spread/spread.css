@@ -21,3 +21,81 @@
 .po-spread-paper[data-side='right'] {
   margin-left: -100%;
 }
+
+/* The picked photo in its frame (rd-prod-w2 §9 P14): the kit's `PhotoInFrame` and `PhotoExtent` look (their
+   `.pk-pif`, `.pk-extent-*` values) over the paper's box. */
+.po-crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* the pale photo everywhere but the frame's box (its hole: `clip-path` by style), under the ring */
+.po-crop-pale {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.po-crop-extent {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.po-crop-line {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* 2 px of ink around the frame; the open hand over it, the closed one while it moves */
+.po-crop-ring {
+  position: absolute;
+  z-index: 2;
+  box-shadow: 0 0 0 2px var(--ink);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.po-crop-ring[data-moving] {
+  cursor: grabbing;
+}
+
+.po-crop-ring[data-missing] {
+  cursor: default;
+}
+
+/* the extent's press box (the ring's own) and its four corners */
+.po-crop-at {
+  position: absolute;
+}
+
+.po-crop-hit {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.po-crop-hit[data-photo-corner='nw'],
+.po-crop-hit[data-photo-corner='se'] {
+  cursor: nwse-resize;
+}
+
+.po-crop-hit[data-photo-corner='ne'],
+.po-crop-hit[data-photo-corner='sw'] {
+  cursor: nesw-resize;
+}
+
+.po-crop-corner {
+  position: absolute;
+  pointer-events: none;
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--ink);
+  border-radius: 50%;
+}
