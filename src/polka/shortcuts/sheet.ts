@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react'
 import {
   editorKeysSuspended,
   suspendEditorKeys,
@@ -12,7 +11,7 @@ export interface ShortcutsOpen {
 }
 
 let state: ShortcutsOpen | null = null
-let resume: (() => void) | null = null
+let resume: () => void = () => undefined
 const listeners = new Set<() => void>()
 
 function set(next: ShortcutsOpen | null): void {
@@ -27,11 +26,9 @@ export function openShortcuts(opener: HTMLElement | null): void {
   set({ opener })
 }
 
-/** Closes the sheet and gives the editor its keys back. */
+/** Closes the sheet and gives the editor its keys back (a resume runs once, however often it is called). */
 export function closeShortcuts(): void {
-  if (state === null) return
-  resume?.()
-  resume = null
+  resume()
   set(null)
 }
 
@@ -39,15 +36,11 @@ export function getShortcuts(): ShortcutsOpen | null {
   return state
 }
 
-function subscribe(fn: () => void): () => void {
+export function subscribeShortcuts(fn: () => void): () => void {
   listeners.add(fn)
   return () => {
     listeners.delete(fn)
   }
-}
-
-export function useShortcuts(): ShortcutsOpen | null {
-  return useSyncExternalStore(subscribe, getShortcuts, getShortcuts)
 }
 
 /** A bar's "…" button: the focus goes back to it from the sheet. */

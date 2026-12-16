@@ -10,6 +10,7 @@ import {
   getShortcuts,
   installShortcutsKey,
   openShortcuts,
+  subscribeShortcuts,
   withShortcuts,
 } from './sheet'
 
@@ -43,6 +44,16 @@ describe('the sheet store', () => {
     closeShortcuts()
     expect(getShortcuts()).toBeNull()
     expect(editorKeysSuspended()).toBe(false)
+  })
+
+  it('tells its listeners until they leave', () => {
+    const heard = vi.fn()
+    const off = subscribeShortcuts(heard)
+    openShortcuts(null)
+    expect(heard).toHaveBeenCalledOnce()
+    off()
+    closeShortcuts()
+    expect(heard).toHaveBeenCalledOnce()
   })
 
   it('a "…" row handler opens it from Shortcuts with the bar\'s "…"', () => {
@@ -105,16 +116,19 @@ describe('?', () => {
 })
 
 describe('ShortcutsHost', () => {
-  function frame() {
-    return render(
+  function screenOf(holder: string, keys: boolean) {
+    return (
       <div className="pk-frame">
         <header className="pk-topbar">
           <button type="button" aria-label="More" />
         </header>
         <button type="button">Elsewhere</button>
-        <ShortcutsHost holder=".pk-frame" />
-      </div>,
+        <ShortcutsHost holder={holder} keys={keys} />
+      </div>
     )
+  }
+  function frame(keys = false) {
+    return render(screenOf('.pk-frame', keys))
   }
   const sheet = () => screen.queryByRole('dialog', { name: 'Shortcuts' })
   const more = () => screen.getByRole('button', { name: 'More' })
@@ -176,6 +190,43 @@ describe('ShortcutsHost', () => {
       press({ key: 'Escape' })
     })
     expect(document.activeElement).toBe(more())
+  })
+
+  it('with no opener, × gives the focus to the "…"', () => {
+    frame()
+    act(() => {
+      openShortcuts(null)
+    })
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    })
+    expect(document.activeElement).toBe(more())
+  })
+
+  it('? opens it only while it holds the keys', () => {
+    const { rerender } = frame()
+    press({ key: '?' })
+    expect(sheet()).toBeNull()
+    rerender(screenOf('.pk-frame', true))
+    act(() => {
+      press({ key: '?' })
+    })
+    expect(sheet()).not.toBeNull()
+    act(() => {
+      closeShortcuts()
+    })
+    rerender(screenOf('.pk-frame', false))
+    press({ key: '?' })
+    expect(sheet()).toBeNull()
+  })
+
+  it('another screen closes it', () => {
+    const { rerender } = frame()
+    act(() => {
+      openShortcuts(null)
+    })
+    rerender(screenOf('.pk-start', false))
+    expect(getShortcuts()).toBeNull()
   })
 
   it('with no holder around it draws nothing; leaving closes the sheet', () => {

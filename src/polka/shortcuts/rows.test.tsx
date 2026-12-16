@@ -309,6 +309,17 @@ describe('the sheet’s rows', () => {
     expect(NO_KEY.size).toBe(13)
   })
 
+  it('are read from the kit at the module’s load', async () => {
+    vi.resetModules()
+    const fresh = await import('./rows')
+    expect(fresh.SHORTCUT_ROWS).toHaveLength(22)
+    expect(fresh.SHORTCUT_ROWS).toEqual(
+      kitRows.filter((what) => !fresh.NO_KEY.has(what)),
+    )
+    expect(fresh.SHORTCUT_ROWS[0]).toBe('Undo')
+    expect(fresh.NO_KEY.size).toBe(13)
+  })
+
   it('every shown row has its key pressed below', () => {
     expect(Object.keys(PROBES).sort()).toEqual([...SHORTCUT_ROWS].sort())
   })
