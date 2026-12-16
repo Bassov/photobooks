@@ -38,7 +38,7 @@ export interface CoverPicture {
 }
 
 /** The photo's width over its height, its EXIF turn applied; a bare plate's while the asset has no size. */
-function ratioOf(book: Book, assetId: string | undefined): number {
+export function ratioOf(book: Book, assetId: string | undefined): number {
   const asset = assetId === undefined ? undefined : book.assets[assetId]
   const { widthPx: w = 0, heightPx: h = 0, orientation = 1 } = asset ?? {}
   if (w <= 0 || h <= 0) return BARE_PLATE_RATIO
@@ -95,7 +95,7 @@ export function trimOf(book: Book): RectMm {
  * The book's crop as the kit's (P34d): the engine's window on the trim (`shownCropRect`, in the turned photo) as a
  * zoom in %, the move of the photo's middle in fractions of the place, its quarter turns; none as placed.
  */
-function kitCrop(
+export function kitCrop(
   trim: RectMm,
   source: PhotoCrop,
   ratio: number,
