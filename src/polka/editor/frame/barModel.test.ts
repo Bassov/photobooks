@@ -1,7 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  getSettings,
+  pick,
+  resetSettingsForTests,
+} from '../../settings/settingsStore'
 import {
   BAR_OFF,
-  MORE_OFF,
+  onMoreRow,
   pagesOfSpreads,
   savingState,
   sizeText,
@@ -53,6 +58,28 @@ describe('parts not built yet', () => {
     vi.resetModules()
     const fresh = await import('./barModel')
     expect(fresh.BAR_OFF).toEqual(['preview'])
-    expect(MORE_OFF).toEqual(['shortcuts', 'settings'])
+    expect(fresh.MORE_OFF).toEqual(['shortcuts'])
+  })
+})
+
+describe('onMoreRow', () => {
+  afterEach(() => {
+    resetSettingsForTests()
+  })
+
+  it('Settings opens Settings on the last section, Back to the book', () => {
+    pick('Hosting')
+    onMoreRow('settings')
+    expect(getSettings()).toEqual({
+      open: true,
+      section: 'Hosting',
+      back: 'book',
+    })
+  })
+
+  it('other rows open nothing', () => {
+    onMoreRow('shortcuts')
+    onMoreRow('preview')
+    expect(getSettings().open).toBe(false)
   })
 })
