@@ -12,16 +12,16 @@ P25b of Designer Spec `rd-prod-w3` §9 (Musts I1 frame parts, I2, I5, I6; "Sprea
 "Several, one locked". D8: no interface size, no 125/150 % checks. D9: never raise missing Cyrillic. D10.6: `hand`
 is never set. Styles (Mat, Line, Corners, `Save as a style…`) are P25c.
 
-- [ ] `design/panel/frameValues.ts` (+ test): the kit's `frameMm` / `rangeOf` / `withMm`, layer words, the
+- [x] `design/panel/frameValues.ts` (+ test): the kit's `frameMm` / `rangeOf` / `withMm`, layer words, the
       several frames' lock count and off rules, over the book's frame in mm (X from the frame's own page).
-- [ ] `design/panel/FramePanel.tsx` + `slots/Frame.tsx` (+ tests): X, Y, W, H, Angle → `setFrameRect` /
+- [x] `design/panel/FramePanel.tsx` + `slots/Frame.tsx` (+ tests): X, Y, W, H, Angle → `setFrameRect` /
       `rotateFrame`, one undo step per committed field, clamped as the kit's ranges; Order by `reorderFrames` with
       `layer n of m`; Lock; locked: the five fields off.
-- [ ] `design/panel/CaptionPanel.tsx` + `slots/Caption.tsx` (+ tests): `setFrameCaption`, one step per stay in the
+- [x] `design/panel/CaptionPanel.tsx` + `slots/Caption.tsx` (+ tests): `setFrameCaption`, one step per stay in the
       field.
-- [ ] `design/panel/SeveralPanel.tsx` + `slots/Several.tsx` (+ tests): Align (`alignFrames`, off under 2 unlocked),
+- [x] `design/panel/SeveralPanel.tsx` + `slots/Several.tsx` (+ tests): Align (`alignFrames`, off under 2 unlocked),
       Distribute (`distributeFrames`, off under 3 unlocked), Order with `layers a–b of n`, Lock with `n of m locked`.
-- [ ] `e2e/polka-design-inspector.spec.ts`: I1 (sections, order, rects within 0.5 px of the kit's still, values of
+- [x] `e2e/polka-design-inspector.spec.ts`: I1 (sections, order, rects within 0.5 px of the kit's still, values of
       the test book), I2, I5 (no `Delete frame`), I6 (the `inspector` / `inspector-frame-sections` behaviours that
       have a place); frames picked through the selection store, not click-selection (P23a).
 - **Browser check:** `?ui=polka&testLibrary`, open a spread, `Design`, pick a photo frame: the panel shows Photo,
@@ -39,3 +39,12 @@ its test and any kit/door gap left out.
 No edit to `DesignHost.tsx`, `PanelHost.tsx`, `panelModel.ts`, other `panel/slots/*.tsx`, `design/{slots,select,
 move}/**`, `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json`, `src/polka/README.md`,
 `src/editor/**`, `src/core/**`, `uikit/**`, `quality/**` (a needed line goes in the PR body).
+
+## Done
+
+Door gap: the kit's `FrameSection`, `CaptionSection`, `SeveralSections` (`design/Inspector/*`) are not opened by
+`kitDesign.ts` (needs a `DESIGN_MODULES` line in `scripts/check-polka-tree.mjs`); the panels draw the same
+`pk-insp-*` markup from kit primitives and `panel/panel.css` copies its rules until that line opens. The test book's
+layers word differs from the kit demo's, so `.pk-insp-layers` is compared without its width. X typed past the fold
+reads from the right page (9999 → 275), as `frameMm` says. Browser check: the manual-qa CLI waits for the old
+`editor-shell`; `e2e/polka-design-inspector.spec.ts` drives it instead.
