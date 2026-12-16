@@ -1,4 +1,6 @@
-/** Stand-in (Spec rd-prod-w3 §4): Design's one-line photo tray. Draws nothing until P28a replaces this file. */
+import { TrayLineHost } from '../photo/TrayLineHost'
+
+/** Design's photo tray (Spec rd-prod-w3 §4, §11 P28a): one line, the full tray on `Show photos`. */
 export function TrayLine() {
-  return null
+  return <TrayLineHost />
 }

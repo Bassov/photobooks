@@ -137,6 +137,52 @@ describe('CoverCanvas', () => {
     expect(front.getAttribute('data-photo-id')).toBe('a1')
   })
 
+  it('a swapped-in photo keeps the old one on the front until its thumb is published', () => {
+    const showFront = (assetId: string | undefined) => {
+      const { book } = getBookStoreSnapshot()
+      resetBookStore({
+        book: {
+          ...book,
+          cover: { ...book.cover, front: { text: 'x', assetId } },
+        },
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    }
+    const photo = () => screen.queryByTestId('cover-front-photo')
+    thumbs.set('a1', 'blob:a1')
+    showFront('a1')
+    render(<CoverCanvas tierSlot="cover:canvas" />)
+    expect(photo()?.style.backgroundImage).toContain('blob:a1')
+
+    act(() => {
+      showFront('a2')
+    })
+    // No frame of bare cloth or drop hint while the new thumb decodes.
+    expect(screen.getByTestId('cover-front').dataset.photoId).toBe('a2')
+    expect(photo()?.style.backgroundImage).toContain('blob:a1')
+    expect(screen.queryByTestId('cover-front-drop')).toBeNull()
+
+    act(() => {
+      thumbs.set('a2', 'blob:a2')
+      listeners.get('a2')?.forEach((listener) => {
+        listener()
+      })
+    })
+    expect(photo()?.style.backgroundImage).toContain('blob:a2')
+
+    act(() => {
+      showFront(undefined)
+    })
+    expect(photo()).toBeNull()
+    act(() => {
+      showFront('a3')
+    })
+    // A removed photo is not held for the next one.
+    expect(photo()).toBeNull()
+  })
+
   it('the canvas front swaps to the working preview; the list row stays on the thumb', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue()
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {

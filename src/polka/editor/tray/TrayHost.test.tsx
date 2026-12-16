@@ -495,4 +495,47 @@ describe('TrayHost', () => {
       tile: 70,
     })
   })
+
+  it('Del removes an unplaced tile without a question: it closes up, then leaves', () => {
+    vi.useFakeTimers()
+    draw()
+    act(() => {
+      tileOf('c').focus()
+    })
+    fireEvent.keyDown(tileOf('c'), { key: 'Delete' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(book().gallery).toEqual(['a', 'b', 'd'])
+    expect(tileOf('c').classList.contains('pk-tray-leave')).toBe(true)
+    expect(editorToasts.visible.map((t) => t.text)).toEqual([
+      '1 photo removed from the book',
+    ])
+    act(() => {
+      vi.advanceTimersByTime(240)
+    })
+    expect(order()).toEqual(['b', 'd', 'a'])
+    // the focused tile left: focus is on the next one, not the page
+    expect(document.activeElement).toBe(tileOf('d'))
+    vi.useRealTimers()
+  })
+
+  it('Del on a photo in a frame asks first; confirmed, it leaves the book and its frames', () => {
+    draw()
+    act(() => {
+      tileOf('a').focus()
+    })
+    fireEvent.keyDown(tileOf('a'), { key: 'Delete' })
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('Remove this photo from the book?')
+    expect(dialog.textContent).toContain(
+      'It is in a frame on pages 1. That frame will be empty. The file stays in Trip.',
+    )
+    expect(book().gallery).toContain('a')
+    act(() => {
+      screen.getByRole('button', { name: 'Remove photo' }).click()
+    })
+    expect(book().gallery).toEqual(['b', 'c', 'd'])
+    expect(
+      book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
+    ).toEqual([undefined, undefined, undefined])
+  })
 })
