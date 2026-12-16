@@ -570,6 +570,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-photo-bar](roadmap/P5/polka-photo-bar.md) — Bug: /next-roadmap-item polka-photo-bar
 - [ ] [feature] [polka-layouts-bar](roadmap/P5/polka-layouts-bar.md) — Bug: /next-roadmap-item polka-layouts-bar
 - [ ] [feature] [polka-place-replace](roadmap/P5/polka-place-replace.md) — Bug: /next-roadmap-item polka-place-replace
+- [ ] [feature] [polka-crop](roadmap/P5/polka-crop.md) — Bug: /next-roadmap-item polka-crop
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
 - [ ] [feature] [polka-design-surface](roadmap/P5/polka-design-surface.md) — Bug: /next-roadmap-item polka-design-surface
