@@ -222,6 +222,8 @@ test.describe('N2 the photo across the sheet', () => {
       '.pk-endphoto-sel .pk-pbar',
     ])
     await openProduct(page, 'front', colour)
+    // read while the sheet is still plain
+    const plain = await tintAt(page)
     const id = need((await book(page)).free[0], 'a photo in no frame')
     await dispatch(page, {
       type: 'setEndpaperPhoto',
@@ -231,7 +233,6 @@ test.describe('N2 the photo across the sheet', () => {
     await expect(words(page)).toHaveCount(0)
     await expect(page.locator('.pk-endphoto img')).toBeVisible()
     // painted: the photo, not the plain tint, at the sheet's left half
-    const plain = await tintAt(page)
     expect(await tintAt(page)).not.toEqual(plain)
     await paper(page).click()
     await expect(ring(page)).toBeVisible()
