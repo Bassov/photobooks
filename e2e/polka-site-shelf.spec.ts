@@ -1049,6 +1049,12 @@ const REACT =
 const THREE =
   /\/three(?:\.module)?(?:\.min)?\.js$|\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?three\//
 const FACES = '/src/shelf/faces/'
+/**
+ * The one `src/ui` file allowed, and only in the lazy faces' chunks: pure icon path data with no
+ * imports, reached only through `src/render/SpreadView.tsx` (R3 of P48a requires the product face;
+ * P46b forbids editing `src/render`). Never in a chunk loaded up front.
+ */
+const GLYPHS = '/src/ui/icons/glyphs.ts'
 
 /** `vite.config.ts` reads these at load: no Istanbul (e2e coverage), no Codecov bundle upload */
 async function withCleanEnv<T>(run: () => Promise<T>): Promise<T> {
@@ -1124,17 +1130,24 @@ test('M2: the shelf.html bundle holds none of the app, React only under the face
   const upFront = walk('shelf.html', false)
   const ids = all.flatMap(modulesOf)
   expect(ids.some((id) => id.includes('/src/shelf/mountSite.ts'))).toBe(true)
-  expect(ids.filter((id) => APP.test(id))).toEqual([])
+  expect(ids.filter((id) => APP.test(id) && !id.endsWith(GLYPHS))).toEqual([])
   expect(ids.filter((id) => THREE.test(id))).toEqual([])
   // React: in no chunk loaded up front, and in a lazy one only when the faces' chunk leads there
   expect(
     [...upFront].flatMap(modulesOf).filter((id) => REACT.test(id)),
+  ).toEqual([])
+  expect(
+    [...upFront].flatMap(modulesOf).filter((id) => id.endsWith(GLYPHS)),
   ).toEqual([])
   const underFaces = new Set(
     all
       .filter((k) => modulesOf(k).some((id) => id.includes(FACES)))
       .flatMap((k) => [...walk(k, true)]),
   )
+  const withGlyphs = all.filter((k) =>
+    modulesOf(k).some((id) => id.endsWith(GLYPHS)),
+  )
+  expect(withGlyphs.filter((k) => !underFaces.has(k))).toEqual([])
   const withReact = all.filter((k) => modulesOf(k).some((id) => REACT.test(id)))
   expect(withReact.filter((k) => !underFaces.has(k))).toEqual([])
 })
