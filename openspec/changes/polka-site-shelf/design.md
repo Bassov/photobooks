@@ -13,8 +13,11 @@
 
 ## Touch-set & Test Plan
 
-| Path                           | Why                        |
-| ------------------------------ | -------------------------- |
-| `e2e/polka-site-shelf.spec.ts` | §6 rows, S1–S6; M1–M4 kept |
+| Path                           | Why                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `e2e/polka-site-shelf.spec.ts` | §6 rows, S1–S6; M1–M4 kept                                                                  |
+| `src/shelf/model/bookOf.ts`    | BK03: `Book.views` from the page count (P46a's table names it; the book ajar fanned 1 leaf) |
+| `src/shelf/model/kitShape.ts`  | the `views` field of the kit's `Book`                                                       |
+| `src/shelf/site.css`           | SH20: the root paints `--paper` before `.ps-app` is mounted (no open PR edits it)           |
 
 Reuse `restingAll`, `pixelsAt`, kit selectors. A model fix adds its file + unit test beside.
