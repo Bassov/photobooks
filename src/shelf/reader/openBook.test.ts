@@ -122,6 +122,64 @@ describe('opening a book (rd-prod-w8 §7 P48a)', () => {
     expect(s.reading.say).not.toHaveBeenCalled()
   })
 
+  it('a text frame and a picture the book does not carry are not decoded', async () => {
+    const s = setup()
+    const page = need(s.pages[0])
+    const spread = need(page.book.spreads[1])
+    const frame = need(spread.frames[0])
+    const { assetId, ...text } = frame
+    spread.frames = [{ ...frame, assetId: 'not-carried' }, text]
+    expect(assetId).toBeDefined()
+    s.onOpen(need(s.books[0]), 1)
+    await settle()
+    // view 1: spread 0 and spread 1; spread 1 now has nothing to decode
+    const first = need(page.book.spreads[0]).frames.flatMap((f) =>
+      f.assetId ? [need(page.images[f.assetId])] : [],
+    )
+    expect(s.decode.mock.calls.map(([ref]) => ref)).toEqual(first)
+    expect(s.reading.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a wait given, the cap is the browser’s clock', async () => {
+    vi.useFakeTimers()
+    try {
+      const s = setup({ decode: () => new Promise(() => undefined) })
+      const own = createOpener({
+        books: s.books,
+        photos: s.photos,
+        load: s.load,
+        author: '',
+        decode: () => new Promise(() => undefined),
+      }).onOpen(s.reading)
+      own(need(s.books[0]), 1)
+      await vi.advanceTimersByTimeAsync(READY_MS - 1)
+      expect(s.reading.open).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(s.reading.open).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a failed read asked again while the retry is on its way is not dropped', async () => {
+    const second = deferred<SiteBookData>()
+    const load = vi
+      .fn<(at: number) => Promise<SiteBookData>>()
+      .mockRejectedValueOnce(new Error('404'))
+      .mockReturnValueOnce(second.promise)
+    const s = setup({ load })
+    const lake = need(s.books[0])
+    s.onOpen(lake, 0)
+    await settle()
+    // the retry is asked, then a page of the book asks too: one read
+    s.onOpen(lake, 0)
+    s.face(lake, 2, 'R', 1600)
+    second.resolve(need(s.pages[0]))
+    await settle()
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(s.reading.open).toHaveBeenCalledTimes(1)
+  })
+
   it('stays in hand while the pictures decode', async () => {
     const pictures = deferred<undefined>()
     const s = setup({ decode: () => pictures.promise })
@@ -273,7 +331,12 @@ describe('the reader’s face', () => {
     // lake on the shelf: 5 spreads by its page count, so the end is view 6
     s.face(lake, 6, 'R', 160)
     s.face(lake, 6, 'R', 640)
-    expect(s.load).not.toHaveBeenCalled()
+    // the title, the last page before the end: not the end
+    s.face(lake, 0, 'R', 1600)
+    s.face(lake, 5, 'R', 1600)
+    expect(s.load).toHaveBeenCalledTimes(1)
+    expect(s.load).toHaveBeenLastCalledWith(0)
+    s.load.mockClear()
     s.face(lake, 6, 'R', 1600)
     await settle()
     expect(s.load.mock.calls).toEqual([[1]])
@@ -309,7 +372,7 @@ describe('decodeImage', () => {
   it('asks the picture as a reader page asks it, its urls kept to this site', async () => {
     await decodeImage({
       src: '/a.webp',
-      srcset: '/a-480.webp 480w, javascript:x 1600w',
+      srcset: '/a-480.webp  480w, javascript:x 1600w',
       w: 1,
       h: 1,
     })

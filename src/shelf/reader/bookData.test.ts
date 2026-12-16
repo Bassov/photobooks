@@ -158,6 +158,23 @@ describe('loadBookData', () => {
     expect(got.book.spreads).toHaveLength(9)
     expect(new Set(got.book.spreads.map((s) => s.id)).size).toBe(9)
   })
+
+  it('the sample shelf’s books take the sample site’s looks in turn', async () => {
+    const entries = shelfEntries(8)
+    const looks = await Promise.all(
+      [0, 1, 2, 3].map(async (at) => {
+        const got = await loadBookData(
+          need(entries[at]),
+          at,
+          'http://localhost/shelf.html',
+        )
+        return got.book.spreads[0]?.id
+      }),
+    )
+    // three looks (lake, alps, sea): the fourth book is the first's look again
+    expect(new Set(looks.slice(0, 3)).size).toBe(3)
+    expect(looks[3]).toBe(looks[0])
+  })
 })
 
 describe('sampleBookAt', () => {
@@ -193,6 +210,15 @@ describe('sampleBookAt', () => {
     )
   })
 
+  it('three inner spreads come in their order', () => {
+    const look = bookPage('lake').book
+    const entry = { ...bookPage('lake').entry, pageCount: 14 }
+    const source = (id: string) => id.replace(/-\d+$/, '')
+    const ids = sampleBookAt(look, entry).spreads.map((s) => source(s.id))
+    const [a, b, c, d, e] = look.spreads.map((s) => s.id)
+    expect(ids).toEqual([a, b, c, d, b, c, d, e])
+  })
+
   it('a look of one spread still makes a first and a last page', () => {
     const look = { ...bookPage('sea').book, spreads: [] }
     const entry = { ...bookPage('sea').entry, pageCount: 2 }
@@ -222,6 +248,7 @@ describe('openedSpreads: the phone’s cards (D40)', () => {
       for (const slot of s.slots) {
         expect(slot.photoId).toBe(placeId('lake'))
         expect([slot.y, slot.h]).toEqual([0, 1])
+        expect(slot.focus).toEqual({ x: 0.5, y: 0.5 })
       }
     }
   })

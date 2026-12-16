@@ -69,11 +69,21 @@ export async function fetchBookData(
 
 type BookPage = Extract<SitePageInput, { kind: 'book' }>
 
+/** `input` as a page of `kind`; another kind: the sample has no such page. */
+function pageOf<K extends SitePageInput['kind']>(
+  input: SitePageInput,
+  kind: K,
+  what: string,
+): Extract<SitePageInput, { kind: K }> {
+  if (input.kind !== kind) throw new Error(`no sample ${what}`)
+  return input as Extract<SitePageInput, { kind: K }>
+}
+
 /** The sample site's book (`site.html?book=<id>`): built in the page, no file. */
 async function sampleSiteData(entry: SiteCatalogBook, base: string) {
   const { sampleSiteInput } = await import('../../site/sampleSite')
-  const input = sampleSiteInput(new URL(entry.href, base).search)
-  if (input.kind !== 'book') throw new Error(`no sample book: ${entry.href}`)
+  const search = new URL(entry.href, base).search
+  const input = pageOf(sampleSiteInput(search), 'book', `book: ${entry.href}`)
   return { ...input, entry }
 }
 
@@ -137,11 +147,10 @@ async function sampleShelfData(
   at: number,
 ): Promise<SiteBookData> {
   const { sampleSiteInput } = await import('../../site/sampleSite')
-  const home = sampleSiteInput('')
-  const looks = home.kind === 'catalog' ? home.books : []
-  const look = looks[at % Math.max(1, looks.length)]
-  const page = sampleSiteInput(`?book=${look?.id ?? ''}`)
-  if (page.kind !== 'book') throw new Error(`no sample look: ${entry.id}`)
+  const looks = pageOf(sampleSiteInput(''), 'catalog', 'site').books
+  const look = looks[at % looks.length]
+  const search = `?book=${look?.id ?? ''}`
+  const page = pageOf(sampleSiteInput(search), 'book', `look: ${entry.id}`)
   return { ...page, entry, book: sampleBookAt(page.book, entry) }
 }
 
