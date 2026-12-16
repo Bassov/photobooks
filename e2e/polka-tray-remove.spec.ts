@@ -119,6 +119,8 @@ const toast = (page: Page) => page.locator('.pk-toast:not([data-exiting])')
 async function makeBook(page: Page) {
   await stubPicker(page, ['Polka', 'Trip'])
   await page.route(`${SAMPLE_HOST}**`, (route) => route.abort())
+  // the page's clock runs as the real one until a test holds it
+  await page.clock.install()
   await page.goto('/?ui=polka')
   await page.getByRole('button', { name: 'Choose the library folder…' }).click()
   await expect(
@@ -254,6 +256,8 @@ test('V1 three picked, two in frames, Del: the kit dialog, one toast without Und
   expect(
     await confirm.evaluate((el) => getComputedStyle(el).backgroundColor),
   ).toBe(INK)
+  // held: the 240 ms of the closing up run on the page's clock, not the load's
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100)
   await confirm.click()
 
   await expect(d).toHaveCount(0)
@@ -262,6 +266,10 @@ test('V1 three picked, two in frames, Del: the kit dialog, one toast without Und
   await expect(toast(page).getByRole('button')).toHaveCount(0)
   for (const id of [a, b, c])
     expect(await leaveTiming(tile(page, id))).toBe(240)
+  await page.clock.runFor(239)
+  await expect(tiles(page)).toHaveCount(8)
+  await page.clock.runFor(2)
+  await page.clock.resume()
   await expect(tiles(page)).toHaveCount(5)
   const after = await api(page)
   expect(after.gallery).toHaveLength(5)
