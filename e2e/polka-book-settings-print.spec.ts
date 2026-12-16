@@ -291,10 +291,10 @@ test('S5 “Print shop list”: Built in and Your own, names without a middot; a
   await expect(select(page, 'Print shop')).toContainText('Lulu Photo book')
   await expect(shopLine(page)).toHaveText('Bleed 3.175 mm, safe 12.7 mm')
   // the kit's sample book fits Lulu: no warning
-  expect(await warnings(page)).toEqual([])
+  await expect.poll(() => warnings(page)).toEqual([])
 
   await close(page)
-  expect(await undoWords(page)).toContain('Undo Print shop')
+  await expect.poll(() => undoWords(page)).toContain('Undo Print shop')
 })
 
 test('S5 “A shop the book does not fit”, “Two warnings”: the kit’s sentences word for word', async ({
@@ -330,9 +330,11 @@ test('S5 “Shop not in this library”: its one warning alone, the field names 
   await openProduct(page)
   await seedLibrary(page, { bookShop: 'photo-world-classic' })
   await openSettings(page)
-  expect(await warnings(page)).toEqual([
-    'This book’s print shop is not in this library. Polka uses Generic.',
-  ])
+  await expect
+    .poll(() => warnings(page))
+    .toEqual([
+      'This book’s print shop is not in this library. Polka uses Generic.',
+    ])
   await expect(select(page, 'Print shop')).toContainText('Generic')
 })
 
@@ -346,25 +348,33 @@ test('S6: material and lamination are one undo step each and change nothing on s
   await openProduct(page)
   await openSpread(page, 1)
   const before = await table(page).screenshot()
-  expect(await coverStyle(page)).toEqual({
-    material: 'printed',
-    finish: 'matte',
-  })
+  await expect
+    .poll(() => coverStyle(page))
+    .toEqual({
+      material: 'printed',
+      finish: 'matte',
+    })
 
   await openSettings(page)
   await choose(page, 'Cover material', 'Linen')
   await choose(page, 'Lamination', 'Gloss')
-  expect(await coverStyle(page)).toEqual({ material: 'linen', finish: 'gloss' })
+  await expect
+    .poll(() => coverStyle(page))
+    .toEqual({ material: 'linen', finish: 'gloss' })
   await close(page)
   expect(await table(page).screenshot()).toEqual(before)
 
   await undo(page).click()
-  expect(await coverStyle(page)).toEqual({ material: 'linen', finish: 'matte' })
+  await expect
+    .poll(() => coverStyle(page))
+    .toEqual({ material: 'linen', finish: 'matte' })
   await undo(page).click()
-  expect(await coverStyle(page)).toEqual({
-    material: 'printed',
-    finish: 'matte',
-  })
+  await expect
+    .poll(() => coverStyle(page))
+    .toEqual({
+      material: 'printed',
+      finish: 'matte',
+    })
 })
 
 test('S7 “Short window”: the popover ends 8 px above the window’s bottom and scrolls inside; the page does not', async ({

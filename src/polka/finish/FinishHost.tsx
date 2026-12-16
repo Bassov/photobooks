@@ -7,6 +7,7 @@ import { FACE_W } from './bookSide'
 import './finish.css'
 import { PdfCard } from './PdfCard'
 import { PublishCard } from './PublishCard'
+import { startHiddenToasts, takeWanted } from './hiddenToasts'
 import { places, show } from './shows'
 import { SiteCard } from './SiteCard'
 import { useFinish } from './useFinish'
@@ -98,9 +99,48 @@ const toHosting = () => {
   })
 }
 
+/** The cards in the sheet's order. */
+const CARDS = ['pdf', 'publish', 'site'] as const
+
+type Runs = ReturnType<typeof finishRuns.getSnapshot>
+
+function ended(run: Runs[(typeof CARDS)[number]]): boolean {
+  return run.at === 'done' || run.at === 'fail'
+}
+
+/** The card an opening puts in view (Spec rd-prod-w6 §8 P42b): the one a toast's `Show` asked for, else the first
+ *  with a result, else the first running (index −1: none); a result's card also takes the focus. */
+function cardToShow(runs: Runs): { index: number; focus: boolean } {
+  const want = takeWanted()
+  if (want !== null) {
+    return { index: CARDS.indexOf(want), focus: ended(runs[want]) }
+  }
+  const done = CARDS.findIndex((id) => ended(runs[id]))
+  if (done >= 0) return { index: done, focus: true }
+  return { index: CARDS.findIndex((id) => runs[id].at === 'run'), focus: false }
+}
+
+/** After the sheet's own first focus: the card with a result in view, its button (or first link) focused. */
+function useCardInView(): void {
+  useEffect(() => {
+    const to = cardToShow(finishRuns.getSnapshot())
+    const card = document.querySelectorAll<HTMLElement>(
+      '.po-finish-host .pk-out',
+    )[to.index]
+    if (card === undefined) return
+    card.scrollIntoView({ block: 'nearest' })
+    if (!to.focus) return
+    const button =
+      card.querySelector<HTMLElement>('[data-autofocus]') ??
+      card.querySelector<HTMLElement>('.pk-link')
+    button?.focus({ preventScroll: true })
+  }, [])
+}
+
 /** The three cards (Spec rd-prod-w6 §6, §7): the PDF card (P40), Publish and the website (P41). */
 function OpenSheet() {
   const f = useFinish()
+  useCardInView()
   useEscOutside()
   return (
     <FinishSheet
@@ -143,6 +183,8 @@ export function FinishHost() {
   )
   const host = useRef<HTMLDivElement>(null)
   useUnder(host, open)
+  // the toasts of a run that ends with the sheet closed (P42b), while the editor stands
+  useEffect(() => startHiddenToasts(), [])
   useEffect(
     () => () => {
       if (finishRuns.getSnapshot().open) finishRuns.sheetClosed()
