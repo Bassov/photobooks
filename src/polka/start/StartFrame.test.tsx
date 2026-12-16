@@ -15,7 +15,10 @@ const session = await vi.hoisted(async () =>
 vi.mock('../../editor/projectSession', () => session)
 
 const { StartFrame } = await import('./StartFrame')
-const { START_ERROR_KEY, startErrorToast } = await import('./startState')
+const { onStartMenu, START_ERROR_KEY, startErrorToast } =
+  await import('./startState')
+const { getSettings, resetSettingsForTests } =
+  await import('../settings/settingsStore')
 
 afterEach(() => {
   cleanup()
@@ -65,6 +68,19 @@ describe('startErrorToast', () => {
   })
 })
 
+describe('onStartMenu', () => {
+  it('Settings opens Settings, Back to the books; other rows open nothing', () => {
+    resetSettingsForTests()
+    onStartMenu('shortcuts')
+    onStartMenu('preview')
+    expect(getSettings().open).toBe(false)
+
+    onStartMenu('settings')
+    expect(getSettings()).toMatchObject({ open: true, back: 'books' })
+    resetSettingsForTests()
+  })
+})
+
 describe('StartFrame', () => {
   it('draws the kit root with its bar and the children', () => {
     render(
@@ -92,19 +108,30 @@ describe('StartFrame', () => {
     expect(screen.queryByText('inside')).toBeNull()
   })
 
-  it('draws Shortcuts and Settings as off rows', () => {
+  it('draws Shortcuts as an off row; Settings opens Settings, Back to the books', () => {
+    resetSettingsForTests()
     render(<StartFrame />)
 
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'More' }))
     })
-    for (const name of ['Shortcuts', 'Settings']) {
-      expect(
-        screen
-          .getByRole('menuitem', { name: new RegExp(name) })
-          .getAttribute('aria-disabled'),
-      ).toBe('true')
-    }
+    expect(
+      screen
+        .getByRole('menuitem', { name: /Shortcuts/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true')
+    const settings = screen.getByRole('menuitem', { name: /Settings/ })
+    expect(settings.getAttribute('aria-disabled')).toBeNull()
+
+    act(() => {
+      fireEvent.click(settings)
+    })
+    expect(getSettings()).toEqual({
+      open: true,
+      section: 'Library',
+      back: 'books',
+    })
+    resetSettingsForTests()
   })
 
   it('says one error toast; a new one replaces it; it leaves after 4 s', () => {

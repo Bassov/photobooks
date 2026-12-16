@@ -73,6 +73,8 @@ export interface Book {
   color: string
   ink: string
   pageCount: number
+  /** Views (title, spreads, end) while `spreads` is still empty: the book is not opened yet. */
+  views: number
 }
 
 export interface ShelfOwner {

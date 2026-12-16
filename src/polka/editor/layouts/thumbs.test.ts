@@ -55,6 +55,13 @@ describe('thumbOf', () => {
     }
   })
 
+  it('takes the kit’s words where the old editor’s differ (rd-prod-w2-2 §2)', () => {
+    expect(thumbOf(book, 2, 'landscape-two-portraits').name).toBe(
+      'Landscape + two portraits',
+    )
+    expect(thumbOf(book, 2, 'two-portraits').name).toBe('Two portraits')
+  })
+
   it('a contact sheet reads its grid', () => {
     const thumb = thumbOf(book, 1, 'contact-3x2')
     expect(thumb.name).toBe('Contact sheet 3×2')
