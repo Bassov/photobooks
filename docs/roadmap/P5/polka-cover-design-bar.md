@@ -39,3 +39,9 @@ Off limits: `src/core/**`, `src/editor/**`, `uikit/**`, `scripts/check-polka-tre
 - `e2e/polka-cover-designs.spec.ts` covers G1–G4 and passes; `e2e/polka-cover*.spec.ts` still green;
   `pnpm test:e2e:changed:quiet` green.
 - The PR body lists each Must with its test and any kit / door / core gap left out.
+
+## Done
+
+G1–G4 in `e2e/polka-cover-designs.spec.ts`; the core ↔ door parity on 360 cases. Left out (PR body): back-to-back
+picks of one group coalesce into one step (`src/editor/bookHistory.ts`); the kit's five swatches are not on a door
+(kit `demo/`), so `colours.ts` holds them under a one-file `css-tokens` book-content exemption.
