@@ -493,6 +493,10 @@ test.describe('polka master tags', () => {
         }),
     )
     const long = frames.filter((f) => f > 16.7 + 1).length
+    test.info().annotations.push({
+      type: 'frame-budget',
+      description: `share=${(long / frames.length).toFixed(3)} max=${Math.max(...frames).toFixed(1)} frames=${String(frames.length)}`,
+    })
     expect(long / frames.length).toBeLessThanOrEqual(0.05)
     expect(Math.max(...frames)).toBeLessThanOrEqual(50)
     // only the rows in view draw their papers
