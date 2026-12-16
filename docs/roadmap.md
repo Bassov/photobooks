@@ -558,6 +558,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-finish-pdf](roadmap/P5/polka-finish-pdf.md) — Bug: /next-roadmap-item polka-finish-pdf
 - [ ] [feature] [polka-hosting-machines](roadmap/P5/polka-hosting-machines.md) — Bug: /next-roadmap-item polka-hosting-machines
 - [ ] [lite] [design-r93-making-pace](roadmap/P5/design-r93-making-pace.md) — Bug: /next-roadmap-item design-r93-making-pace
+- [ ] [lite] [process-e2e-related-names](roadmap/P5/process-e2e-related-names.md) — Bug: /next-roadmap-item process-e2e-related-names
 - [ ] [feature] [polka-whole-book](roadmap/P5/polka-whole-book.md) — Bug: /next-roadmap-item polka-whole-book
 - [ ] [feature] [polka-cover](roadmap/P5/polka-cover.md) — Bug: /next-roadmap-item polka-cover
 - [ ] [feature] [polka-cover-text](roadmap/P5/polka-cover-text.md) — Bug: /next-roadmap-item polka-cover-text
