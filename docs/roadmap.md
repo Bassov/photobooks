@@ -589,6 +589,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fill-book-gap-flake](roadmap/P5/fill-book-gap-flake.md) — Bug: /next-roadmap-item fill-book-gap-flake
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
+- [ ] [feature] [polka-design-tray](roadmap/P5/polka-design-tray.md) — Bug: /next-roadmap-item polka-design-tray
 - [ ] [feature] [polka-name](roadmap/P5/polka-name.md) — Bug: /next-roadmap-item polka-name
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
