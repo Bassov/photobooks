@@ -403,12 +403,14 @@ test.describe('polka Cover', () => {
     })
     await openCover(page)
     const sel = '.pk-coverset-face[data-face="front"] .pk-cover-title'
+    // the title's words are its text place's (P34b): the fonts are read off the node that holds them
+    const words = `${sel} .pk-covertext`
     await expect(page.locator(sel)).toHaveText('Байкал')
     const cdp = await page.context().newCDPSession(page)
     // the CSS family is the book's, its Cyrillic file loaded, every glyph drawn from that web font (no system one)
     await expect(page.locator(sel)).toHaveCSS('font-family', /^"Lora Variable"/)
     expect(await loadedFor(page, '"Lora Variable"', 'italic')).toBe(true)
-    expect(await drawnFaces(page, cdp, sel)).toEqual(['Lora'])
+    expect(await drawnFaces(page, cdp, words)).toEqual(['Lora'])
     await dispatch(page, {
       type: 'setCoverStyle',
       patch: { titleFont: 'sans' },
@@ -418,7 +420,7 @@ test.describe('polka Cover', () => {
       /^"Inter Variable"/,
     )
     expect(await loadedFor(page, '"Inter Variable"', 'normal')).toBe(true)
-    await expect.poll(() => drawnFaces(page, cdp, sel)).toEqual(['Inter'])
+    await expect.poll(() => drawnFaces(page, cdp, words)).toEqual(['Inter'])
   })
 
   for (const [scenario, size] of [

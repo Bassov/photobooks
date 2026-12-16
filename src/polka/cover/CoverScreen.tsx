@@ -3,14 +3,18 @@ import { dispatchBookOp } from '../../editor/bookStore'
 import {
   CoverBarView,
   CoverSetView,
+  CoverText,
   DESIGNS,
   fontWords,
   type CoverBarGroup,
   type CoverBarViewProps,
+  type CoverTextSlot,
 } from '../kitCover'
 import { coverOf, measureOf } from './coverModel'
 import { FALLBACK_FACE, facesOf, fontOps } from './faces'
+import { spineHost } from './SpineHost'
 import { useBook, useCoverPicture, waiting } from './useCoverPicture'
+import { useCoverText, type CoverText as TextState } from './useCoverText'
 
 /** The bar's groups not built yet (rd-prod-w5 §2): the design and the colour until P35b. */
 const OFF: readonly CoverBarGroup[] = ['design', 'colour']
@@ -28,23 +32,42 @@ function pickFont(name: string) {
   for (const op of fontOps(name)) dispatchBookOp(op)
 }
 
+/** The title and the back's text typed in place (P34b): the kit's `CoverText` on the screen's text state. */
+function textSlot(text: TextState): CoverTextSlot {
+  return (place, value, lines) => (
+    <CoverText
+      place={place}
+      text={value}
+      {...(lines ? { lines } : {})}
+      {...text.stateOf(place)}
+      onKeep={() => {
+        text.keep()
+      }}
+      onRestore={text.restore}
+    />
+  )
+}
+
 /**
- * The Cover on the table (Designer Spec rd-prod-w5 §5 P34a): the kit's `CoverSetView` (back, spine and front, the
- * safe frames, the spine's note) and its `CoverBarView` over the open book. The Title font list offers the book's
- * three faces and adds no file (P38c); the design and the colour are off (P35b); the texts are at rest (P34b) and
- * the photo takes no pointer (P34d).
+ * The Cover on the table (Designer Spec rd-prod-w5 §5 P34a, P34b): the kit's `CoverSetView` (back, spine and front,
+ * the safe frames, the spine's note) and its `CoverBarView` over the open book. The back's text, the spine and the
+ * title are typed in place, each kept text one undo step (P34b). The Title font list offers the book's three faces
+ * and adds no file (P38c); the design and the colour are off (P35b); the photo takes no pointer (P34d).
  */
 export function CoverScreen() {
   const book = useBook()
   const picture = useCoverPicture(book)
   const [note, setNote] = useState<HTMLSpanElement | null>(null)
   const cover = coverOf(book, picture)
+  const text = useCoverText(cover)
   const faces = facesOf(book)
   const measure = measureOf(book)
   return (
     <>
       <CoverSetView
-        cover={cover}
+        cover={text.shown}
+        text={textSlot(text)}
+        spine={spineHost(text)}
         spineMm={measure.spineMm}
         note={measure.note}
         faces={faces}

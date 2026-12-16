@@ -490,11 +490,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-kit-design-product-rules](roadmap/P5/polka-kit-design-product-rules.md) — Bug: /next-roadmap-item polka-kit-design-product-rules
 - [ ] [lite] [polka-kit-master-items](roadmap/P5/polka-kit-master-items.md) — Bug: /next-roadmap-item polka-kit-master-items
 - [ ] [lite] [polka-kit-master-panels](roadmap/P5/polka-kit-master-panels.md) — Bug: /next-roadmap-item polka-kit-master-panels
+- [ ] [lite] [polka-masters-door-panels](roadmap/P5/polka-masters-door-panels.md) — Bug: /next-roadmap-item polka-masters-door-panels
 - [ ] [feature] [polka-kit-site-address](roadmap/P5/polka-kit-site-address.md) — Bug: /next-roadmap-item polka-kit-site-address
 - [ ] [lite] [polka-kit-preview-book](roadmap/P5/polka-kit-preview-book.md) — Bug: /next-roadmap-item polka-kit-preview-book
 - [ ] [feature] [polka-print-shops](roadmap/P5/polka-print-shops.md) — Bug: /next-roadmap-item polka-print-shops
 - [ ] [feature] [polka-print-shop-edit](roadmap/P5/polka-print-shop-edit.md) — Bug: /next-roadmap-item polka-print-shop-edit
 - [ ] [feature] [polka-hosting](roadmap/P5/polka-hosting.md) — Bug: /next-roadmap-item polka-hosting
+- [ ] [feature] [polka-hosting-setup](roadmap/P5/polka-hosting-setup.md) — Bug: /next-roadmap-item polka-hosting-setup
 - [ ] [feature] [polka-frame-style-name](roadmap/P5/polka-frame-style-name.md) — Bug: /next-roadmap-item polka-frame-style-name
 - [ ] [feature] [polka-making-core](roadmap/P5/polka-making-core.md) — Bug: /next-roadmap-item polka-making-core
 - [ ] [feature] [polka-masters-door](roadmap/P5/polka-masters-door.md) — Bug: /next-roadmap-item polka-masters-door
@@ -511,6 +513,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-kit-cover-face](roadmap/P5/polka-kit-cover-face.md) — Bug: /next-roadmap-item polka-kit-cover-face
 - [ ] [feature] [old-tree-long-task](roadmap/P5/old-tree-long-task.md) — Bug: /next-roadmap-item old-tree-long-task
 - [ ] [lite] [perf-hydrate-running](roadmap/P5/perf-hydrate-running.md) — Bug: /next-roadmap-item perf-hydrate-running
+- [ ] [lite] [grid-inherit-pixels-flake](roadmap/P5/grid-inherit-pixels-flake.md) — Bug: /next-roadmap-item grid-inherit-pixels-flake
 - [ ] [feature] [polka-kit-cover-bar](roadmap/P5/polka-kit-cover-bar.md) — Bug: /next-roadmap-item polka-kit-cover-bar
 - [ ] [feature] [polka-kit-cover-ends-settings](roadmap/P5/polka-kit-cover-ends-settings.md) — Bug: /next-roadmap-item polka-kit-cover-ends-settings
 - [ ] [lite] [kit-picture-leftover](roadmap/P5/kit-picture-leftover.md) — Bug: /next-roadmap-item kit-picture-leftover
@@ -555,8 +558,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-finish-pdf](roadmap/P5/polka-finish-pdf.md) — Bug: /next-roadmap-item polka-finish-pdf
 - [ ] [feature] [polka-hosting-machines](roadmap/P5/polka-hosting-machines.md) — Bug: /next-roadmap-item polka-hosting-machines
 - [ ] [lite] [design-r93-making-pace](roadmap/P5/design-r93-making-pace.md) — Bug: /next-roadmap-item design-r93-making-pace
+- [ ] [lite] [process-e2e-related-names](roadmap/P5/process-e2e-related-names.md) — Bug: /next-roadmap-item process-e2e-related-names
 - [ ] [feature] [polka-whole-book](roadmap/P5/polka-whole-book.md) — Bug: /next-roadmap-item polka-whole-book
 - [ ] [feature] [polka-cover](roadmap/P5/polka-cover.md) — Bug: /next-roadmap-item polka-cover
+- [ ] [feature] [polka-cover-text](roadmap/P5/polka-cover-text.md) — Bug: /next-roadmap-item polka-cover-text
 - [ ] [feature] [polka-cover-pdf](roadmap/P5/polka-cover-pdf.md) — Bug: /next-roadmap-item polka-cover-pdf
 - [ ] [lite] [polka-cover-fonts](roadmap/P5/polka-cover-fonts.md) — Bug: /next-roadmap-item polka-cover-fonts
 - [ ] [lite] [finish-show-w2-red](roadmap/P5/finish-show-w2-red.md) — Bug: /next-roadmap-item finish-show-w2-red
@@ -566,6 +571,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-spread-arrange](roadmap/P5/polka-spread-arrange.md) — Bug: /next-roadmap-item polka-spread-arrange
 - [ ] [feature] [polka-photo-bar](roadmap/P5/polka-photo-bar.md) — Bug: /next-roadmap-item polka-photo-bar
 - [ ] [feature] [polka-layouts-bar](roadmap/P5/polka-layouts-bar.md) — Bug: /next-roadmap-item polka-layouts-bar
+- [ ] [feature] [polka-place-replace](roadmap/P5/polka-place-replace.md) — Bug: /next-roadmap-item polka-place-replace
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
