@@ -339,6 +339,46 @@ describe('CropHost: the picked photo in its frame', () => {
     expect(need(q('.po-crop-ring')).style.rotate).toBe('8deg')
   })
 
+  it.each([90, 30])(
+    "cuts the pale photo's hole on the frame turned %i° (the kit's angle rule), not its level box",
+    (deg) => {
+      dispatchBookOp({
+        type: 'rotateFrame',
+        spreadId: 's1',
+        frameId: 'wide',
+        rotationDeg: deg,
+      } as never)
+      const { q } = draw()
+      const points = [
+        ...need(q('.po-crop-pale')).style.clipPath.matchAll(
+          /(-?[\d.e-]+)% (-?[\d.e-]+)%/g,
+        ),
+      ].map((m) => [Number(m[1]), Number(m[2])])
+      // 140 × 105 mm about (126, 73.5), its corners turned in mm (a quarter: 73.5–178.5 × 3.5–143.5 mm), of 560 × 210
+      const a = (deg * Math.PI) / 180
+      const corner = (u: number, v: number) => [
+        126 + u * Math.cos(a) - v * Math.sin(a),
+        73.5 + u * Math.sin(a) + v * Math.cos(a),
+      ]
+      const turned = [
+        corner(-70, -52.5),
+        corner(-70, 52.5),
+        corner(70, 52.5),
+        corner(70, -52.5),
+        corner(-70, -52.5),
+      ]
+      const want = turned.map(([x = 0, y = 0]) => [
+        (x / 560) * 100,
+        (y / 210) * 100,
+      ])
+      expect(points).toHaveLength(want.length)
+      points.forEach(([x = 0, y = 0], i) => {
+        expect(x).toBeCloseTo(want[i]?.[0] ?? NaN, 6)
+        expect(y).toBeCloseTo(want[i]?.[1] ?? NaN, 6)
+      })
+    },
+  )
+
   it('draws nothing for a frame with no photo', () => {
     const { container } = draw({ frameId: 'text' })
     expect(container.querySelector('.po-crop')).toBeNull()
