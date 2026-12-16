@@ -231,6 +231,8 @@ describe('ShortcutsHost', () => {
 
   it('with no holder around it draws nothing; leaving closes the sheet', () => {
     const { unmount } = render(<ShortcutsHost holder=".pk-start" />)
+    // `keys` off by default: ? is the editor's
+    expect(press({ key: '?' })).toBe(false)
     act(() => {
       openShortcuts(null)
     })
