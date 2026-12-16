@@ -147,7 +147,15 @@ async function photoUrl(hue: number): Promise<string> {
   if (blob === null) {
     throw new Error('no photo blob')
   }
-  return URL.createObjectURL(blob)
+  const url = URL.createObjectURL(blob)
+  // Decoded before the page draws: a photo decoded after the first raster
+  // repaints only its own rect, and the turned frame's border edges there
+  // anti-alias apart from a whole raster (±16 on ~400 px), so two draws of
+  // the same paper differ byte for byte (polka-paper-under-flake).
+  const decoded = new Image()
+  decoded.src = url
+  await decoded.decode()
+  return url
 }
 
 function meta(name: string): AssetSessionMeta {
