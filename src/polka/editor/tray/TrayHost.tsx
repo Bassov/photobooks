@@ -40,6 +40,7 @@ import {
 } from '../../../editor/thumbCache'
 import { Dialog } from '../../kit'
 import { changeFolderWords, runToast, Tray, TRAY_SORTS } from '../../kitFrame'
+import { useTrayMaking } from '../making/makingModel'
 import { useMissingTray } from '../missing/missingModel'
 import { ReviewHost } from '../missing/ReviewHost'
 import { end, start, useCarry } from '../state/carry'
@@ -164,6 +165,7 @@ export function TrayHost() {
   const replace = useReplace()
   const { run, leftOut, onLeftOut } = useTrayRun()
   const [leftOutOpen, setLeftOutOpen] = useState(false)
+  const placing = useTrayMaking(setLeftOutOpen)
   const [asking, setAsking] = useState(false)
   const checking = useRef(false)
   const { marker, bounds } = useTrayHeight()
@@ -258,6 +260,7 @@ export function TrayHost() {
         bounds={bounds}
         cover={view.view === 'cover'}
         run={run}
+        placing={placing}
         leftOut={leftOut}
         leftOutOpen={leftOutOpen}
         onLeftOutOpen={setLeftOutOpen}

@@ -1,0 +1,5 @@
+/* The making on the table (Spec rd-prod-w2 §11 P17b): while the photos are read and sorted the contact sheet is all
+   the table shows; the whole book under it comes in with the flight (the kit's `Making` reveals it). */
+.pk-table:has(> .pk-making:not([data-phase='fly'])) > .pk-table-view {
+  visibility: hidden;
+}
