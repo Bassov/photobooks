@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item stryker-firstrun-a02
+Status: done
 
 ## Scope
 
