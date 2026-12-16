@@ -317,6 +317,15 @@ export const DESIGN_MODULES = Object.freeze([
   'design/SnapLine/SnapLine',
   'design/DesignSurface/Layers',
   'design/DesignSurface/DesignTable',
+  'design/types',
+  'design/turn',
+  'design/typing',
+  'design/GridUnder/GridUnder',
+  'design/TextFrame/hidden',
+  'design/TextFrame/caretAt',
+  'design/TextFrame/pickRows',
+  'design/TextFrame/TextMarks',
+  'design/TextFrame/TextFrame',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
@@ -357,6 +366,7 @@ const DESIGN_ALLOW_MODULES = Object.freeze([
   'book/place',
   'book/SpreadPaper/Slot',
   'book/SpreadPaper/PaperBox',
+  'book/SpreadPaper/PaperText',
 ])
 /** Stylesheets alone (not their modules): the paper's, the master item's type and place (rd-prod-w4 KM4). */
 const DESIGN_ALLOW_SHEETS = Object.freeze(['book/SpreadPaper/SpreadPaper.css'])
@@ -373,6 +383,13 @@ export const MASTERS_MODULES = Object.freeze([
   'masters/NameInPlace/NameInPlace',
   'masters/changeWord',
   'masters/words',
+  'masters/types',
+  'masters/MasterTagButton/MasterTagButton',
+  'masters/TagMenu/TagMenu',
+  'masters/MasterPaper/MasterPaper',
+  'masters/MastersRow/MastersRow',
+  'masters/CarriedMaster/CarriedMaster',
+  'masters/MasterSurface/insets',
 ])
 /**
  * Parts of `uikit/src/masters/` KM0 to KM4 made door-ready that the door holds back, each with why;
@@ -383,22 +400,12 @@ export const MASTERS_HELD_BACK = Object.freeze({
     "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
   'masters/MasterSurface/MasterBar':
     'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
-  'masters/MasterSurface/insets': 'T6: design/types (RULER_PX), design/turn',
   'masters/MasterInspector/MasterInspector':
-    "T6: design/Inspector/ (Inspector, grid), design/types, design/turn, MastersRow's closure (usedOn)",
+    'T6: design/Inspector/ (Inspector, grid)',
   'masters/MasterInspector/MasterTextPanel':
-    'T6: design/Inspector/ (FrameSection, Inspector, TextSection, order, styles, values, limits), design/TextFrame/hidden, design/types, design/typing, design/turn, book/SpreadPaper/Slot',
-  'masters/types': 'T6: design/types, design/turn',
-  'masters/MasterTagButton/MasterTagButton': 'T6: design/types, design/turn',
-  'masters/TagMenu/TagMenu': 'T6: design/types, design/turn',
-  'masters/CarriedMaster/CarriedMaster':
-    "T6: design/types, design/turn, MasterPaper's closure",
-  'masters/MasterPaper/MasterPaper':
-    'T6: design/GridUnder/, design/TextFrame/, design/types, design/typing, book/place, book/SpreadPaper/, and through them design/demo/, book/demo/, frame/demo/, sample/',
-  'masters/MastersRow/MastersRow':
-    "T6: design/types, design/turn, MasterPaper's closure",
+    'T6: design/Inspector/ (FrameSection, Inspector, TextSection, order, styles, values, limits), book/SpreadPaper/Slot',
   'masters/ChangedPanel/ChangedPanel':
-    'T6: design/Inspector/ (Inspector, TextSection, values, limits), design/typing, design/types, design/turn, book/SpreadPaper/Slot',
+    'T6: design/Inspector/ (Inspector, TextSection, values, limits), book/SpreadPaper/Slot',
 })
 /** The Masters door's closure, as the Spec lists it (rd-prod-w4 §3): folders, then modules. */
 const MASTERS_ALLOW_FOLDERS = Object.freeze([
@@ -412,11 +419,13 @@ const MASTERS_ALLOW_FOLDERS = Object.freeze([
 const MASTERS_ALLOW_MODULES = Object.freeze([
   'book/types',
   'frame/SizeButton/sizePopover',
+  // the paper's type under `design/TextFrame/TextFrame` (rd-prod-w4 §3 deviation, no `demo/` in it)
+  'book/place',
+  'book/SpreadPaper/PaperText',
   ...DESIGN_MODULES,
 ])
-const MASTERS_ALLOW_RE = allowBelowKit(
-  MASTERS_ALLOW_FOLDERS,
-  MASTERS_ALLOW_MODULES,
+const MASTERS_ALLOW_RE = new RegExp(
+  `${allowBelowKit(MASTERS_ALLOW_FOLDERS, MASTERS_ALLOW_MODULES).source}|^uikit/src/(?:${DESIGN_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
 )
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each

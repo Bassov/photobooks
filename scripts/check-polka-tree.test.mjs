@@ -1017,6 +1017,45 @@ describe('the Design door kitDesign.ts', () => {
       expect(reach(bad), bad).toEqual([bad])
     }
   })
+
+  it("opens Design's types, turn, typing, GridUnder and TextFrame (with its closure), and today's tree passes T6", () => {
+    for (const m of [
+      'design/types',
+      'design/turn',
+      'design/typing',
+      'design/GridUnder/GridUnder',
+      'design/TextFrame/hidden',
+      'design/TextFrame/TextMarks',
+      'design/TextFrame/TextFrame',
+    ]) {
+      expect(DESIGN_MODULES, m).toContain(m)
+    }
+    const real = fs.readFileSync(path.join(ROOT, KIT_DESIGN_TS), 'utf8')
+    expect(checkClosedDoor(ROOT, KIT_DESIGN_TS, real)).toEqual([])
+  })
+
+  it("T6 allows the Design door the paper's type (PaperText), not the rest of SpreadPaper", () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/design/TextFrame/TextFrame.tsx': `export * from '../../../../${target.replace(/\.tsx?$/, '')}'\n`,
+        [target]: 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_DESIGN_TS,
+        "export * from '../../uikit/src/design/TextFrame/TextFrame'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    expect(reach('uikit/src/book/SpreadPaper/PaperText.tsx')).toEqual([])
+    for (const bad of [
+      'uikit/src/book/SpreadPaper/PaperTextExtra.tsx',
+      'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
+      'uikit/src/book/demo/layouts.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
+    }
+  })
 })
 
 describe('the Masters door kitMasters.ts', () => {
@@ -1094,8 +1133,8 @@ describe('the Masters door kitMasters.ts', () => {
     for (const bad of [
       'uikit/src/masters/demo/state.ts',
       'uikit/src/masters/scenarios/master-tag/a.ts',
-      'uikit/src/design/types.ts',
-      'uikit/src/design/GridUnder/GridUnder.tsx',
+      'uikit/src/design/Inspector/grid.ts',
+      'uikit/src/design/Rulers/Rulers.tsx',
       'uikit/src/design/Inspector/Inspector.tsx',
       'uikit/src/design/demo/spreadPanel.ts',
       'uikit/src/book/typesExtra.ts',
@@ -1115,7 +1154,6 @@ describe('the Masters door kitMasters.ts', () => {
     for (const m of [
       'masters/MasterInspector/MasterInspector',
       'masters/MasterInspector/MasterTextPanel',
-      'masters/MasterSurface/insets',
     ]) {
       expect(Object.keys(MASTERS_HELD_BACK), m).toContain(m)
     }
@@ -1135,6 +1173,58 @@ describe('the Masters door kitMasters.ts', () => {
         why.includes(reached.replace(/\.[a-z]+$/, '')) ||
         why.includes(`${path.posix.dirname(reached)}/`)
       expect(named, `${m} reaches ${reached}`).toBe(true)
+    }
+  })
+
+  it("opens P31a's and P31b's parts (the row, the paper, the tags, the carried master), and today's tree passes T6", () => {
+    for (const m of [
+      'masters/types',
+      'masters/MasterPaper/MasterPaper',
+      'masters/MastersRow/MastersRow',
+      'masters/MasterTagButton/MasterTagButton',
+      'masters/TagMenu/TagMenu',
+      'masters/CarriedMaster/CarriedMaster',
+      'masters/MasterSurface/insets',
+    ]) {
+      expect(MASTERS_MODULES, m).toContain(m)
+      expect(Object.keys(MASTERS_HELD_BACK), m).not.toContain(m)
+    }
+    const real = fs.readFileSync(path.join(ROOT, KIT_MASTERS_TS), 'utf8')
+    expect(checkClosedDoor(ROOT, KIT_MASTERS_TS, real)).toEqual([])
+  })
+
+  it("T6 allows the Masters door the paper's type under TextFrame: book/place, PaperText and the paper's sheet only", () => {
+    /** @param {string} target repo-relative file the part imports */
+    const reach = (target) => {
+      const root = tmpRoot({
+        'uikit/src/masters/EditBand/EditBand.tsx': target.endsWith('.css')
+          ? `import '../../../../${target}'\nexport const e = 1\n`
+          : `export * from '../../../../${target.replace(/\.tsx?$/, '')}'\n`,
+        [target]: target.endsWith('.css')
+          ? '.a { color: red; }\n'
+          : 'export const x = 1\n',
+      })
+      return checkClosedDoor(
+        root,
+        KIT_MASTERS_TS,
+        "export * from '../../uikit/src/masters/EditBand/EditBand'\n",
+      ).map((f) => f.detail.replace(/^.* reaches /, ''))
+    }
+    for (const ok of [
+      'uikit/src/book/place.ts',
+      'uikit/src/book/SpreadPaper/PaperText.tsx',
+      'uikit/src/book/SpreadPaper/SpreadPaper.css',
+    ]) {
+      expect(reach(ok), ok).toEqual([])
+    }
+    for (const bad of [
+      'uikit/src/book/placement.ts',
+      'uikit/src/book/SpreadPaper/Slot.tsx',
+      'uikit/src/book/SpreadPaper/Other.css',
+      'uikit/src/design/demo/place.ts',
+      'uikit/src/design/demo/spreads.ts',
+    ]) {
+      expect(reach(bad), bad).toEqual([bad])
     }
   })
 })
