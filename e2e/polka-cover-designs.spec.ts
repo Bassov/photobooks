@@ -282,13 +282,18 @@ function expectColour(got: number[], want: number[]) {
   })
 }
 
-/** The painted pixel `dx` px left of a part's box, at its middle (read on the frame). */
+/**
+ * The painted pixel centred `dx` px left of a part's box, at its middle (read on the frame). The probe rounds to the
+ * pixel whose left edge is nearest, so the point steps back half a pixel: on a box at a half pixel (the bar's
+ * swatches stand at x.5) `dx` itself would round onto the 2 px line's anti-aliased edge, a blend that differs by
+ * raster, not its paint.
+ */
 async function pixelLeftOf(el: Locator, dx: number): Promise<number[]> {
   const frame = el.page().locator('.pk-frame')
   const b = need(await el.boundingBox(), 'box')
   const f = need(await frame.boundingBox(), 'frame')
   const [px] = await pixelsAt(frame, [
-    { x: b.x - dx - f.x, y: b.y + b.height / 2 - f.y },
+    { x: b.x - dx - 0.5 - f.x, y: b.y + b.height / 2 - f.y },
   ])
   return px ?? []
 }
