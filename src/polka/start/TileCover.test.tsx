@@ -1,5 +1,6 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stampOn } from '../../core'
 
 const cover = vi.hoisted(() => ({
   url: undefined as string | undefined,
@@ -20,60 +21,67 @@ afterEach(() => {
   cover.keys = []
 })
 
+const face = (root: HTMLElement) => {
+  const el = root.querySelector<HTMLElement>('.pk-cover[data-face="front"]')
+  if (el === null) throw new Error('no face')
+  return el
+}
+
 describe('TileCover', () => {
-  it('is the cloth with the title when no picture is cached', () => {
+  it('is the kit face, Type only on the book’s cloth, when the front has no photo', () => {
     const { container } = render(
       <TileCover
         summary={{
           id: 'b',
           title: 'Ruby',
-          coverCacheKey: 'k1',
           coverBackFill: '#e8e2d6',
+          coverTitleFont: 'sans',
         }}
-        width={160}
       />,
     )
-    const root = container.querySelector<HTMLElement>('.po-tilecover')
-    expect(root?.dataset.cover).toBe('cloth')
-    expect(root?.style.backgroundColor).not.toBe('')
-    expect(container.querySelector('img')).toBeNull()
-    const title = container.querySelector<HTMLElement>('.po-tilecover-title')
+    const el = face(container)
+    expect(el.dataset.design).toBe('C')
+    expect(el.dataset.photo).toBe('none')
+    expect(el.style.getPropertyValue('--cloth')).toBe('#e8e2d6')
+    expect(el.style.getPropertyValue('--stamp')).toBe(stampOn('#e8e2d6'))
+    const title = el.querySelector<HTMLElement>('.pk-cover-title')
     expect(title?.textContent).toBe('Ruby')
-    expect(title?.style.color).not.toBe('var(--on-ink)')
-    expect(title?.style.color).not.toBe('')
-    expect(cover.keys).toContain('k1')
+    expect(title?.style.fontFamily).toContain('Inter Variable')
+    expect(container.querySelector('img')).toBeNull()
+    expect(cover.keys).toEqual([undefined])
   })
 
-  it('draws the cached picture at coverCenter, title light on it', () => {
+  it('is Photo all over with the cached picture at coverCenter', () => {
     cover.url = 'blob:cover'
     const { container } = render(
       <TileCover
         summary={{
           id: 'b',
-          title: '',
+          title: 'Lake',
           coverCacheKey: 'k2',
           coverCenter: { x: 0.25, y: 0.75 },
         }}
-        width={213}
       />,
     )
-    const root = container.querySelector<HTMLElement>('.po-tilecover')
-    expect(root?.dataset.cover).toBe('photo')
-    expect(root?.getAttribute('style')).toBeNull()
-    const img = container.querySelector('img')
+    const el = face(container)
+    expect(el.dataset.design).toBe('A')
+    expect(el.dataset.photo).toBeUndefined()
+    // the product's charcoal cloth with no back fill stored
+    expect(el.style.getPropertyValue('--cloth')).toBe('#3e3c3b')
+    const img = el.querySelector('img')
     expect(img?.getAttribute('src')).toBe('blob:cover')
-    expect(img?.getAttribute('draggable')).toBe('false')
     expect(img?.style.objectPosition).toBe('25% 75%')
-    const title = container.querySelector<HTMLElement>('.po-tilecover-title')
-    expect(title?.textContent).toBe('Untitled book')
-    expect(title?.style.color).toBe('var(--on-ink)')
+    expect(el.querySelector('.pk-cover-title')?.textContent).toBe('Lake')
+    expect(cover.keys).toContain('k2')
   })
 
-  it('leaves the picture where the kit puts it with no coverCenter', () => {
-    cover.url = 'blob:cover'
+  it('shows the photo’s ground while its picture is on its way', () => {
     const { container } = render(
-      <TileCover summary={{ id: 'b', title: 'Lake' }} width={160} />,
+      <TileCover summary={{ id: 'b', title: 'Hill', coverCacheKey: 'k3' }} />,
     )
-    expect(container.querySelector('img')?.style.objectPosition).toBe('')
+    const el = face(container)
+    expect(el.dataset.design).toBe('A')
+    expect(el.querySelector('img')).toBeNull()
+    expect(el.querySelector('.pk-cover-picture')).not.toBeNull()
   })
 })

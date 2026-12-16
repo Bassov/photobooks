@@ -1093,26 +1093,34 @@ test.describe('L13 covers', () => {
     await page.goto('/?ui=polka')
     await settled(page)
 
-    const lake = cover(page, 'Lake').locator('.po-tilecover')
-    await expect(lake).toHaveAttribute('data-cover', 'photo', {
+    // The tile is the cover's kit face (P35c): Photo all over with a photo.
+    const lake = cover(page, 'Lake').locator('.pk-cover')
+    await expect(lake).toHaveAttribute('data-design', 'A')
+    await expect(lake.locator('img')).toHaveAttribute('data-pic', 'there', {
       timeout: 30_000,
     })
-    await expect(lake.locator('img')).toHaveAttribute('data-pic', 'there')
     expect(await lower(page, 'Lake')).not.toEqual([0x2f, 0x4a, 0x3a])
 
-    // Gone: the cloth and the title, no toast.
-    await expect(cover(page, 'Hill').locator('.po-tilecover')).toHaveAttribute(
-      'data-cover',
-      'cloth',
-    )
-    expect(await lower(page, 'Hill')).toEqual([0x2f, 0x4a, 0x3a])
-    await expect(cover(page, 'Hill')).toContainText('Hill')
+    // Gone: the photo's place shows its ground under the title, no toast.
+    const hill = cover(page, 'Hill').locator('.pk-cover')
+    await expect(hill).toHaveAttribute('data-design', 'A')
+    await expect(hill.locator('img')).toHaveCount(0)
+    await expect(hill.locator('.pk-cover-title')).toHaveText('Hill')
     await expect(toasts(page)).toHaveCount(0)
 
-    // None: the cloth; the title in the book's sans with Cyrillic.
-    expect(await lower(page, 'Без фото')).toEqual([0xe8, 0xe2, 0xd6])
-    const title = cover(page, 'Без фото').locator('.po-tilecover-title')
-    await expect(title).toHaveText('Без фото')
+    // None: Type only on the cloth; the title in the book's sans with Cyrillic.
+    await expect(cover(page, 'Без фото').locator('.pk-cover')).toHaveAttribute(
+      'data-design',
+      'C',
+    )
+    const cloth = await lower(page, 'Без фото')
+    // the kit's weave lies over the cloth: within a few levels of it
+    ;[0xe8, 0xe2, 0xd6].forEach((v, i) => {
+      expect(Math.abs((cloth?.[i] ?? 0) - v)).toBeLessThanOrEqual(6)
+    })
+    const title = cover(page, 'Без фото').locator('.pk-cover-title')
+    // Type only sets the title one line per span
+    await expect(title).toHaveText(/^Без\s*фото$/)
     const face = await title.evaluate(async (el) => {
       const cs = getComputedStyle(el)
       await document.fonts.load(`${cs.fontSize} "Inter Variable"`, 'Без фото')

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import { pagesOf, pagesText } from '../../core'
 import { LOCK_BANNER_MESSAGE } from '../../editor/session/bookLockController'
 import {
@@ -6,7 +5,6 @@ import {
   type BookSummary,
   type StorageFailureCode,
 } from '../../project'
-import { COVER_TITLE_FACES, coverInk } from '../../render/coverTitleFace'
 import type { ToastQueue } from '../kit'
 import {
   bookLine,
@@ -146,48 +144,6 @@ export function lastListing(): readonly BookSummary[] | null {
 /** Test seam: a fresh tab. */
 export function forgetListingForTests(): void {
   lastListed = null
-}
-
-/** The title drawn on the cover: an empty one reads `Untitled book`. */
-export const tileTitle = (summary: BookSummary): string =>
-  displayBookTitle(summary.title)
-
-/** The title's size, ink and face by the rule of
- *  `src/render/bookObjectLayout.ts`: 14 % of the cover's short side; light
- *  on a photo, `coverInk` on the cloth; the book's own Title font. */
-export function tileTitleStyle(
-  summary: BookSummary,
-  width: number,
-  onPhoto: boolean,
-): CSSProperties {
-  const face = COVER_TITLE_FACES[summary.coverTitleFont ?? 'serif-italic']
-  const fill = summary.coverBackFill
-  const ink = onPhoto
-    ? 'var(--on-ink)'
-    : fill === undefined
-      ? undefined
-      : coverInk(fill)
-  return {
-    fontSize: Math.round(Math.min(width, COVER_H) * 0.14),
-    ...(ink === undefined ? {} : { color: ink }),
-    fontFamily: face.family,
-    fontStyle: face.style,
-    fontWeight: face.weight,
-  }
-}
-
-/** The cloth: the book's back fill, else the kit's. */
-export function clothStyle(summary: BookSummary): CSSProperties {
-  const fill = summary.coverBackFill
-  return fill === undefined ? {} : { backgroundColor: fill }
-}
-
-/** The cover picture: `coverCenter` as `object-position`. */
-export function pictureStyle(summary: BookSummary): CSSProperties {
-  const c = summary.coverCenter
-  return c === undefined
-    ? {}
-    : { objectPosition: `${String(c.x * 100)}% ${String(c.y * 100)}%` }
 }
 
 /** Where the books stand while a listing is read: one place per book of the
