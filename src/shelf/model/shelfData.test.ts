@@ -8,11 +8,13 @@ import {
   bookOf,
   formatOf,
   shelfDataOf,
+  shelvedViewsOf,
   slugOf,
   spreadsOf,
   viewsOf,
   type ShelfData,
 } from './bookOf'
+import { pagesOf } from '../../core/pages'
 import { coverOf } from './coverOf'
 import { makeHrefOf, ownerOf } from './owner'
 import { photoOf } from './photos'
@@ -227,6 +229,19 @@ describe('the published catalog as the shelf', () => {
       ['s1', ['a1'], '#f7f4ee'],
     ])
     expect(viewsOf(spreads.length)).toBe(4)
+  })
+
+  it('counts the views of a book not opened yet from its page count (pagesOf read back)', () => {
+    // 14 pages: a single first page, six inner spreads, a single last page = 8 spreads; + title and end
+    expect(shelvedViewsOf(14)).toBe(10)
+    expect(shelvedViewsOf(2)).toBe(4)
+    expect(shelvedViewsOf(1)).toBe(3)
+    expect(shelvedViewsOf(0)).toBe(2)
+    for (const spreads of [0, 1, 2, 5, 24])
+      expect(shelvedViewsOf(pagesOf(spreads))).toBe(viewsOf(spreads))
+    const book = bookOf(entry({ pageCount: 36 }))
+    expect(book.spreads).toEqual([])
+    expect(book.views).toBe(viewsOf(19))
   })
 
   it('owner falls back to Polka with no line; make link only for https apps', () => {
