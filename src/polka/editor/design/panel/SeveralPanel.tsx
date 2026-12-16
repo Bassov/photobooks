@@ -4,13 +4,10 @@ import { dispatchBookOp } from '../../../../editor/bookStore'
 import { NumRange, Section, Switch } from '../../../kit'
 import {
   alignCommands,
-  axisOf,
   distributeCommands,
-  edgeOf,
   lockedWord,
   orderCommands,
   severalOff,
-  zMoveOf,
 } from './frameValues'
 import { IconGroup } from './IconGroup'
 import './panel.css'
@@ -44,10 +41,8 @@ export function SeveralPanel(props: SeveralPanelProps) {
         <IconGroup
           aria-label="Align"
           commands={alignCommands(off.align)}
-          onCommand={(id) => {
-            const edge = edgeOf(id)
-            if (edge !== null)
-              dispatchBookOp({ type: 'alignFrames', spreadId, frameIds, edge })
+          onCommand={(edge) => {
+            dispatchBookOp({ type: 'alignFrames', spreadId, frameIds, edge })
           }}
         />
       </Section>
@@ -56,15 +51,13 @@ export function SeveralPanel(props: SeveralPanelProps) {
           <IconGroup
             aria-label="Distribute"
             commands={distributeCommands(off.distribute)}
-            onCommand={(id) => {
-              const axis = axisOf(id)
-              if (axis !== null)
-                dispatchBookOp({
-                  type: 'distributeFrames',
-                  spreadId,
-                  frameIds,
-                  axis,
-                })
+            onCommand={(axis) => {
+              dispatchBookOp({
+                type: 'distributeFrames',
+                spreadId,
+                frameIds,
+                axis,
+              })
             }}
           />
         </div>
@@ -74,15 +67,13 @@ export function SeveralPanel(props: SeveralPanelProps) {
           <IconGroup
             aria-label="Order"
             commands={orderCommands(props)}
-            onCommand={(id) => {
-              const move = zMoveOf(id)
-              if (move !== null)
-                dispatchBookOp({
-                  type: 'reorderFrames',
-                  spreadId,
-                  frameIds,
-                  move,
-                })
+            onCommand={(move) => {
+              dispatchBookOp({
+                type: 'reorderFrames',
+                spreadId,
+                frameIds,
+                move,
+              })
             }}
           />
           <span className="pk-insp-layers">

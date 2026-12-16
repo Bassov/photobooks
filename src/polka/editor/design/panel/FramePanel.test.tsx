@@ -7,6 +7,7 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
@@ -207,5 +208,28 @@ describe('Frame slot', () => {
     render(<Frame />)
     expect(field('X').value).toBe('10')
     expect(screen.getByText('layer 1 of 2')).toBeTruthy()
+  })
+
+  it('draws nothing with no spread open', () => {
+    act(() => {
+      resetView()
+    })
+    expect(render(<Frame />).container.innerHTML).toBe('')
+  })
+
+  it('keeps its numbers when the rest of the spread changes or it draws again', () => {
+    const { rerender } = render(<Frame />)
+    rerender(<Frame />)
+    act(() => {
+      dispatchBookOp({
+        type: 'setFrameLocked',
+        spreadId: 's1',
+        frameId: 'back',
+        locked: true,
+      })
+    })
+    expect(field('X').value).toBe('20')
+    expect(field('X').disabled).toBe(false)
+    expect(screen.getByText('layer 2 of 2')).toBeTruthy()
   })
 })

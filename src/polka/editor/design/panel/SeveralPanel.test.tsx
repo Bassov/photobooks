@@ -7,6 +7,7 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
@@ -172,5 +173,30 @@ describe('Several slot', () => {
     expect(layers()).toBe('layers 3–4 of 4')
     expect(getHistorySnapshot().undoLabel).toBe('Reorder frames')
     expect(off('Bring forward')).toBe(true)
+  })
+
+  it('draws nothing with no spread open', () => {
+    pick('a', 'b')
+    act(() => {
+      resetView()
+    })
+    expect(render(<Several />).container.innerHTML).toBe('')
+  })
+
+  it('keeps its words when a frame it does not hold changes or it draws again', () => {
+    pick('a', 'b', 'c')
+    const { rerender } = render(<Several />)
+    rerender(<Several />)
+    act(() => {
+      dispatchBookOp({
+        type: 'setFrameLocked',
+        spreadId: 's1',
+        frameId: 'd',
+        locked: true,
+      })
+    })
+    expect(layers()).toBe('layers 1–3 of 4')
+    expect(off('Distribute horizontally')).toBe(false)
+    expect(screen.queryByText(/locked/)).toBeNull()
   })
 })

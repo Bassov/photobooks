@@ -3,16 +3,20 @@ import { Button } from 'react-aria-components'
 import { Icon, Tooltip, TooltipTrigger } from '../../../kit'
 import type { IconCommand } from './frameValues'
 
-export interface IconGroupProps {
-  commands: readonly IconCommand[]
-  onCommand: (id: string) => void
+export interface IconGroupProps<Id extends string> {
+  commands: readonly IconCommand<Id>[]
+  onCommand: (id: Id) => void
   'aria-label'?: string
   'aria-labelledby'?: string
 }
 
 /** The kit's `IconGroup` (kit `design/Inspector/Inspector.tsx`, closed to this tree): icon buttons side by side in
  *  one box, 30 tall, the kit's tooltip on each. */
-export function IconGroup({ commands, onCommand, ...aria }: IconGroupProps) {
+export function IconGroup<Id extends string>({
+  commands,
+  onCommand,
+  ...aria
+}: IconGroupProps<Id>) {
   return (
     <div className="pk-insp-iseg" role="group" {...aria}>
       {commands.map((c) => (

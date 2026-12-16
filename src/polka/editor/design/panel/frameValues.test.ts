@@ -7,10 +7,8 @@ import {
 import {
   alignCommands,
   angleOf,
-  axisOf,
   clamp,
   distributeCommands,
-  edgeOf,
   frameMm,
   layersWord,
   layerWord,
@@ -24,7 +22,6 @@ import {
   spreadMmOf,
   stackEnds,
   withMm,
-  zMoveOf,
 } from './frameValues'
 
 // Spec rd-prod-w3 §9 P25b: the kit's `frameMm`, `rangeOf`, `withMm` and words over the book's frames (mm of the
@@ -178,10 +175,10 @@ describe('commands', () => {
   it('words Align and Distribute as the kit', () => {
     expect(alignCommands(true).map((c) => [c.id, c.icon, c.label])).toEqual([
       ['left', 'alL', 'Align left'],
-      ['centre', 'alC', 'Align centre'],
+      ['centerX', 'alC', 'Align centre'],
       ['right', 'alR', 'Align right'],
       ['top', 'alT', 'Align top'],
-      ['middle', 'alM', 'Align middle'],
+      ['centerY', 'alM', 'Align middle'],
       ['bottom', 'alB', 'Align bottom'],
     ])
     expect(alignCommands(true).every((c) => c.isDisabled)).toBe(true)
@@ -198,24 +195,6 @@ describe('commands', () => {
       ['vertical', 'diV', 'Distribute vertically', false],
     ])
     expect(distributeCommands(true).every((c) => c.isDisabled)).toBe(true)
-  })
-
-  it("maps the commands' ids to the book's words", () => {
-    expect(
-      ['left', 'centre', 'right', 'top', 'middle', 'bottom', 'x'].map(edgeOf),
-    ).toEqual(['left', 'centerX', 'right', 'top', 'centerY', 'bottom', null])
-    expect(['horizontal', 'vertical', 'h'].map(axisOf)).toEqual([
-      'horizontal',
-      'vertical',
-      null,
-    ])
-    expect(['front', 'forward', 'backward', 'back', 'x'].map(zMoveOf)).toEqual([
-      'front',
-      'forward',
-      'backward',
-      'back',
-      null,
-    ])
   })
 })
 

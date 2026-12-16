@@ -10,7 +10,6 @@ import {
   rangesOf,
   orderCommands,
   withMm,
-  zMoveOf,
   type FrameKey,
   type Range,
   type SpreadMm,
@@ -135,9 +134,7 @@ export function FramePanel(props: FramePanelProps) {
         <IconGroup
           aria-labelledby={orderId}
           commands={orderCommands(props)}
-          onCommand={(id) => {
-            const move = zMoveOf(id)
-            if (move === null) return
+          onCommand={(move) => {
             dispatchBookOp({
               type: 'reorderFrames',
               spreadId,

@@ -169,8 +169,9 @@ export function severalOff(frames: readonly Frame[]): {
 }
 
 /** One command of an icon group: its icon, its word (`aria-label` and tooltip), off at the end of its way. */
-export interface IconCommand {
-  id: string
+export interface IconCommand<Id extends string = string> {
+  /** The book's word for the command (a z move, an edge, an axis). */
+  id: Id
   icon: IconName
   label: string
   isDisabled: boolean
@@ -180,7 +181,7 @@ export interface IconCommand {
 export function orderCommands(ends: {
   atBack: boolean
   atFront: boolean
-}): IconCommand[] {
+}): IconCommand<ZMove>[] {
   const cmd = (
     id: ZMove,
     icon: IconName,
@@ -206,33 +207,10 @@ export function stackEnds(
   return { atBack: !moves.includes('back'), atFront: !moves.includes('front') }
 }
 
-const Z_MOVES: readonly ZMove[] = ['front', 'forward', 'backward', 'back']
-
-/** An order command's id as the book's move; null for any other id. */
-export const zMoveOf = (id: string): ZMove | null =>
-  Z_MOVES.find((m) => m === id) ?? null
-
-/** The kit's six Align commands. */
-type AlignMove = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom'
-
-const EDGES: Readonly<Record<AlignMove, AlignEdge>> = {
-  left: 'left',
-  centre: 'centerX',
-  right: 'right',
-  top: 'top',
-  middle: 'centerY',
-  bottom: 'bottom',
-}
-
-/** The book's edge for a kit Align command's id; null for any other id. */
-export function edgeOf(id: string): AlignEdge | null {
-  const hit = Object.entries(EDGES).find(([move]) => move === id)
-  return hit === undefined ? null : hit[1]
-}
-
-/** The six Align commands as the kit words them, all off when fewer than two frames can move. */
-export function alignCommands(off: boolean): IconCommand[] {
-  const cmd = (id: AlignMove, icon: IconName, label: string) => ({
+/** The six Align commands as the kit words them (ids: the book's edges), all off when fewer than two frames can
+ *  move. */
+export function alignCommands(off: boolean): IconCommand<AlignEdge>[] {
+  const cmd = (id: AlignEdge, icon: IconName, label: string) => ({
     id,
     icon,
     label,
@@ -240,16 +218,18 @@ export function alignCommands(off: boolean): IconCommand[] {
   })
   return [
     cmd('left', 'alL', 'Align left'),
-    cmd('centre', 'alC', 'Align centre'),
+    cmd('centerX', 'alC', 'Align centre'),
     cmd('right', 'alR', 'Align right'),
     cmd('top', 'alT', 'Align top'),
-    cmd('middle', 'alM', 'Align middle'),
+    cmd('centerY', 'alM', 'Align middle'),
     cmd('bottom', 'alB', 'Align bottom'),
   ]
 }
 
 /** Distribute's two commands, off under three frames that can move. */
-export function distributeCommands(off: boolean): IconCommand[] {
+export function distributeCommands(
+  off: boolean,
+): IconCommand<DistributeAxis>[] {
   return [
     {
       id: 'horizontal',
@@ -265,10 +245,6 @@ export function distributeCommands(off: boolean): IconCommand[] {
     },
   ]
 }
-
-/** A Distribute command's id as the book's axis; null for any other id. */
-export const axisOf = (id: string): DistributeAxis | null =>
-  id === 'horizontal' || id === 'vertical' ? id : null
 
 /** One picked frame on the spread: the view's pick, else a selection of one there (as `panelOf`). */
 export function pickedFrame(

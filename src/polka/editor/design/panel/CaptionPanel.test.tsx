@@ -6,12 +6,14 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   getHistorySnapshot,
   resetBookStore,
   undoBook,
 } from '../../../../editor/bookStore'
 import { open, pickFrame, resetView } from '../../state/view'
+import { CaptionPanel } from './CaptionPanel'
 import { Caption } from './slots/Caption'
 
 // Spec rd-prod-w3 §9 P25b: a photo frame's caption by `setFrameCaption`, one undo step per stay in the field; an
@@ -127,4 +129,45 @@ describe('Caption slot', () => {
     expect(caption()).toBe('Hi')
     expect(getHistorySnapshot().undoLabel).toBe('Edit caption')
   })
+
+  it('keeps the caption when another frame changes or it draws again', () => {
+    seedCaption('Sea')
+    const { rerender } = render(<Caption />)
+    rerender(<Caption />)
+    act(() => {
+      dispatchBookOp({
+        type: 'setFrameLocked',
+        spreadId: 's1',
+        frameId: 'empty',
+        locked: true,
+      })
+    })
+    expect(box().value).toBe('Sea')
+  })
+
+  it('draws the same frame again as it was', () => {
+    seedCaption('Sea')
+    const photo = photoFrame()
+    const { rerender } = render(<CaptionPanel spreadId="s1" frame={photo} />)
+    rerender(<CaptionPanel spreadId="s1" frame={photo} />)
+    expect(box().value).toBe('Sea')
+  })
 })
+
+function photoFrame() {
+  const photo = getBookStoreSnapshot().book.spreads[0]?.frames[0]
+  if (photo === undefined) throw new Error('no photo')
+  return photo
+}
+
+/** A caption set on the book before the field is drawn. */
+function seedCaption(caption: string) {
+  act(() => {
+    dispatchBookOp({
+      type: 'setFrameCaption',
+      spreadId: 's1',
+      frameId: 'photo',
+      caption,
+    })
+  })
+}
