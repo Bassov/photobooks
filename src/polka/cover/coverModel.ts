@@ -21,6 +21,16 @@ const LETTER: Readonly<Record<BookDesign, CoverDesign>> = {
   band: 'D',
 }
 
+/** The book's word for a design the bar picks (the kit's letter): a pick is saved as a word. */
+const WORD: Readonly<Record<CoverDesign, BookDesign>> = {
+  A: 'photo',
+  B: 'cloth-photo',
+  C: 'type',
+  D: 'band',
+}
+
+export const wordOf = (letter: CoverDesign): BookDesign => WORD[letter]
+
 /** The cover's photo as the screen has it: its picture's address once read, whether its file is gone. */
 export interface CoverPicture {
   src: string | undefined
