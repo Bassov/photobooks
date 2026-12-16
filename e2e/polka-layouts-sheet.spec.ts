@@ -379,6 +379,16 @@ for (const size of SIZES) {
       await allLayouts(page).click()
       await expect(sheet(page)).toHaveCount(0)
       await expect(allLayouts(page)).toHaveAttribute('aria-pressed', 'false')
+      // the keyboard: Enter opens it, the close button gives the focus back, Space opens it again
+      await allLayouts(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet(page)).toBeVisible()
+      await sheet(page).getByRole('button', { name: 'Close' }).click()
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(allLayouts(page)).toBeFocused()
+      await page.keyboard.press(' ')
+      await expect(sheet(page)).toBeVisible()
+      await expect(allLayouts(page)).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('Y4 Spacing and Background change the paper and undo', async ({

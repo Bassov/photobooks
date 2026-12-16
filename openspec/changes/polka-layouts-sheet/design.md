@@ -15,13 +15,14 @@
 
 ## Touch-set & Test Plan
 
-| File                                     | Why                                       |
-| ---------------------------------------- | ----------------------------------------- |
-| `src/polka/editor/slots/Sheet.tsx`       | the slot                                  |
-| `src/polka/editor/layouts/SheetHost.tsx` | the kit sheet, the bar's button, the turn |
-| `src/polka/editor/layouts/useSheet.ts`   | the `Sheet` from the book and the store   |
-| `src/polka/editor/layouts/thumbs.ts`     | the kit's tenth name                      |
-| `e2e/polka-layouts-sheet.spec.ts`        | Y3, Y4, Y7–Y11                            |
+| File                                                 | Why                                       |
+| ---------------------------------------------------- | ----------------------------------------- |
+| `src/polka/editor/slots/Sheet.tsx`                   | the slot                                  |
+| `src/polka/editor/layouts/SheetHost.tsx`             | the kit sheet, the bar's button, the turn |
+| `src/polka/editor/layouts/useSheet.ts`               | the `Sheet` from the book and the store   |
+| `src/polka/editor/layouts/thumbs.ts`                 | the kit's tenth name                      |
+| `src/polka/editor/layouts/testing/layoutsTestApi.ts` | e2e seam `addTemplate` (Save is P16b's)   |
+| `e2e/polka-layouts-sheet.spec.ts`                    | Y3, Y4, Y7–Y11                            |
 
 - Reuse: `takeLayout`, `pickerBuiltins`, `sortByPhotoCount`, `thumbOf`, saved-template ops, `effectiveGrid`.
 - Unit: `useSheet.test.tsx`, `SheetHost.test.tsx`, `thumbs.test.ts`. e2e at 1440 × 900 and 1024 × 768.
