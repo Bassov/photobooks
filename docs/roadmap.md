@@ -593,6 +593,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-frames-size-turn](roadmap/P5/polka-frames-size-turn.md) — Bug: /next-roadmap-item polka-frames-size-turn
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
+- [ ] [feature] [polka-inspector-frame](roadmap/P5/polka-inspector-frame.md) — Bug: /next-roadmap-item polka-inspector-frame
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
 - [ ] [feature] [polka-layouts-custom](roadmap/P5/polka-layouts-custom.md) — Bug: /next-roadmap-item polka-layouts-custom
 - [ ] [feature] [polka-text-typing](roadmap/P5/polka-text-typing.md) — Bug: /next-roadmap-item polka-text-typing
@@ -606,13 +607,16 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
+- [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
+- [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [fv2-rules-inventory](roadmap/P5/fv2-rules-inventory.md) — Bug: /next-roadmap-item fv2-rules-inventory
 - [ ] [feature] [polka-design-tray](roadmap/P5/polka-design-tray.md) — Bug: /next-roadmap-item polka-design-tray
 - [ ] [feature] [polka-name](roadmap/P5/polka-name.md) — Bug: /next-roadmap-item polka-name
+- [ ] [feature] [polka-design-grid](roadmap/P5/polka-design-grid.md) — Bug: /next-roadmap-item polka-design-grid
 - [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [lite] [polka-paper-under-flake](roadmap/P5/polka-paper-under-flake.md) — Bug: /next-roadmap-item polka-paper-under-flake
@@ -622,6 +626,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
 - [ ] [lite] [polka-crop-c1-flake](roadmap/P5/polka-crop-c1-flake.md) — Bug: /next-roadmap-item polka-crop-c1-flake
 - [ ] [lite] [polka-tray-remove-access](roadmap/P5/polka-tray-remove-access.md) — Bug: /next-roadmap-item polka-tray-remove-access
+- [ ] [feature] [polka-shortcuts](roadmap/P5/polka-shortcuts.md) — Bug: /next-roadmap-item polka-shortcuts
 - [ ] [feature] [polka-book-from-folder](roadmap/P5/polka-book-from-folder.md) — Bug: /next-roadmap-item polka-book-from-folder
 - [ ] [lite] [demo-photo-kept](roadmap/P5/demo-photo-kept.md) — Bug: /next-roadmap-item demo-photo-kept
 - [ ] [lite] [demo-fill-empty](roadmap/P5/demo-fill-empty.md) — Bug: /next-roadmap-item demo-fill-empty

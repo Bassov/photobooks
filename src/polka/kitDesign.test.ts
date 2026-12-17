@@ -45,11 +45,32 @@ const mastersUseModules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
+// The Spread panel's Grid and Background and the grid's numbers (Designer Spec rd-prod-w3 §3 KD5, §8 P24a).
+const spreadModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/Inspector/grid.ts',
+    '../../uikit/src/design/Inspector/GridSection.tsx',
+    '../../uikit/src/design/Inspector/BackgroundSection.tsx',
+  ],
+  { eager: true },
+)
+// The Frame, Caption and Several panels' sections and the frame's numbers (Designer Spec rd-prod-w3 §9 P25b).
+const frameModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/Inspector/values.ts',
+    '../../uikit/src/design/Inspector/FrameSection.tsx',
+    '../../uikit/src/design/Inspector/CaptionSection.tsx',
+    '../../uikit/src/design/Inspector/SeveralSections.tsx',
+  ],
+  { eager: true },
+)
 const modules = {
   ...designModules,
   ...masterModules,
   ...surfaceModules,
   ...mastersUseModules,
+  ...spreadModules,
+  ...frameModules,
 }
 
 const resolvesAll = (mods: Record<string, Record<string, unknown>>) => {
@@ -77,6 +98,16 @@ describe('polka kit Design door', () => {
   it('resolves each of the 9 Design modules the Masters parts import', () => {
     expect(Object.keys(mastersUseModules)).toHaveLength(9)
     resolvesAll(mastersUseModules)
+  })
+
+  it('resolves each of the 3 Spread panel modules of Design', () => {
+    expect(Object.keys(spreadModules)).toHaveLength(3)
+    resolvesAll(spreadModules)
+  })
+
+  it('resolves each of the 4 Frame, Caption and Several modules of Design', () => {
+    expect(Object.keys(frameModules)).toHaveLength(4)
+    resolvesAll(frameModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

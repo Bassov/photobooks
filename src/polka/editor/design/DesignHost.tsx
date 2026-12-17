@@ -112,6 +112,7 @@ export function DesignHost({
                 spreadId={id}
                 width={box.width}
                 parts={{ Box: PaperBox, Slot }}
+                under={<Grid />}
               />
             }
             pages={pages}
@@ -120,7 +121,6 @@ export function DesignHost({
             angles={angles}
             size={{ w: box.width, h: box.height }}
             snap={held.snap}
-            under={<Grid />}
             masters={<MasterItems />}
             typed={typing?.frameId ?? null}
             typing={() => <Typing />}

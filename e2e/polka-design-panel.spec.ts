@@ -552,8 +552,8 @@ test.describe('Design panel (rd-prod-w3 P22b) at 1440 × 900', () => {
 
     await openDesign(page, { width: 1440, height: 900 })
     await modeSide(page, 'Design').focus()
-    // the panel's controls are its items' (P25b): with the stand-ins the panel takes no stop
-    expect(await tabRegions(page)).toEqual(kit.filter((w) => w !== 'panel'))
+    // with nothing picked the panel is the Spread panel (P24a): its Grid and Background take the last stops
+    expect(await tabRegions(page)).toEqual(kit)
     // in the document the slot follows the table, so its stops come after the table's
     expect(
       await page.evaluate(() => {

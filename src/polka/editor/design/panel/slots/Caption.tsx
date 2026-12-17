@@ -1,5 +1,9 @@
-/** Stand-in (Spec rd-prod-w3 §4): a photo frame's Caption section. Draws nothing, so the panel shows its header
- *  only, until P25b replaces this file. */
+import { CaptionPanel } from '../CaptionPanel'
+import { usePickedFrame } from '../usePicked'
+
+/** A photo frame's Caption section (Spec rd-prod-w3 §9 P25b); an empty frame has none (kit "Empty frame"). */
 export function Caption() {
-  return null
+  const found = usePickedFrame()
+  if (found?.frame.assetId === undefined) return null
+  return <CaptionPanel spreadId={found.spread.id} frame={found.frame} />
 }

@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { createPortal } from "react-dom"
-import { FocusScope } from "react-aria"
 import { IconButton } from "../../ui/IconButton/IconButton"
 import { Kbd } from "../../ui/Kbd/Kbd"
 import { capsFor, isMac, KEY_WORDS, SHORTCUT_COLUMNS, type ShortcutGroup } from "./shortcuts"
@@ -50,6 +49,37 @@ function useEdges(ref: RefObject<HTMLDivElement | null>) {
   return edges
 }
 
+const TABBABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Keeps the focus inside `ref` while it stands, with no dependency the product's root lacks: the first tabbable
+ *  takes it on open, Tab and Shift Tab wrap at the ends, and a focus that lands outside comes back. */
+function useFocusTrap(ref: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const root = ref.current
+    if (!root) return
+    const tabbables = () => Array.from(root.querySelectorAll<HTMLElement>(TABBABLE))
+    tabbables()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return
+      const list = tabbables()
+      const at = list.findIndex((el) => el === document.activeElement)
+      const step = e.shiftKey ? list.length - 1 : 1
+      const next = at < 0 ? (e.shiftKey ? list.length - 1 : 0) : (at + step) % list.length
+      e.preventDefault()
+      list[next]?.focus()
+    }
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof Node && !root.contains(e.target)) tabbables()[0]?.focus()
+    }
+    document.addEventListener("keydown", onKey, true)
+    document.addEventListener("focusin", onFocusIn)
+    return () => {
+      document.removeEventListener("keydown", onKey, true)
+      document.removeEventListener("focusin", onFocusIn)
+    }
+  }, [ref])
+}
+
 /** The Shortcuts sheet (Studio board `02d`, kit.css `.k-keysheet`, `.k-keycols`, `.k-keyrow`; hand-off 4.6, spec
  *  rd-frame 3 and 4.6): the Finish sheet's material on its scrim, 936 wide, × at the top right, three columns of
  *  groups; a row is what it does and its keys. Under 1100 (the frame's width) two columns, 640 wide. In a short
@@ -58,6 +88,8 @@ export function ShortcutsSheet({ holder, onClose, rows }: ShortcutsSheetProps) {
   const columns = columnsWith(rows)
   const middle = useRef<HTMLDivElement>(null)
   const edges = useEdges(middle)
+  const sheet = useRef<HTMLDivElement>(null)
+  useFocusTrap(sheet)
   const mac = isMac()
   // Esc closes, before a tooltip or the menu underneath may take it
   const close = useRef(onClose)
@@ -79,44 +111,42 @@ export function ShortcutsSheet({ holder, onClose, rows }: ShortcutsSheetProps) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <FocusScope contain autoFocus>
-        <div className="pk-keysheet" role="dialog" aria-modal="true" aria-label="Shortcuts">
-          <IconButton icon="x" label="Close" keys="Esc" onPress={onClose} />
-          <h2 className="pk-keysheet-title">Shortcuts</h2>
-          <div
-            ref={middle}
-            className="pk-keymid"
-            data-above={edges.above ? "" : undefined}
-            data-below={edges.below ? "" : undefined}
-            // focusable only while it scrolls, so the keyboard can scroll it (rd-foundation-1 3)
-            tabIndex={edges.scrolls ? 0 : undefined}
-            role={edges.scrolls ? "group" : undefined}
-            aria-label={edges.scrolls ? "Shortcuts list" : undefined}
-          >
-            <div className="pk-keycols">
-              {columns.map((groups, c) => (
-                <div className="pk-keycol" key={c}>
-                  {groups.map((g) => (
-                    <Fragment key={g.head}>
-                      <h3 className="pk-keyhead">{g.head}</h3>
-                      {g.rows.map((r) => (
-                        <div className="pk-keyrow" key={r.what}>
-                          <span className="pk-keyrow-what">{r.what}</span>
-                          <span className="pk-keyrow-keys">
-                            {capsFor(r.keys, mac).map((k, i) =>
-                              KEY_WORDS.has(k) ? <span key={i}>{k}</span> : <Kbd key={i}>{k}</Kbd>,
-                            )}
-                          </span>
-                        </div>
-                      ))}
-                    </Fragment>
-                  ))}
-                </div>
-              ))}
-            </div>
+      <div ref={sheet} className="pk-keysheet" role="dialog" aria-modal="true" aria-label="Shortcuts">
+        <IconButton icon="x" label="Close" keys="Esc" onPress={onClose} />
+        <h2 className="pk-keysheet-title">Shortcuts</h2>
+        <div
+          ref={middle}
+          className="pk-keymid"
+          data-above={edges.above ? "" : undefined}
+          data-below={edges.below ? "" : undefined}
+          // focusable only while it scrolls, so the keyboard can scroll it (rd-foundation-1 3)
+          tabIndex={edges.scrolls ? 0 : undefined}
+          role={edges.scrolls ? "group" : undefined}
+          aria-label={edges.scrolls ? "Shortcuts list" : undefined}
+        >
+          <div className="pk-keycols">
+            {columns.map((groups, c) => (
+              <div className="pk-keycol" key={c}>
+                {groups.map((g) => (
+                  <Fragment key={g.head}>
+                    <h3 className="pk-keyhead">{g.head}</h3>
+                    {g.rows.map((r) => (
+                      <div className="pk-keyrow" key={r.what}>
+                        <span className="pk-keyrow-what">{r.what}</span>
+                        <span className="pk-keyrow-keys">
+                          {capsFor(r.keys, mac).map((k, i) =>
+                            KEY_WORDS.has(k) ? <span key={i}>{k}</span> : <Kbd key={i}>{k}</Kbd>,
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
-      </FocusScope>
+      </div>
     </div>,
     holder,
   )
