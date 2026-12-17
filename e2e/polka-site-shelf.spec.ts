@@ -804,8 +804,9 @@ test('S4 100 books: only the books within 40 px of the window are made; the whee
 // the perf lane (`frame-budget gates` in the title): a frame target, not a functional check.
 // What `src/shelf` controls is the work its scripts do per frame: (a) no long animation frame's scripts (their
 // duration holds their forced style and layout) over 50 ms; (b) the drawn frame no slower than the kit's own
-// `100 books` page on the same wheel run (median within 1.25×). The drawn frame itself (CSS 3D books on CI's
-// software compositor) is the kit's; since kit-shelf-unseen-faces it meets the kit's own gate (kit-shelf-frames):
+// `100 books` page on the same wheel run (median within 1.25× or one 16.7 ms frame over it, whichever is looser:
+// Owner, Q-51). The drawn frame itself (CSS 3D books on CI's software compositor) is the kit's; since
+// kit-shelf-unseen-faces it meets the kit's own gate (kit-shelf-frames):
 // (c) every frame our scripts make long under 58 ms (frames come in 16.7 ms steps: three meet it, four do not), the
 // median of all frames at most 34 ms. A frame counts for the worst line when a long animation frame over it ran
 // scripts for more than one 16.7 ms step (Owner, Q-49): a frame long only on the compositor's side is not counted.
@@ -826,10 +827,11 @@ test.describe('S4 shelf frame-budget gates', () => {
       ours.scriptHeavy,
       `(a) frames whose scripts ran over 50 ms — ${note}`,
     ).toEqual([])
+    const kitMedian = median(kit.frames)
     expect(
       median(ours.frames),
-      `(b) median frame within 1.25× the kit's — ${note}`,
-    ).toBeLessThanOrEqual(1.25 * median(kit.frames))
+      `(b) median frame within 1.25× the kit's or one 16.7 ms frame over it — ${note}`,
+    ).toBeLessThanOrEqual(Math.max(1.25 * kitMedian, kitMedian + 16.7))
     expect(
       Math.max(0, ...ours.scripted),
       `(c) every frame our scripts make long under 58 ms — ${note}`,
