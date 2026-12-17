@@ -1,0 +1,4 @@
+schema: spec-driven
+created: native
+# the new editor's screens are specified by the Designer Spec rd-prod-w5 §7 P36b (no openspec capability spec for src/polka/)
+skip_specs: true

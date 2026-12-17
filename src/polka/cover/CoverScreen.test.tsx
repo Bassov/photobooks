@@ -15,6 +15,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
+import { getView, openCover, resetView } from '../editor/state/view'
 import { CoverScreen } from './CoverScreen'
 
 /** happy-dom has no font set; the kit's spine fit listens to it. */
@@ -237,6 +238,91 @@ describe('CoverScreen', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Cover photo' }),
     )
+  })
+})
+
+describe('CoverScreen: the pager walks the sequence (P36b)', () => {
+  beforeEach(() => {
+    seed()
+    act(() => {
+      openCover()
+    })
+  })
+  afterEach(() => {
+    cleanup()
+    resetView()
+    resetBookStore()
+  })
+
+  const key = (k: string, target: Window | Element = window) => {
+    act(() => {
+      fireEvent.keyDown(target, { key: k })
+    })
+  }
+  const firstSpread = () => getBookStoreSnapshot().book.spreads[0]?.id
+
+  it('Previous is off; Next is the front endpaper while endpapers are on, else the first spread (Q1, Q2)', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: true })
+    render(<CoverScreen />)
+    expect(
+      screen
+        .getByRole('button', { name: 'Previous spread' })
+        .hasAttribute('disabled'),
+    ).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Next spread' }))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'front' })
+    act(() => {
+      openCover()
+      dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Next spread' }))
+    expect(getView()).toMatchObject({ view: 'spread', spreadId: firstSpread() })
+  })
+
+  it('→ walks on, ← stays on the Cover, Esc goes back to the whole book (Q1, Q3)', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
+    render(<CoverScreen />)
+    key('ArrowLeft')
+    expect(getView().view).toBe('cover')
+    key('ArrowRight')
+    expect(getView()).toMatchObject({ view: 'spread', spreadId: firstSpread() })
+    act(() => {
+      openCover()
+    })
+    key('Escape')
+    expect(getView().view).toBe('book')
+    key('Escape')
+    expect(getView().view).toBe('book')
+  })
+
+  it('Esc in a text place returns its words and stays; with the photo picked Esc lets it go first', () => {
+    const asset = makeBookWithAsset('a1')
+    act(() => {
+      resetBookStore({
+        book: applyBookOp(
+          { ...getBookStoreSnapshot().book, ...pick(asset) },
+          { type: 'setCoverPhoto', assetId: 'a1' },
+        ),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+    })
+    const { container } = render(<CoverScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /^Front title: / }))
+    key('Escape', screen.getByRole('textbox', { name: 'Front title' }))
+    expect(getView().view).toBe('cover')
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cover photo' }), {
+      key: 'Enter',
+    })
+    expect(container.querySelector('.pk-coverphoto-ring')).not.toBeNull()
+    key('ArrowRight')
+    expect(getView().view).toBe('cover')
+    key('Escape')
+    expect(container.querySelector('.pk-coverphoto-ring')).toBeNull()
+    expect(getView().view).toBe('cover')
+    key('Escape')
+    expect(getView().view).toBe('book')
   })
 })
 

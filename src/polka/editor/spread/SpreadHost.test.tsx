@@ -141,7 +141,8 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
     expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('2–3 / 4')
   })
 
-  it('its arrows turn the pager; off at the first and the last spread', () => {
+  it('its arrows turn the pager over the spreads; endpapers off: Previous on the first goes to the Cover, Next off on the last', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
     draw()
     expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(false)
     expect(arrow('Next spread').hasAttribute('data-disabled')).toBe(false)
@@ -154,8 +155,62 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
     fireEvent.click(arrow('Previous spread'))
     expect(getView().spreadId).toBe('s0')
     expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('1 / 4')
-    expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(true)
+    // the Cover comes before the first spread (P36b)
+    expect(arrow('Previous spread').hasAttribute('data-disabled')).toBe(false)
+    fireEvent.click(arrow('Previous spread'))
+    expect(getView().view).toBe('cover')
+  })
+
+  it('endpapers on: Previous on the first spread is the front endpaper, Next on the last the back endpaper (P36b)', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: true })
+    draw('s2')
     expect(arrow('Next spread').hasAttribute('data-disabled')).toBe(false)
+    fireEvent.click(arrow('Next spread'))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
+    cleanup()
+    draw('s0')
+    fireEvent.click(arrow('Previous spread'))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'front' })
+  })
+
+  it('← on the first spread and → on the last walk past the spreads; a picked photo keeps them Arrange’s', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: true })
+    draw('s2')
+    act(() => {
+      pickFrame('x')
+    })
+    key('ArrowRight')
+    expect(getView().spreadId).toBe('s2')
+    act(() => {
+      pickFrame(null)
+    })
+    key('ArrowRight')
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
+    cleanup()
+    draw('s1')
+    // inside the spreads Arrange's keys turn the pager
+    key('ArrowLeft')
+    expect(getView().spreadId).toBe('s0')
+    key('ArrowLeft')
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'front' })
+  })
+
+  it('the end keys give way to a modifier and a field', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
+    draw('s0')
+    act(() => {
+      fireEvent.keyDown(window, { key: 'ArrowLeft', shiftKey: true })
+    })
+    expect(getView().spreadId).toBe('s0')
+    const field = document.createElement('input')
+    document.body.append(field)
+    act(() => {
+      fireEvent.keyDown(field, { key: 'ArrowLeft' })
+    })
+    expect(getView().spreadId).toBe('s0')
+    field.remove()
+    key('ArrowLeft')
+    expect(getView().view).toBe('cover')
   })
 
   it('no layout suits (the stand-in): no picker, Shuffle off', () => {
@@ -495,19 +550,21 @@ describe('SpreadHost', () => {
     expect(getView().pickedFrame).toBe('left')
   })
 
-  it('← → move through the spreads and stop at the ends', () => {
+  it('← → move through the spreads; past the ends they walk on to the Cover (P36b)', () => {
+    dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
     draw()
     key('ArrowRight')
     expect(getView().spreadId).toBe('s2')
+    // endpapers off: nothing after the last spread
     key('ArrowRight')
     expect(getView().spreadId).toBe('s2')
     key('ArrowLeft')
-    key('ArrowLeft')
-    expect(getView().spreadId).toBe('s0')
     key('ArrowLeft')
     expect(getView().spreadId).toBe('s0')
     fireEvent.keyDown(window, { key: 'ArrowRight', shiftKey: true })
     expect(getView().spreadId).toBe('s0')
+    key('ArrowLeft')
+    expect(getView().view).toBe('cover')
   })
 
   it('a double click opens the caption; Enter keeps it as one step, Undo takes it back', () => {

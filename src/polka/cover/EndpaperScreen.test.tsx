@@ -10,6 +10,7 @@ import {
 import { spreadPlacedIds } from '../editor/tray/trayPhotos'
 import { clearToasts, editorToasts } from '../editor/state/toasts'
 import { end, start } from '../editor/state/carry'
+import { getView, openEndpaper } from '../editor/state/view'
 import { EndpaperScreen } from './EndpaperScreen'
 
 // the picture's address: a cached image for a file the library knows; the missing files the test names
@@ -79,6 +80,12 @@ const words = () => document.querySelector('.pk-endsheet-words')
 const notes = () =>
   [...document.querySelectorAll('.pk-tnote')].map((n) => n.textContent)
 const sameSwitch = () => screen.getByRole('switch')
+const ring = () => document.querySelector('.pk-endphoto-ring')
+const keyDown = (key: string, mods: { shiftKey?: boolean } = {}) => {
+  act(() => {
+    fireEvent.keyDown(window, { key, ...mods })
+  })
+}
 
 /** The element, or the test fails here. */
 function need<T>(value: T | null): T {
@@ -122,14 +129,53 @@ describe('EndpaperScreen: a plain sheet (N1)', () => {
     ).toBe(false)
   })
 
-  it('the pager’s arrows stand still until P36b runs the sequence', () => {
+  it('the pager walks the sequence: the front’s Previous is the Cover, its Next the first spread (P36b)', () => {
+    act(() => {
+      openEndpaper('front')
+    })
     render(<EndpaperScreen side="front" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Previous spread' }))
+    const previous = screen.getByRole('button', { name: 'Previous spread' })
+    expect(previous.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(previous)
+    expect(getView().view).toBe('cover')
+    act(() => {
+      openEndpaper('front')
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Next spread' }))
-    expect(
-      screen.getByRole('button', { name: 'Front endpaper, plain' }),
-    ).toBeTruthy()
+    expect(getView()).toMatchObject({
+      view: 'spread',
+      spreadId: book().spreads[0]?.id,
+    })
     expect(book().settings.endpapers.same).toBe(true)
+  })
+
+  it('← → walk, Esc goes back to the whole book; a picked photo keeps Esc its own (Q1, Q3)', () => {
+    seed({ photo: true })
+    act(() => {
+      openEndpaper('back')
+    })
+    render(<EndpaperScreen side="back" />)
+    // the back is the last screen: → goes nowhere
+    keyDown('ArrowRight')
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
+    keyDown('ArrowLeft', { shiftKey: true })
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
+    keyDown('ArrowLeft')
+    expect(getView()).toMatchObject({
+      view: 'spread',
+      spreadId: book().spreads.at(-1)?.id,
+    })
+    act(() => {
+      openEndpaper('back')
+    })
+    // the back shows the front's photo (same on): picked, Esc lets it go and stays
+    fireEvent.click(need(paper()))
+    expect(ring()).not.toBeNull()
+    keyDown('Escape')
+    expect(ring()).toBeNull()
+    expect(getView().view).toBe('endpaper')
+    keyDown('Escape')
+    expect(getView().view).toBe('book')
   })
 
   it('"Back endpaper": its notes and the switch’s words; Next is off', () => {

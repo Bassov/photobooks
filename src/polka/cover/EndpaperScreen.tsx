@@ -29,6 +29,7 @@ import {
   useEndpaperPhoto,
   type EndpaperPhoto,
 } from './useEndpaperPhoto'
+import { useEnds, useScreenKeys, walk } from './walk'
 
 /** A drag crops after 4 px (rd-cover 4.3, rd-book 4.3). */
 const DRAG_PX = 4
@@ -36,9 +37,12 @@ const DRAG_PX = 4
 /** The bar centred on the sheet, 12 px under its top (the kit's `EndpaperSelectionView`). */
 const BAR_AT = { left: '50%', top: 12, translate: '-50% 0' } as const
 
-/** The pager's arrows until P36b runs the sequence. */
-function nothing(): undefined {
-  return undefined
+/** The pager's arrows: the walk's screen before or after (P36b). */
+const previous = () => {
+  walk(-1)
+}
+const next = () => {
+  walk(1)
 }
 
 function pct(f: number): string {
@@ -262,18 +266,20 @@ function SheetView({
 }
 
 /** The endpaper's one bar (the kit's `EndpaperBar`): the pager `Front endpaper` or `Back endpaper`, a rule, the
- *  switch `Same on back endpaper` (on the back `Same as front endpaper`). The pager walks once P36b runs the
- *  sequence; the back's Next is off. */
+ *  switch `Same on back endpaper` (on the back `Same as front endpaper`). The pager walks the sequence (P36b): the
+ *  front's Previous is the Cover, the back's Next is off. */
 function SheetBar({ side, same }: { side: EndpaperSide; same: boolean }) {
   const front = side === 'front'
+  const { isFirst, isLast } = useEnds({ kind: 'endpaper', side })
   return (
     <div className="pk-endbar">
       <Toolbar aria-label="Endpaper">
         <Pager
           label={front ? 'Front endpaper' : 'Back endpaper'}
-          onPrevious={nothing}
-          onNext={nothing}
-          isLast={!front}
+          onPrevious={previous}
+          onNext={next}
+          isFirst={isFirst}
+          isLast={isLast}
         />
         <ToolbarRule />
         <BarSwitch isSelected={same} onChange={setSame}>
@@ -289,13 +295,14 @@ function SheetBar({ side, same }: { side: EndpaperSide; same: boolean }) {
  * of the cover's colour (`tintOf`), its words by `wordsOn`, one photo across the whole sheet (§11) with the stored
  * crop read against the sheet; its bar with the switch `Same on back endpaper` (`setEndpapersSame`, one step). While
  * the switch is on the back shows the front's. A carried tray photo lies across the sheet (`useEndpaperDrop`
- * under P13's `CarryLayer`).
+ * under P13's `CarryLayer`). ← → walk as the pager (P36b); Esc with nothing picked goes back to the whole book.
  */
 export function EndpaperScreen({ side }: { side: EndpaperSide }) {
   const book = useBook()
   const sheet = sheetOf(book, side)
   const photo = useEndpaperPhoto(book, side)
   useEndpaperDrop(side)
+  useScreenKeys(photo.selected)
   return (
     <>
       <SheetView key={side} sheet={sheet} page={pageOf(book)} photo={photo} />

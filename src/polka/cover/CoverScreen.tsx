@@ -21,14 +21,15 @@ import { useBook, useCoverPicture, waiting } from './useCoverPicture'
 import { useCoverDrop } from './useCoverDrop'
 import { useCoverPhoto } from './useCoverPhoto'
 import { useCoverText, type CoverText as TextState } from './useCoverText'
+import { useScreenKeys, walk } from './walk'
 
 const words: CoverBarViewProps['words'] = (kind, file) =>
   fontWords(kind, file, FALLBACK_FACE)
 
-const NOTHING = () => undefined
-
-/** The pager's Next: the front endpaper once P36b runs the sequence; a stand-in until then. */
-const onNext = NOTHING
+/** The pager's Next: the next screen of the walk (P36b), the front endpaper or the first spread. */
+const onNext = () => {
+  walk(1)
+}
 
 /** A pick in the Title font list: the book's title font, one undo step. */
 function pickFont(name: string) {
@@ -71,7 +72,8 @@ function textSlot(text: TextState): CoverTextSlot {
  * and adds no file (P38c); a pick in the Design or the Colour group is the book's design or cloth, one step each
  * (P35b), and redraws any mark standing on the faces. The front's photo is selected, cropped,
  * replaced and removed beside the front (`CoverPhotoHost`, P34d), and the front takes a carried tray photo
- * (`useCoverDrop` under P13's `CarryLayer`).
+ * (`useCoverDrop` under P13's `CarryLayer`). The pager's Next and → walk on (P36b); Esc with nothing picked goes
+ * back to the whole book.
  */
 export function CoverScreen() {
   const book = useBook()
@@ -83,6 +85,7 @@ export function CoverScreen() {
   const measure = measureOf(book)
   const photo = useCoverPhoto(book, cover)
   useCoverDrop()
+  useScreenKeys(photo.selected)
   return (
     <>
       {/* the photo's selection stands on the set's front only: the bar's design thumbnails draw faces too */}
