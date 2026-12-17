@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { RectMm } from '../../../../core'
-import { gapsOf, moveSnap, snapMove, type MoveSnapInput } from './snap'
+import {
+  gapsOf,
+  moveSnap,
+  snapMove,
+  snapSize,
+  type MoveSnapInput,
+} from './snap'
 
 const PAGE = { widthMm: 560, heightMm: 210, pageCount: 2 as const }
 const rect = (x: number, y: number, width = 20, height = 50): RectMm => ({
@@ -186,5 +192,132 @@ describe('gapsOf', () => {
     expect(
       gapsOf(rect(0, 20), { ...at, others: [rect(30, 120), rect(60, 120)] }),
     ).toBeNull()
+  })
+})
+
+const MIN = { width: 5, height: 5 }
+const EDGES = { left: false, right: false, top: false, bottom: false }
+
+describe('snapSize', () => {
+  it('with Snap off the box stays as sized', () => {
+    const box = rect(100, 30)
+    expect(snapSize(null, box, { ...EDGES, right: true }, PX, MIN)).toEqual({
+      rect: box,
+      state: null,
+    })
+  })
+
+  it("a right edge sized onto a neighbour's left edge: the width grows to it, `frame edge`, the right edge open", () => {
+    const snap = moveSnap(input({ others: [rect(150, 120, 50, 50)] }), true)
+    const got = snapSize(
+      snap,
+      rect(100, 30, 47, 50),
+      { ...EDGES, right: true },
+      PX,
+      MIN,
+      'f1',
+    )
+    expect(got.rect).toEqual(rect(100, 30, 50, 50))
+    expect(got.state).toEqual({
+      lines: [
+        {
+          axis: 'v',
+          x: 150 / 560,
+          y0: -0.02,
+          y1: 1.02,
+          label: 'frame edge',
+          edge: 'r',
+          frame: 'f1',
+        },
+      ],
+      gaps: null,
+    })
+  })
+
+  it('a left and a top edge move the box and shrink it by what they caught; the other edges stay', () => {
+    const snap = moveSnap(input({ others: [rect(40, 10, 50, 30)] }), true)
+    const got = snapSize(
+      snap,
+      rect(92, 42, 40, 40),
+      { ...EDGES, left: true, top: true },
+      PX,
+      MIN,
+    )
+    expect(got.rect.x).toBeCloseTo(90)
+    expect(got.rect.width).toBeCloseTo(42)
+    expect(got.rect.y).toBeCloseTo(40)
+    expect(got.rect.height).toBeCloseTo(42)
+    expect(got.state?.lines.map((l) => l.edge).sort()).toEqual(['l', 't'])
+  })
+
+  it('a bottom edge caught down the spread is a lying line', () => {
+    const snap = moveSnap(input({ others: [rect(300, 100, 50, 50)] }), true)
+    const got = snapSize(
+      snap,
+      rect(100, 30, 40, 68),
+      { ...EDGES, bottom: true },
+      PX,
+      MIN,
+    )
+    expect(got.rect.height).toBeCloseTo(70)
+    expect(got.state?.lines[0]).toMatchObject({ axis: 'h', edge: 'b' })
+  })
+
+  it('nothing near: the box stays and nothing is drawn', () => {
+    const snap = moveSnap(input({ others: [rect(400, 120, 50, 50)] }), true)
+    const box = rect(100, 30, 47, 50)
+    expect(snapSize(snap, box, { ...EDGES, right: true }, PX, MIN)).toEqual({
+      rect: box,
+      state: null,
+    })
+  })
+
+  it('a catch that leaves the box at its smallest size is taken, across and down', () => {
+    const across = moveSnap(input({ others: [rect(40, 120, 63, 50)] }), true)
+    // the left edge at 102 goes to 103: 5 mm wide
+    const wide = snapSize(
+      across,
+      rect(102, 30, 6, 50),
+      {
+        ...EDGES,
+        left: true,
+      },
+      PX,
+      MIN,
+    )
+    expect(wide.rect.width).toBeCloseTo(5)
+    const down = moveSnap(input({ others: [rect(300, 40, 50, 63)] }), true)
+    const low = snapSize(
+      down,
+      rect(100, 102, 40, 6),
+      {
+        ...EDGES,
+        top: true,
+      },
+      PX,
+      MIN,
+    )
+    expect(low.rect.height).toBeCloseTo(5)
+    expect(low.state).not.toBeNull()
+  })
+
+  it('an equal gap is not a catch for a sized edge', () => {
+    // a gap of 10 mm between the pair: its twin would end at 70
+    const snap = moveSnap(input({ others: [rect(10, 20), rect(40, 20)] }), true)
+    const box = rect(71, 20, 20, 50)
+    expect(snapSize(snap, box, { ...EDGES, left: true }, PX, MIN)).toEqual({
+      rect: box,
+      state: null,
+    })
+  })
+
+  it('a catch that would leave the box under its smallest size is not taken', () => {
+    const snap = moveSnap(input({ others: [rect(40, 120, 63, 50)] }), true)
+    // the left edge at 100 would go to 103: 4 mm wide
+    const box = rect(100, 30, 7, 50)
+    expect(snapSize(snap, box, { ...EDGES, left: true }, PX, MIN)).toEqual({
+      rect: box,
+      state: null,
+    })
   })
 })

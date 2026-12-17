@@ -9,7 +9,15 @@ import {
   setFrameSelection,
 } from '../../../../editor/frameSelection'
 import { buildFrameHitIndex, hitFrames } from '../../../../editor/snapIndex'
-import type { DesignTableProps, Grab } from '../../../kitDesign'
+import {
+  handleSet,
+  type DesignTableProps,
+  type Grab,
+  type HandleId,
+} from '../../../kitDesign'
+import { handleAt, screenOf } from '../size/small'
+import { sizable, startSize, type SizeKeys } from '../size/useSize'
+import { useTurn, type TurnDeps } from '../turn/useTurn'
 import { getView, pickFrame } from '../../state/view'
 import {
   EDITOR_SHORTCUT,
@@ -120,14 +128,15 @@ export function useMarquee(): Box | null {
 /** The gesture held now: Esc ends it before the keys of the table hear it. */
 let held: { cancel: () => void } | null = null
 
-/** Window listeners for one held press: moves, the release, Esc (captured, so nothing else takes it). */
+/** Window listeners for one held press: moves (with their Shift and Alt), the release, Esc (captured, so nothing
+ *  else takes it). */
 function holdPointer(on: {
-  move: (x: number, y: number) => void
+  move: (x: number, y: number, keys: SizeKeys) => void
   up: () => void
   cancel: () => void
 }): void {
   const move = (e: PointerEvent) => {
-    on.move(e.clientX, e.clientY)
+    on.move(e.clientX, e.clientY, e)
   }
   const stop = () => {
     window.removeEventListener('pointermove', move)
@@ -178,6 +187,46 @@ function grabFrame(
     move: session.move,
     up: () => {
       if (!session.end() && collapse) choose(spreadId, [id])
+    },
+    cancel: session.cancel,
+  })
+}
+
+/** The handle a press took on the one picked frame by the product's hit test over the kit's squares (`small.ts`),
+ *  or null when it lies in none (a short side's middle: the frame's own press). */
+function handleOf(
+  spreadId: string,
+  id: string,
+  x: number,
+  y: number,
+  paper: DOMRect,
+): HandleId | null {
+  const at = sizable(spreadId, id)
+  if (at === null) return null
+  const s = screenOf(at.frame.rect, paper, at.widthMm)
+  const mode = handleSet(s.w, s.h).mode
+  return handleAt(s, at.frame.rotationDeg ?? 0, mode, { x, y })
+}
+
+/** A press on a handle (Spec rd-prod-w3 §7 P23b): the one picked frame is sized; a group's box sizes nothing. */
+function grabHandle(
+  spreadId: string,
+  x: number,
+  y: number,
+  paper: DOMRect,
+): void {
+  const [id, ...more] = currentPicks(spreadId)
+  if (id === undefined || more.length > 0) return
+  const handle = handleOf(spreadId, id, x, y, paper)
+  if (handle === null) {
+    grabFrame(spreadId, id, false, x, y, paper)
+    return
+  }
+  const session = startSize({ spreadId, id, handle, x, y, paper })
+  holdPointer({
+    move: session.move,
+    up: () => {
+      session.end()
     },
     cancel: session.cancel,
   })
@@ -243,8 +292,9 @@ function grabMarquee(
  */
 export function usePress(
   spreadId: string,
-): Pick<DesignTableProps, 'onPress' | 'onGrab'> {
-  return useMemo(
+): Pick<DesignTableProps, 'onPress' | 'onGrab' | 'turn'> {
+  const turn = useTurn(spreadId, TURN_DEPS)
+  const handlers = useMemo(
     () => ({
       onPress: (id: string | null, shift: boolean) => {
         press(spreadId, id, shift)
@@ -255,7 +305,11 @@ export function usePress(
     }),
     [spreadId],
   )
+  return { ...handlers, turn }
 }
+
+/** What the turn reads: the picked frames; a click beside a corner is a press on what lies under it. */
+const TURN_DEPS: TurnDeps = { picks: currentPicks, click: press }
 
 /** The press on one of several picked frames: let go undragged, that frame alone stays picked. */
 let collapse = false
@@ -291,7 +345,8 @@ export function grab(
   paper: DOMRect,
 ): void {
   if ('marquee' in what) grabMarquee(spreadId, what.shift, x, y, paper)
-  else if ('frame' in what && !what.shift) {
+  else if ('handle' in what) grabHandle(spreadId, x, y, paper)
+  else if (!what.shift) {
     grabFrame(spreadId, what.frame, collapse, x, y, paper)
   }
 }
