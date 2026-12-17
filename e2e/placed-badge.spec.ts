@@ -13,6 +13,9 @@ import {
 } from './fixtures/photoDirectoryPicker'
 import { chooseZoom, readZoomPercent } from './fixtures/zoomMenu'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 /** Designer placed-badge spec (Must PB3), 1440 × 900. */
 
 test.beforeAll(() => {

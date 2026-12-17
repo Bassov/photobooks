@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // The new kit's three F14 cards (redesign stage rd-foundation, spec rd-foundation-1 sections 2 and 4,
 // Studio 19b): "Links under the pointer", "Screen shot on the index", "In the bar and at a page's
 // end". Each forced specimen is compared with the live thing in its real state (pointer hover, Tab

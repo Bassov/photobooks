@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { openLibraryBook } from './fixtures/openLibraryBook'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Designer walkthrough-polish-review (2026-11-20), item 3 polish-surface:
 // P4 radii by role, P5 one shadow ink rgb(20 20 19), P7 one warning ink
 // #845510. Kit (`uikit/src/index.css`) and prod (`styles/tokens.css`) hold the

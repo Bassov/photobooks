@@ -113,6 +113,7 @@ async function drawAlignedText(page: Page) {
 }
 
 test.describe('kit undo fixes', () => {
+  test.use({ reducedMotion: 'no-preference' })
   test.beforeEach(async ({ page }) => {
     await openDemoBook(page)
   })

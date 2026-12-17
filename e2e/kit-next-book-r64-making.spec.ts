@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // rd-book round 64 (Designer parity 2026-12-08, M203, M204) on `book-making` at 1440 × 900: hand-off rd-book 4.1
 // (`02e`, `02f`). M203: the size button says the size alone until the pages are planned (the flight into the
 // book), then the page count joins it. M204: Into the book's status line is `Sorted by date taken.` then

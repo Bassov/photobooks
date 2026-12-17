@@ -3,6 +3,9 @@ import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import { tileOf } from '../uikit/src/components-page/sample'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // The new kit's Loading and empty, Lists and Photo tiles cards (redesign stage rd-foundation, item
 // F7): spec `rd-foundation` sections 4, 5 and 7 for EmptyState, Skeleton, List / ListRow and
 // PhotoTile. Every value is read from computed style: at rest, in the real state (pointer hover,

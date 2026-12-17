@@ -153,6 +153,7 @@ async function expectScrim(page: Page) {
 }
 
 test.describe('Remove', () => {
+  test.use({ reducedMotion: 'no-preference' })
   test('B04: the alertdialog of 01c, its words, buttons and focus, painted on the scrim', async ({
     page,
   }) => {

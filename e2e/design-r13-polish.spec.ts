@@ -81,6 +81,7 @@ test.afterEach(async ({ page }) => {
 })
 
 test.describe('M80: an open menu trigger keeps the kit size', () => {
+  test.use({ reducedMotion: 'no-preference' })
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openLibraryBook(page)
