@@ -1,0 +1,228 @@
+import { act, cleanup, render } from '@testing-library/react'
+import { createElement } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  makeBook,
+  makeFrame,
+  makeSpread,
+} from '../../../../core/testing/fixtures'
+import {
+  getBookStoreSnapshot,
+  resetBookStore,
+  undoBook,
+} from '../../../../editor/bookStore'
+import { partChar } from '../../../kitDesign'
+import { getTyping, stopTyping, typeIn, type Typing } from '../state/typing'
+import { TypingField, type TypingFieldProps } from './TypingField'
+
+const D = partChar('Date')
+
+beforeEach(() => {
+  resetBookStore({
+    book: makeBook({
+      spreads: [
+        makeSpread({
+          id: 's1',
+          frames: [
+            makeFrame({
+              id: 't',
+              kind: 'text',
+              rect: { x: 10, y: 10, width: 60, height: 14 },
+              content: { type: 'static', text: 'Hello' },
+            }),
+          ],
+        }),
+      ],
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  stopTyping()
+  resetBookStore()
+  document.body.innerHTML = ''
+})
+
+const stay = (over: Partial<Typing> = {}): Typing => ({
+  frameId: 't',
+  at: 5,
+  from: 5,
+  key: 'design-text:1',
+  ...over,
+})
+
+function mount(over: Partial<TypingFieldProps> = {}) {
+  const table = document.createElement('div')
+  table.className = 'pk-design-table'
+  table.tabIndex = 0
+  document.body.append(table)
+  const onLeave = vi.fn()
+  const typing = stay()
+  typeIn(typing)
+  const props: TypingFieldProps = {
+    spreadId: 's1',
+    typing,
+    text: 'Hello',
+    box: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+    words: () => null,
+    onLeave,
+    ...over,
+  }
+  const view = render(createElement(TypingField, props), { container: table })
+  const field = table.querySelector('textarea')
+  if (field === null) throw new Error('no field')
+  const again = (next: Partial<TypingFieldProps>) => {
+    view.rerender(createElement(TypingField, { ...props, ...next }))
+  }
+  return { field, table, onLeave, again }
+}
+
+const words = () =>
+  getBookStoreSnapshot().book.spreads[0]?.frames[0]?.content ?? null
+
+function type(field: HTMLTextAreaElement, value: string) {
+  field.value = value
+  field.setSelectionRange(value.length, value.length)
+  act(() => {
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+describe('TypingField', () => {
+  it('is an unseen textarea over the frame holding the stay’s text, focused, its caret where the store says', () => {
+    const { field } = mount()
+    expect(field.getAttribute('aria-label')).toBe('Text')
+    expect(field.value).toBe('Hello')
+    expect(document.activeElement).toBe(field)
+    expect(field.style.left).toBe('10%')
+    expect(field.style.top).toBe('20%')
+    expect(field.style.width).toBe('30%')
+    expect(field.style.height).toBe('40%')
+    expect(field.style.opacity).toBe('0')
+    expect(field.style.pointerEvents).toBe('none')
+    expect([field.selectionStart, field.selectionEnd]).toEqual([5, 5])
+  })
+
+  it('each input lands in the book with part characters as tags, all under the stay’s key: one undo step', () => {
+    const { field } = mount()
+    type(field, 'Hello w')
+    type(field, `Hello ${D}`)
+    expect(words()).toEqual({ type: 'static', text: 'Hello {date}' })
+    expect(getTyping()).toMatchObject({ at: 7, from: 7 })
+    act(() => {
+      undoBook()
+    })
+    expect(words()).toEqual({ type: 'static', text: 'Hello' })
+  })
+
+  it('the field’s selection goes to the store when keys or a pick move it', () => {
+    const { field } = mount()
+    field.setSelectionRange(1, 3, 'backward')
+    act(() => {
+      field.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }))
+    })
+    expect(getTyping()).toMatchObject({ at: 1, from: 3 })
+    field.setSelectionRange(0, 2, 'forward')
+    act(() => {
+      field.dispatchEvent(new Event('select'))
+    })
+    expect(getTyping()).toMatchObject({ at: 2, from: 0 })
+    field.setSelectionRange(4, 4)
+    act(() => {
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    expect(getTyping()).toMatchObject({ at: 4, from: 4, key: 'design-text:1' })
+  })
+
+  it('a caret placed from outside moves the field’s selection, a backward pick backward', () => {
+    const { field, again } = mount()
+    again({ typing: stay({ at: 1, from: 4 }) })
+    expect([
+      field.selectionStart,
+      field.selectionEnd,
+      field.selectionDirection,
+    ]).toEqual([1, 4, 'backward'])
+    again({ typing: stay({ at: 3, from: 0 }) })
+    expect([
+      field.selectionStart,
+      field.selectionEnd,
+      field.selectionDirection,
+    ]).toEqual([0, 3, 'forward'])
+    field.blur()
+    again({ typing: stay({ at: 2, from: 2 }) })
+    expect(document.activeElement).toBe(field)
+    expect([field.selectionStart, field.selectionEnd]).toEqual([2, 2])
+  })
+
+  it('a caret the field already shows is left alone', () => {
+    const { field, again } = mount()
+    const set = vi.spyOn(field, 'setSelectionRange')
+    again({ typing: stay({ at: 5, from: 5, key: 'design-text:1' }) })
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('Esc leaves, unless an IME is composing; other keys do not', () => {
+    const { field, onLeave } = mount()
+    const esc = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    const outside = vi.fn()
+    document.body.addEventListener('keydown', outside)
+    field.dispatchEvent(esc)
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(esc.defaultPrevented).toBe(true)
+    expect(outside).not.toHaveBeenCalled()
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }),
+    )
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    document.body.removeEventListener('keydown', outside)
+  })
+
+  it('the table taking the focus mid-stay gives it back; elsewhere, or once the stay ended, it stays away', () => {
+    // jsdom moves the focus after the blur handler ran, so the handler's ask is read off `focus`
+    const { field, table } = mount()
+    const focus = vi.spyOn(field, 'focus')
+    const blur = (to: Element | null) => {
+      field.dispatchEvent(new FocusEvent('blur', { relatedTarget: to }))
+    }
+    blur(table)
+    expect(focus).toHaveBeenCalledTimes(1)
+    blur(document.body)
+    blur(null)
+    expect(focus).toHaveBeenCalledTimes(1)
+    act(() => {
+      stopTyping()
+    })
+    blur(table)
+    expect(focus).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the type of the engine’s words, again when the frame’s size changes', () => {
+    const line = document.createElement('div')
+    line.style.fontSize = '12px'
+    line.style.letterSpacing = '1px'
+    document.body.append(line)
+    const { field, again } = mount({ words: () => line })
+    expect(field.style.fontSize).toBe('12px')
+    expect(field.style.letterSpacing).toBe('1px')
+    line.style.fontSize = '20px'
+    again({ words: () => line })
+    expect(field.style.fontSize).toBe('12px')
+    again({ words: () => line, box: { x: 0.1, y: 0.2, w: 0.5, h: 0.4 } })
+    expect(field.style.fontSize).toBe('20px')
+  })
+
+  it('a later text of the frame never resets the stay’s value', () => {
+    const { field, again } = mount()
+    again({ text: 'Other' })
+    expect(field.value).toBe('Hello')
+  })
+})
