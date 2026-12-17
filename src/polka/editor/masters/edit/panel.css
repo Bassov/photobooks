@@ -4,7 +4,7 @@
   position: relative;
 }
 .pk-mi-name input::selection {
-  background: var(--master-name-pick);
+  background: var(--edge);
   color: var(--ink);
 }
 .pk-mi-note {

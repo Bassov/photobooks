@@ -12,7 +12,7 @@
   font: 500 1.1cqw/1 var(--font-mono);
   color: var(--ink);
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--master-chip-ring);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent);
   padding: 0.3cqw 0.55cqw;
   translate: 0 -50%;
 }

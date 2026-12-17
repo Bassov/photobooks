@@ -375,9 +375,6 @@
   --placeholder-border: #c6c6c6;
   --placeholder-fg: #5e5c5d;
   --placeholder-block: #d5d5d5;
-  /* Kit MasterInspector name pick and the master's `#` page-number chip ring (P32a). */
-  --master-name-pick: rgb(18 19 17 / 0.16);
-  --master-chip-ring: rgb(18 19 17 / 0.45);
   /* Kit TemplateThumb spine (bg-black/10). */
   --thumb-spine: rgb(0 0 0 / 0.1);
   /* Filmstrip placed badge rest / hover / pressed (kit bg-black/55 /80 /90). */
