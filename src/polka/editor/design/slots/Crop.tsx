@@ -1,4 +1,11 @@
-/** Stand-in (Spec rd-prod-w3 §4): a photo in crop. Draws nothing until P28b replaces this file. */
+import { CropInDesign } from '../photo/CropInDesign'
+import { useView } from '../../state/view'
+import { useCrop } from '../state/crop'
+
+/** The frame in crop (Spec rd-prod-w3 §11 P28b), in `Layers`' `crop` slot: wave 2's `CropHost` on it. */
 export function Crop() {
-  return null
+  const crop = useCrop()
+  const { spreadId } = useView()
+  if (crop === null || spreadId === null) return null
+  return <CropInDesign spreadId={spreadId} frameId={crop} />
 }

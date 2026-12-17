@@ -340,6 +340,12 @@ export const DESIGN_MODULES = Object.freeze([
   'design/Inspector/CaptionSection',
   'design/Inspector/SeveralSections',
   'design/CarriedCopy/CarriedCopy',
+  'design/Inspector/Inspector',
+  'design/Inspector/limits',
+  'design/GuideLine/GuideLine',
+  'design/Rulers/Rulers',
+  'design/Inspector/TextSection',
+  'design/Inspector/styles',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
@@ -414,8 +420,7 @@ export const MASTERS_HELD_BACK = Object.freeze({
     "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
   'masters/MasterSurface/MasterBar':
     'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
-  'masters/MasterInspector/MasterInspector':
-    'T6: design/Inspector/ (Inspector, grid)',
+  // masters/MasterInspector/MasterInspector passes T6 since P28b opened design/Inspector/Inspector: KM3 adds its line
   'masters/MasterInspector/MasterTextPanel':
     'T6: design/Inspector/ (FrameSection, Inspector, TextSection, order, styles, values, limits), book/SpreadPaper/Slot',
   'masters/ChangedPanel/ChangedPanel':
