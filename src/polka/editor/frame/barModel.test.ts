@@ -4,6 +4,7 @@ import {
   pick,
   resetSettingsForTests,
 } from '../../settings/settingsStore'
+import { closeShortcuts, getShortcuts } from '../../shortcuts/sheet'
 import {
   BAR_OFF,
   onMoreRow,
@@ -58,7 +59,7 @@ describe('parts not built yet', () => {
     vi.resetModules()
     const fresh = await import('./barModel')
     expect(fresh.BAR_OFF).toEqual(['preview'])
-    expect(fresh.MORE_OFF).toEqual(['shortcuts'])
+    expect(fresh.MORE_OFF).toEqual([])
   })
 })
 
@@ -78,8 +79,19 @@ describe('onMoreRow', () => {
   })
 
   it('other rows open nothing', () => {
-    onMoreRow('shortcuts')
     onMoreRow('preview')
     expect(getSettings().open).toBe(false)
+    expect(getShortcuts()).toBeNull()
+  })
+
+  it('Shortcuts opens the sheet, the "…" its opener', () => {
+    const more = document.createElement('button')
+    onMoreRow('shortcuts', more)
+    expect(getShortcuts()).toEqual({ opener: more })
+    expect(getSettings().open).toBe(false)
+    closeShortcuts()
+    onMoreRow('shortcuts')
+    expect(getShortcuts()).toEqual({ opener: null })
+    closeShortcuts()
   })
 })

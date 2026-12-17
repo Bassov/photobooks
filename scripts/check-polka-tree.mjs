@@ -137,7 +137,7 @@ export const KIT_BOOK_TS = `${TREE}/kitBook.ts`
 /**
  * Modules of `uikit/src/` the frame door opens, in this order; each K item adds what it closed.
  * Closed but held back until they pass the product's `exactOptionalPropertyTypes`: Preview,
- * TrayLine; ShortcutsSheet imports `react-aria`, which the product does not list.
+ * TrayLine. ShortcutsSheet's `react-aria` reaches the product as `ui/ToastRegion`'s does.
  */
 export const FRAME_MODULES = Object.freeze([
   'frame/BookTitle/BookTitle',
@@ -160,6 +160,8 @@ export const FRAME_MODULES = Object.freeze([
   'frame/Tray/Tray',
   'frame/Tray/trayModel',
   'frame/Tray/trayFolder',
+  'frame/ShortcutsSheet/shortcuts',
+  'frame/ShortcutsSheet/ShortcutsSheet',
 ])
 /**
  * Modules of `uikit/src/` the book door opens, in this order; each K item adds what it closed.
