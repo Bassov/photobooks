@@ -1,0 +1,11 @@
+/* The guides' layer (Spec rd-prod-w3 §8 P24b). The anchor has no box of its own; the lines stand in the kit's
+   `Layers` over-layer (the pair's box under the table's camera, where `--pk-px` is one screen pixel), over the
+   frames' boxes. Only the kit's guide strips take a press. */
+.po-guides {
+  display: contents;
+}
+.po-guides-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}

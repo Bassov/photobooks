@@ -20,9 +20,9 @@ function designLine(status: string): boolean {
   )
 }
 
-/** The lock's sentences (P23c, the kit's `lockedWords`). */
+/** The lock's sentences (P23c, the kit's `lockedWords`; P24b, the kit's guide note `Guide locked`). */
 function lockLine(status: string): boolean {
-  return /^(?:The locked frame stays where it is|This frame is locked\. Ctrl L unlocks it|These frames are locked\. Ctrl L unlocks them)$/.test(
+  return /^(?:Guide locked|The locked frame stays where it is|This frame is locked\. Ctrl L unlocks it|These frames are locked\. Ctrl L unlocks them)$/.test(
     status,
   )
 }

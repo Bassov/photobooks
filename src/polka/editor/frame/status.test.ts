@@ -90,6 +90,9 @@ describe('tableStatus', () => {
     expect(tableStatus('These frames are locked. Ctrl L unlocks them')).toBe(
       'These frames are locked. Ctrl L unlocks them',
     )
+    // P24b: a guide that does not move (the kit's note)
+    expect(tableStatus('Guide locked')).toBe('Guide locked')
+    expect(tableStatus('Guide locked now')).toBeNull()
     expect(tableStatus('This frame is locked.')).toBeNull()
     expect(tableStatus('Now: The locked frame stays where it is')).toBeNull()
     expect(tableStatus('The locked frame stays where it is now')).toBeNull()
