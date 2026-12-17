@@ -37,21 +37,22 @@ import { mockWorkerSuccess } from './photo/photo.test-helpers'
 async function enterEditor(): Promise<void> {
   await attachMemoryLibraryForTests()
   startSessionEditor()
-  // The first mount of the full shell is cold (~1.3 s on an idle host, past
-  // waitFor's 1 s default); stay inside the 5 s test budget.
-  await waitFor(
-    () => {
-      expect(screen.getByTestId('editor-shell')).toBeTruthy()
-    },
-    { timeout: 4_000 },
-  )
+  await waitFor(() => {
+    expect(screen.getByTestId('editor-shell')).toBeTruthy()
+  })
 }
 
 describe('App editor shell', () => {
-  // The editor is a lazy chunk: transform it once, before the first test
-  // waits for it.
+  // The editor is a lazy chunk and its first mount is cold: transform and
+  // mount it once here, so the first test's 1 s `waitFor` only sees a warm
+  // mount (a loaded host spent it on the cold one).
   beforeAll(async () => {
-    await import('./editor/EditorShell')
+    const { EditorShell } = await import('./editor/EditorShell')
+    render(<EditorShell />)
+    cleanup()
+    resetBookStore()
+    resetThumbCache()
+    resetAssetPool()
   })
 
   beforeEach(() => {
