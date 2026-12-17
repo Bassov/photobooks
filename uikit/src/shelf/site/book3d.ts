@@ -1,5 +1,6 @@
 // The book as a 3D object: one solid thing with a hinge, a page block and leaves. Port of the Studio's
-// core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged except the three row rules of kit-shelf-perf. Classes carry the
+// core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged except the three row rules of kit-shelf-perf and the shades written
+// in steps of 1/256 (kit-shelf-unseen-faces). Classes carry the
 // site's prefix `ps-` (spec rd-shelf 2). CSS 3D transforms only. Faces come from engine.ts; motion is
 // spring-driven and interruptible. Styles: book3d.css.
 import { logoInline } from "./brand"
@@ -222,6 +223,8 @@ export const POSES: Record<PoseName, { ry: number; rx: number; rz: number; cover
 }
 // the covers' raster scale while the book stands in the row: seen at 2° or less, half the layer loses nothing (kit-shelf-perf)
 const ROW_COVER = 0.5
+// a face's shade (the opacity of its black overlay) is written in steps of 1/256: less than one level on screen
+const SHADE_STEPS = 256
 
 const L = ((): [number, number, number] => {
   const v: [number, number, number] = [-0.2, -0.63, 0.75],
@@ -766,15 +769,19 @@ export class Book3D {
     const c = Math.cos(rad(ry)),
       s = Math.sin(rad(ry))
     const st = this.el.style
+    // every write restyles the whole book (the shades are inherited), so a shade is written only when it moves by a
+    // step the eye could see: 1/256 of the black overlay is under one level of any face (kit-shelf-unseen-faces)
     const set = (k: string, v: number) => {
-      if (this._shade[k] !== v) {
-        this._shade[k] = v
-        st.setProperty("--" + k, String(v))
+      const q = Math.round(v * SHADE_STEPS) / SHADE_STEPS
+      if (this._shade[k] !== q) {
+        this._shade[k] = q
+        st.setProperty("--" + k, String(q))
       }
     }
     const ca = rad(ry - cover)
     set("sh-front", shadeOf(Math.sin(ca), 0, Math.cos(ca)))
-    set("sh-inner", Math.min(0.3, shadeOf(-Math.sin(ca), 0, -Math.cos(ca)) * 0.6 + 0.03 * (1 - p.flat.x)))
+    // the front board's inner face is not drawn while the book is shut (book3d.css): its shade waits until it opens
+    if (ajar) set("sh-inner", Math.min(0.3, shadeOf(-Math.sin(ca), 0, -Math.cos(ca)) * 0.6 + 0.03 * (1 - p.flat.x)))
     set("sh-spine", shadeOf(-c, 0, s))
     set("sh-back", shadeOf(-s, 0, -c))
     set("sh-page", Math.min(0.14, shadeOf(s, 0, c) * 0.9))

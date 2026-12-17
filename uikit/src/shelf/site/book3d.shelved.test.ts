@@ -110,3 +110,53 @@ describe("--rsc", () => {
     expect(b.rsc).toBe(b.rs)
   })
 })
+
+// kit-shelf-unseen-faces: a shade write restyles the whole book, so a shade is written only in steps the eye can see
+// (1/256 of the black overlay), and the front board's inner shade not at all while the book is shut.
+describe("shades", () => {
+  const shade = (b: Book3D, k: string) => b.el.style.getPropertyValue("--" + k)
+  const KEYS = ["sh-front", "sh-spine", "sh-back", "sh-page", "sh-fore", "sh-top", "sh-bot"]
+
+  it("are written in steps of 1/256", () => {
+    for (const ry of [90, 97.3, 71.9, 45, 0]) {
+      const b = standing()
+      b.to({ ry }, { immediate: true })
+      b._apply()
+      for (const k of KEYS) {
+        const v = Number(shade(b, k))
+        expect(shade(b, k), k).not.toBe("")
+        expect(Number.isInteger(v * 256), `${k} at ${String(ry)}°: ${String(v)}`).toBe(true)
+      }
+    }
+    expect(Number(shade(standing(), "sh-top"))).toBeCloseTo(0.04, 2)
+  })
+
+  it("stay put through a turn smaller than a step and move with a larger one", () => {
+    const b = standing()
+    b.to({ ry: 100 }, { immediate: true })
+    b._apply()
+    const back = shade(b, "sh-back")
+    b.to({ ry: 100.02 }, { immediate: true })
+    b._apply()
+    expect(shade(b, "sh-back")).toBe(back)
+    b.to({ ry: 110 }, { immediate: true })
+    b._apply()
+    expect(shade(b, "sh-back")).not.toBe(back)
+  })
+
+  it("leave the inner front shade alone while the book is shut, and write it once the cover opens", () => {
+    const b = standing()
+    expect(shade(b, "sh-inner")).toBe("")
+    b.to({ cover: 158 }, { immediate: true })
+    b._apply()
+    const open = shade(b, "sh-inner")
+    expect(open).not.toBe("")
+    expect(Number.isInteger(Number(open) * 256)).toBe(true)
+    b.to({ cover: 0, ry: 60 }, { immediate: true })
+    b._apply()
+    expect(shade(b, "sh-inner")).toBe(open)
+    b.to({ cover: 158, ry: -10 }, { immediate: true })
+    b._apply()
+    expect(shade(b, "sh-inner")).not.toBe(open)
+  })
+})
