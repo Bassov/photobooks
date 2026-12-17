@@ -1,6 +1,6 @@
 # Roadmap process
 
-The plan is the index `docs/roadmap.md` plus one file per item under `docs/roadmap/`. Together they are the single source of truth for what gets built and in which order; issues, proposals and review notes are inputs until they land there. Agents read and change them only through the CLI (`pnpm roadmap` from `@albasov/ts-agent-rig`; agent usage: skill `roadmap`). `pnpm roadmap check` validates the layout and runs inside `pnpm check:integrity` (C1; not in check:fast).
+The plan is the index `docs/roadmap.md` plus one file per item under `docs/roadmap/`. Together they are the single source of truth for what gets built and in which order; issues, proposals and review notes are inputs until they land there. Agents read and change them only through the CLI (`pnpm roadmap` from `@albasov/ts-agent-rig`; agent usage: skill `roadmap`). `pnpm roadmap check` validates the layout (each item file's Title and Tag must match its index line; there is no retitle command, so the owner edits both) and runs inside `pnpm check:integrity` (C1; not in check:fast).
 
 ## Layout
 
@@ -52,13 +52,10 @@ Slicing rules when adding or splitting items:
 ## Agent apply hygiene
 
 - Tick item-file checkboxes with targeted edits; do not rewrite the whole item file.
-- A failure is **out of scope** only when the same test also fails or flakes on unmodified `origin/main`. A test outside the touch-set that fails only with this change applied is **in scope** and must be fixed in code or tests in this PR. Out-of-scope failures are scheduled with `pnpm roadmap add <slug> --after <current>` (or a bug issue for a flake) and are not patched by enlarging this PR — but filing an item or issue never makes a red PR mergeable; use `pnpm agent ci-brief` for the CI fix loop (finish does not auto-merge main).
+- A failure is **out of scope** only when the same test also fails or flakes on unmodified `origin/main`. A test outside the touch-set that fails only with this change applied is **in scope** and must be fixed in code or tests in this PR. Out-of-scope failures are scheduled with `pnpm roadmap add <slug> --after <current>` (or a bug issue for a flake) and are not patched by enlarging this PR — but filing an item or issue never makes a red PR mergeable; use `pnpm agent ci-brief` for the CI fix loop (finish does not auto-merge main). Pre-push (`ts-rig-ci hook-pre-push`) scopes unit tests to the diff, so report a failing test file outside the diff in the PR body; `pnpm agent finish` refuses after two failed pushes.
 - CI `integration` e2e on a PR runs only the specs its diff relates to (`node scripts/e2e-related.mjs --scope`; shared ground runs all); the full suite runs on `main` on every push, daily by `schedule` and on `workflow_dispatch` of `integration`.
-- At most two **failed** local push attempts under pre-push (`check:integrity && check:fast`; no stryker; unit tests scoped to the diff vs the merge-base with `origin/main`); then stop and report in the PR description instead of looping. A failure in a test file outside the diff is reported in the PR body; the next push is retried once with the scoped run. Code changed after implementation review must be re-reviewed before archive.
 
 ## Known limits
 
 - Parallel PRs: two branches that `add` after the same item can conflict on the index; re-run `add` on a clean index after merge instead of hand-merging.
-- Titles and tags live in both the index line and the item file; `check` requires them to match. There is no retitle command: the owner edits both lines together.
-- LF line endings only (`.gitattributes` sets `eol=lf`); an index with CRLF line endings is not supported.
 - Stale remote branches of merged items inflate `roadmap next --skip`; prune them on the owner side (do not fix by editing the index by hand).
