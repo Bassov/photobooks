@@ -297,8 +297,8 @@ test.describe('Design inspector (rd-prod-w3 P25b) at 1440 × 900', () => {
     await expect(inspector(page).locator('h2')).toHaveText('Photo')
     await expect(section(page, 'Caption')).toBeVisible()
     const got = await measure(page)
-    // Photo is P28b's: the rest in the kit's order
-    expect(titles(got)).toEqual(['Frame', 'Caption'])
+    // Photo (P28b) above, the rest in the kit's order
+    expect(titles(got)).toEqual(['Photo', 'Frame', 'Caption'])
     expectSectionsLike(got, kit, false)
     await expectValues(page, await frameNow(page, f.photo))
     await expect(field(page, 'Angle')).toHaveValue('0°')
@@ -326,7 +326,7 @@ test.describe('Design inspector (rd-prod-w3 P25b) at 1440 × 900', () => {
     await expect(inspector(page).locator('h2')).toHaveText('Empty frame')
     await expect(section(page, 'Frame')).toBeVisible()
     const got = await measure(page)
-    expect(titles(got)).toEqual(['Frame'])
+    expect(titles(got)).toEqual(['Photo', 'Frame'])
     expectSectionsLike(got, kit, false)
     const empty = await frameNow(page, f.empty)
     await expectValues(page, empty)

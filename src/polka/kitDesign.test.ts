@@ -69,9 +69,25 @@ const copyModules = import.meta.glob<Record<string, unknown>>(
   ['../../uikit/src/design/CarriedCopy/CarriedCopy.tsx'],
   { eager: true },
 )
+// The Inspector's rows and the photo's limits the Photo section is drawn from (Designer Spec rd-prod-w3 §11 P28b:
+// `PhotoSection` itself reaches the sample through `PhotoInFrame`'s `paperSrc`), and the parts the next items of
+// the wave take, opened in the same door so they never touch it: guides and rulers (P24b), the Text section
+// (P27d), the frame styles (P25c).
+const photoModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/Inspector/Inspector.tsx',
+    '../../uikit/src/design/Inspector/limits.ts',
+    '../../uikit/src/design/GuideLine/GuideLine.tsx',
+    '../../uikit/src/design/Rulers/Rulers.tsx',
+    '../../uikit/src/design/Inspector/TextSection.tsx',
+    '../../uikit/src/design/Inspector/styles.ts',
+  ],
+  { eager: true },
+)
 const modules = {
   ...designModules,
   ...copyModules,
+  ...photoModules,
   ...masterModules,
   ...surfaceModules,
   ...mastersUseModules,
@@ -119,6 +135,11 @@ describe('polka kit Design door', () => {
   it('resolves the carried copy module of Design', () => {
     expect(Object.keys(copyModules)).toHaveLength(1)
     resolvesAll(copyModules)
+  })
+
+  it('resolves each of the 6 photo, guide, ruler, text and style modules of Design', () => {
+    expect(Object.keys(photoModules)).toHaveLength(6)
+    resolvesAll(photoModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

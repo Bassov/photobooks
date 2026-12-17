@@ -1133,9 +1133,9 @@ describe('the Masters door kitMasters.ts', () => {
     for (const bad of [
       'uikit/src/masters/demo/state.ts',
       'uikit/src/masters/scenarios/master-tag/a.ts',
-      'uikit/src/design/Inspector/limits.ts',
-      'uikit/src/design/Rulers/Rulers.tsx',
-      'uikit/src/design/Inspector/Inspector.tsx',
+      'uikit/src/design/Inspector/PhotoSection.tsx',
+      'uikit/src/design/Inspector/order.ts',
+      'uikit/src/design/DesignSurface/CropBox.tsx',
       'uikit/src/design/demo/spreadPanel.ts',
       'uikit/src/book/typesExtra.ts',
       'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
@@ -1151,12 +1151,17 @@ describe('the Masters door kitMasters.ts', () => {
   })
 
   it("holds KM3's parts back, and each T6 reason names the module today's tree reaches first", () => {
-    for (const m of [
-      'masters/MasterInspector/MasterInspector',
+    // MasterInspector passes T6 since P28b opened design/Inspector/Inspector: no longer held back, not yet a line
+    expect(Object.keys(MASTERS_HELD_BACK)).toContain(
       'masters/MasterInspector/MasterTextPanel',
-    ]) {
-      expect(Object.keys(MASTERS_HELD_BACK), m).toContain(m)
-    }
+    )
+    expect(
+      checkClosedDoor(
+        ROOT,
+        KIT_MASTERS_TS,
+        "export * from '../../uikit/src/masters/MasterInspector/MasterInspector'\n",
+      ),
+    ).toEqual([])
     for (const [m, why] of Object.entries(MASTERS_HELD_BACK)) {
       const found = checkClosedDoor(
         ROOT,
