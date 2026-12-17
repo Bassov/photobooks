@@ -88,6 +88,11 @@ describe('preflight rule table', () => {
           "scope": "pages",
           "severity": "warning",
         },
+        "asset-unreadable": {
+          "fix": "relink-asset",
+          "scope": "pages",
+          "severity": "warning",
+        },
         "bleed-hazard": {
           "fix": "extend-to-bleed",
           "scope": "pages",
@@ -99,6 +104,11 @@ describe('preflight rule table', () => {
           "severity": "error",
         },
         "cover-asset-modified": {
+          "fix": "relink-asset",
+          "scope": "cover",
+          "severity": "warning",
+        },
+        "cover-asset-unreadable": {
           "fix": "relink-asset",
           "scope": "cover",
           "severity": "warning",
@@ -241,6 +251,32 @@ describe('preflight', () => {
       ])
       expect(rules(book, generic, new Map([['sharp', 'ok']]))).toEqual([])
       expect(rules(book, generic, new Map([['other', 'missing']]))).toEqual([])
+    })
+
+    it('reads unreadable (the print decoder cannot open it) with the file name of its path', () => {
+      const book = bookWith([photo()])
+      const named: Book = {
+        ...book,
+        assets: {
+          ...book.assets,
+          sharp: { ...book.assets.sharp, relativePath: 'trip/IMG_0001.HEIC' },
+        },
+      }
+      const unreadable = new Map([['sharp', 'unreadable' as const]])
+
+      expect(preflight(named, generic, { assetStatus: unreadable })).toEqual([
+        {
+          rule: 'asset-unreadable',
+          severity: 'warning',
+          fix: 'relink-asset',
+          scope: 'pages',
+          location: { spreadId: 's1', page: 2, itemId: 'photo' },
+          file: 'IMG_0001.HEIC',
+        },
+      ])
+      expect(preflight(book, generic, { assetStatus: unreadable })).toEqual([
+        expect.not.objectContaining({ file: expect.anything() }),
+      ])
     })
   })
 
@@ -736,6 +772,16 @@ describe('cover rules', () => {
     expect(coverRules(coverBook(), fits, new Map([['front', 'ok']]))).toEqual(
       [],
     )
+  })
+
+  it('cover-asset-unreadable: a file the print decoder cannot open is still rated', () => {
+    expect(
+      coverRules(
+        coverBook({ assetId: 'small' }),
+        fits,
+        new Map([['small', 'unreadable']]),
+      ),
+    ).toEqual(['cover-asset-unreadable', 'cover-dpi-below-min'])
   })
 
   it('cover-dpi-below-min: the editor front ppi under the profile minimum', () => {
