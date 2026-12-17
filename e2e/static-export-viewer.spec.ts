@@ -1,14 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { dirname, extname, join, normalize } from 'node:path'
+import { dirname, extname, join, normalize, posix } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { pixelsAt } from './fixtures/paintProbe'
 import { exportToDone, openFixture, useOpfsFolder } from './fixtures/siteExport'
 
-// An exported `dist/` works on its own: served by a plain static server, a
-// book page loads the viewer CSS and JS copied into `dist/viewer/`.
+// An exported `dist/` works on its own: served by a plain static server, every page loads the viewer CSS, JS and
+// fonts copied into `dist/viewer/` (rd-prod-w8 P49b: the shelf's viewer).
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -111,7 +110,26 @@ function failedRequests(viewer: Page): string[] {
   return failed
 }
 
-test('a served export ships the UI fonts and every page loads them', async ({
+/** Every `url(…)` of the viewer's stylesheets that is not `data:`, resolved against its own file: [css, target]. */
+function cssUrls(files: Record<string, string>): [string, string][] {
+  const out: [string, string][] = []
+  for (const [path, bytes] of Object.entries(files)) {
+    if (!path.startsWith('viewer/') || !path.endsWith('.css')) continue
+    const text = Buffer.from(bytes, 'base64').toString()
+    for (const [, raw = ''] of text.matchAll(
+      /url\(\s*['"]?([^'")]+)['"]?\s*\)/g,
+    )) {
+      if (raw.startsWith('data:') || raw.startsWith('#')) continue
+      out.push([path, posix.normalize(posix.join(posix.dirname(path), raw))])
+    }
+  }
+  return out
+}
+
+/** The site's faces, loaded on the page: the chrome face, the cover and page faces. */
+const FACES = ['Schibsted Grotesk', 'Inter Variable', 'Lora Variable']
+
+test('a served export ships the viewer fonts and every page loads them', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -119,13 +137,12 @@ test('a served export ships the UI fonts and every page loads them', async ({
   await useOpfsFolder(page, 'served')
   await exportToDone(page, true)
   const { files, root } = await writeDist(page)
-  const fonts = Object.keys(files).filter((path) =>
-    path.startsWith('viewer/fonts/'),
-  )
-  expect(fonts).toContain('viewer/fonts/fonts.css')
-  // 9 UI faces + the home's 3 Site Inter Display (opsz) subsets + the
-  // chrome face's Latin and Latin Extended files
-  expect(fonts.filter((path) => path.endsWith('.woff2'))).toHaveLength(14)
+  expect(Object.keys(files)).toContain('viewer/fonts/fonts.css')
+  // every file the viewer's stylesheets name is in the tree, at the path its stylesheet resolves it to
+  const urls = cssUrls(files)
+  expect(urls.some(([, to]) => to.endsWith('.woff2'))).toBe(true)
+  for (const [css, to] of urls)
+    expect(files[to], `${to} of ${css}`).toBeDefined()
   const site = JSON.parse(
     Buffer.from(files['site.json'] ?? '', 'base64').toString(),
   ) as { books: { path: string }[] }
@@ -137,28 +154,25 @@ test('a served export ships the UI fonts and every page loads them', async ({
       const failed = failedRequests(viewer)
 
       await viewer.goto(`${url}${path}`)
-      const loaded = await viewer.evaluate(async () => {
-        const faces = await Promise.all(
-          ['Inter Variable', 'Lora Variable'].map((family) =>
-            document.fonts.load(`16px "${family}"`, 'Aa'),
+      await expect(viewer.locator('.pk-site .ps-app')).toHaveClass(
+        /\bis-ready\b/,
+      )
+      const loaded = await viewer.evaluate(
+        async (faces) =>
+          Promise.all(
+            faces.map(async (family) => {
+              const list = await document.fonts.load(`16px "${family}"`, 'Aa')
+              return list.map((face) => `${face.family}:${face.status}`)
+            }),
           ),
-        )
-        return faces.map((list) =>
-          list.map((face) => `${face.family}:${face.status}`),
-        )
-      })
+        FACES,
+      )
       await viewer.waitForLoadState('networkidle')
 
-      expect(loaded, `fonts at /${path}`).toEqual([
-        ['Inter Variable:loaded'],
-        ['Lora Variable:loaded'],
-      ])
-      // the home's face (D43), Cyrillic subset included
-      const display = await viewer.evaluate(async () => {
-        await document.fonts.load('16px "Site Inter Display"', 'Озеро')
-        return document.fonts.check('16px "Site Inter Display"', 'Озеро')
-      })
-      expect(display, `Site Inter Display at /${path}`).toBe(true)
+      expect(
+        loaded.map((list) => list[0]?.replace(/"/g, '')),
+        `fonts at /${path}`,
+      ).toEqual(FACES.map((family) => `${family}:loaded`))
       expect(failed, `failed requests at /${path}`).toEqual([])
       await viewer.close()
     }
@@ -167,7 +181,7 @@ test('a served export ships the UI fonts and every page loads them', async ({
   }
 })
 
-test('a served export opens a styled book page whose pages turn, at phone and desktop sizes', async ({
+test('a served export opens a book page at its title whose pages turn, at phone and desktop sizes', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -202,17 +216,14 @@ test('a served export opens a styled book page whose pages turn, at phone and de
 
       await viewer.goto(`${url}${site.books[0]?.path ?? ''}`)
 
-      const book = viewer.getByTestId('site-room')
-      await expect(book).toBeVisible()
-      // Viewer CSS: the room paints the site paper (--ss-bg), not white.
-      const [field] = await pixelsAt(book, [{ x: 2, y: 2 }])
-      expect(field?.slice(0, 3)).toEqual([244, 243, 240])
-      // Viewer JS: the hydrated room turns to the next view.
-      const label = viewer.getByTestId('site-label')
-      await expect(label).toHaveText('Cover')
+      // Viewer CSS and JS: the book's own page opens its book in the shelf's reader, at its title
+      const front = viewer.locator('.pk-site .ps-reader-front')
+      await expect(front).toHaveClass(/\bis-revealed\b/)
+      const label = front.locator('.ps-rd-num')
+      await expect(label).toHaveText('Title')
       await expect(async () => {
         await viewer.keyboard.press('ArrowRight')
-        await expect(label).not.toHaveText('Cover', { timeout: 500 })
+        await expect(label).not.toHaveText('Title', { timeout: 500 })
       }).toPass({ timeout: 10_000 })
       await viewer.waitForLoadState('networkidle')
 

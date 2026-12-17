@@ -3,15 +3,16 @@ import { fileURLToPath } from 'node:url'
 import { build, type Manifest, type Rolldown } from 'vite'
 import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
+import { near, nearAll } from './fixtures/shelfMeasure'
 import { expect, test } from './fixtures/coverage'
 
-// rd-prod-w8 §5 P46c polka-site-mount: `shelf.html`, the site's own bundle mounting the kit's shelf. M1 the shelf of
+// rd-prod-w8 §5 P46c polka-site-mount: `site.html`, the site's own bundle mounting the kit's shelf. M1 the shelf of
 // `?books=8` stands where the kit's `8 books` (SH01) stands, rects and computed type within 0.5 px; M2 the bundle holds
 // none of the app; M3 cover titles in the book's faces, the chrome in the kit's; M4 a saved interface size changes
 // nothing (D8).
 
 const KIT = `/uikit/#/full/personal-site?scenario=${encodeURIComponent('8 books')}&still=1`
-const SHELF = '/shelf.html?books=8'
+const SHELF = '/site.html?books=8'
 // arrival: each book lowered from a timer on Book3D's rAF spring, unseen by getAnimations() (kit-next-shelf-row)
 const ARRIVED = { frames: 12, quietMs: 600, capMs: 8000 }
 const PAPER = [243, 244, 242]
@@ -97,27 +98,6 @@ async function measure(page: Page, books = 8): Promise<Measure> {
     y: b.y - read.root.y,
   }))
   return { ...read, books: inRoot }
-}
-
-function near(got: Box, want: Box, what: string) {
-  for (const k of ['x', 'y', 'width', 'height'] as const)
-    expect(
-      Math.abs(got[k] - want[k]),
-      `${what} ${k}: ${String(got[k])} vs ${String(want[k])}`,
-    ).toBeLessThanOrEqual(0.5)
-}
-
-function nearAll(
-  got: (Box | undefined)[],
-  want: (Box | undefined)[],
-  what: readonly string[],
-) {
-  expect(got.length).toBe(want.length)
-  what.forEach((name, i) => {
-    const [g, w] = [got[i], want[i]]
-    if (!g || !w) throw new Error(`no ${name}`)
-    near(g, w, name)
-  })
 }
 
 function centre(box: Box | undefined) {
@@ -231,10 +211,10 @@ test('M4: a saved interface size of 150 % changes nothing', async ({
 test('the sample: the product sample site without a query, the empty shelf at ?books=0', async ({
   page,
 }) => {
-  await page.goto('/shelf.html')
+  await page.goto('/site.html')
   await expect(site(page).locator('.ps-b3d').first()).toBeVisible()
   await expect(site(page).locator('.ps-who-name')).toHaveText('A. Photographer')
-  await page.goto('/shelf.html?books=0')
+  await page.goto('/site.html?books=0')
   await expect(site(page).locator('.ps-empty')).toHaveText(
     'No books on this shelf yet.',
   )
@@ -243,12 +223,12 @@ test('the sample: the product sample site without a query, the empty shelf at ?b
 
 /* ───────── P47a: the kit's forms, by the count and the box (rd-prod-w8 §6) ───────── */
 
-// The product sets no form: `shelf.html?books=<n>` beside the kit's scenario of the same count in the same window,
+// The product sets no form: `site.html?books=<n>` beside the kit's scenario of the same count in the same window,
 // rects read in the site root's px (a kit `Boxed` scenario is the window's size here), within 0.5 px.
 
 const kitOf = (slug: string, scenario: string) =>
   `/uikit/#/full/${slug}?scenario=${encodeURIComponent(scenario)}&still=1`
-const shelfOf = (books: number) => `/shelf.html?books=${String(books)}`
+const shelfOf = (books: number) => `/site.html?books=${String(books)}`
 // a long row moves on Book3D's rAF spring: at rest = no box changed for 600 ms and 12 frames
 const LONG = { frames: 12, quietMs: 600, capMs: 15000 }
 const FORMS = ['is-long', 'is-strip', 'is-mapped', 'is-one', 'is-empty']
@@ -1067,7 +1047,7 @@ test('S6 no Photo credits; Made with Polka; Make your own absent on localhost', 
   await expect(site(page).locator('.ps-make')).toHaveCount(0)
 })
 
-/* ───────── M2: the shelf.html bundle, from the real build's manifest ───────── */
+/* ───────── M2: the site.html bundle, from the real build's manifest ───────── */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const APP = /\/src\/(?:polka|ui|editor)\//
@@ -1113,7 +1093,7 @@ async function shelfBundle() {
             config.build ??= {}
             config.build.rolldownOptions = {
               ...config.build.rolldownOptions,
-              input: { site: 'site.html', shelf: 'shelf.html' },
+              input: { site: 'site.html' },
             }
           },
         },
@@ -1149,12 +1129,12 @@ async function shelfBundle() {
   return { manifest, modulesOf, walk }
 }
 
-test('M2: the shelf.html bundle holds none of the app, React only under the faces, no three.js', async () => {
+test('M2: the site.html bundle holds none of the app, React only under the faces, no three.js', async () => {
   test.setTimeout(240_000)
   const { manifest, modulesOf, walk } = await shelfBundle()
-  expect(manifest['shelf.html']).toBeDefined()
-  const all = [...walk('shelf.html', true)]
-  const upFront = walk('shelf.html', false)
+  expect(manifest['site.html']).toBeDefined()
+  const all = [...walk('site.html', true)]
+  const upFront = walk('site.html', false)
   const ids = all.flatMap(modulesOf)
   expect(ids.some((id) => id.includes('/src/shelf/mountSite.ts'))).toBe(true)
   expect(ids.filter((id) => APP.test(id) && !id.endsWith(GLYPHS))).toEqual([])

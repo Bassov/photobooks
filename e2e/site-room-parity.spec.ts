@@ -1,116 +1,83 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
-import { pixelsAt, topAt, type Point } from './fixtures/paintProbe'
+import { pixelsAt } from './fixtures/paintProbe'
+import {
+  front,
+  readerAt,
+  readerDecoded,
+  shelfAt,
+  site,
+} from './fixtures/shelfPerf'
 
-// Designer parity Round 24 (personal-site M106, M107, M110): the phone Page
-// turn paints its pages with and without WebGL, a phone tap opens a book at
-// the cover, and the desktop room's site name leads home.
+// rd-prod-w8 P49b polka-site-swap: `site.html` is the shelf, and the old room these tests drove went with the old
+// viewer. They now hold the same promises on the shelf's reader: a phone tap opens a book and its pages paint; on
+// the desktop the way back to the home is one history step.
 
-const ALPS = '/site.html?book=alps'
-/** the room fade + the desktop cover delay (SiteRoom FADE_MS + COVER_DELAY_MS), with margin */
-const OPEN_SETTLED_MS = 240 + 120 + 600
+/** The open pages' pictures. */
+const faces = (page: Page) =>
+  front(page).locator('.ps-rd-half .ps-face-page img')
 
-const label = (page: Page) => page.getByTestId('site-label')
+/** The reader area's own colour, as RGB. */
+const groundOf = (page: Page) =>
+  front(page)
+    .locator('.ps-rd-area')
+    .evaluate((el) =>
+      (getComputedStyle(el).backgroundColor.match(/\d+/g) ?? [])
+        .slice(0, 3)
+        .map(Number),
+    )
 
-/** Points of a 9 × 9 grid inside the page box, 8 % in from its edges. */
-const grid = (w: number, h: number): Point[] =>
-  Array.from({ length: 81 }, (_, i) => ({
-    x: w * (0.08 + (0.84 * (i % 9)) / 8),
-    y: h * (0.08 + (0.84 * Math.floor(i / 9)) / 8),
-  }))
-
-/** Grid points inside the page box whose paint is not the paper. */
-async function inkOnPage(page: Page): Promise<number> {
-  const bed = page.getByTestId('pt-bed')
-  const paper = await bed.evaluate((el) =>
-    (getComputedStyle(el).backgroundColor.match(/\d+/g) ?? []).map(Number),
-  )
-  const b = await bed.boundingBox()
-  if (b === null) throw new Error('no page box')
-  const px = await pixelsAt(bed, grid(b.width, b.height))
-  return px.filter((p) =>
-    paper.slice(0, 3).some((c, i) => Math.abs((p[i] ?? c) - c) > 24),
-  ).length
+/** The first open picture paints at its middle, not the ground under it. */
+async function facePaints(page: Page) {
+  await readerDecoded(page)
+  const img = faces(page).first()
+  await expect(img).toBeVisible()
+  const box = await img.boundingBox()
+  if (box === null) throw new Error('no picture')
+  const [mid] = await pixelsAt(img, [{ x: box.width / 2, y: box.height / 2 }])
+  expect(mid?.slice(0, 3)).not.toEqual(await groundOf(page))
 }
 
 test.describe('390 × 844 portrait', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
 
-  for (const [name, url, drawn] of [
-    ['WebGL', ALPS, '1'],
-    ['gl=0', `${ALPS}&gl=0`, '0'],
-  ] as const) {
-    test(`Page turn paints the cover, page 1 and page 2 (${name})`, async ({
-      page,
-    }) => {
-      await page.goto(url)
-      const stage = page.getByTestId('pt-stage')
-      await expect(label(page)).toHaveText('Cover')
-      await expect(stage).toHaveAttribute('data-gl', drawn)
-      // a blank sheet is all paper: the photo covers a good part of the page
-      await expect.poll(() => inkOnPage(page)).toBeGreaterThanOrEqual(20)
-      for (const at of [/^Page 1 of/, /^Page 2 of/]) {
-        await stage.focus()
-        await page.keyboard.press('ArrowRight')
-        await expect(label(page)).toHaveText(at)
-        await expect.poll(() => inkOnPage(page)).toBeGreaterThanOrEqual(20)
-      }
-    })
-  }
-
-  test('a tap on a home book opens it at the cover', async ({ page }) => {
-    await page.clock.install()
-    await page.goto('/site.html')
-    await page.getByTestId('ss9-book').first().tap()
-    await expect(page.getByTestId('site-room')).toHaveAttribute(
-      'data-mode',
-      'port',
-    )
-    await page.clock.runFor(OPEN_SETTLED_MS)
-    await expect(label(page)).toHaveText('Cover')
-    expect(new URL(page.url()).hash).toBe('')
+  test('a tap on Open opens the book in hand at its title; the next two views paint their pictures', async ({
+    page,
+  }) => {
+    await shelfAt(page)
+    // the phone's one book in hand: a tap on its Open
+    await site(page).locator('.ps-open').filter({ visible: true }).tap()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await expect(front(page).locator('.ps-rd-num')).toHaveText('Title')
+    for (const view of [1, 2]) {
+      await page.keyboard.press('ArrowRight')
+      await readerAt(page, view)
+      await facePaints(page)
+    }
   })
 })
 
-test.describe('1440 × 900 room', () => {
+test.describe('1440 × 900', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('a click on a home book still turns the cover to page 1', async ({
+  test('a press on the book in hand opens it; Shelf is one history step back to the home', async ({
     page,
   }) => {
-    await page.goto('/site.html')
-    await page.getByTestId('ss9-book').first().click()
-    await expect(label(page)).toHaveText('Page 1 of 20')
-    expect(new URL(page.url()).hash).toBe('#p1')
-  })
-
-  test('the site name is a link home: one history step back', async ({
-    page,
-  }) => {
-    await page.goto('/site.html')
+    await shelfAt(page)
     const home = page.url()
-    await page.getByTestId('ss9-book').first().click()
-    await expect(page.getByTestId('site-room')).toBeVisible()
+    await site(page).locator('.ps-hit.is-facing').click()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
+    await expect.poll(() => page.url()).not.toBe(home)
 
-    const name = page
-      .getByTestId('site-room')
-      .getByRole('link', { name: 'A. Photographer' })
-    await expect(name).toHaveAttribute('data-testid', 'site-name')
-    await expect(name).toHaveCSS('cursor', 'pointer')
-    await expect(name).toHaveCSS('font-weight', '500')
-    // on top of the GL reader's canvas, which overhangs the book
-    await expect(page.getByTestId('ps-reader-gl')).toHaveAttribute(
-      'data-gl',
-      'ready',
-    )
-    expect((await topAt(name))[0]).toContain('site-name')
-    await name.click()
-
-    await expect(page.getByTestId('site-room')).toHaveCount(0)
-    await expect(page.getByTestId('site-home')).toBeVisible()
-    expect(page.url()).toBe(home)
-    // the room was the one step: forward reopens it
+    await front(page).getByRole('button', { name: 'Shelf' }).click()
+    await expect(front(page)).toBeHidden()
+    await expect.poll(() => page.url()).toBe(home)
+    // the book was the one step: forward opens it again
     await page.goForward()
-    await expect(page.getByTestId('site-room')).toBeVisible()
+    await expect(front(page)).toHaveClass(/\bis-revealed\b/)
   })
 })

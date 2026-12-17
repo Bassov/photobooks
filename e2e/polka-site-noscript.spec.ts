@@ -15,7 +15,7 @@ import { expect, test } from './fixtures/coverage'
 
 // Item P47b polka-site-head (rd-prod-w8 §6 P47b, rd-prod-w8-1 §4): the written site with scripts off. The pages are
 // written by `renderSitePage` here (as the export's worker will write them after P49b), linked to the shelf's own
-// built stylesheets (`shelf.html`, which hold the kit's `noscript.css`), and served under `/written/<n>/`. Each is
+// built stylesheets (`site.html`, which hold the kit's `noscript.css`), and served under `/written/<n>/`. Each is
 // read in a browser context with `javaScriptEnabled: false` against the kit's `No script` scenarios read in the same
 // run and against rd-prod-w8-1 §2.4.
 
@@ -112,7 +112,7 @@ async function loadWriter(): Promise<Writer> {
   }
 }
 
-/** The shelf's built stylesheets and script, as `shelf.html` links them. */
+/** The shelf's built stylesheets and script, as `site.html` links them. */
 function assetsOf(html: string): SitePageAssets {
   const attr = (tag: string, name: string) =>
     new RegExp(`\\b${name}="([^"]+)"`).exec(tag)?.[1] ?? ''
@@ -128,7 +128,7 @@ function assetsOf(html: string): SitePageAssets {
 
 test.beforeAll(async ({ request }) => {
   writer = await loadWriter()
-  assets = assetsOf(await (await request.get('/shelf.html')).text())
+  assets = assetsOf(await (await request.get('/site.html')).text())
   expect(assets.css.length).toBeGreaterThan(0)
 })
 
@@ -450,7 +450,7 @@ test('H9 scripts on: the no-script page is text; the header and the footer stand
 }) => {
   await page.setViewportSize(WIDE)
   await page.context().route('**/written/**', serve)
-  const js = need(assets.js, "shelf.html's module script")
+  const js = need(assets.js, "site.html's module script")
   // hold the viewer until the written page is measured
   let release: () => void = () => undefined
   const held = new Promise<void>((resolve) => {
