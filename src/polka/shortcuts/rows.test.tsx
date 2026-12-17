@@ -254,8 +254,12 @@ const PROBES: Readonly<Record<string, () => void>> = {
     expect(getView().spreadId).toBe('s2')
   },
   'Move the spread': () => {
-    expect(press({ key: 'ArrowDown', altKey: true }, cell(0))).toBe(true)
-    expect(ids()).toEqual(['s2', 's1', 's3'])
+    // page 1 and the last page keep their places (P11d): a fourth spread gives two pairs that may move
+    act(() => {
+      dispatchBookOp({ type: 'addSpread', id: 's4' })
+    })
+    expect(press({ key: 'ArrowDown', altKey: true }, cell(1))).toBe(true)
+    expect(ids()).toEqual(['s1', 's3', 's2', 's4'])
   },
   'Cycle the layouts': () => {
     onSpread()

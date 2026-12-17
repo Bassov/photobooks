@@ -263,6 +263,12 @@ describe('PlanHost', () => {
       })
     })
     expect(hand()).toBeNull()
+    // a one-spread book's page is single: nothing carries it
+    expect(container.querySelector('[data-carries]')).toBeNull()
+    act(() => {
+      seed()
+    })
+    expect(container.querySelector('[data-carries]')).not.toBeNull()
     act(() => {
       setMode('design')
     })
@@ -284,6 +290,19 @@ describe('PlanHost', () => {
       hidden: true,
     })
     expect(shuffle.getAttribute('aria-disabled')).toBe('true')
+    // page 1 and the last page are single pages (P11d): half a cell, `Page`, Shuffle by `page`
+    const pages = cellsOf(container).filter((c) => c.dataset.side)
+    expect(
+      pages.map((c) => [c.dataset.side, c.getAttribute('aria-label')]),
+    ).toEqual([
+      ['right', 'Page 1'],
+      ['left', 'Page 4'],
+    ])
+    expect(
+      screen
+        .getByRole('button', { name: 'Shuffle page 1', hidden: true })
+        .getAttribute('aria-disabled'),
+    ).toBe('true')
     const ends = container.querySelectorAll('.pk-fp-endpaper')
     expect(ends).toHaveLength(2)
     for (const end of ends) expect(end.hasAttribute('data-opens')).toBe(false)
@@ -443,6 +462,52 @@ describe('PlanHost measure', () => {
     expect(pairWidth(container)).toBe('99.75px')
   })
 
+  it.each([
+    // page 1's half paper (133) comes first; the pair's cell sets the width
+    [['a', 'b', 'c'], 3, '266px'],
+    // only single pages: the half paper twice
+    [['a', 'b'], 2, '266px'],
+  ])(
+    'measures a pair on a pair cell, not on a single page (%j)',
+    (spreads, at, width) => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          const half =
+            this.classList.contains('pk-fp-paper') &&
+            this.closest('[data-side]') !== null
+          const w = half ? 133 : 266
+          return {
+            x: 0,
+            y: 0,
+            top: 0,
+            left: 0,
+            width: w,
+            height: 200,
+            right: w,
+            bottom: 200,
+            toJSON: () => ({}),
+          }
+        },
+      )
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        900,
+      )
+      resetBookStore({
+        book: makeBook({
+          spreads: spreads.map((id) => makeSpread({ id, frames: [] })),
+        }),
+        sessionMeta: new Map(),
+        importRunning: false,
+        importExpectedCount: 0,
+      })
+      const { container } = render(<PlanHost />)
+      expect(
+        cellAt(container, at).querySelector<HTMLElement>('.po-paper')?.style
+          .width,
+      ).toBe(width)
+    },
+  )
+
   it('a burst of scrolls measures once, in a frame; the listener is passive', () => {
     const listen = vi.spyOn(HTMLElement.prototype, 'addEventListener')
     stubLayout()
@@ -484,7 +549,8 @@ describe('PlanHost measure', () => {
         this: Element,
         selector: string,
       ) {
-        return selector === missing
+        // a pair's cell missing too when no spread cell is there
+        return selector.startsWith(missing)
           ? null
           : this.querySelectorAll(selector).item(0)
       })

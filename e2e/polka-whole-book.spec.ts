@@ -44,10 +44,15 @@ const labels = (page: Page) =>
 
 /** The grid's x and width in the whole book's scrollport, then rects relative to the grid and the type of the
  *  parts under `sel`, for the first `n` cells. The grid's top is the kit's `roomAbove`: a book that fits stands
- *  lower than the kit's 110 pages, which scroll. */
-function measure(page: Page, sel: string, n: number): Promise<Box[]> {
+ *  lower than the kit's 110 pages, which scroll. The cells at `boxOnly` give their own box, not their parts. */
+function measure(
+  page: Page,
+  sel: string,
+  n: number,
+  boxOnly: readonly number[] = [],
+): Promise<Box[]> {
   return page.evaluate(
-    ({ sel, n }) => {
+    ({ sel, n, boxOnly }) => {
       const root = document.querySelector('section.pk-flatplan')
       if (!root) throw new Error('no whole book')
       const round = (v: number) => Math.round(v * 100) / 100
@@ -65,8 +70,11 @@ function measure(page: Page, sel: string, n: number): Promise<Box[]> {
         family: '',
       }
       return [place].concat(
-        [...grid.children].slice(0, n).flatMap((cell) =>
-          [cell, ...cell.querySelectorAll(sel)].map((el) => {
+        [...grid.children].slice(0, n).flatMap((cell, i) =>
+          [
+            cell,
+            ...(boxOnly.includes(i) ? [] : cell.querySelectorAll(sel)),
+          ].map((el) => {
             const r = el.getBoundingClientRect()
             const cs = getComputedStyle(el)
             return {
@@ -82,7 +90,7 @@ function measure(page: Page, sel: string, n: number): Promise<Box[]> {
         ),
       )
     },
-    { sel, n },
+    { sel, n, boxOnly },
   )
 }
 
@@ -188,10 +196,21 @@ test.describe('polka whole book', () => {
     page,
   }) => {
     await openKit(page, 'Book')
-    const kit = await measure(page, ROW, 14)
+    // B1 stays pair cells (rd-prod-w2-1 §6): page 1 and page 20 are single pages (P11d), measured against the
+    // kit's `single-pages` in `polka-whole-book-ends.spec.ts`; here only their cells' boxes
+    const singles = [2, 12]
+    const kit = await measure(page, ROW, 14, singles)
     await openProduct(page, 20)
     await expect(spreadCells(page)).toHaveCount(11)
-    expectParity(await measure(page, ROW, 14), kit)
+    await expect(cells(page).nth(singles[0] ?? 0)).toHaveAttribute(
+      'data-side',
+      'right',
+    )
+    await expect(cells(page).nth(singles[1] ?? 0)).toHaveAttribute(
+      'data-side',
+      'left',
+    )
+    expectParity(await measure(page, ROW, 14, singles), kit)
     const words = await labels(page)
     expect(words[0]).toContain('Cover')
     expect(words[1]).toContain('Endpaper')
@@ -465,12 +484,14 @@ test.describe('polka whole book', () => {
     }
     // the last delete's toast stands (its Undo stays); a refused Delete says nothing new
     const toast = page.locator('.pk-toast')
-    await expect(toast).toHaveText('Page 2 deletedUndo')
+    // a single last page: `Page deleted.` (rd-prod-w2-1 §4, P11d), no photos in the test library
+    await expect(toast).toHaveText('Page deleted.Undo')
     const last = await spreadIds(page)
     await spreadCells(page).first().focus()
     await page.keyboard.press('Delete')
     await expect(spreadCells(page)).toHaveCount(1)
     expect(await spreadIds(page)).toEqual(last)
-    await expect(toast).toHaveText('Page 2 deletedUndo')
+    // a single last page: `Page deleted.` (rd-prod-w2-1 §4, P11d), no photos in the test library
+    await expect(toast).toHaveText('Page deleted.Undo')
   })
 })

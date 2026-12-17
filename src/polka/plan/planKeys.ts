@@ -1,3 +1,4 @@
+import { getSinglePageSide } from '../../core/geometry/spreadSize'
 import { pageLabel } from '../../core/pages'
 import { dispatchBookOp, getSpreadIdsSnapshot } from '../../editor/bookStore'
 import { altArrowTarget } from '../../editor/spreadReorder'
@@ -12,7 +13,9 @@ export function pagesWords(label: string): string {
  * `useBookKeys`, Spec rd-prod-w2 §7): the spread moves one place by
  * `altArrowTarget` through `moveSpread`. The status line's sentence comes
  * back, the pages as they were (`Pages 7–8 moved before 5–6`); null when it
- * cannot move (the book's first or last spread).
+ * cannot move: the book's first or last spread, or a single first or last
+ * page as the spread moved or as its place (the ends keep their places,
+ * rd-prod-w2-1 §3.6; the kit says why).
  */
 export function moveBy(index: number, by: -1 | 1): string | null {
   const ids = getSpreadIdsSnapshot()
@@ -24,7 +27,12 @@ export function moveBy(index: number, by: -1 | 1): string | null {
     count,
   )
   const spreadId = ids[index]
-  if (to === null || spreadId === undefined) {
+  if (
+    to === null ||
+    spreadId === undefined ||
+    getSinglePageSide(index, count) !== null ||
+    getSinglePageSide(to, count) !== null
+  ) {
     return null
   }
   dispatchBookOp({ type: 'moveSpread', spreadId, toIndex: to })
