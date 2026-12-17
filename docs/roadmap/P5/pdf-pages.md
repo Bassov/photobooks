@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item pdf-pages
+Status: done
 
 Why: Owner-found 2026-12-12: the Thailand demo-book PDF had pages 2–3 empty and frames off-grid; the worker had no rasteriser (pdftoppm / mutool / magick not found) and looked only at the cover PNG. `paintPdf.test.ts` checks structure on a fixture, not paint per page (process item P-20261217-0348-2).
 
