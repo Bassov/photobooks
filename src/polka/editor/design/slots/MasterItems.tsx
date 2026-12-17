@@ -1,5 +1,6 @@
-/** Stand-in (Spec rd-prod-w4 "For the orchestrator" 3): a master's items in `Layers`' `masters` slot. Draws
- *  nothing until wave 4 replaces this file. */
+import { ItemsLayer } from '../../masters/items/ItemsLayer'
+
+/** `Layers`' `masters` slot (Spec rd-prod-w4 §5, §8 P33a): a master's items on the spread. */
 export function MasterItems() {
-  return null
+  return <ItemsLayer />
 }
