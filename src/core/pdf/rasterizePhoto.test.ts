@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PRINT_JPEG_QUALITY, rasterizePhoto } from './rasterizePhoto'
+import {
+  decodesForPrint,
+  PRINT_JPEG_QUALITY,
+  rasterizePhoto,
+} from './rasterizePhoto'
 
 const BYTES = Uint8Array.of(1, 2, 3)
 
@@ -82,5 +86,47 @@ describe('rasterizePhoto', () => {
     )
 
     expect(await rasterizePhoto(BYTES, undefined)).toBeUndefined()
+  })
+})
+
+describe('decodesForPrint', () => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  const HEIC = [0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]
+
+  it('passes a JPEG or a PNG by its signature without decoding it', async () => {
+    const { calls } = stubCanvas()
+
+    expect(await decodesForPrint(new Blob([Uint8Array.of(0xff, 0xd8)]))).toBe(
+      true,
+    )
+    expect(await decodesForPrint(new Blob([Uint8Array.from(PNG)]))).toBe(true)
+    expect(calls).toEqual([])
+  })
+
+  it('decodes any other file and closes the bitmap', async () => {
+    const { calls, bitmap } = stubCanvas()
+
+    expect(await decodesForPrint(new Blob([Uint8Array.from(HEIC)]))).toBe(true)
+    expect(calls).toEqual([['decode', HEIC.length]])
+    expect(bitmap.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('is false when the file does not decode', async () => {
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.reject(new Error('no HEIC decoder')),
+    )
+
+    expect(await decodesForPrint(new Blob([Uint8Array.from(HEIC)]))).toBe(false)
+  })
+
+  it('decodes a file whose head only starts like a signature', async () => {
+    const { calls } = stubCanvas()
+    const almost = [...PNG.slice(0, 7), 0]
+
+    await decodesForPrint(new Blob([Uint8Array.of(0xff, 0)]))
+    await decodesForPrint(new Blob([Uint8Array.of(0, 0xd8)]))
+    await decodesForPrint(new Blob([Uint8Array.from(almost)]))
+
+    expect(calls.map(([name]) => name)).toEqual(['decode', 'decode', 'decode'])
   })
 })

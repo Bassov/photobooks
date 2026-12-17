@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  CACHE_KEY_MEMO_MAX,
-  cacheKeyFromIdentity,
-  cacheKeyFromRecord,
-} from './cacheKey'
+import { cacheKeyFromIdentity, cacheKeyFromRecord } from './cacheKey'
+import { createDigestMemo } from './digestMemo'
 import { sha256HexSync } from './sha256Sync'
 
 vi.mock('./sha256Sync', async (importOriginal) => {
@@ -23,12 +20,14 @@ function identity(tag: string, index = 0) {
   }
 }
 
+function textDigest(text: string): string {
+  return createHash('sha256').update(text).digest('hex')
+}
+
 function nodeDigest(id: ReturnType<typeof identity>): string {
-  return createHash('sha256')
-    .update(
-      `${id.sourceRootId}\n${id.relativePath}\n${String(id.byteSize)}\n${String(id.mtimeMs)}`,
-    )
-    .digest('hex')
+  return textDigest(
+    `${id.sourceRootId}\n${id.relativePath}\n${String(id.byteSize)}\n${String(id.mtimeMs)}`,
+  )
 }
 
 describe('cacheKeyFromIdentity memo', () => {
@@ -57,22 +56,36 @@ describe('cacheKeyFromIdentity memo', () => {
     expect(hashSpy).toHaveBeenCalledTimes(2)
   })
 
+  // The production memo holds 16 384 digests; filling it hashes that many
+  // strings, which times out under Stryker's coverage instrumentation. The
+  // same memo with a small cap pins the eviction order.
   it('drops only the oldest digest once the memo is full', () => {
-    for (let i = 0; i < CACHE_KEY_MEMO_MAX; i += 1) {
-      cacheKeyFromIdentity(identity('fill', i))
+    const max = 4
+    const digestOf = createDigestMemo(max)
+    for (let i = 0; i < max; i += 1) {
+      digestOf(`fill-${String(i)}`)
     }
     hashSpy.mockClear()
 
-    // One more identity evicts the oldest entry only.
-    cacheKeyFromIdentity(identity('fill', CACHE_KEY_MEMO_MAX))
-    expect(cacheKeyFromIdentity(identity('fill', CACHE_KEY_MEMO_MAX - 1))).toBe(
-      nodeDigest(identity('fill', CACHE_KEY_MEMO_MAX - 1)),
+    // One more entry evicts the oldest only; the rest stay hits.
+    expect(digestOf(`fill-${String(max)}`)).toBe(
+      textDigest(`fill-${String(max)}`),
     )
     expect(hashSpy).toHaveBeenCalledTimes(1)
+    for (let i = 1; i <= max; i += 1) {
+      expect(digestOf(`fill-${String(i)}`)).toBe(
+        textDigest(`fill-${String(i)}`),
+      )
+    }
+    expect(hashSpy).toHaveBeenCalledTimes(1)
 
-    const evicted = identity('fill', 0)
-    expect(cacheKeyFromIdentity(evicted)).toBe(nodeDigest(evicted))
+    // The evicted oldest entry hashes again and, re-added, evicts the next oldest.
+    expect(digestOf('fill-0')).toBe(textDigest('fill-0'))
     expect(hashSpy).toHaveBeenCalledTimes(2)
+    digestOf('fill-1')
+    expect(hashSpy).toHaveBeenCalledTimes(3)
+    digestOf('fill-4')
+    expect(hashSpy).toHaveBeenCalledTimes(3)
   })
 })
 

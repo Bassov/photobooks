@@ -284,6 +284,24 @@ describe('DesignHost', () => {
     expect(table().getAttribute('aria-label')).toBe('Spread, pages 2–3')
   })
 
+  it("puts the panel in the frame's Inspector slot, with wave 4's rest and header words", () => {
+    act(() => {
+      open('s1')
+    })
+    render(
+      <>
+        <DesignHost
+          panelRest={<p>the master panel</p>}
+          headerOf={(panel) => ({ ...panel.header, title: 'Master A' })}
+        />
+        <aside className="pk-frame-insp" aria-label="Inspector" />
+      </>,
+    )
+    const slot = screen.getByRole('complementary', { name: 'Inspector' })
+    expect(slot.querySelector('h2')?.textContent).toBe('Master A')
+    expect(slot.textContent).toContain('the master panel')
+  })
+
   it('a spread the book does not have: no pages, no frames, no bar', () => {
     render(<DesignHost spreadId="gone" />)
     expect(table().getAttribute('aria-label')).toBe('Spread, pages ')

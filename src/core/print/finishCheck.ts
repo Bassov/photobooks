@@ -260,6 +260,10 @@ function pagesText(
       return `${counted(n, 'photo')} under ${fmtN(Number(first.threshold))} ppi`
     case 'asset-modified':
       return `${counted(n, 'photo')} changed on disk since ${one ? 'it was' : 'they were'} added`
+    case 'asset-unreadable':
+      return one
+        ? '1 photo can’t be read and prints as an empty frame'
+        : `${String(n)} photos can’t be read and print as empty frames`
     case 'empty-image-frame':
       return counted(n, 'empty frame')
     case 'safe-zone-intrusion':
@@ -286,6 +290,8 @@ function coverText(
       return `The front cover’s photo is ${measured} ppi, under ${limit}`
     case 'cover-asset-modified':
       return 'The front cover’s photo changed on disk since it was added'
+    case 'cover-asset-unreadable':
+      return 'The front cover’s photo can’t be read and prints as an empty frame'
     case 'cover-not-srgb':
       return `The front cover’s photo is not ${spaceLabel(profile)}, its colours may shift`
     case 'spine-text-small':

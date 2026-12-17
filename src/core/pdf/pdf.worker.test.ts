@@ -522,8 +522,15 @@ describe('runPdfCheck', () => {
       text: '1 photo isn’t sRGB (Adobe RGB), colours may shift',
       pageList: ' · page 1',
     })
-    expect(adobe.slices).toEqual([[0, COLOR_READ_BYTES]])
-    expect(plain.slices).toEqual([[0, COLOR_READ_BYTES]])
+    // The print probe's signature, then the colour head.
+    expect(adobe.slices).toEqual([
+      [0, 8],
+      [0, COLOR_READ_BYTES],
+    ])
+    expect(plain.slices).toEqual([
+      [0, 8],
+      [0, COLOR_READ_BYTES],
+    ])
   })
 
   it("checks against the book's custom profile from the library", async () => {

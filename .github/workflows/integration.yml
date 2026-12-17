@@ -219,8 +219,8 @@ jobs:
   # check that every listed spec file ran; coverage for Codecov) in this job
   # rather than a separate one, saving a runner queue wait. It fails unless
   # every e2e shard and the merge succeeded, burn-in succeeded (or was skipped
-  # on non-PR), and e2e-flaky succeeded (empty @flaky list skips e2e-flaky —
-  # skipped is OK).
+  # on non-PR), and the @flaky list resolved. e2e-flaky (quarantined specs) is
+  # report only unless the PR edits a quarantined spec, which must pass.
   integration:
     needs: [e2e, e2e-burn-in, e2e-flaky-resolve, e2e-flaky]
     if: always()
@@ -332,6 +332,7 @@ jobs:
           BURN_IN_RESULT: ${{ needs.e2e-burn-in.result }}
           FLAKY_RESOLVE_RESULT: ${{ needs.e2e-flaky-resolve.result }}
           FLAKY_RESULT: ${{ needs.e2e-flaky.result }}
+          FLAKY_EDITED_COUNT: ${{ needs.e2e-flaky-resolve.outputs.edited_count }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ "$E2E_RESULT" != "success" ]; then
@@ -353,14 +354,12 @@ jobs:
               exit 1
             fi
           fi
-          if [ "$FLAKY_RESOLVE_RESULT" != "success" ]; then
-            echo "e2e-flaky-resolve job result=$FLAKY_RESOLVE_RESULT (need success)"
-            exit 1
-          fi
-          if [ "$FLAKY_RESULT" != "success" ] && [ "$FLAKY_RESULT" != "skipped" ]; then
-            echo "e2e-flaky job result=$FLAKY_RESULT (need success or skipped)"
-            exit 1
-          fi
+          # Quarantined specs are report only; e2e-flaky blocks only when the
+          # PR edits one of them (scripts/e2e-flaky-lane.mjs flakyGateVerdict).
+          node scripts/e2e-flaky-lane.mjs gate \
+            --resolve-result "$FLAKY_RESOLVE_RESULT" \
+            --result "$FLAKY_RESULT" \
+            --edited-count "${FLAKY_EDITED_COUNT:-0}"
           echo "integration gate ok (e2e=$E2E_RESULT e2e-report=$E2E_REPORT_OUTCOME burn-in=$BURN_IN_RESULT flaky-resolve=$FLAKY_RESOLVE_RESULT flaky=$FLAKY_RESULT)"
 
   e2e-flaky-resolve:
@@ -370,29 +369,40 @@ jobs:
     outputs:
       has_targets: ${{ steps.flaky.outputs.has_targets }}
       count: ${{ steps.flaky.outputs.count }}
+      specs: ${{ steps.flaky.outputs.specs }}
+      edited: ${{ steps.flaky.outputs.edited }}
+      edited_count: ${{ steps.flaky.outputs.edited_count }}
+      repeat: ${{ steps.flaky.outputs.repeat }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Node and pnpm
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.25
 
+      # Quarantined specs (gates e2e.flakySpecs) are report only; the ones this
+      # PR edits (a fix PR) run blocking in e2e-flaky. See scripts/e2e-flaky-lane.mjs.
       - name: Resolve @flaky list
         id: flaky
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          node --input-type=module <<'EOF'
-          import { appendFileSync } from 'node:fs'
-          import { loadFlakySpecPaths } from '@albasov/ts-agent-rig/e2e-flaky-list'
-          const paths = loadFlakySpecPaths()
-          const has = paths.length > 0
-          appendFileSync(process.env.GITHUB_OUTPUT, `has_targets=${has}\n`)
-          appendFileSync(process.env.GITHUB_OUTPUT, `count=${paths.length}\n`)
-          console.log(`@flaky list count=${paths.length}`)
-          EOF
+          CHANGED="$RUNNER_TEMP/flaky-changed.txt"
+          : > "$CHANGED"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            BASE_SHA="$(git merge-base "origin/$BASE_REF" HEAD)"
+            git diff --name-only --no-renames --diff-filter=d "$BASE_SHA" HEAD > "$CHANGED"
+          fi
+          node scripts/e2e-flaky-lane.mjs resolve --changed "$CHANGED"
 
   e2e-flaky:
     needs: [e2e-flaky-resolve]
     if: needs.e2e-flaky-resolve.outputs.has_targets == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -416,10 +426,47 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install-deps chromium
 
-      - name: E2E @flaky
+      # Report only: a quarantined spec's failure never fails this job.
+      - name: E2E @flaky (report only)
+        continue-on-error: true
         run: pnpm test:e2e:flaky
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/e2e-flaky-results.json
+
+      - name: E2E @flaky summary
+        if: always()
+        env:
+          SPECS: ${{ needs.e2e-flaky-resolve.outputs.specs }}
+          EDITED: ${{ needs.e2e-flaky-resolve.outputs.edited }}
+        run: >-
+          node scripts/e2e-flaky-lane.mjs report
+          --results test-results/e2e-flaky-results.json
+          --specs "$SPECS" --edited "$EDITED"
+          --title "Quarantined e2e specs (report only, 1 run, no retries)"
+
+      # A PR that edits a quarantined spec must prove it green: blocking,
+      # burn-in repeat count, no retries.
+      - name: E2E @flaky edited (blocking)
+        id: edited
+        if: needs.e2e-flaky-resolve.outputs.edited_count != '0'
+        env:
+          EDITED: ${{ needs.e2e-flaky-resolve.outputs.edited }}
+          REPEAT: ${{ needs.e2e-flaky-resolve.outputs.repeat }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/e2e-flaky-edited-results.json
+        run: |
+          read -r -a EDITED_SPECS <<< "$EDITED"
+          pnpm test:e2e:flaky --repeat-each="$REPEAT" "${EDITED_SPECS[@]}"
+
+      - name: E2E @flaky edited summary
+        if: always() && needs.e2e-flaky-resolve.outputs.edited_count != '0'
+        env:
+          EDITED: ${{ needs.e2e-flaky-resolve.outputs.edited }}
+          REPEAT: ${{ needs.e2e-flaky-resolve.outputs.repeat }}
+        run: >-
+          node scripts/e2e-flaky-lane.mjs report
+          --results test-results/e2e-flaky-edited-results.json
+          --specs "$EDITED" --edited "$EDITED"
+          --title "Edited quarantined specs (blocking, repeat-each=$REPEAT, no retries)"
 
   ci-comment:
     needs: [e2e, e2e-burn-in, e2e-flaky, integration]

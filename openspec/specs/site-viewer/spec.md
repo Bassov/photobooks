@@ -145,6 +145,19 @@ titles SHALL use Inter Variable or Lora Variable; the chrome keeps the kit's fac
 - **WHEN** `shelf.html?books=8` is opened at 1440 × 900
 - **THEN** the header, the eight books, the label, the count and the footer stand where the kit's `8 books` has them
 
+### Requirement: Shelf reader
+
+On `shelf.html`, Enter or a press on the book in hand SHALL read that book's `book.json` (beside its page, same
+origin), keep the book in hand until the pages about to show are decoded and then open the kit's reader, each page
+drawn by the product's page face. A `book.json` that does not come SHALL leave the book closed in hand with the
+site's message `This book did not open`. On a phone a page with nothing on it SHALL not be a card; there are no
+photo credits and the title card's author is the site's.
+
+#### Scenario: Opening a book
+
+- **WHEN** Enter is pressed on the book in hand of `shelf.html?books=8`
+- **THEN** the reader opens at the book's title with the kit's bar, and → turns to its first spread
+
 ### Requirement: Shelf page without scripts
 
 `renderSitePage` SHALL write a site page as a string with no DOM and no React: today's head, the site's root with the
