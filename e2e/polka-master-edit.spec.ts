@@ -70,6 +70,8 @@ const switchLabel = (page: Page, name: string) =>
 const numbersSwitch = (page: Page) =>
   inspector(page).getByRole('switch', { name: 'Show on this master' })
 const chips = (page: Page) => page.locator('.po-master-chip')
+const folios = (page: Page) =>
+  page.locator('.spread-view:not(.spread-view--thumb) .spread-view-folio')
 
 /** The book in Design on the whole book, with master B `Chapter` beside its default A. */
 async function openBook(page: Page) {
@@ -156,6 +158,47 @@ async function inked(box: Locator, below = 90) {
   }))
   const rgba = await pixelsAt(box, points)
   return rgba.some((c) => c.slice(0, 3).every((v) => v < below))
+}
+
+/** The folios the spread view of pages 6–7 prints (Done first when on the master): words, alignment, box. */
+async function foliosOn67(page: Page) {
+  if ((await band(page).count()) > 0) await done(page).click()
+  await openSpread(page, SIX_SEVEN)
+  await expect(folios(page)).toHaveCount(2)
+  await page.evaluate(() => document.fonts.ready)
+  const got = await folios(page).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return {
+        text: el.textContent.trim(),
+        align: el.getAttribute('data-align') ?? '',
+        box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      }
+    }),
+  )
+  expect(got.map((f) => f.text)).toEqual(['6', '7'])
+  return got
+}
+
+/** Master A opened from the Spread panel of the open spread. */
+async function editMasterFromSpread(page: Page) {
+  await inspector(page).getByRole('button', { name: 'Edit master' }).click()
+  await expect(band(page)).toContainText('Editing master A')
+}
+
+/** A glyph is painted in `box` (page px) of the open spread: every 1 px, some pixel 60 darker than the box's lightest
+   (a folio is a 3.1 mm caption, ~5 px at this zoom: its anti-aliased ink stays light). */
+async function inkIn(page: Page, box: Rect) {
+  const spread = page.locator('.spread-view:not(.spread-view--thumb)').first()
+  const s = need(await spread.boundingBox())
+  const points: { x: number; y: number }[] = []
+  for (let y = Math.ceil(box.y); y < box.y + box.height; y++)
+    for (let x = Math.ceil(box.x); x < box.x + box.width; x++)
+      points.push({ x: x - s.x, y: y - s.y })
+  const tone = (await pixelsAt(spread, points)).map((c) =>
+    Math.max(...c.slice(0, 3)),
+  )
+  return Math.max(...tone) - Math.min(...tone) >= 60
 }
 
 test.describe('the master’s page (rd-prod-w4 P32a) at 1440 × 900', () => {
@@ -251,6 +294,12 @@ test.describe('the master’s page (rd-prod-w4 P32a) at 1440 × 900', () => {
       'In the outer corners, as 1, 2, 3',
     )
 
+    // the spread of pages 6–7 takes master A: its folios 6 and 7 are painted in the outer corners
+    const outer = await foliosOn67(page)
+    expect(outer.map((f) => f.align)).toEqual(['left', 'right'])
+    for (const f of outer) expect(await inkIn(page, f.box)).toBe(true)
+
+    await editMasterFromSpread(page)
     await switchLabel(page, 'Show on this master').click()
     await expect(chips(page)).toHaveCount(0)
     expect((await readParents(page))[0]?.numbers ?? []).toEqual([])
@@ -261,14 +310,29 @@ test.describe('the master’s page (rd-prod-w4 P32a) at 1440 × 900', () => {
       inspector(page).getByRole('link', { name: 'Change in Book settings' }),
     ).toHaveCount(0)
 
+    // off: the spread of pages 6–7 prints no folios; where they stood is bare paper
+    await done(page).click()
+    await expect(inspector(page).locator('h2')).toHaveText('Spread')
+    await expect(folios(page)).toHaveCount(0)
+    for (const f of outer) expect(await inkIn(page, f.box)).toBe(false)
+
     // the book's place is inner now: on again, the master's numbers stand there
     await dispatch(page, { type: 'setBookPageNumbers', position: 'inner' })
+    await editMasterFromSpread(page)
     await switchLabel(page, 'Show on this master').click()
     await expect(chips(page)).toHaveCount(2)
     expect((await readParents(page))[0]?.numbers?.map((n) => n.align)).toEqual([
       'right',
       'left',
     ])
+    const inner = await foliosOn67(page)
+    expect(inner.map((f) => f.align)).toEqual(['right', 'left'])
+    for (const f of inner) expect(await inkIn(page, f.box)).toBe(true)
+    // inner: each folio by the gutter, not where the outer ones stood
+    const [left, right] = [need(inner[0]), need(inner[1])]
+    const [outerLeft, outerRight] = [need(outer[0]), need(outer[1])]
+    expect(left.box.x).toBeGreaterThan(outerLeft.box.x + outerLeft.box.width)
+    expect(right.box.x + right.box.width).toBeLessThan(outerRight.box.x)
   })
 
   test('E3 "Frame tool under the pointer": its tooltip says why; F and a drag draw nothing', async ({
