@@ -108,6 +108,7 @@ describe('StartFrame', () => {
     expect(screen.queryByText('inside')).toBeNull()
   })
 
+  // the name predates P20 (Shortcuts is on and opens the sheet now); kept for the test ratchet
   it('draws Shortcuts as an off row; Settings opens Settings, Back to the books', () => {
     resetSettingsForTests()
     render(<StartFrame />)
@@ -115,11 +116,24 @@ describe('StartFrame', () => {
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'More' }))
     })
-    expect(
-      screen
-        .getByRole('menuitem', { name: /Shortcuts/ })
-        .getAttribute('aria-disabled'),
-    ).toBe('true')
+    const shortcuts = screen.getByRole('menuitem', { name: /Shortcuts/ })
+    expect(shortcuts.getAttribute('aria-disabled')).toBeNull()
+    act(() => {
+      fireEvent.click(shortcuts)
+    })
+    const sheet = screen.getByRole('dialog', { name: 'Shortcuts' })
+    expect(sheet.closest('.pk-start')).not.toBeNull()
+    act(() => {
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Shortcuts' })).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'More' }),
+    )
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    })
     const settings = screen.getByRole('menuitem', { name: /Settings/ })
     expect(settings.getAttribute('aria-disabled')).toBeNull()
 

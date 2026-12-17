@@ -273,29 +273,92 @@ const rgb = (hex: string) => [
   parseInt(hex.slice(5, 7), 16),
 ]
 
-function expectColour(got: number[], want: number[]) {
+function expectColour(got: number[], want: number[], at = '') {
   want.forEach((v, i) => {
     expect(
       Math.abs((got[i] ?? -1) - v),
-      `${String(got)} vs ${String(want)}`,
+      `${String(got)} vs ${String(want)} ${at}`.trim(),
     ).toBeLessThanOrEqual(2)
   })
 }
 
-/** The painted pixel `dx` px left of a part's box, at its middle (read on the frame). */
+/**
+ * The painted pixel centred `dx` px left of a part's box, at its middle (read on the frame). The probe rounds to the
+ * pixel whose left edge is nearest, so the point steps back half a pixel: on a box at a half pixel (the bar's
+ * swatches stand at x.5) `dx` itself would round onto the 2 px line's anti-aliased edge, a blend that differs by
+ * raster, not its paint.
+ */
 async function pixelLeftOf(el: Locator, dx: number): Promise<number[]> {
   const frame = el.page().locator('.pk-frame')
   const b = need(await el.boundingBox(), 'box')
   const f = need(await frame.boundingBox(), 'frame')
   const [px] = await pixelsAt(frame, [
-    { x: b.x - dx - f.x, y: b.y + b.height / 2 - f.y },
+    { x: b.x - dx - 0.5 - f.x, y: b.y + b.height / 2 - f.y },
   ])
   return px ?? []
 }
 
-/** The double ring of the bar's current swatch: its 2 px of ink, 3 px off the swatch's left edge. */
-const swatchRing = (page: Page, colour: string) =>
-  pixelLeftOf(swatch(page, colour), 3)
+/**
+ * The double ring of the bar's current swatch: the solid ink of its 2 px line (2 to 4 px off the swatch's left edge,
+ * past the 2 px surface gap), read as the darkest pixel across that band at the swatch's middle. Returns the pixel,
+ * the band and the boxes it was read in, for the failure message.
+ */
+async function ringBand(
+  page: Page,
+  colour: string,
+): Promise<{ px: number[]; band: number[][]; at: string }> {
+  const frame = page.locator('.pk-frame')
+  const b = need(await swatch(page, colour).boundingBox(), 'box')
+  const f = need(await frame.boundingBox(), 'frame')
+  const band = await pixelsAt(
+    frame,
+    [1, 2, 3, 4, 5].map((dx) => ({
+      x: b.x - dx - 0.5 - f.x,
+      y: b.y + b.height / 2 - f.y,
+    })),
+  )
+  const ink = (c: number[]) => (c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0)
+  const px = band.reduce((a, c) => (ink(c) < ink(a) ? c : a))
+  return {
+    px,
+    band,
+    at: `swatch ${String(b.x)},${String(b.y)} frame ${String(f.x)},${String(f.y)} band ${JSON.stringify(band)}`,
+  }
+}
+
+/**
+ * The swatch ring once the bar is still: its finite animations and transitions ended, then two reads in a row the
+ * same band. A ring read while the bar still eases (the kit page's first frames, a swatch's lift easing back) is a
+ * blend a few levels off its paint, and lands on either side of the tolerance from run to run.
+ */
+async function swatchRing(
+  page: Page,
+  colour: string,
+): Promise<{ px: number[]; at: string }> {
+  await expect
+    .poll(() =>
+      page
+        .locator('.pk-coverbar')
+        .evaluate(
+          (el) =>
+            el
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+              .length,
+        ),
+    )
+    .toBe(0)
+  let last = ''
+  let read = await ringBand(page, colour)
+  await expect
+    .poll(async () => {
+      last = JSON.stringify(read.band)
+      read = await ringBand(page, colour)
+      return JSON.stringify(read.band) === last
+    })
+    .toBe(true)
+  return { px: read.px, at: read.at }
+}
 
 /** How the product reaches a "Dark colour: …" scenario's start once its design and colour are picked, and the mark
  *  whose paint is read (a pixel `dx` px left of it). */
@@ -492,8 +555,8 @@ test.describe('polka Cover: designs and colours', () => {
       expectColour(await markPixel(page, c), kitMark)
       // the bar's edge: the picked swatch's double ring in ink, painted as the kit's
       const ring = await swatchRing(page, c.colour)
-      expectColour(ring, kitRing)
-      expect(ring).not.toEqual(rgb(c.colour))
+      expectColour(ring.px, kitRing.px, `${ring.at} | kit ${kitRing.at}`)
+      expect(ring.px.slice(0, 3)).not.toEqual(rgb(c.colour))
     })
   }
 

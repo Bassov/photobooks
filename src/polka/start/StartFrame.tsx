@@ -8,12 +8,9 @@ import {
 } from 'react'
 import { tryRestore } from '../../editor/projectSession'
 import { ToastQueue } from '../kit'
-import {
-  type FolderDrop,
-  StartBar,
-  type StartBarProps,
-  StartScreen,
-} from '../kitStart'
+import { type FolderDrop, StartBar, StartScreen } from '../kitStart'
+import { ShortcutsHost } from '../shortcuts/ShortcutsHost'
+import { withShortcuts } from '../shortcuts/sheet'
 import {
   onStartMenu,
   START_ERROR_KEY,
@@ -30,8 +27,8 @@ const retryRestore = () => {
 /** No screen's drop (the session not read yet): no frame, nothing refused. */
 const NO_DROP: FolderDrop = { over: false, handlers: {} }
 
-/** `Shortcuts` is an off row until P20 ships its screen. */
-const OFF_ROWS: NonNullable<StartBarProps['off']> = ['shortcuts']
+/** "…" `Shortcuts` opens the sheet over Start (P20, the kit's `DemoStartBar`). */
+const onMenu = withShortcuts(onStartMenu)
 
 export interface StartFrameProps {
   /** The session is not read yet: the bar alone, `aria-busy` on the root. */
@@ -74,7 +71,12 @@ export function StartFrame({
 
   return (
     <StartScreen
-      bar={<StartBar ref={bar} off={OFF_ROWS} onMenu={onStartMenu} />}
+      bar={
+        <>
+          <StartBar ref={bar} onMenu={onMenu} />
+          <ShortcutsHost holder=".pk-start" />
+        </>
+      }
       drop={busy ? NO_DROP : drop}
       toasts={toasts}
     >

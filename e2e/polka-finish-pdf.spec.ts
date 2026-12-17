@@ -172,6 +172,13 @@ const near = (got: number, want: number, what: string) => {
   ).toBeLessThanOrEqual(HALF)
 }
 
+/** A box's height once its size change has run (read mid-animation it is short). */
+async function settlesNear(loc: Locator, want: number, what: string) {
+  await expect(async () => {
+    near(await heightOf(loc), want, what)
+  }).toPass()
+}
+
 /** The book's pages, as the open Options' line says them. */
 async function pagesSaid(page: Page): Promise<number> {
   const text = (await note(page).textContent()) ?? ''
@@ -395,7 +402,7 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
     const block = await pdf(page).locator('.pk-run').boundingBox()
     near(block?.width ?? 0, RUN_BLOCK.width, 'run block width')
     near(block?.height ?? 0, RUN_BLOCK.height, 'run block height')
-    near(await heightOf(pdf(page)), RUN_CARD, 'card height')
+    await settlesNear(pdf(page), RUN_CARD, 'card height')
     // the cover, then the saving
     await drive(page, [{ type: 'progress', painted: 26 }])
     await expect(runHead.locator('span').first()).toHaveText('Cover')
@@ -420,7 +427,7 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
       'aria-valuetext',
       'Sheet 3 of 7, 84 %',
     )
-    near(await heightOf(pdf(page)), RUN_CARD, 'card height')
+    await settlesNear(pdf(page), RUN_CARD, 'card height')
     await drive(page, [{ type: 'saving' }])
     await expect(bar(page)).toHaveAttribute(
       'aria-valuetext',
