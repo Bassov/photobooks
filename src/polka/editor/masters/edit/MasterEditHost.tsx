@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
-import { parentLetter } from '../../../../core'
+import { parentLetter, type Book, type ParentSpread } from '../../../../core'
 import {
-  getBookStoreSnapshot,
+  getLayoutBookSnapshot,
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { subscribeEditorTool } from '../../../../editor/editorToolStore'
@@ -21,12 +21,8 @@ import { keepFrameOff, leaveMaster, onMasterEsc } from './leave'
 import { MasterBarHost } from './MasterBarHost'
 import { MasterPanel } from './MasterPanel'
 
-const readBook = () => getBookStoreSnapshot().book
-
-function Chips({ parentId }: { parentId: string }) {
-  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
-  const parent = book.parents?.find((p) => p.id === parentId)
-  const chips = parent === undefined ? [] : chipsOf(book, parent)
+function Chips({ book, parent }: { book: Book; parent: ParentSpread }) {
+  const chips = chipsOf(book, parent)
   if (chips.length === 0) return null
   return (
     <div className="po-master-chips" aria-hidden="true">
@@ -62,7 +58,7 @@ export function MasterEditHost({
   picked: boolean
   over?: ReactNode
 }) {
-  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const book = useSyncExternalStore(subscribeBookStore, getLayoutBookSnapshot)
   const views = useViews()
 
   useEffect(() => {
@@ -79,7 +75,9 @@ export function MasterEditHost({
     }
   }, [])
 
-  const parent = book.parents?.find((p) => p.id === parentId)
+  const parents = book.parents ?? []
+  const at = parents.findIndex((p) => p.id === parentId)
+  const parent = parents[at]
   // the master went away (an undo of its making): back where it was opened from
   useEffect(() => {
     if (parent === undefined) closeMaster()
@@ -97,10 +95,10 @@ export function MasterEditHost({
           onDone={leaveMaster}
         />
       }
-      bar={<MasterBarHost parentId={parentId} />}
+      bar={<MasterBarHost parents={parents} at={at} letter={letter} />}
       over={over}
       panelRest={<MasterPanel parentId={parentId} picked={picked} />}
-      onPaper={<Chips parentId={parentId} />}
+      onPaper={<Chips book={book} parent={parent} />}
       insets={views.has('rulers') ? MASTER_RULER_INSETS : MASTER_INSETS}
     />
   )

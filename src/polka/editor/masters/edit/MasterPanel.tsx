@@ -3,7 +3,7 @@ import { bookPageNumberPosition } from '../../../../core/pageNumbers'
 import { pageNumberPosition } from '../../../../core'
 import {
   dispatchBookOp,
-  getBookStoreSnapshot,
+  getLayoutBookSnapshot,
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { Link, NumberField, Section, Switch, TextField } from '../../../kit'
@@ -21,26 +21,25 @@ import { holdSameOff, isSameOff, unpick } from '../state/edit'
 import { gridOp, masterGrid, sameShown } from './gridValues'
 import './panel.css'
 
-const readBook = () => getBookStoreSnapshot().book
-
-/** The kit's Grid blocks (kit `MasterInspector`'s `BLOCKS`). */
-const BLOCKS: readonly (readonly {
+interface GridField {
   key: GridKey
   label: string
-  unit?: string
-}[])[] = [
-  [
-    { key: 'cols', label: 'Columns' },
-    { key: 'rows', label: 'Rows' },
-    { key: 'gutter', label: 'Gutter', unit: 'mm' },
-    { key: 'rowGap', label: 'Row gap', unit: 'mm' },
-  ],
-  [
-    { key: 'top', label: 'Top', unit: 'mm' },
-    { key: 'bottom', label: 'Bottom', unit: 'mm' },
-    { key: 'inside', label: 'Inside', unit: 'mm' },
-    { key: 'outside', label: 'Outside', unit: 'mm' },
-  ],
+  /** Counts are whole; millimetres show one decimal and the unit. */
+  mm: boolean
+}
+
+/** The kit's Grid blocks (kit `MasterInspector`'s `BLOCKS`): the grid's numbers, then the margins. */
+const NUMBERS: readonly GridField[] = [
+  { key: 'cols', label: 'Columns', mm: false },
+  { key: 'rows', label: 'Rows', mm: false },
+  { key: 'gutter', label: 'Gutter', mm: true },
+  { key: 'rowGap', label: 'Row gap', mm: true },
+]
+const MARGINS: readonly GridField[] = [
+  { key: 'top', label: 'Top', mm: true },
+  { key: 'bottom', label: 'Bottom', mm: true },
+  { key: 'inside', label: 'Inside', mm: true },
+  { key: 'outside', label: 'Outside', mm: true },
 ]
 const MM = { maximumFractionDigits: 1 } as const
 const COUNT = { maximumFractionDigits: 0 } as const
@@ -71,10 +70,8 @@ function NameField({
     input?.select()
   }, [picked])
   const keep = () => {
-    if (dropped.current) {
-      dropped.current = false
-      return
-    }
+    // Esc's own leaving: the old name is back already
+    if (dropped.current) return
     const t = draft.trim()
     if (t !== '' && t !== name) onRename(t)
     else setDraft(name)
@@ -119,12 +116,11 @@ export function MasterPanel({
   parentId: string
   picked: boolean
 }) {
-  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const book = useSyncExternalStore(subscribeBookStore, getLayoutBookSnapshot)
   const [off, setOff] = useState(() => isSameOff(parentId))
-  const parent = book.parents?.find((p) => p.id === parentId)
   const grid = masterGrid(book, parentId)
-  if (parent === undefined || grid === null) return null
-  const { panel } = grid
+  if (grid === null) return null
+  const { panel, parent } = grid
   const letter = panel.master ?? ''
   const name = masterName(parent)
   const same = sameShown(panel, off)
@@ -132,17 +128,17 @@ export function MasterPanel({
   const run = (op: ReturnType<typeof gridOp>) => {
     if (op !== null) dispatchBookOp(op)
   }
-  const block = (fields: (typeof BLOCKS)[number]) => (
+  const block = (fields: readonly GridField[]) => (
     <div className="pk-insp-g2 pk-insp-grid">
-      {fields.map(({ key, label, unit }) => (
+      {fields.map(({ key, label, mm }) => (
         <div key={key}>
           <NumberField
             label={label}
-            {...(unit !== undefined && { unit })}
+            {...(mm && { unit: 'mm' })}
             value={gridValue(grid.grid, key)}
-            formatOptions={unit === undefined ? COUNT : MM}
+            formatOptions={mm ? MM : COUNT}
             onChange={(v) => {
-              if (!Number.isNaN(v)) run(gridOp(panel, key, v, same))
+              run(gridOp(panel, key, v, same))
             }}
           />
         </div>
@@ -171,9 +167,9 @@ export function MasterPanel({
         />
       </Section>
       <Section title="Grid">
-        {block(BLOCKS[0] ?? [])}
+        {block(NUMBERS)}
         <div className="pk-insp-subhead">Margins</div>
-        {block(BLOCKS[1] ?? [])}
+        {block(MARGINS)}
         <Switch
           className="pk-insp-switch"
           isSelected={same}

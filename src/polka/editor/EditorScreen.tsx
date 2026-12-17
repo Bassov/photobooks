@@ -124,7 +124,7 @@ export function EditorScreen() {
         }
         table={
           master ? (
-            <MasterEdit over={over} />
+            <MasterEdit edit={editing} over={over} />
           ) : design ? (
             <Design over={over} />
           ) : (

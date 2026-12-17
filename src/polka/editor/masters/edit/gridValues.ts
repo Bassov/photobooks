@@ -5,6 +5,7 @@ import {
   parentLetter,
   type Book,
   type BookOp,
+  type ParentSpread,
 } from '../../../../core'
 import { GRID_RANGES, type DesignGrid, type GridKey } from '../../../kitDesign'
 import {
@@ -16,6 +17,7 @@ import {
 
 /** A master's Grid as its panel shows it: P24a's Spread panel model on the master's id, and the kit's grid. */
 export interface MasterGrid {
+  parent: ParentSpread
   panel: SpreadGridPanel
   grid: DesignGrid
 }
@@ -32,6 +34,7 @@ export function masterGrid(book: Book, parentId: string): MasterGrid | null {
   if (parent === undefined) return null
   const { values, source } = effectiveGrid(book, parentAsSpread(parent))
   return {
+    parent,
     panel: {
       spreadId: parentId,
       master: parentLetter(book, parent),

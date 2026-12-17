@@ -41,6 +41,14 @@ describe('Grid slot', () => {
     expect(under(container)).toBeNull()
   })
 
+  it("draws the spread it is given (a master's page) whatever is open", () => {
+    act(() => {
+      setViews(new Set(['grid']))
+    })
+    const { container } = render(<Grid spreadId="s0" />)
+    expect(under(container)).not.toBeNull()
+  })
+
   it('draws nothing with no spread open', () => {
     act(() => {
       setViews(new Set(['grid']))

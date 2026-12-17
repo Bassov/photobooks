@@ -3,19 +3,10 @@ import {
   getBookStoreSnapshot,
   subscribeBookStore,
 } from '../../../editor/bookStore'
-import { FIT_BOTTOM_PX, FIT_SIDE_PX, FIT_TOP_PX } from '../../../editor/camera'
 import { Table, type Insets } from '../../kitFrame'
 import { useView } from '../state/view'
-import { spreadBox } from './place'
+import { spreadBox, TABLE_INSETS } from './place'
 import { statusParts, useTableStatus } from './status'
-
-/** Room the fit keeps clear: today's camera (`camera.ts`). */
-const INSETS: Insets = {
-  top: FIT_TOP_PX,
-  right: FIT_SIDE_PX,
-  bottom: FIT_BOTTOM_PX,
-  left: FIT_SIDE_PX,
-}
 
 const readTrim = () => getBookStoreSnapshot().book.settings.trim
 
@@ -27,7 +18,7 @@ export function TableArea({
   children,
   over,
   spread = false,
-  insets = INSETS,
+  insets = TABLE_INSETS,
 }: {
   children: ReactNode
   over?: ReactNode

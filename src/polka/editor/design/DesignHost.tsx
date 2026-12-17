@@ -9,7 +9,7 @@ import {
 import { PaperBox, Slot } from '../../kitBook'
 import { DesignTable } from '../../kitDesign'
 import type { Insets } from '../../kitFrame'
-import { spreadBox } from '../frame/place'
+import { spreadBox, TABLE_INSETS } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
 import { useView } from '../state/view'
@@ -65,7 +65,7 @@ export function DesignHost({
   headerOf,
   pages: named,
   onPaper,
-  insets,
+  insets = TABLE_INSETS,
 }: DesignHostProps) {
   const view = useView()
   const id = spreadId ?? view.spreadId ?? ''
@@ -109,7 +109,7 @@ export function DesignHost({
         {band}
         <TableArea
           spread
-          {...(insets !== undefined && { insets })}
+          insets={insets}
           over={
             <>
               {over}

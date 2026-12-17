@@ -11,10 +11,20 @@ import { applyBookOp, type Book, type BookOp } from '../../../../core'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 
 const project = vi.hoisted(() => {
-  const snapshot = { bookId: 'b1' }
+  let snapshot = { bookId: 'b1' as string | null }
+  const listeners = new Set<() => void>()
   return {
+    setBook(bookId: string | null) {
+      snapshot = { bookId }
+      for (const fn of listeners) fn()
+    },
     getProjectSessionSnapshot: () => snapshot,
-    subscribeProjectSession: () => () => undefined,
+    subscribeProjectSession: (fn: () => void) => {
+      listeners.add(fn)
+      return () => {
+        listeners.delete(fn)
+      }
+    },
   }
 })
 vi.mock('../../../../editor/projectSession', () => project)
@@ -28,11 +38,12 @@ const { dispatchBookOp, getBookStoreSnapshot, resetBookStore } =
   await import('../../../../editor/bookStore')
 const { getEditorTool, resetEditorToolForTests, setEditorTool } =
   await import('../../../../editor/editorToolStore')
-const { resetMode, setMode } = await import('../../state/mode')
+const { getMode, resetMode, setMode } = await import('../../state/mode')
 const { open, resetView } = await import('../../state/view')
 const { closeMaster, getMasterEdit, holdSameOff, openMaster } =
   await import('../state/edit')
 const { masterGrid } = await import('./gridValues')
+const { MasterEditHost } = await import('./MasterEditHost')
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 const book = () => getBookStoreSnapshot().book
@@ -80,6 +91,7 @@ afterEach(() => {
   resetEditorToolForTests()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  project.setBook('b1')
 })
 
 function showMaster(
@@ -248,5 +260,118 @@ describe('MasterEditHost (Spec rd-prod-w4 §7 P32a)', () => {
     })
     expect(getMasterEdit()).toBeNull()
     expect(band()).toBeNull()
+  })
+
+  it('opened from the whole book the frame lays the master out as a spread', () => {
+    act(() => {
+      setMode('design')
+      openMaster('parent-1')
+    })
+    render(<EditorScreen />)
+    expect(document.querySelector<HTMLElement>('.pk-frame')?.dataset.view).toBe(
+      'spread',
+    )
+    expect(band()).not.toBeNull()
+  })
+
+  it('another book closes the master', () => {
+    showMaster()
+    act(() => {
+      project.setBook('b2')
+    })
+    expect(getMasterEdit()).toBeNull()
+  })
+
+  it('Design again keeps the master', () => {
+    showMaster()
+    act(() => {
+      setMode('design')
+    })
+    expect(getMode()).toBe('design')
+    expect(getMasterEdit()).not.toBeNull()
+  })
+
+  it('reads Esc before the table’s own keys stop it', () => {
+    showMaster()
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    document.body.addEventListener('keydown', stop)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    document.body.removeEventListener('keydown', stop)
+    expect(getMasterEdit()).toBeNull()
+  })
+
+  it('gone from the table it hears no Esc, mode or tool', () => {
+    act(() => {
+      setMode('design')
+      openMaster('parent-1')
+    })
+    // the host alone: the editor's own leaving starts it all again
+    const { unmount } = render(
+      <MasterEditHost parentId="parent-1" picked={false} />,
+    )
+    unmount()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(getMasterEdit()).not.toBeNull()
+    act(() => {
+      setEditorTool('frame')
+    })
+    expect(getEditorTool()).toBe('frame')
+    act(() => {
+      setMode('arrange')
+    })
+    expect(getMasterEdit()).not.toBeNull()
+  })
+
+  it('a book with no masters closes it', () => {
+    resetBookStore({
+      book: makeBook({ spreads: [makeSpread({ id: 's1' })] }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    showMaster()
+    expect(getMasterEdit()).toBeNull()
+    expect(band()).toBeNull()
+  })
+
+  it('the last master: Next is off', () => {
+    showMaster('parent-2')
+    const bar = screen.getByRole('toolbar', { name: 'Spread' })
+    expect(
+      within(bar).getByRole('button', { name: 'Next spread' }),
+    ).toHaveProperty('disabled', true)
+    expect(
+      within(bar).getByRole('button', { name: 'Previous spread' }),
+    ).toHaveProperty('disabled', false)
+  })
+
+  it('the bar shows Select, or Text while it is the tool', () => {
+    showMaster()
+    const picked = () =>
+      [...document.querySelectorAll('.pk-tool[data-selected]')].map((t) =>
+        t.getAttribute('aria-label'),
+      )
+    expect(picked()).toEqual(['Select'])
+    act(() => {
+      setEditorTool('text')
+    })
+    expect(picked()).toEqual(['Text'])
+  })
+
+  it('the chips stand at the folio boxes in per cent of the pair', () => {
+    showMaster()
+    fireEvent.click(switchOf('Show on this master'))
+    const p = parent('parent-1')
+    const first = p?.pageNumbers?.[0]
+    const chip = document.querySelector<HTMLElement>('.po-master-chip')
+    const left =
+      first?.align === 'right'
+        ? (first.rect.x + first.rect.width) / 560
+        : (first?.rect.x ?? 0) / 560
+    expect(chip?.style.left).toBe(`${(left * 100).toFixed(3)}%`)
+    const top = ((first?.rect.y ?? 0) + (first?.rect.height ?? 0) / 2) / 210
+    expect(chip?.style.top).toBe(`${(top * 100).toFixed(3)}%`)
   })
 })
