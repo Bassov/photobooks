@@ -18,6 +18,7 @@ import { setFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { Crop } from '../slots/Crop'
 import { cropIn, getCrop } from '../state/crop'
+import { stopTyping, typeIn } from '../state/typing'
 import { useCropOpener } from './cropKeys'
 
 // Spec rd-prod-w3 §11 P28b: Enter or a double click on the picked photo frame opens crop (wave 2's CropHost in the
@@ -36,12 +37,16 @@ vi.mock('../../spread/CropHost', () => ({
   ),
 }))
 
+/** The book: an empty spread first and an empty frame `f0` first on `s1`, so a lookup must find its own. */
 function seed(frames: BookFrame[]) {
   resetBookStore({
     book: makeBook({
       assets: { a: {} },
       gallery: ['a'],
-      spreads: [makeSpread({ id: 's1', frames })],
+      spreads: [
+        makeSpread({ id: 's0', frames: [] }),
+        makeSpread({ id: 's1', frames: [makeFrame({ id: 'f0' }), ...frames] }),
+      ],
     }),
     sessionMeta: new Map(),
     importRunning: false,
@@ -150,7 +155,62 @@ describe('opening crop', () => {
     renderHook(() => {
       useCropOpener('s1')
     })
+    const e = key(document.body, { key: 'Enter' })
+    expect(getCrop()).toBeNull()
+    expect(e.defaultPrevented).toBe(false)
+  })
+
+  it('Enter on a pick the book no longer has does not', () => {
+    act(() => {
+      pickFrame(null)
+      setFrameSelection({ spreadId: 's1', frameIds: ['gone'] })
+    })
+    renderHook(() => {
+      useCropOpener('s1')
+    })
     key(document.body, { key: 'Enter' })
+    expect(getCrop()).toBeNull()
+  })
+
+  it('Enter while a text frame is typed in does not', () => {
+    act(() => {
+      typeIn({ frameId: 'f2', at: 0, from: 0, key: 't' })
+    })
+    renderHook(() => {
+      useCropOpener('s1')
+    })
+    key(document.body, { key: 'Enter' })
+    act(() => {
+      stopTyping()
+    })
+    expect(getCrop()).toBeNull()
+  })
+
+  it('Enter or a double click with crop open already leave it where it is', () => {
+    act(() => {
+      cropIn('f2')
+    })
+    renderHook(() => {
+      useCropOpener('s1')
+    })
+    // the table alone: no crop slot to end crop off the pick
+    render(
+      <div className="pk-design-table">
+        <div data-frame="f1" data-testid="f1" />
+      </div>,
+    )
+    key(document.body, { key: 'Enter' })
+    fireEvent.doubleClick(screen.getByTestId('f1'))
+    expect(getCrop()).toBe('f2')
+  })
+
+  it('a double click on the page itself (no element) does nothing', () => {
+    renderHook(() => {
+      useCropOpener('s1')
+    })
+    act(() => {
+      document.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
     expect(getCrop()).toBeNull()
   })
 
@@ -176,8 +236,15 @@ describe('opening crop', () => {
     key(document.body, { key: 'Enter' })
     expect(getCrop()).toBeNull()
     rerender({ id: 's1' })
-    unmount()
     key(document.body, { key: 'Enter' })
+    expect(getCrop()).toBe('f1')
+    act(() => {
+      cropIn(null)
+    })
+    unmount()
+    render(<Table />)
+    key(document.body, { key: 'Enter' })
+    fireEvent.doubleClick(screen.getByTestId('f1'))
     expect(getCrop()).toBeNull()
   })
 
@@ -275,6 +342,25 @@ describe('in crop', () => {
     expect(getCrop()).toBeNull()
   })
 
+  it('a press ends it even where the table stops it from going further (read on the way down)', () => {
+    render(<Table />)
+    const f2 = screen.getByTestId('f2')
+    f2.addEventListener('pointerdown', (e) => {
+      e.stopPropagation()
+    })
+    fireEvent.pointerDown(f2)
+    expect(getCrop()).toBeNull()
+  })
+
+  it('no open spread: nothing drawn', () => {
+    act(() => {
+      resetView()
+      cropIn('f1')
+    })
+    render(<Table />)
+    expect(screen.queryByTestId('ring')).toBeNull()
+  })
+
   it('a press off the table (the panel) keeps crop', () => {
     render(
       <>
@@ -341,6 +427,7 @@ describe('in crop', () => {
     it('fills the stage until it is measured, and with no width', () => {
       render(<Table />)
       expect(observed).toEqual([screen.getByTestId('table')])
+      expect(layer().style.position).toBe('absolute')
       expect(layer().style.inset).toBe('0')
       size(0, 0)
       expect(layer().style.inset).toBe('0')

@@ -17,7 +17,9 @@ import {
   replaceRelinkStatuses,
   resetRelinkStore,
 } from '../../../../editor/relink/statusStore'
+import { ensureThumb } from '../../../../editor/thumbCache'
 import { isReviewOpen, setReviewOpen } from '../../missing/missingModel'
+import { cropIn, getCrop } from '../state/crop'
 import { open, pickFrame, resetView } from '../../state/view'
 import { Photo } from '../panel/slots/Photo'
 import { placePhoto } from './usePlace'
@@ -27,18 +29,44 @@ import { placePhoto } from './usePlace'
 
 vi.mock('./usePlace', () => ({ placePhoto: vi.fn() }))
 
+/** The thumb cache: no thumb until a test gives one; its listeners kept to say one came. */
+const thumbs = vi.hoisted(() => ({
+  url: undefined as string | undefined,
+  listeners: new Set<() => void>(),
+}))
+vi.mock('../../../../editor/thumbCache', async (real) => ({
+  ...(await real<typeof import('../../../../editor/thumbCache')>()),
+  getThumbUrl: () => thumbs.url,
+  ensureThumb: vi.fn(),
+  subscribeThumb: (_: string, fn: () => void) => {
+    thumbs.listeners.add(fn)
+    return () => {
+      thumbs.listeners.delete(fn)
+    }
+  },
+}))
+
 /** 6000 × 3000 px across 100 mm: 1524 ppi (and over the threshold at a page's fill). */
 const BIG = { widthPx: 6000, heightPx: 3000 }
 /** 200 × 100 px: under the book's threshold at a page's fill. */
 const SMALL = { widthPx: 200, heightPx: 100 }
 
-function seed(frame: BookFrame, assets: Book['assets'] = { a: BIG }) {
+/** The book: an empty spread first and an empty frame `f0` first on `s1`, so a lookup must find its own. */
+function seed(
+  frame: BookFrame,
+  assets: Book['assets'] = { a: BIG },
+  title?: string,
+) {
   resetBookStore({
     book: makeBook({
+      ...(title === undefined ? {} : { title }),
       settings: { trim: { widthMm: 280, heightMm: 210 } },
       assets,
       gallery: ['a'],
-      spreads: [makeSpread({ id: 's1', frames: [frame] })],
+      spreads: [
+        makeSpread({ id: 's0', frames: [] }),
+        makeSpread({ id: 's1', frames: [makeFrame({ id: 'f0' }), frame] }),
+      ],
     }),
     sessionMeta: new Map(),
     importRunning: false,
@@ -61,7 +89,8 @@ function centred(scale: number, more: object = {}) {
   const zoom = scale
   return { zoom, center: { x: 0.5, y: 0.5 }, ...more }
 }
-const frameNow = () => getBookStoreSnapshot().book.spreads[0]?.frames[0]
+const frameNow = () =>
+  getBookStoreSnapshot().book.spreads[1]?.frames.find((f) => f.id === 'f1')
 const undoLabel = () => getHistorySnapshot().undoLabel
 const press = (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }))
@@ -93,7 +122,10 @@ afterEach(() => {
     resetView()
     resetRelinkStore()
     setReviewOpen(false)
+    cropIn(null)
   })
+  thumbs.url = undefined
+  vi.mocked(ensureThumb).mockClear()
   vi.mocked(placePhoto).mockClear()
 })
 
@@ -271,5 +303,123 @@ describe('Photo section: each change one named step', () => {
     fireEvent.click(screen.getByText('Remove from frame'))
     expect(frameNow()?.assetId).toBeUndefined()
     expect(undoLabel()).toBe('Remove photo')
+  })
+
+  it('Fill after Fit goes back to Fill; Fill when filled is no step', () => {
+    render(<Photo />)
+    fireEvent.click(screen.getByText('Fill'))
+    expect(undoLabel()).toBeNull()
+    fireEvent.click(screen.getByText('Fit'))
+    fireEvent.click(screen.getByText('Fill'))
+    expect(frameNow()?.fit).not.toBe('fit')
+  })
+
+  it('a Straighten drag is one step', () => {
+    render(<Photo />)
+    drag('Straighten', [1, 2, 3])
+    expect(frameNow()?.crop?.straightenDeg).toBe(3)
+    act(() => {
+      undoBook()
+    })
+    expect(frameNow()?.crop?.straightenDeg).toBeUndefined()
+  })
+
+  it('an Adjust drag is one step; Reset adjustments and the row double click are steps of their own', () => {
+    render(<Photo />)
+    fireEvent.click(screen.getByText('Adjust'))
+    drag('Brightness', [10, 12])
+    act(() => {
+      undoBook()
+    })
+    expect(frameNow()?.adjust).toBeUndefined()
+    drag('Contrast', [30])
+    fireEvent.click(screen.getByText('Reset adjustments'))
+    act(() => {
+      undoBook()
+    })
+    expect(frameNow()?.adjust?.contrast).toBe(30)
+    fireEvent.doubleClick(rowOf('Contrast', '.pk-insp-adj'))
+    act(() => {
+      undoBook()
+    })
+    expect(frameNow()?.adjust?.contrast).toBe(30)
+  })
+})
+
+describe('Photo section: what it reads', () => {
+  it('the sliders say 180 %, 0.5°, −0.5° and 0°', () => {
+    render(<Photo />)
+    drag('Zoom', [180])
+    expect(screen.getByText('180 %')).toBeDefined()
+    const straighten = slider('Straighten')
+    fireEvent.keyDown(straighten, { key: 'ArrowRight' })
+    expect(screen.getByText('0.5°')).toBeDefined()
+    fireEvent.keyDown(straighten, { key: 'ArrowLeft' })
+    expect(screen.getByText('0°')).toBeDefined()
+    fireEvent.keyDown(straighten, { key: 'ArrowLeft' })
+    expect(screen.getByText('−0.5°')).toBeDefined()
+  })
+
+  it('the thumb: asked for, drawn once it comes', () => {
+    render(<Photo />)
+    expect(vi.mocked(ensureThumb).mock.calls.map(([id]) => id)).toEqual(['a'])
+    expect(document.querySelector('.pk-insp-thumb img')).toBeNull()
+    thumbs.url = 'blob:a'
+    act(() => {
+      for (const fn of thumbs.listeners) fn()
+    })
+    expect(
+      document.querySelector('.pk-insp-thumb img')?.getAttribute('src'),
+    ).toBe('blob:a')
+  })
+
+  it('an empty frame asks for no thumb', () => {
+    seed(makeFrame({ id: 'f1' }))
+    render(<Photo />)
+    expect(ensureThumb).not.toHaveBeenCalled()
+  })
+
+  it('the low chip carries the triangle; a good file none', () => {
+    const { unmount } = render(<Photo />)
+    expect(document.querySelector('.pk-insp-ppi svg')).toBeNull()
+    unmount()
+    seed(photo, { a: SMALL })
+    render(<Photo />)
+    expect(document.querySelector('.pk-insp-ppi svg')).not.toBeNull()
+  })
+
+  it.each([
+    ['only the width', { widthPx: 200 }],
+    ['only the height', { heightPx: 100 }],
+  ])('a size half known (%s) reads 0 × 0', (_, size) => {
+    seed(photo, { a: size })
+    render(<Photo />)
+    expect(screen.getByText('0 × 0 px')).toBeDefined()
+  })
+
+  it("a missing file names the book's folder", () => {
+    seed(photo, { a: BIG }, 'Trip')
+    act(() => {
+      replaceRelinkStatuses(new Map([['a', 'missing']]))
+    })
+    render(<Photo />)
+    expect(screen.getByText('Not in Trip')).toBeDefined()
+  })
+
+  it('the section stays the panel body’s child: its wrapper draws no box', () => {
+    const { container } = render(<Photo />)
+    expect(
+      container.querySelector<HTMLElement>('.po-photo-panel')?.style.display,
+    ).toBe('contents')
+  })
+
+  it('the slot opens crop on Enter for the picked photo', () => {
+    render(<Photo />)
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+    })
+    expect(getCrop()).toBe('f1')
   })
 })
