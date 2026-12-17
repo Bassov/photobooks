@@ -136,9 +136,16 @@ describe("shades", () => {
     b.to({ ry: 100 }, { immediate: true })
     b._apply()
     const back = shade(b, "sh-back")
+    const writes: string[] = []
+    const real = b.el.style.setProperty.bind(b.el.style)
+    b.el.style.setProperty = (k: string, v: string | null, pr?: string) => {
+      if (k.startsWith("--sh-")) writes.push(k)
+      real(k, v, pr)
+    }
     b.to({ ry: 100.02 }, { immediate: true })
     b._apply()
     expect(shade(b, "sh-back")).toBe(back)
+    expect(writes, "no shade is written again").toEqual([])
     b.to({ ry: 110 }, { immediate: true })
     b._apply()
     expect(shade(b, "sh-back")).not.toBe(back)
@@ -158,5 +165,19 @@ describe("shades", () => {
     b.to({ cover: 158, ry: -10 }, { immediate: true })
     b._apply()
     expect(shade(b, "sh-inner")).not.toBe(open)
+  })
+})
+
+describe("the inner front shade", () => {
+  it.each([
+    [90, 158, 0, "0.265625"],
+    [-10, 158, 0, "0.046875"],
+    [0, 180, 1, "0"],
+    [150, 100, 0.5, "0.25"],
+  ])("at ry %s°, cover %s°, flat %s is %s", (ry, cover, flat, want) => {
+    const b = standing()
+    b.to({ ry, cover, flat }, { immediate: true })
+    b._apply()
+    expect(b.el.style.getPropertyValue("--sh-inner")).toBe(want)
   })
 })
