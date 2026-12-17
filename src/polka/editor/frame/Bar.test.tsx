@@ -43,6 +43,7 @@ const { getBookStoreSnapshot, resetBookStore, undoBook } =
   await import('../../../editor/bookStore')
 const { Bar } = await import('./Bar')
 const { getView, open, resetView } = await import('../state/view')
+const { closePreview, getPreview } = await import('../../preview/previewStore')
 
 function seed(title: string) {
   resetBookStore({
@@ -97,7 +98,11 @@ describe('Bar', () => {
     expect(document.querySelector('.pk-saved')?.textContent).toBe('Saved')
     expect(btn('Undo').getAttribute('aria-disabled')).toBe('true')
     expect(btn('Redo').getAttribute('aria-disabled')).toBe('true')
-    expect(btn('Preview')).toHaveProperty('disabled', true)
+    // Preview opens the Preview (rd-prod-w8 §9 P50b)
+    expect(btn('Preview')).toHaveProperty('disabled', false)
+    fireEvent.click(btn('Preview'))
+    expect(getPreview().open).toBe(true)
+    closePreview()
     // the size button opens Book settings (rd-prod-w5 §8 P37c)
     const size = screen.getByRole('button', { name: /28 × 21 cm/ })
     expect(size).toHaveProperty('disabled', false)
@@ -131,8 +136,8 @@ describe('Bar', () => {
       .getAllByRole('menuitem')
       .filter((row) => row.getAttribute('aria-disabled') === 'true')
       .map((row) => row.textContent)
-    // Preview is the bar's own off part (P50)
-    expect(offRows).toEqual(['Preview'])
+    // Preview is on (P50b): the "…" draws no row off
+    expect(offRows).toEqual([])
     fireEvent.click(screen.getByRole('menuitem', { name: /Shortcuts/ }))
     expect(getShortcuts()).toEqual({ opener: btn('More') })
     closeShortcuts()

@@ -497,6 +497,6 @@ test('E10 the bar’s Tab order is rd-frame’s, the off parts left out', async 
   ])
 
   await openProduct(page)
-  // Preview is off until P50: it leaves the order (rd-frame 4.10); the size button is on (P37c); Finish is P39's
-  expect(await tabStops(page)).toEqual(kit.filter((s) => s !== 'Preview'))
+  // no part is off: Preview is on (P50b), the size button (P37c), Finish (P39)
+  expect(await tabStops(page)).toEqual(kit)
 })

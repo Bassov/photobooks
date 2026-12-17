@@ -4,10 +4,12 @@ import {
   pick,
   resetSettingsForTests,
 } from '../../settings/settingsStore'
+import { closePreview, getPreview } from '../../preview/previewStore'
 import { closeShortcuts, getShortcuts } from '../../shortcuts/sheet'
 import {
   BAR_OFF,
   onMoreRow,
+  onPreview,
   pagesOfSpreads,
   savingState,
   sizeText,
@@ -51,21 +53,35 @@ describe('size button', () => {
 
 describe('parts not built yet', () => {
   // the name predates P39a (Finish is `useFinishButton()` now); kept for the test ratchet
+  // the name predates P50b (no part is off now: Preview opens the Preview); kept for the test ratchet
   it('draws Design, Preview, Finish and the size off, and two "…" rows', () => {
-    expect(BAR_OFF).toEqual(['preview'])
+    expect(BAR_OFF).toEqual([])
   })
 
   it('leaves Finish on, read at the module’s load', async () => {
     vi.resetModules()
     const fresh = await import('./barModel')
-    expect(fresh.BAR_OFF).toEqual(['preview'])
+    expect(fresh.BAR_OFF).toEqual([])
     expect(fresh.MORE_OFF).toEqual([])
+  })
+})
+
+describe('onPreview', () => {
+  afterEach(() => {
+    closePreview()
+  })
+
+  it('opens the Preview, no opener: the focus goes back to the bar’s Preview', () => {
+    expect(getPreview().open).toBe(false)
+    onPreview()
+    expect(getPreview()).toEqual({ open: true, opener: null })
   })
 })
 
 describe('onMoreRow', () => {
   afterEach(() => {
     resetSettingsForTests()
+    closePreview()
   })
 
   it('Settings opens Settings on the last section, Back to the book', () => {
@@ -78,10 +94,16 @@ describe('onMoreRow', () => {
     })
   })
 
+  // the name predates P50b (Preview opens the Preview, the "…" its opener); kept for the test ratchet
   it('other rows open nothing', () => {
-    onMoreRow('preview')
+    const more = document.createElement('button')
+    onMoreRow('preview', more)
+    expect(getPreview()).toEqual({ open: true, opener: more })
     expect(getSettings().open).toBe(false)
     expect(getShortcuts()).toBeNull()
+    closePreview()
+    onMoreRow('preview')
+    expect(getPreview()).toEqual({ open: true, opener: null })
   })
 
   it('Shortcuts opens the sheet, the "…" its opener', () => {
