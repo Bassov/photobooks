@@ -10,20 +10,20 @@ Status: done
 P26 of Designer Spec `rd-prod-w3` §9 (Musts M1–M6), lane `design`, after P23c, P13 and P28b. UI ref: kit
 `frame-context-menu` (10 scenarios). D8: no interface size, no 125/150 % checks. D9: never raise missing Cyrillic.
 
-- [ ] `design/slots/Menu.tsx` → `design/menu/MenuHost.tsx` (+ test): kit `FrameMenu` at the pointer on a right
+- [x] `design/slots/Menu.tsx` → `design/menu/MenuHost.tsx` (+ test): kit `FrameMenu` at the pointer on a right
       click (the frame picked first when it is not), by `Shift F10` and the menu key at the picked frames' lower left
       corner, kept 8 px inside the window; one menu for one and several frames, `Delete` in both.
-- [ ] `design/menu/menuState.ts` (+ test): kind (`photo`, `empty`, `text`, `locked`, `several`) and state (`count`,
+- [x] `design/menu/menuState.ts` (+ test): kind (`photo`, `empty`, `text`, `locked`, `several`) and state (`count`,
       `locked`, `copied` from `frameClipboardMirror`, `atFront` / `atBack` from `layerOf`, `fitted`) from the
       picked frames.
-- [ ] `design/menu/commands.ts` (+ test): `replace` / `place` → `state/replace`; `remove` → `unplace`; `fit` →
+- [x] `design/menu/commands.ts` (+ test): `replace` / `place` → `state/replace`; `remove` → `unplace`; `fit` →
       `setFit` either way (the row reads `Fit photo to frame` or `Fill frame`); `crop` → P28b's `cropIn`; `edit` →
       P27b's typing; the clipboard, order, lock and delete of P23c's keys. Paste keeps the product's rule;
       `Copied` and an empty pasted photo are said in the status line.
-- [ ] `src/polka/kitDesign.ts` (+ test, `DESIGN_MODULES`): `FrameMenu/FrameMenu`, `FrameMenu/rows`.
-- [ ] `src/polka/shortcuts/rows.ts`: the rows whose keys now live in the new tree leave `NO_KEY` (one line each),
+- [x] `src/polka/kitDesign.ts` (+ test, `DESIGN_MODULES`): `FrameMenu/FrameMenu`, `FrameMenu/rows`.
+- [x] `src/polka/shortcuts/rows.ts`: the rows whose keys now live in the new tree leave `NO_KEY` (one line each),
       each pressed in `rows.test.tsx`.
-- [ ] `e2e/polka-design-menu.spec.ts`: M1 the five kinds (rows, keys, off rows, rect against the kit), M2 "From the
+- [x] `e2e/polka-design-menu.spec.ts`: M1 the five kinds (rows, keys, off rows, rect against the kit), M2 "From the
       keyboard", M3 "Copied", "Pasted on the same spread" (5 mm down-right, on top, picked, unlocked), M4 "Frame
       deleted", "Three frames deleted" (toast and `Undo`), M5 a paste into another book without the file (an empty
       frame and the sentence), M6 `frame-context-menu` (7) and `frame-copy-paste` (8) behaviours with a place.
