@@ -11,3 +11,5 @@
 1. Whole book → Cover; Next / → walk Front endpaper, `1 / N` … `N / N`, Back endpaper (Next off); ← back to the Cover (Previous off).
 2. Endpapers off: Cover → `1 / N` … `N / N` (Next off), no endpaper.
 3. Esc on the Cover, an endpaper and a spread with nothing picked → whole book; with a photo picked Esc lets it go first.
+
+manual-qa: problem — the harness stops at the welcome screen (`start-session` intercepted by its header), all 3 scenarios "editor-shell missing"; known harness gap, not this change. Evidence instead: `e2e/polka-cover-pager.spec.ts` 4/4 passed locally (scenarios 1–3 as Q1 keys + arrows, Q2, Q3), `polka-spread-arrange` A2 3/3.
