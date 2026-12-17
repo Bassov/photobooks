@@ -182,11 +182,47 @@ describe('usePress', () => {
     expect(picks()).toEqual(['a'])
   })
 
-  it('a handle press does nothing here (sizing is a later item)', () => {
-    const { onGrab } = table()
-    onGrab?.({ handle: 'se' }, 50, 50, PAPER)
-    pointer('pointermove', 90, 90)
-    expect(rectOf('a')?.x).toBe(10)
+  it('a handle of the one picked frame sizes it: one step `Size frame`', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    // a's lower right corner at (120, 120) px
+    onGrab?.({ handle: 'se' }, 120, 120, PAPER)
+    pointer('pointermove', 140, 130)
+    pointer('pointerup', 140, 130)
+    expect(rectOf('a')).toEqual({ x: 10, y: 10, width: 60, height: 55 })
+    expect(getHistorySnapshot().undoLabel).toBe('Size frame')
+    expect(picks()).toEqual(['a'])
+  })
+
+  it('Esc while sizing puts the frame back with no step', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    onGrab?.({ handle: 'se' }, 120, 120, PAPER)
+    pointer('pointermove', 160, 160)
+    expect(key('Escape').defaultPrevented).toBe(true)
+    expect(rectOf('a')?.width).toBe(50)
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+
+  it("a handle the product's hit test does not find moves the frame; a set's handle does nothing", () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    // the middle of a: the kit's hit was another handle's, the product reads none
+    onGrab?.({ handle: 'se' }, 70, 70, PAPER)
+    pointer('pointermove', 90, 70)
+    pointer('pointerup', 90, 70)
+    expect(rectOf('a')).toMatchObject({ x: 20, width: 50 })
+    choose('s1', ['a', 'b'])
+    onGrab?.({ handle: 'se' }, 140, 120, PAPER)
+    pointer('pointermove', 180, 160)
+    pointer('pointerup', 180, 160)
+    expect(rectOf('b')).toMatchObject({ x: 100, width: 50 })
+  })
+
+  it('gives the table the turn places of the one picked frame', () => {
+    const { turn } = table()
+    expect(turn?.place).toBeNull()
+    expect(typeof turn?.press).toBe('function')
   })
 
   it('a marquee picks every frame it touches, its box in fractions while held; Shift keeps the earlier', () => {

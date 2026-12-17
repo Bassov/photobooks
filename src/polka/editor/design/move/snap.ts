@@ -2,7 +2,9 @@ import type { RectMm } from '../../../../core'
 import type { GridAnchors } from '../../../../editor/gridSnap'
 import {
   buildSnapIndex,
+  snapEdges,
   snapRect,
+  type MovingEdges,
   type SnapGuide,
   type SnapIndex,
   type SnapLine,
@@ -224,5 +226,50 @@ export function snapMove(
     dx: hit.dx,
     dy: hit.dy,
     state: lines.length === 0 && gaps === null ? null : { lines, gaps },
+  }
+}
+
+export interface SnappedSize {
+  /** The sized box with its moving edges on what they caught. */
+  rect: RectMm
+  /** What the kit draws: the caught lines with their words; null when nothing caught. */
+  state: SnapState | null
+}
+
+/**
+ * A sized box (mm) whose `moving` edges are caught by the product's snap (`snapEdges`, the same pulls and words as
+ * a move; Spec rd-prod-w3 §7 P23b, F3). The edges stay put when a catch would leave the box under `min` (mm).
+ */
+export function snapSize(
+  snap: MoveSnap | null,
+  rect: RectMm,
+  moving: MovingEdges,
+  pxPerMm: number,
+  min: { width: number; height: number },
+  frame?: string,
+): SnappedSize {
+  if (snap === null) return { rect, state: null }
+  const hit = snapEdges(snap.index, rect, moving, {
+    pxPerMm,
+    altKey: false,
+    grid: snap.grid,
+  })
+  const lines = hit.lines.filter((l) => l.kind !== 'equal gap')
+  if (lines.length === 0) return { rect, state: null }
+  const sized = {
+    x: moving.left ? rect.x + hit.dx : rect.x,
+    y: moving.top ? rect.y + hit.dy : rect.y,
+    width: rect.width + (moving.left ? -hit.dx : hit.dx),
+    height: rect.height + (moving.top ? -hit.dy : hit.dy),
+  }
+  if (sized.width < min.width || sized.height < min.height) {
+    return { rect, state: null }
+  }
+  return {
+    rect: sized,
+    state: {
+      lines: lines.map((l) => caught(snap, l, sized, frame)),
+      gaps: null,
+    },
   }
 }

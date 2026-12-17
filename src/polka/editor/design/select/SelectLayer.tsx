@@ -9,6 +9,7 @@ import {
 } from '../../../../editor/frameSelection'
 import { Layers, type LayersProps } from '../../../kitDesign'
 import { useView } from '../../state/view'
+import { useSizingSet } from '../size/useSize'
 import { useHeld } from '../state/held'
 import { pickedOn, useMarquee } from './usePress'
 
@@ -16,7 +17,7 @@ const NONE: ReadonlySet<string> = new Set()
 
 export type SelectLayerProps = Omit<
   LayersProps,
-  'selected' | 'hover' | 'onHover' | 'locked' | 'marquee'
+  'selected' | 'hover' | 'onHover' | 'locked' | 'marquee' | 'handles'
 > & {
   /** The spread on the table. */
   spreadId: string
@@ -26,7 +27,8 @@ export type SelectLayerProps = Omit<
  * What the kit's `Layers` is given for the picked frames (Spec rd-prod-w3 §7 P23a): the frames picked on the spread
  * (`frameSelection`, the view's pick for one), the frame under the pointer while nothing is held, the locked
  * frames (their lock, no handles) and the marquee. `Layers` draws the outlines, the handles by `handleSet` at the
- * frame's size on the screen, the group's box and the locks.
+ * frame's size on the screen (the set a sizing drag began with while it is held, P23b), the group's box and the
+ * locks.
  */
 export function SelectLayer({ spreadId, ...layers }: SelectLayerProps) {
   const { pickedFrame } = useView()
@@ -40,6 +42,7 @@ export function SelectLayer({ spreadId, ...layers }: SelectLayerProps) {
   )
   const held = useHeld()
   const marquee = useMarquee()
+  const sizing = useSizingSet()
   const [hover, setHover] = useState<string | null>(null)
 
   const picked = pickedOn(spreadId, pickedFrame, selection)
@@ -62,6 +65,7 @@ export function SelectLayer({ spreadId, ...layers }: SelectLayerProps) {
       onHover={setHover}
       locked={locked}
       marquee={marquee}
+      handles={sizing}
     />
   )
 }

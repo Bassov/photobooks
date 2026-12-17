@@ -15,11 +15,16 @@ export function trayWords(sentence: string): string {
 /** What the table's status line says for today's `editorStatus`: the sentences today's pill shows (a gesture or a
  *  tool in hand, a note), in the tray's words; every other status is an announcement only, so no line (null). */
 export function tableStatus(status: string): string | null {
-  return isStatusPillVisible(status) ? trayWords(status) : null
+  return isStatusPillVisible(status) || ANGLE.test(status)
+    ? trayWords(status)
+    : null
 }
 
-/** A measure in today's sentences (`62.6 mm`): the live value the kit's line sets in `<b>`. */
-const LIVE_VALUE = /(-?\d+(?:\.\d+)? mm)/
+/** Design's turn (Spec rd-prod-w3 §7 P23b): `Angle 6°`, the kit's `angleWords` (minus U+2212). */
+const ANGLE = /^Angle −?\d+°$/
+
+/** A measure in today's sentences (`62.6 mm`) or an angle (`−15°`): the live value the kit's line sets in `<b>`. */
+const LIVE_VALUE = /(-?\d+(?:\.\d+)? mm|−?\d+°)/
 
 /** The sentence in parts, the live values marked (`Vertical guide at <b>62.6 mm</b> on the left page`). */
 export function statusParts(

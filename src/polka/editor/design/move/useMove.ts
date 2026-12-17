@@ -67,7 +67,7 @@ function boundsOf(rects: readonly RectMm[]): RectMm {
 }
 
 /** The guides a held frame catches: the book's and the spread's shown ones; none with Guides off. */
-function shownGuides(book: Book, index: number): SnapGuide[] {
+export function shownGuides(book: Book, index: number): SnapGuide[] {
   if (!getGuidesVisible()) return []
   const spread = book.spreads[index]
   return [

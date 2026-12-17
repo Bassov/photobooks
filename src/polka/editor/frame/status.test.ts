@@ -46,6 +46,16 @@ describe('tableStatus', () => {
     )
   })
 
+  it('a turning angle stands on the line, its degrees the live value', () => {
+    expect(tableStatus('Angle 6°')).toBe('Angle 6°')
+    expect(tableStatus('Angle −15°')).toBe('Angle −15°')
+    expect(tableStatus('Angle 6.5°')).toBeNull()
+    expect(statusParts('Angle −15°')).toEqual([
+      { text: 'Angle ', live: false },
+      { text: '−15°', live: true },
+    ])
+  })
+
   it('an announcement or nothing: no line', () => {
     expect(tableStatus('Book renamed')).toBeNull()
     expect(tableStatus('')).toBeNull()

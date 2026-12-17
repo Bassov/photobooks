@@ -8,6 +8,7 @@ import {
 import { resetBookStore } from '../../../../editor/bookStore'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
+import { startSize } from '../size/useSize'
 import { hold, letGo } from '../state/held'
 import { SelectLayer } from './SelectLayer'
 import { choose, usePress } from './usePress'
@@ -94,6 +95,29 @@ describe('SelectLayer', () => {
     expect(q('.pk-groupbox')).toHaveLength(1)
     expect(q('.pk-lockmark')).toHaveLength(1)
     expect(box('c').hasAttribute('data-locked')).toBe(true)
+  })
+
+  it('while sized, the frame keeps the set its drag began with', () => {
+    pickFrame('a')
+    draw()
+    expect(q('.pk-handles[data-handles="line"]')).toHaveLength(1)
+    // a 100 mm frame drawn 20 px wide: the small corner set
+    const size = startSize({
+      spreadId: 's1',
+      id: 'a',
+      handle: 'se',
+      x: 0,
+      y: 0,
+      paper: new DOMRect(0, 0, 50, 20),
+    })
+    act(() => {
+      size.move(10, 10, { shiftKey: false, altKey: false })
+    })
+    expect(q('.pk-handles[data-handles="corners"]')).toHaveLength(1)
+    act(() => {
+      size.cancel()
+    })
+    expect(q('.pk-handles[data-handles="line"]')).toHaveLength(1)
   })
 
   it('a locked frame picked alone: its lock and no handles', () => {
