@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
+import { site as shelfSite, shelfWithPerf } from './fixtures/shelfPerf'
 import {
   applyCpuThrottling,
   browserAssertNoLoaf,
@@ -469,15 +470,13 @@ test.describe('frame-budget gates', () => {
   }, testInfo) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(`${HOME}?perf=1`)
-    await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-    await expect(page.getByTestId('site-case')).toHaveAttribute('data-laid')
-    await glSettled(page)
+    // rd-prod-w8 P49b: the site home is the shelf; the hover runs along its books
+    await shelfWithPerf(page)
     await applyCpuThrottling(page)
     await clearPerfScenario(page)
     await page.evaluate(browserBeginLoafScenarioWindow)
 
-    for (const book of await page.getByTestId('ss9-book').all()) {
+    for (const book of await shelfSite(page).locator('.ps-b3d').all()) {
       const b = await book.boundingBox()
       expect(b).not.toBeNull()
       await page.mouse.move(

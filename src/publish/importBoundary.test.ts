@@ -82,7 +82,10 @@ function viewerEntries(): string[] {
 
 describe('publish credentials import boundary', () => {
   it('finds the viewer entry and the site modules', () => {
-    expect(viewerEntries()).toEqual([resolve(ROOT, 'src/shelf/main.ts')])
+    expect(viewerEntries()).toEqual([
+      resolve(ROOT, 'src/shelf/main.ts'),
+      resolve(ROOT, 'src/perf/sitePerf.ts'),
+    ])
     expect(sourcesUnder(SITE_DIR).length).toBeGreaterThan(10)
     expect(existsSync(CREDENTIALS)).toBe(true)
   })

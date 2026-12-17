@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import {
+  front,
+  openReader,
+  readerAt,
+  readerDecoded,
+  readerMiddle,
+  shelfWithPerf,
+} from './fixtures/shelfPerf'
+import {
   applyCpuThrottling,
   browserAssertNoLoaf,
   browserBeginLoafScenarioWindow,
@@ -11,7 +19,6 @@ import {
 /** Sample site (`src/site/sampleSite.ts`): Alps 190×230, 11 spreads; Sea 280×210. */
 const ALPS = '/site.html?book=alps'
 const SEA = '/site.html?book=sea'
-const SPREADS = 11
 
 interface Box {
   x: number
@@ -54,28 +61,6 @@ const intersects = (a: Box, b: Box) =>
   b.x < a.x + a.width &&
   a.y < b.y + b.height &&
   b.y < a.y + a.height
-
-/** Every photo on the mounted lightbox slides is loaded and decoded. */
-async function lightboxDecoded(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const images = [
-      ...document.querySelectorAll<HTMLImageElement>(
-        '[data-testid="lightbox"] img',
-      ),
-    ]
-    await Promise.all(
-      images.map(async (img) => {
-        if (!img.complete) {
-          await new Promise((resolve) => {
-            img.addEventListener('load', resolve, { once: true })
-            img.addEventListener('error', resolve, { once: true })
-          })
-        }
-        await img.decode().catch(() => undefined)
-      }),
-    )
-  })
-}
 
 async function openLightbox(page: Page, url: string): Promise<void> {
   await page.goto(url)
@@ -328,12 +313,14 @@ test.describe('frame-budget gates', () => {
     page,
   }, testInfo) => {
     test.setTimeout(120_000)
-    await page.goto(`${ALPS}&gl=0&perf=1`)
-    await page.waitForFunction(() => window.__photobooksPerf !== undefined)
-    await page.getByTestId('site-fullscreen-btn').click()
-    await expect(indicator(page)).toHaveText('Page 1 of 20')
+    // rd-prod-w8 P49b: the site's lightbox is the shelf reader's zoom; the book in hand opens at its first spread
+    await shelfWithPerf(page)
+    const views = await openReader(page)
+    expect(views).toBeGreaterThan(10)
+    await page.keyboard.press('ArrowRight')
+    await readerAt(page, 1)
+    await readerDecoded(page)
     await applyCpuThrottling(page)
-    await lightboxDecoded(page)
     await clearPerfScenario(page)
     await page.evaluate(() => {
       const w = window as unknown as {
@@ -345,13 +332,16 @@ test.describe('frame-budget gates', () => {
       new PerformanceObserver((list) => {
         w.__lbShifts += list.getEntries().length
       }).observe({ type: 'layout-shift' })
-      const root = document.querySelector('[data-testid="lightbox"]')
-      if (root === null) throw new Error('no lightbox')
+      const root = document.querySelector('.ps-reader-front .ps-rd-area')
+      if (root === null) throw new Error('no reader')
       new MutationObserver((records) => {
         for (const record of records) {
           const el = record.target as HTMLElement
+          // a page face redrawn at the zoomed size (its fit, a picture's ground) is one swap, not the motion
           w.__lbStyled.add(
-            el.dataset.testid ?? el.getAttribute('aria-label') ?? el.tagName,
+            el.closest('.ps-face-page') === null
+              ? (el.className.split(' ')[0] ?? el.tagName)
+              : 'page face',
           )
         }
       }).observe(root, {
@@ -362,60 +352,40 @@ test.describe('frame-budget gates', () => {
     })
     await page.evaluate(browserBeginLoafScenarioWindow)
 
-    const slideBox = () =>
-      page
-        .locator('[data-testid="lightbox-slide"][data-active="true"]')
-        .evaluate((el: HTMLElement) => el.style.cssText)
-    const boxBefore = await slideBox()
-    await page.mouse.move(720, 450)
+    const mid = await readerMiddle(page)
+    await page.mouse.move(mid.x, mid.y)
     await page.keyboard.down('Control')
     for (let i = 0; i < 6; i += 1) await page.mouse.wheel(0, -30)
     await page.keyboard.up('Control')
-    await expect(lightbox(page)).not.toHaveAttribute('data-zoom', '1.00')
-    await page.mouse.move(720, 450)
+    await expect(front(page)).toHaveClass(/\bis-zoomed\b/)
+    await page.mouse.move(mid.x, mid.y)
     await page.mouse.down()
-    await page.mouse.move(600, 380, { steps: 8 })
+    await page.mouse.move(mid.x - 120, mid.y - 70, { steps: 8 })
     await page.mouse.up()
-    // Only the zoom layer's transform / will-change and the dialog's cursor.
-    expect(await slideBox()).toBe(boxBefore)
+    // Outside the page faces only the zoom layer's style changes, and in it only its transform.
     const styled = await page.evaluate(() => [
       ...(window as unknown as { __lbStyled: Set<string> }).__lbStyled,
     ])
-    expect(styled.sort()).toStrictEqual(['lightbox', 'site-fullscreen-layer'])
-    const layerStyle = await page
-      .getByTestId('site-fullscreen-layer')
-      .evaluate((el: HTMLElement) => [...el.style].sort())
-    expect(
-      layerStyle.filter((p) => p !== 'transform' && p !== 'will-change'),
-    ).toStrictEqual([])
-    // Zoom and pan shift nothing (steps re-centre the position line's text).
+    expect(styled.filter((s) => s !== 'page face')).toStrictEqual(['ps-zoomed'])
+    const layerStyle = await front(page)
+      .locator('.ps-zoomed')
+      .evaluate((el: HTMLElement) => [...el.style])
+    expect(layerStyle.filter((p) => !p.startsWith('transform'))).toStrictEqual(
+      [],
+    )
+    // Zoom and pan shift nothing.
     expect(
       await page.evaluate(
         () => (window as unknown as { __lbShifts: number }).__lbShifts,
       ),
     ).toBe(0)
     await page.keyboard.press('0')
+    await expect(front(page)).not.toHaveClass(/\bis-zoomed\b/)
 
-    for (let slide = 1; slide < SPREADS; slide += 1) {
-      // The neighbour was requested eagerly with the last step: loaded now.
-      await expect
-        .poll(() =>
-          page.evaluate(() =>
-            [
-              ...document.querySelectorAll<HTMLImageElement>(
-                '[data-testid="lightbox"] img',
-              ),
-            ].every((img) => img.complete),
-          ),
-        )
-        .toBe(true)
+    for (let view = 2; view < 12; view += 1) {
       await page.keyboard.press('ArrowRight')
-      await expect(indicator(page)).toHaveText(
-        slide === SPREADS - 1
-          ? 'Page 20 of 20'
-          : `Pages ${String(2 * slide)}–${String(2 * slide + 1)} of 20`,
-      )
-      await lightboxDecoded(page)
+      await readerAt(page, view)
+      await readerDecoded(page)
     }
 
     await page.evaluate(browserAssertNoLoaf, 0)

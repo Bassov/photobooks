@@ -871,6 +871,14 @@ async function settled(page: Page, scope: string) {
   await realTime(page, 400)
 }
 
+/** R8 F2's reference: the old phone slide of `designed(alps)`'s title page, 24 × 29 cells (`cells`). */
+const OLD_SLIDE = JSON.parse(
+  readFileSync(
+    new URL('./fixtures/r8f2-old-slide.json', import.meta.url),
+    'utf8',
+  ),
+) as { width: number; height: number; cells: number[][] }
+
 test.describe('R8 F2 on the phone, 390 × 844', () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -892,25 +900,10 @@ test.describe('R8 F2 on the phone, 390 × 844', () => {
     const ROWS = 29
     const got = await cells(page, mine, COLS, ROWS)
 
-    // the same page in today's site.html phone slide (SpreadView in the DOM)
-    const json = JSON.stringify(data).replaceAll('<', '\\u003c')
-    await page.route('**/site.html*', async (route) => {
-      const response = await route.fetch()
-      const body = (await response.text()).replace(
-        '</body>',
-        `<script type="application/json" id="site-data">${json}</script></body>`,
-      )
-      await route.fulfill({ response, body })
-    })
-    await page.goto('/site.html#p6')
-    const paper = page
-      .getByTestId('ps-paper')
-      .filter({ hasText: 'Morning on the lake' })
-    await expect(paper).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    await settled(page, '[data-testid="ps-paper"]')
-    const theirs = need(await paper.boundingBox())
-    const want = await cells(page, theirs, COLS, ROWS)
+    // the same page in the old site.html phone slide (SpreadView in the DOM): that viewer left the site with P49b
+    // (polka-site-swap), so its box and cells are the ones it painted, read on the last build that served it
+    const { width, height, cells: want } = OLD_SLIDE
+    const theirs = { width, height }
 
     // the same page, scaled: the face's box is the slide's within a pixel's share
     expect(
