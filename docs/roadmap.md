@@ -597,6 +597,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [flaky-quarantine-master-tags](roadmap/P5/flaky-quarantine-master-tags.md) — Bug: /next-roadmap-item flaky-quarantine-master-tags
 - [ ] [feature] [polka-cover-photo](roadmap/P5/polka-cover-photo.md) — Bug: /next-roadmap-item polka-cover-photo
 - [ ] [feature] [polka-cover-design-bar](roadmap/P5/polka-cover-design-bar.md) — Bug: /next-roadmap-item polka-cover-design-bar
+- [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
