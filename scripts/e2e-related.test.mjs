@@ -13,10 +13,14 @@ import {
   formatSelection,
   hunkLinesByFile,
   main,
+  MAX_SHARDS,
   matchedIds,
   parseMax,
   resolveImports,
+  scopeSpecs,
   selectRelated,
+  shardCount,
+  sharedGround,
   specInArea,
 } from './e2e-related.mjs'
 
@@ -873,5 +877,334 @@ describe('main --range replays', () => {
 
     expect(text).toContain('  e2e/csp-connect.spec.ts (1: area:site/export)')
     expect(text).toContain('  e2e/in-app-publish.spec.ts (1: area:site/export)')
+  })
+})
+
+describe('sharedGround', () => {
+  it.each([
+    'playwright.config.ts',
+    'vite.config.ts',
+    'uikit/vite.config.ts',
+    'tsconfig.e2e.json',
+    'package.json',
+    'uikit/package.json',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.nvmrc',
+    'index.html',
+    'uikit/index.html',
+    'public/fonts/fonts.css',
+    'uikit/public/x.png',
+    'styles/tokens.css',
+    'uikit/src/styles/tokens.css',
+    'src/editor/editorChromeTokens.ts',
+    'src/main.tsx',
+    'src/App.tsx',
+    'src/testFixtures/library.ts',
+    'quality/gates.json',
+    '.github/workflows/integration.yml',
+    '.github/actions/setup/action.yml',
+    'scripts/e2e-related.mjs',
+    'scripts/e2e-shard.mjs',
+    'e2e/fixtures/samplePhotos.ts',
+    'e2e/helpers.ts',
+  ])('%s runs the full suite', (path) => {
+    expect(sharedGround(path)).toBe(true)
+  })
+
+  it.each([
+    'docs/roadmap.md',
+    'openspec/changes/x/proposal.md',
+    'src/polka/editor/tray/TrayHost.tsx',
+    'src/editor/Filmstrip.css',
+    'uikit/src/masters/MasterSurface/insets.ts',
+    'scripts/e2e-related.test.mjs',
+    'scripts/unit-changed.mjs',
+    '.github/workflows/perf.yml',
+    'e2e/polka-tray.spec.ts',
+    'e2e/kit/kit-a.spec.ts',
+    'playwright.burn-in-proof.config.ts',
+  ])('%s is scoped', (path) => {
+    expect(sharedGround(path)).toBe(false)
+  })
+})
+
+describe('scopeSpecs', () => {
+  const e2eFiles = new Map([
+    ['e2e/a.spec.ts', "getByTestId('panel-new')"],
+    ['e2e/b.spec.ts', "getByTestId('other')"],
+    ['e2e/c.spec.ts', "getByTestId('panel-new')"],
+    ['e2e/flaky.spec.ts', "getByTestId('panel-new')"],
+    ['e2e/fixtures/f.ts', ''],
+  ])
+  const signals = diffSignals(hunkLinesByFile(PANEL_DIFF))
+  const flaky = new Set(['e2e/flaky.spec.ts'])
+
+  it('a shared-ground file in the diff selects the full suite', () => {
+    const result = scopeSpecs({
+      changed: ['src/editor/Panel.tsx', 'playwright.config.ts'],
+      signals,
+      e2eFiles,
+      flaky,
+    })
+
+    expect(result).toEqual({
+      full: true,
+      shared: ['playwright.config.ts'],
+      specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts'],
+      selected: [],
+    })
+  })
+
+  it('full asks for the full suite without a diff', () => {
+    const result = scopeSpecs({
+      changed: [],
+      signals: diffSignals(new Map()),
+      e2eFiles,
+      flaky,
+      full: true,
+    })
+
+    expect(result.full).toBe(true)
+    expect(result.shared).toEqual([])
+  })
+
+  it('selects changed specs and every related spec, uncapped, flaky left out', () => {
+    const result = scopeSpecs({
+      changed: ['src/editor/Panel.tsx', 'e2e/b.spec.ts', 'e2e/flaky.spec.ts'],
+      signals,
+      e2eFiles,
+      flaky,
+    })
+
+    expect(result.full).toBe(false)
+    expect(result.selected).toEqual([
+      { path: 'e2e/a.spec.ts', ids: ['panel-new'] },
+      { path: 'e2e/b.spec.ts', ids: ['changed'] },
+      { path: 'e2e/c.spec.ts', ids: ['panel-new'] },
+    ])
+  })
+
+  it('a changed spec that is also related keeps both reasons', () => {
+    const result = scopeSpecs({
+      changed: ['e2e/a.spec.ts'],
+      signals,
+      e2eFiles,
+      flaky,
+    })
+
+    expect(result.selected[0]).toEqual({
+      path: 'e2e/a.spec.ts',
+      ids: ['changed', 'panel-new'],
+    })
+  })
+
+  it('a docs-only diff selects nothing', () => {
+    const result = scopeSpecs({
+      changed: ['docs/roadmap.md'],
+      signals: diffSignals(new Map()),
+      e2eFiles,
+      flaky,
+    })
+
+    expect(result).toMatchObject({ full: false, selected: [] })
+  })
+})
+
+describe('shardCount', () => {
+  const all = Array.from({ length: 32 }, (_, i) => `e2e/s${String(i)}.spec.ts`)
+  /** Every spec 10 s over two locations; s0 alone 160 s. */
+  const durations = Object.fromEntries(
+    all.flatMap((path, i) => {
+      const file = path.slice('e2e/'.length)
+      return i === 0
+        ? [[`${file}:1`, 160]]
+        : [
+            [`${file}:1`, 4],
+            [`${file}:9`, 6],
+          ]
+    }),
+  )
+  // Full suite: 160 + 31 × 10 = 470 s → 29.375 s a shard.
+
+  it('an empty selection still gets one shard', () => {
+    expect(shardCount([], all, durations)).toBe(1)
+  })
+
+  it('scales with recorded seconds, rounding up', () => {
+    expect(shardCount(['e2e/s1.spec.ts'], all, durations)).toBe(1)
+    expect(shardCount(all.slice(1, 4), all, durations)).toBe(2)
+    expect(shardCount(all.slice(1, 7), all, durations)).toBe(3)
+  })
+
+  it('never more shards than specs', () => {
+    expect(shardCount(['e2e/s0.spec.ts'], all, durations)).toBe(1)
+    expect(shardCount(all.slice(0, 2), all, durations)).toBe(2)
+  })
+
+  it('caps at MAX_SHARDS', () => {
+    expect(shardCount(all, all, durations)).toBe(MAX_SHARDS)
+  })
+
+  it('an unrecorded spec weighs the mean recorded spec', () => {
+    const extra = [...all, 'e2e/new.spec.ts']
+    // Mean 470 / 32 ≈ 14.7 s; full ≈ 484.7 s → 30.3 s a shard.
+    expect(
+      shardCount(['e2e/new.spec.ts', 'e2e/s1.spec.ts'], extra, durations),
+    ).toBe(1)
+    expect(
+      shardCount(['e2e/new.spec.ts', ...all.slice(1, 3)], extra, durations),
+    ).toBe(2)
+  })
+
+  it('no records at all: every spec weighs the same', () => {
+    expect(shardCount(all.slice(0, 2), all, {})).toBe(1)
+    expect(shardCount(all.slice(0, 3), all, {})).toBe(2)
+  })
+})
+
+describe('main --scope', () => {
+  const files = {
+    'e2e/panel.spec.ts': "getByTestId('panel-new')",
+    'e2e/other.spec.ts': "getByTestId('other')",
+    'e2e/flaky.spec.ts': "getByTestId('panel-row')",
+    'e2e/burn-in-fixtures/x.spec.ts': "getByTestId('panel-new')",
+    'e2e/fixtures/f.ts': '',
+    'e2e/notes.md': '',
+    '.github/e2e-shard-durations.json': JSON.stringify({
+      'panel.spec.ts:3': 10,
+      'other.spec.ts:3': 10,
+    }),
+  }
+
+  /** @param {string[]} changed */
+  function run(argv, changed, env = {}) {
+    /** @type {string[][]} */
+    const gitCalls = []
+    const out = []
+    /** @type {[string, string][]} */
+    const outputs = []
+    const code = main(argv, env, {
+      git: (args) => {
+        gitCalls.push(args)
+        if (args[0] === 'merge-base') return ['base-sha\n']
+        if (args[1] === '--name-only') return [changed.join('\n')]
+        if (args[1] === '-U3') {
+          return [changed.includes('src/editor/Panel.tsx') ? PANEL_DIFF : '']
+        }
+        if (args.join(' ') === 'ls-files -- e2e') {
+          return [
+            Object.keys(files)
+              .filter((p) => p.startsWith('e2e/'))
+              .join('\n'),
+          ]
+        }
+        return ['']
+      },
+      readFile: (path) =>
+        /** @type {Record<string, string>} */ (files)[path] ?? '',
+      loadFlaky: () => ['e2e/flaky.spec.ts'],
+      write: (text) => out.push(text),
+      appendOutput: (path, text) => outputs.push([path, text]),
+    })
+    return { code, gitCalls, text: out.join(''), outputs }
+  }
+
+  it('writes the related specs as exact filters, diffing vs the merge-base of --base', () => {
+    const { code, gitCalls, text, outputs } = run(
+      ['--scope', '--base', 'origin/main', '--output', 'gh-out'],
+      ['src/editor/Panel.tsx'],
+    )
+
+    expect(code).toBe(0)
+    expect(gitCalls).toContainEqual(['merge-base', 'origin/main', 'HEAD'])
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '--name-only',
+      '--no-renames',
+      'base-sha',
+    ])
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '-U3',
+      'base-sha',
+      '--',
+      'src',
+      'uikit/src',
+    ])
+    expect(text).toBe(
+      'e2e-scope: 1 of 2 specs in 1 shard(s)\n  e2e/panel.spec.ts (panel-new)\n',
+    )
+    expect(outputs).toEqual([
+      [
+        'gh-out',
+        [
+          'full=false',
+          'count=1',
+          'total=2',
+          'shards=[1]',
+          'specs=/e2e/panel\\.spec\\.ts$',
+          '',
+        ].join('\n'),
+      ],
+    ])
+  })
+
+  it('a docs-only diff writes count 0 and one shard', () => {
+    const { outputs, text } = run(
+      ['--scope', '--range', 'a..b', '--output', 'gh-out'],
+      ['docs/roadmap.md'],
+    )
+
+    expect(text).toBe('e2e-scope: 0 of 2 specs in 1 shard(s)\n')
+    expect(outputs[0][1]).toBe(
+      'full=false\ncount=0\ntotal=2\nshards=[1]\nspecs=\n',
+    )
+  })
+
+  it('--range replays a past diff without a merge-base', () => {
+    const { gitCalls } = run(['--scope', '--range', 'a..b'], ['docs/x.md'])
+
+    expect(gitCalls.some((args) => args[0] === 'merge-base')).toBe(false)
+    expect(gitCalls).toContainEqual([
+      'diff',
+      '--name-only',
+      '--no-renames',
+      'a..b',
+    ])
+  })
+
+  it('without --base it takes STRYKER_DIFF_BASE, then origin/main', () => {
+    expect(
+      run(['--scope'], [], { STRYKER_DIFF_BASE: 'phase' }).gitCalls,
+    ).toContainEqual(['merge-base', 'phase', 'HEAD'])
+    expect(run(['--scope'], []).gitCalls).toContainEqual([
+      'merge-base',
+      'origin/main',
+      'HEAD',
+    ])
+  })
+
+  it('a shared-ground file writes the full suite in all shards', () => {
+    const { outputs, text } = run(
+      ['--scope', '--output', 'gh-out'],
+      ['src/editor/Panel.tsx', 'e2e/fixtures/f.ts'],
+    )
+
+    expect(text).toBe(
+      'e2e-scope: full suite, 2 specs in 16 shards (shared ground: e2e/fixtures/f.ts)\n',
+    )
+    expect(outputs[0][1]).toBe(
+      'full=true\ncount=2\ntotal=2\nshards=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]\nspecs=\n',
+    )
+  })
+
+  it('--full needs no diff', () => {
+    const { gitCalls, text } = run(['--scope', '--full'], [])
+
+    expect(gitCalls.some((args) => args[0] === 'diff')).toBe(false)
+    expect(text).toBe(
+      'e2e-scope: full suite, 2 specs in 16 shards (full run)\n',
+    )
   })
 })

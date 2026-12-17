@@ -1,12 +1,18 @@
 name: integration
 
+# A PR runs the e2e specs its diff relates to (e2e-scope); push to main,
+# the daily schedule and workflow_dispatch run the full suite.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
+# By event too: a push to main must not cancel the scheduled full run.
 concurrency:
-  group: integration-${{ github.workflow }}-${{ github.ref }}
+  group: integration-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -128,20 +134,21 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-  # Functional e2e in duration-balanced 1-worker shards (scripts/e2e-shard.mjs,
-  # weighted by .github/e2e-shard-durations.json): whole spec files, the
-  # reader-gl specs by location. Two workers per runner made WebGL and
-  # long-task specs fail on timing. Shard count = the matrix length.
-  # `integration` merges the shards' blob reports and coverage.
-  e2e:
-    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
+  # The e2e specs this run covers (scripts/e2e-related.mjs --scope): on a PR
+  # the specs its diff changed plus every spec related to its src/ and
+  # uikit/src hunks, or all of them when it touches shared ground; the full
+  # suite on any other event. `shards` scales with the selection's recorded
+  # seconds (16 for the full suite, 1 for an empty selection: the e2e check
+  # exists on every head and runs green with nothing to run).
+  e2e-scope:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      count: ${{ steps.scope.outputs.count }}
+      shards: ${{ steps.scope.outputs.shards }}
+      specs: ${{ steps.scope.outputs.specs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -150,7 +157,48 @@ jobs:
       - name: Setup Node and pnpm
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.25
 
+      - name: Select e2e specs
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            node scripts/e2e-related.mjs --scope --base "origin/$BASE_REF" --output "$GITHUB_OUTPUT"
+          else
+            node scripts/e2e-related.mjs --scope --full --output "$GITHUB_OUTPUT"
+          fi
+
+  # Functional e2e in duration-balanced 1-worker shards (scripts/e2e-shard.mjs,
+  # weighted by .github/e2e-shard-durations.json): whole spec files, the
+  # reader-gl specs by location. Two workers per runner made WebGL and
+  # long-task specs fail on timing. Shard count = the matrix length, from
+  # e2e-scope. `integration` merges the shards' blob reports and coverage.
+  e2e:
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [e2e-scope]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.e2e-scope.outputs.shards) }}
+    env:
+      SCOPE_COUNT: ${{ needs.e2e-scope.outputs.count }}
+      SCOPE_SPECS: ${{ needs.e2e-scope.outputs.specs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node and pnpm
+        if: env.SCOPE_COUNT != '0'
+        uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.25
+
       - name: Cache Playwright browsers
+        if: env.SCOPE_COUNT != '0'
         uses: actions/cache@v6
         id: playwright-cache
         with:
@@ -158,27 +206,37 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
 
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: env.SCOPE_COUNT != '0' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install --with-deps chromium
 
       - name: Install Playwright system deps
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        if: env.SCOPE_COUNT != '0' && steps.playwright-cache.outputs.cache-hit == 'true'
         run: node scripts/ci-apt-retry.mjs pnpm exec playwright install-deps chromium
 
+      # SCOPE_SPECS: exact file filters, empty for the full suite.
       - name: Pick shard spec files
+        if: env.SCOPE_COUNT != '0'
         env:
           E2E_LANE: functional
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-shard/list.json
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
-          pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json > /dev/null
+          read -r -a SCOPE <<< "$SCOPE_SPECS"
+          pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json "${SCOPE[@]}" > /dev/null
           node scripts/e2e-shard.mjs pick --list e2e-shard/list.json --shard "$SHARD" > e2e-shard/files.txt
           cat e2e-shard/files.txt
+          # No filters would run the whole suite.
+          test -s e2e-shard/files.txt
+
+      - name: No e2e specs selected
+        if: env.SCOPE_COUNT == '0'
+        run: echo "e2e-scope selected no specs for this diff; nothing to run."
 
       # Functional lane: deterministic, no frame assertions. LoAF/frame-budget
       # scenarios run in the scoped `perf` job (perf.yml). The webServer
       # builds the coverage app (playwright.config.ts).
       - name: E2E functional (coverage)
+        if: env.SCOPE_COUNT != '0'
         id: e2e-functional
         env:
           E2E_COVERAGE: '1'
@@ -221,14 +279,19 @@ jobs:
   # every e2e shard and the merge succeeded, burn-in succeeded (or was skipped
   # on non-PR), and the @flaky list resolved. e2e-flaky (quarantined specs) is
   # report only unless the PR edits a quarantined spec, which must pass.
+  # An empty e2e-scope selection has nothing to merge: the report counts as
+  # success once its one shard is green.
   integration:
-    needs: [e2e, e2e-burn-in, e2e-flaky-resolve, e2e-flaky]
+    needs: [e2e-scope, e2e, e2e-burn-in, e2e-flaky-resolve, e2e-flaky]
     if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       e2e_report: ${{ steps.e2e-report.outputs.outcome }}
+    env:
+      SCOPE_COUNT: ${{ needs.e2e-scope.outputs.count }}
+      SCOPE_SPECS: ${{ needs.e2e-scope.outputs.specs }}
     steps:
       - uses: actions/checkout@v7
 
@@ -236,7 +299,7 @@ jobs:
         uses: Bassov/ts-agent-rig/.github/actions/setup-node-pnpm@v0.2.25
 
       - name: Download shard blob reports
-        if: needs.e2e.result != 'cancelled' && needs.e2e.result != 'skipped'
+        if: env.SCOPE_COUNT != '0' && needs.e2e.result != 'cancelled' && needs.e2e.result != 'skipped'
         uses: actions/download-artifact@v8
         with:
           pattern: e2e-blob-*
@@ -245,22 +308,25 @@ jobs:
 
       - name: Merge shard reports
         id: e2e-merge
+        if: env.SCOPE_COUNT != '0'
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/e2e-results.json
         run: pnpm exec playwright merge-reports --reporter=html,json all-blob-reports
 
       - name: Every listed spec file ran
         id: e2e-verify
+        if: env.SCOPE_COUNT != '0'
         env:
           E2E_LANE: functional
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-shard/list.json
         run: |
-          pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json > /dev/null
+          read -r -a SCOPE <<< "$SCOPE_SPECS"
+          pnpm exec playwright test --project=chromium --grep-invert "frame-budget gates" --list --reporter=json "${SCOPE[@]}" > /dev/null
           node scripts/e2e-shard.mjs verify --list e2e-shard/list.json --report test-results/e2e-results.json
 
       - name: Download shard coverage
         id: e2e-coverage-download
-        if: always() && needs.e2e.result == 'success'
+        if: always() && env.SCOPE_COUNT != '0' && needs.e2e.result == 'success'
         uses: actions/download-artifact@v8
         with:
           pattern: e2e-coverage-*
@@ -317,16 +383,19 @@ jobs:
           CODECOV: ${{ steps.e2e-codecov.outcome }}
         run: |
           OUTCOME=failure
-          if [ "$MERGE" = success ] && [ "$VERIFY" = success ] &&
+          if [ "$SCOPE_COUNT" = 0 ] && [ "$E2E_RESULT" = success ]; then
+            OUTCOME=success
+          elif [ "$MERGE" = success ] && [ "$VERIFY" = success ] &&
             { [ "$E2E_RESULT" != success ] || [ "$CODECOV" = success ]; }; then
             OUTCOME=success
           fi
           echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
-          echo "e2e report merge=$MERGE verify=$VERIFY codecov=$CODECOV → $OUTCOME"
+          echo "e2e report specs=$SCOPE_COUNT merge=$MERGE verify=$VERIFY codecov=$CODECOV → $OUTCOME"
 
       - name: Require e2e, burn-in, and e2e-flaky
         if: always()
         env:
+          SCOPE_RESULT: ${{ needs.e2e-scope.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
           E2E_REPORT_OUTCOME: ${{ steps.e2e-report.outputs.outcome }}
           BURN_IN_RESULT: ${{ needs.e2e-burn-in.result }}
@@ -335,6 +404,10 @@ jobs:
           FLAKY_EDITED_COUNT: ${{ needs.e2e-flaky-resolve.outputs.edited_count }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          if [ "$SCOPE_RESULT" != "success" ]; then
+            echo "e2e-scope result=$SCOPE_RESULT (need success)"
+            exit 1
+          fi
           if [ "$E2E_RESULT" != "success" ]; then
             echo "e2e shards result=$E2E_RESULT (need success)"
             exit 1
