@@ -7,6 +7,9 @@ import { expect, test } from './fixtures/coverage'
 
 const SITE = '/uikit/archive/#/full/personal-site'
 
+// the GL turn is this file's subject: motion on (its reduced-motion test sets it)
+test.use({ reducedMotion: 'no-preference' })
+
 interface Clip {
   x: number
   y: number

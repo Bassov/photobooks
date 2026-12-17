@@ -9,8 +9,6 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const LONG = 'Lindqvist & Søderberg Fine Art Book Printers of Gothenburg'
 
-test.use({ reducedMotion: 'reduce' })
-
 async function open(page: Page, scenario: string) {
   await page.goto(
     `${NEXT}#/full/finish-sheet?scenario=${encodeURIComponent(scenario)}`,

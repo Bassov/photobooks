@@ -507,6 +507,7 @@ for (const size of SIZES) {
   test(`D5 Esc: the carried photo goes back in the kit's time, nothing changes (${where})`, async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await openBook(page, size)
     await openSpread(page, 1)
     const book = await bookNow(page)

@@ -119,10 +119,6 @@ async function box(locator: Locator) {
   return b
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-})
-
 test('W1, W4: a one-page row’s Show closes onto its spread, the frame picked, the focus in the table', async ({
   page,
 }) => {

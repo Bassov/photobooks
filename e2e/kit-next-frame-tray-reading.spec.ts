@@ -150,6 +150,7 @@ test('B02 Reading photos: the progress row of `31` row 1 in line 2, places waiti
 test('B02 Reading photos: tiles arrive with the pop, the row leaves, the two-line toast; Show opens the list', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Reading photos', { clock: true })
   await expect(tiles(page)).toHaveCount(82)
   // one more photo read: it takes the first place, with the 320 ms pop

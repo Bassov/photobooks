@@ -17,7 +17,7 @@ const ST05 = 'Change folder'
 const CHANGE_TEXT =
   'Polka shows the books of one folder at a time. Your 9 books stay in Pictures / Polka, and nothing is moved or deleted. A folder with no books in it starts a new library.'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function ready(page: Page) {
   await expect(page.locator('main[data-page]')).toBeVisible()

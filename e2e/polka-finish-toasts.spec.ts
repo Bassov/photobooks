@@ -11,7 +11,7 @@ const HALF = 0.5
 /** The kit sample's library: the failed toast's reason names it (FS10). */
 const LIBRARY = 'Polka'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 interface ToastsWindow {
   __photobooksProject?: { getSnapshot: () => unknown }

@@ -210,6 +210,7 @@ const leaveTiming = (t: Locator) =>
 test('V1 three picked, two in frames, Del: the kit dialog, one toast without Undo, the tiles close in 240 ms, the frames empty', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await makeBook(page)
   const at = await placedAt(page)
   const placed = [...at.keys()]

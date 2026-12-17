@@ -306,10 +306,6 @@ async function expectRowsPainted(page: Page) {
   }
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-})
-
 test('S1 FS01: the sheet, the side, the three cards, the cross and the title as the kit’s at rest', async ({
   page,
 }) => {

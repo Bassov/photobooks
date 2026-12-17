@@ -100,6 +100,8 @@ async function token(page: Page, prop: string, value: string) {
 }
 
 test.describe('Reading the folder (B13)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the search, the sort and New book… are off in the foundation’s colours; the folder’s name stays live', async ({
     page,
   }) => {

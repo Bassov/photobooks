@@ -216,6 +216,7 @@ test('rd-cover-2: on the near-black book the front’s carry outline is the Spec
 test('Type only: no outline, its sentence; the photo goes back to the tray in 240 ms; the cover’s photo is kept', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Cover')
   const oldSrc = await img(page).getAttribute('src')
   await pick(page, 'Design', 'Type only')

@@ -171,6 +171,7 @@ async function darkest(button: Locator) {
 test('M224: Shuffle on cell 1–2 by the button moves the photo to its new frame in 240 ms', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Book, a layout pressed')
   const c = spreads(page).nth(ON)
   await c.hover()
@@ -190,6 +191,7 @@ test('M224: Shuffle on cell 1–2 by the button moves the photo to its new frame
 test('M224: S on cell 1–2 from keyboard focus moves the photo the same way', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Keyboard focus, a layout pressed')
   await page.keyboard.press('Home')
   for (let i = 0; i < ON; i++) await page.keyboard.press('ArrowRight')

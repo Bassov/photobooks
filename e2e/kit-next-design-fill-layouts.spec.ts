@@ -106,6 +106,8 @@ async function watchStatus(page: Page) {
 }
 
 test.describe('kit next: Design, Fill empty frames and layouts by key (rd-design D19)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('PD06 Fill empty frames, one photo: the toast and its Undo; then off with its reason', async ({
     page,
   }) => {

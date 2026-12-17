@@ -35,7 +35,7 @@ const COVER_ROWS = [
   'The front cover has no photo and prints in the cover’s colour',
 ] as const
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

@@ -587,6 +587,8 @@ async function kitBooks(page: Page) {
 }
 
 test.describe('M283 Remove and Duplicate move', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('Remove: the copy fades where the tile stood, the next one closes up over ~240 ms', async ({
     page,
   }) => {

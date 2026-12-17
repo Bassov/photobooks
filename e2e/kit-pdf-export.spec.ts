@@ -356,6 +356,7 @@ test('PE1 bleed label and Printer row follow the book profile', async ({
 test('PE2 check: checking, then issues; Export PDF stays enabled', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await openPrint(page)
   const go = dialog(page).getByTestId('print-go')
   await expect(check(page)).toHaveAttribute('data-state', 'checking')

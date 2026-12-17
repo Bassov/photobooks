@@ -92,6 +92,8 @@ async function act(
 }
 
 test.describe('rd-book B3: a spread`s hover row, its menu, add / duplicate / delete', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('WB02: pages 23–24 under the pointer: lifted, Shuffle 72 × 22 and "…" 24 × 22 at its label row`s right end', async ({
     page,
   }) => {

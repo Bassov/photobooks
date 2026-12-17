@@ -1,6 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // The new kit's toggles, tabs and toolbars (redesign stage rd-foundation, item F3): spec `rd-foundation`
 // sections 3, 4, 5 and 7 for ToolGroup, ViewToggle, Segmented / Tabs, Chip and Toolbar; spec
 // `rd-foundation-1` 1.4 (the matrix rules, one column under 1100). Every value is read from computed

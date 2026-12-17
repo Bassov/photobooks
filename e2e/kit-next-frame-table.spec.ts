@@ -129,6 +129,7 @@ test('A03 Design: the camera fits the spread at 86 %; Ctrl + wheel zooms at the 
 test('A14 Zoom menu: open at fit, 196 wide, 16 px above the item, right edges in line, Fit ticked; 100 % and back', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Zoom menu')
   await expect(zoomMenu(page)).toBeVisible()
   await expect(zoomItem(page)).toHaveText('86 %')
@@ -355,6 +356,7 @@ async function stop(page: Page) {
 test('A15 Status line: a drag shows the next sample at once; it leaves over 240 ms after the drag ends, comes in over 120 ms', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Status line')
   const line = status(page)
   // the held line stands (its 120 ms in is over)

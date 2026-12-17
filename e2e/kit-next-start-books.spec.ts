@@ -201,6 +201,8 @@ async function titles(page: Page) {
 }
 
 test.describe('Books (B01)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the heading row: BooksHead and FolderName (spec 3)', async ({
     page,
   }) => {

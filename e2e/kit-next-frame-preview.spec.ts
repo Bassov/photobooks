@@ -163,6 +163,7 @@ test('A16 Preview: the layer covers the frame, the frame is inert, the strip and
 test('A16 Preview: the fade is --t-move; Esc closes it and focus returns to the Preview button', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Preview')
   await expect(layer(page)).toHaveCSS('animation-duration', '0.24s')
   await settled(page)

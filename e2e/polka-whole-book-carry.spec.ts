@@ -158,6 +158,8 @@ async function overGap(page: Page, at: number) {
 }
 
 test.describe('polka whole book: a spread carried (B5)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the hand, the line 3 px between the cells and the cells aside equal the kit scenario; the line paints yellow', async ({
     page,
   }) => {
