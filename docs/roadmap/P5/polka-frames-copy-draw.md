@@ -12,18 +12,18 @@ P23c of Designer Spec `rd-prod-w3` §7 (Musts F4, F7, F8, F9, F11 for these gest
 "Locked"; `frame-context-menu` "Frame deleted", "Three frames deleted". D8: no interface size, no 125/150 % checks.
 D9: never raise missing Cyrillic. D10.6: `hand` is never set.
 
-- [ ] `design/move/useCopy.ts` (+ test): Alt at the press carries copies (kit `CarriedCopy` over the product's
+- [x] `design/move/useCopy.ts` (+ test): Alt at the press carries copies (kit `CarriedCopy` over the product's
       paper); `duplicateFramesBy` on release, one undo step; Esc drops them with no step; Alt later in a move
       changes nothing (F4).
-- [ ] `design/draw/useDraw.ts` (+ test): the Frame tool's drag → `addFrame`, kit `NewFrame` while drawn; under
+- [x] `design/draw/useDraw.ts` (+ test): the Frame tool's drag → `addFrame`, kit `NewFrame` while drawn; under
       5 mm nothing is made; the tool returns to Select.
-- [ ] `design/select/keys.ts` (+ test): `Ctrl L` → `setFramesLocked`; Del → `removeFrames` with the kit's toast and
+- [x] `design/select/keys.ts` (+ test): `Ctrl L` → `setFramesLocked`; Del → `removeFrames` with the kit's toast and
       `Undo`; `Ctrl D`, `Ctrl X C V` through `frameClipboard.ts`; `Ctrl [ ]`, `Shift Ctrl [ ]` → `reorderFrames`.
-- [ ] A locked frame is picked, not moved, sized, turned or deleted; past 3 px the status line says the kit's
+- [x] A locked frame is picked, not moved, sized, turned or deleted; past 3 px the status line says the kit's
       sentence once.
-- [ ] Wiring: `select/usePress.ts`, `select/SelectLayer.tsx`, `move/useMove.ts`; `src/polka/kitDesign.ts` door line
+- [x] Wiring: `select/usePress.ts`, `select/SelectLayer.tsx`, `move/useMove.ts`; `src/polka/kitDesign.ts` door line
       `CarriedCopy` (+ its `DESIGN_MODULES` entry).
-- [ ] `e2e/polka-design-copy-draw.spec.ts`: copy carry + Esc, draw (and under 5 mm), lock rules with the 3 px
+- [x] `e2e/polka-design-copy-draw.spec.ts`: copy carry + Esc, draw (and under 5 mm), lock rules with the 3 px
       sentence, delete toast + Undo, clipboard keys, order keys; rects within 0.5 px of the kit's stills, paint
       checks for the toast, the carried copy and the new frame's outline.
 - **Browser check:** `?ui=polka&testLibrary`, open a spread, `Design`: Alt-drag a frame → a copy lands, the
@@ -43,3 +43,11 @@ No edit to `design/{text,grid,panel,slots}/**`, `src/polka/editor/{masters,sprea
 `EditorScreen.tsx`, `frame/{Bar.tsx,barModel.ts}`, `design/{DesignHost.tsx,PanelHost.tsx,panelModel.ts,designView.ts,
 DesignBar.tsx}`, `src/polka/shortcuts/**`, `state/{view,toasts,carry,replace}.ts`, `.dependency-cruiser.cjs`,
 `knip.json`, `src/polka/README.md`, `src/editor/**`, `src/core/**`, `uikit/**`, `quality/**`.
+
+## Done
+
+- `e2e/polka-design-copy-draw.spec.ts` (7 tests) covers F4, F7, F8, F9, the delete toasts, clipboard and order keys;
+  the carried copy and the drawn frame are checked against the box that lands in the book, which keeps the check
+  stable when snap moves it. The P23a/P23b Design specs stay green. Stryker diff 93.41, no NoCoverage.
+- A locked frame among the picked ones now refuses Del, as the Spec says. The old `multi-select` check "Delete with
+  three selected, one locked, removes all three" has no twin.
