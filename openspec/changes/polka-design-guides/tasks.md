@@ -10,3 +10,8 @@
 
 1. `?ui=polka&testLibrary`, open a spread, Design, Shift R: rulers show; pull a guide from the top ruler, move it,
    drop it back on the ruler: gone; Ctrl Z three times restores in order.
+   - `pnpm agent manual-qa`: harness blocked (`expected editor-shell visible / observed missing`: polka has no
+     editor-shell). Same steps OK in `e2e/polka-design-guides.spec.ts` "G3" (pull, move, delete, undo ×3) and "G8
+     rulers" (Shift R, rect parity with the kit still, band paint, no page scroll).
+   - ui-review OK: kit `GuideLine` / `Rulers` only, no new token or colour; keys Shift R and Ctrl ; (e2e G8); held
+     cursor via `data-guide-hand`; `Guide locked` is words, not colour only (e2e G5).
