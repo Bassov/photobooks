@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="600" viewBox="0 0 760 600" font-family="Ubuntu Sans, Lato, DejaVu Sans, sans-serif" font-size="12">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#555"/></marker>
+  </defs>
+  <style>
+    .b{fill:#eef3fb;stroke:#4a6fa5;stroke-width:1.2;rx:6}
+    .c{fill:#f3f3f3;stroke:#888;stroke-width:1.2;rx:6}
+    .r{fill:#fdf0ea;stroke:#c0623a;stroke-width:1.2;rx:6}
+    .t{font-weight:700}
+    .s{fill:#444;font-size:10.5px}
+    .l{stroke:#555;stroke-width:1.3;fill:none;marker-end:url(#a)}
+    .d{stroke:#c0623a;stroke-width:1.3;fill:none;stroke-dasharray:5 3;marker-end:url(#a)}
+  </style>
+  <text x="380" y="22" text-anchor="middle" font-size="15" font-weight="700">Жизненный цикл пункта (декабрь 2026)</text>
+
+  <rect class="c" x="20" y="40" width="220" height="62"/>
+  <text class="t" x="30" y="58">1. Источник</text>
+  <text class="s" x="30" y="75">PLAN Queue → roadmap next →</text>
+  <text class="s" x="30" y="90">Later / Designer / retro / doctor</text>
+
+  <rect class="b" x="270" y="40" width="220" height="62"/>
+  <text class="t" x="280" y="58">2. Оркестратор (sonnet→opus)</text>
+  <text class="s" x="280" y="75">бриф prompts/&lt;slug&gt;.md, lane-проверка</text>
+  <text class="s" x="280" y="90">по открытым PR и hot-files</text>
+
+  <rect class="r" x="520" y="40" width="220" height="62"/>
+  <text class="t" x="530" y="58">Designer / Studio (fable 5.2)</text>
+  <text class="s" x="530" y="75">если нужен дизайн: kit-страница,</text>
+  <text class="s" x="530" y="90">SHOW OWNER → вопрос в Telegram</text>
+
+  <rect class="b" x="20" y="130" width="720" height="150"/>
+  <text class="t" x="30" y="150">3. Воркер (launch.sh → worktree → claude -p, opus / medium, CAP=5 параллельно)</text>
+  <text class="s" x="30" y="170">preflight → code-scout (haiku) → план OpenSpec → planning-reviewer (sonnet) [lite: без плана]</text>
+  <text class="s" x="30" y="188">apply → A: check:fast (unit по диффу + patch coverage) до зелёного</text>
+  <text class="s" x="30" y="206">B: e2e:changed + stryker:diff (≤2) → коммит → implementation-reviewer (sonnet)</text>
+  <text class="s" x="30" y="224">UI: manual-qa (haiku) + ui-review → finalize (archive, roadmap, integrity, stamp)</text>
+  <text class="s" x="30" y="242">finish: pre-push hook → push (≤2) → PR → выход. CI не ждёт.</text>
+  <text class="s" x="30" y="262">peak ctx p50 120K · p90 234K · компактификация на 300K · стоимость p50 $2.71 / p90 $7.18</text>
+
+  <rect class="c" x="20" y="310" width="340" height="96"/>
+  <text class="t" x="30" y="328">4. CI GitHub (8 required)</text>
+  <text class="s" x="30" y="346">checks · integration (e2e 16 шардов + burn-in ×10)</text>
+  <text class="s" x="30" y="362">stryker-diff · perf · lighthouse · CodeQL · gitleaks · dep-review</text>
+  <text class="s" x="30" y="378">first pass 0.67 · время на head p50 59 мин (16–17.12)</text>
+  <text class="s" x="30" y="394">падают чаще всего: integration 124, checks 27</text>
+
+  <rect class="b" x="400" y="310" width="340" height="96"/>
+  <text class="t" x="410" y="328">5. PR-ревьюер (opus / high, read-only)</text>
+  <text class="s" x="410" y="346">запускается watcher-ом после всех проверок</text>
+  <text class="s" x="410" y="362">первый вердикт: APPROVE 83 % · RESUME 17 %</text>
+  <text class="s" x="410" y="378">0.22 RESUME на PR · 1.37 ревью на PR</text>
+  <text class="s" x="410" y="394">классы RESUME: test 75 · perf 27 · design 11</text>
+
+  <rect class="c" x="20" y="436" width="720" height="78"/>
+  <text class="t" x="30" y="454">6. Watcher (systemd, каждые 5 мин, без LLM) → merge --squash → cleanup → MERGED будит оркестратор</text>
+  <text class="s" x="30" y="472">условия: head в approved.txt · всё зелёное · CLEAN · все ожидаемые проверки были</text>
+  <text class="s" x="30" y="490">629 PR за 30 дней (21/день, медиана 6.5) · открыт→merge p50 1.0 ч, p90 4.2 ч</text>
+  <text class="s" x="30" y="506">стоимость (эквивалент API): $5 511 за 30 дней · $8.83 на merge</text>
+
+  <rect class="r" x="20" y="536" width="720" height="56"/>
+  <text class="t" x="30" y="554">Ветки возврата</text>
+  <text class="s" x="30" y="570">RESUME → «## RESUME N» в брифе → снова шаг 3 · красный CI → rerun один раз или RESUME</text>
+  <text class="s" x="30" y="584">DIRTY (91, из них 85 — docs/roadmap.md) → merge main → повторный CI и ревью</text>
+
+  <path class="l" d="M240,71H268"/>
+  <path class="l" d="M490,71H518"/>
+  <path class="l" d="M380,102V128"/>
+  <path class="l" d="M190,280V308"/>
+  <path class="l" d="M360,358H398"/>
+  <path class="l" d="M570,406V434"/>
+  <path class="d" d="M740,560C752,420 752,250 740,220"/>
+</svg>
