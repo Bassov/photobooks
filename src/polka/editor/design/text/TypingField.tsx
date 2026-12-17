@@ -8,6 +8,7 @@ import {
 import { dispatchBookOp } from '../../../../editor/bookStore'
 import { getTyping, typeIn, type Typing } from '../state/typing'
 import { bookText, caretOf } from './textModel'
+import { copyPick, isLive, pasteParts } from './usePicks'
 
 /* The unseen field typing goes through (Spec rd-prod-w3 R6, §10 P27b): a real `<textarea>`, so IME, dictation, the
    system clipboard, Shift ↑ ↓, Ctrl Shift ← → and Ctrl Z are the browser's own. Its value is the frame's text with
@@ -146,6 +147,19 @@ export function TypingField({
       if (on && to !== null && to === field.closest('.pk-design-table'))
         field.focus({ preventScroll: true })
     }
+    // the system clipboard: a live part goes out as its `{tag}` and comes back in as the part (P27c)
+    const copy = (e: ClipboardEvent) => {
+      copyPick(field, e, false)
+    }
+    const cut = (e: ClipboardEvent) => {
+      copyPick(field, e, true)
+    }
+    const paste = (e: ClipboardEvent) => {
+      pasteParts(field, e, isLive(spreadId, now.current.frameId))
+    }
+    field.addEventListener('copy', copy)
+    field.addEventListener('cut', cut)
+    field.addEventListener('paste', paste)
     field.addEventListener('blur', blur)
     field.addEventListener('input', input)
     field.addEventListener('keydown', key)
@@ -153,6 +167,9 @@ export function TypingField({
     field.addEventListener('select', read)
     document.addEventListener('selectionchange', read)
     return () => {
+      field.removeEventListener('copy', copy)
+      field.removeEventListener('cut', cut)
+      field.removeEventListener('paste', paste)
       field.removeEventListener('blur', blur)
       field.removeEventListener('input', input)
       field.removeEventListener('keydown', key)

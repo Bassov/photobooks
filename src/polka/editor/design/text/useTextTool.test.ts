@@ -199,14 +199,13 @@ describe('makeTextFrame', () => {
 })
 
 describe('the table’s presses', () => {
-  it('while typing: a handle keeps it (sizing), the frame’s words move the caret, elsewhere it ends', () => {
+  it('while typing: a handle keeps it (sizing), the frame’s words keep it (their picks are `usePicks`’), elsewhere it ends', () => {
     startTyping('s1', 't', 5)
     pressForTyping('s1', table(), press(el('[data-hit]')))
     expect(getTyping()).toMatchObject({ at: 5 })
     typeIn({ ...(getTyping() ?? { frameId: 't', key: 'k' }), at: 2, from: 1 })
     pressForTyping('s1', table(), press(el('[data-word]'), 30, 30))
-    // the engine's box holds no lines here: the click goes to the words' end
-    expect(getTyping()).toMatchObject({ frameId: 't', at: 5, from: 5 })
+    expect(getTyping()).toMatchObject({ frameId: 't', at: 2, from: 1 })
     pressForTyping('s1', table(), press(el('[data-word]'), 30, 30, 2))
     expect(getTyping()).not.toBeNull()
     pressForTyping('s1', table(), press(el('[data-frame="p"]')))
