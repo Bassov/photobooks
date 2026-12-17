@@ -71,32 +71,92 @@ test.describe('kit shelf frame-budget gates', () => {
     await frames(page, 30)
     const run = await site(page).evaluate(
       (root) =>
-        new Promise<{ frames: number[]; wheels: number }>((done) => {
-          const room = root.querySelector('.ps-room')
-          if (!room) throw new Error('no room')
-          const out = { frames: [] as number[], wheels: 0 }
-          const t0 = performance.now()
-          let prev = t0
-          const tick = (now: number) => {
-            if (now > t0) out.frames.push(now - prev)
-            prev = now
-            // along the row and back, 12 px a frame: ~1.4 s each way
-            room.dispatchEvent(
-              new WheelEvent('wheel', {
-                deltaY: now - t0 < 1500 ? 12 : -12,
-                bubbles: true,
-                cancelable: true,
-              }),
-            )
-            out.wheels++
-            if (now - t0 < 3000) requestAnimationFrame(tick)
-            else done(out)
-          }
-          requestAnimationFrame(tick)
-        }),
+        new Promise<{ frames: number[]; wheels: number; long: string[] }>(
+          (done) => {
+            const room = root.querySelector('.ps-room')
+            if (!room) throw new Error('no room')
+            const out = {
+              frames: [] as number[],
+              wheels: 0,
+              long: [] as string[],
+            }
+            // where a long frame's time went (the note only; the gate reads `frames`): the main thread's long animation
+            // frames, split into scripts, style and layout, and the rest up to the frame's end (paint, commit)
+            const loafs: {
+              start: number
+              end: number
+              scripts: number
+              style: number
+              render: number
+            }[] = []
+            const obs = new PerformanceObserver((list) => {
+              for (const e of list.getEntries()) {
+                const l = e as PerformanceEntry & {
+                  renderStart: number
+                  styleAndLayoutStart: number
+                  scripts?: { duration: number }[]
+                }
+                const end = e.startTime + e.duration
+                loafs.push({
+                  start: e.startTime,
+                  end,
+                  scripts: (l.scripts ?? []).reduce(
+                    (n, s) => n + s.duration,
+                    0,
+                  ),
+                  style: l.styleAndLayoutStart
+                    ? end - l.styleAndLayoutStart
+                    : 0,
+                  render: l.renderStart ? end - l.renderStart : 0,
+                })
+              }
+            })
+            obs.observe({ type: 'long-animation-frame' })
+            const stamps: number[] = []
+            const t0 = performance.now()
+            let prev = t0
+            const tick = (now: number) => {
+              if (now > t0) {
+                out.frames.push(now - prev)
+                stamps.push(now)
+              }
+              prev = now
+              // along the row and back, 12 px a frame: ~1.4 s each way
+              room.dispatchEvent(
+                new WheelEvent('wheel', {
+                  deltaY: now - t0 < 1500 ? 12 : -12,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              )
+              out.wheels++
+              if (now - t0 < 3000) requestAnimationFrame(tick)
+              else
+                setTimeout(() => {
+                  obs.disconnect()
+                  const ms = (n: number) => n.toFixed(0)
+                  out.frames.forEach((f, i) => {
+                    if (f <= 50) return
+                    const end = stamps[i] ?? 0
+                    const l = loafs.find(
+                      (x) => x.end > end - f && x.start < end,
+                    )
+                    out.long.push(
+                      `#${String(i)} ${ms(f)} ms: ` +
+                        (l
+                          ? `main thread ${ms(l.end - l.start)} ms (scripts ${ms(l.scripts)}, style+layout+paint ${ms(l.style)}, render ${ms(l.render)})`
+                          : 'no long animation frame on the main thread'),
+                    )
+                  })
+                  done(out)
+                }, 500)
+            }
+            requestAnimationFrame(tick)
+          },
+        ),
     )
     const worst = Math.max(...run.frames)
-    const note = `median frame ${median(run.frames).toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${String(run.frames.filter((f) => f > 50).length)} of ${String(run.frames.length)} over 50 ms`
+    const note = `median frame ${median(run.frames).toFixed(1)} ms, worst ${worst.toFixed(1)} ms, ${String(run.frames.filter((f) => f > 50).length)} of ${String(run.frames.length)} over 50 ms${run.long.map((l) => `; ${l}`).join('')}`
     test.info().annotations.push({ type: 'kit wheel run', description: note })
     expect(run.wheels, 'the run turned the wheel').toBeGreaterThan(10)
     expect(
