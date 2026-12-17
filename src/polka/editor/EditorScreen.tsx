@@ -23,6 +23,8 @@ import { Cover } from './slots/Cover'
 import { Design } from './slots/Design'
 import { Endpaper } from './slots/Endpaper'
 import { Making } from './slots/Making'
+import { MasterEdit } from './slots/MasterEdit'
+import { closeMaster, useMasterEdit } from './masters/state/edit'
 import { Plan } from './slots/Plan'
 import { Sheet } from './slots/Sheet'
 import { Shortcuts } from './slots/Shortcuts'
@@ -51,8 +53,18 @@ function startAgain(): void {
   end()
   cancelReplace()
   clearToasts()
+  closeMaster()
   resetView()
   resetMode()
+}
+
+/** The frame's view: a master is laid out as a spread. */
+function frameView(
+  view: EditorView,
+  master: boolean,
+): 'book' | 'cover' | 'spread' {
+  if (master) return 'spread'
+  return view === 'book' ? 'book' : view === 'cover' ? 'cover' : 'spread'
 }
 
 /** The editor (Spec rd-prod-w2 §4, §6): the kit's frame with the bar, the view's slot on the table, the Layouts
@@ -61,6 +73,7 @@ function startAgain(): void {
 export function EditorScreen() {
   const { view } = useView()
   const mode = useMode()
+  const editing = useMasterEdit()
   const { bookId } = useSyncExternalStore(
     subscribeProjectSession,
     getProjectSessionSnapshot,
@@ -79,8 +92,10 @@ export function EditorScreen() {
   useEffect(() => startAgain, [])
 
   const OnTable = ON_TABLE[view]
+  // a master open (rd-prod-w4 §7 P32a) stands over the view it was opened from
+  const master = editing !== null && mode === 'design'
   // Design shows on a spread; elsewhere the bar reads Design over the wave 2 slots (rd-prod-w3 §2)
-  const design = mode === 'design' && view === 'spread'
+  const design = master || (mode === 'design' && view === 'spread')
   const over = (
     <>
       <Making />
@@ -99,7 +114,7 @@ export function EditorScreen() {
     <>
       <EditorFrame
         mode={design ? 'design' : 'arrange'}
-        view={view === 'book' ? 'book' : view === 'cover' ? 'cover' : 'spread'}
+        view={frameView(view, master)}
         bar={
           <Bar
             onSize={() => {
@@ -108,7 +123,9 @@ export function EditorScreen() {
           />
         }
         table={
-          design ? (
+          master ? (
+            <MasterEdit over={over} />
+          ) : design ? (
             <Design over={over} />
           ) : (
             <TableArea over={over}>
@@ -118,7 +135,8 @@ export function EditorScreen() {
         }
         tableRef={table}
         beside={design ? null : <Sheet />}
-        tray={design ? <TrayLine /> : <Tray />}
+        // a master has no photos line: the table runs to the window's foot (the kit's MasterSurface)
+        tray={master ? null : design ? <TrayLine /> : <Tray />}
       />
       <Toasts table={table} view={view} />
       <FinishHost />

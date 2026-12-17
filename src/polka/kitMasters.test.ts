@@ -7,6 +7,8 @@ const modules = import.meta.glob<Record<string, unknown>>(
   [
     '../../uikit/src/masters/CarriedMaster/useMasterCarry.ts',
     '../../uikit/src/masters/EditBand/EditBand.tsx',
+    // the master's page (rd-prod-w4 §7 P32a)
+    '../../uikit/src/masters/MasterSurface/MasterBar.tsx',
     '../../uikit/src/masters/MasterMenu/MasterMenu.tsx',
     '../../uikit/src/masters/NameInPlace/NameInPlace.tsx',
     '../../uikit/src/masters/changeWord.ts',
@@ -30,8 +32,8 @@ describe('polka kit Masters door', () => {
     >()
   })
 
-  it('resolves each of the 12 Masters modules with runtime exports', () => {
-    expect(Object.keys(modules)).toHaveLength(12)
+  it('resolves each of the 13 Masters modules with runtime exports', () => {
+    expect(Object.keys(modules)).toHaveLength(13)
     for (const [file, mod] of Object.entries(modules)) {
       expect(Object.keys(mod).length, file).toBeGreaterThan(0)
     }

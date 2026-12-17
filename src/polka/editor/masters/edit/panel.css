@@ -1,0 +1,14 @@
+/* The master's panel: the kit's MasterInspector.css as it is (Studio kit.css `.k-note.mono`, line 275), the Page
+   numbers section's note under its switch, and the Name field's picked text (ink 16 %). */
+.pk-mi-name {
+  position: relative;
+}
+.pk-mi-name input::selection {
+  background: var(--master-name-pick);
+  color: var(--ink);
+}
+.pk-mi-note {
+  margin: 0;
+  font: 400 11.5px/1.4 var(--font-mono);
+  color: var(--ink-2);
+}

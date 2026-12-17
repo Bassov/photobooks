@@ -10,6 +10,7 @@ import {
 import { clearToasts, editorToasts } from '../state/toasts'
 import { masterOf } from './mastersModel'
 import { SectionHost } from './SectionHost'
+import { closeMaster, getMasterEdit } from './state/edit'
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 const letterOf = (id: string) => {
@@ -76,6 +77,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   clearToasts()
+  closeMaster()
 })
 
 describe('SectionHost', () => {
@@ -90,6 +92,16 @@ describe('SectionHost', () => {
     fireEvent.click(select())
     const options = await screen.findAllByRole('option')
     expect(options.map(words)).toEqual(['A Untitled', 'B Chapter', 'None'])
+  })
+
+  it('Edit master opens the spread’s master, back to the spread', () => {
+    render(<SectionHost spreadId="s2" />)
+    fireEvent.click(edit())
+    expect(getMasterEdit()).toEqual({
+      parentId: 'parent-1',
+      picked: false,
+      opener: null,
+    })
   })
 
   it('a spread with no master reads None and Edit master is off', () => {

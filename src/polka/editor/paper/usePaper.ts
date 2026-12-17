@@ -128,14 +128,15 @@ export function usePaper(
     }
   }, [snapshot, spreadId, pxPerMm])
 
-  if (snapshot === undefined || index < 0) {
+  // a master (wave 4) has a snapshot but no place among the spreads: a pair with no pages
+  if (snapshot === undefined) {
     return undefined
   }
   return {
     resolved: snapshot.resolved,
     pxPerMm,
     side,
-    pages: pageLabel(index, spreadIds.length),
+    pages: index < 0 ? '' : pageLabel(index, spreadIds.length),
     previewUrlFor: (assetId) =>
       resolveSpreadPreviewUrl(
         assetId,

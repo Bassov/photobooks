@@ -6,6 +6,8 @@ import {
 } from '../../../editor/bookStore'
 import { TagMenu, type RowMaster } from '../../kitMasters'
 import { masterOf, rowMasters } from './mastersModel'
+import { editMaster } from './edit/open'
+import { tagOpener } from './state/edit'
 import { applyMaster } from './useApplyMaster'
 
 /** The book's masters, once per book for all of its tags. */
@@ -22,7 +24,7 @@ function mastersOf(book: Book): RowMaster[] {
 /**
  * A spread's master tag in its label row (Spec rd-prod-w4 §6 P31b): kit `TagMenu` over the book's masters, the
  * spread's ticked (`None` when it has none, then no last row). A pick goes through `applyMaster`; `Edit master A`
- * opens nothing until P32a. Tab from the focused spread goes to its tag and Shift Tab back (the kit's).
+ * opens that master's page (P32a), whose `Done` gives this tag the focus again. Tab from the focused spread goes to its tag and Shift Tab back (the kit's).
  */
 export function TagHost({ index, pages }: { index: number; pages: string }) {
   const book = useSyncExternalStore(subscribeBookStore, getLayoutBookSnapshot)
@@ -38,6 +40,9 @@ export function TagHost({ index, pages }: { index: number; pages: string }) {
       {...(master && { master })}
       onPick={(next) => {
         applyMaster(spread.id, next)
+      }}
+      onEdit={(on) => {
+        editMaster(on, { opener: tagOpener(pages) })
       }}
     />
   )

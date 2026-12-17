@@ -26,9 +26,15 @@ const readTrim = () => getBookStoreSnapshot().book.settings.trim
 export function TableArea({
   children,
   over,
+  spread = false,
+  insets = INSETS,
 }: {
   children: ReactNode
   over?: ReactNode
+  /** One spread's table whatever the view (wave 4: a master opened from the whole book). */
+  spread?: boolean
+  /** Room the fit keeps clear (wave 4: the kit's `MASTER_INSETS`). */
+  insets?: Insets
 }) {
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
@@ -41,15 +47,15 @@ export function TableArea({
             part.live ? <b key={i}>{part.text}</b> : part.text,
           ),
         }
-  if (view !== 'spread') {
+  if (view !== 'spread' && !spread) {
     return (
-      <Table insets={INSETS} camera={false} bars={over} status={status}>
+      <Table insets={insets} camera={false} bars={over} status={status}>
         {children}
       </Table>
     )
   }
   return (
-    <Table insets={INSETS} bars={over} status={status}>
+    <Table insets={insets} bars={over} status={status}>
       <div className="po-table-spread" style={spreadBox(trim)}>
         {children}
       </div>

@@ -6,6 +6,7 @@ import {
 } from '../../../editor/bookStore'
 import { MasterSection, type MasterChoice } from '../../kitDesign'
 import { masterName, masterOf } from './mastersModel'
+import { editMaster } from './edit/open'
 import './section.css'
 import { applyMaster } from './useApplyMaster'
 
@@ -28,7 +29,8 @@ function choicesOf(book: Book): MasterChoice[] {
 /**
  * The Master section of the Spread panel (Spec rd-prod-w4 §6 P31c): kit `MasterSection` over the book's masters,
  * the spread's own ticked (`None` when it has none, then `Edit master` is off). A pick goes through `applyMaster`,
- * as a tag's pick and a drop do. `Edit master` opens nothing until P32a; the changed items' list is P33b's.
+ * as a tag's pick and a drop do. `Edit master` opens the master's page (P32a), whose `Done` comes back to this spread; the changed items' list
+ * is P33b's.
  */
 export function SectionHost({ spreadId }: { spreadId: string }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook)
@@ -40,6 +42,9 @@ export function SectionHost({ spreadId }: { spreadId: string }) {
       master={masterOf(book, spread)}
       onMaster={(letter) => {
         applyMaster(spreadId, letter)
+      }}
+      onEdit={() => {
+        editMaster(masterOf(book, spread))
       }}
       changes={[]}
       onReset={noop}

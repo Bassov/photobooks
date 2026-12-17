@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { bookPageNumberPosition } from '../../../../core/pageNumbers'
+import { pageNumberPosition } from '../../../../core'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+  subscribeBookStore,
+} from '../../../../editor/bookStore'
+import { Link, NumberField, Section, Switch, TextField } from '../../../kit'
+import {
+  gridValue,
+  Inspector,
+  InspectorHeader,
+  type GridKey,
+} from '../../../kitDesign'
+import { usedOn } from '../../../kitMasters'
+import { sameOp } from '../../design/grid/gridValues'
+import { masterName, usedPages } from '../mastersModel'
+import { renameMaster } from '../rowActions'
+import { holdSameOff, isSameOff, unpick } from '../state/edit'
+import { gridOp, masterGrid, sameShown } from './gridValues'
+import './panel.css'
+
+const readBook = () => getBookStoreSnapshot().book
+
+/** The kit's Grid blocks (kit `MasterInspector`'s `BLOCKS`). */
+const BLOCKS: readonly (readonly {
+  key: GridKey
+  label: string
+  unit?: string
+}[])[] = [
+  [
+    { key: 'cols', label: 'Columns' },
+    { key: 'rows', label: 'Rows' },
+    { key: 'gutter', label: 'Gutter', unit: 'mm' },
+    { key: 'rowGap', label: 'Row gap', unit: 'mm' },
+  ],
+  [
+    { key: 'top', label: 'Top', unit: 'mm' },
+    { key: 'bottom', label: 'Bottom', unit: 'mm' },
+    { key: 'inside', label: 'Inside', unit: 'mm' },
+    { key: 'outside', label: 'Outside', unit: 'mm' },
+  ],
+]
+const MM = { maximumFractionDigits: 1 } as const
+const COUNT = { maximumFractionDigits: 0 } as const
+
+/** The master's name in place (the kit's `NameField`): Enter or leaving keeps it, trimmed; Esc or an empty field
+ *  leaves the old one. `picked`: a master just made opens with its name picked, to be typed over. */
+function NameField({
+  name,
+  picked,
+  onRename,
+}: {
+  name: string
+  picked: boolean
+  onRename: (name: string) => void
+}) {
+  const [draft, setDraft] = useState(name)
+  const [was, setWas] = useState(name)
+  const wrap = useRef<HTMLDivElement>(null)
+  const dropped = useRef(false)
+  if (was !== name) {
+    setWas(name)
+    setDraft(name)
+  }
+  useEffect(() => {
+    if (!picked) return
+    const input = wrap.current?.querySelector('input')
+    input?.focus()
+    input?.select()
+  }, [picked])
+  const keep = () => {
+    if (dropped.current) {
+      dropped.current = false
+      return
+    }
+    const t = draft.trim()
+    if (t !== '' && t !== name) onRename(t)
+    else setDraft(name)
+  }
+  return (
+    <div
+      ref={wrap}
+      className="pk-mi-name"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') keep()
+        else if (e.key === 'Escape' && e.target instanceof HTMLElement) {
+          e.preventDefault()
+          setDraft(name)
+          dropped.current = true
+          e.target.blur()
+          dropped.current = false
+        }
+      }}
+    >
+      <TextField
+        aria-label="Name"
+        value={draft}
+        onChange={setDraft}
+        onBlur={keep}
+      />
+    </div>
+  )
+}
+
+/**
+ * The master's panel with nothing selected (Spec rd-prod-w4 §7 P32a): the kit's `MasterInspector` composed here from
+ * the same parts (the kit part is held back from the door: app strict tsc). Header `Master A` / `Untitled, used on
+ * 3 spreads`; Name through `renameMaster` (trimmed, empty keeps); Grid through P24a's grid ops on the master's id (one
+ * step each; a number out of range stores nothing); `Same on all sides` read from the four margins, held off for the
+ * session; Page numbers `setParentPageNumbers` at the book's place. `Change in Book settings` is drawn off: the
+ * product's size button opens its Book settings without the kit's popover context.
+ */
+export function MasterPanel({
+  parentId,
+  picked,
+}: {
+  parentId: string
+  picked: boolean
+}) {
+  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const [off, setOff] = useState(() => isSameOff(parentId))
+  const parent = book.parents?.find((p) => p.id === parentId)
+  const grid = masterGrid(book, parentId)
+  if (parent === undefined || grid === null) return null
+  const { panel } = grid
+  const letter = panel.master ?? ''
+  const name = masterName(parent)
+  const same = sameShown(panel, off)
+  const numbers = pageNumberPosition(parent) !== null
+  const run = (op: ReturnType<typeof gridOp>) => {
+    if (op !== null) dispatchBookOp(op)
+  }
+  const block = (fields: (typeof BLOCKS)[number]) => (
+    <div className="pk-insp-g2 pk-insp-grid">
+      {fields.map(({ key, label, unit }) => (
+        <div key={key}>
+          <NumberField
+            label={label}
+            {...(unit !== undefined && { unit })}
+            value={gridValue(grid.grid, key)}
+            formatOptions={unit === undefined ? COUNT : MM}
+            onChange={(v) => {
+              if (!Number.isNaN(v)) run(gridOp(panel, key, v, same))
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+  return (
+    <Inspector
+      header={
+        <InspectorHeader
+          icon="spread"
+          title={`Master ${letter}`}
+          sub={`${name}, ${usedOn(usedPages(book, parentId).length)}`}
+        />
+      }
+    >
+      <Section title="Name">
+        <NameField
+          key={letter}
+          name={name}
+          picked={picked}
+          onRename={(next) => {
+            renameMaster(letter, next)
+            unpick()
+          }}
+        />
+      </Section>
+      <Section title="Grid">
+        {block(BLOCKS[0] ?? [])}
+        <div className="pk-insp-subhead">Margins</div>
+        {block(BLOCKS[1] ?? [])}
+        <Switch
+          className="pk-insp-switch"
+          isSelected={same}
+          onChange={(on) => {
+            holdSameOff(parentId, !on)
+            setOff(!on)
+            run(sameOp(panel, on))
+          }}
+        >
+          Same on all sides
+        </Switch>
+      </Section>
+      <Section title="Page numbers">
+        <Switch
+          className="pk-insp-switch"
+          isSelected={numbers}
+          onChange={(on) => {
+            dispatchBookOp({
+              type: 'setParentPageNumbers',
+              parentId,
+              position: on ? bookPageNumberPosition(book) : null,
+            })
+          }}
+        >
+          Show on this master
+        </Switch>
+        {numbers ? (
+          <>
+            <p className="pk-mi-note">In the outer corners, as 1, 2, 3</p>
+            <div className="pk-insp-links">
+              <Link isDisabled>Change in Book settings</Link>
+            </div>
+          </>
+        ) : (
+          <p className="pk-mi-note">Its spreads print no page numbers</p>
+        )}
+      </Section>
+    </Inspector>
+  )
+}
