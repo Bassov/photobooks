@@ -236,7 +236,6 @@ const body = (page: Page, id: string) =>
     .locator(`.pk-design-table .spread-frame[data-frame-id="${id}"]`)
     .locator('.spread-frame-body')
 
-/** px per mm of the paper now: the frame's drawn width over its book width. */
 /** px per mm the engine lays the paper out at (the camera's zoom is a transform over it). */
 async function pxPerMm(page: Page, id: string, widthMm: number) {
   const w = await body(page, id).evaluate((el) =>
