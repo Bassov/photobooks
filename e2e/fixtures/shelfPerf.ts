@@ -13,8 +13,13 @@ export const front = (page: Page): Locator =>
 
 /** `site.html?perf=1` (the sample site): the hooks loaded, the shelf ready and its books at rest. */
 export async function shelfWithPerf(page: Page): Promise<void> {
-  await page.goto('/site.html?perf=1')
+  await shelfAt(page, '/site.html?perf=1')
   await page.waitForFunction(() => window.__photobooksPerf !== undefined)
+}
+
+/** The shelf at `url` ready, its books at rest, the keys on it. */
+export async function shelfAt(page: Page, url = '/site.html'): Promise<void> {
+  await page.goto(url)
   const app = site(page).locator('.ps-app')
   await expect(app).toHaveClass(/\bis-ready\b/)
   await page.evaluate(() => document.fonts.ready)

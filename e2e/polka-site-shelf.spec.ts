@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { build, type Manifest, type Rolldown } from 'vite'
 import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
+import { near, nearAll } from './fixtures/shelfMeasure'
 import { expect, test } from './fixtures/coverage'
 
 // rd-prod-w8 §5 P46c polka-site-mount: `site.html`, the site's own bundle mounting the kit's shelf. M1 the shelf of
@@ -97,27 +98,6 @@ async function measure(page: Page, books = 8): Promise<Measure> {
     y: b.y - read.root.y,
   }))
   return { ...read, books: inRoot }
-}
-
-function near(got: Box, want: Box, what: string) {
-  for (const k of ['x', 'y', 'width', 'height'] as const)
-    expect(
-      Math.abs(got[k] - want[k]),
-      `${what} ${k}: ${String(got[k])} vs ${String(want[k])}`,
-    ).toBeLessThanOrEqual(0.5)
-}
-
-function nearAll(
-  got: (Box | undefined)[],
-  want: (Box | undefined)[],
-  what: readonly string[],
-) {
-  expect(got.length).toBe(want.length)
-  what.forEach((name, i) => {
-    const [g, w] = [got[i], want[i]]
-    if (!g || !w) throw new Error(`no ${name}`)
-    near(g, w, name)
-  })
 }
 
 function centre(box: Box | undefined) {

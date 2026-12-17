@@ -6,6 +6,12 @@ import type { Locator, Page, Route } from '@playwright/test'
 import type { SiteCatalogBook, SitePageInput } from '../src/site/siteInput'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
+import {
+  near,
+  nearAll,
+  shelfRead,
+  type ShelfRead,
+} from './fixtures/shelfMeasure'
 import { exportToDone, openFixture, useOpfsFolder } from './fixtures/siteExport'
 
 // rd-prod-w8 §8 P49b polka-site-swap: every export and publish writes the new shelf viewer (`site.html` →
@@ -167,6 +173,111 @@ async function shelfUp(page: Page): Promise<Locator> {
   return siteOf(page)
 }
 
+/** SH01's parts (M1) and the ones whose type it names. */
+const PARTS = [
+  '.ps-top',
+  '.ps-who-name',
+  '.ps-count',
+  '.ps-room',
+  '.ps-label-in',
+  '.ps-label-title',
+  '.ps-label-meta',
+  '.ps-foot',
+] as const
+const TYPED = [
+  '.ps-who-name',
+  '.ps-count',
+  '.ps-label-title',
+  '.ps-label-meta',
+  '.ps-foot',
+] as const
+
+/** The kit's shelf of `books` books (its `personal-site` scenario), read in `page` at 1440 × 900. */
+async function kitShelf(page: Page, books: number): Promise<ShelfRead> {
+  const scenario = `${String(books)} book${books === 1 ? '' : 's'}`
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(
+    `/uikit/#/full/personal-site?scenario=${encodeURIComponent(scenario)}&still=1`,
+  )
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await expect(page.locator('.pk-site .ps-b3d')).toHaveCount(books)
+  return shelfRead(page, PARTS, TYPED)
+}
+
+/**
+ * The dev server's `site.html` (the shelf, pinned to the kit by `polka-site-shelf` M1/S1) given the written page's own
+ * `#site-data`, read in `page` at 1440 × 900.
+ */
+async function devShelf(
+  page: Page,
+  html: Buffer | undefined,
+  books: number,
+): Promise<ShelfRead> {
+  const data = need(
+    /<script[^>]*id="site-data"[^>]*>[\s\S]*?<\/script>/.exec(
+      html?.toString('utf8') ?? '',
+    )?.[0],
+    '#site-data',
+  )
+  await page.route('**/site.html', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('</body>', `${data}</body>`)
+    await route.fulfill({ response, body })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/site.html')
+  await expect(page.locator('.pk-site .ps-b3d')).toHaveCount(books)
+  const read = await shelfRead(page, PARTS, TYPED)
+  await page.unroute('**/site.html')
+  return read
+}
+
+/** The written home stands as the dev shelf of the same data: every part and book within 0.5 px, the same type. */
+function sameShelf(ours: ShelfRead, dev: ShelfRead) {
+  expect(ours.root).toEqual(dev.root)
+  for (const sel of PARTS)
+    near(need(ours.parts[sel], sel), need(dev.parts[sel], sel), sel)
+  nearAll(
+    ours.books,
+    dev.books,
+    dev.books.map((_, i) => `book ${String(i)}`),
+  )
+  expect(ours.type).toEqual(dev.type)
+  expect(ours.count).toBe(dev.count)
+}
+
+/**
+ * The written home beside the kit's scenario of the same count: the same type and count; the header row, the name's
+ * line, the count and the footer's place, which no site's words move (the kit's sample has an intro under the name
+ * and `Make your own` in the footer, its books another trim).
+ */
+function asTheKit(ours: ShelfRead, kit: ShelfRead) {
+  expect(ours.root).toEqual(kit.root)
+  expect(ours.type).toEqual(kit.type)
+  expect(ours.count).toBe(kit.count)
+  const part = (r: ShelfRead, sel: string) => need(r.parts[sel], sel)
+  near(part(ours, '.ps-top'), part(kit, '.ps-top'), '.ps-top', [
+    'x',
+    'y',
+    'width',
+  ])
+  near(part(ours, '.ps-who-name'), part(kit, '.ps-who-name'), '.ps-who-name', [
+    'x',
+    'y',
+    'height',
+  ])
+  near(part(ours, '.ps-count'), part(kit, '.ps-count'), '.ps-count')
+  const foot = (r: ShelfRead) => {
+    const b = part(r, '.ps-foot')
+    return { ...b, y: b.y + b.height }
+  }
+  near(foot(ours), foot(kit), '.ps-foot bottom', ['x', 'y', 'width'])
+  near(part(ours, '.ps-label-in'), part(kit, '.ps-label-in'), '.ps-label-in', [
+    'width',
+    'height',
+  ])
+}
+
 /* ── X1, X2: Export site from the old editor ── */
 
 test('X1 X2: an exported site, served, is the shelf; a book opens, turns and zooms; no three.js, no siteSystem CSS', async ({
@@ -231,6 +342,12 @@ test('X1 X2: an exported site, served, is the shelf; a book opens, turns and zoo
         .locator('.ps-who-name')
         .evaluate((el) => getComputedStyle(el).fontFamily),
     ).toMatch(/^"?Schibsted Grotesk"?,/)
+    // SH01's Musts (M1): the written home stands and sets as the dev shelf of the same data within 0.5 px (its fonts,
+    // its CSS urls), and as the kit's scenario of the same count where no site's words move a part
+    const ours = await shelfRead(viewer, PARTS, TYPED)
+    const books = ours.books.length
+    sameShelf(ours, await devShelf(page, files.get('index.html'), books))
+    asTheKit(ours, await kitShelf(page, books))
     // the book in hand is painted, not the paper
     const book = need(
       await shelf.locator('.ps-b3d').first().boundingBox(),

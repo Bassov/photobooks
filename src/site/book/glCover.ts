@@ -1,7 +1,6 @@
 /*
  * A site book's GL cover (D38): cover panels from the site facts and the
- * cover photo decode. Shared by the home's closed books (`book3dGl`) and the
- * room's open ones (`roomGl`) without either pulling in the other.
+ * cover photo decode, for the room's open books (`roomGl`).
  */
 import { siteTitleFace } from '../../render/coverTitleFace'
 import type { SiteCatalogBook } from '../siteInput'
@@ -9,7 +8,7 @@ import { imageSrc } from '../siteUrl'
 import { ctx, cv } from './gl/canvas'
 import { thickCm, type GlBookInput } from './gl/types'
 
-export const FONT = '"Site Inter Display", system-ui, sans-serif'
+const FONT = '"Site Inter Display", system-ui, sans-serif'
 
 /** the front title's canvas font at `size` px: the book's serif Title font, else the site sans (D38) */
 export function titleFont(b: SiteCatalogBook, size: number): string {
@@ -20,7 +19,7 @@ export function titleFont(b: SiteCatalogBook, size: number): string {
 }
 
 /** the front panel: cloth, the cover photo (cover-fit), the title in the cover type (D38) */
-export function frontPanel(
+function frontPanel(
   b: SiteCatalogBook,
   photo: CanvasImageSource | null,
   px: number,
@@ -47,7 +46,7 @@ export function frontPanel(
 }
 
 /** the spine panel, top → bottom: the cloth, the spine text at the head, the year at the foot */
-export function spinePanel(b: SiteCatalogBook, px: number): HTMLCanvasElement {
+function spinePanel(b: SiteCatalogBook, px: number): HTMLCanvasElement {
   const H = px
   // the drawn thickness at this scale (the GL book's 12 px floor included)
   const T = thickCm({ pages: b.pageCount }, px / (b.trimMm.h / 10))
@@ -71,7 +70,7 @@ export function spinePanel(b: SiteCatalogBook, px: number): HTMLCanvasElement {
 }
 
 /** the back panel: the cloth */
-export function backPanel(b: SiteCatalogBook): HTMLCanvasElement {
+function backPanel(b: SiteCatalogBook): HTMLCanvasElement {
   const c = cv(4, 4)
   const x = ctx(c)
   x.fillStyle = b.spine.cloth
