@@ -37,9 +37,14 @@ import { mockWorkerSuccess } from './photo/photo.test-helpers'
 async function enterEditor(): Promise<void> {
   await attachMemoryLibraryForTests()
   startSessionEditor()
-  await waitFor(() => {
-    expect(screen.getByTestId('editor-shell')).toBeTruthy()
-  })
+  // The first mount of the full shell is cold (~1.3 s on an idle host, past
+  // waitFor's 1 s default); stay inside the 5 s test budget.
+  await waitFor(
+    () => {
+      expect(screen.getByTestId('editor-shell')).toBeTruthy()
+    },
+    { timeout: 4_000 },
+  )
 }
 
 describe('App editor shell', () => {

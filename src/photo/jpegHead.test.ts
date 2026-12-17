@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { encode as jpegEncode } from 'jpeg-js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ensurePhotoFixtures,
   photoFixturePaths,
@@ -53,6 +53,11 @@ function asBuffer(nodeBuf: Buffer): ArrayBuffer {
   return copy.buffer
 }
 
+// Once per file: the fixture writers are five synchronous node processes.
+beforeAll(() => {
+  ensurePhotoFixtures({ includeLargeJpeg: false })
+})
+
 describe('isJpegSoi', () => {
   it.each([
     [new Uint8Array([]), false],
@@ -92,7 +97,6 @@ describe('parseJpegHead', () => {
   })
 
   it('reads SOF size and orientation from the orientation fixture', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.orientation.mockResolvedValue(6)
 
@@ -106,7 +110,6 @@ describe('parseJpegHead', () => {
   })
 
   it('rejects a two-byte SOI-only EXIF thumb payload (unknown size)', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockResolvedValue(new Uint8Array([0xff, 0xd8]))
 
@@ -116,7 +119,6 @@ describe('parseJpegHead', () => {
   })
 
   it('returns a copy of the embedded JPEG thumb of an upright photo', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     const thumb = new Uint8Array(
       jpegEncode({ data: new Uint8Array(8 * 4 * 4), width: 8, height: 4 }, 80)
@@ -131,7 +133,6 @@ describe('parseJpegHead', () => {
   })
 
   it('drops an unrotated landscape thumb of a portrait (orientation 6) photo', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.orientation.mockResolvedValue(6)
     // The fixture itself is a 40x20 landscape JPEG, like a raw IFD1 thumb.
@@ -154,7 +155,6 @@ describe('parseJpegHead', () => {
     it.each([2, 3, 4, 5, 6, 7, 8] as const)(
       'rejects the unrotated thumb for orientation %i',
       async (orientation) => {
-        ensurePhotoFixtures({ includeLargeJpeg: false })
         const original = readFileSync(photoFixturePaths.sampleOrient6)
         exifrApi.orientation.mockResolvedValue(orientation)
         exifrApi.thumbnail.mockResolvedValue(rawThumb())
@@ -166,7 +166,6 @@ describe('parseJpegHead', () => {
     )
 
     it('keeps a thumb of known size for orientation 1', async () => {
-      ensurePhotoFixtures({ includeLargeJpeg: false })
       const original = readFileSync(photoFixturePaths.sampleOrient6)
       exifrApi.orientation.mockResolvedValue(1)
       exifrApi.thumbnail.mockResolvedValue(rawThumb())
@@ -177,7 +176,6 @@ describe('parseJpegHead', () => {
     })
 
     it('rejects a thumb whose size cannot be read', async () => {
-      ensurePhotoFixtures({ includeLargeJpeg: false })
       const original = readFileSync(photoFixturePaths.sampleOrient6)
       exifrApi.orientation.mockResolvedValue(1)
       exifrApi.thumbnail.mockResolvedValue(
@@ -191,7 +189,6 @@ describe('parseJpegHead', () => {
   })
 
   it('treats absent EXIF thumb as null', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockResolvedValue(undefined)
 
@@ -201,7 +198,6 @@ describe('parseJpegHead', () => {
   })
 
   it('treats one-byte EXIF thumb payload as null', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockResolvedValue(new Uint8Array([0xff]))
 
@@ -211,7 +207,6 @@ describe('parseJpegHead', () => {
   })
 
   it('ignores non-Uint8Array thumbnail payloads from exifr', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockResolvedValue(
       new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer,
@@ -223,7 +218,6 @@ describe('parseJpegHead', () => {
   })
 
   it('treats corrupt EXIF thumb (no SOI) as null', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockResolvedValue(new Uint8Array([0x00, 0x01, 0x02]))
 
@@ -233,7 +227,6 @@ describe('parseJpegHead', () => {
   })
 
   it('treats thumbnail throw as null thumb without crashing', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     exifrApi.thumbnail.mockRejectedValue(new Error('bad ifd1'))
 
@@ -315,7 +308,6 @@ describe('parseJpegHead', () => {
   })
 
   it('falls back to raw width and height when orientation normalize throws', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const original = readFileSync(photoFixturePaths.sampleOrient6)
     normalizeOrientationMock.mockImplementation(() => {
       throw new RangeError('bad orientation transform')

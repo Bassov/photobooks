@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process'
+import os from 'node:os'
 import { describe, expect, it, vi } from 'vitest'
 import {
   LOCAL_FC_NUM_RUNS,
   configureLocalFcNumRuns,
   localFcNumRuns,
+  localMaxWorkers,
   main,
   mergeBase,
   vitestArgv,
@@ -31,13 +33,34 @@ function fakeSpawn(results = {}) {
   return { spawn, calls }
 }
 
+describe('localMaxWorkers', () => {
+  it.each([
+    // cpus, load1, workers
+    [14, 0, 13], // idle: Vitest's own default, CPUs − 1
+    [14, 0.4, 13],
+    [14, 1.5, 12], // a busy CPU is not free
+    [14, 6.9, 7],
+    [14, 10, 4],
+    [14, 11, 3], // the floor: a quarter of the CPUs
+    [14, 28, 3], // 2× nproc
+    [4, 0, 3],
+    [4, 8, 1],
+    [2, 0, 1],
+    [1, 0, 1],
+    [1, 5, 1],
+  ])('cpus %i at load %d → %i workers', (cpus, load1, workers) => {
+    expect(localMaxWorkers(cpus, load1)).toBe(workers)
+  })
+})
+
 describe('vitestArgv', () => {
   it('runs the tests changed since the base without global thresholds', () => {
-    expect(vitestArgv(SHA)).toEqual([
+    expect(vitestArgv(SHA, 5)).toEqual([
       'pnpm',
       'exec',
       'vitest',
       'run',
+      '--maxWorkers=5',
       '--changed',
       SHA,
       '--passWithNoTests',
@@ -52,11 +75,12 @@ describe('vitestArgv', () => {
   })
 
   it('runs the full suite with thresholds when there is no base', () => {
-    expect(vitestArgv(null)).toEqual([
+    expect(vitestArgv(null, 1)).toEqual([
       'pnpm',
       'exec',
       'vitest',
       'run',
+      '--maxWorkers=1',
       '--coverage',
       '--reporter=dot',
       '--silent',
@@ -126,9 +150,15 @@ describe('main', () => {
     const { spawn, calls } = fakeSpawn({ vitest: { status: 3 } })
     const lines = []
     expect(
-      main({ env: { PATH: '/bin' }, spawn, write: (s) => lines.push(s) }),
+      main({
+        env: { PATH: '/bin' },
+        spawn,
+        write: (s) => lines.push(s),
+        cpus: 14,
+        load1: 28,
+      }),
     ).toBe(3)
-    const [cmd, ...args] = vitestArgv(SHA)
+    const [cmd, ...args] = vitestArgv(SHA, 3)
     expect(calls[1]).toMatchObject({ cmd, args, opts: { stdio: 'inherit' } })
     expect(calls[1].opts.env).toEqual({
       PATH: '/bin',
@@ -162,8 +192,8 @@ describe('main', () => {
   it('falls back to the full suite and says so without a merge-base', () => {
     const { spawn, calls } = fakeSpawn({ base: { status: 128, stdout: '' } })
     const lines = []
-    main({ env: {}, spawn, write: (s) => lines.push(s) })
-    expect(calls[1].args).toEqual(vitestArgv(null).slice(1))
+    main({ env: {}, spawn, write: (s) => lines.push(s), cpus: 8, load1: 0 })
+    expect(calls[1].args).toEqual(vitestArgv(null, 7).slice(1))
     expect(lines).toEqual([
       'unit-changed: no merge-base with origin/main; running the full suite\n',
     ])
@@ -198,5 +228,9 @@ describe('main', () => {
     }
     expect(calls[0].args).toEqual(['merge-base', 'HEAD', 'abc123'])
     expect(calls[1].opts.env.UNIT_CHANGED_BASE).toBe('abc123')
+    // Workers come from the host's CPUs and load.
+    expect(calls[1].args[3]).toBe(
+      `--maxWorkers=${localMaxWorkers(os.availableParallelism(), os.loadavg()[0])}`,
+    )
   })
 })
