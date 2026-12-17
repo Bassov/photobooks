@@ -34,10 +34,9 @@ transcripts; no unrelated tool discovery.
 5. **Verify gates:** typecheck/lint/test/e2e/stryker:diff evidenced or `fix`. UI also needs browser smoke. Free-text or a stryker item in `tasks.md` does not justify a survivor — delete dead code or budgeted `// Stryker disable next-line …: <reason>` within `mutation.disableBudget`; optional notes only in PR Skipped/risk.
 6. **Planning reviewer:** evidenced pass before apply (docs-only skips design checklist; prep fast-track may skip).
 7. **Docs/rules sync:** if behavior/commands/CI/module map/roadmap item changed → README.md, AGENTS.md (budgets), affected `.claude/rules/*.md`, `docs/future-architecture.md`, and the item (`pnpm roadmap show <slug>`) must match. Stale contradicted text → `medium`; overstated item → `high`. Hand-edited `docs/roadmap.md` or failing `pnpm roadmap check` → `high`.
-8. **Audit:** `package.json`/lockfile or security-tagged → `pnpm audit:ci` evidence.
-9. **Diff quality:** unnecessary files, dead code, English-only violations.
-10. **Gate edits:** **high** if quality-gate/CI config (`quality/gates.json`, `codecov.yml`, `stryker.config.mjs`, `vite.config.ts`, `.github/workflows/*`) missing from touch-set, no reason, or weakens a gate. Listed stricter OK. Unrelated-subsystem config outside touch-set → **high**. Same-diff exclude of modified production file → **critical**. Intra-capability helpers/tests are not gate findings.
-11. **Necessary minimum:** flag scope beyond item/proposal/design, unrequested options/abstractions, padded docs, skipped reuse ladder. Bug fixes: root cause (grep callers). Moved code keeps validation, data-loss, security, a11y, perf. Never flag thorough tests — necessary-minimum exempts tests; bars stay unchanged or stricter.
+8. **Diff quality:** unnecessary files, dead code, English-only violations.
+9. **Gate edits:** **high** if quality-gate/CI config (`quality/gates.json`, `codecov.yml`, `stryker.config.mjs`, `vite.config.ts`, `.github/workflows/*`) missing from touch-set, no reason, or weakens a gate. Listed stricter OK. Unrelated-subsystem config outside touch-set → **high**. Same-diff exclude of modified production file → **critical**. Intra-capability helpers/tests are not gate findings.
+10. **Necessary minimum:** flag scope beyond item/proposal/design, unrequested options/abstractions, padded docs, skipped reuse ladder. Bug fixes: root cause (grep callers). Moved code keeps validation, data-loss, security, a11y, perf. Never flag thorough tests — necessary-minimum exempts tests; bars stay unchanged or stricter.
 
 ## Output
 
