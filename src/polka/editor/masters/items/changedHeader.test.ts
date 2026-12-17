@@ -70,5 +70,11 @@ describe('changedHeaderOf', () => {
     expect(changedHeaderOf(PANEL)).toBe(PANEL.header)
     choose('s2', ['parent-1-pn-l'])
     expect(changedHeaderOf(PANEL)).toBe(PANEL.header)
+    // no spread open: the picked copy's spread
+    resetView()
+    choose('s2', ['c2'])
+    expect(changedHeaderOf(PANEL).sub).toBe('Page 2, changed from master A')
+    resetFrameSelection()
+    expect(changedHeaderOf(PANEL)).toBe(PANEL.header)
   })
 })

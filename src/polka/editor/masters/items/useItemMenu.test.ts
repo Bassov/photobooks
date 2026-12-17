@@ -7,7 +7,7 @@ import {
   undoBook,
 } from '../../../../editor/bookStore'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
-import { currentPicks } from '../../design/select/usePress'
+import { choose, currentPicks } from '../../design/select/usePress'
 import { open, resetView } from '../../state/view'
 import { clearToasts, editorToasts } from '../../state/toasts'
 import { spreadItems, type ItemBox } from './itemsModel'
@@ -15,7 +15,7 @@ import { masterBook, run } from './testing/itemsBook'
 import {
   actOnItem,
   closeItemMenu,
-  ITEM_ROWS,
+  itemRows,
   openItemMenu,
   overrideItem,
   sayWhence,
@@ -66,11 +66,11 @@ afterEach(() => {
 
 describe('the item menu’s rows', () => {
   it('are the kit’s: two for a master’s item, a rule above Reset in a changed one’s', () => {
-    expect(ITEM_ROWS.master.map((r) => r.label)).toEqual([
-      'Override on this spread',
-      'Hide on this spread',
+    expect(itemRows('master')).toEqual([
+      { id: 'override', label: 'Override on this spread' },
+      { id: 'hide', label: 'Hide on this spread' },
     ])
-    expect(ITEM_ROWS.changed).toEqual([
+    expect(itemRows('changed')).toEqual([
       { id: 'edit', label: 'Edit text', keys: 'Enter' },
       { id: 'reset', label: 'Reset to master', rule: true },
       { id: 'hide', label: 'Hide on this spread' },
@@ -87,6 +87,7 @@ describe('openItemMenu', () => {
     expect(result.current).toEqual(menuOf('head'))
     expect(currentPicks('s2')).toEqual([])
     const id = overrideItem('s2', itemOf('note'))
+    choose('s2', [])
     act(() => {
       closeItemMenu()
     })

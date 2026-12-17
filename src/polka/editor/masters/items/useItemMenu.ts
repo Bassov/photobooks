@@ -32,16 +32,17 @@ export interface ItemRow {
 }
 
 /** The kit's `ItemMenu` rows: two for a master's item, three for a changed one (no clipboard, order or Delete). */
-export const ITEM_ROWS: Readonly<Record<ItemMenuKind, readonly ItemRow[]>> = {
-  master: [
-    { id: 'override', label: 'Override on this spread' },
-    { id: 'hide', label: 'Hide on this spread' },
-  ],
-  changed: [
-    { id: 'edit', label: 'Edit text', keys: 'Enter' },
-    { id: 'reset', label: 'Reset to master', rule: true },
-    { id: 'hide', label: 'Hide on this spread' },
-  ],
+export function itemRows(kind: ItemMenuKind): readonly ItemRow[] {
+  return kind === 'master'
+    ? [
+        { id: 'override', label: 'Override on this spread' },
+        { id: 'hide', label: 'Hide on this spread' },
+      ]
+    : [
+        { id: 'edit', label: 'Edit text', keys: 'Enter' },
+        { id: 'reset', label: 'Reset to master', rule: true },
+        { id: 'hide', label: 'Hide on this spread' },
+      ]
 }
 
 /** The kit's `ITEM_MENU_W`: the frame menu's width. */

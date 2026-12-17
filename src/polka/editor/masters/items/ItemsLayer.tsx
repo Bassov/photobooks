@@ -45,7 +45,7 @@ import {
   actOnItem,
   closeItemMenu,
   ITEM_MENU_W,
-  ITEM_ROWS,
+  itemRows,
   openItemMenu,
   overrideItem,
   sayWhence,
@@ -266,7 +266,7 @@ function ItemMenuAt({ open }: { open: OpenMenu }) {
           }}
           onClose={closeItemMenu}
         >
-          {ITEM_ROWS[open.kind].flatMap((r) => [
+          {itemRows(open.kind).flatMap((r) => [
             ...(r.rule ? [<MenuRule key={`${r.id}-rule`} />] : []),
             <MenuItem
               key={r.id}

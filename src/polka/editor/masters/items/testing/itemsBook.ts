@@ -29,7 +29,7 @@ export function masterBook(): Book {
   // the head's words are the live part `Title` alone (no op makes a master's text live today)
   return {
     ...book,
-    parents: (book.parents ?? []).map((p) => ({
+    parents: book.parents?.map((p) => ({
       ...p,
       frames: p.frames.map((f) =>
         f.id === 'head'

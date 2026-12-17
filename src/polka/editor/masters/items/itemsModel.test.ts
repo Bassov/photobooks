@@ -100,6 +100,43 @@ describe('spreadItems', () => {
     ).toEqual(['l', 'l'])
   })
 
+  it('the spread’s own texts are no items; a copied text stays with the numbers off; a box on the fold is the right page’s', () => {
+    const book = run(
+      masterBook(),
+      {
+        type: 'addTextFrame',
+        spreadId: 's2',
+        rect: { x: 10, y: 10, width: 20, height: 10 },
+        id: 'mine',
+      },
+      {
+        type: 'overrideParentFrame',
+        spreadId: 's2',
+        parentFrameId: 'note',
+        id: 'c1',
+      },
+      { type: 'setParentPageNumbers', parentId: 'parent-1', position: null },
+      {
+        type: 'addTextFrame',
+        spreadId: 'parent-1',
+        rect: { x: 170, y: 50, width: 60, height: 10 },
+        id: 'fold',
+      },
+      {
+        type: 'addTextFrame',
+        spreadId: 'parent-1',
+        rect: { x: 150, y: 70, width: 40, height: 10 },
+        id: 'near',
+      },
+    )
+    expect(summary(need(spreadItems(book, 's2')).items)).toEqual([
+      'head head head r false',
+      'fold fold text r false',
+      'near near text l false',
+      'c1 note text l true',
+    ])
+  })
+
   it('none for a spread that takes no master or is not in the book', () => {
     const book = run(masterBook(), {
       type: 'setSpreadParent',
