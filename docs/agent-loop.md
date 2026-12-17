@@ -131,6 +131,7 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 
 - `pnpm agent manual-qa` (N/A non-UI): scenarios from roadmap Browser/Perf + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox).
 - Skill `ui-review` when UI in scope; Security Review when tagged / security surface.
+- An item whose output is a file the Owner opens (PDF, image) renders ≥3 pages with `pnpm pdf:pages <file.pdf> --pages 1-4` and Reads them before exit.
 - Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 
 ### 10–11 · Finalize
