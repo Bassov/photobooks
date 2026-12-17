@@ -1,5 +1,5 @@
 // The book as a 3D object: one solid thing with a hinge, a page block and leaves. Port of the Studio's
-// core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged. Classes carry the
+// core/book3d.js (spec rd-shelf 1), line by line: every pose, spring and number unchanged except the three row rules of kit-shelf-perf. Classes carry the
 // site's prefix `ps-` (spec rd-shelf 2). CSS 3D transforms only. Faces come from engine.ts; motion is
 // spring-driven and interruptible. Styles: book3d.css.
 import { logoInline } from "./brand"
@@ -220,6 +220,8 @@ export const POSES: Record<PoseName, { ry: number; rx: number; rz: number; cover
   ajar: { ry: -10, rx: 0, rz: 0, cover: 158, flat: 0, fan: 1.5 },
   flat: { ry: 0, rx: 0, rz: 0, cover: 180, flat: 1, fan: 0 },
 }
+// the covers' raster scale while the book stands in the row: seen at 2° or less, half the layer loses nothing (kit-shelf-perf)
+const ROW_COVER = 0.5
 
 const L = ((): [number, number, number] => {
   const v: [number, number, number] = [-0.2, -0.63, 0.75],
@@ -306,6 +308,7 @@ export class Book3D {
   private _sharp = false
   private _sharpSpine = false
   private _ajar?: boolean
+  private _shelved?: boolean
   private _sq?: string
   private _waiters?: (() => void)[]
   private _rt?: ReturnType<typeof setTimeout>
@@ -513,8 +516,9 @@ export class Book3D {
       st.setProperty("--rs", String(rs))
       st.setProperty("--irs", (1 / rs).toFixed(6))
     }
-    // the covers of a book standing in the row or lying in the pile are seen edge-on: they stay small
-    this._covers(out ? rs : 1)
+    // the covers of a book standing in the row or lying in the pile are seen edge-on: they stay small; in the row,
+    // seen at 2° or less, half size (kit-shelf-perf); the pile's top cover is seen from above and stays at 1
+    this._covers(out ? rs : this.pose === "spine" ? ROW_COVER : 1)
     if (rsl !== this.rsl) {
       this.rsl = rsl
       st.setProperty("--rsl", String(rsl))
@@ -667,6 +671,28 @@ export class Book3D {
     if (ajar !== this._ajar) {
       this._ajar = ajar
       this.el.classList.toggle("is-ajar", ajar)
+    }
+    // standing still in the row with the eye between its foot and top: the back board's inner face is hidden by
+    // the front board (book3d.css hides it then). Its own camera only: the global one may be the hand's.
+    const still = (v: number) => Math.abs(v) <= 0.01
+    const cam = this.cam
+    const shelved =
+      this.pose === "spine" &&
+      !ajar &&
+      Math.abs(ry - 90) <= 20 &&
+      still(p.tip.x) &&
+      still(p.rx.x) &&
+      still(p.rz.x) &&
+      still(p.lift.x) &&
+      still(p.out.x) &&
+      still(z) &&
+      Math.abs(sc - 1) <= 0.0005 &&
+      cam != null &&
+      y - H < cam.oy &&
+      cam.oy < y
+    if (shelved !== this._shelved) {
+      this._shelved = shelved
+      this.el.classList.toggle("is-shelved", shelved)
     }
     if (!ajar && this._forget) {
       this._forget = false

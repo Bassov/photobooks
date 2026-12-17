@@ -805,7 +805,8 @@ test('S4 100 books: only the books within 40 px of the window are made; the whee
 // What `src/shelf` controls is the work its scripts do per frame: (a) no long animation frame's scripts (their
 // duration holds their forced style and layout) over 50 ms; (b) the drawn frame no slower than the kit's own
 // `100 books` page on the same wheel run (median within 1.25×). The drawn frame itself (CSS 3D books on CI's
-// software compositor) is the kit's: its own `100 books` page misses 50 ms the same (a later kit-shelf item).
+// software compositor) is the kit's; since kit-shelf-unseen-faces it meets the kit's own gate (kit-shelf-frames):
+// (c) every frame under 58 ms (frames come in 16.7 ms steps: three meet it, four do not), the median at most 34 ms.
 test.describe('S4 shelf frame-budget gates', () => {
   test('S4 100 books: scripts under 50 ms a frame, frames as the kit in a 3 s wheel run', async ({
     page,
@@ -827,6 +828,14 @@ test.describe('S4 shelf frame-budget gates', () => {
       median(ours.frames),
       `(b) median frame within 1.25× the kit's — ${note}`,
     ).toBeLessThanOrEqual(1.25 * median(kit.frames))
+    expect(
+      Math.max(...ours.frames),
+      `(c) every frame under 58 ms — ${note}`,
+    ).toBeLessThan(58)
+    expect(
+      median(ours.frames),
+      `(c) median frame at most 34 ms — ${note}`,
+    ).toBeLessThanOrEqual(34)
   })
 })
 

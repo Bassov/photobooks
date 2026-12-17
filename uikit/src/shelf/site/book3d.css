@@ -1,4 +1,4 @@
-/* The book as a 3D object (CSS transforms only). Port of the Studio's core/book3d.css, every value unchanged; every
+/* The book as a 3D object (CSS transforms only). Port of the Studio's core/book3d.css, every value unchanged except the three row rules of kit-shelf-perf; every
    rule under the site's root `.pk-site`, classes with the site's prefix `ps-` (spec rd-shelf 2). Needs tokens.css
    and engine.css. Geometry lives in book3d.ts; this file is faces, paper and light. */
 
@@ -24,8 +24,8 @@
   -webkit-user-select: none;
   user-select: none;
   /* raster scale (book3d.ts _raster): the printed faces are laid out --rs times larger and scaled back by --irs = 1/--rs,
-     so their layers hold as many pixels as the screen shows. --rs is the spine's, --rsc the two covers' (1 while the
-     book stands in the row: they are edge-on there), --rsl the leaves' and the pages' under them */
+     so their layers hold as many pixels as the screen shows. --rs is the spine's, --rsc the two covers' (0.5 while the
+     book stands in the row: they are edge-on there; 1 in the pile), --rsl the leaves' and the pages' under them */
   --rs: 1;
   --irs: 1;
   --rsc: 1;
@@ -207,6 +207,10 @@
 }
 .pk-site .ps-b3d:not(.is-ajar) .ps-b3d-leaves,
 .pk-site .ps-b3d:not(.is-ajar) .ps-b3d-front-in { visibility: hidden; }
+/* not drawn because it cannot be seen: the last page under a shut cover; the back board's inner face of a book
+   standing in the row (kit-shelf-perf; these two and --rsc 0.5 in the row are the kit's, not the Studio demo's) */
+.pk-site .ps-b3d:not(.is-ajar) .ps-b3d-block-face,
+.pk-site .ps-b3d.is-shelved .ps-b3d-back-in { visibility: hidden; }
 
 /* paper pages that are not photo spreads: endpaper, title page, colophon */
 .pk-site .ps-b3d-paper {
