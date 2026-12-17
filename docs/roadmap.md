@@ -602,6 +602,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-text-panel](roadmap/P5/polka-text-panel.md) — Bug: /next-roadmap-item polka-text-panel
 - [ ] [feature] [polka-inspector-frame](roadmap/P5/polka-inspector-frame.md) — Bug: /next-roadmap-item polka-inspector-frame
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
+- [ ] [feature] [polka-frame-styles](roadmap/P5/polka-frame-styles.md) — Bug: /next-roadmap-item polka-frame-styles
 - [ ] [feature] [polka-layouts-custom](roadmap/P5/polka-layouts-custom.md) — Bug: /next-roadmap-item polka-layouts-custom
 - [ ] [feature] [polka-text-typing](roadmap/P5/polka-text-typing.md) — Bug: /next-roadmap-item polka-text-typing
 - [ ] [feature] [polka-text-picks](roadmap/P5/polka-text-picks.md) — Bug: /next-roadmap-item polka-text-picks

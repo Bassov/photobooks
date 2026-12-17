@@ -17,8 +17,8 @@ import { setFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { Frame } from './slots/Frame'
 
-// Spec rd-prod-w3 §9 P25b: the Frame section of one frame — X, Y, W, H from its own page, Angle, Style (off until
-// P25c), Order, Lock; each committed field one undo step, clamped; locked, the five fields off.
+// Spec rd-prod-w3 §9 P25b: the Frame section of one frame — X, Y, W, H from its own page, Angle, Style (P25c:
+// StylesHost.test.tsx), Order, Lock; each committed field one undo step, clamped; locked, the five fields off.
 
 function seed(frames: BookFrame[], frameStyles: Book['frameStyles'] = {}) {
   resetBookStore({
@@ -200,25 +200,17 @@ describe('Frame slot', () => {
     expect(field('Line').value).toBe('0.3')
   })
 
-  it('changes nothing by a style choice until P25c', () => {
-    seed([{ ...hero, frameStyleId: 'hairline' }])
+  it("edits the frame's style by its numbers (P25c)", () => {
+    seed([{ ...hero, frameStyleId: 'hairline' }], {
+      hairline: { strokeMm: 0.3 },
+    })
     act(() => {
       pickFrame('hero')
     })
     render(<Frame />)
-    const before = getBookStoreSnapshot().book
     commit('Line', '1')
-    const style = screen.getByRole('button', { name: /Style/ })
-    act(() => {
-      style.focus()
-    })
-    fireEvent.keyDown(style, { key: 'ArrowDown' })
-    fireEvent.keyUp(style, { key: 'ArrowDown' })
-    for (const name of ['White mat', 'Save as a style…']) {
-      const option = screen.queryByRole('option', { name })
-      if (option !== null) fireEvent.click(option)
-    }
-    expect(getBookStoreSnapshot().book).toBe(before)
+    expect(getBookStoreSnapshot().book.frameStyles.hairline?.strokeMm).toBe(1)
+    expect(field('Line').value).toBe('1')
   })
 
   it('takes a selection of one when the view has no pick', () => {
