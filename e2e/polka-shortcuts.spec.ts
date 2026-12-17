@@ -205,6 +205,11 @@ test('H2 the editor: Esc and × close, the focus back on "…"; ? opens it', asy
   await shortcutsRow(page).click()
   await settled(page)
   await expect(close(page)).toBeFocused()
+  // the focus stays inside while it is open (Tab and Shift Tab wrap)
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key)
+    await expect(sheet(page).locator(':focus')).toHaveCount(1)
+  }
   await page.keyboard.press('Escape')
   await expect(sheet(page)).toHaveCount(0)
   await expect(editorMore(page)).toBeFocused()
