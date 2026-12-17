@@ -164,9 +164,10 @@ test('M1: the root is the window; no page scroll; → brings the next book to ha
   await site(page).locator('.ps-app').focus()
   await page.keyboard.press('ArrowRight')
   await expect(title).toHaveText('The garden year')
-  // no reader until P48a: Open does nothing
+  // P48a's reader: Open reads the book in hand and opens it (the app reads
+  // `is-reading` once its first pictures decode, not on the click itself)
   await site(page).locator('.ps-open').click()
-  await expect(site(page).locator('.ps-app')).not.toHaveClass(/\bis-reading\b/)
+  await expect(site(page).locator('.ps-app')).toHaveClass(/\bis-reading\b/)
 })
 
 test('M3: cover titles compute Inter Variable or Lora Variable; header and footer the chrome face', async ({
