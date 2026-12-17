@@ -46,6 +46,8 @@ function importsOf(path: string): string[] {
   const text = readFileSync(path, 'utf8')
   return [...text.matchAll(SPECIFIER)].flatMap((match) => {
     const specifier = match[1] ?? ''
+    // `new URL('.', base)`: a page's own directory, not a module
+    if (specifier === '.') return []
     const target = resolveImport(path, specifier)
     if (target === undefined && /^(\.|\/|@\/|~|#|src\/)/.test(specifier)) {
       unresolved.push(`${relative(ROOT, path)}: ${specifier}`)
@@ -80,7 +82,7 @@ function viewerEntries(): string[] {
 
 describe('publish credentials import boundary', () => {
   it('finds the viewer entry and the site modules', () => {
-    expect(viewerEntries()).toEqual([resolve(ROOT, 'src/site/main.tsx')])
+    expect(viewerEntries()).toEqual([resolve(ROOT, 'src/shelf/main.ts')])
     expect(sourcesUnder(SITE_DIR).length).toBeGreaterThan(10)
     expect(existsSync(CREDENTIALS)).toBe(true)
   })

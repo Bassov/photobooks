@@ -11,9 +11,9 @@ test.describe('site srcset of a cropped photo', () => {
     page,
   }) => {
     await page.goto(CROP)
-    // The CSS reader paints page 1 in the DOM (the GL reader in a canvas).
+    // The shelf's reader opens the book's page at page 1 (rd-prod-w8 P49b).
     const img = page
-      .getByTestId('ps-reader')
+      .locator('.ps-reader-front')
       .getByTestId('spread-frame-image')
       .first()
     await expect(img).toBeVisible()

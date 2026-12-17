@@ -120,14 +120,12 @@ export default defineConfig({
     modulePreload: {
       resolveDependencies: oldTreePreload.resolveDependencies,
     },
-    // Second entry: the static site viewer (prerendered pages hydrate it).
+    // Second entry: the static site viewer (`src/shelf/main.ts` mounts the shelf).
     // The derivative lab is dev-only: test builds (e2e) add it, deploy never.
     rolldownOptions: {
       input: {
         main: 'index.html',
         site: 'site.html',
-        // The new site (rd-prod-w8 §4), seen here until P49b swaps it in.
-        shelf: 'shelf.html',
         ...(withTestFixtures ? { lab: 'dev/derivative-lab.html' } : {}),
       },
       output: {
@@ -151,8 +149,16 @@ export default defineConfig({
   experimental: {
     // Lazy chunks (the site home's GL books) and their preload deps resolve
     // from the importing chunk, so an exported site finds them under viewer/.
-    renderBuiltUrl: (_file: string, { hostType }: { hostType: string }) =>
-      hostType === 'js' ? { relative: true } : undefined,
+    // A stylesheet's public files (`url(/fonts/…)`) resolve from the sheet
+    // too: the site's lazy sheets (the faces' `CoverView.css`) are copied as
+    // they are, and `assets/../fonts/` is `/fonts/` in the app.
+    renderBuiltUrl: (
+      _file: string,
+      { hostType, type }: { hostType: string; type: string },
+    ) =>
+      hostType === 'js' || (hostType === 'css' && type === 'public')
+        ? { relative: true }
+        : undefined,
   },
   server: {
     headers: { ...isolationHeaders },

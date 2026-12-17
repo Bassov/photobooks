@@ -12,12 +12,12 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, type Box } from './fixtures/restingBoxes'
 import { expect, test } from './fixtures/coverage'
 
-// rd-prod-w8 §7 P48a polka-site-reader: the personal site's reader opens a product book on `shelf.html`. Every row of
+// rd-prod-w8 §7 P48a polka-site-reader: the personal site's reader opens a product book on `site.html`. Every row of
 // the §7 table and the Musts R1–R9 against the kit's `site-lightbox` (`/uikit/#/full/site-lightbox?scenario=…`).
 
 const KIT = (scenario: string) =>
   `/uikit/#/full/site-lightbox?scenario=${encodeURIComponent(scenario)}&still=1`
-const SHELF8 = '/shelf.html?books=8'
+const SHELF8 = '/site.html?books=8'
 const DUBLIN = 'Dublin, on foot'
 const STILL = { frames: 10, quietMs: 400, capMs: 6000 }
 
@@ -173,7 +173,7 @@ const threeBooks = (): Published => ({
   author: 'A. Photographer',
 })
 
-/** Serves `shelf.html` with the site's data, its `book.json`s and photo files; returns the files asked. */
+/** Serves `site.html` with the site's data, its `book.json`s and photo files; returns the files asked. */
 async function publish(page: Page, { books, author }: Published) {
   const base = sampleCatalog()
   const entries: SiteCatalogBook[] = books.map((b, i) => {
@@ -191,7 +191,7 @@ async function publish(page: Page, { books, author }: Published) {
     books: entries,
   }
   const json = JSON.stringify(input).replaceAll('<', '\\u003c')
-  await page.route('**/shelf.html', async (route) => {
+  await page.route('**/site.html', async (route) => {
     const response = await route.fetch()
     const body = (await response.text()).replace(
       '</body>',
@@ -220,11 +220,11 @@ async function publish(page: Page, { books, author }: Published) {
     const own: SitePageInput = {
       ...b,
       path: `books/${key}/`,
-      catalogHref: '../../shelf.html',
+      catalogHref: '../../site.html',
       entry,
     }
     const data = JSON.stringify(own).replaceAll('<', '\\u003c')
-    const response = await route.fetch({ url: `${url.origin}/shelf.html` })
+    const response = await route.fetch({ url: `${url.origin}/site.html` })
     const body = (await response.text()).replace(
       '</body>',
       `<script type="application/json" id="site-data">${data}</script></body>`,
@@ -353,7 +353,7 @@ test('opening: the book stays in hand until its first pictures are decoded, then
     await gate
     await route.fallback()
   })
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await page.keyboard.press('Enter')
   // held (under the kit's 1500 ms cap): closed, in hand
   await realTime(page, 1000)
@@ -371,7 +371,7 @@ test('opening: a book.json that does not come leaves the book closed in hand wit
 }) => {
   const three = threeBooks()
   await publish(page, { ...three, books: [404, ...three.books.slice(1)] })
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   const title = await inHand(page).textContent()
   await page.keyboard.press('Enter')
   await expect(site(page).locator('.ps-toast')).toContainText(
@@ -390,7 +390,7 @@ test('a published book: book.json beside its page, its pictures from the book pa
   page.on('request', (r) => {
     if (r.url().endsWith('book.json')) json.push(new URL(r.url()).pathname)
   })
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   expect(json).toEqual([`/books/${KEYS[0] ?? ''}/book.json`])
   await expect(front(page).locator('.ps-rd-r .ps-t').first()).toBeVisible()
@@ -500,7 +500,7 @@ test('R4 RD05 zoom: + and − step by 1.5, Ctrl+wheel; zoomed, the face asks the
   page,
 }) => {
   const asked = await publish(page, threeBooks())
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   await go(page, 2)
   await expect(openFaces(page).first()).toBeVisible()
@@ -530,7 +530,7 @@ test('R5 RD06 All pages: G opens one cell a view at the thumb file; Enter on a c
   page,
 }) => {
   const asked = await publish(page, threeBooks())
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   await page.keyboard.press('g')
   const cells = front(page).locator('.ps-rd-grid .ps-rd-cell')
@@ -557,7 +557,7 @@ test('R5 a 120-page book: the first cells of All pages are drawn soon after the 
   page,
 }) => {
   await publish(page, { books: [long(sampleData('alps'), 120)] })
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   const t0 = Date.now()
   await page.keyboard.press('g')
@@ -601,7 +601,7 @@ test('R6 RD07 the end card: the next book on the shelf opens at its title', asyn
 test('R6 RD08 the only book: the end card has Close the book and no next', async ({
   page,
 }) => {
-  await shelf(page, '/shelf.html?books=1')
+  await shelf(page, '/site.html?books=1')
   await open(page)
   await page.keyboard.press('End')
   await expect(front(page).locator('.ps-rd-end')).toBeVisible()
@@ -616,7 +616,7 @@ test('R7 RD15 a file that fails: the empty frame, nothing said', async ({
 }) => {
   await publish(page, threeBooks())
   await page.route('**/photos/sized/c18-*', (route) => route.abort())
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   await go(page, 3)
   // lake's spread 2 is a panorama of the failing picture
@@ -628,7 +628,7 @@ test('R7 RD15 a file that fails: the empty frame, nothing said', async ({
 test('RD17 a picture on its way holds the paper colour', async ({ page }) => {
   await publish(page, threeBooks())
   await page.route('**/photos/sized/c18-*', () => undefined)
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   await go(page, 3)
   const half = front(page).locator('.ps-rd-r')
@@ -647,7 +647,7 @@ test('R8 RD16 a designed spread: the turned frame, its style and a Lora title co
   page,
 }) => {
   await publish(page, { books: [designed(sampleData('alps'))] })
-  await shelf(page, '/shelf.html')
+  await shelf(page, '/site.html')
   await open(page)
   await go(page, 4)
   // each open page is the whole spread clipped to its half: the title stands on the left page
@@ -700,7 +700,7 @@ test.describe('R9 the phone, 390 × 844', () => {
     await kit(page, 'Phone')
     const want = await parts(page, ['.ps-rd-bar', '.ps-rd-num'])
     await publish(page, threeBooks())
-    await shelf(page, '/shelf.html')
+    await shelf(page, '/site.html')
     await open(page)
     // lake: page 1, page 2 (page 3 blank: no card), the panorama 4–5, pages 6, 7, 8
     const labels: string[] = []
@@ -883,7 +883,7 @@ test.describe('R8 F2 on the phone, 390 × 844', () => {
   }) => {
     const data = designed(sampleData('alps'))
     await publish(page, { books: [data] })
-    await shelf(page, '/shelf.html')
+    await shelf(page, '/site.html')
     await open(page)
     // → until the page on screen holds the title
     const mine = await toTitlePage(page)
@@ -932,7 +932,7 @@ test.describe('R8 F2 on the phone, 390 × 844', () => {
 /* ── P48b polka-site-address: the address, the link and full screen (rd-prod-w8 §7 P48b, Musts A1–A7) ── */
 
 test.describe('P48b the address', () => {
-  const HOME = '/shelf.html'
+  const HOME = '/site.html'
   const pathOf = (page: Page) => {
     const url = new URL(page.url())
     return `${url.pathname}${url.hash}`
