@@ -13,7 +13,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const ROW = "110 pages, within Generic's 20–120"
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Finish' })
 

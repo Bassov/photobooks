@@ -9,6 +9,8 @@ import { expect, test } from './fixtures/coverage'
 // 90 ms after its cell, 45 ms after the one before it, flies 520 ms; the unused fly to the tray after the last cell,
 // 480 ms; the whole cells × step + 620 ms (≈ 2.1 s). Boxes ≤ 0.5 px; motion sampled per animation frame.
 
+test.use({ reducedMotion: 'no-preference' })
+
 const NEXT = '/uikit/'
 const SLUG = 'book-making'
 const TOAST = '91 photos from Thailand 2026'

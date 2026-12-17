@@ -13,7 +13,7 @@ const FILL = 'rgba(18, 19, 17, 0.055)'
 const TINT = 'rgba(18, 19, 17, 0.07)'
 const PAPER = [243, 244, 242]
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

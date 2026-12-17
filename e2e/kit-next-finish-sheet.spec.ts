@@ -19,7 +19,7 @@ const LIFTED =
 const EDGE = 'rgba(18, 19, 17, 0.16) 0px 0px 0px 1px'
 const FONT = '"Schibsted Grotesk"'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, slug: string, scenario: string) {
   await page.goto(

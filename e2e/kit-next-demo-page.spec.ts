@@ -62,6 +62,8 @@ const partsLog = (page: Page) =>
   )
 
 test.describe('kit-next demo page', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('#/demo opens on the first run, the product under the strip', async ({
     page,
   }) => {

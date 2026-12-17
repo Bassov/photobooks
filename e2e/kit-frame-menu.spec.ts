@@ -129,6 +129,7 @@ test.beforeEach(async ({ page }) => {
 test('filled photo frame: 14 rows, 3 separators, 224 × 468.81 px, painted at the pointer, no row focused', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await fillFrame0(page)
   const f = hero(page).nth(0)
   const b = await rect(f)

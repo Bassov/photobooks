@@ -143,6 +143,8 @@ async function to(page: Page, x: number, y: number) {
 }
 
 test.describe('spread-list-panel: a spread carried (WB06)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the lifted paper: 266 × 99.75 at the label grip, 1.03 turned −0.6° on the lifted shadow, painted over the cells', async ({
     page,
   }) => {
@@ -373,6 +375,8 @@ test.describe('spread-list-panel: a spread carried (WB06)', () => {
 })
 
 test.describe('spread-list-panel: carried by the real pointer (WB01)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('a press on the label row carries after 4 px; a drop after the last spread moves it to the end', async ({
     page,
   }) => {

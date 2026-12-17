@@ -46,7 +46,6 @@ test.afterEach(async ({ page }) => {
 
 async function openWelcome(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.getByTestId('welcome-screen')).toBeVisible({
     timeout: 15_000,

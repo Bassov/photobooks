@@ -17,7 +17,7 @@ const DY = 186.81
 /** The sheet's first row, its top edge. */
 const ROW_Y = 111 + DY
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

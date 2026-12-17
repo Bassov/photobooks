@@ -240,6 +240,7 @@ const near = (a: number | null | undefined, b: number) =>
 test('kit-sync W3 (#/demo, Designer kit-sync Spec 7 = prod): layout picker — tiles, header, Save / Contact sheet row, My templates, ••• hover, page 1 templates and selection', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   // kit-sync W3 walk: fresh #/demo, library, book "Lake trip", a photo folder, a photo on spread p1, the frame picked
   const errs = watchErrors(page)
   await page.goto('/uikit/archive/#/demo')

@@ -309,6 +309,8 @@ test.describe('the drag (B01)', () => {
 })
 
 test.describe('the first run (A05, A01, A02)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('A05: the frame shown and the empty book lifted (−6 px, ×1.012; prints straightened); Esc puts it down', async ({
     page,
   }) => {

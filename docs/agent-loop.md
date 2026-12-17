@@ -102,6 +102,7 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 - **How:** `operations.apply` + skill `write-tests`.
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
 - Geometry/timing asserts → read through `e2e/fixtures/restingBoxes.ts` (waits animationsSettled, one evaluate); no home-made settled(), no wall-clock ms.
+- Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
 - Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
 
 ### 4 · First B

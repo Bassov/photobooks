@@ -359,6 +359,7 @@ test('every specimen is painted where it stands (nothing covers it)', async ({
 test('Button forms: rest, hover, Tab focus, mouse down, disabled, busy (spec 4)', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page)
   const v = (value: string) => resolved(page, 'background-color', value)
   const c = (value: string) => resolved(page, 'color', value)
@@ -769,6 +770,7 @@ test('Link and quiet link: rest, hover, Tab focus radius 3, disabled (rd-foundat
 test('Kbd, Keys, Rule and the Spinner at rest and under reduced motion (spec 4)', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page)
   const key = page.locator('#card-links .pk-kbd').first()
   expect(

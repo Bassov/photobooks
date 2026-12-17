@@ -11,7 +11,7 @@ const NEXT = '/uikit/'
 const INK_2 = 'rgb(91, 95, 89)'
 const INK_3 = 'rgb(142, 146, 139)'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, hash: string, ready: string) {
   await page.goto(`${NEXT}${hash}`)

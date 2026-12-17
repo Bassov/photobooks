@@ -447,6 +447,7 @@ test('index at 390 (15e): phone head, two-line group head, rows without slug, Ar
 test('a screen shot under the pointer, pressed, with the keyboard; a row under the pointer', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page)
   const shot = page.locator('.pk-idx-shot').first()
   const rest = await resolved(

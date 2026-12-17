@@ -25,7 +25,7 @@ const WHY =
 const FOLD_2 =
   'Saved in Polka/exports. Print on both sides and flip on the short edge. Stack the sheets in order, fold them in half and staple on the fold.'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 /** The page's clock, stood still before the page loads: the runs move only with `runFor`. */
 async function pausedClock(page: Page) {

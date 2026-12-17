@@ -173,6 +173,7 @@ test('the Feedback cards: side rows, order, spans', async ({ page }) => {
 })
 
 test('ProgressRow: run, wait, done, fail; the busy ring', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page)
   const rows = page.locator('#card-progress .pk-prog')
   await expect(rows).toHaveCount(4)

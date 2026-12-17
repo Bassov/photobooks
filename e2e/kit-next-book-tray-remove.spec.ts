@@ -81,6 +81,7 @@ async function expectCrossOn(page: Page, id: keyof typeof TILE) {
 test('TP01: the tile under the pointer is lifted 3 px with its cross and the tooltip naming Del', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Tile under the pointer')
   const t = tile(page, '89')
   await expect(t).toHaveAttribute('data-force', 'hover')
@@ -104,6 +105,7 @@ test('TP01: the tile under the pointer is lifted 3 px with its cross and the too
 test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on the cross, none once it leaves', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Tile under the pointer')
   const t = tile(page, '88')
   expect(await css(t, 'transition')).toContain('transform 0.12s')
@@ -130,6 +132,7 @@ test('the real pointer: lift in 120 ms, one cross on the tile under it, ink on t
 test('the cross removes a photo in no frame: the tile closes up in 240 ms, the toast has no Undo', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Tile under the pointer', { clock: true })
   const t = tile(page, '88')
   const b = await resting(t)
