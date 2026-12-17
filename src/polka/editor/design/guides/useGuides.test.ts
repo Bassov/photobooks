@@ -240,6 +240,48 @@ describe('a placed guide', () => {
     expect(guides()[0]?.offsetMm).toBe(60)
   })
 
+  it('moves at 3 px exactly; with no Design table it moves without the hand', () => {
+    grabGuide({ ...press({ guide: 'g1' }, 300, 110), table: null })
+    pointer('pointermove', 300, 113)
+    expect(guides()[0]?.offsetMm).toBe(63)
+    pointer('pointerup', 300, 113)
+    expect(undoWord()).toBe('Move guide')
+  })
+
+  it('Esc is its own: the keys below never see it', () => {
+    const below = vi.fn()
+    document.body.addEventListener('keydown', below)
+    grabGuide(press({ guide: 'g1' }, 300, 110))
+    pointer('pointermove', 300, 150)
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    expect(below).not.toHaveBeenCalled()
+    expect(guides()[0]?.offsetMm).toBe(60)
+    document.body.removeEventListener('keydown', below)
+  })
+
+  it('a new grab lets the held guide go first', () => {
+    grabGuide(press({ guide: 'g1' }, 300, 110))
+    pointer('pointermove', 300, 150)
+    grabGuide(press({ ruler: 'v' }, 10, 100))
+    pointer('pointermove', 400, 200)
+    pointer('pointerup', 400, 200)
+    expect(guides()[0]?.offsetMm).toBe(100)
+    expect(guides().at(-1)).toMatchObject({
+      orientation: 'vertical',
+      offsetMm: 300,
+    })
+    expect(new Set(guides().map((g) => g.id)).size).toBe(3)
+  })
+
+  it('an upright guide stays out to the spread width, past its height', () => {
+    grabGuide(press({ ruler: 'v' }, 10, 100))
+    pointer('pointermove', 500, 100)
+    pointer('pointerup', 500, 100)
+    expect(guides().at(-1)?.offsetMm).toBe(400)
+  })
+
   it('another key while held does nothing', () => {
     grabGuide(press({ guide: 'g1' }, 300, 110))
     pointer('pointermove', 300, 150)
@@ -261,8 +303,10 @@ describe('a guide that does not move', () => {
   it('a locked one stays; a drag past 3 px says `Guide locked` for 2.5 s', () => {
     vi.useFakeTimers()
     grabGuide(press({ guide: 'lk' }, 130, 100))
-    pointer('pointermove', 132, 100)
+    pointer('pointermove', 132.9, 100)
     expect(getEditorStatus()).toBe('')
+    pointer('pointermove', 133, 100)
+    expect(getEditorStatus()).toBe('Guide locked')
     pointer('pointermove', 160, 100)
     expect(getEditorStatus()).toBe('Guide locked')
     expect(guides()[1]?.offsetMm).toBe(30)
@@ -350,6 +394,22 @@ describe('the words and the places', () => {
     expect(offsetAt('horizontal', 0, 50 + 2 * 30.04, wide, pair2)).toBe(30)
   })
 
+  it("holds a ruler's and the view's edges: the top and left in, the bottom and right out", () => {
+    expect(overRuler(dom.table, 'horizontal', 22, 0)).toBe(true)
+    expect(overRuler(dom.table, 'horizontal', 21.9, 5)).toBe(false)
+    expect(overRuler(dom.table, 'horizontal', 300, 22)).toBe(false)
+    expect(overRuler(dom.table, 'vertical', 0, 22)).toBe(true)
+    expect(overRuler(dom.table, 'vertical', 22, 300)).toBe(false)
+    expect(overRuler(dom.table, 'vertical', 300, 0)).toBe(false)
+    expect(overRuler(dom.table, 'horizontal', 0, 300)).toBe(false)
+    expect(overRuler(dom.table, 'horizontal', 1000, 300)).toBe(true)
+    const bare = document.createElement('div')
+    bare.append(placed(document.createElement('div'), box(0, 0, 100, 22)))
+    need(bare.firstElementChild).setAttribute('data-ruler', 'h')
+    expect(overRuler(bare, 'horizontal', 300, 900)).toBe(false)
+    expect(overRuler(bare, 'horizontal', 50, 10)).toBe(true)
+  })
+
   it('knows its own ruler and the table', () => {
     expect(overRuler(dom.table, 'horizontal', 300, 10)).toBe(true)
     expect(overRuler(dom.table, 'vertical', 300, 10)).toBe(false)
@@ -374,6 +434,11 @@ describe('the words and the places', () => {
           { id: 'c', orientation: 'vertical', offsetMm: 5, overridesId: 'mg' },
         ],
       },
+    })
+    expect(removeOp(copied, 'g1')).toEqual({
+      type: 'removeGuide',
+      spreadId: 's1',
+      guideId: 'g1',
     })
     expect(removeOp(copied, 'c')).toEqual({
       type: 'hideParentItem',

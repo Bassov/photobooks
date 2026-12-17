@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
@@ -9,6 +9,7 @@ import {
   resetEditorToolForTests,
   setEditorTool,
 } from '../../../../editor/editorToolStore'
+import { spreadBox } from '../../frame/place'
 import { setViews } from '../designView'
 import { GuidesLayer } from './GuidesLayer'
 import { dropGuide } from './useGuides'
@@ -36,6 +37,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   dropGuide()
   cleanup()
   act(() => {
@@ -135,6 +137,50 @@ describe('GuidesLayer', () => {
       clientY: 42,
     })
     move(10, 62)
+    expect(guides()[0]?.offsetMm).toBe(62)
+  })
+
+  it("puts the rulers' figures a millimetre of the pair apart", () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    const c = draw(['rulers'])
+    const figure = (f: string) =>
+      Number(
+        need(
+          [...c.querySelectorAll('[data-ruler="h"] text')].find(
+            (t) => t.textContent === f,
+          ),
+        ).getAttribute('x'),
+      )
+    const pxPerMm = spreadBox({ widthMm: 280, heightMm: 210 }).width / 560
+    expect(figure('100') - figure('50')).toBeCloseTo(50 * pxPerMm, 0)
+  })
+
+  it('lets the held guide go when the layer moves to another spread', () => {
+    act(() => {
+      setViews(new Set(['guides']))
+    })
+    const stage = (spreadId: string) => (
+      <div className="pk-table">
+        <div className="pk-design-stage">
+          <div className="pk-design-over" />
+        </div>
+        <GuidesLayer spreadId={spreadId} />
+      </div>
+    )
+    const { container: c, rerender } = render(stage('s1'))
+    need(
+      c.querySelector<HTMLElement>('.pk-design-over'),
+    ).getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 560, height: 210 }) as DOMRect
+    fireEvent.pointerDown(need(strip(c, 'g1')), {
+      button: 0,
+      clientX: 10,
+      clientY: 42,
+    })
+    move(10, 62)
+    rerender(stage('s2'))
+    move(10, 100)
     expect(guides()[0]?.offsetMm).toBe(62)
   })
 
