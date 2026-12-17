@@ -14,15 +14,19 @@ import { MasterItems } from './MasterItems'
 import { Menu } from './Menu'
 import { Select } from './Select'
 
-// Spec rd-prod-w3 §4: each slot stands in with nothing until its item replaces the file.
+// Spec rd-prod-w3 §4: each slot stands in with nothing until its item replaces the file. Rendered, never called
+// bare: under Stryker the React Compiler may memoize them (useMemoCache needs a render).
 describe("Design's stand-in slots", () => {
+  afterEach(cleanup)
+
   it.each([
     ['Menu', Menu],
     ['Guides', Guides],
     ['Crop', Crop],
     ['MasterItems', MasterItems],
   ])('%s draws nothing', (_, Slot) => {
-    expect(Slot()).toBeNull()
+    const { container } = render(createElement(Slot))
+    expect(container.childNodes).toHaveLength(0)
   })
 })
 

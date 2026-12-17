@@ -14,7 +14,8 @@ afterEach(() => {
 
 describe('Spread panel slot', () => {
   it('draws nothing with no spread open', () => {
-    expect(Spread()).toBeNull()
+    const { container } = render(<Spread />)
+    expect(container.childNodes).toHaveLength(0)
   })
 
   it("draws the open spread's Grid and Background", () => {
