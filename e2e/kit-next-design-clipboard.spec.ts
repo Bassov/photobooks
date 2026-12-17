@@ -122,6 +122,7 @@ async function watchStatus(page: Page) {
 }
 
 test.describe('kit-next design clipboard (D15)', () => {
+  test.use({ reducedMotion: 'no-preference' })
   test('FM07 Copied: `3 frames copied` stands, the count 600 ink; Paste is on in the menu', async ({
     page,
   }) => {

@@ -20,8 +20,6 @@ const SIZES: readonly Size[] = [
 
 let errors: string[] = []
 
-test.use({ reducedMotion: 'reduce' })
-
 test.beforeEach(({ page }) => {
   errors = []
   page.on('pageerror', (e) => errors.push(e.message))

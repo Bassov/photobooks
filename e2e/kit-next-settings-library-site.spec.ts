@@ -15,7 +15,7 @@ const PAPER = [243, 244, 242]
 const COL = 388
 const CONTROL = COL + 158
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

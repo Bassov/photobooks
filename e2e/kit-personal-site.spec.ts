@@ -130,6 +130,8 @@ async function pageCentres(reader: Locator) {
 }
 
 test.describe('desktop 1440×900: the open book', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('perspective 2 × W, a paper leaf turns, thickness and photo paper paint', async ({
@@ -226,6 +228,7 @@ async function expectOpened(room: Locator, phone: boolean) {
 for (const vp of VIEWPORTS)
   test.describe(`${vp.name}: two states`, () => {
     test.use({
+      reducedMotion: 'no-preference',
       viewport: vp.viewport,
       isMobile: vp.isMobile,
       hasTouch: vp.hasTouch,
@@ -303,6 +306,8 @@ const rgbDiff = (a: number[], b: number[]) =>
 
 for (const vp of VIEWPORTS)
   test.describe(`${vp.name}: bookcase`, () => {
+    test.use({ reducedMotion: 'no-preference' })
+
     test.use({
       viewport: vp.viewport,
       isMobile: vp.isMobile,
@@ -855,6 +860,8 @@ async function tabRings(
 const solid = (ids: string[]) => ids.map((t) => [t, 'solid 2px'])
 
 test.describe('feature page smoke 1440×900', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('personal-site: bookcase → room → Fullscreen lightbox; Esc back to the room', async ({

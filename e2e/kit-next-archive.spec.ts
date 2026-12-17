@@ -182,6 +182,7 @@ const noSideways = (page: Page) =>
     .toBe(0)
 
 test.describe('at 1440 × 900', () => {
+  test.use({ reducedMotion: 'no-preference' })
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('1: title, h1, the bar entry current with --tint-on, no main button, the lead names the day', async ({

@@ -12,7 +12,7 @@ const NEXT = '/uikit/'
 const X = 636
 const TOP = 248.81
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 test.beforeEach(async ({ page }) => {
   const t0 = new Date('2026-12-06T10:00:00Z')

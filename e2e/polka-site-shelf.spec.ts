@@ -6,6 +6,9 @@ import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
 import { near, nearAll } from './fixtures/shelfMeasure'
 import { expect, test } from './fixtures/coverage'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // rd-prod-w8 §5 P46c polka-site-mount: `site.html`, the site's own bundle mounting the kit's shelf. M1 the shelf of
 // `?books=8` stands where the kit's `8 books` (SH01) stands, rects and computed type within 0.5 px; M2 the bundle holds
 // none of the app; M3 cover titles in the book's faces, the chrome in the kit's; M4 a saved interface size changes

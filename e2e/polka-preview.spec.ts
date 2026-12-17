@@ -561,3 +561,57 @@ test('V6 the cover wears its Front photo; no handle, guide or badge on a face', 
     await expect(site(page).locator(sel), sel).toHaveCount(0)
   }
 })
+
+// e2e-motion-default: e2e runs under reduced motion; PreviewOpen branches on it in JS (the leave fade),
+// so this one walk keeps the motion path: open, flip by key and by click, leave with the fade.
+test.describe('with motion', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  /** The strip's current view, once the leaf is down (the reader's own rAF spring). */
+  const view = (page: Page) =>
+    site(page).evaluate((root) => {
+      const on = root.querySelector<HTMLElement>('.ps-rd-tab.on')?.dataset.v
+      const leaf = root.querySelector<HTMLElement>('.ps-rd-leaf')
+      return leaf?.hidden === true ? on : undefined
+    })
+
+  test('M1 the Preview flips by key and by click and leaves through its fade', async ({
+    page,
+  }) => {
+    await openEditor(page)
+    const button = bar(page).getByRole('button', {
+      name: 'Preview',
+      exact: true,
+    })
+    await button.click()
+    await expect(site(page)).toHaveAttribute('data-state', 'hand')
+    await settled(page)
+    await layer(page).getByRole('button', { name: 'Open the book' }).click()
+    await reading(page)
+    await expect.poll(() => view(page)).toBeDefined()
+    const first = Number(await view(page))
+    const tabs = site(page).locator('.ps-rd-tab')
+    expect(await tabs.count()).toBeGreaterThan(first + 2)
+    const shot = () => front(page).screenshot({ animations: 'allow' })
+    const before = await shot()
+
+    // by key: the next spread lands and the book on screen is another picture
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => view(page)).toBe(String(first + 1))
+    await settled(page)
+    expect((await shot()).equals(before)).toBe(false)
+
+    // by click: a spread two further on in the strip
+    await site(page)
+      .locator(`.ps-rd-tab[data-v="${String(first + 2)}"]`)
+      .click()
+    await expect.poll(() => view(page)).toBe(String(first + 2))
+
+    // out: the reader, then the Preview's own fade; the layer goes and the focus is back on Preview
+    await page.keyboard.press('Escape')
+    await expect(site(page)).toHaveAttribute('data-state', 'hand')
+    await page.keyboard.press('Escape')
+    await expect(layer(page)).toHaveCount(0)
+    await expect(button).toBeFocused()
+  })
+})

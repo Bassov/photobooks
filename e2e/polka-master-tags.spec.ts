@@ -170,6 +170,8 @@ const takeGeometry = (cell: Locator) =>
   })
 
 test.describe('polka master tags', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('T6 tags in the whole book: one per spread by the kit, none in Arrange', async ({
     page,
   }) => {

@@ -238,6 +238,7 @@ test('BS06: pages taken away: the toast stands; Undo puts the spreads back', asy
 test('BS05, C13: endpapers off: the two cells leave in 240 ms and come back with their photo', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, '120 pages, endpapers off')
   await settled(pop(page))
   await expect(endpapers(page)).not.toBeChecked()

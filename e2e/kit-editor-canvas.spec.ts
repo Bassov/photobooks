@@ -126,6 +126,7 @@ test('layout-grids-render-snap: empty inspector is labelled Spread, no stale hin
 })
 
 test('drag-place-replace: drag photo onto frame + undo', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const errs = await open(page, '#/feature/drag-place-replace')
   await D(page, '[data-testid="filmstrip"] [role="row"]')
     .nth(0)
@@ -608,6 +609,7 @@ async function switchOn(page: Page, sel: string) {
 test('kit10 #/demo: kit-sync KS1–KS5 / K1 — stack gap, page numbers, new-spread pill, no size pill, wheel / Ctrl+= zoom, last page, cover labels, Esc during a frame drag, ruler guide', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   // kit10 walk opening: fresh #/demo, library, a new book, a photo folder, spread p1
   await demoLibrary(page)
   const c = (sel: string) => page.locator(sel).first().click() // dialogs portal outside the demo root

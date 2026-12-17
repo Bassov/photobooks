@@ -83,6 +83,8 @@ const delays = (page: Page) =>
   )
 
 test.describe('rd-demo X12: the gathering', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('whole book: ≤ 24 ghosts a step of min(34, 420 / n) apart, the papers under them hidden, Finish`s book at the end', async ({
     page,
   }) => {

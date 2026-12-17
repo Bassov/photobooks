@@ -160,6 +160,8 @@ async function carryTile(
 }
 
 test.describe('drag-place-replace: carrying', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('DP03 Photo carried to a frame: the box, turn and shadow; the tile at 20 %; the frame lit; the status line; no bar', async ({
     page,
   }) => {

@@ -1,7 +1,14 @@
 /* Theme + utilities only — skip Tailwind preflight so hand-CSS screens stay CI-green. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+/* Explicit sources, no automatic scan: the automatic scan reads .gitignore
+   only inside a git repo, so in a copy of the tree without .git (a scratch
+   build under .cache/agent) it walked the symlinked node_modules and grew
+   vite build to 22.7 GB (oom-worker-cap). */
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source '../index.html';
+@source '../src';
+@source '../uikit/src';
 
 @import './tokens.css';
 

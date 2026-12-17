@@ -144,6 +144,7 @@ const frameSrcs = () =>
 test('screen canvas, v0.9 §4: no Replace button/picker; filmstrip drag onto a frame swaps the photo', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const errs = await open(page, '#/screen/canvas')
   await scen(page, 'frame-selection-handles', 'Frame selected')
   const noReplace = await replaceGone(page, 'replace')

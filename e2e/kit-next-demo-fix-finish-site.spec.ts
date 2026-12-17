@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // demo-finish-site (Owner 2026-12-10): in `#/demo` Save PDF and Publish run and end as done, the strip says so
 // (nothing written or uploaded); the site is reached from `Open site` and the select, and used (shelf, reader,
 // turning, the way back). The table presses each control of the sheet and the site once: it shows a change, or is off.

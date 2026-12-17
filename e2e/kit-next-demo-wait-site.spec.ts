@@ -100,6 +100,8 @@ async function turnOnto78(page: Page) {
 }
 
 test.describe('check 9: the reader', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('A photo arriving: 06 waits in its tone, painted; the strip past 9–10 waits unasked; nothing is said', async ({
     page,
   }) => {
@@ -221,6 +223,8 @@ async function frontHeld(cover: Locator) {
 }
 
 test.describe('check 9: the closed book with 91 held', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('Preview: the book in the hand, its front in 91 tone with the title, painted', async ({
     page,
     photoNet,

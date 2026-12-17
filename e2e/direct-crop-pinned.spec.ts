@@ -797,6 +797,7 @@ test('a 50 × 30 px frame has no grabber and no mid handles on its 30 px sides',
 test('photo layer fades in over 120 ms ease-out, at once under reduced motion', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const { frame } = await sizedPhotoFrame(page)
   const layer = frame.getByTestId('photo-layer')
   const g = centre(await box(frame.getByTestId('crop-grabber')))

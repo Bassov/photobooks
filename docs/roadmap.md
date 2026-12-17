@@ -621,6 +621,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
 - [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
+- [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
 - [ ] [feature] [fv2-rules-inventory](roadmap/P5/fv2-rules-inventory.md) — Bug: /next-roadmap-item fv2-rules-inventory
 - [ ] [feature] [polka-design-tray](roadmap/P5/polka-design-tray.md) — Bug: /next-roadmap-item polka-design-tray
 - [ ] [lite] [stryker-spread-slot](roadmap/P5/stryker-spread-slot.md) — Bug: /next-roadmap-item stryker-spread-slot
@@ -629,11 +630,13 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-design-grid](roadmap/P5/polka-design-grid.md) — Bug: /next-roadmap-item polka-design-grid
 - [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
+- [ ] [lite] [oom-worker-cap](roadmap/P5/oom-worker-cap.md) — Bug: /next-roadmap-item oom-worker-cap
 - [ ] [lite] [polka-paper-under-flake](roadmap/P5/polka-paper-under-flake.md) — Bug: /next-roadmap-item polka-paper-under-flake
 - [ ] [lite] [main-red-cover-g2](roadmap/P5/main-red-cover-g2.md) — Bug: /next-roadmap-item main-red-cover-g2
 - [ ] [lite] [cover-band-drop-flake](roadmap/P5/cover-band-drop-flake.md) — Bug: /next-roadmap-item cover-band-drop-flake
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [lite] [prepush-unit-load](roadmap/P5/prepush-unit-load.md) — Bug: /next-roadmap-item prepush-unit-load
+- [ ] [lite] [e2e-motion-default](roadmap/P5/e2e-motion-default.md) — Bug: /next-roadmap-item e2e-motion-default
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
 - [ ] [lite] [polka-crop-c1-flake](roadmap/P5/polka-crop-c1-flake.md) — Bug: /next-roadmap-item polka-crop-c1-flake
 - [ ] [lite] [polka-tray-remove-access](roadmap/P5/polka-tray-remove-access.md) — Bug: /next-roadmap-item polka-tray-remove-access

@@ -28,7 +28,7 @@ const ROWS = [
 const REASON =
   'photos.example.com already points somewhere else in your DNS. Choose another address, or delete that record in Cloudflare.'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

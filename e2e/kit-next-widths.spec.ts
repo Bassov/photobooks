@@ -440,7 +440,7 @@ test.describe('rd-shelf pages at 1280 × 720 and 1024 × 768', () => {
 // table and 5 FS03–FS06; numbers from its `out/measure.json` `cases`, x and y in the scenario's window), in the
 // full view at 1440 × 900.
 test.describe('rd-finish FS03–FS06 in the full view', () => {
-  test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  test.use({ viewport: { width: 1440, height: 900 } })
 
   const finish = (page: Page) => page.getByRole('dialog', { name: 'Finish' })
   const right = (page: Page) => finish(page).locator('.pk-finish-body')
@@ -575,8 +575,6 @@ test.describe('rd-finish FS03–FS06 in the full view', () => {
 // rd-settings T10: the scenarios of `site-settings` that set the frame's window (spec `rd-settings` 4.1 table and 5
 // ST10–ST12; x and y in the scenario's window) and the section select at 719 (in the Settings page's box).
 test.describe('rd-settings ST10–ST12 and the select at 719', () => {
-  test.use({ reducedMotion: 'reduce' })
-
   const set = (page: Page) => page.locator('.pk-set')
   const col = (page: Page) => page.locator('.pk-set-col')
   const card = (page: Page) => page.locator('.pk-set-card')
