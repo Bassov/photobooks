@@ -63,6 +63,7 @@ const checkRows = (page: Page) =>
   pdf(page).getByRole('list', { name: 'Check' }).locator('li')
 const files = (page: Page) =>
   pdf(page).getByRole('list', { name: 'Files' }).locator('li')
+const checking = (page: Page) => pdf(page).locator('[data-kind="checking"]')
 const runNote = (page: Page) => pdf(page).locator('.pk-run-note')
 const bar = (page: Page) =>
   pdf(page).getByRole('progressbar', { name: 'Print-ready PDF' })
@@ -152,6 +153,22 @@ async function openSheet(page: Page, rows?: readonly object[]) {
   await finishButton(page).click()
   await expect(sheet(page)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
+  await checked(page)
+}
+
+/** The check has ended: its rows stand over Options and `Save PDF`. While it runs the card shows one `checking`
+ *  row; its rows come in at once and move all under them (~105 px), so a press then lands where a button was
+ *  (CI run 50126415583, P10: `Save PDF` missed, no run). The check runs when the sheet opens and again for
+ *  another booklet. */
+async function checked(page: Page) {
+  await expect(checking(page)).toHaveCount(0)
+}
+
+/** A booklet picked, drawn, and its own check ended. */
+async function pickBooklet(page: Page, name: string) {
+  await booklet(page, name).click()
+  await expect(booklet(page, name)).toHaveAttribute('aria-checked', 'true')
+  await checked(page)
 }
 
 async function closeSheet(page: Page) {
@@ -204,8 +221,7 @@ const failNextWrite = (page: Page, name: string) =>
 
 /** A booklet picked and the switch set, each checked as drawn. */
 async function setOptions(page: Page, pick: string, marks: boolean) {
-  await booklet(page, pick).click()
-  await expect(booklet(page, pick)).toHaveAttribute('aria-checked', 'true')
+  await pickBooklet(page, pick)
   if ((await bleed(page).isChecked()) !== marks) {
     await opts(page).getByText('Bleed and crop marks').click()
   }
@@ -312,6 +328,7 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
     await booklet(page, '2 pages a side').click()
     await expect(cover).toHaveCount(0)
     await expect(checkRows(page)).toHaveCount(all - 1)
+    await checked(page)
     await booklet(page, 'None').click()
     await expect(cover).toHaveCount(1)
     await expect(checkRows(page)).toHaveCount(all)
@@ -324,7 +341,7 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
     const first = await bookId(page)
     await openSheet(page)
     await head(page).click()
-    await booklet(page, '4 pages a side').click()
+    await pickBooklet(page, '4 pages a side')
     await opts(page).getByText('Bleed and crop marks').click()
     await expect(bleed(page)).not.toBeChecked()
 
@@ -498,7 +515,7 @@ test.describe('polka Finish: the PDF card (rd-prod-w6 §6 P40)', () => {
     await openProduct(page)
     await openSheet(page)
     await head(page).click()
-    await booklet(page, '2 pages a side').click()
+    await pickBooklet(page, '2 pages a side')
     await pdf(page).getByRole('button', { name: 'Save PDF' }).click()
     await expect(files(page)).toHaveCount(1, { timeout: 60_000 })
     const [file] = await fileNames(page)
