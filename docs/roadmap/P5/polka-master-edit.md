@@ -12,11 +12,11 @@ P32a of Designer Spec `rd-prod-w4` §7 (Musts E1, E2, E3, E4, E5, E8; E6, E7, E9
 switched off", "Frame tool under the pointer", "New master". D8: no interface size, no 125/150 % checks. D9: never
 raise missing Cyrillic. Proposal (§9 note 3) in the PR body.
 
-- [ ] `slots/MasterEdit.tsx`, `masters/edit/{MasterEditHost,MasterBarHost,MasterPanel}.tsx`,
+- [x] `slots/MasterEdit.tsx`, `masters/edit/{MasterEditHost,MasterBarHost,MasterPanel}.tsx`,
       `masters/edit/gridValues.ts`, `masters/state/edit.ts` (+ unit tests): kit `EditBand`, `MasterBar` (Frame off,
       `F` picks nothing), `MasterInspector` (Name, Grid, Same on all sides, Page numbers) over wave 3's `DesignHost`
       on the master's id; `#` chips at the engine's folio boxes; `Done`, Esc, Arrange back to the opener.
-- [ ] `e2e/polka-master-edit.spec.ts`: E1–E5, E8; rects within 0.5 px of `/uikit/#/full/parent-spreads`; paint
+- [x] `e2e/polka-master-edit.spec.ts`: E1–E5, E8; rects within 0.5 px of `/uikit/#/full/parent-spreads`; paint
       checks for what is seen.
 - **Browser check:** `?ui=polka&testLibrary`, Design, a spread tag's `Edit master A`: `Editing master A` band, the
   master's bar with Frame off, the master's panel; type Columns 5: the master's grid and its spreads move; Ctrl Z
