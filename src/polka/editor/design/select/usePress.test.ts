@@ -12,6 +12,10 @@ import {
 } from '../../../../editor/bookStore'
 import { registerKeymap } from '../../../../editor/editorKeymap'
 import {
+  getEditorTool,
+  setEditorTool,
+} from '../../../../editor/editorToolStore'
+import {
   getFrameSelection,
   resetFrameSelection,
 } from '../../../../editor/frameSelection'
@@ -113,6 +117,50 @@ describe('choose', () => {
     choose('s1', [])
     expect(getFrameSelection()).toBeNull()
     expect(picks()).toEqual([])
+  })
+})
+
+describe('usePress, P23c', () => {
+  afterEach(() => {
+    setEditorTool('select')
+  })
+
+  const frames = () => getBookStoreSnapshot().book.spreads[1]?.frames ?? []
+
+  it('Alt at the press on a frame carries a copy: the frame stays, the copy lands', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('a', false)
+    onGrab?.({ frame: 'a', shift: false, alt: true }, 50, 50, PAPER)
+    pointer('pointermove', 90, 50)
+    pointer('pointerup', 90, 50)
+    expect(rectOf('a')?.x).toBe(10)
+    expect(frames()).toHaveLength(4)
+    expect(frames()[3]?.rect.x).toBe(30)
+  })
+
+  it('the Frame tool’s press on the paper draws a frame; Select’s draws none', () => {
+    const { onDraw } = table()
+    onDraw?.(300, 300, PAPER)
+    pointer('pointermove', 400, 380)
+    pointer('pointerup', 400, 380)
+    expect(frames()).toHaveLength(3)
+
+    setEditorTool('frame')
+    onDraw?.(300, 300, PAPER)
+    pointer('pointermove', 400, 380)
+    pointer('pointerup', 400, 380)
+    expect(frames()).toHaveLength(4)
+    expect(frames()[3]?.rect).toEqual({ x: 150, y: 150, width: 50, height: 40 })
+    expect(getEditorTool()).toBe('select')
+  })
+
+  it('Esc while drawing makes nothing', () => {
+    setEditorTool('frame')
+    table().onDraw?.(300, 300, PAPER)
+    pointer('pointermove', 400, 380)
+    key('Escape')
+    pointer('pointerup', 400, 380)
+    expect(frames()).toHaveLength(3)
   })
 })
 

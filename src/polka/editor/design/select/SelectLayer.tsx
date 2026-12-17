@@ -12,6 +12,7 @@ import { Slot } from '../../../kitBook'
 import {
   angleOf,
   CarriedCopy,
+  DESIGN_SIZE,
   Layers,
   type Angles,
   type LayerFrame,
@@ -21,7 +22,7 @@ import { PaperPhoto } from '../../paper/PaperPhoto'
 import { usePaper, type PaperState } from '../../paper/usePaper'
 import { useView } from '../../state/view'
 import { useDrawn } from '../draw/useDraw'
-import { useCarry } from '../move/useCopy'
+import { copyPaperPlace, copyShows, useCarry } from '../move/useCopy'
 import { useSizingSet } from '../size/useSize'
 import { useHeld } from '../state/held'
 import { frameKeys } from './keys'
@@ -29,8 +30,6 @@ import { pickedOn, useMarquee } from './usePress'
 
 const NONE: ReadonlySet<string> = new Set()
 const UPRIGHT: Angles = {}
-const WHOLE = { x: 0, y: 0, w: 1, h: 1 }
-const DEFAULT_SIZE = { w: 1224, h: 459 }
 
 export type SelectLayerProps = Omit<
   LayersProps,
@@ -61,12 +60,10 @@ function CopyPaper({
   angle: number
   size: { w: number; h: number }
 }) {
-  const item = paper?.resolved.items.find((i) => i.frameId === frame.id)
-  if (paper === undefined || item === undefined || item.text !== undefined)
-    return null
-  if (item.assetId === undefined) return <Slot frame={WHOLE} photo={null} />
-  const left = frame.x * size.w
-  const top = frame.y * size.h
+  const shows = copyShows(paper?.resolved.items, frame.id)
+  if (shows === 'empty')
+    return <Slot frame={{ x: 0, y: 0, w: 1, h: 1 }} photo={null} />
+  if (paper === undefined || shows === null) return null
   return (
     <div
       className="po-copy-paper"
@@ -74,15 +71,7 @@ function CopyPaper({
     >
       <div
         className="po-copy-paper-spread"
-        style={{
-          position: 'absolute',
-          left: -left,
-          top: -top,
-          width: size.w,
-          height: size.h,
-          transformOrigin: `${String(left + (frame.w * size.w) / 2)}px ${String(top + (frame.h * size.h) / 2)}px`,
-          transform: angle === 0 ? undefined : `rotate(${String(-angle)}deg)`,
-        }}
+        style={{ position: 'absolute', ...copyPaperPlace(frame, angle, size) }}
       >
         <PaperPhoto paper={paper} frameId={frame.id} opacity={1} />
       </div>
@@ -175,7 +164,7 @@ export function SelectLayer({ spreadId, ...layers }: SelectLayerProps) {
             spreadId={spreadId}
             frames={layers.frames}
             angles={layers.angles ?? UPRIGHT}
-            size={layers.size ?? DEFAULT_SIZE}
+            size={layers.size ?? DESIGN_SIZE}
           />
         )
       }

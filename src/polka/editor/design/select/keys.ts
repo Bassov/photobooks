@@ -35,7 +35,9 @@ export function deletedWords(frames: readonly Frame[]): string | null {
   return `${String(frames.length)} frames deleted. Their ${back} back in the tray`
 }
 
-const openSpread = () => getView().spreadId ?? ''
+function openSpread(): string {
+  return getView().spreadId ?? ''
+}
 
 /** The picked frames of the open spread while no gesture is held; the selection store holds them (the view's pick
  *  of one may stand alone), so `frameClipboard.ts` reads them. Empty when the key is not Select's. */
@@ -43,7 +45,7 @@ function picked(): readonly string[] {
   if (getHeld().kind !== 'none') return []
   const spreadId = openSpread()
   const picks = currentPicks(spreadId)
-  if (picks.length > 0) choose(spreadId, picks)
+  choose(spreadId, picks)
   return picks
 }
 
@@ -99,7 +101,6 @@ export function copyKey(): boolean {
 /** `Ctrl X`: the picked unlocked frames to the clipboard and off the spread, one step; all locked: the sentence. */
 export function cutKey(): boolean {
   const frameIds = picked()
-  if (frameIds.length === 0) return false
   const spreadId = openSpread()
   if (movable(getBookStoreSnapshot().book, spreadId, frameIds).length === 0)
     return sayLocked(spreadId, frameIds)
@@ -144,17 +145,16 @@ export function orderKey(move: ZMove): boolean {
   return true
 }
 
-const ORDER: readonly (readonly [string, boolean, ZMove])[] = [
-  ['BracketRight', false, 'forward'],
-  ['BracketRight', true, 'front'],
-  ['BracketLeft', false, 'backward'],
-  ['BracketLeft', true, 'back'],
-]
-
 /** Select's frame keys on the spread (Spec rd-prod-w3 §7 P23c): lock, delete, the clipboard, the order. Off while a
  *  field takes the keys or a layer is up. */
 export function frameKeys(): KeymapEntry[] {
   const off = [...EDITOR_SHORTCUT, 'layer-off'] as const
+  const ORDER: readonly (readonly [string, boolean, ZMove])[] = [
+    ['BracketRight', false, 'forward'],
+    ['BracketRight', true, 'front'],
+    ['BracketLeft', false, 'backward'],
+    ['BracketLeft', true, 'back'],
+  ]
   const entry = (
     id: string,
     chords: readonly KeyChord[],

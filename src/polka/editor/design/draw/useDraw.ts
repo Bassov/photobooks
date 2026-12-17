@@ -68,8 +68,9 @@ export function drawnBox(
 }
 
 /** The status line while drawing: `New frame 77 × 68.6 mm` (the kit's `newFrameLine`, closed to the door). */
-export const newFrameWords = (rect: { width: number; height: number }) =>
-  `New frame ${mmText(rect.width)} × ${mmText(rect.height)} mm`
+export function newFrameWords(rect: { width: number; height: number }) {
+  return `New frame ${mmText(rect.width)} × ${mmText(rect.height)} mm`
+}
 
 let made = 0
 

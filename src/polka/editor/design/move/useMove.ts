@@ -27,7 +27,9 @@ export const NUDGE_SHIFT_MM = 10
 export const LOCK_NOTE_MS = 2500
 
 /** The product keeps a moved frame's place to a hundredth of a millimetre. */
-export const round = (mm: number) => Math.round(mm * 100) / 100
+export function round(mm: number): number {
+  return Math.round(mm * 100) / 100
+}
 
 const framesWord = (verb: string, count: number) =>
   `${verb} ${count === 1 ? 'frame' : 'frames'}`

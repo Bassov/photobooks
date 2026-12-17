@@ -34,6 +34,49 @@ export function useCarry(): Carry | null {
   return useSyncExternalStore(carry.subscribe, carry.get, carry.get)
 }
 
+/** What a carried copy of `frameId` shows (Spec rd-prod-w3 R2), by the product's paper items: `photo` (the product's
+ *  picture of the frame), `empty` (the kit's empty `Slot`), or null for a text frame or a paper not drawn yet (its line
+ *  only). */
+export function copyShows(
+  items:
+    | readonly { frameId: string; text?: unknown; assetId?: string }[]
+    | undefined,
+  frameId: string,
+): 'photo' | 'empty' | null {
+  const item = items?.find((i) => i.frameId === frameId)
+  if (item === undefined || item.text !== undefined) return null
+  return item.assetId === undefined ? 'empty' : 'photo'
+}
+
+/** Where the whole spread's picture stands under a copy of `frame` (fractions) on a spread `size` px: moved so the
+ *  frame's part fills the copy, turned back by `angle` about the frame's middle, so the paper's own turn is the
+ *  copy's. */
+export function copyPaperPlace(
+  frame: { x: number; y: number; w: number; h: number },
+  angle: number,
+  size: { w: number; h: number },
+): {
+  left: number
+  top: number
+  width: number
+  height: number
+  transformOrigin: string
+  transform: string | undefined
+} {
+  const left = frame.x * size.w
+  const top = frame.y * size.h
+  const cx = left + (frame.w * size.w) / 2
+  const cy = top + (frame.h * size.h) / 2
+  return {
+    left: -left,
+    top: -top,
+    width: size.w,
+    height: size.h,
+    transformOrigin: `${String(cx)}px ${String(cy)}px`,
+    transform: angle === 0 ? undefined : `rotate(${String(-angle)}deg)`,
+  }
+}
+
 /** The copies are let go: the selection store holds them (`duplicateFramesBy`); the view's pick mirrors one. */
 function pickCopies(): void {
   const ids = getFrameSelection()?.frameIds ?? []
