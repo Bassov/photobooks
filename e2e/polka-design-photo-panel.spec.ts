@@ -810,6 +810,12 @@ test.describe('P6 a missing file, P7 the turn and the angle kept through a reloa
       await expect(page.locator('.pk-frame-tray > .pk-tray')).toBeVisible({
         timeout: 30_000,
       })
+      // `importRunning` is false before the import starts too: first the folder's photos in the book, then its end
+      await expect
+        .poll(async () => (await book(page)).gallery.length, {
+          timeout: 30_000,
+        })
+        .toBe(FILES.length)
       await expect
         .poll(async () => (await book(page)).importRunning, {
           timeout: 30_000,
