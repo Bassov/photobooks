@@ -23,7 +23,8 @@ import { CarryLayer } from './CarryLayer'
 import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
 import { useQuiet } from './quiet'
-import { turnPager, usePick } from './usePick'
+import { useEndKeys, useEnds, walk } from '../../cover/walk'
+import { usePick } from './usePick'
 import './spread.css'
 
 // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
@@ -33,11 +34,12 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
 
+// the pager walks the sequence (P36b): Previous on the first spread and Next on the last go on past the spreads
 const previous = () => {
-  turnPager(-1)
+  walk(-1)
 }
 const next = () => {
-  turnPager(1)
+  walk(1)
 }
 
 /**
@@ -133,6 +135,8 @@ export function SpreadHost({
     // the camera's hand taken (H): Esc gives it back, the camera's own
     hand: cam?.hand != null,
   })
+  const ends = useEnds({ kind: 'spread', spreadId })
+  useEndKeys(spreadId, { caption, pickedFrame, cam })
 
   useLayoutEffect(() => {
     setTableView(anchor.current?.closest<HTMLElement>('.pk-table-view') ?? null)
@@ -152,8 +156,8 @@ export function SpreadHost({
               pager={pagerWords(index, ids.length)}
               onPrevious={previous}
               onNext={next}
-              isFirst={index === 0}
-              isLast={index === ids.length - 1}
+              isFirst={ends.isFirst}
+              isLast={ends.isLast}
               layouts={layouts?.row ?? null}
               shuffleOff={layouts === null}
               {...(layouts !== null && { onShuffle: layouts.shuffle })}
