@@ -135,7 +135,7 @@ export function FrameSection(props: FrameSectionProps) {
         label="Style"
         side="beside"
         selectedKey={props.style}
-        defaultOpen={props.listOpen}
+        defaultOpen={props.listOpen ?? false}
         onSelectionChange={(k: Key | null) => {
           if (k === SAVE_ROW) props.onSaveAs()
           else if (k !== null) props.onStyle(String(k))

@@ -272,6 +272,7 @@ function menuRows(page: Page) {
   )
 }
 
+// the name predates P20 (polka-shortcuts turned Shortcuts on); kept for the test ratchet
 test('E6 the "…" menu: the kit’s rows, Shortcuts off (Settings is on since P43c)', async ({
   page,
 }) => {
@@ -285,7 +286,7 @@ test('E6 the "…" menu: the kit’s rows, Shortcuts off (Settings is on since P
   expectParity(await menuRows(page), kit, 'More menu')
   await expect(
     page.getByRole('menuitem', { name: /^Shortcuts/ }),
-  ).toHaveAttribute('aria-disabled', 'true')
+  ).not.toHaveAttribute('aria-disabled', 'true')
   await expect(
     page.getByRole('menuitem', { name: /^Settings/ }),
   ).not.toHaveAttribute('aria-disabled', 'true')

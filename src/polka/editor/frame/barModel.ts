@@ -3,18 +3,21 @@ import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
 import type { SavePhase } from '../../../editor/session/autosaveController'
 import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
 import { open as openSettings } from '../../settings/settingsStore'
+import { openShortcuts } from '../../shortcuts/sheet'
 
 /** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Preview` P50. `Design` is the mode's store
  *  (rd-prod-w3 §6 P22a). The size button opens Book settings (rd-prod-w5 §8 P37c). `Finish` is `useFinishButton()`
  *  (rd-prod-w6 §5 P39a). */
 export const BAR_OFF: readonly TopBarOff[] = ['preview']
 
-/** Rows of the "…" menu not built yet: `Shortcuts` P20. */
-export const MORE_OFF: readonly MoreAction[] = ['shortcuts']
+/** Rows of the "…" menu not built yet: none (`Shortcuts` P20 is on). */
+export const MORE_OFF: readonly MoreAction[] = []
 
-/** A row of the editor's "…" menu: `Settings` opens Settings, Back leading to the book (rd-prod-w7 §8 P43c). */
-export function onMoreRow(action: MoreAction): void {
+/** A row of the editor's "…" menu: `Settings` opens Settings, Back leading to the book (rd-prod-w7 §8 P43c);
+ *  `Shortcuts` opens the sheet, the focus back to the "…" (`from`) when it closes (P20). */
+export function onMoreRow(action: MoreAction, from?: HTMLElement | null): void {
   if (action === 'settings') openSettings(undefined, 'book')
+  if (action === 'shortcuts') openShortcuts(from ?? null)
 }
 
 /**

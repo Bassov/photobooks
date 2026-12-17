@@ -1,0 +1,8 @@
+/* The kit's caret drawn in the engine's text box (Spec rd-prod-w3 §10 P27b): the engine's paper sets its own `--ink`
+   (its type's colour), so the caret takes the table's ink, read where the table declares it. */
+.pk-design-table {
+  --pk-typing-ink: var(--ink);
+}
+.pk-design-table .pk-text-caret[data-over] {
+  background: var(--pk-typing-ink);
+}

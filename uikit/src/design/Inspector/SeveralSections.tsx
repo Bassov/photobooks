@@ -16,7 +16,7 @@ export interface AlignSectionProps {
   isDisabled?: boolean
 }
 
-export function AlignSection({ onAlign, isDisabled }: AlignSectionProps) {
+export function AlignSection({ onAlign, isDisabled = false }: AlignSectionProps) {
   const cmd = (id: AlignMove, icon: "alL" | "alC" | "alR" | "alT" | "alM" | "alB", label: string) => ({
     id,
     icon,
@@ -50,7 +50,7 @@ export interface DistributeSectionProps {
   isDisabled?: boolean
 }
 
-export function DistributeSection({ onDistribute, isDisabled }: DistributeSectionProps) {
+export function DistributeSection({ onDistribute, isDisabled = false }: DistributeSectionProps) {
   return (
     <Section title="Distribute">
       <div className="pk-insp-two">
@@ -118,7 +118,7 @@ export function OrderSection({ layers, atBack, atFront, onOrder, allLocked, coun
         <Switch
           className="pk-insp-lock"
           aria-labelledby={lockId}
-          aria-describedby={count === null ? undefined : countId}
+          {...(count === null ? {} : { "aria-describedby": countId })}
           isSelected={allLocked}
           onChange={onLocked}
         />
