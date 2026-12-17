@@ -205,16 +205,25 @@ describe('Design slot, more', () => {
     )
   }
 
-  it("the first spread: its page, the pager's back arrow off, the next on", () => {
+  it("the first spread: its page, the pager's back arrow on to the front endpaper (P29 N2)", () => {
     design('s0')
     expect(table().getAttribute('aria-label')).toBe('Spread, pages 1')
-    expect(off('Previous spread')).toBe(true)
+    expect(off('Previous spread')).toBe(false)
     expect(off('Next spread')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Previous spread' }))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'front' })
   })
 
-  it("the last spread: the pager's next arrow off", () => {
+  it("the last spread: the pager's next arrow on to the back endpaper, off without endpapers", () => {
     design('s2')
     expect(off('Previous spread')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Next spread' }))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
+    cleanup()
+    act(() => {
+      dispatchBookOp({ type: 'setEndpapersEnabled', enabled: false })
+    })
+    design('s2')
     expect(off('Next spread')).toBe(true)
   })
 

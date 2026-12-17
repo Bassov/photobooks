@@ -34,7 +34,7 @@ export function spreadKey(
 }
 
 /** The spread `step` away from the open one, if there is one (← →, the bar's arrows). */
-export function turnPager(step: -1 | 1): void {
+function turnPager(step: -1 | 1): void {
   const { spreadId } = getView()
   const ids = getSpreadIdsSnapshot()
   const next = spreadId === null ? undefined : ids[ids.indexOf(spreadId) + step]

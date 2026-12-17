@@ -1,0 +1,10 @@
+## Implementation
+
+- [x] 1. `src/polka/editor/design/cover/coverInDesign.ts`: `useDesignPager` over P36b's walk + unit tests (`coverInDesign.test.ts`).
+- [x] 2. `DesignBar.tsx` takes its pager from `useDesignPager`; `Design.test.tsx` ends updated.
+- [x] 3. `e2e/polka-design-cover.spec.ts`: N1 (Cover, Endpaper vs kit, paint), N2 (on to a spread, back), N3 (`I` on the Cover).
+
+## Manual test scenarios
+
+1. `?ui=polka&testLibrary`, open the Cover, switch to Design: the Cover screen, its bar, the full tray, no inspector; Next → Front endpaper; Next → pages 1 in Design with the Spread panel; Previous → Front endpaper.
+2. On the Cover in Design press `I`: nothing changes; go on to a spread: the panel is there.
