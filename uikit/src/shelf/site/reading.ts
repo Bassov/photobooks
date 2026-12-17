@@ -3,7 +3,7 @@
 // about to be shown are decoded; `Shelf` / `Close the book` hand the box back to the shelf; the end card's next book
 // comes to hand on the shelf and opens at its title. The flight of the 3D book into the reader's spread belongs to
 // the shelf's object and is not drawn here: the room fades in over the shelf and the pages appear.
-import type { Book, PhotosById } from "./engine"
+import type { Book, FaceOf, PhotosById } from "./engine"
 import { createReader } from "./reader"
 import { linkOf } from "./shelf"
 import { createToast } from "./toast"
@@ -43,6 +43,8 @@ export interface ReadingOptions {
   onAt?: (book: Book | null, view: number) => void
   /** What goes full screen; default the site's root. */
   root?: HTMLElement
+  /** The book's pages as their owner draws them (the reader's `face`); none: the kit's own pages. */
+  face?: FaceOf
 }
 
 export interface Reading {
@@ -82,6 +84,7 @@ export function mountReading(host: HTMLElement, opts: ReadingOptions): Reading {
     toast: (text) => toast.say(text),
     ...(opts.start?.fullscreen === false ? { fullscreen: false } : null),
     fullRoot: opts.root,
+    ...(opts.face ? { face: opts.face } : null),
     onView: (view) => {
       if (current) tell(current, view)
     },

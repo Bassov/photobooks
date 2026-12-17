@@ -119,4 +119,12 @@ describe("mountReading's address", () => {
     mount()
     expect(given.fullRoot).toBeUndefined()
   })
+
+  it("hands its face to the reader; without one the reader draws the kit's own pages", () => {
+    const face = vi.fn(() => null)
+    mount({ face })
+    expect(given.face).toBe(face)
+    mount()
+    expect("face" in given).toBe(false)
+  })
 })

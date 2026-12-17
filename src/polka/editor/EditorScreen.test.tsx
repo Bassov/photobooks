@@ -143,7 +143,12 @@ describe('EditorScreen', () => {
       openEndpaper('front')
     })
     expect(frame()?.getAttribute('data-view')).toBe('spread')
-    expect(frame()?.querySelector('.pk-frame-table')?.textContent).toBe('')
+    // P36a: the Endpaper screen's sheet of the view's side
+    expect(
+      frame()?.querySelector(
+        '.pk-frame-table .pk-endsheet-paper[data-side="front"]',
+      ),
+    ).not.toBeNull()
   })
 
   it('the size button opens and closes the Book settings slot', () => {

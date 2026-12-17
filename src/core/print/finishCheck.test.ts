@@ -195,6 +195,38 @@ describe('finishRows: the rule table', () => {
       },
     ],
     [
+      'asset-unreadable, two',
+      [issue('asset-unreadable', 5), issue('asset-unreadable', 7)],
+      {
+        kind: 'look',
+        text: '2 photos can’t be read and print as empty frames',
+        pages: [5, 7],
+        spreadId: 's5',
+        itemId: 'f5',
+      },
+    ],
+    [
+      'asset-unreadable, one',
+      [issue('asset-unreadable', 5)],
+      {
+        kind: 'look',
+        text: '1 photo can’t be read and prints as an empty frame',
+        pages: [5],
+        spreadId: 's5',
+        itemId: 'f5',
+      },
+    ],
+    [
+      'cover-asset-unreadable',
+      [issue('cover-asset-unreadable')],
+      {
+        kind: 'look',
+        text: 'The front cover’s photo can’t be read and prints as an empty frame',
+        shows: 'cover',
+        cover: true,
+      },
+    ],
+    [
       'asset-modified, one',
       [issue('asset-modified', 5)],
       {
