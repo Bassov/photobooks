@@ -1,5 +1,5 @@
 import { SeveralPanel } from '../SeveralPanel'
-import { layersWord, stackEnds } from '../frameValues'
+import { layersWordOf, stackEnds } from '../frameValues'
 import { usePickedFrames } from '../usePicked'
 
 // TEST_FIXTURES_FLAG, the literal check so the deploy build carries no seam
@@ -17,7 +17,7 @@ export function Several() {
     <SeveralPanel
       spreadId={spread.id}
       frames={frames}
-      layers={layersWord(spread, ids)}
+      layers={layersWordOf(spread, ids)}
       {...stackEnds(book, spread.id, ids)}
     />
   )

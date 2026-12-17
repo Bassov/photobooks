@@ -333,6 +333,10 @@ export const DESIGN_MODULES = Object.freeze([
   'design/Inspector/grid',
   'design/Inspector/GridSection',
   'design/Inspector/BackgroundSection',
+  'design/Inspector/values',
+  'design/Inspector/FrameSection',
+  'design/Inspector/CaptionSection',
+  'design/Inspector/SeveralSections',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =

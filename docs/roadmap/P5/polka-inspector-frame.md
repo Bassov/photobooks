@@ -42,9 +42,11 @@ move}/**`, `scripts/check-polka-tree.mjs`, `.dependency-cruiser.cjs`, `knip.json
 
 ## Done
 
-Door gap: the kit's `FrameSection`, `CaptionSection`, `SeveralSections` (`design/Inspector/*`) are not opened by
-`kitDesign.ts` (needs a `DESIGN_MODULES` line in `scripts/check-polka-tree.mjs`); the panels draw the same
-`pk-insp-*` markup from kit primitives and `panel/panel.css` copies its rules until that line opens. The test book's
+Review fix (orch RESUME 2): `kitDesign.ts` opens the kit's `design/Inspector/{values,FrameSection,CaptionSection,
+SeveralSections}` (four `DESIGN_MODULES` entries) and the panels mount those sections; `frameValues.ts` keeps only
+the product's adapters. Three kit files took type-only fixes for the app's `exactOptionalPropertyTypes`
+(`Inspector.tsx` IconGroup `isDisabled`, `FrameSection.tsx` `defaultOpen`, `SeveralSections.tsx` defaults and
+`aria-describedby`). Style handlers are inert until P25c (`own: []`). The test book's
 layers word differs from the kit demo's, so `.pk-insp-layers` is compared without its width. X typed past the fold
 reads from the right page (9999 → 275), as `frameMm` says. Browser check: the manual-qa CLI waits for the old
 `editor-shell`; `e2e/polka-design-inspector.spec.ts` drives it instead.

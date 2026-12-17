@@ -5,27 +5,26 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import {
-  alignCommands,
+  ALIGN_EDGE,
   angleOf,
-  clamp,
-  distributeCommands,
-  frameMm,
-  layersWord,
-  layerWord,
-  lockedWord,
-  orderCommands,
+  axisOf,
+  frameFields,
+  kitFrameOf,
+  layersOf,
+  layersWordOf,
+  layerWordOf,
+  lockedWordOf,
   pickedFrame,
   pickedFrames,
-  rangeOf,
-  rangesOf,
+  rectWithMm,
   severalOff,
   spreadMmOf,
   stackEnds,
-  withMm,
+  styleOf,
 } from './frameValues'
 
-// Spec rd-prod-w3 §9 P25b: the kit's `frameMm`, `rangeOf`, `withMm` and words over the book's frames (mm of the
-// whole spread, 2 × 280 wide, 210 tall).
+// Spec rd-prod-w3 §9 P25b: the book's frames (mm of the whole spread, 2 × 280 wide, 210 tall) through the kit's
+// `design/Inspector/values.ts`.
 const SIZE = { w: 560, h: 210 }
 
 const left = makeFrame({
@@ -37,6 +36,7 @@ const right = makeFrame({
   id: 'r',
   rect: { x: 300, y: 40, width: 120, height: 60 },
   z: 2,
+  assetId: 'a1',
 })
 const onFold = makeFrame({
   id: 'f',
@@ -53,93 +53,106 @@ describe('spreadMmOf', () => {
   })
 })
 
-describe('frameMm', () => {
-  it('reads X from the left page, one decimal', () => {
-    expect(frameMm(left, SIZE)).toEqual({ x: 20, y: 18, w: 100, h: 80.1 })
-  })
-
-  it('reads X from the fold on the right page; a frame on the fold stands on the right', () => {
-    expect(frameMm(right, SIZE)).toEqual({ x: 20, y: 40, w: 120, h: 60 })
-    expect(frameMm(onFold, SIZE).x).toBe(0)
+describe('kitFrameOf', () => {
+  it('gives the rect in fractions of the spread and the kind', () => {
+    expect(kitFrameOf(right, SIZE)).toEqual({
+      id: 'r',
+      kind: 'photo',
+      x: 300 / 560,
+      y: 40 / 210,
+      w: 120 / 560,
+      h: 60 / 210,
+    })
+    expect(kitFrameOf(left, SIZE).kind).toBe('empty')
+    expect(kitFrameOf(makeFrame({ kind: 'text' }), SIZE).kind).toBe('text')
   })
 })
 
-describe('rangeOf', () => {
-  it('keeps 5 mm of the frame on the spread for X and Y', () => {
-    expect(rangeOf(left, 'x', SIZE)).toEqual({ min: -95, max: 555 })
-    expect(rangeOf(right, 'x', SIZE)).toEqual({ min: -395, max: 275 })
-    expect(rangeOf(left, 'y', SIZE)).toEqual({ min: -75.1, max: 205 })
+describe('frameFields', () => {
+  it('reads X from the left page, one decimal', () => {
+    expect(frameFields(left, SIZE).mm).toEqual({
+      x: 20,
+      y: 18,
+      w: 100,
+      h: 80.1,
+    })
   })
 
-  it('runs W and H from 5 mm to the spread', () => {
-    expect(rangeOf(left, 'w', SIZE)).toEqual({ min: 5, max: 560 })
-    expect(rangeOf(left, 'h', SIZE)).toEqual({ min: 5, max: 210 })
+  it('reads X from the fold on the right page; a frame on the fold stands on the right', () => {
+    expect(frameFields(right, SIZE).mm).toEqual({ x: 20, y: 40, w: 120, h: 60 })
+    expect(frameFields(onFold, SIZE).mm.x).toBe(0)
   })
 
-  it('gives the four together', () => {
-    expect(rangesOf(right, SIZE)).toEqual({
-      x: rangeOf(right, 'x', SIZE),
-      y: rangeOf(right, 'y', SIZE),
-      w: rangeOf(right, 'w', SIZE),
-      h: rangeOf(right, 'h', SIZE),
+  it('keeps 5 mm of the frame on the spread; W and H run from 5 mm to the spread', () => {
+    expect(frameFields(right, SIZE).ranges).toEqual({
+      x: { min: -395, max: 275 },
+      y: { min: -55, max: 205 },
+      w: { min: 5, max: 560 },
+      h: { min: 5, max: 210 },
     })
   })
 })
 
-describe('withMm', () => {
-  it('moves by X on its own page and by Y', () => {
-    expect(withMm(right, 'x', 50, SIZE)).toEqual({ ...right.rect, x: 330 })
-    expect(withMm(left, 'x', 50, SIZE)).toEqual({ ...left.rect, x: 50 })
-    expect(withMm(left, 'y', 7, SIZE)).toEqual({ ...left.rect, y: 7 })
+describe('rectWithMm', () => {
+  it('moves by X on its own page and by Y, the other sides untouched', () => {
+    expect(rectWithMm(right, 'x', 50, SIZE)).toEqual({ ...right.rect, x: 330 })
+    expect(rectWithMm(left, 'x', 50, SIZE)).toEqual({ ...left.rect, x: 50 })
+    expect(rectWithMm(left, 'y', 7, SIZE)).toEqual({ ...left.rect, y: 7 })
   })
 
   it('sizes from the top left', () => {
-    expect(withMm(left, 'w', 60, SIZE)).toEqual({ ...left.rect, width: 60 })
-    expect(withMm(left, 'h', 30, SIZE)).toEqual({ ...left.rect, height: 30 })
+    expect(rectWithMm(left, 'w', 60, SIZE)).toEqual({
+      ...left.rect,
+      width: 60,
+    })
+    expect(rectWithMm(left, 'h', 30.3, SIZE)).toEqual({
+      ...left.rect,
+      height: 30.3,
+    })
   })
 
   it('clamps a value out of the room', () => {
-    expect(withMm(left, 'x', 9999, SIZE).x).toBe(555)
-    expect(withMm(left, 'w', 1, SIZE).width).toBe(5)
-    expect(withMm(left, 'h', 999, SIZE).height).toBe(210)
+    expect(rectWithMm(left, 'x', 9999, SIZE).x).toBe(555)
+    expect(rectWithMm(left, 'w', 1, SIZE).width).toBe(5)
+    expect(rectWithMm(left, 'h', 999, SIZE).height).toBe(210)
   })
 })
 
-describe('clamp and angleOf', () => {
-  it('clamps both ways', () => {
-    expect(clamp(-200, { min: -180, max: 180 })).toBe(-180)
-    expect(clamp(200, { min: -180, max: 180 })).toBe(180)
-    expect(clamp(12, { min: -180, max: 180 })).toBe(12)
-  })
-
+describe('angleOf', () => {
   it('reads the turn, one decimal, 0 without one', () => {
     expect(angleOf(makeFrame({ rotationDeg: 12.34 }))).toBe(12.3)
     expect(angleOf(makeFrame())).toBe(0)
   })
 })
 
-const spread = makeSpread({ id: 's', frames: [left, right, onFold] })
+const spread = makeSpread({ id: 's', frames: [onFold, left, right] })
 
 describe('layer words', () => {
+  it('stacks by z, ties by order', () => {
+    expect(layersOf(spread)).toEqual(['l', 'r', 'f'])
+    const tie = makeSpread({
+      frames: [{ ...right, z: 1 }, left],
+    })
+    expect(layersOf(tie)).toEqual(['r', 'l'])
+  })
+
   it('counts a layer from the back', () => {
-    expect(layerWord(spread, 'r')).toBe('layer 2 of 3')
-    expect(layerWord(spread, 'gone')).toBe('')
+    expect(layerWordOf(spread, 'r')).toBe('layer 2 of 3')
   })
 
   it('reads a run with the dash and others with commas', () => {
-    expect(layersWord(spread, ['r', 'f'])).toBe('layers 2–3 of 3')
-    expect(layersWord(spread, ['f', 'l'])).toBe('layers 1, 3 of 3')
-    expect(layersWord(spread, ['r'])).toBe('layers 2 of 3')
+    expect(layersWordOf(spread, ['r', 'f'])).toBe('layers 2–3 of 3')
+    expect(layersWordOf(spread, ['f', 'l'])).toBe('layers 1, 3 of 3')
   })
 })
 
-describe('lockedWord and severalOff', () => {
+describe('lockedWordOf and severalOff', () => {
   const lock = (f: typeof left) => ({ ...f, locked: true as const })
 
   it('says how many are locked when some are', () => {
-    expect(lockedWord([lock(left), right, onFold])).toBe('1 of 3 locked')
-    expect(lockedWord([left, right])).toBeNull()
-    expect(lockedWord([lock(left), lock(right)])).toBeNull()
+    expect(lockedWordOf([lock(left), right, onFold])).toBe('1 of 3 locked')
+    expect(lockedWordOf([left, right])).toBeNull()
+    expect(lockedWordOf([lock(left), lock(right)])).toBeNull()
   })
 
   it('turns Align off under two unlocked frames and Distribute under three', () => {
@@ -158,43 +171,47 @@ describe('lockedWord and severalOff', () => {
   })
 })
 
-describe('commands', () => {
-  it('words the order commands and turns each pair off at its end', () => {
-    const cmds = orderCommands({ atBack: true, atFront: false })
-    expect(cmds.map((c) => [c.id, c.icon, c.label, c.isDisabled])).toEqual([
-      ['front', 'toFront', 'Bring to front', false],
-      ['forward', 'forward', 'Bring forward', false],
-      ['backward', 'backward', 'Send backward', true],
-      ['back', 'toBack', 'Send to back', true],
-    ])
-    expect(
-      orderCommands({ atBack: false, atFront: true }).map((c) => c.isDisabled),
-    ).toEqual([true, true, false, false])
+describe('the kit words as the book ops', () => {
+  it('maps Align to edges and Distribute to axes', () => {
+    expect(ALIGN_EDGE).toEqual({
+      left: 'left',
+      centre: 'centerX',
+      right: 'right',
+      top: 'top',
+      middle: 'centerY',
+      bottom: 'bottom',
+    })
+    expect(axisOf(true)).toBe('horizontal')
+    expect(axisOf(false)).toBe('vertical')
+  })
+})
+
+describe('styleOf', () => {
+  const book = makeBook({
+    frameStyles: { 'style-1': { matMm: 2, strokeMm: 0.5, cornerRadiusMm: 1 } },
   })
 
-  it('words Align and Distribute as the kit', () => {
-    expect(alignCommands(true).map((c) => [c.id, c.icon, c.label])).toEqual([
-      ['left', 'alL', 'Align left'],
-      ['centerX', 'alC', 'Align centre'],
-      ['right', 'alR', 'Align right'],
-      ['top', 'alT', 'Align top'],
-      ['centerY', 'alM', 'Align middle'],
-      ['bottom', 'alB', 'Align bottom'],
-    ])
-    expect(alignCommands(true).every((c) => c.isDisabled)).toBe(true)
-    expect(alignCommands(false).some((c) => c.isDisabled)).toBe(false)
-    expect(
-      distributeCommands(false).map((c) => [
-        c.id,
-        c.icon,
-        c.label,
-        c.isDisabled,
-      ]),
-    ).toEqual([
-      ['horizontal', 'diH', 'Distribute horizontally', false],
-      ['vertical', 'diV', 'Distribute vertically', false],
-    ])
-    expect(distributeCommands(true).every((c) => c.isDisabled)).toBe(true)
+  it('is none without a style', () => {
+    expect(styleOf(book, left)).toEqual({
+      style: 'none',
+      look: { mat: 0, line: 0, corners: 0 },
+    })
+  })
+
+  it("reads the book's own style, else the preset, else zeros", () => {
+    expect(styleOf(book, { ...left, frameStyleId: 'style-1' })).toEqual({
+      style: 'style-1',
+      look: { mat: 2, line: 0.5, corners: 1 },
+    })
+    expect(styleOf(book, { ...left, frameStyleId: 'hairline' })).toEqual({
+      style: 'hairline',
+      look: { mat: 0, line: 0.3, corners: 0 },
+    })
+    expect(styleOf(book, { ...left, frameStyleId: 'gone' }).look).toEqual({
+      mat: 0,
+      line: 0,
+      corners: 0,
+    })
   })
 })
 
@@ -237,9 +254,9 @@ describe('picking', () => {
   })
 
   it("takes two frames or more of the spread's selection, in the spread's order", () => {
-    const got = pickedFrames(book, 's', { spreadId: 's', frameIds: ['f', 'l'] })
+    const got = pickedFrames(book, 's', { spreadId: 's', frameIds: ['l', 'f'] })
     expect(got?.spread.id).toBe('s')
-    expect(got?.frames.map((f) => f.id)).toEqual(['l', 'f'])
+    expect(got?.frames.map((f) => f.id)).toEqual(['f', 'l'])
     expect(
       pickedFrames(book, 's', { spreadId: 's', frameIds: ['l'] }),
     ).toBeNull()

@@ -1,160 +1,160 @@
 import {
-  layerOf,
-  MIN_FRAME_EDGE_MM,
+  frameStylePresets,
   type AlignEdge,
   type Book,
   type DistributeAxis,
   type Frame,
   type Spread,
-  type ZMove,
 } from '../../../../core'
 import { setZMovesFor } from '../../../../editor/frameArrange'
 import type { FrameSelection } from '../../../../editor/frameSelection'
 import { alignState } from '../../../../editor/inspectorModel'
-import type { IconName } from '../../../kit'
+import {
+  frameMm,
+  layersWord,
+  layerWord,
+  lockedWord,
+  rangeOf,
+  withMm,
+  type AlignMove,
+  type DesignFrame,
+  type FrameKey,
+  type FrameSectionProps,
+  type SpreadMm,
+} from '../../../kitDesign'
 
-/* What Design's Frame, Caption and Several panels read of the book (Spec rd-prod-w3 §9 P25b): the kit's `frameMm`,
-   `rangeOf`, `withMm`, `layerWord`, `layersWord`, `lockedWord` (kit `design/Inspector/values.ts`, closed to this
-   tree) over the book's frames, whose rects are millimetres of the whole spread. Pure. */
+/* The product's side of Design's Frame, Caption and Several panels (Spec rd-prod-w3 §9 P25b): the book's frames,
+   whose rects are millimetres of the whole spread, as the kit's `design/Inspector/values.ts` reads them (fractions
+   of the spread), and the kit's words and commands back into the book's ops. Pure. */
 
-/** The four numbers of the Frame section. */
-export type FrameKey = 'x' | 'y' | 'w' | 'h'
-
-/** A frame keeps this much of itself on the spread when X or Y is typed (kit `KEEP_MM`). */
-const KEEP_MM = 5
-
-/** Angle's range in degrees. */
-export const ANGLE = { min: -180, max: 180 } as const
-
-export interface Range {
-  min: number
-  max: number
-}
+const KEYS: readonly FrameKey[] = ['x', 'y', 'w', 'h']
 
 /** The spread's size in mm: two pages side by side. */
-export interface SpreadMm {
-  w: number
-  h: number
-}
-
 export function spreadMmOf(book: Book): SpreadMm {
   const { widthMm, heightMm } = book.settings.trim
   return { w: widthMm * 2, h: heightMm }
 }
 
-/** Millimetres with one decimal, as the fields hold them. */
-const tenth = (v: number) => Math.round(v * 10) / 10
-
-export const clamp = (v: number, range: Range) =>
-  Math.min(range.max, Math.max(range.min, v))
-
-/** Where X is measured from: the fold when the frame's left edge is at or past it, else the spread's left edge. */
-function pageLeft(frame: Frame, size: SpreadMm): number {
-  const fold = size.w / 2
-  return frame.rect.x >= fold ? fold : 0
-}
-
-/** The frame in millimetres, X on its own page. */
-export function frameMm(
-  frame: Frame,
-  size: SpreadMm,
-): Record<FrameKey, number> {
+/** The book's frame as the kit's values take it: its rect in fractions of the spread. */
+export function kitFrameOf(frame: Frame, size: SpreadMm): DesignFrame {
   const { x, y, width, height } = frame.rect
   return {
-    x: tenth(x - pageLeft(frame, size)),
-    y: tenth(y),
-    w: tenth(width),
-    h: tenth(height),
+    id: frame.id,
+    kind:
+      frame.kind === 'text'
+        ? 'text'
+        : frame.assetId === undefined
+          ? 'empty'
+          : 'photo',
+    x: x / size.w,
+    y: y / size.h,
+    w: width / size.w,
+    h: height / size.h,
   }
 }
 
-/** A field's range as the field reads it: X and Y keep 5 mm of the frame on the spread; W and H run from the
- *  smallest frame to the spread's size. */
-export function rangeOf(frame: Frame, key: FrameKey, size: SpreadMm): Range {
-  const { width, height } = frame.rect
-  const left = pageLeft(frame, size)
-  switch (key) {
-    case 'x':
-      return {
-        min: tenth(KEEP_MM - width - left),
-        max: tenth(size.w - KEEP_MM - left),
-      }
-    case 'y':
-      return { min: tenth(KEEP_MM - height), max: size.h - KEEP_MM }
-    case 'w':
-      return { min: MIN_FRAME_EDGE_MM, max: size.w }
-    case 'h':
-      return { min: MIN_FRAME_EDGE_MM, max: size.h }
-  }
-}
+/** Millimetres to a millionth: the fraction's round trip leaves no float dust in the book. */
+const fine = (v: number) => Math.round(v * 1e6) / 1e6
 
-export function rangesOf(
+/** The kit's numbers of a frame: its mm (X on its own page) and each field's range. */
+export function frameFields(
   frame: Frame,
   size: SpreadMm,
-): Record<FrameKey, Range> {
-  return {
-    x: rangeOf(frame, 'x', size),
-    y: rangeOf(frame, 'y', size),
-    w: rangeOf(frame, 'w', size),
-    h: rangeOf(frame, 'h', size),
-  }
+): Pick<FrameSectionProps, 'mm' | 'ranges'> {
+  const f = kitFrameOf(frame, size)
+  const ranges = Object.fromEntries(
+    KEYS.map((key) => [key, rangeOf(f, key, size)]),
+  ) as FrameSectionProps['ranges']
+  return { mm: frameMm(f, size), ranges }
 }
 
-/** The frame's rect after a typed number, clamped to its range: X and Y move it, W and H size it from its top
- *  left. */
-export function withMm(
+/** The frame's rect after a typed number (the kit's `withMm`): only the typed side changes. */
+export function rectWithMm(
   frame: Frame,
   key: FrameKey,
   mm: number,
   size: SpreadMm,
 ): Frame['rect'] {
-  const v = clamp(mm, rangeOf(frame, key, size))
+  const next = withMm(kitFrameOf(frame, size), key, mm, size)
   const rect = frame.rect
   switch (key) {
     case 'x':
-      return { ...rect, x: v + pageLeft(frame, size) }
+      return { ...rect, x: fine(next.x * size.w) }
     case 'y':
-      return { ...rect, y: v }
+      return { ...rect, y: fine(next.y * size.h) }
     case 'w':
-      return { ...rect, width: v }
+      return { ...rect, width: fine(next.w * size.w) }
     case 'h':
-      return { ...rect, height: v }
+      return { ...rect, height: fine(next.h * size.h) }
   }
 }
 
 /** Degrees as the Angle field shows them. */
 export function angleOf(frame: Frame): number {
-  return tenth(frame.rotationDeg ?? 0)
+  return Math.round((frame.rotationDeg ?? 0) * 10) / 10
 }
 
-/** `layer 2 of 6`, counted from the back. */
-export function layerWord(spread: Spread, frameId: string): string {
-  const at = layerOf(spread, frameId)
-  return at === null ? '' : `layer ${String(at.layer)} of ${String(at.count)}`
+/** The spread's frames from the back to the front, as the kit's words count them (by `z`, ties by order). */
+export function layersOf(spread: Spread): string[] {
+  return spread.frames
+    .map((frame, index) => ({ frame, index }))
+    .sort((a, b) => a.frame.z - b.frame.z || a.index - b.index)
+    .map(({ frame }) => frame.id)
 }
 
-/** `layers 3–5 of 6` for frames side by side in the stack, `layers 2, 4 of 6` otherwise. */
-export function layersWord(spread: Spread, ids: readonly string[]): string {
-  const at = ids
-    .map((id) => layerOf(spread, id)?.layer ?? 0)
-    .filter((n) => n > 0)
-    .sort((a, b) => a - b)
-  const first = at[0] ?? 0
-  const last = at.at(-1) ?? 0
-  const run = last - first + 1 === at.length && at.length > 1
-  const which = run
-    ? `${String(first)}–${String(last)}`
-    : at.map(String).join(', ')
-  return `layers ${which} of ${String(spread.frames.length)}`
+/** `layer 2 of 6` (the kit's `layerWord`). */
+export const layerWordOf = (spread: Spread, frameId: string) =>
+  layerWord(layersOf(spread), frameId)
+
+/** `layers 3–5 of 6` (the kit's `layersWord`). */
+export const layersWordOf = (spread: Spread, ids: readonly string[]) =>
+  layersWord(layersOf(spread), ids)
+
+/** `1 of 3 locked` beside Lock when some are (the kit's `lockedWord`). */
+export function lockedWordOf(frames: readonly Frame[]): string | null {
+  const locked = new Set(
+    frames.filter((f) => f.locked === true).map((f) => f.id),
+  )
+  return lockedWord(
+    frames.map((f) => f.id),
+    locked,
+  )
 }
 
-/** `1 of 3 locked` when some but not all of the frames are locked; null otherwise. */
-export function lockedWord(frames: readonly Frame[]): string | null {
-  const n = frames.filter((f) => f.locked === true).length
-  return n > 0 && n < frames.length
-    ? `${String(n)} of ${String(frames.length)} locked`
-    : null
+/** The frame's style as the kit's Style list keys it (`none` without one) and its three numbers. */
+export function styleOf(
+  book: Book,
+  frame: Frame,
+): Pick<FrameSectionProps, 'style' | 'look'> {
+  const id = frame.frameStyleId
+  if (id === undefined) return { style: 'none', look: NO_LOOK }
+  const s =
+    book.frameStyles[id] ?? frameStylePresets().find((p) => p.id === id)?.style
+  return {
+    style: id,
+    look: {
+      mat: s?.matMm ?? 0,
+      line: s?.strokeMm ?? 0,
+      corners: s?.cornerRadiusMm ?? 0,
+    },
+  }
 }
+
+const NO_LOOK = { mat: 0, line: 0, corners: 0 } as const
+
+/** The kit's Align words as the book's edges. */
+export const ALIGN_EDGE: Readonly<Record<AlignMove, AlignEdge>> = {
+  left: 'left',
+  centre: 'centerX',
+  right: 'right',
+  top: 'top',
+  middle: 'centerY',
+  bottom: 'bottom',
+}
+
+/** The kit's Distribute (`across`) as the book's axis. */
+export const axisOf = (across: boolean): DistributeAxis =>
+  across ? 'horizontal' : 'vertical'
 
 /** Align is off under 2 unlocked frames, Distribute under 3 (the Spec's rule, today's `alignState`). */
 export function severalOff(frames: readonly Frame[]): {
@@ -168,34 +168,6 @@ export function severalOff(frames: readonly Frame[]): {
   }
 }
 
-/** One command of an icon group: its icon, its word (`aria-label` and tooltip), off at the end of its way. */
-export interface IconCommand<Id extends string = string> {
-  /** The book's word for the command (a z move, an edge, an axis). */
-  id: Id
-  icon: IconName
-  label: string
-  isDisabled: boolean
-}
-
-/** The four order commands as the kit words them; each pair off at its end of the stack. */
-export function orderCommands(ends: {
-  atBack: boolean
-  atFront: boolean
-}): IconCommand<ZMove>[] {
-  const cmd = (
-    id: ZMove,
-    icon: IconName,
-    label: string,
-    isDisabled: boolean,
-  ) => ({ id, icon, label, isDisabled })
-  return [
-    cmd('front', 'toFront', 'Bring to front', ends.atFront),
-    cmd('forward', 'forward', 'Bring forward', ends.atFront),
-    cmd('backward', 'backward', 'Send backward', ends.atBack),
-    cmd('back', 'toBack', 'Send to back', ends.atBack),
-  ]
-}
-
 /** Whether the frames stand at the back or the front of the stack already (their order moves there change
  *  nothing). */
 export function stackEnds(
@@ -205,45 +177,6 @@ export function stackEnds(
 ): { atBack: boolean; atFront: boolean } {
   const moves = setZMovesFor(book, { spreadId, frameIds })
   return { atBack: !moves.includes('back'), atFront: !moves.includes('front') }
-}
-
-/** The six Align commands as the kit words them (ids: the book's edges), all off when fewer than two frames can
- *  move. */
-export function alignCommands(off: boolean): IconCommand<AlignEdge>[] {
-  const cmd = (id: AlignEdge, icon: IconName, label: string) => ({
-    id,
-    icon,
-    label,
-    isDisabled: off,
-  })
-  return [
-    cmd('left', 'alL', 'Align left'),
-    cmd('centerX', 'alC', 'Align centre'),
-    cmd('right', 'alR', 'Align right'),
-    cmd('top', 'alT', 'Align top'),
-    cmd('centerY', 'alM', 'Align middle'),
-    cmd('bottom', 'alB', 'Align bottom'),
-  ]
-}
-
-/** Distribute's two commands, off under three frames that can move. */
-export function distributeCommands(
-  off: boolean,
-): IconCommand<DistributeAxis>[] {
-  return [
-    {
-      id: 'horizontal',
-      icon: 'diH',
-      label: 'Distribute horizontally',
-      isDisabled: off,
-    },
-    {
-      id: 'vertical',
-      icon: 'diV',
-      label: 'Distribute vertically',
-      isDisabled: off,
-    },
-  ]
 }
 
 /** One picked frame on the spread: the view's pick, else a selection of one there (as `panelOf`). */

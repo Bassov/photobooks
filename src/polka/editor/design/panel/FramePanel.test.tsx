@@ -182,15 +182,14 @@ describe('Frame slot', () => {
     expect(field('X').disabled).toBe(false)
   })
 
-  it("shows the frame's style, off; None without one", () => {
+  it("shows the frame's style and its numbers; None without one", () => {
     const { unmount } = render(<Frame />)
-    const none = screen.getByRole('button', { name: /Style/ })
-    expect(none.textContent).toContain('None')
-    expect(none.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: /Style/ }).textContent).toContain(
+      'None',
+    )
+    expect(screen.queryByRole('textbox', { name: 'Line' })).toBeNull()
     unmount()
-    seed([{ ...hero, frameStyleId: 'hairline' }], {
-      hairline: { strokeMm: 0.3 },
-    })
+    seed([{ ...hero, frameStyleId: 'hairline' }])
     act(() => {
       pickFrame('hero')
     })
@@ -198,6 +197,28 @@ describe('Frame slot', () => {
     expect(screen.getByRole('button', { name: /Style/ }).textContent).toContain(
       'Hairline',
     )
+    expect(field('Line').value).toBe('0.3')
+  })
+
+  it('changes nothing by a style choice until P25c', () => {
+    seed([{ ...hero, frameStyleId: 'hairline' }])
+    act(() => {
+      pickFrame('hero')
+    })
+    render(<Frame />)
+    const before = getBookStoreSnapshot().book
+    commit('Line', '1')
+    const style = screen.getByRole('button', { name: /Style/ })
+    act(() => {
+      style.focus()
+    })
+    fireEvent.keyDown(style, { key: 'ArrowDown' })
+    fireEvent.keyUp(style, { key: 'ArrowDown' })
+    for (const name of ['White mat', 'Save as a style…']) {
+      const option = screen.queryByRole('option', { name })
+      if (option !== null) fireEvent.click(option)
+    }
+    expect(getBookStoreSnapshot().book).toBe(before)
   })
 
   it('takes a selection of one when the view has no pick', () => {
