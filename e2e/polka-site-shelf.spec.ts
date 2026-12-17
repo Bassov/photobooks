@@ -806,7 +806,9 @@ test('S4 100 books: only the books within 40 px of the window are made; the whee
 // duration holds their forced style and layout) over 50 ms; (b) the drawn frame no slower than the kit's own
 // `100 books` page on the same wheel run (median within 1.25×). The drawn frame itself (CSS 3D books on CI's
 // software compositor) is the kit's; since kit-shelf-unseen-faces it meets the kit's own gate (kit-shelf-frames):
-// (c) every frame under 58 ms (frames come in 16.7 ms steps: three meet it, four do not), the median at most 34 ms.
+// (c) every frame our scripts make long under 58 ms (frames come in 16.7 ms steps: three meet it, four do not), the
+// median of all frames at most 34 ms. A frame counts for the worst line when a long animation frame over it ran
+// scripts for more than one 16.7 ms step (Owner, Q-49): a frame long only on the compositor's side is not counted.
 test.describe('S4 shelf frame-budget gates', () => {
   test('S4 100 books: scripts under 50 ms a frame, frames as the kit in a 3 s wheel run', async ({
     page,
@@ -829,8 +831,8 @@ test.describe('S4 shelf frame-budget gates', () => {
       `(b) median frame within 1.25× the kit's — ${note}`,
     ).toBeLessThanOrEqual(1.25 * median(kit.frames))
     expect(
-      Math.max(...ours.frames),
-      `(c) every frame under 58 ms — ${note}`,
+      Math.max(0, ...ours.scripted),
+      `(c) every frame our scripts make long under 58 ms — ${note}`,
     ).toBeLessThan(58)
     expect(
       median(ours.frames),
@@ -842,6 +844,8 @@ test.describe('S4 shelf frame-budget gates', () => {
 interface WheelRun {
   /** Each rAF-to-rAF frame of the run, ms. */
   frames: number[]
+  /** The frames a long animation frame's scripts ran over for more than one 16.7 ms step, ms. */
+  scripted: number[]
   /** Long animation frames whose scripts (forced style and layout within) ran over 50 ms. */
   scriptHeavy: string[]
   /** The largest script time of any long animation frame, and the long frames seen. */
@@ -854,7 +858,8 @@ const median = (xs: number[]) => {
   return s[Math.floor(s.length / 2)] ?? 0
 }
 const runNote = (r: WheelRun) =>
-  `median frame ${median(r.frames).toFixed(1)} ms, ${String(r.long)} long frames, ` +
+  `median frame ${median(r.frames).toFixed(1)} ms, worst ${Math.max(...r.frames).toFixed(1)} ms, ` +
+  `worst with scripts over 16.7 ms ${Math.max(0, ...r.scripted).toFixed(1)} ms, ${String(r.long)} long frames, ` +
   `max scripts ${r.maxScript.toFixed(1)} ms, ${String(r.wheels)} wheels`
 
 /** 100 books at `url`, warmed by one turn; then 3 s of the wheel on the row, 12 px a frame, along and back. */
@@ -873,6 +878,7 @@ async function wheelRun(page: Page, url: string): Promise<WheelRun> {
         if (!room) throw new Error('no room')
         const run: WheelRun = {
           frames: [],
+          scripted: [],
           scriptHeavy: [],
           maxScript: 0,
           long: 0,
@@ -895,6 +901,11 @@ async function wheelRun(page: Page, url: string): Promise<WheelRun> {
               0,
             )
             run.long++
+            if (script > 16.7)
+              scripted.push({
+                start: e.startTime,
+                end: e.startTime + e.duration,
+              })
             run.maxScript = Math.max(run.maxScript, script)
             if (script > 50)
               run.scriptHeavy.push(
@@ -903,11 +914,17 @@ async function wheelRun(page: Page, url: string): Promise<WheelRun> {
               )
           }
         })
+        /** Long animation frames whose scripts ran over one 16.7 ms step: the frames they cover are ours. */
+        const scripted: { start: number; end: number }[] = []
         obs.observe({ type: 'long-animation-frame' })
+        const stamps: number[] = []
         const t0 = performance.now()
         let prev = t0
         const tick = (now: number) => {
-          if (now > t0) run.frames.push(now - prev)
+          if (now > t0) {
+            run.frames.push(now - prev)
+            stamps.push(now)
+          }
           prev = now
           // along the row and back, 12 px a frame: ~1.4 s each way
           const dy = now - t0 < 1500 ? 12 : -12
@@ -923,6 +940,11 @@ async function wheelRun(page: Page, url: string): Promise<WheelRun> {
           else
             setTimeout(() => {
               obs.disconnect()
+              run.frames.forEach((f, i) => {
+                const end = stamps[i] ?? 0
+                if (scripted.some((x) => x.end > end - f && x.start < end))
+                  run.scripted.push(f)
+              })
               done(run)
             }, 500)
         }
