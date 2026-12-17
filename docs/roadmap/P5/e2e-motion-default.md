@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item e2e-motion-default
+Status: done
 
 Process item P-20261217-0348-1: Playwright emulates `prefers-reduced-motion: reduce` for every spec (the kit already collapses every duration under it), so a spec never reads geometry or paint mid-animation; specs whose subject is motion opt back in.
 
