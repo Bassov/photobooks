@@ -697,6 +697,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
         if (!it.busy) it.to({ x: sx + it.T / 2, y: ground, sc: 1, ...(it.pose === "spine" ? { ry: it.spineRy } : null) }, { immediate })
         x += it.T + gapPx
       }
+      it.cam = cam
       it.shadowK = 1
     })
     geo.ground = ground
