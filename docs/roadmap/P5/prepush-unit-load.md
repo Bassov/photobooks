@@ -14,5 +14,5 @@ Title: Bug: /next-roadmap-item prepush-unit-load
   - `jpegHead.test.ts`, `processPhoto.test.ts`: fixtures written once per file, not five node processes per test.
   - `rootTree.test.tsx`: the specimen chunk is imported in `beforeAll`, as `App.test.tsx` does for the editor.
   - `thumbCache.test.ts` 8-ids-per-frame: a still clock, so the 3 ms budget does not end the frame first.
-- **Done when:** the hook's unit step on the full suite passes at loadavg ≈ 2× nproc; idle duration not worse (same worker count when idle); CI unchanged.
+- **Done when:** the hook's unit step on the full suite passes at loadavg ≈ 2× nproc (load spikes past ~3.5× still time out other heavy React tests: listed in the PR); idle duration not worse (same worker count when idle); CI unchanged.
 - **Browser check:** none (test tooling only).
