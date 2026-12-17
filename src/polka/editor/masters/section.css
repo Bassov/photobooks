@@ -1,0 +1,18 @@
+/* The Spread panel's Master section: the kit's Inspector.css rules for the parts `MasterSection` draws at rest (kit
+   `design/Inspector/Inspector.css`), values unchanged; they go when the kit's Inspector stylesheet opens through
+   kitDesign.ts. The changed items' list is P33b's. */
+
+/* the select takes the room left of `Edit master` (170 + 8 + 90) */
+.pk-insp-master {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pk-insp-master > .pk-field-root {
+  flex: 1 1 auto;
+}
+/* the section's own box takes no place: its parts are the section body's grid items, 8 apart */
+.pk-insp-master-sec {
+  display: contents;
+}
