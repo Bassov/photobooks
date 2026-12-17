@@ -1133,7 +1133,7 @@ describe('the Masters door kitMasters.ts', () => {
     for (const bad of [
       'uikit/src/masters/demo/state.ts',
       'uikit/src/masters/scenarios/master-tag/a.ts',
-      'uikit/src/design/Inspector/grid.ts',
+      'uikit/src/design/Inspector/limits.ts',
       'uikit/src/design/Rulers/Rulers.tsx',
       'uikit/src/design/Inspector/Inspector.tsx',
       'uikit/src/design/demo/spreadPanel.ts',

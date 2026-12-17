@@ -9,7 +9,6 @@ import {
 } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { Crop } from './Crop'
-import { Grid } from './Grid'
 import { Guides } from './Guides'
 import { MasterItems } from './MasterItems'
 import { Menu } from './Menu'
@@ -19,7 +18,6 @@ import { Select } from './Select'
 describe("Design's stand-in slots", () => {
   it.each([
     ['Menu', Menu],
-    ['Grid', Grid],
     ['Guides', Guides],
     ['Crop', Crop],
     ['MasterItems', MasterItems],
