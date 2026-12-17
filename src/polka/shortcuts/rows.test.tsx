@@ -40,9 +40,15 @@ const { getView, open, resetView } = await import('../editor/state/view')
 const { setMode } = await import('../editor/state/mode')
 const { getEditorTool } = await import('../../editor/editorToolStore')
 const { closeShortcuts } = await import('./sheet')
+const { choose } = await import('../editor/design/select/usePress')
+const { getCrop } = await import('../editor/design/state/crop')
+const { getFrameSelection } = await import('../../editor/frameSelection')
 
 const book = () => getBookStoreSnapshot().book
 const ids = () => book().spreads.map((s) => s.id)
+const framesOf = () => need(book().spreads[0]).frames
+const frame = (id: string) => need(framesOf().find((f) => f.id === id))
+const zOf = (id: string) => frame(id).z
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -124,6 +130,14 @@ function inDesign() {
 function need<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error('missing')
   return value
+}
+
+/** Design on spread s1 with its first frame picked (Select's keys answer on the table). */
+function pickedInDesign(id = 's1f1') {
+  inDesign()
+  act(() => {
+    choose('s1', [id])
+  })
 }
 
 /** The whole book's cell of spread `at`, focused (its keys are the focused cell's). */
@@ -295,6 +309,86 @@ const PROBES: Readonly<Record<string, () => void>> = {
     inDesign()
     cyclesLayouts()
   },
+  Inspector: () => {
+    pickedInDesign()
+    const shown = () => document.querySelectorAll('.pk-insp').length
+    expect(shown()).toBe(1)
+    expect(press({ key: 'i' })).toBe(true)
+    expect(shown()).toBe(0)
+    // shown again: the panel's state outlives the test
+    expect(press({ key: 'i' })).toBe(true)
+    expect(shown()).toBe(1)
+  },
+  'Move a frame 1 mm': () => {
+    pickedInDesign()
+    const x = frame('s1f1').rect.x
+    expect(press({ key: 'ArrowRight' })).toBe(true)
+    expect(frame('s1f1').rect.x).toBeCloseTo(x + 1)
+  },
+  'Move it 10 mm': () => {
+    pickedInDesign()
+    const y = frame('s1f1').rect.y
+    expect(press({ key: 'ArrowDown', shiftKey: true })).toBe(true)
+    expect(frame('s1f1').rect.y).toBeCloseTo(y + 10)
+  },
+  'Cut, copy, paste': () => {
+    pickedInDesign()
+    expect(press({ key: 'c', ctrlKey: true })).toBe(true)
+    expect(press({ key: 'v', ctrlKey: true })).toBe(true)
+    expect(framesOf()).toHaveLength(3)
+    act(() => {
+      choose('s1', ['s1f2'])
+    })
+    expect(press({ key: 'x', ctrlKey: true })).toBe(true)
+    expect(framesOf().map((f) => f.id)).not.toContain('s1f2')
+  },
+  Duplicate: () => {
+    pickedInDesign()
+    expect(press({ key: 'd', ctrlKey: true })).toBe(true)
+    expect(framesOf()).toHaveLength(3)
+  },
+  'Forward, backward': () => {
+    pickedInDesign()
+    const z = zOf('s1f1')
+    expect(press({ key: ']', code: 'BracketRight', ctrlKey: true })).toBe(true)
+    expect(zOf('s1f1')).toBeGreaterThan(z)
+    expect(press({ key: '[', code: 'BracketLeft', ctrlKey: true })).toBe(true)
+    expect(zOf('s1f1')).toBeLessThan(zOf('s1f2'))
+  },
+  'To front, to back': () => {
+    pickedInDesign()
+    const front = { key: '}', code: 'BracketRight', ctrlKey: true }
+    expect(press({ ...front, shiftKey: true })).toBe(true)
+    expect(zOf('s1f1')).toBeGreaterThan(zOf('s1f2'))
+    const back = { key: '{', code: 'BracketLeft', ctrlKey: true }
+    expect(press({ ...back, shiftKey: true })).toBe(true)
+    expect(zOf('s1f1')).toBeLessThan(zOf('s1f2'))
+  },
+  Lock: () => {
+    pickedInDesign()
+    expect(press({ key: 'l', ctrlKey: true })).toBe(true)
+    expect(frame('s1f1').locked).toBe(true)
+  },
+  'Delete the frame': () => {
+    pickedInDesign()
+    expect(press({ key: 'Delete' })).toBe(true)
+    expect(framesOf().map((f) => f.id)).toEqual(['s1f2'])
+  },
+  'Crop or type in the frame': () => {
+    pickedInDesign()
+    expect(press({ key: 'Enter' }, document.body)).toBe(true)
+    expect(getCrop()).toBe('s1f1')
+  },
+  'Let go of the frame': () => {
+    pickedInDesign()
+    expect(press({ key: 'Escape' })).toBe(true)
+    expect(getFrameSelection()).toBeNull()
+  },
+  "The frame's menu": () => {
+    pickedInDesign()
+    expect(press({ key: 'F10', shiftKey: true }, document.body)).toBe(true)
+    expect(screen.getByRole('menu', { name: 'Frame' })).toBeTruthy()
+  },
 }
 
 const kitRows = SHORTCUT_COLUMNS.flatMap((groups) =>
@@ -304,20 +398,20 @@ const kitRows = SHORTCUT_COLUMNS.flatMap((groups) =>
 describe('the sheet’s rows', () => {
   it('are the kit’s rows without those the product has no key for, in its order', () => {
     expect(SHORTCUT_ROWS).toEqual(kitRows.filter((what) => !NO_KEY.has(what)))
-    expect(SHORTCUT_ROWS).toHaveLength(22)
+    expect(SHORTCUT_ROWS).toHaveLength(34)
     for (const what of NO_KEY) expect(kitRows, what).toContain(what)
-    expect(NO_KEY.size).toBe(13)
+    expect([...NO_KEY]).toEqual(['Shuffle the spread'])
   })
 
   it('are read from the kit at the module’s load', async () => {
     vi.resetModules()
     const fresh = await import('./rows')
-    expect(fresh.SHORTCUT_ROWS).toHaveLength(22)
+    expect(fresh.SHORTCUT_ROWS).toHaveLength(34)
     expect(fresh.SHORTCUT_ROWS).toEqual(
       kitRows.filter((what) => !fresh.NO_KEY.has(what)),
     )
     expect(fresh.SHORTCUT_ROWS[0]).toBe('Undo')
-    expect(fresh.NO_KEY.size).toBe(13)
+    expect(fresh.NO_KEY.size).toBe(1)
   })
 
   it('every shown row has its key pressed below', () => {

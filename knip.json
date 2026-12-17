@@ -76,6 +76,7 @@
     "src/photo/exifSchema.ts": ["types"],
     "uikit/src/ui/ToastRegion/ToastRegion.tsx": ["unlisted"],
     "uikit/src/start/StartScreen/StartQuestion.tsx": ["unlisted"],
-    "uikit/src/book/Carried/Carried.tsx": ["unlisted"]
+    "uikit/src/book/Carried/Carried.tsx": ["unlisted"],
+    "uikit/src/design/FrameMenu/FrameMenu.tsx": ["unlisted"]
   }
 }

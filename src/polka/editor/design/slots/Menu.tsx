@@ -1,4 +1,8 @@
-/** Stand-in (Spec rd-prod-w3 §4): a frame's menu. Draws nothing until P26 replaces this file. */
+import { useView } from '../../state/view'
+import { MenuHost } from '../menu/MenuHost'
+
+/** A frame's menu (Spec rd-prod-w3 §4, §9 P26): the kit's `FrameMenu` for the open spread's picked frames. */
 export function Menu() {
-  return null
+  const spreadId = useView().spreadId ?? ''
+  return <MenuHost key={spreadId} spreadId={spreadId} />
 }

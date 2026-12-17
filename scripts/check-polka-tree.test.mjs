@@ -1027,6 +1027,8 @@ describe('the Design door kitDesign.ts', () => {
       'design/TextFrame/hidden',
       'design/TextFrame/TextMarks',
       'design/TextFrame/TextFrame',
+      'design/FrameMenu/FrameMenu',
+      'design/FrameMenu/rows',
     ]) {
       expect(DESIGN_MODULES, m).toContain(m)
     }

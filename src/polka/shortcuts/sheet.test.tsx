@@ -155,7 +155,7 @@ describe('ShortcutsHost', () => {
       'Design',
     ])
     expect(sheet()?.textContent).toContain('Undo')
-    expect(sheet()?.textContent).not.toContain('Inspector')
+    expect(sheet()?.textContent).not.toContain('Shuffle the spread')
   })
 
   it('× gives the focus back to the opener', () => {

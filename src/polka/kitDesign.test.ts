@@ -84,8 +84,17 @@ const photoModules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
+// The frame menu and its rows (Designer Spec rd-prod-w3 §9 P26).
+const menuModules = import.meta.glob<Record<string, unknown>>(
+  [
+    '../../uikit/src/design/FrameMenu/FrameMenu.tsx',
+    '../../uikit/src/design/FrameMenu/rows.ts',
+  ],
+  { eager: true },
+)
 const modules = {
   ...designModules,
+  ...menuModules,
   ...copyModules,
   ...photoModules,
   ...masterModules,
@@ -140,6 +149,11 @@ describe('polka kit Design door', () => {
   it('resolves each of the 6 photo, guide, ruler, text and style modules of Design', () => {
     expect(Object.keys(photoModules)).toHaveLength(6)
     resolvesAll(photoModules)
+  })
+
+  it('resolves the 2 frame menu modules of Design', () => {
+    expect(Object.keys(menuModules)).toHaveLength(2)
+    resolvesAll(menuModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {
