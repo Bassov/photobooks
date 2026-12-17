@@ -339,6 +339,7 @@ export const DESIGN_MODULES = Object.freeze([
   'design/Inspector/FrameSection',
   'design/Inspector/CaptionSection',
   'design/Inspector/SeveralSections',
+  'design/CarriedCopy/CarriedCopy',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =

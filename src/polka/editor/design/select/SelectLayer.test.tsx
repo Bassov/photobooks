@@ -5,7 +5,12 @@ import {
   makeFrame,
   makeSpread,
 } from '../../../../core/testing/fixtures'
-import { resetBookStore } from '../../../../editor/bookStore'
+import {
+  getBookStoreSnapshot,
+  resetBookStore,
+} from '../../../../editor/bookStore'
+import { startDraw } from '../draw/useDraw'
+import { startCopy } from '../move/useCopy'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { startSize } from '../size/useSize'
@@ -162,6 +167,69 @@ describe('SelectLayer', () => {
       window.dispatchEvent(new MouseEvent('pointerup'))
     })
     expect(q('.pk-marquee')).toHaveLength(0)
+  })
+})
+
+describe('SelectLayer, P23c', () => {
+  const PAPER = new DOMRect(0, 0, 1000, 375)
+
+  it('copies carried with Alt: the kit’s copy at the carried place, gone when let go', () => {
+    draw()
+    const copy = startCopy({
+      spreadId: 's1',
+      ids: ['a', 'b'],
+      x: 0,
+      y: 0,
+      paper: PAPER,
+    })
+    act(() => {
+      copy.move(100, 0)
+    })
+    const copies = q('.pk-carried-copy')
+    expect(copies).toHaveLength(2)
+    const first = copies[0] as HTMLElement
+    expect(first.dataset.copy).toBe('a')
+    // a at 0.1 of the spread, carried 100 px of 1000
+    expect(first.style.left).toBe('20.0000%')
+    act(() => {
+      copy.cancel()
+    })
+    expect(q('.pk-carried-copy')).toHaveLength(0)
+  })
+
+  it('the frame the Frame tool draws: the kit’s new frame while held', () => {
+    draw()
+    const session = startDraw({ spreadId: 's1', x: 0, y: 0, paper: PAPER })
+    act(() => {
+      session.move(200, 100)
+    })
+    expect(q('.pk-newframe')).toHaveLength(1)
+    act(() => {
+      session.cancel()
+    })
+    expect(q('.pk-newframe')).toHaveLength(0)
+  })
+
+  it('Select’s frame keys while the layer shows', () => {
+    const { unmount } = draw()
+    act(() => {
+      pickFrame('a')
+    })
+    const lock = () => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'l', ctrlKey: true }),
+      )
+    }
+    act(() => {
+      lock()
+    })
+    const locked = () =>
+      getBookStoreSnapshot().book.spreads[1]?.frames.find((f) => f.id === 'a')
+        ?.locked
+    expect(locked()).toBe(true)
+    unmount()
+    lock()
+    expect(locked()).toBe(true)
   })
 })
 

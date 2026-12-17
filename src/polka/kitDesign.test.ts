@@ -64,8 +64,14 @@ const frameModules = import.meta.glob<Record<string, unknown>>(
   ],
   { eager: true },
 )
+// The copy carried with Alt over the product's paper (Designer Spec rd-prod-w3 §7 P23c).
+const copyModules = import.meta.glob<Record<string, unknown>>(
+  ['../../uikit/src/design/CarriedCopy/CarriedCopy.tsx'],
+  { eager: true },
+)
 const modules = {
   ...designModules,
+  ...copyModules,
   ...masterModules,
   ...surfaceModules,
   ...mastersUseModules,
@@ -108,6 +114,11 @@ describe('polka kit Design door', () => {
   it('resolves each of the 4 Frame, Caption and Several modules of Design', () => {
     expect(Object.keys(frameModules)).toHaveLength(4)
     resolvesAll(frameModules)
+  })
+
+  it('resolves the carried copy module of Design', () => {
+    expect(Object.keys(copyModules)).toHaveLength(1)
+    resolvesAll(copyModules)
   })
 
   it('re-exports exactly the runtime exports of those modules', () => {

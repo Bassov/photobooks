@@ -70,6 +70,34 @@ describe('tableStatus', () => {
     ])
   })
 
+  it('the Frame tool’s size and the lock’s sentences stand on the line, the size and the key live', () => {
+    expect(tableStatus('New frame 77 × 68.6 mm')).toBe('New frame 77 × 68.6 mm')
+    expect(tableStatus('New frame 77 mm')).toBeNull()
+    expect(tableStatus('A New frame 7 × 6 mm')).toBeNull()
+    expect(tableStatus('The locked frame stays where it is')).toBe(
+      'The locked frame stays where it is',
+    )
+    expect(tableStatus('This frame is locked. Ctrl L unlocks it')).toBe(
+      'This frame is locked. Ctrl L unlocks it',
+    )
+    expect(tableStatus('These frames are locked. Ctrl L unlocks them')).toBe(
+      'These frames are locked. Ctrl L unlocks them',
+    )
+    expect(tableStatus('This frame is locked. Ctrl L unlocks them')).toBe(
+      'This frame is locked. Ctrl L unlocks them',
+    )
+    expect(tableStatus('This frame is locked.')).toBeNull()
+    expect(statusParts('New frame 77 × 68.6 mm')).toEqual([
+      { text: 'New frame ', live: false },
+      { text: '77 × 68.6 mm', live: true },
+    ])
+    expect(statusParts('This frame is locked. Ctrl L unlocks it')).toEqual([
+      { text: 'This frame is locked. ', live: false },
+      { text: 'Ctrl L', live: true },
+      { text: ' unlocks it', live: false },
+    ])
+  })
+
   it('an announcement or nothing: no line', () => {
     expect(tableStatus('Book renamed')).toBeNull()
     expect(tableStatus('')).toBeNull()
