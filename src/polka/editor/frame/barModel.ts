@@ -2,20 +2,28 @@ import { pagesOf, pagesText } from '../../../core'
 import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
 import type { SavePhase } from '../../../editor/session/autosaveController'
 import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
+import { openPreview } from '../../preview/previewStore'
 import { open as openSettings } from '../../settings/settingsStore'
 import { openShortcuts } from '../../shortcuts/sheet'
 
-/** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): `Preview` P50. `Design` is the mode's store
- *  (rd-prod-w3 §6 P22a). The size button opens Book settings (rd-prod-w5 §8 P37c). `Finish` is `useFinishButton()`
- *  (rd-prod-w6 §5 P39a). */
-export const BAR_OFF: readonly TopBarOff[] = ['preview']
+/** Parts of the bar not built yet, drawn off (Spec rd-prod-w2 §2): none. `Preview` opens the Preview (rd-prod-w8
+ *  §9 P50b). `Design` is the mode's store (rd-prod-w3 §6 P22a). The size button opens Book settings (rd-prod-w5 §8
+ *  P37c). `Finish` is `useFinishButton()` (rd-prod-w6 §5 P39a). */
+export const BAR_OFF: readonly TopBarOff[] = []
+
+/** The bar's `Preview` (P50b): the Preview opens; on close the focus goes back to the bar's `Preview`. */
+export function onPreview(): void {
+  openPreview()
+}
 
 /** Rows of the "…" menu not built yet: none (`Shortcuts` P20 is on). */
 export const MORE_OFF: readonly MoreAction[] = []
 
 /** A row of the editor's "…" menu: `Settings` opens Settings, Back leading to the book (rd-prod-w7 §8 P43c);
- *  `Shortcuts` opens the sheet, the focus back to the "…" (`from`) when it closes (P20). */
+ *  `Shortcuts` opens the sheet, the focus back to the "…" (`from`) when it closes (P20); `Preview` opens the
+ *  Preview, the focus back to the "…" (P50b). */
 export function onMoreRow(action: MoreAction, from?: HTMLElement | null): void {
+  if (action === 'preview') openPreview(from ?? null)
   if (action === 'settings') openSettings(undefined, 'book')
   if (action === 'shortcuts') openShortcuts(from ?? null)
 }

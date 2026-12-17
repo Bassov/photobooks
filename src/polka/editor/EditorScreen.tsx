@@ -11,6 +11,7 @@ import {
 } from '../../editor/projectSession'
 import { FinishHost } from '../finish/FinishHost'
 import { EditorFrame } from '../kitFrame'
+import { PreviewLayer } from '../preview/PreviewLayer'
 import './editor.css'
 import { Bar } from './frame/Bar'
 import { TableArea } from './frame/TableArea'
@@ -121,6 +122,7 @@ export function EditorScreen() {
       />
       <Toasts table={table} view={view} />
       <FinishHost />
+      <PreviewLayer />
     </>
   )
 }

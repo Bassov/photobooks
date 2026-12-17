@@ -30,6 +30,7 @@ import {
   BAR_OFF,
   MORE_OFF,
   onMoreRow,
+  onPreview,
   pagesOfSpreads,
   savingState,
   sizeText,
@@ -103,6 +104,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
       more={{ off: MORE_OFF }}
       onMore={onMoreRow}
       off={BAR_OFF}
+      onPreview={onPreview}
       finish={finish}
     />
   )

@@ -8,7 +8,7 @@ import {
 
 // Designer Spec rd-prod-w8 §9 P50a `polka-preview`, Musts V1–V6: the live
 // book's Preview over the new editor, opened through its test seam
-// (`window.__polkaPreview`, P50b wires the bar's button), against the kit's
+// (`window.__polkaPreview`; the bar's button: B1 below), against the kit's
 // `site-preview-mode` scenarios (rects within 0.5 px). V7 does not apply (D8:
 // no interface size).
 
@@ -382,11 +382,48 @@ test('V4 Esc from a zoomed spread: zoom, the reader, the Preview; the editor as 
   await page.keyboard.press('Escape')
   await expect(layer(page)).toHaveCount(0)
 
-  // focus back in the bar (its Preview is off until P50b: More), the editor as it was left
-  await expect(bar(page).getByRole('button', { name: 'More' })).toBeFocused()
+  // focus back on the bar's Preview (opened with no opener: P50b's button), the editor as it was left
+  await expect(
+    bar(page).getByRole('button', { name: 'Preview', exact: true }),
+  ).toBeFocused()
   await expect(page.locator('[inert]')).toHaveCount(0)
   expect(await editorAsLeft(page)).toBe(left)
   expect(await bookJson(page)).toBe(book)
+})
+
+// Spec rd-prod-w8 §9 P50b `polka-preview-button`, Must B1: the bar's button opens it (no test seam);
+// `Close the book` then Esc returns with focus on the button.
+test('B1 the bar’s Preview opens the Preview; Close the book, Esc: focus back on Preview', async ({
+  page,
+}) => {
+  await openEditor(page)
+  const button = bar(page).getByRole('button', { name: 'Preview', exact: true })
+  await expect(button).toBeEnabled()
+  await button.click()
+  await expect(site(page)).toHaveAttribute('data-state', 'hand')
+  await settled(page)
+  // painted over the editor: the topmost element at the window's middle is the Preview's
+  expect(
+    await page.evaluate(() =>
+      document
+        .elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+        ?.closest('.pk-preview')
+        ? 'preview'
+        : 'editor',
+    ),
+  ).toBe('preview')
+
+  await layer(page).getByRole('button', { name: 'Open the book' }).click()
+  await reading(page)
+  await front(page)
+    .getByRole('button', { name: 'Close the book' })
+    .first()
+    .click()
+  await expect(site(page)).toHaveAttribute('data-state', 'hand')
+  await page.keyboard.press('Escape')
+  await expect(layer(page)).toHaveCount(0)
+  await expect(button).toBeFocused()
+  await expect(page.locator('[inert]')).toHaveCount(0)
 })
 
 test('V5 a key pressed in the Preview changes nothing in the book', async ({
