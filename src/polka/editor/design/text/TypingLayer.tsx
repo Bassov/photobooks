@@ -7,7 +7,7 @@ import {
   useHidden,
 } from '../../../kitDesign'
 import { overMark, type TextOnSpread } from './textModel'
-import { textBoxOf } from './useTextTool'
+import { textBoxOf } from './usePicks'
 import './TypingLayer.css'
 
 /* What typing draws over the engine's words (Spec rd-prod-w3 R6, §10 P27b), in the kit `Layers`' `typing` slot: for
@@ -73,14 +73,17 @@ function FrameMarks({
       <TextMarks
         measure={() => {
           const r = root()
-          return r === null ? null : textBoxOf(r, id)
+          const box = r === null ? null : textBoxOf(r, id)
+          // a turned frame is measured with its turn taken off: the kit's `upright` sets `[data-turned]` straight
+          box?.parentElement?.toggleAttribute('data-turned', frame.angle !== 0)
+          return box
         }}
         at={at === null ? null : at.at}
         {...(at === null ? {} : { from: at.from })}
         text={frame.text}
         values={frame.values}
         textStyle={frame.textStyle}
-        watch={`${String(box.w)} ${String(box.h)}`}
+        watch={`${String(box.w)} ${String(box.h)} ${String(frame.angle)}`}
         onHidden={(lines) => {
           setHidden(id, lines)
         }}

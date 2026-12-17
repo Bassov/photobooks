@@ -7,6 +7,7 @@ import {
   makeSpread,
 } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -364,5 +365,58 @@ describe('TypingField', () => {
     const { field, again } = mount()
     again({ text: 'Other' })
     expect(field.value).toBe('Hello')
+  })
+
+  it('the system clipboard: copy and cut give a part as its tag, a pasted tag lands as the part; gone, it hears none', () => {
+    const { field, unmount } = mount({ text: `${D} x` })
+    const board = new Map<string, string>()
+    const send = (type: string) => {
+      const e = new Event(type, { cancelable: true })
+      Object.defineProperty(e, 'clipboardData', {
+        value: {
+          setData: (t: string, v: string) => board.set(t, v),
+          getData: (t: string) => board.get(t) ?? '',
+        },
+      })
+      field.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    const words = () => {
+      const f = getBookStoreSnapshot().book.spreads[0]?.frames[0]
+      return f?.content?.type === 'template'
+        ? f.content.template
+        : f?.content?.text
+    }
+    field.setSelectionRange(0, 3)
+    expect(send('copy')).toBe(true)
+    expect(board.get('text/plain')).toBe('{date} x')
+    expect(field.value).toBe(`${D} x`)
+    expect(send('cut')).toBe(true)
+    expect(field.value).toBe('')
+    expect(words()).toBe('')
+    // a static frame keeps a pasted tag as words (the browser's paste); a live one takes it as the part
+    expect(send('paste')).toBe(false)
+    // live: anchored to a photo frame of its spread
+    dispatchBookOp({
+      type: 'addFrame',
+      spreadId: 's1',
+      rect: { x: 100, y: 10, width: 50, height: 50 },
+      id: 'p',
+    })
+    dispatchBookOp({
+      type: 'setTextLive',
+      spreadId: 's1',
+      frameId: 't',
+      live: true,
+    })
+    expect(send('paste')).toBe(true)
+    expect(field.value).toBe(`${D} x`)
+    expect(words()).toBe('{date} x')
+    unmount()
+    board.set('text/plain', 'gone')
+    field.setSelectionRange(0, 3)
+    expect(send('copy')).toBe(false)
+    expect(send('paste')).toBe(false)
+    expect(send('cut')).toBe(false)
   })
 })

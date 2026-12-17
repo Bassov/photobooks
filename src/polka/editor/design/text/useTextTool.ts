@@ -21,6 +21,10 @@ import {
 import { choose, currentPicks } from '../select/usePress'
 import { getTyping, stopTyping, typeIn } from '../state/typing'
 import { fieldText, partValues, takesCaret, textFrameOf } from './textModel'
+import { textBoxOf, usePicks } from './usePicks'
+import { useSizeWhileTyping } from './useSizeWhileTyping'
+
+export { textBoxOf }
 
 /* The Text tool and the ways in and out of typing on the Design table (Spec rd-prod-w3 §10 P27b): a drag of the Text
    tool makes a text frame of that box, a click one of 60 × 14 mm at the point, typing starts in it at once and the
@@ -59,13 +63,6 @@ export function startTyping(
 /** Typing ends; the frame stays picked (empty too). */
 export function leaveTyping(): void {
   stopTyping()
-}
-
-/** The engine's box of a frame's text on the table (`.spread-frame-body`, its first child the lines). */
-export function textBoxOf(root: ParentNode, frameId: string): Element | null {
-  return root.querySelector(
-    `.spread-frame[data-frame-id="${CSS.escape(frameId)}"] > .spread-frame-body`,
-  )
 }
 
 /** Where a click at `x`, `y` (client px) puts the caret in the frame's text: the kit's `caretAt` over the engine's
@@ -174,19 +171,10 @@ export function pressForTyping(
   if (e.button !== 0 || e.target === null) return
   const typing = getTyping()
   if (typing !== null) {
-    // a handle sizes the frame typed in (P27c); the frame's words take the caret; elsewhere typing ends
+    // a handle sizes the frame typed in (`useSizeWhileTyping`); the frame's words take the caret or a pick
+    // (`usePicks`); elsewhere typing ends
     if (pressedHandle(e.target) !== null) return
-    if (frameAt(e) === typing.frameId) {
-      const caret = caretFor(
-        table,
-        spreadId,
-        typing.frameId,
-        e.clientX,
-        e.clientY,
-      )
-      typeIn({ ...typing, at: caret, from: caret })
-      return
-    }
+    if (frameAt(e) === typing.frameId) return
     leaveTyping()
   }
   if (getEditorTool() !== 'text') return
@@ -232,6 +220,8 @@ export function useTextTool(
   spreadId: string,
   table: () => Element | null,
 ): void {
+  usePicks(spreadId, table)
+  useSizeWhileTyping(table)
   useEffect(() => {
     const el = table()
     if (el === null) return

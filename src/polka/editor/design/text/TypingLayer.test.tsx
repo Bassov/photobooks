@@ -142,6 +142,17 @@ describe('TypingLayer', () => {
     expect(root.querySelector('[data-pick]')).toBeNull()
   })
 
+  it('a turned frame is marked for the kit to measure upright; once straight, the mark goes', () => {
+    const { again } = mount()
+    const turned = (id: string) =>
+      root
+        .querySelector(`.spread-frame[data-frame-id="${id}"]`)
+        ?.hasAttribute('data-turned')
+    expect([turned('a'), turned('b')]).toEqual([false, true])
+    again({ frames: [frame('a'), frame('b', 0)] })
+    expect([turned('a'), turned('b')]).toEqual([false, false])
+  })
+
   // the caret and the ground themselves are measured on a laid-out page: e2e polka-design-text X1, X2
   it('only the frame typed in gets the caret and the pick; another frame shows none', () => {
     mount({ typing: { frameId: 'a', at: 1, from: 3 } })
