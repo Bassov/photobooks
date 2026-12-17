@@ -629,6 +629,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [cover-band-drop-flake](roadmap/P5/cover-band-drop-flake.md) — Bug: /next-roadmap-item cover-band-drop-flake
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [lite] [prepush-unit-load](roadmap/P5/prepush-unit-load.md) — Bug: /next-roadmap-item prepush-unit-load
+- [ ] [feature] [e2e-motion-default](roadmap/P5/e2e-motion-default.md) — Bug: /next-roadmap-item e2e-motion-default
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
 - [ ] [lite] [polka-crop-c1-flake](roadmap/P5/polka-crop-c1-flake.md) — Bug: /next-roadmap-item polka-crop-c1-flake
 - [ ] [lite] [polka-tray-remove-access](roadmap/P5/polka-tray-remove-access.md) — Bug: /next-roadmap-item polka-tray-remove-access
