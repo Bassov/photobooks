@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/coverage'
 const NEXT = '/uikit/'
 const TOL = 0.2
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function textTop(loc: Locator) {
   return loc.evaluate((el) => {

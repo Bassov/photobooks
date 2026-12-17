@@ -106,6 +106,8 @@ const over = (top: number[], alpha: number, under: number[]) =>
 const rgbOf = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number)
 
 test.describe('drag-place-replace', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('DP08 Replace: on at 24 %, the status line, the tile under the pointer lifts 3 px without a cross', async ({
     page,
   }) => {

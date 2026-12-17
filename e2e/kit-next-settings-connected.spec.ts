@@ -20,7 +20,7 @@ const READ_ROWS = [
 const FORGET_WHY =
   'Polka deletes the key from this computer. The site you published stays online. To publish again, connect hosting again. The key still works in Cloudflare: delete it there if you no longer need it.'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

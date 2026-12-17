@@ -1,6 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Designer Spec rd-prod-w2 §10 P15b (polka-layouts-bar), Musts Y1, Y2, Y5, Y6: the spread bar's layouts row and
 // Shuffle in Arrange, UI ref `layouts-shuffle` "01" (the kit's values: `e2e/kit-next-book-layouts-bar.spec.ts`).
 // Y1 the row and Shuffle as "01"; Y2 Shuffle walks every layout that suits once, then returns, one named step

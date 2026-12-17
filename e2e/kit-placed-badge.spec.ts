@@ -3,6 +3,9 @@ import { expect, test } from './fixtures/coverage'
 import { clickFolderPicker } from './fixtures/kitFolderPicker'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Designer placed-badge PB1, kit `#/demo`: the filmstrip "placed" badge is the
 // "Show in the book" button. A click goes to the photo's place and selects it
 // (the filmstrip row is not selected); with 2+ places it shows the count and

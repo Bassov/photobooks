@@ -83,6 +83,8 @@ async function expectStays(page: Page, id: string, b: Box) {
 }
 
 test.describe('FH05 Locked', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the hero locked and selected: its 2 px line, no handles, the lock 6 px inside its top right corner, the sentence', async ({
     page,
   }) => {

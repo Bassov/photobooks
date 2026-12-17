@@ -90,6 +90,11 @@ export default defineConfig({
   use: {
     baseURL: e2eOrigin,
     trace: 'retain-on-failure',
+    // Motion is off by default: the kit collapses every duration under reduced motion, so a
+    // spec never reads geometry or paint mid-animation. A spec whose subject is motion opts in
+    // with test.use({ reducedMotion: 'no-preference' }). The perf lane keeps the motion users
+    // see, so its frame budgets measure real transitions.
+    reducedMotion: e2eLane === 'perf' ? 'no-preference' : 'reduce',
   },
   projects: flakyProject ? [chromiumProject, flakyProject] : [chromiumProject],
   webServer: {

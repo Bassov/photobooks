@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // A book whose added title font did not load (redesign stage rd-cover, item C19): Designer spec rd-cover-1 3
 // (`FontButton` `wrong`, the unloaded row, the foot), 4.9.5, 4.9.6, 6 C19: CV31–CV33; hand-off rd-cover-1 4.5 (the
 // words, mending). Sizes ≤ 0.5 px.

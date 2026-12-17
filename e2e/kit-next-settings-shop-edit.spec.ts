@@ -11,7 +11,7 @@ const INK = 'rgb(18, 19, 17)'
 const SURFACE = 'rgb(250, 251, 248)'
 const TINT_ON = 'rgba(18, 19, 17, 0.1)'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

@@ -94,6 +94,8 @@ async function expectHovered(page: Page, name: string) {
 }
 
 test.describe('LS01 Layout under the pointer', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the bar: three layouts that suit pages 7–8, Hero + grid on, Three and one drawn under the pointer', async ({
     page,
   }) => {

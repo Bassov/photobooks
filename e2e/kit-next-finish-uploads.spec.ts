@@ -29,7 +29,7 @@ const ONLINE =
 const PUBLISH_WAITS = 'Publishing waits until the website is saved'
 const SITE_WAITS = 'Saving the website waits until the book is published'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 /** The page's clock, stood still before the page loads: the runs move only with `runFor`. */
 async function pausedClock(page: Page) {

@@ -110,6 +110,7 @@ test('check 2: the picture fades in over 240 ms and nothing moves', async ({
   page,
   photoNet,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   photoNet.hold((id) => id === '05')
   await open(page, 'pasteboard-workspace', 'Spread')
   const spread = page.getByRole('group', { name: 'Pages 7–8' })

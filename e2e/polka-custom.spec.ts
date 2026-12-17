@@ -359,6 +359,7 @@ for (const size of SIZES) {
   test(`Z2 Z3 Save: Template 1 on My templates, the spread reads its name; the same again adds nothing, the tile flashes (${at})`, async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await openBook(page, size)
     await moveFrames(page, PAIR, 1)
     await turnTo(page, PAIR)

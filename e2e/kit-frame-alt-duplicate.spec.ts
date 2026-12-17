@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt, topAt } from './fixtures/paintProbe'
 
+// Checks motion end states (drag / hover / press / fade): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Designer frame-copy-paste FC2 (D2, D8, "Alt-drag look"): in the kit `#/demo`
 // editor, Alt held at the press on a frame starts a duplicate drag. After the
 // 3 px slop a clone (opacity .85, select ring) follows the pointer while the

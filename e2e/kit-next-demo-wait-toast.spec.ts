@@ -126,6 +126,8 @@ const pause = (page: Page, ms: number) =>
   page.evaluate((t) => new Promise((done) => setTimeout(done, t)), ms)
 
 test.describe('check 7: photos did not load', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('the whole book: cells keep their colour, the counts stand, one toast 380 wide at (530, 674.81) that stays', async ({
     page,
   }) => {

@@ -326,6 +326,8 @@ test.describe('Rename', () => {
 })
 
 test.describe('Duplicate', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test('B05: the copy stands first, edited just now', async ({ page }) => {
     await open(page, B05)
     expect(await titles(page)).toEqual([`${TYROL} (copy)`, ...NINE])

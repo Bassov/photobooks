@@ -12,7 +12,7 @@ const PDF_TIP = 'Saving the PDF, page 59 of 110'
 const WHY =
   'Polka cannot write to “Polka”. Allow access to the folder and try again.'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 test.beforeEach(async ({ page }) => {
   const t0 = new Date('2026-12-06T10:00:00Z')

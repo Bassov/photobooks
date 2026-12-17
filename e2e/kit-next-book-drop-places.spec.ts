@@ -197,6 +197,8 @@ test.describe('drag-place-replace: the white of a page (DP04)', () => {
 })
 
 test.describe('drag-place-replace: the whole book (DP05, DP07)', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   const cell = (page: Page, name: string) =>
     page.locator('.pk-fp-cell').filter({
       has: page.getByRole('group', { name, exact: true }),

@@ -547,6 +547,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-site-reader](roadmap/P5/polka-site-reader.md) — Bug: /next-roadmap-item polka-site-reader
 - [ ] [feature] [polka-site-address](roadmap/P5/polka-site-address.md) — Bug: /next-roadmap-item polka-site-address
 - [ ] [feature] [polka-site-swap](roadmap/P5/polka-site-swap.md) — Bug: /next-roadmap-item polka-site-swap
+- [ ] [lite] [polka-site-old-out](roadmap/P5/polka-site-old-out.md) — Bug: /next-roadmap-item polka-site-old-out
 - [ ] [feature] [polka-kit-sheet-making](roadmap/P5/polka-kit-sheet-making.md) — Bug: /next-roadmap-item polka-kit-sheet-making
 - [ ] [lite] [demo-master-preview-twice](roadmap/P5/demo-master-preview-twice.md) — Bug: /next-roadmap-item demo-master-preview-twice
 - [ ] [lite] [polka-site-no-credits](roadmap/P5/polka-site-no-credits.md) — Bug: /next-roadmap-item polka-site-no-credits
@@ -620,6 +621,8 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
+- [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
+- [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
 - [ ] [feature] [fv2-rules-inventory](roadmap/P5/fv2-rules-inventory.md) — Bug: /next-roadmap-item fv2-rules-inventory
 - [ ] [feature] [polka-design-tray](roadmap/P5/polka-design-tray.md) — Bug: /next-roadmap-item polka-design-tray
 - [ ] [lite] [stryker-spread-slot](roadmap/P5/stryker-spread-slot.md) — Bug: /next-roadmap-item stryker-spread-slot
@@ -632,6 +635,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [cover-band-drop-flake](roadmap/P5/cover-band-drop-flake.md) — Bug: /next-roadmap-item cover-band-drop-flake
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [lite] [prepush-unit-load](roadmap/P5/prepush-unit-load.md) — Bug: /next-roadmap-item prepush-unit-load
+- [ ] [lite] [e2e-motion-default](roadmap/P5/e2e-motion-default.md) — Bug: /next-roadmap-item e2e-motion-default
 - [ ] [feature] [polka-start-books](roadmap/P5/polka-start-books.md) — Bug: /next-roadmap-item polka-start-books
 - [ ] [lite] [polka-crop-c1-flake](roadmap/P5/polka-crop-c1-flake.md) — Bug: /next-roadmap-item polka-crop-c1-flake
 - [ ] [lite] [polka-tray-remove-access](roadmap/P5/polka-tray-remove-access.md) — Bug: /next-roadmap-item polka-tray-remove-access

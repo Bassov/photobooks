@@ -41,8 +41,6 @@ const TOLERANCE = 0.5
 
 let errors: string[] = []
 
-test.use({ reducedMotion: 'reduce' })
-
 test.beforeEach(({ page }) => {
   errors = []
   page.on('pageerror', (e) => errors.push(e.message))

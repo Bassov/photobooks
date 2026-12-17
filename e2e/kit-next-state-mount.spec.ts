@@ -8,7 +8,7 @@ const NEXT = '/uikit/'
 const PS03 = `${NEXT}#/full/settings-print-shops?scenario=${encodeURIComponent('Wrong values')}`
 const RING = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 interface Frame {
   set: boolean

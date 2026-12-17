@@ -7,19 +7,13 @@ import {
 import { setEditorTool } from '../../../editor/editorToolStore'
 import { SpreadBar, ZoomItem } from '../../kitFrame'
 import { pagerWords } from '../spread/arrange'
-import { turnPager } from '../spread/usePick'
+import { useDesignPager } from './cover/coverInDesign'
 import { isBarTool, setViews, useBarTool, useViews } from './designView'
 
-const previous = () => {
-  turnPager(-1)
-}
-const next = () => {
-  turnPager(1)
-}
-
 /**
- * Design's bar under the spread (Spec rd-prod-w3 §6 P22a, the kit's `#/demo` Design): P12's pager over the book's
- * spreads; Select, Frame, Text over `editorToolStore` (V, F, T; the group set through react-aria's
+ * Design's bar under the spread (Spec rd-prod-w3 §6 P22a, the kit's `#/demo` Design): P12's pager words over the
+ * book's spreads, its arrows on the one walk past them to the endpapers and the Cover (P29 `useDesignPager`);
+ * Select, Frame, Text over `editorToolStore` (V, F, T; the group set through react-aria's
  * `ToggleButtonGroupContext` as the kit's demo sets it); Grid, Guides, Snap, Rulers over today's view flags and
  * their chords; the kit's zoom item over the table's camera.
  */
@@ -28,6 +22,7 @@ export function DesignBar({ spreadId }: { spreadId: string }) {
   const index = ids.indexOf(spreadId)
   const tool = useBarTool()
   const views = useViews()
+  const pager = useDesignPager(spreadId)
 
   if (index < 0) return null
   return (
@@ -44,10 +39,7 @@ export function DesignBar({ spreadId }: { spreadId: string }) {
       <SpreadBar
         mode="design"
         pager={pagerWords(index, ids.length)}
-        onPrevious={previous}
-        onNext={next}
-        isFirst={index === 0}
-        isLast={index === ids.length - 1}
+        {...pager}
         zoom={<ZoomItem />}
         views={views}
         onViews={setViews}

@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Check 5 of Designer spec rd-demo-book (item B10 demo-book-demo): the facts of the sample book `Thailand, summer
 // 2026` (spec 4's table, hand-off rd-demo-book 4.8, 4.9) read on each screen of `#/demo` that says them, from one
 // session: the page is loaded once and every place is reached through the strip's place select. The demo never

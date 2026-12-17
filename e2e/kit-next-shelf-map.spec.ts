@@ -176,6 +176,8 @@ async function at(page: Page, x: number, y: number) {
 }
 
 test.describe('wide, 1440 × 900', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('SH07 100 books: the map under the count, its ticks, frame, years and ARIA', async ({

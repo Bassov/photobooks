@@ -15,7 +15,7 @@ const OFF = 'rgba(18, 19, 17, 0.035)'
 const SURFACE = 'rgb(250, 251, 248)'
 const RING = 'rgb(18, 19, 17) 0px 0px 0px 1.5px inset'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, route: string, scenario: string) {
   await page.goto(

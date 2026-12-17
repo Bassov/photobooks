@@ -5,6 +5,9 @@ import { layoutTile } from './fixtures/layoutTiles'
 import { OPFS_MID_WRITE, readOpfsText } from './fixtures/opfsText'
 import { openSessionEditor } from './fixtures/openSessionEditor'
 
+// Checks motion end states (hover / press / fade / flight): run with motion on.
+test.use({ reducedMotion: 'no-preference' })
+
 // Design review r2 M21: the Spread inspector Layout picker = kit `#/demo`
 // (uikit/src/sandbox/context-inspector.tsx:92-195, chrome.tsx:241). Kit values
 // below were measured from `#/demo` at 1440×900 (Step 0, 2026-10-31).

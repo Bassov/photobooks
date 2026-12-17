@@ -88,6 +88,7 @@ async function standsOnBar(page: Page, height: number) {
 test('CV22: the busy row: the ring, `Adding…`, the file`s name, the list keeps its height', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await open(page, 'Font file being added')
   const busy = page.getByRole('button', {
     name: 'Adding Lato-Regular.ttf',

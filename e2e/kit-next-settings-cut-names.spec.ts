@@ -11,7 +11,7 @@ const NEXT = '/uikit/'
 const LONG =
   'Generic copy for the large square books on matte paper, printed and bound in Leipzig'
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 
 async function open(page: Page, scenario: string) {
   await page.goto(

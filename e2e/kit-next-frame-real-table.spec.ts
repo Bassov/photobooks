@@ -99,7 +99,7 @@ const CHROMA = 12
 /** The share of the table's pixels that must be colour: a photo's worth at the least. */
 const SHARE = 0.002
 
-test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+test.use({ viewport: { width: 1440, height: 900 } })
 // each test opens a whole frame and decodes a screenshot of its table, polled until the photos have come in
 test.describe.configure({ timeout: 60_000 })
 

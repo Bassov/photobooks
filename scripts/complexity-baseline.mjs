@@ -87,7 +87,6 @@ export const COMPLEXITY_BASELINE = {
   'src/site/book/gl/open.ts': { "Method 'set'": [27] },
   'src/site/book/reader.tsx': { "Arrow function 'onPointerMove'": [19] },
   'src/site/book/readerGeo.ts': { "Function 'turnShell'": [19] },
-  'src/site/shelf.ts': { "Function 'rowOf'": [26] },
   'src/ui/NumberField.tsx': { "Function 'NumberField'": [22] },
   'src/worker/cfRelay.ts': { "Function 'isCorsRule'": [20] },
 }
