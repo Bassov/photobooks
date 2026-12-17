@@ -11,13 +11,13 @@ P36b of `rd-prod-w5` (spec §7 P36b, Musts Q1–Q3; §11 "the pager runs Cover, 
 endpaper"). After P36a `polka-endpapers` and P21 `polka-designed-spread`. D8 override: no interface size, no
 125/150 % checks. D9: never raise missing Cyrillic. UI ref `uikit#/feature/endpapers`, `cover-editor`.
 
-- [ ] `src/polka/cover/sequence.ts` (+ unit + property tests): the order Cover, Front endpaper (when endpapers are
+- [x] `src/polka/cover/sequence.ts` (+ unit + property tests): the order Cover, Front endpaper (when endpapers are
       on), the spreads, Back endpaper (when on); pure.
-- [ ] `src/polka/cover/CoverScreen.tsx`, `src/polka/cover/EndpaperScreen.tsx` (+ their tests): their pagers follow
+- [x] `src/polka/cover/CoverScreen.tsx`, `src/polka/cover/EndpaperScreen.tsx` (+ their tests): their pagers follow
       the sequence.
-- [ ] One edit of `src/polka/editor/spread/SpreadHost.tsx`: Previous on page 1 and Next on the last page follow the
+- [x] One edit of `src/polka/editor/spread/SpreadHost.tsx`: Previous on page 1 and Next on the last page follow the
       sequence.
-- [ ] `e2e/polka-cover-pager.spec.ts`: Q1–Q3.
+- [x] `e2e/polka-cover-pager.spec.ts`: Q1–Q3.
 
 ## Done when
 
