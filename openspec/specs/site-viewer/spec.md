@@ -158,6 +158,19 @@ photo credits and the title card's author is the site's.
 - **WHEN** Enter is pressed on the book in hand of `shelf.html?books=8`
 - **THEN** the reader opens at the book's title with the kit's bar, and → turns to its first spread
 
+### Requirement: Shelf address
+
+On the new site an opened book SHALL `pushState` its page (`pageHref`), a turn SHALL `replaceState` the view's
+`hashForSlide`, closing SHALL return to the home's address and Back / Forward SHALL close / open the book; a book
+only taken in hand SHALL write nothing. A book's page opened directly SHALL show that book in hand and the reader
+open at `slideForHash` (unknown → title). `Copy link` SHALL copy `location.href`; full screen SHALL be the whole page,
+absent without `document.fullscreenEnabled`; there SHALL be no system Share.
+
+#### Scenario: Reload keeps the view
+
+- **WHEN** a book of a published shelf is opened, turned twice and the page reloaded
+- **THEN** the same book is open at the same view
+
 ### Requirement: Shelf page without scripts
 
 `renderSitePage` SHALL write a site page as a string with no DOM and no React: today's head, the site's root with the

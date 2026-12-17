@@ -1,7 +1,8 @@
 import type { Reading, ReadingOptions, Shelf, ShelfStart } from '../kit'
+import { createAddress, shelfReady } from '../reader/address'
 import type { Slot } from './context'
 
-/** What the address slot adds to the site (rd-prod-w8 §4; P48b replaces this file). */
+/** What the address slot adds to the site (rd-prod-w8 §4). */
 export interface AddressPart {
   /** Where the shelf starts (the address's book). */
   start?: ShelfStart
@@ -11,5 +12,21 @@ export interface AddressPart {
   attach?: (site: { shelf: Shelf; reading: Reading }) => () => void
 }
 
-/** Stand-in until P48b: the site writes no address, as the kit. */
-export const addressSlot: Slot<AddressPart> = () => ({})
+/**
+ * The site's address (rd-prod-w8 §7 P48b): today's rule (`reader/address.ts`), and full screen is the whole page.
+ * Copy link, its message and the full-screen command are the kit's reader's.
+ */
+export const addressSlot: Slot<AddressPart> = ({ doc, host, input, data }) => {
+  const win = doc.defaultView
+  if (win === null) return {}
+  const address = createAddress({
+    input,
+    books: data.books,
+    win,
+    ready: () => shelfReady(host),
+  })
+  return {
+    reading: { onAt: address.onAt, root: doc.documentElement },
+    attach: address.attach,
+  }
+}

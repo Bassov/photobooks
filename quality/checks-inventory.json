@@ -1,0 +1,740 @@
+{
+  "static": {
+    "workflows": [
+      {
+        "file": ".github/workflows/checks.yml",
+        "name": "checks",
+        "lines": 129,
+        "jobs": [
+          {
+            "id": "checks",
+            "name": "checks",
+            "lines": 105,
+            "matrix": false
+          },
+          {
+            "id": "ci-comment",
+            "name": "ci-comment",
+            "lines": 8,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/codeql.yml",
+        "name": "codeql",
+        "lines": 40,
+        "jobs": [
+          {
+            "id": "analyze",
+            "name": "Analyze",
+            "lines": 26,
+            "matrix": true
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/dependency-review.yml",
+        "name": "dependency-review",
+        "lines": 23,
+        "jobs": [
+          {
+            "id": "dependency-review",
+            "name": "dependency-review",
+            "lines": 9,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/gitleaks.yml",
+        "name": "gitleaks",
+        "lines": 26,
+        "jobs": [
+          {
+            "id": "gitleaks",
+            "name": "gitleaks",
+            "lines": 11,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/integration.yml",
+        "name": "integration",
+        "lines": 550,
+        "jobs": [
+          {
+            "id": "e2e-burn-in",
+            "name": "e2e-burn-in",
+            "lines": 120,
+            "matrix": false
+          },
+          {
+            "id": "e2e",
+            "name": "e2e (${{ matrix.shard }}/${{ strategy.job-total }})",
+            "lines": 88,
+            "matrix": true
+          },
+          {
+            "id": "integration",
+            "name": "integration",
+            "lines": 141,
+            "matrix": false
+          },
+          {
+            "id": "e2e-flaky-resolve",
+            "name": "e2e-flaky-resolve",
+            "lines": 36,
+            "matrix": false
+          },
+          {
+            "id": "e2e-flaky",
+            "name": "e2e-flaky",
+            "lines": 70,
+            "matrix": false
+          },
+          {
+            "id": "ci-comment",
+            "name": "ci-comment",
+            "lines": 80,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/lighthouse.yml",
+        "name": "lighthouse",
+        "lines": 53,
+        "jobs": [
+          {
+            "id": "lighthouse",
+            "name": "lighthouse",
+            "lines": 29,
+            "matrix": false
+          },
+          {
+            "id": "ci-comment",
+            "name": "ci-comment",
+            "lines": 8,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/perf.yml",
+        "name": "perf",
+        "lines": 158,
+        "jobs": [
+          {
+            "id": "perf",
+            "name": "perf",
+            "lines": 128,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/pr-policy.yml",
+        "name": "pr-policy",
+        "lines": 27,
+        "jobs": [
+          {
+            "id": "pr-policy",
+            "name": "pr-policy",
+            "lines": 2,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/stryker-diff.yml",
+        "name": "stryker-diff",
+        "lines": 68,
+        "jobs": [
+          {
+            "id": "stryker-diff",
+            "name": "stryker-diff",
+            "lines": 46,
+            "matrix": false
+          },
+          {
+            "id": "ci-comment",
+            "name": "ci-comment",
+            "lines": 8,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/stryker-full.yml",
+        "name": "stryker-full",
+        "lines": 98,
+        "jobs": [
+          {
+            "id": "mutate",
+            "name": "mutate",
+            "lines": 28,
+            "matrix": true
+          },
+          {
+            "id": "merge",
+            "name": "merge",
+            "lines": 37,
+            "matrix": false
+          },
+          {
+            "id": "long-runs",
+            "name": "long-runs",
+            "lines": 19,
+            "matrix": false
+          }
+        ]
+      },
+      {
+        "file": ".github/workflows/uikit.yml",
+        "name": "uikit",
+        "lines": 28,
+        "jobs": [
+          {
+            "id": "uikit",
+            "name": "uikit",
+            "lines": 13,
+            "matrix": false
+          }
+        ]
+      }
+    ],
+    "eslint": {
+      "file": "eslint.config.js",
+      "lines": 125,
+      "rules": 162
+    },
+    "gates": [
+      {
+        "group": "core",
+        "name": "typecheck",
+        "argv": "pnpm typecheck"
+      },
+      {
+        "group": "core",
+        "name": "lint",
+        "argv": "pnpm lint"
+      },
+      {
+        "group": "core",
+        "name": "deps",
+        "argv": "pnpm deps"
+      },
+      {
+        "group": "core",
+        "name": "knip",
+        "argv": "pnpm knip"
+      },
+      {
+        "group": "core",
+        "name": "mutation-scope",
+        "argv": "pnpm mutation-scope"
+      },
+      {
+        "group": "core",
+        "name": "gate-values",
+        "argv": "pnpm gate-values"
+      },
+      {
+        "group": "core",
+        "name": "openspec-budget",
+        "argv": "pnpm openspec-budget"
+      },
+      {
+        "group": "core",
+        "name": "codecov-yml",
+        "argv": "pnpm codecov-yml"
+      },
+      {
+        "group": "core",
+        "name": "roadmap",
+        "argv": "pnpm -s roadmap check"
+      },
+      {
+        "group": "core",
+        "name": "css-tokens",
+        "argv": "pnpm check:css-tokens"
+      },
+      {
+        "group": "core",
+        "name": "polka-tree",
+        "argv": "pnpm check:polka-tree"
+      },
+      {
+        "group": "core",
+        "name": "unit",
+        "argv": "pnpm exec vitest run --coverage --reporter=dot --silent"
+      },
+      {
+        "group": "fast",
+        "name": "typecheck",
+        "argv": "pnpm typecheck"
+      },
+      {
+        "group": "fast",
+        "name": "lint",
+        "argv": "pnpm lint"
+      },
+      {
+        "group": "fast",
+        "name": "deps",
+        "argv": "pnpm deps"
+      },
+      {
+        "group": "fast",
+        "name": "knip",
+        "argv": "pnpm knip"
+      },
+      {
+        "group": "fast",
+        "name": "mutation-scope",
+        "argv": "pnpm mutation-scope"
+      },
+      {
+        "group": "fast",
+        "name": "gate-values",
+        "argv": "pnpm gate-values"
+      },
+      {
+        "group": "fast",
+        "name": "css-tokens",
+        "argv": "pnpm check:css-tokens"
+      },
+      {
+        "group": "fast",
+        "name": "polka-tree",
+        "argv": "pnpm check:polka-tree"
+      },
+      {
+        "group": "fast",
+        "name": "unit",
+        "argv": "node scripts/unit-changed.mjs"
+      },
+      {
+        "group": "integrity",
+        "name": "openspec-budget",
+        "argv": "pnpm openspec-budget"
+      },
+      {
+        "group": "integrity",
+        "name": "codecov-yml",
+        "argv": "pnpm codecov-yml"
+      },
+      {
+        "group": "integrity",
+        "name": "roadmap",
+        "argv": "pnpm -s roadmap check"
+      },
+      {
+        "group": "integrity",
+        "name": "item-done",
+        "argv": "node scripts/check-item-done.mjs"
+      },
+      {
+        "group": "afterUnit",
+        "name": "patch-coverage",
+        "argv": "pnpm exec ts-rig-gate patch-coverage"
+      },
+      {
+        "group": "optional",
+        "name": "diff-size",
+        "argv": "pnpm exec ts-rig-gate diff-size"
+      },
+      {
+        "group": "optional",
+        "name": "pr-policy",
+        "argv": "pnpm exec ts-rig-gate pr-policy"
+      }
+    ],
+    "scripts": [
+      {
+        "path": "scripts/check-css-tokens.baseline.mjs",
+        "lines": 32,
+        "test": false
+      },
+      {
+        "path": "scripts/check-css-tokens.mjs",
+        "lines": 337,
+        "test": false
+      },
+      {
+        "path": "scripts/check-css-tokens.test.mjs",
+        "lines": 204,
+        "test": true
+      },
+      {
+        "path": "scripts/check-item-done.mjs",
+        "lines": 69,
+        "test": false
+      },
+      {
+        "path": "scripts/check-item-done.test.mjs",
+        "lines": 136,
+        "test": true
+      },
+      {
+        "path": "scripts/check-polka-tree.mjs",
+        "lines": 980,
+        "test": false
+      },
+      {
+        "path": "scripts/check-polka-tree.test.mjs",
+        "lines": 1230,
+        "test": true
+      }
+    ],
+    "lines": {
+      "workflows": 1200,
+      "eslint": 125,
+      "gates": 352,
+      "scripts": 1418,
+      "total": 3095,
+      "scriptTests": 1570
+    }
+  },
+  "ci": {
+    "window": {
+      "from": "2026-11-18",
+      "to": "2026-12-15",
+      "days": 28
+    },
+    "runs": 13440,
+    "viewed": 1726,
+    "truncated": ["2026-12-07", "2026-12-06"],
+    "workflows": [
+      {
+        "workflow": "integration",
+        "runs": 1494,
+        "viewed": 889,
+        "minutes": 197802.1,
+        "prFailures": 143,
+        "prOnlyFailures": 25,
+        "mainFailures": 18
+      },
+      {
+        "workflow": "checks",
+        "runs": 1495,
+        "viewed": 1495,
+        "minutes": 28266.6,
+        "prFailures": 29,
+        "prOnlyFailures": 12,
+        "mainFailures": 1
+      },
+      {
+        "workflow": "stryker-full",
+        "runs": 31,
+        "viewed": 15,
+        "minutes": 21305.4,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 4
+      },
+      {
+        "workflow": "lighthouse",
+        "runs": 1495,
+        "viewed": 1495,
+        "minutes": 17085.9,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "stryker-diff",
+        "runs": 920,
+        "viewed": 920,
+        "minutes": 14384.9,
+        "prFailures": 16,
+        "prOnlyFailures": 16,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "perf",
+        "runs": 1522,
+        "viewed": 1522,
+        "minutes": 13998.1,
+        "prFailures": 1,
+        "prOnlyFailures": 1,
+        "mainFailures": 1
+      },
+      {
+        "workflow": "pr-policy",
+        "runs": 1071,
+        "viewed": 1071,
+        "minutes": 6213.5,
+        "prFailures": 1,
+        "prOnlyFailures": 1,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "uikit",
+        "runs": 1496,
+        "viewed": 1496,
+        "minutes": 5633.4,
+        "prFailures": 9,
+        "prOnlyFailures": 9,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "codeql",
+        "runs": 1501,
+        "viewed": 822,
+        "minutes": 5105.4,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "gitleaks",
+        "runs": 1495,
+        "viewed": 1495,
+        "minutes": 4063.4,
+        "prFailures": 3,
+        "prOnlyFailures": 3,
+        "mainFailures": 0
+      },
+      {
+        "workflow": "dependency-review",
+        "runs": 920,
+        "viewed": 920,
+        "minutes": 3223.1,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0
+      }
+    ],
+    "jobs": [
+      {
+        "key": "integration / e2e",
+        "jobs": 13401,
+        "sample": 0.6,
+        "minutes": 186900.4,
+        "prFailures": 146,
+        "prOnlyFailures": 36,
+        "mainFailures": 25,
+        "failedSteps": {
+          "E2E functional (coverage)": 554,
+          "Pick shard spec files": 16,
+          "Install Playwright system deps": 4,
+          "Merge shard coverage": 1,
+          "Upload shard coverage": 1
+        }
+      },
+      {
+        "key": "checks / checks",
+        "jobs": 1495,
+        "sample": 1,
+        "minutes": 28266.6,
+        "prFailures": 29,
+        "prOnlyFailures": 12,
+        "mainFailures": 1,
+        "failedSteps": {}
+      },
+      {
+        "key": "stryker-full / mutate",
+        "jobs": 117,
+        "sample": 0.48,
+        "minutes": 21253.6,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 1,
+        "failedSteps": {
+          "Mutation testing (shard 3)": 1,
+          "Mutation testing (shard 2)": 1
+        }
+      },
+      {
+        "key": "lighthouse / lighthouse",
+        "jobs": 1495,
+        "sample": 1,
+        "minutes": 17085.9,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "stryker-diff / stryker-diff",
+        "jobs": 920,
+        "sample": 1,
+        "minutes": 14384.9,
+        "prFailures": 16,
+        "prOnlyFailures": 16,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "perf / perf",
+        "jobs": 1522,
+        "sample": 1,
+        "minutes": 13998.1,
+        "prFailures": 1,
+        "prOnlyFailures": 1,
+        "mainFailures": 1,
+        "failedSteps": {}
+      },
+      {
+        "key": "integration / e2e-burn-in",
+        "jobs": 562,
+        "sample": 0.6,
+        "minutes": 8054.9,
+        "prFailures": 48,
+        "prOnlyFailures": 48,
+        "mainFailures": 0,
+        "failedSteps": {
+          "E2E burn-in": 48
+        }
+      },
+      {
+        "key": "pr-policy / pr-policy",
+        "jobs": 1071,
+        "sample": 1,
+        "minutes": 6213.5,
+        "prFailures": 1,
+        "prOnlyFailures": 1,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "uikit / uikit",
+        "jobs": 1496,
+        "sample": 1,
+        "minutes": 5633.4,
+        "prFailures": 9,
+        "prOnlyFailures": 9,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "codeql / Analyze",
+        "jobs": 822,
+        "sample": 0.55,
+        "minutes": 5105.4,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "gitleaks / gitleaks",
+        "jobs": 1495,
+        "sample": 1,
+        "minutes": 4063.4,
+        "prFailures": 3,
+        "prOnlyFailures": 3,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "dependency-review / dependency-review",
+        "jobs": 920,
+        "sample": 1,
+        "minutes": 3223.1,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "integration / e2e-flaky-resolve",
+        "jobs": 853,
+        "sample": 0.6,
+        "minutes": 1243.1,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "integration / integration",
+        "jobs": 853,
+        "sample": 0.6,
+        "minutes": 1129.2,
+        "prFailures": 183,
+        "prOnlyFailures": 8,
+        "mainFailures": 175,
+        "failedSteps": {
+          "Merge shard reports": 167,
+          "Require e2e, burn-in, and e2e-flaky": 358,
+          "Every listed spec file ran": 19,
+          "Download shard blob reports": 1
+        }
+      },
+      {
+        "key": "integration / ci-comment",
+        "jobs": 724,
+        "sample": 0.6,
+        "minutes": 473.2,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "stryker-full / long-runs",
+        "jobs": 12,
+        "sample": 0.48,
+        "minutes": 22.8,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "stryker-full / merge",
+        "jobs": 12,
+        "sample": 0.48,
+        "minutes": 14.5,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 1,
+        "failedSteps": {
+          "Merge shards and apply break": 3
+        }
+      },
+      {
+        "key": "stryker-full / stryker-full",
+        "jobs": 3,
+        "sample": 0.48,
+        "minutes": 14.5,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 3,
+        "failedSteps": {
+          "Full mutation testing": 3
+        }
+      },
+      {
+        "key": "integration / e2e-report",
+        "jobs": 1,
+        "sample": 0.6,
+        "minutes": 1.3,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      },
+      {
+        "key": "integration / e2e-flaky",
+        "jobs": 60,
+        "sample": 0.6,
+        "minutes": 0,
+        "prFailures": 0,
+        "prOnlyFailures": 0,
+        "mainFailures": 0,
+        "failedSteps": {}
+      }
+    ],
+    "perPr": {
+      "prs": 611,
+      "median": 218.8,
+      "p90": 654.2,
+      "mean": 341.9
+    }
+  }
+}

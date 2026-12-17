@@ -33,6 +33,8 @@ import {
 import { createKitCells } from './planCells'
 import { planWindow } from './planWindow'
 import { spreadActions } from './spreadActions'
+import { CarriedSpread } from './CarriedSpread'
+import { useSpreadCarry } from './useSpreadCarry'
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
 /** One spread's paper in its cell: drawn while its row is in the window, at the measured width. The kit's cell
@@ -172,6 +174,10 @@ export function PlanHost() {
   useMeasure(host, store, (2 * widthMm) / heightMm)
   const cloth = book.cover.style.backFill
   const mode = useMode()
+  // a spread carried by its label row, in Arrange (P11c)
+  const carry = useSpreadCarry(host, lead, ids.length)
+  const hand = carry.hand
+  const handId = hand === null ? undefined : ids[hand.index]
   return (
     <div ref={host} style={{ display: 'contents' }}>
       <TakeProvider>
@@ -204,6 +210,31 @@ export function PlanHost() {
             if (id !== undefined) open(id)
           }}
           actions={spreadActions}
+          carrying={hand !== null && hand.back === null}
+          gap={hand?.gap ?? null}
+          gapWord={null}
+          {...(hand === null ? {} : { source: hand.index })}
+          {...(mode === 'arrange' ? { onCarry: carry.press } : {})}
+          inHand={
+            hand === null || handId === undefined ? null : (
+              <CarriedSpread
+                paper={
+                  <Paper
+                    spreadId={handId}
+                    width={store.get().width}
+                    parts={PARTS}
+                    thumb
+                  />
+                }
+                x={hand.x}
+                y={hand.y}
+                width={hand.width}
+                height={hand.height}
+                back={hand.back}
+                onBack={carry.settled}
+              />
+            )
+          }
         />
       </TakeProvider>
     </div>
