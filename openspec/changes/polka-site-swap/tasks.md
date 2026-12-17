@@ -9,3 +9,4 @@
 ## Manual test scenarios
 
 1. Export the painter fixture into a folder, serve it: the shelf shows the book; Enter opens it, → turns, `+` zooms.
+   OK — driven by `e2e/polka-site-output.spec.ts` X1 (served export, no failed request, no console error); manual-qa cannot pick an export folder headlessly.
