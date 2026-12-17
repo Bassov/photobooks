@@ -1,0 +1,174 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
+import {
+  getBookStoreSnapshot,
+  resetBookStore,
+} from '../../../../editor/bookStore'
+import {
+  resetEditorToolForTests,
+  setEditorTool,
+} from '../../../../editor/editorToolStore'
+import { setViews } from '../designView'
+import { GuidesLayer } from './GuidesLayer'
+import { dropGuide } from './useGuides'
+
+beforeEach(() => {
+  resetBookStore({
+    book: makeBook({
+      settings: { trim: { widthMm: 280, heightMm: 210 } },
+      spreads: [
+        makeSpread({ id: 's0' }),
+        makeSpread({
+          id: 's1',
+          guides: [
+            { id: 'g1', orientation: 'horizontal', offsetMm: 42 },
+            { id: 'lk', orientation: 'vertical', offsetMm: 140, locked: true },
+          ],
+        }),
+        makeSpread({ id: 's2' }),
+      ],
+    }),
+    sessionMeta: new Map(),
+    importRunning: false,
+    importExpectedCount: 0,
+  })
+})
+
+afterEach(() => {
+  dropGuide()
+  cleanup()
+  act(() => {
+    setViews(new Set())
+    resetEditorToolForTests()
+  })
+})
+
+function need<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not drawn')
+  return value
+}
+
+/** The layer beside the kit's `Layers` stage in the kit's table, as `DesignHost` holds it, in the Design table; the
+ *  stage's over-layer 560 × 210 px at 0, 0 (a pixel a millimetre). */
+function draw(views: string[], stage = true) {
+  act(() => {
+    setViews(new Set(views))
+  })
+  const c = render(
+    <div className="pk-design-table">
+      <div className="pk-table">
+        <div className="po-table-spread">
+          {stage ? (
+            <div className="pk-design-stage">
+              <div className="pk-design-over" />
+            </div>
+          ) : null}
+          <GuidesLayer spreadId="s1" />
+        </div>
+      </div>
+    </div>,
+  ).container
+  if (!stage) return c
+  const over = need(c.querySelector<HTMLElement>('.pk-design-over'))
+  over.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: 560,
+      height: 210,
+      right: 560,
+      bottom: 210,
+    }) as DOMRect
+  return c
+}
+
+const strip = (c: HTMLElement, id: string) =>
+  c.querySelector<HTMLElement>(`.pk-guide[data-guide="${id}"]`)
+const guides = () => getBookStoreSnapshot().book.spreads[1]?.guides ?? []
+const move = (x: number, y: number) => {
+  window.dispatchEvent(
+    new MouseEvent('pointermove', { clientX: x, clientY: y }),
+  )
+}
+
+describe('GuidesLayer', () => {
+  it("draws each guide the spread shows with Guides on, in the kit's over-layer, a locked one locked", () => {
+    const c = draw(['guides'])
+    expect(c.querySelector('.po-guides')?.getAttribute('data-spread')).toBe(
+      's1',
+    )
+    expect(
+      c.querySelectorAll('.pk-design-over > .po-guides-lines > .pk-guide'),
+    ).toHaveLength(2)
+    expect(strip(c, 'g1')?.dataset.axis).toBe('h')
+    expect(strip(c, 'g1')?.style.top).toBe(`${(20).toFixed(4)}%`)
+    expect(strip(c, 'g1')?.hasAttribute('data-locked')).toBe(false)
+    expect(strip(c, 'lk')?.dataset.axis).toBe('v')
+    expect(strip(c, 'lk')?.hasAttribute('data-locked')).toBe(true)
+    expect(c.querySelector('.pk-rulers')).toBeNull()
+  })
+
+  it('draws no guide with Guides off; the rulers with Rulers on, over the table and out of the layer', () => {
+    const c = draw(['rulers'])
+    expect(c.querySelectorAll('.pk-guide')).toHaveLength(0)
+    const rulers = c.querySelector('.pk-rulers')
+    expect(rulers?.parentElement?.className).toBe('pk-table')
+    expect(c.querySelector('.po-guides .pk-rulers')).toBeNull()
+  })
+
+  it("draws nothing with no kit stage beside it, and none of the guides' lines with none shown", () => {
+    const bare = draw(['guides', 'rulers'], false)
+    expect(bare.querySelectorAll('.pk-guide, .pk-rulers')).toHaveLength(0)
+    cleanup()
+    const off = draw([])
+    expect(off.querySelector('.po-guides-lines')).toBeNull()
+  })
+
+  it("takes a strip's press with the first button and the Select tool: the guide moves", () => {
+    const c = draw(['guides'])
+    fireEvent.pointerDown(need(strip(c, 'g1')), {
+      button: 0,
+      clientX: 10,
+      clientY: 42,
+    })
+    move(10, 62)
+    expect(guides()[0]?.offsetMm).toBe(62)
+  })
+
+  it('takes a ruler press through the portal: a new guide at the pointer', () => {
+    const c = draw(['rulers'])
+    fireEvent.pointerDown(need(c.querySelector('[data-ruler="h"]')), {
+      button: 0,
+      clientX: 10,
+      clientY: 30,
+    })
+    expect(guides()[2]).toMatchObject({
+      orientation: 'horizontal',
+      offsetMm: 30,
+    })
+  })
+
+  it('leaves the press to others: another button, another tool, a turn place, the bare layer', () => {
+    const c = draw(['guides', 'rulers'])
+    const top = need(c.querySelector('[data-ruler="h"]'))
+    const at = { clientX: 10, clientY: 30 }
+    fireEvent.pointerDown(top, { button: 2, ...at })
+    fireEvent.pointerDown(need(c.querySelector('.po-guides')), {
+      button: 0,
+      ...at,
+    })
+    act(() => {
+      setEditorTool('frame')
+    })
+    fireEvent.pointerDown(top, { button: 0, ...at })
+    act(() => {
+      setEditorTool('select')
+    })
+    c.querySelector('.pk-design-table')?.setAttribute('data-turn', 'nw')
+    fireEvent.pointerDown(top, { button: 0, ...at })
+    expect(guides()).toHaveLength(2)
+  })
+})

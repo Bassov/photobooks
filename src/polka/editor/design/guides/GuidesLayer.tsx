@@ -1,0 +1,89 @@
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  getBookStoreSnapshot,
+  subscribeBookStore,
+} from '../../../../editor/bookStore'
+import { useTableCamera } from '../../../kitFrame'
+import { GuideLine, Rulers } from '../../../kitDesign'
+import { spreadBox } from '../../frame/place'
+import { useViews } from '../designView'
+import { guideList } from './guideList'
+import './guides.css'
+import { useGuides } from './useGuides'
+
+const readBook = () => getBookStoreSnapshot().book
+
+/** Where the layer draws: the kit's `Layers` over-layer beside it (the pair's box under the camera) and the kit's
+ *  table (`.pk-table`) it stands in. */
+interface Hosts {
+  over: HTMLElement
+  table: Element | null
+}
+
+function findHosts(anchor: HTMLElement | null): Hosts | null {
+  const over = anchor?.parentElement?.querySelector<HTMLElement>(
+    '.pk-design-stage > .pk-design-over',
+  )
+  if (anchor == null || over == null) return null
+  return { over, table: anchor.closest('.pk-table') }
+}
+
+/**
+ * The guides and the rulers of the spread in Design (Spec rd-prod-w3 §8 P24b): the kit's `GuideLine` for each guide
+ * the spread shows while the bar's Guides is on (a master's and a locked one take no move), drawn in the kit's
+ * `Layers` over-layer, so a line is one screen pixel at any zoom; with Rulers on, the kit's `Rulers` over the kit's
+ * table, so they stand still while the view moves, millimetres from the pair's top left. Both are portals: a press
+ * on a strip or a ruler comes back to this anchor and is `useGuides`'s.
+ */
+export function GuidesLayer({ spreadId }: { spreadId: string }) {
+  const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
+  const views = useViews()
+  const cam = useTableCamera()
+  const anchor = useRef<HTMLDivElement>(null)
+  const [hosts, setHosts] = useState<Hosts | null>(null)
+  useLayoutEffect(() => {
+    setHosts(findHosts(anchor.current))
+  }, [spreadId])
+  const press = useGuides(
+    spreadId,
+    () => hosts?.over ?? null,
+    cam?.hand != null,
+  )
+  const trim = book.settings.trim
+  const guides = views.has('guides') ? guideList(book, spreadId) : []
+  return (
+    <div
+      ref={anchor}
+      className="po-guides"
+      data-spread={spreadId}
+      onPointerDown={press}
+    >
+      {hosts !== null && guides.length > 0
+        ? createPortal(
+            <div className="po-guides-lines">
+              {guides.map((g) => (
+                <GuideLine
+                  key={g.id}
+                  id={g.id}
+                  axis={g.axis}
+                  at={g.at}
+                  {...(g.locked === true ? { locked: true } : {})}
+                />
+              ))}
+            </div>,
+            hosts.over,
+          )
+        : null}
+      {views.has('rulers') && hosts?.table != null
+        ? createPortal(
+            <Rulers
+              spreadW={spreadBox(trim).width}
+              spreadMm={{ w: trim.widthMm * 2, h: trim.heightMm }}
+            />,
+            hosts.table,
+          )
+        : null}
+    </div>
+  )
+}
