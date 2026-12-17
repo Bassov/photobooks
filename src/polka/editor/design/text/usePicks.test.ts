@@ -87,8 +87,13 @@ beforeEach(() => {
     `<div data-frame="${id}"><button class="spread-frame" data-frame-id="${id}"><div class="spread-frame-body"><div class="spread-frame-text"></div></div></button></div>`
   document.body.innerHTML = `
     <div class="pk-design-table"><div class="pk-table-view">
-      ${words('t')}${words('h')}<div data-frame="p"></div><div data-hit="nw"></div>
+      ${words('t')}${words('h')}<div data-frame="p"></div>
     </div></div>`
+  // the kit draws a frame's handles inside it
+  el('[data-frame="t"]').insertAdjacentHTML(
+    'beforeend',
+    '<i data-hit="nw"></i>',
+  )
   for (const id of ['t', 'h']) {
     const text = el(`[data-frame-id="${id}"] .spread-frame-text`)
     text.textContent = BODY
@@ -183,6 +188,40 @@ describe('usePicks (presses on the words typed in)', () => {
     pointer('pointerup', window, gap(7, 1))
     pointer('pointermove', window, gap(1))
     expect(picked()).toEqual({ at: 19, from: 3 })
+    // a pointer lost lets go too
+    pointer('pointerdown', on(), gap(2))
+    pointer('pointercancel', window, gap(2))
+    pointer('pointermove', window, gap(5))
+    expect(picked()).toEqual({ at: 2, from: 2 })
+  })
+
+  it('takes the press before the kit table’s own (which may stop it)', () => {
+    renderHook(() => {
+      usePicks('s1', table)
+    })
+    startTyping('s1', 't', 0)
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    on().addEventListener('pointerdown', stop)
+    on().addEventListener('mousedown', stop)
+    const w = { x: 6.5 * CH, y: LINE / 2 }
+    pointer('pointerdown', on(), w)
+    mouse(on(), w, 2)
+    expect(picked()).toEqual({ at: 11, from: 6 })
+  })
+
+  it('a new spread is listened for anew', () => {
+    const { rerender } = renderHook(
+      ({ spreadId }) => {
+        usePicks(spreadId, table)
+      },
+      { initialProps: { spreadId: 's0' } },
+    )
+    rerender({ spreadId: 's1' })
+    startTyping('s1', 't', 0)
+    pointer('pointerdown', on(), gap(4))
+    expect(picked()).toEqual({ at: 4, from: 4 })
   })
 
   it('a drag above the lines picks to the text’s start; a stay ended meanwhile takes nothing', () => {
@@ -226,10 +265,16 @@ describe('usePicks (presses on the words typed in)', () => {
     pointer('pointerdown', on(), its)
     mouse(table(), its, 2)
     expect(picked()).toEqual({ at: 22, from: 18 })
+    // the double click's own point counts (its press may have been a hair off)
     const space = { x: 5.4 * CH, y: LINE / 2 }
-    pointer('pointerdown', on(), space)
+    pointer('pointerdown', on(), gap(1))
     mouse(table(), space, 2)
     expect(picked()).toEqual({ at: 5, from: 5 })
+    // past a line's end: the caret at that line's end
+    const past = { x: 30 * CH, y: LINE / 2 }
+    pointer('pointerdown', on(), past)
+    mouse(table(), past, 2)
+    expect(picked()).toEqual({ at: 11, from: 11 })
   })
 
   it('a triple click picks the paragraph, between two Enters', () => {
@@ -261,13 +306,21 @@ describe('usePicks (presses on the words typed in)', () => {
     pointer('pointerdown', on(), gap(3))
     expect(getTyping()).toBeNull()
     startTyping('s1', 't', 1)
-    pointer('pointerdown', el('[data-frame="p"]'), gap(3))
-    mouse(table(), gap(3), 2)
-    pointer('pointerdown', el('[data-hit]'), gap(3))
-    pointer('pointerdown', on(), gap(3), { button: 2 })
-    mouse(table(), gap(3), 2, 2)
+    // a double click's mouse press with no press on the words before it (nor the one made with nothing typed in)
+    mouse(table(), gap(6), 2)
+    expect(picked()).toEqual({ at: 1, from: 1 })
+    pointer('pointerdown', el('[data-frame="p"]'), gap(6))
+    expect(picked()).toEqual({ at: 1, from: 1 })
+    mouse(table(), gap(6), 2)
+    expect(picked()).toEqual({ at: 1, from: 1 })
+    pointer('pointerdown', el('[data-hit]'), gap(6))
+    expect(picked()).toEqual({ at: 1, from: 1 })
+    pointer('pointerdown', on(), gap(6), { button: 2 })
+    expect(picked()).toEqual({ at: 1, from: 1 })
+    mouse(table(), gap(6), 2, 2)
+    expect(picked()).toEqual({ at: 1, from: 1 })
     pointer('pointerdown', on(), gap(3))
-    mouse(table(), gap(3), 1)
+    mouse(table(), gap(6), 1)
     mouse(table(), gap(6), 2, 1)
     expect(picked()).toEqual({ at: 3, from: 3 })
   })
@@ -295,13 +348,34 @@ describe('pickPress', () => {
     typeIn({ frameId: 'gone', at: 1, from: 1, key: 'k' })
     pickPress(table(), 's1', 5, 5, { count: 3, shift: false })
     expect(picked()).toEqual({ at: 1, from: 1 })
+    // drawn, yet not in the book
+    el('.pk-table-view').insertAdjacentHTML(
+      'beforeend',
+      '<button class="spread-frame" data-frame-id="gone"><div class="spread-frame-body"></div></button>',
+    )
+    pickPress(table(), 's1', 5, 5, { count: 1, shift: false })
+    expect(picked()).toEqual({ at: 1, from: 1 })
   })
 })
 
 describe('readUpright', () => {
-  it('reads an upright frame where the pointer is', () => {
+  it('reads an upright frame where the pointer is, its look left alone; a box out of a frame likewise', () => {
+    const frame = el('[data-frame-id="t"]')
+    frame.style.transform = 'translate(1px)'
     const box = el('[data-frame-id="t"] .spread-frame-body')
-    expect(readUpright(box, 0, 3, 4, (x, y) => [x, y])).toEqual([3, 4])
+    expect(
+      readUpright(box, 0, 3, 4, (x, y) => [x, y, frame.style.transform]),
+    ).toEqual([3, 4, 'translate(1px)'])
+    const loose = document.createElement('div')
+    expect(readUpright(loose, 30, 3, 4, (x, y) => [x, y])).toEqual([3, 4])
+  })
+
+  it('turns any angle back: a point off both axes of the middle', () => {
+    const box = el('[data-frame-id="h"] .spread-frame-body')
+    // the middle (50, 50); the point 30 right, 20 down; turned back by 30°
+    const [x, y] = readUpright(box, 30, 80, 70, (px, py) => [px, py])
+    expect(x).toBeCloseTo(50 + 30 * Math.cos(Math.PI / 6) + 20 * 0.5, 6)
+    expect(y).toBeCloseTo(50 - 30 * 0.5 + 20 * Math.cos(Math.PI / 6), 6)
   })
 
   it('turns the pointer back about the frame’s middle and reads with the frame’s turn off', () => {

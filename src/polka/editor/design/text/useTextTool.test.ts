@@ -429,6 +429,30 @@ describe('useTextTool', () => {
     expect(after.defaultPrevented).toBe(false)
   })
 
+  it('hangs on the picks (a Shift click on the words) and sizing while typing (a held handle swallows keys)', () => {
+    renderHook(() => {
+      useTextTool('s1', table)
+    })
+    startTyping('s1', 't', 0)
+    typeIn({ ...(getTyping() ?? { frameId: 't', key: 'k' }), at: 2, from: 1 })
+    el('[data-word]').dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, shiftKey: true }),
+    )
+    // no lines drawn here: the caret goes to the words' end, the pick kept from where it began
+    expect(getTyping()).toMatchObject({ at: 5, from: 1 })
+    el('[data-hit]').dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true }),
+    )
+    const k = new KeyboardEvent('keydown', {
+      key: 'a',
+      bubbles: true,
+      cancelable: true,
+    })
+    el('.bar').dispatchEvent(k)
+    expect(k.defaultPrevented).toBe(true)
+    window.dispatchEvent(new PointerEvent('pointerup'))
+  })
+
   it('a new spread is listened for anew', () => {
     const { rerender } = renderHook(
       ({ spreadId }) => {

@@ -53,6 +53,48 @@ function key(name: string): { printed: boolean; heard: boolean } {
 }
 
 describe('useSizeWhileTyping', () => {
+  // first: nothing is held before any press
+  it('holds nothing to begin with', () => {
+    renderHook(() => {
+      useSizeWhileTyping(table)
+    })
+    typing()
+    expect(key('a').printed).toBe(true)
+  })
+
+  it('hears the press and the release before anyone who may stop them', () => {
+    renderHook(() => {
+      useSizeWhileTyping(table)
+    })
+    typing()
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    const hit = el('[data-hit]')
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
+      hit.addEventListener(type, stop)
+    press(hit)
+    expect(key('a').printed).toBe(false)
+    hit.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+    expect(key('a').printed).toBe(true)
+    press(hit)
+    hit.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
+    expect(key('a').printed).toBe(true)
+  })
+
+  it('a table drawn later is listened to', () => {
+    const { rerender } = renderHook(
+      ({ find }) => {
+        useSizeWhileTyping(find)
+      },
+      { initialProps: { find: (): Element | null => null } },
+    )
+    rerender({ find: table })
+    typing()
+    press(el('[data-hit]'))
+    expect(key('a').printed).toBe(false)
+  })
+
   it('while a handle of the frame typed in is held, a key prints nothing and the field hears none; Esc is the sizing’s', () => {
     renderHook(() => {
       useSizeWhileTyping(table)
@@ -91,6 +133,11 @@ describe('useSizeWhileTyping', () => {
     unmount()
     expect(key('a').printed).toBe(true)
     press(el('[data-hit]'))
+    expect(key('a').printed).toBe(true)
+    // mounted again, the handle it held is not held
+    renderHook(() => {
+      useSizeWhileTyping(table)
+    })
     expect(key('a').printed).toBe(true)
   })
 

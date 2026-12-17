@@ -7,7 +7,6 @@ import {
   paragraphAt,
   placeAt,
   pressedFrame,
-  pressedHandle,
   wordAt,
   type PartValues,
 } from '../../../kitDesign'
@@ -175,11 +174,11 @@ export function pickPress(
   dragPick(words, typing.key, from)
 }
 
-/** Whether a press lands on the words of the frame typed in (not on a handle, which sizes it). */
+/** Whether a press lands on the words of the frame typed in (the kit's `pressedFrame` tells none for a handle, which
+ *  sizes it). */
 function onTypedWords(e: Event): boolean {
   const typing = getTyping()
   if (typing === null || e.target === null) return false
-  if (pressedHandle(e.target) !== null) return false
   return pressedFrame(e.target) === typing.frameId
 }
 
