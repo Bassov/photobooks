@@ -40,6 +40,9 @@ const GRID = ".pk-flatplan .pk-fp-grid"
 /** Spread `i`'s cell (the cover and the front endpaper come first). */
 const cellSel = (i: number) => `${GRID} > :nth-child(${String(i + 3)})`
 const paperOf = (i: number) => document.querySelector<HTMLElement>(`${cellSel(i)} .pk-fp-paper`)
+/** Spread `i`'s paper where it stands at rest: its half (a spread's paper fills it), not the paper itself, which a
+ *  pointer on the label row has hovered into its 4 px lift (a 240 ms transition a press lands anywhere inside) */
+const restOf = (i: number) => document.querySelector<HTMLElement>(`${cellSel(i)} .pk-fp-half`)
 const wrapBox = () => document.querySelector(WRAP)?.getBoundingClientRect() ?? null
 
 /** The gap under the pointer for spread `index`: outside any paper, not beside its own place. */
@@ -127,7 +130,9 @@ export function useSpreadCarry(start: SpreadCarryStart | undefined, onDrop: (ind
   const press = useCallback(
     (e: { clientX: number; clientY: number; pointerId: number; button: number }, index: number) => {
       if (e.button !== 0 || now.current) return
-      const paper = paperOf(index)?.getBoundingClientRect()
+      // the grip is taken from the paper at rest: once it carries, the book's papers drop their hover lift
+      // (`[data-carrying]`), and the hand lifts from the place its source keeps
+      const paper = restOf(index)?.getBoundingClientRect()
       if (!paper) return
       const x0 = e.clientX
       const y0 = e.clientY
