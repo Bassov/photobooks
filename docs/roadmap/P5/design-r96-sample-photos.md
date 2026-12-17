@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r96-sample-photos
+Status: done
 
 Round 96 M288 (Designer parity rd-prod-w3 p1 NOT PASS). Product `?ui=polka`, sample trip → `Fill empty frames` →
 Design: after 20 s all 91 tray tiles are `img` with no `src` (`data-pic="wait"`), the Photo panel's thumb is the
