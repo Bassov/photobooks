@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import {
   afterEach,
@@ -126,7 +126,12 @@ async function open(opener: HTMLElement | null = null) {
   act(() => {
     openPreview(opener)
   })
-  return screen.findByRole('dialog', { name: 'Preview' })
+  const dialog = await screen.findByRole('dialog', { name: 'Preview' })
+  // the lazy layer resolves outside act: its focus effect may land after findBy
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toContain('Back to editing')
+  })
+  return dialog
 }
 
 const press = (key: string, init: KeyboardEventInit = {}) => {

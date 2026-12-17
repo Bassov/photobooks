@@ -310,7 +310,9 @@ describe('FirstRunScreen: a book from a folder (§8 P07b)', () => {
     })
     expect(h1).toBeTruthy()
     expect(screen.getByText('The folder is empty.')).toBeTruthy()
-    expect(document.activeElement).toBe(yellow())
+    await waitFor(() => {
+      expect(document.activeElement).toBe(yellow())
+    })
     expect(yellow()?.textContent).toContain('Choose a folder…')
 
     // another folder with no photo: its screen takes the focus again
@@ -327,7 +329,10 @@ describe('FirstRunScreen: a book from a folder (§8 P07b)', () => {
     await screen.findByText(
       'Polka found 2 files in the folder, and none of them is a photo it can open.',
     )
-    expect(document.activeElement).toBe(yellow())
+    // the screen's focus is a passive effect: it may land a task after paint
+    await waitFor(() => {
+      expect(document.activeElement).toBe(yellow())
+    })
 
     // Chrome asks again: its screen, not the folder's
     act(() => {
