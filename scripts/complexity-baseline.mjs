@@ -18,7 +18,6 @@ export const COMPLEXITY_BASELINE = {
   'src/core/ops/applyBookOp.ts': { "Function 'applyRaw'": [89] },
   'src/core/pageNumbers.ts': { "Function 'folioOn'": [17] },
   'src/core/pdf/paintCoverPdf.ts': { "Async function 'paintCoverPdf'": [21] },
-  'src/core/print/preflightText.ts': { "Function 'ruleText'": [27] },
   'src/editor/EditorFrame.tsx': { "Function 'EditorFrame'": [20] },
   'src/editor/Filmstrip.tsx': { "Arrow function in 'FilmstripGrid'": [20] },
   'src/editor/FilmstripStatus.tsx': { "Function 'FilmstripStatus'": [16] },
