@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
+import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -382,6 +383,8 @@ test.describe('P4 crop in Design: the ring, the line, one picture', () => {
       .poll(async () => (await frameNow(page, 'e2e-wide')).fit)
       .toBe('fit')
     await expectOnePicture(page, 'e2e-wide')
+    // crop's pale photo reaches past the paper: the page itself never scrolls
+    await assertDocumentFitsViewport(page)
     for (const [x, f] of [
       [await rect(line(page)), frame],
       [
@@ -667,8 +670,66 @@ test.describe("P6 the section's states against the kit", () => {
     await expect(slider(page, 'Brightness')).toHaveValue('12')
     await expect(slider(page, 'Saturation')).toHaveValue('-8')
     expectLikeKit(await measure(page), adjust)
+    await assertDocumentFitsViewport(page)
+
+    // a short window: the panel slot scrolls the opened section, the page does not
+    await page.setViewportSize({ width: 1440, height: 600 })
+    await expect
+      .poll(() => panelScroll(page))
+      .toMatchObject({ overflows: true, moved: true })
+    await assertDocumentFitsViewport(page)
+  })
+
+  test('"Empty frame": No photo; Place photo… then a tray tile puts that photo in the frame', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const spreadId = await openPainter(page)
+    const { gallery } = await book(page)
+    const next = need(gallery[1], 'a second photo')
+    await dispatch(page, {
+      type: 'addFrame',
+      spreadId,
+      id: 'e2e-empty',
+      rect: { x: 320, y: 60, width: 120, height: 80 },
+    })
+    await pick(page, spreadId, 'e2e-empty')
+    await expect(section(page).getByText('No photo')).toBeVisible()
+    await expect(slider(page, 'Zoom')).toHaveCount(0)
+    await assertDocumentFitsViewport(page)
+    await section(page).getByRole('button', { name: 'Place photo…' }).click()
+    await page
+      .locator('footer.pk-frame-tray')
+      .getByRole('button', { name: 'Show photos' })
+      .click()
+    await page
+      .locator(
+        `.pk-frame-tray > .pk-tray .pk-tray-strip [data-photo="${next}"]`,
+      )
+      .click()
+    await expect
+      .poll(async () => (await frameNow(page, 'e2e-empty')).assetId)
+      .toBe(next)
   })
 })
+
+/** The inspector's scrolling box around the Photo section: does it overflow, and does it move when asked. */
+function panelScroll(page: Page) {
+  return section(page).evaluate((sec) => {
+    let box: HTMLElement | null = sec.parentElement
+    while (
+      box !== null &&
+      !/(auto|scroll)/.test(getComputedStyle(box).overflowY)
+    )
+      box = box.parentElement
+    if (box === null) return { overflows: false, moved: false }
+    const before = box.scrollTop
+    box.scrollTop = before + 200
+    const moved = box.scrollTop > before
+    box.scrollTop = before
+    return { overflows: box.scrollHeight > box.clientHeight, moved }
+  })
+}
 
 test.describe('P6 a missing file, P7 the turn and the angle kept through a reload', () => {
   const SAMPLE_HOST = 'https://polka-demo-photos.photobooks-bassov.workers.dev/'

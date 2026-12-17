@@ -11,19 +11,19 @@ kit `inspector` "A small file", "A missing file", "Adjust opened"; `photos-in-de
 "The photo sized by a corner", "A fitted photo in crop", "A turned frame in crop". D8: no interface size, no
 125/150 % checks. D9: never raise missing Cyrillic.
 
-- [ ] `design/panel/slots/Photo.tsx` → `design/photo/PhotoPanel.tsx` (+ test): kit `PhotoSection` fed by the
+- [x] `design/panel/slots/Photo.tsx` → `design/photo/PhotoPanel.tsx` (+ test): kit `PhotoSection` fed by the
       picked frame: file name and pixels, ppi; Fill / Fit → `setFit`; Zoom 100–400 → `setCrop`; Straighten ±45 by
       0.5, Rotate and Flip through `photoRotate.ts`; Adjust −100…100 → `setFrameAdjust`; `Reset crop` →
       `resetCrop`; "A small file" by `isAssetLowRes`; "A missing file" → P18's review. Every change one named undo
       step (a slider from press to release).
-- [ ] `design/slots/Crop.tsx` → `design/photo/CropInDesign.tsx` (+ test): Enter or a double click on a photo frame
+- [x] `design/slots/Crop.tsx` → `design/photo/CropInDesign.tsx` (+ test): Enter or a double click on a photo frame
       opens wave 2's `CropHost` (imported, unedited) in `Layers`' `crop` slot; Enter, Esc or a press outside ends
       it; the wheel over the pale part stays the camera's.
-- [ ] `src/polka/kitDesign.ts` (+ test, `DESIGN_MODULES`): `Inspector/Inspector`, `Inspector/limits` (the section's
+- [x] `src/polka/kitDesign.ts` (+ test, `DESIGN_MODULES`): `Inspector/Inspector`, `Inspector/limits` (the section's
       rows and limits; `PhotoSection` itself reaches the kit's sample through `PhotoInFrame`'s `paperSrc`, so the
       product draws its markup from kit primitives), and the door lines for the next items of the wave:
       `GuideLine`, `Rulers` (P24b), `Inspector/TextSection` (P27d), `Inspector/styles` (P25c).
-- [ ] `e2e/polka-design-photo-panel.spec.ts`: P4 (crop in Design: ring, line, one picture), P5 (one named step
+- [x] `e2e/polka-design-photo-panel.spec.ts`: P4 (crop in Design: ring, line, one picture), P5 (one named step
       each, one Ctrl Z), P6 (the section's states against the kit), P7 (`photo-rotate` behaviours).
 - **Browser check:** `?ui=polka&fixture=painter`, open a spread, `Design`, pick a photo: the Photo section shows the
   file; Zoom moves the photo and Ctrl Z takes it back in one step; Enter → the crop ring and the pale photo; a
