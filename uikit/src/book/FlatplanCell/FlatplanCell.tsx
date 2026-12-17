@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useId,
   useLayoutEffect,
@@ -11,6 +12,7 @@ import {
   useState,
 } from "react"
 import { Icon } from "../../ui/Icon/Icon"
+import { MenuHostContext } from "../../ui/Menu/menuHost"
 import { NumRange } from "../../ui/NumRange/NumRange"
 import { Tooltip, TooltipTrigger } from "../../ui/Tooltip/Tooltip"
 import { CoverOpenContext } from "./coverOpen"
@@ -187,6 +189,14 @@ export function FlatplanCell({
   const row = useRef<HTMLDivElement>(null)
   const numberRef = useRef<HTMLSpanElement>(null)
   const sign = useShuffleSign(side !== undefined, row, numberRef, label, warnText !== undefined)
+  // how many of the right end's menus are open (`menuHost`): the cell stands as under the pointer while one is
+  const [menus, setMenus] = useState(0)
+  const menuOpened = useCallback(() => {
+    setMenus((n) => n + 1)
+    return () => {
+      setMenus((n) => n - 1)
+    }
+  }, [])
   const keys = toCover
     ? {
         role: "link",
@@ -210,6 +220,7 @@ export function FlatplanCell({
       data-kind={kind}
       data-side={side}
       data-hovered={hovered || tip.held || undefined}
+      data-menu={menus > 0 ? "" : undefined}
       data-aside={aside}
       data-source={source || undefined}
       data-take={take ? "" : undefined}
@@ -266,17 +277,19 @@ export function FlatplanCell({
         <span className="pk-fp-quiet" aria-hidden="true">
           {countText ? <span>{countText}</span> : null}
         </span>
-        {tag ? (
-          // Design (rd-masters M1): the tag is the last thing of the right end, which stands at rest with it alone
-          <span className="pk-fp-end" data-tag="" data-sign={sign ? "" : undefined}>
-            <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
-            <span className="pk-fp-tag">{tag}</span>
-          </span>
-        ) : end ? (
-          <span className="pk-fp-end" data-sign={sign ? "" : undefined}>
-            <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
-          </span>
-        ) : null}
+        <MenuHostContext.Provider value={menuOpened}>
+          {tag ? (
+            // Design (rd-masters M1): the tag is the last thing of the right end, which stands at rest with it alone
+            <span className="pk-fp-end" data-tag="" data-sign={sign ? "" : undefined}>
+              <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
+              <span className="pk-fp-tag">{tag}</span>
+            </span>
+          ) : end ? (
+            <span className="pk-fp-end" data-sign={sign ? "" : undefined}>
+              <ShuffleSignContext.Provider value={sign}>{end}</ShuffleSignContext.Provider>
+            </span>
+          ) : null}
+        </MenuHostContext.Provider>
       </div>
       {lost ? (
         <span id={lostId} className="pk-fp-said">

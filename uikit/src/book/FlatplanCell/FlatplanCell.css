@@ -5,6 +5,9 @@
   position: relative; aspect-ratio: 560 / 210;
   border-radius: var(--r-paper); background: var(--page); box-shadow: var(--shadow-object);
   transition: box-shadow var(--t-move) var(--ease-out), transform var(--t-move) var(--ease-out);
+  /* each paper on its own layer: its 28 px shadow blur is rastered once with it, not again on every tile a scroll
+     of the whole book brings in (a GPU-less raster spent ~1 s of a 3 s 120-page scroll on it; flaky-master-tags-t9) */
+  will-change: transform;
 }
 /* the cover and the back cover: one page in the right or the left half of the cell */
 .pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-half { display: flex; aspect-ratio: 560 / 210; }
@@ -21,8 +24,10 @@
 .pk-fp-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 3px; }
 /* the cover's paper link, focused by a script only (it is out of the Tab order): the kit's focus ring on the paper */
 .pk-fp-paper[data-opens]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-/* a scenario's cell drawn under the pointer (WB02), and a spread whose menu is open (`02`), look the same */
-.pk-fp-cell:is(:hover, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-paper {
+/* a scenario's cell drawn under the pointer (WB02), and a spread whose menu is open (`02`), look the same. A menu
+   open is the cell's `data-menu` (`ui/Menu/menuHost.ts`), never a `:has` selector: under `:not` it restyled the whole book on
+   every paper a scroll mounted (flaky-master-tags-t9) */
+.pk-fp-cell:is(:hover, [data-hovered], [data-menu]) .pk-fp-paper {
   box-shadow: 0 0 0 1px rgba(18, 19, 17, 0.42), 0 3px 6px rgba(18, 19, 17, 0.16), 0 22px 36px -12px rgba(18, 19, 17, 0.5);
   transform: translateY(-4px);
 }
@@ -68,7 +73,7 @@
   flex: none; margin-left: 12px; display: none; align-items: center; gap: 2px;
   font: 600 12px/1.4 var(--font-ui);
 }
-.pk-fp-cell:is(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end { display: flex; }
+.pk-fp-cell:is(:hover, :focus-within, [data-hovered], [data-menu]) .pk-fp-end { display: flex; }
 /* Shuffle with one layout that suits the spread (hand-off 4.6, Designer r68 M225): the table's off state, --ink-3, no
    ground, still there */
 .pk-fp-end > .pk-btn.pk-shuffle[aria-disabled="true"] { color: var(--ink-3); background: none; cursor: default; }
@@ -82,7 +87,7 @@
 /* positioned, so it paints after the paper (positioned too) and its shadow does not fall over the tag's ground */
 .pk-fp-tag { position: relative; flex: none; display: flex; align-items: center; }
 .pk-fp-end[data-tag] { display: flex; }
-.pk-fp-cell:not(:hover, :focus-within, [data-hovered], :has(.pk-fp-end [aria-expanded="true"])) .pk-fp-end[data-tag] > :not(.pk-fp-tag) {
+.pk-fp-cell:not(:hover, :focus-within, [data-hovered], [data-menu]) .pk-fp-end[data-tag] > :not(.pk-fp-tag) {
   display: none;
 }
 

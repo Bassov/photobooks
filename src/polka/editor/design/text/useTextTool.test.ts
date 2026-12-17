@@ -199,14 +199,13 @@ describe('makeTextFrame', () => {
 })
 
 describe('the table’s presses', () => {
-  it('while typing: a handle keeps it (sizing), the frame’s words move the caret, elsewhere it ends', () => {
+  it('while typing: a handle keeps it (sizing), the frame’s words keep it (their picks are `usePicks`’), elsewhere it ends', () => {
     startTyping('s1', 't', 5)
     pressForTyping('s1', table(), press(el('[data-hit]')))
     expect(getTyping()).toMatchObject({ at: 5 })
     typeIn({ ...(getTyping() ?? { frameId: 't', key: 'k' }), at: 2, from: 1 })
     pressForTyping('s1', table(), press(el('[data-word]'), 30, 30))
-    // the engine's box holds no lines here: the click goes to the words' end
-    expect(getTyping()).toMatchObject({ frameId: 't', at: 5, from: 5 })
+    expect(getTyping()).toMatchObject({ frameId: 't', at: 2, from: 1 })
     pressForTyping('s1', table(), press(el('[data-word]'), 30, 30, 2))
     expect(getTyping()).not.toBeNull()
     pressForTyping('s1', table(), press(el('[data-frame="p"]')))
@@ -428,6 +427,30 @@ describe('useTextTool', () => {
     })
     word.dispatchEvent(after)
     expect(after.defaultPrevented).toBe(false)
+  })
+
+  it('hangs on the picks (a Shift click on the words) and sizing while typing (a held handle swallows keys)', () => {
+    renderHook(() => {
+      useTextTool('s1', table)
+    })
+    startTyping('s1', 't', 0)
+    typeIn({ ...(getTyping() ?? { frameId: 't', key: 'k' }), at: 2, from: 1 })
+    el('[data-word]').dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, shiftKey: true }),
+    )
+    // no lines drawn here: the caret goes to the words' end, the pick kept from where it began
+    expect(getTyping()).toMatchObject({ at: 5, from: 1 })
+    el('[data-hit]').dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true }),
+    )
+    const k = new KeyboardEvent('keydown', {
+      key: 'a',
+      bubbles: true,
+      cancelable: true,
+    })
+    el('.bar').dispatchEvent(k)
+    expect(k.defaultPrevented).toBe(true)
+    window.dispatchEvent(new PointerEvent('pointerup'))
   })
 
   it('a new spread is listened for anew', () => {

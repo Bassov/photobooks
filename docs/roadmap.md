@@ -593,9 +593,11 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-frames-size-turn](roadmap/P5/polka-frames-size-turn.md) — Bug: /next-roadmap-item polka-frames-size-turn
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
+- [ ] [feature] [polka-inspector-frame](roadmap/P5/polka-inspector-frame.md) — Bug: /next-roadmap-item polka-inspector-frame
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
 - [ ] [feature] [polka-layouts-custom](roadmap/P5/polka-layouts-custom.md) — Bug: /next-roadmap-item polka-layouts-custom
 - [ ] [feature] [polka-text-typing](roadmap/P5/polka-text-typing.md) — Bug: /next-roadmap-item polka-text-typing
+- [ ] [feature] [polka-text-picks](roadmap/P5/polka-text-picks.md) — Bug: /next-roadmap-item polka-text-picks
 - [ ] [feature] [polka-whole-book-carry](roadmap/P5/polka-whole-book-carry.md) — Bug: /next-roadmap-item polka-whole-book-carry
 - [ ] [feature] [polka-design-surface](roadmap/P5/polka-design-surface.md) — Bug: /next-roadmap-item polka-design-surface
 - [ ] [lite] [fill-book-gap-flake](roadmap/P5/fill-book-gap-flake.md) — Bug: /next-roadmap-item fill-book-gap-flake
@@ -605,8 +607,10 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
+- [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
+- [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
