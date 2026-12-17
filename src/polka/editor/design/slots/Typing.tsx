@@ -17,10 +17,10 @@ import {
 } from '../../../../editor/frameSelection'
 import { useView } from '../../state/view'
 import { pickedOn } from '../select/usePress'
-import { getTyping, useTyping } from '../state/typing'
+import { useTyping, type Typing as TypingState } from '../state/typing'
 import { TypingField } from '../text/TypingField'
 import { TypingLayer } from '../text/TypingLayer'
-import { textsOnSpread } from '../text/textModel'
+import { textsOnSpread, type TextOnSpread } from '../text/textModel'
 import {
   enterKeys,
   leaveTyping,
@@ -33,8 +33,12 @@ import {
    marks over the engine's words (`TypingLayer`). Typing ends with Esc, a press elsewhere on the table, the focus
    going outside the table (into the panel), the frame going away or the spread left. */
 
-const asElement = (el: Element | null): HTMLElement | null =>
-  el instanceof HTMLElement ? el : null
+/** The frame typed in with its words on the spread; null at rest or when the frame is gone. */
+function typedIn(typing: TypingState | null, texts: readonly TextOnSpread[]) {
+  if (typing === null) return null
+  const typed = texts.find((t) => t.id === typing.frameId)
+  return typed === undefined ? null : { typing, typed }
+}
 
 export function Typing() {
   const view = useView()
@@ -53,7 +57,7 @@ export function Typing() {
   )
   const ref = useRef<HTMLSpanElement>(null)
   const table = useCallback(
-    () => ref.current?.closest('.pk-design-table') ?? null,
+    () => ref.current?.closest<HTMLElement>('.pk-design-table') ?? null,
     [],
   )
   useTextTool(spreadId, table)
@@ -62,8 +66,7 @@ export function Typing() {
   // the focus going out of the table (into the panel, the top bar) ends typing
   useEffect(() => {
     const into = (e: FocusEvent) => {
-      if (getTyping() === null || !(e.target instanceof Node)) return
-      if (table()?.contains(e.target) !== true) leaveTyping()
+      if (table()?.contains(e.target as Node) !== true) leaveTyping()
     }
     document.addEventListener('focusin', into, true)
     return () => {
@@ -71,52 +74,53 @@ export function Typing() {
     }
   }, [table])
 
-  // the spread left, Design left: typing ends
-  useEffect(() => leaveTyping, [spreadId])
+  // Design left: typing ends
+  useEffect(() => leaveTyping, [])
 
   const texts = useMemo(
     () =>
       paint === undefined ? [] : textsOnSpread(book, spreadId, paint.resolved),
     [book, spreadId, paint],
   )
-  const typed =
-    typing === null ? undefined : texts.find((t) => t.id === typing.frameId)
-  const gone = typing !== null && typed === undefined
+  // the frame typed in gone (removed, the spread left): typing ends
+  const stay = typedIn(typing, texts)
+  const on = stay !== null
   useEffect(() => {
-    if (gone) leaveTyping()
-  }, [gone])
+    if (!on) leaveTyping()
+  }, [on])
 
   const leave = useCallback(() => {
     leaveTyping()
-    asElement(table())?.focus({ preventScroll: true })
+    table()?.focus({ preventScroll: true })
   }, [table])
 
   // the one picked frame shows its handles (not locked): its `+` stands clear of them
   const picks = pickedOn(spreadId, view.pickedFrame, selection)
-  const one = picks.length === 1 ? picks[0] : undefined
-  const locked = book.spreads
-    .find((s) => s.id === spreadId)
-    ?.frames.find((f) => f.id === one)?.locked
-  const handled = one !== undefined && locked !== true ? one : null
+  const picked =
+    picks.length === 1
+      ? book.spreads
+          .find((s) => s.id === spreadId)
+          ?.frames.find((f) => f.id === picks[0])
+      : undefined
+  const handled =
+    picked !== undefined && picked.locked !== true ? picked.id : null
 
   return (
     <span ref={ref} className="pk-typing">
-      {typing !== null && typed !== undefined ? (
+      {stay === null ? null : (
         <TypingField
-          key={typing.key}
+          key={stay.typing.key}
           spreadId={spreadId}
-          typing={typing}
-          text={typed.text}
-          box={typed.box}
-          words={() => {
-            const t = table()
-            return t === null
-              ? null
-              : (textBoxOf(t, typed.id)?.firstElementChild ?? null)
-          }}
+          typing={stay.typing}
+          text={stay.typed.text}
+          box={stay.typed.box}
+          words={() =>
+            textBoxOf(table() ?? document, stay.typed.id)?.firstElementChild ??
+            null
+          }
           onLeave={leave}
         />
-      ) : null}
+      )}
       <TypingLayer
         root={table}
         frames={texts}

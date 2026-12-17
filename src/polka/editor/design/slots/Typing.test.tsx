@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeBook,
   makeFrame,
@@ -11,6 +11,7 @@ import { registeredKeymap } from '../../../../editor/editorKeymap'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { setHidden } from '../../../kitDesign'
 import { open, pickFrame, resetView } from '../../state/view'
+import { choose } from '../select/usePress'
 import { getTyping, stopTyping } from '../state/typing'
 import { startTyping } from '../text/useTextTool'
 import { Typing } from './Typing'
@@ -55,12 +56,14 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function mount() {
+function mount(inTable = true) {
   const table = document.createElement('div')
-  table.className = 'pk-design-table'
+  table.className = inTable ? 'pk-design-table' : 'elsewhere'
   table.tabIndex = 0
-  table.innerHTML =
-    '<div class="pk-design-paper"></div><div class="over"></div>'
+  table.innerHTML = `<div class="pk-design-paper"></div>
+    <div data-frame="t"></div>
+    <div class="spread-frame" data-frame-id="t"><div class="spread-frame-body"><div style="font-size: 13px">Hello</div></div></div>
+    <div class="over"></div>`
   document.body.append(table)
   const paper = table.querySelector('.pk-design-paper')
   if (paper === null) throw new Error('no paper')
@@ -167,5 +170,62 @@ describe('Typing', () => {
       pickFrame('l')
     })
     expect(marks()).toEqual(['rest', 'rest'])
+    act(() => {
+      choose('s1', ['t', 'l'])
+    })
+    expect(marks()).toEqual(['rest', 'rest'])
+  })
+
+  it('the table’s ways in are live: a double click on the words starts typing; the field takes the engine’s type', () => {
+    const { table, field } = mount()
+    act(() => {
+      table
+        .querySelector('[data-frame="t"]')
+        ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    expect(getTyping()?.frameId).toBe('t')
+    expect(field()?.style.fontSize).toBe('13px')
+  })
+
+  it('Esc gives the table the focus without scrolling', () => {
+    const { table, field } = mount()
+    const focus = vi.spyOn(table, 'focus')
+    typeIn('t')
+    act(() => {
+      field()?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+    })
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('the focus going out is heard before anything on its way stops it', () => {
+    mount()
+    typeIn('t')
+    const panel = document.createElement('button')
+    panel.addEventListener('focusin', (e) => {
+      e.stopPropagation()
+    })
+    document.body.append(panel)
+    act(() => {
+      panel.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    })
+    expect(getTyping()).toBeNull()
+  })
+
+  it('outside a Design table: any focus ends typing, Esc ends it too', () => {
+    const { table, field } = mount(false)
+    typeIn('t')
+    act(() => {
+      table.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    })
+    expect(getTyping()).toBeNull()
+    typeIn('t')
+    act(() => {
+      field()?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+    })
+    expect(getTyping()).toBeNull()
   })
 })

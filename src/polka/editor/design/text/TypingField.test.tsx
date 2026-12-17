@@ -12,7 +12,13 @@ import {
   undoBook,
 } from '../../../../editor/bookStore'
 import { partChar } from '../../../kitDesign'
-import { getTyping, stopTyping, typeIn, type Typing } from '../state/typing'
+import {
+  getTyping,
+  stopTyping,
+  subscribeTyping,
+  typeIn,
+  type Typing,
+} from '../state/typing'
 import { TypingField, type TypingFieldProps } from './TypingField'
 
 const D = partChar('Date')
@@ -55,9 +61,9 @@ const stay = (over: Partial<Typing> = {}): Typing => ({
   ...over,
 })
 
-function mount(over: Partial<TypingFieldProps> = {}) {
+function mount(over: Partial<TypingFieldProps> = {}, inTable = true) {
   const table = document.createElement('div')
-  table.className = 'pk-design-table'
+  table.className = inTable ? 'pk-design-table' : 'elsewhere'
   table.tabIndex = 0
   document.body.append(table)
   const onLeave = vi.fn()
@@ -78,7 +84,25 @@ function mount(over: Partial<TypingFieldProps> = {}) {
   const again = (next: Partial<TypingFieldProps>) => {
     view.rerender(createElement(TypingField, { ...props, ...next }))
   }
-  return { field, table, onLeave, again }
+  return { field, table, onLeave, again, unmount: view.unmount }
+}
+
+/** How many times the store hears a caret from now on. */
+function heard() {
+  let n = 0
+  const stop = subscribeTyping(() => {
+    n += 1
+  })
+  return {
+    count: () => n,
+    stop,
+  }
+}
+
+const keyUp = (field: HTMLTextAreaElement) => {
+  act(() => {
+    field.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft' }))
+  })
 }
 
 const words = () =>
@@ -218,6 +242,122 @@ describe('TypingField', () => {
     expect(field.style.fontSize).toBe('12px')
     again({ words: () => line, box: { x: 0.1, y: 0.2, w: 0.5, h: 0.4 } })
     expect(field.style.fontSize).toBe('20px')
+  })
+
+  it('takes the focus without scrolling the table; no spelling marks, no autofill', () => {
+    const focus = vi.spyOn(HTMLTextAreaElement.prototype, 'focus')
+    const { field } = mount()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(field.getAttribute('spellcheck')).toBe('false')
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(field.style.position).toBe('absolute')
+    expect(field.className).toBe('pk-typing-field')
+    focus.mockRestore()
+  })
+
+  it('the store hears the caret only when it moved: its end, its start, either', () => {
+    const { field, again } = mount()
+    again({ typing: stay({ at: 2, from: 2 }) })
+    const store = heard()
+    field.setSelectionRange(2, 2)
+    keyUp(field)
+    expect(store.count()).toBe(0)
+    field.setSelectionRange(2, 4, 'backward')
+    keyUp(field)
+    expect(getTyping()).toMatchObject({ at: 2, from: 4 })
+    field.setSelectionRange(1, 4, 'backward')
+    keyUp(field)
+    expect(getTyping()).toMatchObject({ at: 1, from: 4 })
+    field.setSelectionRange(1, 3, 'backward')
+    keyUp(field)
+    expect(getTyping()).toMatchObject({ at: 1, from: 3 })
+    expect(store.count()).toBe(3)
+    store.stop()
+  })
+
+  it('a stay ended, or another stay, takes no caret from the field', () => {
+    const { field } = mount()
+    act(() => {
+      typeIn(stay({ key: 'design-text:2' }))
+    })
+    field.setSelectionRange(1, 1)
+    keyUp(field)
+    expect(getTyping()).toMatchObject({ at: 5, key: 'design-text:2' })
+    act(() => {
+      stopTyping()
+    })
+    keyUp(field)
+    expect(getTyping()).toBeNull()
+  })
+
+  it('a caret placed from outside sets the range when only its end or only its start moved', () => {
+    const { field, again } = mount()
+    const range = () => [
+      field.selectionStart,
+      field.selectionEnd,
+      field.selectionDirection,
+    ]
+    again({ typing: stay({ at: 5, from: 2 }) })
+    expect(range()).toEqual([2, 5, 'forward'])
+    again({ typing: stay({ at: 5, from: 5 }) })
+    expect(range()).toEqual([5, 5, 'forward'])
+    again({ typing: stay({ at: 2, from: 5 }) })
+    expect(range()).toEqual([2, 5, 'backward'])
+  })
+
+  it('a caret the field moved itself is not set again; a field already focused is not focused again', () => {
+    const { field, again } = mount()
+    field.setSelectionRange(3, 3)
+    keyUp(field)
+    const set = vi.spyOn(field, 'setSelectionRange')
+    const focus = vi.spyOn(field, 'focus')
+    again({ typing: stay({ at: 3, from: 3 }) })
+    expect(set).not.toHaveBeenCalled()
+    again({ typing: stay({ at: 1, from: 1 }) })
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('outside a table a blur to nowhere is let go', () => {
+    const { field } = mount({}, false)
+    const focus = vi.spyOn(field, 'focus')
+    field.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }))
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('the table taking the focus is answered without scrolling', () => {
+    const { field, table } = mount()
+    const focus = vi.spyOn(field, 'focus')
+    field.dispatchEvent(new FocusEvent('blur', { relatedTarget: table }))
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('gone, the field hears nothing more', () => {
+    const { field, onLeave, unmount } = mount()
+    const store = heard()
+    unmount()
+    field.value = 'Gone'
+    field.setSelectionRange(1, 1)
+    field.dispatchEvent(new Event('input'))
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    field.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }))
+    field.dispatchEvent(new Event('select'))
+    document.dispatchEvent(new Event('selectionchange'))
+    field.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }))
+    expect(words()).toEqual({ type: 'static', text: 'Hello' })
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(store.count()).toBe(0)
+    store.stop()
+  })
+
+  it('the engine’s words drawn later are read when the frame’s size changes', () => {
+    const line = document.createElement('div')
+    line.style.fontSize = '14px'
+    document.body.append(line)
+    const { field, again } = mount()
+    expect(field.style.fontSize).toBe('')
+    again({ words: () => line, box: { x: 0.1, y: 0.2, w: 0.6, h: 0.4 } })
+    expect(field.style.fontSize).toBe('14px')
   })
 
   it('a later text of the frame never resets the stay’s value', () => {

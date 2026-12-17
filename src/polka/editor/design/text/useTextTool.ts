@@ -58,7 +58,7 @@ export function startTyping(
 
 /** Typing ends; the frame stays picked (empty too). */
 export function leaveTyping(): void {
-  if (getTyping() !== null) stopTyping()
+  stopTyping()
 }
 
 /** The engine's box of a frame's text on the table (`.spread-frame-body`, its first child the lines). */
@@ -101,8 +101,8 @@ export function textToolRect(
     width: Math.abs(b.x - a.x) * spreadMm.w,
     height: Math.abs(b.y - a.y) * spreadMm.h,
   }
-  if (dragged && rect.width >= MIN_TEXT.width && rect.height >= MIN_TEXT.height)
-    return rect
+  // the engine's least text frame (`MIN_TEXT_FRAME_MM`): a smaller drag makes the click's frame
+  if (dragged && rect.width >= 10 && rect.height >= 4.5) return rect
   const box = clickedTextBox(a, spreadMm)
   return {
     x: box.x * spreadMm.w,
@@ -111,9 +111,6 @@ export function textToolRect(
     height: box.h * spreadMm.h,
   }
 }
-
-/** The engine's least text frame (`MIN_TEXT_FRAME_MM`): a smaller drag makes the click's frame. */
-const MIN_TEXT = { width: 10, height: 4.5 }
 
 let made = 0
 
@@ -131,7 +128,7 @@ export function makeTextFrame(
 
 /** The frame a pointer event's target lies in (the kit's `pressedFrame`); undefined with no target. */
 const frameAt = (e: Event): string | null | undefined =>
-  e.target === null ? undefined : pressedFrame(e.target)
+  pressedFrame(e.target ?? document)
 
 const paperOf = (table: Element) =>
   table.querySelector('.pk-design-paper')?.getBoundingClientRect() ?? null
@@ -174,11 +171,11 @@ export function pressForTyping(
   table: Element,
   e: PointerEvent,
 ): void {
-  if (e.button !== 0) return
+  if (e.button !== 0 || e.target === null) return
   const typing = getTyping()
   if (typing !== null) {
     // a handle sizes the frame typed in (P27c); the frame's words take the caret; elsewhere typing ends
-    if (e.target === null || pressedHandle(e.target) !== null) return
+    if (pressedHandle(e.target) !== null) return
     if (frameAt(e) === typing.frameId) {
       const caret = caretFor(
         table,
@@ -209,7 +206,7 @@ export function doubleClickForTyping(
 ): void {
   if (getEditorTool() !== 'select' && getEditorTool() !== 'hand') return
   const id = frameAt(e)
-  if (id === null || id === undefined || id === getTyping()?.frameId) return
+  if (typeof id !== 'string' || id === getTyping()?.frameId) return
   startTyping(spreadId, id, caretFor(table, spreadId, id, e.clientX, e.clientY))
 }
 
@@ -223,9 +220,8 @@ export function enterKeys(spreadId: string): KeymapEntry[] {
       run: () => {
         if (getTyping() !== null) return false
         const picks = currentPicks(spreadId)
-        const [id] = picks
-        if (picks.length !== 1 || id === undefined) return false
-        return startTyping(spreadId, id, Number.MAX_SAFE_INTEGER)
+        if (picks.length !== 1) return false
+        return startTyping(spreadId, picks[0] ?? '', Number.MAX_SAFE_INTEGER)
       },
     },
   ]

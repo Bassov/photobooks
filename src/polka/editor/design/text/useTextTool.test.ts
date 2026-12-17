@@ -253,6 +253,52 @@ describe('the table’s presses', () => {
     expect(getEditorTool()).toBe('text')
   })
 
+  it('the Text tool takes a press on the paper’s very edges, not a pixel past them', () => {
+    const paper = el('.pk-design-paper')
+    const tryAt = (x: number, y: number) => {
+      setEditorTool('text')
+      pressForTyping('s1', table(), press(paper, x, y))
+      release(x, y)
+      stopTyping()
+    }
+    for (const [x, y] of [
+      [-1, 10],
+      [1121, 10],
+      [10, -1],
+      [10, 421],
+    ] as const)
+      tryAt(x, y)
+    expect(frames()).toHaveLength(3)
+    tryAt(0, 0)
+    tryAt(1120, 420)
+    expect(frames()).toHaveLength(5)
+  })
+
+  it('the Text tool reads the press against the paper where it stands; a move under 3 px is a click however big the paper’s millimetres', () => {
+    // 10 mm a pixel, the paper's corner at (100, 50)
+    el('.pk-design-paper').getBoundingClientRect = () =>
+      new DOMRect(100, 50, 56, 21)
+    setEditorTool('text')
+    pressForTyping('s1', table(), press(el('.pk-design-paper'), 110, 60))
+    release(112, 62)
+    const made = getBookStoreSnapshot().book.spreads[1]?.frames.at(-1)
+    expect(made?.rect).toEqual({ x: 100, y: 100, width: 60, height: 14 })
+    // let go once: a second release makes nothing
+    release(112, 62)
+    expect(frames()).toHaveLength(4)
+  })
+
+  it('the Text tool makes nothing with no paper drawn or no spread painted', () => {
+    setEditorTool('text')
+    pressForTyping('nope', table(), press(el('.pk-design-paper'), 36, 36))
+    release(36, 36)
+    el('.pk-design-paper').remove()
+    pressForTyping('s1', table(), press(el('[data-frame="p"]'), 36, 36))
+    release(36, 36)
+    expect(frames()).toHaveLength(3)
+    expect(getEditorTool()).toBe('text')
+  })
+
   it('the Select tool on the paper makes no frame', () => {
     pressForTyping('s1', table(), press(el('.pk-design-paper'), 36, 36))
     release(36, 36)
@@ -279,6 +325,7 @@ describe('the table’s presses', () => {
     dbl(el('[data-frame="p"]'))
     dbl(el('.pk-design-paper'))
     dbl(el('.bar'))
+    dbl(el('[data-hit]'))
     expect(getTyping()).toBeNull()
   })
 })
@@ -347,6 +394,54 @@ describe('useTextTool', () => {
     expect(idle.defaultPrevented).toBe(false)
     unmount()
     word.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    expect(getTyping()).toBeNull()
+  })
+
+  it('takes the press before the kit table’s own (which may stop it); gone, it takes none', () => {
+    const { unmount } = renderHook(() => {
+      useTextTool('s1', table)
+    })
+    const p = el('[data-frame="p"]')
+    const stop = (e: Event) => {
+      e.stopPropagation()
+    }
+    p.addEventListener('pointerdown', stop)
+    p.addEventListener('mousedown', stop)
+    startTyping('s1', 't', 5)
+    p.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    expect(getTyping()).toBeNull()
+    startTyping('s1', 't', 5)
+    const word = el('[data-word]')
+    word.addEventListener('mousedown', stop)
+    const down = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    })
+    word.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
+    unmount()
+    p.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    expect(getTyping()?.frameId).toBe('t')
+    const after = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    })
+    word.dispatchEvent(after)
+    expect(after.defaultPrevented).toBe(false)
+  })
+
+  it('a new spread is listened for anew', () => {
+    const { rerender } = renderHook(
+      ({ spreadId }) => {
+        useTextTool(spreadId, table)
+      },
+      { initialProps: { spreadId: 's1' } },
+    )
+    rerender({ spreadId: 's2' })
+    el('[data-word]').dispatchEvent(
+      new MouseEvent('dblclick', { bubbles: true }),
+    )
+    // frame t is not on s2
     expect(getTyping()).toBeNull()
   })
 

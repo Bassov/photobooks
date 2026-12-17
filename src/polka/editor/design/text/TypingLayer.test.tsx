@@ -113,6 +113,25 @@ describe('TypingLayer', () => {
     expect(result.current).toBe(0)
   })
 
+  it('a picked frame’s + rests in its corner while the paper is not drawn, or the table is not there', () => {
+    root.querySelector('.pk-design-paper')?.remove()
+    const { again } = mount({ handled: 'a' })
+    act(() => {
+      setHidden('a', 1)
+    })
+    expect(marks()).toEqual([{ mark: 'rest', turned: undefined }])
+    again({ root: () => null, handled: 'a' })
+    expect(marks()).toEqual([{ mark: 'rest', turned: undefined }])
+  })
+
+  it('the frame typed in gets the caret over its words', () => {
+    mount({ typing: { frameId: 'a', at: 1, from: 1 } })
+    const body = (id: string) =>
+      root.querySelector(`[data-frame-id="${id}"] > .spread-frame-body`)
+    expect(body('a')?.querySelector('.pk-text-caret')).not.toBeNull()
+    expect(body('b')?.querySelector('.pk-text-caret')).toBeNull()
+  })
+
   it('no table, nothing measured: the marks stay away', () => {
     mount({
       root: () => null,

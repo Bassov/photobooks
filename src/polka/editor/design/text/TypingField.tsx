@@ -78,7 +78,8 @@ export function TypingField({
   words,
   onLeave,
 }: TypingFieldProps) {
-  const ref = useRef<HTMLTextAreaElement>(null)
+  // the field itself, once drawn (its effects wait for it)
+  const [field, setField] = useState<HTMLTextAreaElement | null>(null)
   // the stay's text is read once (the host keys the field by the stay): later renders of the frame's text never
   // reset the browser's undo
   const [start] = useState(text)
@@ -87,41 +88,35 @@ export function TypingField({
     now.current = typing
   })
 
-  // the stay begins: the focus
-  useLayoutEffect(() => {
-    ref.current?.focus({ preventScroll: true })
-  }, [])
-
   // the page's type and line width, again when the frame's size changes
   const read = useRef(words)
   useLayoutEffect(() => {
     read.current = words
   })
   useLayoutEffect(() => {
-    if (ref.current !== null) takeType(ref.current, read.current())
-  }, [box.w, box.h])
+    if (field !== null) takeType(field, read.current())
+  }, [field, box.w, box.h])
 
-  // the caret placed from outside (a click on the words) moves the field's selection
+  // the stay begins, or the caret is placed from outside (a click on the words): the focus, the field's selection
   useLayoutEffect(() => {
-    const field = ref.current
     if (field === null) return
+    if (document.activeElement !== field) field.focus({ preventScroll: true })
     const shown = caretOf(field)
     if (shown.at === typing.at && shown.from === typing.from) return
-    const back = typing.at < typing.from
     field.setSelectionRange(
       Math.min(typing.at, typing.from),
       Math.max(typing.at, typing.from),
-      back ? 'backward' : 'forward',
+      typing.at < typing.from ? 'backward' : 'forward',
     )
-    if (document.activeElement !== field) field.focus({ preventScroll: true })
-  }, [typing.at, typing.from])
+  }, [field, typing.at, typing.from])
 
   // the field's selection is the store's, however it moved (keys, the browser's undo, IME)
   useEffect(() => {
-    const field = ref.current
     if (field === null) return
     const read = () => {
-      const t = now.current
+      // the store's caret (the props lag it); a stay ended or another one is not this field's
+      const t = getTyping()
+      if (t?.key !== now.current.key) return
       const { at, from } = caretOf(field)
       if (at !== t.at || from !== t.from) typeIn({ ...t, at, from })
     }
@@ -146,9 +141,9 @@ export function TypingField({
     }
     // the table taking the focus (a press on the words typed in) gives it back: typing goes on
     const blur = (e: FocusEvent) => {
-      const table = field.closest('.pk-design-table')
+      const to = e.relatedTarget
       const on = getTyping()?.key === now.current.key
-      if (on && table !== null && e.relatedTarget === table)
+      if (on && to !== null && to === field.closest('.pk-design-table'))
         field.focus({ preventScroll: true })
     }
     field.addEventListener('blur', blur)
@@ -165,11 +160,11 @@ export function TypingField({
       field.removeEventListener('select', read)
       document.removeEventListener('selectionchange', read)
     }
-  }, [spreadId, onLeave])
+  }, [field, spreadId, onLeave])
 
   return (
     <textarea
-      ref={ref}
+      ref={setField}
       className="pk-typing-field"
       aria-label="Text"
       defaultValue={start}
