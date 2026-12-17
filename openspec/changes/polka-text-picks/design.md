@@ -6,7 +6,7 @@
 2. Turned frame: `TypingLayer` tags the engine's `.spread-frame` `data-turned` (kit `upright`); picks turn the pointer
    back about the frame's middle and read with the turn off.
 3. Copy / cut write `bookText` of the pick (`{tag}`) as `text/plain`; cut deletes by `setRangeText` + `input`
-   (`execCommand` is banned by `no-deprecated`; the stay's book step holds it). A paste holding a `{tag}` inserts the part via `fieldText`.
+   (`execCommand` is banned by `no-deprecated`; the stay's book step holds it). A paste holding a `{tag}` inserts the part via `fieldText` only in a live (template) frame (`isLive`); a static frame keeps a pasted `{tag}` as words, as core `editText` does.
 4. A handle held while typing swallows every key but Esc at window capture; Esc stays `usePress`'s (restores by
    `discardStep`, the field never hears it). Hooked from `useTextTool`.
 5. No new look: the ground is the kit `TextMarks` (`.pk-text-pick`, its tokens); no CSS or tokens change.
