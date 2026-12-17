@@ -1,8 +1,8 @@
 ---
 name: ui-review
 description: >-
-  Short UI review checklist for Photobooks — a11y, anti-generic aesthetics,
-  component states, density, and layout smoke. Use when reviewing or shipping
+  Short UI review checklist for Photobooks — design system, a11y, component
+  states, density, and layout smoke. Use when reviewing or shipping
   UI in an OpenSpec design/apply, or when asked to deslop / audit a screen.
   Not a full design-system authoring pipeline. Mandatory when UI is in scope
   before push/archive (see openspec/config.yaml).
@@ -28,19 +28,9 @@ Run against a real preview or Playwright — do not pass from code reading alone
 
 Page-level overflow containment stays a Playwright invariant (`assertDocumentFitsViewport` / `assertNamedScrollport`), not this skill’s sole gate.
 
-## Anti-slop (fail if dominant)
-
-- Inter/Roboto/Arial/system as the only display voice on branded surfaces.
-- Purple/indigo gradient-on-white default theme with no brand rationale.
-- Hero as inset card collage with floating badges/chips.
-- Decorative glow, blob radius, emoji as structure.
-
 ## Photobooks product UI
 
-- Follow `docs/design.md` (Theme B, neutral chrome, chrome vs book-content).
-- Local-first editor chrome: clarity over marketing density.
-- Photo preview is the visual anchor; metadata secondary.
-- Prefer one primary CTA per view ("Open photo", etc.).
+- Local-first editor chrome: clarity over marketing density (look and voice: `docs/design.md`).
 
 ## Output
 

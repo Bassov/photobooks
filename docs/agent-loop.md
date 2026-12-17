@@ -30,19 +30,7 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 
 Procedural SoT for unattended and interactive agents. **Enforcement** (inventories, stamp, thin finish, pre-push) lives in `@albasov/ts-agent-rig`, `lefthook.yml`, and `quality/gates.json` — this file is what/when/stop only.
 
-How for each stage lives elsewhere (do not duplicate here):
-
-| Concern                                                  | How SoT                                                                 |
-| -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Proposal / design / tasks / specs shape                  | `openspec/config.yaml` `rules.*`                                        |
-| Change-quality during implement (UI smoke, survivors, …) | `openspec/config.yaml` `operations.apply` (no stryker item in tasks.md) |
-| Spec sync / archive / roadmap done                       | `openspec/config.yaml` `operations.archive`                             |
-| Plan / impl review                                       | `.claude/agents/openspec-*-reviewer.md`                                 |
-| Tests                                                    | skill `write-tests`                                                     |
-| UI review                                                | skill `ui-review`                                                       |
-| Commit/PR harness precedence                             | `.claude/rules/git-finish.md`                                           |
-| Unattended runner                                        | `.claude/commands/next-roadmap-item.md`                                 |
-| Harness wiring                                           | `## Harnesses` below                                                    |
+How for each stage lives elsewhere (do not duplicate here): `openspec/config.yaml` (`rules.*`, `operations.apply`, `operations.archive`), `.claude/agents/`, skills, `.claude/rules/git-finish.md`.
 
 ## Buckets (entry commands)
 
@@ -85,7 +73,6 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 ### 1 · Plan
 
 - Write OpenSpec artifacts via `pnpm agent instructions` / run card.
-- **How:** `openspec/config.yaml` `rules.*` (incl. prep/contingency fast-track).
 - **Lite track (`[lite]` items):** no `openspec/changes/<slug>`; the roadmap item and the PR body are the plan. Skip stages 1–2 and the archive step, never 10–11: `pnpm -s agent finalize <slug>` still runs (no change dir → no delta-spec/archive; it proceeds to roadmap done, C1, C2, stamp; C1 `item-done` fails without `Status: done`; if it errors on the missing change, run `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand). Everything else stays: A, B (changed specs), `ui-review` + evidenced browser smoke when UI is in scope, stage 6 implementation reviewer on the diff, thin finish. The PR body MUST carry the plan (scope, touch-set, Done when).
 - **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) runs `[lite]` when the code map shows it touches ≤3 source files (tests, e2e, test helpers, docs and its own roadmap file not counted) and needs no spec delta / new domain behaviour. At prep, right after the code map, re-tag it `[lite]` if it meets this rule; if it grows past it (or past the escalation below), re-tag it back to `[feature]` and run the normal track. A re-tag edits the item file `Tag:` and the item's own `docs/roadmap.md` line together (`roadmap check` fails on a mismatch); no other index edits. Gates stay the same: A, B, stage 6 implementation review, `ui-review` + browser smoke when UI is in scope, CI.
 - **Escalation:** apply passes ~200 changed lines or needs a spec delta / domain behavior → stop, re-tag the item `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
@@ -93,13 +80,11 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 ### 2 · Plan review
 
 - `pnpm agent review-brief --out <file>`; `openspec-planning-reviewer` once (≤1 re-review). Skip on fast-track and lite; docs-only skips design checklist.
-- **How:** `.claude/agents/openspec-planning-reviewer.md`.
 
 ### 3 · Apply (cheap)
 
 - Implement tasks; loop **A** until green (patch base = `origin/main`).
 - **No commit.** No B / reviewers / manual-qa yet.
-- **How:** `operations.apply` + skill `write-tests`.
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
 - Geometry/timing asserts → read through `e2e/fixtures/restingBoxes.ts` (waits animationsSettled, one evaluate); no home-made settled(), no wall-clock ms.
 - Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
@@ -118,7 +103,6 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 ### 6 · Implementation review
 
 - `openspec-implementation-reviewer` once (incl. docs-only). Rework via A (patch vs `origin/main`); +1 delta re-review if code changed.
-- **How:** `.claude/agents/openspec-implementation-reviewer.md`.
 
 ### 7 · B after review (if needed)
 
@@ -139,7 +123,6 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 
 - `pnpm -s agent finalize <slug>`: delta-spec sync check → archive → roadmap done (item file only) → `check:integrity` → `quality:self-check` → `stamp-green`. Prints only failures + one OK line; fix what it prints, re-run, commit.
 - Rule (lite too): the branch closes its own item. C1 `item-done` (`scripts/check-item-done.mjs`; finalize, pre-push, CI) fails a `feat|fix/<slug>` branch whose item file lacks `Status: done`.
-- **How:** `operations.archive`.
 
 ### 12 · Thin finish
 
@@ -147,7 +130,6 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 - No happy-path merge of `origin/main`; no C2 in finish; skip A/C1 in pre-push when stamp matches.
 - After push/PR: print the PR URL and exit. The orchestrator owns CI wait, sole-flake re-runs and merge. `pnpm agent ci-wait` only when the brief asks for it (never `gh pr checks --watch`).
 - CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`. Never call `gh api` from an agent run; headless permissions deny it.
-- **How (precedence):** `.claude/rules/git-finish.md`.
 
 ### 13 · CI fix (fresh session)
 
