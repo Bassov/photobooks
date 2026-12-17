@@ -589,6 +589,8 @@ async function poses(page: Page) {
   await page.mouse.move(c.x, c.y, { steps: 8 })
   await expect(site(page).locator('.ps-b3d.is-ajar')).toHaveCount(1)
   await restingAll([site(page).locator('.ps-b3d')], ARRIVED)
+  // the root's box can rest while its cover still swings inside it on a spring: wait for the turns themselves
+  await turnsAtRest(hand)
   return {
     hand: shelf.books[0],
     facing,
@@ -599,6 +601,31 @@ async function poses(page: Page) {
       leaves: await hand.locator('.ps-b3d-leaf').count(),
     },
   }
+}
+
+/** Until the transforms `book`'s springs write (block, cover) stay the same for 12 frames and 600 ms (cap 8 s):
+ * at rest each spring snaps to its pose's exact target. */
+async function turnsAtRest(book: Locator) {
+  const still = await book.evaluate(
+    (el) =>
+      new Promise<boolean>((done) => {
+        const parts = [
+          ...el.querySelectorAll<HTMLElement>('.ps-b3d-body, .ps-b3d-front'),
+        ]
+        const t0 = performance.now()
+        let [prev, since, frames] = ['', t0, 0]
+        const tick = (now: number) => {
+          const cur = parts.map((p) => p.style.transform).join('|')
+          ;[since, frames] = cur === prev ? [since, frames + 1] : [now, 0]
+          prev = cur
+          if (now - since >= 600 && frames >= 12) done(true)
+          else if (now - t0 > 8000) done(false)
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+  expect(still, 'the book in hand stopped turning').toBe(true)
 }
 
 /** Where the focus goes on Tab from the shelf's root, while it stays in the site: class, index and name. */
@@ -1049,6 +1076,12 @@ const REACT =
 const THREE =
   /\/three(?:\.module)?(?:\.min)?\.js$|\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?three\//
 const FACES = '/src/shelf/faces/'
+/**
+ * The one `src/ui` file allowed, and only in the lazy faces' chunks: pure icon path data with no
+ * imports, reached only through `src/render/SpreadView.tsx` (R3 of P48a requires the product face;
+ * P46b forbids editing `src/render`). Never in a chunk loaded up front.
+ */
+const GLYPHS = '/src/ui/icons/glyphs.ts'
 
 /** `vite.config.ts` reads these at load: no Istanbul (e2e coverage), no Codecov bundle upload */
 async function withCleanEnv<T>(run: () => Promise<T>): Promise<T> {
@@ -1124,17 +1157,24 @@ test('M2: the shelf.html bundle holds none of the app, React only under the face
   const upFront = walk('shelf.html', false)
   const ids = all.flatMap(modulesOf)
   expect(ids.some((id) => id.includes('/src/shelf/mountSite.ts'))).toBe(true)
-  expect(ids.filter((id) => APP.test(id))).toEqual([])
+  expect(ids.filter((id) => APP.test(id) && !id.endsWith(GLYPHS))).toEqual([])
   expect(ids.filter((id) => THREE.test(id))).toEqual([])
   // React: in no chunk loaded up front, and in a lazy one only when the faces' chunk leads there
   expect(
     [...upFront].flatMap(modulesOf).filter((id) => REACT.test(id)),
+  ).toEqual([])
+  expect(
+    [...upFront].flatMap(modulesOf).filter((id) => id.endsWith(GLYPHS)),
   ).toEqual([])
   const underFaces = new Set(
     all
       .filter((k) => modulesOf(k).some((id) => id.includes(FACES)))
       .flatMap((k) => [...walk(k, true)]),
   )
+  const withGlyphs = all.filter((k) =>
+    modulesOf(k).some((id) => id.endsWith(GLYPHS)),
+  )
+  expect(withGlyphs.filter((k) => !underFaces.has(k))).toEqual([])
   const withReact = all.filter((k) => modulesOf(k).some((id) => REACT.test(id)))
   expect(withReact.filter((k) => !underFaces.has(k))).toEqual([])
 })

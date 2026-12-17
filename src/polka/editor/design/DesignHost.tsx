@@ -13,6 +13,7 @@ import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
 import { useView } from '../state/view'
 import { DesignBar } from './DesignBar'
+import { PanelHost, type PanelHostProps } from './PanelHost'
 import { layerFrames, useBarTool, useViews } from './designView'
 import { Crop } from './slots/Crop'
 import { Grid } from './slots/Grid'
@@ -34,6 +35,10 @@ export interface DesignHostProps {
   bar?: ReactNode
   /** What floats over the table and does not move with the view (the editor's `TableArea` `over`). */
   over?: ReactNode
+  /** The panel with nothing picked, in place of the Spread panel (wave 4's master panel). */
+  panelRest?: ReactNode
+  /** A panel's header words, in place of the kit's (wave 4). */
+  headerOf?: PanelHostProps['headerOf']
 }
 
 /**
@@ -41,7 +46,14 @@ export interface DesignHostProps {
  * camera the kit's `Layers` over the product's `Paper` at the spread's 100 % box; Design's bar under the spread.
  * The wave's slots stand in until their items replace them. The picked frame is the view's (P23a: the selection).
  */
-export function DesignHost({ spreadId, band, bar, over }: DesignHostProps) {
+export function DesignHost({
+  spreadId,
+  band,
+  bar,
+  over,
+  panelRest,
+  headerOf,
+}: DesignHostProps) {
   const view = useView()
   const id = spreadId ?? view.spreadId ?? ''
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
@@ -71,43 +83,47 @@ export function DesignHost({ spreadId, band, bar, over }: DesignHostProps) {
           snapshot.resolved.spreadHeightMm,
         )
   return (
-    <DesignTable pages={pages} tool={tool} typing={typing?.frameId ?? null}>
-      {band}
-      <TableArea
-        over={
-          <>
-            {over}
-            {bar ?? <DesignBar spreadId={id} />}
-          </>
-        }
-      >
-        <Layers
-          paper={
-            <Paper
-              spreadId={id}
-              width={box.width}
-              parts={{ Box: PaperBox, Slot }}
-            />
+    <>
+      {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
+      <PanelHost spreadId={id} panelRest={panelRest} headerOf={headerOf} />
+      <DesignTable pages={pages} tool={tool} typing={typing?.frameId ?? null}>
+        {band}
+        <TableArea
+          over={
+            <>
+              {over}
+              {bar ?? <DesignBar spreadId={id} />}
+            </>
           }
-          pages={pages}
-          view={views}
-          frames={frames}
-          angles={angles}
-          size={{ w: box.width, h: box.height }}
-          selected={frames
-            .filter((f) => f.id === view.pickedFrame)
-            .map((f) => f.id)}
-          snap={held.snap}
-          under={<Grid />}
-          masters={<MasterItems />}
-          typed={typing?.frameId ?? null}
-          typing={() => <Typing />}
-          crop={crop === null ? null : { id: crop, box: <Crop /> }}
-        />
-        <Guides />
-        <Select />
-      </TableArea>
-      <Menu />
-    </DesignTable>
+        >
+          <Layers
+            paper={
+              <Paper
+                spreadId={id}
+                width={box.width}
+                parts={{ Box: PaperBox, Slot }}
+              />
+            }
+            pages={pages}
+            view={views}
+            frames={frames}
+            angles={angles}
+            size={{ w: box.width, h: box.height }}
+            selected={frames
+              .filter((f) => f.id === view.pickedFrame)
+              .map((f) => f.id)}
+            snap={held.snap}
+            under={<Grid />}
+            masters={<MasterItems />}
+            typed={typing?.frameId ?? null}
+            typing={() => <Typing />}
+            crop={crop === null ? null : { id: crop, box: <Crop /> }}
+          />
+          <Guides />
+          <Select />
+        </TableArea>
+        <Menu />
+      </DesignTable>
+    </>
   )
 }
