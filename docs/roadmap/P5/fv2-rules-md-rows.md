@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: The 3 script rows of docs/roadmap/RULES.md → the gate that enforces them (FV2-7)
+Status: done
 
 ## Scope
 
