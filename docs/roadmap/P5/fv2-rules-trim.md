@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item fv2-rules-trim
+Status: done
 
 FV2-7: first deletion of `delete`-class agent rules (PR #1297 "Proposed follow-up deletion items" item 6). Owner-approved process item.
 
