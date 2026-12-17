@@ -12,18 +12,18 @@ drag", "Word picked", "Picked with Shift and the arrows", "Pick into the hidden 
 frame, a word picked", "Sized while typing", "Small frame, typing", "Small frame at 160 %". D8: no interface size, no
 125/150 % checks. D9: never raise missing Cyrillic. The Text panel is P27d.
 
-- [ ] `src/polka/editor/design/text/usePicks.ts` (+ test): on the frame typed in, a drag across the words, a double
+- [x] `src/polka/editor/design/text/usePicks.ts` (+ test): on the frame typed in, a drag across the words, a double
       click (a word, the kit's `letterAt` → `indexAt` → `wordAt`), a triple click (a paragraph, the kit's
       `paragraphAt`; a Title's whole text) and a Shift click (the pick grows from where it began) set the field's
       selection by the kit's `placeAt`; a turned frame is read with its turn taken off. Shift ← → ↑ ↓, Ctrl Shift ← →,
       Shift Home / End, Ctrl A and Ctrl C X V stay the field's own (system clipboard); a live part is copied as its
       `{tag}` and a pasted `{tag}` lands as the part.
-- [ ] `src/polka/editor/design/text/TypingLayer.tsx`: every picked Enter piece drawn (the kit's `TextMarks` with the
+- [x] `src/polka/editor/design/text/TypingLayer.tsx`: every picked Enter piece drawn (the kit's `TextMarks` with the
       frame's style); a turned frame measured with its turn taken off (the engine's frame read upright).
-- [ ] `src/polka/editor/design/text/useSizeWhileTyping.ts` (+ test): the handles stay while typing; `Size frame` is
+- [x] `src/polka/editor/design/text/useSizeWhileTyping.ts` (+ test): the handles stay while typing; `Size frame` is
       its own one step and the words are kept; Esc with a handle held restores the size and does not end typing;
       keys print nothing while a handle is held.
-- [ ] `e2e/polka-design-text-picks.spec.ts`: X4 (the six pick stills' ground rows against their glyphs within 0.5 px
+- [x] `e2e/polka-design-text-picks.spec.ts`: X4 (the six pick stills' ground rows against their glyphs within 0.5 px
       of the kit), X5 (copy in the frame, paste into another field through the real clipboard; a live part as its
       `{tag}`), X6 (the three sizing stills; the size one undo step, words kept; Esc with a handle held restores and
       keeps typing).
@@ -47,3 +47,9 @@ Off limits: `src/polka/kitDesign.ts` (+ test), `design/slots/**` (the new hooks 
 `design/{turn,move}/**`, `src/core/**`, `src/editor/**`, `src/shelf/**`, `src/site/**`,
 `src/polka/{start,cover,finish,settings,preview}/**`, `uikit/**`, `vite.config.ts`, `package.json`, `quality/**`.
 `design/select/{usePress.ts,SelectLayer.tsx}`, `design/size/**`: a hook-in line at most, named in the PR body.
+
+## Done note
+
+Picks (`usePicks`), the `{tag}` clipboard (live frames only) and sizing while typing (`useSizeWhileTyping`) hang off
+`useTextTool` / `TypingField`; `TypingLayer` tags a turned frame `data-turned`. X4–X6 in
+`e2e/polka-design-text-picks.spec.ts`. No edits to select, size, slots or `kitDesign.ts`; no door follow-up.
