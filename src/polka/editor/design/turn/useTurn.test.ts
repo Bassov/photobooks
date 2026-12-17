@@ -19,7 +19,9 @@ import {
 import { setEditorTool } from '../../../../editor/editorToolStore'
 import { cursorFor, turnImage } from '../../../kitDesign'
 import { startSize } from '../size/useSize'
-import { hold, letGo } from '../state/held'
+import { cropIn } from '../state/crop'
+import { getHeld, hold, letGo } from '../state/held'
+import { stopTyping, typeIn } from '../state/typing'
 import {
   angleStatus,
   placeAt,
@@ -133,6 +135,13 @@ describe('placeAt', () => {
     hold({ kind: 'move', snap: null, carried: [] })
     expect(at(NE.x, NE.y)).toBeNull()
     letGo()
+    typeIn({ frameId: 'a', at: 0, from: 0, key: 'k' })
+    expect(at(NE.x, NE.y)).toBeNull()
+    stopTyping()
+    cropIn('a')
+    expect(at(NE.x, NE.y)).toBeNull()
+    cropIn(null)
+    expect(at(NE.x, NE.y)).not.toBeNull()
     reset([frame({ locked: true })])
     expect(at(NE.x, NE.y)).toBeNull()
   })
@@ -284,6 +293,70 @@ describe('startTurn', () => {
     expect(start().ac).toBeNull()
   })
 
+  it('3 px is a turn; one along the radius turns nothing and writes no step', () => {
+    setEditorStatus('Before')
+    const exact = start()
+    pointer('pointermove', NE.x + 3, NE.y)
+    expect(root.classList.contains('pk-turning')).toBe(true)
+    expect(getHeld()).toEqual({ kind: 'turn', snap: null, carried: [] })
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(exact.onClick).not.toHaveBeenCalled()
+    const { onClick } = start()
+    // out along the radius from the middle: the direction stays
+    pointer('pointermove', NE.x + 2, NE.y - 2)
+    expect(root.classList.contains('pk-turning')).toBe(false)
+    pointer('pointermove', NE.x + 3, NE.y - 3)
+    expect(root.classList.contains('pk-turning')).toBe(true)
+    pointer('pointerup', NE.x + 3, NE.y - 3)
+    expect(angle()).toBe(0)
+    expect(undo()).toBeNull()
+    expect(onClick).not.toHaveBeenCalled()
+    expect(getHeld().kind).toBe('none')
+    expect(getEditorStatus()).toBe('')
+  })
+
+  it('a click leaves the status line and a held gesture of others alone', () => {
+    setEditorStatus('Before')
+    start()
+    pointer('pointerup', NE.x, NE.y)
+    expect(getEditorStatus()).toBe('Before')
+  })
+
+  it('back at the press, the angle returns to where it began', () => {
+    start()
+    const p = around(30)
+    pointer('pointermove', p.x, p.y)
+    expect(angle()).toBe(30)
+    pointer('pointermove', NE.x + 1, NE.y)
+    expect(angle()).toBe(0)
+    pointer('pointerup', NE.x + 1, NE.y)
+  })
+
+  it('the keys while turning stop at the window: nothing under hears them; another key is not Shift', () => {
+    const heard = vi.fn()
+    document.body.addEventListener('keydown', heard)
+    document.body.addEventListener('keyup', heard)
+    start()
+    const p = around(-20)
+    pointer('pointermove', p.x, p.y)
+    const fire = (type: string, k: string) => {
+      document.body.dispatchEvent(
+        new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true }),
+      )
+    }
+    fire('keydown', 'a')
+    expect(getEditorStatus()).toBe('Angle −20°')
+    fire('keydown', 'Shift')
+    expect(getEditorStatus()).toBe('Angle −15°')
+    fire('keyup', 'Shift')
+    expect(getEditorStatus()).toBe('Angle −20°')
+    fire('keydown', 'Escape')
+    expect(heard).not.toHaveBeenCalled()
+    expect(angle()).toBe(0)
+    document.body.removeEventListener('keydown', heard)
+    document.body.removeEventListener('keyup', heard)
+  })
+
   it('a pointer on the middle keeps the last angle', () => {
     start()
     const p = around(12)
@@ -312,9 +385,16 @@ describe('useTurn', () => {
     })
     expect(result.current).toBe(same)
     act(() => {
+      result.current.hover(8, 132, spot, PAPER)
+    })
+    expect(result.current.place?.corner).toBe('sw')
+    act(() => {
       result.current.leave()
     })
     expect(result.current.place).toBeNull()
+    act(() => {
+      result.current.hover(NE.x, NE.y, spot, PAPER)
+    })
     let took = false
     act(() => {
       took = result.current.press(NE.x, NE.y, spot, PAPER, false)

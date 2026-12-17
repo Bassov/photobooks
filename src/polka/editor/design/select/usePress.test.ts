@@ -17,6 +17,7 @@ import {
 } from '../../../../editor/frameSelection'
 import { setSnapOn } from '../../../../editor/gridView'
 import { getView, open, pickFrame, resetView } from '../../state/view'
+import { getSizingSet } from '../size/useSize'
 import { getHeld } from '../state/held'
 import {
   choose,
@@ -192,6 +193,32 @@ describe('usePress', () => {
     expect(rectOf('a')).toEqual({ x: 10, y: 10, width: 60, height: 55 })
     expect(getHistorySnapshot().undoLabel).toBe('Size frame')
     expect(picks()).toEqual(['a'])
+    expect(getHeld().kind).toBe('none')
+    expect(getSizingSet()).toBeNull()
+  })
+
+  it('a handle press on a locked frame picked alone sizes and moves nothing', () => {
+    const { onPress, onGrab } = table()
+    onPress?.('c', false)
+    // c's lower right corner at (500, 340)
+    onGrab?.({ handle: 'se' }, 500, 340, PAPER)
+    pointer('pointermove', 540, 380)
+    pointer('pointerup', 540, 380)
+    expect(rectOf('c')).toEqual({ x: 200, y: 120, width: 50, height: 50 })
+    expect(getHistorySnapshot().undoLabel).toBeNull()
+  })
+
+  it('a handle press with no pick, or with several, sizes nothing', () => {
+    const { onGrab } = table()
+    onGrab?.({ handle: 'se' }, 120, 120, PAPER)
+    pointer('pointermove', 160, 160)
+    pointer('pointerup', 160, 160)
+    choose('s1', ['a', 'b'])
+    onGrab?.({ handle: 'se' }, 120, 120, PAPER)
+    pointer('pointermove', 160, 160)
+    pointer('pointerup', 160, 160)
+    expect(rectOf('a')).toEqual({ x: 10, y: 10, width: 50, height: 50 })
+    expect(getHistorySnapshot().undoLabel).toBeNull()
   })
 
   it('Esc while sizing puts the frame back with no step', () => {
@@ -219,10 +246,25 @@ describe('usePress', () => {
     expect(rectOf('b')).toMatchObject({ x: 100, width: 50 })
   })
 
-  it('gives the table the turn places of the one picked frame', () => {
-    const { turn } = table()
+  it('gives the table the turn places of the one picked frame; a click there picks what lies under', () => {
+    const view = document.createElement('div')
+    view.className = 'pk-table-view'
+    const other = document.createElement('span')
+    other.dataset.frame = 'b'
+    view.append(other)
+    document.body.append(view)
+    const { turn, onPress } = table()
     expect(turn?.place).toBeNull()
-    expect(typeof turn?.press).toBe('function')
+    onPress?.('a', false)
+    // 12 px out of a's upper right corner (120, 20)
+    let took = false
+    act(() => {
+      took = turn?.press(132, 8, other, PAPER, false) ?? false
+    })
+    expect(took).toBe(true)
+    pointer('pointerup', 132, 8)
+    expect(picks()).toEqual(['b'])
+    view.remove()
   })
 
   it('a marquee picks every frame it touches, its box in fractions while held; Shift keeps the earlier', () => {

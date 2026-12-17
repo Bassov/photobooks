@@ -40,24 +40,41 @@ describe('handleAt', () => {
 
   it(`a side under ${String(SHORT_SIDE_PX)} px: a square reaches a quarter of it inside, so the middle is free`, () => {
     const narrow = { cx: 100, cy: 100, w: 20, h: 100 }
-    // the corner square reaches 5 px in from the left edge (x 90), not 7.5
-    expect(handleAt(narrow, 0, 'line', { x: 94.9, y: 50 })).toBe('nw')
-    expect(handleAt(narrow, 0, 'line', { x: 95.1, y: 50 })).toBe('n')
-    // the middle square reaches 5 px each way along the short side
-    expect(handleAt(narrow, 0, 'line', { x: 105.1, y: 50 })).toBe('ne')
+    // the side squares reach 5 px in from the long edges (x 90 and 110), not 7.5: the middle is the frame's own
+    expect(handleAt(narrow, 0, 'line', { x: 94.9, y: 100 })).toBe('w')
+    expect(handleAt(narrow, 0, 'line', { x: 96, y: 100 })).toBeNull()
+    expect(handleAt(narrow, 0, 'line', { x: 104, y: 100 })).toBeNull()
+    expect(handleAt(narrow, 0, 'line', { x: 105.1, y: 100 })).toBe('e')
+    // the same down a short height
+    const low = { cx: 100, cy: 100, w: 100, h: 20 }
+    expect(handleAt(low, 0, 'line', { x: 100, y: 94.9 })).toBe('n')
+    expect(handleAt(low, 0, 'line', { x: 100, y: 96 })).toBeNull()
+    expect(handleAt(low, 0, 'line', { x: 100, y: 104 })).toBeNull()
+    expect(handleAt(low, 0, 'line', { x: 100, y: 105.1 })).toBe('s')
     // a long side keeps whole squares
     expect(handleAt(narrow, 0, 'line', { x: 90, y: 57.5 })).toBe('nw')
     // exactly 30 px is long: the square reaches 7.5 px in
     const thirty = { cx: 100, cy: 100, w: 30, h: 100 }
-    expect(handleAt(thirty, 0, 'line', { x: 92, y: 50 })).toBe('nw')
+    expect(handleAt(thirty, 0, 'line', { x: 92.5, y: 100 })).toBe('w')
+    expect(handleAt(thirty, 0, 'line', { x: 92.6, y: 100 })).toBeNull()
   })
 
   it('a frame under 2 px: the squares overlap and the nearer handle wins', () => {
     const tiny = { cx: 100, cy: 100, w: 1, h: 1 }
-    // the corners' centres stand at 93 and 107 across
-    expect(handleAt(tiny, 0, 'corners', { x: 99, y: 93 })).toBe('nw')
-    expect(handleAt(tiny, 0, 'corners', { x: 101, y: 93 })).toBe('ne')
-    expect(handleAt(tiny, 0, 'corners', { x: 101, y: 107 })).toBe('se')
-    expect(handleAt(tiny, 0, 'corners', { x: 99, y: 107 })).toBe('sw')
+    // the corners' centres stand at 93 and 107 across; their squares part a quarter in from each edge
+    expect(handleAt(tiny, 0, 'corners', { x: 99.7, y: 93 })).toBe('nw')
+    expect(handleAt(tiny, 0, 'corners', { x: 100.3, y: 93 })).toBe('ne')
+    expect(handleAt(tiny, 0, 'corners', { x: 100.3, y: 107 })).toBe('se')
+    expect(handleAt(tiny, 0, 'corners', { x: 99.7, y: 107 })).toBe('sw')
+    expect(handleAt(tiny, 0, 'corners', { x: 100, y: 93 })).toBeNull()
+  })
+
+  it("on a short side a middle square overlaps a corner's: the nearer handle's centre wins", () => {
+    const narrow = { cx: 100, cy: 100, w: 20, h: 100 }
+    // on the upper edge (y 50): the corner's centre at x 90, the middle's at 100
+    expect(handleAt(narrow, 0, 'line', { x: 94.5, y: 50 })).toBe('nw')
+    expect(handleAt(narrow, 0, 'line', { x: 94.5, y: 53 })).toBe('nw')
+    expect(handleAt(narrow, 0, 'line', { x: 105.5, y: 47 })).toBe('ne')
+    expect(handleAt(narrow, 0, 'line', { x: 96, y: 50 })).toBe('n')
   })
 })

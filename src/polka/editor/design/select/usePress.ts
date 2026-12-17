@@ -16,7 +16,7 @@ import {
   type HandleId,
 } from '../../../kitDesign'
 import { handleAt, screenOf } from '../size/small'
-import { startSize, type SizeKeys } from '../size/useSize'
+import { sizable, startSize, type SizeKeys } from '../size/useSize'
 import { useTurn, type TurnDeps } from '../turn/useTurn'
 import { getView, pickFrame } from '../../state/view'
 import {
@@ -201,14 +201,11 @@ function handleOf(
   y: number,
   paper: DOMRect,
 ): HandleId | null {
-  const frame = getBookStoreSnapshot()
-    .book.spreads.find((s) => s.id === spreadId)
-    ?.frames.find((f) => f.id === id)
-  const resolved = getSpreadPaintSnapshot(spreadId)?.resolved
-  if (frame === undefined || resolved === undefined) return null
-  const s = screenOf(frame.rect, paper, resolved.spreadWidthMm)
+  const at = sizable(spreadId, id)
+  if (at === null) return null
+  const s = screenOf(at.frame.rect, paper, at.widthMm)
   const mode = handleSet(s.w, s.h).mode
-  return handleAt(s, frame.rotationDeg ?? 0, mode, { x, y })
+  return handleAt(s, at.frame.rotationDeg ?? 0, mode, { x, y })
 }
 
 /** A press on a handle (Spec rd-prod-w3 §7 P23b): the one picked frame is sized; a group's box sizes nothing. */
@@ -218,9 +215,8 @@ function grabHandle(
   y: number,
   paper: DOMRect,
 ): void {
-  const picks = currentPicks(spreadId)
-  const id = picks[0]
-  if (picks.length !== 1 || id === undefined) return
+  const [id, ...more] = currentPicks(spreadId)
+  if (id === undefined || more.length > 0) return
   const handle = handleOf(spreadId, id, x, y, paper)
   if (handle === null) {
     grabFrame(spreadId, id, false, x, y, paper)

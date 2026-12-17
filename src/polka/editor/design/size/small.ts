@@ -9,8 +9,6 @@ import {
   type ScreenFrame,
 } from '../../../kitDesign'
 
-/** Half a whole hit square (the kit's 15 px). */
-const HALF = SMALL.hit / 2
 /** A side shorter than this (screen px) gives its hit squares only a quarter of it inside the frame. */
 export const SHORT_SIDE_PX = 30
 
@@ -43,26 +41,25 @@ function local(frame: ScreenFrame, angle: number, point: Point): Point {
 
 /** Whether `v` lies in a hit square's span on one axis: `c` its centre, `f` its place on the side (0, 0.5, 1),
  *  `side` the frame's side on that axis. Under 30 px a square reaches at most a quarter of the side inside the
- *  frame, so the squares of one side never meet over its middle (Designer rd-design-3 3.1). */
+ *  frame, so the squares of one side never meet over its middle (Designer rd-design-3 3.1). A middle square
+ *  (`f` 0.5) needs no bound of its own: where it would reach past a quarter, a corner square is nearer. */
 function inSpan(v: number, c: number, f: number, side: number): boolean {
-  let lo = c - HALF
-  let hi = c + HALF
+  // half a whole hit square (the kit's 15 px)
+  let lo = c - SMALL.hit / 2
+  let hi = c + SMALL.hit / 2
   if (side < SHORT_SIDE_PX) {
-    const quarter = side / 4
-    if (f === 0) hi = Math.min(hi, -side / 2 + quarter)
-    else if (f === 1) lo = Math.max(lo, side / 2 - quarter)
-    else {
-      lo = Math.max(lo, -quarter)
-      hi = Math.min(hi, quarter)
-    }
+    if (f === 0) hi = Math.min(hi, -side / 4)
+    else if (f === 1) lo = Math.max(lo, side / 4)
   }
   return v >= lo && v <= hi
 }
 
-const centreOf = (h: HandleAt, frame: ScreenFrame): Point => ({
-  x: (h.fx - 0.5) * frame.w + h.dx,
-  y: (h.fy - 0.5) * frame.h + h.dy,
-})
+function centreOf(h: HandleAt, frame: ScreenFrame): Point {
+  return {
+    x: (h.fx - 0.5) * frame.w + h.dx,
+    y: (h.fy - 0.5) * frame.h + h.dy,
+  }
+}
 
 /**
  * The handle a press at `point` (client px) takes on a frame shown with the set `mode` (Spec rd-prod-w3 §7 P23b,

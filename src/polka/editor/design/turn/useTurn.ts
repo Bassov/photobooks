@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react'
-import {
-  discardStep,
-  dispatchBookOp,
-  getBookStoreSnapshot,
-  getSpreadPaintSnapshot,
-} from '../../../../editor/bookStore'
+import { discardStep, dispatchBookOp } from '../../../../editor/bookStore'
 import { setEditorStatus } from '../../../../editor/editorStatus'
 import { getEditorTool } from '../../../../editor/editorToolStore'
 import {
@@ -21,8 +16,7 @@ import {
   type TableTurn,
   type TurnPlace,
 } from '../../../kitDesign'
-import { movable } from '../move/useMove'
-import { getSizingSet } from '../size/useSize'
+import { getSizingSet, sizable } from '../size/useSize'
 import { screenOf } from '../size/small'
 import { getCrop } from '../state/crop'
 import { getHeld, hold, letGo } from '../state/held'
@@ -36,7 +30,9 @@ const CURSOR_VAR = '--pk-turn-cursor'
 const TURNING_CLASS = 'pk-turning'
 
 /** The status line while a frame turns: `Angle 6°` in the kit's `angleWords`. */
-export const angleStatus = (deg: number) => `Angle ${angleWords(deg)}`
+export function angleStatus(deg: number): string {
+  return `Angle ${angleWords(deg)}`
+}
 
 /** What the turn reads of the editor: the frames picked on a spread, and what a press undragged does. */
 export interface TurnDeps {
@@ -47,29 +43,16 @@ export interface TurnDeps {
 /** A turn in hand: the place under the pointer gives way while it runs. */
 let running: AbortController | null = null
 
-/** The frame's box and angle on the spread, when `id` is the one picked unlocked frame with handles. */
-function frameOf(spreadId: string, id: string) {
-  const { book } = getBookStoreSnapshot()
-  const frame = book.spreads
-    .find((s) => s.id === spreadId)
-    ?.frames.find((f) => f.id === id)
-  const resolved = getSpreadPaintSnapshot(spreadId)?.resolved
-  if (
-    frame === undefined ||
-    resolved === undefined ||
-    movable(book, spreadId, [id]).length === 0
-  )
-    return null
-  return { frame, widthMm: resolved.spreadWidthMm }
-}
-
 /** Nothing else holds the table: the Select tool, no gesture, no typing, no crop. */
-const free = () =>
-  running === null &&
-  getEditorTool() === 'select' &&
-  getHeld().kind === 'none' &&
-  getTyping() === null &&
-  getCrop() === null
+function free(): boolean {
+  return (
+    running === null &&
+    getEditorTool() === 'select' &&
+    getHeld().kind === 'none' &&
+    getTyping() === null &&
+    getCrop() === null
+  )
+}
 
 /**
  * The place beside a corner under a point (client px) over `target` (Spec rd-prod-w3 §7 P23b; the kit's `useTurn`):
@@ -91,7 +74,7 @@ export function placeAt(
   )
     return null
   const id = picks[0] ?? ''
-  const held = frameOf(spreadId, id)
+  const held = sizable(spreadId, id)
   if (held === null) return null
   const s = screenOf(held.frame.rect, paper, held.widthMm)
   const angle = held.frame.rotationDeg ?? 0
@@ -124,7 +107,7 @@ export interface TurnStart {
  * step. Returns the session's end (for tests); the window's events drive it.
  */
 export function startTurn(start: TurnStart): AbortController | null {
-  const at = frameOf(start.spreadId, start.place.id)
+  const at = sizable(start.spreadId, start.place.id)
   if (at === null) return null
   const { frame } = at
   const s = screenOf(frame.rect, start.paper, at.widthMm)
@@ -137,7 +120,6 @@ export function startTurn(start: TurnStart): AbortController | null {
   const ac = new AbortController()
   running = ac
   let started = false
-  let stepped = false
   let last = a0
   let applied = a0
   let to = from
@@ -156,7 +138,6 @@ export function startTurn(start: TurnStart): AbortController | null {
         TURN_WORD,
       )
       applied = last
-      stepped = true
     }
     root.style.setProperty(
       CURSOR_VAR,
@@ -166,7 +147,8 @@ export function startTurn(start: TurnStart): AbortController | null {
   }
   const finish = () => {
     ac.abort()
-    if (running === ac) running = null
+    // one turn runs at a time: no place shows while it does
+    running = null
     root.classList.remove(TURNING_CLASS)
     root.style.removeProperty(CURSOR_VAR)
     if (started) {
@@ -176,7 +158,8 @@ export function startTurn(start: TurnStart): AbortController | null {
   }
   const giveBack = () => {
     finish()
-    if (stepped) discardStep(stepKey)
+    // only this turn's own step goes: an earlier one under another key stays
+    discardStep(stepKey)
   }
   const up = () => {
     finish()
@@ -219,13 +202,10 @@ export function startTurn(start: TurnStart): AbortController | null {
   return ac
 }
 
-const samePlace = (a: TurnPlace | null, b: TurnPlace | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    a.id === b.id &&
-    a.corner === b.corner &&
-    a.image === b.image)
+/** A place as one value, so a hover over the same place keeps the one it has. */
+function placeKey(p: TurnPlace | null): string {
+  return p === null ? '' : `${p.id} ${p.corner} ${String(p.image)}`
+}
 
 /**
  * Turning from the page (Spec rd-prod-w3 §7 P23b): the kit `DesignTable`'s `turn`. No turn handle: beside a corner
@@ -247,7 +227,7 @@ export function useTurn(spreadId: string, deps: TurnDeps): TableTurn {
           target,
           paper,
         )
-        setPlace((p) => (samePlace(p, next) ? p : next))
+        setPlace((p) => (placeKey(p) === placeKey(next) ? p : next))
       },
       leave: () => {
         setPlace(null)

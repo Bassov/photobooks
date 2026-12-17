@@ -272,6 +272,45 @@ describe('snapSize', () => {
     })
   })
 
+  it('a catch that leaves the box at its smallest size is taken, across and down', () => {
+    const across = moveSnap(input({ others: [rect(40, 120, 63, 50)] }), true)
+    // the left edge at 102 goes to 103: 5 mm wide
+    const wide = snapSize(
+      across,
+      rect(102, 30, 6, 50),
+      {
+        ...EDGES,
+        left: true,
+      },
+      PX,
+      MIN,
+    )
+    expect(wide.rect.width).toBeCloseTo(5)
+    const down = moveSnap(input({ others: [rect(300, 40, 50, 63)] }), true)
+    const low = snapSize(
+      down,
+      rect(100, 102, 40, 6),
+      {
+        ...EDGES,
+        top: true,
+      },
+      PX,
+      MIN,
+    )
+    expect(low.rect.height).toBeCloseTo(5)
+    expect(low.state).not.toBeNull()
+  })
+
+  it('an equal gap is not a catch for a sized edge', () => {
+    // a gap of 10 mm between the pair: its twin would end at 70
+    const snap = moveSnap(input({ others: [rect(10, 20), rect(40, 20)] }), true)
+    const box = rect(71, 20, 20, 50)
+    expect(snapSize(snap, box, { ...EDGES, left: true }, PX, MIN)).toEqual({
+      rect: box,
+      state: null,
+    })
+  })
+
   it('a catch that would leave the box under its smallest size is not taken', () => {
     const snap = moveSnap(input({ others: [rect(40, 120, 63, 50)] }), true)
     // the left edge at 100 would go to 103: 4 mm wide

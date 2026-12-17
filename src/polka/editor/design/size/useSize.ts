@@ -3,8 +3,10 @@ import {
   getSpreadSizeMm,
   MIN_FRAME_EDGE_MM,
   MIN_TEXT_FRAME_MM,
+  type Book,
   type Frame,
   type RectMm,
+  type Spread,
 } from '../../../../core'
 import {
   discardStep,
@@ -18,7 +20,7 @@ import { buildGridAnchors } from '../../../../editor/gridSnap'
 import { getGridVisible, getSnapOn } from '../../../../editor/gridView'
 import { paintedBox } from '../../../../editor/snapIndex'
 import { handleSet, type HandleId, type HandleMode } from '../../../kitDesign'
-import { DRAG_START_PX, movable, shownGuides } from '../move/useMove'
+import { DRAG_START_PX, shownGuides } from '../move/useMove'
 import { moveSnap, snapSize, type MoveSnap } from '../move/snap'
 import { hold, letGo } from '../state/held'
 
@@ -26,7 +28,9 @@ import { hold, letGo } from '../state/held'
 export const SIZE_WORD = 'Size frame'
 
 /** The product keeps a sized frame's box to a hundredth of a millimetre. */
-const round = (mm: number) => Math.round(mm * 100) / 100
+function round(mm: number): number {
+  return Math.round(mm * 100) / 100
+}
 
 /** The set a sizing drag began with (the kit `Layers`' `handles`): held while the handle is dragged. */
 const sizing = createFlagStore<HandleMode | null>(null)
@@ -51,8 +55,10 @@ export function smallestOf(frame: Pick<Frame, 'kind'>): {
   }
 }
 
-const signOf = (handle: HandleId, plus: string, minus: string) =>
-  handle.includes(plus) ? 1 : handle.includes(minus) ? -1 : 0
+function signOf(handle: HandleId, plus: string, minus: string): number {
+  if (handle.includes(plus)) return 1
+  return handle.includes(minus) ? -1 : 0
+}
 
 /** `rect` grown to at least `min` (mm), its fixed edge (or with `fromCenter` its middle) where it stands, in the
  *  frame's own axes as `resizeRectByHandle` keeps them. */
@@ -75,6 +81,29 @@ export function atLeast(
   const cx = from.x + from.width / 2 + ox * Math.cos(t) - oy * Math.sin(t)
   const cy = from.y + from.height / 2 + ox * Math.sin(t) + oy * Math.cos(t)
   return { x: cx - width / 2, y: cy - height / 2, width, height }
+}
+
+/** A frame the handles and the turn act on: unlocked, on a spread that is drawn. */
+export interface Sizable {
+  book: Book
+  index: number
+  spread: Spread
+  frame: Frame
+  /** The spread's width the paper shows (mm). */
+  widthMm: number
+}
+
+/** The frame `id` on the spread, when it is unlocked and the spread is drawn; else null (Spec rd-prod-w3 §7 P23b:
+ *  a locked frame is picked, but not sized or turned). */
+export function sizable(spreadId: string, id: string): Sizable | null {
+  const { book } = getBookStoreSnapshot()
+  const index = book.spreads.findIndex((s) => s.id === spreadId)
+  const spread = book.spreads[index]
+  const frame = spread?.frames.find((f) => f.id === id && f.locked !== true)
+  const widthMm = getSpreadPaintSnapshot(spreadId)?.resolved.spreadWidthMm
+  if (spread === undefined || frame === undefined || widthMm === undefined)
+    return null
+  return { book, index, spread, frame, widthMm }
 }
 
 export interface SizeStart {
@@ -114,23 +143,18 @@ interface Held {
   rotationDeg: number
   min: { width: number; height: number }
   pxPerMm: number
+  /** The set the frame's handles show at the press. */
+  mode: HandleMode
   snap: MoveSnap | null
   key: string
 }
 
 function heldOf(start: SizeStart): Held | null {
-  const { book } = getBookStoreSnapshot()
-  const index = book.spreads.findIndex((s) => s.id === start.spreadId)
-  const frame = book.spreads[index]?.frames.find((f) => f.id === start.id)
-  const resolved = getSpreadPaintSnapshot(start.spreadId)?.resolved
-  if (
-    frame === undefined ||
-    resolved === undefined ||
-    movable(book, start.spreadId, [start.id]).length === 0
-  ) {
-    return null
-  }
-  const others = book.spreads[index]?.frames.filter((f) => f.id !== start.id)
+  const at = sizable(start.spreadId, start.id)
+  if (at === null) return null
+  const { book, index, frame } = at
+  const pxPerMm = start.paper.width / at.widthMm
+  const others = at.spread.frames.filter((f) => f.id !== start.id)
   gestures += 1
   return {
     spreadId: start.spreadId,
@@ -138,10 +162,12 @@ function heldOf(start: SizeStart): Held | null {
     from: frame.rect,
     rotationDeg: frame.rotationDeg ?? 0,
     min: smallestOf(frame),
-    pxPerMm: start.paper.width / resolved.spreadWidthMm,
+    pxPerMm,
+    mode: handleSet(frame.rect.width * pxPerMm, frame.rect.height * pxPerMm)
+      .mode,
     snap: moveSnap(
       {
-        others: (others ?? []).map(paintedBox),
+        others: others.map(paintedBox),
         guides: shownGuides(book, index),
         page: getSpreadSizeMm(book, index),
         grid: getGridVisible() ? buildGridAnchors(book, index) : null,
@@ -152,15 +178,14 @@ function heldOf(start: SizeStart): Held | null {
   }
 }
 
-const roundRect = (r: RectMm): RectMm => ({
-  x: round(r.x),
-  y: round(r.y),
-  width: round(r.width),
-  height: round(r.height),
-})
-
-const sameRect = (a: RectMm, b: RectMm) =>
-  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+function roundRect(r: RectMm): RectMm {
+  return {
+    x: round(r.x),
+    y: round(r.y),
+    width: round(r.width),
+    height: round(r.height),
+  }
+}
 
 /** The box for the pointer's travel (mm) and the keys, and the lines it caught. */
 function sizedBox(
@@ -198,6 +223,23 @@ function sizedBox(
   return snapSize(held.snap, rect, moving, held.pxPerMm, held.min, held.id)
 }
 
+/** Whether the pointer at (x, y) has gone far enough from the press to be a drag. */
+function pastStart(start: SizeStart, x: number, y: number): boolean {
+  return Math.hypot(x - start.x, y - start.y) >= DRAG_START_PX
+}
+
+/** A press on the handle of a frame that is not sized (locked, gone): a drag still counts, so no click follows. */
+function idleSession(start: SizeStart): SizeSession {
+  let dragged = false
+  return {
+    move: (x, y) => {
+      dragged ||= pastStart(start, x, y)
+    },
+    end: () => dragged,
+    cancel: () => undefined,
+  }
+}
+
 /**
  * A press on a handle of the one picked frame (Spec rd-prod-w3 §7 P23b, R5): past 3 px every pointer move
  * dispatches `resizeFrameKeepPhoto` (the photo stays on the page) for `resizeRectByHandle` from the box at the press,
@@ -206,37 +248,27 @@ function sizedBox(
  */
 export function startSize(start: SizeStart): SizeSession {
   const held = heldOf(start)
+  if (held === null) return idleSession(start)
   let dragged = false
-  let applied = held?.from
-  let stepped = false
+  let applied = JSON.stringify(roundRect(held.from))
   const stop = () => {
     sizing.reset()
     letGo()
   }
   const move = (x: number, y: number, keys: SizeKeys) => {
-    const sx = x - start.x
-    const sy = y - start.y
-    if (!dragged && Math.hypot(sx, sy) < DRAG_START_PX) return
-    if (held === null || applied === undefined) {
-      dragged = true
-      return
-    }
-    if (!dragged) {
-      const s = held.from
-      sizing.set(
-        handleSet(s.width * held.pxPerMm, s.height * held.pxPerMm).mode,
-      )
-    }
-    dragged = true
+    dragged ||= pastStart(start, x, y)
+    if (!dragged) return
+    sizing.set(held.mode)
     const sized = sizedBox(
       held,
       start.handle,
-      sx / held.pxPerMm,
-      sy / held.pxPerMm,
+      (x - start.x) / held.pxPerMm,
+      (y - start.y) / held.pxPerMm,
       keys,
     )
     const rect = roundRect(sized.rect)
-    if (!sameRect(rect, applied)) {
+    const now = JSON.stringify(rect)
+    if (now !== applied) {
       dispatchBookOp(
         {
           type: 'resizeFrameKeepPhoto',
@@ -247,8 +279,7 @@ export function startSize(start: SizeStart): SizeSession {
         held.key,
         SIZE_WORD,
       )
-      applied = rect
-      stepped = true
+      applied = now
     }
     hold({ kind: 'size', snap: sized.state, carried: [] })
   }
@@ -259,7 +290,8 @@ export function startSize(start: SizeStart): SizeSession {
       return dragged
     },
     cancel: () => {
-      if (held !== null && stepped) discardStep(held.key)
+      // only this gesture's own step goes: an earlier one under another key stays
+      discardStep(held.key)
       stop()
     },
   }

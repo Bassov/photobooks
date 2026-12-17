@@ -108,6 +108,37 @@ describe('atLeast', () => {
     expect(atLeast(box, from, 0, 'se', { width: 10, height: 5 }, false)).toBe(
       box,
     )
+    const exact = { x: 3, y: 4, width: 10, height: 5 }
+    expect(atLeast(exact, from, 0, 'se', { width: 10, height: 5 }, false)).toBe(
+      exact,
+    )
+  })
+
+  it('grows a box too low only in its height', () => {
+    expect(
+      atLeast(
+        { x: 10, y: 10, width: 20, height: 3 },
+        from,
+        0,
+        'se',
+        { width: 10, height: 5 },
+        false,
+      ),
+    ).toEqual({ x: 10, y: 10, width: 20, height: 5 })
+  })
+
+  it("turned 90°, a lower handle's fixed edge stands on the frame's right", () => {
+    const got = atLeast(
+      { x: 10, y: 10, width: 50, height: 2 },
+      from,
+      90,
+      's',
+      { width: 5, height: 5 },
+      false,
+    )
+    expect(got.height).toBe(5)
+    expect(got.x + got.width / 2).toBeCloseTo(57.5)
+    expect(got.y + got.height / 2).toBeCloseTo(35)
   })
 
   it('grows a box under the smallest size from its fixed edges', () => {
@@ -166,6 +197,70 @@ describe('startSize', () => {
     expect(size.end()).toBe(false)
     expect(rectOf('a')).toMatchObject({ width: 50, height: 50 })
     expect(undo()).toBeNull()
+  })
+
+  it('3 px is a drag; a move that sizes nothing writes no step', () => {
+    const size = grab('n')
+    // the upper handle pulled sideways: the box stays
+    size.move(123, 120, NO_KEYS)
+    expect(getSizingSet()).toBe('line')
+    expect(getHeld()).toEqual({ kind: 'size', snap: null, carried: [] })
+    expect(size.end()).toBe(true)
+    expect(undo()).toBeNull()
+  })
+
+  it("Esc takes back only this drag's own step: an earlier edit stays", () => {
+    const first = grab()
+    first.move(130, 130, NO_KEYS)
+    first.end()
+    const idle = grab('e')
+    idle.cancel()
+    expect(rectOf('a')).toMatchObject({ width: 55, height: 55 })
+    expect(undo()).toBe(SIZE_WORD)
+  })
+
+  it('sizes the frame the press names, not the first of the spread', () => {
+    reset([
+      frame({ id: 'a' }),
+      frame({ id: 'b', rect: { x: 100, y: 10, width: 50, height: 50 } }),
+    ])
+    const size = startSize({
+      spreadId: 's1',
+      id: 'b',
+      handle: 'e',
+      x: 300,
+      y: 70,
+      paper: PAPER,
+    })
+    sessions.push(size)
+    size.move(320, 70, NO_KEYS)
+    expect(rectOf('b')).toMatchObject({ x: 100, width: 60 })
+    expect(rectOf('a')).toMatchObject({ x: 10, width: 50 })
+  })
+
+  it('with Snap on the frame is not caught by its own edges where they stood', () => {
+    setSnapOn(true)
+    const size = grab('e')
+    // the right edge 2 mm on from 60: its old place is within reach
+    size.move(124, 120, NO_KEYS)
+    expect(rectOf('a')?.width).toBe(52)
+    expect(getHeld().snap).toBeNull()
+    size.end()
+  })
+
+  it('a spread not drawn sizes nothing; under 3 px it is no drag', () => {
+    const size = startSize({
+      spreadId: 'nope',
+      id: 'a',
+      handle: 'se',
+      x: 120,
+      y: 120,
+      paper: PAPER,
+    })
+    size.move(121, 121, NO_KEYS)
+    expect(size.end()).toBe(false)
+    size.cancel()
+    expect(getHeld().kind).toBe('none')
   })
 
   it('past 3 px each move writes the book; one step `Size frame`; the set it began with is held', () => {
