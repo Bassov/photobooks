@@ -6,6 +6,7 @@ import {
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { BACKGROUNDS, BackgroundSection, GridSection } from '../../../kitDesign'
+import { Master } from '../panel/slots/Master'
 import './grid.css'
 import {
   backgroundOp,
@@ -34,6 +35,7 @@ export function SpreadPanel({ spreadId }: { spreadId: string }) {
   if (panel === null) return null
   return (
     <>
+      <Master spreadId={spreadId} />
       <GridSection
         master={panel.master}
         source={panel.source}

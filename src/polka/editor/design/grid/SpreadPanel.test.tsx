@@ -71,12 +71,12 @@ function custom() {
 }
 
 describe('SpreadPanel', () => {
-  it("shows Grid then Background; From master reads the master's numbers", () => {
+  it("shows Master, Grid then Background; From master reads the master's numbers", () => {
     const { container } = render(<SpreadPanel spreadId="s1" />)
     const titles = [...container.querySelectorAll('h3')].map(
       (h) => h.textContent,
     )
-    expect(titles).toEqual(['Grid', 'Background'])
+    expect(titles).toEqual(['Master', 'Grid', 'Background'])
     expect(isChecked(radio('From master'))).toBe(true)
     expect(field('Columns').value).toBe('6')
     expect(field('Columns').readOnly).toBe(true)

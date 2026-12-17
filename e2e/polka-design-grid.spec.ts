@@ -573,9 +573,9 @@ test.describe('Design grid (rd-prod-w3 P24a) at 1440 × 900', () => {
       patch: { inside: 21 },
     })
     await expect(source(page, 'Custom')).toHaveAttribute('aria-checked', 'true')
-    // the Master section is wave 4's (P31): the kit's order without it
-    expect(await titles()).toEqual(kitTitles.filter((t) => t !== 'Master'))
-    expect(await titles()).toEqual(['Grid', 'Background'])
+    // the Master section (rd-prod-w4 P31c) above Grid: the kit's order
+    expect(await titles()).toEqual(kitTitles)
+    expect(await titles()).toEqual(['Master', 'Grid', 'Background'])
     expectLook(await sectionLook(page, 'Grid'), kitGrid, 'Grid')
     expectLook(
       await sectionLook(page, 'Background'),
