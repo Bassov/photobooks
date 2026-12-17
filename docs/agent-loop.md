@@ -24,7 +24,7 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 - Commands: `pnpm -s`, the `:quiet` scripts, vitest `--reporter=dot`; pipe long output through `| tail -40` or redirect to `.cache/agent/<name>.log` and Grep it.
 - No TodoWrite in `-p`. Claude Code runs prettier after each Edit/Write; do not run it by hand.
 
-**Shell** (denied otherwise; details in `### 0 · Prep`): Edit/Write for every change (no `sed -i`, heredocs, `python3` / `node -e`); one plain command per call, no `timeout` / `sh -c` / polling loops; no `cd` / `git -C`; scratch in `.cache/agent/`, never `/tmp`; no extra worktrees (`git show origin/main:<path>`); no `gh api`; `pnpm exec`, never `npx`.
+**Shell** (denied otherwise; `.claude/settings.json` deny rules cover `sed -i`, `sh`/`bash`, `node -e`, `npx`, `gh api`): Edit/Write for every change (no `sed -i`, heredocs, `python3` / `node -e`, also inside a chain); one plain command per call, no `timeout` / `sh -c` / polling loops (wait on a dev server by grepping its log in a later call); no `cd` / `git -C`; scratch in `.cache/agent/`, never `/tmp`; no extra worktrees (`git show origin/main:<path>`), never chain `rm` / `git worktree remove --force`; read JSON reports with Read/Grep; `pnpm exec`, never `npx`.
 
 ## Reference
 
@@ -43,30 +43,13 @@ How for each stage lives elsewhere (do not duplicate here): `openspec/config.yam
 
 **B lanes:** `test:e2e:changed:quiet` is the functional lane (`E2E_LANE=functional`, no `frame-budget gates` describes). Run frame-budget only when the touch-set hits `src/render|perf|photo|assets`, filmstrip, pasteboard, `e2e/perf`, `e2e/*frame*` or a spec with a `frame-budget gates` describe: `E2E_LANE=perf E2E_COVERAGE=0 pnpm test:e2e:quiet -g "frame-budget gates"` (or `pnpm perf`). CI mirrors this: `e2e` (functional) and the scoped required `perf` job (`perf.yml`: 3 runs; red if a scenario fails in ≥2 runs or any frame blocks >50 ms; out of scope → green "not in scope"). Thresholds stay as in #249. A red nightly `perf` run on main → `pnpm roadmap add` a flake/perf item (no new GH issue). A PR scenario that is red on the latest main push run and whose spec / sources the PR leaves alone is reported "pre-existing on main" and does not fail `perf` (`scripts/perf-baseline.mjs`): do not prove "red on main too" or wait for the main fix; if you touch it, fix it.
 
-Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci hook-pre-push`. Thin `agent finish` sets `AGENT_THIN_FINISH=1` and skips C1+A only when the stage-11 green-tree stamp matches.
-
-## Diff bases
-
-| Context                                       | Base                          | Tip                   |
-| --------------------------------------------- | ----------------------------- | --------------------- |
-| CI / local **A** patch coverage               | merge-base with `origin/main` | `HEAD` / working tree |
-| Stages 3–4 first **B**                        | `origin/main`                 | working tree / `HEAD` |
-| After phase commit (5 / 8): re-run **B** only | that **phase commit**         | working tree / `HEAD` |
-
-No commit in stages 3–4. Local patch coverage always scores vs branch base (`origin/main`), matching Codecov; phase commit (`STRYKER_DIFF_BASE`) is only for `e2e:changed` and `stryker:diff`.
+Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci hook-pre-push`. Thin `agent finish` sets `AGENT_THIN_FINISH=1` and skips C1+A only when the stage-11 green-tree stamp matches. Diff bases: A patch coverage always scores vs the merge-base with `origin/main` (`check-patch-coverage`, ignores `STRYKER_DIFF_BASE`); B (`e2e:changed`, `stryker:diff`) scores vs `STRYKER_DIFF_BASE`, default `origin/main`; after a phase commit (5 / 8) set it to that commit.
 
 ## Stages
 
 ### 0 · Prep
 
 - `pnpm -s agent preflight` [`--slug <slug>`]: compact text run card (≤40 lines: goal clipped, skips counted, artifact rules via `pnpm -s agent instructions <id>`); `--verbose` prints the full text card; `--json` is the full machine record (launcher only, or Grep a field from a redirect). Headless: the launcher preloads the env — **do not** `source scripts/agent-env.sh` (interactive shells still source it once).
-- Shell hygiene (each of these is a permission denial otherwise; deny rules stay as they are):
-  - Scratch files go under `.cache/agent/` (gitignored; `Write` creates it, or `mkdir -p .cache/agent`), never `/tmp`.
-  - No `timeout` wrapper on any command (`stryker:diff`, dev-server waits, scripts), and no `sh -c` / `until … sleep` polling loops; the Bash tool `timeout` is the limit. To wait for a background dev server, check its log with `Grep` (e.g. for `Local`) and retry in a later call.
-  - Edit files with `Edit`/`Write`, not `sed -i` or `python3`, including inside a chain (`sed -i … ; pnpm exec vitest …` is denied as a whole): make the edit with `Edit`, then run the test as its own Bash call.
-  - Never create extra git worktrees (e.g. `.cache/agent/main-wt`) to inspect main: use `git show origin/main:<path>` or `git diff origin/main -- <path>`. Never chain `rm` or `git worktree remove --force` with other commands; destructive cleanup is a lead-only step.
-  - No `cd` / `git -C`: run from the worktree root and pass paths.
-  - No inline `node -e` / `node --input-type=module -e` (or `python3 -c`) scripts, even read-only: the auto-mode classifier denies them. Read JSON reports (e.g. `reports/mutation/mutation.json`) with `Read`/`Grep`, and take Stryker counts from the `pnpm stryker:diff` output.
 - Clean tree; `feat|fix/<slug>` from `origin/main`.
 - Do **not** merge/rebase `origin/main` on the happy path (behind + unique commits → warn only).
 
@@ -133,7 +116,7 @@ No commit in stages 3–4. Local patch coverage always scores vs branch base (`o
 
 ### 13 · CI fix (fresh session)
 
-- Launched by the orchestrator with a short brief (tip SHA, failing check, log path). `pnpm agent ci-brief` → fix only that → A/B as needed (bases per Diff bases) → push → exit. No auto-merge main; sibling conflicts = orchestrator turn.
+- Launched by the orchestrator with a short brief (tip SHA, failing check, log path). `pnpm agent ci-brief` → fix only that → A/B as needed (bases per `## Buckets`) → push → exit. No auto-merge main; sibling conflicts = orchestrator turn.
 
 ## Stryker C-session
 
