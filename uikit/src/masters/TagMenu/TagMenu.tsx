@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Menu, MenuItem, MenuRule, MenuTrigger } from "../../ui/Menu/Menu"
+import { useMenuHost } from "../../ui/Menu/menuHost"
 import { FloatingPopover } from "../../ui/Popover/Popover"
 import type { Master } from "../types"
 import { MasterTagButton, type MasterTagButtonProps } from "../MasterTagButton/MasterTagButton"
@@ -54,6 +55,7 @@ export function TagMenu({ masters, menuOpen = false, onMenuClose, onPick, onEdit
     setAskedOpen(menuOpen)
     if (menuOpen) setOpen(true)
   }
+  useMenuHost(open)
   const ref = useRef<HTMLButtonElement>(null)
   const on = tag.master?.letter ?? null
 
