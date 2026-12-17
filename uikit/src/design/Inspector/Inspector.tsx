@@ -100,7 +100,7 @@ export function IconGroup({ commands, onCommand, ...aria }: IconGroupProps) {
           <Button
             className="pk-insp-iseg-btn"
             aria-label={c.label}
-            isDisabled={c.isDisabled}
+            isDisabled={c.isDisabled ?? false}
             onPress={() => onCommand?.(c.id)}
           >
             <Icon name={c.icon} />
