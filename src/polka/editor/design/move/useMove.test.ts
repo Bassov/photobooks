@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeBook,
   makeFrame,
@@ -13,7 +13,21 @@ import {
 import { setGridVisible, setSnapOn } from '../../../../editor/gridView'
 import { setGuidesVisible } from '../../../../editor/guidesView'
 import { getHeld } from '../state/held'
-import { movable, nudge, startMove } from './useMove'
+import {
+  getEditorStatus,
+  setEditorStatus,
+} from '../../../../editor/editorStatus'
+import {
+  LOCK_NOTE_MS,
+  dragOf,
+  lockedWords,
+  movable,
+  nudge,
+  offsetOf,
+  round,
+  sayLocked,
+  startMove,
+} from './useMove'
 
 /** Spread s1 (560 × 210 mm) drawn 1120 px wide: 2 px a millimetre. */
 const PAPER = new DOMRect(0, 0, 1120, 420)
@@ -260,6 +274,124 @@ describe('nudge', () => {
     expect(nudge('nope', ['a'], 1, 0)).toBe(false)
   })
 })
+
+describe('the lock (P23c)', () => {
+  afterEach(() => {
+    setEditorStatus('')
+  })
+
+  it('lockedWords: the kit’s three sentences', () => {
+    expect(lockedWords(1, false)).toBe(
+      'This frame is locked. Ctrl L unlocks it',
+    )
+    expect(lockedWords(2, false)).toBe(
+      'These frames are locked. Ctrl L unlocks them',
+    )
+    expect(lockedWords(1, true)).toBe('The locked frame stays where it is')
+    expect(lockedWords(3, true)).toBe('The locked frame stays where it is')
+  })
+
+  it('a locked frame dragged: it stays, no step; past 3 px the sentence, said once', () => {
+    reset([makeFrame({ id: 'a', locked: true })])
+    const move = grab()
+    move.move(102, 100)
+    expect(getEditorStatus()).toBe('')
+    move.move(110, 100)
+    expect(getEditorStatus()).toBe('This frame is locked. Ctrl L unlocks it')
+    setEditorStatus('')
+    move.move(140, 100)
+    expect(getEditorStatus()).toBe('')
+    expect(move.end()).toBe(true)
+    expect(rectOf('a')).toMatchObject({ x: 10, y: 10 })
+    expect(undo()).toBeNull()
+  })
+
+  it('with a free frame beside it: the free one moves, the line says the locked one stays', () => {
+    reset([makeFrame({ id: 'a' }), makeFrame({ id: 'b', locked: true })])
+    const move = grab(['a', 'b'])
+    move.move(120, 100)
+    move.end()
+    expect(getEditorStatus()).toBe('The locked frame stays where it is')
+    expect(rectOf('a')).toMatchObject({ x: 20, y: 10 })
+    expect(rectOf('b')).toMatchObject({ x: 10, y: 10 })
+  })
+
+  it('the sentence leaves after 2.5 s', () => {
+    vi.useFakeTimers()
+    try {
+      reset([makeFrame({ id: 'a', locked: true })])
+      expect(sayLocked('s1', ['a'])).toBe(true)
+      vi.advanceTimersByTime(LOCK_NOTE_MS - 1)
+      expect(getEditorStatus()).not.toBe('')
+      vi.advanceTimersByTime(1)
+      expect(getEditorStatus()).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sayLocked: nothing locked, nothing said', () => {
+    reset([makeFrame({ id: 'a' }), makeFrame({ id: 'b', locked: true })])
+    expect(sayLocked('s1', ['a'])).toBe(false)
+    expect(sayLocked('s9', ['b'])).toBe(false)
+    expect(getEditorStatus()).toBe('')
+    expect(sayLocked('s1', ['b', 'c'])).toBe(true)
+    expect(getEditorStatus()).toBe(
+      'These frames are locked. Ctrl L unlocks them',
+    )
+  })
+
+  it('an arrow on a locked frame alone: the sentence, no step', () => {
+    reset([makeFrame({ id: 'a', locked: true })])
+    expect(nudge('s1', ['a'], 1, 0)).toBe(true)
+    expect(getEditorStatus()).toBe('This frame is locked. Ctrl L unlocks it')
+    expect(undo()).toBeNull()
+  })
+})
+
+describe('dragOf, offsetOf', () => {
+  it('a copy’s drag keeps every frame among the lines; a move’s leaves its own out', () => {
+    reset([
+      makeFrame({ id: 'a' }),
+      makeFrame({ id: 'b', rect: { x: 200, y: 10, width: 50, height: 50 } }),
+    ])
+    setSnapOn(true)
+    const start = { spreadId: 's1', ids: ['a'], x: 0, y: 0, paper: PAPER }
+    const copy = dragOf(start, ['a'], true)
+    const moved = dragOf(start, ['a'], false)
+    expect(copy?.frameIds).toEqual(['a'])
+    expect(copy?.from).toMatchObject({
+      x: 10,
+      y: 10,
+      width: 100,
+      height: 100,
+    })
+    expect(copy?.pxPerMm).toBe(2)
+    // 1 mm off its own left edge: the copy catches the original's edge, the move has no such line
+    expect(offsetOf(need(copy), 2, 0).x).toBe(0)
+    expect(offsetOf(need(moved), 2, 0).x).toBe(1)
+    expect(dragOf(start, ['x'], true)).toBeNull()
+    expect(dragOf({ ...start, spreadId: 's9' }, ['a'], true)).toBeNull()
+  })
+
+  it('offsetOf rounds to a hundredth of a millimetre', () => {
+    const drag = need(
+      dragOf(
+        { spreadId: 's1', ids: ['a'], x: 0, y: 0, paper: PAPER },
+        ['a'],
+        false,
+      ),
+    )
+    expect(offsetOf(drag, 3.333, -7.777)).toMatchObject({ x: 1.67, y: -3.89 })
+    expect(round(1.005)).toBe(1)
+    expect(round(2.236)).toBe(2.24)
+  })
+})
+
+function need<T>(v: T | null | undefined): T {
+  if (v === null || v === undefined) throw new Error('missing')
+  return v
+}
 
 describe('movable', () => {
   it("is the spread's own unlocked frames the ids name", () => {

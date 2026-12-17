@@ -5,12 +5,19 @@ import {
   makeFrame,
   makeSpread,
 } from '../../../../core/testing/fixtures'
-import { resetBookStore } from '../../../../editor/bookStore'
+import {
+  getBookStoreSnapshot,
+  resetBookStore,
+} from '../../../../editor/bookStore'
+import { startDraw } from '../draw/useDraw'
+import { startCopy } from '../move/useCopy'
 import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { open, pickFrame, resetView } from '../../state/view'
 import { startSize } from '../size/useSize'
 import { hold, letGo } from '../state/held'
-import { SelectLayer } from './SelectLayer'
+import type { ResolvedItem } from '../../../../core'
+import type { PaperState } from '../../paper/usePaper'
+import { CopyPaper, SelectLayer } from './SelectLayer'
 import { choose, usePress } from './usePress'
 
 const FRAMES = [
@@ -47,6 +54,78 @@ afterEach(() => {
   resetFrameSelection()
   resetView()
   resetBookStore()
+})
+
+describe('CopyPaper', () => {
+  const item = (
+    frameId: string,
+    over: Partial<ResolvedItem>,
+  ): ResolvedItem => ({
+    frameId,
+    rectMm: { x: 56, y: 21, width: 112, height: 84 },
+    z: 0,
+    rotation: 0,
+    ...over,
+  })
+  const paper: PaperState = {
+    resolved: {
+      items: [
+        item('p', { assetId: 'x' }),
+        item('e', {}),
+        item('t', { assetId: 'y', text: { runs: [] } as never }),
+      ],
+      pageCuts: [],
+      spreadWidthMm: 560,
+      spreadHeightMm: 210,
+    },
+    pxPerMm: 2,
+    side: undefined,
+    pages: '2–3',
+    previewUrlFor: (id) => `blob:${id}`,
+    tierFor: () => undefined,
+    isMissingAsset: () => false,
+  }
+  const frame = (id: string) => ({ id, x: 0.1, y: 0.1, w: 0.2, h: 0.4 })
+  const size = { w: 1000, h: 400 }
+
+  it('a photo frame: the spread’s picture clipped to the copy, moved and turned back by the frame’s turn', () => {
+    const { container } = render(
+      <CopyPaper paper={paper} frame={frame('p')} angle={8} size={size} />,
+    )
+    const clip = container.querySelector<HTMLElement>('.po-copy-paper')
+    expect(clip?.style).toMatchObject({
+      position: 'absolute',
+      overflow: 'hidden',
+    })
+    expect(clip?.style.inset).toBe('0')
+    const spread = container.querySelector<HTMLElement>('.po-copy-paper-spread')
+    expect(spread?.style).toMatchObject({
+      position: 'absolute',
+      left: '-100px',
+      top: '-40px',
+      width: '1000px',
+      height: '400px',
+      transform: 'rotate(-8deg)',
+    })
+    expect(spread?.querySelector('img')).not.toBeNull()
+  })
+
+  it('an empty frame: the kit’s empty slot; a text frame or no paper: nothing', () => {
+    const empty = render(
+      <CopyPaper paper={paper} frame={frame('e')} angle={0} size={size} />,
+    )
+    expect(empty.container.querySelector('.pk-slot')).not.toBeNull()
+    expect(empty.container.querySelector('.po-copy-paper')).toBeNull()
+    for (const [p, id] of [
+      [paper, 't'],
+      [undefined, 'p'],
+    ] as const) {
+      const { container } = render(
+        <CopyPaper paper={p} frame={frame(id)} angle={0} size={size} />,
+      )
+      expect(container.innerHTML).toBe('')
+    }
+  })
 })
 
 function draw() {
@@ -162,6 +241,69 @@ describe('SelectLayer', () => {
       window.dispatchEvent(new MouseEvent('pointerup'))
     })
     expect(q('.pk-marquee')).toHaveLength(0)
+  })
+})
+
+describe('SelectLayer, P23c', () => {
+  const PAPER = new DOMRect(0, 0, 1000, 375)
+
+  it('copies carried with Alt: the kit’s copy at the carried place, gone when let go', () => {
+    draw()
+    const copy = startCopy({
+      spreadId: 's1',
+      ids: ['a', 'b'],
+      x: 0,
+      y: 0,
+      paper: PAPER,
+    })
+    act(() => {
+      copy.move(100, 0)
+    })
+    const copies = q('.pk-carried-copy')
+    expect(copies).toHaveLength(2)
+    const first = copies[0] as HTMLElement
+    expect(first.dataset.copy).toBe('a')
+    // a at 0.1 of the spread, carried 100 px of 1000
+    expect(first.style.left).toBe('20.0000%')
+    act(() => {
+      copy.cancel()
+    })
+    expect(q('.pk-carried-copy')).toHaveLength(0)
+  })
+
+  it('the frame the Frame tool draws: the kit’s new frame while held', () => {
+    draw()
+    const session = startDraw({ spreadId: 's1', x: 0, y: 0, paper: PAPER })
+    act(() => {
+      session.move(200, 100)
+    })
+    expect(q('.pk-newframe')).toHaveLength(1)
+    act(() => {
+      session.cancel()
+    })
+    expect(q('.pk-newframe')).toHaveLength(0)
+  })
+
+  it('Select’s frame keys while the layer shows', () => {
+    const { unmount } = draw()
+    act(() => {
+      pickFrame('a')
+    })
+    const lock = () => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'l', ctrlKey: true }),
+      )
+    }
+    act(() => {
+      lock()
+    })
+    const locked = () =>
+      getBookStoreSnapshot().book.spreads[1]?.frames.find((f) => f.id === 'a')
+        ?.locked
+    expect(locked()).toBe(true)
+    unmount()
+    lock()
+    expect(locked()).toBe(true)
   })
 })
 

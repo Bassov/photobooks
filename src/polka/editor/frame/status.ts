@@ -12,22 +12,37 @@ export function trayWords(sentence: string): string {
   )
 }
 
+/** Design's own lines: the turn's `Angle 6°` (Spec rd-prod-w3 §7 P23b, the kit's `angleWords`, minus U+2212); the
+ *  Frame tool's `New frame 77 × 68.6 mm` (P23c, the kit's `newFrameLine`, `mmText`'s one decimal). */
+function designLine(status: string): boolean {
+  return /^(?:Angle −?\d+°|New frame \d+(?:\.\d)? × \d+(?:\.\d)? mm)$/.test(
+    status,
+  )
+}
+
+/** The lock's sentences (P23c, the kit's `lockedWords`). */
+function lockLine(status: string): boolean {
+  return /^(?:The locked frame stays where it is|This frame is locked\. Ctrl L unlocks it|These frames are locked\. Ctrl L unlocks them)$/.test(
+    status,
+  )
+}
+
 /** What the table's status line says for today's `editorStatus`: the sentences today's pill shows (a gesture or a
  *  tool in hand, a note), in the tray's words; every other status is an announcement only, so no line (null). */
 export function tableStatus(status: string): string | null {
-  // Design's turn (Spec rd-prod-w3 §7 P23b): `Angle 6°`, the kit's `angleWords` (minus U+2212)
-  return isStatusPillVisible(status) || /^Angle −?\d+°$/.test(status)
+  return isStatusPillVisible(status) || designLine(status) || lockLine(status)
     ? trayWords(status)
     : null
 }
 
 /** The sentence in parts, the live values marked (`Vertical guide at <b>62.6 mm</b> on the left page`): a measure
- *  in today's sentences (`62.6 mm`) or an angle (`−15°`), the live value the kit's line sets in `<b>`. */
+ *  in today's sentences (`62.6 mm`), a frame's size (`77 × 68.6 mm`), an angle (`−15°`) or the lock's key
+ *  (`Ctrl L`), the live value the kit's line sets in `<b>`. */
 export function statusParts(
   sentence: string,
 ): { text: string; live: boolean }[] {
   return sentence
-    .split(/(-?\d+(?:\.\d+)? mm|−?\d+°)/)
+    .split(/(\d+(?:\.\d)? × \d+(?:\.\d)? mm|Ctrl L|-?\d+(?:\.\d+)? mm|−?\d+°)/)
     .map((text, i) => ({ text, live: i % 2 === 1 }))
     .filter((part) => part.text !== '')
 }

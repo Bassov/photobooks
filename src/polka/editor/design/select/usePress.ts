@@ -32,6 +32,9 @@ import {
   type MoveSession,
 } from '../move/useMove'
 import { hold, letGo } from '../state/held'
+import { startCopy } from '../move/useCopy'
+import { startDraw } from '../draw/useDraw'
+import { getEditorTool } from '../../../../editor/editorToolStore'
 
 const ARROWS = [
   ['arrowleft', -1, 0],
@@ -167,7 +170,8 @@ function holdPointer(on: {
   window.addEventListener('keydown', key, true)
 }
 
-/** A press on a frame: past 3 px the picked frames move; let go undragged on one of several, it alone stays. */
+/** A press on a frame: past 3 px the picked frames move (with Alt at the press their copies are carried, P23c); let
+ *  go undragged on one of several, it alone stays. */
 function grabFrame(
   spreadId: string,
   id: string,
@@ -175,14 +179,10 @@ function grabFrame(
   x: number,
   y: number,
   paper: DOMRect,
+  alt = false,
 ): void {
-  const session: MoveSession = startMove({
-    spreadId,
-    ids: currentPicks(spreadId),
-    x,
-    y,
-    paper,
-  })
+  const start = { spreadId, ids: currentPicks(spreadId), x, y, paper }
+  const session: MoveSession = alt ? startCopy(start) : startMove(start)
   holdPointer({
     move: session.move,
     up: () => {
@@ -285,14 +285,33 @@ function grabMarquee(
   })
 }
 
+/** @public `onDraw` outside React: the Frame tool's press on the paper draws a frame (P23c); other tools' are theirs. */
+export function draw(
+  spreadId: string,
+  x: number,
+  y: number,
+  paper: DOMRect,
+): void {
+  if (getEditorTool() !== 'frame') return
+  const session = startDraw({ spreadId, x, y, paper })
+  holdPointer({
+    move: session.move,
+    up: () => {
+      session.end()
+    },
+    cancel: session.cancel,
+  })
+}
+
 /**
- * Design's press (Spec rd-prod-w3 §7 P23a), the kit `DesignTable`'s `onPress` and `onGrab`: a click picks a frame,
- * Shift click adds it or takes it away, a press on the paper or the table lets go (Shift keeps the picked ones for
- * the marquee). A press on one of several picked frames keeps them all, so a drag moves the set.
+ * Design's press (Spec rd-prod-w3 §7 P23a), the kit `DesignTable`'s `onPress`, `onGrab` and `onDraw`: a click picks
+ * a frame, Shift click adds it or takes it away, a press on the paper or the table lets go (Shift keeps the picked
+ * ones for the marquee). A press on one of several picked frames keeps them all, so a drag moves the set. The Frame
+ * tool's press draws a frame (P23c).
  */
 export function usePress(
   spreadId: string,
-): Pick<DesignTableProps, 'onPress' | 'onGrab' | 'turn'> {
+): Pick<DesignTableProps, 'onPress' | 'onGrab' | 'turn' | 'onDraw'> {
   const turn = useTurn(spreadId, TURN_DEPS)
   const handlers = useMemo(
     () => ({
@@ -301,6 +320,9 @@ export function usePress(
       },
       onGrab: (what: Grab, x: number, y: number, paper: DOMRect) => {
         grab(spreadId, what, x, y, paper)
+      },
+      onDraw: (x: number, y: number, paper: DOMRect) => {
+        draw(spreadId, x, y, paper)
       },
     }),
     [spreadId],
@@ -347,6 +369,6 @@ export function grab(
   if ('marquee' in what) grabMarquee(spreadId, what.shift, x, y, paper)
   else if ('handle' in what) grabHandle(spreadId, x, y, paper)
   else if (!what.shift) {
-    grabFrame(spreadId, what.frame, collapse, x, y, paper)
+    grabFrame(spreadId, what.frame, collapse, x, y, paper, what.alt === true)
   }
 }
