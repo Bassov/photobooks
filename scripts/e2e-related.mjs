@@ -16,14 +16,23 @@
  * (`--list` prints the selection without running; `--range` replays a past
  * diff and keeps specs changed in it).
  *
+ * CI scope (`integration` e2e on a PR): `node scripts/e2e-related.mjs
+ * --scope [--base <ref> | --range <a>..<b> | --full] [--output <file>]`
+ * selects the specs the diff changed plus every related spec (no cap), or
+ * the full suite when the diff touches shared ground (`sharedGround`), and
+ * appends `full`, `count`, `total`, `shards` and `specs` (exact Playwright
+ * file filters) to `--output` (`$GITHUB_OUTPUT`). The full suite runs on
+ * `main` (push, schedule, `workflow_dispatch`).
+ *
  * Sunset: when the rig's own e2e-changed selection maps `src/` → specs,
  * delete this script and call the rig.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadFlakySpecPaths } from '@albasov/ts-agent-rig/e2e-flaky-list'
+import { unitFilter } from './e2e-shard.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_MAX = 12
@@ -471,6 +480,219 @@ export function selectRelated({
 }
 
 /**
+ * Paths whose change can move any spec (config, deps, app entries, global
+ * CSS / tokens, e2e support files, this lane's workflow and scripts): the
+ * CI scope runs the full suite.
+ */
+const SHARED_GROUND = [
+  /^playwright\.config\.ts$/,
+  /(?:^|\/)vite\.config\.ts$/,
+  /(?:^|\/)tsconfig[\w.]*\.json$/,
+  /(?:^|\/)package\.json$/,
+  /^pnpm-(?:lock|workspace)\.yaml$/,
+  /^\.nvmrc$/,
+  /^(?:uikit\/)?[^/]+\.html$/,
+  /^(?:uikit\/)?public\//,
+  /^styles\//,
+  /^uikit\/src\/styles\//,
+  /^src\/editor\/editorChromeTokens\.ts$/,
+  /^src\/(?:main|App)\.tsx$/,
+  /^src\/testFixtures\//,
+  /^quality\/gates\.json$/,
+  /^\.github\/workflows\/integration\.yml$/,
+  /^\.github\/actions\//,
+  /^scripts\/e2e-[\w-]+\.mjs$/,
+  /^e2e\/(?!.*\.spec\.ts$)/,
+]
+
+/** Shard count of the full suite (the `integration` matrix cap). */
+export const MAX_SHARDS = 16
+
+/**
+ * Whether a changed path is shared ground (see `SHARED_GROUND`).
+ * @param {string} path
+ */
+export function sharedGround(path) {
+  return SHARED_GROUND.some((pattern) => pattern.test(path))
+}
+
+/**
+ * The CI scope of a diff: the full suite when a changed path is shared
+ * ground; else the specs it changed plus every spec `selectRelated` relates
+ * to its hunks (no cap). `full` asks for the full suite (a run on `main`).
+ * Flaky specs are left to their own lane.
+ * @param {{
+ *   changed: string[]
+ *   signals: ReturnType<typeof diffSignals>
+ *   e2eFiles: Map<string, string>
+ *   flaky: Set<string>
+ *   full?: boolean
+ * }} input
+ * @returns {{
+ *   full: boolean
+ *   shared: string[]
+ *   specs: string[]
+ *   selected: { path: string, ids: string[] }[]
+ * }}
+ */
+export function scopeSpecs({
+  changed,
+  signals,
+  e2eFiles,
+  flaky,
+  full = false,
+}) {
+  const specs = [...e2eFiles.keys()]
+    .filter((path) => path.endsWith('.spec.ts') && !flaky.has(path))
+    .sort()
+  const shared = changed.filter(sharedGround)
+  if (full || shared.length > 0) {
+    return { full: true, shared, specs, selected: [] }
+  }
+  /** @type {Map<string, string[]>} */
+  const reasons = new Map()
+  for (const path of specs) {
+    if (changed.includes(path)) reasons.set(path, ['changed'])
+  }
+  const related = selectRelated({
+    ...signals,
+    e2eFiles,
+    skip: flaky,
+    max: Infinity,
+  })
+  for (const { path, ids } of related.selected) {
+    reasons.set(path, [...(reasons.get(path) ?? []), ...ids])
+  }
+  const selected = [...reasons]
+    .map(([path, ids]) => ({ path, ids }))
+    .sort((a, b) => a.path.localeCompare(b.path))
+  return { full: false, shared, specs, selected }
+}
+
+/**
+ * Shards for a selection: its recorded seconds over the full suite's, in
+ * sixteenths, rounded up; at least 1, at most one per spec and `MAX_SHARDS`.
+ * A spec with no record weighs the mean recorded spec.
+ * @param {string[]} selected repo paths
+ * @param {string[]} all repo paths of the full suite
+ * @param {Record<string, number>} durations seconds by `file:line` (testDir-relative)
+ */
+export function shardCount(selected, all, durations) {
+  if (selected.length === 0) return 1
+  /** @type {Map<string, number>} */
+  const perSpec = new Map()
+  for (const [location, seconds] of Object.entries(durations)) {
+    const spec = `e2e/${location.slice(0, location.lastIndexOf(':'))}`
+    perSpec.set(spec, (perSpec.get(spec) ?? 0) + seconds)
+  }
+  const recorded = all.filter((path) => perSpec.has(path))
+  const mean =
+    recorded.length > 0
+      ? recorded.reduce((sum, path) => sum + (perSpec.get(path) ?? 0), 0) /
+        recorded.length
+      : 1
+  const seconds = (/** @type {string[]} */ paths) =>
+    paths.reduce((sum, path) => sum + (perSpec.get(path) ?? mean), 0)
+  const wanted = Math.ceil((seconds(selected) / seconds(all)) * MAX_SHARDS)
+  return Math.max(1, Math.min(wanted, selected.length, MAX_SHARDS))
+}
+
+/**
+ * `--scope`: the CI selection, summary to stdout, step outputs to
+ * `--output`.
+ * @param {string[]} argv
+ * @param {NodeJS.ProcessEnv} env
+ * @param {{
+ *   git: (args: string[]) => string[]
+ *   readFile: (path: string) => string
+ *   loadFlaky: () => string[]
+ *   write: (text: string) => void
+ *   appendOutput?: (path: string, text: string) => void
+ * }} io
+ * @returns {number} exit code
+ */
+function scope(argv, env, io) {
+  const { git, readFile, write } = io
+  const value = (/** @type {string} */ name) => {
+    const at = argv.indexOf(name)
+    return at === -1 ? undefined : argv[at + 1]
+  }
+  const out = (/** @type {string[]} */ args) => git(args).join('\n')
+  const lines = (/** @type {string[]} */ args) =>
+    out(args).split('\n').filter(Boolean)
+  const flaky = new Set(io.loadFlaky())
+  const e2eFiles = new Map()
+  for (const path of lines(['ls-files', '--', 'e2e'])) {
+    if (/\.(?:ts|mjs)$/.test(path) && !path.includes('burn-in-fixtures/')) {
+      e2eFiles.set(path, readFile(path))
+    }
+  }
+  let result
+  if (argv.includes('--full')) {
+    result = scopeSpecs({
+      changed: [],
+      signals: diffSignals(new Map()),
+      e2eFiles,
+      flaky,
+      full: true,
+    })
+  } else {
+    const range =
+      value('--range') ??
+      out([
+        'merge-base',
+        value('--base') ?? env.STRYKER_DIFF_BASE ?? 'origin/main',
+        'HEAD',
+      ]).trim()
+    const changed = lines(['diff', '--name-only', '--no-renames', range])
+    const diff = out(['diff', '-U3', range, '--', ...SRC_PATHS])
+    result = scopeSpecs({
+      changed,
+      signals: diffSignals(hunkLinesByFile(diff)),
+      e2eFiles,
+      flaky,
+    })
+  }
+  const { full, shared, specs, selected } = result
+  const total = specs.length
+  const paths = full ? specs : selected.map((s) => s.path)
+  const durations = JSON.parse(readFile('.github/e2e-shard-durations.json'))
+  const shards = full ? MAX_SHARDS : shardCount(paths, specs, durations)
+  const filters = full
+    ? []
+    : paths.map((path) => unitFilter(path.slice('e2e/'.length)))
+  const outputs = [
+    `full=${String(full)}`,
+    `count=${String(paths.length)}`,
+    `total=${String(total)}`,
+    `shards=${JSON.stringify(Array.from({ length: shards }, (_, i) => i + 1))}`,
+    `specs=${filters.join(' ')}`,
+  ]
+  if (full) {
+    write(
+      `e2e-scope: full suite, ${String(total)} specs in ${String(shards)} shards (${shared.length > 0 ? `shared ground: ${shared.join(', ')}` : 'full run'})\n`,
+    )
+  } else {
+    write(
+      `e2e-scope: ${String(paths.length)} of ${String(total)} specs in ${String(shards)} shard(s)\n`,
+    )
+    for (const { path, ids } of selected) {
+      write(`  ${path} (${ids.join(', ')})\n`)
+    }
+  }
+  const target = value('--output')
+  if (target) {
+    const append =
+      io.appendOutput ??
+      ((/** @type {string} */ path, /** @type {string} */ text) => {
+        appendFileSync(path, text)
+      })
+    append(target, `${outputs.join('\n')}\n`)
+  }
+  return 0
+}
+
+/**
  * @param {string | undefined} raw
  */
 export function parseMax(raw) {
@@ -530,6 +752,7 @@ export function formatSelection({ selected, dropped, skipped }) {
  *   writeLog?: (text: string) => void
  *   write?: (text: string) => void
  *   now?: () => number
+ *   appendOutput?: (path: string, text: string) => void
  * }} [io]
  * @returns {number} exit code
  */
@@ -540,6 +763,15 @@ export function main(argv = process.argv.slice(2), env = process.env, io = {}) {
   const loadFlaky = io.loadFlaky ?? (() => loadFlakySpecPaths({ root: ROOT }))
   const spawn = io.spawn ?? spawnSync
   const write = io.write ?? ((text) => process.stdout.write(text))
+  if (argv.includes('--scope')) {
+    return scope(argv, env, {
+      git,
+      readFile,
+      loadFlaky,
+      write,
+      appendOutput: io.appendOutput,
+    })
+  }
   const rangeAt = argv.indexOf('--range')
   const range = rangeAt === -1 ? null : argv[rangeAt + 1]
   const listOnly = argv.includes('--list')
