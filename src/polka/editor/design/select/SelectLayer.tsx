@@ -49,7 +49,8 @@ export type SelectLayerProps = Omit<
 /** What a carried copy shows (Spec rd-prod-w3 R2): the product's picture of the frame (`PaperPhoto`) cut by the
  *  copy's box, turned back so the paper's own turn is the copy's; the kit's empty `Slot` for an empty frame;
  *  nothing for text (its line only). */
-function CopyPaper({
+/** @public for its test: the copy's paper outside the layer. */
+export function CopyPaper({
   paper,
   frame,
   angle,

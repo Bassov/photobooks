@@ -54,11 +54,11 @@ function follow(): void {
   choose(openSpread(), getFrameSelection()?.frameIds ?? [])
 }
 
-const framesOf = (ids: readonly string[]): Frame[] => {
-  const spread = getBookStoreSnapshot().book.spreads.find(
-    (s) => s.id === openSpread(),
+function framesOf(ids: readonly string[]): Frame[] {
+  const spreadId = openSpread()
+  return getBookStoreSnapshot().book.spreads.flatMap((s) =>
+    s.id === spreadId ? s.frames.filter((f) => ids.includes(f.id)) : [],
   )
-  return (spread?.frames ?? []).filter((f) => ids.includes(f.id))
 }
 
 /** `Ctrl L`: the picked frames lock, or unlock when every one of them is locked (the kit's `lockToggled`). */
@@ -119,17 +119,16 @@ export function pasteKey(inPlace: boolean): boolean {
     choose(spreadId, [])
     setActiveSpreadId(spreadId)
   }
-  if (!pasteFrames(payload, { inPlace })) return false
-  follow()
-  return true
+  const done = pasteFrames(payload, { inPlace })
+  if (done) follow()
+  return done
 }
 
 /** `Ctrl D`: copies of the picked frames 5 mm down-right (or the last duplicate's step), picked, one step. */
 export function duplicateKey(): boolean {
-  if (picked().length === 0) return false
-  if (!duplicateSelectedFrames()) return false
-  follow()
-  return true
+  const done = picked().length > 0 && duplicateSelectedFrames()
+  if (done) follow()
+  return done
 }
 
 /** `Ctrl ]` forward, `Ctrl [` backward, with Shift to the front or the back: `reorderFrames`, one step. */

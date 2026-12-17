@@ -79,8 +79,8 @@ export function copyPaperPlace(
 
 /** The copies are let go: the selection store holds them (`duplicateFramesBy`); the view's pick mirrors one. */
 function pickCopies(): void {
-  const ids = getFrameSelection()?.frameIds ?? []
-  pickFrame(ids.length === 1 ? (ids[0] ?? null) : null)
+  const ids = getFrameSelection()?.frameIds
+  pickFrame(ids?.length === 1 ? (ids[0] ?? null) : null)
 }
 
 /**
