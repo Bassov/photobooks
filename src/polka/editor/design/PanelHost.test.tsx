@@ -107,14 +107,16 @@ describe('PanelHost', () => {
     )
   })
 
-  it('a picked text frame: the Text slot; several picked: the Several slot', () => {
+  it('a picked text frame: the Text then the Frame slot; several picked: the Several slot', () => {
     act(() => {
       pickFrame('text')
     })
     mount()
     expect(title()).toBe('Text')
     expect(sub()).toBe('Page 3')
-    expect(screen.getByText('text slot')).toBeTruthy()
+    expect(slot().querySelector('.pk-insp-body')?.textContent).toBe(
+      'text slotframe slot',
+    )
     act(() => {
       setFrameSelection({ spreadId: 's1', frameIds: ['photo', 'text'] })
     })

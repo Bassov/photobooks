@@ -48,6 +48,16 @@ describe('addTextFrame', () => {
     expect(checkBookInvariants(next).ok).toBe(true)
   })
 
+  it('takes a given style (Design’s Text tool: body)', () => {
+    const next = applyBookOp(book(), {
+      type: 'addTextFrame',
+      spreadId: 'spread-1',
+      rect: RECT,
+      styleId: 'body',
+    })
+    expect(frameOf(next, 'frame-2')?.styleId).toBe('body')
+  })
+
   it('takes a given id and refuses one already on the spread', () => {
     const add = (b: Book, id: string) =>
       applyBookOp(b, {

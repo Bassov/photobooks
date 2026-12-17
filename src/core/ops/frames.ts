@@ -119,14 +119,15 @@ export function setFrameRect(
 }
 
 /**
- * Append an empty caption text frame on top. Layouts lay out image frames
- * only, so the spread keeps its template.
+ * Append an empty text frame on top, in `styleId` (caption unless given; Design's Text tool makes body).
+ * Layouts lay out image frames only, so the spread keeps its template.
  */
 export function addTextFrame(
   book: Book,
   spreadId: string,
   rect: Rect,
   id?: string,
+  styleId: TextStyleId = 'caption',
 ): Book {
   if (
     rect.width < MIN_TEXT_FRAME_MM.width ||
@@ -145,7 +146,7 @@ export function addTextFrame(
       rect,
       z: top + 1,
       kind: 'text',
-      styleId: 'caption',
+      styleId,
       align: 'left',
       content: { type: 'static', text: '' },
     }

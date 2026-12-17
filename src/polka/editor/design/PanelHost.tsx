@@ -80,7 +80,13 @@ function body(panel: Panel, rest: ReactNode): ReactNode {
     case 'several':
       return <Several />
     case 'text':
-      return <Text />
+      // the kit's text frame panel: the Text section, then Frame as a photo frame's
+      return (
+        <>
+          <Text />
+          <Frame />
+        </>
+      )
     case 'spread':
       return rest ?? <Spread />
   }
