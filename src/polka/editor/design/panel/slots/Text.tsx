@@ -1,5 +1,11 @@
-/** Stand-in (Spec rd-prod-w3 §4): a text frame's Text panel. Draws nothing, so the panel shows its header only,
- *  until P27d replaces this file. */
+import { TextPanel } from '../../text/TextPanel'
+import { usePickedFrame } from '../usePicked'
+
+/** A text frame's Text section (Spec rd-prod-w3 §10 P27d). */
 export function Text() {
-  return null
+  const found = usePickedFrame()
+  if (found?.frame.kind !== 'text') return null
+  return (
+    <TextPanel book={found.book} spread={found.spread} frame={found.frame} />
+  )
 }
