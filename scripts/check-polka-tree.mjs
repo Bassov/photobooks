@@ -346,6 +346,8 @@ export const DESIGN_MODULES = Object.freeze([
   'design/Rulers/Rulers',
   'design/Inspector/TextSection',
   'design/Inspector/styles',
+  'design/FrameMenu/FrameMenu',
+  'design/FrameMenu/rows',
 ])
 /** Where the editor doors' closure may go, below `uikit/src/`. */
 const EDITOR_ALLOW_RE =
