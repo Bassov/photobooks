@@ -59,13 +59,12 @@ export async function openSampleBook(
     rootId: SAMPLE_ROOT_ID,
     source,
   })
-  if (opened.ok) {
-    // No identity, no DerivedCache key: the thumbs come from the host (M288).
-    void warmSampleThumbs(source, {
-      ids: PHOTOS.map((photo) => photo.id),
-      assetIdOf: sampleAssetId,
-      isCurrent: () => getRegisteredAssetSource(SAMPLE_ROOT_ID) === source,
-    })
-  }
+  // No identity, no DerivedCache key: the thumbs come from the host (M288).
+  // A book that did not open never registered `source`: nothing is read.
+  void warmSampleThumbs(source, {
+    ids: PHOTOS.map((photo) => photo.id),
+    assetIdOf: sampleAssetId,
+    isCurrent: () => getRegisteredAssetSource(SAMPLE_ROOT_ID) === source,
+  })
   return opened
 }

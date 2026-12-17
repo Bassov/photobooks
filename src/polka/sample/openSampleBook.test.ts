@@ -215,6 +215,9 @@ describe('openSampleBook', () => {
       code: 'book-open',
     })
     expect(getBookStoreSnapshot().book).toBe(open)
+    // the gate's read only: no thumb of a sample that did not open
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ok).toHaveBeenCalledTimes(1)
   })
 
   it('stays where it was when the host fails', async () => {
