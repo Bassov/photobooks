@@ -9,3 +9,9 @@
 
 1. `?ui=polka&testLibrary`, Arrange, 20 pages: page 1 and page 20 are half paper; Alt ↑ on page 1 says `Page 1 stays the first page`.
 2. Delete page 1: the toast counts the photos back in the tray; Undo restores.
+
+manual-qa (2026-12-18): problem — the tool stops at the welcome screen (`start-session` covered by the welcome
+header; known harness limit), neither scenario reached the editor. Covered by e2e instead: scenario 1 by
+`polka-whole-book-ends.spec.ts` N1 S4/S5 and N4 S10 (Alt at the four places); scenario 2 by N5 (toast count, Undo
+deep equal) — 9/9 green locally. ui-review: pass (kit parts only, no new tokens; focus ring painted, keyboard path,
+labels `Page 1` / `Shuffle page 1`, Shuffle off in `--ink-3`; layout smoke by the same e2e).
