@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   ensurePhotoFixtures,
@@ -26,20 +34,22 @@ import {
   processPhotoRequest,
 } from './processPhoto'
 
-function samplePngFile(): File {
+// Once per file: the fixture writers are five synchronous node processes.
+beforeAll(() => {
   ensurePhotoFixtures({ includeLargeJpeg: false })
+})
+
+function samplePngFile(): File {
   const bytes = readFileSync(photoFixturePaths.samplePng)
   return new File([bytes], 'sample.png', { type: 'image/png' })
 }
 
 function sampleOrient6File(): File {
-  ensurePhotoFixtures({ includeLargeJpeg: false })
   const bytes = readFileSync(photoFixturePaths.sampleOrient6)
   return new File([bytes], 'sample-orient6.jpg', { type: 'image/jpeg' })
 }
 
 function sampleLossyWebpFile(): File {
-  ensurePhotoFixtures({ includeLargeJpeg: false })
   const bytes = readFileSync(photoFixturePaths.sampleLossyWebp)
   return new File([bytes], 'sample-lossy.webp', { type: 'image/webp' })
 }
@@ -266,7 +276,6 @@ describe('processPhotoRequest', () => {
   })
 
   it('defaults mimeType to application/octet-stream when File.type is empty', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const bytes = readFileSync(photoFixturePaths.samplePng)
     const file = new File([bytes], 'no-type.bin', { type: '' })
     stubImageDecodeApis({ width: 12, height: 8 })
@@ -556,7 +565,6 @@ describe('processPhotoRequest', () => {
   })
 
   it('encodes image/jpg alias as image/webp preview', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const bytes = readFileSync(photoFixturePaths.sampleOrient6)
     const file = new File([bytes], 'sample.jpg', { type: 'image/jpg' })
     const { convertToBlob } = stubImageDecodeApis({ width: 40, height: 20 })
@@ -573,7 +581,6 @@ describe('processPhotoRequest', () => {
   })
 
   it('encodes empty File.type as image/webp preview', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const bytes = readFileSync(photoFixturePaths.sampleOrient6)
     const file = new File([bytes], 'sample.bin', { type: '' })
     const { convertToBlob } = stubImageDecodeApis({ width: 40, height: 20 })
@@ -715,7 +722,6 @@ describe('processPhotoRequest', () => {
   })
 
   it('treats image/jpg as JPEG for EXIF strip like image/jpeg', async () => {
-    ensurePhotoFixtures({ includeLargeJpeg: false })
     const bytes = readFileSync(photoFixturePaths.sampleOrient6)
     const file = new File([bytes], 'sample.jpg', { type: 'image/jpg' })
     exifrApi.orientation.mockResolvedValue(1)

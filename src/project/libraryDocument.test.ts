@@ -15,7 +15,11 @@ import {
 } from './libraryDocument'
 import type { BookPublishEntry } from './types'
 
-const PBT_RUNS = { numRuns: 1000 }
+// CI and a plain run: 1000 runs. The local diff-scoped run (pre-push,
+// `check:fast`: FC_NUM_RUNS outside CI) uses the global local default, so the
+// 3–10 s properties do not time out on a loaded host.
+const PBT_RUNS =
+  process.env.CI || !process.env.FC_NUM_RUNS ? { numRuns: 1000 } : {}
 
 /** v4 fields of a library without custom printer profiles. */
 const NO_CUSTOM_PROFILES = {

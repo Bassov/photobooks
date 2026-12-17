@@ -24,9 +24,16 @@ const gates = JSON.parse(
   readFileSync(resolve(process.cwd(), 'quality/gates.json'), 'utf8'),
 ) as { pbt: { seed: number } }
 
+// CI and a plain run keep ≥1000 runs. The local diff-scoped run (pre-push,
+// `check:fast`: FC_NUM_RUNS outside CI) takes its count like every other PBT,
+// so the ~2.6 s property does not time out on a loaded host.
+const localRuns = process.env.CI ? 0 : Number(process.env.FC_NUM_RUNS ?? 0)
 const runs = {
   seed: gates.pbt.seed,
-  numRuns: Math.max(1000, Number(process.env.FC_NUM_RUNS ?? 1000)),
+  numRuns:
+    localRuns > 0
+      ? localRuns
+      : Math.max(1000, Number(process.env.FC_NUM_RUNS ?? 1000)),
 }
 
 const POSITIONS: readonly PageNumberPosition[] = ['outer', 'centre', 'inner']

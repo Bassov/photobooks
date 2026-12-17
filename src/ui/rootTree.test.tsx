@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createRootTree } from './rootTree'
 
 vi.mock('../App', () => ({
@@ -9,6 +9,12 @@ vi.mock('../App', () => ({
 }))
 
 describe('createRootTree', () => {
+  // The specimen is a lazy chunk: transform it once, before the test waits
+  // for it (a loaded host spent the 5 s test budget on the transform).
+  beforeAll(async () => {
+    await import('./SpecimenPage')
+  })
+
   it('renders the specimen page for ?specimen', async () => {
     render(createRootTree('?specimen'))
     expect(

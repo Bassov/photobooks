@@ -43,10 +43,16 @@ async function enterEditor(): Promise<void> {
 }
 
 describe('App editor shell', () => {
-  // The editor is a lazy chunk: transform it once, before the first test
-  // waits for it.
+  // The editor is a lazy chunk and its first mount is cold: transform and
+  // mount it once here, so the first test's 1 s `waitFor` only sees a warm
+  // mount (a loaded host spent it on the cold one).
   beforeAll(async () => {
-    await import('./editor/EditorShell')
+    const { EditorShell } = await import('./editor/EditorShell')
+    render(<EditorShell />)
+    cleanup()
+    resetBookStore()
+    resetThumbCache()
+    resetAssetPool()
   })
 
   beforeEach(() => {

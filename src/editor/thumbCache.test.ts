@@ -221,6 +221,9 @@ describe('thumbCache', () => {
 
   it('notifies at most 8 mounted ids per frame, scrollport first', () => {
     const rafQueue = queueRaf()
+    // A still clock: the 8-id cap, not the 3 ms budget, ends the frame (a
+    // loaded host spent the budget on 7 ids).
+    vi.spyOn(performance, 'now').mockReturnValue(0)
     mockObjectUrls('budget')
     const ids = Array.from({ length: 10 }, (_, i) => `id${String(i)}`)
     const listeners = ids.map((id) => listen(id))

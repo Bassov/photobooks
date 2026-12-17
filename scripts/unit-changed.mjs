@@ -5,6 +5,7 @@
  * fast-check runs. CI runs the full suite (`pnpm test:coverage`) instead.
  */
 import { spawnSync } from 'node:child_process'
+import os from 'node:os'
 import { pathToFileURL } from 'node:url'
 import fc from 'fast-check'
 
@@ -22,11 +23,27 @@ const NO_GLOBAL_THRESHOLDS = [
 ].map((k) => `--coverage.thresholds.${k}=0`)
 
 /**
+ * Vitest workers for the local run: the CPUs the host load leaves free, at
+ * most Vitest's own default (CPUs − 1) and at least a quarter of the CPUs
+ * (min 1). On a loaded host every extra worker slows each test, so 5 s test
+ * and 1 s `findBy` timeouts fire; the floor keeps a full run finishing.
+ * @param {number} cpus `os.availableParallelism()`
+ * @param {number} load1 1-minute load average
+ * @returns {number}
+ */
+export function localMaxWorkers(cpus, load1) {
+  const most = Math.max(1, cpus - 1)
+  const least = Math.max(1, Math.floor(cpus / 4))
+  return Math.min(most, Math.max(least, Math.floor(cpus - load1)))
+}
+
+/**
  * @param {string | null} base merge-base SHA, or null for the full suite
+ * @param {number} maxWorkers
  * @returns {string[]}
  */
-export function vitestArgv(base) {
-  const run = ['pnpm', 'exec', 'vitest', 'run']
+export function vitestArgv(base, maxWorkers) {
+  const run = ['pnpm', 'exec', 'vitest', 'run', `--maxWorkers=${maxWorkers}`]
   if (base === null) return [...run, ...REPORT_ARGS]
   return [
     ...run,
@@ -75,20 +92,24 @@ export function mergeBase(spawn, ref) {
 }
 
 /**
- * @param {{ env?: NodeJS.ProcessEnv, spawn?: typeof spawnSync, write?: (s: string) => void }} [io]
+ * @param {{ env?: NodeJS.ProcessEnv, spawn?: typeof spawnSync, write?: (s: string) => void, cpus?: number, load1?: number }} [io]
  * @returns {number}
  */
 export function main(io = {}) {
   const env = io.env ?? process.env
   const spawn = io.spawn ?? spawnSync
   const write = io.write ?? ((s) => process.stderr.write(s))
+  const workers = localMaxWorkers(
+    io.cpus ?? os.availableParallelism(),
+    io.load1 ?? os.loadavg()[0],
+  )
   // UNIT_CHANGED_BASE: another ref to diff against (e.g. after origin/main moved).
   const ref = env.UNIT_CHANGED_BASE || BASE_REF
   const base = mergeBase(spawn, ref)
   if (base === null) {
     write(`unit-changed: no merge-base with ${ref}; running the full suite\n`)
   }
-  const [cmd, ...args] = vitestArgv(base)
+  const [cmd, ...args] = vitestArgv(base, workers)
   const r = spawn(cmd, args, {
     env: { ...env, FC_NUM_RUNS: env.FC_NUM_RUNS ?? LOCAL_FC_NUM_RUNS },
     stdio: 'inherit',

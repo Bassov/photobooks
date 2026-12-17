@@ -56,7 +56,6 @@ describe('EditorShell viewport containment', () => {
 
   it('installs the crop gestures: Escape leaves crop mode', () => {
     window.history.pushState({}, '', '/')
-    render(<EditorShell />)
     let book = addSpread(
       makeBook({ id: 'crop', spreads: [], gallery: ['a'], assets: { a: {} } }),
       { id: 's0' },
@@ -64,14 +63,17 @@ describe('EditorShell viewport containment', () => {
     const frame = book.spreads[0]?.frames[0]
     assert(frame !== undefined, 'expected a frame')
     book = placeAsset(book, 's0', frame.id, 'a')
+    // Seed the book before the first render: one mount of the full shell, not
+    // an empty one replaced by it (the cold render is this file's slowest).
+    resetBookStore({
+      book,
+      sessionMeta: new Map(),
+      previewUrls: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    render(<EditorShell />)
     act(() => {
-      resetBookStore({
-        book,
-        sessionMeta: new Map(),
-        previewUrls: new Map(),
-        importRunning: false,
-        importExpectedCount: 0,
-      })
       enterCropMode('s0', frame.id)
     })
     expect(getCropTarget()).not.toBeNull()
