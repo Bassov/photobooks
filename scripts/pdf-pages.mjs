@@ -93,6 +93,8 @@ export async function renderInPage(
     standardFontDataUrl: '/standard_fonts/',
     cMapUrl: '/cmaps/',
     wasmUrl: '/wasm/',
+    // No eval-built font renderers (CVE-2024-4367 class): a PDF may come from anywhere.
+    isEvalSupported: false,
   })
   const doc = await task.promise
   const pxPerMm = (72 / 25.4) * scale

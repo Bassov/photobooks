@@ -205,6 +205,7 @@ describe('renderInPage', () => {
         standardFontDataUrl: '/standard_fonts/',
         cMapUrl: '/cmaps/',
         wasmUrl: '/wasm/',
+        isEvalSupported: false,
       },
     ])
     expect(result.count).toBe(3)
