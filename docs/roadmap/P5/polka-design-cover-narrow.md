@@ -15,10 +15,10 @@ Off limits: `src/polka/cover/**`, `src/polka/kitDesign.ts`, `src/polka/editor/de
 `src/polka/editor/design/slots/slots.test.ts`, `src/site/**`, `e2e/site-*.spec.ts`, `playwright.config.ts`,
 `uikit/**`.
 
-- [ ] `src/polka/editor/design/cover/coverInDesign.ts` + unit tests: Design's pager on a spread runs P36b's walk
+- [x] `src/polka/editor/design/cover/coverInDesign.ts` + unit tests: Design's pager on a spread runs P36b's walk
       (Previous on the first spread → the front endpaper or the Cover, Next on the last → the back endpaper); wired
       into Design's bar.
-- [ ] `e2e/polka-design-cover.spec.ts`: N1 "The Cover in Design", "The Endpaper in Design" equal the kit (frame,
+- [x] `e2e/polka-design-cover.spec.ts`: N1 "The Cover in Design", "The Endpaper in Design" equal the kit (frame,
       table, tray, bar geometry ≤ 0.5 px; no inspector painted); N2 "On to a spread": the arrow from the front
       endpaper opens the first spread in Design with the panel; N3 `I` on the Cover changes no pixel and the panel
       shows on the spread.
@@ -29,3 +29,10 @@ Off limits: `src/polka/cover/**`, `src/polka/kitDesign.ts`, `src/polka/editor/de
 
 N1–N3 each held by a test in `e2e/polka-design-cover.spec.ts`; `pnpm typecheck`, `pnpm lint`, unit tests for
 `coverInDesign.ts` green; `git diff --name-only origin/main` shows no `src/polka/cover/**` file.
+
+## Done
+
+The Cover and endpaper screens in Design were already wave 5's on main (EditorScreen shows Design only on a
+spread); the gap was Design's pager stopping at the first and last spread. `useDesignPager` runs P36b's walk from
+Design's bar (wired in `DesignBar.tsx`, not `DesignHost.tsx`: the host only passes `spreadId`). `turnPager` is now
+private to `usePick.ts`. e2e N1–N3 against the kit's DV01–DV03.
