@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { DesignHost } from '../design/DesignHost'
+import { changedHeaderOf } from '../masters/items/changedHeader'
 import { useMode } from '../state/mode'
 import { useView } from '../state/view'
 
@@ -9,5 +10,12 @@ export function Design({ over }: { over?: ReactNode }) {
   const mode = useMode()
   const { spreadId } = useView()
   if (mode !== 'design' || spreadId === null) return null
-  return <DesignHost key={spreadId} spreadId={spreadId} over={over} />
+  return (
+    <DesignHost
+      key={spreadId}
+      spreadId={spreadId}
+      over={over}
+      headerOf={changedHeaderOf}
+    />
+  )
 }

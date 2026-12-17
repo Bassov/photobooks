@@ -1,0 +1,22 @@
+/* A master's items on a spread in Design (Spec rd-prod-w4 §8 P33a): the kit's `MasterItem` at the engine's boxes. The
+   layer stands over the paper and lets presses through but on its items; wave 3's frame boxes lie above it. */
+.po-master-items {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* the item is the engine's box (its words are the engine's paint): no padding, no shift by the kit's sample type */
+.po-master-items > .pk-master-item[data-item] {
+  box-sizing: border-box;
+  padding: 0;
+  translate: none;
+  pointer-events: auto;
+}
+/* the item menu's point: what its popover floats from, nothing drawn (the kit's `.pk-item-menu-at`) */
+.po-item-menu-at {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
