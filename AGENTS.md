@@ -23,22 +23,9 @@ Navigation only. Agent loop: `docs/agent-loop.md`. Artifact mandates: `openspec/
 
 New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capability>/`.
 
-## Commands (reference)
+## Commands
 
-| Command                       | Use                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------- |
-| `/next-roadmap-item`          | one roadmap item end to end (unattended)                                              |
-| `pnpm roadmap`                | `next` / `show` / `add` / `done` / `check`                                            |
-| `pnpm agent`                  | `preflight` / `finish` / `stamp-green` / `ci-wait` / `ci-brief` / `archive` / `stats` |
-| `pnpm check:fast` / `check`   | A: diff-scoped unit + patch-coverage (no stryker); full: `test:coverage`              |
-| `pnpm check:integrity`        | C1: budget / codecov-yml / roadmap (hand-push · CI; see agent-loop)                   |
-| `pnpm verify`                 | `check:fast` + Playwright                                                             |
-| `pnpm test:e2e:changed:quiet` | B (with `stryker:diff`): changed e2e, quiet                                           |
-| `pnpm perf`                   | Playwright frame-budget scenarios                                                     |
-| `pnpm stryker:diff`           | B + CI mutation (not in check:fast / pre-push)                                        |
-| `pnpm test:lhci`              | Lighthouse budgets                                                                    |
-| `pnpm audit:ci`               | high-severity **production** dependency audit                                         |
-| `pnpm uikit:*`                | kit typecheck / build / solo `/uikit/`                                                |
+`package.json` scripts; when to run which (A / B / C1): `docs/agent-loop.md`.
 
 ## Security surface
 
