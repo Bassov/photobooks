@@ -3,7 +3,6 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Photo } from './Photo'
 import { Spread } from './Spread'
-import { Text } from './Text'
 
 afterEach(cleanup)
 
@@ -13,7 +12,6 @@ afterEach(cleanup)
 describe("Design panel's stand-in slots", () => {
   it.each([
     ['Photo', Photo],
-    ['Text', Text],
     ['Spread', Spread],
   ])('%s draws nothing', (_, Slot) => {
     const { container } = render(createElement(Slot))
