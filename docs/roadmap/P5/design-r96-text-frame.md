@@ -7,10 +7,10 @@ Status: done
 
 ## Scope
 
-- [ ] Round 96 M286: a click (or drag) of the Text tool in Design makes a `Body` text frame, as the kit's scenario
+- [x] Round 96 M286: a click (or drag) of the Text tool in Design makes a `Body` text frame, as the kit's scenario
       "A click of the Text tool" does, not `Caption`; the caret is the kit's height (9.71 px at Fit, 1440 × 900).
       Every path that creates a text frame from the tool is fixed.
-- [ ] Round 96 M287: a text frame's panel shows two sections, `Text` then `Frame` (X, Y, W, H and the rest, as the
+- [x] Round 96 M287: a text frame's panel shows two sections, `Text` then `Frame` (X, Y, W, H and the rest, as the
       kit's text frame selection), while typing and when selected. The photo frame's Frame section is reused, not
       forked.
 - **Done when:** unit tests pin `Body` for the click and drag paths and the `Text, Frame` section order; e2e at
