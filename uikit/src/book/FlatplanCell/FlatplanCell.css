@@ -5,6 +5,9 @@
   position: relative; aspect-ratio: 560 / 210;
   border-radius: var(--r-paper); background: var(--page); box-shadow: var(--shadow-object);
   transition: box-shadow var(--t-move) var(--ease-out), transform var(--t-move) var(--ease-out);
+  /* each paper on its own layer: its 28 px shadow blur is rastered once with it, not again on every tile a scroll
+     of the whole book brings in (a GPU-less raster spent ~1 s of a 3 s 120-page scroll on it; flaky-master-tags-t9) */
+  will-change: transform;
 }
 /* the cover and the back cover: one page in the right or the left half of the cell */
 .pk-fp-cell:is([data-kind="cover"], [data-kind="back"]) .pk-fp-half { display: flex; aspect-ratio: 560 / 210; }
