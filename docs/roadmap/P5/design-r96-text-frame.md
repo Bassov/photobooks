@@ -20,3 +20,11 @@ Title: Bug: /next-roadmap-item design-r96-text-frame
 - Prod only: no `uikit/**`, no `e2e/kit-*`; files owned by open PR #1337 (EditorScreen, DesignHost, slots
   Grid/Guides, grid/**, masters/**, frame TableArea/place, paper/usePaper, MasterEdit, kitMasters, knip.json) and
   live P33c / P11d files are not edited.
+
+## Done
+
+Design's Text tool (click and drag, `useTextTool.ts` `makeTextFrame`) makes a Body frame in one `addTextFrame` step (the
+op takes an optional `styleId`); a text frame's panel is `Text` then the photo frame's `Frame` slot. Caret deviation:
+10.22 px at Fit (Caption was 8.21), not within 0.5 px of the kit's 9.71: the engine's Body line height is 1.5 against
+the kit's 1.45 (core `TEXT_STYLES`, shared with the PDF, out of scope); e2e pins the engine line ±0.5 px and the kit
+±0.6 px.
