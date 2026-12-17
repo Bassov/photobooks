@@ -587,14 +587,17 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-place-replace](roadmap/P5/polka-place-replace.md) — Bug: /next-roadmap-item polka-place-replace
 - [ ] [feature] [polka-crop](roadmap/P5/polka-crop.md) — Bug: /next-roadmap-item polka-crop
 - [ ] [feature] [polka-designed-spread](roadmap/P5/polka-designed-spread.md) — Bug: /next-roadmap-item polka-designed-spread
+- [ ] [feature] [polka-design-panel](roadmap/P5/polka-design-panel.md) — Bug: /next-roadmap-item polka-design-panel
 - [ ] [lite] [review-f11-large-folder-pace](roadmap/P5/review-f11-large-folder-pace.md) — Bug: /next-roadmap-item review-f11-large-folder-pace
 - [ ] [lite] [review-f16-worker-respawn](roadmap/P5/review-f16-worker-respawn.md) — Bug: /next-roadmap-item review-f16-worker-respawn
 - [ ] [feature] [polka-layouts-sheet](roadmap/P5/polka-layouts-sheet.md) — Bug: /next-roadmap-item polka-layouts-sheet
 - [ ] [feature] [polka-layouts-custom](roadmap/P5/polka-layouts-custom.md) — Bug: /next-roadmap-item polka-layouts-custom
 - [ ] [feature] [polka-design-surface](roadmap/P5/polka-design-surface.md) — Bug: /next-roadmap-item polka-design-surface
 - [ ] [lite] [fill-book-gap-flake](roadmap/P5/fill-book-gap-flake.md) — Bug: /next-roadmap-item fill-book-gap-flake
+- [ ] [lite] [fv2-complexity-lint](roadmap/P5/fv2-complexity-lint.md) — Bug: /next-roadmap-item fv2-complexity-lint
 - [ ] [feature] [polka-cover-photo](roadmap/P5/polka-cover-photo.md) — Bug: /next-roadmap-item polka-cover-photo
 - [ ] [feature] [polka-cover-design-bar](roadmap/P5/polka-cover-design-bar.md) — Bug: /next-roadmap-item polka-cover-design-bar
+- [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
