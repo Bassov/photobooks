@@ -43,6 +43,26 @@ function context(): SlotContext {
   }
 }
 
+/** A published catalog of two books (`books/k<i>/`) in a document whose base is `base()` at each read. */
+function publishedContext(base: () => string): SlotContext {
+  const input = sampleShelf(2, '')
+  if (input.kind !== 'catalog') throw new Error('not a catalog')
+  const published = {
+    ...input,
+    books: input.books.map((b, i) => ({ ...b, href: `books/k${String(i)}/` })),
+  }
+  return {
+    doc: {
+      get baseURI() {
+        return base()
+      },
+    } as Document,
+    host: document.createElement('div'),
+    input: published,
+    data: shelfDataOf(published.site, published.books, ''),
+  }
+}
+
 describe('the stand-in slots (rd-prod-w8 §4)', () => {
   it('reader (P48a): the product’s faces in the reader, and an opening made from it', () => {
     const part = readerSlot(context())
@@ -81,8 +101,55 @@ describe('the stand-in slots (rd-prod-w8 §4)', () => {
     expect(reading.open).not.toHaveBeenCalled()
   })
 
-  it('address: no start, no reading options, nothing attached until P48b', () => {
-    expect(addressSlot(context())).toEqual({})
+  it('address (P48b): the reader tells it where it is, full screen is the whole page', () => {
+    const part = addressSlot(context())
+    expect(part.start).toBeUndefined()
+    expect(typeof part.reading?.onAt).toBe('function')
+    expect(part.reading?.root).toBe(document.documentElement)
+    expect(typeof part.attach).toBe('function')
+  })
+
+  it('address: a page with no window writes no address', () => {
+    const doc = document.implementation.createHTMLDocument('')
+    expect(addressSlot({ ...context(), doc })).toEqual({})
+  })
+
+  it('address: a book page opens its book through the reader’s opening once the shelf is ready', async () => {
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', {
+      configurable: true,
+      value: () => Promise.resolve(),
+    })
+    const ctx = bookContext('lake')
+    ctx.host.innerHTML = '<div class="ps-app is-ready"></div>'
+    const reading = fakeReading()
+    const book = need((ctx.data.books as Book[])[0])
+    const onOpen = need(readerSlot(ctx).open?.(reading))
+    const shelf = { sel: 0, select: vi.fn(), destroy: vi.fn() }
+    const detach = need(addressSlot(ctx).attach)({ shelf, reading })
+    await vi.waitFor(() => {
+      expect(reading.open).toHaveBeenCalledWith(book, 0)
+    })
+    expect(typeof onOpen).toBe('function')
+    expect(shelf.select).toHaveBeenCalledWith(0, { instant: true })
+    detach()
+    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+  })
+
+  it('reader: a book.json asked after the address moved still resolves from the home', async () => {
+    let base = 'https://me.test/site/'
+    const ctx = publishedContext(() => base)
+    const get = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('', { status: 404 }))
+    const reading = fakeReading()
+    const open = need(readerSlot(ctx).open?.(reading))
+    base = 'https://me.test/site/books/k0/'
+    open(need((ctx.data.books as Book[])[1]), 0)
+    await vi.waitFor(() => {
+      expect(reading.say).toHaveBeenCalledWith(DID_NOT_OPEN)
+    })
+    expect(get).toHaveBeenCalledWith('https://me.test/site/books/k1/book.json')
+    get.mockRestore()
   })
 
   it('head: writes nothing when it starts (the page wrote its head)', () => {

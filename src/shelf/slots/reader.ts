@@ -1,5 +1,6 @@
 import type { SiteBookData } from '../../site/siteInput'
 import type { Reading, ReadingOptions, ShelfOptions } from '../kit'
+import { opened } from '../reader/address'
 import { loadBookData } from '../reader/bookData'
 import { createOpener } from '../reader/openBook'
 import type { Slot, SlotContext } from './context'
@@ -18,10 +19,12 @@ function loaderOf({ input, doc }: SlotContext) {
     const own: SiteBookData = input
     return () => Promise.resolve(own)
   }
+  // the home's address, read once: the address moves to a book's page while it is read
+  const base = doc.baseURI
   return (at: number) => {
     const entry = input.books[at]
     return entry
-      ? loadBookData(entry, at, doc.baseURI)
+      ? loadBookData(entry, at, base)
       : Promise.reject(new Error(`no book ${String(at)}`))
   }
 }
@@ -37,5 +40,8 @@ export const readerSlot: Slot<ReaderPart> = (ctx) => {
     load: loaderOf(ctx),
     author: ctx.input.site.author ?? '',
   })
-  return { reading: { face: opener.face }, open: opener.onOpen }
+  return {
+    reading: { face: opener.face },
+    open: (reading) => opened(reading, opener.onOpen(reading)),
+  }
 }
