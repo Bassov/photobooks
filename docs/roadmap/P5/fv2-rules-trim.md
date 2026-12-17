@@ -31,4 +31,4 @@ FV2-7: first deletion of `delete`-class agent rules (PR #1297 "Proposed follow-u
 
 ## Done
 
-Rules total 930 → 891 lines, `rules.maxLines` 929 → 891. Deleted 32 `delete`-class rows (AGENTS.md commands table, planning-reviewer copies of `rules.*`, ui-review anti-slop + product-UI duplicates) and the data-model schemaVersion number; one pointer each. The agent-loop pointer table and "How:" lines live in `docs/agent-loop.md` and stay there (off limits while #1320 is open): follow-up after #1320 merges.
+Rules total 930 → 873 lines on the branch (874 after merging main's #1320 line), `rules.maxLines` 929 → 874. Deleted 47 `delete`-class rows (AGENTS.md commands table, planning-reviewer copies of `rules.*`, ui-review anti-slop + product-UI duplicates, the agent-loop pointer table and its "How:" lines) and the data-model schemaVersion number; one pointer each.
