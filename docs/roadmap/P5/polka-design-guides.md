@@ -12,13 +12,13 @@ take part), lane `design-grid`, after P23a and P24a. UI ref: kit `layout-grids-r
 away", "A master's guide", "Snap on a guide", "Snap to a column", "Snap off", "Equal gaps". D8: no interface size,
 no 125/150 % checks. D9: never raise missing Cyrillic.
 
-- [ ] `design/slots/Guides.tsx` + `design/guides/GuidesLayer.tsx` (+ tests): kit `GuideLine`, `Rulers` with
+- [x] `design/slots/Guides.tsx` + `design/guides/GuidesLayer.tsx` (+ tests): kit `GuideLine`, `Rulers` with
       `rulersMath`'s origin and the kit's ticks (door lines already in `src/polka/kitDesign.ts`).
-- [ ] `design/guides/useGuides.ts` (+ test): pulled out of a ruler → `addGuide`, step `Add guide`; a drag →
+- [x] `design/guides/useGuides.ts` (+ test): pulled out of a ruler → `addGuide`, step `Add guide`; a drag →
       `moveGuide`; let go on its ruler → `removeGuide`; a locked guide and a master's guide do not move
       (`Guide locked`); guides have no selected state. `addGuide`, `moveGuide`, `removeGuide` are steps in
       `bookHistory.ts` already: no edit there.
-- [ ] `e2e/polka-design-guides.spec.ts`: G3 (three steps undone in order, `Add guide` named), G4 (snap on a guide /
+- [x] `e2e/polka-design-guides.spec.ts`: G3 (three steps undone in order, `Add guide` named), G4 (snap on a guide /
       column / off / equal gaps: lines and labels), G5 (a master's guides in the master's colour, not movable), G8
       (`guides` (7), `rulers` (5), `guides-overhang` (2) behaviours with a place); rects within 0.5 px of
       `/uikit/#/full/<slug>?scenario=<name>&still=1`; paint checks for what is seen.
