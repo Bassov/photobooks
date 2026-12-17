@@ -135,19 +135,26 @@ The site cover title (CSS and GL, home, room and Preview) SHALL use the book's T
 
 ### Requirement: Shelf entry
 
-`shelf.html` SHALL mount the kit's shelf from the product's site data in a bundle of its own (no module of `src/polka`,
-`src/ui`, `src/editor`, no three.js; React only in the page faces' lazy chunk), the site root as the window's box. With
+`site.html` SHALL mount the kit's shelf from the product's site data in a bundle of its own (no module of `src/polka`,
+`src/ui`, `src/editor`, no three.js; React only in the page faces' lazy chunk), the site root as the window's box, and
+every exported and published site SHALL be written with this bundle (no three.js chunk, no `siteSystem` CSS). With
 no `#site-data` it SHALL show the sample site, and `?books=<n>` the first n books of the kit's sample sets. Cover
-titles SHALL use Inter Variable or Lora Variable; the chrome keeps the kit's face; no app setting is read.
+titles SHALL use Inter Variable or Lora Variable; the chrome keeps the kit's face; no app setting is read. A catalog
+entry without `design` (a site written before it) SHALL draw `designOf`'s default.
 
 #### Scenario: Eight sample books
 
-- **WHEN** `shelf.html?books=8` is opened at 1440 × 900
+- **WHEN** `site.html?books=8` is opened at 1440 × 900
 - **THEN** the header, the eight books, the label, the count and the footer stand where the kit's `8 books` has them
+
+#### Scenario: An exported site
+
+- **WHEN** a site exported from the editor is served and its home opened
+- **THEN** the shelf shows its books; Enter opens the book in hand, → turns and `+` zooms, with no failed request
 
 ### Requirement: Shelf reader
 
-On `shelf.html`, Enter or a press on the book in hand SHALL read that book's `book.json` (beside its page, same
+On `site.html`, Enter or a press on the book in hand SHALL read that book's `book.json` (beside its page, same
 origin), keep the book in hand until the pages about to show are decoded and then open the kit's reader, each page
 drawn by the product's page face. A `book.json` that does not come SHALL leave the book closed in hand with the
 site's message `This book did not open`. On a phone a page with nothing on it SHALL not be a card; there are no
@@ -155,7 +162,7 @@ photo credits and the title card's author is the site's.
 
 #### Scenario: Opening a book
 
-- **WHEN** Enter is pressed on the book in hand of `shelf.html?books=8`
+- **WHEN** Enter is pressed on the book in hand of `site.html?books=8`
 - **THEN** the reader opens at the book's title with the kit's bar, and → turns to its first spread
 
 ### Requirement: Shelf address
