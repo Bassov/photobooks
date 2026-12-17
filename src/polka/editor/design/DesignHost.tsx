@@ -7,7 +7,7 @@ import {
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { PaperBox, Slot } from '../../kitBook'
-import { DesignTable, Layers } from '../../kitDesign'
+import { DesignTable } from '../../kitDesign'
 import { spreadBox } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
@@ -20,6 +20,8 @@ import { Grid } from './slots/Grid'
 import { Guides } from './slots/Guides'
 import { MasterItems } from './slots/MasterItems'
 import { Menu } from './slots/Menu'
+import { SelectLayer } from './select/SelectLayer'
+import { usePress } from './select/usePress'
 import { Select } from './slots/Select'
 import { Typing } from './slots/Typing'
 import { useCrop } from './state/crop'
@@ -44,7 +46,8 @@ export interface DesignHostProps {
 /**
  * Design's table (Spec rd-prod-w3 §4, §6 P22a): the kit's `DesignTable` around P09b's table and camera; under the
  * camera the kit's `Layers` over the product's `Paper` at the spread's 100 % box; Design's bar under the spread.
- * The wave's slots stand in until their items replace them. The picked frame is the view's (P23a: the selection).
+ * The wave's slots stand in until their items replace them. The picked frames, the press and their lines are
+ * Select's (P23a): `usePress` on the table, `SelectLayer` around `Layers`.
  */
 export function DesignHost({
   spreadId,
@@ -70,6 +73,7 @@ export function DesignHost({
   const held = useHeld()
   const typing = useTyping()
   const crop = useCrop()
+  const press = usePress(id)
 
   const index = ids.indexOf(id)
   const pages = index < 0 ? '' : pageLabel(index, ids.length)
@@ -86,7 +90,12 @@ export function DesignHost({
     <>
       {/* beside the table in React's tree too: a press in the panel never reaches the table's handlers */}
       <PanelHost spreadId={id} panelRest={panelRest} headerOf={headerOf} />
-      <DesignTable pages={pages} tool={tool} typing={typing?.frameId ?? null}>
+      <DesignTable
+        pages={pages}
+        tool={tool}
+        typing={typing?.frameId ?? null}
+        {...press}
+      >
         {band}
         <TableArea
           over={
@@ -96,12 +105,14 @@ export function DesignHost({
             </>
           }
         >
-          <Layers
+          <SelectLayer
+            spreadId={id}
             paper={
               <Paper
                 spreadId={id}
                 width={box.width}
                 parts={{ Box: PaperBox, Slot }}
+                under={<Grid />}
               />
             }
             pages={pages}
@@ -109,18 +120,14 @@ export function DesignHost({
             frames={frames}
             angles={angles}
             size={{ w: box.width, h: box.height }}
-            selected={frames
-              .filter((f) => f.id === view.pickedFrame)
-              .map((f) => f.id)}
             snap={held.snap}
-            under={<Grid />}
             masters={<MasterItems />}
             typed={typing?.frameId ?? null}
             typing={() => <Typing />}
             crop={crop === null ? null : { id: crop, box: <Crop /> }}
           />
           <Guides />
-          <Select />
+          <Select spreadId={id} />
         </TableArea>
         <Menu />
       </DesignTable>

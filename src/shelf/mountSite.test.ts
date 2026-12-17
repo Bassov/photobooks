@@ -61,9 +61,13 @@ describe('mountSite', () => {
     const input = sampleShelf(3, 'https://app.example')
     const site = mountSite(el, input)
     expect(el.querySelectorAll('.ps-app')).toHaveLength(1)
-    expect(
-      need(el.querySelector<HTMLElement>('.ps-credits-btn'), 'credits').hidden,
-    ).toBe(true)
+    // absent, not merely hidden: no button, no sheet, no sample's sentence
+    expect(el.querySelector('.ps-credits-btn')).toBeNull()
+    expect(el.querySelector('.ps-sheet')).toBeNull()
+    expect(el.querySelector('#ps-credits-h')).toBeNull()
+    // (the sample shelf's owner is named Nora Vale too: the sheet's sentence is what must be gone)
+    expect(el.textContent).not.toContain('is not a real person')
+    expect(el.textContent).not.toContain('Photo credits')
     expect(el.querySelector('.ps-make')?.getAttribute('href')).toBe(
       'https://app.example',
     )

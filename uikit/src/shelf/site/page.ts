@@ -31,6 +31,9 @@ export interface PageOptions {
   /** Where `Make your own` leads; absent: the button stands without a link; `null`: it is not drawn, and
    *  `Made with Polka` stands alone in the footer. */
   makeHref?: string | null | undefined
+  /** `false`: a real site has no photo credits, so the page writes neither `Photo credits` nor its sheet, and the
+   *  footer's logo is the plain one (as `noScriptMarkup`'s). Absent or `true`: the kit's sample shelf, with both. */
+  credits?: boolean | undefined
 }
 
 /** One book of the shelf's no-script list (rd-prod-w8-1 §2.3): `color` is the tick's, `page` sizes it. */
@@ -92,7 +95,7 @@ export function labelFacts(book: Pick<Book, "year" | "page" | "pageCount" | "spr
 }
 
 /** The site's `.ps-app` and all it holds before the scene starts, as one string. */
-export function pageMarkup(owner: ShelfOwner, { makeHref }: PageOptions = {}): string {
+export function pageMarkup(owner: ShelfOwner, { makeHref, credits = true }: PageOptions = {}): string {
   return `<div class="ps-app" tabindex="-1">
   <div class="ps-wash" aria-hidden="true"><i></i><i></i></div>
   <header class="ps-top">
@@ -108,19 +111,22 @@ export function pageMarkup(owner: ShelfOwner, { makeHref }: PageOptions = {}): s
     </div>
   </section>
   <div class="ps-rack"><p class="ps-rack-hint">Run your thumb along the spines</p></div>
-  ${foot(makeHref, true)}
+  ${foot(makeHref, credits)}
   <div class="ps-b3d-shadows" aria-hidden="true"></div>
   <div class="ps-b3d-stage" aria-hidden="true"></div>
   <div class="ps-b3d-stage ps-hand-out is-out" aria-hidden="true"></div>
-  <div class="ps-b3d-stage ps-hand" aria-hidden="true"></div>
+  <div class="ps-b3d-stage ps-hand" aria-hidden="true"></div>${credits ? SHEET : ""}</div>`
+}
+
+/** The sample shelf's photo credits sheet (closed); its list is filled by `shelf.ts`. */
+const SHEET = `
   <div class="ps-sheet" hidden>
     <div class="ps-sheet-in" role="dialog" aria-labelledby="ps-credits-h">
       <div class="ps-sheet-head"><h2 id="ps-credits-h">Photo credits</h2><button class="ps-icon ps-credits-x" type="button" aria-label="Close">${SVG_X}</button></div>
       <p class="ps-sheet-lead">Nora Vale is not a real person. The photographs in these books are by the people below, used under their licences and cropped to fit the pages.</p>
       <ul class="ps-sheet-list"></ul>
     </div>
-  </div></div>`
-}
+  </div>`
 
 /** A tick's colour is written only as `#rgb` / `#rrggbb`; anything else is the list's `--ink-3`. */
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i

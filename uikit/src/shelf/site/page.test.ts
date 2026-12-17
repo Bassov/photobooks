@@ -51,6 +51,34 @@ describe("pageMarkup", () => {
     const foot = parse(pageMarkup(OWNER, { makeHref: null })).querySelector(".ps-foot")
     expect([...(foot?.children ?? [])].map((c) => c.className)).toEqual(["ps-made"])
   })
+
+  it("credits: false writes no Photo credits, no sheet and no sample sentence; the footer's logo is the plain one", () => {
+    const off = pageMarkup(OWNER, { makeHref: "#/make", credits: false })
+    for (const s of ["ps-credits-btn", "ps-credits-x", "ps-credits-h", "ps-sheet", "Nora Vale is not", "Photo credits"])
+      expect(off, s).not.toContain(s)
+    const app = need(parse(off).firstElementChild)
+    expect(app.lastElementChild?.className).toBe("ps-b3d-stage ps-hand")
+    // the footer is noScriptMarkup's, logo and all
+    const plain = parse(noScriptMarkup(OWNER, { makeHref: "#/make" })).querySelector(".ps-foot")?.outerHTML
+    expect(app.querySelector(".ps-foot")?.outerHTML).toBe(plain)
+    expect(app.querySelector(".ps-made-logo svg")?.hasAttribute("style")).toBe(false)
+  })
+
+  it("credits absent or true: the button, the closed sheet with its sentence, the styled logo", () => {
+    const on = pageMarkup(OWNER, { makeHref: "#/make" })
+    expect(pageMarkup(OWNER, { makeHref: "#/make", credits: true })).toBe(on)
+    const app = need(parse(on).firstElementChild)
+    expect(app.querySelector(".ps-credits-btn")?.getAttribute("aria-label")).toBe("Photo credits")
+    const sheet = need(app.querySelector<HTMLElement>(".ps-sheet"))
+    expect(app.lastElementChild).toBe(sheet)
+    expect(sheet.hidden).toBe(true)
+    expect(sheet.querySelector(".ps-sheet-in")?.getAttribute("aria-labelledby")).toBe("ps-credits-h")
+    expect(sheet.querySelector("#ps-credits-h")?.textContent).toBe("Photo credits")
+    expect(sheet.querySelector(".ps-credits-x")?.getAttribute("aria-label")).toBe("Close")
+    expect(sheet.querySelector(".ps-sheet-lead")?.textContent).toMatch(/^Nora Vale is not a real person\./)
+    expect(sheet.querySelector(".ps-sheet-list")?.children).toHaveLength(0)
+    expect(app.querySelector(".ps-made-logo svg")?.getAttribute("style")).toMatch(/^height:15px;/)
+  })
 })
 
 describe("noScriptMarkup", () => {
