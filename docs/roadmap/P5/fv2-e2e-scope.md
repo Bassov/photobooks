@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item fv2-e2e-scope
+Status: done
 
 Factory v2 option Г (Owner 2026-12-16): a PR's `integration` e2e runs only the specs its diff touches; the full e2e runs on `main` by schedule. Gate change.
 
