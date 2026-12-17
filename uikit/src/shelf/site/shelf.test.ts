@@ -6,6 +6,11 @@ import { mountShelf, type Shelf, type ShelfOptions } from "./shelf"
 const OWNER = { name: 'Nora "Vale" & <Co>', line: "Books by Nora Vale." }
 const MAKE = "#/screen/start?a=1&b=2"
 
+const need = <T,>(v: T | null | undefined): T => {
+  if (v == null) throw new Error("missing")
+  return v
+}
+
 const hosts: HTMLElement[] = []
 function mount(over: Partial<ShelfOptions> = {}) {
   const host = document.createElement("div")
@@ -125,13 +130,29 @@ describe("mountShelf's page", () => {
 })
 
 describe("mountShelf's switches", () => {
-  it("credits: false leaves no Photo credits in the footer, whatever seriesBySlug holds", async () => {
+  it("credits: false writes no Photo credits and no sheet, whatever seriesBySlug holds; Escape and the wheel go on", async () => {
     const books = sets.first(2)
-    const { host } = mount({ books, seriesBySlug, credits: false, start: { credits: true } })
-    const button = host.querySelector<HTMLElement>(".ps-credits-btn")
-    expect(button?.hidden).toBe(true)
+    const { host, shelf } = mount({ books, seriesBySlug, credits: false, start: { credits: true } })
+    expect(host.querySelector(".ps-credits-btn")).toBeNull()
+    expect(host.querySelector(".ps-credits-x")).toBeNull()
+    expect(host.querySelector(".ps-sheet")).toBeNull()
+    expect(host.textContent).not.toContain("Nora Vale is not")
+    // start.credits opens nothing: the shelf comes ready with no sheet
     await vi.waitFor(() => expect(host.querySelector(".ps-app.is-ready")).not.toBeNull(), { timeout: 4000 })
-    expect(host.querySelector<HTMLElement>(".ps-sheet")?.hidden).toBe(true)
+    expect(host.querySelector(".ps-sheet")).toBeNull()
+    // the keys reach the shelf (no sheet to close first)
+    const app = need(host.querySelector<HTMLElement>(".ps-app"))
+    const sel = shelf.sel
+    app.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+    app.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+    expect(shelf.sel).not.toBe(sel)
+  })
+
+  it("credits: false on an empty shelf: no button to hide, the empty line stands", () => {
+    const { host } = mount({ credits: false })
+    expect(host.querySelector(".ps-credits-btn")).toBeNull()
+    expect(host.querySelector(".ps-sheet")).toBeNull()
+    expect(host.querySelector(".ps-empty")?.textContent).toBe("No books on this shelf yet.")
   })
 
   it("credits absent: the footer keeps Photo credits and the start's sheet opens", async () => {

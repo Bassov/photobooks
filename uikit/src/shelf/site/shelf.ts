@@ -148,7 +148,10 @@ function noScriptPage(host: HTMLElement, root: SiteRoot, opts: ShelfOptions): Sh
 function emptyShelf(app: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf {
   const q = (sel: string) => app.querySelector<HTMLElement>(sel) as HTMLElement
   app.classList.add("is-empty")
-  for (const sel of [".ps-count", ".ps-label", ".ps-credits-btn"]) q(sel).hidden = true
+  for (const sel of [".ps-count", ".ps-label"]) q(sel).hidden = true
+  // a page written with `credits: false` has no button to hide
+  const creditsBtn = app.querySelector<HTMLElement>(".ps-credits-btn")
+  if (creditsBtn) creditsBtn.hidden = true
   app.append(Object.assign(document.createElement("p"), { className: "ps-empty", textContent: NO_BOOKS }))
   let dead = false
   void (document.fonts?.ready || Promise.resolve()).then(() =>
@@ -179,10 +182,10 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   const root = siteRoot(host)
   if (opts.hold === "noscript") return noScriptPage(host, root, opts)
   // the demo's `.app`: it fills the root, takes the keys and holds everything the shelf draws
-  host.insertAdjacentHTML("beforeend", pageMarkup(owner, { makeHref: opts.makeHref }))
+  // `credits: false` (a real site): no `Photo credits` and no sheet in the page at all
+  host.insertAdjacentHTML("beforeend", pageMarkup(owner, { makeHref: opts.makeHref, credits: opts.credits !== false }))
   const app = host.lastElementChild as HTMLElement
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
-  if (opts.credits === false) q(".ps-credits-btn").hidden = true
   if (!books.length) return emptyShelf(app, root, opts)
   const room = q(".ps-room"),
     stage = q(".ps-b3d-stage:not(.ps-hand):not(.ps-hand-out)"),
@@ -200,9 +203,11 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     labelIn = q(".ps-label-in"),
     hintEl = q(".ps-hint"),
     openBtn = q<HTMLButtonElement>(".ps-open"),
-    sheet = q(".ps-sheet"),
-    creditsBtn = q<HTMLButtonElement>(".ps-credits-btn"),
-    creditsX = q<HTMLButtonElement>(".ps-credits-x")
+    // the credits sheet and its two buttons: absent on a page written with `credits: false`
+    sheet = app.querySelector<HTMLElement>(".ps-sheet"),
+    creditsBtn = app.querySelector<HTMLButtonElement>(".ps-credits-btn"),
+    creditsX = app.querySelector<HTMLButtonElement>(".ps-credits-x")
+  const sheetOpen = () => !!sheet && !sheet.hidden
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches
   const coarse = matchMedia("(pointer: coarse)").matches
   // a line of facts: each one its own span, kept apart by a gap (no dot between them)
@@ -1417,7 +1422,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   listen(app, "pointerdown", () => app.classList.remove("is-kbd"), { capture: true })
   listen(app, "keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (!sheet.hidden) {
+    if (sheetOpen()) {
       if (e.key === "Escape") closeCredits()
       return
     }
@@ -1456,7 +1461,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
     "wheel",
     (e) => {
       const r = geo?.row
-      if (e.ctrlKey || !r || mode !== "row" || !sheet.hidden) return
+      if (e.ctrlKey || !r || mode !== "row" || sheetOpen()) return
       e.preventDefault()
       const d = wheelPx(e, geo?.W ?? app.clientWidth)
       if (!d) return
@@ -1601,7 +1606,8 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
 
   /* ───────────────────────── credits ───────────────────────── */
 
-  {
+  // the sheet's list, filled only where the page has the sheet
+  if (sheet) {
     const LICENCE_URL: Record<string, string> = {
       "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
       "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/",
@@ -1664,19 +1670,25 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       list.append(li)
     }
   }
-  function openCredits() {
-    sheet.hidden = false
-    creditsX.focus({ preventScroll: true })
+  // the sheet's three parts are written together or not at all (`pageMarkup`'s `credits`); with none, opening and
+  // closing do nothing
+  let openCredits = () => {}
+  let closeCredits = () => {}
+  if (sheet && creditsBtn && creditsX) {
+    openCredits = () => {
+      sheet.hidden = false
+      creditsX.focus({ preventScroll: true })
+    }
+    closeCredits = () => {
+      sheet.hidden = true
+      creditsBtn.focus({ preventScroll: true })
+    }
+    listen(creditsBtn, "click", openCredits)
+    listen(creditsX, "click", closeCredits)
+    listen(sheet, "click", (e) => {
+      if (e.target === sheet) sheet.hidden = true
+    })
   }
-  function closeCredits() {
-    sheet.hidden = true
-    creditsBtn.focus({ preventScroll: true })
-  }
-  listen(creditsBtn, "click", openCredits)
-  listen(creditsX, "click", closeCredits)
-  listen(sheet, "click", (e) => {
-    if (e.target === sheet) sheet.hidden = true
-  })
 
   /* ───────────────────────── arrival ───────────────────────── */
 
@@ -1749,7 +1761,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
       app.classList.add("is-kbd")
       focusEl.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
     } else if (host.closest(".pk-full")) app.focus({ preventScroll: true }) // full view: the keys are the shelf's
-    if (s?.credits && opts.credits !== false) openCredits()
+    if (s?.credits) openCredits() // a page without the sheet: nothing opens
   }
 
   let rs = 0
