@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { assertDocumentFitsViewport } from './fixtures/assertDocumentFitsViewport'
+import { waitForFramePhotosReady } from './fixtures/framePhotosReady'
 import { pixelsAt } from './fixtures/paintProbe'
 import { standInPng } from './fixtures/samplePhotos'
 
@@ -204,10 +205,11 @@ const slider = (page: Page, name: string) =>
   section(page).getByRole('slider', { name })
 const ring = (page: Page) => page.locator('.po-crop-ring')
 const line = (page: Page) => page.locator('.po-crop-line')
-const pale = (page: Page) => page.locator('.po-crop-pale .po-paper-photo-image')
+const PALE_IMAGE = '.po-crop-pale .po-paper-photo-image'
+const pale = (page: Page) => page.locator(PALE_IMAGE)
 /** The frame's own photo on the paper (not the pale one). */
-const own = (page: Page, id: string) =>
-  page.locator(`.po-paper-print [data-frame-id="${id}"] img.spread-frame-image`)
+const ownImage = (id: string) =>
+  `.po-paper-print [data-frame-id="${id}"] img.spread-frame-image`
 
 /** The Undo button's tooltip words (React Aria shows it after a pointer move, nothing focused). */
 async function undoWords(page: Page): Promise<string> {
@@ -249,20 +251,41 @@ async function dragSlider(page: Page, name: string, dx: number) {
  *  extent's line on them. */
 async function expectOnePicture(page: Page, id: string) {
   await expect(pale(page)).toHaveCount(1)
-  const box = (e: Element) => {
-    const r = e.getBoundingClientRect()
-    return {
-      x: r.x,
-      y: r.y,
-      width: r.width,
-      height: r.height,
-      src: (e as HTMLImageElement).currentSrc,
-    }
-  }
-  const [a, b] = await Promise.all([
-    pale(page).evaluate(box),
-    own(page, id).evaluate(box),
-  ])
+  // the frame first paints the painter fixture's 8 px preview, then swaps in its tier: wait for the tier, then for
+  // both pictures to finish loading what they were given (a swap in flight leaves `currentSrc` on the old picture)
+  await waitForFramePhotosReady(
+    page.locator(`.po-paper-print [data-frame-id="${id}"]`),
+  )
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([paleSel, ownSel]) =>
+          [paleSel, ownSel].every((sel) => {
+            const img = document.querySelector<HTMLImageElement>(sel)
+            return img !== null && img.complete && img.currentSrc === img.src
+          }),
+        [PALE_IMAGE, ownImage(id)] as const,
+      ),
+    )
+    .toBe(true)
+  // both read in one task: no swap between them
+  const [a, b] = await page.evaluate(
+    ([paleSel, ownSel]) =>
+      [paleSel, ownSel].map((sel) => {
+        const e = document.querySelector<HTMLImageElement>(sel)
+        if (e === null) throw new Error(sel)
+        const r = e.getBoundingClientRect()
+        return {
+          x: r.x,
+          y: r.y,
+          width: r.width,
+          height: r.height,
+          src: e.currentSrc,
+        }
+      }),
+    [PALE_IMAGE, ownImage(id)] as const,
+  )
+  if (a === undefined || b === undefined) throw new Error('no pictures')
   expect(a.src).not.toBe('')
   expect(a.src).toBe(b.src)
   expect(edgesApart(a, b)).toBeLessThanOrEqual(0.01)
