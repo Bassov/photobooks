@@ -388,6 +388,11 @@ test.describe('spread-list-panel: carried by the real pointer (WB01)', () => {
     const x0 = COL(3) + 10
     const y0 = LABEL_Y(0)
     await page.mouse.move(x0, y0)
+    // the pointer on the label row hovers the cell: its paper lifts 4 px in 240 ms. The press lands after the lift,
+    // so the hand's place below is the paper's at rest, not the hover's (a press inside the lift left it 0–4 px high)
+    const paper = cell(page, '3–4').locator('.pk-fp-paper')
+    await animationsSettled(paper)
+    expect(await css(paper, 'transform')).toBe('matrix(1, 0, 0, 1, 0, -4)')
     await page.mouse.down()
     await page.mouse.move(x0 + 3, y0)
     await expect(hand(page)).toHaveCount(0)
