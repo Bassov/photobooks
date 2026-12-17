@@ -15,7 +15,8 @@
 ## Touch-set & Test Plan
 
 - Files: `src/polka/editor/masters/items/{ItemsLayer.tsx,itemsModel.ts,useItemMenu.ts,changedHeader.ts,items.css}`
-  (+ tests), `src/polka/editor/design/slots/{MasterItems.tsx,slots.test.ts}`, `src/polka/editor/frame/stepWords.ts`
+  (+ tests, `testing/itemsBook.ts`), `src/polka/editor/design/slots/MasterItems.tsx`, `src/polka/editor/slots/Design.tsx`
+  (`headerOf`), `src/polka/editor/frame/stepWords.ts`
   (`Change on this spread`, `Hide on this spread`, `Reset to master`), `e2e/polka-master-items.spec.ts`,
   `docs/roadmap/P5/polka-master-items.md`.
 - `items.css`: layout only, no colour, no new token (css-tokens gate).
