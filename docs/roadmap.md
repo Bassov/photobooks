@@ -637,6 +637,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [pdf-pages](roadmap/P5/pdf-pages.md) — Bug: /next-roadmap-item pdf-pages
 - [ ] [lite] [design-r97-endpaper-cells](roadmap/P5/design-r97-endpaper-cells.md) — Bug: /next-roadmap-item design-r97-endpaper-cells
+- [ ] [lite] [stryker-full-shards](roadmap/P5/stryker-full-shards.md) — Bug: /next-roadmap-item stryker-full-shards
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
