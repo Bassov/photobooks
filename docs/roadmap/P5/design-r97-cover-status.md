@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r97-cover-status
+Status: done
 
 Round 97 M290, M291 (Designer parity rd-prod-w5 p1 NOT PASS, fix in prod): on the Cover and the Endpaper screens no status line stands while a tray photo is carried, and the toasts `Photo removed from the cover` / `… from the endpaper` stand on the bar (y 740) instead of 12 px above it (kit y 690). The kit (`uikit/src/cover/**`) is the reference. D8 override: no interface size, no 125/150 % checks. D9: never raise missing Cyrillic.
 
