@@ -14,13 +14,13 @@ sits inside margins closer (z 1.04 < 1.06 → 1).
 
 ## Scope
 
-- [ ] `src/shelf/site.css`: the kit's four Newsreader faces (`uikit/public/fonts/newsreader-*-opsz-{normal,italic}`),
+- [x] `src/shelf/site.css`: the kit's four Newsreader faces (`uikit/public/fonts/newsreader-*-opsz-{normal,italic}`),
       as `uikit/public/fonts/fonts.css` declares them.
-- [ ] `scripts/vite-site-viewer-manifest.mjs` `CHROME_FACES`: the Newsreader files and `OFL-Newsreader.txt`, so the
+- [x] `scripts/vite-site-viewer-manifest.mjs` `CHROME_FACES`: the Newsreader files and `OFL-Newsreader.txt`, so the
       written site has them under `viewer/fonts/`.
-- [ ] `src/shelf/reader/bookData.ts` `openedSpreads`: a page's card slot spans its frames clipped to the page.
-- [ ] Unit: `bookData.test.ts`, `scripts/vite-site-viewer-manifest.test.mjs`.
-- [ ] e2e: `e2e/polka-site-reader-phone.spec.ts` (390 × 844 and 1440 × 900 against the kit's live `personal-site`).
+- [x] `src/shelf/reader/bookData.ts` `openedSpreads`: a page's card slot spans its frames clipped to the page.
+- [x] Unit: `bookData.test.ts`, `scripts/vite-site-viewer-manifest.test.mjs`.
+- [x] e2e: `e2e/polka-site-reader-phone.spec.ts` (390 × 844 and 1440 × 900 against the kit's live `personal-site`).
 - **Browser check:** the new e2e spec (Playwright, kit and product measured by one function).
 
 ## Done when
