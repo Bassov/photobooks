@@ -423,6 +423,36 @@ test('BM01 plays on: the rest land, the sort ≤ 460 ms each at most 9 ms apart 
   await expectBookMade(page)
 })
 
+// M316 (item design-r106-making, Designer parity rd-prod-w2 p2): the closing toast stands on the frame's region,
+// 26 px above the tray as the product's (rd-frame M188): 216 × 36 at y 740, clear of the tray (802–900), painted.
+test('M316: the closing toast stands at y 740, 26 px above the tray, on top', async ({
+  page,
+}) => {
+  await open(page, 'Reading', true)
+  await btn(page, 'Skip').click()
+  const t = toast(page, TOAST)
+  await expect(t).toBeVisible()
+  // the toast's entry settled: its box stands still
+  await expect.poll(() => t.evaluate((el) => el.getAnimations().length)).toBe(0)
+  const box = await t.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return {
+      y: r.y,
+      h: r.height,
+      bottom: r.bottom,
+      onTop: hit !== null && el.contains(hit),
+    }
+  })
+  const tray = await page
+    .locator('.pk-frame-tray')
+    .evaluate((el) => el.getBoundingClientRect().top)
+  expect(Math.abs(box.y - 740)).toBeLessThanOrEqual(1)
+  expect(Math.abs(box.h - 36)).toBeLessThanOrEqual(1)
+  expect(Math.abs(tray - box.bottom - 26)).toBeLessThanOrEqual(1)
+  expect(box.onTop).toBe(true)
+})
+
 for (const [how, act] of [
   ['Skip', (page: Page) => btn(page, 'Skip').click()],
   ['a key', (page: Page) => page.keyboard.press('k')],

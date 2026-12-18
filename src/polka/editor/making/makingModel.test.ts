@@ -1,9 +1,17 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
-import type { MakingState } from '../../../editor/session/makingStore'
-import { FLY, flyStep, LAND, SORT, sortGap } from '../../kitBook'
 import {
+  beginMaking,
+  clearMaking,
+  getMakingSnapshot,
+  reportMakingRead,
+  type MakingState,
+} from '../../../editor/session/makingStore'
+import { FLY, flyStep, LAND, SORT, sortGap } from '../../kitBook'
+import { getView, open } from '../state/view'
+import {
+  barMaking,
   canLeave,
   closingToast,
   flightOf,
@@ -13,14 +21,19 @@ import {
   holdShow,
   layingOut,
   makingPhotos,
+  makingRun,
   nextShowPhase,
   phaseMs,
+  readNow,
   setShow,
   showLeftOut,
   showStarts,
+  skipShow,
   sortCells,
   subscribeShow,
   trayPlacing,
+  useBarMaking,
+  useMakingRun,
   useTrayMaking,
   type Show,
   type ShowFlight,
@@ -234,6 +247,95 @@ describe('the words', () => {
     })
     toast.action?.onAction()
     expect(shown).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the bar and the tray while it is made (M312, M313)', () => {
+  it('the bar is in its making state while the show is on the table; the pages are planned once they fly', () => {
+    expect(barMaking(null)).toEqual({ on: false, planned: false })
+    expect(barMaking(show({ phase: 'read' }))).toEqual({
+      on: true,
+      planned: false,
+    })
+    expect(barMaking(show({ phase: 'sort' }))).toEqual({
+      on: true,
+      planned: false,
+    })
+    expect(barMaking(show({ phase: 'fly' }))).toEqual({
+      on: true,
+      planned: true,
+    })
+    expect(barMaking(show({ phase: 'book' }))).toEqual({
+      on: false,
+      planned: false,
+    })
+  })
+
+  it("counts the photos read as the making reads them, never past the book's", () => {
+    expect(readNow(null, 9)).toBe(9)
+    expect(readNow(making({ read: 3 }), 91)).toBe(3)
+    expect(readNow(making({ read: 12 }), 5)).toBe(5)
+    expect(readNow(making({ phase: 'sorting', read: 3 }), 91)).toBe(91)
+  })
+
+  it("gives the tray the making's reading row while the photos are read and sorted, none once they fly", () => {
+    const reading = making({ read: 4, total: 12 })
+    expect(makingRun(null, reading)).toBeNull()
+    expect(makingRun(show(), null)).toBeNull()
+    expect(makingRun(show({ total: 12 }), reading)).toEqual({
+      kind: 'read',
+      done: 4,
+      all: 12,
+      step: 0,
+    })
+    expect(
+      makingRun(
+        show({ phase: 'sort', total: 12 }),
+        making({ phase: 'placing' }),
+      ),
+    ).toEqual({ kind: 'read', done: 12, all: 12, step: 0 })
+    expect(makingRun(show({ phase: 'fly' }), reading)).toBeNull()
+    expect(makingRun(show({ phase: 'book' }), reading)).toBeNull()
+  })
+
+  it('Skip marks the making skipped, sends the show to the book and the view to the whole book', () => {
+    beginMaking(12)
+    setShow(show({ phase: 'fly', flight: flightOf(book) }))
+    open('s1')
+    skipShow()
+    expect(getMakingSnapshot()?.skipped).toBe(true)
+    expect(getShow()).toMatchObject({ phase: 'book', flight: null })
+    expect(getView().view).toBe('book')
+    clearMaking()
+    setShow(null)
+    skipShow()
+    expect(getShow()).toBeNull()
+  })
+
+  it("the bar's and the tray's hooks follow the show", () => {
+    beginMaking(12)
+    reportMakingRead(5, 12)
+    const bar = renderHook(() => useBarMaking())
+    const run = renderHook(() => useMakingRun())
+    expect(bar.result.current.on).toBe(false)
+    expect(run.result.current).toBeNull()
+    act(() => {
+      setShow(show({ total: 12 }))
+    })
+    expect(bar.result.current).toMatchObject({ on: true, planned: false })
+    expect(run.result.current).toMatchObject({ done: 5, all: 12 })
+    act(() => {
+      reportMakingRead(6, 12)
+    })
+    expect(run.result.current).toMatchObject({ done: 6 })
+    act(() => {
+      bar.result.current.onSkip()
+    })
+    expect(bar.result.current.on).toBe(false)
+    expect(run.result.current).toBeNull()
+    bar.unmount()
+    run.unmount()
+    clearMaking()
   })
 })
 
