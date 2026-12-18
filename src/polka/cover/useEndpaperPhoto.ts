@@ -5,7 +5,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
 import { COVER_CROP, clampCrop, type Book } from '../../core'
 import {
   dispatchBookOp,
@@ -19,10 +18,10 @@ import {
   missingAssetChecker,
 } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import { end, getCarry, subscribeCarry } from '../editor/state/carry'
 import { say } from '../editor/state/toasts'
 import type { PhotoBarToggle } from '../kitFrame'
+import { usePhotoUrl } from './usePhotoUrl'
 import {
   sheetRect,
   shownPaper,
@@ -100,10 +99,7 @@ function usePaperPicture(
     getProblemRevisionSnapshot,
     getProblemRevisionSnapshot,
   )
-  const asset = assetId === undefined ? undefined : book.assets[assetId]
-  const src = useCachedCoverUrl(
-    asset === undefined ? undefined : tryCacheKeyFromAsset(asset),
-  )
+  const src = usePhotoUrl(book, assetId)
   return {
     src,
     missing: assetId !== undefined && missingAssetChecker(revision)(assetId),
