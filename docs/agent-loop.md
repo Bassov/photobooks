@@ -45,32 +45,19 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ## Stages
 
-### 0 · Prep
+### 1–2 · Plan, plan review
 
-- `pnpm -s agent preflight` [`--slug <slug>`]: compact text run card (≤40 lines: goal clipped, skips counted, artifact rules via `pnpm -s agent instructions <id>`); `--verbose` prints the full text card; `--json` is the full machine record (launcher only, or Grep a field from a redirect). Headless: the launcher preloads the env — **do not** `source scripts/agent-env.sh` (interactive shells still source it once).
+- **Lite track (`[lite]` items):** no `openspec/changes/<slug>`, no plan review, no archive; the item and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → re-tag `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
+- **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) touching ≤3 source files (tests, e2e, docs and its own roadmap file not counted) with no spec delta is re-tagged `[lite]` right after the code map (item `Tag:` + its own `docs/roadmap.md` line together, no other index edits); growing past that re-tags it `[feature]`.
+- Plan review: `pnpm agent review-brief --out <file>`; `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite; docs-only skips the design checklist.
 
-### 1 · Plan
+### 3–4 · Apply, first B
 
-- Write OpenSpec artifacts via `pnpm agent instructions` / run card.
-- **Lite track (`[lite]` items):** no `openspec/changes/<slug>`; the roadmap item and the PR body are the plan. Skip stages 1–2 and the archive step, never 10–11: `pnpm -s agent finalize <slug>` still runs (no change dir → no delta-spec/archive; it proceeds to roadmap done, C1, C2, stamp; C1 `item-done` fails without `Status: done`; if it errors on the missing change, run `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand). Everything else stays: A, B (changed specs), `ui-review` + evidenced browser smoke when UI is in scope, stage 6 implementation reviewer on the diff, thin finish. The PR body MUST carry the plan (scope, touch-set, Done when).
-- **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) runs `[lite]` when the code map shows it touches ≤3 source files (tests, e2e, test helpers, docs and its own roadmap file not counted) and needs no spec delta / new domain behaviour. At prep, right after the code map, re-tag it `[lite]` if it meets this rule; if it grows past it (or past the escalation below), re-tag it back to `[feature]` and run the normal track. A re-tag edits the item file `Tag:` and the item's own `docs/roadmap.md` line together (`roadmap check` fails on a mismatch); no other index edits. Gates stay the same: A, B, stage 6 implementation review, `ui-review` + browser smoke when UI is in scope, CI.
-- **Escalation:** apply passes ~200 changed lines or needs a spec delta / domain behavior → stop, re-tag the item `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
-
-### 2 · Plan review
-
-- `pnpm agent review-brief --out <file>`; `openspec-planning-reviewer` once (≤1 re-review). Skip on fast-track and lite; docs-only skips design checklist.
-
-### 3 · Apply (cheap)
-
-- Implement tasks; loop **A** until green (patch base = `origin/main`).
-- **No commit.** No B / reviewers / manual-qa yet.
+- Loop **A** until green (patch base = `origin/main`); no commit, B, reviewers or manual-qa yet.
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
 - Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
 - Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
-
-### 4 · First B
-
-- Run **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit).
+- Then **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit).
 - Never skip `stryker:diff` on `src/` changes (`agent finish` runs it, 2-run cap). In-scope once: `audit:ci` / `test:lhci`.
 
 ### 5–8 · Phase commits, review
@@ -87,7 +74,6 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 ### 10–11 · Finalize
 
 - `pnpm -s agent finalize <slug>`: delta-spec sync check → archive → roadmap done (item file only) → `check:integrity` → `quality:self-check` → `stamp-green`. Prints only failures + one OK line; fix what it prints, re-run, commit.
-- Rule (lite too): the branch closes its own item. C1 `item-done` (`scripts/check-item-done.mjs`; finalize, pre-push, CI) fails a `feat|fix/<slug>` branch whose item file lacks `Status: done`.
 
 ### 12 · Thin finish
 
@@ -100,14 +86,9 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ## Stryker C-session
 
-Owner decision (c) on #267 (2026-10-29): killing mutants is not feature work. Thresholds are unchanged (diff break 85, 0 NoCoverage, no mutator excludes, no new Stryker disables, `stryker-diff` stays required).
-
+- Killing mutants is not feature work (#267); thresholds stay (diff break 85, 0 NoCoverage, no mutator excludes, no new Stryker disables, `stryker-diff` required).
 - **Feature session:** run `pnpm stryker:diff` at most twice (initial + one fix attempt with real tests). If still < 85 or NoCoverage > 0: stop fixing, open the PR anyway. The PR body has a line `stryker: deferred to C-session` followed by the survivor files (file, score, survived / NoCoverage counts).
 - **C-session:** a separate brief ([template](agent-loop/stryker-c-session-brief.md)) resumes the SAME branch/worktree (no RESET, no new PR). It adds tests only, or removes genuinely dead code; no feature work, no threshold / mutator / disable changes. It re-runs `stryker:diff` until >= 85 and 0 NoCoverage, pushes, prints the PR URL and exits.
-
-## Parallel agents
-
-Any open slug, out of order: `/next-roadmap-item <slug>` (preflight `--slug`). Claimed slug + non-overlapping touch-sets / worktrees. Item PRs never touch `docs/roadmap.md` (skill `roadmap`, Close). Do not `git merge origin/main` in preflight/finish/apply on the happy path. Behind main without conflicts is OK for PR create.
 
 ## Harnesses
 

@@ -2,15 +2,10 @@ schema: spec-driven
 
 context: |
   Quality bar:
-  - Gates (quality/gates.json): `typecheck` (tsconfig strict flags), `lint` (--max-warnings=0), `perf` + Lighthouse CI (`src/perf/budgets.ts`, budget.json); pr-policy ratchet fails any weaker gate or Stryker disable over mutation.disableBudget
-  - Property-based tests via @fast-check/vitest (numRuns ~100 local; higher in CI)
   - Tests MUST exercise public APIs (no private/`as any`/deep-internal hacks), shared fixtures, mock I/O boundaries only: skill `write-tests`
   - Repeated review finding → automated check in the same change. No findings journal
   - Necessary minimum (artifacts + prod code): reuse ladder exists → codebase → platform → installed dep → new code. Tests are exempt
-
-  Doc budget:
-  - Artifact mandates (rules + operations) live in this file. Loop orchestration lives only in `docs/agent-loop.md`. Do not duplicate either in AGENTS.md or always-on `.claude/rules`.
-  - AGENTS.md is a navigation map. Product specs under openspec/specs/ are behavior SoT for `src/` capabilities. Tooling/CI behavior: @albasov/ts-agent-rig, quality/gates.json, .claude/ — not openspec/specs prose mirrors.
+  - Artifact mandates (rules + operations) live only here, loop orchestration only in `docs/agent-loop.md`; never duplicate either in AGENTS.md (a navigation map) or always-on `.claude/rules`.
 
 rules:
   proposal:
@@ -18,34 +13,28 @@ rules:
     - 'Necessary minimum: only what the item needs; N/A in one line. Tests are exempt.'
     - 'Size guidance (advisory): at most ONE new subsystem and at most 8 tasks; line-count target/prefer-max in docs/roadmap/RULES.md "Change size". Prefer `pnpm roadmap add --after` when oversized — check/CI never fail on size.'
     - 'Two-speed: [feature] → compact proposal + design + tasks (+ specs only if domain contract changes) + openspec-planning-reviewer once. [prep]/[contingency] with concrete ## Scope + Done when → brief proposal+tasks; skip design.md unless arch/security; skip_specs:true when no src/ capability behavior change; skip planning-reviewer — except when the item introduces a missing src/<capability>/ (full design + planning-reviewer; isPrepFastTrack false).'
-    - 'If UI is in scope, Delta/Risk or success notes MUST name empty + happy + primary interact/scroll observables e2e will lock in.'
-    - 'If a scrollport is in scope, state: no page-level H/V scroll; scrolling only inside the named scrollport(s).'
+    - 'If UI is in scope, Delta/Risk or success notes MUST name empty + happy + primary interact/scroll observables e2e will lock in; with a scrollport, state: no page-level H/V scroll, scrolling only inside the named scrollport(s).'
     - 'If the security surface is in scope, Delta/Risk MUST include an explicit security bullet.'
   design:
-    - 'Only two sections (≤250 words): ## Decisions (numbered, after reading the codebase) and ## Touch-set & Test Plan (files, reuse, unit/PBT/e2e lock-ins). Drop Context / Goals / Non-Goals padding.'
-    - 'Necessary minimum: write design.md only for real decisions; N/A in one line. Prefer reuse ladder. Tests are exempt.'
+    - 'Only for real decisions (else N/A in one line); only two sections (≤250 words): ## Decisions (numbered, after reading the codebase) and ## Touch-set & Test Plan (files, reuse ladder, unit/PBT/e2e lock-ins). No Context / Goals / Non-Goals padding. Tests are exempt from necessary minimum.'
     - 'Every quality-gate config edit MUST appear in the touch-set with a reason.'
     - 'When UI is in scope, name tokens/primitives from docs/design.md (add new ones there same change); empty / happy / scroll-or-interact e2e cases; skill `ui-review` before push.'
     - 'If the security surface is in scope, Decisions MUST cover permission/security handling.'
   tasks:
-    - 'Small, checkable tasks; at most 8 implementation tasks. More means split with `pnpm roadmap add --after` instead of inflating tasks.'
-    - 'tasks.md has ## Implementation (feature work only) and ## Manual test scenarios only. Do NOT put loop rituals (check:fast, B, manual-qa, stamp, finish) or a Verification checklist in Implementation — those are `docs/agent-loop.md` / CI.'
-    - '## Manual test scenarios: scenario list (or N/A) + paste OK/problem lines from stage-9 `pnpm agent manual-qa`. Not an Implementation checkbox.'
+    - 'Small, checkable tasks; at most 8 implementation tasks (more → split with `pnpm roadmap add --after`). Tick each with test/link/commit evidence when done.'
+    - 'tasks.md has ## Implementation (feature work only) and ## Manual test scenarios (scenario list or N/A + OK/problem lines pasted from stage-9 `pnpm agent manual-qa`) only. No loop rituals (check:fast, B, manual-qa, stamp, finish) or Verification checklist in Implementation.'
     - 'Do not add a tasks.md stryker/survivors item (free text there never justifies a survivor) — kill mutants with public-API tests, delete dead code, or a budgeted `// Stryker disable next-line …: <reason>`; optional leftover notes go in the PR Skipped/risk section only.'
-    - 'Tick Implementation boxes with test/link/commit evidence when completing tasks.'
   specs:
-    - 'Keep openspec/specs/ for `src/` product capabilities only. Scripts/CI/.claude/agent-only changes: always skip_specs: true (no product-spec deltas).'
+    - 'Keep openspec/specs/ for `src/` product capabilities only. skip_specs: true always for scripts/CI/.claude/agent-only changes, by default for internal refactors, perf tuning, or bug fixes whose contract is already in the capability spec.'
     - 'Prefer concise invariants + single-line requirements; reserve WHEN/THEN for core user/contract flows.'
     - 'Spec size: `openspec-budget` gate (quality/gates.json openspecSpecs, 250 soft / 400 hard lines). Split rather than append.'
-    - 'Default skip_specs: true for internal refactors, perf tuning, or bug fixes whose contract is already in the capability spec.'
 
 operations:
   apply:
     guidance:
       - 'Before archive, for each reviewer finding tagged `[repeat]` add the named automated check (or area SHALL / code comment when infeasible) in the same change.'
       - 'If this change fixes a bug found via exploratory or MCP browser interaction, include a Playwright test under e2e/ covering that failure mode.'
-      - 'When a change introduces or changes an in-app scrollport, include Playwright `assertDocumentFitsViewport` / `assertNamedScrollport` before apply-complete.'
-      - 'When UI is in scope: before push/archive, skill `ui-review` + evidenced browser smoke (empty + happy + primary scroll/interact); never push a UI-scoped PR while that smoke is missing or failing. Prefer Playwright; MCP screenshots are supporting evidence.'
+      - 'When UI is in scope: before push/archive, skill `ui-review` + evidenced browser smoke (empty + happy + primary scroll/interact); never push a UI-scoped PR while that smoke is missing or failing. Prefer Playwright; MCP screenshots are supporting evidence. A new or changed in-app scrollport also gets Playwright `assertDocumentFitsViewport` / `assertNamedScrollport` before apply-complete.'
       - 'Blocking (critical/high) findings MUST be fixed or scheduled with `pnpm roadmap add --after <current>`; verdicts and dispositions live in tasks.md / reviewer output, not the PR body.'
   archive:
     guidance:

@@ -20,9 +20,7 @@ The checklist is `openspec/config.yaml` `rules.proposal`, `rules.design` and `ru
 3. **Scope:** Scope out is concrete; any success notes are observable.
    3b. **Necessary minimum:** flag scope beyond the item, unrequested options/abstractions, padded sections, and plans that re-implement helpers instead of the reuse ladder. Never flag thorough tests as excessive.
 
-## Design checklist
-
-Skip this section when `design.md` is absent.
+## Design checklist (skip when `design.md` is absent)
 
 1. **Composition:** UI/domain split or module boundaries when code changes; prefer small units over god-files.
 2. **Scope:** no silent expansion beyond proposal; prefer references over inventing layers.
@@ -37,6 +35,4 @@ Findings:
 - [severity] location — issue — suggested fix
 ```
 
-Severities: critical, high, medium, low.
-
-`pass` only when there are no critical/high findings and applicable word budgets hold; if `revise`, list concrete edits.
+Severities: critical, high, medium, low. `pass` only when there are no critical/high findings and applicable word budgets hold; if `revise`, list concrete edits.
