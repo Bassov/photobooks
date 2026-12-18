@@ -10,3 +10,5 @@
 1. `?ui=polka`, `Try the sample trip`: `Skip` in the bar, Arrange / Design / Preview off, no page count, the tray reads `Reading photos`, the sheet fills one by one.
 2. Press Esc mid-reading: within a second the whole book with its photos, `N pages`, `N of 91 placed`, the toast `91 photos from Thailand, summer 2026` above the tray.
 3. Kit `#/full/book-making?scenario=Reading`, press `Skip`: the toast stands 26 px above the tray.
+
+manual-qa (2026-12-18, two runs): 1–3 problem: expected editor-shell visible / observed missing — the harness stops at Start and cannot drive the kit (known limit), not a product defect. Covered instead by e2e, green locally at 1440 × 900: `polka-sample-making.spec.ts` M312 Skip / Escape / press (finished within 1 s), M313 making state (scenarios 1–2); `kit-next-book-making.spec.ts` M316 toast y 740 (scenario 3).
