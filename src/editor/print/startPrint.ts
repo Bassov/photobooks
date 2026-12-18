@@ -27,6 +27,7 @@ import {
 } from '../../project'
 import { getBookPrintProfiles, getBookStoreSnapshot } from '../bookStore'
 import { readSource } from '../export/startExportSite'
+import { openBookForCheck } from './checkBook'
 import {
   getOpenLibraryHandle,
   getProjectSessionSnapshot,
@@ -468,7 +469,7 @@ function runJob(job: PrintJob): void {
 /** The open book's Check rows for `layout`. */
 export function checkOpenBook(layout: PrintLayout): Promise<PreflightRow[]> {
   return checkPrint({
-    book: getBookStoreSnapshot().book,
+    book: openBookForCheck(),
     printProfiles: getBookPrintProfiles(),
     layout,
     resolvePhotos: resolvePrintPhotos,

@@ -41,6 +41,8 @@ vi.mock('../../editor/projectSession', () => ({
 
 const { forgetSiteFolderForTests, useSiteFolder } =
   await import('./useSiteFolder')
+const { finishRuns } = await import('../../editor/finish/finishRuns')
+const { exportSiteStore } = await import('../../editor/export/exportSiteStore')
 
 const folder = (name: string) =>
   ({ name, kind: 'directory' }) as FileSystemDirectoryHandle
@@ -127,6 +129,38 @@ describe('useSiteFolder', () => {
     io.load.mockImplementation(() => new Promise(() => undefined))
     const again = renderHook(() => useSiteFolder('b1'))
     expect(again.result.current.folder?.name).toBe('Sites')
+  })
+
+  it('a folder chosen answers the end on the card; a picker closed answers nothing (M293)', async () => {
+    wire()
+    const { result } = renderHook(() => useSiteFolder('b1'))
+    await settle()
+    expect(result.current.answered).toBeNull()
+    act(() => {
+      exportSiteStore.dispatch({ type: 'start' })
+      exportSiteStore.dispatch({
+        type: 'failed',
+        code: 'not-our-export',
+        folder: 'Other',
+      })
+    })
+    const failed = finishRuns.getSnapshot().site
+    expect(failed.at).toBe('fail')
+    act(() => {
+      result.current.choose()
+    })
+    await settle()
+    expect(result.current.answered).toBeNull()
+    io.picked = folder('Sites')
+    act(() => {
+      result.current.choose()
+    })
+    await settle()
+    expect(result.current.answered).toBe(failed)
+    expect(result.current.folder?.name).toBe('Sites')
+    act(() => {
+      finishRuns.sheetClosed()
+    })
   })
 
   it('a folder read late does not replace one picked meanwhile', async () => {

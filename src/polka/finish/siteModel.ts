@@ -46,6 +46,16 @@ export function booksOf(title: string, others: readonly string[]): string {
   return `${said.slice(0, -all.length)}${shown} and ${String(others.length - LISTED)} more.`
 }
 
+/** The run the card draws: an end a folder chosen since has answered is `rest` again (M293: after `Choose folder…`
+ *  on a failure the card says where the website goes, as the kit's "Failed, another folder" pressed); a run going
+ *  on and a later run's end stand. */
+export function siteRunAfterPick(
+  run: SiteRun,
+  answered: SiteRun | null,
+): SiteRun {
+  return run === answered && run.at !== 'run' ? { at: 'rest' } : run
+}
+
 /** The card as the kit draws it from the run; a failure names the folder it ran into. */
 export function siteShownOf(run: SiteRun): SiteShown {
   switch (run.at) {

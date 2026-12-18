@@ -12,6 +12,7 @@ import type { SiteFolder } from './useSiteFolder'
 const io = vi.hoisted(() => ({
   folder: null as FileSystemDirectoryHandle | null,
   others: [] as string[],
+  answered: null as SiteFolder['answered'],
   choose: vi.fn<() => void>(),
   save: vi.fn<() => void>(),
 }))
@@ -19,6 +20,7 @@ vi.mock('./useSiteFolder', () => ({
   useSiteFolder: (): SiteFolder => ({
     folder: io.folder,
     others: io.others,
+    answered: io.answered,
     choose: io.choose,
     save: io.save,
   }),
@@ -58,6 +60,7 @@ afterEach(() => {
   })
   io.folder = null
   io.others = []
+  io.answered = null
   vi.clearAllMocks()
 })
 
@@ -134,6 +137,27 @@ describe('SiteCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }))
     expect(io.choose).toHaveBeenCalledTimes(1)
     expect(io.save).not.toHaveBeenCalled()
+  })
+
+  it('a folder chosen after the failure: where it goes, Change folder… and Save website, at once (M293)', () => {
+    io.folder = SITES
+    const { rerender } = render(<SiteCard title="Lake" bookId="b1" />)
+    failWith('not-our-export')
+    expect(screen.getByText('The website was not saved')).toBeTruthy()
+    io.answered = finishRuns.getSnapshot().site
+    rerender(<SiteCard title="Lake" bookId="b1" />)
+    expect(screen.queryByText('The website was not saved')).toBeNull()
+    expect(
+      screen.getByText(
+        'Goes into Sites/dist and replaces the website saved there.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByText('Change folder…')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save website' })).toBeTruthy()
+    expect(inState()).toBe(false)
+    // a later run's failure shows again
+    failWith('permission')
+    expect(screen.getByText('The website was not saved')).toBeTruthy()
   })
 
   it('access refused: Try again saves again (SE06)', () => {

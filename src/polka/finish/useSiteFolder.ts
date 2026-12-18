@@ -7,10 +7,12 @@ import {
 } from '../../editor/export/exportSiteFolder'
 import { otherPublishedTitles } from '../../editor/export/exportSiteRun'
 import { startExportSite } from '../../editor/export/startExportSite'
+import { finishRuns } from '../../editor/finish/finishRuns'
 import {
   getOpenLibrary,
   getProjectSessionSnapshot,
 } from '../../editor/projectSession'
+import type { SiteRun } from './siteModel'
 
 /* The website's folder for the Finish sheet (Spec rd-prod-w6 §7 P41, SE01–SE02): remembered by library as today
    (`exportSiteFolder.ts`), picked again on `Choose folder…` / `Change folder…`, written on `Save website`. */
@@ -20,6 +22,9 @@ export interface SiteFolder {
   folder: FileSystemDirectoryHandle | null
   /** The library's other published books, newest first: the website holds them too. */
   others: readonly string[]
+  /** The run's end that stood when a folder was last chosen (`null` before any): the card shows that end no more
+   *  (M293, the kit's "Failed, another folder" pressed), a later run's end it shows again. */
+  answered: SiteRun | null
   /** The picker: a folder chosen is remembered (the run does not start); a picker closed changes nothing. */
   choose: () => void
   /** `Save website` (call inside the press): the run asks for write access first, then writes `dist/`. */
@@ -57,12 +62,17 @@ export function useSiteFolder(bookId: string): SiteFolder {
       () => undefined,
     )
   }, [bookId])
+  const [answered, setAnswered] = useState<SiteRun | null>(null)
+  // every path that sets the folder comes here: `Choose folder…` at rest, `Change folder…`, `Choose folder…` after
+  // a failure, `Save website` with none chosen
   const choose = () => {
     const key = folderKey()
     void pickExportFolder().then((picked) => {
       if (picked === null) return
       kept = { key, folder: picked }
       setFolder(picked)
+      // the end on the card was about the folder before; the card now says where the website goes
+      setAnswered(finishRuns.getSnapshot().site)
       void saveExportFolder(key, picked)
     })
   }
@@ -70,7 +80,7 @@ export function useSiteFolder(bookId: string): SiteFolder {
     if (folder === null) choose()
     else startExportSite(folder)
   }
-  return { folder, others, choose, save }
+  return { folder, others, answered, choose, save }
 }
 
 /** Test seam: the tab's first state (no folder kept). */

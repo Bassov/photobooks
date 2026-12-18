@@ -12,10 +12,8 @@ import {
   type PreflightRow,
   type PrintProfile,
 } from '../../core'
-import {
-  getBookPrintProfiles,
-  getBookStoreSnapshot,
-} from '../../editor/bookStore'
+import { getBookPrintProfiles } from '../../editor/bookStore'
+import { openBookForCheck } from '../../editor/print/checkBook'
 import type { PrintLayout } from '../../editor/print/printText'
 import { CHECKING, type CheckState } from '../kitFinish'
 import { kitRow, places, type ShowRow } from './shows'
@@ -202,7 +200,8 @@ export async function checkList(
 }
 
 const readOpenBook = (): CheckBook => ({
-  book: getBookStoreSnapshot().book,
+  // the photos' sizes as the tray's low-res count reads them (M294)
+  book: openBookForCheck(),
   printProfiles: getBookPrintProfiles(),
 })
 
