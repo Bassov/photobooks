@@ -235,3 +235,37 @@ test('M305: a sample tile says its file name as the tooltip and its description 
   await expect(tip).toBeVisible()
   await expect(tip).toHaveText('03.webp')
 })
+
+// M324 (item design-r111-reading-name, Designer parity rd-prod-w2 p3): through a whole making no text of the
+// tray's `Reading photos <name> NN of 91` row says a photo's id (`sample-01`) for the name while it is still queued,
+// and every text before `91 of 91` names a file (`NN.webp`), as the kit's do. A MutationObserver set before the page loads
+// keeps each distinct text of the row.
+test('M324: the Reading line names a .webp file in every text of the making, never the photo id', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __readingTexts: string[] }).__readingTexts = seen
+    const take = () => {
+      const text =
+        document.querySelector('.pk-frame-tray .pk-prog')?.textContent ?? ''
+      if (text.includes('Reading photos') && text !== seen.at(-1))
+        seen.push(text)
+    }
+    new MutationObserver(take).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+  })
+  await trySample(page, SLOW)
+  await expect(making(page)).toHaveCount(0, { timeout: 60_000 })
+  const texts = await page.evaluate(
+    () => (window as unknown as { __readingTexts: string[] }).__readingTexts,
+  )
+  expect(texts.filter((t) => /sample-\d+/.test(t))).toEqual([])
+  // once all 91 are read there is no next file: the kit's row says `91 of 91` with no name, as this one does
+  const reading = texts.filter((t) => !t.endsWith('91 of 91'))
+  expect(reading.length).toBeGreaterThan(10)
+  expect(reading.filter((t) => !/\d+\.webp/.test(t))).toEqual([])
+})

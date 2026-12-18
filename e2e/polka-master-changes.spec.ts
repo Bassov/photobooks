@@ -73,6 +73,39 @@ const toast = (page: Page) => page.locator('.pk-toast')
 const tagOf = (page: Page, pages: string) =>
   page.locator(`.pk-fp-grid .pk-mtag[aria-label^="Master of pages ${pages}:"]`)
 
+/** Pixels of two same-size clipped screenshots that differ by more than 32 levels in a channel, decoded in the
+ *  page. The 1 px ink line moves its pixels by over 100; a repaint of the grid line under the item may round one
+ *  channel by 1 level (CI run 50393902267, column x=164: rgb(184 230 247) → rgb(184 229 247)), so a byte compare
+ *  of the PNGs reads that rounding as a line. */
+const inkDiff = (page: Page, a: Buffer, b: Buffer): Promise<number> =>
+  page.evaluate(
+    async (pngs) => {
+      const rgba = await Promise.all(
+        pngs.map(async (png) => {
+          const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+          const img = await createImageBitmap(new Blob([bytes]))
+          const ctx = new OffscreenCanvas(img.width, img.height).getContext(
+            '2d',
+          )
+          if (ctx === null) throw new Error('no 2d context')
+          ctx.drawImage(img, 0, 0)
+          return ctx.getImageData(0, 0, img.width, img.height).data
+        }),
+      )
+      const [x = [], y = []] = rgba
+      if (x.length !== y.length) throw new Error('sizes differ')
+      let n = 0
+      for (let i = 0; i < x.length; i += 4) {
+        const far = [0, 1, 2, 3].some(
+          (k) => Math.abs((x[i + k] ?? 0) - (y[i + k] ?? 0)) > 32,
+        )
+        if (far) n++
+      }
+      return n
+    },
+    [a.toString('base64'), b.toString('base64')],
+  )
+
 /** Each row's name and word, as `what how` (the kit sets them in two spans). */
 const words = (list: Locator) =>
   list.evaluateAll((lis) =>
@@ -257,16 +290,21 @@ test.describe('polka master changes (I4, I9 list)', () => {
     await rows(page).first().hover()
     await expect(copy).toHaveAttribute('data-look', 'hover')
     const lined = await copy.screenshot()
-    expect(lined.equals(atRest)).toBe(false)
+    // the line runs round the box: at least its top side shows in the clip
+    const box = await copy.boundingBox()
+    expect(box).not.toBeNull()
+    expect(await inkDiff(page, lined, atRest)).toBeGreaterThanOrEqual(
+      Math.floor(box?.width ?? Infinity),
+    )
 
     await page.mouse.move(2, 450)
     await expect(copy).not.toHaveAttribute('data-look', 'hover')
-    expect((await copy.screenshot()).equals(atRest)).toBe(true)
+    expect(await inkDiff(page, await copy.screenshot(), atRest)).toBe(0)
 
     // in focus
     await resetOf(page, 'head').focus()
     await expect(copy).toHaveAttribute('data-look', 'hover')
-    expect((await copy.screenshot()).equals(lined)).toBe(true)
+    expect(await inkDiff(page, await copy.screenshot(), lined)).toBe(0)
   })
 
   test('I4: Reset to master resets the spread, the toast says so and Undo brings the changes back', async ({

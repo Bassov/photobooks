@@ -484,4 +484,34 @@ test.describe('the master’s page (rd-prod-w4 P32a) at 1440 × 900', () => {
     await expect(modeSide(page, 'Arrange')).toBeChecked()
     await expect(page.locator('.pk-fp-grid')).toHaveCount(0)
   })
+
+  test('M317 the top bar on a master’s page reads `Whole book` (kit 110 wide) and its press stays in the book', async ({
+    page,
+  }) => {
+    await openMasterA(page)
+    const topbar = page.locator('header.pk-topbar')
+    await expect(topbar.getByRole('button', { name: 'Books' })).toHaveCount(0)
+    const back = topbar.getByRole('button', { name: 'Whole book' })
+    await expect(back).toBeVisible()
+    const box = await back.boundingBox()
+    expect(box?.width ?? 0).toBeGreaterThan(108)
+    expect(box?.width ?? 0).toBeLessThan(112)
+    // painted: the button is what stands at its own middle
+    const onTop = await back.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      )
+      return hit !== null && el.contains(hit)
+    })
+    expect(onTop).toBe(true)
+
+    // the press leaves the master for the whole book, not for the library
+    await back.click()
+    await expect(band(page)).toHaveCount(0)
+    await expect(page.locator('.pk-mrow')).toBeVisible()
+    await expect(page.locator('.pk-fp-grid')).toBeVisible()
+    await expect(topbar.getByRole('button', { name: 'Books' })).toBeVisible()
+  })
 })

@@ -157,6 +157,12 @@ describe('SelectLayer', () => {
     ).toHaveLength(0)
   })
 
+  it("the paper takes the stage's own proportion, not the sample's 560 / 210 (M322)", () => {
+    draw()
+    const paper = document.querySelector<HTMLElement>('.pk-design-paper')
+    expect(paper?.style.aspectRatio).toBe('1000 / 400')
+  })
+
   it("the view's pick: its 2 px outline and its handles", () => {
     pickFrame('a')
     draw()
@@ -304,6 +310,72 @@ describe('SelectLayer, P23c', () => {
     unmount()
     lock()
     expect(locked()).toBe(true)
+  })
+})
+
+describe('SelectLayer, a single page (M326)', () => {
+  const photo = makeFrame({
+    id: 'p',
+    assetId: 'here',
+    rect: { x: 56, y: 21, width: 112, height: 84 },
+  })
+
+  beforeEach(() => {
+    resetBookStore({
+      book: makeBook({
+        settings: { trim: { widthMm: 280, heightMm: 210 }, bleedMm: 0 },
+        assets: { here: {} },
+        gallery: ['here'],
+        spreads: [
+          makeSpread({ id: 's0', frames: [photo] }),
+          makeSpread({ id: 's1', frames: [photo] }),
+          makeSpread({ id: 's2', frames: [] }),
+        ],
+      }),
+      sessionMeta: new Map(),
+      previewUrls: new Map([['here', 'blob:here']]),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+
+  /** The carried copy's picture box when `spreadId`'s layer is `w` px wide (2 px a mm either way). */
+  function carriedPhoto(spreadId: string, w: number) {
+    render(
+      <SelectLayer
+        spreadId={spreadId}
+        paper={null}
+        pages=""
+        view={new Set()}
+        frames={[{ id: 'p', x: 0.2, y: 0.1, w: 0.4, h: 0.4 }]}
+        size={{ w, h: 420 }}
+      />,
+    )
+    const copy = startCopy({
+      spreadId,
+      ids: ['p'],
+      x: 0,
+      y: 0,
+      paper: new DOMRect(0, 0, w, 420),
+    })
+    act(() => {
+      copy.move(40, 0)
+    })
+    const style = document.querySelector<HTMLElement>(
+      '.pk-carried-copy .po-paper-photo',
+    )?.style
+    act(() => {
+      copy.cancel()
+    })
+    return { left: style?.left, width: style?.width }
+  }
+
+  it("draws a single page's carried picture at the pair's px a mm, its layer the page alone", () => {
+    expect(carriedPhoto('s0', 560)).toEqual({ left: '112px', width: '224px' })
+  })
+
+  it("draws a pair's carried picture at its own width's px a mm", () => {
+    expect(carriedPhoto('s1', 1120)).toEqual({ left: '112px', width: '224px' })
   })
 })
 

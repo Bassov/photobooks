@@ -733,6 +733,9 @@ function SpreadFrame({
           className="spread-frame-image"
           data-testid={thumb ? undefined : 'spread-frame-image'}
           alt=""
+          // no native image drag: its dragstart cancels the pointer gestures on the frame (M323); a draggable
+          // body above still drags
+          draggable={false}
           decoding="async"
           src={previewUrl}
           srcSet={source?.srcset}
@@ -771,6 +774,7 @@ function SpreadFrame({
               className="spread-frame-image spread-frame-ghost"
               data-testid="spread-frame-ghost"
               alt=""
+              draggable={false}
               aria-hidden
               src={previewUrl}
               style={imageStyle}

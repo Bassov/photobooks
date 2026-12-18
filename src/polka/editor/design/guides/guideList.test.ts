@@ -14,24 +14,20 @@ const book = (over: Parameters<typeof makeBook>[0] = {}) =>
   })
 
 describe('spreadFrame', () => {
-  it("places a pair at the pair's box: no shift, two pages for the status words", () => {
+  it("takes a pair's own box: two pages for the status words", () => {
     expect(spreadFrame(book(), 's1')).toEqual({
-      pairMm: { w: 560, h: 210 },
       spreadMm: { w: 560, h: 210 },
-      shiftMm: 0,
       page: { pages: 2, pageWidthMm: 280 },
     })
   })
 
-  it('places a single first page on the right half, a single last page on the left', () => {
+  it("takes a single page's own box and its side: page 1 right, the last page left", () => {
     expect(spreadFrame(book(), 's0')).toEqual({
-      pairMm: { w: 560, h: 210 },
       spreadMm: { w: 280, h: 210 },
-      shiftMm: 280,
       page: { pages: 1, side: 'right' },
     })
-    expect(spreadFrame(book(), 's2')).toMatchObject({
-      shiftMm: 0,
+    expect(spreadFrame(book(), 's2')).toEqual({
+      spreadMm: { w: 280, h: 210 },
       page: { pages: 1, side: 'left' },
     })
   })
@@ -70,7 +66,7 @@ describe('guideList', () => {
     ])
   })
 
-  it("shifts a single first page's upright guides onto the right half", () => {
+  it("draws a single first page's upright guides at their fraction of the page alone (M326)", () => {
     const b = book({
       spreads: [
         makeSpread({
@@ -81,7 +77,7 @@ describe('guideList', () => {
         makeSpread({ id: 's2' }),
       ],
     })
-    expect(guideList(b, 's0')[0]?.at).toBe(0.75)
+    expect(guideList(b, 's0')[0]?.at).toBe(0.5)
   })
 
   it("draws the book's guides and a master's locked; a master's copy on the spread moves", () => {

@@ -659,27 +659,42 @@ describe('CropHost: gestures', () => {
     pointer(ring, 'pointermove', MID.x + 10, MID.y)
     expect(line()?.textContent).toBe(MOVING)
     expect(line()?.className).toBe('pk-status pk-table-status')
-    pointer(ring, 'pointerup', MID.x + 10, MID.y)
-    expect(line()).toBeNull()
+    // let go, the line fades out (M325; ArrangeStatus.test times it), drawn so before the release's handler is done
+    let atRelease: string | undefined
+    act(() => {
+      ring.dispatchEvent(
+        new PointerEvent('pointerup', {
+          clientX: MID.x + 10,
+          clientY: MID.y,
+          pointerId: 1,
+          button: 0,
+          bubbles: true,
+        }),
+      )
+      atRelease = line()?.className
+    })
+    expect(atRelease).toBe('pk-status pk-table-status is-out')
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
 
     // a corner held: the line stands until it is let go
     const se = need(q('.po-crop-hit[data-photo-corner="se"]'))
     pointer(se, 'pointerdown', 0, 0)
     pointer(se, 'pointermove', 10, 5)
     expect(line()?.textContent).toBe(MOVING)
+    expect(line()?.className).toBe('pk-status pk-table-status')
     pointer(se, 'pointermove', 20, 10)
     expect(line()?.textContent).toBe(MOVING)
     pointer(se, 'pointerup', 20, 10)
-    expect(line()).toBeNull()
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
 
     // the photo unpicked mid-drag: the line leaves with it
     pointer(ring, 'pointerdown', MID.x, MID.y)
     pointer(ring, 'pointermove', MID.x + 10, MID.y)
-    expect(line()).not.toBeNull()
+    expect(line()?.className).toBe('pk-status pk-table-status')
     act(() => {
       unmount()
     })
-    expect(line()).toBeNull()
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
   })
 
   it('lets its watchers go when it goes', () => {
