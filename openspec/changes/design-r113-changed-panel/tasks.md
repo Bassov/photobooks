@@ -9,3 +9,5 @@
 
 1. Design, pages 6–7: right-click master A's text → Override on this spread; click away, click the copy → panel `Text`, `Page 7, changed from master A`, Text + Frame sections, both links; Hide on this spread → gone, Ctrl Z → back.
 2. Design, whole book: New master → master C opens with `Show on this master` on, `In the outer corners, as 1, 2, 3`; Done, Ctrl Z → master C gone.
+
+manual-qa: problem (both): expected editor-shell visible / observed missing (the smoke stops at the welcome screen; it cannot open a polka book). Covered instead by e2e, passed locally: `polka-master-items.spec.ts` M327 (scenario 1) and `polka-master-edit.spec.ts` M330 (scenario 2).
