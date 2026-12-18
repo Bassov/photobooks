@@ -10,8 +10,8 @@ the reference; fix in prod. D8: no interface size, no 125/150 % checks. D9: neve
 ## Scope
 
 - [ ] M293 `src/polka/finish/{useSiteFolder.ts,siteModel.ts,SiteCard.tsx}`: a folder chosen on the website card
-      answers the run's end on the card: after `The website was not saved` (another program's folder), `Choose
-  folder…` turns the card at once into the kit's "Failed, another folder" pressed: `Goes into <folder>/dist…`,
+      answers the run's end on the card: after `The website was not saved` (another program's folder),
+      `Choose folder…` turns the card at once into the kit's "Failed, another folder" pressed: `Goes into <folder>/dist…`,
       `Change folder…`, `Save website`, the sheet open. Every path that sets the folder goes through `choose`:
       `Choose folder…` at rest, `Change folder…`, `Choose folder…` after a failure, `Save website` with none chosen.
       A later run's end shows again.
