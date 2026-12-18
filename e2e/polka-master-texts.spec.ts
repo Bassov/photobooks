@@ -96,6 +96,14 @@ const inspector = (page: Page) =>
   page.getByRole('complementary', { name: 'Inspector' })
 const designTable = (page: Page) => page.locator('.pk-design-table')
 const paper = (page: Page) => page.locator('.pk-design-paper')
+/** The fold's x: a single page's paper is the page alone (M326), its inner edge; a pair's middle. */
+async function foldX(page: Page): Promise<number> {
+  const p = await rect(paper(page))
+  const side = await page.locator('.po-design-page').getAttribute('data-side')
+  if (side === 'right') return p.x
+  if (side === 'left') return p.x + p.width
+  return p.x + p.width / 2
+}
 const frameBox = (page: Page, id: string) =>
   page.locator(`.pk-design-frame[data-frame="${id}"]`)
 const words = (page: Page, id: string) =>
@@ -710,8 +718,7 @@ test.describe('a master’s guides and grid on its spreads (rd-prod-w4 P32b E10)
     const cols = page.locator('.pk-grid-under .pk-grid-col')
     /** The grid's shown columns (a single page clips the pair's other half) left and right of the fold. */
     const sides = async () => {
-      const p = await rect(paper(page))
-      const fold = p.x + p.width / 2
+      const fold = await foldX(page)
       return cols.evaluateAll(
         (els, f) =>
           els
