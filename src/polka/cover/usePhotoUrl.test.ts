@@ -10,8 +10,13 @@ const stores = vi.hoisted(() => ({
   thumbs: new Map<string, string>(),
   listeners: new Map<string, Set<() => void>>(),
   ensured: [] as [string, string | undefined][],
+  sharp: new Map<string, string>(),
 }))
 
+vi.mock('./useSharpUrl', () => ({
+  useSharpUrl: (id: string | undefined) =>
+    id === undefined ? undefined : stores.sharp.get(id),
+}))
 vi.mock('../../editor/useCachedCoverUrl', () => ({
   useCachedCoverUrl: (key: string | undefined) =>
     key === undefined ? undefined : stores.cached.get(key),
@@ -39,6 +44,7 @@ beforeEach(() => {
   stores.thumbs.clear()
   stores.listeners.clear()
   stores.ensured.length = 0
+  stores.sharp.clear()
 })
 
 const FILE = {
@@ -92,6 +98,14 @@ describe('usePhotoUrl', () => {
     stores.thumbs.set('a', 'blob:thumb-a')
     const { result } = renderHook(() => usePhotoUrl(book, 'a'))
     expect(result.current).toBe('blob:sharp-a')
+  })
+
+  it('draws the sharp tier over the cached image and the thumb once it is decoded (M321)', () => {
+    stores.cached.set(tryCacheKeyFromAsset(FILE) ?? 'no key', 'blob:sharp-a')
+    stores.thumbs.set('a', 'blob:thumb-a')
+    stores.sharp.set('a', 'blob:tier-a')
+    const { result } = renderHook(() => usePhotoUrl(book, 'a'))
+    expect(result.current).toBe('blob:tier-a')
   })
 
   it('draws the thumb of a photo with no file identity (no DerivedCache key)', () => {
