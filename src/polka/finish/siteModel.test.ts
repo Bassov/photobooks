@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   booksOf,
   distOf,
+  siteRunAfterPick,
   siteShownOf,
   siteWordsOf,
   type SiteRun,
@@ -33,6 +34,23 @@ describe('booksOf', () => {
     expect(booksOf('Lake', ['A', 'B', 'C', 'D', 'E'])).toBe(
       '“Lake” as it is now, with 5 books saved there before: A, B, C and 2 more.',
     )
+  })
+})
+
+describe('siteRunAfterPick (round 98 M293)', () => {
+  it('an end a folder chosen since answered is rest', () => {
+    const fail = failed('not-our-export')
+    expect(siteRunAfterPick(fail, fail)).toStrictEqual({ at: 'rest' })
+    expect(siteRunAfterPick(DONE, DONE)).toStrictEqual({ at: 'rest' })
+  })
+
+  it('a later end, an end with no pick and a run going on stand', () => {
+    const fail = failed('not-our-export')
+    const again = failed('not-our-export')
+    expect(siteRunAfterPick(again, fail)).toBe(again)
+    expect(siteRunAfterPick(fail, null)).toBe(fail)
+    const run: SiteRun = { at: 'run', pct: 5, percent: 5, phase: 'render' }
+    expect(siteRunAfterPick(run, run)).toBe(run)
   })
 })
 

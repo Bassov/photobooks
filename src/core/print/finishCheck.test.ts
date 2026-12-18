@@ -1,15 +1,22 @@
+import assert from 'node:assert/strict'
 import { describe, expect, it } from 'vitest'
 import {
   finishRows,
+  genericPrintProfile,
   orderedRows,
   pagesWords,
+  parsePrintProfile,
+  preflight,
   preflightRules,
+  type Asset,
   type FinishCheckInput,
   type FinishCheckRow,
   type PreflightColorIssue,
   type PreflightIssue,
   type PreflightRuleId,
+  type PrintProfile,
 } from '../index'
+import { makeBook, makeFrame, makeSpread } from '../testing/fixtures'
 
 const profile = {
   name: 'Generic',
@@ -646,5 +653,104 @@ describe('pagesWords', () => {
     )
     expect(row?.pages).toStrictEqual([2, 7, 15, 16, 21, 22, 23, 24, 25])
     expect(pagesWords(row?.pages ?? [])).toBe('pages 2, 7, 15, 16, 21 +4')
+  })
+})
+
+describe('finishRows: the low-res rows of a book made from a folder (round 98 M294)', () => {
+  const CENTER = { x: 0.5, y: 0.5 }
+  /** The record a folder scan writes: where the file is, no pixel size. */
+  const scanned = (name: string): Asset => ({
+    sourceRootId: 'root-1',
+    relativePath: `Trip/${name}`,
+    byteSize: 1000,
+    mtimeMs: 1,
+  })
+  /** Square photos in 100 mm frames: `p2` on page 2, `p3` on page 3 (spread `s1`), `p4` on page 4. */
+  function folderBook(sizes: Partial<Record<'p2' | 'p3' | 'p4', number>>) {
+    const asset = (id: 'p2' | 'p3' | 'p4'): Asset => {
+      const px = sizes[id]
+      return px === undefined
+        ? scanned(`${id}.png`)
+        : { ...scanned(`${id}.png`), widthPx: px, heightPx: px }
+    }
+    const frame = (id: string, x: number) =>
+      makeFrame({
+        id: `f-${id}`,
+        rect: { x, y: 50, width: 100, height: 100 },
+        assetId: id,
+        crop: { zoom: 1, center: CENTER },
+      })
+    return makeBook({
+      settings: { trim: { widthMm: 200, heightMm: 200 }, bleedMm: 3 },
+      assets: { p2: asset('p2'), p3: asset('p3'), p4: asset('p4') },
+      gallery: ['p2', 'p3', 'p4'],
+      spreads: [
+        makeSpread({ id: 's0', frames: [] }),
+        makeSpread({ id: 's1', frames: [frame('p2', 50), frame('p3', 250)] }),
+        makeSpread({ id: 's2', frames: [frame('p4', 50)] }),
+      ],
+    })
+  }
+  /** The kit sample's shop: under 150 ppi to look at, under 100 a shop may refuse. */
+  function kitShop(): PrintProfile {
+    const parsed = parsePrintProfile({
+      ...genericPrintProfile(),
+      id: 'kit',
+      name: 'Kit',
+      dpi: { warn: 150, min: 100 },
+    })
+    assert(parsed.ok)
+    return parsed.profile
+  }
+  const lowRows = (
+    sizes: Parameters<typeof folderBook>[0],
+    shop: PrintProfile,
+  ) =>
+    finishRows({
+      issues: preflight(folderBook(sizes), shop),
+      colors: [],
+      profile: shop,
+      pageCount: 20,
+    }).filter(({ text }) => text.includes('ppi'))
+
+  it('says nothing of a photo whose size is not known (the record as scanned)', () => {
+    expect(lowRows({}, kitShop())).toStrictEqual([])
+  })
+
+  it('150 / 100: one photo under 100 ppi a shop may refuse, one under 150 to look at, each with its page', () => {
+    // 300 px over 100 mm = 76 ppi; 500 px = 127 ppi; 4000 px = 1016 ppi
+    expect(lowRows({ p2: 500, p3: 300, p4: 4000 }, kitShop())).toStrictEqual([
+      {
+        kind: 'refuse',
+        text: '1 photo under 100 ppi',
+        pages: [3],
+        spreadId: 's1',
+        itemId: 'f-p3',
+      },
+      {
+        kind: 'look',
+        text: '1 photo under 150 ppi',
+        pages: [2],
+        spreadId: 's1',
+        itemId: 'f-p2',
+      },
+    ])
+  })
+
+  it('a photo just over a limit is not under it', () => {
+    // 591 px over 100 mm = 150.1 ppi: no row; 393 px = 99.8 ppi: under 100; 395 px = 100.3 ppi: under 150 only
+    const rows = lowRows({ p2: 591, p3: 393, p4: 395 }, kitShop())
+    expect(rows.map(({ text, pages }) => [text, pages])).toStrictEqual([
+      ['1 photo under 100 ppi', [3]],
+      ['1 photo under 150 ppi', [4]],
+    ])
+  })
+
+  it('Generic (200 / 150): both under 150 make one row of two pages', () => {
+    const rows = lowRows({ p2: 500, p3: 300, p4: 700 }, genericPrintProfile())
+    expect(rows.map(({ kind, text, pages }) => [kind, text, pages])).toEqual([
+      ['refuse', '2 photos under 150 ppi', [2, 3]],
+      ['look', '1 photo under 200 ppi', [4]],
+    ])
   })
 })

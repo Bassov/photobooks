@@ -11,7 +11,7 @@ import {
   RunBlock,
 } from '../kitFinish'
 import { Starts } from './cardParts'
-import { siteShownOf, siteWordsOf } from './siteModel'
+import { siteRunAfterPick, siteShownOf, siteWordsOf } from './siteModel'
 import { useFocusOnState } from './useFocusOnState'
 import { useSiteFolder } from './useSiteFolder'
 
@@ -26,9 +26,9 @@ function readRuns() {
  */
 export function SiteCard({ title, bookId }: { title: string; bookId: string }) {
   const runs = useSyncExternalStore(finishRuns.subscribe, readRuns, readRuns)
-  const run = runs.site
+  const { folder, others, answered, choose, save } = useSiteFolder(bookId)
+  const run = siteRunAfterPick(runs.site, answered)
   const waits = runs.waits.site
-  const { folder, others, choose, save } = useSiteFolder(bookId)
   const c = siteShownOf(run)
   const W = siteWordsOf(title, folder?.name ?? null, others, run)
   const titleId = useId()
