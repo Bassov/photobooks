@@ -56,6 +56,39 @@ describe('shardMutate', () => {
   })
 })
 
+describe('split dirs', () => {
+  /** @param {string} file */
+  const shardOf = (file) =>
+    SHARDS.findIndex(
+      (_, i) =>
+        selectFiles([file], shardMutate(['src/**/*.{ts,tsx}'], i), matches)
+          .length,
+    )
+  const rest = SHARDS.length - 1
+
+  it.each([
+    'src/polka/editor/design/panel/slots/Spread.tsx',
+    'src/polka/editor/masters/x.ts',
+    'src/polka/editor/spread/useCarry.ts',
+    'src/polka/editor/x.ts',
+    'src/polka/cover/walk.ts',
+    'src/polka/mountPolka.tsx',
+    'src/editor/session/sessionState.ts',
+    'src/core/ops/clipboard.ts',
+  ])('give %s its own shard, not the catch-all', (file) => {
+    expect(shardOf(file)).toBeGreaterThanOrEqual(0)
+    expect(shardOf(file)).not.toBe(rest)
+  })
+
+  it.each([
+    'src/polka/newDir/x.ts',
+    'src/polka/editor/newDir/x.ts',
+    'src/shelf/main.ts',
+  ])('leave %s to the catch-all', (file) => {
+    expect(shardOf(file)).toBe(rest)
+  })
+})
+
 describe('selectFiles', () => {
   it('applies patterns in order, a bang removes', () => {
     expect(
