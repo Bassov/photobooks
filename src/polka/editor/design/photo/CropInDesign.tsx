@@ -5,6 +5,9 @@ import '../../spread/spread.css'
 import { useCropEnds, useEndOnPick } from './cropKeys'
 
 const FILL: CSSProperties = { position: 'absolute', inset: 0 }
+/** Crop's corners, hits and lines in screen px at the camera's zoom (M307): `CropHost`'s length is the kit stage's
+ *  `--pk-px` here (`spread.css` hands it down to `.po-crop`). */
+const SCREEN_PX = { '--po-crop-px': 'var(--pk-px)' } as CSSProperties
 
 /**
  * The layer's box: `CropHost` reads its paper's px per mm from `clientWidth`, a whole number, while Design's stage
@@ -65,7 +68,7 @@ export function CropInDesign({
     <div
       ref={ref}
       className="po-crop-design"
-      style={{ ...box, pointerEvents: 'none' }}
+      style={{ ...box, ...SCREEN_PX, pointerEvents: 'none' }}
       onPointerDown={(e) => {
         e.stopPropagation()
       }}

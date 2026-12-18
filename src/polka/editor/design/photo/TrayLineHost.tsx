@@ -18,7 +18,7 @@ import { spreadPlacedIds } from '../../tray/trayPhotos'
 import { TrayHost } from '../../tray/TrayHost'
 import { useTrayRun } from '../../tray/useTrayRun'
 import { watchFill } from './fill'
-import { usePlace } from './usePlace'
+import { usePlace, usePlaceTray } from './usePlace'
 
 /** The book's photos placed in a spread's frame, of all of them (the tray's counts). */
 function useCounts() {
@@ -90,6 +90,7 @@ export function TrayLineHost() {
   const { spreadId } = useView()
   const [shown, setShown] = useState(false)
   const { hand, settle } = usePlace(spreadId)
+  usePlaceTray(shown, setShown)
   // the fill button stands only in the full tray
   useEffect(() => (shown ? watchFill() : undefined), [shown])
   return (

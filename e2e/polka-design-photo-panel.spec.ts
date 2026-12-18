@@ -339,14 +339,22 @@ test.describe('P4 crop in Design: the ring, the line, one picture', () => {
         if (el === null) throw new Error(sel)
         return getComputedStyle(el)
       }
+      /** The ink line's colour and its width in screen px (M307: the camera's zoom undone). */
+      const ink = (sel: string) => {
+        const { width, boxShadow } = css(sel)
+        const screen = document.querySelector(sel)?.getBoundingClientRect()
+        const k = (screen?.width ?? NaN) / parseFloat(width)
+        const spread = parseFloat(boxShadow.split(' ').pop() ?? '')
+        return `${boxShadow.slice(0, boxShadow.indexOf(')') + 1)} ${(spread * k).toFixed(2)}`
+      }
       return {
-        ring: css('.po-crop-ring').boxShadow,
-        line: css('.po-crop-line').boxShadow,
+        ring: ink('.po-crop-ring'),
+        line: ink('.po-crop-line'),
         pale: css('.po-crop-pale .po-paper-photo').opacity,
       }
     })
-    expect(looks.ring).toBe('rgb(18, 19, 17) 0px 0px 0px 2px')
-    expect(looks.line).toBe('rgb(18, 19, 17) 0px 0px 0px 1px')
+    expect(looks.ring).toBe('rgb(18, 19, 17) 2.00')
+    expect(looks.line).toBe('rgb(18, 19, 17) 1.00')
     expect(looks.pale).toBe('0.3')
 
     // moved and sized: the extent covers the frame, as the kit's does
@@ -720,11 +728,8 @@ test.describe("P6 the section's states against the kit", () => {
     await expect(section(page).getByText('No photo')).toBeVisible()
     await expect(slider(page, 'Zoom')).toHaveCount(0)
     await assertDocumentFitsViewport(page)
+    // the tray shows itself for the choosing (M308)
     await section(page).getByRole('button', { name: 'Place photo…' }).click()
-    await page
-      .locator('footer.pk-frame-tray')
-      .getByRole('button', { name: 'Show photos' })
-      .click()
     await page
       .locator(
         `.pk-frame-tray > .pk-tray .pk-tray-strip [data-photo="${next}"]`,

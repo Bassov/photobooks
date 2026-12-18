@@ -11,7 +11,8 @@ import { open, resetView } from '../../state/view'
 import { useTrayRun } from '../../tray/useTrayRun'
 import { TrayLine } from '../slots/TrayLine'
 import { watchFill } from './fill'
-import { usePlace, type DesignHand } from './usePlace'
+import { cancelReplace, replaceIn } from '../../state/replace'
+import { placePhoto, usePlace, type DesignHand } from './usePlace'
 
 vi.mock('../../tray/TrayHost', () => ({
   TrayHost: () => <div data-testid="tray-host" />,
@@ -26,7 +27,8 @@ vi.mock('../../tray/useTrayRun', () => ({
 const unwatch = vi.fn()
 vi.mock('./fill', () => ({ watchFill: vi.fn(() => unwatch) }))
 const settle = vi.fn()
-vi.mock('./usePlace', () => ({
+vi.mock('./usePlace', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./usePlace')>()),
   usePlace: vi.fn(() => ({ hand: null, settle })),
 }))
 
@@ -85,6 +87,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetView()
+  cancelReplace()
   resetBookStore()
   vi.clearAllMocks()
 })
@@ -134,6 +137,46 @@ describe("Design's tray", () => {
     })
     expect(screen.getByTestId('tray-host')).not.toBeNull()
     expect(screen.queryByText('Photos')).toBeNull()
+  })
+
+  // Designer parity rd-prod-w3 M308 (the kit's `usePicking`)
+  it('shows the tray while a frame waits for its photo and hides it again when the choosing ends', () => {
+    footer()
+    act(() => {
+      placePhoto('s1', 'f1')
+    })
+    expect(screen.getByTestId('tray-host')).not.toBeNull()
+    act(() => {
+      cancelReplace()
+    })
+    expect(screen.queryByTestId('tray-host')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show photos' })).not.toBeNull()
+  })
+
+  it('keeps a tray shown before the choosing, and the cover’s choosing leaves the line alone', () => {
+    footer()
+    // a choosing that showed the tray and hid it again leaves nothing behind
+    act(() => {
+      placePhoto('s1', 'f2')
+    })
+    act(() => {
+      cancelReplace()
+    })
+    act(() => {
+      replaceIn({ cover: true })
+    })
+    expect(screen.queryByTestId('tray-host')).toBeNull()
+    act(() => {
+      cancelReplace()
+      screen.getByRole('button', { name: 'Show photos' }).click()
+    })
+    act(() => {
+      placePhoto('s1', 'f1')
+    })
+    act(() => {
+      cancelReplace()
+    })
+    expect(screen.getByTestId('tray-host')).not.toBeNull()
   })
 
   it('counts again as the book changes', () => {
