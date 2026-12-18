@@ -7,7 +7,6 @@ import { getImportErrors } from '../../../editor/importErrorsStore'
 import { getPhotoRootSessionSnapshot } from '../../../editor/photoRootSession'
 import {
   getMakingSnapshot,
-  skipMaking,
   subscribeMaking,
 } from '../../../editor/session/makingStore'
 import {
@@ -32,9 +31,11 @@ import {
   makingPhotos,
   nextShowPhase,
   phaseMs,
+  readNow,
   setShow,
   showLeftOut,
   showStarts,
+  skipShow,
   SORTED_BY_DATE,
   sortCells,
   subscribeShow,
@@ -86,14 +87,6 @@ function enter(show: Show, phase: ShowPhase): Show {
   }
 }
 
-/** The show ends on the whole book; the reading and the fill go on. */
-function skip() {
-  skipMaking()
-  const show = getShow()
-  if (show !== null) setShow({ ...show, phase: 'book', flight: null })
-  resetView()
-}
-
 /** The making on the table (Spec rd-prod-w2 §11 P17b): the kit's `Making` paced by today's `makingStore`; a key
  *  or a press is `Skip`; the closing toast once the book is made. */
 export function MakingHost() {
@@ -110,9 +103,10 @@ export function MakingHost() {
     getThumbPublishGeneration,
     getThumbPublishGeneration,
   )
-  // when the last photo landed: the reading ends a landing after it
+  // when the last photo landed: the reading ends a landing after it. A photo lands as the making reads it (the
+  // sample's photos are in the book from the start, read one by one)
   const lastLand = useRef(0)
-  const count = book.gallery.length
+  const count = readNow(making, book.gallery.length)
   useEffect(() => {
     lastLand.current = performance.now()
   }, [count])
@@ -125,7 +119,7 @@ export function MakingHost() {
       setShow({
         phase: 'read',
         since: performance.now(),
-        still: readBook().gallery.length,
+        still: readNow(making, readBook().gallery.length),
         total: Math.max(making.total, readBook().gallery.length),
         reduced: systemReduced(),
         flyT: 0,
@@ -197,11 +191,11 @@ export function MakingHost() {
   const on = show !== null && show.phase !== 'book'
   useEffect(() => {
     if (!on) return
-    window.addEventListener('keydown', skip)
-    window.addEventListener('pointerdown', skip)
+    window.addEventListener('keydown', skipShow)
+    window.addEventListener('pointerdown', skipShow)
     return () => {
-      window.removeEventListener('keydown', skip)
-      window.removeEventListener('pointerdown', skip)
+      window.removeEventListener('keydown', skipShow)
+      window.removeEventListener('pointerdown', skipShow)
     }
   }, [on])
 

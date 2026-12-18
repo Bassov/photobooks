@@ -11,6 +11,7 @@ import {
   enterMakingSorting,
   getMakingSnapshot,
   reportMakingRead,
+  subscribeMaking,
 } from '../../editor/session/makingStore'
 import { fileName, PHOTOS } from '../kitSample'
 import {
@@ -63,19 +64,33 @@ function nameSamplePhotos(): void {
   }
 }
 
+/** Resolves once `Skip` is pressed on the making; `stop` lets go of the making store. */
+function whenSkipped(): { skipped: Promise<void>; stop: () => void } {
+  let stop = (): void => undefined
+  const skipped = new Promise<void>((resolve) => {
+    stop = subscribeMaking(() => {
+      if (getMakingSnapshot()?.skipped === true) resolve()
+    })
+  })
+  return { skipped, stop }
+}
+
 /**
  * The making of the sample (Spec rd-prod-w2 §11: the sample trip takes a
  * chosen folder's path): reading is the host's thumbs landing, then the sort
- * and the fill. A sample left before its reading ends places nothing; its
- * making is forgotten unless another making took its place.
+ * and the fill. Its photos are in the book from the start, so `Skip` places
+ * them at once and their thumbs go on landing. A sample left before its
+ * reading ends places nothing; its making is forgotten unless another making
+ * took its place.
  */
 async function makeSampleBook(source: SampleSource): Promise<void> {
   const total = PHOTOS.length
   const isCurrent = () => getRegisteredAssetSource(SAMPLE_ROOT_ID) === source
   let read = 0
   beginMaking(total)
+  const skip = whenSkipped()
   // No identity, no DerivedCache key: the thumbs come from the host (M288).
-  await warmSampleThumbs(source, {
+  const warmed = warmSampleThumbs(source, {
     ids: PHOTOS.map((photo) => photo.id),
     assetIdOf: sampleAssetId,
     isCurrent,
@@ -85,6 +100,11 @@ async function makeSampleBook(source: SampleSource): Promise<void> {
       reportMakingRead(read, total)
     },
   })
+  try {
+    await Promise.race([warmed, skip.skipped])
+  } finally {
+    skip.stop()
+  }
   if (!isCurrent()) {
     // still the sample's reading (a folder's making would have begun afresh)
     const now = getMakingSnapshot()

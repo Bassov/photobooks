@@ -116,6 +116,47 @@ function readTwo() {
 }
 
 describe('MakingHost', () => {
+  it('M313: photos already in the book (the sample) land one by one as the making reads them', () => {
+    showBook(at(['a', 'b', 'c'], []))
+    render(<MakingHost />)
+    act(() => {
+      beginMaking(3)
+    })
+    expect(getShow()).toMatchObject({ still: 0, total: 3 })
+    expect(seen.props).toMatchObject({ read: 0, still: 0 })
+    act(() => {
+      reportMakingRead(2, 3)
+    })
+    expect(seen.props).toMatchObject({ read: 2 })
+    act(() => {
+      enterMakingSorting()
+    })
+    expect(seen.props).toMatchObject({ read: 3 })
+  })
+
+  it('M312: Skip ends the show at once, and the closing toast comes once the making is done', () => {
+    render(<MakingHost />)
+    act(() => {
+      beginMaking(2)
+    })
+    showBook(at(['a'], []))
+    act(() => {
+      reportMakingRead(1, 2)
+    })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(making()).toBeNull()
+    expect(getMakingSnapshot()?.skipped).toBe(true)
+    expect(toasts()).toEqual([])
+    showBook(at(['a', 'b'], book().spreads))
+    act(() => {
+      enterMakingSorting()
+      enterMakingPlacing(['a', 'b'])
+      finishMaking()
+    })
+    expect(getShow()).toBeNull()
+    expect(toasts()).toEqual(['2 photos from Trip'])
+  })
+
   it('draws nothing with no making, nor for one already done', () => {
     render(<MakingHost />)
     expect(making()).toBeNull()

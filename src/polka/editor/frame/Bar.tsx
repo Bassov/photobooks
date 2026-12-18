@@ -23,6 +23,7 @@ import {
 import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
 import { useFinishButton } from '../../finish/useFinishButton'
 import { TopBarView } from '../../kitFrame'
+import { useBarMaking } from '../making/makingModel'
 import { setMode, useMode } from '../state/mode'
 import { back, useView } from '../state/view'
 import { loadKeyFont } from './keyFont'
@@ -66,6 +67,8 @@ export function Bar({ onSize }: { onSize: () => void }) {
     getProjectSessionSnapshot,
   )
   const finish = useFinishButton()
+  // while the book is made (rd-book 4.1): `Skip`, the switch and Preview off, no pages until they are planned
+  const making = useBarMaking()
 
   useEffect(() => {
     // the keys' face before the first keyed tooltip stands (E4)
@@ -94,13 +97,19 @@ export function Bar({ onSize }: { onSize: () => void }) {
         rename(project, title)
       }}
       size={sizeText(book.settings.trim)}
-      pagesText={pagesOfSpreads(book.spreads.length)}
+      pagesText={
+        making.on && !making.planned
+          ? undefined
+          : pagesOfSpreads(book.spreads.length)
+      }
       onSize={onSize}
-      saving={savingState(project)}
+      saving={making.on ? null : savingState(project)}
       undo={stepWord(history.undoLabel)}
       redo={stepWord(history.redoLabel)}
       onUndo={undoBook}
       onRedo={redoBook}
+      making={making.on}
+      onSkip={making.onSkip}
       more={{ off: moreOff(project) }}
       onMore={onMoreRow}
       off={BAR_OFF}

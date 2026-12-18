@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { EditorFrame } from "../../frame/EditorFrame/EditorFrame"
+import { FrameToasts, useToastBottom } from "../../frame/demo/toasts"
+import { ToastQueue, ToastRegion } from "../../ui/ToastRegion/ToastRegion"
 import { SAMPLE_BOOK, SAMPLE_PHOTOS } from "../../frame/demo/sampleBook"
 import { back, type FrameStart, withMode } from "../../frame/demo/state"
 import { Table } from "../../frame/Table/Table"
@@ -196,6 +198,10 @@ export function makingDemo(at: MakingStart) {
   return function MakingDemo({ start, onMade }: { start: BookStart; onMade?: () => void }) {
     const [s, setS] = useState<FrameStart>(start)
     const m = useMaking(at)
+    // the bar's closing toast goes on the frame's region, above the tray (rd-frame M188, M316): 26 px over it on
+    // the whole book, as the product puts it
+    const [toasts] = useState(() => new ToastQueue())
+    const toastBottom = useToastBottom(s.mode, s.view)
     const title = start.book?.title ?? BOOK.title
     const wasMaking = useRef(m.making)
     useEffect(() => {
@@ -221,6 +227,7 @@ export function makingDemo(at: MakingStart) {
           },
         }
     return (
+      <FrameToasts.Provider value={toasts}>
       <EditorFrame
         mode={s.mode}
         view={s.view}
@@ -267,6 +274,8 @@ export function makingDemo(at: MakingStart) {
           )
         }
       />
+      <ToastRegion queue={toasts} style={{ "--pk-toast-bottom": `${String(toastBottom)}px` } as CSSProperties} />
+      </FrameToasts.Provider>
     )
   }
 }
