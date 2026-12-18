@@ -122,8 +122,21 @@ async function openSample(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 
-/** The first tray tile wholly in the strip, and its photo's id. */
+/** The first tray tile wholly in the strip, and its photo's id, once the tile draws its thumb: the thumb cache then
+ *  holds it, so a place it is dropped on draws the thumb at once and the sharp tier (M321) can only follow it. Under
+ *  load the tray's thumbs are still on their way when the sample opens; a drop before then races the sharp tier
+ *  against the thumb's own decode and fade. */
 async function tileInView(page: Page): Promise<{ tile: Locator; id: string }> {
+  const found = await firstTileInView(page)
+  await expect(
+    found.tile.locator('img.pk-pic:not(.pk-pic-under)[data-pic="there"]'),
+  ).toHaveCount(1)
+  return found
+}
+
+async function firstTileInView(
+  page: Page,
+): Promise<{ tile: Locator; id: string }> {
   const strip = await boxOf(tray(page).locator('.pk-tray-strip'))
   for (const tile of await tray(page)
     .locator('.pk-tray-strip [data-photo]')
