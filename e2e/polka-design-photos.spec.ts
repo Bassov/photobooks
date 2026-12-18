@@ -8,7 +8,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 // a frame drops there; P2 "Fill empty frames, one photo", "Fill, frames left over" (the toast's words, Undo), "Fill
 // off" (its reason); P3 "A layout by key" (⇧] ⇧[ step the layouts in Design). Paint by clipped screenshots and
 // `elementsFromPoint`. `Place photo…` has no row in Design until P26 / P28b, and the full tray (wave 2's
-// `TrayHost`, unedited) has no `Hide photos` and no place tooltip: the PR body names them.
+// `TrayHost`) has no `Hide photos`: the PR body names it. M320 (Round 108): a placed tile's tooltip names its pages.
 
 const SIZE = { width: 1440, height: 900 }
 /** The test book's spread: two pages of 280 × 210 mm. */
@@ -332,6 +332,71 @@ test('P1 "Going to its place": a placed tile opens its spread in Design with its
   const outline = await rect(page.locator('.pk-frame-outline'))
   expect(Math.abs(outline.x - box.x)).toBeLessThanOrEqual(1.5)
   expect(Math.abs(outline.width - box.width)).toBeLessThanOrEqual(1.5)
+})
+
+/** The tile tooltip over `tileLoc` once the pointer comes onto it: its words and its box against the tile's. */
+async function tileTipOn(page: Page, tileLoc: Locator, text: string | RegExp) {
+  await page.mouse.move(2, 2)
+  // placed tiles stand at the strip's end: bring the tile into the strip's view
+  await tileLoc.scrollIntoViewIfNeeded()
+  const at = middle(await rect(tileLoc))
+  expect(
+    await page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x, y)?.closest('[data-photo]') != null,
+      [at.x, at.y] as const,
+    ),
+  ).toBe(true)
+  await page.mouse.move(at.x, at.y, { steps: 4 })
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toHaveText(text)
+  const t = await rect(tip)
+  const b = await rect(tileLoc)
+  return {
+    width: t.width,
+    height: t.height,
+    gap: b.y - (t.y + t.height),
+    dx: t.x + t.width / 2 - (b.x + b.width / 2),
+    box: t,
+    wide: await tip.locator('.pk-nd').count(),
+  }
+}
+
+test('M320 "A placed photo under the pointer": a placed tile names its pages as the kit does; an unplaced one its file', async ({
+  page,
+}) => {
+  // the kit's scenario: 01 lies on pages 3–4 of the sample book
+  await page.setViewportSize(SIZE)
+  await page.goto(
+    `/uikit/#/full/photos-in-design?scenario=${encodeURIComponent('A placed photo under the pointer')}`,
+  )
+  await expect(page.locator('main[data-page]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const kit = await tileTipOn(
+    page,
+    page.locator('.pk-tray-strip [data-photo="01"]'),
+    'On pages 3–4',
+  )
+
+  await openBook(page)
+  await inDesign(page, 2)
+  await show(page).click()
+  const placedTip = await tileTipOn(page, tile(page, 'e2e-a'), 'On pages 2–3')
+  // the same tooltip: the wide digit dash, its height, its place above the tile's middle; the width is the
+  // words' (same digit count)
+  expect(placedTip.wide).toBe(kit.wide)
+  expect(placedTip.wide).toBe(1)
+  expect(Math.abs(placedTip.height - kit.height)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placedTip.gap - kit.gap)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placedTip.dx)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(placedTip.width - kit.width)).toBeLessThanOrEqual(1)
+  // painted on top
+  expect(await topAt(page, middle(placedTip.box), '[role="tooltip"]')).toBe(
+    true,
+  )
+  // an unplaced photo keeps its file name
+  const loose = await tileTipOn(page, tile(page, 'e2e-b'), /e2e-b/)
+  expect(loose.wide).toBe(0)
 })
 
 test('P2 "Fill, frames left over": the toast counts the photos and the frames still empty; Undo takes it back', async ({

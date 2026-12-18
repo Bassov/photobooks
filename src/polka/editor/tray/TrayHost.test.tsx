@@ -31,7 +31,8 @@ import { defaultTile } from '../../kitFrame'
 import { end, getCarry, start } from '../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
-import { getView, openCover, resetView } from '../state/view'
+import { resetMode, setMode } from '../state/mode'
+import { back, getView, open, openCover, resetView } from '../state/view'
 import { TRAY_KEY } from './trayPrefs'
 import { TrayHost } from './TrayHost'
 
@@ -537,5 +538,47 @@ describe('TrayHost', () => {
     expect(
       book().spreads.flatMap((s) => s.frames.map((f) => f.assetId)),
     ).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('TrayHost tile tooltip (M320)', () => {
+  afterEach(() => {
+    resetMode()
+    vi.useRealTimers()
+  })
+
+  const tipOn = (id: string) => {
+    act(() => {
+      fireEvent.pointerOver(tileOf(id))
+    })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    const text = screen.getByRole('tooltip').textContent
+    act(() => {
+      fireEvent.pointerOver(document.body)
+    })
+    return text
+  }
+
+  it('in Design on a spread a placed tile names its pages; an unplaced one its file', () => {
+    vi.useFakeTimers()
+    open('s1')
+    setMode('design')
+    draw()
+    expect(tipOn('a')).toBe('On page 1')
+    expect(tipOn('c')).toBe('b.jpg')
+  })
+
+  it('in Arrange, and in Design on the whole book, a placed tile keeps its file name', () => {
+    vi.useFakeTimers()
+    open('s1')
+    draw()
+    expect(tipOn('a')).toBe('d.jpg')
+    act(() => {
+      back()
+      setMode('design')
+    })
+    expect(tipOn('a')).toBe('d.jpg')
   })
 })
