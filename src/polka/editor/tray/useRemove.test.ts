@@ -270,6 +270,59 @@ describe('useRemove', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('drops every pending closing-up when the tray goes: no callback runs after unmount', () => {
+    const root = strip(['a', 'b', 'c', 'd'])
+    const { result, unmount } = draw(root)
+    act(() => {
+      result.current.remove(['b'])
+    })
+    tileIn(root, 'c').focus()
+    act(() => {
+      vi.advanceTimersByTime(100)
+      result.current.remove(['c'])
+    })
+    tileIn(root, 'b').remove()
+    tileIn(root, 'c').remove()
+    expect(document.activeElement).toBe(document.body)
+    const pending = vi.getTimerCount()
+    unmount()
+    expect(vi.getTimerCount()).toBe(pending - 2)
+    vi.advanceTimersByTime(LEAVE_MS)
+    // a callback that ran would have put focus on d, the tile after c
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('forgets a closing-up once it ran: neither its end nor unmount clears it', () => {
+    const set = vi.spyOn(window, 'setTimeout')
+    const clear = vi.spyOn(window, 'clearTimeout')
+    const { result, unmount } = draw()
+    act(() => {
+      result.current.remove(['c'])
+    })
+    const call = set.mock.calls.findIndex(([, ms]) => ms === LEAVE_MS)
+    const id: unknown = set.mock.results[call]?.value
+    expect(id).toBeDefined()
+    act(() => {
+      vi.advanceTimersByTime(LEAVE_MS)
+    })
+    unmount()
+    expect(clear).not.toHaveBeenCalledWith(id)
+    set.mockRestore()
+    clear.mockRestore()
+  })
+
+  it('starts no closing-up when none of the photos is in the tray', () => {
+    const set = vi.spyOn(window, 'setTimeout')
+    const { result } = draw()
+    act(() => {
+      result.current.remove(['x'])
+    })
+    expect(toasts()).toEqual(['1 photo removed from the book'])
+    expect(result.current.leaving).toEqual([])
+    expect(set.mock.calls.some(([, ms]) => ms === LEAVE_MS)).toBe(false)
+    set.mockRestore()
+  })
+
   it('lets each removal go on its own time', () => {
     const { result } = draw()
     act(() => {

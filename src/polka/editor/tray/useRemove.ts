@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { pageLabel, type Book } from '../../../core'
 import { dispatchBookOp, getBookStoreSnapshot } from '../../../editor/bookStore'
@@ -82,6 +82,17 @@ export function useRemove(
   } | null>(null)
   const [leaving, setLeaving] = useState<readonly Leaver[]>([])
   const shown = withLeaving(photos, leaving)
+  // the closing-up timers still pending, each with tiles leaving: cleared when the tray goes, so none touches its
+  // state or the page after
+  const timers = useRef(new Set<number>())
+  const busy = leaving.length > 0
+  useEffect(() => {
+    if (!busy) return
+    const pending = timers.current
+    return () => {
+      for (const id of pending) window.clearTimeout(id)
+    }
+  }, [busy])
 
   const go = (ids: readonly string[]) => {
     const next = nextTile(strip(), ids)
@@ -90,15 +101,18 @@ export function useRemove(
     )
     dispatchBookOp({ type: 'removeManyFromGallery', assetIds: ids })
     say({ key: 'tray-remove', text: removedText(ids.length) })
+    // no tile of theirs is in the tray: nothing closes up and focus stays
+    if (leavers.length === 0) return
     setLeaving((was) => [...was, ...leavers])
-    // once the tray is gone this changes nothing: its state is dropped and `next` is out of the page
-    window.setTimeout(() => {
+    const id = window.setTimeout(() => {
+      timers.current.delete(id)
       flushSync(() => {
         setLeaving((was) => was.filter((l) => !ids.includes(l.photo.id)))
       })
       // the focused tile left with them: focus would fall to the page
       if (document.activeElement === document.body) next?.focus()
     }, LEAVE_MS)
+    timers.current.add(id)
   }
 
   const remove = (ids: readonly string[]) => {

@@ -444,7 +444,11 @@ for (const size of SIZES) {
     await expect.poll(() => layoutOf(page)).toBe(one)
     const captions = (await photoFrames(page, 1)).map((f) => f.caption)
     expect(captions).toContain('Kept words')
-    // the three presses are one step
+    // M315: each press is a step of its own
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => layoutOf(page)).not.toBe(one)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => layoutOf(page)).toBe(one)
     await page.keyboard.press('Control+z')
     await expect.poll(() => layoutOf(page)).toBe(start)
   })

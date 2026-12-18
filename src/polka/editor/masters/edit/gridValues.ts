@@ -61,8 +61,3 @@ export function gridOp(
   if (!(value >= min && value <= max)) return null
   return valueOp(panel, key, value, same)
 }
-
-/** `Same on all sides` as it reads: on when the four margins are one number, unless switched off this session. */
-export function sameShown(panel: SpreadGridPanel, heldOff: boolean): boolean {
-  return panel.equalMargins && !heldOff
-}

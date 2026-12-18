@@ -11,6 +11,7 @@ import {
 } from '../../../editor/importProgressStore'
 import type { ImportFileError } from '../../../photo/assetPool'
 import type { LeftOutFile, LeftOutReason, TrayRun } from '../../kitFrame'
+import { useMakingRun } from '../making/makingModel'
 
 /** A folder being read: `Reading photos`, `completed` of `total`. Nothing when no import runs. */
 export function trayRunOf(progress: ImportProgress | null): TrayRun | null {
@@ -74,8 +75,10 @@ export function useTrayRun(): {
     getImportErrors,
   )
   const leftOut = useMemo(() => leftOutOf(errors), [errors])
+  // a folder's import counts its own reading; the sample's is the making's
+  const making = useMakingRun()
   return {
-    run: trayRunOf(progress),
+    run: trayRunOf(progress) ?? making,
     leftOut,
     // the kit's list after a file is taken off, or emptied by `Clear`
     onLeftOut: (files) => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../core/testing/fixtures'
-import { getBookStoreSnapshot, resetBookStore } from './bookStore'
+import { getBookStoreSnapshot, resetBookStore, undoBook } from './bookStore'
 import { installLayoutCycleKeys } from './installLayoutCycleKeys'
 import { resetLeftPanelTabForTests, setLeftPanelTab } from './leftPanelTabStore'
 import {
@@ -43,7 +43,7 @@ describe('installLayoutCycleKeys', () => {
   beforeEach(() => {
     seed(2)
     setActiveSpreadId('s1')
-    dispose = installLayoutCycleKeys()
+    dispose = installLayoutCycleKeys('run')
   })
 
   afterEach(() => {
@@ -85,6 +85,27 @@ describe('installLayoutCycleKeys', () => {
     resetActiveSpreadIdForTests()
     window.dispatchEvent(key('BracketRight'))
     expect(template()).toBeUndefined()
+  })
+
+  it('run: the presses are one undo step; each: one step per press', () => {
+    window.dispatchEvent(key('BracketRight'))
+    window.dispatchEvent(key('BracketRight'))
+    expect(template()).toBe('offset-pair')
+    undoBook()
+    expect(template()).toBeUndefined()
+    dispose()
+    dispose = installLayoutCycleKeys('each')
+    window.dispatchEvent(key('BracketRight'))
+    window.dispatchEvent(key('BracketRight'))
+    expect(template()).toBe('offset-pair')
+    undoBook()
+    expect(template()).toBe('one-per-page')
+    undoBook()
+    expect(template()).toBeUndefined()
+    // a set of three: ⇧[ from Custom takes the last
+    seed(3)
+    window.dispatchEvent(key('BracketLeft'))
+    expect(template()).toBe('landscape-two-portraits')
   })
 
   it('stops listening once disposed', () => {

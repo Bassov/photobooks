@@ -44,6 +44,7 @@ const { getBookStoreSnapshot, resetBookStore, undoBook } =
 const { Bar } = await import('./Bar')
 const { getView, open, resetView } = await import('../state/view')
 const { closePreview, getPreview } = await import('../../preview/previewStore')
+const { getShow, setShow } = await import('../making/makingModel')
 
 function seed(title: string) {
   resetBookStore({
@@ -220,5 +221,43 @@ describe('Bar', () => {
     expect(project.leaveEditorForLibrary).not.toHaveBeenCalled()
     fireEvent.click(btn('Books'))
     expect(project.leaveEditorForLibrary).toHaveBeenCalledOnce()
+  })
+
+  it('while the book is made: Skip, the switch and Preview off, no saving word, no pages until planned (M312, M313)', () => {
+    const making = {
+      phase: 'read' as const,
+      since: 0,
+      still: 0,
+      total: 12,
+      reduced: false,
+      flyT: 0,
+      flyAt: 0,
+      flight: null,
+      photos: null,
+    }
+    act(() => {
+      setShow(making)
+    })
+    render(<Bar onSize={vi.fn()} />)
+    expect(btn('Skip')).toBeTruthy()
+    expect(btn('Preview')).toHaveProperty('disabled', true)
+    for (const side of document.querySelectorAll('.pk-seg-item'))
+      expect(side.getAttribute('data-disabled')).toBe('true')
+    expect(document.querySelector('.pk-saved')).toBeNull()
+    expect(document.querySelector('.pk-size')?.textContent).toBe('28 × 21 cm')
+    act(() => {
+      setShow({ ...making, phase: 'fly' })
+    })
+    expect(document.querySelector('.pk-size')?.textContent).toBe(
+      '28 × 21 cm1 page',
+    )
+    fireEvent.click(btn('Skip'))
+    expect(getShow()?.phase).toBe('book')
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    expect(btn('Preview')).toHaveProperty('disabled', false)
+    expect(document.querySelector('.pk-saved')?.textContent).toBe('Saved')
+    act(() => {
+      setShow(null)
+    })
   })
 })

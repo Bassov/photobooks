@@ -272,6 +272,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 **Review cut:** someone else gets their own library and site. **Kit-first:** Designer drafts the P5 kit pages (onboarding / account, own library + site, hosting / connect) before items are sliced (call D6); `printer-presets` and `connect-own-hosting` have a partial kit (Settings → Print presets / Hosting rows). `onboarding-others` is held in `docs/backlog/` until then.
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
+- [ ] [lite] [tray-remove-timer](roadmap/P5/tray-remove-timer.md) — Bug: /next-roadmap-item tray-remove-timer
 - [ ] [lite] [bookstore-yield-flake](roadmap/P5/bookstore-yield-flake.md) — Bug: /next-roadmap-item bookstore-yield-flake
 - [ ] [lite] [rd-book-custom-cell](roadmap/P5/rd-book-custom-cell.md) — Bug: /next-roadmap-item rd-book-custom-cell
 - [ ] [feature] [rd-design-photos](roadmap/P5/rd-design-photos.md) — Bug: /next-roadmap-item rd-design-photos
@@ -622,6 +623,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r96-text-frame](roadmap/P5/design-r96-text-frame.md) — Bug: /next-roadmap-item design-r96-text-frame
 - [ ] [lite] [design-r96-spread-fit](roadmap/P5/design-r96-spread-fit.md) — Bug: /next-roadmap-item design-r96-spread-fit
 - [ ] [feature] [design-r101-sample-making](roadmap/P5/design-r101-sample-making.md) — Bug: /next-roadmap-item design-r101-sample-making
+- [ ] [feature] [design-r106-making](roadmap/P5/design-r106-making.md) — Bug: /next-roadmap-item design-r106-making
 - [ ] [lite] [fill-book-gap-flake](roadmap/P5/fill-book-gap-flake.md) — Bug: /next-roadmap-item fill-book-gap-flake
 - [ ] [lite] [fv2-complexity-lint](roadmap/P5/fv2-complexity-lint.md) — Bug: /next-roadmap-item fv2-complexity-lint
 - [ ] [feature] [polka-cover-photo](roadmap/P5/polka-cover-photo.md) — Bug: /next-roadmap-item polka-cover-photo
@@ -636,13 +638,16 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r103-cover-photo](roadmap/P5/design-r103-cover-photo.md) — Bug: /next-roadmap-item design-r103-cover-photo
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
+- [ ] [lite] [design-r106-layouts-undo](roadmap/P5/design-r106-layouts-undo.md) — Bug: /next-roadmap-item design-r106-layouts-undo
 - [ ] [feature] [design-r98-finish-site-check](roadmap/P5/design-r98-finish-site-check.md) — Bug: /next-roadmap-item design-r98-finish-site-check
 - [ ] [feature] [polka-master-texts](roadmap/P5/polka-master-texts.md) — Bug: /next-roadmap-item polka-master-texts
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
 - [ ] [lite] [design-r104-table-fit](roadmap/P5/design-r104-table-fit.md) — Bug: /next-roadmap-item design-r104-table-fit
+- [ ] [lite] [design-r107-grid-reset](roadmap/P5/design-r107-grid-reset.md) — Bug: /next-roadmap-item design-r107-grid-reset
 - [ ] [lite] [design-r98-book-side](roadmap/P5/design-r98-book-side.md) — Bug: /next-roadmap-item design-r98-book-side
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
+- [ ] [lite] [main-red-print-checkbox](roadmap/P5/main-red-print-checkbox.md) — Bug: /next-roadmap-item main-red-print-checkbox
 - [ ] [lite] [pdf-pages](roadmap/P5/pdf-pages.md) — Bug: /next-roadmap-item pdf-pages
 - [ ] [lite] [design-r97-endpaper-cells](roadmap/P5/design-r97-endpaper-cells.md) — Bug: /next-roadmap-item design-r97-endpaper-cells
 - [ ] [lite] [stryker-full-shards](roadmap/P5/stryker-full-shards.md) — Bug: /next-roadmap-item stryker-full-shards
@@ -650,6 +655,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [design-r100-settings-start](roadmap/P5/design-r100-settings-start.md) — Bug: /next-roadmap-item design-r100-settings-start
 - [ ] [feature] [design-r102-crop-place](roadmap/P5/design-r102-crop-place.md) — Bug: /next-roadmap-item design-r102-crop-place
+- [ ] [lite] [design-r106-arrange-crop-status](roadmap/P5/design-r106-arrange-crop-status.md) — Bug: /next-roadmap-item design-r106-arrange-crop-status
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
 - [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
 - [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
@@ -666,6 +672,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-rules-dupes](roadmap/P5/fv2-rules-dupes.md) — Bug: /next-roadmap-item fv2-rules-dupes
 - [ ] [lite] [fv2-rules-stale](roadmap/P5/fv2-rules-stale.md) — Bug: /next-roadmap-item fv2-rules-stale
 - [ ] [lite] [fv2-rules-big-files](roadmap/P5/fv2-rules-big-files.md) — Bug: /next-roadmap-item fv2-rules-big-files
+- [ ] [lite] [fv2-rules-next-files](roadmap/P5/fv2-rules-next-files.md) — Bug: /next-roadmap-item fv2-rules-next-files
 - [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [lite] [oom-worker-cap](roadmap/P5/oom-worker-cap.md) — Bug: /next-roadmap-item oom-worker-cap

@@ -34,6 +34,7 @@ import {
   subscribeTierDisplay,
 } from '../../../editor/tierDisplay'
 import { PaperPhoto } from '../paper/PaperPhoto'
+import { setPhotoMoving } from '../state/photoMoving'
 import { photoZoom } from './photoActions'
 import type { PaperState } from '../paper/usePaper'
 import {
@@ -288,6 +289,15 @@ function Picked({
   const picture = usePicture(snapshot, assetId)
   const missing = picture.isMissingAsset(assetId)
   const shown = !missing && picture.previewUrlFor(assetId) !== undefined
+
+  // the table's status line says so while the gesture moves the photo (M314); let go or unpicked: it leaves
+  useEffect(() => {
+    if (!moving) return
+    setPhotoMoving(true)
+    return () => {
+      setPhotoMoving(false)
+    }
+  }, [moving])
 
   const frame = {
     x: item.rectMm.x / spreadMm.width,
