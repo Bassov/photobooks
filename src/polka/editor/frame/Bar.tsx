@@ -100,7 +100,8 @@ export function Bar({ onSize }: { onSize: () => void }) {
           void leaveEditorForLibrary()
           return
         }
-        if (onMaster) leaveMaster()
+        // no master open: leaving it does nothing (Arrange already left it)
+        leaveMaster()
         back()
       }}
       title={displayBookTitle(book.title)}
