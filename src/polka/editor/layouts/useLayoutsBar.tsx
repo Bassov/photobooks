@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import {
   getSpreadPageCount,
+  isTemplateId,
   layoutId,
   layoutsThatSuit,
   nextShuffle,
@@ -8,7 +9,9 @@ import {
   type AspectClass,
   type Book,
   type Frame,
-  type Layout,
+  type SavedTemplate,
+  type Spread,
+  type TemplateId,
 } from '../../../core'
 import {
   getBookStoreSnapshot,
@@ -17,7 +20,11 @@ import {
 } from '../../../editor/bookStore'
 import { leftInFilmstripStatus } from '../../../editor/editorStatus'
 import { installLayoutCycleKeys } from '../../../editor/installLayoutCycleKeys'
-import { applyLayout } from '../../../editor/layoutCatalog'
+import {
+  applyLayout,
+  LAYOUT_PICKER,
+  pickerBuiltins,
+} from '../../../editor/layoutCatalog'
 import { setActiveSpreadId } from '../../../editor/photoRootSession'
 import {
   getSavedTemplates,
@@ -97,12 +104,44 @@ export function takeLayout(spreadId: string, id: string): void {
   }
 }
 
-/** The row's layouts: the first that fit the bar; a present layout further down takes the last place. */
-function rowOf(suits: readonly Layout[], present: number): Layout[] {
-  const first = suits.slice(0, ROW)
-  return present < ROW
-    ? first
-    : [...first.slice(0, ROW - 1), ...suits.slice(present, present + 1)]
+/** What the row may offer on a spread (M301): the layouts that suit, and the sheet's tile that stands for an id. */
+export interface RowLayouts {
+  /** The sheet's layouts that suit the photos, best first. */
+  suits: TemplateId[]
+  /** The sheet's tile id for a built-in id (a near-duplicate merged away reads as the tile kept). */
+  shown: (id: string) => string
+}
+
+/**
+ * The layouts the row may offer (M301, Spec rd-prod-w2-2: the new tree shows the kit's ten): the sheet's ten
+ * (`pickerBuiltins`, near-duplicates merged) with as many frames as the spread has photos; those that
+ * `layoutsThatSuit` ranks for the photos' shapes first, in its order, then the rest in the sheet's order. No photo:
+ * none.
+ */
+export function rowLayouts(
+  book: Book,
+  index: number,
+  spread: Spread,
+  photos: readonly AspectClass[],
+  saved: readonly SavedTemplate[],
+): RowLayouts {
+  const { items, aliases } = pickerBuiltins(book, index, spread)
+  const shown = (id: string) => aliases.get(id) ?? id
+  const ten = items
+    .filter((item) => item.rects.length === photos.length)
+    .map((item) => item.id)
+    .filter(isTemplateId)
+  const ranked = layoutsThatSuit(book, index, photos, saved).map((layout) =>
+    shown(layoutId(layout)),
+  )
+  const first = ranked.filter(
+    (id, at): id is TemplateId =>
+      isTemplateId(id) && ten.includes(id) && ranked.indexOf(id) === at,
+  )
+  return {
+    suits: [...first, ...ten.filter((id) => !first.includes(id))],
+    shown,
+  }
 }
 
 /**
@@ -127,9 +166,9 @@ function tile(layout: ThumbLayout, page: boolean, own = false): ReactNode {
 
 /**
  * The layouts row of the open spread's bar (Spec rd-prod-w2 §10 P15b, UI ref `layouts-shuffle` "01"): the kit's
- * `LayoutPicker` of the layouts that suit the spread's photos (`layoutsThatSuit`), the present one pressed; a tile
- * takes its layout, Shuffle the next that suits (`nextShuffle`). None (Shuffle off) with no photo or one layout
- * (with no photo `layoutsThatSuit` gives the best one alone). While a spread is open ⇧[ ⇧] step its layouts
+ * `LayoutPicker` of the sheet's layouts that suit the spread's photos (`rowLayouts`), the present one always in it
+ * and pressed; a tile takes its layout, Shuffle the next that suits (`nextShuffle`). None (Shuffle off) with no photo
+ * or a single tile. While a spread is open ⇧[ ⇧] step its layouts
  * (`installLayoutCycleKeys`, which acts on the active spread).
  */
 export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
@@ -154,28 +193,33 @@ export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
   const spread = book.spreads[index]
   if (spread === undefined) return null
   const photos = photosOf(book, placedIn(spread.frames))
-  const suits = layoutsThatSuit(book, index, photos, saved)
-  // the kit's Custom tile alone with Shuffle off needs a row without Shuffle from SpreadHost (another lane): none
-  if (suits.length < 2) return null
+  const { suits, shown } = rowLayouts(book, index, spread, photos, saved)
   const custom = customOf(book, spread.id, saved)
 
   const { id } = spread
-  // the own arrangement is pressed in place of the layout it left (rd-book-1 2.2)
-  const present = custom === null ? (spread.templateId ?? '') : CUSTOM_ID
+  // the own arrangement is pressed in place of the layout it left (rd-book-1 2.2); a built-in by the sheet's tile
+  const present = custom === null ? shown(spread.templateId ?? '') : CUSTOM_ID
   const page = getSpreadPageCount(index, book.spreads.length) === 1
-  const at = suits.findIndex((layout) => layoutId(layout) === present)
-  // a template the spread is tied to that the engine merged away (near a built-in): first, by its name (rd-book-1
-  // 2.5); one of another shape reads Custom (`customOf`)
-  const tie = at < 0 ? saved.find((t) => t.id === present) : undefined
-  const lead = custom ?? (tie === undefined ? null : thumbOf(book, index, tie))
+  const first = suits.slice(0, ROW)
+  // M302: the layout in use is always in the row, pressed. One of the sheet's ten not among the first that suit (⇧]
+  // steps by frames, not photos) leads, as the kit's `rowFor`; so does a template the spread is tied to (one the
+  // engine merged away near a built-in, or one ⇧] stepped to), by its name (rd-book-1 2.5); one of another shape
+  // reads Custom (`customOf`)
+  const kept = first.some((layout) => layoutId(layout) === present)
+    ? undefined
+    : (saved.find((t) => t.id === present) ??
+      LAYOUT_PICKER.find((l) => l === present))
+  const lead =
+    custom ?? (kept === undefined ? null : thumbOf(book, index, kept))
+  // the kit's Custom tile alone with Shuffle off needs a row without Shuffle from SpreadHost (another lane): none
+  if (suits.length === 0 || (lead === null && suits.length < 2)) return null
   const tiles =
     lead === null
-      ? rowOf(suits, at).map((layout) =>
-          tile(thumbOf(book, index, layout), page),
-        )
+      ? first.map((layout) => tile(thumbOf(book, index, layout), page))
       : [
           tile(lead, page, custom !== null),
           ...suits
+            .filter((layout) => layoutId(layout) !== present)
             .slice(0, ROW - 1)
             .map((layout) => tile(thumbOf(book, index, layout), page)),
         ]
