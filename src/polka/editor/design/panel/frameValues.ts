@@ -188,25 +188,34 @@ export function pickedFrame(
   selection: FrameSelection | null,
 ): { spread: Spread; frame: Frame } | null {
   const spread = editableSpread(book, spreadId)?.spread
-  const own = selection?.spreadId === spreadId ? selection.frameIds : []
-  const id = picked ?? (own.length === 1 ? own[0] : undefined)
+  const id = pickedId(spreadId, picked, selection)
   const frame = spread?.frames.find((f) => f.id === id)
   return spread === undefined || frame === undefined ? null : { spread, frame }
 }
 
+/** The one pick on the spread: the view's, else a selection of one there. */
+function pickedId(
+  spreadId: string | null,
+  picked: string | null,
+  selection: FrameSelection | null,
+): string | undefined {
+  const own = selection?.spreadId === spreadId ? selection.frameIds : []
+  return picked ?? (own.length === 1 ? own[0] : undefined)
+}
+
 /** One picked copy of a master's item on the spread (the spread's own, changed from the master), picked as
- *  `pickedFrame` picks; null when the pick is no copy. */
+ *  `pickedFrame` picks; null when the pick is no copy or no spread is open. */
 export function pickedCopy(
   book: Book,
-  spreadId: string,
+  spreadId: string | null,
   picked: string | null,
   selection: FrameSelection | null,
 ): { spread: Spread; frame: Frame } | null {
   const spread = book.spreads.find((s) => s.id === spreadId)
-  const own = selection?.spreadId === spreadId ? selection.frameIds : []
-  const id = picked ?? (own.length === 1 ? own[0] : undefined)
-  const frame = spread?.parentOverrides?.frames?.find((f) => f.id === id)
-  return spread === undefined || frame === undefined ? null : { spread, frame }
+  if (spread === undefined) return null
+  const id = pickedId(spreadId, picked, selection)
+  const frame = spread.parentOverrides?.frames?.find((f) => f.id === id)
+  return frame === undefined ? null : { spread, frame }
 }
 
 /** The several frames picked on the spread, in the spread's order; null under two. */

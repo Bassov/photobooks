@@ -77,6 +77,15 @@ describe('ChangedPanel', () => {
     ).toBe('20')
     const frame = Array.from(document.querySelectorAll('.pk-sec')).at(-1)
     expect(frame?.textContent).not.toMatch(/Style|Order|layer/)
+    expect(
+      ['X', 'Y', 'W', 'H', 'Angle'].map((name) =>
+        screen.getByRole('textbox', { name }).getAttribute('value'),
+      ),
+    ).toEqual(['20', '100', '50', '10', '0°'])
+    // the wrapper draws no box: the sections stand in the panel's body as the kit's do
+    expect(
+      document.querySelector<HTMLElement>('[data-changed-text]')?.style.display,
+    ).toBe('contents')
     expect(screen.getByRole('switch', { name: 'Lock' })).toBeTruthy()
   })
 
@@ -112,8 +121,15 @@ describe('ChangedPanel', () => {
     expect(copy()?.rect.x).toBe(30)
     commit('X', '9999')
     expect(copy()?.rect.x).toBeLessThan(9999)
+    commit('W', '40')
+    expect(copy()?.rect.width).toBe(40)
     commit('Angle', '12')
     expect(copy()?.rotationDeg).toBe(12)
+    // a field left empty changes nothing
+    const before = copy()
+    commit('Y', '')
+    commit('Angle', '')
+    expect(copy()).toBe(before)
     act(() => {
       fireEvent.click(screen.getByRole('switch', { name: 'Lock' }))
     })
@@ -126,6 +142,19 @@ describe('ChangedPanel', () => {
       undoBook()
     })
     expect(copy()?.locked).not.toBe(true)
+  })
+
+  it('a copy kept on a spread that takes no master: no way back to one', () => {
+    const base = changed()
+    seed({
+      ...base,
+      spreads: base.spreads.map((s) =>
+        s.id === 's2' ? { ...s, parentId: null } : s,
+      ),
+    })
+    render(<ChangedPanel />)
+    expect(titles()).toEqual(['Text', 'Frame'])
+    expect(document.querySelector('[data-changed-links]')).toBeNull()
   })
 
   it('a copy that is no text: the Frame section alone; no copy picked: nothing', () => {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Book, Frame, Spread } from '../../../../core'
 import { dispatchBookOp } from '../../../../editor/bookStore'
@@ -40,15 +40,13 @@ function clamp(v: number, { min, max }: { min: number; max: number }): number {
 
 /** The Text section, its body ending with the two links (the kit's `TextSection` has no place for them). */
 function TextWithLinks({ book, spread, frame }: ChangedProps) {
-  const at = useRef<HTMLDivElement>(null)
-  const [body, setBody] = useState<Element | null>(null)
-  useLayoutEffect(() => {
-    setBody(at.current?.querySelector('.pk-sec-b') ?? null)
-  }, [])
+  // the wrapper, once drawn: the section's body is found in it on the next render
+  const [at, setAt] = useState<HTMLDivElement | null>(null)
+  const body = at?.querySelector('.pk-sec-b') ?? null
   const spreadId = spread.id
   const item = changedItem(spreadId, frame.id)
   return (
-    <div ref={at} style={{ display: 'contents' }}>
+    <div ref={setAt} data-changed-text="" style={{ display: 'contents' }}>
       <TextPanel book={book} spread={spread} frame={frame} />
       {body !== null && item !== undefined
         ? createPortal(

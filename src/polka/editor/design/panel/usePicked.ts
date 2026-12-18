@@ -59,8 +59,7 @@ export function usePickedCopy(): {
   frame: Frame
 } | null {
   const { book, spreadId, picked, selection } = usePicks()
-  const found =
-    spreadId === null ? null : pickedCopy(book, spreadId, picked, selection)
+  const found = pickedCopy(book, spreadId, picked, selection)
   return found === null ? null : { book, ...found }
 }
 

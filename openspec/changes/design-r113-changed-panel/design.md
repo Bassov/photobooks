@@ -9,4 +9,4 @@
 
 - Files: `src/polka/editor/design/panelModel.ts`, `PanelHost.tsx`, `panel/frameValues.ts`, `panel/usePicked.ts`, `src/polka/editor/masters/items/ChangedPanel.tsx`, `changed.css`, `useItemMenu.ts`, `src/polka/editor/masters/rowActions.ts`; tests beside them; `e2e/polka-master-items.spec.ts`, `e2e/polka-master-edit.spec.ts`.
 - Reuse: kit `Section`, `NumberField`, `Switch`, `Link`, `.pk-insp-links`, `.pk-insp-g2` / `.pk-insp-xy` (docs/design.md primitives); `TextPanel`; `frameFields` / `rectWithMm` / `angleOf`.
-- Tests: unit `panelModel.test.ts`, `PanelHost.test.tsx`, `ChangedPanel.test.tsx`, `rowActions.test.ts`; e2e M327 (title, sub, sections 267 / 185 ±1 px, both links hit-tested, Hide + Ctrl Z) and M330 (switch on, note, chips, one Ctrl Z).
+- Tests: unit `panelModel.test.ts`, `PanelHost.test.tsx`, `ChangedPanel.test.tsx`, `rowActions.test.ts`; e2e M327 (empty: copy let go → Spread; title, sub, sections 267 / 185 ±1 px, both links hit-tested, Hide + Ctrl Z) and M330 (switch on, note, chips, one Ctrl Z). No new scrollport.
