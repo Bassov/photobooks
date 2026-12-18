@@ -79,7 +79,7 @@ export function toggleSheet(): void {
 }
 
 export function closeSheet(): void {
-  set({ open: false })
+  if (store.open) set({ open: false })
 }
 
 /** Whether the Layouts sheet is open. */

@@ -4,8 +4,6 @@ import {
   applyTemplate,
   contactSheetId,
   isTemplateId,
-  layoutId,
-  layoutsThatSuit,
   type Book,
   type Frame,
 } from '../../../core'
@@ -27,7 +25,12 @@ import {
 } from '../../../editor/photoRootSession'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { thumbOf } from './thumbs'
-import { LEFT_KEY, takeLayout, useLayoutsBar } from './useLayoutsBar'
+import {
+  LEFT_KEY,
+  rowLayouts,
+  takeLayout,
+  useLayoutsBar,
+} from './useLayoutsBar'
 
 const photo = (id: string, assetId: string, x: number): Frame =>
   makeFrame({ id, assetId, rect: { x, y: 10, width: 80, height: 60 } })
@@ -119,15 +122,16 @@ function Host({ spreadId }: { spreadId: string | null }) {
 const suitsOf = (index: number) => {
   const { book } = getBookStoreSnapshot()
   const spread = book.spreads[index]
-  const photos = (spread?.frames ?? []).filter((f) => f.assetId !== undefined)
-  return layoutsThatSuit(
+  const photos = need(spread).frames.filter((f) => f.assetId !== undefined)
+  return rowLayouts(
     book,
     index,
+    need(spread),
     photos.map((f) =>
       book.assets[f.assetId ?? '']?.widthPx ? 'landscape' : 'square',
     ),
     [],
-  ).map(layoutId)
+  ).suits
 }
 const templateOf = (id: string) =>
   getBookStoreSnapshot().book.spreads.find((s) => s.id === id)?.templateId
@@ -151,45 +155,100 @@ describe('useLayoutsBar', () => {
     }
   })
 
-  it('the row: the first three that suit, in order, drawn small; none pressed off the list', () => {
-    const suits = suitsOf(1)
-    expect(suits.length).toBeGreaterThan(3)
+  it('the row: the sheet’s layouts that suit, under their sheet names, drawn small; none pressed off the ten', () => {
+    // a contact sheet of two (the fixture's `laid`): no tile of the ten
+    expect(suitsOf(1)).toEqual(['one-per-page', 'two-portraits', 'offset-pair'])
     render(<Host spreadId="s1" />)
     expect(screen.getByRole('radiogroup').getAttribute('aria-label')).toBe(
       'Layouts for this spread',
     )
-    expect(tiles().map((t) => (t.id === '' ? null : t))).toHaveLength(3)
+    expect(names()).toEqual(['One per page', 'Two portraits', 'Offset pair'])
     expect(tiles()[0]?.querySelectorAll('i').length).toBeGreaterThan(0)
     expect(pressed()).toEqual([])
     expect(tiles().every((t) => !t.hasAttribute('title'))).toBe(true)
     expect(tiles().every((t) => !t.hasAttribute('data-page'))).toBe(true)
   })
 
-  it('the present layout is pressed; one further down takes the last place', () => {
-    const suits = suitsOf(1)
-    load(bookWith(suits[1]))
+  it('the present layout is pressed in its place', () => {
+    for (const [at, id] of suitsOf(1).entries()) {
+      load(bookWith(id))
+      const { unmount } = render(<Host spreadId="s1" />)
+      expect(names()).toEqual(['One per page', 'Two portraits', 'Offset pair'])
+      expect(pressed()).toEqual([names()[at]])
+      unmount()
+    }
+  })
+
+  it('M302: the layout in use is always in the row, pressed: one of the ten off the row leads', () => {
+    // three frames over two photos (⇧] steps by frames)
+    load(bookWith('hero-two'))
     const { unmount } = render(<Host spreadId="s1" />)
-    expect(pressed()).toHaveLength(1)
-    const first = names()
-    expect(pressed()[0]).toBe(first[1])
+    expect(names()).toEqual(['Hero + two', 'One per page', 'Two portraits'])
+    expect(pressed()).toEqual(['Hero + two'])
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+    expect(templateOf('s1')).toBe('one-per-page')
     unmount()
-    load(bookWith(suits[4]))
-    const four = render(<Host spreadId="s1" />)
-    expect(names().slice(0, 2)).toEqual(first.slice(0, 2))
-    expect(pressed()).toEqual([names()[2]])
-    expect(names()[2]).not.toBe(first[2])
-    four.unmount()
-    // the fourth is just past the row
-    load(bookWith(suits[3]))
-    const three = render(<Host spreadId="s1" />)
-    expect(names().slice(0, 2)).toEqual(first.slice(0, 2))
-    expect(pressed()).toEqual([names()[2]])
-    expect(names()[2]).not.toBe(first[2])
-    three.unmount()
-    load(bookWith(suits[0]))
+    // a single page with one photo: four of the ten suit; the fourth in use leads, the others in order
+    const page = (templateId: string) =>
+      makeBook({
+        settings: { trim: { widthMm: 200, heightMm: 150 } },
+        assets: { a: { widthPx: 300, heightPx: 200 } },
+        spreads: [
+          makeSpread({ id: 's0', templateId, frames: [photo('f', 'a', 10)] }),
+          makeSpread({ id: 's1', frames: [] }),
+        ],
+      })
+    load(page('framed-single'))
+    const fourth = render(<Host spreadId="s0" />)
+    expect(names()).toEqual(['Framed single', 'Full bleed', 'One per page'])
+    expect(pressed()).toEqual(['Framed single'])
+    fourth.unmount()
+    load(page('panorama'))
+    render(<Host spreadId="s0" />)
+    expect(names()).toEqual(['Full bleed', 'One per page', 'Panorama'])
+    expect(pressed()).toEqual(['Panorama'])
+  })
+
+  it('M301: an old layout off the ten (2-up) is not offered and presses no tile', () => {
+    load(bookWith('2-up'))
     render(<Host spreadId="s1" />)
-    expect(names()).toEqual(first)
-    expect(pressed()).toEqual([first[0]])
+    expect(names()).toEqual(['One per page', 'Two portraits', 'Offset pair'])
+    expect(pressed()).toEqual([])
+  })
+
+  it('a layout merged into the sheet’s tile presses that tile, offered once', () => {
+    // an upright book: there Two portraits is One per page within its margins
+    const upright = (templateId: string) => {
+      const book = bookWith(templateId)
+      return {
+        ...book,
+        assets: {
+          a: { widthPx: 200, heightPx: 300 },
+          b: { widthPx: 200, heightPx: 300 },
+        },
+        settings: { ...book.settings, trim: { widthMm: 148, heightMm: 210 } },
+      }
+    }
+    load(upright('two-portraits'))
+    render(<Host spreadId="s1" />)
+    expect(names()).toEqual(['One per page', 'Offset pair'])
+    expect(pressed()).toEqual(['One per page'])
+  })
+
+  it('M302: after each ⇧] the one pressed tile is the layout in use', () => {
+    load(bookWith('one-per-page'))
+    render(<Host spreadId="s1" />)
+    for (const id of ['offset-pair', 'two-portraits', 'one-per-page']) {
+      act(() => {
+        fireEvent.keyDown(window, {
+          code: 'BracketRight',
+          key: '}',
+          shiftKey: true,
+        })
+      })
+      expect(templateOf('s1')).toBe(id)
+      expect(pressed()).toEqual([nameOf(id)])
+    }
   })
 
   it('the photos’ shapes choose the row; a side of unknown size reads 1', () => {
@@ -208,8 +267,8 @@ describe('useLayoutsBar', () => {
       })
     const rowFor = (shape: 'portrait' | 'landscape' | 'square') => {
       const { book } = getBookStoreSnapshot()
-      return layoutsThatSuit(book, 1, [shape, shape], [])
-        .slice(0, 3)
+      return rowLayouts(book, 1, need(book.spreads[1]), [shape, shape], [])
+        .suits.slice(0, 3)
         .map((l) => thumbOf(book, 1, l).name)
     }
     const cases = [
@@ -229,12 +288,12 @@ describe('useLayoutsBar', () => {
       [{}, undefined, 'square'],
     ] as const
     load(shaped({}, {}))
-    // the three shapes give three rows, so each case is told apart
+    // wide photos and the others give two rows, so a width is told apart
     expect(
       new Set(
         [rowFor('portrait'), rowFor('landscape'), rowFor('square')].map(String),
       ).size,
-    ).toBe(3)
+    ).toBe(2)
     for (const [a, b, shape] of cases) {
       load(shaped(a, b))
       const { unmount } = render(<Host spreadId="s1" />)
@@ -243,29 +302,37 @@ describe('useLayoutsBar', () => {
     }
   })
 
-  it('two layouts that suit make a row', () => {
-    const many = (n: number) =>
+  it('two layouts that suit make a row; one, or none of the ten, makes none', () => {
+    const many = (n: number, templateId?: string) =>
       makeBook({
         settings: { trim: { widthMm: 200, heightMm: 150 } },
         spreads: [
-          makeSpread({ id: 's0', frames: [] }),
           makeSpread({
-            id: 's1',
+            id: 's0',
+            ...(templateId !== undefined && { templateId }),
             frames: Array.from({ length: n }, (_, i) =>
               photo(`f${String(i)}`, `p${String(i)}`, i),
             ),
           }),
-          makeSpread({ id: 's2', frames: [] }),
+          makeSpread({ id: 's1', frames: [] }),
         ],
       })
-    const n = Array.from({ length: 40 }, (_, i) => i + 1).find(
-      (k) =>
-        layoutsThatSuit(many(k), 1, Array<'square'>(k).fill('square'), [])
-          .length === 2,
-    )
-    load(many(need(n)))
-    render(<Host spreadId="s1" />)
-    expect(tiles()).toHaveLength(2)
+    // a single page with two photos: Two portraits and Offset pair
+    load(many(2))
+    const two = render(<Host spreadId="s0" />)
+    expect(names()).toEqual(['Two portraits', 'Offset pair'])
+    two.unmount()
+    // five: Hero + grid alone, even in use; four: none of the ten
+    for (const [n, id] of [
+      [5, 'hero-grid'],
+      [5, undefined],
+      [4, 'hero-grid'],
+    ] as const) {
+      load(many(n, id))
+      const { unmount } = render(<Host spreadId="s0" />)
+      expect(screen.getByText('off')).toBeTruthy()
+      unmount()
+    }
   })
 
   it('a tile takes its layout in one named step', () => {

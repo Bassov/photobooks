@@ -63,10 +63,41 @@ function useAllLayouts(open: boolean, spreadId: string | null): void {
   }, [open, spreadId])
 }
 
-/** The sheet's close button gives the focus back to the button that opened it. */
+/** The sheet's close button (and Esc) gives the focus back to the button that opened it. */
 function close(): void {
   closeSheet()
   allLayoutsButtons()[0]?.focus()
+}
+
+/** A field, a menu or a dialog (a template's name, its menu) keeps its own Esc. */
+function ownsEsc(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, [role="menu"], [role="dialog"]',
+    ) !== null
+  )
+}
+
+/**
+ * M300: Esc with the sheet up closes the sheet only, the focus on `All layouts`, and the spread stays. Heard on the
+ * document in the capture phase, so before Arrange's keys (`usePick`, on the window: Replace, Caption, the picked
+ * photo, then back to the whole book); a carried photo's Esc (the window's capture) still comes first.
+ */
+function useEscCloses(on: boolean): void {
+  useEffect(() => {
+    if (!on) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || ownsEsc(e.target)) return
+      e.preventDefault()
+      e.stopPropagation()
+      close()
+    }
+    document.addEventListener('keydown', key, true)
+    return () => {
+      document.removeEventListener('keydown', key, true)
+    }
+  }, [on])
 }
 
 function Open({ spreadId }: { spreadId: string }) {
@@ -76,14 +107,20 @@ function Open({ spreadId }: { spreadId: string }) {
 
 /**
  * The Layouts sheet beside the table in Arrange (Spec rd-prod-w2 §10 P15c, UI ref "03"): the kit's `LayoutsSheet`
- * over the open spread, opened by the bar's `All layouts`. The pager's turn (rd-prod-w2-2 §5) keeps it open with
- * its tab and chip (`useSheet`'s store) and draws the new spread's sheet at once: keyed by the spread, the list
- * starts at its top, a template's menu is closed and a layout under the pointer is dropped.
+ * over the open spread, opened by the bar's `All layouts`, closed by it, its close button, Esc or leaving the
+ * spread. The pager's turn (rd-prod-w2-2 §5) keeps it open with its tab and chip (`useSheet`'s store) and draws the
+ * new spread's sheet at once: keyed by the spread, the list starts at its top, a template's menu is closed and a
+ * layout under the pointer is dropped.
  */
 export function SheetHost() {
   const { view, spreadId } = useView()
   const open = useSheetOpen()
   const on = open && view === 'spread' && spreadId !== null
   useAllLayouts(on, spreadId)
+  useEscCloses(on)
+  // M300: a spread left (the whole book, the cover) closes the sheet: the next spread opens without it
+  useEffect(() => {
+    if (view !== 'spread') closeSheet()
+  }, [view])
   return on ? <Open key={spreadId} spreadId={spreadId} /> : null
 }

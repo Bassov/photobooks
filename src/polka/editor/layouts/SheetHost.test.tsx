@@ -7,10 +7,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import { resetBookStore } from '../../../editor/bookStore'
-import { open, resetView } from '../state/view'
+import { back, getView, open, resetView } from '../state/view'
 import { Sheet } from '../slots/Sheet'
 import { resetSheetForTests, toggleSheet } from './useSheet'
 
@@ -151,6 +152,114 @@ describe('SheetHost: the bar’s All layouts', () => {
       open('s1')
     })
     expect(sheet()).not.toBeNull()
+  })
+})
+
+describe('SheetHost: Esc with the sheet open (M300)', () => {
+  /** Arrange's keys as `usePick` hears them: on the window, after the document. */
+  const arrange = vi.fn<(e: KeyboardEvent) => void>()
+  beforeEach(() => {
+    arrange.mockReset()
+    window.addEventListener('keydown', arrange)
+  })
+  afterEach(() => {
+    window.removeEventListener('keydown', arrange)
+  })
+
+  const esc = (target: Element = document.body) => {
+    act(() => {
+      fireEvent.keyDown(target, { key: 'Escape' })
+    })
+  }
+  const openWith = (extra?: React.ReactNode) => {
+    render(
+      <>
+        <Bar />
+        {extra}
+        <Sheet />
+      </>,
+    )
+    fireEvent.click(allLayouts())
+    expect(sheet()).not.toBeNull()
+  }
+
+  it('closes the sheet only: the spread stays, Arrange never hears it, the focus is on All layouts', () => {
+    openWith()
+    esc()
+    expect(sheet()).toBeNull()
+    expect(getView()).toMatchObject({ view: 'spread', spreadId: 's1' })
+    expect(arrange).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(allLayouts())
+    expect(allLayouts().getAttribute('aria-pressed')).toBe('false')
+    // the sheet closed, the next Esc is Arrange's
+    esc()
+    expect(arrange).toHaveBeenCalledTimes(1)
+  })
+
+  it('heard first: the pressed element never hears it, a later listener on the document finds it taken', () => {
+    openWith()
+    const button = screen.getByRole('button', { name: 'Shuffle' })
+    const target = vi.fn()
+    const later = vi.fn((e: KeyboardEvent) => e.defaultPrevented)
+    button.addEventListener('keydown', target)
+    document.addEventListener('keydown', later, true)
+    esc(button)
+    document.removeEventListener('keydown', later, true)
+    expect(sheet()).toBeNull()
+    expect(target).not.toHaveBeenCalled()
+    expect(later).toHaveReturnedWith(true)
+    // closed: no listener is left to take the next one
+    esc(button)
+    expect(target).toHaveBeenCalledTimes(1)
+  })
+
+  it('from inside the sheet too', () => {
+    openWith()
+    esc(need(within(need(sheet())).getAllByRole('button')[0]))
+    expect(sheet()).toBeNull()
+    expect(document.activeElement).toBe(allLayouts())
+  })
+
+  it('a field, a menu or a dialog keeps its Esc; another key, or an Esc taken already, leaves the sheet', () => {
+    openWith(
+      <>
+        <input aria-label="Name" />
+        <div role="menu" aria-label="Template">
+          <span>Rename</span>
+        </div>
+        <div role="dialog" aria-label="Ask">
+          <span>Sure?</span>
+        </div>
+      </>,
+    )
+    esc(screen.getByRole('textbox', { name: 'Name' }))
+    esc(screen.getByText('Rename'))
+    esc(screen.getByText('Sure?'))
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'Enter' })
+    })
+    // a carried photo's Esc: the window's capture, first
+    const carry = (e: KeyboardEvent) => {
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', carry, true)
+    esc()
+    window.removeEventListener('keydown', carry, true)
+    expect(sheet()).not.toBeNull()
+    expect(arrange).toHaveBeenCalledTimes(5)
+  })
+
+  it('leaving the spread closes the sheet: the next spread opens without it', () => {
+    openWith()
+    act(() => {
+      back()
+    })
+    expect(sheet()).toBeNull()
+    act(() => {
+      open('s2')
+    })
+    expect(sheet()).toBeNull()
+    expect(allLayouts().getAttribute('aria-pressed')).toBe('false')
   })
 })
 
