@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { effectiveGrid, type ParentSpread } from '../../../../core'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -170,6 +171,19 @@ describe('SpreadPanel', () => {
     })
     custom()
     // the held-off switch went with the source: the master's four 15s read it on
+    expect(sameSwitch().checked).toBe(true)
+  })
+
+  it('a spread already Custom with four equal margins opens with Same on all sides on', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'setSpreadGrid',
+        spreadId: 's1',
+        patch: { top: 12, bottom: 12, inside: 12, outside: 12 },
+      })
+    })
+    render(<SpreadPanel spreadId="s1" />)
+    expect(isChecked(radio('Custom'))).toBe(true)
     expect(sameSwitch().checked).toBe(true)
   })
 
