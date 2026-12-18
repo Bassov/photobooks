@@ -243,16 +243,19 @@ export function readNow(making: MakingState | null, inBook: number): number {
 }
 
 /** The tray's reading row while the photos are read and sorted (the kit's run, hand-off 4.1): `done` of the
- *  sheet's photos; none once they fly. */
+ *  sheet's photos (all once the reading is over); none once they fly. */
 export function makingRun(
   now: Show | null,
   making: MakingState | null,
 ): TrayRun | null {
   if (now === null || making === null) return null
   if (now.phase !== 'read' && now.phase !== 'sort') return null
-  const all = now.total
-  const done = now.phase === 'sort' ? all : readNow(making, all)
-  return { kind: 'read', done, all, step: 0 }
+  return {
+    kind: 'read',
+    done: readNow(making, now.total),
+    all: now.total,
+    step: 0,
+  }
 }
 
 /** The bar's side of the making: on, planned, and `Skip`. */
