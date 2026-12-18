@@ -114,6 +114,19 @@ describe('installLayoutCycleKeys', () => {
     expect(template()).toBeUndefined()
   })
 
+  it('tells onStep the spread of each press that applied a layout', () => {
+    dispose()
+    const heard: string[] = []
+    dispose = installLayoutCycleKeys('each', (id) => heard.push(id))
+    window.dispatchEvent(key('BracketRight'))
+    window.dispatchEvent(key('BracketLeft'))
+    expect(heard).toEqual(['s1', 's1'])
+    // no cycle: nothing applied, nothing heard
+    seed(5)
+    window.dispatchEvent(key('BracketRight'))
+    expect(heard).toEqual(['s1', 's1'])
+  })
+
   it('leaves the default when the spread has no cycle', () => {
     seed(5)
     const event = key('BracketRight')

@@ -455,14 +455,43 @@ test('P3 "A layout by key": ⇧] and ⇧[ step the open spread\'s layouts in Des
     const s = await spreadAt(page, 2)
     return `${s.templateId ?? ''} ${JSON.stringify(s.frames.map((f) => f.rect))}`
   }
+  // M319: each step names its layout on the table's one status line (kit `Layout 2 of 5, Hero + grid`, 28 high at
+  // y 68, top centre), painted
+  const status = page.locator('.pk-status')
+  const table = await rect(page.locator('.pk-design-table'))
+  const said = async () => {
+    await expect(status).toHaveCount(1)
+    await expect(status).toHaveText(/^Layout \d+ of \d+, \S/)
+    const b = await rect(status)
+    expect(Math.abs(b.y - 68), `status y = ${String(b.y)}`).toBeLessThanOrEqual(
+      1,
+    )
+    expect(Math.abs(b.height - 28)).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(b.x + b.width / 2 - (table.x + table.width / 2)),
+    ).toBeLessThanOrEqual(1)
+    expect(await topAt(page, middle(b), '.pk-status')).toBe(true)
+    return (await status.textContent()) ?? ''
+  }
   const start = await layout()
   await page.mouse.move(2, 400)
+  await expect(status).toHaveCount(0)
   await page.keyboard.press('Shift+BracketRight')
   await expect.poll(layout).not.toBe(start)
   const one = await layout()
+  const first = await said()
+  await expect(status.locator('b')).toHaveText(
+    first.slice(first.indexOf(', ') + 2),
+  )
   await page.keyboard.press('Shift+BracketRight')
   await expect.poll(layout).not.toBe(one)
+  await expect(status).not.toHaveText(first)
+  await said()
   await page.keyboard.press('Shift+BracketLeft')
   await expect.poll(layout).toBe(one)
+  await expect(status).toHaveText(first)
+  await said()
   await expect(page.locator('.pk-design-table')).toBeVisible()
+  // it leaves on its own (2.5 s, then a 240 ms fade)
+  await expect(status).toHaveCount(0, { timeout: 6000 })
 })
