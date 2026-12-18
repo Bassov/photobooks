@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r115-cover-crop-range
+Status: done
 
 Source: Designer parity rd-prod-w5 p4 NOT PASS (M332), Tracker Round 115.
 
