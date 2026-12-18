@@ -826,12 +826,17 @@ function compareFaces(
   }
 }
 
-/** The face of the page on screen when it holds the designed title, else null. */
+/**
+ * The face of the page on screen when it holds the designed title, else null. A page whose picture sits inside
+ * margins is brought closer than the phone is wide (M296, the kit's `zoomsFor`): the page on screen is the half whose
+ * middle is in the window, and its face's box may run off both edges.
+ */
 const titleFace = (page: Page) =>
   front(page).evaluate((f) => {
     const half = [...f.querySelectorAll('.ps-rd-half')].find((h) => {
       const r = h.getBoundingClientRect()
-      return r.x >= 0 && r.right <= window.innerWidth + 0.5
+      const mid = (r.x + r.right) / 2
+      return mid >= 0 && mid <= window.innerWidth
     })
     const face = half?.querySelector('.ps-face')
     const box = half?.getBoundingClientRect()
@@ -898,18 +903,31 @@ test.describe('R8 F2 on the phone, 390 × 844', () => {
     await settled(page, '.ps-reader-front .ps-rd-half')
     const COLS = 24
     const ROWS = 29
-    const got = await cells(page, mine, COLS, ROWS)
+    // the page is brought closer than the window is wide (M296): only the columns wholly on screen are compared
+    const cw = mine.width / COLS
+    const vw = page.viewportSize()?.width ?? 0
+    const c0 = Math.max(0, Math.ceil(-mine.x / cw - 1e-6))
+    const c1 = Math.min(COLS, Math.floor((vw - mine.x) / cw + 1e-6))
+    const cols = c1 - c0
+    expect(cols).toBeGreaterThanOrEqual(COLS - 4)
+    const got = await cells(
+      page,
+      { ...mine, x: mine.x + c0 * cw, width: cols * cw },
+      cols,
+      ROWS,
+    )
 
     // the same page in the old site.html phone slide (SpreadView in the DOM): that viewer left the site with P49b
     // (polka-site-swap), so its box and cells are the ones it painted, read on the last build that served it
-    const { width, height, cells: want } = OLD_SLIDE
+    const { width, height, cells: slide } = OLD_SLIDE
+    const want = slide.filter((_, i) => i % COLS >= c0 && i % COLS < c1)
     const theirs = { width, height }
 
     // the same page, scaled: the face's box is the slide's within a pixel's share
     expect(
       Math.abs(mine.width / mine.height - theirs.width / theirs.height),
     ).toBeLessThan(0.01)
-    const cmp = compareFaces(got, want, COLS, ROWS)
+    const cmp = compareFaces(got, want, cols, ROWS)
     // the papers differ by the kit's page colour only (`--page` under the face, white under the old slide)
     expect(cmp.paperDelta).toBeLessThan(45)
     // enough of the page is the photo, its frame and the title for the comparison to mean something

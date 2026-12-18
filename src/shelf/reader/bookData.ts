@@ -1,4 +1,6 @@
 import type { Book as CoreBook, Spread as CoreSpread } from '../../core'
+import { getSpreadSizeMm } from '../../core/geometry/spreadSize'
+import { resolveParentFrames } from '../../core/parentSpreads'
 import type {
   ImageRef,
   SiteBookData,
@@ -189,16 +191,39 @@ export function placeOf(slug: string, paper: string): Photo {
   }
 }
 
-const CARD_BOX: Record<SiteSlide['side'], { x: number; w: number }> = {
-  left: { x: 0, w: 0.5 },
-  right: { x: 0.5, w: 0.5 },
-  both: { x: 0, w: 1 },
+/**
+ * A card's slot across the kit's spread (0–1, the gutter at 0.5): a whole spread for `both`; for one page, the
+ * frames on that page clipped to it (`siteSlides` made it a card, so it has one). The kit's narrow reader brings a
+ * page whose picture sits inside wide margins closer by this box (`zoomsFor`), as it does its own books (M296).
+ */
+function cardBox(book: CoreBook, card: SiteSlide): { x: number; w: number } {
+  if (card.side === 'both') return { x: 0, w: 1 }
+  const { widthMm: pageW, heightMm: pageH } = book.settings.trim
+  const frames = book.spreads
+    .slice(card.spread, card.spread + 1)
+    .flatMap((spread) => resolveParentFrames(book, spread))
+  const single = getSpreadSizeMm(book, card.spread).pageCount === 1
+  const off = single || card.side === 'left' ? 0 : pageW
+  let x0 = pageW
+  let x1 = 0
+  for (const { frame } of frames) {
+    const r = frame.rect
+    if (r.y >= pageH || r.y + r.height <= 0) continue
+    const a = Math.max(0, r.x - off)
+    const b = Math.min(pageW, r.x + r.width - off)
+    if (b <= a) continue
+    x0 = Math.min(x0, a)
+    x1 = Math.max(x1, b)
+  }
+  const half = card.side === 'right' ? 0.5 : 0
+  return { x: half + x0 / pageW / 2, w: (x1 - x0) / pageW / 2 }
 }
 
 /**
  * The opened book's spreads for the kit (P46a's `spreadsOf`) with one slot per phone card (D40, `siteSlides`): a
  * page with a frame on it is a card, a frame across the gutter makes the spread one card, a blank page is none.
- * The kit's narrow reader builds its sequence from these slots; the faces draw the pages.
+ * The kit's narrow reader builds its sequence from these slots (each as wide as its page's frames); the faces draw
+ * the pages.
  */
 export function openedSpreads(data: SiteBookData, slug: string): Spread[] {
   const cards = siteSlides(data.book)
@@ -208,7 +233,7 @@ export function openedSpreads(data: SiteBookData, slug: string): Spread[] {
       .filter((card) => card.spread === i)
       .map((card) => ({
         id: `${spread.id}-${card.side}`,
-        ...CARD_BOX[card.side],
+        ...cardBox(data.book, card),
         y: 0,
         h: 1,
         mode: 'fill' as const,

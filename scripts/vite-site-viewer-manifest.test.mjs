@@ -132,9 +132,14 @@ describe('siteViewerManifest', () => {
         'assets/three.js',
         'assets/view.css',
         'assets/view.js',
+        'fonts/OFL-Newsreader.txt',
         'fonts/a-latin-wght-normal.woff2',
         'fonts/b.woff2',
         'fonts/fonts.css',
+        'fonts/newsreader-latin-ext-opsz-italic.woff2',
+        'fonts/newsreader-latin-ext-opsz-normal.woff2',
+        'fonts/newsreader-latin-opsz-italic.woff2',
+        'fonts/newsreader-latin-opsz-normal.woff2',
         'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
         'fonts/schibsted-grotesk-latin-wght-normal.woff2',
         'icons/apple-touch-icon.png',
@@ -162,7 +167,7 @@ describe('siteViewerManifest', () => {
     // No `…/favicon.ico` URL: Chromium request interception fails those.
     expect(
       files.filter((file) =>
-        /webmanifest|(^|\/)icon-\d|opsz|(^|\/)favicon\.ico$/.test(file),
+        /webmanifest|(^|\/)icon-\d|inter-.*opsz|(^|\/)favicon\.ico$/.test(file),
       ),
     ).toEqual([])
     expect(preload).toEqual(FONTS.preload)
@@ -172,6 +177,25 @@ describe('siteViewerManifest', () => {
     expect(() => siteViewerManifest(bundle(), 'viewer', FONTS)).toThrow(
       'No "viewer" entry chunk in the bundle',
     )
+  })
+})
+
+describe('CHROME_FACES: the kit faces the site sets (M295)', () => {
+  it('carries Newsreader upright and italic with its licence; each face is declared by the kit and the site', async () => {
+    expect(CHROME_FACES.filter((f) => /newsreader/i.test(f))).toEqual([
+      'fonts/OFL-Newsreader.txt',
+      'fonts/newsreader-latin-ext-opsz-italic.woff2',
+      'fonts/newsreader-latin-ext-opsz-normal.woff2',
+      'fonts/newsreader-latin-opsz-italic.woff2',
+      'fonts/newsreader-latin-opsz-normal.woff2',
+    ])
+    const kit = await readFile(`${KIT_PUBLIC_DIR}/fonts/fonts.css`, 'utf8')
+    const site = await readFile('src/shelf/site.css', 'utf8')
+    for (const face of CHROME_FACES.filter((f) => f.endsWith('.woff2'))) {
+      const name = face.slice('fonts/'.length)
+      expect(kit).toContain(`url(./${name})`)
+      expect(site).toContain(`url('../../${KIT_PUBLIC_DIR}/${face}')`)
+    }
   })
 })
 
