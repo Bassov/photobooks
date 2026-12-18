@@ -26,7 +26,6 @@
     "quality/review-checklist.md": "judgement"
   },
   "rules": {
-    ".claude/rules/architecture.md#60-fps-perf-frame-budget-gate": "script",
     ".claude/rules/testing.md#after-substantive-code-changes-run-and": "script",
     ".claude/skills/roadmap/SKILL.md#check-validates-the-layout-runs-in": "script",
     "AGENTS.md#doc-sizes-quality-gates-json-agentrules": "script",

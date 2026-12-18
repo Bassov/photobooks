@@ -5,6 +5,5 @@ paths:
 
 # Design language
 
-- Visual SoT: `docs/design.md` + kit `/uikit/` (the product until phase P: `docs/design-old.md`, archive `/uikit/archive/`).
-- Use semantic tokens and named primitives from that doc, add new ones there in the same change; no parallel button systems (raw colours fail the `css-tokens` gate).
+- Visual SoT: `docs/design.md` + kit `/uikit/` (the product until phase P: `docs/design-old.md`, archive `/uikit/archive/`); use its semantic tokens and named primitives, add new ones there in the same change; no parallel button systems.
 - Photo is the anchor; neutral Theme B chrome; one primary action per view.
