@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r98-finish-site-check
+Status: done
 
 Round 98 M293, M294 (Designer parity rd-prod-w6 p1 NOT PASS; Wave Spec rd-prod-w6). The kit (`uikit/src/finish/**`) is
 the reference; fix in prod. D8: no interface size, no 125/150 % checks. D9: never raise missing Cyrillic.
