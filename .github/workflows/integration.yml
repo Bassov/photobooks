@@ -333,16 +333,22 @@ jobs:
           path: .nyc_output
           merge-multiple: true
 
+      # Empty lcov: allowed (upload=false, Codecov skipped) only for a PR scope
+      # of `e2e/kit-*` specs, which drive the uninstrumented /uikit/; a
+      # product spec in scope or the full suite still fails
+      # (scripts/e2e-coverage-gate.mjs).
       - name: Merge e2e coverage
         id: e2e-coverage-merge
         if: always() && steps.e2e-coverage-download.outcome == 'success'
+        env:
+          SCOPE_FULL: ${{ needs.e2e-scope.outputs.full }}
         run: |
           pnpm coverage:e2e
-          test -s coverage-e2e/lcov.info
+          node scripts/e2e-coverage-gate.mjs --lcov coverage-e2e/lcov.info --full "$SCOPE_FULL" --specs "$SCOPE_SPECS" --output "$GITHUB_OUTPUT"
 
       - name: Upload e2e coverage to Codecov
         id: e2e-codecov
-        if: always() && steps.e2e-coverage-merge.outcome == 'success'
+        if: always() && steps.e2e-coverage-merge.outcome == 'success' && steps.e2e-coverage-merge.outputs.upload == 'true'
         uses: codecov/codecov-action@v7
         with:
           files: coverage-e2e/lcov.info
@@ -372,7 +378,8 @@ jobs:
 
       # The merge alone, as the old e2e job's outcome for ci-comment: success
       # when the reports merged, every listed file ran, and coverage reached
-      # Codecov (all shards green) or was not due (a shard failed).
+      # Codecov (all shards green) or was not due (a shard failed, or the
+      # coverage gate passed an empty kit-only lcov with upload=false).
       - name: E2E report outcome
         id: e2e-report
         if: always()
@@ -381,12 +388,15 @@ jobs:
           MERGE: ${{ steps.e2e-merge.outcome }}
           VERIFY: ${{ steps.e2e-verify.outcome }}
           CODECOV: ${{ steps.e2e-codecov.outcome }}
+          COVERAGE: ${{ steps.e2e-coverage-merge.outcome }}
+          UPLOAD: ${{ steps.e2e-coverage-merge.outputs.upload }}
         run: |
           OUTCOME=failure
           if [ "$SCOPE_COUNT" = 0 ] && [ "$E2E_RESULT" = success ]; then
             OUTCOME=success
           elif [ "$MERGE" = success ] && [ "$VERIFY" = success ] &&
-            { [ "$E2E_RESULT" != success ] || [ "$CODECOV" = success ]; }; then
+            { [ "$E2E_RESULT" != success ] || [ "$CODECOV" = success ] ||
+              { [ "$COVERAGE" = success ] && [ "$UPLOAD" = false ]; }; }; then
             OUTCOME=success
           fi
           echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
