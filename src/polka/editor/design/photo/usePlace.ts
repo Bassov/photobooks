@@ -171,6 +171,31 @@ export function createDesignCarry(): DesignCarry {
 }
 
 /**
+ * The tray while a frame waits for its photo (M308, the kit's `usePicking`): choosing a frame's photo shows the
+ * tray; if it was hidden then, it hides again when the choosing ends (a tile chosen or Esc). `shown`, `setShown`:
+ * the tray's own state.
+ */
+export function usePlaceTray(
+  shown: boolean,
+  setShown: (shown: boolean) => void,
+): void {
+  const on = useReplace().on
+  const choosing = on?.frameId !== undefined
+  const [was, setWas] = useState(choosing)
+  const [opened, setOpened] = useState(false)
+  if (choosing !== was) {
+    setWas(choosing)
+    if (choosing && !shown) {
+      setOpened(true)
+      setShown(true)
+    } else if (!choosing && opened) {
+      setOpened(false)
+      setShown(false)
+    }
+  }
+}
+
+/**
  * Photos placed in Design (Spec rd-prod-w3 §11 P28a): ⇧[ ⇧] step the open spread's layouts through P15b's hook
  * (called, not edited; Design has no layouts row, so its bar is not drawn); while a frame waits for its photo, Esc
  * ends the choosing; tray photos carried onto the open spread's frames (`createDesignCarry`). A placed tile's click
@@ -179,16 +204,19 @@ export function createDesignCarry(): DesignCarry {
 export function usePlace(spreadId: string | null) {
   useLayoutsBar(spreadId)
   const choosing = useReplace().on !== null
+  // Esc ends the choosing alone (M308): read first, in the capture phase, so Select's Esc (the keymap's, in the
+  // bubble phase) never lets the frame go
   useEffect(() => {
     if (!choosing) return
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
+      e.stopPropagation()
       cancelReplace()
     }
-    window.addEventListener('keydown', key)
+    window.addEventListener('keydown', key, { capture: true })
     return () => {
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('keydown', key, { capture: true })
     }
   }, [choosing])
   const [carry] = useState(createDesignCarry)

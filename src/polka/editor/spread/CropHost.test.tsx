@@ -26,6 +26,14 @@ import { dragged, sized, type CropFrame, type EngineCrop } from './cropModel'
 const RECT = { x: 0, y: 0, left: 0, top: 0, width: 1120, height: 420 }
 /** The ring's middle on the screen (every box is the paper's: its middle). */
 const MID = { x: 560, y: 210 }
+/** 7.5 screen px (Design's `--pk-px`; a layout px elsewhere), out of the extent and in. */
+const REACH = 'calc(7.5 * var(--po-crop-px))'
+const OUT = 'calc(-7.5 * var(--po-crop-px))'
+/** A hit's reach in along a side `side` layout px long: 7.5 screen px, or a quarter of the side. */
+const reachIn = (side: number) => `calc(min(${REACH}, ${String(side / 4)}px))`
+/** The `wide` frame's extent in layout px (the first test's photo). */
+const WIDE_W = 420
+const WIDE_H = 210
 /** The frame `wide` on the screen: 280 × 210 px. */
 const WIDE_PX = { width: 280, height: 210 }
 
@@ -266,21 +274,23 @@ describe('CropHost: the picked photo in its frame', () => {
       'se',
       'sw',
     ])
-    // each hit reaches 7.5 px out and in; its circle on the corner
+    // each hit reaches 7.5 screen px out and in (M307: `--pk-px`, one screen px at Design's zoom); its circle on the
+    // corner
     const [nw, ne, se, sw] = [...hits]
-    expect(nw?.style.left).toBe('-7.5px')
-    expect(nw?.style.top).toBe('-7.5px')
-    expect(nw?.style.width).toBe('15px')
-    expect(ne?.style.right).toBe('-7.5px')
-    expect(se?.style.bottom).toBe('-7.5px')
-    expect(sw?.style.left).toBe('-7.5px')
-    expect(sw?.style.bottom).toBe('-7.5px')
+    expect(nw?.style.left).toBe(OUT)
+    expect(nw?.style.top).toBe(OUT)
+    expect(nw?.style.width).toBe(`calc(${REACH} + ${reachIn(WIDE_W)})`)
+    expect(nw?.style.height).toBe(`calc(${REACH} + ${reachIn(WIDE_H)})`)
+    expect(ne?.style.right).toBe(OUT)
+    expect(se?.style.bottom).toBe(OUT)
+    expect(sw?.style.left).toBe(OUT)
+    expect(sw?.style.bottom).toBe(OUT)
     const dot = need(se?.querySelector<HTMLElement>('.po-crop-corner'))
-    expect(dot.style.left).toBe('7.5px')
-    expect(dot.style.top).toBe('7.5px')
+    expect(dot.style.left).toBe(reachIn(WIDE_W))
+    expect(dot.style.top).toBe(reachIn(WIDE_H))
     expect(
       need(nw?.querySelector<HTMLElement>('.po-crop-corner')).style.left,
-    ).toBe('7.5px')
+    ).toBe(REACH)
   })
 
   it('keeps the hits a quarter of a side inside a small extent', () => {
@@ -294,8 +304,9 @@ describe('CropHost: the picked photo in its frame', () => {
     } as never)
     const { container } = draw()
     const [nw] = container.querySelectorAll<HTMLElement>('.po-crop-hit')
-    expect(nw?.style.width).toBe('12.5px')
-    expect(nw?.style.height).toBe('10px')
+    // 7.5 screen px out, at most a quarter of 20 and 10 px in
+    expect(nw?.style.width).toBe(`calc(${REACH} + ${reachIn(20)})`)
+    expect(nw?.style.height).toBe(`calc(${REACH} + ${reachIn(10)})`)
   })
 
   it('draws nothing for a spread or a frame it cannot find', () => {

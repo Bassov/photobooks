@@ -389,6 +389,38 @@ describe('usePlace', () => {
     expect(getReplace().on).toBeNull()
   })
 
+  // Designer parity rd-prod-w3 M308: Select's Esc (the keymap's, the window's bubble phase) never lets the frame go
+  it("takes the choosing's Esc before the window's own keys hear it", () => {
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    renderHook(() => {
+      usePlace('s1')
+    })
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'f2' })
+    })
+    const field = document.createElement('button')
+    document.body.append(field)
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+    expect(getReplace().on).toBeNull()
+    expect(heard).not.toHaveBeenCalled()
+    // the choosing over, Esc goes on to the window's keys
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    expect(heard).toHaveBeenCalledTimes(1)
+    window.removeEventListener('keydown', heard)
+    field.remove()
+  })
+
   it('lets Esc go once it is unmounted', () => {
     const { unmount } = renderHook(() => {
       usePlace('s1')

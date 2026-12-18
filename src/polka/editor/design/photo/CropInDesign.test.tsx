@@ -286,6 +286,9 @@ describe('in crop', () => {
     const ring = screen.getByTestId('ring')
     expect(ring.dataset.frameId).toBe('f1')
     expect(ring.dataset.hand).toBe('false')
+    // M307: its lengths are the stage's screen px
+    const host = ring.closest<HTMLElement>('.po-crop-design')
+    expect(host?.style.getPropertyValue('--po-crop-px')).toBe('var(--pk-px)')
   })
 
   it('draws nothing with no frame in crop', () => {

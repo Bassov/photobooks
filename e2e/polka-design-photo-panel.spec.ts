@@ -720,11 +720,8 @@ test.describe("P6 the section's states against the kit", () => {
     await expect(section(page).getByText('No photo')).toBeVisible()
     await expect(slider(page, 'Zoom')).toHaveCount(0)
     await assertDocumentFitsViewport(page)
+    // the tray shows itself for the choosing (M308)
     await section(page).getByRole('button', { name: 'Place photo…' }).click()
-    await page
-      .locator('footer.pk-frame-tray')
-      .getByRole('button', { name: 'Show photos' })
-      .click()
     await page
       .locator(
         `.pk-frame-tray > .pk-tray .pk-tray-strip [data-photo="${next}"]`,
