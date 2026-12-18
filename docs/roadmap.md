@@ -631,7 +631,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [feature] [design-r97-cover-status](roadmap/P5/design-r97-cover-status.md) — Bug: /next-roadmap-item design-r97-cover-status
 - [ ] [lite] [design-r101-arrange-carry](roadmap/P5/design-r101-arrange-carry.md) — Bug: /next-roadmap-item design-r101-arrange-carry
-- [ ] [feature] [design-r103-cover-photo](roadmap/P5/design-r103-cover-photo.md) — Bug: /next-roadmap-item design-r103-cover-photo
+- [ ] [lite] [design-r103-cover-photo](roadmap/P5/design-r103-cover-photo.md) — Bug: /next-roadmap-item design-r103-cover-photo
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [feature] [design-r98-finish-site-check](roadmap/P5/design-r98-finish-site-check.md) — Bug: /next-roadmap-item design-r98-finish-site-check
