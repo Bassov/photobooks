@@ -68,11 +68,15 @@ export function Paper({
   width,
   parts,
   thumb = false,
+  alone = false,
   under,
 }: {
   spreadId: string
   width: number
   parts: PaperParts
+  /** A single page drawn alone at its own width, with no room for the other half (Design, M326); its px per mm stay
+   *  the pair `width`'s. */
+  alone?: boolean
   /** A cell of the whole book: the engine's thumb form. */
   thumb?: boolean
   /** Over the page colour, under every frame (`SpreadView`'s `under`). */
@@ -98,8 +102,8 @@ export function Paper({
   return (
     <div
       className="po-paper"
-      data-side={side}
-      style={{ width, height: boxHeight }}
+      data-side={alone ? undefined : side}
+      style={{ width: alone ? boxWidth : width, height: boxHeight }}
     >
       <Box pages={pages} side={side} style={boxStyle}>
         <div className="po-paper-print">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   getBookStoreSnapshot,
+  getSpreadIdsSnapshot,
   subscribeBookStore,
 } from '../../../../editor/bookStore'
 import { registerKeymap } from '../../../../editor/editorKeymap'
@@ -19,7 +20,7 @@ import {
   type LayersProps,
 } from '../../../kitDesign'
 import { PaperPhoto } from '../../paper/PaperPhoto'
-import { usePaper, type PaperState } from '../../paper/usePaper'
+import { sideOf, usePaper, type PaperState } from '../../paper/usePaper'
 import { useView } from '../../state/view'
 import { useDrawn } from '../draw/useDraw'
 import { copyPaperPlace, copyShows, useCarry } from '../move/useCopy'
@@ -93,7 +94,10 @@ function CarriedCopies({
   size: { w: number; h: number }
 }) {
   const carry = useCarry()
-  const paper = usePaper(spreadId, size.w)
+  const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
+  // a single page's layer is the page's box: the paper's px per mm come from the pair's width (M326)
+  const single = sideOf(ids.indexOf(spreadId), ids.length) !== undefined
+  const paper = usePaper(spreadId, single ? size.w * 2 : size.w)
   if (carry?.spreadId !== spreadId) return null
   return frames
     .filter((f) => carry.ids.includes(f.id))

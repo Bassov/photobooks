@@ -137,6 +137,24 @@ describe('Paper', () => {
     ).toHaveLength(1)
   })
 
+  it("draws a single page alone at its own width, no side, at the pair's scale (M326)", () => {
+    load(threeSpreads())
+    const { container } = render(
+      <>
+        <Paper spreadId="first" width={560} parts={PARTS} alone />
+        <Paper spreadId="pair" width={560} parts={PARTS} alone />
+      </>,
+    )
+    const [first, pair] = container.querySelectorAll<HTMLElement>('.po-paper')
+    expect(first?.dataset.side).toBeUndefined()
+    expect(first?.style.width).toBe('280px')
+    expect(pair?.style.width).toBe('560px')
+    expect(boxes.at(-2)).toMatchObject({
+      side: 'right',
+      style: { width: 280, height: 210 },
+    })
+  })
+
   it('carries the page colour into the box and follows the store', () => {
     load(
       makeBook({
