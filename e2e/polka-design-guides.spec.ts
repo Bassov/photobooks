@@ -517,7 +517,8 @@ test.describe('Design guides and rulers (rd-prod-w3 P24b) at 1440 × 900', () =>
       id: 'g1',
     })
     const p = await rect(paper(page))
-    const y = Math.round((await lineAt(page, 'g1')).y)
+    // the hairline's own row: the 1 px line's top (a fractional one at the kit's Fit, M285) snapped to a pixel
+    const y = Math.round((await lineAt(page, 'g1')).y - 0.5)
     const t = await rect(designTable(page))
     // on the table left of the page, on the bare page, across frame A
     const off = await pixelAt(page, { x: (t.x + p.x) / 2, y })
@@ -601,9 +602,10 @@ test.describe('Design guides and rulers (rd-prod-w3 P24b) at 1440 × 900', () =>
     const label = page.locator('.pk-snap-label[data-side="end"]')
     await expect(label).toHaveText('guide')
     const line = await rect(page.locator('.pk-snap-line[data-axis="v"]'))
+    // within a snapped pixel and half the hairline (the guide stands at a fractional x at the kit's Fit, M285)
     expect(
       Math.abs(line.x + line.width / 2 - (await lineAt(page, 'g1')).x),
-    ).toBeLessThanOrEqual(1)
+    ).toBeLessThanOrEqual(1.5)
     await page.mouse.up()
     const placed = (await spread(page)).frames.find((f) => f.id === 'B')
     expect((placed?.rect.x ?? 0) + 30).toBeCloseTo(250, 1)
