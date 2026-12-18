@@ -13,6 +13,7 @@ import { useLayoutsBar } from '../../layouts/useLayoutsBar'
 import { end, getCarry, start, subscribeCarry } from '../../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../../state/replace'
 import { clearToasts } from '../../state/toasts'
+import { sayLayout, useLayoutNote } from './layoutNote'
 import { createDesignCarry, placePhoto, usePlace } from './usePlace'
 
 vi.mock('../../layouts/useLayoutsBar', () => ({
@@ -348,9 +349,26 @@ describe('usePlace', () => {
       },
       { initialProps: OPEN },
     )
-    expect(useLayoutsBar).toHaveBeenLastCalledWith('s1')
+    // M319: each step names its layout on Design's status line
+    expect(useLayoutsBar).toHaveBeenLastCalledWith('s1', sayLayout)
     rerender({ id: null })
-    expect(useLayoutsBar).toHaveBeenLastCalledWith(null)
+    expect(useLayoutsBar).toHaveBeenLastCalledWith(null, sayLayout)
+  })
+
+  it('lets the layout note go with the open spread', () => {
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => {
+        usePlace(id)
+        return useLayoutNote()
+      },
+      { initialProps: OPEN },
+    )
+    act(() => {
+      sayLayout('s1')
+    })
+    expect(result.current).not.toBeNull()
+    rerender({ id: 's2' })
+    expect(result.current).toBeNull()
   })
 
   it("gives the open spread's hand, none with no spread", () => {
