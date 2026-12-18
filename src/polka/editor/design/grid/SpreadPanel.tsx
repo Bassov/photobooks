@@ -11,6 +11,7 @@ import './grid.css'
 import {
   backgroundOp,
   sameOp,
+  sameShown,
   sourceOp,
   spreadGridPanel,
   valueOp,
@@ -25,14 +26,16 @@ function run(op: BookOp | null): void {
 /**
  * The Spread panel with nothing picked (Spec rd-prod-w3 §8 P24a, §9 I1): the kit's `GridSection` over the engine's
  * grid of `spreadId` (`From master` / `Custom`; with no master the kit's own form over the book's numbers) and its
- * `BackgroundSection`. Each committed number, source, `Same on all sides` and swatch is one op. Keyed by the spread:
- * `Same on all sides` is the panel's, starting on when the four margins are one number.
+ * `BackgroundSection`. Each committed number, source, `Same on all sides` and swatch is one op. `Same on all sides`
+ * reads from the four margins as the master's panel does (`sameShown`, M318); switched off it stays off until the
+ * source changes (kit `customOf`: Custom takes the master's switch). Keyed by the spread.
  */
 export function SpreadPanel({ spreadId }: { spreadId: string }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const panel = spreadGridPanel(book, spreadId)
-  const [same, setSame] = useState(panel?.equalMargins ?? false)
+  const [off, setOff] = useState(false)
   if (panel === null) return null
+  const same = sameShown(panel, off)
   return (
     <>
       <Master spreadId={spreadId} />
@@ -40,6 +43,7 @@ export function SpreadPanel({ spreadId }: { spreadId: string }) {
         master={panel.master}
         source={panel.source}
         onSource={(source) => {
+          setOff(false)
           run(sourceOp(panel, source))
         }}
         values={panel.values}
@@ -49,7 +53,7 @@ export function SpreadPanel({ spreadId }: { spreadId: string }) {
         differs={(key) => panel.differs.has(key)}
         same={same}
         onSame={(on) => {
-          setSame(on)
+          setOff(!on)
           run(sameOp(panel, on))
         }}
       />
