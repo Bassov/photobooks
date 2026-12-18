@@ -54,6 +54,35 @@ describe('ArrangeStatus', () => {
     expect(line()).toBeNull()
   })
 
+  it("times the fade from the let go: the line's opacity transition starts then", () => {
+    const fade = {
+      transitionProperty: 'opacity',
+      startTime: null as number | null,
+    }
+    const seen: Element[] = []
+    vi.spyOn(document, 'timeline', 'get').mockReturnValue({
+      currentTime: 1234,
+    } as DocumentTimeline)
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value(this: Element) {
+        seen.push(this)
+        return [fade]
+      },
+    })
+    try {
+      render(<ArrangeStatus />)
+      moving(true)
+      expect(fade.startTime).toBeNull()
+      moving(false)
+      expect(fade.startTime).toBe(1234)
+      expect(seen).toEqual([line()])
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'getAnimations')
+      vi.restoreAllMocks()
+    }
+  })
+
   it('a new gesture while the old line fades is a new line, which stays', () => {
     render(<ArrangeStatus />)
     moving(true)

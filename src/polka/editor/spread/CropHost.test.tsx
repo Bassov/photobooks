@@ -659,8 +659,21 @@ describe('CropHost: gestures', () => {
     pointer(ring, 'pointermove', MID.x + 10, MID.y)
     expect(line()?.textContent).toBe(MOVING)
     expect(line()?.className).toBe('pk-status pk-table-status')
-    pointer(ring, 'pointerup', MID.x + 10, MID.y)
-    // let go, the line fades out (M325; ArrangeStatus.test times it)
+    // let go, the line fades out (M325; ArrangeStatus.test times it), drawn so before the release's handler is done
+    let atRelease: string | undefined
+    act(() => {
+      ring.dispatchEvent(
+        new PointerEvent('pointerup', {
+          clientX: MID.x + 10,
+          clientY: MID.y,
+          pointerId: 1,
+          button: 0,
+          bubbles: true,
+        }),
+      )
+      atRelease = line()?.className
+    })
+    expect(atRelease).toBe('pk-status pk-table-status is-out')
     expect(line()?.className).toBe('pk-status pk-table-status is-out')
 
     // a corner held: the line stands until it is let go

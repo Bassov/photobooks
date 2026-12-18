@@ -562,16 +562,33 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
   await page.evaluate(() => {
     const w = window as unknown as {
       __fade: { t: number; op: number | null }[]
+      __out: { t: number; out: boolean } | null
     }
     w.__fade = []
+    w.__out = null
+    let t0 = 0
+    // once the release has gone through the page (React's handler included): the line already fading?
     window.addEventListener(
       'pointerup',
       () => {
-        const t0 = performance.now()
-        const tick = () => {
+        const el = document.querySelector('p.pk-status.pk-table-status')
+        w.__out = {
+          t: performance.now() - t0,
+          out: el?.classList.contains('is-out') ?? false,
+        }
+      },
+      { once: true },
+    )
+    window.addEventListener(
+      'pointerup',
+      () => {
+        t0 = performance.now()
+        // each sample on the frame's clock (rAF's time), the one the browser computes the opacity at; it lags the
+        // wall clock by up to a frame and more under load
+        const tick = (frame = performance.now()) => {
           const el = document.querySelector('p.pk-status.pk-table-status')
           w.__fade.push({
-            t: performance.now() - t0,
+            t: frame - t0,
             op: el ? Number(getComputedStyle(el).opacity) : null,
           })
           if (performance.now() - t0 < 600) requestAnimationFrame(tick)
@@ -597,6 +614,14 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
       (window as unknown as { __fade: { t: number; op: number | null }[] })
         .__fade,
   )
+  // the fade starts with the release itself, not a frame or more later
+  const out = await page.evaluate(
+    () =>
+      (window as unknown as { __out: { t: number; out: boolean } | null })
+        .__out,
+  )
+  expect(out?.out).toBe(true)
+  expect(out?.t ?? Infinity).toBeLessThanOrEqual(20)
   const near = (ms: number) =>
     need(
       fade
