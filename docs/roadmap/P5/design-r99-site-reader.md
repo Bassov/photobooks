@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r99-site-reader
+Status: done
 
 Round 99 M295, M296 (Designer parity rd-prod-w8 p1 NOT PASS). M295: the personal site carries no Newsreader, so
 the reader's title (`.ps-rd-title`, `italic 17px Newsreader`) and the title page fall back to the system serif
