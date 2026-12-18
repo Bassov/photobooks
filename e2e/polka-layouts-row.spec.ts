@@ -196,6 +196,32 @@ test('M302 after each ⇧] exactly one tile is pressed, the layout in use', asyn
   }
 })
 
+for (const gap of [400, 2500]) {
+  test(`M315 each ⇧] is one undo step (${String(gap)} ms apart); Ctrl Shift Z redoes one`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await openBook(page)
+    await turnTo(page, 1)
+    await page.mouse.move(2, 400)
+    const start = await layoutOf(page, 1)
+    await page.keyboard.press('Shift+BracketRight')
+    await expect.poll(() => layoutOf(page, 1)).toBe('offset-pair')
+    await page.clock.fastForward(gap)
+    await page.keyboard.press('Shift+BracketRight')
+    await expect.poll(() => layoutOf(page, 1)).toBe('two-portraits')
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => layoutOf(page, 1)).toBe('offset-pair')
+    await expect.poll(() => pressed(page)).toEqual(['Offset pair'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => layoutOf(page, 1)).toBe(start)
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(() => layoutOf(page, 1)).toBe('offset-pair')
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(() => layoutOf(page, 1)).toBe('two-portraits')
+  })
+}
+
 test('M300 Esc with the sheet open closes the sheet only, the focus on All layouts; the spread stays', async ({
   page,
 }) => {

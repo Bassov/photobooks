@@ -166,7 +166,7 @@ describe('the editor keymap', () => {
     for (const install of [
       installEditorGridKeys,
       installEditorRotateKeys,
-      installLayoutCycleKeys,
+      () => installLayoutCycleKeys('run'),
       installArrangeKeys,
       installEditorHistoryShortcut,
     ]) {
