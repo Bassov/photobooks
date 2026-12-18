@@ -636,6 +636,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r98-finish-site-check](roadmap/P5/design-r98-finish-site-check.md) — Bug: /next-roadmap-item design-r98-finish-site-check
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
+- [ ] [feature] [design-r104-table-fit](roadmap/P5/design-r104-table-fit.md) — Bug: /next-roadmap-item design-r104-table-fit
 - [ ] [lite] [design-r98-book-side](roadmap/P5/design-r98-book-side.md) — Bug: /next-roadmap-item design-r98-book-side
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [pdf-pages](roadmap/P5/pdf-pages.md) — Bug: /next-roadmap-item pdf-pages
