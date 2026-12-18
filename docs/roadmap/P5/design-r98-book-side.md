@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r98-book-side
+Status: done
 
 Round 98 (Designer parity rd-prod-w6 p1 NOT PASS, FS01 At rest): the Finish sheet draws every book 4 : 3. Fix in kit + prod, M292 (Designer decision, verbatim in the kit): the book's side box takes the book's proportion at height 225 (width = 225 × w / h); past 300 wide it is 300 × (300 × h / w); centred where it stands; crop marks on the box. A5 portrait 14.8 × 21 → 158.57 × 225; the kit's 28 × 21 sample stays 300 × 225.
 
