@@ -25,7 +25,7 @@ import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
 import { useQuiet } from './quiet'
 import { CarryStatus } from '../../cover/CarryStatus'
-import { FROM_TRAY } from '../../cover/carryStatus'
+import { useCarrySentence } from './useCarry'
 import { useEndKeys, useEnds, walk } from '../../cover/walk'
 import { usePick } from './usePick'
 import './spread.css'
@@ -151,6 +151,7 @@ export function SpreadHost({
   })
   const ends = useEnds({ kind: 'spread', spreadId })
   useEndKeys(spreadId, { caption, pickedFrame, cam })
+  const sentence = useCarrySentence()
 
   useLayoutEffect(() => {
     setTableView(anchor.current?.closest<HTMLElement>('.pk-table-view') ?? null)
@@ -166,8 +167,8 @@ export function SpreadHost({
         ? null
         : createPortal(
             <>
-              {/* a tray photo's carry over the spread: the kit's FROM_TRAY line at the table's top (M303) */}
-              <CarryStatus sentence={FROM_TRAY} />
+              {/* a photo's carry over the spread: the kit's FROM_TRAY (M303) or FROM_FRAME (M323) line at the table's top */}
+              <CarryStatus sentence={sentence} />
               <SpreadBar
                 mode="arrange"
                 pager={pagerWords(index, ids.length)}

@@ -62,6 +62,36 @@ export function roomOf(hex: string): [string, string] {
   return [`hsl(${hue.toFixed(0)} ${s1}% 19%)`, `hsl(${hue.toFixed(0)} ${Math.round(s1 * 0.85)}% 7.5%)`]
 }
 
+interface CapBox {
+  l: number
+  r: number
+  t: number
+  b: number
+}
+// the boxes of the captions on one page of a spread, in the spread's own layout
+function captionBoxes(sp: HTMLElement, mine: (n: HTMLElement) => boolean): CapBox[] {
+  return [...sp.querySelectorAll<HTMLElement>(".ps-pb-caption")].filter(mine).map((c) => {
+    const fs = parseFloat(getComputedStyle(c).fontSize) || 10
+    const w = Math.min((c.textContent ?? "").length * fs * 0.61, Math.max(c.offsetWidth, c.scrollWidth)) // the caption face is monospaced
+    const l = c.classList.contains("is-end") ? c.offsetLeft + c.offsetWidth - w : c.offsetLeft
+    const t = c.offsetTop - (c.classList.contains("is-foot") ? c.offsetHeight : 0)
+    return { l, r: l + w, t, b: t + c.offsetHeight }
+  })
+}
+// a page number a caption runs into is hidden (all of them on a page brought closer)
+function hideFolios(sp: HTMLElement, mine: (n: HTMLElement) => boolean, caps: CapBox[], zoomed: boolean) {
+  for (const fo of sp.querySelectorAll<HTMLElement>(".ps-pb-folio")) {
+    if (!mine(fo)) continue
+    const t = fo.offsetTop + fo.offsetHeight / 2,
+      clear = fo.offsetHeight * 1.2
+    const hit = caps.some((c) => c.l < fo.offsetLeft + fo.offsetWidth + clear && c.r > fo.offsetLeft - clear && c.t < t + fo.offsetHeight + clear && c.b > t - clear)
+    fo.style.visibility = hit || zoomed ? "hidden" : ""
+  }
+}
+// keys of the reader (keydown on its root)
+const isTurnKey = (k: string) => k === "ArrowRight" || k === "ArrowLeft" || k === "PageDown" || k === "PageUp" || k === " " || k === "Home" || k === "End"
+const isOnKey = (k: string, e: KeyboardEvent) => k === "ArrowRight" || k === "PageDown" || (k === " " && !(e.target as Element).closest?.("button"))
+
 type Side = "L" | "R" | "B"
 interface Entry {
   v: number
@@ -498,22 +528,13 @@ export function createReader(
     tidied.set(el, tidyGen)
     if (!sp) return
     // brought closer on a phone, the page's corners are off the box and its number with them
-    const zoomed = single && (geo().zooms?.get(keyOf.get(holder) ?? "")?.z ?? 1) > 1.04
+    const zoomed = single && zoomOf(holder) > 1.04
     const mine = (n: HTMLElement) => (n.offsetLeft + n.offsetWidth / 2 < half ? "L" : "R") === side
-    const caps = [...sp.querySelectorAll<HTMLElement>(".ps-pb-caption")].filter(mine).map((c) => {
-      const fs = parseFloat(getComputedStyle(c).fontSize) || 10
-      const w = Math.min((c.textContent ?? "").length * fs * 0.61, Math.max(c.offsetWidth, c.scrollWidth)) // the caption face is monospaced
-      const l = c.classList.contains("is-end") ? c.offsetLeft + c.offsetWidth - w : c.offsetLeft
-      const t = c.offsetTop - (c.classList.contains("is-foot") ? c.offsetHeight : 0)
-      return { l, r: l + w, t, b: t + c.offsetHeight }
-    })
-    for (const fo of sp.querySelectorAll<HTMLElement>(".ps-pb-folio")) {
-      if (!mine(fo)) continue
-      const t = fo.offsetTop + fo.offsetHeight / 2,
-        clear = fo.offsetHeight * 1.2
-      const hit = caps.some((c) => c.l < fo.offsetLeft + fo.offsetWidth + clear && c.r > fo.offsetLeft - clear && c.t < t + fo.offsetHeight + clear && c.b > t - clear)
-      fo.style.visibility = hit || zoomed ? "hidden" : ""
-    }
+    hideFolios(sp, mine, captionBoxes(sp, mine), zoomed)
+  }
+  // how far the holder's page is brought closer (1: not at all)
+  function zoomOf(holder: HTMLElement) {
+    return geo().zooms?.get(keyOf.get(holder) ?? "")?.z ?? 1
   }
   function put(holder: HTMLElement, v: number, side: "L" | "R") {
     // a page element lives in one holder at a time, so look at what is really there, not at what was put last
@@ -581,6 +602,20 @@ export function createReader(
   function draw() {
     const gg = geo()
     const n = seq.length
+    const { a, b, f, at } = position(n)
+    const turning = f > 0 && a.v !== b.v
+    if (turning) drawTurn(gg, a, b, f)
+    else drawRest(a, b, f)
+    drawCam(gg, a, b, f)
+
+    const key = at + "|" + n
+    if (key !== drawnKey) {
+      drawnKey = key
+      drawView(at)
+    }
+  }
+  // the places the position lies between, how far it is from the first (0..1), and the place it is at
+  function position(n: number) {
     let a: Entry, b: Entry, f: number, at: number
     if (hop) {
       const lo = Math.min(hop.from, hop.to),
@@ -598,43 +633,48 @@ export function createReader(
       at = Math.round(x)
     }
     if (f < 0.0005) f = 0
-    const turning = f > 0 && a.v !== b.v
-    if (turning) {
-      put(hold.l, a.v, "L")
-      put(hold.r, b.v, "R")
-      put(hold.ff, a.v, "R")
-      put(hold.fb, b.v, "L")
-      const ang = 180 * f
-      leafEl.hidden = false
-      leafEl.style.transform = `perspective(${Math.round(gg.pageW * 6.5)}px) rotateY(${(-ang).toFixed(2)}deg)`
-      const s = Math.sin((ang * Math.PI) / 180)
-      // the shadow lies under the leaf: as wide as the leaf overhangs the page, gone when it stands upright
-      // (the leaf comes towards the eye, so its edge is seen further out than its flat footprint),
-      // with a soft edge that widens as the leaf rises
-      const over = (Math.abs(Math.cos((ang * Math.PI) / 180)) * 6.5) / (6.5 - s)
-      const reach = `scaleX(${Math.min(1, over + 0.2 * s + 0.04).toFixed(3)})`
-      const dark = Math.min(1, s * 2.4).toFixed(3)
-      if (ang < 90) {
-        castR.style.transform = reach
-        castR.style.opacity = dark
-        castL.style.opacity = "0"
-      } else {
-        castL.style.transform = reach
-        castL.style.opacity = dark
-        castR.style.opacity = "0"
-      }
-      dimF.style.opacity = s.toFixed(3)
-      dimB.style.opacity = s.toFixed(3)
+    return { a, b, f, at }
+  }
+  // a leaf in the air between two views
+  function drawTurn(gg: Geom, a: Entry, b: Entry, f: number) {
+    put(hold.l, a.v, "L")
+    put(hold.r, b.v, "R")
+    put(hold.ff, a.v, "R")
+    put(hold.fb, b.v, "L")
+    const ang = 180 * f
+    leafEl.hidden = false
+    leafEl.style.transform = `perspective(${Math.round(gg.pageW * 6.5)}px) rotateY(${(-ang).toFixed(2)}deg)`
+    const s = Math.sin((ang * Math.PI) / 180)
+    // the shadow lies under the leaf: as wide as the leaf overhangs the page, gone when it stands upright
+    // (the leaf comes towards the eye, so its edge is seen further out than its flat footprint),
+    // with a soft edge that widens as the leaf rises
+    const over = (Math.abs(Math.cos((ang * Math.PI) / 180)) * 6.5) / (6.5 - s)
+    const reach = `scaleX(${Math.min(1, over + 0.2 * s + 0.04).toFixed(3)})`
+    const dark = Math.min(1, s * 2.4).toFixed(3)
+    if (ang < 90) {
+      castR.style.transform = reach
+      castR.style.opacity = dark
+      castL.style.opacity = "0"
     } else {
-      const v = f > 0.5 ? b.v : a.v
-      put(hold.l, v, "L")
-      put(hold.r, v, "R")
-      if (!leafEl.hidden) {
-        leafEl.hidden = true
-        castR.style.opacity = castL.style.opacity = "0"
-      }
+      castL.style.transform = reach
+      castL.style.opacity = dark
+      castR.style.opacity = "0"
     }
-    // camera (narrow boxes pan across the spread)
+    dimF.style.opacity = s.toFixed(3)
+    dimB.style.opacity = s.toFixed(3)
+  }
+  // one view at rest
+  function drawRest(a: Entry, b: Entry, f: number) {
+    const v = f > 0.5 ? b.v : a.v
+    put(hold.l, v, "L")
+    put(hold.r, v, "R")
+    if (!leafEl.hidden) {
+      leafEl.hidden = true
+      castR.style.opacity = castL.style.opacity = "0"
+    }
+  }
+  // camera (narrow boxes pan across the spread)
+  function drawCam(gg: Geom, a: Entry, b: Entry, f: number) {
     const ca = camOf(a),
       cb = camOf(b)
     const e = f * f * (3 - 2 * f)
@@ -644,35 +684,37 @@ export function createReader(
     cam.style.transformOrigin = `0 ${gg.cy}px`
     gg.hingeX = hingeX
     gg.s = s
-
-    const key = at + "|" + n
-    if (key !== drawnKey) {
-      drawnKey = key
-      const bk = cur()
-      const { v, side } = entryAt(at)
-      onView?.(v)
-      // the counter says what is on the screen: one page number when one page is shown
-      const view = views[v],
-        total = bk.spreads.length * 2
-      num.textContent =
-        view?.kind !== "spread" ? viewLabel(bk, v) : side === "B" ? `${view.spread * 2 + 1}–${view.spread * 2 + 2} / ${total}` : `${view.spread * 2 + (side === "L" ? 1 : 2)} / ${total}`
-      for (const t of strip.children as HTMLCollectionOf<HTMLElement>) {
-        const on = Number(t.dataset.v) === v
-        t.classList.toggle("on", on)
-        t.setAttribute("aria-selected", String(on))
-        if (on) {
-          const want = t.offsetLeft - (strip.clientWidth - t.offsetWidth) / 2
-          strip.scrollTo({ left: want, behavior: revealed && !REDUCED ? "smooth" : "auto" })
-        }
+  }
+  // the reader came to another place: the counter, the strip, the end card and the pages around it
+  function drawView(at: number) {
+    const bk = cur()
+    const { v, side } = entryAt(at)
+    onView?.(v)
+    // the counter says what is on the screen: one page number when one page is shown
+    const view = views[v],
+      total = bk.spreads.length * 2
+    num.textContent =
+      view?.kind !== "spread" ? viewLabel(bk, v) : side === "B" ? `${view.spread * 2 + 1}–${view.spread * 2 + 2} / ${total}` : `${view.spread * 2 + (side === "L" ? 1 : 2)} / ${total}`
+    markTab(v)
+    // the end card goes away on a turn back: a focused command on it hands focus to the reader
+    if (v !== views.length - 1 && endEl.contains(document.activeElement)) front.focus({ preventScroll: true })
+    endEl.hidden = v !== views.length - 1
+    // a picture of this view that did not arrive is asked again now that the reader is on it; its place keeps its
+    // colour meanwhile (Designer Spec rd-demo-book-1 5)
+    askAgain(page(v, "L"))
+    askAgain(page(v, "R"))
+    warm(v)
+  }
+  // the strip's tab of the view is on and scrolled to the middle
+  function markTab(v: number) {
+    for (const t of strip.children as HTMLCollectionOf<HTMLElement>) {
+      const on = Number(t.dataset.v) === v
+      t.classList.toggle("on", on)
+      t.setAttribute("aria-selected", String(on))
+      if (on) {
+        const want = t.offsetLeft - (strip.clientWidth - t.offsetWidth) / 2
+        strip.scrollTo({ left: want, behavior: revealed && !REDUCED ? "smooth" : "auto" })
       }
-      // the end card goes away on a turn back: a focused command on it hands focus to the reader
-      if (v !== views.length - 1 && endEl.contains(document.activeElement)) front.focus({ preventScroll: true })
-      endEl.hidden = v !== views.length - 1
-      // a picture of this view that did not arrive is asked again now that the reader is on it; its place keeps its
-      // colour meanwhile (Designer Spec rd-demo-book-1 5)
-      askAgain(page(v, "L"))
-      askAgain(page(v, "R"))
-      warm(v)
     }
   }
   function tick(now: number) {
@@ -928,50 +970,70 @@ export function createReader(
     if (!drag || e.pointerId !== drag.id) return
     const x = local(e).x
     const d = drag
-    if (!d.moved) {
-      const dx = x - d.xs
-      if (Math.abs(dx) < 6) return
-      if (Math.abs(e.clientY - d.ys) > Math.abs(dx) * 1.4) {
-        drag = null
-        return
-      }
-      grab(d, x)
-    }
+    if (!d.moved && !begin(d, x, e.clientY)) return
     if (d.dead) return
-    const gg = geo()
-    const lo = d.lo ?? 0,
-      hi = d.hi ?? 0
-    let nx: number
-    if (single) nx = (d.xg ?? 0) - (x - (d.x0 ?? 0)) / (gg.W * 0.82)
-    else nx = lo + Math.acos(clamp(Math.cos(Math.PI * (d.f0 ?? 0)) + (x - (d.x0 ?? 0)) / (d.r ?? 1), -1, 1)) / Math.PI
-    nx = clamp(nx, lo, hi)
+    const nx = dragPos(d, x)
     d.pts.push({ x: nx, t: e.timeStamp })
     for (let p = d.pts[0]; p && d.pts.length > 2 && e.timeStamp - p.t > 110; p = d.pts[0]) d.pts.shift()
     q.x = nx
     q.v = 0
     kick()
   })
+  // a press that has not moved yet: under 6 px it waits, mostly up or down it lets go, else it takes the leaf
+  function begin(d: Drag, x: number, y: number) {
+    const dx = x - d.xs
+    if (Math.abs(dx) < 6) return false
+    if (Math.abs(y - d.ys) > Math.abs(dx) * 1.4) {
+      drag = null
+      return false
+    }
+    grab(d, x)
+    return true
+  }
+  // where the pointer at `x` puts the held leaf
+  function dragPos(d: Drag, x: number) {
+    const gg = geo()
+    const lo = d.lo ?? 0,
+      hi = d.hi ?? 0
+    let nx: number
+    if (single) nx = (d.xg ?? 0) - (x - (d.x0 ?? 0)) / (gg.W * 0.82)
+    else nx = lo + Math.acos(clamp(Math.cos(Math.PI * (d.f0 ?? 0)) + (x - (d.x0 ?? 0)) / (d.r ?? 1), -1, 1)) / Math.PI
+    return clamp(nx, lo, hi)
+  }
   const release = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return
     const d = drag
     drag = null
     area.classList.remove("is-dragging")
     if (!d.moved) {
-      if (e.type === "pointercancel") return
-      const gg = geo()
-      const x = local(e).x
-      step(x > (single ? gg.W * 0.38 : (gg.hingeX ?? 0)) ? 1 : -1)
+      tap(e)
       return
     }
     q.held = false
     if (d.dead) return
-    // Let go past the half and the leaf goes over; before it, it falls back. Speed counts only as a real
-    // flick: the pointer still moving at the moment of release, having carried the leaf a fair way.
-    const touch = e.pointerType !== "mouse"
+    settle(d, e)
+  }
+  // a press that never moved turns a page: on past the middle (or the gutter), else back
+  function tap(e: PointerEvent) {
+    if (e.type === "pointercancel") return
+    const gg = geo()
+    const x = local(e).x
+    step(x > (single ? gg.W * 0.38 : (gg.hingeX ?? 0)) ? 1 : -1)
+  }
+  // the speed of the leaf at release, in places a second (0 unless the pointer was still moving)
+  function velOf(d: Drag, e: PointerEvent) {
     const p0 = d.pts.at(0),
       p1 = d.pts.at(-1)
     let vel = 0
     if (p0 && p1 && p1 !== p0 && e.timeStamp - p1.t < 70) vel = (p1.x - p0.x) / Math.max(0.04, (p1.t - p0.t) / 1000)
+    return vel
+  }
+  // a let-go leaf goes over or falls back
+  function settle(d: Drag, e: PointerEvent) {
+    // Let go past the half and the leaf goes over; before it, it falls back. Speed counts only as a real
+    // flick: the pointer still moving at the moment of release, having carried the leaf a fair way.
+    const touch = e.pointerType !== "mouse"
+    const vel = velOf(d, e)
     const moved = q.x - (d.xg ?? 0)
     const flick = Math.abs(vel) > (touch ? 1.3 : 2.4) && Math.abs(moved) > (touch ? 0.07 : 0.22) && Math.sign(vel) === Math.sign(moved)
     let t: number
@@ -1041,38 +1103,49 @@ export function createReader(
       if (!onPlay) play.stop()
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (!gridEl.hidden) {
-        if (e.key === "Escape" || e.key.toLowerCase() === "g") {
-          showGrid(false)
-          e.preventDefault()
-        }
+        gridKey(e)
         return
       }
       const k = e.key
-      // zoom: `+` and `−` step about the middle, `0` fits
-      if (k === "+" || k === "=" || k === "-" || k === "−" || k === "0") {
-        if (k === "0") zoom.fit()
-        else zoom.by(k === "+" || k === "=" ? STEP : 1 / STEP)
-        e.preventDefault()
-        return
-      }
+      if (zoomKey(k, e)) return
       // one layer a press: full screen first (in real full screen the browser takes this Esc itself), then zoom,
       // then the book
       if (k === "Escape") return escape()
-      // every other key of the reader first returns to fit, then does its work
-      const turn = k === "ArrowRight" || k === "ArrowLeft" || k === "PageDown" || k === "PageUp" || k === " " || k === "Home" || k === "End"
-      if (zoom.on && (turn || k.toLowerCase() === "g")) zoom.fit()
-      if (k === "ArrowRight" || k === "PageDown" || (k === " " && !(e.target as Element).closest?.("button"))) {
-        step(1)
-        e.preventDefault()
-      } else if (k === "ArrowLeft" || k === "PageUp") {
-        step(-1)
-        e.preventDefault()
-      } else if (k === "Home") jump(0)
-      else if (k === "End") jump(seq.length - 1)
-      else if (k.toLowerCase() === "g") showGrid(true)
+      readerKey(k, e)
     },
     { capture: true },
   )
+  // over All pages, Esc and G go back to the book
+  function gridKey(e: KeyboardEvent) {
+    if (e.key === "Escape" || e.key.toLowerCase() === "g") {
+      showGrid(false)
+      e.preventDefault()
+    }
+  }
+  // zoom: `+` and `−` step about the middle, `0` fits; true when the key was one of them
+  function zoomKey(k: string, e: KeyboardEvent) {
+    if (k === "+" || k === "=" || k === "-" || k === "−" || k === "0") {
+      if (k === "0") zoom.fit()
+      else zoom.by(k === "+" || k === "=" ? STEP : 1 / STEP)
+      e.preventDefault()
+      return true
+    }
+    return false
+  }
+  function readerKey(k: string, e: KeyboardEvent) {
+    // every other key of the reader first returns to fit, then does its work
+    const turn = isTurnKey(k)
+    if (zoom.on && (turn || k.toLowerCase() === "g")) zoom.fit()
+    if (isOnKey(k, e)) {
+      step(1)
+      e.preventDefault()
+    } else if (k === "ArrowLeft" || k === "PageUp") {
+      step(-1)
+      e.preventDefault()
+    } else if (k === "Home") jump(0)
+    else if (k === "End") jump(seq.length - 1)
+    else if (k.toLowerCase() === "g") showGrid(true)
+  }
 
   function escape() {
     if (!isOpen) return
@@ -1121,6 +1194,21 @@ export function createReader(
     } catch {
       /* no selection to clear */
     }
+    paintRoom(b)
+    showNext(b)
+    layout()
+    q.x = q.t = indexOfView(view)
+    buildStrip()
+    draw()
+    front.classList.remove("is-revealed", "is-leaving")
+    showGrid(false)
+    requestAnimationFrame(() => {
+      if (!isOpen) return
+      root.classList.add("is-on")
+      front.classList.add("is-on")
+    })
+  }
+  function paintRoom(b: Book) {
     // the room takes the new book's colour; from one book to the next it changes over, it does not cut
     const [bk1, bk2] = roomOf(b.color || b.cover.color)
     const fresh = !root.classList.contains("is-on")
@@ -1138,11 +1226,17 @@ export function createReader(
       for (const l of backs) l.style.transition = ""
     }
     front.style.setProperty("--bk2", bk2)
+    stampInk(b)
+  }
+  function stampInk(b: Book) {
     // the last page is printed on the endpaper (the book's colour, a little lighter): ink that reads on it
     const endL = lumOf(b.color || b.cover.color) * 0.86 + 0.14
     front.style.setProperty("--cloth", b.cover.color)
     front.style.setProperty("--stamp", endL > 0.2 ? "#121311" : "#f4f5f1")
     front.style.setProperty("--stamp-on", endL > 0.2 ? "#f4f5f1" : b.color || b.cover.color)
+  }
+  // the title and the end card's next book
+  function showNext(b: Book) {
     $(".ps-rd-title").textContent = b.title
     const nx = nextOf?.(b)
     nextBtn.hidden = !nx || nx === b
@@ -1152,17 +1246,6 @@ export function createReader(
       nextC.style.setProperty("--nc-ar", (nx.page.w / nx.page.h).toFixed(4))
       nextC.replaceChildren(renderCover(nx, { photosById, face: "front", res: 640 }))
     }
-    layout()
-    q.x = q.t = indexOfView(view)
-    buildStrip()
-    draw()
-    front.classList.remove("is-revealed", "is-leaving")
-    showGrid(false)
-    requestAnimationFrame(() => {
-      if (!isOpen) return
-      root.classList.add("is-on")
-      front.classList.add("is-on")
-    })
   }
   function ready(ms = 1500) {
     return imgsReady([...area.querySelectorAll<HTMLElement>(".ps-rd-half")], ms)

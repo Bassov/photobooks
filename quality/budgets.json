@@ -1,6 +1,6 @@
 {
   "$comment": "Measured 2026-12-16 (FV2-7). Ceilings = measured values, so nothing grows; targets come from the spec. Check rules by hand: node scripts/inventory-rules.mjs --check. Checks and CI minutes are printed by node scripts/inventory-checks.mjs.",
-  "rules": { "maxLines": 576, "target": 500 },
+  "rules": { "maxLines": 495, "target": 500 },
   "checkLines": { "maxLines": 3095 },
   "ciMinutesPerPr": { "max": 219 }
 }

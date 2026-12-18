@@ -42,6 +42,19 @@ export function photoRatio(book: Book, id: string): number {
     : asset.widthPx / asset.heightPx
 }
 
+/** The photo's file name as the tray says it (M324): the session's name, queued or landed; before it is known, the
+ *  last part of the asset's path; the asset id only when it has neither. The making's `Reading photos <name>` line
+ *  reads it, so a name still queued never shows as `sample-01`. */
+export function trayFileName(
+  book: Book,
+  id: string,
+  sessionName: string | undefined,
+): string {
+  if (sessionName !== undefined && sessionName !== '') return sessionName
+  const path = book.assets[id]?.relativePath ?? ''
+  return path.slice(path.lastIndexOf('/') + 1) || id
+}
+
 /** The book's gallery as the kit's tray photos, in added order (the kit sorts and filters). */
 export function trayPhotos(
   book: Book,

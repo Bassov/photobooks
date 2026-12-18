@@ -8,6 +8,7 @@ import { lifted } from '../../spread/useCarry'
 import { end, getCarry, over, subscribeCarry } from '../../state/carry'
 import { cancelReplace, replaceIn, useReplace } from '../../state/replace'
 import { photoRatio } from '../../tray/trayPhotos'
+import { dropLayoutNote, sayLayout } from './layoutNote'
 
 /** @public P26 (the menu's row), P28b (the Photo section): `Place photo…` on a frame. The tray's next chosen tile
  *  goes into it (`state/replace`: one step, an empty frame takes it as `place` does); Esc ends the choosing. */
@@ -202,7 +203,9 @@ export function usePlaceTray(
  * is `TrayHost`'s jump, which Design draws as the picked frame. Returns the hand and its `settle`.
  */
 export function usePlace(spreadId: string | null) {
-  useLayoutsBar(spreadId)
+  // M319: each step names its layout on Design's status line; the note goes with the spread
+  useLayoutsBar(spreadId, sayLayout)
+  useEffect(() => dropLayoutNote, [spreadId])
   const choosing = useReplace().on !== null
   // Esc ends the choosing alone (M308): read first, in the capture phase, so Select's Esc (the keymap's, in the
   // bubble phase) never lets the frame go

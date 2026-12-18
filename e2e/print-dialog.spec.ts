@@ -62,16 +62,28 @@ async function exportPdf(page: Page) {
   await page.getByTestId('print-go').click()
 }
 
-/** Tops of the dialog parts below the title (px from the title's top). */
+/**
+ * Tops of the dialog parts below the title (px from the title's top), read in
+ * one layout. The dialog is centred: when the Check rows land it grows and
+ * its top moves up by half the growth (89.28 px → 44.64 px for 3 rows + the
+ * note). Per-part `boundingBox()` calls could straddle that move and mix the
+ * title's old top with a part's new one.
+ */
 async function offsets(page: Page, ids: string[]) {
-  const scope = dialog(page)
   await animationsSettled(page.getByRole('dialog'))
-  const title = await box(scope.locator(':scope > :first-child'))
-  const tops: Record<string, number> = {}
-  for (const id of ids) {
-    tops[id] = (await box(scope.getByTestId(id).first())).y - title.y
-  }
-  return tops
+  return dialog(page).evaluate((scope, partIds) => {
+    const top = (el: Element | null) => {
+      if (el === null) throw new Error('expected a dialog part')
+      return el.getBoundingClientRect().top
+    }
+    const title = top(scope.firstElementChild)
+    return Object.fromEntries(
+      partIds.map((id) => [
+        id,
+        top(scope.querySelector(`[data-testid="${id}"]`)) - title,
+      ]),
+    )
+  }, ids)
 }
 
 /** The kit's #/full/pdf-export at scenario `tab`. */
@@ -260,6 +272,9 @@ test.describe('pdf-export dialog', () => {
 
     await openPrintFixture(page, folderFor(testInfo))
     await openPrint(page)
+    // Options in its final layout: the Check has answered (the kit scenario
+    // is static), so the dialog no longer re-centres under the measure.
+    await expect(check(page)).not.toHaveAttribute('data-state', 'checking')
     nearAll(await offsets(page, ids), kitOpts, TOL)
     const optsLook = await frameLook(page, 'print-go')
     expect(optsLook.width).toBeCloseTo(kitOptsLook.width, 0)

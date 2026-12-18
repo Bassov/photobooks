@@ -1,10 +1,6 @@
 ---
 name: write-tests
-description: >-
-  Photobooks test authorship — public API only, shared fixtures/helpers, mock
-  boundaries, AAA, Vitest + Playwright + PBT. Use when writing or reviewing
-  unit, property, or e2e tests, or when tempted to reach into private module
-  internals for coverage.
+description: 'Photobooks test authorship — public API only, shared fixtures/helpers, mock boundaries, AAA, Vitest + Playwright + PBT. Use when writing or reviewing unit, property, or e2e tests, or when tempted to reach into private module internals for coverage.'
 ---
 
 # Writing tests
@@ -13,33 +9,26 @@ description: >-
 
 - Exercise exported functions, types, and component props/DOM contracts; never import private helpers, poke `#` fields, or cast `as any` to reach internals.
 - If the public surface cannot express the scenario: search for an existing test seam or fixture; only then extend the **public** API in the same change (testability debt is a product fix).
-- Factories (`makeX(overrides)`, fixture generators under `e2e/fixtures/` or `*.test-helpers.ts`); an Arrange block or helper used in 2+ tests/suites is extracted and reused, never copy-pasted.
+- Factories (`makeX(overrides)`, fixture files and generators under `e2e/fixtures/` or `*.test-helpers.ts`); an Arrange block, helper or binary setup used in 2+ tests/suites is extracted and reused, never copy-pasted or inlined.
 - Suite-level `beforeAll` / Vitest `test.extend` for expensive shared read-only setup; fresh mutable state per test.
 
 ## Mocking and structure
 
-- Mock boundaries: filesystem, network, timers, worker `postMessage` edges, injected deps.
-- Keep pure domain logic real; prefer `@fast-check/vitest` for pure functions.
+- Mock only boundaries (filesystem, network, timers, worker `postMessage` edges, injected deps); keep pure domain logic real, `@fast-check/vitest` for pure functions.
 - Do not assert call counts on internal helpers; assert observable results/errors.
 - Restore mocks between tests (`vi.restoreAllMocks` / project defaults).
-- AAA (Arrange / Act / Assert) with blank-line separation where it aids reading.
-- Names describe behavior (`returns … when …`), not `test 1`.
-- No branching/`for` in a test body — use `it.each` or PBT.
+- AAA (Arrange / Act / Assert, blank-line separated where it aids reading); names describe behavior (`returns … when …`), not `test 1`; no branching/`for` in a test body — `it.each` or PBT.
 - Always `await` async assertions; use `vitest run` (not watch) in agents.
 
 ## E2E (Playwright)
 
-- Prefer `getByRole` / `getByTestId` over CSS/XPath tied to layout.
-- Reuse fixture files and generators; do not inline binary setup in every test.
-- One user-visible behavior per test when practical.
+- `getByRole` / `getByTestId` over CSS/XPath tied to layout; one user-visible behavior per test when practical.
 - For scrollports: reuse `assertDocumentFitsViewport` / `assertNamedScrollport` from `e2e/fixtures/`; do not treat element `scrollLeft` alone as proof the page fits the viewport.
 - Geometry/timing asserts → read through `e2e/fixtures/restingBoxes.ts` (waits animationsSettled, one evaluate); no home-made settled(), no wall-clock ms.
 - **Placement / swap / move:** assert concrete per-frame outcomes (`data-asset-id`, and `src` or equivalent visible asset identity) — not only counts of placed items or status-string presence.
-- **Virtualized / variable-size lists:** assert the mounted window covers the scrollport mid-scroll while more items remain; do not rely on a fixed `WINDOW_SIZE` or progressive-reveal lag tests alone.
-- **Empty beside a virtualizer:** assert empty-state geometry (width/height), not merely that the node exists — empty must not share a 1px sliding window.
+- **Virtualized / variable-size lists:** assert the mounted window covers the scrollport mid-scroll while more items remain (not a fixed `WINDOW_SIZE` or progressive-reveal lag tests alone); an empty state beside a virtualizer asserts its geometry (width/height), not mere existence — it must not share a 1px sliding window.
 
 ## Anti-patterns (fail review)
 
-- Snapshot-everything or brittle exact log string matching.
-- Testing third-party library behavior instead of our adapters.
-- Shipping a UI PR with only unit helper coverage for layout claims that a 30s manual pass would catch (empty crush, mid-scroll holes, max-stride gaps).
+- Snapshot-everything, brittle exact log string matching, or testing third-party library behavior instead of our adapters.
+- Layout claims a 30s manual pass would catch (empty crush, mid-scroll holes, max-stride gaps) backed only by unit helper coverage.

@@ -12,6 +12,7 @@ import type { Insets } from '../../kitFrame'
 import { designInsets, spreadBox } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
+import { sideOf } from '../paper/usePaper'
 import { useView } from '../state/view'
 import { DesignBar } from './DesignBar'
 import { PanelHost, type PanelHostProps } from './PanelHost'
@@ -89,7 +90,12 @@ export function DesignHost({
 
   const index = ids.indexOf(id)
   const pages = named ?? (index < 0 ? '' : pageLabel(index, ids.length))
-  const box = spreadBox(trim)
+  const pair = spreadBox(trim)
+  // a single page is its own half of the pair's place, on its side (M326): the layer, its frames and handles and
+  // the paper go by the page's box; the camera stands on the pair's (`TableArea`)
+  const side = sideOf(index, ids.length)
+  const box =
+    side === undefined ? pair : { width: pair.width / 2, height: pair.height }
   const { frames, angles } =
     snapshot === undefined
       ? { frames: [], angles: {} }
@@ -120,32 +126,42 @@ export function DesignHost({
             </>
           }
         >
-          <SelectLayer
-            spreadId={id}
-            paper={
-              <Paper
-                spreadId={id}
-                width={box.width}
-                parts={{ Box: PaperBox, Slot }}
-                under={
-                  <>
-                    <Grid spreadId={id} />
-                    {onPaper}
-                  </>
-                }
-              />
-            }
-            pages={pages}
-            view={views}
-            frames={frames}
-            angles={angles}
-            size={{ w: box.width, h: box.height }}
-            snap={held.snap}
-            masters={<MasterItems />}
-            typed={typing?.frameId ?? null}
-            typing={() => <Typing />}
-            crop={crop === null ? null : { id: crop, box: <Crop /> }}
-          />
+          <div
+            className="po-design-page"
+            data-side={side}
+            style={{
+              width: box.width,
+              marginLeft: side === 'right' ? box.width : 0,
+            }}
+          >
+            <SelectLayer
+              spreadId={id}
+              paper={
+                <Paper
+                  spreadId={id}
+                  width={pair.width}
+                  alone={side !== undefined}
+                  parts={{ Box: PaperBox, Slot }}
+                  under={
+                    <>
+                      <Grid spreadId={id} />
+                      {onPaper}
+                    </>
+                  }
+                />
+              }
+              pages={pages}
+              view={views}
+              frames={frames}
+              angles={angles}
+              size={{ w: box.width, h: box.height }}
+              snap={held.snap}
+              masters={<MasterItems />}
+              typed={typing?.frameId ?? null}
+              typing={() => <Typing />}
+              crop={crop === null ? null : { id: crop, box: <Crop /> }}
+            />
+          </div>
           <Guides spreadId={id} />
           <Select spreadId={id} />
         </TableArea>
