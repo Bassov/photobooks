@@ -5,6 +5,7 @@ import {
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { TagMenu, type RowMaster } from '../../kitMasters'
+import { spreadChanges } from './items/changes'
 import { masterOf, rowMasters } from './mastersModel'
 import { editMaster } from './edit/open'
 import { tagOpener } from './state/edit'
@@ -38,6 +39,7 @@ export function TagHost({ index, pages }: { index: number; pages: string }) {
       masters={masters}
       pages={pages}
       {...(master && { master })}
+      changed={spreadChanges(book, spread.id).length}
       onPick={(next) => {
         applyMaster(spread.id, next)
       }}

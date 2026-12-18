@@ -34,6 +34,7 @@ import {
 import { choose, currentPicks, pickedOn } from '../../design/select/usePress'
 import { startTyping } from '../../design/text/useTextTool'
 import { useView } from '../../state/view'
+import { useShownChange } from './changes'
 import {
   itemAt,
   keyAction,
@@ -351,6 +352,7 @@ export function ItemsLayer() {
   useCopyPress(layer, spreadId, items)
   useItemKeys(layer, spreadId, items, under)
   const picks = pickedOn(spreadId, pickedFrame, selection)
+  const row = useShownChange(spreadId)
   const live = useMemo<MasterItemLive | null>(() => {
     if (items === null) return null
     const byId = new Map(items.items.map((i) => [i.id, i]))
@@ -358,6 +360,8 @@ export function ItemsLayer() {
     return {
       hidden: NONE,
       own,
+      // the section's row under the pointer or in focus: its item (the copy, for a changed one) shows its line
+      lined: items.items.find((i) => i.parentItemId === row)?.id ?? null,
       master: items.letter,
       selected: picks.length === 1 ? (picks[0] ?? null) : null,
       tagOf: () => items.letter,
@@ -377,7 +381,7 @@ export function ItemsLayer() {
         startTyping(spreadId, item.id, Number.MAX_SAFE_INTEGER)
       },
     }
-  }, [items, picks, spreadId])
+  }, [items, picks, row, spreadId])
   if (items === null || live === null) return null
   return (
     <MasterItemContext.Provider value={live}>
