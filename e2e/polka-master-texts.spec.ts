@@ -525,7 +525,7 @@ test.describe('a master’s texts (rd-prod-w4 P32b) at 1440 × 900', () => {
   }) => {
     await openMasterA(page)
     await viewSwitch(page, 'Rulers').click()
-    // the left ruler (the band lies over the top one's middle on a master's page)
+    // the left ruler (a guide across from the top one: polka-master-rulers, M328)
     const left = await rect(page.locator('.pk-ruler[data-ruler="v"]'))
     const p = await rect(paper(page))
     const k = await pxPerMm(page)
