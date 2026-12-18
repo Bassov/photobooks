@@ -649,6 +649,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
 - [ ] [lite] [design-r104-table-fit](roadmap/P5/design-r104-table-fit.md) — Bug: /next-roadmap-item design-r104-table-fit
 - [ ] [lite] [design-r107-grid-reset](roadmap/P5/design-r107-grid-reset.md) — Bug: /next-roadmap-item design-r107-grid-reset
+- [ ] [feature] [fv2-kit-shelf-split](roadmap/P5/fv2-kit-shelf-split.md) — Bug: /next-roadmap-item fv2-kit-shelf-split
 - [ ] [lite] [design-r98-book-side](roadmap/P5/design-r98-book-side.md) — Bug: /next-roadmap-item design-r98-book-side
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [main-red-print-checkbox](roadmap/P5/main-red-print-checkbox.md) — Bug: /next-roadmap-item main-red-print-checkbox
