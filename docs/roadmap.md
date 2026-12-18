@@ -274,6 +274,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [lite] [tray-remove-timer](roadmap/P5/tray-remove-timer.md) — Bug: /next-roadmap-item tray-remove-timer
 - [ ] [lite] [bookstore-yield-flake](roadmap/P5/bookstore-yield-flake.md) — Bug: /next-roadmap-item bookstore-yield-flake
+- [ ] [feature] [design-r117-status-fade](roadmap/P5/design-r117-status-fade.md) — Bug: /next-roadmap-item design-r117-status-fade
 - [ ] [lite] [rd-book-custom-cell](roadmap/P5/rd-book-custom-cell.md) — Bug: /next-roadmap-item rd-book-custom-cell
 - [ ] [feature] [rd-design-photos](roadmap/P5/rd-design-photos.md) — Bug: /next-roadmap-item rd-design-photos
 - [ ] [feature] [rd-design-fill-layouts](roadmap/P5/rd-design-fill-layouts.md) — Bug: /next-roadmap-item rd-design-fill-layouts
