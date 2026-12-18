@@ -555,9 +555,11 @@ describe('TrayHost tile tooltip (M320)', () => {
       vi.advanceTimersByTime(300)
     })
     const text = screen.getByRole('tooltip').textContent
+    // the pointer leaves the strip: the tooltip goes, the next hover starts afresh
     act(() => {
-      fireEvent.pointerOver(document.body)
+      fireEvent.pointerLeave(need(document.querySelector('.pk-tray-strip')))
     })
+    expect(screen.queryByRole('tooltip')).toBeNull()
     return text
   }
 
