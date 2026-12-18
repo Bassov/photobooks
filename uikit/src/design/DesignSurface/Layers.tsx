@@ -211,7 +211,7 @@ export function Layers({
         className="pk-spread pk-design-paper"
         style={{ aspectRatio: `${size.w} / ${size.h}` }}
         role="group"
-        aria-label={`Pages ${pages}`}
+        aria-label={`${/^\d+$/.test(pages) ? "Page" : "Pages"} ${pages}`}
       >
         {under}
         {masters}

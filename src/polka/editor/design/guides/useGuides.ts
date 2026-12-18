@@ -70,10 +70,10 @@ export function offsetAt(
   box: DOMRect,
   frame: SpreadFrame,
 ): number {
-  const pxPerMm = box.width / frame.pairMm.w
+  const pxPerMm = box.width / frame.spreadMm.w
   return orientation === 'horizontal'
     ? guideOffsetMm(y, box.top, pxPerMm)
-    : guideOffsetMm(x, box.left + frame.shiftMm * pxPerMm, pxPerMm)
+    : guideOffsetMm(x, box.left, pxPerMm)
 }
 
 const inside = (r: DOMRect, x: number, y: number) =>
