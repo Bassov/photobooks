@@ -13,6 +13,7 @@ import { SettingsHostContext } from '../settingsHost'
 const session = vi.hoisted(() => {
   const listeners = new Set<() => void>()
   const base = {
+    libraryOpen: true,
     libraryId: 'lib-1' as string | null,
     libraryLabel: 'Polka' as string | null,
     accessPhase: 'idle' as 'idle' | 'permission-required' | 'locked-elsewhere',

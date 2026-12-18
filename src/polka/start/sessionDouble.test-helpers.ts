@@ -5,6 +5,7 @@ import { vi } from 'vitest'
 export function createSessionDouble() {
   const base = {
     surface: 'welcome',
+    libraryOpen: false,
     restorePending: false,
     accessPhase: 'idle',
     libraryLabel: null as string | null,

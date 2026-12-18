@@ -116,6 +116,12 @@ describe('SetupHost', () => {
     expect(tokenField().readOnly).toBe(true)
   })
 
+  it('builds its ids on the id base it is given (Hosting’s, for the focus after Forget key)', () => {
+    state = { ...STEP_ONE }
+    render(<SetupHost swap={swap} idBase="hosting" />)
+    expect(tokenField().id).toBe('hosting-token')
+  })
+
   it('HS03: a wrong shape is said once the field is left', () => {
     const { container } = draw()
     fireEvent.change(tokenField(), { target: { value: 'nope!' } })

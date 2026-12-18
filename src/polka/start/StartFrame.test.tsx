@@ -15,7 +15,7 @@ const session = await vi.hoisted(async () =>
 vi.mock('../../editor/projectSession', () => session)
 
 const { StartFrame } = await import('./StartFrame')
-const { onStartMenu, START_ERROR_KEY, startErrorToast } =
+const { onStartMenu, START_ERROR_KEY, startErrorToast, startMenuOff } =
   await import('./startState')
 const { getSettings, resetSettingsForTests } =
   await import('../settings/settingsStore')
@@ -29,6 +29,26 @@ afterEach(() => {
 
 // Standing toasts: a leaving one stays drawn until its fade ends.
 const toasts = () => document.querySelectorAll('.pk-toast:not([data-exiting])')
+
+describe('startMenuOff', () => {
+  const none = {
+    libraryOpen: false,
+    accessPhase: 'idle',
+    libraryMissing: false,
+  } as const
+
+  it('draws Settings off while no library folder is chosen (M297)', () => {
+    expect(startMenuOff(none)).toEqual(['settings'])
+  })
+
+  it('leaves every row on with a folder open, withheld or lost', () => {
+    expect(startMenuOff({ ...none, libraryOpen: true })).toBeUndefined()
+    expect(
+      startMenuOff({ ...none, accessPhase: 'permission-required' }),
+    ).toBeUndefined()
+    expect(startMenuOff({ ...none, libraryMissing: true })).toBeUndefined()
+  })
+})
 
 describe('startErrorToast', () => {
   const retry = () => undefined
@@ -111,6 +131,7 @@ describe('StartFrame', () => {
   // the name predates P20 (Shortcuts is on and opens the sheet now); kept for the test ratchet
   it('draws Shortcuts as an off row; Settings opens Settings, Back to the books', () => {
     resetSettingsForTests()
+    session.patch({ libraryOpen: true, surface: 'library' })
     render(<StartFrame />)
 
     act(() => {
@@ -146,6 +167,22 @@ describe('StartFrame', () => {
       back: 'books',
     })
     resetSettingsForTests()
+  })
+
+  it('M297: with no library folder chosen Settings is an off row that opens nothing', () => {
+    resetSettingsForTests()
+    render(<StartFrame />)
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    })
+    const settings = screen.getByRole('menuitem', { name: /Settings/ })
+    expect(settings.getAttribute('aria-disabled')).toBe('true')
+    act(() => {
+      fireEvent.click(settings)
+    })
+    expect(getSettings().open).toBe(false)
+    expect(toasts()).toHaveLength(0)
   })
 
   it('says one error toast; a new one replaces it; it leaves after 4 s', () => {

@@ -3,6 +3,7 @@ import { fmtN, mmToCm } from '../../../editor/editorChromePanels'
 import type { SavePhase } from '../../../editor/session/autosaveController'
 import type { MoreAction, SavingState, TopBarOff } from '../../kitFrame'
 import { openPreview } from '../../preview/previewStore'
+import { noLibraryChosen } from '../../settings/libraryModel'
 import { open as openSettings } from '../../settings/settingsStore'
 import { openShortcuts } from '../../shortcuts/sheet'
 
@@ -18,6 +19,15 @@ export function onPreview(): void {
 
 /** Rows of the "…" menu not built yet: none (`Shortcuts` P20 is on). */
 export const MORE_OFF: readonly MoreAction[] = []
+
+const SETTINGS_OFF: readonly MoreAction[] = ['settings']
+
+/** Rows of the "…" menu drawn off: `Settings` while no library folder is chosen (the sample trip; M297). */
+export function moreOff(
+  s: Parameters<typeof noLibraryChosen>[0],
+): readonly MoreAction[] {
+  return noLibraryChosen(s) ? SETTINGS_OFF : MORE_OFF
+}
 
 /** A row of the editor's "…" menu: `Settings` opens Settings, Back leading to the book (rd-prod-w7 §8 P43c);
  *  `Shortcuts` opens the sheet, the focus back to the "…" (`from`) when it closes (P20); `Preview` opens the

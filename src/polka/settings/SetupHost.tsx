@@ -8,9 +8,17 @@ import { useSetup } from './useSetup'
  *  machine. The setup token lives in its uncontrolled field only: read once at `Continue`, the field emptied in the
  *  same frame, right or wrong, and handed to the machine as an argument; `Change` opens an empty field. What the
  *  first part of the address is typed as lives here; the machine keeps it tidied. */
-export function SetupHost({ swap }: { swap: () => void }) {
+export function SetupHost({
+  swap,
+  idBase,
+}: {
+  swap: () => void
+  /** The fields' id base (Hosting's, so it can put the focus in the token field after `Forget key`). */
+  idBase?: string
+}) {
   const { state, setup } = useSetup()
-  const base = useId()
+  const own = useId()
+  const base = idBase ?? own
   const idOf = (name: SetupFocus) => `${base}-${name}`
   const tokenRef = useRef<HTMLInputElement | null>(null)
   const [typed, setTyped] = useState(state.first)

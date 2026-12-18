@@ -8,6 +8,7 @@ import { closePreview, getPreview } from '../../preview/previewStore'
 import { closeShortcuts, getShortcuts } from '../../shortcuts/sheet'
 import {
   BAR_OFF,
+  moreOff,
   onMoreRow,
   onPreview,
   pagesOfSpreads,
@@ -63,6 +64,29 @@ describe('parts not built yet', () => {
     const fresh = await import('./barModel')
     expect(fresh.BAR_OFF).toEqual([])
     expect(fresh.MORE_OFF).toEqual([])
+    expect(
+      fresh.moreOff({
+        libraryOpen: false,
+        accessPhase: 'idle',
+        libraryMissing: false,
+      }),
+    ).toEqual(['settings'])
+  })
+})
+
+describe('moreOff', () => {
+  const open = {
+    libraryOpen: true,
+    accessPhase: 'idle',
+    libraryMissing: false,
+  } as const
+
+  it('leaves every "…" row on with a library folder', () => {
+    expect(moreOff(open)).toEqual([])
+  })
+
+  it('draws Settings off on the sample trip: no folder chosen (M297)', () => {
+    expect(moreOff({ ...open, libraryOpen: false })).toEqual(['settings'])
   })
 })
 

@@ -37,6 +37,8 @@ interface Ids {
   connect: string
   check: string
   replace: string
+  /** The setup way's token field (`SetupHost` built on the section's id base). */
+  token: string
 }
 
 /** The help card in the page's card column (the kit's `SettingsPage` `card` slot, `.pk-set-card`), which the
@@ -208,34 +210,42 @@ function Kept({ state, keys, ids }: KeyWayProps) {
   )
 }
 
-/** Focus after a step of the machine: connected → `Check again`; a kept key that failed → `Replace key…`; forgot
- *  → the first field, once the question's scrim has gone. */
+/** The control a step that ends on the kept key's page focuses, or none. */
+function keptFocus(
+  before: KeysState,
+  state: KeysState,
+  ids: Ids,
+): string | null {
+  // a setup that ended while the section stood, or a replace given up (`Cancel`, the kit's cancel): `Check again`
+  if ((before.loaded && before.summary === null) || before.replacing) {
+    return ids.check
+  }
+  if (before.phase !== 'checking') return null
+  if (state.phase === 'connected') return ids.check
+  return state.phase === 'failed' ? ids.replace : null
+}
+
+/** Focus after a step of the machine: connected or a replace given up → `Check again`; a kept key that failed →
+ *  `Replace key…`; forgot → the first field of the way that opens, once the question's scrim has gone. */
 function useStepFocus(state: KeysState, ids: Ids) {
   const was = useRef(state)
   useEffect(() => {
     const before = was.current
     was.current = state
-    const kept = state.summary !== null && !state.replacing
-    // a setup that ended while the section stood: the kept key's page, focus on `Check again`
-    if (before.loaded && before.summary === null && kept) {
-      document.getElementById(ids.check)?.focus()
-      return
-    }
-    if (before.phase === 'checking' && kept) {
-      if (state.phase === 'connected') {
-        document.getElementById(ids.check)?.focus()
-      } else if (state.phase === 'failed') {
-        document.getElementById(ids.replace)?.focus()
-      }
+    if (state.summary !== null && !state.replacing) {
+      const to = keptFocus(before, state, ids)
+      if (to !== null) document.getElementById(to)?.focus()
       return
     }
     if (before.summary === null || state.summary !== null) return
+    // forgot: the first field of the way that opens (the setup's token, the keys' account)
+    const first = state.way === 'setup' ? ids.token : ids.idOf('account')
     let frame = 0
     const wait = () => {
       frame = requestAnimationFrame(
         document.querySelector('.pk-scrim')
           ? wait
-          : () => document.getElementById(ids.idOf('account'))?.focus(),
+          : () => document.getElementById(first)?.focus(),
       )
     }
     wait()
@@ -257,6 +267,7 @@ export function Hosting() {
     connect: `${base}-connect`,
     check: `${base}-check`,
     replace: `${base}-replace`,
+    token: `${base}-token`,
   }))
   useStepFocus(state, ids)
   if (!state.loaded) return null
@@ -266,6 +277,7 @@ export function Hosting() {
   if (!state.replacing && state.way === 'setup') {
     return (
       <SetupHost
+        idBase={base}
         swap={() => {
           keys.setWay('manual')
         }}
