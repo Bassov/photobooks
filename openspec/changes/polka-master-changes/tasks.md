@@ -14,3 +14,8 @@
    the whole book counts the same rows.
 2. Hover a row: its item shows the 1 px line; reset it: the next row's button takes focus.
 3. `Reset to master`: the list goes, toast `Pages 6–7 follow master A again`; `Undo` brings the rows back.
+
+`pnpm agent manual-qa` (2026-12-18): blocked at the welcome screen (`start-session` click intercepted by the welcome
+header) for all three — a harness limit, not a defect. Covered instead by `e2e/polka-master-changes.spec.ts` (5
+passed locally): 1 → "I4: rows by kind and order…", 2 → "row under the pointer or in focus…" and "row reset is one
+step…", 3 → "Reset to master resets the spread…".
