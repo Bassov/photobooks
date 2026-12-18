@@ -165,6 +165,43 @@ describe('the layout note', () => {
     expect(line()).not.toBe(shown)
   })
 
+  it('says only one layout fits, no bold part, where one does (M331); it leaves as a step does', () => {
+    resetBookStore({
+      book: makeBook({
+        spreads: [
+          makeSpread({
+            id: 's1',
+            frames: Array.from({ length: 5 }, (_, i) =>
+              makeFrame({ id: `f${String(i)}`, z: i }),
+            ),
+          }),
+        ],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    expect(layoutCycleOf(getBookStoreSnapshot().book, 0, []).set).toHaveLength(
+      1,
+    )
+    render(<DesignStatus />)
+    act(() => {
+      sayLayout('s1')
+    })
+    expect(line()?.textContent).toBe('Only one layout fits these photos')
+    expect(line()?.querySelector('b')).toBeNull()
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    act(() => {
+      vi.advanceTimersByTime(NOTE_MS)
+    })
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
+    expect(line()?.textContent).toBe('Only one layout fits these photos')
+    act(() => {
+      vi.advanceTimersByTime(NOTE_OUT_MS)
+    })
+    expect(line()).toBeNull()
+  })
+
   it('stands 2.5 s, fades 240 ms, then is gone; a step restarts it', () => {
     render(<DesignStatus />)
     step(1)
