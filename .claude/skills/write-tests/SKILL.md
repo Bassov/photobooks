@@ -24,7 +24,7 @@ description: >-
 - Restore mocks between tests (`vi.restoreAllMocks` / project defaults).
 - AAA (Arrange / Act / Assert) with blank-line separation where it aids reading.
 - Names describe behavior (`returns … when …`), not `test 1`.
-- No `for` loop in a test body — use `it.each` or PBT.
+- No branching/`for` in a test body — use `it.each` or PBT.
 - Always `await` async assertions; use `vitest run` (not watch) in agents.
 
 ## E2E (Playwright)
