@@ -660,7 +660,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r102-crop-place](roadmap/P5/design-r102-crop-place.md) — Bug: /next-roadmap-item design-r102-crop-place
 - [ ] [lite] [design-r106-arrange-crop-status](roadmap/P5/design-r106-arrange-crop-status.md) — Bug: /next-roadmap-item design-r106-arrange-crop-status
 - [ ] [lite] [design-r108-layout-status](roadmap/P5/design-r108-layout-status.md) — Bug: /next-roadmap-item design-r108-layout-status
-- [ ] [feature] [main-red-print-dialog](roadmap/P5/main-red-print-dialog.md) — Bug: /next-roadmap-item main-red-print-dialog
+- [ ] [lite] [main-red-print-dialog](roadmap/P5/main-red-print-dialog.md) — Bug: /next-roadmap-item main-red-print-dialog
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
 - [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
 - [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
