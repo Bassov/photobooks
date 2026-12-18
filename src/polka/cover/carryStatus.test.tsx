@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { end, start } from '../editor/state/carry'
 import {
@@ -7,6 +7,7 @@ import {
   OVER_ENDPAPER,
   OVER_FRONT,
   TYPE_ONLY,
+  useCarryLine,
 } from './carryStatus'
 import { CarryStatus } from './CarryStatus'
 
@@ -138,5 +139,36 @@ describe('CarryStatus', () => {
     drop()
     unmount()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a carry lifted and dropped again while the line fades fades over a full OUT_MS from the last drop', () => {
+    render(<CarryStatus sentence={OVER_FRONT} />)
+    lift()
+    drop()
+    act(() => {
+      vi.advanceTimersByTime(OUT_MS / 2)
+    })
+    lift()
+    drop()
+    act(() => {
+      vi.advanceTimersByTime(OUT_MS / 2 + 1)
+    })
+    expect(line()?.textContent).toBe(OVER_FRONT)
+    act(() => {
+      vi.advanceTimersByTime(OUT_MS / 2)
+    })
+    expect(line()).toBeNull()
+  })
+
+  it('each lift is a line with the next id; the end of a carry keeps the id and fades it out', () => {
+    const { result } = renderHook(() => useCarryLine())
+    expect(result.current).toBeNull()
+    lift()
+    const first = result.current
+    expect(first?.out).toBe(false)
+    drop()
+    expect(result.current).toEqual({ id: first?.id, out: true })
+    lift()
+    expect(result.current).toEqual({ id: (first?.id ?? 0) + 1, out: false })
   })
 })
