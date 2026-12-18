@@ -158,7 +158,9 @@ async function makeBook(
   await settled(page)
 }
 
-/** The editor stands with its tray and no import runs. */
+/** The editor stands with its tray, no import runs and the making's show is over. The show outlives the import
+ *  (its sort and flight play their kit time): while it reads or sorts the tray's row is a run, so `Check for new
+ *  photos` waits (the kit's `busy`), and its flight ends on the whole book. */
 async function settled(page: Page) {
   await expect(page.locator('main.po-root')).toHaveAttribute(
     'data-surface',
@@ -169,6 +171,11 @@ async function settled(page: Page) {
   await expect
     .poll(async () => (await api(page)).importRunning, { timeout: 30_000 })
     .toBe(false)
+  await expect(page.locator('.pk-making')).toHaveCount(0)
+  // the tray's second row is its filter again, not a run
+  await expect(
+    tray(page).getByRole('switch', { name: 'Unplaced' }),
+  ).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 }
 
