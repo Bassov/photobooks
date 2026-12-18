@@ -339,7 +339,9 @@ test.describe('polka designed spread', () => {
   test('G2 the turned photo picks by its turned box, crops along its own axes, replaces; its caption field stays level', async ({
     page,
   }) => {
-    await open(page, { width: 1440, height: 900 })
+    // the painter's 30 × 30 cm book fits the table by its own proportion (M310): a window tall enough that its
+    // paper is 1384 × 692, so the caption field has room under the plain frame low on page 3
+    await open(page, { width: 1440, height: 1000 })
     await openTable(page)
     const paper = tablePaper(page)
     const p = await rect(paper)
