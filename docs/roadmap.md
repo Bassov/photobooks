@@ -677,6 +677,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-rules-stale](roadmap/P5/fv2-rules-stale.md) — Bug: /next-roadmap-item fv2-rules-stale
 - [ ] [lite] [fv2-rules-big-files](roadmap/P5/fv2-rules-big-files.md) — Bug: /next-roadmap-item fv2-rules-big-files
 - [ ] [lite] [fv2-rules-next-files](roadmap/P5/fv2-rules-next-files.md) — Bug: /next-roadmap-item fv2-rules-next-files
+- [ ] [lite] [fv2-rules-third-files](roadmap/P5/fv2-rules-third-files.md) — Bug: /next-roadmap-item fv2-rules-third-files
 - [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [lite] [oom-worker-cap](roadmap/P5/oom-worker-cap.md) — Bug: /next-roadmap-item oom-worker-cap
