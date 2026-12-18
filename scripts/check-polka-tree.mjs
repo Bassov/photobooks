@@ -3,7 +3,7 @@
  * Keep the trees `src/polka/` and `src/shelf/` clean (Designer Spec rd-prod-w0
  * §3.5, rd-prod-w8 §2 R2; docs/design.md "How the product reads the kit"). One
  * line per finding, `file:line: rule (detail)`, then `; fix: …` (what to edit).
- * To add a door line, edit `scripts/polka-tree.doors.json`; do not read this script.
+ * To add a door line, edit `scripts/polka-tree.doors.mjs`; do not read this script.
  *
  * T1 door: only the doors import `uikit/`: `kit.ts` one `export *` per folder
  * of `uikit/src/ui/`; `kitStart.ts` one per folder of `uikit/src/start/` but
@@ -22,16 +22,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { DOOR_LISTS } from './polka-tree.doors.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** The door lists, repo-relative. */
-export const DOORS_JSON = 'scripts/polka-tree.doors.json'
+export const DOORS_FILE = 'scripts/polka-tree.doors.mjs'
 /**
  * @typedef {{ folders?: string[], modules?: string[], sheets?: string[], modulesOfDoors?: string[] }} Allow
  * @typedef {{ door: string, modules: string[], picks?: string[], allow: Allow | null, heldBack: Record<string, string> }} Door
  * @type {{ cssDoors: Record<string, string[]>, start: { door: string, closed: string[], extras: string[] }, doors: Record<string, Door> }}
  */
-const DATA = JSON.parse(fs.readFileSync(path.join(ROOT, DOORS_JSON), 'utf8'))
+const DATA = DOOR_LISTS
 /** Every module door of the data file by its key. */
 export const DOOR_DATA = Object.freeze(DATA.doors)
 
@@ -598,7 +599,7 @@ const KIT_MODULE_RE = /^export \* from '\.\.\/\.\.\/uikit\/src\/([^']+)'$/
 export function findingHint(f) {
   const key = f.file === KIT_START_TS ? 'start' : DOOR_KEYS[f.file]
   const at = key === 'start' ? 'start' : `doors.${key}`
-  const json = `in ${DOORS_JSON}`
+  const json = `in ${DOORS_FILE}`
   if (f.rule === 'T6 closed door') {
     const [line, bad] = f.detail.split(' reaches ')
     const mod = line.replace(/^(?:\.\.\/)+uikit\/src\//, '')

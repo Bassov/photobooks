@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BOOK_FACE_ALLOW,
-  DOORS_JSON,
+  DOORS_FILE,
   DOOR_DATA,
   KIT_CSS,
   KIT_CSS_IMPORTS,
@@ -1234,7 +1234,7 @@ describe('the Masters door kitMasters.ts', () => {
   })
 })
 
-describe('the door lists in scripts/polka-tree.doors.json', () => {
+describe('the door lists in scripts/polka-tree.doors.mjs', () => {
   it.each(Object.entries(DOOR_DATA))(
     'doors.%s: the door file holds its modules then its picks; each held-back part is no line and says why',
     (key, door) => {
@@ -1285,7 +1285,7 @@ describe('the door lists in scripts/polka-tree.doors.json', () => {
       'design',
       'masters',
     ])
-    expect(DOORS_JSON).toBe('scripts/polka-tree.doors.json')
+    expect(DOORS_FILE).toBe('scripts/polka-tree.doors.mjs')
     expect(sample.allow).toBeNull()
     for (const [key, door] of Object.entries(DOOR_DATA)) {
       if (!door.allow) continue
@@ -1312,7 +1312,7 @@ describe('findingHint: what to edit', () => {
         "not a door line: export * from '../../uikit/src/design/Inspector/PhotoSection'",
       ),
     ).toBe(
-      'add "design/Inspector/PhotoSection" to doors.design.modules in scripts/polka-tree.doors.json',
+      'add "design/Inspector/PhotoSection" to doors.design.modules in scripts/polka-tree.doors.mjs',
     )
     expect(
       hint(
@@ -1320,24 +1320,24 @@ describe('findingHint: what to edit', () => {
         'T1 door',
         "not a door line: export * from '../../uikit/src/start/x'",
       ),
-    ).toBe('add "start/x" to start.extras in scripts/polka-tree.doors.json')
+    ).toBe('add "start/x" to start.extras in scripts/polka-tree.doors.mjs')
     expect(
       hint(KIT_MASTERS_TS, 'T1 door', 'no line for uikit/src/masters/words'),
     ).toBe(
-      'add the line export * from \'../../uikit/src/masters/words\', or drop "masters/words" from doors.masters.modules in scripts/polka-tree.doors.json',
+      'add the line export * from \'../../uikit/src/masters/words\', or drop "masters/words" from doors.masters.modules in scripts/polka-tree.doors.mjs',
     )
     expect(
       hint(KIT_FINISH_TS, 'T1 door', `no line for ${FINISH_PICKS[0]}`),
     ).toBe(
-      'add the line, or drop it from doors.finish.picks in scripts/polka-tree.doors.json',
+      'add the line, or drop it from doors.finish.picks in scripts/polka-tree.doors.mjs',
     )
     expect(hint(KIT_FINISH_TS, 'T1 door', 'not a door line: // x')).toBe(
-      'a door holds only the lines of doors.finish.modules and doors.finish.picks in scripts/polka-tree.doors.json',
+      'a door holds only the lines of doors.finish.modules and doors.finish.picks in scripts/polka-tree.doors.mjs',
     )
     expect(
       hint(KIT_BOOK_TS, 'T1 door', `out of folder order: ${BOOK_MODULES[0]}`),
     ).toBe(
-      'order the lines as doors.book.modules in scripts/polka-tree.doors.json',
+      'order the lines as doors.book.modules in scripts/polka-tree.doors.mjs',
     )
     expect(hint(KIT_BOOK_TS, 'T1 door', 'twice: x')).toBe(
       'drop the second line',
@@ -1353,13 +1353,13 @@ describe('findingHint: what to edit', () => {
         `not a door line: export * from '../../uikit/src/${m}'`,
       ),
     ).toBe(
-      `"${m}" is held back (doors.masters.heldBack in scripts/polka-tree.doors.json): ${why}`,
+      `"${m}" is held back (doors.masters.heldBack in scripts/polka-tree.doors.mjs): ${why}`,
     )
   })
 
   it('T1 outside the doors points at a door; kit.ts and the rest get none', () => {
     expect(hint(screen, 'T1 door', '../../uikit/src/ui/Button/Button')).toBe(
-      'import it from a door (src/polka/kit*.ts); to open a module, add it to doors.<key>.modules in scripts/polka-tree.doors.json',
+      'import it from a door (src/polka/kit*.ts); to open a module, add it to doors.<key>.modules in scripts/polka-tree.doors.mjs',
     )
     expect(hint(sheet, 'T1 door', '../../uikit/src/styles/x.css')).toBe('')
     expect(
@@ -1377,7 +1377,7 @@ describe('findingHint: what to edit', () => {
         '../../uikit/src/design/Inspector/PhotoSection reaches uikit/src/book/SpreadPaper/SpreadPaper.tsx',
       ),
     ).toBe(
-      'the first blocked module is uikit/src/book/SpreadPaper/SpreadPaper.tsx: open it in the kit (move it under an allowed folder, doors.design.allow in scripts/polka-tree.doors.json), or add "design/Inspector/PhotoSection" to doors.design.heldBack with a reason and drop its door line',
+      'the first blocked module is uikit/src/book/SpreadPaper/SpreadPaper.tsx: open it in the kit (move it under an allowed folder, doors.design.allow in scripts/polka-tree.doors.mjs), or add "design/Inspector/PhotoSection" to doors.design.heldBack with a reason and drop its door line',
     )
   })
 
@@ -1390,7 +1390,7 @@ describe('findingHint: what to edit', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(main(root)).toBe(1)
     expect(error.mock.calls.map((c) => c[0])).toEqual([
-      `${KIT_SAMPLE_TS}:${SAMPLE_MODULES.length + 1}: T1 door (not a door line: export * from '../../uikit/src/sample/more'); fix: add "sample/more" to doors.sample.modules in scripts/polka-tree.doors.json`,
+      `${KIT_SAMPLE_TS}:${SAMPLE_MODULES.length + 1}: T1 door (not a door line: export * from '../../uikit/src/sample/more'); fix: add "sample/more" to doors.sample.modules in scripts/polka-tree.doors.mjs`,
     ])
   })
 })
