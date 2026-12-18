@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r111-reading-name
+Status: done
 
 ## Scope
 
