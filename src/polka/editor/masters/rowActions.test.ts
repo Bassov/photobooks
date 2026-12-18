@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyBookOp, type Book, type BookOp } from '../../../core'
+import {
+  applyBookOp,
+  pageNumberPosition,
+  type Book,
+  type BookOp,
+} from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
-import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
+import {
+  getBookStoreSnapshot,
+  getHistorySnapshot,
+  resetBookStore,
+  undoBook,
+} from '../../../editor/bookStore'
 import { clearToasts, editorToasts } from '../state/toasts'
 import {
   defaultMaster,
@@ -51,6 +61,29 @@ describe('rowActions', () => {
       ['B', 'Untitled'],
     ])
     expect(newMaster()).toBe('C')
+  })
+
+  it('a new master starts with page numbers on at the book’s place, in the same step (M330)', () => {
+    seed({
+      type: 'setParentPageNumbers',
+      parentId: 'parent-1',
+      position: 'inner',
+    })
+    const before = book()
+    newMaster()
+    const made = book().parents?.at(-1)
+    expect(made?.name).toBe('Untitled')
+    expect(made && pageNumberPosition(made)).toBe('inner')
+    expect(getHistorySnapshot().undoLabel).toBe('New master')
+    undoBook()
+    expect(book()).toStrictEqual(before)
+    expect(getHistorySnapshot().canUndo).toBe(false)
+  })
+
+  it('with no numbers anywhere a new master’s go in the outer corners', () => {
+    newMaster()
+    const made = book().parents?.at(-1)
+    expect(made && pageNumberPosition(made)).toBe('outer')
   })
 
   it('renames trimmed; an empty or unchanged name keeps the master’s', () => {

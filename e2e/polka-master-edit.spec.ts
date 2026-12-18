@@ -400,6 +400,26 @@ test.describe('the master’s page (rd-prod-w4 P32a) at 1440 × 900', () => {
     await expect(cellC).toBeFocused()
   })
 
+  test('M330 "New master" starts with page numbers on, in the outer corners; one Ctrl Z takes the master away', async ({
+    page,
+  }) => {
+    await openBook(page)
+    await page.getByRole('button', { name: 'New master' }).click()
+    await expect(band(page)).toContainText('Editing master C')
+    await expect(numbersSwitch(page)).toBeChecked()
+    await expect(inspector(page).locator('.pk-mi-note')).toHaveText(
+      'In the outer corners, as 1, 2, 3',
+    )
+    await expect(chips(page)).toHaveCount(2)
+    const made = (await readParents(page))[2]
+    expect(made?.numbers?.map((n) => n.align)).toEqual(['left', 'right'])
+    await done(page).click()
+    await expect(page.locator('.pk-mcell[data-letter="C"]')).toBeFocused()
+    await page.keyboard.press('Control+z')
+    await expect.poll(async () => (await readParents(page)).length).toBe(2)
+    await expect(page.locator('.pk-mcell[data-letter="C"]')).toHaveCount(0)
+  })
+
   test('E5 a grid number typed on master A moves the columns on the master and on a spread that takes it; one step, one Ctrl Z', async ({
     page,
   }) => {

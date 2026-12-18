@@ -1,0 +1,5 @@
+/* The changed item's panel (rd-prod-w4 M327; the kit's `ChangedPanel.css`, not loaded in this tree): the Text section
+   its two links end has no `From photo` row. */
+.pk-sec-b:has(> [data-changed-links]) > .pk-select {
+  display: none;
+}

@@ -194,6 +194,21 @@ export function pickedFrame(
   return spread === undefined || frame === undefined ? null : { spread, frame }
 }
 
+/** One picked copy of a master's item on the spread (the spread's own, changed from the master), picked as
+ *  `pickedFrame` picks; null when the pick is no copy. */
+export function pickedCopy(
+  book: Book,
+  spreadId: string,
+  picked: string | null,
+  selection: FrameSelection | null,
+): { spread: Spread; frame: Frame } | null {
+  const spread = book.spreads.find((s) => s.id === spreadId)
+  const own = selection?.spreadId === spreadId ? selection.frameIds : []
+  const id = picked ?? (own.length === 1 ? own[0] : undefined)
+  const frame = spread?.parentOverrides?.frames?.find((f) => f.id === id)
+  return spread === undefined || frame === undefined ? null : { spread, frame }
+}
+
 /** The several frames picked on the spread, in the spread's order; null under two. */
 export function pickedFrames(
   book: Book,

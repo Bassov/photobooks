@@ -169,6 +169,32 @@ describe('panelOf', () => {
     ).toBe('spread')
   })
 
+  it("a picked copy of a master's item: the changed panel, by the view's pick or a selection of one (M327)", () => {
+    const copy = { ...text, id: 'copy', overridesId: 'head' }
+    const changed = makeBook({
+      ...book,
+      spreads: book.spreads.map((s) =>
+        s.id === 's1' ? { ...s, parentOverrides: { frames: [copy] } } : s,
+      ),
+    })
+    const panel = {
+      kind: 'changed',
+      header: { icon: 'text', title: 'Text', sub: 'Page 3' },
+    }
+    expect(panelOf(changed, 's1', 'copy', null)).toEqual(panel)
+    expect(
+      panelOf(changed, 's1', null, { spreadId: 's1', frameIds: ['copy'] }),
+    ).toEqual(panel)
+    expect(
+      panelOf(changed, 's1', null, {
+        spreadId: 's1',
+        frameIds: ['copy', 'photo'],
+      })?.kind,
+    ).not.toBe('changed')
+    expect(panelOf(changed, 's1', 'photo', null)?.kind).toBe('frame')
+    expect(panelOf(changed, 's2', 'copy', null)?.kind).toBe('spread')
+  })
+
   it('a picked frame the spread lacks falls back to the spread', () => {
     expect(panelOf(book, 's1', 'gone', null)?.kind).toBe('spread')
   })
