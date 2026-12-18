@@ -9,6 +9,10 @@ export const TYPE_ONLY =
 /** The status line while a tray photo is carried on an Endpaper screen (the kit's `OVER_ENDPAPER`, rd-cover 4.5). */
 export const OVER_ENDPAPER = 'Drop on the endpaper to lay the photo across it'
 
+/** The status line while a tray photo is carried over the open spread in Arrange (the kit's `FROM_TRAY`, M303). */
+export const FROM_TRAY =
+  'Drop on a photo to take its place, or on the white of a page to add it'
+
 /** The Cover screen's sentence for its front: none to take on *Type only*. */
 export function coverSentence(typeOnly: boolean): string {
   return typeOnly ? TYPE_ONLY : OVER_FRONT

@@ -8,7 +8,9 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../editor/bookStore'
+import { FROM_TRAY } from '../../cover/carryStatus'
 import { TableArea } from '../frame/TableArea'
+import { end as endCarry, start as startCarry } from '../state/carry'
 import { Spread } from '../slots/Spread'
 import { cancelReplace, getReplace, replaceIn } from '../state/replace'
 import { clearToasts, editorToasts } from '../state/toasts'
@@ -139,6 +141,23 @@ describe('SpreadHost: the kit’s SpreadBar', () => {
     expect(bar().closest('.pk-table-view')).toBeNull()
     expect(bar().dataset.mode).toBe('arrange')
     expect(bar().querySelector('.pk-pager-label')?.textContent).toBe('2–3 / 4')
+  })
+
+  it('a tray photo carried: the kit’s FROM_TRAY line in the table’s bars, gone once the carry ends (M303)', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    draw()
+    const line = () => document.querySelector('.pk-status.pk-table-status')
+    expect(line()).toBeNull()
+    act(() => {
+      startCarry({ kind: 'photos', assetIds: ['a'] })
+    })
+    expect(line()?.textContent).toBe(FROM_TRAY)
+    expect(line()?.closest('.pk-table-view')).toBeNull()
+    expect(line()?.closest('.pk-table')).not.toBeNull()
+    act(() => {
+      endCarry()
+    })
+    expect(line()?.classList.contains('is-out')).toBe(true)
   })
 
   it('its arrows turn the pager over the spreads; endpapers off: Previous on the first goes to the Cover, Next off on the last', () => {

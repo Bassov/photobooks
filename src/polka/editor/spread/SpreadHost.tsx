@@ -23,6 +23,8 @@ import { CarryLayer } from './CarryLayer'
 import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
 import { useQuiet } from './quiet'
+import { CarryStatus } from '../../cover/CarryStatus'
+import { FROM_TRAY } from '../../cover/carryStatus'
 import { useEndKeys, useEnds, walk } from '../../cover/walk'
 import { usePick } from './usePick'
 import './spread.css'
@@ -151,17 +153,21 @@ export function SpreadHost({
       {table === null || index < 0
         ? null
         : createPortal(
-            <SpreadBar
-              mode="arrange"
-              pager={pagerWords(index, ids.length)}
-              onPrevious={previous}
-              onNext={next}
-              isFirst={ends.isFirst}
-              isLast={ends.isLast}
-              layouts={layouts?.row ?? null}
-              shuffleOff={layouts === null}
-              {...(layouts !== null && { onShuffle: layouts.shuffle })}
-            />,
+            <>
+              {/* a tray photo's carry over the spread: the kit's FROM_TRAY line at the table's top (M303) */}
+              <CarryStatus sentence={FROM_TRAY} />
+              <SpreadBar
+                mode="arrange"
+                pager={pagerWords(index, ids.length)}
+                onPrevious={previous}
+                onNext={next}
+                isFirst={ends.isFirst}
+                isLast={ends.isLast}
+                layouts={layouts?.row ?? null}
+                shuffleOff={layouts === null}
+                {...(layouts !== null && { onShuffle: layouts.shuffle })}
+              />
+            </>,
             table,
           )}
       {table === null || index < 0 || pickedFrame === null ? null : (

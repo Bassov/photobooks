@@ -11,7 +11,7 @@ import {
 } from '../../editor/bookStore'
 import { say } from '../editor/state/toasts'
 import type { SpreadActions } from '../kitBook'
-import { moveBy, pagesWords } from './planKeys'
+import { moveBy } from './planKeys'
 
 /** The toast of a deleted spread: one at a time. */
 export const SPREAD_DELETED = 'spread-deleted'
@@ -57,7 +57,8 @@ function deletedWords(before: Book, after: Book, index: number): string {
         : ` Its ${String(back)} photos are back in the tray.`
   const side = getSinglePageSide(index, count)
   if (side === null) {
-    return `${pagesWords(pageLabel(index, count))} deleted.${tail}`
+    // the kit's `deletedText` (Designer parity rd-prod-w2 M304): a pair is a spread, not its pages
+    return `Spread deleted.${tail}`
   }
   // the neighbour: after page 1, before the last page; its place once the page is gone
   const was = side === 'right' ? 1 : index - 1
