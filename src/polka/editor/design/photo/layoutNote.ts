@@ -37,8 +37,7 @@ function put(next: LayoutNote | null): void {
 
 /**
  * Name the layout the spread now has on Design's status line (the kit's `useLayoutKeys` `say`), or say that only one
- * fits: it stands
- * `NOTE_MS`, then fades over `NOTE_OUT_MS` (at once with reduced motion); the next press replaces it.
+ * fits: it stands `NOTE_MS`, then fades over `NOTE_OUT_MS` (at once with reduced motion); the next press replaces it.
  */
 export function sayLayout(spreadId: string): void {
   const { book } = getBookStoreSnapshot()
