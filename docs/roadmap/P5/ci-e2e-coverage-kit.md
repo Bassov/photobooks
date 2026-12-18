@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item ci-e2e-coverage-kit
+Status: done
 
 ## Scope
 
