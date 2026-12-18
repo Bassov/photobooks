@@ -11,11 +11,11 @@ Designer parity rd-prod-w5 p1 NOT PASS, M289: in the new editor's whole book a c
 endpaper cell left the whole book on screen (`src/polka/plan/PlanHost.tsx`: "the endpapers open nothing yet (P36)";
 `onOpen` opened spreads only). Kit ("Whole book: endpaper cells"): one click, or Enter on the cell, opens that sheet.
 
-- [ ] `src/polka/plan/PlanHost.tsx`: the kit `Plan`'s `onOpenEndpaper` = `openEndpaper(side)` (as the pager); the
+- [x] `src/polka/plan/PlanHost.tsx`: the kit `Plan`'s `onOpenEndpaper` = `openEndpaper(side)` (as the pager); the
       endpaper paper `opens` (pointer cursor); the P36 stand-in line gone
-- [ ] Unit (`PlanHost.test.tsx`): a click on the front cell opens the front sheet, Enter on the back cell the back one,
+- [x] Unit (`PlanHost.test.tsx`): a click on the front cell opens the front sheet, Enter on the back cell the back one,
       Space opens nothing; both endpapers carry `data-opens`
-- [ ] e2e `e2e/polka-whole-book-endpapers.spec.ts` at 1440 × 900 on the sample book: click front → front sheet, Enter
+- [x] e2e `e2e/polka-whole-book-endpapers.spec.ts` at 1440 × 900 on the sample book: click front → front sheet, Enter
       on back → back sheet (and the reverse pair), the sheet painted on top (`elementsFromPoint`), focus after opening
       equal to the kit's
 - **Browser check:** whole book, click the front endpaper cell → Front endpaper screen; Esc back, focus the back cell,
