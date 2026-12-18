@@ -104,7 +104,9 @@ async function rect(loc: Locator) {
 async function lineAt(page: Page, id: string) {
   const s = await rect(line(page, id))
   const p = await rect(paper(page))
-  return { x: p.x + p.width * 0.2, y: s.y + s.height / 2 }
+  // the hairline's own row: the 1 px line's top, not the 7 px hit box's middle (they differ by half a pixel, and the
+  // kit's Fit, M285, stands the line at a fractional y)
+  return { x: p.x + p.width * 0.2, y: s.y + (s.height - 1) / 2 }
 }
 
 /** Screen px a millimetre of the spread. */

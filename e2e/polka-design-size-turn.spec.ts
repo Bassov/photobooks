@@ -884,7 +884,8 @@ test.describe('Design size and turn (rd-prod-w3 P23b) at 1440 × 900', () => {
     const sized = await rectOf(page, 'A')
     // the upper left handle moved the left edge; the right edge stayed
     expect(sized.x).toBeLessThan(150)
-    expect(sized.x + sized.width).toBeCloseTo(150 + 1.5 / px, 2)
+    // to the book's 0.01 mm (the kit's Fit, M285, puts the 1.5 px width at 0.7956 mm)
+    expect(sized.x + sized.width).toBeCloseTo(150 + 1.5 / px, 1)
   })
 
   test('F11 canvas-frame-chrome, arrange-lock: a picked frame shows no size tag and no turn handle; a locked one is picked, not sized or turned', async ({

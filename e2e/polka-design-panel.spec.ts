@@ -415,12 +415,14 @@ test.describe('Design panel (rd-prod-w3 P22b) at 1440 × 900', () => {
     const before = await offset(page)
     await page.keyboard.down('h')
     await page.mouse.down()
-    await page.mouse.move(cx - 120, cy - 60, { steps: 4 })
+    // down, not up: at the kit's Fit (M285) four steps leave the spread's foot at the table's, and a pan never
+    // takes it further off the table than it stood
+    await page.mouse.move(cx - 120, cy + 60, { steps: 4 })
     await page.mouse.up()
     await page.keyboard.up('h')
     const after = await offset(page)
     expect(Math.round(after.x - before.x)).toBe(-120)
-    expect(Math.round(after.y - before.y)).toBe(-60)
+    expect(Math.round(after.y - before.y)).toBe(60)
     await expect(tool(page, 'Select')).toBeChecked()
     await expect(designTable(page)).not.toHaveAttribute('data-tool', /./)
   })

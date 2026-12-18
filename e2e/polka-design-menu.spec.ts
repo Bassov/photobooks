@@ -401,9 +401,10 @@ test.describe('Design frame menu (rd-prod-w3 P26) at 1440 × 900', () => {
     const frame = await rect(frameBox(page, 'A'))
     const box = await rect(menu(page))
     expect(Math.abs(box.x - frame.x - kitOffset.x)).toBeLessThanOrEqual(0.5)
-    expect(
-      Math.abs(box.y - (frame.y + frame.height) - kitOffset.y),
-    ).toBeLessThanOrEqual(0.5)
+    // the anchor is the lower left corner: the kit's page-high hero has no room under it, so its menu stands above
+    // the corner (its foot on it); A at the kit's Fit (M285) has room, so the menu hangs from the corner
+    expect(Math.abs(kitOffset.y + kitMenu.height)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(box.y - (frame.y + frame.height))).toBeLessThanOrEqual(0.5)
     await expect(row(page, 'Replace photo…')).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(menu(page)).toHaveCount(0)

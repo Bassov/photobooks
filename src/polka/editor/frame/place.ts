@@ -16,6 +16,16 @@ export const TABLE_INSETS: Insets = {
   left: FIT_SIDE_PX,
 }
 
+/** Room Design's Fit keeps clear, the kit's `DESIGN_INSETS` (`uikit/src/design/DesignSurface/DesignSurface.tsx`):
+ *  42 px at each side, the spread centred between 20 px under the table's top and the bar's zone (94 px over its
+ *  foot); at 1440 × 900 the spread is 1056 × 396 at 42, 223 of the window (M285). With the rulers on, the kit's
+ *  `RULER_INSETS`: 1056 × 396 at 54, 233. */
+export function designInsets(rulers: boolean): Insets {
+  return rulers
+    ? { top: 40, right: 30, bottom: 94, left: 54 }
+    : { top: 20, right: 42, bottom: 94, left: 42 }
+}
+
 /** A spread at 100 %: two pages of the book's trim at physical size, in CSS px (today's camera basis). */
 export function spreadBox(trim: { widthMm: number; heightMm: number }): {
   width: number

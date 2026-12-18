@@ -311,6 +311,28 @@ describe('DesignHost', () => {
     expect(slot.textContent).toContain('the master panel')
   })
 
+  it("fits the spread in the kit's Design room: 42 px at each side; the rulers' room with them on; a host's own wins (M285)", () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(375)
+    const place = () =>
+      document.querySelector<HTMLElement>('.pk-table-content')?.style.transform
+    act(() => {
+      open('s1')
+    })
+    // 1000 × 600 table: (1000 − 84) / 1000 = 0.916; y = 20 + (600 − 114 − 375 · 0.916) / 2
+    const { unmount } = render(<DesignHost />)
+    expect(place()).toBe('translate(42px, 91.25px) scale(0.916)')
+    unmount()
+    setViews(new Set(['rulers']))
+    const rulers = render(<DesignHost />)
+    expect(place()).toBe('translate(54px, 101.25px) scale(0.916)')
+    rulers.unmount()
+    render(
+      <DesignHost insets={{ top: 50, right: 100, bottom: 50, left: 100 }} />,
+    )
+    expect(place()).toBe('translate(100px, 150px) scale(0.8)')
+  })
+
   it('a spread the book does not have: no pages, no frames, no bar', () => {
     render(<DesignHost spreadId="gone" />)
     expect(table().getAttribute('aria-label')).toBe('Spread, pages ')
