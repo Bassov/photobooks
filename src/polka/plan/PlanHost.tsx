@@ -149,9 +149,8 @@ function useMeasure(
  * `Plan` over the book's cells, each spread's `Paper` (thumb form) in its
  * cell, the cover's front as the kit's face (`CoverFaceHost`), the endpapers
  * in the cover's cloth with their photos. A spread opens on a click or Enter,
- * the cover on a click (P34a), an endpaper on a click or Enter its sheet (`openEndpaper`, as the pager; M289). The
- * "…" menu, Del and
- * Alt ↑ ↓ go through the book's ops (`spreadActions`). Page 1 and the last
+ * the cover on a click (P34a), an endpaper on a click or Enter its sheet
+ * (`openEndpaper`, as the pager; M289). The "…" menu, Del and Alt ↑ ↓ go through the book's ops (`spreadActions`). Page 1 and the last
  * page are the kit's single pages (`singlePages`, P11d): half paper, `Page 1`,
  * not carried; Alt ↑ ↓ and a press at the ends say why in the book's line.
  */
