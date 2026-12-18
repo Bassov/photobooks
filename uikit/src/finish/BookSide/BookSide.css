@@ -13,10 +13,11 @@
 .pk-finish-book-box > div {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
 }
-/* a narrow sheet (.k-finish.is-narrow): the book follows its side, never wider than 300, 50 clear at each side */
-.pk-finish[data-form="narrow"] .pk-finish-book-cover { width: min(300px, calc(100% - 100px)); }
+/* a narrow sheet (.k-finish.is-narrow): the book follows its side, never wider than its box, 50 clear at each side */
+.pk-finish[data-form="narrow"] .pk-finish-book-cover { width: min(var(--pk-finish-book-w), calc(100% - 100px)); }
+/* the book's box (M292): its width and proportion come from BookSide (`bookBox`): height 225, at most 300 wide */
 .pk-finish-book-cover {
-  position: relative; width: 300px; aspect-ratio: 4 / 3;
+  position: relative; width: var(--pk-finish-book-w);
   box-shadow: var(--shadow-lifted); background: var(--ink);
 }
 /* the front cover (rd-cover's CoverFace) fills the book's box */

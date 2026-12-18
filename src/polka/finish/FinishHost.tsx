@@ -147,7 +147,13 @@ function OpenSheet() {
       lede={f.side.lede}
       closeLabel={SHEET_WORDS.close}
       onClose={closeFinish}
-      side={<BookSide face={<CoverFaceHost />} facts={f.side.facts} />}
+      side={
+        <BookSide
+          face={<CoverFaceHost />}
+          facts={f.side.facts}
+          trim={f.side.trim}
+        />
+      }
     >
       <PdfCard
         onShow={(list, shown) => {

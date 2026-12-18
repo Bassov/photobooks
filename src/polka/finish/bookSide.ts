@@ -9,6 +9,8 @@ export interface BookSideOf {
   lede: string
   /** `<w> × <h> cm`, `<n> pages`, `<Shop> print shop` (the bar's size button's words). */
   facts: readonly string[]
+  /** The book's trim in mm: the kit's BookSide draws the book in its proportion (M292). */
+  trim: { w: number; h: number }
 }
 
 export function bookSideOf(
@@ -22,5 +24,6 @@ export function bookSideOf(
       pagesOfSpreads(book.spreads.length),
       `${profile.name} print shop`,
     ],
+    trim: { w: book.settings.trim.widthMm, h: book.settings.trim.heightMm },
   }
 }

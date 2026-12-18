@@ -319,6 +319,8 @@ test('S1 FS01: the sheet, the side, the three cards, the cross and the title as 
   }
 
   await openProduct(page)
+  // the book's box takes the book's proportion (M292): the kit's sample is 28 × 21
+  await dispatch(page, { type: 'setTrim', widthMm: 280, heightMm: 210 })
   await openSheet(page, ROWS_13)
   expect(await rectFrom(page, scrim(page))).toEqual({
     x: 0,
