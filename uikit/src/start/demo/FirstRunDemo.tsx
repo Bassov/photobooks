@@ -14,7 +14,7 @@ import { Step, StepLine, Steps } from "../Steps/Steps"
 import { useFolderDrop } from "../useFolderDrop"
 import { DemoStartBar } from "./DemoStartBar"
 import { ALBUMS, folderPath, type LibraryFolder, POLKA, PRINTS } from "./library"
-import { barMenuOf, isStill, makeBook, type StartState } from "./state"
+import { barMenuOf, isStill, makeBook, startMenuOff, type StartState } from "./state"
 
 const SLUG = "open-save-project"
 
@@ -202,7 +202,7 @@ export function FirstRunStart({ first, toasts: given, focusMain = false }: First
       </FirstRun>
     )
   return (
-    <StartScreen bar={<DemoStartBar onMenu={barMenuOf(walk)} />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
+    <StartScreen bar={<DemoStartBar onMenu={barMenuOf(walk)} off={startMenuOff(library)} />} still={isStill()} size={first.root} drop={drop} toasts={toasts}>
       {screen}
     </StartScreen>
   )

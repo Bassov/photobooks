@@ -23,11 +23,13 @@ export interface DemoStartBarProps {
   /** A row of the menu chosen. Given (the demo): `Shortcuts` also opens the Shortcuts sheet over Start, as a
    *  book's bar does. Absent: the rows stay inert. */
   onMenu?: ((action: MoreAction) => void) | undefined
+  /** Rows of the menu drawn off (`Settings` with no library folder, M311). */
+  off?: readonly MoreAction[] | undefined
 }
 
 /** `StartBar` in the kit's pages: the menu open when the scenario asks (`barMenu`); `Shortcuts` opens rd-frame's
  *  `ShortcutsSheet` over the Start screen (`.pk-start`); Esc or × close it and the focus goes back to the "…". */
-export function DemoStartBar({ onMenu }: DemoStartBarProps) {
+export function DemoStartBar({ onMenu, off }: DemoStartBarProps) {
   const bar = useRef<HTMLElement>(null)
   // the sheet's holder while it is open: the Start screen the bar stands in
   const [holder, setHolder] = useState<HTMLElement | null>(null)
@@ -45,7 +47,7 @@ export function DemoStartBar({ onMenu }: DemoStartBarProps) {
   }, [holder])
   return (
     <>
-      <StartBar ref={bar} menuOpen={scenarioBarMenu()} onMenu={choose} />
+      <StartBar ref={bar} menuOpen={scenarioBarMenu()} onMenu={choose} off={off} />
       {holder ? <ShortcutsSheet holder={holder} onClose={() => setHolder(null)} /> : null}
     </>
   )
