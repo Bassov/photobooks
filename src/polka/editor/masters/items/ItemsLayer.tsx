@@ -53,7 +53,7 @@ import {
   useItemMenu,
   useSaid,
   type ItemCommand,
-  type OpenMenu,
+  type ItemMenuKind,
 } from './useItemMenu'
 import './items.css'
 
@@ -231,8 +231,24 @@ function useItemKeys(
   }, [layer, spreadId, items, under])
 }
 
-/** The item's menu (the kit's `ItemMenu`, its rows and look: `Menu` at the pointer, 214 wide). */
-function ItemMenuAt({ open }: { open: OpenMenu }) {
+/** Where an item's menu opens (client px), whose it is, its name and what its rows do. */
+export interface ItemMenuAtProps {
+  at: { x: number; y: number }
+  kind: ItemMenuKind
+  label: string
+  onAction: (command: ItemCommand) => void
+  onClose: () => void
+}
+
+/** The item's menu (the kit's `ItemMenu`, its rows and look: `Menu` at the pointer, 214 wide); a master's guide's
+ *  too (P33c). */
+export function ItemMenuAt({
+  at,
+  kind,
+  label,
+  onAction,
+  onClose,
+}: ItemMenuAtProps) {
   const point = useRef<HTMLDivElement>(null)
   return (
     <>
@@ -241,7 +257,7 @@ function ItemMenuAt({ open }: { open: OpenMenu }) {
           ref={point}
           className="po-item-menu-at"
           aria-hidden
-          style={{ left: open.x, top: open.y }}
+          style={{ left: at.x, top: at.y }}
         />,
         document.body,
       )}
@@ -250,7 +266,7 @@ function ItemMenuAt({ open }: { open: OpenMenu }) {
         triggerRef={point}
         isOpen
         onOpenChange={(isOpen) => {
-          if (!isOpen) closeItemMenu()
+          if (!isOpen) onClose()
         }}
         placement="bottom start"
         offset={0}
@@ -258,15 +274,15 @@ function ItemMenuAt({ open }: { open: OpenMenu }) {
         <Menu
           standing
           width={ITEM_MENU_W}
-          aria-label={open.kind === 'changed' ? 'Changed item' : 'Master item'}
+          aria-label={label}
           autoFocus="first"
-          data-item-menu={open.kind}
+          data-item-menu={kind}
           onAction={(key) => {
-            actOnItem(open, key as ItemCommand)
+            onAction(key as ItemCommand)
           }}
-          onClose={closeItemMenu}
+          onClose={onClose}
         >
-          {itemRows(open.kind).flatMap((r) => [
+          {itemRows(kind).flatMap((r) => [
             ...(r.rule ? [<MenuRule key={`${r.id}-rule`} />] : []),
             <MenuItem
               key={r.id}
@@ -380,7 +396,17 @@ export function ItemsLayer() {
           <MasterItem key={box.id} item={dataOf(box, items)} words={false} />
         ))}
       </div>
-      {open?.spreadId === spreadId ? <ItemMenuAt open={open} /> : null}
+      {open?.spreadId === spreadId ? (
+        <ItemMenuAt
+          at={open}
+          kind={open.kind}
+          label={open.kind === 'changed' ? 'Changed item' : 'Master item'}
+          onAction={(command) => {
+            actOnItem(open, command)
+          }}
+          onClose={closeItemMenu}
+        />
+      ) : null}
       <SaidLine table={table} />
     </MasterItemContext.Provider>
   )
