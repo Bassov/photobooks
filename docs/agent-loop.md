@@ -28,8 +28,6 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 
 ## Reference
 
-Procedural SoT for unattended and interactive agents. **Enforcement** (inventories, stamp, thin finish, pre-push) lives in `@albasov/ts-agent-rig`, `lefthook.yml`, and `quality/gates.json` — this file is what/when/stop only.
-
 ## Buckets (entry commands)
 
 | Bucket | Entry                                                                                                                                                                                                                                               | When                                         |
@@ -47,28 +45,22 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 1–2 · Plan, plan review
 
-- **Lite track (`[lite]` items):** no `openspec/changes/<slug>`, no plan review, no archive; the item and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → re-tag `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
+- **Plan review:** `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite. **Lite track (`[lite]` items):** no `openspec/changes/<slug>`, no plan review, no archive; the item and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → re-tag `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
 - **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) touching ≤3 source files (tests, e2e, docs and its own roadmap file not counted) with no spec delta is re-tagged `[lite]` right after the code map (item `Tag:` + its own `docs/roadmap.md` line together, no other index edits); growing past that re-tags it `[feature]`.
-- Plan review: `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite.
 
 ### 3–4 · Apply, first B
 
-- Loop **A** until green (patch base = `origin/main`); no commit, B, reviewers or manual-qa yet.
-- Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
-- Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
-- Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
-- Then **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit). In-scope once: `audit:ci` / `test:lhci`.
+- Loop **A** until green (patch base = `origin/main`); no commit, reviewers or manual-qa yet. Then **B** once vs `origin/main` (full current diff): fix, re-run the failed slice, re-A if code changed (still no phase commit). In-scope once: `audit:ci` / `test:lhci`.
+- e2e: a visual Done-when / bug asserts paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence; motion is off by default, a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`; negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
 
 ### 5–8 · Phase commits, review
 
-- Phase commit 5 = first green checkpoint after A+B; 8 = after stage 6 rework and stage 7 B. Each SHA becomes the local **B** scoring base for later rework (stage 7 scores vs 5, stage 9 vs 8; never the A patch base).
-- Session split: brief says stop after stage 5 → print the SHA and exit. A fresh session resumes at stage 6 from `git log origin/main..HEAD`, `tasks.md` and the review brief; it does not redo stages 1–5.
+- Phase commit 5 = first green checkpoint after A+B; 8 = after stage 6 rework and stage 7 B. Each SHA becomes the local **B** scoring base for later rework (stage 7 scores vs 5, stage 9 vs 8; never the A patch base). Session split: brief says stop after stage 5 → print the SHA and exit. A fresh session resumes at stage 6 from `git log origin/main..HEAD`, `tasks.md` and the review brief; it does not redo stages 1–5.
 
 ### 9 · Browser / security QA (if needed)
 
-- `pnpm agent manual-qa` (N/A non-UI): scenarios from roadmap Browser/Perf + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox).
+- `pnpm agent manual-qa` (N/A non-UI): scenarios from roadmap Browser/Perf + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox). Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 - An item whose output is a file the Owner opens (PDF, image) renders ≥3 pages with `pnpm pdf:pages <file.pdf> --pages 1-4` and Reads them before exit.
-- Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 
 ### 10–11 · Finalize
 
@@ -76,8 +68,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ### 12 · Thin finish
 
-- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only.
-- CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`. Never call `gh api` from an agent run; headless permissions deny it.
+- `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only. CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`.
 
 ### 13 · CI fix (fresh session)
 
@@ -85,8 +76,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 ## Stryker C-session
 
-- Killing mutants is not feature work (#267); thresholds stay (diff break 85, 0 NoCoverage, no mutator excludes, no new Stryker disables, `stryker-diff` required).
-- **Feature session:** run `pnpm stryker:diff` at most twice (initial + one fix attempt with real tests). If still < 85 or NoCoverage > 0: stop fixing, open the PR anyway. The PR body has a line `stryker: deferred to C-session` followed by the survivor files (file, score, survived / NoCoverage counts).
+- Killing mutants is not feature work (#267); thresholds stay (diff break 85, 0 NoCoverage, no mutator excludes, no new Stryker disables, `stryker-diff` required). **Feature session:** run `pnpm stryker:diff` at most twice (initial + one fix attempt with real tests). If still < 85 or NoCoverage > 0: stop fixing, open the PR anyway. The PR body has a line `stryker: deferred to C-session` followed by the survivor files (file, score, survived / NoCoverage counts).
 - **C-session:** a separate brief ([template](agent-loop/stryker-c-session-brief.md)) resumes the SAME branch/worktree (no RESET, no new PR). It adds tests only, or removes genuinely dead code; no feature work, no threshold / mutator / disable changes. It re-runs `stryker:diff` until >= 85 and 0 NoCoverage, pushes, prints the PR URL and exits.
 
 ## Harnesses
