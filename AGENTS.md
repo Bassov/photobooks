@@ -42,9 +42,7 @@ Repo secrets / settings (operators): set `CODECOV_TOKEN` for Codecov PR comments
 
 ## Toolchain / headless agents
 
-Interactive shells: `source scripts/agent-env.sh` once (asdf + Node from `.nvmrc`); headless: preloaded, do not source. Unattended: `/next-roadmap-item`. Harness (Claude Code only: `CLAUDE.md` + `.claude/`): `docs/agent-loop.md` `## Harnesses`. Prefer preflight run card / `pnpm agent instructions` over raw OpenSpec reads (denied headless). `pnpm agent stats <log>` exits 1 if peak context >300K or first-round input >400K. Shell style: `docs/agent-loop.md` `## Must-read` **Shell**. `agent finish` runs `stryker:diff` on `src/` changes and blocks (2-run cap, then C-session).
-
-Code reading: before editing, map the code with ONE `code-scout` call (all questions in one prompt). Own grep/sed only for pinpoint checks; batch the remaining reads in one Bash call.
+Interactive shells: `source scripts/agent-env.sh` once (asdf + Node from `.nvmrc`); headless: preloaded, do not source. Unattended: `/next-roadmap-item`. Harness (Claude Code only: `CLAUDE.md` + `.claude/`): `docs/agent-loop.md` `## Harnesses`. Prefer preflight run card / `pnpm agent instructions` over raw OpenSpec reads (denied headless). `pnpm agent stats <log>` (a `stream-json --verbose` log) exits 1 if peak context >300K or first-round input >400K. Shell style: `docs/agent-loop.md` `## Must-read` **Shell**. `agent finish` runs `stryker:diff` on `src/` changes and blocks (2-run cap, then C-session).
 
 No project MCP needed; OpenSpec is native in `pnpm agent`; quiet scripts are the baseline.
 

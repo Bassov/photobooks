@@ -2,14 +2,14 @@
 
 ## Must-read
 
-Headless workers read this section only (it ends at `## Reference`). The rest is reference: when a stage needs detail, `Grep` its heading (e.g. `^### 6`) and `Read` that range — never the whole file.
+Headless workers read this section only (it ends at `## Reference`). The rest is reference: when a stage needs detail, `Grep` its heading (e.g. `^### 9`) and `Read` that range — never the whole file.
 
 **Flow** (numbers = `### N` headings below):
 
 - **0 Prep:** `pnpm -s agent preflight [--slug <slug>]` prints the run card; read it once and do not re-run it (`--json` only when you need a machine field). Clean tree; `feat|fix/<slug>` from `origin/main`; never merge/rebase `origin/main` on the happy path.
-- **1–2 Plan:** artifacts via `pnpm -s agent instructions <artifact>`; `openspec-planning-reviewer` once. `[lite]`: no change dir, no plan review, no archive; item + PR body are the plan; past ~200 lines or a spec delta → re-tag `[feature]`. A cfix/bug item with ≤3 source files and no spec delta is `[lite]` by default (Stage 1 "Lite by default").
+- **1–2 Plan:** artifacts via `pnpm -s agent instructions <artifact>`; `openspec-planning-reviewer` once. `[lite]`: no change dir, no plan review, no archive; item + PR body are the plan; past ~200 lines or a spec delta → re-tag `[feature]`. A cfix/bug item with ≤3 source files and no spec delta is `[lite]` by default: re-tag it right after the code map (item `Tag:` + its own index line; Stage 1 "Lite by default").
 - **3–4 Apply:** loop **A** (`pnpm check:fast`) to green, no commit; then **B** once (`pnpm test:e2e:changed:quiet`, then `pnpm stryker:diff` on `src/` changes, ≤2 runs → `## Stryker C-session`).
-- **5** phase commit. **6** `openspec-implementation-reviewer` once (lite and docs-only too); rework via A, +1 delta review if code changed. **7–8** B again only if prod/tests/UI changed; commit.
+- **5** phase commit. **6** `openspec-implementation-reviewer` once (lite and docs-only too); rework via A, +1 delta review if code changed. **7–8** B again only if prod/tests/e2e/UI changed since 5; commit.
 - **9 QA:** UI in scope → `pnpm agent manual-qa` + skill `ui-review`; security surface → Security Review.
 - **10–11:** `pnpm -s agent finalize <slug>` (lite too); fix what it prints, re-run, commit.
 - **12:** `pnpm -s agent finish --title "…" --body-file …`, print the PR URL, exit. CI wait and merge belong to the orchestrator.
@@ -30,8 +30,6 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 
 Procedural SoT for unattended and interactive agents. **Enforcement** (inventories, stamp, thin finish, pre-push) lives in `@albasov/ts-agent-rig`, `lefthook.yml`, and `quality/gates.json` — this file is what/when/stop only.
 
-How for each stage lives elsewhere (do not duplicate here): `openspec/config.yaml` (`rules.*`, `operations.apply`, `operations.archive`), `.claude/agents/`, skills, `.claude/rules/git-finish.md`.
-
 ## Buckets (entry commands)
 
 | Bucket | Entry                                                                                                                                                                                                                                               | When                                         |
@@ -50,8 +48,6 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 ### 0 · Prep
 
 - `pnpm -s agent preflight` [`--slug <slug>`]: compact text run card (≤40 lines: goal clipped, skips counted, artifact rules via `pnpm -s agent instructions <id>`); `--verbose` prints the full text card; `--json` is the full machine record (launcher only, or Grep a field from a redirect). Headless: the launcher preloads the env — **do not** `source scripts/agent-env.sh` (interactive shells still source it once).
-- Clean tree; `feat|fix/<slug>` from `origin/main`.
-- Do **not** merge/rebase `origin/main` on the happy path (behind + unique commits → warn only).
 
 ### 1 · Plan
 
@@ -69,7 +65,6 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 - Implement tasks; loop **A** until green (patch base = `origin/main`).
 - **No commit.** No B / reviewers / manual-qa yet.
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
-- Geometry/timing asserts → read through `e2e/fixtures/restingBoxes.ts` (waits animationsSettled, one evaluate); no home-made settled(), no wall-clock ms.
 - Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
 - Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
 
@@ -78,27 +73,14 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 - Run **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit).
 - Never skip `stryker:diff` on `src/` changes (`agent finish` runs it, 2-run cap). In-scope once: `audit:ci` / `test:lhci`.
 
-### 5 · Phase commit
+### 5–8 · Phase commits, review
 
-- First green checkpoint after A+B. SHA becomes local **B** scoring base for later rework (not A patch).
+- Phase commit 5 = first green checkpoint after A+B; 8 = after stage 6 rework and stage 7 B. Each SHA becomes the local **B** scoring base for later rework (stage 7 scores vs 5, stage 9 vs 8; never the A patch base).
 - Session split: brief says stop after stage 5 → print the SHA and exit. A fresh session resumes at stage 6 from `git log origin/main..HEAD`, `tasks.md` and the review brief; it does not redo stages 1–5.
-
-### 6 · Implementation review
-
-- `openspec-implementation-reviewer` once (incl. docs-only). Rework via A (patch vs `origin/main`); +1 delta re-review if code changed.
-
-### 7 · B after review (if needed)
-
-- **B** only if prod/tests/e2e/UI changed since stage 5; else skip. Score vs **stage 5**.
-
-### 8 · Phase commit
-
-- Updates local **B** scoring base for stage 9 rework.
 
 ### 9 · Browser / security QA (if needed)
 
 - `pnpm agent manual-qa` (N/A non-UI): scenarios from roadmap Browser/Perf + `tasks.md` `## Manual test scenarios`; paste OK/problem lines back into that section (not an Implementation checkbox).
-- Skill `ui-review` when UI in scope; Security Review when tagged / security surface.
 - An item whose output is a file the Owner opens (PDF, image) renders ≥3 pages with `pnpm pdf:pages <file.pdf> --pages 1-4` and Reads them before exit.
 - Rework via A (patch vs `origin/main`); re-B only if UI/e2e/tests changed (B base = stage 8).
 
@@ -110,8 +92,6 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 ### 12 · Thin finish
 
 - `pnpm -s agent finish --title "…" --body-file …` — push + create/update PR only.
-- No happy-path merge of `origin/main`; no C2 in finish; skip A/C1 in pre-push when stamp matches.
-- After push/PR: print the PR URL and exit. The orchestrator owns CI wait, sole-flake re-runs and merge. `pnpm agent ci-wait` only when the brief asks for it (never `gh pr checks --watch`).
 - CI evidence: read failures with `gh run view <id> --log-failed` (or `pnpm agent ci-brief`) and fetch artifacts with `gh run download <id> -n <name> -D .cache/agent/ci`. Never call `gh api` from an agent run; headless permissions deny it.
 
 ### 13 · CI fix (fresh session)
@@ -136,5 +116,3 @@ Claude Code is the only harness. Agents, the runner command, rules and skills li
 | Harness     | Headless launch                                                                                   | Permissions / settings                                              |
 | ----------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Claude Code | `claude -p --settings .claude/settings.headless.json` with env preloaded (`scripts/agent-env.sh`) | `.claude/settings.json` (shared) + `.claude/settings.headless.json` |
-
-Claude Code entry: `CLAUDE.md` (imports `AGENTS.md`); always-on rules load natively from `.claude/rules/`. Token stats: `pnpm agent stats <log>` reads `--output-format stream-json --verbose` logs.

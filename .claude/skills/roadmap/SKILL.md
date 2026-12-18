@@ -21,7 +21,7 @@ Run `pnpm -s roadmap <cmd>` (`-s` drops pnpm's banner; `--json` for JSON). Error
 
 ## Scope and size
 
-- Scope = the item's nested checkboxes; tick them in the item file during apply (yours to edit; the index changes only through the CLI). Never pull scope from later items.
+- Scope = the item's nested checkboxes; tick them in the item file during apply with targeted edits, never a whole-file rewrite (yours to edit; the index changes only through the CLI). Never pull scope from later items.
 - `[prep]`: **Done when:** is the success criteria. `[feature]`: criteria cover **Browser check:** and **Perf:**; if missing, write them into the item file as an assumption.
 - Budget (planning guidance, not a CI/merge blocker): one PR of ~1000 changed lines (prefer ≤1500), at most one new subsystem (worker, store, painter, storage/cache adapter, dependency, Vite entry, schema bump, top-level UI region), at most 8 tasks. C2 (`quality:self-check`) / CI warn on oversize (finish is thin).
 - Over guidance, or a deferred review finding: prefer adding an item right after the current one and moving the overflow there:

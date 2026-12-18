@@ -26,8 +26,6 @@ Run against a real preview or Playwright — do not pass from code reading alone
 - **Scroll / interact:** for lists or scrollports, mid-scroll the visible area is filled when more content still exists (no large dead zone while the scrollbar can move further). Fixed window item counts alone are not enough for variable-width/height virtualization.
 - **Packing:** adjacent cards/items leave a uniform small gap from each card’s end — not leftover space from a max-width/max-height stride.
 
-Page-level overflow containment stays a Playwright invariant (`assertDocumentFitsViewport` / `assertNamedScrollport`), not this skill’s sole gate.
-
 ## Photobooks product UI
 
 - Local-first editor chrome: clarity over marketing density (look and voice: `docs/design.md`).
