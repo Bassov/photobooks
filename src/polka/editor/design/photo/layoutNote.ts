@@ -8,12 +8,19 @@ export const NOTE_MS = 2500
 /** How long it takes to leave (rd-frame 4.1, `--t-move`; the kit's `OUT_MS`). */
 export const NOTE_OUT_MS = 240
 
-/** `Layout 2 of 5, Hero + grid`: the layout a `Shift ]` / `Shift [` came to (M319); a new `id` for each press. */
+/** M331: the press on a spread where one layout fits (the kit's `useLayoutKeys` `ONLY_ONE`). */
+export const ONLY_ONE_LAYOUT = 'Only one layout fits these photos'
+
+/**
+ * `Layout 2 of 5, Hero + grid`: the layout a `Shift ]` / `Shift [` came to (M319), or `only` where one layout fits and
+ * nothing changed (M331); a new `id` for each press.
+ */
 export interface LayoutNote {
   id: number
   position: number
   total: number
   name: string
+  only: boolean
   /** It fades away. */
   out: boolean
 }
@@ -29,8 +36,8 @@ function put(next: LayoutNote | null): void {
 }
 
 /**
- * Name the layout the spread now has on Design's status line (the kit's `useLayoutKeys` `say`): it stands
- * `NOTE_MS`, then fades over `NOTE_OUT_MS` (at once with reduced motion); the next press replaces it.
+ * Name the layout the spread now has on Design's status line (the kit's `useLayoutKeys` `say`), or say that only one
+ * fits: it stands `NOTE_MS`, then fades over `NOTE_OUT_MS` (at once with reduced motion); the next press replaces it.
  */
 export function sayLayout(spreadId: string): void {
   const { book } = getBookStoreSnapshot()
@@ -47,6 +54,8 @@ export function sayLayout(spreadId: string): void {
     position: index + 1,
     total: set.length,
     name,
+    // a press with one layout that fits applied nothing (a step needs two)
+    only: set.length === 1,
   }
   put({ ...shown, out: false })
   timer = setTimeout(() => {

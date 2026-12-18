@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { COVER_CROP, type ResolvedItem } from '../../../core'
 import {
   dispatchBookOp,
@@ -411,6 +412,10 @@ function Picked({
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (gesture.current?.id !== e.pointerId) return
     gesture.current = null
+    // the line starts fading in the let go's own frame (M325): not a render and an effect later
+    flushSync(() => {
+      setPhotoMoving(false)
+    })
     setMoving(false)
   }
   // a click on the pale photo past the frame is the ring's: it never reaches the paper (the photo stays picked)

@@ -5,6 +5,7 @@ import {
   getSpreadPaintSnapshot,
 } from '../../../editor/bookStore'
 import { getThumbUrl } from '../../../editor/thumbCache'
+import { FROM_TRAY } from '../../cover/carryStatus'
 import type { CarriedBox, CarriedPhoto } from '../../kitBook'
 import { sideOf } from '../paper/usePaper'
 import {
@@ -45,6 +46,30 @@ const MIN_W = 110
 const MAX_W = 168
 /** A photo of unknown proportions is carried as 3 : 2. */
 const RATIO = 1.5
+
+/** The status line while a photo taken from a frame is carried (the kit's `FROM_FRAME`, M323). */
+export const FROM_FRAME =
+  'Drop on another photo to swap them, or on the tray to take it out'
+
+/** The last carry started from a frame of the spread on the table (the store's own object). */
+let fromFrame: Carried | null = null
+/** The sentence of the last photos carry: it stays while the line fades out after the carry. */
+let said = FROM_TRAY
+
+function carrySentence(): string {
+  const { what } = getCarry()
+  if (what?.kind === 'photos')
+    said = what === fromFrame ? FROM_FRAME : FROM_TRAY
+  return said
+}
+
+/**
+ * Arrange's carry line (M303, M323): the kit's `FROM_FRAME` for a photo carried from a frame, `FROM_TRAY` for one
+ * from the tray; the last carry's sentence while its line fades out.
+ */
+export function useCarrySentence(): string {
+  return useSyncExternalStore(subscribeCarry, carrySentence, carrySentence)
+}
 
 /** Where the carry is read: the spread on the table, or the whole book. */
 export type CarryPlace = { kind: 'spread'; spreadId: string } | { kind: 'book' }
@@ -398,6 +423,7 @@ export function createCarryHand(): CarryHand {
       stop()
       const what: Carried = { kind: 'photos', assetIds: [assetId] }
       taken = what
+      fromFrame = what
       start(what)
       pointer = { x: m.clientX, y: m.clientY }
       lift({ kind: 'frame', spreadId, frameId: aim.frameId, assetId })

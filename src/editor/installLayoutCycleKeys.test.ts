@@ -121,10 +121,21 @@ describe('installLayoutCycleKeys', () => {
     window.dispatchEvent(key('BracketRight'))
     window.dispatchEvent(key('BracketLeft'))
     expect(heard).toEqual(['s1', 's1'])
-    // no cycle: nothing applied, nothing heard
-    seed(5)
-    window.dispatchEvent(key('BracketRight'))
+    // no layout fits (four frames, none): nothing applied, nothing heard, the default left
+    for (const count of [4, 0]) {
+      seed(count)
+      const event = key('BracketRight')
+      window.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
     expect(heard).toEqual(['s1', 's1'])
+    // M331: one layout fits (five frames): nothing applied, the press heard and taken
+    seed(5)
+    const only = key('BracketLeft')
+    window.dispatchEvent(only)
+    expect(only.defaultPrevented).toBe(true)
+    expect(template()).toBeUndefined()
+    expect(heard).toEqual(['s1', 's1', 's1'])
   })
 
   it('leaves the default when the spread has no cycle', () => {

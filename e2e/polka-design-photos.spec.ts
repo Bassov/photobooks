@@ -495,3 +495,102 @@ test('P3 "A layout by key": ⇧] and ⇧[ step the open spread\'s layouts in Des
   // it leaves on its own (2.5 s, then a 240 ms fade)
   await expect(status).toHaveCount(0, { timeout: 6000 })
 })
+
+test('M331 "One layout fits": ⇧] and ⇧[ say so on the status line; with none that fits they stay silent', async ({
+  page,
+}) => {
+  const { two } = await openBook(page)
+  await inDesign(page, 1)
+  const layout = async () => {
+    const s = await spreadAt(page, 1)
+    return `${s.templateId ?? ''} ${JSON.stringify(s.frames.map((f) => f.rect))}`
+  }
+  const status = page.locator('.pk-status')
+  await page.mouse.move(2, 400)
+  await expect(status).toHaveCount(0)
+  // no layout fits four frames (Designer decision): no line ever comes
+  await page.evaluate(() => {
+    const w = window as unknown as LineWindow
+    w.__said = false
+    w.__line = {}
+    new MutationObserver(() => {
+      const shown = document.querySelector('.pk-status') !== null
+      const line = w.__line ?? {}
+      if (shown) w.__said = true
+      if (shown && line.on === undefined) line.on = performance.now()
+      if (!shown && line.on !== undefined) line.off ??= performance.now()
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  const four = await layout()
+  await page.keyboard.press('Shift+BracketRight')
+  await page.keyboard.press('Shift+BracketLeft')
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  )
+  expect(
+    await page.evaluate(() => (window as unknown as LineWindow).__said),
+  ).toBe(false)
+  expect(await layout()).toBe(four)
+  // a fifth frame: one layout fits (Arrange's row holds Custom and Hero + grid)
+  await dispatch(page, {
+    type: 'addFrame',
+    spreadId: two,
+    id: 'r4',
+    rect: { x: 300, y: 120, width: 70, height: 60 },
+  })
+  const five = await layout()
+  const table = await rect(page.locator('.pk-design-table'))
+  for (const key of ['Shift+BracketRight', 'Shift+BracketLeft']) {
+    await page.evaluate(() => {
+      ;(window as unknown as LineWindow).__line = {}
+    })
+    await page.keyboard.press(key)
+    // the kit's `Only one layout fits these photos`: 216 × 28 at y 68, top centre, 12.5/500 rgb(91, 95, 89), no b
+    await expect(status).toHaveText('Only one layout fits these photos')
+    await expect(status.locator('b')).toHaveCount(0)
+    await expect(status).toHaveCSS('color', 'rgb(91, 95, 89)')
+    await expect(status).toHaveCSS('font-size', '12.5px')
+    await expect(status).toHaveCSS('font-weight', '500')
+    const b = await rect(status)
+    expect(
+      Math.abs(b.width - 216),
+      `width ${String(b.width)}`,
+    ).toBeLessThanOrEqual(2)
+    expect(Math.abs(b.height - 28)).toBeLessThanOrEqual(2)
+    expect(Math.abs(b.y - 68), `y ${String(b.y)}`).toBeLessThanOrEqual(2)
+    expect(
+      Math.abs(b.x + b.width / 2 - (table.x + table.width / 2)),
+    ).toBeLessThanOrEqual(1)
+    expect(await topAt(page, middle(b), '.pk-status')).toBe(true)
+    // painted: ink across its middle row on the line's own ground
+    await expect(async () => {
+      const row = Array.from({ length: Math.floor(b.width) - 24 }, (_, i) => ({
+        x: 12 + i,
+        y: b.height / 2,
+      }))
+      const px = await pixelsAt(status, [{ x: 4, y: 4 }, ...row])
+      const [ground = [], ...ink] = px
+      expect(ground[0] ?? 0).toBeGreaterThan(230)
+      expect(Math.min(...ink.map((c) => c[0] ?? 255))).toBeLessThan(160)
+    }).toPass({ timeout: 2000 })
+    expect(await layout()).toBe(five)
+    // gone by 2.8 s after it came (2.5 s, then a 240 ms fade), timed in the page
+    await expect(status).toHaveCount(0, { timeout: 6000 })
+    // NaN (never timed) fails both bounds
+    const stood = await page.evaluate(() => {
+      const line = (window as unknown as LineWindow).__line ?? {}
+      return (line.off ?? NaN) - (line.on ?? NaN)
+    })
+    expect(stood, `stood ${String(stood)} ms`).toBeLessThanOrEqual(2800)
+    expect(stood).toBeGreaterThanOrEqual(2400)
+  }
+})
+
+/** The M331 case's page probe: whether a status line ever came, and when the last one came and went. */
+interface LineWindow {
+  __said?: boolean
+  __line?: { on?: number; off?: number }
+}

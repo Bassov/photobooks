@@ -11,10 +11,10 @@ import { bookPrintProfile, pageCountRange } from '../../../core'
 import {
   dispatchBookOp,
   getAssetCacheKey,
-  getAssetDisplayName,
   getAssetTimeMs,
   getBookPrintProfiles,
   getBookStoreSnapshot,
+  getLatestAssetSessionMeta,
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { setImportProgress } from '../../../editor/importProgressStore'
@@ -55,6 +55,7 @@ import {
   fillOrder,
   nextSpreadFrame,
   spreadPlacedIds,
+  trayFileName,
   trayPhotos,
   traySortIn,
   type TraySource,
@@ -189,7 +190,13 @@ export function TrayHost() {
 
   const source = useMemo<TraySource>(
     () => ({
-      name: getAssetDisplayName,
+      // the latest name, queued or landed, never the id while it is queued (M324)
+      name: (id) =>
+        trayFileName(
+          getBookStoreSnapshot().book,
+          id,
+          getLatestAssetSessionMeta(id)?.name,
+        ),
       timeMs: getAssetTimeMs,
       lowRes: isAssetLowRes,
       missing: (id) => relink.get(id) === 'missing',

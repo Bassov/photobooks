@@ -471,76 +471,108 @@ const classOfN = (n: number): Cls => (n === 1 ? "airy" : n === 2 ? "pair" : "den
 // the one module below that ("low", about half) only sits beside a page that runs to the edges.
 function compute(key: string, ratios: number[], g: Geom, span: number[] | null = null, strictIn: number | boolean = 0): Layout | null {
   const strict = +strictIn
-  const n = ratios.length
   const across = span ? span[0] : 2
-  if (key === "spread") {
-    if (n !== 1 || !across) return null
-    const r = ratios[0]
-    if (r === undefined) return null
-    const loss = cropLoss(r, g.k)
-    if (across === 1 && loss > 0.3) return null
-    // a wide book crops a 3:2 photo to a panorama; allowed, but it scores low and is used sparingly
-    if ((r < 1.25 || loss > 0.45) && !(RELAX && strict < 2)) return null
-    return { key, cls: "bleed", heavy: 0, score: 1 - 1.2 * loss, rects: [{ x: 0, y: 0, w: 1, h: 1, mode: "fill", page: "both" }] }
-  }
-  if (key === "band") {
-    // one photo edge to edge across both pages, white above and below
-    if (n !== 1 || !across) return null
-    const r = ratios[0]
-    if (r === undefined) return null
-    if (across === 1 && r < 1.6) return null
-    const h = Math.min(0.72, g.k / r)
-    const loss = cropLoss(r, g.k / h)
-    if (r < 1.4 || loss > 0.3 || h < 0.42) return null
-    return { key, cls: "bleed", heavy: 0, score: 0.95 - 1.4 * loss, rects: [{ x: 0, y: (1 - h) / 2 - 0.015, w: 1, h, mode: "fill", page: "both" }] }
-  }
-  if (key.startsWith("row:")) {
-    // photos on one line across the spread: common height, widths by shape
-    const [a, b] = key.slice(4).split("-").map(Number)
-    if (a === undefined || b === undefined || a + b !== n) return null
-    const bl = g.box(0),
-      br = g.box(1)
-    const sum = (arr: number[]) => arr.reduce((s, v) => s + v, 0)
-    const rl = ratios.slice(0, a),
-      rr = ratios.slice(a)
-    const H = Math.min(bl.h * 0.74, ((bl.w - (a - 1) * g.gx) * g.k) / sum(rl), ((br.w - (b - 1) * g.gx) * g.k) / sum(rr))
-    // (with two to a page the engine wants the line taller: four small frames in a row read as a film strip)
-    if (H / bl.h < (strict && n > 2 ? 0.6 : 0.4)) return null
-    const y = bl.y + (bl.h - H) / 2 - bl.h * 0.02
-    const rects: Rect[] = []
-    const lay = (box: Box, rs: number[], page: "L" | "R") => {
-      const total = sum(rs.map((r) => (H * r) / g.k)) + (rs.length - 1) * g.gx
-      // each group starts from its outer margin, so the two outer margins of the spread are equal
-      let x = page === "L" ? box.x : box.x + box.w - total
-      for (const r of rs) {
-        const w = (H * r) / g.k
-        rects.push({ x, y, w, h: H, mode: "fit", page })
-        x += w + g.gx
-      }
+  if (key === "spread") return spreadLayout(key, ratios, g, across, strict)
+  if (key === "band") return bandLayout(key, ratios, g, across)
+  if (key.startsWith("row:")) return rowLayout(key, ratios, g, strict)
+  return pagesLayout(key, ratios, g, strict)
+}
+
+// "spread": one photo across both pages, to the edges.
+function spreadLayout(key: string, ratios: number[], g: Geom, across: number | undefined, strict: number): Layout | null {
+  if (ratios.length !== 1 || !across) return null
+  const r = ratios[0]
+  if (r === undefined) return null
+  const loss = cropLoss(r, g.k)
+  if (across === 1 && loss > 0.3) return null
+  // a wide book crops a 3:2 photo to a panorama; allowed, but it scores low and is used sparingly
+  if ((r < 1.25 || loss > 0.45) && !(RELAX && strict < 2)) return null
+  return { key, cls: "bleed", heavy: 0, score: 1 - 1.2 * loss, rects: [{ x: 0, y: 0, w: 1, h: 1, mode: "fill", page: "both" }] }
+}
+
+// "band": one photo edge to edge across both pages, white above and below
+function bandLayout(key: string, ratios: number[], g: Geom, across: number | undefined): Layout | null {
+  if (ratios.length !== 1 || !across) return null
+  const r = ratios[0]
+  if (r === undefined) return null
+  if (across === 1 && r < 1.6) return null
+  const h = Math.min(0.72, g.k / r)
+  const loss = cropLoss(r, g.k / h)
+  if (r < 1.4 || loss > 0.3 || h < 0.42) return null
+  return { key, cls: "bleed", heavy: 0, score: 0.95 - 1.4 * loss, rects: [{ x: 0, y: (1 - h) / 2 - 0.015, w: 1, h, mode: "fill", page: "both" }] }
+}
+
+// "row:a-b": photos on one line across the spread, `a` on the left page and `b` on the right.
+function rowLayout(key: string, ratios: number[], g: Geom, strict: number): Layout | null {
+  const n = ratios.length
+  // photos on one line across the spread: common height, widths by shape
+  const [a, b] = key.slice(4).split("-").map(Number)
+  if (a === undefined || b === undefined || a + b !== n) return null
+  const bl = g.box(0),
+    br = g.box(1)
+  const sum = (arr: number[]) => arr.reduce((s, v) => s + v, 0)
+  const rl = ratios.slice(0, a),
+    rr = ratios.slice(a)
+  const H = Math.min(bl.h * 0.74, ((bl.w - (a - 1) * g.gx) * g.k) / sum(rl), ((br.w - (b - 1) * g.gx) * g.k) / sum(rr))
+  // (with two to a page the engine wants the line taller: four small frames in a row read as a film strip)
+  if (H / bl.h < (strict && n > 2 ? 0.6 : 0.4)) return null
+  const y = bl.y + (bl.h - H) / 2 - bl.h * 0.02
+  const rects: Rect[] = []
+  const lay = (box: Box, rs: number[], page: "L" | "R") => {
+    const total = sum(rs.map((r) => (H * r) / g.k)) + (rs.length - 1) * g.gx
+    // each group starts from its outer margin, so the two outer margins of the spread are equal
+    let x = page === "L" ? box.x : box.x + box.w - total
+    for (const r of rs) {
+      const w = (H * r) / g.k
+      rects.push({ x, y, w, h: H, mode: "fit", page })
+      x += w + g.gx
     }
-    lay(bl, rl, "L")
-    lay(br, rr, "R")
-    // a photo that has a page to itself on the line is not a stamp either
-    // (an upright photo on a line with a wide one comes out narrow and short at once: it is set another way)
-    if (strict && ((a === 1 && need(rects[0]).w < 0.3 && H < 0.66) || (b === 1 && need(rects[n - 1]).w < 0.3 && H < 0.66))) return null
-    const fill = area(rects) / (2 * bl.w * bl.h)
-    if (fill < 0.3) return null
-    return { key, cls: classOfN(n), heavy: 0, score: 0.56 + 0.5 * fill, rects }
   }
+  lay(bl, rl, "L")
+  lay(br, rr, "R")
+  // a photo that has a page to itself on the line is not a stamp either
+  // (an upright photo on a line with a wide one comes out narrow and short at once: it is set another way)
+  if (strict && (stampOnLine(a, rects[0], H) || stampOnLine(b, rects[n - 1], H))) return null
+  const fill = area(rects) / (2 * bl.w * bl.h)
+  if (fill < 0.3) return null
+  return { key, cls: classOfN(n), heavy: 0, score: 0.56 + 0.5 * fill, rects }
+}
+
+// A photo alone on its page of a line (`count` 1, its frame `q`), narrow and short at once.
+const stampOnLine = (count: number, q: Rect | undefined, H: number) => count === 1 && need(q).w < 0.3 && H < 0.66
+
+// a page module that runs to the edges of its page
+const edgeModule = (m: string) => m === "bleed" || m === "tall"
+
+// "L|R": a page module on each page.
+function pagesLayout(key: string, ratios: number[], g: Geom, strict: number): Layout | null {
+  const n = ratios.length
   const [L = "", R = ""] = key.split("|")
   const mL = need(MODULES[L]),
     mR = need(MODULES[R])
   const nL = mL.n,
     nR = mR.n
   if (nL + nR !== n) return null
-  const edge = (m: string) => m === "bleed" || m === "tall"
-  if (strict && (L === "empty" || R === "empty") && (strict >= 2 || (L !== "bleed" && R !== "bleed"))) return null
-  if (strict && ((L === "low" && !edge(R)) || (R === "low" && !edge(L)))) return null
+  if (!pagesAllowed(L, R, strict)) return null
   STRICT = strict
   const pl = mL.place(g, 0, ratios.slice(0, nL))
   const pr = mR.place(g, 1, ratios.slice(nL))
   STRICT = 0
   if (!pl || !pr) return null
+  return joinPages(key, L, R, pl, pr, nL, nR)
+}
+
+// Whether the engine choosing for itself (`strict`) may set page modules L and R side by side.
+function pagesAllowed(L: string, R: string, strict: number): boolean {
+  if (strict && (L === "empty" || R === "empty") && (strict >= 2 || (L !== "bleed" && R !== "bleed"))) return false
+  if (strict && ((L === "low" && !edgeModule(R)) || (R === "low" && !edgeModule(L)))) return false
+  return true
+}
+
+// The two placed pages as one layout: their rects on the spread, its score and the side that weighs more.
+function joinPages(key: string, L: string, R: string, pl: Placed, pr: Placed, nL: number, nR: number): Layout {
+  const n = nL + nR
+  const edge = edgeModule
   const rects: Rect[] = [...pl.rects.map((q): Rect => ({ ...q, page: "L" })), ...pr.rects.map((q): Rect => ({ ...q, page: "R" }))]
   let score = ((nL ? pl.score * nL : 0) + (nR ? pr.score * nR : 0)) / n
   const areaL = area(pl.rects),
@@ -622,18 +654,6 @@ function planSequence(
   level = 2,
 ): Group[] | null {
   const n = ratios.length
-  // a captioned photo needs white near it: keep it out of full-bleed slots that have no empty page opposite;
-  // a photo marked "show it whole" never goes into a slot that crops it
-  const capCost = (L: Layout, start: number) => {
-    let cost = 0
-    const roomy = L.key === "band" || BLANK[keyAt(L.key)]
-    L.rects.forEach((q, k) => {
-      if (q.mode !== "fill") return
-      if (captioned[start + k] && !roomy) cost += 2.5 // its caption would have nowhere to go
-      if (whole[start + k]) cost += 6
-    })
-    return cost
-  }
   const dense = n / S > 2
   const roomy = Math.ceil(n / S) + 1
   const candCache = new Map<number, Layout[]>()
@@ -649,10 +669,7 @@ function planSequence(
   // a white page is allowed about once in thirty pages; more of them read as holes
   const A = Math.max(1, Math.min(3, Math.round(S / 15)))
   const B = A + 1
-  const CLS: Record<Cls, number> = { bleed: 0, airy: 1, pair: 2, dense: 3 }
-  // with no white pages the quiet spread of each section is a pair: two photos, one to a page
-  const quiet = (cls: Cls) => cls === "airy" || (level >= 2 && cls === "pair")
-  const fits = (cls: Cls, want: Want | undefined) => (want === "close" ? quiet(cls) || cls === "bleed" : want === "airy" ? quiet(cls) : cls === want)
+  const p: Pace = { S, seed, A, roomy, level, captioned, whole }
   const K = LAYOUTS.length + 1
   const memoV = new Float32Array((n + 1) * (S + 1) * K * 4 * B)
   const seen = new Uint8Array(memoV.length)
@@ -669,7 +686,7 @@ function planSequence(
       bc = 0,
       bk = -1
     const left = S - s - 1
-    const want = targetClass(s, S, dense, seed)
+    const at: Step = { i, s, last, since, lastCls, bl, want: targetClass(s, S, dense, seed) }
     for (let c = 1; c <= MAX_GROUP; c++) {
       const rest = n - i - c
       if (rest < left || rest > left * MAX_GROUP) continue
@@ -677,17 +694,8 @@ function planSequence(
       for (const L of list.slice(0, 10)) {
         const ki = keyAt(L.key)
         const cls = CLS[L.cls]
-        let v = L.score + 0.1 * noise(seed, i * 31 + c, ki) - capCost(L, i)
-        if (ki === last) v -= 1.2
-        // a white page is a rest: never on the first or last spread, never two running, and rarely at all
+        const v = firstPassValue(L, ki, c, at, p)
         const blank = BLANK[ki]
-        if (blank) v -= (s === 0 || s === S - 1 ? 1.2 : 0.5) + (last >= 0 && BLANK[last] ? 1.0 : 0) + (bl >= A ? 3 : 0)
-        if (cls === lastCls && cls === 1) v -= 0.3
-        if (L.cls === "bleed") v += since >= 3 ? 0.25 : -0.9
-        if (fits(L.cls, want)) v += 0.42
-        v -= 0.11 * Math.max(0, c - roomy) ** 2 // do not sweep the leftovers into one crowded spread
-        if (s === S - 1 && L.cls === "dense") v -= 0.9
-        if (s === 0) v += L.cls === "bleed" ? (L.key === "spread" ? 0.6 : 0.4) : L.cls === "dense" ? -0.7 : L.key.includes("bleed") ? 0.1 : 0
         const nx = best(i + c, s + 1, ki, L.cls === "bleed" ? 0 : Math.min(3, since + 1), cls, blank ? Math.min(A, bl + 1) : bl)
         if (nx <= -1e8) continue // the rest of the book cannot be laid out from here
         if (v + nx > bv) {
@@ -727,67 +735,180 @@ function planSequence(
   }
   // Second pass. The grouping stays; each spread re-picks its layout with a cost for layouts the
   // book has already used, and no layout may take more than a fifth of the book.
-  const family = (key: string) => (key.includes("|") ? key.split("|").sort().join("|") : key.replace(/\d-\d/, (m) => m.split("-").sort().join("-")))
-  const cap = Math.max(1, Math.floor(out.length / 5))
-  const usedKey: Record<string, number> = {},
-    usedFam: Record<string, number> = {},
-    usedMod: Record<string, number> = {}
-  const bigMods = (key: string) => ["tri", "quad", "cols", "rows", "tall", "row:"].filter((m) => key.includes(m))
-  let prev: Layout | null = null,
-    sinceBleed = 3,
-    blankRun = 0,
-    blanks = 0
+  const t: Tally = { cap: Math.max(1, Math.floor(out.length / 5)), usedKey: {}, usedFam: {}, usedMod: {}, prev: null, sinceBleed: 3, blankRun: 0, blanks: 0 }
   out.forEach((gr, idx) => {
     const want = targetClass(idx, out.length, dense, seed)
-    let pick: Layout | null = null,
-      pv = -1e9
     // if the next spread can only be a photo facing a white page, this one must not have one
     const nx = out[idx + 1]
     const nextMustBlank = !!nx && cand(nx.start, nx.n, idx + 1).every((L) => BLANK[keyAt(L.key)] || L.cls === "bleed")
-    const edge = idx === 0 || idx === out.length - 1
-    const wasBlank = BLANK[keyAt(gr.layout.key)]
-    // passes relax in order: the one-fifth cap, then how far apart full bleeds sit, then white pages
-    for (const pass of [0, 1, 2, 3]) {
-      for (const L of cand(gr.start, gr.n, idx)) {
-        if (prev && L.key === prev.key) continue
-        // only a spread the first pass already left with a white page may have one, and never the first or last
-        if (BLANK[keyAt(L.key)] && pass < 3 && (!wasBlank || blanks >= A || edge)) continue
-        if (L.cls === "bleed" && sinceBleed < (pass >= 2 ? 1 : 3)) continue
-        if (pass === 0 && (usedFam[family(L.key)] || 0) >= cap) continue
-        // white pages: never two spreads running if there is a choice, never three
-        if (BLANK[keyAt(L.key)] && blankRun >= (pass < 3 ? 1 : 2)) continue
-        if (BLANK[keyAt(L.key)] && nextMustBlank && pass < 3) continue
-        // a layout that would lose a caption, or crop a photo marked "whole", only when nothing else is left
-        if (pass < 3 && capCost(L, gr.start) > 0) continue
-        let v = L.score + 0.14 * noise(seed + 7, gr.start, keyAt(L.key)) - capCost(L, gr.start)
-        v -= 0.45 * (usedKey[L.key] || 0) + 0.3 * (usedFam[family(L.key)] || 0)
-        if (prev && L.heavy !== 0 && L.heavy === prev.heavy) v -= 0.12
-        if (prev && family(L.key) === family(prev.key)) v -= 0.3
-        for (const m of bigMods(L.key)) {
-          v -= 0.14 * (usedMod[m] || 0) // the same building block again and again reads as a template
-          if (prev && prev.key.includes(m)) v -= m === "tri" || m === "quad" ? 0.6 : 0.25
-        }
-        if (fits(L.cls, want)) v += 0.42
-        if (L.cls === "bleed") v += 0.25
-        if (idx === 0) v += L.cls === "bleed" ? (L.key === "spread" ? 0.6 : 0.4) : L.key.includes("bleed") ? 0.1 : 0
-        if (idx === out.length - 1 && (L.key.includes("small") || L.key.includes("low"))) v -= 0.2
-        if (v > pv) {
-          pv = v
-          pick = L
-        }
-      }
-      if (pick) break
-    }
+    const spot: Spot = { idx, end: out.length - 1, want, edge: idx === 0 || idx === out.length - 1, wasBlank: BLANK[keyAt(gr.layout.key)], nextMustBlank }
+    const pick = repick(cand(gr.start, gr.n, idx), gr.start, spot, t, p)
     if (pick) gr.layout = pick
-    usedKey[gr.layout.key] = (usedKey[gr.layout.key] || 0) + 1
-    usedFam[family(gr.layout.key)] = (usedFam[family(gr.layout.key)] || 0) + 1
-    for (const m of bigMods(gr.layout.key)) usedMod[m] = (usedMod[m] || 0) + 1
-    sinceBleed = gr.layout.cls === "bleed" ? 0 : sinceBleed + 1
-    blankRun = BLANK[keyAt(gr.layout.key)] ? blankRun + 1 : 0
-    if (blankRun) blanks++
-    prev = gr.layout
+    tallyLayout(t, gr.layout)
   })
   return out
+}
+
+// What both passes of planSequence weigh a layout by: the book's length and seed, how many white pages it may have
+// (`A`), how many photos make a crowded spread (`roomy`), the planning level and the photos' needs.
+interface Pace {
+  S: number
+  seed: number
+  A: number
+  roomy: number
+  level: number
+  captioned: boolean[]
+  whole: boolean[]
+}
+const CLS: Record<Cls, number> = { bleed: 0, airy: 1, pair: 2, dense: 3 }
+
+// a captioned photo needs white near it: keep it out of full-bleed slots that have no empty page opposite;
+// a photo marked "show it whole" never goes into a slot that crops it
+function capCost(L: Layout, start: number, { captioned, whole }: Pace): number {
+  let cost = 0
+  const roomy = L.key === "band" || BLANK[keyAt(L.key)]
+  L.rects.forEach((q, k) => {
+    if (q.mode !== "fill") return
+    if (captioned[start + k] && !roomy) cost += 2.5 // its caption would have nowhere to go
+    if (whole[start + k]) cost += 6
+  })
+  return cost
+}
+
+// with no white pages the quiet spread of each section is a pair: two photos, one to a page
+const quiet = (cls: Cls, level: number) => cls === "airy" || (level >= 2 && cls === "pair")
+const fits = (cls: Cls, want: Want | undefined, level: number) => (want === "close" ? quiet(cls, level) || cls === "bleed" : want === "airy" ? quiet(cls, level) : cls === want)
+
+// The first pass's state at a spread: i photos used, s spreads used, the last layout's index, spreads since the last
+// full bleed, the last class, white pages used so far, and the class this spread is wanted in.
+interface Step {
+  i: number
+  s: number
+  last: number
+  since: number
+  lastCls: number
+  bl: number
+  want: Want | undefined
+}
+
+// The first pass's value of layout L (index `ki`) for the next `c` photos, before the rest of the book.
+function firstPassValue(L: Layout, ki: number, c: number, { i, s, last, since, lastCls, bl, want }: Step, p: Pace): number {
+  const cls = CLS[L.cls]
+  let v = L.score + 0.1 * noise(p.seed, i * 31 + c, ki) - capCost(L, i, p)
+  if (ki === last) v -= 1.2
+  // a white page is a rest: never on the first or last spread, never two running, and rarely at all
+  if (BLANK[ki]) v -= blankCost(s, last, bl, p)
+  if (cls === lastCls && cls === 1) v -= 0.3
+  if (L.cls === "bleed") v += since >= 3 ? 0.25 : -0.9
+  if (fits(L.cls, want, p.level)) v += 0.42
+  v -= 0.11 * Math.max(0, c - p.roomy) ** 2 // do not sweep the leftovers into one crowded spread
+  if (s === p.S - 1 && L.cls === "dense") v -= 0.9
+  if (s === 0) v += openerValue(L)
+  return v
+}
+
+// What a white page costs on spread s after the layout `last`, with `bl` of them used.
+const blankCost = (s: number, last: number, bl: number, { S, A }: Pace) => (s === 0 || s === S - 1 ? 1.2 : 0.5) + (last >= 0 && BLANK[last] ? 1.0 : 0) + (bl >= A ? 3 : 0)
+
+// What the first pass adds for layout L on the opening spread.
+const openerValue = (L: Layout) => (L.cls === "bleed" ? (L.key === "spread" ? 0.6 : 0.4) : L.cls === "dense" ? -0.7 : L.key.includes("bleed") ? 0.1 : 0)
+
+// The second pass's tally of what it has laid so far: how often each layout, family and building block (`cap`: the
+// most a family may have on the first try), the last layout, and the white pages.
+interface Tally {
+  cap: number
+  usedKey: Record<string, number>
+  usedFam: Record<string, number>
+  usedMod: Record<string, number>
+  prev: Layout | null
+  sinceBleed: number
+  blankRun: number
+  blanks: number
+}
+// Where a spread sits for the second pass: its index, the last index, the class wanted, whether it is the first or
+// last (`edge`), whether the first pass left it a white page, and whether the next spread can only have one.
+interface Spot {
+  idx: number
+  end: number
+  want: Want | undefined
+  edge: boolean
+  wasBlank: boolean | undefined
+  nextMustBlank: boolean
+}
+
+const family = (key: string) => (key.includes("|") ? key.split("|").sort().join("|") : key.replace(/\d-\d/, (m) => m.split("-").sort().join("-")))
+const bigMods = (key: string) => ["tri", "quad", "cols", "rows", "tall", "row:"].filter((m) => key.includes(m))
+
+// The second pass's pick for one spread among its candidates `list` (its photos from `start`); null: none passes.
+function repick(list: Layout[], start: number, spot: Spot, t: Tally, p: Pace): Layout | null {
+  let pick: Layout | null = null,
+    pv = -1e9
+  // passes relax in order: the one-fifth cap, then how far apart full bleeds sit, then white pages
+  for (const pass of [0, 1, 2, 3]) {
+    for (const L of list) {
+      if (rhythmSkips(L, pass, spot, t, p) || whiteSkips(L, pass, start, spot, t, p)) continue
+      const v = secondPassValue(L, start, spot, t, p)
+      if (v > pv) {
+        pv = v
+        pick = L
+      }
+    }
+    if (pick) break
+  }
+  return pick
+}
+
+// Whether pass `pass` leaves L out for the book's rhythm: a repeat, a white page where none may be, full bleeds too
+// close, a family used up.
+function rhythmSkips(L: Layout, pass: number, { edge, wasBlank }: Spot, { prev, blanks, sinceBleed, usedFam, cap }: Tally, { A }: Pace): boolean {
+  if (prev && L.key === prev.key) return true
+  // only a spread the first pass already left with a white page may have one, and never the first or last
+  if (BLANK[keyAt(L.key)] && pass < 3 && (!wasBlank || blanks >= A || edge)) return true
+  if (L.cls === "bleed" && sinceBleed < (pass >= 2 ? 1 : 3)) return true
+  return pass === 0 && (usedFam[family(L.key)] || 0) >= cap
+}
+
+// Whether pass `pass` leaves L out for its white pages or for the photos' captions and crops.
+function whiteSkips(L: Layout, pass: number, start: number, { nextMustBlank }: Spot, { blankRun }: Tally, p: Pace): boolean {
+  // white pages: never two spreads running if there is a choice, never three
+  if (BLANK[keyAt(L.key)] && blankRun >= (pass < 3 ? 1 : 2)) return true
+  if (BLANK[keyAt(L.key)] && nextMustBlank && pass < 3) return true
+  // a layout that would lose a caption, or crop a photo marked "whole", only when nothing else is left
+  return pass < 3 && capCost(L, start, p) > 0
+}
+
+// The second pass's value of L for the spread at `spot` (its photos from `start`).
+function secondPassValue(L: Layout, start: number, { idx, end, want }: Spot, t: Tally, p: Pace): number {
+  let v = L.score + 0.14 * noise(p.seed + 7, start, keyAt(L.key)) - capCost(L, start, p)
+  v = repeatsOff(v, L, t)
+  if (fits(L.cls, want, p.level)) v += 0.42
+  if (L.cls === "bleed") v += 0.25
+  if (idx === 0) v += L.cls === "bleed" ? (L.key === "spread" ? 0.6 : 0.4) : L.key.includes("bleed") ? 0.1 : 0
+  if (idx === end && (L.key.includes("small") || L.key.includes("low"))) v -= 0.2
+  return v
+}
+
+// `v` less what L repeats of the book so far: its layout, its family, its weight and its building blocks.
+function repeatsOff(v: number, L: Layout, { usedKey, usedFam, usedMod, prev }: Tally): number {
+  v -= 0.45 * (usedKey[L.key] || 0) + 0.3 * (usedFam[family(L.key)] || 0)
+  if (prev && L.heavy !== 0 && L.heavy === prev.heavy) v -= 0.12
+  if (prev && family(L.key) === family(prev.key)) v -= 0.3
+  for (const m of bigMods(L.key)) {
+    v -= 0.14 * (usedMod[m] || 0) // the same building block again and again reads as a template
+    if (prev && prev.key.includes(m)) v -= m === "tri" || m === "quad" ? 0.6 : 0.25
+  }
+  return v
+}
+
+// Count the layout the second pass laid into its tally.
+function tallyLayout(t: Tally, layout: Layout) {
+  t.usedKey[layout.key] = (t.usedKey[layout.key] || 0) + 1
+  t.usedFam[family(layout.key)] = (t.usedFam[family(layout.key)] || 0) + 1
+  for (const m of bigMods(layout.key)) t.usedMod[m] = (t.usedMod[m] || 0) + 1
+  t.sinceBleed = layout.cls === "bleed" ? 0 : t.sinceBleed + 1
+  t.blankRun = BLANK[keyAt(layout.key)] ? t.blankRun + 1 : 0
+  if (t.blankRun) t.blanks++
+  t.prev = layout
 }
 
 /* ───────────────────────── colour helpers ───────────────────────── */
@@ -898,81 +1019,109 @@ function withCaptions(book: Book): Book {
     capH = (CAP_SIZE * CAP_LINE) / 100
   // the page number sits 2.4 % of the spread width above the foot; a caption ends clear of it
   const capTopMax = 1 - 0.024 * g.k - 0.00625 - 0.014 - capH
+  const room: CapRoom = { capGap, capH, capTopMax }
   const spreads = book.spreads.map((sp0) => {
-    // slots moved to make room for a caption last time go back first, so this can be run any number of times
-    let sp: Spread = sp0.slots.some((s) => s.base)
-      ? {
-          ...sp0,
-          slots: sp0.slots.map((s) => {
-            if (!s.base) return s
-            const { base, ...rest } = s
-            return { ...rest, ...base }
-          }),
-        }
-      : sp0
-    const first = sp.slots.find((s) => s.photoId && caps[s.photoId])
-    if (first && first.mode === "fit" && sp.layout !== "band" && first.page !== "both") {
-      // a caption has a line of its own under its photo; nothing else is ever under that line
-      const mine = sp.slots.filter((s) => s.page === first.page)
-      const lowest = Math.max(...mine.map((s) => s.y + s.h))
-      const foot = first.y + first.h
-      const under = mine.filter((s) => s !== first && s.y >= foot - 0.005)
-      const need = foot + capGap - capTopMax
-      if (under.length) {
-        // frames below it: they move down by the caption's line, and everything on the page gets a little
-        // smaller so the block of photos stays where it was
-        const add = Math.max(0, capGap * 2.3 + capH - (Math.min(...under.map((s) => s.y)) - foot))
-        const top = Math.min(...mine.map((s) => s.y))
-        const x0 = Math.min(...mine.map((s) => s.x)),
-          x1 = Math.max(...mine.map((s) => s.x + s.w))
-        const f = (lowest - top - add) / (lowest - top)
-        const cx = (x0 + x1) / 2
-        if (add > 0)
-          sp = {
-            ...sp,
-            slots: sp.slots.map((s) =>
-              s.page !== first.page
-                ? s
-                : { ...s, base: { x: s.x, y: s.y, w: s.w, h: s.h }, x: cx + (s.x - cx) * f, y: top + (s.y - top) * f + (under.includes(s) ? add : 0), w: s.w * f, h: s.h * f },
-            ),
-          }
-      } else if (need > 0.0005) {
-        // it reaches the foot of the page: everything on that page closes up a little towards the top
-        const b = g.box(first.page === "R" ? 1 : 0)
-        const top = Math.min(b.y, ...mine.map((s) => s.y))
-        const f = (capTopMax - capGap - top) / (lowest - top)
-        const cx = b.x + b.w / 2
-        sp = {
-          ...sp,
-          slots: sp.slots.map((s) =>
-            s.page !== first.page ? s : { ...s, base: { x: s.x, y: s.y, w: s.w, h: s.h }, x: cx + (s.x - cx) * f, y: top + (s.y - top) * f, w: s.w * f, h: s.h * f },
-          ),
-        }
-      }
-    }
-    let caption: Caption | null = null
+    const sp = roomForCaption(unmoved(sp0), caps, g, room)
     const wanted = sp.slots.some((s) => s.photoId && caps[s.photoId])
-    for (const s of sp.slots) {
-      const text = s.photoId && caps[s.photoId]
-      if (!text) continue
-      if (s.mode === "fit" || sp.layout === "band") {
-        // under the photo, on its left edge (a band runs off the paper, so its caption starts at the margin)
-        caption = { text, page: s.page === "both" || !s.page ? "L" : s.page, x: Math.max(s.x, g.mx), y: s.y + s.h + capGap, w: Math.max(Math.min(s.w, 0.5 - g.mx - g.mi), 0.16), under: true }
-      } else {
-        // full page or full spread: caption goes on the empty facing page, if there is one
-        const [Lm, Rm] = sp.layout.includes("|") ? sp.layout.split("|") : ["x", "x"]
-        const side = Lm === "empty" ? 0 : Rm === "empty" ? 1 : -1
-        if (side >= 0) {
-          const b = g.box(side)
-          // on the facing page, at the foot: its last line ends where a caption under a photo would
-          caption = { text, page: side ? "R" : "L", x: side ? b.x : b.x, y: capTopMax + capH, w: b.w, under: false, alignEnd: !side }
-        }
-      }
-      if (caption) break
-    }
+    const caption = captionOf(sp, caps, g, room)
     return { ...sp, caption, captionDropped: wanted && !caption }
   })
   return { ...book, spreads, pageCount: spreads.length * 2 }
+}
+
+// Where captions go on a spread: the gap under a photo, a caption's line height, the lowest a caption may start.
+interface CapRoom {
+  capGap: number
+  capH: number
+  capTopMax: number
+}
+
+// slots moved to make room for a caption last time go back first, so this can be run any number of times
+function unmoved(sp0: Spread): Spread {
+  return sp0.slots.some((s) => s.base)
+    ? {
+        ...sp0,
+        slots: sp0.slots.map((s) => {
+          if (!s.base) return s
+          const { base, ...rest } = s
+          return { ...rest, ...base }
+        }),
+      }
+    : sp0
+}
+
+// `sp` with room made under its first captioned photo, when that one is framed on a page of its own.
+function roomForCaption(sp: Spread, caps: Record<string, string>, g: Geom, { capGap, capH, capTopMax }: CapRoom): Spread {
+  const first = sp.slots.find((s) => s.photoId && caps[s.photoId])
+  if (first && first.mode === "fit" && sp.layout !== "band" && first.page !== "both") {
+    // a caption has a line of its own under its photo; nothing else is ever under that line
+    const mine = sp.slots.filter((s) => s.page === first.page)
+    const lowest = Math.max(...mine.map((s) => s.y + s.h))
+    const foot = first.y + first.h
+    const under = mine.filter((s) => s !== first && s.y >= foot - 0.005)
+    const need = foot + capGap - capTopMax
+    if (under.length) {
+      // frames below it: they move down by the caption's line, and everything on the page gets a little
+      // smaller so the block of photos stays where it was
+      const add = Math.max(0, capGap * 2.3 + capH - (Math.min(...under.map((s) => s.y)) - foot))
+      const top = Math.min(...mine.map((s) => s.y))
+      const x0 = Math.min(...mine.map((s) => s.x)),
+        x1 = Math.max(...mine.map((s) => s.x + s.w))
+      const f = (lowest - top - add) / (lowest - top)
+      const cx = (x0 + x1) / 2
+      if (add > 0)
+        sp = {
+          ...sp,
+          slots: sp.slots.map((s) =>
+            s.page !== first.page
+              ? s
+              : { ...s, base: { x: s.x, y: s.y, w: s.w, h: s.h }, x: cx + (s.x - cx) * f, y: top + (s.y - top) * f + (under.includes(s) ? add : 0), w: s.w * f, h: s.h * f },
+          ),
+        }
+    } else if (need > 0.0005) {
+      // it reaches the foot of the page: everything on that page closes up a little towards the top
+      const b = g.box(first.page === "R" ? 1 : 0)
+      const top = Math.min(b.y, ...mine.map((s) => s.y))
+      const f = (capTopMax - capGap - top) / (lowest - top)
+      const cx = b.x + b.w / 2
+      sp = {
+        ...sp,
+        slots: sp.slots.map((s) =>
+          s.page !== first.page ? s : { ...s, base: { x: s.x, y: s.y, w: s.w, h: s.h }, x: cx + (s.x - cx) * f, y: top + (s.y - top) * f, w: s.w * f, h: s.h * f },
+        ),
+      }
+    }
+  }
+  return sp
+}
+
+// The caption of the spread's first captioned photo that has a place for one; null: none has.
+function captionOf(sp: Spread, caps: Record<string, string>, g: Geom, room: CapRoom): Caption | null {
+  let caption: Caption | null = null
+  for (const s of sp.slots) {
+    const text = s.photoId && caps[s.photoId]
+    if (!text) continue
+    if (s.mode === "fit" || sp.layout === "band") {
+      // under the photo, on its left edge (a band runs off the paper, so its caption starts at the margin)
+      caption = { text, page: s.page === "both" || !s.page ? "L" : s.page, x: Math.max(s.x, g.mx), y: s.y + s.h + room.capGap, w: Math.max(Math.min(s.w, 0.5 - g.mx - g.mi), 0.16), under: true }
+    } else {
+      caption = facingCaption(text, sp.layout, g, room)
+    }
+    if (caption) break
+  }
+  return caption
+}
+
+// full page or full spread: caption goes on the empty facing page, if there is one
+function facingCaption(text: string, layout: string, g: Geom, { capH, capTopMax }: CapRoom): Caption | null {
+  const [Lm, Rm] = layout.includes("|") ? layout.split("|") : ["x", "x"]
+  const side = Lm === "empty" ? 0 : Rm === "empty" ? 1 : -1
+  if (side >= 0) {
+    const b = g.box(side)
+    // on the facing page, at the foot: its last line ends where a caption under a photo would
+    return { text, page: side ? "R" : "L", x: side ? b.x : b.x, y: capTopMax + capH, w: b.w, under: false, alignEnd: !side }
+  }
+  return null
 }
 
 interface CoverSpec {
@@ -1039,15 +1188,47 @@ export function planBook(photos: Photo[], opts: PlanOptions = {}): Book {
   const page = { ...FORMATS[format] }
   const g = geom({ page })
   const n = photos.length
-  const d = density || (n <= 20 ? 2.4 : 2.6)
-  let S = pages ? Math.round(pages / 2) : Math.round(n / d)
-  S = Math.max(Math.ceil(n / 5), Math.min(n, S), 1)
+  const S = spreadsWanted(n, pages, density)
   const plan: Plan = {
     format,
     page,
     // span: may this photo run across the gutter? true / false when someone has looked (photo.gutterSafe), else undefined
     photos: Object.fromEntries(photos.map((p) => [p.id, { ratio: p.ratio, focus: p.focus || { x: 0.5, y: 0.5 }, span: p.gutterSafe }])),
   }
+  const groups = groupPhotos(photos, S, g, seed, captions)
+  const spreads = groups.map((gr, i) =>
+    buildSpread(
+      plan,
+      `${slug || "b"}-s${i + 1}`,
+      gr.layout.key,
+      photos.slice(gr.start, gr.start + gr.n).map((p) => p.id),
+    ),
+  )
+  const cover = planCover(photos, coverPhoto, coverPhotoId, { design: coverDesign, title, year, color })
+  const bookColor = cover.design === "A" || cover.design === "D" ? cover.wash : cover.color
+  const book: Book = {
+    slug, title, year, note, format, page, seed, captions,
+    photos: plan.photos,
+    spreads,
+    nextSpread: groups.length + 1,
+    cover,
+    color: bookColor,
+    ink: inkOn(bookColor),
+    pageCount: spreads.length * 2,
+  } // prettier-ignore
+  return withCaptions(book)
+}
+
+// How many spreads a book of n photos is asked for: from `pages`, else by the photos per spread (`density`).
+function spreadsWanted(n: number, pages: number | undefined, density: number | undefined): number {
+  const d = density || (n <= 20 ? 2.4 : 2.6)
+  const S = pages ? Math.round(pages / 2) : Math.round(n / d)
+  return Math.max(Math.ceil(n / 5), Math.min(n, S), 1)
+}
+
+// The photos grouped into spreads, each with its layout; S: the spreads asked for.
+function groupPhotos(photos: Photo[], S: number, g: Geom, seed: number, captions: Record<string, string>): Group[] {
+  const n = photos.length
   // No page is left white. A photo has a spread to itself only when it may run across the gutter, so a set
   // with few of those cannot fill as many spreads as were asked for: the book then gets shorter, never holed.
   const sequence = (s: number, level: number) =>
@@ -1064,33 +1245,18 @@ export function planBook(photos: Photo[], opts: PlanOptions = {}): Book {
   let groups: Group[] | null = null
   for (let s = S; s >= Math.ceil(n / MAX_GROUP) && s >= 1 && !groups; s--) groups = sequence(s, 2)
   if (!groups) groups = sequence(S, 1) as Group[]
-  const spreads = groups.map((gr, i) =>
-    buildSpread(
-      plan,
-      `${slug || "b"}-s${i + 1}`,
-      gr.layout.key,
-      photos.slice(gr.start, gr.start + gr.n).map((p) => p.id),
-    ),
-  )
-  const cover = coverFrom(coverPhoto ? [coverPhoto, ...photos] : photos, {
-    design: coverDesign,
+  return groups
+}
+
+// The book's cover: `coverPhoto` (a photo for the cover only) when given, else the photo `coverPhotoId`, else the first.
+function planCover(photos: Photo[], coverPhoto: Photo | undefined, coverPhotoId: string | undefined, { design, title, year, color }: Omit<CoverSpec, "photoId">): Cover {
+  return coverFrom(coverPhoto ? [coverPhoto, ...photos] : photos, {
+    design,
     photoId: coverPhoto ? coverPhoto.id : coverPhotoId || need(photos[0]).id,
     title,
     year,
     color,
   })
-  const bookColor = cover.design === "A" || cover.design === "D" ? cover.wash : cover.color
-  const book: Book = {
-    slug, title, year, note, format, page, seed, captions,
-    photos: plan.photos,
-    spreads,
-    nextSpread: groups.length + 1,
-    cover,
-    color: bookColor,
-    ink: inkOn(bookColor),
-    pageCount: spreads.length * 2,
-  } // prettier-ignore
-  return withCaptions(book)
 }
 
 // (core/engine.js 746: the editor's operations below it are not ported, spec rd-shelf 1)
@@ -1266,11 +1432,7 @@ function spreadEl(book: Book, spreadIndex: number, { photosById, res = 640, foli
     root.dataset.cls = sp.cls
   }
   // the book's own paper colour, and its type in the kit's tone on a dark one (`SpreadPaper`'s `paperTypeVars`)
-  if (sp?.ground) {
-    root.dataset.ground = sp.ground
-    root.style.setProperty("--page", sp.ground)
-    for (const [k, v] of Object.entries(paperTypeVars(sp.ground))) root.style.setProperty(k, v)
-  }
+  if (sp?.ground) groundOn(root, sp.ground)
   const papers = { L: el("div", "ps-pb-paper ps-pb-paper-l"), R: el("div", "ps-pb-paper ps-pb-paper-r") }
   root.append(papers.L, papers.R)
   if (face) for (const side of sides) holdFace(papers[side], side, res, (r) => face(book, spreadIndex + 1, side, r))
@@ -1279,6 +1441,22 @@ function spreadEl(book: Book, spreadIndex: number, { photosById, res = 640, foli
     root.append(el("div", "ps-pb-gutter"))
     return root
   }
+  layDesign(root, sp, photosById, res)
+  if (sp.caption) root.append(captionEl(sp.caption, k2))
+  if (folios && !sp.items) foliosOn(root, sp.layout, spreadIndex, k2)
+  root.append(el("div", "ps-pb-gutter"))
+  return root
+}
+
+// The paper colour `ground` on the spread `root`, with the type tones that read on it.
+function groundOn(root: HTMLElement, ground: string) {
+  root.dataset.ground = ground
+  root.style.setProperty("--page", ground)
+  for (const [k, v] of Object.entries(paperTypeVars(ground))) root.style.setProperty(k, v)
+}
+
+// What Design laid on spread `sp`, appended to `root`: the master's items, then the slots and texts in layer order.
+function layDesign(root: HTMLElement, sp: Spread, photosById: PhotosById, res: PhotoSize) {
   // the master's items under everything Design laid (Designer spec rd-demo-1 4.6)
   for (const it of sp.items ?? []) root.append(itemEl(it))
   const texts = sp.texts ?? []
@@ -1291,19 +1469,21 @@ function spreadEl(book: Book, spreadIndex: number, { photosById, res = 640, foli
     if (s.photoId) root.append(slotEl(s, need(photosById[s.photoId]), s.photoId, res))
   })
   textsAt(sp.slots.length)
-  if (sp.caption) {
-    const c = el("div", "ps-pb-caption" + (sp.caption.alignEnd ? " is-end" : "") + (sp.caption.under ? "" : " is-foot"), `left:${pct(sp.caption.x)};top:${pct(sp.caption.y)};width:${pct(sp.caption.w)};font-size:${(CAP_SIZE / k2).toFixed(3)}cqw`)
-    c.textContent = sp.caption.text
-    root.append(c)
-  }
-  if (folios && !sp.items) {
-    const [Lm, Rm] = sp.layout === "spread" ? ["bleed", "bleed"] : sp.layout.includes("|") ? sp.layout.split("|") : ["x", "x"]
-    const fs = `font-size:${(1.25 / k2).toFixed(3)}cqw`
-    if (Lm !== "bleed" && Lm !== "tall") root.append(Object.assign(el("div", "ps-pb-folio ps-pb-folio-l", fs), { textContent: String(spreadIndex * 2 + 1) }))
-    if (Rm !== "bleed" && Rm !== "tall") root.append(Object.assign(el("div", "ps-pb-folio ps-pb-folio-r", fs), { textContent: String(spreadIndex * 2 + 2) }))
-  }
-  root.append(el("div", "ps-pb-gutter"))
-  return root
+}
+
+// .ps-pb-caption — the spread's caption; `k2` the spread's aspect.
+function captionEl(caption: Caption, k2: number): HTMLElement {
+  const c = el("div", "ps-pb-caption" + (caption.alignEnd ? " is-end" : "") + (caption.under ? "" : " is-foot"), `left:${pct(caption.x)};top:${pct(caption.y)};width:${pct(caption.w)};font-size:${(CAP_SIZE / k2).toFixed(3)}cqw`)
+  c.textContent = caption.text
+  return c
+}
+
+// .ps-pb-folio — the page numbers of spread `spreadIndex`, on each page that does not run to its edges.
+function foliosOn(root: HTMLElement, layout: string, spreadIndex: number, k2: number) {
+  const [Lm, Rm] = layout === "spread" ? ["bleed", "bleed"] : layout.includes("|") ? layout.split("|") : ["x", "x"]
+  const fs = `font-size:${(1.25 / k2).toFixed(3)}cqw`
+  if (Lm !== "bleed" && Lm !== "tall") root.append(Object.assign(el("div", "ps-pb-folio ps-pb-folio-l", fs), { textContent: String(spreadIndex * 2 + 1) }))
+  if (Rm !== "bleed" && Rm !== "tall") root.append(Object.assign(el("div", "ps-pb-folio ps-pb-folio-r", fs), { textContent: String(spreadIndex * 2 + 2) }))
 }
 
 // .ps-pb-page — one page of a spread, clipped. pageIndex 0 is the left page of the first spread.
@@ -1377,18 +1557,13 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   const { pw, ph } = geom(book)
   const c = book.cover
   const photo = photosById[c.photoId]
-  const sw = spineWidthCm(book)
-  // how far down the spine the title runs (% of its height): the scrim behind the type ends just below it
-  const spineType = Math.min(c.design === "D" ? 60 : 72, c.title.length * 0.7 * 46 * (sw / ph)) + 6
-  const root = el("div", `ps-pb-cover ps-pb-cover-${c.design} ps-pb-face-${face}`, `aspect-ratio:${face === "spine" ? sw : pw}/${ph};--spine-type:${spineType.toFixed(1)}%;--cloth:${c.color};--stamp:${c.ink};--on-photo:${c.onPhoto === "ink" ? "#121311" : "#fff"};--on-spine:${c.onSpine === "ink" ? "#121311" : "#fff"};--spine-dim:${c.onSpine === "ink" ? 1.06 : 0.8};--weave:${luminance(c.color) > 0.3 ? 0.012 : 0.035}`)
-  root.dataset.design = c.design
-  root.dataset.face = face
+  const root = coverRoot(c, face, pw, ph, spineWidthCm(book))
   const wrap = c.design === "A" || c.design === "D"
   // the photograph, in its area (`into`: the front, design B's plate, design D's top, a wrapped spine's holder), which
   // holds the photo's colour until the picture arrives and keeps it when it does not; the title is drawn at once
   // (Designer Spec rd-demo-book-1 5). A cover whose photo has no colour and fails to load is drawn in the book's
   // colour (the cover's own `--cloth` ground): the image goes, and with it design B's plate (spec rd-shelf 4.6)
-  const img = (into: HTMLElement, cls: string, pos: string) => {
+  const img: CoverImg = (into, cls, pos) => {
     const pic = need(photo)
     const i = el("img", cls) as HTMLImageElement
     i.alt = ""
@@ -1409,84 +1584,119 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   const yearText = c.year && String(c.title).includes(String(c.year)) ? "" : String(c.year)
 
   if (face === "front") {
-    if (c.design === "A") {
-      const pic = need(photo)
-      img(root, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
-      const t = el("div", "ps-pb-cover-title")
-      t.textContent = c.title
-      const y = el("div", "ps-pb-cover-year")
-      y.textContent = yearText
-      if (c.scrim) root.append(el("div", "ps-pb-cover-scrim" + (c.titleAt === "top" ? " is-top" : "")))
-      const box = el("div", "ps-pb-cover-low" + (c.titleAt === "top" ? " is-top" : ""))
-      box.append(t, y)
-      root.append(box)
-    } else if (c.design === "B") {
-      const pic = need(photo)
-      const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${pic.ratio}`)
-      plate.style.width = `min(${pic.ratio < 1 ? 46 : 62}cqw, ${(54 * pic.ratio).toFixed(1)}cqh)`
-      img(plate, "", "")
-      const t = el("div", "ps-pb-cover-title")
-      t.textContent = c.title
-      t.style.fontSize = `${Math.max(4.8, Math.min(8.6, 150 / Math.max(10, titleLen))).toFixed(2)}cqw`
-      const y = el("div", "ps-pb-cover-year")
-      y.textContent = yearText
-      const inner = el("div", "ps-pb-cover-in")
-      inner.append(plate, t, y)
-      root.append(inner)
-    } else if (c.design === "C") {
-      const t = el("div", "ps-pb-cover-title")
-      // the title is the design: as large as the cover allows, set on the margin grid, low left
-      const fit = setTitle(c.title, 81, (62 * ph) / pw)
-      const lines = fit.lines
-      t.style.fontSize = `${fit.size.toFixed(2)}cqw`
-      for (const l of lines) {
-        const line = el("span")
-        line.textContent = l
-        t.append(line)
-      }
-      const y = el("div", "ps-pb-cover-year")
-      y.textContent = yearText
-      const inner = el("div", "ps-pb-cover-in")
-      inner.append(t, y)
-      root.append(inner)
-    } else {
-      const top = el("div", "ps-pb-cover-top")
-      const pic = need(photo)
-      img(top, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
-      const band = el("div", "ps-pb-cover-band")
-      const t = el("div", "ps-pb-cover-title")
-      t.textContent = c.title
-      // a tall cover is narrow, so its band title is set a little larger against the width
-      t.style.fontSize = `${Math.min(5.2 * Math.max(1, (ph / pw) * 0.92), 62 / (emWidth(c.title) * 0.92)).toFixed(2)}cqw`
-      const y = el("div", "ps-pb-cover-year")
-      y.textContent = yearText
-      band.append(t, y)
-      root.append(top, band)
-    }
-  } else if (face === "spine") {
-    if (wrap) {
-      const holder = el("div", "ps-pb-spine-photo")
-      // the slice just left of the front cover, as if the photograph wrapped round
-      img(holder, "", "4% 50%")
-      root.append(holder)
-      if (c.design === "D") root.append(el("div", "ps-pb-spine-band"))
-    }
-    const t = el("div", "ps-pb-spine-title")
-    t.textContent = c.title
-    // fit along the spine height (cqh) and across its width (cqw)
-    t.style.fontSize = `min(${wrap ? 46 : 50}cqw, ${(wrap && c.design === "D" ? 58 : 70) / (titleLen * 0.56)}cqh)`
-    const y = el("div", "ps-pb-spine-year")
-    y.textContent = yearText
-    root.append(t, y)
-  } else {
-    if (c.design === "D") root.append(el("div", "ps-pb-cover-band"))
-    // the maker's mark on the back: one dot, the dot of the Polka logo
-    const mark = el("div", "ps-pb-cover-mark")
-    mark.append(el("i", "ps-pb-dot"))
-    root.append(mark)
-  }
+    if (c.design === "A") frontA(root, c, photo, img, yearText)
+    else if (c.design === "B") frontB(root, c, photo, img, yearText, titleLen)
+    else if (c.design === "C") frontC(root, c, yearText, pw, ph)
+    else frontD(root, c, photo, img, yearText, pw, ph)
+  } else if (face === "spine") spineFace(root, c, wrap, img, yearText, titleLen)
+  else backFace(root, c)
   if (!wrap) root.prepend(el("div", "ps-pb-cloth"))
   return root
+}
+
+// Puts the cover's photograph `into` an area as an image of class `cls`, its object position `pos` (see renderCover).
+type CoverImg = (into: HTMLElement, cls: string, pos: string) => void
+
+// The cover's box for `face` (`sw`: the spine's width): its shape, and the cloth, stamp and type colours as variables.
+function coverRoot(c: Cover, face: CoverFace, pw: number, ph: number, sw: number): HTMLElement {
+  // how far down the spine the title runs (% of its height): the scrim behind the type ends just below it
+  const spineType = Math.min(c.design === "D" ? 60 : 72, c.title.length * 0.7 * 46 * (sw / ph)) + 6
+  const root = el("div", `ps-pb-cover ps-pb-cover-${c.design} ps-pb-face-${face}`, `aspect-ratio:${face === "spine" ? sw : pw}/${ph};--spine-type:${spineType.toFixed(1)}%;--cloth:${c.color};--stamp:${c.ink};--on-photo:${c.onPhoto === "ink" ? "#121311" : "#fff"};--on-spine:${c.onSpine === "ink" ? "#121311" : "#fff"};--spine-dim:${c.onSpine === "ink" ? 1.06 : 0.8};--weave:${luminance(c.color) > 0.3 ? 0.012 : 0.035}`)
+  root.dataset.design = c.design
+  root.dataset.face = face
+  return root
+}
+
+// Front, design A: the photograph to the edges, the title on it.
+function frontA(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string) {
+  const pic = need(photo)
+  img(root, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
+  const t = el("div", "ps-pb-cover-title")
+  t.textContent = c.title
+  const y = el("div", "ps-pb-cover-year")
+  y.textContent = yearText
+  if (c.scrim) root.append(el("div", "ps-pb-cover-scrim" + (c.titleAt === "top" ? " is-top" : "")))
+  const box = el("div", "ps-pb-cover-low" + (c.titleAt === "top" ? " is-top" : ""))
+  box.append(t, y)
+  root.append(box)
+}
+
+// Front, design B: the photograph as a plate on the cloth, the title under it.
+function frontB(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string, titleLen: number) {
+  const pic = need(photo)
+  const plate = el("div", "ps-pb-cover-plate", `aspect-ratio:${pic.ratio}`)
+  plate.style.width = `min(${pic.ratio < 1 ? 46 : 62}cqw, ${(54 * pic.ratio).toFixed(1)}cqh)`
+  img(plate, "", "")
+  const t = el("div", "ps-pb-cover-title")
+  t.textContent = c.title
+  t.style.fontSize = `${Math.max(4.8, Math.min(8.6, 150 / Math.max(10, titleLen))).toFixed(2)}cqw`
+  const y = el("div", "ps-pb-cover-year")
+  y.textContent = yearText
+  const inner = el("div", "ps-pb-cover-in")
+  inner.append(plate, t, y)
+  root.append(inner)
+}
+
+// Front, design C: type alone.
+function frontC(root: HTMLElement, c: Cover, yearText: string, pw: number, ph: number) {
+  const t = el("div", "ps-pb-cover-title")
+  // the title is the design: as large as the cover allows, set on the margin grid, low left
+  const fit = setTitle(c.title, 81, (62 * ph) / pw)
+  const lines = fit.lines
+  t.style.fontSize = `${fit.size.toFixed(2)}cqw`
+  for (const l of lines) {
+    const line = el("span")
+    line.textContent = l
+    t.append(line)
+  }
+  const y = el("div", "ps-pb-cover-year")
+  y.textContent = yearText
+  const inner = el("div", "ps-pb-cover-in")
+  inner.append(t, y)
+  root.append(inner)
+}
+
+// Front, design D: the photograph on top, the title in a band under it.
+function frontD(root: HTMLElement, c: Cover, photo: Photo | undefined, img: CoverImg, yearText: string, pw: number, ph: number) {
+  const top = el("div", "ps-pb-cover-top")
+  const pic = need(photo)
+  img(top, "ps-pb-cover-photo", `${pic.focus.x * 100}% ${pic.focus.y * 100}%`)
+  const band = el("div", "ps-pb-cover-band")
+  const t = el("div", "ps-pb-cover-title")
+  t.textContent = c.title
+  // a tall cover is narrow, so its band title is set a little larger against the width
+  t.style.fontSize = `${Math.min(5.2 * Math.max(1, (ph / pw) * 0.92), 62 / (emWidth(c.title) * 0.92)).toFixed(2)}cqw`
+  const y = el("div", "ps-pb-cover-year")
+  y.textContent = yearText
+  band.append(t, y)
+  root.append(top, band)
+}
+
+// The spine: the wrapped photograph's slice (designs A and D), the title along it, the year.
+function spineFace(root: HTMLElement, c: Cover, wrap: boolean, img: CoverImg, yearText: string, titleLen: number) {
+  if (wrap) {
+    const holder = el("div", "ps-pb-spine-photo")
+    // the slice just left of the front cover, as if the photograph wrapped round
+    img(holder, "", "4% 50%")
+    root.append(holder)
+    if (c.design === "D") root.append(el("div", "ps-pb-spine-band"))
+  }
+  const t = el("div", "ps-pb-spine-title")
+  t.textContent = c.title
+  // fit along the spine height (cqh) and across its width (cqw)
+  t.style.fontSize = `min(${wrap ? 46 : 50}cqw, ${(wrap && c.design === "D" ? 58 : 70) / (titleLen * 0.56)}cqh)`
+  const y = el("div", "ps-pb-spine-year")
+  y.textContent = yearText
+  root.append(t, y)
+}
+
+// The back: design D's band, and the maker's mark.
+function backFace(root: HTMLElement, c: Cover) {
+  if (c.design === "D") root.append(el("div", "ps-pb-cover-band"))
+  // the maker's mark on the back: one dot, the dot of the Polka logo
+  const mark = el("div", "ps-pb-cover-mark")
+  mark.append(el("i", "ps-pb-dot"))
+  root.append(mark)
 }
 
 export { geom as _geom, LABELS }

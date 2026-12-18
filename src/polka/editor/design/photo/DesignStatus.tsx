@@ -1,12 +1,13 @@
 import { StatusLine } from '../../../kit'
 import { MOVING } from '../../state/photoMoving'
 import { PLACING, REPLACING, useDesignSentence } from './designStatus'
-import { useLayoutNote } from './layoutNote'
+import { ONLY_ONE_LAYOUT, useLayoutNote } from './layoutNote'
 
 /**
  * Design's status line (Designer parity rd-prod-w3 M306, M308, M319): the kit's `StatusLine` at the table's top
  * centre (`pk-table-status`, as `CarryStatus` stands) while crop is on or a frame waits for its photo from the tray;
- * otherwise, for a while after `Shift ]` / `Shift [`, the layout that came. Put in the table's `over`.
+ * otherwise, for a while after `Shift ]` / `Shift [`, the layout that came, or that only one fits (M331). Put in the
+ * table's `over`.
  */
 export function DesignStatus() {
   const sentence = useDesignSentence()
@@ -19,8 +20,14 @@ export function DesignStatus() {
         key={`layout-${String(note.id)}`}
         className={note.out ? 'pk-table-status is-out' : 'pk-table-status'}
       >
-        {`Layout ${String(note.position)} of ${String(note.total)}, `}
-        <b>{note.name}</b>
+        {note.only ? (
+          ONLY_ONE_LAYOUT
+        ) : (
+          <>
+            {`Layout ${String(note.position)} of ${String(note.total)}, `}
+            <b>{note.name}</b>
+          </>
+        )}
       </StatusLine>
     )
   }

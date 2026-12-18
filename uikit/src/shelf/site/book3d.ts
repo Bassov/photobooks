@@ -183,21 +183,26 @@ export function renderViewSide(book: Book, v: number, side: "L" | "R", { photosB
     holdFace(paper, side, res, (r) => face(book, v, side, r))
     return paper
   }
-  const end = () => {
-    const e = div("ps-b3d-paper ps-b3d-paper-end")
-    e.style.setProperty("--b3d-end", endColor(book))
-    return e
-  }
-  if (view.kind === "title") {
-    if (side === "L") return end()
-    return div(
-      "ps-b3d-paper ps-b3d-paper-title",
-      `<div class="ps-t${book.title.length > 16 ? " is-long" : ""}">${esc(book.title)}</div><div class="ps-r"></div>` +
-        (author ? `<div class="ps-a">${esc(author)}</div>` : "") +
-        `<div class="ps-y">${esc(book.year)}</div>`,
-    )
-  }
-  if (side === "R") return end()
+  if (view.kind === "title") return side === "L" ? endPaper(book) : titlePaper(book, author)
+  return side === "R" ? endPaper(book) : colophonPaper(book, author, credit)
+}
+// the end paper: the book's colour
+function endPaper(book: Book): HTMLElement {
+  const e = div("ps-b3d-paper ps-b3d-paper-end")
+  e.style.setProperty("--b3d-end", endColor(book))
+  return e
+}
+// the title spread's right page
+function titlePaper(book: Book, author: string): HTMLElement {
+  return div(
+    "ps-b3d-paper ps-b3d-paper-title",
+    `<div class="ps-t${book.title.length > 16 ? " is-long" : ""}">${esc(book.title)}</div><div class="ps-r"></div>` +
+      (author ? `<div class="ps-a">${esc(author)}</div>` : "") +
+      `<div class="ps-y">${esc(book.year)}</div>`,
+  )
+}
+// the end spread's left page
+function colophonPaper(book: Book, author: string, credit: string): HTMLElement {
   const { w, h } = book.page
   return div(
     "ps-b3d-paper ps-b3d-paper-colophon",
@@ -258,6 +263,66 @@ interface LeafEls {
   bc: HTMLDivElement
 }
 type Handler = (arg: unknown, book: Book3D) => void
+// what the leaves in the air throw on the pages either side, gathered leaf by leaf (Book3D._applyLeaves)
+interface LeafCast {
+  castR: number
+  castL: number
+  reachR: number
+  reachL: number
+  firstRight: number
+  lastLeft: number
+}
+function tallyLeaf(cast: LeafCast, i: number, t: number, a: number, bow: number) {
+  if (t < 0.02) {
+    if (cast.firstRight < 0) cast.firstRight = i
+  } else if (t > 0.98) cast.lastLeft = i
+  else {
+    // how far over the page the leaf reaches, and how much light it takes from it
+    const up = Math.sin(rad(Math.min(180, a))),
+      over = Math.abs(Math.cos(rad(a))) * bow
+    if (a < 90 && up > 0.05) {
+      cast.castR = Math.max(cast.castR, Math.min(1, up * 2.2))
+      cast.reachR = Math.max(cast.reachR, over)
+    } else if (a >= 90 && up > 0.05) {
+      cast.castL = Math.max(cast.castL, Math.min(1, up * 2.2))
+      cast.reachL = Math.max(cast.reachL, over)
+    }
+  }
+}
+// The two ends on screen of the edge the book stands on, for its ground shadow (Book3D._shadow)
+function groundEnds(pts: Vec3[], cam: Camera): [[number, number], [number, number]] {
+  let maxY = -1e9,
+    minY = 1e9
+  for (const p of pts) {
+    maxY = Math.max(maxY, p[1])
+    minY = Math.min(minY, p[1])
+  }
+  const thr = maxY - Math.max(3, 0.06 * (maxY - minY))
+  // the points that touch the ground, on screen
+  const base: [number, number][] = []
+  let x0 = 1e9,
+    x1 = -1e9
+  for (const p of pts) {
+    if (p[1] < thr) continue
+    const q = proj(p, cam)
+    base.push(q)
+    x0 = Math.min(x0, q[0])
+    x1 = Math.max(x1, q[0])
+  }
+  // The shadow lies along the near edge of the footprint. A book turned to the viewer has that edge
+  // running into depth, so on screen it is not level: take its two ends (the lowest ground point on each
+  // side) and lay the shadow from one to the other instead of drawing it flat under the lowest corner.
+  const mid = (x0 + x1) / 2
+  let Lq: [number, number] | null = null,
+    Rq: [number, number] | null = null
+  for (const q of base) {
+    if (q[0] <= mid) {
+      if (!Lq || q[1] > Lq[1]) Lq = q
+    } else if (!Rq || q[1] > Rq[1]) Rq = q
+  }
+  if (!Lq || !Rq) Lq = Rq = base.reduce((m, q) => (q[1] > m[1] ? q : m))
+  return [Lq, Rq]
+}
 
 export class Book3D {
   book: Book
@@ -498,21 +563,10 @@ export class Book3D {
   _raster(first = false) {
     if (!first && (!this.el.isConnected || this.pose === "flat")) return
     const dpr = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1
-    // .ps-b3d is only translated, so its box on screen over its laid-out width is the camera's magnification
-    const w = first ? 0 : this.el.getBoundingClientRect().width
-    const P = (this.cam || camera).P
-    const persp = first ? 1 : w > 0 ? w / this.W : P / Math.max(1, P - this.p.z.x - this.p.out.x)
-    const mag = Math.max(0.2, this.p.sc.x * persp)
-    const side = Math.max(this.W, this.H)
-    const step = (v: number, cap: number) => Math.max(1, Math.min(Math.ceil(v * 4 - 0.02) / 4, cap))
-    // 1.4 texels per screen pixel reads as sharp as flat type at 1x and 2x; a 3x screen needs a little more (measured)
-    let rs = CHROMIUM ? step(dpr * mag * (dpr > 2.5 ? 1.75 : 1.4), Math.min(6.5, 2600 / side)) : step(mag * 1.05, 3)
+    const mag = this._mag(first)
     // leaves: only for a book out of the row; a dozen of them are drawn at once, so a phone gets less than a desk
     const out = this.pose !== "spine" && this.pose !== "pile"
-    let rsl = !out ? 1 : CHROMIUM ? step(dpr * mag * 1.1, Math.min(4, (COARSE ? 720 : 1500) / side)) : step(mag * 1.05, 2)
-    // going down a little is not worth laying the faces out again
-    if (rs < this.rs && rs > this.rs * 0.74) rs = this.rs
-    if (rsl < this.rsl && rsl > this.rsl * 0.74 && out) rsl = this.rsl
+    const [rs, rsl] = this._scales(dpr, mag, out)
     const st = this.el.style
     if (rs !== this.rs) {
       this.rs = rs
@@ -528,13 +582,36 @@ export class Book3D {
       st.setProperty("--irsl", (1 / rsl).toFixed(6))
     }
     if (first) return
-    const px = mag * dpr // screen pixels per layout pixel
+    this._rasterFiles(mag * dpr, out)
+  }
+  // the larger files, once a face is shown at px screen pixels per layout pixel
+  _rasterFiles(px: number, out: boolean) {
     // a spine shows its photo over the book's whole height: a strip of the 640 file's short side is not enough
     if (!this._sharpSpine && this.H * px > 460) {
       this._sharpSpine = true
       upgrade(this.spineFace, 1600, 640)
     }
     if (out && this.W * px > 600) this.sharpen()
+  }
+  // the camera's magnification of the book times the scale it is held at
+  _mag(first: boolean) {
+    // .ps-b3d is only translated, so its box on screen over its laid-out width is the camera's magnification
+    const w = first ? 0 : this.el.getBoundingClientRect().width
+    const P = (this.cam || camera).P
+    const persp = first ? 1 : w > 0 ? w / this.W : P / Math.max(1, P - this.p.z.x - this.p.out.x)
+    return Math.max(0.2, this.p.sc.x * persp)
+  }
+  // the raster scales [rs, rsl] for a magnification
+  _scales(dpr: number, mag: number, out: boolean): [number, number] {
+    const side = Math.max(this.W, this.H)
+    const step = (v: number, cap: number) => Math.max(1, Math.min(Math.ceil(v * 4 - 0.02) / 4, cap))
+    // 1.4 texels per screen pixel reads as sharp as flat type at 1x and 2x; a 3x screen needs a little more (measured)
+    let rs = CHROMIUM ? step(dpr * mag * (dpr > 2.5 ? 1.75 : 1.4), Math.min(6.5, 2600 / side)) : step(mag * 1.05, 3)
+    let rsl = !out ? 1 : CHROMIUM ? step(dpr * mag * 1.1, Math.min(4, (COARSE ? 720 : 1500) / side)) : step(mag * 1.05, 2)
+    // going down a little is not worth laying the faces out again
+    if (rs < this.rs && rs > this.rs * 0.74) rs = this.rs
+    if (rsl < this.rsl && rsl > this.rsl * 0.74 && out) rsl = this.rsl
+    return [rs, rsl]
   }
 
   _covers(v: number) {
@@ -654,13 +731,36 @@ export class Book3D {
   }
 
   _apply() {
+    const p = this.p
+    const cover = Math.max(0, p.cover.x)
+    this._applyTransforms(cover)
+    const ajar = cover > 0.4
+    if (ajar !== this._ajar) {
+      this._ajar = ajar
+      this.el.classList.toggle("is-ajar", ajar)
+    }
+    this._applyShelved(ajar)
+    if (!ajar && this._forget) {
+      this._forget = false
+      this.rp = 0
+      for (const sp of this.leaf) sp.snap(0)
+    }
+
+    // leaves: all hinge on the cover's axis; turned ones rest fanned against the cover
+    if (this.leafEls && ajar) this._applyLeaves(this.leafEls, cover)
+
+    this._applyLight(cover, ajar)
+    this._shadow()
+  }
+
+  // the transforms of the book, its tip, its body and its front cover
+  _applyTransforms(cover: number) {
     const p = this.p,
       { H } = this
     const x = p.x.x,
       y = p.y.x,
       z = p.z.x,
-      ry = p.ry.x,
-      cover = Math.max(0, p.cover.x)
+      ry = p.ry.x
     this.el.style.transform = `translate3d(${x.toFixed(2)}px,${(y - H - p.lift.x).toFixed(2)}px,${(z + p.out.x).toFixed(2)}px)`
     this.tipEl.style.transform = Math.abs(p.tip.x) > 0.01 ? `rotateX(${(-p.tip.x).toFixed(2)}deg)` : ""
     const sc = p.sc.x
@@ -670,11 +770,15 @@ export class Book3D {
       `rotateY(${ry.toFixed(2)}deg)` +
       (Math.abs(sc - 1) > 0.0005 ? ` scale3d(${sc.toFixed(4)},${sc.toFixed(4)},${sc.toFixed(4)})` : "")
     this.front.style.transform = cover > 0.01 ? `rotateY(${(-cover).toFixed(2)}deg)` : ""
-    const ajar = cover > 0.4
-    if (ajar !== this._ajar) {
-      this._ajar = ajar
-      this.el.classList.toggle("is-ajar", ajar)
-    }
+  }
+
+  _applyShelved(ajar: boolean) {
+    const p = this.p,
+      { H } = this
+    const y = p.y.x,
+      z = p.z.x,
+      ry = p.ry.x,
+      sc = p.sc.x
     // standing still in the row with the eye between its foot and top: the back board's inner face is hidden by
     // the front board (book3d.css hides it then). Its own camera only: the global one may be the hand's.
     const still = (v: number) => Math.abs(v) <= 0.01
@@ -697,74 +801,62 @@ export class Book3D {
       this._shelved = shelved
       this.el.classList.toggle("is-shelved", shelved)
     }
-    if (!ajar && this._forget) {
-      this._forget = false
-      this.rp = 0
-      for (const sp of this.leaf) sp.snap(0)
-    }
+  }
 
-    // leaves: all hinge on the cover's axis; turned ones rest fanned against the cover
-    if (this.leafEls && ajar) {
-      const fl = Math.max(0, Math.min(1, p.flat.x))
-      const squash = 1 - 0.97 * fl
-      // the inside of the cover comes up with the pages, or it would cover them when the book lies flat
-      const sq = squash.toFixed(3)
-      if (sq !== this._sq) {
-        this._sq = sq
-        this.el.style.setProperty("--sq", sq)
-      }
-      const fan = p.fan.x
-      let castR = 0,
-        castL = 0,
-        reachR = 0,
-        reachL = 0,
-        firstRight = -1,
-        lastLeft = -1
-      for (const [i, { leaf, f, b }] of this.leafEls.entries()) {
-        const sp = this.leaf[i]
-        if (!sp) continue
-        const t = sp.x
-        const restAngle = Math.max(0, cover - (i + 1) * fan - 0.6 * (1 - fl) - 0.03)
-        const e = t * t * (3 - 2 * t)
-        // unturned leaves lift a little as the thumb gets near, so the block looks loose
-        const lift = t <= 0 ? Math.max(0, 1 - (i - this.rp * this.N)) * 1.3 * (1 - p.flat.x) : 0
-        const a = e * restAngle + lift
-        const d = (this.board + this.gap * (i + 1)) * squash + 0.35
-        // paper in the air bows: seen from the front it reaches less far than a stiff board would
-        const bow = 1 - 0.4 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 2 * (1 - p.flat.x)
-        // a leaf with another lying on it stops a hair short, so its edge never shows past the one on top
-        const under = i + 1 < this.leafEls.length ? 0.016 * Math.max(0, Math.min(1, this.leaf[i + 1]?.x ?? 0)) : 0
-        const sx = bow - under
-        leaf.style.transform = `rotateY(${(-a).toFixed(2)}deg) translateZ(${(-d).toFixed(2)}px)` + (sx < 0.999 ? ` scaleX(${sx.toFixed(4)})` : "")
-        // same light as the boards: a leaf in the air turns away from it and comes back
-        const la = rad(ry - a),
-          sn = Math.sin(la),
-          cs = Math.cos(la)
-        // paper in the air curls away from the light at the hinge, however it faces
-        const curl = 0.13 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * (1 - fl)
-        f.style.setProperty("--sh", Math.min(0.4, shadeOf(sn, 0, cs) * 0.9 + 0.012 * (1 - fl) + curl).toFixed(3))
-        b.style.setProperty("--sh", Math.min(0.4, shadeOf(-sn, 0, -cs) * 0.9 + 0.012 * (1 - fl) + curl).toFixed(3))
-        if (t < 0.02) {
-          if (firstRight < 0) firstRight = i
-        } else if (t > 0.98) lastLeft = i
-        else {
-          // how far over the page the leaf reaches, and how much light it takes from it
-          const up = Math.sin(rad(Math.min(180, a))),
-            over = Math.abs(Math.cos(rad(a))) * bow
-          if (a < 90 && up > 0.05) {
-            castR = Math.max(castR, Math.min(1, up * 2.2))
-            reachR = Math.max(reachR, over)
-          } else if (a >= 90 && up > 0.05) {
-            castL = Math.max(castL, Math.min(1, up * 2.2))
-            reachL = Math.max(reachL, over)
-          }
-        }
-      }
-      // the pages on either side receive the shadow of whatever is in the air above them
-      this._cast("R", firstRight >= 0 ? this.leafEls[firstRight]?.fc : this.blockCast, castR * (1 - fl), reachR)
-      this._cast("L", lastLeft >= 0 ? this.leafEls[lastLeft]?.bc : this.frontCast, castL * (1 - fl), reachL)
+  _applyLeaves(leafEls: LeafEls[], cover: number) {
+    const p = this.p
+    const fl = Math.max(0, Math.min(1, p.flat.x))
+    const squash = 1 - 0.97 * fl
+    // the inside of the cover comes up with the pages, or it would cover them when the book lies flat
+    const sq = squash.toFixed(3)
+    if (sq !== this._sq) {
+      this._sq = sq
+      this.el.style.setProperty("--sq", sq)
     }
+    const fan = p.fan.x
+    const cast: LeafCast = { castR: 0, castL: 0, reachR: 0, reachL: 0, firstRight: -1, lastLeft: -1 }
+    for (const [i, els] of leafEls.entries()) {
+      const sp = this.leaf[i]
+      if (!sp) continue
+      const t = sp.x
+      const { a, bow } = this._applyLeaf(i, els, t, cover, fan, fl, squash, leafEls.length)
+      tallyLeaf(cast, i, t, a, bow)
+    }
+    // the pages on either side receive the shadow of whatever is in the air above them
+    this._cast("R", cast.firstRight >= 0 ? leafEls[cast.firstRight]?.fc : this.blockCast, cast.castR * (1 - fl), cast.reachR)
+    this._cast("L", cast.lastLeft >= 0 ? leafEls[cast.lastLeft]?.bc : this.frontCast, cast.castL * (1 - fl), cast.reachL)
+  }
 
+  // one leaf's transform and shades; returns its angle and bow
+  _applyLeaf(i: number, { leaf, f, b }: LeafEls, t: number, cover: number, fan: number, fl: number, squash: number, n: number) {
+    const p = this.p
+    const restAngle = Math.max(0, cover - (i + 1) * fan - 0.6 * (1 - fl) - 0.03)
+    const e = t * t * (3 - 2 * t)
+    // unturned leaves lift a little as the thumb gets near, so the block looks loose
+    const lift = t <= 0 ? Math.max(0, 1 - (i - this.rp * this.N)) * 1.3 * (1 - p.flat.x) : 0
+    const a = e * restAngle + lift
+    const d = (this.board + this.gap * (i + 1)) * squash + 0.35
+    // paper in the air bows: seen from the front it reaches less far than a stiff board would
+    const bow = 1 - 0.4 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 2 * (1 - p.flat.x)
+    // a leaf with another lying on it stops a hair short, so its edge never shows past the one on top
+    const under = i + 1 < n ? 0.016 * Math.max(0, Math.min(1, this.leaf[i + 1]?.x ?? 0)) : 0
+    const sx = bow - under
+    leaf.style.transform = `rotateY(${(-a).toFixed(2)}deg) translateZ(${(-d).toFixed(2)}px)` + (sx < 0.999 ? ` scaleX(${sx.toFixed(4)})` : "")
+    // same light as the boards: a leaf in the air turns away from it and comes back
+    const la = rad(p.ry.x - a),
+      sn = Math.sin(la),
+      cs = Math.cos(la)
+    // paper in the air curls away from the light at the hinge, however it faces
+    const curl = 0.13 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * (1 - fl)
+    f.style.setProperty("--sh", Math.min(0.4, shadeOf(sn, 0, cs) * 0.9 + 0.012 * (1 - fl) + curl).toFixed(3))
+    b.style.setProperty("--sh", Math.min(0.4, shadeOf(-sn, 0, -cs) * 0.9 + 0.012 * (1 - fl) + curl).toFixed(3))
+    return { a, bow }
+  }
+
+  // the shades of the boards and the page block
+  _applyLight(cover: number, ajar: boolean) {
+    const p = this.p,
+      ry = p.ry.x
     // light
     const c = Math.cos(rad(ry)),
       s = Math.sin(rad(ry))
@@ -788,8 +880,6 @@ export class Book3D {
     set("sh-fore", Math.min(0.5, shadeOf(c, 0, -s) + 0.08))
     set("sh-top", 0.04)
     set("sh-bot", 0.5)
-
-    this._shadow()
   }
 
   _cast(side: "L" | "R", el: HTMLElement | undefined, v: number, reach = 0) {
@@ -854,37 +944,7 @@ export class Book3D {
   }
   _shadow() {
     if (!this.shSoft || !this.shContact) return
-    const pts = this._points()
-    let maxY = -1e9,
-      minY = 1e9
-    for (const p of pts) {
-      maxY = Math.max(maxY, p[1])
-      minY = Math.min(minY, p[1])
-    }
-    const thr = maxY - Math.max(3, 0.06 * (maxY - minY))
-    // the points that touch the ground, on screen
-    const base: [number, number][] = []
-    let x0 = 1e9,
-      x1 = -1e9
-    for (const p of pts) {
-      if (p[1] < thr) continue
-      const q = proj(p, this.cam || camera)
-      base.push(q)
-      x0 = Math.min(x0, q[0])
-      x1 = Math.max(x1, q[0])
-    }
-    // The shadow lies along the near edge of the footprint. A book turned to the viewer has that edge
-    // running into depth, so on screen it is not level: take its two ends (the lowest ground point on each
-    // side) and lay the shadow from one to the other instead of drawing it flat under the lowest corner.
-    const mid = (x0 + x1) / 2
-    let Lq: [number, number] | null = null,
-      Rq: [number, number] | null = null
-    for (const q of base) {
-      if (q[0] <= mid) {
-        if (!Lq || q[1] > Lq[1]) Lq = q
-      } else if (!Rq || q[1] > Rq[1]) Rq = q
-    }
-    if (!Lq || !Rq) Lq = Rq = base.reduce((m, q) => (q[1] > m[1] ? q : m))
+    const [Lq, Rq] = groundEnds(this._points(), this.cam || camera)
     const w = Math.max(8, Math.hypot(Rq[0] - Lq[0], Rq[1] - Lq[1]))
     const ang = Lq === Rq ? 0 : Math.atan2(Rq[1] - Lq[1], Rq[0] - Lq[0])
     const lift = Math.max(0, this.p.lift.x)
