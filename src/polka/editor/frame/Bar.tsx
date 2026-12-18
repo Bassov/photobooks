@@ -24,6 +24,8 @@ import { displayBookTitle, normalizeBookTitleInput } from '../../../project'
 import { useFinishButton } from '../../finish/useFinishButton'
 import { TopBarView } from '../../kitFrame'
 import { useBarMaking } from '../making/makingModel'
+import { leaveMaster } from '../masters/edit/leave'
+import { useMasterEdit } from '../masters/state/edit'
 import { setMode, useMode } from '../state/mode'
 import { back, useView } from '../state/view'
 import { loadKeyFont } from './keyFont'
@@ -55,6 +57,7 @@ function rename(project: ProjectSessionSnapshot, title: string): void {
 export function Bar({ onSize }: { onSize: () => void }) {
   const { view } = useView()
   const mode = useMode()
+  const editing = useMasterEdit()
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const history = useSyncExternalStore(
     subscribeHistory,
@@ -83,14 +86,22 @@ export function Bar({ onSize }: { onSize: () => void }) {
     }
   }, [project.libraryOpen])
 
+  // a master's page sits on Design's table over the view it was opened from (M317): its bar reads `‹ Whole book`
+  const onMaster = editing !== null && mode === 'design'
+  const toBooks = view === 'book' && !onMaster
+
   return (
     <TopBarView
-      view={view === 'book' ? 'book' : 'spread'}
+      view={toBooks ? 'book' : 'spread'}
       mode={mode}
       onMode={setMode}
       onBack={() => {
-        if (view === 'book') void leaveEditorForLibrary()
-        else back()
+        if (toBooks) {
+          void leaveEditorForLibrary()
+          return
+        }
+        if (onMaster) leaveMaster()
+        back()
       }}
       title={displayBookTitle(book.title)}
       onRename={(title) => {
