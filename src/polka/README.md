@@ -8,3 +8,4 @@
 - Book faces stay the book's (D9): no `--font-book`, `pk-book`, `Newsreader` here.
 - No imports of `src/ui/` or `src/editor/*.tsx`; old trees never import this one.
 - Checks: `pnpm check:polka-tree` (T1–T6) and `.dependency-cruiser.cjs`. More of the kit comes in by a wave's Spec, one door line at a time.
+- To add a door line, edit `scripts/polka-tree.doors.mjs` (each door's `modules`, its T6 `allow`, its `heldBack` parts with why); do not read the script. Each T1/T6 finding ends in `; fix:` naming the key and entry to change.
