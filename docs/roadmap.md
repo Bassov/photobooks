@@ -272,6 +272,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 **Review cut:** someone else gets their own library and site. **Kit-first:** Designer drafts the P5 kit pages (onboarding / account, own library + site, hosting / connect) before items are sliced (call D6); `printer-presets` and `connect-own-hosting` have a partial kit (Settings → Print presets / Hosting rows). `onboarding-others` is held in `docs/backlog/` until then.
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
+- [ ] [feature] [design-r113-changed-panel](roadmap/P5/design-r113-changed-panel.md) — Bug: /next-roadmap-item design-r113-changed-panel
 - [ ] [lite] [tray-remove-timer](roadmap/P5/tray-remove-timer.md) — Bug: /next-roadmap-item tray-remove-timer
 - [ ] [lite] [bookstore-yield-flake](roadmap/P5/bookstore-yield-flake.md) — Bug: /next-roadmap-item bookstore-yield-flake
 - [ ] [lite] [rd-book-custom-cell](roadmap/P5/rd-book-custom-cell.md) — Bug: /next-roadmap-item rd-book-custom-cell
