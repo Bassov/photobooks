@@ -107,9 +107,10 @@ function Open({ spreadId }: { spreadId: string }) {
 
 /**
  * The Layouts sheet beside the table in Arrange (Spec rd-prod-w2 §10 P15c, UI ref "03"): the kit's `LayoutsSheet`
- * over the open spread, opened by the bar's `All layouts`, closed by it, its close button, Esc or leaving the spread. The pager's turn (rd-prod-w2-2 §5) keeps it open with
- * its tab and chip (`useSheet`'s store) and draws the new spread's sheet at once: keyed by the spread, the list
- * starts at its top, a template's menu is closed and a layout under the pointer is dropped.
+ * over the open spread, opened by the bar's `All layouts`, closed by it, its close button, Esc or leaving the
+ * spread. The pager's turn (rd-prod-w2-2 §5) keeps it open with its tab and chip (`useSheet`'s store) and draws the
+ * new spread's sheet at once: keyed by the spread, the list starts at its top, a template's menu is closed and a
+ * layout under the pointer is dropped.
  */
 export function SheetHost() {
   const { view, spreadId } = useView()
