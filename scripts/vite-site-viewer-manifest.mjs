@@ -31,11 +31,17 @@ const PRELOAD_FACE = /-latin-wght-normal\.woff2$/
 export const KIT_PUBLIC_DIR = 'uikit/public'
 
 /**
- * The chrome face (Schibsted Grotesk, `--font-ui` and `--font-mono`; Latin and
- * Latin Extended, no Cyrillic): emitted from the kit's public dir next to the
- * book faces, so the site serves them from `viewer/fonts/`.
+ * The chrome faces (Schibsted Grotesk, `--font-ui` and `--font-mono`; the
+ * reader's title face Newsreader, upright and italic, with its licence, M295;
+ * Latin and Latin Extended, no Cyrillic): emitted from the kit's public dir
+ * next to the book faces, so the site serves them from `viewer/fonts/`.
  */
 export const CHROME_FACES = [
+  'fonts/OFL-Newsreader.txt',
+  'fonts/newsreader-latin-ext-opsz-italic.woff2',
+  'fonts/newsreader-latin-ext-opsz-normal.woff2',
+  'fonts/newsreader-latin-opsz-italic.woff2',
+  'fonts/newsreader-latin-opsz-normal.woff2',
   'fonts/schibsted-grotesk-latin-ext-wght-normal.woff2',
   'fonts/schibsted-grotesk-latin-wght-normal.woff2',
 ]

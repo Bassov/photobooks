@@ -232,16 +232,20 @@ describe('openedSpreads: the phone’s cards (D40)', () => {
     // lake: spread 1's right page is blank, spread 2 a panorama across the gutter
     const data = bookPage('lake')
     const spreads = openedSpreads(data, 'lake')
-    const sides = spreads.map((s) => s.slots.map((sl) => [sl.x, sl.w]))
+    // each page's card is as wide as its frames (8 % margins), so the kit's narrow reader brings it closer (M296)
+    const round = (n: number) => Math.round(n * 1000) / 1000
+    const sides = spreads.map((s) =>
+      s.slots.map((sl) => [round(sl.x), round(sl.w)]),
+    )
     expect(sides).toEqual([
-      [[0.5, 0.5]],
-      [[0, 0.5]],
+      [[0.54, 0.42]],
+      [[0.04, 0.42]],
       [[0, 1]],
       [
-        [0, 0.5],
-        [0.5, 0.5],
+        [0.04, 0.42],
+        [0.54, 0.42],
       ],
-      [[0, 0.5]],
+      [[0.04, 0.42]],
     ])
     for (const s of spreads) {
       expect(s.ground).toBe(data.entry.paper)
@@ -251,6 +255,40 @@ describe('openedSpreads: the phone’s cards (D40)', () => {
         expect(slot.focus).toEqual({ x: 0.5, y: 0.5 })
       }
     }
+  })
+})
+
+describe('openedSpreads: a card’s slot is its page’s frames, clipped to the page (M296)', () => {
+  it('joins the frames on a page, cuts bleed at the page’s edges, skips a frame off the page', () => {
+    const data = bookPage('lake')
+    const { widthMm: w, heightMm: h } = data.book.settings.trim
+    const frame = (id: string, x: number, width: number, y = 10) => ({
+      id,
+      rect: { x, y, width, height: 20 },
+      z: 0,
+    })
+    const spreads = data.book.spreads.map((spread, i) =>
+      i === 3
+        ? {
+            ...spread,
+            frames: [
+              frame('bleeds-left', -10, 10 + 0.2 * w),
+              frame('joins', 0.1 * w, 0.2 * w),
+              frame('below', 0.5 * w, 0.4 * w, h),
+              frame('above', 0.5 * w, 0.4 * w, -20),
+              frame('bleeds-right', 1.4 * w, 0.6 * w + 10),
+            ],
+          }
+        : spread,
+    )
+    const book = { ...data.book, spreads }
+    const slots = openedSpreads({ ...data, book }, 'lake')[3]?.slots ?? []
+    const round = (n: number) => Math.round(n * 1000) / 1000
+    const id = spreads[3]?.id ?? ''
+    expect(slots.map((sl) => [sl.id, round(sl.x), round(sl.w)])).toEqual([
+      [`${id}-left`, 0, 0.15],
+      [`${id}-right`, 0.7, 0.3],
+    ])
   })
 })
 
