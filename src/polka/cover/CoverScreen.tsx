@@ -12,6 +12,8 @@ import {
   type CoverTextSlot,
 } from '../kitCover'
 import { CarryLayer } from '../editor/spread/CarryLayer'
+import { coverSentence } from './carryStatus'
+import { CarryStatus } from './CarryStatus'
 import { swatchesOf } from './colours'
 import { coverOf, measureOf, wordOf } from './coverModel'
 import { CoverPhotoHost } from './CoverPhotoHost'
@@ -72,7 +74,7 @@ function textSlot(text: TextState): CoverTextSlot {
  * and adds no file (P38c); a pick in the Design or the Colour group is the book's design or cloth, one step each
  * (P35b), and redraws any mark standing on the faces. The front's photo is selected, cropped,
  * replaced and removed beside the front (`CoverPhotoHost`, P34d), and the front takes a carried tray photo
- * (`useCoverDrop` under P13's `CarryLayer`). The pager's Next and → walk on (P36b); Esc with nothing picked goes
+ * (`useCoverDrop` under P13's `CarryLayer`) and, while it is carried, the status line says so (`CarryStatus`, M290). The pager's Next and → walk on (P36b); Esc with nothing picked goes
  * back to the whole book.
  */
 export function CoverScreen() {
@@ -118,6 +120,9 @@ export function CoverScreen() {
         words={words}
         onNext={onNext}
         canAdd={false}
+      />
+      <CarryStatus
+        sentence={coverSentence(book.cover.style.design === 'type')}
       />
       <CarryLayer />
     </>
