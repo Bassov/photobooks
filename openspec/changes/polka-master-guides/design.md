@@ -13,7 +13,9 @@
 
 ## Touch-set & Test Plan
 
-- Files: `src/polka/editor/masters/items/{useGuideItem.ts,useGuideItem.test.ts,GuideItems.tsx,GuideItems.test.tsx,ItemsLayer.tsx}`,
-  `src/polka/editor/design/slots/MasterItems.tsx`, `e2e/polka-master-guides.spec.ts`.
+- Files: `src/polka/editor/masters/items/useGuideItem.ts`, `src/polka/editor/masters/items/useGuideItem.test.ts`,
+  `src/polka/editor/masters/items/GuideItems.tsx`, `src/polka/editor/masters/items/GuideItems.test.tsx`,
+  `src/polka/editor/masters/items/ItemsLayer.tsx`, `src/polka/editor/masters/items/useItemMenu.ts` (`sayLine`
+  exported), `src/polka/editor/design/slots/MasterItems.tsx`, `e2e/polka-master-guides.spec.ts`.
 - Tests: unit — lookup, Override / Hide, status, toast, Ctrl Shift press, right click, no master guide. e2e — I5,
   I7, I9 guide part; hidden guide paint via `paintProbe`.

@@ -1,8 +1,8 @@
 ## Implementation
 
-- [ ] 1. `useGuideItem.ts` (+ test): master guide lookup, menu store, Override / Hide, capture `contextmenu` and Ctrl / ⌘ Shift `pointerdown`.
-- [ ] 2. `GuideItems.tsx` (+ test) and `ItemMenuAt` taking its action; mount in `design/slots/MasterItems.tsx`.
-- [ ] 3. `e2e/polka-master-guides.spec.ts`: I5, I7, I9 guide part.
+- [x] 1. `useGuideItem.ts` (+ test): master guide lookup, menu store, Override / Hide, capture `contextmenu` and Ctrl / ⌘ Shift `pointerdown`.
+- [x] 2. `GuideItems.tsx` (+ test) and `ItemMenuAt` taking its action; mount in `design/slots/MasterItems.tsx`.
+- [x] 3. `e2e/polka-master-guides.spec.ts`: I5, I7, I9 guide part.
 
 ## Manual test scenarios
 
