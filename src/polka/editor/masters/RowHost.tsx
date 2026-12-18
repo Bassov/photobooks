@@ -39,6 +39,8 @@ import {
   photosOut,
   renameMaster,
 } from './rowActions'
+import { editMaster } from './edit/open'
+import { rowOpener } from './state/edit'
 import { readFolded, writeFolded } from './state/fold'
 
 /** The row's status sentence stands this long (the kit's `SAID_MS`). */
@@ -100,7 +102,8 @@ interface Said {
  * masters, each drawn by the engine (`MasterThumb`) on the kit's grid. `New master`, Rename,
  * `Default for new spreads` and `Delete` go through the book's ops (`rowActions`); the default moved and Del on
  * the default speak in the whole book's status line for 2500 ms; the fold is kept per book. Masters holding photo
- * frames give them to their spreads as the row opens. A click or Enter on a master opens nothing yet (P32a). A
+ * frames give them to their spreads as the row opens. A click or Enter on a master opens its page, and `New master`
+ * opens the new one with its name picked (P32a); back from it the master's cell has the focus. A
  * master in the pointer's hand (`source`) and a press on a master's picture (`onCarry`) are `CarryHost`'s (P31b).
  */
 export function RowHost({
@@ -163,11 +166,12 @@ export function RowHost({
           if (bookId !== null) writeFolded(bookId, f)
         }}
         onNew={() => {
-          // the new master's cell is drawn at once and takes the focus
+          // the new master opens with its name picked (P32a); back from it its cell has the focus
           const letter = flushSync(newMaster)
-          host.current
-            ?.querySelector<HTMLElement>(`.pk-mcell[data-key="${letter}"]`)
-            ?.focus()
+          editMaster(letter, { picked: true, opener: rowOpener(letter) })
+        }}
+        onOpen={(letter) => {
+          editMaster(letter, { opener: rowOpener(letter) })
         }}
         onRename={renameMaster}
         onDefault={(letter) => {

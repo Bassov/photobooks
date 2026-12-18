@@ -8,7 +8,8 @@ import {
 } from '../../../editor/bookStore'
 import { PaperBox, Slot } from '../../kitBook'
 import { DesignTable } from '../../kitDesign'
-import { spreadBox } from '../frame/place'
+import type { Insets } from '../../kitFrame'
+import { spreadBox, TABLE_INSETS } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
 import { useView } from '../state/view'
@@ -41,6 +42,12 @@ export interface DesignHostProps {
   panelRest?: ReactNode
   /** A panel's header words, in place of the kit's (wave 4). */
   headerOf?: PanelHostProps['headerOf']
+  /** The table's name in place of the spread's pages (wave 4: `Master A`). */
+  pages?: string | undefined
+  /** On the paper over the grid, under every frame (wave 4's page-number chips). */
+  onPaper?: ReactNode
+  /** Room the table's fit keeps clear, in place of the editor's (wave 4: the kit's `MASTER_INSETS`). */
+  insets?: Insets | undefined
 }
 
 /**
@@ -56,6 +63,9 @@ export function DesignHost({
   over,
   panelRest,
   headerOf,
+  pages: named,
+  onPaper,
+  insets = TABLE_INSETS,
 }: DesignHostProps) {
   const view = useView()
   const id = spreadId ?? view.spreadId ?? ''
@@ -76,7 +86,7 @@ export function DesignHost({
   const press = usePress(id)
 
   const index = ids.indexOf(id)
-  const pages = index < 0 ? '' : pageLabel(index, ids.length)
+  const pages = named ?? (index < 0 ? '' : pageLabel(index, ids.length))
   const box = spreadBox(trim)
   const { frames, angles } =
     snapshot === undefined
@@ -98,6 +108,8 @@ export function DesignHost({
       >
         {band}
         <TableArea
+          spread
+          insets={insets}
           over={
             <>
               {over}
@@ -112,7 +124,12 @@ export function DesignHost({
                 spreadId={id}
                 width={box.width}
                 parts={{ Box: PaperBox, Slot }}
-                under={<Grid />}
+                under={
+                  <>
+                    <Grid spreadId={id} />
+                    {onPaper}
+                  </>
+                }
               />
             }
             pages={pages}
@@ -126,7 +143,7 @@ export function DesignHost({
             typing={() => <Typing />}
             crop={crop === null ? null : { id: crop, box: <Crop /> }}
           />
-          <Guides />
+          <Guides spreadId={id} />
           <Select spreadId={id} />
         </TableArea>
         <Menu />

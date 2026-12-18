@@ -2,6 +2,7 @@ import {
   effectiveGrid,
   getSpreadPageCount,
   GRID_FIELDS,
+  parentAsSpread,
   parentLetter,
   resolveLayoutGrid,
   spreadParent,
@@ -182,10 +183,19 @@ export interface GridLayout {
 
 /** The engine's resolved grid of `spreadId` as the kit's `GridUnder` takes it; null when the spread is gone. */
 export function gridLayout(book: Book, spreadId: string): GridLayout | null {
-  const index = book.spreads.findIndex((s) => s.id === spreadId)
-  if (index < 0) return null
-  const { values } = resolveLayoutGrid(book, index)
   const { widthMm, heightMm } = book.settings.trim
+  const index = book.spreads.findIndex((s) => s.id === spreadId)
+  if (index < 0) {
+    // a master (wave 4): its own grid over the book's, a pair
+    const parent = book.parents?.find((p) => p.id === spreadId)
+    if (parent === undefined) return null
+    return {
+      grid: designGrid(effectiveGrid(book, parentAsSpread(parent)).values),
+      spreadMm: { w: widthMm * 2, h: heightMm },
+      half: null,
+    }
+  }
+  const { values } = resolveLayoutGrid(book, index)
   const pages = getSpreadPageCount(index, book.spreads.length)
   return {
     grid: designGrid(values),

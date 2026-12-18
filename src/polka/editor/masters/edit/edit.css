@@ -1,0 +1,28 @@
+/* The page numbers' `#` chips over a master's paper (kit MasterSurface.css `.pk-mo-chip`, rule by rule): book content
+   in cqw of the spread, the table's ring 1 px ink 45 %. They are not frames: they take no pointer. */
+.po-master-chips {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.po-master-chip {
+  position: absolute;
+  white-space: nowrap;
+  font: 500 1.1cqw/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent);
+  padding: 0.3cqw 0.55cqw;
+  translate: 0 -50%;
+}
+.po-master-chip[data-align='right'] {
+  translate: -100% -50%;
+}
+.po-master-chip[data-align='center'] {
+  translate: -50% -50%;
+}
+/* a master has no photos line (the kit's MasterSurface.css): the table runs to the window's foot */
+.pk-frame:has(.pk-band) > .pk-frame-tray {
+  display: none;
+}

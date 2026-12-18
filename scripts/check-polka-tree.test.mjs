@@ -1128,6 +1128,8 @@ describe('the Masters door kitMasters.ts', () => {
       'uikit/src/book/Carried/Carried.tsx',
       'uikit/src/frame/ZoomItem/ZoomItem.tsx',
       'uikit/src/frame/SizeButton/sizePopover.ts',
+      // P32a's MasterBar: ZoomItem's camera
+      'uikit/src/frame/Table/Table.tsx',
       ...DESIGN_MODULES.map((m) => `uikit/src/${m}.tsx`),
     ]) {
       expect(reach(ok), ok).toEqual([])
@@ -1141,8 +1143,8 @@ describe('the Masters door kitMasters.ts', () => {
       'uikit/src/design/demo/spreadPanel.ts',
       'uikit/src/book/typesExtra.ts',
       'uikit/src/book/SpreadPaper/SpreadPaper.tsx',
+      // its sheet only (MasterBar's look), never its module
       'uikit/src/frame/SpreadBar/SpreadBar.tsx',
-      'uikit/src/frame/Table/Table.tsx',
       'uikit/src/frame/SizeButton/SizeButton.tsx',
       'uikit/src/frame/demo/sampleBook.ts',
       'uikit/src/sample/photos.ts',
@@ -1153,15 +1155,16 @@ describe('the Masters door kitMasters.ts', () => {
   })
 
   it("holds KM3's parts back, and each T6 reason names the module today's tree reaches first", () => {
-    // MasterInspector passes T6 since P28b opened design/Inspector/Inspector: no longer held back, not yet a line
+    // MasterBar is a door line since P32a; MasterInspector passes T6 but not the app's strict tsc
     expect(Object.keys(MASTERS_HELD_BACK)).toContain(
       'masters/MasterInspector/MasterTextPanel',
     )
+    expect(MASTERS_MODULES).toContain('masters/MasterSurface/MasterBar')
     expect(
       checkClosedDoor(
         ROOT,
         KIT_MASTERS_TS,
-        "export * from '../../uikit/src/masters/MasterInspector/MasterInspector'\n",
+        "export * from '../../uikit/src/masters/MasterSurface/MasterBar'\n",
       ),
     ).toEqual([])
     for (const [m, why] of Object.entries(MASTERS_HELD_BACK)) {

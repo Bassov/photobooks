@@ -3,19 +3,10 @@ import {
   getBookStoreSnapshot,
   subscribeBookStore,
 } from '../../../editor/bookStore'
-import { FIT_BOTTOM_PX, FIT_SIDE_PX, FIT_TOP_PX } from '../../../editor/camera'
 import { Table, type Insets } from '../../kitFrame'
 import { useView } from '../state/view'
-import { spreadBox } from './place'
+import { spreadBox, TABLE_INSETS } from './place'
 import { statusParts, useTableStatus } from './status'
-
-/** Room the fit keeps clear: today's camera (`camera.ts`). */
-const INSETS: Insets = {
-  top: FIT_TOP_PX,
-  right: FIT_SIDE_PX,
-  bottom: FIT_BOTTOM_PX,
-  left: FIT_SIDE_PX,
-}
 
 const readTrim = () => getBookStoreSnapshot().book.settings.trim
 
@@ -26,9 +17,15 @@ const readTrim = () => getBookStoreSnapshot().book.settings.trim
 export function TableArea({
   children,
   over,
+  spread = false,
+  insets = TABLE_INSETS,
 }: {
   children: ReactNode
   over?: ReactNode
+  /** One spread's table whatever the view (wave 4: a master opened from the whole book). */
+  spread?: boolean
+  /** Room the fit keeps clear (wave 4: the kit's `MASTER_INSETS`). */
+  insets?: Insets
 }) {
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
@@ -41,15 +38,15 @@ export function TableArea({
             part.live ? <b key={i}>{part.text}</b> : part.text,
           ),
         }
-  if (view !== 'spread') {
+  if (view !== 'spread' && !spread) {
     return (
-      <Table insets={INSETS} camera={false} bars={over} status={status}>
+      <Table insets={insets} camera={false} bars={over} status={status}>
         {children}
       </Table>
     )
   }
   return (
-    <Table insets={INSETS} bars={over} status={status}>
+    <Table insets={insets} bars={over} status={status}>
       <div className="po-table-spread" style={spreadBox(trim)}>
         {children}
       </div>

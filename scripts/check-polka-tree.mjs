@@ -401,6 +401,8 @@ export const KIT_MASTERS_TS = `${TREE}/kitMasters.ts`
 export const MASTERS_MODULES = Object.freeze([
   'masters/CarriedMaster/useMasterCarry',
   'masters/EditBand/EditBand',
+  // the master's page (rd-prod-w4 §7 P32a)
+  'masters/MasterSurface/MasterBar',
   'masters/MasterMenu/MasterMenu',
   'masters/NameInPlace/NameInPlace',
   'masters/changeWord',
@@ -418,11 +420,10 @@ export const MASTERS_MODULES = Object.freeze([
  * a KM item that fixes one moves it to `MASTERS_MODULES`.
  */
 export const MASTERS_HELD_BACK = Object.freeze({
+  'masters/MasterInspector/MasterInspector':
+    "app strict tsc: its NumberField `unit` under 'exactOptionalPropertyTypes'",
   'masters/ItemMenu/ItemMenu':
     "app strict tsc: its `keys` prop under 'exactOptionalPropertyTypes'",
-  'masters/MasterSurface/MasterBar':
-    'T6: frame/SpreadBar/, and frame/Table/ through frame/ZoomItem/',
-  // masters/MasterInspector/MasterInspector passes T6 since P28b opened design/Inspector/Inspector: KM3 adds its line
   'masters/MasterInspector/MasterTextPanel':
     'T6: design/Inspector/ (FrameSection, Inspector, TextSection, order, styles, values, limits), book/SpreadPaper/Slot',
   'masters/ChangedPanel/ChangedPanel':
@@ -435,6 +436,13 @@ const MASTERS_ALLOW_FOLDERS = Object.freeze([
   'masters',
   'book/Carried',
   'frame/ZoomItem',
+  // `ZoomItem`'s camera (P32a's `MasterBar`): the Design door opens the same folder
+  'frame/Table',
+])
+/** Sheets the Masters door's parts load: the Design door's, and `MasterBar`'s bar look (no module of SpreadBar). */
+const MASTERS_ALLOW_SHEETS = Object.freeze([
+  ...DESIGN_ALLOW_SHEETS,
+  'frame/SpreadBar/SpreadBar.css',
 ])
 /** Single modules, and the `design/` modules `kitDesign.ts` names. */
 const MASTERS_ALLOW_MODULES = Object.freeze([
@@ -446,7 +454,7 @@ const MASTERS_ALLOW_MODULES = Object.freeze([
   ...DESIGN_MODULES,
 ])
 const MASTERS_ALLOW_RE = new RegExp(
-  `${allowBelowKit(MASTERS_ALLOW_FOLDERS, MASTERS_ALLOW_MODULES).source}|^uikit/src/(?:${DESIGN_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
+  `${allowBelowKit(MASTERS_ALLOW_FOLDERS, MASTERS_ALLOW_MODULES).source}|^uikit/src/(?:${MASTERS_ALLOW_SHEETS.map((s) => s.replaceAll('.', '\\.')).join('|')})$`,
 )
 /**
  * Doors whose lines' import closure stays in the kit's closed parts (T6), each

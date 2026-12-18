@@ -256,6 +256,15 @@ describe('gridLayout', () => {
     expect(gridLayout(book(), 'nope')).toBeNull()
   })
 
+  it("a master's id (P32a): its own grid over the book's, a pair", () => {
+    const layout = needLayout(gridLayout(book(), 'm'))
+    expect(layout.spreadMm).toEqual({ w: 560, h: 210 })
+    expect(layout.half).toBeNull()
+    expect(layout.grid.cols).toBe(6)
+    expect(layout.grid.rows).toBe(4)
+    expect(layout.grid.margins.inside).toBe(18)
+  })
+
   it("draws a pair at twice the trim with the engine's numbers", () => {
     const b = book()
     expect(gridLayout(b, 's1')).toEqual({

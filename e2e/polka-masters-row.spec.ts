@@ -17,6 +17,15 @@ const cell = (page: Page, letter: string) =>
 const newMaster = (page: Page) =>
   page.getByRole('button', { name: 'New master' })
 const head = (page: Page) => row(page).getByRole('button', { name: 'Masters' })
+const band = (page: Page) => page.locator('.pk-band')
+
+/** `New master` opens the new master's page (P32a); `Done` comes back to the row with its cell focused. */
+async function addMaster(page: Page) {
+  await newMaster(page).click()
+  await expect(band(page)).toBeVisible()
+  await band(page).getByRole('button', { name: 'Done' }).click()
+  await expect(row(page)).toBeVisible()
+}
 const status = (page: Page) => page.locator('.pk-fp-status')
 
 interface Rect {
@@ -128,7 +137,7 @@ test.describe('polka masters row', () => {
     ).toHaveCount(1)
 
     // more masters wrap by the kit's rule: lines 16 apart
-    for (let i = 0; i < 4; i += 1) await newMaster(page).click()
+    for (let i = 0; i < 4; i += 1) await addMaster(page)
     await expect(cell(page, 'E')).toBeVisible()
     const tops = await row(page)
       .locator('.pk-mrow-cells > [data-key]')
@@ -158,7 +167,7 @@ test.describe('polka masters row', () => {
     page,
   }) => {
     await openDesign(page)
-    await newMaster(page).click()
+    await addMaster(page)
     await expect(cell(page, 'B')).toBeFocused()
     await expect(cell(page, 'B')).toHaveAttribute(
       'aria-label',
@@ -246,7 +255,7 @@ test.describe('polka masters row', () => {
     page,
   }) => {
     await openDesign(page)
-    await newMaster(page).click()
+    await addMaster(page)
     await expect(cell(page, 'B')).toBeFocused()
     await page.keyboard.press('ArrowLeft')
     await expect(cell(page, 'A')).toBeFocused()
@@ -261,14 +270,17 @@ test.describe('polka masters row', () => {
     )
     await page.keyboard.press('Shift+Tab')
     await expect(cell(page, 'A')).toBeFocused()
-    // Shift F10: the master's menu; Enter on a master opens nothing yet (P32a)
+    // Shift F10: the master's menu; Enter on a master opens its page (P32a), Esc comes back to it
     await page.keyboard.press('Shift+F10')
     await expect(page.getByRole('menu')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await cell(page, 'A').focus()
     await page.keyboard.press('Enter')
+    await expect(band(page)).toContainText('Editing master A')
+    await page.keyboard.press('Escape')
     await expect(row(page)).toBeVisible()
+    await expect(cell(page, 'A')).toBeFocused()
 
     // the fold survives a reload
     await head(page).click()

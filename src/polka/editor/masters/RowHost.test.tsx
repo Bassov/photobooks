@@ -16,6 +16,7 @@ import {
 } from '../../../editor/bookStore'
 import { clearToasts, editorToasts } from '../state/toasts'
 import { RowHost, SAID_MS } from './RowHost'
+import { closeMaster, getMasterEdit } from './state/edit'
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 const book = () => getBookStoreSnapshot().book
@@ -70,6 +71,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   clearToasts()
+  closeMaster()
   localStorage.clear()
   vi.useRealTimers()
 })
@@ -127,7 +129,23 @@ describe('RowHost', () => {
       'Chapter',
       'Untitled',
     ])
-    expect(document.activeElement).toBe(cell('C'))
+    // P32a: its page opens with the name picked; back from it the new cell has the focus
+    const made = book().parents?.[2]?.id
+    expect(getMasterEdit()).toEqual({
+      parentId: made,
+      picked: true,
+      opener: '.pk-mcell[data-key="C"]',
+    })
+  })
+
+  it('opens a master’s page on a click, back to its cell', () => {
+    show()
+    fireEvent.click(cell('B'))
+    expect(getMasterEdit()).toEqual({
+      parentId: 'parent-2',
+      picked: false,
+      opener: '.pk-mcell[data-key="B"]',
+    })
   })
 
   it('renames in place with F2', () => {

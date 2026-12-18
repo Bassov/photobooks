@@ -6,6 +6,7 @@ import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
 import { clearToasts } from '../state/toasts'
 import { masterOf } from './mastersModel'
 import { masterTag } from './masterTag'
+import { closeMaster, getMasterEdit } from './state/edit'
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 const letterOf = (i: number) => {
@@ -55,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   clearToasts()
+  closeMaster()
 })
 
 describe('masterTag', () => {
@@ -69,6 +71,17 @@ describe('masterTag', () => {
       'None',
       'Edit master A',
     ])
+  })
+
+  it('Edit master A opens its page, back to this tag', () => {
+    const tag = show(1, '2–3')
+    fireEvent.keyDown(tag, { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit master A' }))
+    expect(getMasterEdit()).toEqual({
+      parentId: 'parent-1',
+      picked: false,
+      opener: '.pk-mtag[aria-label^="Master of pages 2–3:"]',
+    })
   })
 
   it('a spread with no master: None, ticked, and no last row', () => {

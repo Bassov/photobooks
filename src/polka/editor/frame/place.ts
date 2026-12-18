@@ -1,6 +1,20 @@
-import { physicalZoom } from '../../../editor/camera'
+import {
+  FIT_BOTTOM_PX,
+  FIT_SIDE_PX,
+  FIT_TOP_PX,
+  physicalZoom,
+} from '../../../editor/camera'
 import { SPREAD_PX_PER_MM } from '../../../render/frameBox'
+import type { Insets } from '../../kitFrame'
 import type { EditorView } from '../state/view'
+
+/** Room the table's fit keeps clear: today's camera (`camera.ts`). */
+export const TABLE_INSETS: Insets = {
+  top: FIT_TOP_PX,
+  right: FIT_SIDE_PX,
+  bottom: FIT_BOTTOM_PX,
+  left: FIT_SIDE_PX,
+}
 
 /** A spread at 100 %: two pages of the book's trim at physical size, in CSS px (today's camera basis). */
 export function spreadBox(trim: { widthMm: number; heightMm: number }): {
