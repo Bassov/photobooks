@@ -323,7 +323,7 @@ test.describe('polka whole book', () => {
     expect(await ring(page)).toEqual(kitRing)
   })
 
-  test('B3: Delete from the menu says "Pages 6–7 deleted"; Undo puts the spread back', async ({
+  test('B3: Delete from the menu says the kit\'s "Spread deleted" (M304); Undo puts the spread back', async ({
     page,
   }) => {
     await openProduct(page, 20)
@@ -333,7 +333,7 @@ test.describe('polka whole book', () => {
     await cell.getByRole('button', { name: /^Pages 6–7: / }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await expect(spreadCells(page)).toHaveCount(10)
-    const toast = page.getByText('Pages 6–7 deleted')
+    const toast = page.getByText('Spread deleted.', { exact: true })
     await expect(toast).toBeVisible()
     await toastUndo(page).click()
     await expect(spreadCells(page)).toHaveCount(11)
@@ -378,7 +378,9 @@ test.describe('polka whole book', () => {
     await spreadCells(page).nth(3).focus()
     await page.keyboard.press('Delete')
     await expect(spreadCells(page)).toHaveCount(10)
-    await expect(page.getByText('Pages 6–7 deleted')).toBeVisible()
+    await expect(
+      page.getByText('Spread deleted.', { exact: true }),
+    ).toBeVisible()
     await toastUndo(page).click()
     await expect.poll(() => spreadIds(page)).toEqual(before)
 

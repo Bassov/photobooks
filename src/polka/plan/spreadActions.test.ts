@@ -84,7 +84,7 @@ describe('spreadActions', () => {
   it('Delete: the spread goes, the toast says its pages with Undo, which puts it back in place', () => {
     spreadActions.onDelete(1)
     expect(ids()).toEqual(['s0', 's2', 's3'])
-    expect(toasts()).toEqual([{ text: 'Pages 2–3 deleted.', act: 'Undo' }])
+    expect(toasts()).toEqual([{ text: 'Spread deleted.', act: 'Undo' }])
     editorToasts.visible[0]?.action?.onAction?.()
     expect(ids()).toEqual(['s0', 's1', 's2', 's3'])
   })
@@ -93,13 +93,11 @@ describe('spreadActions', () => {
     seedSpreads([spread(0), spread(1, ['a', 'b', 'b']), spread(2), spread(3)])
     spreadActions.onDelete(1)
     expect(said()).toEqual([
-      'Pages 2–3 deleted. Its 2 photos are back in the tray.',
+      'Spread deleted. Its 2 photos are back in the tray.',
     ])
     seedSpreads([spread(0, ['a']), spread(1, ['a', 'b']), spread(2), spread(3)])
     spreadActions.onDelete(1)
-    expect(said()).toEqual([
-      'Pages 2–3 deleted. Its photo is back in the tray.',
-    ])
+    expect(said()).toEqual(['Spread deleted. Its photo is back in the tray.'])
   })
 
   it('Delete of a single page whose neighbour keeps its photos says Page', () => {
