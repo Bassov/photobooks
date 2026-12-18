@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-master-texts
+Status: done
 
 ## Scope
 
@@ -20,7 +21,7 @@ master". D8: no interface size, no 125/150 % checks. D9: book-page fonts Inter, 
 - [ ] Engine: `{spread}` on a master's own page reads the pages of the first spread that takes it, `Spread` when none
       does; `setTextLive` on a master makes the template with no anchor (`layout-geometry` delta).
 - [ ] `e2e/polka-master-texts.spec.ts`: E6, E7, E9 (text part), E10, the live parts, click = 60 × 14 mm, `From
-  photo` off.
+photo` off.
 - **Browser check:** `?ui=polka&testLibrary`, Design, a spread tag's `Edit master A`; Text tool click on the paper:
   a 60 × 14 mm frame typed in; select it: `Text` / `Master A, left page` with Text and Frame sections; Insert `Spread`
   reads the first taking spread's pages; drag it: the spreads of master A follow.
