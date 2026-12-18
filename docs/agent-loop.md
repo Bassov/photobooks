@@ -49,7 +49,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 
 - **Lite track (`[lite]` items):** no `openspec/changes/<slug>`, no plan review, no archive; the item and the PR body (scope, touch-set, Done when) are the plan; `pnpm -s agent finalize <slug>` still runs (if it errors on the missing change: `pnpm roadmap done <slug>`, `check:integrity`, `quality:self-check`, `stamp-green` by hand); A, B, stage 6 review, `ui-review` + browser smoke for UI and thin finish all stay. Apply past ~200 changed lines or needing a spec delta / domain behaviour → re-tag `[feature]`/`[prep]` (or `roadmap add --after`) and run the normal track.
 - **Lite by default (cfix/bug items):** a cfix/bug item (brief `Kind cfix`, or title `Bug:` / `Fix:`) touching ≤3 source files (tests, e2e, docs and its own roadmap file not counted) with no spec delta is re-tagged `[lite]` right after the code map (item `Tag:` + its own `docs/roadmap.md` line together, no other index edits); growing past that re-tags it `[feature]`.
-- Plan review: `pnpm agent review-brief --out <file>`; `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite; docs-only skips the design checklist.
+- Plan review: `openspec-planning-reviewer` once (≤1 re-review); skip on fast-track and lite.
 
 ### 3–4 · Apply, first B
 
@@ -57,8 +57,7 @@ Do not re-list inventory members here. Hand-push always runs C1+A via `ts-rig-ci
 - Visual Done-when / bug → assert paint with `e2e/fixtures/paintProbe.ts` (`topAt` stack, `pixelsAt`), not only DOM presence.
 - Motion is off in e2e by default; a spec that tests motion opts in with `test.use({ reducedMotion: 'no-preference' })` and waits with `e2e/fixtures/animationsSettled.ts`.
 - Negative timing checks use `page.clock` (install + `runFor`), never `page.waitForTimeout` (lint error).
-- Then **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit).
-- Never skip `stryker:diff` on `src/` changes (`agent finish` runs it, 2-run cap). In-scope once: `audit:ci` / `test:lhci`.
+- Then **B** once vs `origin/main` (full current diff). Fix; re-run failed slice; re-A if code changed (still no phase commit). In-scope once: `audit:ci` / `test:lhci`.
 
 ### 5–8 · Phase commits, review
 

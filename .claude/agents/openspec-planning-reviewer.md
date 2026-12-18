@@ -5,25 +5,18 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review OpenSpec planning artifacts (proposal, design when present, tasks) from the parent's brief path; read-only, never edit files.
-
-## Inputs
-
-The brief from `pnpm agent review-brief --out <file>` (change slug, change path, `git diff --stat`, touch-set diff), then `openspec/changes/<id>/` as needed. Never other sessions' transcripts or unrelated tool discovery.
+You review OpenSpec planning artifacts (proposal, design when present, tasks) from the brief `pnpm agent review-brief --out <file>` wrote (change slug, change path, `git diff --stat`, touch-set diff), then `openspec/changes/<id>/` as needed; never other sessions' transcripts or unrelated tool discovery. Read-only, never edit files.
 
 The checklist is `openspec/config.yaml` `rules.proposal`, `rules.design` and `rules.tasks` (from the brief when it passes them; else read only those keys): fail any MUST or limit they state; the lists below add only what they do not say.
 
 ## Proposal checklist
 
-1. **Structure:** links the roadmap item as SoT; has Scope out; Delta/Risk only when clarifying. Flag restated Why / Scope in / Browser / Perf from the roadmap.
-2. **No implementation dump:** fail if API shapes, file trees, pseudocode, or long how-to appear — those belong in design.
-3. **Scope:** Scope out is concrete; any success notes are observable.
-   3b. **Necessary minimum:** flag scope beyond the item, unrequested options/abstractions, padded sections, and plans that re-implement helpers instead of the reuse ladder. Never flag thorough tests as excessive.
+1. **No implementation dump:** fail if API shapes, file trees, pseudocode, or long how-to appear — those belong in design.
+2. **Scope:** Scope out is concrete; any success notes are observable. **Necessary minimum:** flag scope beyond the item, unrequested options/abstractions, padded sections, and plans that re-implement helpers instead of the reuse ladder. Never flag thorough tests as excessive.
 
 ## Design checklist (skip when `design.md` is absent)
 
-1. **Composition:** UI/domain split or module boundaries when code changes; prefer small units over god-files.
-2. **Scope:** no silent expansion beyond proposal; prefer references over inventing layers.
+- UI/domain split or module boundaries when code changes, small units over god-files; no silent expansion beyond proposal, references over invented layers.
 
 ## Output
 
