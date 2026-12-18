@@ -10,20 +10,20 @@ the reference; fix in prod. D8: no interface size, no 125/150 % checks. D9: neve
 
 ## Scope
 
-- [ ] M293 `src/polka/finish/{useSiteFolder.ts,siteModel.ts,SiteCard.tsx}`: a folder chosen on the website card
+- [x] M293 `src/polka/finish/{useSiteFolder.ts,siteModel.ts,SiteCard.tsx}`: a folder chosen on the website card
       answers the run's end on the card: after `The website was not saved` (another program's folder),
       `Choose folder…` turns the card at once into the kit's "Failed, another folder" pressed: `Goes into <folder>/dist…`,
       `Change folder…`, `Save website`, the sheet open. Every path that sets the folder goes through `choose`:
       `Choose folder…` at rest, `Change folder…`, `Choose folder…` after a failure, `Save website` with none chosen.
       A later run's end shows again.
-- [ ] M294 `src/editor/print/checkBook.ts` (new), `src/editor/print/startPrint.ts`, `src/polka/finish/useCheck.ts`:
+- [x] M294 `src/editor/print/checkBook.ts` (new), `src/editor/print/startPrint.ts`, `src/polka/finish/useCheck.ts`:
       the print check reads each photo's pixel size as the tray's low-res count does (decoded this session, else
       the record). A book made from a folder keeps decoded sizes in the session only, so `preflight` found no ppi
       rows. Both callers of the check (the Finish sheet's `checkList`, the old dialog's `checkOpenBook`) read
       `openBookForCheck()`.
-- [ ] Unit: `finishCheck.test.ts` low-res rows (150 / 100 and Generic 200 / 150, the folder record shape),
+- [x] Unit: `finishCheck.test.ts` low-res rows (150 / 100 and Generic 200 / 150, the folder record shape),
       `checkBook.test.ts`, `siteModel.test.ts`, `useSiteFolder.test.ts`, `SiteCard.test.tsx`.
-- [ ] e2e: `e2e/polka-finish-site-check.spec.ts`.
+- [x] e2e: `e2e/polka-finish-site-check.spec.ts`.
 - **Browser check:** the new e2e spec at 1440 × 900 (Playwright, `?ui=polka`).
 
 ## Done when
