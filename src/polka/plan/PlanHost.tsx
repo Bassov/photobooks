@@ -101,13 +101,17 @@ function useMeasure(
     let frame = 0
     const measure = () => {
       frame = 0
-      // a spread's cell: the cover's paper is half of it
-      const cell = grid.querySelector('.pk-fp-cell[data-kind="spread"]')
+      // a pair's cell (the cover's paper is half of it); with none, a single page's half paper twice
+      const pair = grid.querySelector(
+        '.pk-fp-cell[data-kind="spread"]:not([data-side])',
+      )
+      const cell = pair ?? grid.querySelector('.pk-fp-cell[data-kind="spread"]')
       const paper = cell?.querySelector('.pk-fp-paper')
       if (!cell || !paper) {
         return
       }
-      const box = paper.getBoundingClientRect()
+      const half = paper.getBoundingClientRect()
+      const box = pair ? half : { width: half.width * 2, height: half.height }
       const gridBox = grid.getBoundingClientRect()
       const style = getComputedStyle(grid)
       const window = planWindow({
@@ -146,7 +150,9 @@ function useMeasure(
  * cell, the cover's front as the kit's face (`CoverFaceHost`), the endpapers
  * in the cover's cloth with their photos. A spread opens on a click or Enter,
  * the cover on a click (P34a); the endpapers open nothing yet (P36). The "…" menu, Del and
- * Alt ↑ ↓ go through the book's ops (`spreadActions`).
+ * Alt ↑ ↓ go through the book's ops (`spreadActions`). Page 1 and the last
+ * page are the kit's single pages (`singlePages`, P11d): half paper, `Page 1`,
+ * not carried; Alt ↑ ↓ and a press at the ends say why in the book's line.
  */
 export function PlanHost() {
   const { book } = useSyncExternalStore(
@@ -205,6 +211,7 @@ export function PlanHost() {
           above={<MastersAbove />}
           tag={masterTag}
           shuffleOff={() => true}
+          singlePages
           onOpen={(i) => {
             const id = ids[i]
             if (id !== undefined) open(id)
