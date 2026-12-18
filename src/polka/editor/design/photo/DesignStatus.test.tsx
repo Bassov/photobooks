@@ -22,6 +22,7 @@ const BOOK = makeBook({
         makeFrame({ id: 'empty' }),
       ],
     }),
+    makeSpread({ id: 's2', frames: [makeFrame({ id: 'full' })] }),
   ],
 })
 
@@ -59,6 +60,10 @@ describe('designSentence', () => {
     expect(designSentence(BOOK, null, at('full'))).toBe('replacing')
     // a frame gone waits as an empty one
     expect(designSentence(BOOK, null, at('gone'))).toBe('placing')
+    // the frame of its own spread: another spread's frame of that id is not it
+    expect(
+      designSentence(BOOK, null, { spreadId: 's2', frameId: 'full' }),
+    ).toBe('placing')
     expect(designSentence(BOOK, null, { spreadId: 'no', frameId: 'x' })).toBe(
       'placing',
     )

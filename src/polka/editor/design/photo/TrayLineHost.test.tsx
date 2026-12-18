@@ -155,6 +155,13 @@ describe("Design's tray", () => {
 
   it('keeps a tray shown before the choosing, and the cover’s choosing leaves the line alone', () => {
     footer()
+    // a choosing that showed the tray and hid it again leaves nothing behind
+    act(() => {
+      placePhoto('s1', 'f2')
+    })
+    act(() => {
+      cancelReplace()
+    })
     act(() => {
       replaceIn({ cover: true })
     })

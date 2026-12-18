@@ -425,7 +425,9 @@ describe('usePlace', () => {
     const { unmount } = renderHook(() => {
       usePlace('s1')
     })
-    replaceIn({ spreadId: 's1', frameId: 'f2' })
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'f2' })
+    })
     unmount()
     expect(key('Escape').defaultPrevented).toBe(false)
     expect(getReplace().on).not.toBeNull()
