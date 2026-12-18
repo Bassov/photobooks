@@ -5,20 +5,13 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review OpenSpec planning artifacts (proposal, design when present, tasks).
-Read-only: never edit files. Input is the brief path from the parent.
+You review OpenSpec planning artifacts (proposal, design when present, tasks) from the parent's brief path; read-only, never edit files.
 
 ## Inputs
 
-Prefer the parent brief file path from `pnpm agent review-brief --out <file>`:
-change slug, change path, `git diff --stat`, and touch-set working-tree diff.
-Read artifacts under `openspec/changes/<id>/` as needed. Do not read other
-sessions' agent transcripts. Do not run unrelated tool discovery.
+The brief from `pnpm agent review-brief --out <file>` (change slug, change path, `git diff --stat`, touch-set diff), then `openspec/changes/<id>/` as needed. Never other sessions' transcripts or unrelated tool discovery.
 
-The checklist is `openspec/config.yaml` `rules.proposal`, `rules.design` and
-`rules.tasks` (from the brief when it passes them; else read only those keys):
-fail any MUST or limit they state. The lists below add only what they do not
-say. If `design.md` is absent, skip the Design checklist.
+The checklist is `openspec/config.yaml` `rules.proposal`, `rules.design` and `rules.tasks` (from the brief when it passes them; else read only those keys): fail any MUST or limit they state; the lists below add only what they do not say.
 
 ## Proposal checklist
 
@@ -46,5 +39,4 @@ Findings:
 
 Severities: critical, high, medium, low.
 
-`pass` only when there are no critical/high findings and applicable word budgets hold.
-If `revise`, list concrete edits.
+`pass` only when there are no critical/high findings and applicable word budgets hold; if `revise`, list concrete edits.

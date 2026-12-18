@@ -111,8 +111,4 @@ Any open slug, out of order: `/next-roadmap-item <slug>` (preflight `--slug`). C
 
 ## Harnesses
 
-Claude Code is the only harness. Agents, the runner command, rules and skills live in `.claude/` as real files (no wrappers, no symlinks).
-
-| Harness     | Headless launch                                                                                   | Permissions / settings                                              |
-| ----------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Claude Code | `claude -p --settings .claude/settings.headless.json` with env preloaded (`scripts/agent-env.sh`) | `.claude/settings.json` (shared) + `.claude/settings.headless.json` |
+Claude Code only: agents, runner command, rules and skills are real files in `.claude/` (no wrappers, no symlinks); headless launch `claude -p --settings .claude/settings.headless.json` with env preloaded (`scripts/agent-env.sh`); permissions `.claude/settings.json` (shared) + `.claude/settings.headless.json`.

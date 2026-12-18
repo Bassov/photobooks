@@ -9,8 +9,6 @@ description: >-
 
 # React composition (SPA)
 
-Distilled for Photobooks (Vite + React 19). No Server Components.
-
 ## Prefer
 
 - **Compound components** / explicit slots over `showX` / `variant` boolean piles.
@@ -25,7 +23,4 @@ Distilled for Photobooks (Vite + React 19). No Server Components.
 - Prop APIs that encode every mode as booleans.
 - Duplicating domain rules inside JSX.
 - Premature Context for values used by one subtree.
-
-## Photobooks notes
-
-- Match existing capability folders; do not invent parallel trees.
+- Parallel trees: match the existing capability folders.
