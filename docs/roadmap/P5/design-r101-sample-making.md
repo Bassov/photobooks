@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r101-sample-making
+Status: done
 
 Designer parity rd-prod-w2 p1 NOT PASS (M299, M305): the sample trip skips the making and opens unfilled; its tray
 tiles show internal ids.
