@@ -1,4 +1,5 @@
 import {
+  editableSpread,
   resolveTextContent,
   type Book,
   type Frame,
@@ -93,7 +94,8 @@ export function textsOnSpread(
     spreadHeightMm: number
   },
 ): TextOnSpread[] {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  // a master on its own page too (rd-prod-w4 P32b)
+  const spread = editableSpread(book, spreadId)?.spread
   if (spread === undefined) return []
   const out: TextOnSpread[] = []
   for (const item of resolved.items) {
@@ -134,7 +136,7 @@ export function textFrameOf(
   spreadId: string,
   frameId: string,
 ): { spread: Spread; frame: Frame } | null {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   const frame = spread?.frames.find((f) => f.id === frameId)
   if (spread === undefined || frame?.kind !== 'text') return null
   return { spread, frame }

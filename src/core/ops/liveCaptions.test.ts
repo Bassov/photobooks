@@ -109,14 +109,15 @@ describe('setTextLive', () => {
         },
       ],
     }
-    expect(
-      applyBookOp(parented, {
-        type: 'setTextLive',
-        spreadId: 'parent-1',
-        frameId: 't1',
-        live: true,
-      }),
-    ).toBe(parented)
+    // a master's text goes live with no anchor, even beside a frame (rd-prod-w4 P32b)
+    const onMaster = applyBookOp(parented, {
+      type: 'setTextLive',
+      spreadId: 'parent-1',
+      frameId: 't1',
+      live: true,
+    }).parents?.[0]?.frames.find((frame) => frame.id === 't1')
+    expect(onMaster?.content?.type).toBe('template')
+    expect(onMaster?.anchorFrameId).toBeUndefined()
   })
 
   it('finds the text frame on the spread it names', () => {

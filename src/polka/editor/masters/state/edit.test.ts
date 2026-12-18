@@ -9,9 +9,11 @@ import {
   rowOpener,
   showMaster,
   subscribeMasterEdit,
+  tableSpreadId,
   tagOpener,
   unpick,
   useMasterEdit,
+  useTableSpreadId,
 } from './edit'
 
 afterEach(() => {
@@ -112,5 +114,25 @@ describe('master edit store', () => {
     expect(isSameOff('parent-2')).toBe(false)
     holdSameOff('parent-1', false)
     expect(isSameOff('parent-1')).toBe(false)
+  })
+
+  it('puts the open master on the table, else the view’s spread', () => {
+    const { result } = renderHook(() => useTableSpreadId('spread-4'))
+    const none = renderHook(() => useTableSpreadId(null))
+    expect(result.current).toBe('spread-4')
+    expect(none.result.current).toBeNull()
+    expect(tableSpreadId('spread-4')).toBe('spread-4')
+    expect(tableSpreadId(null)).toBeNull()
+    act(() => {
+      openMaster('parent-2')
+    })
+    expect(tableSpreadId('spread-4')).toBe('parent-2')
+    expect(tableSpreadId(null)).toBe('parent-2')
+    expect(result.current).toBe('parent-2')
+    expect(none.result.current).toBe('parent-2')
+    act(() => {
+      closeMaster()
+    })
+    expect(result.current).toBe('spread-4')
   })
 })

@@ -2,6 +2,7 @@ import { pageLabel, type Book, type Frame } from '../../../core'
 import type { FrameSelection } from '../../../editor/frameSelection'
 import { inspectorView } from '../../../editor/inspectorModel'
 import type { IconName } from '../../kit'
+import { masterPanelOf } from '../masters/edit/textPanel'
 
 /** Which panel Design's inspector shows (Spec rd-prod-w3 §6 P22b): one photo or empty frame, several frames, one
  *  text frame, or the spread with nothing picked. */
@@ -95,6 +96,9 @@ export function panelOf(
   picked: string | null,
   selection: FrameSelection | null,
 ): Panel | null {
+  // a master on its own page (rd-prod-w4 P32b)
+  const master = masterPanelOf(book, spreadId, selection, severalHeader)
+  if (master !== undefined) return master
   const several = selection?.spreadId === spreadId ? selection : null
   // the view's pick, else a selection of one (P23a picks through the selection store)
   const one =

@@ -1,4 +1,4 @@
-import { hideParentItem } from '../parentSpreads'
+import { editableSpread, hideParentItem } from '../parentSpreads'
 import {
   findSpreadFrame,
   updateFrame,
@@ -242,8 +242,8 @@ function ownTextFrame(
 
 /**
  * Live on: the text becomes the template, anchored to `defaultAnchorFrame`
- * (no image frame → no-op). Off (Make static): the painted text is stored
- * and the anchor removed.
+ * (no image frame → no-op); on a master, with no anchor (a master holds no
+ * photo). Off (Make static): the painted text is stored and the anchor removed.
  */
 export function setTextLive(
   book: Book,
@@ -251,6 +251,10 @@ export function setTextLive(
   frameId: string,
   live: boolean,
 ): Book {
+  const master = book.parents?.find((p) => p.id === spreadId)
+  if (master !== undefined) {
+    return masterTextLive(book, master.id, frameId, live)
+  }
   const found = ownTextFrame(book, spreadId, frameId)
   if (found === undefined) {
     return book
@@ -277,6 +281,36 @@ export function setTextLive(
     ...current,
     content: { type: 'template', template },
     anchorFrameId: anchor.id,
+  }))
+}
+
+/** `setTextLive` on a master's text: the template with no anchor, or the painted text stored. */
+function masterTextLive(
+  book: Book,
+  parentId: string,
+  frameId: string,
+  live: boolean,
+): Book {
+  const found = editableSpread(book, parentId)
+  const frame = found?.spread.frames.find((f) => f.id === frameId)
+  if (found === undefined || frame?.kind !== 'text') {
+    return book
+  }
+  if ((frame.content?.type === 'template') === live) {
+    return book
+  }
+  const content: Frame['content'] = live
+    ? {
+        type: 'template',
+        template: frame.content?.type === 'static' ? frame.content.text : '',
+      }
+    : {
+        type: 'static',
+        text: resolveTextContent(book, found.spread, frame).text,
+      }
+  return updateFrame(book, parentId, frameId, (current) => ({
+    ...current,
+    content,
   }))
 }
 
