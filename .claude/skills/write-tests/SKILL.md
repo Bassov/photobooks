@@ -9,27 +9,19 @@ description: >-
 
 # Writing tests
 
-## Public API first
+## Public API and shared setup
 
-- Exercise exported functions, types, and component props/DOM contracts.
-- Do **not** import private helpers, poke `#` fields, or cast `as any` to reach internals.
+- Exercise exported functions, types, and component props/DOM contracts; never import private helpers, poke `#` fields, or cast `as any` to reach internals.
 - If the public surface cannot express the scenario: search for an existing test seam or fixture; only then extend the **public** API in the same change (testability debt is a product fix).
-
-## Shared setup and helpers
-
-- Prefer factories: `makeX(overrides)` / fixture generators under `e2e/fixtures/` or `*.test-helpers.ts`.
+- Factories (`makeX(overrides)`, fixture generators under `e2e/fixtures/` or `*.test-helpers.ts`); an Arrange block or helper used in 2+ tests/suites is extracted and reused, never copy-pasted.
 - Suite-level `beforeAll` / Vitest `test.extend` for expensive shared read-only setup; fresh mutable state per test.
-- If the same Arrange block or helper appears in 2+ tests/suites, extract and reuse — do not copy-paste.
 
-## Mocking
+## Mocking and structure
 
 - Mock boundaries: filesystem, network, timers, worker `postMessage` edges, injected deps.
 - Keep pure domain logic real; prefer `@fast-check/vitest` for pure functions.
 - Do not assert call counts on internal helpers; assert observable results/errors.
 - Restore mocks between tests (`vi.restoreAllMocks` / project defaults).
-
-## Structure
-
 - AAA (Arrange / Act / Assert) with blank-line separation where it aids reading.
 - Names describe behavior (`returns … when …`), not `test 1`.
 - No branching/`for` in a test body — use `it.each` or PBT.
@@ -48,8 +40,6 @@ description: >-
 
 ## Anti-patterns (fail review)
 
-- Deep imports of non-exported symbols to “make the test pass”.
-- Duplicated local `setup()` / `createFoo()` across files with tiny diffs.
 - Snapshot-everything or brittle exact log string matching.
 - Testing third-party library behavior instead of our adapters.
 - Shipping a UI PR with only unit helper coverage for layout claims that a 30s manual pass would catch (empty crush, mid-scroll holes, max-stride gaps).

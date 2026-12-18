@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
+  editableSpread,
   getSpreadSizeMm,
   MIN_FRAME_EDGE_MM,
   MIN_TEXT_FRAME_MM,
@@ -97,13 +98,13 @@ export interface Sizable {
  *  a locked frame is picked, but not sized or turned). */
 export function sizable(spreadId: string, id: string): Sizable | null {
   const { book } = getBookStoreSnapshot()
-  const index = book.spreads.findIndex((s) => s.id === spreadId)
-  const spread = book.spreads[index]
-  const frame = spread?.frames.find((f) => f.id === id && f.locked !== true)
+  // a master on its own page too (rd-prod-w4 P32b)
+  const at = editableSpread(book, spreadId)
+  const frame = at?.spread.frames.find((f) => f.id === id && f.locked !== true)
   const widthMm = getSpreadPaintSnapshot(spreadId)?.resolved.spreadWidthMm
-  if (spread === undefined || frame === undefined || widthMm === undefined)
+  if (at === undefined || frame === undefined || widthMm === undefined)
     return null
-  return { book, index, spread, frame, widthMm }
+  return { book, index: at.index, spread: at.spread, frame, widthMm }
 }
 
 export interface SizeStart {
@@ -168,7 +169,7 @@ function heldOf(start: SizeStart): Held | null {
     snap: moveSnap(
       {
         others: others.map(paintedBox),
-        guides: shownGuides(book, index),
+        guides: shownGuides(book, index, at.spread),
         page: getSpreadSizeMm(book, index),
         grid: getGridVisible() ? buildGridAnchors(book, index) : null,
       },

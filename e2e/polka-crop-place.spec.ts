@@ -1,0 +1,338 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './fixtures/coverage'
+import { pixelsAt } from './fixtures/paintProbe'
+
+// Designer parity rd-prod-w3 p2 (design-r102-crop-place) at 1440 × 900, as the kit's `photos-in-design`:
+// M306 crop in Design says `MOVING` on the table's status line (357 × 28) for as long as it is on, after the wheel and
+// with a corner held; M307 the crop's corners, hits and lines are screen px at every zoom (9, 15, 1.5, 1 at Fit and
+// at 160 %); M308 `Place photo…` from the frame menu and the Photo panel shows the tray's tiles and `PLACING`, a tile
+// places the photo, Esc ends it with the frame still picked.
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+/** The painter fixture's book: photos with pixels. */
+const PAINTER = '/?ui=polka&fixture=painter&spreads=13'
+const MOVING = 'The photo moves inside its frame. Drag a corner to size it'
+const PLACING = 'Click a photo in the tray for this frame. Esc leaves it empty'
+
+interface BookFrame {
+  id: string
+  assetId?: string
+  crop?: { zoom: number }
+}
+
+interface TestWindow {
+  __polkaFrame?: { open: (index?: number) => void }
+  __polkaPanel?: { pick: (spreadId: string, frameIds: string[]) => void }
+  __photobooksProject?: {
+    dispatchBookOpForTests: (op: Record<string, unknown>) => void
+    getBookStoreSnapshot: () => {
+      book: {
+        gallery: string[]
+        spreads: { id: string; frames: BookFrame[] }[]
+      }
+    }
+  }
+}
+
+function need<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`no ${what}`)
+  return value
+}
+
+async function dispatch(page: Page, op: Record<string, unknown>) {
+  await page.evaluate((bookOp) => {
+    const api = (window as unknown as TestWindow).__photobooksProject
+    if (!api) throw new Error('no test api')
+    api.dispatchBookOpForTests(bookOp)
+  }, op)
+}
+
+/** Pages 2–3 and the gallery. */
+function book(page: Page) {
+  return page.evaluate(() => {
+    const api = (window as unknown as TestWindow).__photobooksProject
+    if (!api) throw new Error('no test api')
+    const { book: b } = api.getBookStoreSnapshot()
+    return {
+      gallery: b.gallery,
+      spread: b.spreads[1] ?? { id: '', frames: [] },
+    }
+  })
+}
+
+async function frameNow(
+  page: Page,
+  id: string,
+): Promise<BookFrame | undefined> {
+  return (await book(page)).spread.frames.find((f) => f.id === id)
+}
+
+const frameBox = (page: Page, id: string) =>
+  page.locator(`.pk-design-frame[data-frame="${id}"]`)
+const statusLine = (page: Page, text: string) =>
+  page.locator('p.pk-status.pk-table-status', { hasText: text })
+const footer = (page: Page) => page.locator('footer.pk-frame-tray')
+const tiles = (page: Page) =>
+  page.locator('.pk-frame-tray > .pk-tray .pk-tray-strip [data-photo]')
+const photoSection = (page: Page) =>
+  page
+    .getByRole('complementary', { name: 'Inspector' })
+    .locator('section.pk-sec', {
+      has: page.locator('.pk-sec-h', { hasText: /^Photo$/ }),
+    })
+
+/** `PAINTER`'s pages 2–3 cleared at 280 × 210 mm: its first photo in `e2e-wide` (200 × 80 mm on page 2), an empty
+ *  `e2e-empty` on page 3; in Design. */
+async function openDesign(page: Page): Promise<string> {
+  await page.goto(PAINTER)
+  await expect(page.locator('header.pk-topbar')).toBeVisible()
+  await expect
+    .poll(async () => (await book(page)).gallery.length)
+    .toBeGreaterThan(1)
+  await expect
+    .poll(() => page.evaluate(() => '__polkaFrame' in window))
+    .toBe(true)
+  await dispatch(page, { type: 'setTrim', widthMm: 280, heightMm: 210 })
+  const { spread, gallery } = await book(page)
+  await dispatch(page, {
+    type: 'removeFrames',
+    spreadId: spread.id,
+    frameIds: spread.frames.map((f) => f.id),
+  })
+  await dispatch(page, {
+    type: 'addFrame',
+    spreadId: spread.id,
+    id: 'e2e-wide',
+    rect: { x: 40, y: 60, width: 200, height: 80 },
+  })
+  await dispatch(page, {
+    type: 'place',
+    spreadId: spread.id,
+    frameId: 'e2e-wide',
+    assetId: need(gallery[0], 'photo'),
+  })
+  await dispatch(page, {
+    type: 'addFrame',
+    spreadId: spread.id,
+    id: 'e2e-empty',
+    rect: { x: 320, y: 60, width: 120, height: 80 },
+  })
+  await page.evaluate(() => {
+    ;(window as unknown as TestWindow).__polkaFrame?.open(1)
+  })
+  await expect(page.locator('.pk-ontable .pk-spread')).toBeVisible()
+  await page
+    .locator('.pk-mode')
+    .getByRole('radio', { name: 'Design', exact: true })
+    .click()
+  await expect(page.locator('.pk-design-table')).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => '__polkaPanel' in window))
+    .toBe(true)
+  await page.evaluate(() => document.fonts.ready)
+  return spread.id
+}
+
+async function pick(page: Page, spreadId: string, id: string) {
+  await page.evaluate(
+    ([s, f]) => {
+      ;(window as unknown as TestWindow).__polkaPanel?.pick(s, [f])
+    },
+    [spreadId, id] as const,
+  )
+  await expect(frameBox(page, id)).toHaveAttribute('data-selected', '')
+}
+
+async function middle(locator: Locator) {
+  const b = need(await locator.boundingBox(), 'box')
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+/** The status line stands painted: its box, and the topmost element at its middle is the line itself. */
+async function painted(line: Locator) {
+  await expect(line).toHaveCount(1)
+  await expect(line).toHaveCSS('opacity', '1')
+  const b = need(await line.boundingBox(), 'status box')
+  const top = await line.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    // the line takes no pointer: hit-test it too (as `paintProbe.topAt`)
+    const css = document.head.appendChild(document.createElement('style'))
+    css.textContent = '* { pointer-events: auto !important }'
+    const hit = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2,
+    )
+    css.remove()
+    return hit !== null && el.contains(hit)
+  })
+  expect(top).toBe(true)
+  // the line's ground, not the table's, at its left padding
+  const [ground] = await pixelsAt(line, [{ x: 4, y: b.height / 2 }])
+  const bg = await line.evaluate((el) => getComputedStyle(el).backgroundColor)
+  const rgb = need(bg.match(/\d+/g), 'ground colour').slice(0, 3).map(Number)
+  for (const [i, v] of rgb.entries())
+    expect(Math.abs((ground?.[i] ?? -1) - v)).toBeLessThanOrEqual(2)
+  return b
+}
+
+/** A crop part's size on the screen: its box, and its ink line (box-shadow spread) in screen px. */
+function partOnScreen(part: Locator) {
+  return part.evaluate((el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    // screen px per layout px (the computed width: `offsetWidth` is rounded)
+    const k = r.width / parseFloat(getComputedStyle(el).width)
+    // `rgb(…) 0px 0px 0px 1.5px`: the fourth length is the spread
+    const lengths = (
+      getComputedStyle(el).boxShadow.match(/-?[\d.]+px/g) ?? []
+    ).map(parseFloat)
+    return { w: r.width, h: r.height, line: (lengths[3] ?? NaN) * k }
+  })
+}
+
+async function cropParts(page: Page) {
+  const corner = await partOnScreen(page.locator('.po-crop-corner').first())
+  const hit = await partOnScreen(page.locator('.po-crop-hit').first())
+  const edge = await partOnScreen(page.locator('.po-crop-line'))
+  return { corner, hit, edge }
+}
+
+function partsAsKit(p: Awaited<ReturnType<typeof cropParts>>) {
+  expect(Math.abs(p.corner.w - 9)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(p.corner.h - 9)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(p.corner.line - 1.5)).toBeLessThanOrEqual(0.05)
+  expect(Math.abs(p.hit.w - 15)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(p.hit.h - 15)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(p.edge.line - 1)).toBeLessThanOrEqual(0.05)
+}
+
+const camZoom = (page: Page) =>
+  page
+    .locator('.pk-design-stage')
+    .evaluate((el: HTMLElement) =>
+      Number(el.style.getPropertyValue('--pk-zoom')),
+    )
+
+test('M306, M307: crop says MOVING while it is on; its corners, hits and lines are screen px at Fit and 160 %', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const spreadId = await openDesign(page)
+  await pick(page, spreadId, 'e2e-wide')
+  const at = await middle(frameBox(page, 'e2e-wide'))
+  await page.mouse.dblclick(at.x, at.y)
+  await expect(page.locator('.po-crop-ring')).toBeVisible()
+  await expect(page.locator('.po-crop-corner')).toHaveCount(4)
+
+  // M306: the kit's sentence, 357 × 28, painted
+  const line = statusLine(page, MOVING)
+  await expect(line).toHaveText(MOVING)
+  const b = await painted(line)
+  expect(Math.abs(b.width - 357)).toBeLessThanOrEqual(1)
+  expect(Math.abs(b.height - 28)).toBeLessThanOrEqual(1)
+
+  // M307 at Fit (the camera well under 1: the parts were half size)
+  expect(await camZoom(page)).toBeLessThan(0.9)
+  partsAsKit(await cropParts(page))
+  // the corner paints: its ground at its middle
+  const corner = page.locator('.po-crop-corner').first()
+  const c = need(await corner.boundingBox(), 'corner')
+  const [dot] = await pixelsAt(corner, [{ x: c.width / 2, y: c.height / 2 }])
+  const surface = await corner.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  )
+  const want = need(surface.match(/\d+/g), 'surface').slice(0, 3).map(Number)
+  for (const [i, v] of want.entries())
+    expect(Math.abs((dot?.[i] ?? -1) - v)).toBeLessThanOrEqual(3)
+
+  // the wheel over the frame zooms the photo: the line stays
+  const zoomWas = (await frameNow(page, 'e2e-wide'))?.crop?.zoom ?? 1
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.wheel(0, -120)
+  await expect
+    .poll(async () => (await frameNow(page, 'e2e-wide'))?.crop?.zoom ?? 1)
+    .toBeGreaterThan(zoomWas)
+  await expect(line).toHaveText(MOVING)
+  await painted(line)
+
+  // a corner held: the line stays
+  const hit = await middle(page.locator('.po-crop-hit').nth(2))
+  await page.mouse.move(hit.x, hit.y)
+  await page.mouse.down()
+  await page.mouse.move(hit.x + 6, hit.y + 4, { steps: 3 })
+  await expect(line).toHaveText(MOVING)
+  await painted(line)
+  await page.mouse.up()
+  await expect(line).toHaveText(MOVING)
+
+  // M307 at 160 %
+  await expect(async () => {
+    if ((await camZoom(page)) < 1.6) await page.keyboard.press('Control+=')
+    expect(await camZoom(page)).toBeGreaterThanOrEqual(1.6)
+  }).toPass()
+  await expect(page.locator('.po-crop-ring')).toBeVisible()
+  partsAsKit(await cropParts(page))
+
+  // Esc ends crop: the line goes, the frame stays picked
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.po-crop-ring')).toHaveCount(0)
+  await expect(statusLine(page, MOVING)).toHaveCount(0)
+  await expect(frameBox(page, 'e2e-wide')).toHaveAttribute('data-selected', '')
+})
+
+test('M308: Place photo… from the frame menu shows the tiles and PLACING; Esc ends it, the frame still picked', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const spreadId = await openDesign(page)
+  await pick(page, spreadId, 'e2e-empty')
+  const at = await middle(frameBox(page, 'e2e-empty'))
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  const menu = page.getByRole('menu', { name: 'Frame' })
+  await expect(menu).toBeVisible()
+  await menu.getByRole('menuitem', { name: 'Place photo…' }).click()
+  await expect(menu).toHaveCount(0)
+
+  await expect(tiles(page).first()).toBeVisible()
+  const line = statusLine(page, PLACING)
+  await expect(line).toHaveText(PLACING)
+  await expect(line.locator('b')).toHaveText('Esc')
+  const b = await painted(line)
+  expect(Math.abs(b.height - 28)).toBeLessThanOrEqual(1)
+
+  await page.keyboard.press('Escape')
+  await expect(line).toHaveCount(0)
+  // the tray goes back to its line; the frame stays picked, its Photo section on the panel
+  await expect(
+    footer(page).getByRole('button', { name: 'Show photos' }),
+  ).toBeVisible()
+  await expect(tiles(page)).toHaveCount(0)
+  await expect(frameBox(page, 'e2e-empty')).toHaveAttribute('data-selected', '')
+  await expect(photoSection(page)).toBeVisible()
+  expect((await frameNow(page, 'e2e-empty'))?.assetId).toBeUndefined()
+})
+
+test("M308: Place photo… from the Photo panel shows the tiles and PLACING; a tile's click places it", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const spreadId = await openDesign(page)
+  await pick(page, spreadId, 'e2e-empty')
+  await photoSection(page).getByRole('button', { name: 'Place photo…' }).click()
+
+  const line = statusLine(page, PLACING)
+  await expect(line).toHaveText(PLACING)
+  await painted(line)
+  const tile = tiles(page).nth(1)
+  await expect(tile).toBeVisible()
+  const id = need(await tile.getAttribute('data-photo'), 'tile photo')
+  await tile.click()
+  await expect
+    .poll(async () => (await frameNow(page, 'e2e-empty'))?.assetId)
+    .toBe(id)
+  await expect(line).toHaveCount(0)
+  // the tray was a line before: it is one again
+  await expect(
+    footer(page).getByRole('button', { name: 'Show photos' }),
+  ).toBeVisible()
+})

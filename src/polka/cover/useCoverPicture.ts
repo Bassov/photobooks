@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
 import type { Book } from '../../core'
 import {
   getBookStoreSnapshot,
@@ -10,8 +9,8 @@ import {
   missingAssetChecker,
 } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import type { CoverPicture } from './coverModel'
+import { usePhotoUrl } from './usePhotoUrl'
 
 const readBook = () => getBookStoreSnapshot().book
 
@@ -28,10 +27,7 @@ export function useCoverPicture(book: Book): CoverPicture {
     getProblemRevisionSnapshot,
   )
   const { assetId } = book.cover.front
-  const asset = assetId === undefined ? undefined : book.assets[assetId]
-  const src = useCachedCoverUrl(
-    asset === undefined ? undefined : tryCacheKeyFromAsset(asset),
-  )
+  const src = usePhotoUrl(book, assetId)
   return {
     src,
     missing: assetId !== undefined && missingAssetChecker(revision)(assetId),

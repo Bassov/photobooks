@@ -59,29 +59,41 @@ const PALE = 0.3
 
 /** A corner's hit reaches 7.5 screen px out of the extent and as far in, or a quarter of a side under 30 px. */
 const REACH = 7.5
-function px(n: number): string {
-  return `${String(n)}px`
+/** `n` screen px (the kit's `PhotoExtent`): Design's stage sets `--pk-px` to one screen px at the camera's zoom
+ *  (M307); elsewhere a layout px. */
+function screenPx(n: number): string {
+  return `calc(${String(n)} * var(--po-crop-px))`
 }
 function pct(f: number): string {
   return `${String(f * 100)}%`
 }
 
-/** The kit's `ExtentCorners` look: where a corner's hit stands in the extent's box, where its circle stands in it. */
+/** How far a corner's hit reaches in along a side `side` layout px long: 7.5 screen px, or a quarter of the side. */
+function reachIn(side: number): string {
+  return `calc(min(${screenPx(REACH)}, ${String(side / 4)}px))`
+}
+
+/** The kit's `ExtentCorners` look: where a corner's hit stands in the extent's box, where its circle stands in it.
+ *  `inX`, `inY`: the hit's reach in (CSS lengths, `reachIn`). */
 function cornerLook(
   c: PhotoCorner,
-  inX: number,
-  inY: number,
+  inX: string,
+  inY: string,
 ): { hit: CSSProperties; dot: CSSProperties } {
   const east = c.endsWith('e')
   const south = c.startsWith('s')
+  const out = screenPx(-REACH)
   return {
     hit: {
-      [east ? 'right' : 'left']: px(-REACH),
-      [south ? 'bottom' : 'top']: px(-REACH),
-      width: px(REACH + inX),
-      height: px(REACH + inY),
+      [east ? 'right' : 'left']: out,
+      [south ? 'bottom' : 'top']: out,
+      width: `calc(${screenPx(REACH)} + ${inX})`,
+      height: `calc(${screenPx(REACH)} + ${inY})`,
     },
-    dot: { left: px(east ? inX : REACH), top: px(south ? inY : REACH) },
+    dot: {
+      left: east ? inX : screenPx(REACH),
+      top: south ? inY : screenPx(REACH),
+    },
   }
 }
 
@@ -449,11 +461,7 @@ function Picked({
         {sides === null ? null : (
           <div className="po-crop-at" style={extentPlace(sides.extent)}>
             {(['nw', 'ne', 'se', 'sw'] as const).map((c) => {
-              const look = cornerLook(
-                c,
-                Math.min(REACH, sides.w / 4),
-                Math.min(REACH, sides.h / 4),
-              )
+              const look = cornerLook(c, reachIn(sides.w), reachIn(sides.h))
               return (
                 <div
                   key={c}

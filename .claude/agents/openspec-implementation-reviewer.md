@@ -39,8 +39,6 @@ Findings:
 - [severity] location — issue — suggested fix
 ```
 
-Severities: critical, high, medium, low.
+Severities: critical, high, medium, low. `pass` only with no open critical/high findings and verify gates evidenced.
 
 Prefix `[repeat]` when raised earlier; the finding MUST name the automated check (or area SHALL / code comment) to add.
-
-`pass` only with no open critical/high findings and verify gates evidenced.

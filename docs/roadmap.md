@@ -633,11 +633,14 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [feature] [design-r97-cover-status](roadmap/P5/design-r97-cover-status.md) — Bug: /next-roadmap-item design-r97-cover-status
 - [ ] [lite] [design-r101-arrange-carry](roadmap/P5/design-r101-arrange-carry.md) — Bug: /next-roadmap-item design-r101-arrange-carry
+- [ ] [lite] [design-r103-cover-photo](roadmap/P5/design-r103-cover-photo.md) — Bug: /next-roadmap-item design-r103-cover-photo
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [feature] [design-r98-finish-site-check](roadmap/P5/design-r98-finish-site-check.md) — Bug: /next-roadmap-item design-r98-finish-site-check
+- [ ] [feature] [polka-master-texts](roadmap/P5/polka-master-texts.md) — Bug: /next-roadmap-item polka-master-texts
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
+- [ ] [lite] [design-r104-table-fit](roadmap/P5/design-r104-table-fit.md) — Bug: /next-roadmap-item design-r104-table-fit
 - [ ] [lite] [design-r98-book-side](roadmap/P5/design-r98-book-side.md) — Bug: /next-roadmap-item design-r98-book-side
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
 - [ ] [lite] [pdf-pages](roadmap/P5/pdf-pages.md) — Bug: /next-roadmap-item pdf-pages
@@ -646,6 +649,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-book-invariants](roadmap/P5/fv2-book-invariants.md) — Bug: /next-roadmap-item fv2-book-invariants
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [design-r100-settings-start](roadmap/P5/design-r100-settings-start.md) — Bug: /next-roadmap-item design-r100-settings-start
+- [ ] [feature] [design-r102-crop-place](roadmap/P5/design-r102-crop-place.md) — Bug: /next-roadmap-item design-r102-crop-place
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
 - [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
 - [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
@@ -661,6 +665,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-rules-md-rows](roadmap/P5/fv2-rules-md-rows.md) — The 3 script rows of docs/roadmap/RULES.md → the gate that enforces them (FV2-7)
 - [ ] [lite] [fv2-rules-dupes](roadmap/P5/fv2-rules-dupes.md) — Bug: /next-roadmap-item fv2-rules-dupes
 - [ ] [lite] [fv2-rules-stale](roadmap/P5/fv2-rules-stale.md) — Bug: /next-roadmap-item fv2-rules-stale
+- [ ] [lite] [fv2-rules-big-files](roadmap/P5/fv2-rules-big-files.md) — Bug: /next-roadmap-item fv2-rules-big-files
 - [ ] [lite] [stryker-cachekey-timeout](roadmap/P5/stryker-cachekey-timeout.md) — Bug: /next-roadmap-item stryker-cachekey-timeout
 - [ ] [prep] [polka-start-kit](roadmap/P5/polka-start-kit.md) — Bug: Polka: the kit's Start parts without demo data (second door src/polka/kitStart.ts)
 - [ ] [lite] [oom-worker-cap](roadmap/P5/oom-worker-cap.md) — Bug: /next-roadmap-item oom-worker-cap

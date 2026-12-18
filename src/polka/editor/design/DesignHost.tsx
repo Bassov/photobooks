@@ -15,6 +15,7 @@ import { Paper } from '../paper/Paper'
 import { useView } from '../state/view'
 import { DesignBar } from './DesignBar'
 import { PanelHost, type PanelHostProps } from './PanelHost'
+import { DesignStatus } from './photo/DesignStatus'
 import { layerFrames, useBarTool, useViews } from './designView'
 import { Crop } from './slots/Crop'
 import { Grid } from './slots/Grid'
@@ -115,6 +116,7 @@ export function DesignHost({
             <>
               {over}
               {bar ?? <DesignBar spreadId={id} />}
+              <DesignStatus />
             </>
           }
         >

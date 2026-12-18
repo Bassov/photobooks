@@ -23,16 +23,13 @@ Navigation only. Agent loop: `docs/agent-loop.md`. Artifact mandates: `openspec/
 
 New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capability>/`.
 
-## Commands
-
-`package.json` scripts; when to run which (A / B / C1): `docs/agent-loop.md`.
-
 ## Security surface
 
 File System Access, workers/`postMessage`, blob/object URLs, CSP/headers, dependency bumps, export. CI: `audit:ci` + CodeQL + dependency-review + gitleaks (see `ci-gates`). High-risk changes: Security Review before archive (see OpenSpec config).
 
 ## Docs
 
+- Commands: `package.json` scripts; when to run which (A / B / C1): `docs/agent-loop.md`.
 - Target architecture (incl. 60 fps model): `docs/future-architecture.md`.
 - Stryker survivors (C-session): `docs/agent-loop.md` `## Stryker C-session`.
 - Execution plan: `docs/roadmap.md` + `docs/roadmap/` via `pnpm roadmap` (skill `roadmap`); process: `docs/roadmap/RULES.md`.

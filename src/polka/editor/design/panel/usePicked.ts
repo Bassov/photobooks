@@ -9,6 +9,7 @@ import {
   subscribeFrameSelection,
   type FrameSelection,
 } from '../../../../editor/frameSelection'
+import { useTableSpreadId } from '../../masters/state/edit'
 import { useView } from '../../state/view'
 import { pickedFrame, pickedFrames } from './frameValues'
 
@@ -28,10 +29,12 @@ function usePicks(): {
     getFrameSelection,
   )
   const view = useView()
+  // on a master's page the master's id; the view's pick is the spread's under it (rd-prod-w4 P32b)
+  const spreadId = useTableSpreadId(view.spreadId)
   return {
     book,
-    spreadId: view.spreadId,
-    picked: view.pickedFrame,
+    spreadId,
+    picked: spreadId === view.spreadId ? view.pickedFrame : null,
     selection,
   }
 }
