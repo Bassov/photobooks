@@ -149,6 +149,17 @@ describe('Bar', () => {
     resetSettingsForTests()
   })
 
+  it('the sample trip’s "…" draws Settings off: no library folder chosen (M297)', () => {
+    project.patch({ libraryOpen: false, bookId: null })
+    render(<Bar onSize={vi.fn()} />)
+    fireEvent.click(btn('More'))
+    const offRows = screen
+      .getAllByRole('menuitem')
+      .filter((row) => row.getAttribute('aria-disabled') === 'true')
+      .map((row) => row.textContent)
+    expect(offRows).toEqual(['Settings'])
+  })
+
   it('a library with no book open yet renames by the op', () => {
     project.patch({ bookId: null })
     seed('Ruby')

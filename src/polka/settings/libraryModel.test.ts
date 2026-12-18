@@ -1,12 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const OPEN = {
+  libraryOpen: true,
+  accessPhase: 'idle',
+  libraryMissing: false,
+} as const
 
 const deps = vi.hoisted(() => ({
   listLibraryBooks: vi.fn(),
   measureDerivedCacheBytes: vi.fn(),
+  snapshot: vi.fn(),
 }))
 
 vi.mock('../../editor/projectSession', () => ({
   listLibraryBooks: deps.listLibraryBooks,
+  getProjectSessionSnapshot: deps.snapshot,
 }))
 vi.mock('../../assets', () => ({
   measureDerivedCacheBytes: deps.measureDerivedCacheBytes,
@@ -18,8 +26,31 @@ const {
   libraryAccess,
   libraryValues,
   NOT_MEASURED,
+  noLibraryChosen,
   readLibrary,
 } = await import('./libraryModel')
+
+beforeEach(() => {
+  deps.snapshot.mockReturnValue(OPEN)
+})
+
+describe('noLibraryChosen', () => {
+  it('holds with no folder open, none withheld and none lost (a fresh profile, the sample trip)', () => {
+    expect(noLibraryChosen({ ...OPEN, libraryOpen: false })).toBe(true)
+  })
+
+  it('does not hold with a folder open, withheld by Chrome or lost', () => {
+    expect(noLibraryChosen(OPEN)).toBe(false)
+    const closed = { ...OPEN, libraryOpen: false }
+    expect(
+      noLibraryChosen({ ...closed, accessPhase: 'permission-required' }),
+    ).toBe(false)
+    expect(noLibraryChosen({ ...closed, libraryMissing: true })).toBe(false)
+    expect(
+      noLibraryChosen({ ...closed, accessPhase: 'locked-elsewhere' }),
+    ).toBe(true)
+  })
+})
 
 const IDLE = { accessPhase: 'idle', libraryMissing: false } as const
 const READ = { books: 3, cache: '212 MB' }
@@ -115,6 +146,14 @@ describe('readLibrary', () => {
       books: 0,
       cache: NOT_MEASURED,
     })
+  })
+
+  it('lists nothing with no library folder chosen: no book, no recent library recalled (M297)', async () => {
+    deps.snapshot.mockReturnValue({ ...OPEN, libraryOpen: false })
+    deps.measureDerivedCacheBytes.mockResolvedValue(0)
+
+    await expect(readLibrary()).resolves.toEqual({ books: 0, cache: '0 KB' })
+    expect(deps.listLibraryBooks).not.toHaveBeenCalled()
   })
 
   it('waits while held, then reads', async () => {

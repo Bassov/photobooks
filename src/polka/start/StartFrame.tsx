@@ -15,6 +15,7 @@ import {
   onStartMenu,
   START_ERROR_KEY,
   startErrorToast,
+  startMenuOff,
   StartToasts,
   useProjectSnapshot,
 } from './startState'
@@ -45,7 +46,8 @@ export function StartFrame({
   drop = NO_DROP,
   children,
 }: StartFrameProps) {
-  const { homeError, accessPhase } = useProjectSnapshot()
+  const project = useProjectSnapshot()
+  const { homeError, accessPhase } = project
   const [own] = useState(() => new ToastQueue())
   const toasts = useContext(StartToasts) ?? own
   const bar = useRef<HTMLElement>(null)
@@ -73,7 +75,7 @@ export function StartFrame({
     <StartScreen
       bar={
         <>
-          <StartBar ref={bar} onMenu={onMenu} />
+          <StartBar ref={bar} off={startMenuOff(project)} onMenu={onMenu} />
           <ShortcutsHost holder=".pk-start" />
         </>
       }

@@ -7,6 +7,7 @@ import {
 import { LOCK_BANNER_MESSAGE } from '../../editor/session/bookLockController'
 import type { ToastContent, ToastQueue } from '../kit'
 import type { StartBarProps } from '../kitStart'
+import { noLibraryChosen } from '../settings/libraryModel'
 import { open as openSettings } from '../settings/settingsStore'
 
 type Snapshot = ReturnType<typeof getProjectSessionSnapshot>
@@ -84,6 +85,15 @@ export function startErrorToast(
     }
   }
   return { key: START_ERROR_KEY, text: s.homeError }
+}
+
+const SETTINGS_OFF: NonNullable<StartBarProps['off']> = ['settings']
+
+/** Rows of Start's "…" menu drawn off: `Settings` while no library folder is chosen (M297, the kit's off row). */
+export function startMenuOff(
+  s: Parameters<typeof noLibraryChosen>[0],
+): StartBarProps['off'] {
+  return noLibraryChosen(s) ? SETTINGS_OFF : undefined
 }
 
 /** A row of Start's "…" menu: `Settings` opens Settings, Back leading to the books (rd-prod-w7 §8 P43c). */

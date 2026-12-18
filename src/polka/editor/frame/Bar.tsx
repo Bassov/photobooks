@@ -28,7 +28,7 @@ import { back, useView } from '../state/view'
 import { loadKeyFont } from './keyFont'
 import {
   BAR_OFF,
-  MORE_OFF,
+  moreOff,
   onMoreRow,
   onPreview,
   pagesOfSpreads,
@@ -101,7 +101,7 @@ export function Bar({ onSize }: { onSize: () => void }) {
       redo={stepWord(history.redoLabel)}
       onUndo={undoBook}
       onRedo={redoBook}
-      more={{ off: MORE_OFF }}
+      more={{ off: moreOff(project) }}
       onMore={onMoreRow}
       off={BAR_OFF}
       onPreview={onPreview}

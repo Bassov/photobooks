@@ -41,10 +41,13 @@ const machine = {
 }
 // The setup way stands in: its own test is `SetupHost.test.tsx`.
 vi.mock('../SetupHost', () => ({
-  SetupHost: ({ swap }: { swap: () => void }) => (
-    <button type="button" onClick={swap}>
-      the setup way
-    </button>
+  SetupHost: ({ swap, idBase }: { swap: () => void; idBase?: string }) => (
+    <>
+      <button type="button" onClick={swap}>
+        the setup way
+      </button>
+      <input aria-label="Setup token" id={`${String(idBase)}-token`} />
+    </>
   ),
 }))
 vi.mock('../useKeys', () => ({
@@ -353,6 +356,50 @@ describe('Hosting', () => {
     })
     await waitFor(() => {
       expect(document.activeElement).toBe(input('Account ID'))
+    })
+  })
+
+  it('M298: Replace key… then Cancel: the kept key, focus on Check again (the kit’s cancel)', () => {
+    draw({ phase: 'connected', summary: KEPT, replacing: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(machine.cancelReplace).toHaveBeenCalledTimes(1)
+    act(() => {
+      set({ phase: 'connected', replacing: false })
+    })
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Check again' }),
+    )
+  })
+
+  it('a kept key’s page that changes with no check ending moves no focus', () => {
+    draw({ phase: 'connected', summary: KEPT })
+    act(() => {
+      set({ phase: 'checking' })
+    })
+    act(() => {
+      set({ phase: 'checking', summary: { ...KEPT } })
+    })
+    expect(document.activeElement).toBe(document.body)
+    act(() => {
+      set({ phase: 'failed', code: 'auth' })
+    })
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Replace key…' }),
+    )
+    screen.getByRole('button', { name: 'Replace key…' }).blur()
+    act(() => {
+      set({ phase: 'failed', code: 'network' })
+    })
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('M298: Forget key on a key the setup made: focus on the setup’s token field', async () => {
+    draw({ phase: 'connected', summary: KEPT, way: 'setup' })
+    act(() => {
+      set({ phase: 'none', summary: null })
+    })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByLabelText('Setup token'))
     })
   })
 
