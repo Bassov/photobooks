@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { applyBookOp, type Book, type BookOp } from '../../../../core'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
-import { gridOp, masterGrid, sameShown } from './gridValues'
+import { sameShown } from '../../design/grid/gridValues'
+import { gridOp, masterGrid } from './gridValues'
 
 const run = (book: Book, ...ops: BookOp[]) => ops.reduce(applyBookOp, book)
 

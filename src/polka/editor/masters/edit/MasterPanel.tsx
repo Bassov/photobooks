@@ -14,11 +14,11 @@ import {
   type GridKey,
 } from '../../../kitDesign'
 import { usedOn } from '../../../kitMasters'
-import { sameOp } from '../../design/grid/gridValues'
+import { sameOp, sameShown } from '../../design/grid/gridValues'
 import { masterName, usedPages } from '../mastersModel'
 import { renameMaster } from '../rowActions'
 import { holdSameOff, isSameOff, unpick } from '../state/edit'
-import { gridOp, masterGrid, sameShown } from './gridValues'
+import { gridOp, masterGrid } from './gridValues'
 import './panel.css'
 
 interface GridField {

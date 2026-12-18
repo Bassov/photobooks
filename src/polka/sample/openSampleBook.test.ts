@@ -16,6 +16,7 @@ import {
   clearMaking,
   getMakingSnapshot,
   reportMakingRead,
+  skipMaking,
   subscribeMaking,
 } from '../../editor/session/makingStore'
 import { spreadPlacedIds } from '../editor/tray/trayPhotos'
@@ -211,6 +212,69 @@ describe('openSampleBook', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(getMakingSnapshot()).toBeNull()
+  })
+
+  it('M312: Skip while reading places the book at once; the thumbs go on landing', async () => {
+    const held: (() => void)[] = []
+    const slow = vi.fn<typeof fetch>((input) =>
+      typeof input === 'string' && input.endsWith('-160.webp')
+        ? ok(input)
+        : new Promise((resolve) => {
+            held.push(() => {
+              resolve(new Response(new Uint8Array([1]), { status: 200 }))
+            })
+          }),
+    )
+    await openSampleBook({ fetch: slow })
+    for (const go of held.splice(0, 2)) go()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getMakingSnapshot()).toMatchObject({ phase: 'reading', read: 2 })
+    expect(spreadPlacedIds(getBookStoreSnapshot().book).size).toBe(0)
+
+    skipMaking()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(getMakingSnapshot()).toMatchObject({
+      phase: 'done',
+      read: 91,
+      skipped: true,
+    })
+    const { book } = getBookStoreSnapshot()
+    expect(spreadPlacedIds(book).size).toBeGreaterThanOrEqual(80)
+    expect(book.spreads.length).toBeGreaterThan(3)
+    // the reading goes on after the skip: every photo still gets its thumb, the making stays done
+    while (held.length > 0) {
+      for (const go of held.splice(0)) go()
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    for (const p of PHOTOS)
+      expect(getThumbUrl(`sample-${p.id}`)).toMatch(/^blob:/)
+    expect(getMakingSnapshot()).toMatchObject({ phase: 'done', read: 91 })
+  })
+
+  it('a Skip of a later making does not place the sample once it is left', async () => {
+    const held: (() => void)[] = []
+    const slow = vi.fn<typeof fetch>((input) =>
+      typeof input === 'string' && input.endsWith('-160.webp')
+        ? ok(input)
+        : new Promise((resolve) => {
+            held.push(() => {
+              resolve(new Response(null, { status: 503 }))
+            })
+          }),
+    )
+    await openSampleBook({ fetch: slow })
+    resetProjectSessionForTests()
+    beginMaking(5)
+    skipMaking()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(getMakingSnapshot()).toMatchObject({
+      phase: 'reading',
+      total: 5,
+      skipped: true,
+    })
+    for (const go of held) go()
   })
 
   it('left while reading, a making begun since is kept', async () => {

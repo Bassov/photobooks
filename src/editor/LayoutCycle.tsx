@@ -44,7 +44,7 @@ function CycleButton({ spreadId, dir }: { spreadId: string; dir: 1 | -1 }) {
       aria-label={label}
       data-testid={testId}
       onPress={() => {
-        cycleLayout(spreadId, dir)
+        cycleLayout(spreadId, dir, 'run')
       }}
     >
       <Icon name={icon} size={16} />

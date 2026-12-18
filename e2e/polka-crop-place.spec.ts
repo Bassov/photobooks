@@ -6,7 +6,8 @@ import { pixelsAt } from './fixtures/paintProbe'
 // M306 crop in Design says `MOVING` on the table's status line (357 × 28) for as long as it is on, after the wheel and
 // with a corner held; M307 the crop's corners, hits and lines are screen px at every zoom (9, 15, 1.5, 1 at Fit and
 // at 160 %); M308 `Place photo…` from the frame menu and the Photo panel shows the tray's tiles and `PLACING`, a tile
-// places the photo, Esc ends it with the frame still picked.
+// places the photo, Esc ends it with the frame still picked. rd-prod-w2 p2 (design-r106-arrange-crop-status): M314 in
+// Arrange a picked photo moved in its frame (a drag, a corner held) says `MOVING` there too, gone when let go.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -83,8 +84,8 @@ const photoSection = (page: Page) =>
     })
 
 /** `PAINTER`'s pages 2–3 cleared at 280 × 210 mm: its first photo in `e2e-wide` (200 × 80 mm on page 2), an empty
- *  `e2e-empty` on page 3; in Design. */
-async function openDesign(page: Page): Promise<string> {
+ *  `e2e-empty` on page 3; open on the table in Arrange. */
+async function openSpread(page: Page): Promise<string> {
   await page.goto(PAINTER)
   await expect(page.locator('header.pk-topbar')).toBeVisible()
   await expect
@@ -122,6 +123,12 @@ async function openDesign(page: Page): Promise<string> {
     ;(window as unknown as TestWindow).__polkaFrame?.open(1)
   })
   await expect(page.locator('.pk-ontable .pk-spread')).toBeVisible()
+  return spread.id
+}
+
+/** `openSpread`, then Design. */
+async function openDesign(page: Page): Promise<string> {
+  const spreadId = await openSpread(page)
   await page
     .locator('.pk-mode')
     .getByRole('radio', { name: 'Design', exact: true })
@@ -131,7 +138,7 @@ async function openDesign(page: Page): Promise<string> {
     .poll(() => page.evaluate(() => '__polkaPanel' in window))
     .toBe(true)
   await page.evaluate(() => document.fonts.ready)
-  return spread.id
+  return spreadId
 }
 
 async function pick(page: Page, spreadId: string, id: string) {
@@ -335,4 +342,67 @@ test("M308: Place photo… from the Photo panel shows the tiles and PLACING; a t
   await expect(
     footer(page).getByRole('button', { name: 'Show photos' }),
   ).toBeVisible()
+})
+
+test('M314: in Arrange a picked photo moved in its frame says MOVING (357 × 28 at 541.5, 68), painted, also with a corner held', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const spreadId = await openSpread(page)
+  // slack all round, the extent's corners still on the table
+  await dispatch(page, {
+    type: 'setCrop',
+    spreadId,
+    frameId: 'e2e-wide',
+    crop: { zoom: 1.2, center: { x: 0.5, y: 0.5 } },
+  })
+  // the frame's middle on the paper: 140 × 100 mm of the 560 × 210 mm spread
+  const paper = need(
+    await page.locator('.pk-ontable .pk-spread').boundingBox(),
+    'paper',
+  )
+  const at = {
+    x: paper.x + (140 / 560) * paper.width,
+    y: paper.y + (100 / 210) * paper.height,
+  }
+  await page.mouse.click(at.x, at.y)
+  const ring = page.locator('.po-crop-ring')
+  await expect(ring).toBeVisible()
+  const anyStatus = page.locator('.pk-table-status')
+  // picked, not moving: no line
+  await expect(anyStatus).toHaveCount(0)
+
+  // a drag on the photo: the kit's sentence, its box, painted; once on the table
+  const line = statusLine(page, MOVING)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 20, at.y + 8, { steps: 4 })
+  await expect(line).toHaveText(MOVING)
+  await expect(anyStatus).toHaveCount(1)
+  const b = await painted(line)
+  for (const [k, v] of Object.entries({
+    x: 541.5,
+    y: 68,
+    width: 357,
+    height: 28,
+  }))
+    expect(
+      Math.abs(b[k as keyof typeof b] - v),
+      `status ${k} = ${String(b[k as keyof typeof b])}`,
+    ).toBeLessThanOrEqual(1)
+  await page.mouse.up()
+  await expect(line).toHaveCount(0)
+  await expect(ring).toBeVisible()
+
+  // a corner held and dragged: the line stands until it is let go
+  const hit = await middle(page.locator('.po-crop-hit[data-photo-corner="se"]'))
+  await page.mouse.move(hit.x, hit.y)
+  await page.mouse.down()
+  await page.mouse.move(hit.x + 12, hit.y + 6, { steps: 4 })
+  await expect(line).toHaveText(MOVING)
+  await painted(line)
+  await page.mouse.move(hit.x + 18, hit.y + 9, { steps: 2 })
+  await expect(line).toHaveText(MOVING)
+  await page.mouse.up()
+  await expect(line).toHaveCount(0)
 })

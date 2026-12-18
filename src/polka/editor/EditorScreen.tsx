@@ -27,6 +27,7 @@ import { MasterEdit } from './slots/MasterEdit'
 import { closeMaster, useMasterEdit } from './masters/state/edit'
 import { Plan } from './slots/Plan'
 import { Sheet } from './slots/Sheet'
+import { ArrangeStatus } from './spread/ArrangeStatus'
 import { Shortcuts } from './slots/Shortcuts'
 import { Spread } from './slots/Spread'
 import { Tray } from './slots/Tray'
@@ -128,7 +129,14 @@ export function EditorScreen() {
           ) : design ? (
             <Design over={over} />
           ) : (
-            <TableArea over={over}>
+            <TableArea
+              over={
+                <>
+                  {over}
+                  <ArrangeStatus />
+                </>
+              }
+            >
               <OnTable />
             </TableArea>
           )
