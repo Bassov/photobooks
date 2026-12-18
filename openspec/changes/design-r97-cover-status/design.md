@@ -7,5 +7,23 @@
 
 ## Touch-set & Test Plan
 
-- Files: `src/polka/cover/carryStatus.ts` (new), `src/polka/cover/CarryStatus.tsx` (new), `src/polka/cover/CoverScreen.tsx`, `src/polka/cover/EndpaperScreen.tsx`, `src/polka/editor/frame/Toasts.tsx`; tests `src/polka/cover/carryStatus.test.tsx`, `src/polka/cover/CoverScreen.test.tsx`, `src/polka/cover/EndpaperScreen.test.tsx`, `src/polka/editor/frame/Toasts.test.tsx`, `e2e/polka-cover-status.spec.ts`.
+| File                                                      | Why                                          |
+| --------------------------------------------------------- | -------------------------------------------- |
+| `src/polka/cover/carryStatus.ts`                          | new: words, `useCarryLine`                   |
+| `src/polka/cover/CarryStatus.tsx`                         | new: the kit's `StatusLine` at the table top |
+| `src/polka/cover/CoverScreen.tsx`                         | renders `CarryStatus`                        |
+| `src/polka/cover/EndpaperScreen.tsx`                      | renders `CarryStatus`                        |
+| `src/polka/editor/frame/Toasts.tsx`                       | cover / endpaper toasts above the bar        |
+| `src/polka/cover/carryStatus.test.tsx`                    | unit                                         |
+| `src/polka/cover/CoverScreen.test.tsx`                    | unit                                         |
+| `src/polka/cover/EndpaperScreen.test.tsx`                 | unit                                         |
+| `src/polka/editor/frame/Toasts.test.tsx`                  | unit                                         |
+| `e2e/polka-cover-status.spec.ts`                          | e2e M290, M291                               |
+| `docs/roadmap/P5/design-r97-cover-status.md`              | item                                         |
+| `docs/roadmap.md`                                         | index line (item add)                        |
+| `openspec/changes/design-r97-cover-status/proposal.md`    | plan                                         |
+| `openspec/changes/design-r97-cover-status/design.md`      | plan                                         |
+| `openspec/changes/design-r97-cover-status/tasks.md`       | plan                                         |
+| `openspec/changes/design-r97-cover-status/.openspec.yaml` | plan                                         |
+
 - Tests: unit — words = kit's per screen, fade / reduced motion, toast bottom; e2e — M290 rect/type/paint, gone after drop/Esc/release; M291 toast rect + bar hit probe.
