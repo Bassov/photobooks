@@ -58,6 +58,20 @@ function paperAt(container: HTMLElement, at: number): Element {
   return paper
 }
 
+function paperOf(cell: Element): Element {
+  const paper = cell.querySelector('.pk-fp-paper')
+  if (paper === null) throw new Error('no paper')
+  return paper
+}
+
+/** The whole book's endpaper cell of `side`: the front's first, the back's last. */
+function endAt(container: HTMLElement, side: 'front' | 'back'): HTMLElement {
+  const ends = cellsOf(container).filter((c) => c.dataset.kind === 'endpaper')
+  const cell = side === 'front' ? ends[0] : ends.at(-1)
+  if (cell === undefined) throw new Error(`no ${side} endpaper`)
+  return cell
+}
+
 /** The kit's front face in the Cover cell. */
 function frontAt(container: HTMLElement): Element {
   const front = paperAt(container, 0).querySelector('.pk-cover')
@@ -153,11 +167,9 @@ describe('PlanHost', () => {
     expect(tint).toContain('#123456')
   })
 
-  it('a click on a spread opens it, on the cover the Cover; the endpapers open nothing', () => {
+  it('a click on a spread opens it, on the cover the Cover', () => {
     seed()
     const { container } = render(<PlanHost />)
-    fireEvent.click(paperAt(container, 1))
-    expect(getView().view).toBe('book')
     fireEvent.click(frontAt(container))
     expect(getView().view).toBe('cover')
     act(() => {
@@ -165,6 +177,24 @@ describe('PlanHost', () => {
     })
     fireEvent.click(paperAt(container, 3))
     expect(getView()).toMatchObject({ view: 'spread', spreadId: 'b' })
+  })
+
+  it('an endpaper cell opens its sheet: a click on the front, Enter on the back (M289)', () => {
+    seed()
+    const { container } = render(<PlanHost />)
+    const ends = cellsOf(container).filter((c) => c.dataset.kind === 'endpaper')
+    expect(ends).toHaveLength(2)
+    const back = endAt(container, 'back')
+    fireEvent.click(paperOf(endAt(container, 'front')))
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'front' })
+    act(() => {
+      resetView()
+    })
+    // Space is no opener (the kit's cell opens on Enter only)
+    fireEvent.keyDown(back, { key: ' ' })
+    expect(getView().view).toBe('book')
+    fireEvent.keyDown(back, { key: 'Enter' })
+    expect(getView()).toMatchObject({ view: 'endpaper', endpaper: 'back' })
   })
 
   it('the cells follow the book: a delete from the keys leaves its cell', () => {
@@ -279,7 +309,7 @@ describe('PlanHost', () => {
     expect(container.querySelector('[data-carries]')).not.toBeNull()
   })
 
-  it('stands in the kit frame as no box of its own; Shuffle is off; the endpapers open nothing', () => {
+  it('stands in the kit frame as no box of its own; Shuffle is off; the endpapers show they open', () => {
     seed()
     const { container } = render(<PlanHost />)
     expect(
@@ -305,7 +335,7 @@ describe('PlanHost', () => {
     ).toBe('true')
     const ends = container.querySelectorAll('.pk-fp-endpaper')
     expect(ends).toHaveLength(2)
-    for (const end of ends) expect(end.hasAttribute('data-opens')).toBe(false)
+    for (const end of ends) expect(end.hasAttribute('data-opens')).toBe(true)
   })
 
   it('the cover follows the book: a new title is on it', () => {
