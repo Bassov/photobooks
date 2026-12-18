@@ -11,6 +11,7 @@ import {
   complexityBaselinePlugin,
   distribution,
   formatBaselineModule,
+  isKitSource,
   isProductSource,
   measureSource,
   measureTree,
@@ -261,6 +262,61 @@ describe('tree report', () => {
     expect(text).toContain(
       `export const COMPLEXITY_BASELINE = { 'src/a.ts': { "Function 'big'": [${String(big)}] } }`,
     )
+  })
+})
+
+describe('isKitSource', () => {
+  it.each([
+    ['uikit/src/a.ts', true],
+    ['uikit/src/ui/B.tsx', true],
+    ['uikit/src/a.d.ts', false],
+    ['uikit/src/a.test.ts', false],
+    ['uikit/src/x/__tests__/a.ts', false],
+    ['uikit/src/shelf/site/shelf.ts', false],
+    ['uikit/scripts/a.ts', false],
+    ['uikit/vite.config.ts', false],
+    ['src/a.ts', false],
+  ])('%s → %s', (rel, expected) => {
+    expect(isKitSource(rel)).toBe(expected)
+  })
+})
+
+describe('tree report with the kit', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'complexity-kit-'))
+  afterAll(() => {
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+  const big = COMPLEXITY_LIMIT + 3
+  for (const dir of ['src', 'uikit/src/shelf']) {
+    fs.mkdirSync(path.join(root, dir), { recursive: true })
+  }
+  fs.writeFileSync(path.join(root, 'src', 'a.ts'), fn('small', 2))
+  fs.writeFileSync(path.join(root, 'uikit/src/k.tsx'), fn('big', big))
+  fs.writeFileSync(path.join(root, 'uikit/src/k.test.ts'), fn('t', big))
+  fs.writeFileSync(path.join(root, 'uikit/src/shelf/s.ts'), fn('s', big))
+
+  it('measures kit source next to src, shelf and tests excluded', () => {
+    expect(buildBaseline(measureTree(root), COMPLEXITY_LIMIT)).toEqual({
+      'uikit/src/k.tsx': { "Function 'big'": [big] },
+    })
+  })
+
+  it('prints a distribution per tree', async () => {
+    /** @type {string[]} */
+    const lines = []
+    await run([], root, {}, (l) => lines.push(l))
+    expect(lines).toEqual([
+      'complexity: 1 functions in src/** (tests excluded)',
+      '  > 10: 0 (0.00 %)',
+      '  > 12: 0 (0.00 %)',
+      '  > 15: 0 (0.00 %)',
+      '  > 20: 0 (0.00 %)',
+      'complexity: 1 functions in uikit/src/** (tests excluded)',
+      '  > 10: 1 (100.00 %)',
+      '  > 12: 1 (100.00 %)',
+      '  > 15: 1 (100.00 %)',
+      '  > 20: 0 (0.00 %)',
+    ])
   })
 })
 
