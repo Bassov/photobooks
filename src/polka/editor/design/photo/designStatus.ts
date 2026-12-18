@@ -10,9 +10,6 @@ import { getCrop, subscribeCrop } from '../state/crop'
 /** Design's lasting sentences on the table's status line (the kit's rd-book words). */
 export type DesignSentence = 'moving' | 'placing' | 'replacing'
 
-/** Crop is on (M306, the kit's `MOVING`). */
-export const MOVING =
-  'The photo moves inside its frame. Drag a corner to size it'
 /** `Place photo…` on an empty frame (M308, the kit's `PLACING`; `Esc` is the line's live part). */
 export const PLACING = [
   'Click a photo in the tray for this frame. ',

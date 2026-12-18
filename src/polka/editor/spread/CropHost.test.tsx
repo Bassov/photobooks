@@ -19,6 +19,8 @@ import {
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
 import { resetThumbCache, setThumbUrl } from '../../../editor/thumbCache'
+import { MOVING } from '../state/photoMoving'
+import { ArrangeStatus } from './ArrangeStatus'
 import { CropHost } from './CropHost'
 import { dragged, sized, type CropFrame, type EngineCrop } from './cropModel'
 
@@ -640,6 +642,44 @@ describe('CropHost: gestures', () => {
     expect(onClick).not.toHaveBeenCalled()
     fireEvent.click(ring, { clientX: MID.x + 140, clientY: MID.y })
     expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  // Designer parity rd-prod-w2 M314: Arrange's table says MOVING from a gesture's first move to its let go
+  it("says MOVING on Arrange's status line while a drag or a held corner moves the photo", () => {
+    const status = render(<ArrangeStatus />)
+    const line = () =>
+      status.container.querySelector<HTMLElement>('p.pk-status')
+    const { q, unmount } = draw()
+    const ring = need(q('.po-crop-ring'))
+    expect(line()).toBeNull()
+    pointer(ring, 'pointerdown', MID.x, MID.y)
+    // a press that has not moved says nothing yet
+    pointer(ring, 'pointermove', MID.x, MID.y)
+    expect(line()).toBeNull()
+    pointer(ring, 'pointermove', MID.x + 10, MID.y)
+    expect(line()?.textContent).toBe(MOVING)
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    pointer(ring, 'pointerup', MID.x + 10, MID.y)
+    expect(line()).toBeNull()
+
+    // a corner held: the line stands until it is let go
+    const se = need(q('.po-crop-hit[data-photo-corner="se"]'))
+    pointer(se, 'pointerdown', 0, 0)
+    pointer(se, 'pointermove', 10, 5)
+    expect(line()?.textContent).toBe(MOVING)
+    pointer(se, 'pointermove', 20, 10)
+    expect(line()?.textContent).toBe(MOVING)
+    pointer(se, 'pointerup', 20, 10)
+    expect(line()).toBeNull()
+
+    // the photo unpicked mid-drag: the line leaves with it
+    pointer(ring, 'pointerdown', MID.x, MID.y)
+    pointer(ring, 'pointermove', MID.x + 10, MID.y)
+    expect(line()).not.toBeNull()
+    act(() => {
+      unmount()
+    })
+    expect(line()).toBeNull()
   })
 
   it('lets its watchers go when it goes', () => {
