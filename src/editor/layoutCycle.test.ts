@@ -166,32 +166,48 @@ describe('layoutCycleOf', () => {
 describe('cycleLayout', () => {
   it('applies the next layout, keeps frame ids and coalesces into one step', () => {
     seed(bookWith(3, 'hero-two'))
-    expect(cycleLayout('s1', 1)).toBe(true)
+    expect(cycleLayout('s1', 1, 'run')).toBe(true)
     expect(spreadOf('s1')?.templateId).toBe('three-across')
     expect(spreadOf('s1')?.frames.map((frame) => frame.id)).toEqual([
       'f0',
       'f1',
       'f2',
     ])
-    cycleLayout('s1', 1)
-    cycleLayout('s1', 1)
+    cycleLayout('s1', 1, 'run')
+    cycleLayout('s1', 1, 'run')
     expect(spreadOf('s1')?.templateId).toBe('hero-two')
     expect(getHistorySnapshot().undoLabel).toBe('Change layout')
     // From Custom, ‹ applies the last layout.
     seed(bookWith(3))
-    cycleLayout('s1', -1)
+    cycleLayout('s1', -1, 'run')
     expect(spreadOf('s1')?.templateId).toBe('landscape-two-portraits')
-    cycleLayout('s1', 1)
-    cycleLayout('s1', 1)
+    cycleLayout('s1', 1, 'run')
+    cycleLayout('s1', 1, 'run')
     undoBook()
     expect(spreadOf('s1')?.templateId).toBeUndefined()
+    expect(getHistorySnapshot().canUndo).toBe(false)
+  })
+
+  it('each: every press is its own step named by the op (M315)', () => {
+    seed(bookWith(3, 'hero-two'))
+    expect(cycleLayout('s1', 1, 'each')).toBe(true)
+    expect(spreadOf('s1')?.templateId).toBe('three-across')
+    cycleLayout('s1', 1, 'each')
+    const second = spreadOf('s1')?.templateId
+    expect(second).not.toBe('three-across')
+    expect(getHistorySnapshot().undoLabel).toBe('Apply layout')
+    undoBook()
+    expect(spreadOf('s1')?.templateId).toBe('three-across')
+    expect(getHistorySnapshot().canUndo).toBe(true)
+    undoBook()
+    expect(spreadOf('s1')?.templateId).toBe('hero-two')
     expect(getHistorySnapshot().canUndo).toBe(false)
   })
 
   it('applies a saved layout of the set with the same history step', () => {
     const saved = addSavedTemplate('Mine', PAIR, 2)
     seed(bookWith(2, 'offset-pair'))
-    cycleLayout('s1', 1)
+    cycleLayout('s1', 1, 'run')
     expect(spreadOf('s1')?.templateId).toBe(saved.id)
     expect(getHistorySnapshot().undoLabel).toBe('Change layout')
   })
@@ -199,11 +215,11 @@ describe('cycleLayout', () => {
   it('does nothing without a cycle (no photo frame, one layout, unknown)', () => {
     seed(bookWith(5, 'hero-grid'))
     const before = getBookStoreSnapshot().book
-    expect(cycleLayout('s1', 1)).toBe(false)
-    expect(cycleLayout('s1', -1)).toBe(false)
-    expect(cycleLayout('missing', 1)).toBe(false)
+    expect(cycleLayout('s1', 1, 'run')).toBe(false)
+    expect(cycleLayout('s1', -1, 'run')).toBe(false)
+    expect(cycleLayout('missing', 1, 'each')).toBe(false)
     seed(bookWith(0))
-    expect(cycleLayout('s1', 1)).toBe(false)
+    expect(cycleLayout('s1', 1, 'run')).toBe(false)
     expect(getBookStoreSnapshot().book.spreads[1]?.frames).toEqual([])
     expect(before.spreads[1]?.templateId).toBe('hero-grid')
   })
@@ -218,13 +234,13 @@ describe('cycleLayout', () => {
           const start = set[presses % set.length]?.id
           seed(bookWith(count, start))
           for (let i = 0; i < presses; i += 1) {
-            cycleLayout('s1', 1)
+            cycleLayout('s1', 1, 'run')
           }
           // A full lap is the identity: the set wraps.
           const expected = set[(2 * presses) % set.length]?.id
           expect(spreadOf('s1')?.templateId).toBe(expected)
           for (let i = 0; i < presses; i += 1) {
-            cycleLayout('s1', -1)
+            cycleLayout('s1', -1, 'run')
           }
           expect(spreadOf('s1')?.templateId).toBe(start)
           expect(spreadOf('s1')?.frames).toHaveLength(count)

@@ -182,7 +182,8 @@ export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
   useEffect(() => {
     if (spreadId === null) return
     setActiveSpreadId(spreadId)
-    const off = installLayoutCycleKeys()
+    // M315: each ⇧] / ⇧[ is one undo step of its own, as a tile press is
+    const off = installLayoutCycleKeys('each')
     return () => {
       off()
       setActiveSpreadId(null)
