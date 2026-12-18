@@ -51,7 +51,6 @@ Slicing rules when adding or splitting items:
 
 ## Agent apply hygiene
 
-- Tick item-file checkboxes with targeted edits; do not rewrite the whole item file.
 - A failure is **out of scope** only when the same test also fails or flakes on unmodified `origin/main`. A test outside the touch-set that fails only with this change applied is **in scope** and must be fixed in code or tests in this PR. Out-of-scope failures are scheduled with `pnpm roadmap add <slug> --after <current>` (or a bug issue for a flake) and are not patched by enlarging this PR — but filing an item or issue never makes a red PR mergeable; use `pnpm agent ci-brief` for the CI fix loop (finish does not auto-merge main). Pre-push (`ts-rig-ci hook-pre-push`) scopes unit tests to the diff, so report a failing test file outside the diff in the PR body; `pnpm agent finish` refuses after two failed pushes.
 - CI `integration` e2e on a PR runs only the specs its diff relates to (`node scripts/e2e-related.mjs --scope`; shared ground runs all); the full suite runs on `main` on every push, daily by `schedule` and on `workflow_dispatch` of `integration`.
 

@@ -28,5 +28,4 @@ Distilled for Photobooks (Vite + React 19). No Server Components.
 
 ## Photobooks notes
 
-- Heavy work stays in workers; UI only shows model state (`PhotoCardModel`, etc.).
 - Match existing capability folders; do not invent parallel trees.

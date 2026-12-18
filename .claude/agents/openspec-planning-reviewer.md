@@ -47,4 +47,4 @@ Findings:
 Severities: critical, high, medium, low.
 
 `pass` only when there are no critical/high findings and applicable word budgets hold.
-If `revise`, list concrete edits. Parent may re-review the planning stage at most once more before apply.
+If `revise`, list concrete edits.
