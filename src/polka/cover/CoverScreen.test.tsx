@@ -15,6 +15,7 @@ import {
   resetBookStore,
   undoBook,
 } from '../../editor/bookStore'
+import { end, start } from '../editor/state/carry'
 import { getView, openCover, resetView } from '../editor/state/view'
 import { CoverScreen } from './CoverScreen'
 
@@ -323,6 +324,40 @@ describe('CoverScreen: the pager walks the sequence (P36b)', () => {
     expect(getView().view).toBe('cover')
     key('Escape')
     expect(getView().view).toBe('book')
+  })
+})
+
+describe('CoverScreen carry status (M290)', () => {
+  beforeEach(seed)
+  afterEach(() => {
+    act(() => {
+      end()
+    })
+    cleanup()
+    resetBookStore()
+  })
+
+  const carried = () => {
+    act(() => {
+      start({ kind: 'photos', assetIds: ['a1'] })
+    })
+    return screen.getByRole('status').textContent
+  }
+
+  it('a tray photo carried says the kit’s Cover sentence', () => {
+    render(<CoverScreen />)
+    expect(document.querySelector('.pk-status')).toBeNull()
+    expect(carried()).toBe('Drop on the front to make it the cover’s photo')
+  })
+
+  it('on a front saved as Type only it says that front takes no photo', () => {
+    act(() => {
+      dispatchBookOp({ type: 'setCoverStyle', patch: { design: 'type' } })
+    })
+    render(<CoverScreen />)
+    expect(carried()).toBe(
+      'Type only has no photo. Pick another design to add one',
+    )
   })
 })
 

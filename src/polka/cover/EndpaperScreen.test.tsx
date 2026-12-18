@@ -535,3 +535,30 @@ describe('EndpaperScreen: the table, the picture, the gestures', () => {
     ).toBeTruthy()
   })
 })
+
+describe('EndpaperScreen carry status (M290)', () => {
+  beforeEach(() => {
+    seed()
+  })
+  afterEach(() => {
+    act(() => {
+      end()
+    })
+    cleanup()
+    resetBookStore()
+  })
+
+  it.each(['front', 'back'] as const)(
+    'the %s sheet: a tray photo carried says the kit’s endpaper sentence',
+    (side) => {
+      render(<EndpaperScreen side={side} />)
+      expect(document.querySelector('.pk-status')).toBeNull()
+      act(() => {
+        start({ kind: 'photos', assetIds: ['b2'] })
+      })
+      expect(screen.getByRole('status').textContent).toBe(
+        'Drop on the endpaper to lay the photo across it',
+      )
+    },
+  )
+})

@@ -9,8 +9,17 @@ import type { EditorView } from '../state/view'
 import { editorToasts } from '../state/toasts'
 import { toastBottom } from './place'
 
+/** The views whose table has a bar at its foot, so the toasts stand above the bar as on a spread: the Cover's bar
+ *  and the endpaper's (the kit's `CoverDemo` sets `ABOVE_TRAY.spread` on both; rd-prod-w5 M291). */
+const BAR_UNDER: ReadonlySet<EditorView> = new Set([
+  'spread',
+  'cover',
+  'endpaper',
+])
+
 /** The editor's toasts where the kit's stand: a column fixed to the window, above the tray (the frame's gap to
- *  the window included). The table's box follows the tray's height. */
+ *  the window included), on a view with a bar under the table above that bar. The table's box follows the tray's
+ *  height. */
 export function Toasts({
   table,
   view,
@@ -28,7 +37,7 @@ export function Toasts({
         toastBottom(
           el.getBoundingClientRect().bottom,
           window.innerHeight,
-          view,
+          BAR_UNDER.has(view) ? 'spread' : view,
         ),
       )
     }

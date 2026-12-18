@@ -11,6 +11,8 @@ import { groundOf, Pager, Picture, Toolbar, ToolbarRule } from '../kit'
 import { BarSwitch, TableNote, type CoverCrop } from '../kitCover'
 import { PhotoBar } from '../kitFrame'
 import { CarryLayer } from '../editor/spread/CarryLayer'
+import { OVER_ENDPAPER } from './carryStatus'
+import { CarryStatus } from './CarryStatus'
 import {
   ENDPAPER_WORDS,
   notesOf,
@@ -295,7 +297,7 @@ function SheetBar({ side, same }: { side: EndpaperSide; same: boolean }) {
  * of the cover's colour (`tintOf`), its words by `wordsOn`, one photo across the whole sheet (§11) with the stored
  * crop read against the sheet; its bar with the switch `Same on back endpaper` (`setEndpapersSame`, one step). While
  * the switch is on the back shows the front's. A carried tray photo lies across the sheet (`useEndpaperDrop`
- * under P13's `CarryLayer`). ← → walk as the pager (P36b); Esc with nothing picked goes back to the whole book.
+ * under P13's `CarryLayer`); while it is carried the status line says so (`CarryStatus`, M290). ← → walk as the pager (P36b); Esc with nothing picked goes back to the whole book.
  */
 export function EndpaperScreen({ side }: { side: EndpaperSide }) {
   const book = useBook()
@@ -307,6 +309,7 @@ export function EndpaperScreen({ side }: { side: EndpaperSide }) {
     <>
       <SheetView key={side} sheet={sheet} page={pageOf(book)} photo={photo} />
       <SheetBar side={side} same={sheet.same} />
+      <CarryStatus sentence={OVER_ENDPAPER} />
       <CarryLayer />
     </>
   )

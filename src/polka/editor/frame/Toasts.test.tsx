@@ -79,6 +79,17 @@ describe('Toasts', () => {
     expect(ro.disconnected).toBe(2)
   })
 
+  it('on the Cover and an endpaper they stand above the bar under the table, as on a spread (M291)', () => {
+    const { ref } = tableAt({ value: window.innerHeight - 98 })
+    const { rerender } = render(<Toasts table={ref} view="cover" />)
+    act(() => {
+      say({ key: 'a', text: 'Photo removed from the cover' })
+    })
+    expect(bottomOf()).toBe('174px')
+    rerender(<Toasts table={ref} view="endpaper" />)
+    expect(bottomOf()).toBe('174px')
+  })
+
   it('no table yet: the region stands, nothing observed', () => {
     render(<Toasts table={createRef<HTMLElement>()} view="book" />)
     act(() => {
