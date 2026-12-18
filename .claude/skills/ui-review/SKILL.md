@@ -17,5 +17,4 @@ List findings as `[severity] area — issue — fix`. Block on a11y, missing cri
 
 - **Empty:** empty-state copy is readable in one flow (not one word per line / crushed into a ~1px virtualizer window). Prefer e2e bounding-box assertions.
 - **Happy:** the primary changed surface shows the claimed UX (e.g. aspect silhouettes, `object-fit: contain`, status strip).
-- **Scroll / interact:** for lists or scrollports, mid-scroll the visible area is filled when more content still exists (no large dead zone while the scrollbar can move further). Fixed window item counts alone are not enough for variable-width/height virtualization.
-- **Packing:** adjacent cards/items leave a uniform small gap from each card’s end — not leftover space from a max-width/max-height stride.
+- **Scroll / interact:** for lists or scrollports, mid-scroll the visible area is filled when more content still exists (no large dead zone while the scrollbar can move further). Fixed window item counts alone are not enough for variable-width/height virtualization. **Packing:** adjacent cards/items leave a uniform small gap from each card’s end — not leftover space from a max-width/max-height stride.

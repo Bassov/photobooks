@@ -4,9 +4,7 @@ Policy: `docs/agent-loop.md` `## Stryker C-session`. Fill the placeholders and p
 
 ---
 
-RESUME (not RESET). Stryker C-session for `<slug>`. Soft cap: this one agent only.
-
-- Branch: `<branch>` (PR #<PR#>), worktree `<worktree>`, tip `<tip>`; failing check `stryker-diff`, CI run <CI run URL>. Do not create a new branch, worktree or PR.
+RESUME (not RESET). Stryker C-session for `<slug>`. Soft cap: this one agent only. Branch: `<branch>` (PR #<PR#>), worktree `<worktree>`, tip `<tip>`; failing check `stryker-diff`, CI run <CI run URL>. Do not create a new branch, worktree or PR.
 
 ## Survivors (file — score, survived / NoCoverage)
 
@@ -14,12 +12,9 @@ RESUME (not RESET). Stryker C-session for `<slug>`. Soft cap: this one agent onl
 
 ## Do
 
-1. Start from `git log origin/main..HEAD` and the survivor list; do not redo earlier stages.
-2. Add tests only (skill `write-tests`, public API), or remove genuinely dead code. No feature work.
-3. Re-run `pnpm stryker:diff` (foreground, explicit Bash timeout) until every file is >= 85 and NoCoverage is 0. Run `pnpm check:fast` before push.
-4. Push to `<branch>` and print the PR URL. Exit; the orchestrator owns CI wait and merge.
+1. Start from `git log origin/main..HEAD` and the survivor list; do not redo earlier stages. Add tests only (skill `write-tests`, public API), or remove genuinely dead code. No feature work.
+2. Re-run `pnpm stryker:diff` (foreground, explicit Bash timeout) until every file is >= 85 and NoCoverage is 0; `pnpm check:fast`; push to `<branch>` and print the PR URL. Exit; the orchestrator owns CI wait and merge.
 
 ## Hard nos
 
-- No change to stryker thresholds, mutators, `quality/gates.json`, stryker config or CI workflows; no new Stryker disables; no mutator excludes; no force-push, push to main, new GH issues or `--no-verify`.
-- Keep the `stryker: deferred to C-session` waiver line in the PR body as is; the orchestrator removes it after green.
+- No change to stryker thresholds, mutators, `quality/gates.json`, stryker config or CI workflows; no new Stryker disables; no mutator excludes; no force-push, push to main, new GH issues or `--no-verify`. Keep the `stryker: deferred to C-session` waiver line in the PR body as is; the orchestrator removes it after green.
