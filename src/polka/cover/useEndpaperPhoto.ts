@@ -5,7 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { COVER_CROP, clampCrop, type Book } from '../../core'
+import { COVER_CROP, type Book } from '../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -28,7 +28,7 @@ import {
   type EndpaperSide,
   type PaperCrop,
 } from './endpaperModel'
-import { ratioOf } from './coverModel'
+import { kitRange, ratioOf } from './coverModel'
 
 /** The kit's toast after Remove (`ENDPAPER_REMOVED`). */
 export const ENDPAPER_REMOVED = 'Photo removed from the endpaper'
@@ -132,7 +132,7 @@ export function useEndpaperPhoto(
     dispatchBookOp({
       type: 'setEndpaperCrop',
       side,
-      crop: clampCrop(sheet, next, ratio),
+      crop: kitRange(sheet, next, ratio),
       gesture,
     })
   }
