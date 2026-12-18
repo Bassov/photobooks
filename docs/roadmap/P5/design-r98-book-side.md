@@ -9,9 +9,9 @@ Round 98 (Designer parity rd-prod-w6 p1 NOT PASS, FS01 At rest): the Finish shee
 
 ## Scope
 
-- [ ] Kit: `uikit/src/finish/BookSide/**` takes a `trim` prop and sizes the box by the M292 rule (`bookBox.ts`, unit-tested: portrait, square, wide past 300); the finish demo passes the sample trim (or the trim its size fact names); a `finish-sheet` story `A5 portrait`.
-- [ ] Prod: `src/polka/finish/bookSide.ts` carries the book's trim; `FinishHost.tsx` passes it to BookSide. Every caller of BookSide passes a trim.
-- [ ] e2e: `e2e/kit-next-finish-book-cover.spec.ts` pins the A5 story's box; new `e2e/polka-finish-book-side.spec.ts` pins the prod A5 box, centre, facts and the crop marks' paint.
+- [x] Kit: `uikit/src/finish/BookSide/**` takes a `trim` prop and sizes the box by the M292 rule (`bookBox.ts`, unit-tested: portrait, square, wide past 300); the finish demo passes the sample trim (or the trim its size fact names); a `finish-sheet` story `A5 portrait`.
+- [x] Prod: `src/polka/finish/bookSide.ts` carries the book's trim; `FinishHost.tsx` passes it to BookSide. Every caller of BookSide passes a trim.
+- [x] e2e: `e2e/kit-next-finish-book-cover.spec.ts` pins the A5 story's box; new `e2e/polka-finish-book-side.spec.ts` pins the prod A5 box, centre, facts and the crop marks' paint.
 - **Browser check:** kit `#/full/finish-sheet?scenario=A5 portrait` and prod `?ui=polka&testLibrary` with an A5 book at 1440 × 900.
 - **Lane boundaries:** design-r98-finish-site-check owns `src/polka/finish/{useSiteFolder,siteModel,SiteCard,useCheck}`, `src/core/print/finishCheck.ts`; no other `uikit/**` files.
 
