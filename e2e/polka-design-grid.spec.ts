@@ -596,6 +596,78 @@ test.describe('Design grid (rd-prod-w3 P24a) at 1440 × 900', () => {
       .toBe('#f2ecdf')
   })
 
+  test('M318 master-items Reset to master, with Undo: Same on all sides and Reset to master between Outside and Background; one Undo step', async ({
+    page,
+  }) => {
+    // the panel's words in order, from `Outside` to the next section's title
+    const tail = async () => {
+      const words = await inspector(page)
+        .locator(
+          '.pk-sec h3, .pk-numberfield .pk-label, .pk-insp-switch, .pk-insp-links',
+        )
+        .evaluateAll((els) =>
+          els.map((el) =>
+            (el.classList.contains('pk-label')
+              ? (el.firstChild?.textContent ?? '')
+              : el.textContent
+            ).trim(),
+          ),
+        )
+      return words.slice(words.indexOf('Outside'))
+    }
+    // the kit's pages 7–8: master A, the grid Custom with its own inside 21
+    await openKit(page, 'master-items', 'Reset to master, with Undo')
+    const kitTail = await tail()
+    const kitGrid = await sectionLook(page, 'Grid')
+    expect(kitTail).toEqual([
+      'Outside',
+      'Same on all sides',
+      'Reset to master',
+      'Background',
+    ])
+
+    await openBook(page)
+    const id = await spreadId(page)
+    await dispatch(page, {
+      type: 'setSpreadGrid',
+      spreadId: id,
+      patch: { inside: 21 },
+    })
+    await expect(source(page, 'Custom')).toHaveAttribute('aria-checked', 'true')
+    expect(await tail()).toEqual(kitTail)
+    expectLook(await sectionLook(page, 'Grid'), kitGrid, 'Custom grid')
+    // painted: each row is the topmost thing at its own middle
+    const grid = section(page, 'Grid')
+    const sameRow = grid.locator('.pk-insp-switch')
+    const reset = grid.getByText('Reset to master')
+    for (const part of [sameRow, reset]) {
+      const b = await rect(part)
+      const hit = await part.evaluate(
+        (el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
+        [b.x + b.width / 2, b.y + b.height / 2] as const,
+      )
+      expect(hit, part.toString()).toBe(true)
+    }
+    await expect(sameRow.getByRole('switch')).not.toBeChecked()
+
+    await reset.click()
+    await expect(source(page, 'From master')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(sameRow).toHaveCount(0)
+    await expect(reset).toHaveCount(0)
+    expect(
+      (await readBook(page)).spreads.find((s) => s.id === id)?.layoutGrid,
+    ).toBeUndefined()
+    // one Undo step gives the Custom grid back, inside 21 and both rows
+    await page.locator('.pk-design-table').focus()
+    await page.keyboard.press('Control+z')
+    await expect(source(page, 'Custom')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, /^Inside/)).toHaveValue('21')
+    expect(await tail()).toEqual(kitTail)
+  })
+
   test("layout-grids parent inherit: the spread's own gutter survives the master's 6 → 4 columns; Reset to master returns it", async ({
     page,
   }) => {

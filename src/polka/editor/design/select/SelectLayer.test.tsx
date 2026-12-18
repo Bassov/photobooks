@@ -157,6 +157,12 @@ describe('SelectLayer', () => {
     ).toHaveLength(0)
   })
 
+  it("the paper takes the stage's own proportion, not the sample's 560 / 210 (M322)", () => {
+    draw()
+    const paper = document.querySelector<HTMLElement>('.pk-design-paper')
+    expect(paper?.style.aspectRatio).toBe('1000 / 400')
+  })
+
   it("the view's pick: its 2 px outline and its handles", () => {
     pickFrame('a')
     draw()

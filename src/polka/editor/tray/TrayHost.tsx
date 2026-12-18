@@ -47,7 +47,9 @@ import { ReviewHost } from '../missing/ReviewHost'
 import { end, start, useCarry } from '../state/carry'
 import { choose, useReplace } from '../state/replace'
 import { say } from '../state/toasts'
+import { useMode } from '../state/mode'
 import { open, pickFrame, useView } from '../state/view'
+import { tileTip } from './tileTip'
 import {
   fillOff,
   fillOrder,
@@ -174,6 +176,8 @@ export function TrayHost() {
     getPhotoRootSessionSnapshot,
   ).photoFolderLabel
   const view = useView()
+  // the full tray stands in Design only on a spread with its photos shown (EditorScreen's `design`)
+  const design = useMode() === 'design' && view.view === 'spread'
   const carry = useCarry()
   const replace = useReplace()
   const { run, leftOut, onLeftOut } = useTrayRun()
@@ -291,6 +295,8 @@ export function TrayHost() {
           ? { sources: carry.what.assetIds }
           : {})}
         onGo={go}
+        // Design names a placed tile's place (M320); Arrange keeps the file name, as the kit's
+        {...(design ? { tipOf: (id: string) => tileTip(book, id) } : {})}
         onRemove={removing.remove}
         leaving={removing.leaving}
         fill={{ off, onFill: fill }}
