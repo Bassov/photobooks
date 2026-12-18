@@ -67,8 +67,8 @@ export interface Said extends Bold {
 const said = createFlagStore<Said | null>(null)
 let sayings = 0
 
-/** The status line says `line` (it stands `SAID_MS`, `ItemsLayer`'s). */
-function sayLine(line: Bold): void {
+/** The status line says `line` (it stands `SAID_MS`, `ItemsLayer`'s); a master's guide's Override too (P33c). */
+export function sayLine(line: Bold): void {
   sayings += 1
   said.set({ ...line, id: sayings })
 }
