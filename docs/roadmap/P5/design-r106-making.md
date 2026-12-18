@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r106-making
+Status: done
 
 Designer parity rd-prod-w2 p2 NOT PASS (M312, M313, M316): the sample's making has no `Skip`, Esc or a press leaves
 the book unfilled, the bar and the tray are not in their making state; the kit's closing toast stands over the tray.
