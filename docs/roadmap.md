@@ -638,6 +638,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [feature] [design-r98-finish-site-check](roadmap/P5/design-r98-finish-site-check.md) — Bug: /next-roadmap-item design-r98-finish-site-check
 - [ ] [feature] [polka-master-texts](roadmap/P5/polka-master-texts.md) — Bug: /next-roadmap-item polka-master-texts
+- [ ] [feature] [design-r109-cover-photo-sharp](roadmap/P5/design-r109-cover-photo-sharp.md) — Bug: /next-roadmap-item design-r109-cover-photo-sharp
 - [ ] [lite] [craft-dead-code](roadmap/P5/craft-dead-code.md) — Bug: /next-roadmap-item craft-dead-code
 - [ ] [lite] [polka-cover-faces](roadmap/P5/polka-cover-faces.md) — Bug: /next-roadmap-item polka-cover-faces
 - [ ] [lite] [design-r104-table-fit](roadmap/P5/design-r104-table-fit.md) — Bug: /next-roadmap-item design-r104-table-fit
