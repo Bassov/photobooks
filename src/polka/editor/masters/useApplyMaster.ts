@@ -1,4 +1,4 @@
-import { pageLabel, type Spread } from '../../../core'
+import { pageLabel, type Book, type Spread } from '../../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -7,13 +7,13 @@ import {
 import { UNDO_KEY } from '../../kit'
 import { keptSentence } from '../../kitMasters'
 import { editorToasts, say, take } from '../state/toasts'
+import { keptCount, spreadChanges } from './items/changes'
 import { masterOf, parentOfLetter } from './mastersModel'
 
-/** The spread's copies of its master's items: changed frames and guides. Hidden ones are not counted: another
- *  master forgets them. */
-export function copiesOf(spread: Spread): number {
-  const overrides = spread.parentOverrides
-  return (overrides?.frames?.length ?? 0) + (overrides?.guides?.length ?? 0)
+/** The spread's copies of its master's items: the changed rows of its list (`spreadChanges`). Hidden ones are not
+ *  counted: another master forgets them. */
+export function copiesOf(book: Book, spread: Spread): number {
+  return keptCount(spreadChanges(book, spread.id))
 }
 
 /** The master toast standing now: its key and words (an Undo toast takes the kit's fixed key). */
@@ -48,7 +48,7 @@ export function applyMaster(spreadId: string, letter: string | null): void {
   ) {
     return
   }
-  const n = copiesOf(spread)
+  const n = copiesOf(book, spread)
   dispatchBookOp({
     type: 'setSpreadParent',
     spreadId,

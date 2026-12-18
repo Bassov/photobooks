@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp, type Book, type BookOp } from '../../../core'
 import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
@@ -8,6 +15,7 @@ import {
   undoBook,
 } from '../../../editor/bookStore'
 import { clearToasts, editorToasts } from '../state/toasts'
+import { useShownChange } from './items/changes'
 import { masterOf } from './mastersModel'
 import { SectionHost } from './SectionHost'
 import { closeMaster, getMasterEdit } from './state/edit'
@@ -54,6 +62,11 @@ function seed(): void {
     importRunning: false,
     importExpectedCount: 0,
   })
+}
+
+function need<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('missing')
+  return value
 }
 
 /** An element's words, the kit's spaces as plain ones. */
@@ -135,6 +148,72 @@ describe('SectionHost', () => {
       'Pages 6–7 use master B. 2 changed items stay as the spread’s own',
     ])
     expect(editorToasts.visible[0]?.action?.label).toBe('Undo')
+  })
+
+  it('lists the spread’s changes; a row’s reset is one step, focus to the next row', () => {
+    render(<SectionHost spreadId="s4" />)
+    expect(screen.getByText('Changed on this spread')).toBeTruthy()
+    const rows = () => screen.getAllByRole('listitem').map(words)
+    expect(rows()).toEqual(['Text, leftchanged', 'Text, leftchanged'])
+    const [first] = screen.getAllByRole('button', {
+      name: /^Reset .* to master$/,
+    })
+    act(() => {
+      fireEvent.click(need(first))
+    })
+    const copies = () =>
+      getBookStoreSnapshot()
+        .book.spreads.find((s) => s.id === 's4')
+        ?.parentOverrides?.frames?.map((f) => f.overridesId)
+    expect(copies()).toEqual(['m2'])
+    expect(rows()).toEqual(['Text, leftchanged'])
+    expect(document.activeElement?.getAttribute('data-id')).toBe('m2')
+    act(() => {
+      undoBook()
+    })
+    expect(copies()).toEqual(['m1', 'm2'])
+  })
+
+  it('a row under the pointer shows its item; none once the section goes', () => {
+    const { unmount } = render(<SectionHost spreadId="s4" />)
+    const { result } = renderHook(() => useShownChange('s4'))
+    const row = screen.getAllByRole('listitem')[1]
+    act(() => {
+      fireEvent.pointerEnter(need(row))
+    })
+    expect(result.current).toBe('m2')
+    act(() => {
+      unmount()
+    })
+    expect(result.current).toBeNull()
+  })
+
+  it('another spread’s section tells its own spread, and the one it left shows none', () => {
+    const { rerender } = render(<SectionHost spreadId="s2" />)
+    const { result } = renderHook(() => useShownChange('s4'))
+    rerender(<SectionHost spreadId="s4" />)
+    act(() => {
+      fireEvent.pointerEnter(need(screen.getAllByRole('listitem')[0]))
+    })
+    expect(result.current).toBe('m1')
+    rerender(<SectionHost spreadId="s2" />)
+    expect(result.current).toBeNull()
+  })
+
+  it('Reset to master resets the spread, says so with Undo', () => {
+    render(<SectionHost spreadId="s4" />)
+    act(() => {
+      fireEvent.click(screen.getByText('Reset to master'))
+    })
+    const spread = () =>
+      getBookStoreSnapshot().book.spreads.find((s) => s.id === 's4')
+    expect(spread()?.parentOverrides).toBeUndefined()
+    expect(screen.queryByText('Changed on this spread')).toBeNull()
+    expect(toasts()).toEqual(['Pages 6–7 follow master A again'])
+    act(() => {
+      editorToasts.visible[0]?.action?.onAction?.()
+    })
+    expect(spread()?.parentOverrides?.frames).toHaveLength(2)
   })
 
   it('a book with no masters lists None alone', async () => {

@@ -64,11 +64,8 @@ afterEach(() => {
 
 describe('copiesOf', () => {
   it('counts changed frames and guides, not hidden items', () => {
-    expect(copiesOf(makeSpread())).toBe(0)
-    expect(
-      copiesOf(makeSpread({ parentOverrides: { hiddenIds: ['x'] } })),
-    ).toBe(0)
-    expect(copiesOf(makeSpread({ parentOverrides: CHANGED }))).toBe(3)
+    expect(copiesOf(book(), spread('s1'))).toBe(0)
+    expect(copiesOf(book(), spread('s3'))).toBe(3)
   })
 })
 
@@ -95,7 +92,7 @@ describe('applyMaster', () => {
     expect(toast?.action?.label).toBe('Undo')
     toast?.action?.onAction?.()
     expect(letterOf('s3')).toBe('A')
-    expect(copiesOf(spread('s3'))).toBe(3)
+    expect(copiesOf(book(), spread('s3'))).toBe(3)
   })
 
   it('says `use no master` for None', () => {

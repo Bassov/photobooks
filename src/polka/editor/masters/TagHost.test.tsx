@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBookOp, type Book, type BookOp } from '../../../core'
-import { makeBook, makeSpread } from '../../../core/testing/fixtures'
+import { makeBook, makeFrame, makeSpread } from '../../../core/testing/fixtures'
 import { getBookStoreSnapshot, resetBookStore } from '../../../editor/bookStore'
 import { clearToasts } from '../state/toasts'
 import { masterOf } from './mastersModel'
@@ -71,6 +71,31 @@ describe('masterTag', () => {
       'None',
       'Edit master A',
     ])
+  })
+
+  it('counts the spread’s changes as the Master section lists them', () => {
+    expect(show(0, '1').getAttribute('data-changed')).toBe('0')
+    cleanup()
+    const { book } = getBookStoreSnapshot()
+    resetBookStore({
+      book: {
+        ...book,
+        spreads: book.spreads.map((s) =>
+          s.id === 's2'
+            ? {
+                ...s,
+                parentOverrides: {
+                  frames: [{ ...makeFrame({ id: 'c1' }), overridesId: 'm1' }],
+                },
+              }
+            : s,
+        ),
+      },
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    expect(show(1, '2–3').getAttribute('data-changed')).toBe('1')
   })
 
   it('Edit master A opens its page, back to this tag', () => {

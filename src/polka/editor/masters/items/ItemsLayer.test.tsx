@@ -16,6 +16,7 @@ import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { choose, currentPicks } from '../../design/select/usePress'
 import { open, resetView } from '../../state/view'
 import { clearToasts, editorToasts } from '../../state/toasts'
+import { showChange } from './changes'
 import { ItemsLayer } from './ItemsLayer'
 import { closeItemMenu, unsay, useSaid } from './useItemMenu'
 import { HEAD, NOTE, masterBook, run } from './testing/itemsBook'
@@ -127,6 +128,25 @@ describe('ItemsLayer: the items', () => {
     expect(item('note').getAttribute('data-side')).toBe('l')
     expect(tags(layer)).toEqual(['A', 'A', 'A', 'A'])
     expect(head.querySelector('[data-words="off"]')?.textContent).toBe('')
+  })
+
+  it('the Master section’s row shown draws its item’s line: the copy for a changed one', () => {
+    seed(withCopy('note'))
+    const { item } = mount()
+    const look = (id: string) => item(id).getAttribute('data-look')
+    expect(look('c1')).toBeNull()
+    act(() => {
+      showChange('s2', 'note')
+    })
+    expect(look('c1')).toBe('hover')
+    expect(look('head')).toBeNull()
+    act(() => {
+      showChange('s3', 'head')
+    })
+    expect(look('head')).toBeNull()
+    act(() => {
+      showChange('s3', null)
+    })
   })
 
   it('a turned item turns; a spread with no master draws nothing', () => {
