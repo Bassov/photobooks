@@ -10,11 +10,11 @@ tiles show internal ids.
 
 ## Scope
 
-- [ ] M299: the sample trip takes a chosen folder's making path (Spec rd-prod-w2 §11): the making shows within 1 s of
+- [x] M299: the sample trip takes a chosen folder's making path (Spec rd-prod-w2 §11): the making shows within 1 s of
       the click, a key or a press skips it, and the book opens filled (≥ 80 of 91 placed, > 4 pages). Callers of
       `openSampleBook`: `src/polka/start/useSample.ts` (Start's `Try the sample trip`) and the test seam
       `src/polka/sample/sampleTestApi.ts`; both go through `openSampleBook`, so both are covered.
-- [ ] M305: a sample tile's tooltip is its file name (`03.webp`), its `aria-label` the kit's description; real
+- [x] M305: a sample tile's tooltip is its file name (`03.webp`), its `aria-label` the kit's description; real
       folder photos keep their file name as the tooltip.
 - **Browser check:** `?ui=polka`, `Try the sample trip`: the making plays, then the tray reads `N of 91 placed`
   with N ≥ 80; hover a tile: `03.webp`. e2e `polka-sample-making.spec.ts`.
