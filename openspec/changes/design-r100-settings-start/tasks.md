@@ -11,3 +11,5 @@
 1. Fresh profile, Start "…": `Settings` drawn off, pressing it opens nothing, no toast (also after Esc).
 2. Folder chosen: Start "…" › `Settings` opens Library with the folder's name.
 3. Hosting with a key: `Replace key…` → `Cancel` focuses `Check again`; `Forget key…` → `Forget key` focuses the first field.
+
+manual-qa: problem (harness) — all three "expected editor-shell visible / observed missing": the harness waits for the old editor shell, the polka Start has none. Covered instead by `e2e/polka-settings-nolib-focus.spec.ts` (4 passed): 1 OK (aria-disabled, painted off ink, no Settings, no toast after Esc), 2 OK (Settings shows `Polka`), 3 OK (`Check again` focused; setup token focused). ui-review: pass (kit off row `.pk-mi[data-disabled]`, no new token; focus paths keyboard-checked).
