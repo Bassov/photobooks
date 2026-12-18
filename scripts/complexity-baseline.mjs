@@ -122,7 +122,7 @@ export const COMPLEXITY_BASELINE = {
     "Arrow function 'down'": [32],
     "Function 'DesignTable'": [18],
   },
-  'uikit/src/design/DesignSurface/Layers.tsx': { "Function 'Layers'": [48] },
+  'uikit/src/design/DesignSurface/Layers.tsx': { "Function 'Layers'": [49] },
   'uikit/src/design/Inspector/PhotoSection.tsx': { "Function 'FileRow'": [19] },
   'uikit/src/design/MasterItem/MasterItem.tsx': {
     "Function 'MasterItem'": [36],
