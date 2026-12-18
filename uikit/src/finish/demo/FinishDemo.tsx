@@ -10,6 +10,7 @@ import { SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { FrameDemo } from "../../frame/demo/FrameDemo"
 import type { FrameView } from "../../frame/demo/state"
 import { BookSide } from "../BookSide/BookSide"
+import { trimOfSize } from "../BookSide/bookBox"
 import { FinishSheet } from "../FinishSheet/FinishSheet"
 import { viewOf, type Shown } from "./check"
 import { FinishCards } from "./FinishCards"
@@ -20,6 +21,9 @@ import { closed, opened, PDF_RUN, pdfStepped, type FinishStart } from "./state"
 import { useUploads } from "./UploadsHost"
 import { FACTS, WORDS } from "./words"
 import "./FinishDemo.css"
+
+/** The sample book's trim, 28 × 21 cm (its box 300 × 225, M292): the book's, when its size fact names none. */
+const SAMPLE_TRIM = { w: 28, h: 21 } as const
 
 /** The sample book's cover photograph (`Thailand, summer 2026`, Designer Spec rd-demo-book 4.8). */
 const COVER = photoSrc(COVER_DESIGN.photo, 640)
@@ -179,6 +183,7 @@ export function FinishDemo({
             <BookSide
               face={<CoverFace cover={{ ...COVER_SAMPLE, title, photo: { ...COVER_SAMPLE.photo, src: COVER } }} face="front" />}
               facts={facts}
+              trim={trimOfSize(facts[0] ?? "") ?? SAMPLE_TRIM}
             />
           }
         >

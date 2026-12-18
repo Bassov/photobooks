@@ -117,6 +117,22 @@ for (const [slug, scenario] of WITH_BOOK)
     )
   })
 
+// M292 (round 98): the book's side box takes the book's proportion at height 225, at most 300 wide, centred where
+// the sample's 300 × 225 stands: A5 portrait 14.8 × 21 is 158.57 × 225, its cover face filling it.
+test('M292 FS12: an A5 portrait book is 158.57 × 225, centred where the sample stands', async ({
+  page,
+}) => {
+  await open(page, 'finish-sheet', 'A5 portrait')
+  const width = (225 * 14.8) / 21
+  const want = { x: 400 - width / 2, y: 314.75, width, height: 225 }
+  const book = sheet(page).locator('.pk-finish-book-cover')
+  await expectBox(book, want)
+  await expectBox(book.locator('.pk-cover'), want)
+  await expect(
+    sheet(page).locator('.pk-finish-book-facts > :first-child'),
+  ).toHaveText('14.8 × 21 cm')
+})
+
 test('M164 FS01: the title is painted in white over the photo', async ({
   page,
 }) => {
