@@ -69,6 +69,29 @@ describe("OnTable (rd-prod-w2 K4): the spread on the table with slots", () => {
     }
   })
 
+  it("a book in its own proportion (M310): the place fits the spread's aspect, and follows a new one", () => {
+    /* a table 1440 × 900 (824 above the bar's zone); A5 portrait, the spread 296 × 210: 1105 wide (784 × a),
+       783.95 high, centred at 168, 20 and moved one pixel each by the even-pixel rule */
+    const w = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    const ht = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900)
+    try {
+      const a5 = (2 * 148) / 210
+      const { container, rerender } = render(h(OnTable, { paper: h("i"), aspect: a5 }))
+      const at = () => {
+        const s = one<HTMLElement>(container, ".pk-ontable-paper").style
+        return [s.left, s.top, s.width]
+      }
+      expect(at()).toEqual(["169px", "21px", "1105px"])
+      rerender(h(OnTable, { paper: h("i"), aspect: a5, side: "right" }))
+      expect(at()).toEqual(["721.5px", "21px", "552.5px"])
+      rerender(h(OnTable, { paper: h("i") }))
+      expect(at()).toEqual(["28px", "153px", "1384px"])
+    } finally {
+      w.mockRestore()
+      ht.mockRestore()
+    }
+  })
+
   it("SpreadOnTable puts the sample's paper on it", () => {
     const { container } = render(h(SpreadOnTable, { book: BOOK, index: 3 }, h("b", { className: "ring" })))
     const paper = one(container, ".pk-ontable-paper")

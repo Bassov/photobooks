@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  getBookStoreSnapshot,
   getSpreadIdsSnapshot,
   subscribeBookStore,
 } from '../../../editor/bookStore'
@@ -35,6 +36,12 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
 }
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
+
+/** The book's spread proportion, width / height (two pages of its trim): the table's place fits it (M310). */
+const readAspect = () => {
+  const { widthMm, heightMm } = getBookStoreSnapshot().book.settings.trim
+  return (2 * widthMm) / heightMm
+}
 
 // the pager walks the sequence (P36b): Previous on the first spread and Next on the last go on past the spreads
 const previous = () => {
@@ -121,6 +128,11 @@ export function SpreadHost({
   const [caption, setCaption] = useState(false)
   const { pickedFrame } = useView()
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
+  const aspect = useSyncExternalStore(
+    subscribeBookStore,
+    readAspect,
+    readAspect,
+  )
   const index = ids.indexOf(spreadId)
   const side = sideOf(index, ids.length)
   const [spread, setSpread] = useState<HTMLDivElement | null>(null)
@@ -194,6 +206,7 @@ export function SpreadHost({
               <OnTable
                 paper={<PaperInBox spreadId={spreadId} side={side} />}
                 side={side}
+                aspect={aspect}
                 frames={quiet}
                 onClick={pick.onClick}
               >
