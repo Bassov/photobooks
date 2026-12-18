@@ -1,11 +1,15 @@
 import type { Asset } from '../../core'
-import { openSessionOnlyBook } from '../../editor/projectSession'
+import {
+  getRegisteredAssetSource,
+  openSessionOnlyBook,
+} from '../../editor/projectSession'
 import { fileName, PHOTOS } from '../kitSample'
 import {
   createSampleSource,
   type SampleReadFailureCode,
   type SampleSourceOptions,
 } from './sampleSource'
+import { warmSampleThumbs } from './sampleThumbs'
 
 export const SAMPLE_TITLE = 'Thailand, summer 2026'
 /** The kit's 28 × 21 cm. */
@@ -18,10 +22,13 @@ const GATE_PHOTO = '01'
 export type OpenSampleBookResult =
   { ok: true } | { ok: false; code: SampleReadFailureCode | 'book-open' }
 
+/** The book's asset id of the kit's photo `id`. */
+const sampleAssetId = (id: string): string => `sample-${id}`
+
 /** The sample's asset records in the kit's order: identity is the path only. */
 function sampleAssets(): (readonly [string, Asset])[] {
   return PHOTOS.map((photo) => [
-    `sample-${photo.id}`,
+    sampleAssetId(photo.id),
     {
       sourceRootId: SAMPLE_ROOT_ID,
       relativePath: fileName(photo.id),
@@ -45,11 +52,19 @@ export async function openSampleBook(
   if (!gate.ok) {
     return gate
   }
-  return openSessionOnlyBook({
+  const opened = openSessionOnlyBook({
     title: SAMPLE_TITLE,
     trim: SAMPLE_TRIM,
     assets: sampleAssets(),
     rootId: SAMPLE_ROOT_ID,
     source,
   })
+  // No identity, no DerivedCache key: the thumbs come from the host (M288).
+  // A book that did not open never registered `source`: nothing is read.
+  void warmSampleThumbs(source, {
+    ids: PHOTOS.map((photo) => photo.id),
+    assetIdOf: sampleAssetId,
+    isCurrent: () => getRegisteredAssetSource(SAMPLE_ROOT_ID) === source,
+  })
+  return opened
 }
