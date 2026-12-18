@@ -210,8 +210,7 @@ function Kept({ state, keys, ids }: KeyWayProps) {
   )
 }
 
-/** Focus after a step of the machine: connected → `Check again`; a kept key that failed → `Replace key…`; forgot
- *  → the first field, once the question's scrim has gone. */
+/** The control a step that ends on the kept key's page focuses, or none. */
 function keptFocus(
   before: KeysState,
   state: KeysState,
@@ -226,6 +225,8 @@ function keptFocus(
   return state.phase === 'failed' ? ids.replace : null
 }
 
+/** Focus after a step of the machine: connected or a replace given up → `Check again`; a kept key that failed →
+ *  `Replace key…`; forgot → the first field of the way that opens, once the question's scrim has gone. */
 function useStepFocus(state: KeysState, ids: Ids) {
   const was = useRef(state)
   useEffect(() => {
