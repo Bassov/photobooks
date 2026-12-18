@@ -8,6 +8,7 @@ import {
   nextSpreadFrame,
   photoRatio,
   spreadPlacedIds,
+  trayFileName,
   trayPhotos,
   traySortIn,
   type TraySource,
@@ -123,6 +124,34 @@ describe('trayPhotos', () => {
       ['c.jpg', 'Red airplane wingtip'],
       ['a.jpg', 'a.jpg'],
     ])
+  })
+})
+
+describe('trayFileName', () => {
+  const named = () =>
+    makeBook({
+      assets: {
+        'sample-01': { relativePath: '01.webp' },
+        deep: { relativePath: 'trip/day 2/IMG_7.jpg' },
+        bare: {},
+        blank: { relativePath: '' },
+      },
+    })
+
+  it('M324: says the session name once known, queued or landed', () => {
+    expect(trayFileName(named(), 'sample-01', 'later.webp')).toBe('later.webp')
+  })
+
+  it('M324: before the name is known, says the file of the path, never the id', () => {
+    expect(trayFileName(named(), 'sample-01', undefined)).toBe('01.webp')
+    expect(trayFileName(named(), 'sample-01', '')).toBe('01.webp')
+    expect(trayFileName(named(), 'deep', undefined)).toBe('IMG_7.jpg')
+  })
+
+  it('falls back to the id only with neither a name nor a path', () => {
+    expect(trayFileName(named(), 'bare', undefined)).toBe('bare')
+    expect(trayFileName(named(), 'blank', '')).toBe('blank')
+    expect(trayFileName(named(), 'gone', undefined)).toBe('gone')
   })
 })
 
