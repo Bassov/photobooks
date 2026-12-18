@@ -6,18 +6,17 @@ import type { Part } from '../../../kitDesign'
    draws no `From photo`. A part makes the text live with no photo to read (the engine's `setTextLive` on a master).
    The Text tool itself is wave 3's on the master's id: a drag draws, a click makes 60 × 14 mm (P27b). */
 
-/** What `Insert` offers on a master (kit `MasterTextPanel`'s `MASTER_PARTS`). */
-const MASTER_PARTS: readonly Part[] = ['Title', 'Spread']
+function isMaster(book: Book, spreadId: string): boolean {
+  return book.parents?.some((p) => p.id === spreadId) === true
+}
 
-const isMaster = (book: Book, spreadId: string): boolean =>
-  book.parents?.some((p) => p.id === spreadId) === true
-
-/** The parts `Insert` offers for a text on `spreadId`: the master's two, else none given (the kit's five). */
+/** The parts `Insert` offers for a text on `spreadId`: on a master the two it can know (kit `MasterTextPanel`'s
+ *  `MASTER_PARTS`), else none given (the kit's five). */
 export function partsOn(
   book: Book,
   spreadId: string,
 ): readonly Part[] | undefined {
-  return isMaster(book, spreadId) ? MASTER_PARTS : undefined
+  return isMaster(book, spreadId) ? ['Title', 'Spread'] : undefined
 }
 
 /** Whether a part makes a text on `spreadId` live with no photo frame there: on a master, yes. */

@@ -5,7 +5,10 @@ import { livesWithoutPhoto, partsOn } from './textRules'
 
 const book: Book = {
   ...makeBook({ spreads: [makeSpread({ id: 's1', frames: [] })] }),
-  parents: [{ id: 'pa', name: 'Master A', frames: [], guides: [] }],
+  parents: [
+    { id: 'pa', name: 'Master A', frames: [], guides: [] },
+    { id: 'pb', name: 'Master B', frames: [], guides: [] },
+  ],
 }
 
 describe('a master’s text rules', () => {

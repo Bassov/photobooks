@@ -99,12 +99,12 @@ export interface Sizable {
 export function sizable(spreadId: string, id: string): Sizable | null {
   const { book } = getBookStoreSnapshot()
   // a master on its own page too (rd-prod-w4 P32b)
-  const { spread, index } = editableSpread(book, spreadId) ?? { index: -1 }
-  const frame = spread?.frames.find((f) => f.id === id && f.locked !== true)
+  const at = editableSpread(book, spreadId)
+  const frame = at?.spread.frames.find((f) => f.id === id && f.locked !== true)
   const widthMm = getSpreadPaintSnapshot(spreadId)?.resolved.spreadWidthMm
-  if (spread === undefined || frame === undefined || widthMm === undefined)
+  if (at === undefined || frame === undefined || widthMm === undefined)
     return null
-  return { book, index, spread, frame, widthMm }
+  return { book, index: at.index, spread: at.spread, frame, widthMm }
 }
 
 export interface SizeStart {

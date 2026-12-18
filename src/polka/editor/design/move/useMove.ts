@@ -151,11 +151,10 @@ export function dragOf(
 ): Drag | null {
   const { book } = getBookStoreSnapshot()
   // a master on its own page too (rd-prod-w4 P32b)
-  const { spread, index } = editableSpread(book, start.spreadId) ?? {
-    index: -1,
-  }
+  const at = editableSpread(book, start.spreadId)
   const resolved = getSpreadPaintSnapshot(start.spreadId)?.resolved
-  if (spread === undefined || resolved === undefined) return null
+  if (at === undefined || resolved === undefined) return null
+  const { spread, index } = at
   const carried = spread.frames.filter((f) => frameIds.includes(f.id))
   if (carried.length === 0) return null
   const others = copy

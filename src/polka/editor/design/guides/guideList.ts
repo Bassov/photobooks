@@ -32,8 +32,10 @@ export interface SpreadFrame {
 export function spreadFrame(book: Book, spreadId: string): SpreadFrame | null {
   // a master on its own page: two pages (rd-prod-w4 P32b)
   const found = editableSpread(book, spreadId)
-  if (found === undefined) return null
-  const { index } = found
+  return found === undefined ? null : frameAt(book, found.index)
+}
+
+function frameAt(book: Book, index: number): SpreadFrame {
   const trim = book.settings.trim
   const size = getSpreadSizeMm(book, index)
   const side = getSinglePageSide(index, book.spreads.length)
@@ -54,10 +56,10 @@ export function spreadFrame(book: Book, spreadId: string): SpreadFrame | null {
  * drawn locked. Each at its fraction of the pair's box.
  */
 export function guideList(book: Book, spreadId: string): ShownGuide[] {
-  const frame = spreadFrame(book, spreadId)
   const found = editableSpread(book, spreadId)
-  if (frame === null || found === undefined) return []
+  if (found === undefined) return []
   const { index, spread } = found
+  const frame = frameAt(book, index)
   const shown = (
     guide: {
       id: string

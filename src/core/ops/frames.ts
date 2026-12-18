@@ -1,11 +1,11 @@
-import { editableSpread, hideParentItem } from '../parentSpreads'
+import { hideParentItem, parentAsSpread } from '../parentSpreads'
 import {
   findSpreadFrame,
   updateFrame,
   updateSpread,
   withChangedCopies,
 } from '../update'
-import type { Book, Frame, Spread, TextStyleId } from '../schema'
+import type { Book, Frame, ParentSpread, Spread, TextStyleId } from '../schema'
 import { resolveTextContent } from '../text/resolveText'
 
 type Rect = Frame['rect']
@@ -253,7 +253,7 @@ export function setTextLive(
 ): Book {
   const master = book.parents?.find((p) => p.id === spreadId)
   if (master !== undefined) {
-    return masterTextLive(book, master.id, frameId, live)
+    return masterTextLive(book, master, frameId, live)
   }
   const found = ownTextFrame(book, spreadId, frameId)
   if (found === undefined) {
@@ -287,13 +287,12 @@ export function setTextLive(
 /** `setTextLive` on a master's text: the template with no anchor, or the painted text stored. */
 function masterTextLive(
   book: Book,
-  parentId: string,
+  master: ParentSpread,
   frameId: string,
   live: boolean,
 ): Book {
-  const found = editableSpread(book, parentId)
-  const frame = found?.spread.frames.find((f) => f.id === frameId)
-  if (found === undefined || frame?.kind !== 'text') {
+  const frame = master.frames.find((f) => f.id === frameId)
+  if (frame?.kind !== 'text') {
     return book
   }
   if ((frame.content?.type === 'template') === live) {
@@ -306,9 +305,9 @@ function masterTextLive(
       }
     : {
         type: 'static',
-        text: resolveTextContent(book, found.spread, frame).text,
+        text: resolveTextContent(book, parentAsSpread(master), frame).text,
       }
-  return updateFrame(book, parentId, frameId, (current) => ({
+  return updateFrame(book, master.id, frameId, (current) => ({
     ...current,
     content,
   }))

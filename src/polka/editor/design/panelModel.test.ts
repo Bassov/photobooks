@@ -131,6 +131,20 @@ describe('panelOf', () => {
     expect(panelOf(book, 's1', 'text', null)?.kind).toBe('text')
   })
 
+  it('a master on the table: its picked frame’s panel, none with nothing picked (rd-prod-w4 P32b)', () => {
+    const masters = {
+      ...book,
+      parents: [{ id: 'pa', name: 'Master A', frames: [text], guides: [] }],
+    }
+    expect(
+      panelOf(masters, 'pa', 'photo', { spreadId: 'pa', frameIds: ['text'] }),
+    ).toEqual({
+      kind: 'text',
+      header: { icon: 'text', title: 'Text', sub: 'Master A, right page' },
+    })
+    expect(panelOf(masters, 'pa', 'photo', null)).toBeNull()
+  })
+
   it('several picked on the spread win over the view pick', () => {
     const selection = { spreadId: 's1', frameIds: ['photo', 'text'] }
     expect(panelOf(book, 's1', 'empty', selection)).toEqual({

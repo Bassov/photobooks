@@ -53,6 +53,15 @@ describe('parentPages', () => {
     expect(parentPages(b, 'b')).toBe('6–7')
   })
 
+  it('reads the single first page when it takes the master', () => {
+    const b = book()
+    const first: Book = {
+      ...b,
+      spreads: b.spreads.map((s, i) => (i === 0 ? { ...s, parentId: 'c' } : s)),
+    }
+    expect(parentPages(first, 'c')).toBe('1')
+  })
+
   it('reads the part’s name for a master no spread takes', () => {
     expect(parentPages(book(), 'c')).toBe('Spread')
     expect(parentPages(book(), 'gone')).toBe('Spread')
