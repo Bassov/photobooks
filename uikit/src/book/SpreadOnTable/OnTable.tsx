@@ -17,13 +17,14 @@ interface Place {
 }
 
 /** Where the spread stands in an area (Studio kit.js `canvas` and `place`): as large as fits 56 px narrower
- *  than the area and 40 px lower than it less the bar's zone, centred on whole pixels. */
-function placeIn(area: HTMLElement): Place {
+ *  than the area and 40 px lower than it less the bar's zone, centred on whole pixels. `aspect` is the spread's
+ *  width / height (M310: a book in another proportion than the sample's fits by its own). */
+function placeIn(area: HTMLElement, aspect: number): Place {
   const o = area.getBoundingClientRect()
   const W = area.clientWidth
   const H = area.clientHeight - BAR_ZONE
-  const width = Math.floor(Math.min(W - 56, (H - 40) * SPREAD_ASPECT))
-  const height = width / SPREAD_ASPECT
+  const width = Math.floor(Math.min(W - 56, (H - 40) * aspect))
+  const height = width / aspect
   let left = Math.round((W - width) / 2)
   let top = Math.round((H - height) / 2)
   if (Math.round(o.left + left + EVEN.x * width) % 2) left += 1
@@ -45,6 +46,9 @@ export interface OnTableProps {
   /** A single page (rd-prod-w2-1 §3.3): the spread's box is found as for a spread, the paper is its half on this
    *  side; `frames` and what stands over it are then fractions of the page. Nothing is drawn in the other half. */
   side?: "left" | "right" | undefined
+  /** The spread's proportion, width / height (both pages; M310): the place fits it. The sample's 56 × 21 when
+   *  left out. */
+  aspect?: number | undefined
 }
 
 /** The page's half of the spread's place: `W / 2` wide, moved right by `W / 2` for a right-hand page. */
@@ -56,18 +60,18 @@ function pageOf(place: Place, side: "left" | "right" | undefined): Place {
 
 /** A spread on the table in Arrange (Studio `03`, editor.css `.st-paper`; rd-prod-w2 §3 K4): the paper, lifted,
  *  centred above the bar, the quiet `+` of its `frames` and what stands over it. */
-export function OnTable({ paper, frames, label, children, onClick, side }: OnTableProps) {
+export function OnTable({ paper, frames, label, children, onClick, side, aspect = SPREAD_ASPECT }: OnTableProps) {
   const area = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Place | null>(null)
   useLayoutEffect(() => {
     const el = area.current
     if (!el) return
-    const measure = () => setPlace(placeIn(el))
+    const measure = () => setPlace(placeIn(el, aspect))
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [aspect])
   const at = place ? pageOf(place, side) : null
   return (
     <div ref={area} className="pk-ontable" aria-label={label} onClick={onClick}>
