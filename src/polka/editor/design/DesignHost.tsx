@@ -9,7 +9,7 @@ import {
 import { PaperBox, Slot } from '../../kitBook'
 import { DesignTable } from '../../kitDesign'
 import type { Insets } from '../../kitFrame'
-import { spreadBox, TABLE_INSETS } from '../frame/place'
+import { DESIGN_INSETS, DESIGN_RULER_INSETS, spreadBox } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
 import { useView } from '../state/view'
@@ -46,7 +46,8 @@ export interface DesignHostProps {
   pages?: string | undefined
   /** On the paper over the grid, under every frame (wave 4's page-number chips). */
   onPaper?: ReactNode
-  /** Room the table's fit keeps clear, in place of the editor's (wave 4: the kit's `MASTER_INSETS`). */
+  /** Room the table's fit keeps clear, in place of Design's (the kit's `DESIGN_INSETS`, `RULER_INSETS` with the
+   *  rulers on; wave 4: the kit's `MASTER_INSETS`). */
   insets?: Insets | undefined
 }
 
@@ -65,7 +66,7 @@ export function DesignHost({
   headerOf,
   pages: named,
   onPaper,
-  insets = TABLE_INSETS,
+  insets,
 }: DesignHostProps) {
   const view = useView()
   const id = spreadId ?? view.spreadId ?? ''
@@ -109,7 +110,10 @@ export function DesignHost({
         {band}
         <TableArea
           spread
-          insets={insets}
+          insets={
+            insets ??
+            (views.has('rulers') ? DESIGN_RULER_INSETS : DESIGN_INSETS)
+          }
           over={
             <>
               {over}
