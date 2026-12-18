@@ -18,7 +18,7 @@ Reviewer briefs: `pnpm agent review-brief --out <file> --base origin/main`; pass
 
 **Output caps** (every byte a tool prints stays in context for the rest of the run):
 
-- Code reading: before editing, map the code with ONE `code-scout` call (all questions in one prompt). Own grep/sed only for pinpoint checks; batch the remaining reads in one Bash call.
+- Code reading: before editing, map the code with ONE `code-scout` call (all questions in one prompt; a brief's `## Code map` first). Own grep/sed only for pinpoint checks (≤4 search calls per run); batch the remaining reads in one Bash call.
 - Files: find the place with `git grep -n` first; read a file under ~400 lines whole in one call, a bigger one in ranges of ≥150 lines; put several ranges or files in one Bash call. Read a file once per run: no re-read of what is in context or a file you just edited (use `git diff`).
 - Specs and JSON reports (Stryker, Playwright, coverage): Grep the field you need; never dump them.
 - Commands: `pnpm -s`, the `:quiet` scripts, vitest `--reporter=dot`; pipe long output through `| tail -40` or redirect to `.cache/agent/<name>.log` and Grep it.
@@ -111,8 +111,4 @@ Any open slug, out of order: `/next-roadmap-item <slug>` (preflight `--slug`). C
 
 ## Harnesses
 
-Claude Code is the only harness. Agents, the runner command, rules and skills live in `.claude/` as real files (no wrappers, no symlinks).
-
-| Harness     | Headless launch                                                                                   | Permissions / settings                                              |
-| ----------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Claude Code | `claude -p --settings .claude/settings.headless.json` with env preloaded (`scripts/agent-env.sh`) | `.claude/settings.json` (shared) + `.claude/settings.headless.json` |
+Claude Code only: agents, runner command, rules and skills are real files in `.claude/` (no wrappers, no symlinks); headless launch `claude -p --settings .claude/settings.headless.json` with env preloaded (`scripts/agent-env.sh`); permissions `.claude/settings.json` (shared) + `.claude/settings.headless.json`.

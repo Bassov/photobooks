@@ -31,8 +31,6 @@ New capabilities: add `src/<capability>/` and a matching `openspec/specs/<capabi
 
 File System Access, workers/`postMessage`, blob/object URLs, CSP/headers, dependency bumps, export. CI: `audit:ci` + CodeQL + dependency-review + gitleaks (see `ci-gates`). High-risk changes: Security Review before archive (see OpenSpec config).
 
-Repo secrets / settings (operators): set `CODECOV_TOKEN` for Codecov PR comments; enable GitHub Secret scanning and Push protection.
-
 ## Docs
 
 - Target architecture (incl. 60 fps model): `docs/future-architecture.md`.
@@ -43,7 +41,5 @@ Repo secrets / settings (operators): set `CODECOV_TOKEN` for Codecov PR comments
 ## Toolchain / headless agents
 
 Interactive shells: `source scripts/agent-env.sh` once (asdf + Node from `.nvmrc`); headless: preloaded, do not source. Unattended: `/next-roadmap-item`. Harness (Claude Code only: `CLAUDE.md` + `.claude/`): `docs/agent-loop.md` `## Harnesses`. Prefer preflight run card / `pnpm agent instructions` over raw OpenSpec reads (denied headless). `pnpm agent stats <log>` (a `stream-json --verbose` log) exits 1 if peak context >300K or first-round input >400K. Shell style: `docs/agent-loop.md` `## Must-read` **Shell**. `agent finish` runs `stryker:diff` on `src/` changes and blocks (2-run cap, then C-session).
-
-No project MCP needed; OpenSpec is native in `pnpm agent`; quiet scripts are the baseline.
 
 `pnpm install` fails while `core.hooksPath` is set (`prepare` → lefthook): `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm rebuild esbuild workerd lefthook`. Dev: `pnpm exec vite --host 0.0.0.0 --port 5173`.

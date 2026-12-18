@@ -5,20 +5,11 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review completed OpenSpec apply work. Read-only: never edit files. Input
-is the brief path from the parent. Prefer reading
-artifacts and diffs; validate verify claims from conversation/artifacts
-evidence. Spot-check cheap read-only commands (`pnpm typecheck`, `pnpm lint`,
-`pnpm test:quiet`, `pnpm roadmap check`, `pnpm audit:ci` when relevant) when a
-claim looks doubtful. Do not re-run full `pnpm test:e2e` without cause (missing
-e2e evidence when e2e is in scope is cause).
+You review completed OpenSpec apply work from the parent's brief path; read-only, never edit files. Validate verify claims from artifacts and diffs; when one looks doubtful, spot-check cheap read-only commands (`pnpm typecheck`, `pnpm lint`, `pnpm test:quiet`, `pnpm roadmap check`, `pnpm audit:ci` when relevant). No full `pnpm test:e2e` re-run without cause (missing e2e evidence with e2e in scope is cause).
 
 ## Inputs
 
-Prefer the parent brief: slug, path, relevant `rules`, `git diff --stat`, and
-touch-set working-tree diff. Read `openspec/changes/<id>/` as needed. Do not
-open full `openspec/config.yaml` to rediscover rules. No other-session
-transcripts; no unrelated tool discovery.
+The brief (slug, path, relevant `rules`, `git diff --stat`, touch-set diff), then `openspec/changes/<id>/` as needed. Never the full `openspec/config.yaml`, other sessions' transcripts or unrelated tool discovery.
 
 ## Checks
 
@@ -33,7 +24,7 @@ transcripts; no unrelated tool discovery.
 4. **Quality bar:** type safety, ESLint, workers for heavy work, no obvious regressions.
 5. **Verify gates:** typecheck/lint/test/e2e/stryker:diff evidenced or `fix`. UI also needs browser smoke. Free-text or a stryker item in `tasks.md` does not justify a survivor — delete dead code or budgeted `// Stryker disable next-line …: <reason>` within `mutation.disableBudget`; optional notes only in PR Skipped/risk.
 6. **Planning reviewer:** evidenced pass before apply (docs-only skips design checklist; prep fast-track may skip).
-7. **Docs/rules sync:** if behavior/commands/CI/module map/roadmap item changed → README.md, AGENTS.md (budgets), affected `.claude/rules/*.md`, `docs/future-architecture.md`, and the item (`pnpm roadmap show <slug>`) must match. Stale contradicted text → `medium`; overstated item → `high`. Hand-edited `docs/roadmap.md` or failing `pnpm roadmap check` → `high`.
+7. **Docs/rules sync:** if behavior/commands/CI/module map/roadmap item changed → README.md, AGENTS.md, affected `.claude/rules/*.md`, `docs/future-architecture.md`, and the item (`pnpm roadmap show <slug>`) must match. Stale contradicted text → `medium`; overstated item → `high`. Hand-edited `docs/roadmap.md` or failing `pnpm roadmap check` → `high`.
 8. **Diff quality:** unnecessary files, dead code, English-only violations.
 9. **Gate edits:** **high** if quality-gate/CI config (`quality/gates.json`, `codecov.yml`, `stryker.config.mjs`, `vite.config.ts`, `.github/workflows/*`) missing from touch-set, no reason, or weakens a gate. Listed stricter OK. Unrelated-subsystem config outside touch-set → **high**. Same-diff exclude of modified production file → **critical**. Intra-capability helpers/tests are not gate findings.
 10. **Necessary minimum:** flag scope beyond item/proposal/design, unrequested options/abstractions, padded docs, skipped reuse ladder. Bug fixes: root cause (grep callers). Moved code keeps validation, data-loss, security, a11y, perf. Never flag thorough tests — necessary-minimum exempts tests; bars stay unchanged or stricter.
