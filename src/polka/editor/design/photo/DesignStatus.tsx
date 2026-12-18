@@ -1,5 +1,6 @@
 import { StatusLine } from '../../../kit'
-import { MOVING, PLACING, REPLACING, useDesignSentence } from './designStatus'
+import { MOVING } from '../../state/photoMoving'
+import { PLACING, REPLACING, useDesignSentence } from './designStatus'
 
 /**
  * Design's lasting sentence on the table's status line (Designer parity rd-prod-w3 M306, M308): the kit's

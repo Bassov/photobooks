@@ -648,7 +648,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [fv2-flaky-lane](roadmap/P5/fv2-flaky-lane.md) — Bug: /next-roadmap-item fv2-flaky-lane
 - [ ] [feature] [design-r100-settings-start](roadmap/P5/design-r100-settings-start.md) — Bug: /next-roadmap-item design-r100-settings-start
 - [ ] [feature] [design-r102-crop-place](roadmap/P5/design-r102-crop-place.md) — Bug: /next-roadmap-item design-r102-crop-place
-- [ ] [feature] [design-r106-arrange-crop-status](roadmap/P5/design-r106-arrange-crop-status.md) — Bug: /next-roadmap-item design-r106-arrange-crop-status
+- [ ] [lite] [design-r106-arrange-crop-status](roadmap/P5/design-r106-arrange-crop-status.md) — Bug: /next-roadmap-item design-r106-arrange-crop-status
 - [ ] [feature] [polka-cover-pager](roadmap/P5/polka-cover-pager.md) — Bug: /next-roadmap-item polka-cover-pager
 - [ ] [feature] [polka-design-cover-narrow](roadmap/P5/polka-design-cover-narrow.md) — Bug: /next-roadmap-item polka-design-cover-narrow
 - [ ] [lite] [factory-research](roadmap/P5/factory-research.md) — Bug: /next-roadmap-item factory-research
