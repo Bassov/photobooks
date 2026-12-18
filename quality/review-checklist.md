@@ -1,8 +1,6 @@
 # Review checklist
 
-Single review checklist for Photobooks agents and reviewers. Prefer row ids over restating prose.
-Implementation reviewer: answer each row `pass` / `n.a.` / `fail` with `file:line`.
-`pnpm quality:self-check` prints one line per id before push; any `fail` stops the push.
+Single review checklist for Photobooks agents and reviewers; cite row ids, do not restate prose. Implementation reviewer: answer each row `pass` / `n.a.` / `fail` with `file:line`.
 
 - `scope`: change stays in declared touch-set / capability (same-capability helper/test extracts OK)
 - `size`: advisory `diff-size` check (warns past ~1000 / 1500 changed lines, never fails)

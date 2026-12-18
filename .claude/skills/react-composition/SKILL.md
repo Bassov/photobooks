@@ -1,26 +1,14 @@
 ---
 name: react-composition
-description: >-
-  SPA React composition patterns for Photobooks — compound components, avoid
-  boolean-prop sprawl, thin UI over domain hooks. Use when designing or
-  refactoring React component APIs, splitting god components, or reviewing
-  composition in Vite+React code. Not for Next.js/RSC.
+description: 'SPA React composition patterns for Photobooks — compound components, avoid boolean-prop sprawl, thin UI over domain hooks. Use when designing or refactoring React component APIs, splitting god components, or reviewing composition in Vite+React code. Not for Next.js/RSC.'
 ---
 
 # React composition (SPA)
 
-## Prefer
+Thin UI over pure domain modules in `src/<capability>/` (`.claude/rules/architecture.md`); no domain rules inside JSX.
 
-- **Compound components** / explicit slots over `showX` / `variant` boolean piles.
-- **Thin views**: UI reads props/hooks; domain logic in pure modules under `src/<capability>/`.
+- **Compound components** / explicit slots, never a prop API that encodes every mode as `showX` / `variant` booleans.
 - **Custom hooks** for reusable stateful glue; keep hook surface small.
 - **Children / render props** only when composition is clearer than more props.
-- **One job per component**; split when a file mixes layout, I/O, and domain rules.
-
-## Avoid
-
-- God components (`App.tsx` owning all features).
-- Prop APIs that encode every mode as booleans.
-- Duplicating domain rules inside JSX.
-- Premature Context for values used by one subtree.
-- Parallel trees: match the existing capability folders.
+- **One job per component** (no god components like `App.tsx` owning all features); split when a file mixes layout, I/O, and domain rules.
+- **Context** only when more than one subtree uses the value.

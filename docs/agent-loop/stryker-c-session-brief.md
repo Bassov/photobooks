@@ -1,17 +1,14 @@
 # Stryker C-session brief (template)
 
-Policy: `docs/agent-loop.md` `## Stryker C-session`. Fill the placeholders and pass the result as the session brief. Modeled on the RESUME brief: no RESET, same branch.
+Policy: `docs/agent-loop.md` `## Stryker C-session`. Fill the placeholders and pass the result as the session brief.
 
 ---
 
 RESUME (not RESET). Stryker C-session for `<slug>`. Soft cap: this one agent only.
 
-- Branch: `<branch>` (PR #<PR#>), worktree `<worktree>`, tip `<tip>`. Do not create a new branch, worktree or PR.
-- Failing check: `stryker-diff`, CI run <CI run URL>.
+- Branch: `<branch>` (PR #<PR#>), worktree `<worktree>`, tip `<tip>`; failing check `stryker-diff`, CI run <CI run URL>. Do not create a new branch, worktree or PR.
 
-## Survivors
-
-Per file (file, score, survived / NoCoverage):
+## Survivors (file — score, survived / NoCoverage)
 
 - `<file>` — `<score>`, `<survived>` survived / `<noCoverage>` NoCoverage
 
@@ -24,6 +21,5 @@ Per file (file, score, survived / NoCoverage):
 
 ## Hard nos
 
-- No change to stryker thresholds, mutators, `quality/gates.json`, stryker config or CI workflows; no new Stryker disables; no mutator excludes.
+- No change to stryker thresholds, mutators, `quality/gates.json`, stryker config or CI workflows; no new Stryker disables; no mutator excludes; no force-push, push to main, new GH issues or `--no-verify`.
 - Keep the `stryker: deferred to C-session` waiver line in the PR body as is; the orchestrator removes it after green.
-- No RESET, no force-push, no push to main, no new GH issues, no `--no-verify`.
