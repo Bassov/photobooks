@@ -3,6 +3,7 @@
 Tag: feature
 Milestone: P5
 Title: Bug: /next-roadmap-item polka-master-changes
+Status: done
 
 ## Scope
 
@@ -14,7 +15,7 @@ scenarios). D8: no interface size, no 125/150 % checks.
       changed items in the master's order, then hidden ones, then guides; words by `changeWord` (`moved`, `edited`,
       `moved, edited`, `changed`), guides `Guide at 14 mm, across` / `… down`, hidden `hidden`.
 - [ ] `masters/SectionHost.tsx`: the rows; a row's button → `resetParentItem`, focus to the next row else `Edit
-  master`; a row under the pointer or in focus shows its item's 1 px line (`ItemsLayer`); `Reset to master` →
+master`; a row under the pointer or in focus shows its item's 1 px line (`ItemsLayer`); `Reset to master` →
       `resetSpreadToParent`, toast `Pages 7–8 follow master A again` with `Undo`.
 - [ ] The tag's `changed` count (`TagHost`) and P31b's kept count read the same list.
 - [ ] `e2e/polka-master-changes.spec.ts`: I4 and the list part of I9.
