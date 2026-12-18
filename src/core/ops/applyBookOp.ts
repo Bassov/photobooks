@@ -186,6 +186,8 @@ export type BookOp =
       spreadId: string
       rect: Frame['rect']
       id?: string
+      /** The new frame's style; caption when absent (Design's Text tool passes body). */
+      styleId?: TextStyleId
     }
   | {
       type: 'editText'
@@ -653,7 +655,7 @@ function applyRaw(book: Book, op: BookOp): Book {
     case 'addFrame':
       return addFrame(book, op.spreadId, op.rect, op.id)
     case 'addTextFrame':
-      return addTextFrame(book, op.spreadId, op.rect, op.id)
+      return addTextFrame(book, op.spreadId, op.rect, op.id, op.styleId)
     case 'editText':
       return editText(book, op.spreadId, op.frameId, op.text, op.fitHeightMm)
     case 'setTextLive':

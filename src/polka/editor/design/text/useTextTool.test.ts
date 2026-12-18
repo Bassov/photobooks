@@ -189,6 +189,10 @@ describe('makeTextFrame', () => {
     )
     const made = frames().filter((id) => !['t', 'l', 'p'].includes(id))
     expect(made).toHaveLength(1)
+    // the kit's Text tool frame is Body (M286)
+    expect(getBookStoreSnapshot().book.spreads[1]?.frames.at(-1)?.styleId).toBe(
+      'body',
+    )
     expect(getTyping()).toMatchObject({ frameId: made[0], at: 0 })
     expect(getEditorTool()).toBe('select')
     expect(makeTextFrame('s1', { x: 200, y: 60, width: 60, height: 14 })).toBe(
@@ -227,6 +231,7 @@ describe('the table’s presses', () => {
     release(36 + DRAG_PX, 36)
     const clicked = getBookStoreSnapshot().book.spreads[1]?.frames.at(-1)
     expect(clicked?.rect).toEqual({ x: 18, y: 18, width: 60, height: 14 })
+    expect(clicked?.styleId).toBe('body')
     expect(getTyping()?.frameId).toBe(clicked?.id)
     expect(getEditorTool()).toBe('select')
 
@@ -235,6 +240,7 @@ describe('the table’s presses', () => {
     release(400 + 160, 200 + 64)
     const drawn = getBookStoreSnapshot().book.spreads[1]?.frames.at(-1)
     expect(drawn?.rect).toEqual({ x: 200, y: 100, width: 80, height: 32 })
+    expect(drawn?.styleId).toBe('body')
   })
 
   it('the Text tool makes nothing off the paper, off the view, with another button, or when the press is let go by a cancel', () => {

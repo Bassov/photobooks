@@ -111,14 +111,15 @@ export function textToolRect(
 
 let made = 0
 
-/** A text frame of `rect` on the spread, typed in at once; the bar back to Select. False when none was made. */
+/** A Body text frame of `rect` on the spread (the kit's Text tool frame), typed in at once; the bar back to Select.
+ *  False when none was made. */
 export function makeTextFrame(
   spreadId: string,
   rect: { x: number; y: number; width: number; height: number },
 ): boolean {
   made += 1
   const id = `text-${Date.now().toString(36)}-${String(made)}`
-  dispatchBookOp({ type: 'addTextFrame', spreadId, rect, id })
+  dispatchBookOp({ type: 'addTextFrame', spreadId, rect, id, styleId: 'body' })
   setEditorTool('select')
   return startTyping(spreadId, id, 0)
 }
