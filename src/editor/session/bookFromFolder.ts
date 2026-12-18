@@ -340,21 +340,30 @@ async function createAndImport(
     // The JPEG head pass (tracked) is what lands `capturedAt`.
     await awaitPendingHashes()
     await awaitPendingGalleryFlush(yieldForPaint)
-    const ids = makingOrder(getBookStoreSnapshot().book)
-    enterMakingPlacing(ids)
-    const book = getBookStoreSnapshot().book
-    applyBookOpWithoutHistory({
-      type: 'fillBook',
-      assetIds: ids,
-      templates: getSavedTemplates(),
-      maxPages: pageCountRange(bookPrintProfile(book)).max,
-    })
+    placeMadeBook()
   } catch (error) {
     clearMaking()
     throw error
   }
-  finishMaking()
   return { ok: true, book: created.value }
+}
+
+/**
+ * The making's last steps once its photos are read and sorted (Spec rd-prod-w2
+ * §11; a chosen folder and the sample trip alike): the open book's photos land
+ * in it in the making's order, then the making is done.
+ */
+export function placeMadeBook(): void {
+  const ids = makingOrder(getBookStoreSnapshot().book)
+  enterMakingPlacing(ids)
+  const book = getBookStoreSnapshot().book
+  applyBookOpWithoutHistory({
+    type: 'fillBook',
+    assetIds: ids,
+    templates: getSavedTemplates(),
+    maxPages: pageCountRange(bookPrintProfile(book)).max,
+  })
+  finishMaking()
 }
 
 /**

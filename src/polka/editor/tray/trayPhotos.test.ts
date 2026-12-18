@@ -112,6 +112,18 @@ describe('trayPhotos', () => {
     ])
     expect(photos.some((p) => 'tone' in p)).toBe(false)
   })
+
+  it('M305: a photo with a description says it; the tip stays the file name', () => {
+    const b = makeBook({
+      assets: { a: { meta: { title: 'Red airplane wingtip' } }, b: {} },
+      gallery: ['a', 'b'],
+    })
+    const photos = trayPhotos(b, new Set(), source())
+    expect(photos.map((p) => [p.file, p.alt])).toEqual([
+      ['c.jpg', 'Red airplane wingtip'],
+      ['a.jpg', 'a.jpg'],
+    ])
+  })
 })
 
 describe('fillOrder', () => {

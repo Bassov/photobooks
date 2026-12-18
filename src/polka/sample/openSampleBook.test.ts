@@ -6,10 +6,19 @@ import {
 } from '../../project'
 import {
   dispatchBookOp,
+  getAssetDisplayName,
   getBookStoreSnapshot,
   getAssetCacheKey,
   resetBookStore,
 } from '../../editor/bookStore'
+import {
+  beginMaking,
+  clearMaking,
+  getMakingSnapshot,
+  reportMakingRead,
+  subscribeMaking,
+} from '../../editor/session/makingStore'
+import { spreadPlacedIds } from '../editor/tray/trayPhotos'
 import {
   attachLibraryForTests,
   configureProjectSession,
@@ -68,10 +77,12 @@ describe('openSampleBook', () => {
     resetBookStore()
     resetProjectSessionForTests()
     resetThumbCache()
+    clearMaking()
     ok.mockClear()
   })
 
   afterEach(() => {
+    clearMaking()
     resetThumbCache()
     vi.useRealTimers()
     resetBookStore()
@@ -100,6 +111,7 @@ describe('openSampleBook', () => {
       widthPx: first.w,
       heightPx: first.h,
       mime: 'image/webp',
+      meta: { title: first.alt },
     })
     // no identity → no DerivedCache key → no OPFS write
     expect(getAssetCacheKey(`sample-${first.id}`)).toBeUndefined()
@@ -124,6 +136,104 @@ describe('openSampleBook', () => {
       expect(getAssetCacheKey(`sample-${p.id}`)).toBeUndefined()
       expect(getThumbUrl(`sample-${p.id}`)).toMatch(/^blob:/)
     }
+  })
+
+  it('M299: is made as a folder is: reading as the thumbs land, then sorted and placed', async () => {
+    const phases: string[] = []
+    const stop = subscribeMaking(() => {
+      const now = getMakingSnapshot()
+      if (now !== null && phases.at(-1) !== now.phase) phases.push(now.phase)
+    })
+    expect(await openSampleBook({ fetch: ok })).toEqual({ ok: true })
+    expect(getMakingSnapshot()).toMatchObject({
+      phase: 'reading',
+      total: 91,
+      read: 0,
+    })
+    expect(getBookStoreSnapshot().book.spreads).toHaveLength(3)
+
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+
+    expect(phases).toEqual(['reading', 'sorting', 'placing', 'done'])
+    const { book } = getBookStoreSnapshot()
+    expect(getMakingSnapshot()).toMatchObject({
+      phase: 'done',
+      read: 91,
+      ids: PHOTOS.map((p) => `sample-${p.id}`),
+    })
+    const placed = spreadPlacedIds(book)
+    expect(placed.size).toBeGreaterThanOrEqual(80)
+    expect(book.spreads.length).toBeGreaterThan(3)
+  })
+
+  it('M305: each photo is named by its file and described by the kit', async () => {
+    await openSampleBook({ fetch: ok })
+    // the names land in the store's chunked flushes, as a folder's do
+    await vi.advanceTimersByTimeAsync(2_000)
+
+    expect(getAssetDisplayName('sample-03')).toBe('03.webp')
+    const third = PHOTOS[2]
+    assert(third !== undefined, 'expected the kit photos')
+    expect(getBookStoreSnapshot().sessionMeta.get('sample-03')).toEqual({
+      name: '03.webp',
+      correctedWidth: third.w,
+      correctedHeight: third.h,
+      orientation: 1,
+      aspect: third.w / third.h,
+    })
+    for (const p of PHOTOS) {
+      expect(getAssetDisplayName(`sample-${p.id}`)).toBe(fileName(p.id))
+      expect(
+        getBookStoreSnapshot().book.assets[`sample-${p.id}`]?.meta,
+      ).toEqual({ title: p.alt })
+    }
+  })
+
+  it('left while reading: nothing is placed and its making is forgotten', async () => {
+    const held: (() => void)[] = []
+    const slow = vi.fn<typeof fetch>((input) =>
+      typeof input === 'string' && input.endsWith('-160.webp')
+        ? ok(input)
+        : new Promise((resolve) => {
+            held.push(() => {
+              resolve(new Response(new Uint8Array([1]), { status: 200 }))
+            })
+          }),
+    )
+    await openSampleBook({ fetch: slow })
+    for (const go of held.splice(0, 2)) go()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getMakingSnapshot()).toMatchObject({ phase: 'reading', read: 2 })
+
+    resetProjectSessionForTests()
+    for (const go of held) go()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(getMakingSnapshot()).toBeNull()
+  })
+
+  it('left while reading, a making begun since is kept', async () => {
+    const held: (() => void)[] = []
+    const slow = vi.fn<typeof fetch>((input) =>
+      typeof input === 'string' && input.endsWith('-160.webp')
+        ? ok(input)
+        : new Promise((resolve) => {
+            held.push(() => {
+              // a failed read has no body to read: the sample's making ends within this turn's microtasks
+              resolve(new Response(null, { status: 503 }))
+            })
+          }),
+    )
+    await openSampleBook({ fetch: slow })
+
+    resetProjectSessionForTests()
+    beginMaking(91)
+    reportMakingRead(1, 91)
+    for (const go of held) go()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(getMakingSnapshot()).toMatchObject({ phase: 'reading', read: 1 })
   })
 
   it('a book opened after the sample gets none of its thumbs', async () => {
@@ -218,6 +328,8 @@ describe('openSampleBook', () => {
     // the gate's read only: no thumb of a sample that did not open
     await vi.advanceTimersByTimeAsync(0)
     expect(ok).toHaveBeenCalledTimes(1)
+    // and no making of a book that did not open
+    expect(getMakingSnapshot()).toBeNull()
   })
 
   it('stays where it was when the host fails', async () => {

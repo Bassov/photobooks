@@ -53,7 +53,8 @@ export function trayPhotos(
     return {
       id,
       file,
-      alt: file,
+      // the photo's description when it carries one (the kit's sample does), else its file name
+      alt: book.assets[id]?.meta?.title ?? file,
       ratio: photoRatio(book, id),
       placed: placed.has(id),
       lowRes: source.lowRes(id),
