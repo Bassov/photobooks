@@ -8,6 +8,9 @@ import { pixelsAt } from './fixtures/paintProbe'
 // at 160 %); M308 `Place photo…` from the frame menu and the Photo panel shows the tray's tiles and `PLACING`, a tile
 // places the photo, Esc ends it with the frame still picked. rd-prod-w2 p2 (design-r106-arrange-crop-status): M314 in
 // Arrange a picked photo moved in its frame (a drag, a corner held) says `MOVING` there too, gone when let go.
+// rd-prod-w2 p3 (design-r111-frame-carry): M323 a photo carried out of its frame stays in the hand until the release
+// (the frame's image starts no native drag), says the kit's `FROM_FRAME`, swaps on a photo and goes out on the tray;
+// M325 the `MOVING` line fades out over 240 ms when let go.
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -405,4 +408,208 @@ test('M314: in Arrange a picked photo moved in its frame says MOVING (357 × 28 
   await expect(line).toHaveText(MOVING)
   await page.mouse.up()
   await expect(line).toHaveCount(0)
+})
+
+/** The middle of a frame of pages 2–3 on the table, from its millimetres on the 560 × 210 mm spread. */
+async function onPaper(page: Page, xMm: number, yMm: number) {
+  const paper = need(
+    await page.locator('.pk-ontable .pk-spread').boundingBox(),
+    'paper',
+  )
+  return {
+    x: paper.x + (xMm / 560) * paper.width,
+    y: paper.y + (yMm / 210) * paper.height,
+  }
+}
+
+/** A hand's pace from `from` to `to`, the button held: 20 moves 30 ms apart (≈600 ms). */
+async function carryTo(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(
+      from.x + ((to.x - from.x) * i) / 20,
+      from.y + ((to.y - from.y) * i) / 20,
+    )
+    await held(page, 30)
+  }
+}
+
+/** Time passes with the button held (the page's own clock: a hand's pace, not a wait for a state). */
+function held(page: Page, ms: number) {
+  return page.evaluate(
+    (t) =>
+      new Promise<void>((done) => {
+        setTimeout(done, t)
+      }),
+    ms,
+  )
+}
+
+const FROM_FRAME =
+  'Drop on another photo to swap them, or on the tray to take it out'
+
+test('M323: in Arrange a photo carried out of its frame stays in the hand until the release, says FROM_FRAME (399 × 28 at 520.5, 68), swaps on a photo and goes out on the tray', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const spreadId = await openSpread(page)
+  const { gallery } = await book(page)
+  const second = need(gallery[1], 'second photo')
+  await dispatch(page, {
+    type: 'place',
+    spreadId,
+    frameId: 'e2e-empty',
+    assetId: second,
+  })
+  const first = need((await frameNow(page, 'e2e-wide'))?.assetId, 'photo')
+  // the press lands on the frame's image, which starts no native drag
+  const wide = await onPaper(page, 140, 100)
+  const other = await onPaper(page, 380, 100)
+  const under = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)
+    return el instanceof HTMLImageElement
+      ? `${el.className} ${String(el.draggable)}`
+      : el?.className
+  }, wide)
+  expect(under).toBe('spread-frame-image false')
+  const carried = page.locator('.pk-carried')
+  const anyStatus = page.locator('.pk-table-status')
+  await expect(page.locator('.po-crop-ring')).toHaveCount(0)
+  await expect(anyStatus).toHaveCount(0)
+
+  await page.mouse.move(wide.x, wide.y)
+  await page.mouse.down()
+  await carryTo(page, wide, { x: wide.x + 60, y: wide.y + 30 })
+  // ≥ 600 ms after the press, the button down: in the hand, on the pointer, the kit's sentence
+  await expect(carried).toHaveCount(1)
+  await held(page, 200)
+  const hand = need(await carried.boundingBox(), 'hand')
+  // the kit's 168 px photo (the source is wider), turned −2°: 172 wide
+  expect(Math.abs(hand.width - 172)).toBeLessThanOrEqual(2)
+  const line = statusLine(page, FROM_FRAME)
+  await expect(line).toHaveText(FROM_FRAME)
+  await expect(anyStatus).toHaveCount(1)
+  const b = await painted(line)
+  for (const [k, v] of Object.entries({
+    x: 520.5,
+    y: 68,
+    width: 399,
+    height: 28,
+  }))
+    expect(
+      Math.abs(b[k as keyof typeof b] - v),
+      `status ${k} = ${String(b[k as keyof typeof b])}`,
+    ).toBeLessThanOrEqual(2)
+  // it follows the pointer
+  await carryTo(page, { x: wide.x + 60, y: wide.y + 30 }, other)
+  await held(page, 100)
+  const moved = need(await carried.boundingBox(), 'hand')
+  expect(Math.abs(moved.x - hand.x - (other.x - wide.x - 60))).toBeLessThan(2)
+  expect(Math.abs(moved.y - hand.y - (other.y - wide.y - 30))).toBeLessThan(2)
+  await expect(line).toHaveText(FROM_FRAME)
+  // let go on the other photo: they swap
+  await page.mouse.up()
+  await expect(carried).toHaveCount(0)
+  await expect
+    .poll(async () => (await frameNow(page, 'e2e-wide'))?.assetId)
+    .toBe(second)
+  expect((await frameNow(page, 'e2e-empty'))?.assetId).toBe(first)
+
+  // carried to the tray and let go there: the photo leaves the book (one fewer placed)
+  const placed = async () =>
+    (await book(page)).spread.frames.filter((f) => f.assetId !== undefined)
+      .length
+  expect(await placed()).toBe(2)
+  const tray = await middle(footer(page))
+  await page.mouse.move(wide.x, wide.y)
+  await page.mouse.down()
+  await carryTo(page, wide, tray)
+  await held(page, 200)
+  await expect(carried).toHaveCount(1)
+  await expect(line).toHaveText(FROM_FRAME)
+  await page.mouse.up()
+  await expect(carried).toHaveCount(0)
+  await expect.poll(placed).toBe(1)
+  expect((await frameNow(page, 'e2e-wide'))?.assetId).toBeUndefined()
+  expect((await frameNow(page, 'e2e-empty'))?.assetId).toBe(first)
+})
+
+test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is let go (≈0.72 at +60 ms, ≈0.10 at +200 ms)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  // the fade is motion: with reduced motion (the lane's default) the line goes at once
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const spreadId = await openSpread(page)
+  await dispatch(page, {
+    type: 'setCrop',
+    spreadId,
+    frameId: 'e2e-wide',
+    crop: { zoom: 1.2, center: { x: 0.5, y: 0.5 } },
+  })
+  const at = await onPaper(page, 140, 100)
+  await page.mouse.click(at.x, at.y)
+  await expect(page.locator('.po-crop-ring')).toBeVisible()
+  const line = statusLine(page, MOVING)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 20, at.y + 8, { steps: 4 })
+  await painted(line)
+  // every frame from the release: the line's opacity, ms after the pointer was let go
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __fade: { t: number; op: number | null }[]
+    }
+    w.__fade = []
+    window.addEventListener(
+      'pointerup',
+      () => {
+        const t0 = performance.now()
+        const tick = () => {
+          const el = document.querySelector('p.pk-status.pk-table-status')
+          w.__fade.push({
+            t: performance.now() - t0,
+            op: el ? Number(getComputedStyle(el).opacity) : null,
+          })
+          if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+        }
+        tick()
+      },
+      { once: true, capture: true },
+    )
+  })
+  await page.mouse.up()
+  await expect(line).toHaveCount(0)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __fade: { t: number }[] }).__fade.at(-1)?.t ??
+          0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(600)
+  const fade = await page.evaluate(
+    () =>
+      (window as unknown as { __fade: { t: number; op: number | null }[] })
+        .__fade,
+  )
+  const near = (ms: number) =>
+    need(
+      fade
+        .filter((s) => Math.abs(s.t - ms) <= 30)
+        .sort((a, b) => Math.abs(a.t - ms) - Math.abs(b.t - ms))[0],
+      `a sample near +${String(ms)} ms`,
+    )
+  // the kit's values (opacity ±0.1): standing at +60 ms, almost gone at +200, gone by +500
+  expect(Math.abs((near(60).op ?? -1) - 0.72)).toBeLessThanOrEqual(0.1)
+  expect(Math.abs((near(200).op ?? -1) - 0.1)).toBeLessThanOrEqual(0.1)
+  expect(fade.filter((s) => s.t >= 500).every((s) => s.op === null)).toBe(true)
+  // it fades all along: never brighter than a frame before
+  const shown = fade.filter((s) => s.op !== null).map((s) => s.op ?? 0)
+  for (const [i, op] of shown.entries())
+    expect(op).toBeLessThanOrEqual(shown[i - 1] ?? 1)
 })
