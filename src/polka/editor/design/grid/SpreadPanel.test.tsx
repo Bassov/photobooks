@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { effectiveGrid, type ParentSpread } from '../../../../core'
 import { makeBook, makeSpread } from '../../../../core/testing/fixtures'
 import {
+  dispatchBookOp,
   getBookStoreSnapshot,
   resetBookStore,
   undoBook,
@@ -142,6 +143,64 @@ describe('SpreadPanel', () => {
     })
     expect(isChecked(radio('From master'))).toBe(true)
     expect(grid().rows).toBe(2)
+  })
+
+  it('M318: a Custom grid reset to master is one Undo step; Custom again takes the switch from the margins', () => {
+    render(<SpreadPanel spreadId="s1" />)
+    custom()
+    act(() => {
+      fireEvent.click(sameSwitch())
+    })
+    type('Inside', '21')
+    expect(sameSwitch().checked).toBe(false)
+    act(() => {
+      fireEvent.click(screen.getByText('Reset to master'))
+    })
+    expect(isChecked(radio('From master'))).toBe(true)
+    expect(
+      screen.queryByRole('switch', { name: 'Same on all sides' }),
+    ).toBeNull()
+    act(() => {
+      undoBook()
+    })
+    expect(isChecked(radio('Custom'))).toBe(true)
+    expect(grid()).toMatchObject({ inside: 21, top: 15 })
+    expect(sameSwitch().checked).toBe(false)
+    act(() => {
+      fireEvent.click(radio('From master'))
+    })
+    custom()
+    // the held-off switch went with the source: the master's four 15s read it on
+    expect(sameSwitch().checked).toBe(true)
+  })
+
+  it('a spread already Custom with four equal margins opens with Same on all sides on', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'setSpreadGrid',
+        spreadId: 's1',
+        patch: { top: 12, bottom: 12, inside: 12, outside: 12 },
+      })
+    })
+    render(<SpreadPanel spreadId="s1" />)
+    expect(isChecked(radio('Custom'))).toBe(true)
+    expect(sameSwitch().checked).toBe(true)
+  })
+
+  it('Same on all sides reads from the margins: an own Inside apart reads it off', () => {
+    render(<SpreadPanel spreadId="s1" />)
+    custom()
+    expect(sameSwitch().checked).toBe(true)
+    act(() => {
+      fireEvent.click(sameSwitch())
+    })
+    type('Inside', '21')
+    act(() => {
+      undoBook()
+    })
+    // the margins are one number again, but the switch was turned off here: it stays off
+    expect(grid().inside).toBe(15)
+    expect(sameSwitch().checked).toBe(false)
   })
 
   it("with no master: From master is off, no Reset link, a number goes to the book's grid", () => {
