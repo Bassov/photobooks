@@ -20,7 +20,7 @@ import { masterTag } from '../editor/masters/masterTag'
 import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
 import { useMode } from '../editor/state/mode'
-import { open, openCover } from '../editor/state/view'
+import { open, openCover, openEndpaper } from '../editor/state/view'
 import { Picture } from '../kit'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
 import {
@@ -149,8 +149,8 @@ function useMeasure(
  * `Plan` over the book's cells, each spread's `Paper` (thumb form) in its
  * cell, the cover's front as the kit's face (`CoverFaceHost`), the endpapers
  * in the cover's cloth with their photos. A spread opens on a click or Enter,
- * the cover on a click (P34a); the endpapers open nothing yet (P36). The "…" menu, Del and
- * Alt ↑ ↓ go through the book's ops (`spreadActions`). Page 1 and the last
+ * the cover on a click (P34a), an endpaper on a click or Enter its sheet
+ * (`openEndpaper`, as the pager; M289). The "…" menu, Del and Alt ↑ ↓ go through the book's ops (`spreadActions`). Page 1 and the last
  * page are the kit's single pages (`singlePages`, P11d): half paper, `Page 1`,
  * not carried; Alt ↑ ↓ and a press at the ends say why in the book's line.
  */
@@ -200,7 +200,7 @@ export function PlanHost() {
             const assetId = book.endpapers[side].assetId
             return (
               <>
-                <EndpaperPaper colour={cloth} opens={false} />
+                <EndpaperPaper colour={cloth} opens />
                 {assetId === undefined ? null : (
                   <EndpaperPhoto assetId={assetId} />
                 )}
@@ -210,6 +210,7 @@ export function PlanHost() {
           mode={mode}
           above={<MastersAbove />}
           tag={masterTag}
+          onOpenEndpaper={openEndpaper}
           shuffleOff={() => true}
           singlePages
           onOpen={(i) => {
