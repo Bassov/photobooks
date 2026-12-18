@@ -1,4 +1,5 @@
 import {
+  editableSpread,
   frameStylePresets,
   type AlignEdge,
   type Book,
@@ -186,7 +187,7 @@ export function pickedFrame(
   picked: string | null,
   selection: FrameSelection | null,
 ): { spread: Spread; frame: Frame } | null {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   const own = selection?.spreadId === spreadId ? selection.frameIds : []
   const id = picked ?? (own.length === 1 ? own[0] : undefined)
   const frame = spread?.frames.find((f) => f.id === id)
@@ -199,7 +200,7 @@ export function pickedFrames(
   spreadId: string,
   selection: FrameSelection | null,
 ): { spread: Spread; frames: Frame[] } | null {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   if (spread === undefined || selection?.spreadId !== spreadId) return null
   const frames = spread.frames.filter((f) => selection.frameIds.includes(f.id))
   return frames.length < 2 ? null : { spread, frames }

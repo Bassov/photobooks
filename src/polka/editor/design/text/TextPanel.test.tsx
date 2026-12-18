@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Frame } from '../../../../core'
 import {
@@ -12,7 +19,12 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../../editor/bookStore'
+import {
+  resetFrameSelection,
+  setFrameSelection,
+} from '../../../../editor/frameSelection'
 import { partChar, setHidden } from '../../../kitDesign'
+import { closeMaster, openMaster } from '../../masters/state/edit'
 import { Text } from '../panel/slots/Text'
 import { open, pickFrame, resetView } from '../../state/view'
 import { stopTyping, typeIn } from '../state/typing'
@@ -532,5 +544,64 @@ describe('the hidden-line warning', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Text overflows the frame, 1 line hidden',
     )
+  })
+})
+
+describe('a master’s text on its own page (rd-prod-w4 P32b)', () => {
+  function seedMaster() {
+    resetBookStore({
+      book: makeBook({
+        settings: { trim: { widthMm: 200, heightMm: 200 } },
+        parents: [{ id: 'pa', name: 'Master A', frames: [text()], guides: [] }],
+        defaultParentId: 'pa',
+        spreads: [
+          makeSpread({ id: 's0', frames: [] }),
+          makeSpread({ id: 's1', frames: photos() }),
+        ],
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+    act(() => {
+      // the opener spread keeps its own pick under the master's page
+      open('s1')
+      pickFrame('p1')
+      openMaster('pa')
+      setFrameSelection({ spreadId: 'pa', frameIds: ['t'] })
+    })
+  }
+
+  const masterText = () => {
+    const f = getBookStoreSnapshot().book.parents?.[0]?.frames[0]
+    if (f === undefined) throw new Error('no master text')
+    return f
+  }
+
+  afterEach(() => {
+    act(() => {
+      closeMaster()
+      resetFrameSelection()
+    })
+  })
+
+  it('offers Title and Spread, no From photo; a part makes it live with no photo and no anchor, one step', () => {
+    seedMaster()
+    render(<Text />)
+    const insert = screen.getByRole('group', { name: 'Insert' })
+    expect(
+      Array.from(insert.querySelectorAll('button'), (b) => b.textContent),
+    ).toEqual(['Title', 'Spread'])
+    expect(screen.queryByText('From photo')).toBeNull()
+    fireEvent.click(within(insert).getByRole('button', { name: /Spread/ }))
+    expect(masterText().content).toEqual({
+      type: 'template',
+      template: 'Hi{spread}',
+    })
+    expect(masterText().anchorFrameId).toBeUndefined()
+    act(() => {
+      undoBook()
+    })
+    expect(masterText().content).toEqual({ type: 'static', text: 'Hi' })
   })
 })

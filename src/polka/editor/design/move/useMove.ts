@@ -1,8 +1,10 @@
 import {
+  editableSpread,
   getSpreadSizeMm,
   viewGuides,
   type Book,
   type RectMm,
+  type Spread,
 } from '../../../../core'
 import {
   discardStep,
@@ -40,7 +42,7 @@ export function movable(
   spreadId: string,
   ids: readonly string[],
 ): string[] {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   return (spread?.frames ?? [])
     .filter((f) => ids.includes(f.id) && f.locked !== true)
     .map((f) => f.id)
@@ -60,7 +62,7 @@ export function lockedWords(count: number, someMove: boolean): string {
 export function sayLocked(spreadId: string, ids: readonly string[]): boolean {
   const { book } = getBookStoreSnapshot()
   const free = movable(book, spreadId, ids)
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   const locked = (spread?.frames ?? []).some(
     (f) => ids.includes(f.id) && f.locked === true,
   )
@@ -97,9 +99,13 @@ function boundsOf(rects: readonly RectMm[]): RectMm {
 }
 
 /** The guides a held frame catches: the book's and the spread's shown ones; none with Guides off. */
-export function shownGuides(book: Book, index: number): SnapGuide[] {
+export function shownGuides(
+  book: Book,
+  index: number,
+  // a master on its own page has no index in the book (rd-prod-w4 P32b)
+  spread: Spread | undefined = book.spreads[index],
+): SnapGuide[] {
   if (!getGuidesVisible()) return []
-  const spread = book.spreads[index]
   return [
     ...book.guides,
     ...viewGuides(book, index, spread).map(({ guide }) => guide),
@@ -144,10 +150,11 @@ export function dragOf(
   copy: boolean,
 ): Drag | null {
   const { book } = getBookStoreSnapshot()
-  const index = book.spreads.findIndex((s) => s.id === start.spreadId)
-  const spread = book.spreads[index]
+  // a master on its own page too (rd-prod-w4 P32b)
+  const at = editableSpread(book, start.spreadId)
   const resolved = getSpreadPaintSnapshot(start.spreadId)?.resolved
-  if (spread === undefined || resolved === undefined) return null
+  if (at === undefined || resolved === undefined) return null
+  const { spread, index } = at
   const carried = spread.frames.filter((f) => frameIds.includes(f.id))
   if (carried.length === 0) return null
   const others = copy
@@ -161,7 +168,7 @@ export function dragOf(
     snap: moveSnap(
       {
         others: others.map(paintedBox),
-        guides: shownGuides(book, index),
+        guides: shownGuides(book, index, spread),
         page: getSpreadSizeMm(book, index),
         grid: getGridVisible() ? buildGridAnchors(book, index) : null,
       },
