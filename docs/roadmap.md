@@ -637,7 +637,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r101-arrange-carry](roadmap/P5/design-r101-arrange-carry.md) — Bug: /next-roadmap-item design-r101-arrange-carry
 - [ ] [lite] [design-r103-cover-photo](roadmap/P5/design-r103-cover-photo.md) — Bug: /next-roadmap-item design-r103-cover-photo
 - [ ] [lite] [design-r108-tile-tip](roadmap/P5/design-r108-tile-tip.md) — Bug: /next-roadmap-item design-r108-tile-tip
-- [ ] [feature] [design-r111-reading-name](roadmap/P5/design-r111-reading-name.md) — Bug: /next-roadmap-item design-r111-reading-name
+- [ ] [lite] [design-r111-reading-name](roadmap/P5/design-r111-reading-name.md) — Bug: /next-roadmap-item design-r111-reading-name
 - [ ] [lite] [demo-panel-master-bg](roadmap/P5/demo-panel-master-bg.md) — Bug: /next-roadmap-item demo-panel-master-bg
 - [ ] [feature] [flaky-master-tags-t9](roadmap/P5/flaky-master-tags-t9.md) — Bug: /next-roadmap-item flaky-master-tags-t9
 - [ ] [lite] [design-r106-layouts-undo](roadmap/P5/design-r106-layouts-undo.md) — Bug: /next-roadmap-item design-r106-layouts-undo
