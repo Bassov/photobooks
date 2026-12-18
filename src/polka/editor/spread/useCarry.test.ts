@@ -8,6 +8,7 @@ import {
   getSpreadPaintSnapshot,
   resetBookStore,
 } from '../../../editor/bookStore'
+import { FROM_TRAY } from '../../cover/carryStatus'
 import { sideOf } from '../paper/usePaper'
 import { end, getCarry, start } from '../state/carry'
 import { clearToasts, editorToasts } from '../state/toasts'
@@ -16,8 +17,10 @@ import { FULL } from './dropPlaces'
 import {
   createCarryHand,
   dropOf,
+  FROM_FRAME,
   lifted,
   useCarry,
+  useCarrySentence,
   type CarryHand,
   type HandFrom,
 } from './useCarry'
@@ -483,6 +486,45 @@ describe('a frame carry', () => {
     paper.dispatchEvent(next)
     expect(next.defaultPrevented).toBe(false)
     expect(heard).toHaveBeenCalledOnce()
+  })
+
+  // M323: the kit's FROM_FRAME for a photo carried from a frame, FROM_TRAY for the tray's; kept while the line fades
+  it('says the kit’s FROM_FRAME for its line, FROM_TRAY for a tray carry, each kept after the carry', () => {
+    const said = renderHook(() => useCarrySentence())
+    act(() => {
+      start({ kind: 'photos', assetIds: ['b'] })
+    })
+    expect(said.result.current).toBe(FROM_TRAY)
+    act(() => {
+      end()
+    })
+    expect(said.result.current).toBe(FROM_TRAY)
+    const at = middleOf('f0')
+    act(() => {
+      pointer('pointerdown', at, paper)
+      pointer('pointermove', { x: at.x, y: at.y + 10 })
+    })
+    expect(said.result.current).toBe(FROM_FRAME)
+    expect(FROM_FRAME).toBe(
+      'Drop on another photo to swap them, or on the tray to take it out',
+    )
+    act(() => {
+      pointer('pointerup', { x: at.x, y: at.y + 10 })
+      hand.settle()
+    })
+    expect(getCarry().what).toBeNull()
+    expect(said.result.current).toBe(FROM_FRAME)
+    // a spread carried says nothing new
+    act(() => {
+      start({ kind: 'spread', spreadId: 's0' })
+    })
+    expect(said.result.current).toBe(FROM_FRAME)
+    act(() => {
+      end()
+      start({ kind: 'photos', assetIds: ['a'] })
+    })
+    expect(said.result.current).toBe(FROM_TRAY)
+    said.unmount()
   })
 
   it('on the tray takes the photo out', () => {

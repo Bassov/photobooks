@@ -654,6 +654,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [fv2-kit-shelf-split](roadmap/P5/fv2-kit-shelf-split.md) — Bug: /next-roadmap-item fv2-kit-shelf-split
 - [ ] [lite] [design-r98-book-side](roadmap/P5/design-r98-book-side.md) — Bug: /next-roadmap-item design-r98-book-side
 - [ ] [lite] [stryker-firstrun-a02](roadmap/P5/stryker-firstrun-a02.md) — Bug: /next-roadmap-item stryker-firstrun-a02
+- [ ] [lite] [design-r111-frame-carry](roadmap/P5/design-r111-frame-carry.md) — Bug: /next-roadmap-item design-r111-frame-carry
 - [ ] [lite] [main-red-print-checkbox](roadmap/P5/main-red-print-checkbox.md) — Bug: /next-roadmap-item main-red-print-checkbox
 - [ ] [lite] [pdf-pages](roadmap/P5/pdf-pages.md) — Bug: /next-roadmap-item pdf-pages
 - [ ] [lite] [design-r97-endpaper-cells](roadmap/P5/design-r97-endpaper-cells.md) — Bug: /next-roadmap-item design-r97-endpaper-cells

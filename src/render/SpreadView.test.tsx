@@ -755,8 +755,13 @@ describe('SpreadView', () => {
     expect(screen.getByTestId('crop-overlay-tag').dataset.cameraFrame).toBe('')
     expect(screen.queryByTestId('spread-frame-handles')).toBeNull()
     expect(frame.getAttribute('data-crop-active')).toBe('true')
-    expect(screen.getByTestId('spread-frame-ghost')).toBeTruthy()
-    expect(screen.getByTestId('spread-frame-image')).toBeTruthy()
+    // neither photo starts the browser's own image drag (it cancels the pointer gestures, M323)
+    expect(
+      screen.getByTestId('spread-frame-ghost').getAttribute('draggable'),
+    ).toBe('false')
+    expect(
+      screen.getByTestId('spread-frame-image').getAttribute('draggable'),
+    ).toBe('false')
     expect(
       document.querySelector('.spread-frame-body')?.getAttribute('draggable'),
     ).toBe('false')
