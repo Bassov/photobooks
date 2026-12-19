@@ -469,6 +469,31 @@ describe('the clipboard (copy, cut, paste in the field)', () => {
     expect(inputs).toHaveBeenCalledOnce()
   })
 
+  it('cuts by the browser’s own delete when it has one, so the field’s undo holds the cut (M357)', () => {
+    const { field, inputs } = fieldOf(`a ${DATE} b`, 2, 5)
+    const execCommand = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', {
+      value: execCommand,
+      configurable: true,
+    })
+    try {
+      const c = clip()
+      copyPick(field, c.e, true, [])
+      expect(c.data.get('text/plain')).toBe('{date} b')
+      expect(execCommand).toHaveBeenCalledExactlyOnceWith('delete')
+      // the browser's delete takes the pick out and says its input; nothing is written beside it
+      expect(field.value).toBe(`a ${DATE} b`)
+      expect(inputs).not.toHaveBeenCalled()
+      // a browser that refuses the delete: the pick goes out all the same
+      execCommand.mockReturnValue(false)
+      copyPick(field, clip().e, true, [])
+      expect(field.value).toBe('a ')
+      expect(inputs).toHaveBeenCalledOnce()
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+
   it('with nothing picked or no clipboard, copy and cut are the browser’s own', () => {
     const { field, inputs } = fieldOf('abc', 1, 1)
     const c = clip('old')

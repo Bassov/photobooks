@@ -239,8 +239,10 @@ export function pickedText(
 }
 
 /** Copy (or with `cut` Cut) in the field: the pick goes to the system clipboard as plain text, a live part as its
- *  `{tag}` (a `Title` chip as its own, of `titles`); Cut then takes it out. Nothing picked: the browser's own (it
- *  copies nothing). */
+ *  `{tag}` (a `Title` chip as its own, of `titles`); Cut then takes it out by the browser's own delete, as Backspace
+ *  does, so the field's Ctrl Z brings it back (its chips with their tags) and the typing before it stays undoable
+ *  (M357); a browser without that edit takes it out unseen by its undo. Nothing picked: the browser's own (it copies
+ *  nothing). */
 export function copyPick(
   field: HTMLTextAreaElement,
   e: ClipboardEvent,
@@ -251,7 +253,16 @@ export function copyPick(
   if (words === '' || e.clipboardData === null) return
   e.clipboardData.setData('text/plain', words)
   e.preventDefault()
-  if (cut) putIn(field, '', [])
+  if (!cut) return
+  // the cut comes to the field it picks in, so the browser's delete takes that pick
+  if ((document as DeleteCommand).execCommand?.('delete') !== true)
+    putIn(field, '', [])
+}
+
+/** `document.execCommand('delete')`: deprecated, yet the only edit a script makes that lands on the field's own undo
+ *  (absent in happy-dom). */
+interface DeleteCommand {
+  execCommand?: (command: 'delete') => boolean
 }
 
 /** Whether the frame's words are live (a template: its `{tag}`s are parts); a static text keeps a tag as words. */

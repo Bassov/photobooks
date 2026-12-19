@@ -436,6 +436,96 @@ describe('TypingField', () => {
     expect(said()).toBe('{title}Sea{bookTitle} !{bookTitle}')
   })
 
+  it('a cut is the browser’s own edit: its Ctrl Z brings the words back, chips with their own tags, and the typing before it stays undoable (M357)', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'addFrame',
+        spreadId: 's1',
+        rect: { x: 100, y: 10, width: 50, height: 50 },
+        id: 'p',
+      })
+      dispatchBookOp({
+        type: 'editText',
+        spreadId: 's1',
+        frameId: 't',
+        text: 'Sea {title}{bookTitle}',
+      })
+      dispatchBookOp({
+        type: 'setTextLive',
+        spreadId: 's1',
+        frameId: 't',
+        live: true,
+      })
+    })
+    const { field, onLeave } = mount({ text: `Sea ${T}${T}` })
+    const said = () => {
+      const c = words()
+      return c?.type === 'template' ? c.template : c?.text
+    }
+    // the browser's field: its own edits (typing, the delete) go on its undo stack, Ctrl Z puts the last one back
+    const stack: string[] = []
+    const edit = (value: string) => {
+      stack.push(field.value)
+      type(field, value)
+    }
+    const ctrlZ = () => {
+      type(field, stack.pop() ?? field.value)
+    }
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: (command: string) => {
+        const { value, selectionStart, selectionEnd } = field
+        if (command !== 'delete') return false
+        edit(value.slice(0, selectionStart) + value.slice(selectionEnd))
+        return true
+      },
+    })
+    const board = new Map<string, string>()
+    const cut = () => {
+      const e = new Event('cut', { cancelable: true })
+      Object.defineProperty(e, 'clipboardData', {
+        value: { setData: (t: string, v: string) => board.set(t, v) },
+      })
+      act(() => {
+        field.dispatchEvent(e)
+      })
+    }
+    try {
+      edit(`Sea ${T}${T} abc def`)
+      expect(said()).toBe('Sea {title}{bookTitle} abc def')
+      // a pick of words cut, then Ctrl Z: the words are back; again: the typing before is undone
+      field.setSelectionRange(field.value.length - 3, field.value.length)
+      cut()
+      expect(board.get('text/plain')).toBe('def')
+      expect(said()).toBe('Sea {title}{bookTitle} abc ')
+      ctrlZ()
+      expect(said()).toBe('Sea {title}{bookTitle} abc def')
+      ctrlZ()
+      expect(said()).toBe('Sea {title}{bookTitle}')
+      // the chips cut come back each with its own tag
+      field.setSelectionRange(4, 6)
+      cut()
+      expect(board.get('text/plain')).toBe('{title}{bookTitle}')
+      expect(said()).toBe('Sea ')
+      ctrlZ()
+      expect(said()).toBe('Sea {title}{bookTitle}')
+      // Ctrl A + Ctrl X, Ctrl Z, Esc: the words stay
+      field.setSelectionRange(0, field.value.length)
+      cut()
+      expect(said()).toBe('')
+      ctrlZ()
+      act(() => {
+        field.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }),
+        )
+      })
+      expect(onLeave).toHaveBeenCalledOnce()
+      expect(said()).toBe('Sea {title}{bookTitle}')
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+
   it('its frame gone mid-stay, an input lands nothing and breaks nothing', () => {
     const { field } = mount()
     act(() => {
