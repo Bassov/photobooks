@@ -22,7 +22,11 @@ import { pickedOn } from '../select/usePress'
 import { useTyping, type Typing as TypingState } from '../state/typing'
 import { TypingField } from '../text/TypingField'
 import { TypingLayer } from '../text/TypingLayer'
-import { textsOnSpread, type TextOnSpread } from '../text/textModel'
+import {
+  frameOnSpread,
+  textsOnSpread,
+  type TextOnSpread,
+} from '../text/textModel'
 import {
   enterKeys,
   leaveTyping,
@@ -103,12 +107,10 @@ export function Typing() {
     spreadId === view.spreadId ? view.pickedFrame : null,
     selection,
   )
+  const on1 =
+    picks.length === 1 ? editableSpread(book, spreadId)?.spread : undefined
   const picked =
-    picks.length === 1
-      ? editableSpread(book, spreadId)?.spread.frames.find(
-          (f) => f.id === picks[0],
-        )
-      : undefined
+    on1 === undefined ? undefined : frameOnSpread(on1, picks[0] ?? '')
   const handled =
     picked !== undefined && picked.locked !== true ? picked.id : null
 

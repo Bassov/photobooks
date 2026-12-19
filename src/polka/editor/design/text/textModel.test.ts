@@ -10,6 +10,7 @@ import {
   bookText,
   caretOf,
   fieldText,
+  frameOnSpread,
   overMark,
   PART_TAGS,
   partValues,
@@ -165,6 +166,56 @@ describe('textModel', () => {
         spreadHeightMm: 210,
       }),
     ).toEqual([])
+  })
+
+  it('a spread’s copy of a master text is typed in like its own text; a master’s item it only inherits is not (M337)', () => {
+    const copied = makeBook({
+      spreads: [
+        makeSpread({
+          id: 's2',
+          frames: [text('own')],
+          parentOverrides: {
+            frames: [
+              { ...text('copy'), overridesId: 'm-title' },
+              {
+                ...makeFrame({
+                  id: 'copy-photo',
+                  rect: { x: 0, y: 0, width: 10, height: 10 },
+                }),
+                overridesId: 'm-photo',
+              },
+            ],
+          },
+        }),
+      ],
+    })
+    const s2 = need(copied.spreads[0])
+    expect(frameOnSpread(s2, 'own')?.id).toBe('own')
+    expect(frameOnSpread(s2, 'copy')?.id).toBe('copy')
+    expect(frameOnSpread(s2, 'm-title')).toBeUndefined()
+    expect(frameOnSpread(spread, 'copy')).toBeUndefined()
+    expect(textFrameOf(copied, 's2', 'copy')?.frame.id).toBe('copy')
+    expect(textFrameOf(copied, 's2', 'copy-photo')).toBeNull()
+
+    const item = (frameId: string, extra: Partial<ResolvedItem> = {}) =>
+      ({
+        frameId,
+        rectMm: { x: 56, y: 21, width: 112, height: 42 },
+        rotation: 0,
+        ...extra,
+      }) as ResolvedItem
+    const out = textsOnSpread(copied, 's2', {
+      items: [
+        item('m-title', { parent: true }),
+        item('copy', { parent: true, override: true }),
+        item('copy-photo', { parent: true, override: true }),
+        item('own'),
+      ],
+      spreadWidthMm: 560,
+      spreadHeightMm: 210,
+    })
+    expect(out.map((t) => t.id)).toEqual(['copy', 'own'])
+    expect(out[0]?.text).toBe('Hi')
   })
 
   it('the + stands clear of the corner handle when the frame shows the line set, else in its corner', () => {

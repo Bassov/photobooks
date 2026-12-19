@@ -84,7 +84,20 @@ export interface TextOnSpread {
   textStyle: 'title' | 'body' | 'caption'
 }
 
-/** The spread's own text frames (the engine's resolved boxes and turns, the book's words), in the engine's order. */
+/** A frame the spread can type in by id: its own, or its copy of a master item (`Override on this spread`, rd-prod-w4
+ *  M337); a master's item it only inherits is none. */
+export function frameOnSpread(
+  spread: Spread,
+  frameId: string,
+): Frame | undefined {
+  return (
+    spread.frames.find((f) => f.id === frameId) ??
+    spread.parentOverrides?.frames?.find((f) => f.id === frameId)
+  )
+}
+
+/** The spread's own text frames and its copies of master texts (the engine's resolved boxes and turns, the book's
+ *  words), in the engine's order. */
 export function textsOnSpread(
   book: Book,
   spreadId: string,
@@ -99,8 +112,8 @@ export function textsOnSpread(
   if (spread === undefined) return []
   const out: TextOnSpread[] = []
   for (const item of resolved.items) {
-    if (item.parent === true) continue
-    const frame = spread.frames.find((f) => f.id === item.frameId)
+    if (item.parent === true && item.override !== true) continue
+    const frame = frameOnSpread(spread, item.frameId)
     if (frame?.kind !== 'text') continue
     const r = item.rectMm
     out.push({
@@ -130,14 +143,15 @@ export function overMark(
   return mode === 'line' ? 'handle' : 'rest'
 }
 
-/** The frame typed in, if it is a text frame on the spread. */
+/** The frame typed in, if it is a text frame on the spread (its own or its copy of a master's). */
 export function textFrameOf(
   book: Book,
   spreadId: string,
   frameId: string,
 ): { spread: Spread; frame: Frame } | null {
   const spread = editableSpread(book, spreadId)?.spread
-  const frame = spread?.frames.find((f) => f.id === frameId)
+  const frame =
+    spread === undefined ? undefined : frameOnSpread(spread, frameId)
   if (spread === undefined || frame?.kind !== 'text') return null
   return { spread, frame }
 }
