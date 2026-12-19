@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { hostingKept } from "../../demo/joinsSettings"
 import { useWalk } from "../../demo/walk"
 import { ChangeFolderDialog } from "../../start/ChangeFolderDialog/ChangeFolderDialog"
@@ -126,6 +126,34 @@ function useChanged<T>(value: T, onChange: (now: T, was: T) => void) {
   }, [value])
 }
 
+/** A layer or a field holds the key: Esc is theirs (prod's rule, `SettingsScreen`). */
+function escIsTaken(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return true
+  const target = event.target
+  if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return true
+  // a layer of a screen going out (inert) does not count
+  return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]')].some(
+    (layer) => layer.closest("[inert]") === null,
+  )
+}
+
+/** In the demo's walk Esc with no layer open and no field in hand is Back (M342, as prod); Settings going out
+ *  (`inert` for the move) no longer listens. */
+function useEscBack(host: RefObject<HTMLElement | null>, back: (() => void) | null): void {
+  useEffect(() => {
+    if (!back) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || escIsTaken(event) || host.current?.closest("[inert]")) return
+      event.preventDefault()
+      back()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [host, back])
+}
+
 /** The Settings page in the kit (spec 4.1): picking a section swaps the column at once; `Back` takes the press
  *  and writes where it leads on the root (`data-shown`). What is kept (the library's access, the site's values)
  *  lives here, so it stays when another section is picked; a value not kept goes with its column. In the demo's
@@ -181,6 +209,7 @@ export function SettingsDemo({ start }: { start: SettingsStart & { shops?: Shops
     if (was.phase === "checking" && now.phase === "connected") walk?.say("hosting")
   })
   const card = section === "Hosting" ? hostingCard(hosting) : shopCard
+  useEscBack(folderChange.host, walk ? walk.backFromSettings : null)
   // in the walk (rd-demo X10) a link that leaves goes nowhere: the strip's line says `leaves` with its host
   const outGate = useMemo<OutGate | null>(
     () => (walk ? (href) => walk.say("leaves", { host: hostIn(href) }) : null),

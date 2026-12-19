@@ -33,9 +33,21 @@ function renamedShop(shop: string, was: ShopsStart, now: ShopsStart): string {
   return now.own.find((s) => s.id === used?.id)?.name ?? shop
 }
 
-/** Settings' back (`‹ Books`, `‹ Back to the book`): Start as the session has it, or the book at the same place
- *  with the Finish sheet closed (Settings opened from Finish's cards). */
+/** Back (or Esc) left Settings: the part that comes next owes the focus to its "…" (M342, as prod). */
+let moreOwed = false
+
+/** Once per Back: whether the part just mounted gives the focus to its "…". */
+export function takeMoreFocus(): boolean {
+  const owed = moreOwed
+  moreOwed = false
+  return owed
+}
+
+/** Settings' back (`‹ Books`, `‹ Back to the book`, Esc): Start as the session has it, or the book at the same
+ *  place with the Finish sheet closed (Settings opened from Finish's cards); the focus then goes to the "…" of the
+ *  screen it leads to (`takeMoreFocus`). */
 export function backFromSettings(): void {
+  moreOwed = true
   update((s) => {
     if (s.settings.back === "books" || !s.open) return { ...s, screen: "start" }
     return { ...s, screen: "book", finish: { ...s.finish, open: false } }
