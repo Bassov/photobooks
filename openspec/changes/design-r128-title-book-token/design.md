@@ -13,6 +13,7 @@
 | `src/core/schema.ts`                                |
 | `src/polka/editor/design/text/textModel.ts`         |
 | `src/polka/editor/design/text/textModel.test.ts`    |
+| `src/polka/editor/design/text/TextPanel.test.tsx`   |
 | `src/polka/editor/masters/items/changes.ts`         |
 | `src/polka/editor/masters/items/changes.test.ts`    |
 | `src/polka/editor/masters/items/itemsModel.ts`      |
