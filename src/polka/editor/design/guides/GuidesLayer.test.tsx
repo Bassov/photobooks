@@ -14,6 +14,13 @@ import { setViews } from '../designView'
 import { GuidesLayer } from './GuidesLayer'
 import { useOverRuler } from './rulerHint'
 
+/** The table's camera as the layer reads it: none, or one with the hand out. */
+const camera = vi.hoisted(() => ({ hand: false }))
+vi.mock('../../../kitFrame', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../kitFrame')>()),
+  useTableCamera: () => (camera.hand ? { hand: 'open' } : null),
+}))
+
 /** The ruler hover's flag, as the status line reads it. */
 function Over() {
   return <i data-over>{useOverRuler() ? 'yes' : 'no'}</i>
@@ -278,6 +285,20 @@ describe('GuidesLayer', () => {
       setViews(new Set())
     })
     expect(over()).toBe('no')
+  })
+
+  it('says nothing while the hand is out (a press pans)', () => {
+    camera.hand = true
+    try {
+      const c = draw(['rulers'])
+      render(<Over />)
+      fireEvent.pointerMove(need(c.querySelector('[data-ruler="h"]')), {
+        buttons: 0,
+      })
+      expect(document.querySelector('[data-over]')?.textContent).toBe('no')
+    } finally {
+      camera.hand = false
+    }
   })
 
   it('leaves the press to others: another button, another tool, a turn place, the bare layer', () => {

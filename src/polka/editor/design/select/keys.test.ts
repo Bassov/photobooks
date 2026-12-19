@@ -14,6 +14,7 @@ import {
   setEditorStatus,
 } from '../../../../editor/editorStatus'
 import { registerKeymap } from '../../../../editor/editorKeymap'
+import { setLeftPanelTab } from '../../../../editor/leftPanelTabStore'
 import {
   frameClipboardMirror,
   resetFrameClipboard,
@@ -218,6 +219,17 @@ describe('the clipboard', () => {
       expect(getEditorStatus()).toBe('2 frames copied')
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('Ctrl C the clipboard refuses (off the pages) says nothing and is not taken', () => {
+    pickFrame('a')
+    setLeftPanelTab('masters')
+    try {
+      expect(copyKey()).toBe(false)
+      expect(getEditorStatus()).toBe('')
+    } finally {
+      setLeftPanelTab('pages')
     }
   })
 

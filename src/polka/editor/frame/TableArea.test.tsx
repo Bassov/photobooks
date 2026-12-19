@@ -54,6 +54,25 @@ function draw() {
 }
 
 describe('TableArea', () => {
+  it("puts the status line where it is asked (M338: 34 under Design's rulers), the kit's 12 by default", () => {
+    const top = () =>
+      document
+        .querySelector<HTMLElement>('.pk-table')
+        ?.style.getPropertyValue('--pk-status-top')
+    const { rerender } = render(
+      <TableArea spread statusTop={34}>
+        <p>On the table</p>
+      </TableArea>,
+    )
+    expect(top()).toBe('34px')
+    rerender(
+      <TableArea spread>
+        <p>On the table</p>
+      </TableArea>,
+    )
+    expect(top()).toBe('12px')
+  })
+
   it('the whole book stands still and fills the table; what floats is outside the content', () => {
     draw()
     expect(view()?.hasAttribute('data-camera')).toBe(false)

@@ -51,7 +51,7 @@ export function emptyPastedFramesStatus(count: number): string {
 }
 
 const CLIPBOARD_STATUS =
-  /^(Copied (frame|\d+ frames)|\d+ frames? copied|\d+ photos? (aren't|isn't) in this book, so (their frames are|its frame is) empty)$/
+  /^(Copied (frame|\d+ frames)|\d+ photos? (aren't|isn't) in this book, so (their frames are|its frame is) empty)$/
 
 /** Placed badge cycle (Designer placed-badge B2): `Placed 1 of 2 · Pages 2–3`. */
 const PLACED_CYCLE_STATUS = /^Placed \d+ of \d+ · /
@@ -81,6 +81,8 @@ export function isStatusPillVisible(status: string): boolean {
     status === STATUS_FRAME_DRAG ||
     GUIDE_STATUS.test(status) ||
     CLIPBOARD_STATUS.test(status) ||
+    // Polka's frame copy (M340): `2 frames copied`
+    /^\d+ frames? copied$/.test(status) ||
     PLACED_CYCLE_STATUS.test(status) ||
     // Fill book (F11): `Placed 12 photos · added 4 spreads`.
     /^Placed \d+ photos?(?: · |$)/.test(status)

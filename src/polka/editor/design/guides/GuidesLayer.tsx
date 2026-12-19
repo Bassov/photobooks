@@ -31,12 +31,13 @@ function RulerHover({
   makes: boolean
   children: ReactNode
 }) {
-  useEffect(() => {
-    if (!makes) setOverRuler(false)
-    return () => {
+  // rulers that stop making guides (another tool, the hand) or go: the sentence goes with them
+  useEffect(
+    () => () => {
       setOverRuler(false)
-    }
-  }, [makes])
+    },
+    [makes],
+  )
   return (
     <div
       className="po-rulers"
