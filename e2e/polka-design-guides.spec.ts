@@ -597,6 +597,39 @@ test.describe('Design guides and rulers (rd-prod-w3 P24b) at 1440 × 900', () =>
     await expect(guideLine(page)).toHaveCount(0)
   })
 
+  test('M343 a guide held under zero: the minus is inside the bold value, the line the kit’s 192 / 268 px', async ({
+    page,
+  }) => {
+    await openDesign(page)
+    await designTable(page).focus()
+    await page.keyboard.press('Shift+R')
+    const px = await pxPerMm(page)
+    const p = await rect(paper(page))
+    const line = async () => {
+      const r = await rect(status(page))
+      return { width: Math.round(r.width), height: Math.round(r.height) }
+    }
+
+    // lying, between the top ruler and the page
+    await pullAcross(page, -41.1)
+    await expect(status(page)).toHaveText('Horizontal guide at −41.1 mm')
+    await expect(status(page).locator('b')).toHaveText('−41.1 mm')
+    expect(Math.abs((await line()).width - 192)).toBeLessThanOrEqual(1)
+    expect((await line()).height).toBe(28)
+    await page.mouse.up()
+
+    // upright, between the left ruler and the left page
+    const left = await rect(ruler(page, 'v'))
+    const y = p.y + p.height / 2
+    await carry(page, { x: left.x + 11, y }, { x: p.x - 8.5 * px, y })
+    await expect(status(page)).toHaveText(
+      'Vertical guide at −8.5 mm on the left page',
+    )
+    await expect(status(page).locator('b')).toHaveText('−8.5 mm')
+    expect(Math.abs((await line()).width - 268)).toBeLessThanOrEqual(1)
+    await page.mouse.up()
+  })
+
   test('G8 guides: an upright guide from the left ruler names its page; dropped back at once it was never there; Esc gives a moved guide back', async ({
     page,
   }) => {

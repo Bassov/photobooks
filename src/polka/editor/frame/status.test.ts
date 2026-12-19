@@ -32,6 +32,36 @@ describe('statusParts', () => {
     ])
   })
 
+  it('keeps the sign inside the live value, U+2212 or ASCII minus (M343)', () => {
+    expect(statusParts('Horizontal guide at −41.1 mm')).toEqual([
+      { text: 'Horizontal guide at ', live: false },
+      { text: '−41.1 mm', live: true },
+    ])
+    expect(statusParts('Vertical guide at −8.5 mm on the left page')).toEqual([
+      { text: 'Vertical guide at ', live: false },
+      { text: '−8.5 mm', live: true },
+      { text: ' on the left page', live: false },
+    ])
+    expect(statusParts('Vertical guide at -8.5 mm')).toEqual([
+      { text: 'Vertical guide at ', live: false },
+      { text: '-8.5 mm', live: true },
+    ])
+    expect(statusParts('Angle -15°')).toEqual([
+      { text: 'Angle ', live: false },
+      { text: '-15°', live: true },
+    ])
+    expect(statusParts('Horizontal guide at 41.1 mm')).toEqual([
+      { text: 'Horizontal guide at ', live: false },
+      { text: '41.1 mm', live: true },
+    ])
+  })
+
+  it('a sentence without a value has no live part', () => {
+    expect(statusParts('Copied frame')).toEqual([
+      { text: 'Copied frame', live: false },
+    ])
+  })
+
   it("sets the copy's count in bold, only before ` copied` at the line's end (M340)", () => {
     expect(statusParts('1 frame copied')).toEqual([
       { text: '1 frame', live: true },
