@@ -48,10 +48,16 @@ function isPageNumberId(id: string): boolean {
   return PAGE_NUMBER_ID.test(id)
 }
 
+/** A template that is the book's title alone: Polka's `Title` (`{bookTitle}`) or the old editor's `{title}`. */
+export function isTitleAlone(template: string): boolean {
+  const words = template.trim()
+  return words === '{bookTitle}' || words === '{title}'
+}
+
 /** The kind of a master's frame: a text whose only content is the live part `Title` is a running head. */
 function thingOfFrame(frame: Frame | undefined): Thing {
   const content = frame?.kind === 'text' ? frame.content : undefined
-  return content?.type === 'template' && content.template.trim() === '{title}'
+  return content?.type === 'template' && isTitleAlone(content.template)
     ? 'head'
     : 'text'
 }

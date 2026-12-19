@@ -101,7 +101,7 @@ export const TEXT_STYLE_IDS = ['title', 'caption', 'body'] as const
 
 const textContentSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('static'), text: z.string() }),
-  /** `{date}`, `{title}`, `{caption}`, `{camera}`, `{spread}` tokens resolved by `resolveTextItems`. */
+  /** `{date}`, `{title}`, `{bookTitle}`, `{caption}`, `{camera}`, `{spread}`, `{page}` tokens resolved by `resolveTextItems`. */
   z.object({ type: z.literal('template'), template: z.string() }),
 ])
 /*

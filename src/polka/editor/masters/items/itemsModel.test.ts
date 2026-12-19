@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { itemAt, keyAction, spreadItems, type ItemBox } from './itemsModel'
+import {
+  isTitleAlone,
+  itemAt,
+  keyAction,
+  spreadItems,
+  type ItemBox,
+} from './itemsModel'
 import { HEAD, masterBook, run } from './testing/itemsBook'
 
 function need<T>(value: T | null | undefined): T {
@@ -79,6 +85,19 @@ describe('spreadItems', () => {
     expect(summary(need(spreadItems(on, 's2')).items)).toContain(
       'c3 parent-1-pn-r number r true',
     )
+  })
+
+  it('a lone Polka `Title` ({bookTitle}) is a running head like the old {title}; more words are a Text (M347)', () => {
+    const asHead = run(masterBook(), {
+      type: 'editText',
+      spreadId: 'parent-1',
+      frameId: 'head',
+      text: ' {bookTitle} ',
+    })
+    expect(need(spreadItems(asHead, 's2')).items[0]?.thing).toBe('head')
+    expect(isTitleAlone('{title}')).toBe(true)
+    expect(isTitleAlone('{bookTitle} · 2026')).toBe(false)
+    expect(isTitleAlone('{caption}')).toBe(false)
   })
 
   it('a text whose words are more than the title is a Text; a single first page sides its items right', () => {

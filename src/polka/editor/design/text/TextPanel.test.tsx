@@ -414,7 +414,10 @@ describe('Insert', () => {
     })
     render(<Text />)
     click('Title')
-    expect(frame().content).toEqual({ type: 'template', template: 'Hi{title}' })
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Hi{bookTitle}',
+    })
   })
 
   it('another frame’s field on the page: at this frame’s end, that field untouched', () => {
@@ -446,7 +449,10 @@ describe('Insert', () => {
       </>,
     )
     click('Title')
-    expect(frame().content).toEqual({ type: 'template', template: 'Hi{title}' })
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Hi{bookTitle}',
+    })
     expect(document.querySelector('textarea')?.value).toBe('Other')
   })
 

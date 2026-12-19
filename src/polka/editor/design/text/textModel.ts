@@ -16,19 +16,21 @@ import {
 } from '../../../kitDesign'
 
 /* A text frame's words between the book and the unseen field (Spec rd-prod-w3 §10 P27b): the book keeps a live text
-   as a template (`{date}`, `{title}`, `{caption}`, `{camera}`, `{spread}`); the field and the kit's marks take each
-   live part as one character (the kit's `partChar`), so the caret, Backspace and the arrows take it whole. */
+   as a template (`{date}`, `{bookTitle}`, `{caption}`, `{camera}`, `{spread}`); the field and the kit's marks take
+   each live part as one character (the kit's `partChar`), so the caret, Backspace and the arrows take it whole.
+   `Title` is the book's title (`{bookTitle}`, M347); the old editor's `{title}` (a named photo's title) stays plain
+   words in the field and is written back as it was. */
 
 /** Each live part's tag in a template. */
 export const PART_TAGS: Readonly<Record<Part, string>> = {
   Date: '{date}',
-  Title: '{title}',
+  Title: '{bookTitle}',
   Caption: '{caption}',
   Camera: '{camera}',
   Spread: '{spread}',
 }
 
-const TAGGED = /\{(date|title|caption|camera|spread)\}/g
+const TAGGED = /\{(date|bookTitle|caption|camera|spread)\}/g
 
 const partOfTag = (tag: string): Part | undefined =>
   PARTS.find((p) => PART_TAGS[p] === tag)

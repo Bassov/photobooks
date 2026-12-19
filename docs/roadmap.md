@@ -280,6 +280,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r121-status-ruler-copy](roadmap/P5/design-r121-status-ruler-copy.md) — Bug: /next-roadmap-item design-r121-status-ruler-copy
 - [ ] [lite] [design-r124-guide-minus](roadmap/P5/design-r124-guide-minus.md) — Bug: /next-roadmap-item design-r124-guide-minus
 - [ ] [lite] [design-r126-gesture-sentence-fade](roadmap/P5/design-r126-gesture-sentence-fade.md) — Bug: /next-roadmap-item design-r126-gesture-sentence-fade
+- [ ] [feature] [design-r128-title-book-token](roadmap/P5/design-r128-title-book-token.md) — Bug: /next-roadmap-item design-r128-title-book-token
 - [ ] [lite] [rd-book-custom-cell](roadmap/P5/rd-book-custom-cell.md) — Bug: /next-roadmap-item rd-book-custom-cell
 - [ ] [feature] [rd-design-photos](roadmap/P5/rd-design-photos.md) — Bug: /next-roadmap-item rd-design-photos
 - [ ] [lite] [design-r118-carry-back-fade](roadmap/P5/design-r118-carry-back-fade.md) — Bug: /next-roadmap-item design-r118-carry-back-fade

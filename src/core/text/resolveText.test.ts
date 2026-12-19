@@ -81,3 +81,53 @@ describe('resolveTextContent {spread}', () => {
     expect(item?.text?.text).toBe(textOn(book, 3, frame))
   })
 })
+
+describe('resolveTextContent {bookTitle} (Polka’s Title, M347)', () => {
+  const titled = (frame: Frame, title?: string): Book =>
+    makeBook({
+      ...(title === undefined ? {} : { title }),
+      assets: { a: { meta: { title: 'Line of birds', caption: 'Beach' } } },
+      spreads: [
+        makeSpread({
+          id: 's0',
+          frames: [
+            makeFrame({ id: 'p', assetId: 'a' }),
+            makeFrame({ id: 'e' }),
+            frame,
+          ],
+        }),
+      ],
+    })
+
+  it('prints the book’s title with a named photo, an empty one, a missing one and none', () => {
+    for (const anchor of ['p', 'e', 'gone', undefined]) {
+      const frame = live('{bookTitle}', anchor)
+      expect(textOn(titled(frame, 'Thailand'), 0, frame), anchor).toBe(
+        'Thailand',
+      )
+    }
+  })
+
+  it('leaves {title} as it was: the named photo’s title, a dash for an empty one, the book’s with none', () => {
+    const named = live('{title} · {bookTitle}', 'p')
+    expect(textOn(titled(named, 'Thailand'), 0, named)).toBe(
+      'Line of birds · Thailand',
+    )
+    const empty = live('{title} · {bookTitle}', 'e')
+    expect(textOn(titled(empty, 'Thailand'), 0, empty)).toBe('— · Thailand')
+    const none = live('{title} · {bookTitle}')
+    expect(textOn(titled(none, 'Thailand'), 0, none)).toBe(
+      'Thailand · Thailand',
+    )
+  })
+
+  it('prints nothing for a book with no title, and the PDF and site resolver (resolveSpread) agree', () => {
+    const frame = live('{caption} · {bookTitle}', 'p')
+    expect(textOn(titled(frame), 0, frame)).toBe('Beach')
+    const book = titled(frame, 'Thailand')
+    const item = resolveSpread(book, 's0')?.items.find(
+      (candidate) => candidate.frameId === 't1',
+    )
+    expect(item?.text?.text).toBe('Beach · Thailand')
+  })
+})

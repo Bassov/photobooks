@@ -440,7 +440,11 @@ test.describe('X7 the Text section against the kit', () => {
     // the painter's photos have no caption: the part picked is the date, which has words
     const spreadId = await openPainter(page)
     const at = { spreadId, frameId: 'T' }
-    await dispatch(page, { type: 'editText', ...at, text: '{date}. {title}' })
+    await dispatch(page, {
+      type: 'editText',
+      ...at,
+      text: '{date}. {bookTitle}',
+    })
     await dispatch(page, { type: 'setTextLive', ...at, live: true })
     await page.locator('.pk-design-frame[data-frame="T"]').dblclick()
     await expect(page.locator('textarea.pk-typing-field')).toBeFocused()
@@ -578,6 +582,38 @@ test.describe('live-captions behaviours with a place', () => {
       .poll(async () => (await frameNow(page, 'T')).anchorFrameId)
       .toBe('P3')
     await expect.poll(() => pageWords(page, 'T')).toBe('Hello—')
+  })
+
+  test('Title prints the book’s title, not the named photo’s own (M347)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await openPainter(page)
+    await dispatch(page, { type: 'setTitle', title: 'Thailand, summer 2026' })
+    // precondition: the photo `From photo` will name has a title of its own
+    const photoTitle = await page.evaluate(() => {
+      const api = (window as unknown as TestWindow).__photobooksProject
+      if (!api) throw new Error('no test api')
+      const b = api.getBookStoreSnapshot().book as unknown as {
+        gallery: string[]
+        assets: Record<string, { meta?: { title?: string } }>
+      }
+      return b.assets[b.gallery[0] ?? '']?.meta?.title ?? ''
+    })
+    expect(photoTitle).not.toBe('')
+    await insertButton(page, 'Title').click()
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).anchorFrameId)
+      .toBe('P1')
+    await expect(fromPhoto(page)).toContainText('Photo on page 2')
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .toEqual({ type: 'template', template: 'Hello{bookTitle}' })
+    await expect(chips(page)).toHaveText(['Title'])
+    await expect
+      .poll(() => pageWords(page, 'T'))
+      .toBe('HelloThailand, summer 2026')
+    expect(await pageWords(page, 'T')).not.toContain(photoTitle)
   })
 
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
