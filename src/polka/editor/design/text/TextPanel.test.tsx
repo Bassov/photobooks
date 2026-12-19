@@ -16,6 +16,7 @@ import {
 import {
   getBookStoreSnapshot,
   getHistorySnapshot,
+  redoBook,
   resetBookStore,
   undoBook,
 } from '../../../../editor/bookStore'
@@ -300,6 +301,48 @@ describe('the field', () => {
     )
     expect(chips).toEqual(['Date', 'Caption'])
   })
+
+  it('shows the old `{title}` as a `Title` chip that keeps its tag as typed around and through Undo / Redo (M349)', () => {
+    seed([
+      ...photos(),
+      text({
+        content: { type: 'template', template: 'Sea {title}' },
+        anchorFrameId: 'p1',
+      }),
+    ])
+    render(<Text />)
+    const el = field()
+    const chips = () =>
+      [...el.querySelectorAll('.pk-insp-chip')].map((c) => c.textContent)
+    expect(chips()).toEqual(['Title'])
+    // no tag as words
+    expect(el.textContent).toBe('Sea Title')
+    fireEvent.focus(el)
+    el.append('!')
+    fireEvent.input(el)
+    el.prepend('A ')
+    fireEvent.input(el)
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'A Sea {title}!',
+    })
+    // the stay is one step: Undo gives the words before it, Redo the stay's
+    act(() => {
+      undoBook()
+    })
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Sea {title}',
+    })
+    act(() => {
+      redoBook()
+    })
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'A Sea {title}!',
+    })
+    expect(chips()).toEqual(['Title'])
+  })
 })
 
 describe('Insert', () => {
@@ -350,6 +393,38 @@ describe('Insert', () => {
     render(<Text />)
     click('Caption')
     expect(frame().content).toEqual({ type: 'static', text: 'Hi' })
+  })
+
+  it('Title put in over an old `{title}` picked on the page is the book’s title (M349)', () => {
+    seed([
+      ...photos(),
+      text({
+        content: { type: 'template', template: 'Sea {title}' },
+        anchorFrameId: 'p1',
+      }),
+    ])
+    const typing = { frameId: 't', at: 5, from: 4, key: 'stay-9' }
+    act(() => {
+      typeIn(typing)
+    })
+    render(
+      <>
+        <TypingField
+          spreadId="s1"
+          typing={typing}
+          text={`Sea ${partChar('Title')}`}
+          box={{ x: 0, y: 0, w: 0.5, h: 0.1 }}
+          words={() => null}
+          onLeave={() => undefined}
+        />
+        <Text />
+      </>,
+    )
+    click('Title')
+    expect(frame().content).toEqual({
+      type: 'template',
+      template: 'Sea {bookTitle}',
+    })
   })
 
   it('while typed in on the page: at the page’s caret, in place of its pick, in the stay’s one step', () => {

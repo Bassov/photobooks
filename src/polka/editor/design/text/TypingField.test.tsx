@@ -20,9 +20,11 @@ import {
   typeIn,
   type Typing,
 } from '../state/typing'
+import { putIn } from './textModel'
 import { TypingField, type TypingFieldProps } from './TypingField'
 
 const D = partChar('Date')
+const T = partChar('Title')
 
 beforeEach(() => {
   resetBookStore({
@@ -365,6 +367,84 @@ describe('TypingField', () => {
     const { field, again } = mount()
     again({ text: 'Other' })
     expect(field.value).toBe('Hello')
+  })
+
+  it('an old `{title}` chip keeps its tag through typing, cut and paste, the browser’s undo; Insert’s is `{bookTitle}` (M349)', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'addFrame',
+        spreadId: 's1',
+        rect: { x: 100, y: 10, width: 50, height: 50 },
+        id: 'p',
+      })
+      dispatchBookOp({
+        type: 'editText',
+        spreadId: 's1',
+        frameId: 't',
+        text: 'Sea {title}',
+      })
+      dispatchBookOp({
+        type: 'setTextLive',
+        spreadId: 's1',
+        frameId: 't',
+        live: true,
+      })
+    })
+    const { field } = mount({ text: `Sea ${T}` })
+    const said = () => {
+      const c = words()
+      return c?.type === 'template' ? c.template : c?.text
+    }
+    type(field, `Sea ${T}!`)
+    expect(said()).toBe('Sea {title}!')
+    // the browser's undo takes the chip out and brings it back
+    type(field, 'Sea !')
+    expect(said()).toBe('Sea !')
+    type(field, `Sea ${T}!`)
+    expect(said()).toBe('Sea {title}!')
+    // cut and paste: the clipboard holds its own tag, the paste lands it again
+    const board = new Map<string, string>()
+    const send = (kind: string) => {
+      const e = new Event(kind, { cancelable: true })
+      Object.defineProperty(e, 'clipboardData', {
+        value: {
+          setData: (t: string, v: string) => board.set(t, v),
+          getData: (t: string) => board.get(t) ?? '',
+        },
+      })
+      act(() => {
+        field.dispatchEvent(e)
+      })
+    }
+    field.setSelectionRange(4, 5)
+    send('cut')
+    expect(board.get('text/plain')).toBe('{title}')
+    expect(said()).toBe('Sea !')
+    field.setSelectionRange(0, 0)
+    send('paste')
+    expect(said()).toBe('{title}Sea !')
+    // a pasted tag lands as itself, a chip taken out earlier in the stay or not
+    board.set('text/plain', '{bookTitle}')
+    field.setSelectionRange(4, 4)
+    send('paste')
+    expect(said()).toBe('{title}Sea{bookTitle} !')
+    // a chip Insert puts in is the book's title, a chip taken out earlier in the stay or not
+    field.setSelectionRange(field.value.length, field.value.length)
+    act(() => {
+      putIn(field, T, ['{bookTitle}'])
+    })
+    expect(said()).toBe('{title}Sea{bookTitle} !{bookTitle}')
+  })
+
+  it('its frame gone mid-stay, an input lands nothing and breaks nothing', () => {
+    const { field } = mount()
+    act(() => {
+      dispatchBookOp({ type: 'removeFrames', spreadId: 's1', frameIds: ['t'] })
+    })
+    expect(() => {
+      type(field, 'Hello!')
+    }).not.toThrow()
+    expect(getBookStoreSnapshot().book.spreads[0]?.frames).toEqual([])
   })
 
   it('the system clipboard: copy and cut give a part as its tag, a pasted tag lands as the part; gone, it hears none', () => {

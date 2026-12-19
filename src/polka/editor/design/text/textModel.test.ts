@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ResolvedItem } from '../../../../core'
+import type { Frame, ResolvedItem } from '../../../../core'
 import {
   makeBook,
   makeFrame,
@@ -17,8 +17,14 @@ import {
   takesCaret,
   textFrameOf,
   textsOnSpread,
+  titlesAfter,
+  titlesIn,
+  titleTags,
+  type Put,
+  type TitleTag,
 } from './textModel'
 
+const T = partChar('Title')
 const D = partChar('Date')
 const C = partChar('Caption')
 const S = partChar('Spread')
@@ -67,11 +73,15 @@ describe('textModel', () => {
     ).toBe(`${D}${partChar('Title')}${C}${partChar('Camera')}${S} {other}`)
     expect(bookText(`${C}. ${D} at ${S}`)).toBe('{caption}. {date} at {spread}')
     expect(bookText('plain')).toBe('plain')
-    // M347: `Title` is the book's title; the old editor's `{title}` stays words and goes back as it was
-    expect(bookText(partChar('Title'))).toBe('{bookTitle}')
+    // M347: `Title` puts in the book's title; M349: the old editor's `{title}` is a `Title` chip too, and each chip
+    // goes back as the tag it is given
+    expect(bookText(T)).toBe('{bookTitle}')
     const old = fieldText({ type: 'template', template: '{title} x' })
-    expect(old).toBe('{title} x')
-    expect(bookText(old)).toBe('{title} x')
+    expect(old).toBe(`${T} x`)
+    expect(bookText(old, ['{title}'])).toBe('{title} x')
+    expect(bookText(`${T}${T}${T}`, ['{title}', '{bookTitle}'])).toBe(
+      '{title}{bookTitle}{bookTitle}',
+    )
     expect(Object.values(PART_TAGS)).toEqual([
       '{date}',
       '{bookTitle}',
@@ -79,6 +89,120 @@ describe('textModel', () => {
       '{camera}',
       '{spread}',
     ])
+  })
+
+  it('both `{title}` and `{bookTitle}` are `Title` chips, each written back as its own tag through an edit (M349)', () => {
+    const tpl = (template: string) => ({ type: 'template', template }) as const
+    const both = tpl('Sea {title} and {bookTitle}')
+    expect(titleTags(both)).toEqual(['{title}', '{bookTitle}'])
+    expect(titleTags({ type: 'static', text: '{title}' })).toEqual([])
+    expect(titleTags(undefined)).toEqual([])
+    const after = (
+      before: Frame['content'],
+      field: string,
+      kept: readonly TitleTag[] = [],
+      put?: Put,
+    ) => {
+      const t = titlesAfter(before, field, kept, put)
+      return { text: bookText(field, t.tags), kept: t.kept }
+    }
+    // typing before, between and after the chips: each keeps its tag
+    expect(after(both, `Sea ${T}! and ${T}?`).text).toBe(
+      'Sea {title}! and {bookTitle}?',
+    )
+    expect(after(both, `A Sea ${T} and ${T}`).text).toBe(
+      'A Sea {title} and {bookTitle}',
+    )
+    // a chip taken out is kept; the edit bringing a chip back gives it that tag (cut then paste, the browser's undo)
+    const old = tpl('Sea {title}')
+    const cut = after(old, 'Sea ')
+    expect(cut).toEqual({ text: 'Sea ', kept: ['{title}'] })
+    expect(after(tpl('Sea '), `Sea ${T}`, cut.kept)).toEqual({
+      text: 'Sea {title}',
+      kept: [],
+    })
+    // the tags the edit puts in come first (a paste's own, `Insert`'s `{bookTitle}`); with none, `{bookTitle}`
+    const put = (titles: readonly TitleTag[], from: number): Put => ({
+      titles,
+      from,
+      to: from + 1,
+    })
+    expect(
+      after(old, `Sea ${T}${T}`, ['{title}'], put(['{bookTitle}'], 5)),
+    ).toEqual({ text: 'Sea {title}{bookTitle}', kept: ['{title}'] })
+    expect(after(old, `${T}Sea ${T}`, [], put(['{title}'], 0)).text).toBe(
+      '{title}Sea {title}',
+    )
+    expect(after(old, `Sea ${T} ${T}`).text).toBe('Sea {title} {bookTitle}')
+    // a chip put in over the same chip picked is the one put in, the one picked is kept
+    expect(after(old, `Sea ${T}`, [], put(['{bookTitle}'], 4))).toEqual({
+      text: 'Sea {bookTitle}',
+      kept: ['{title}'],
+    })
+    expect(after(old, `Sea ${T}`, [], put([], 4)).text).toBe('Sea {title}')
+    // a pick typed over: a chip in it put back takes its tag again
+    expect(after(both, `Sea ${T}`).text).toBe('Sea {title}')
+    expect(after(both, `Sea ${T} or ${T}`, ['{bookTitle}']).kept).toEqual([
+      '{bookTitle}',
+    ])
+    // from a static text, or nothing: Polka's own
+    expect(after({ type: 'static', text: 'Hi' }, `Hi${T}`).text).toBe(
+      'Hi{bookTitle}',
+    )
+    expect(after(undefined, T).text).toBe('{bookTitle}')
+    // the head and tail are the longest the edit left alone, never overlapping
+    expect(after(tpl('{title}ab'), `x${T}ab`).text).toBe('x{title}ab')
+    expect(after(tpl('a{title}'), `${T}a${T}`, ['{bookTitle}']).text).toBe(
+      '{bookTitle}a{title}',
+    )
+    expect(after(tpl('{title}a{bookTitle}'), `${T}b${T}`).text).toBe(
+      '{title}b{bookTitle}',
+    )
+    expect(after(tpl('{title}{bookTitle}'), T)).toEqual({
+      text: '{title}',
+      kept: ['{bookTitle}'],
+    })
+    expect(after(tpl('{bookTitle}a{title}'), `${T}b`)).toEqual({
+      text: '{bookTitle}b',
+      kept: ['{title}'],
+    })
+    expect(titlesIn(`a${T}b${T}${D}`)).toBe(2)
+  })
+
+  it('the old `{title}` chip says what `{title}` resolves to; with `{bookTitle}` beside it, the book’s title', () => {
+    const named = makeBook({
+      title: 'My book',
+      assets: { a: { meta: { title: 'Sunset' } } },
+      gallery: ['a'],
+      spreads: [
+        makeSpread({
+          id: 's',
+          frames: [
+            makeFrame({ id: 'p', assetId: 'a' }),
+            text('o', {
+              content: { type: 'template', template: 'Sea {title}' },
+              anchorFrameId: 'p',
+            }),
+            text('m', {
+              content: { type: 'template', template: '{title} {bookTitle}' },
+              anchorFrameId: 'p',
+            }),
+            text('n', {
+              content: { type: 'template', template: 'Sea' },
+              anchorFrameId: 'p',
+            }),
+          ],
+        }),
+      ],
+    })
+    const s = need(named.spreads[0])
+    const of = (id: string) =>
+      partValues(named, s, need(s.frames.find((f) => f.id === id)))
+    expect(of('o').Title).toBe('Sunset')
+    // only the `Title` part reads the old tag
+    expect(of('o').Caption).toBe('')
+    expect(of('m').Title).toBe('My book')
+    expect(of('n').Title).toBe('My book')
   })
 
   it('a live frame’s parts say what the engine resolves for each tag alone; a static frame has none', () => {

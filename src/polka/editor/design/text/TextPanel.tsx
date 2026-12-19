@@ -12,7 +12,13 @@ import {
 import { livesWithoutPhoto, partsOn } from '../../masters/edit/textRules'
 import { getTyping } from '../state/typing'
 import { fromPhotos } from './fromPhoto'
-import { bookText, fieldText } from './textModel'
+import {
+  BOOK_TITLE,
+  bookText,
+  fieldText,
+  putIn,
+  titlesAfter,
+} from './textModel'
 
 /* A text frame's Text section in Design (Spec rd-prod-w3 §10 P27d): the kit's `TextSection` over the book. Style and
    Align are one step each; one stay in the section's field, one part put in, one `From photo` pick are one step each
@@ -61,8 +67,10 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
 
   const write = (next: string, key: string) => {
     const words = goLive(next, key) ? next : wordsOnly(next)
+    // each `Title` chip keeps its own tag (M349); a new one (`Insert`, at the end) is the book's title
+    const titles = titlesAfter(frame.content, words, []).tags
     dispatchBookOp(
-      { type: 'editText', spreadId, frameId, text: bookText(words) },
+      { type: 'editText', spreadId, frameId, text: bookText(words, titles) },
       key,
     )
   }
@@ -76,13 +84,7 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
     }
     // typed in on the page: at its caret, in place of its pick, in the stay's one step (the field's `input` lands it)
     if (!goLive(partChar(part), typing.key)) return
-    field.setRangeText(
-      partChar(part),
-      field.selectionStart,
-      field.selectionEnd,
-      'end',
-    )
-    field.dispatchEvent(new Event('input'))
+    putIn(field, partChar(part), [BOOK_TITLE])
   }
 
   const onFocus = (e: FocusEvent) => {

@@ -616,6 +616,51 @@ test.describe('live-captions behaviours with a place', () => {
     expect(await pageWords(page, 'T')).not.toContain(photoTitle)
   })
 
+  test('the old editor’s {title} is a Title chip that keeps its token as typed after (M349)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const spreadId = await openPainter(page)
+    const at = { spreadId, frameId: 'T' }
+    await dispatch(page, { type: 'setTitle', title: 'Thailand, summer 2026' })
+    await dispatch(page, { type: 'editText', ...at, text: 'Sea {title}' })
+    await dispatch(page, { type: 'setTextLive', ...at, live: true })
+    expect((await frameNow(page, 'T')).anchorFrameId).toBe('P1')
+    // precondition: the photo `{title}` reads has a title of its own, not the book's
+    const photoTitle = await page.evaluate(() => {
+      const api = (window as unknown as TestWindow).__photobooksProject
+      if (!api) throw new Error('no test api')
+      const b = api.getBookStoreSnapshot().book as unknown as {
+        gallery: string[]
+        assets: Record<string, { meta?: { title?: string } }>
+      }
+      return b.assets[b.gallery[0] ?? '']?.meta?.title ?? ''
+    })
+    expect(photoTitle).not.toBe('')
+    expect(photoTitle).not.toBe('Thailand, summer 2026')
+    // the field: `Sea` and the chip, no token as words; the chip is what paints at its middle
+    await expect(chips(page)).toHaveText(['Title'])
+    await expect(field(page)).toHaveText('Sea Title')
+    const chip = await rect(chips(page))
+    const top = await page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x ?? 0, y ?? 0)?.closest('.pk-insp-chip')
+          ?.textContent ?? null,
+      [chip.x + chip.width / 2, chip.y + chip.height / 2],
+    )
+    expect(top).toBe('Title')
+    await expect.poll(() => pageWords(page, 'T')).toBe(`Sea ${photoTitle}`)
+    // a letter typed after the chip: the token stays `{title}`, the page still prints the photo's title
+    await field(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .toEqual({ type: 'template', template: 'Sea {title}!' })
+    await expect(chips(page)).toHaveText(['Title'])
+    await expect.poll(() => pageWords(page, 'T')).toBe(`Sea ${photoTitle}!`)
+  })
+
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
     page,
   }) => {
