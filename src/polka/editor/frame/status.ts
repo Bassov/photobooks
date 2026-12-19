@@ -37,13 +37,14 @@ export function tableStatus(status: string): string | null {
 
 /** The sentence in parts, the live values marked (`Vertical guide at <b>62.6 mm</b> on the left page`): a measure
  *  in today's sentences (`62.6 mm`), a frame's size (`77 × 68.6 mm`), an angle (`−15°`) or the lock's key
- *  (`Ctrl L`), the live value the kit's line sets in `<b>`; the copy's count (`<b>2 frames</b> copied`, M340). */
+ *  (`Ctrl L`), the live value the kit's line sets in `<b>`; the copy's count (`<b>2 frames</b> copied`, M340). A signed
+ *  value keeps its sign inside `<b>`, whichever minus the sentence carries (U+2212 `−` or ASCII `-`; M343). */
 export function statusParts(
   sentence: string,
 ): { text: string; live: boolean }[] {
   return sentence
     .split(
-      /(\d+(?:\.\d)? × \d+(?:\.\d)? mm|Ctrl L|-?\d+(?:\.\d+)? mm|−?\d+°|^\d+ frames?(?= copied$))/,
+      /(\d+(?:\.\d)? × \d+(?:\.\d)? mm|Ctrl L|[-−]?\d+(?:\.\d+)? mm|[-−]?\d+°|^\d+ frames?(?= copied$))/,
     )
     .map((text, i) => ({ text, live: i % 2 === 1 }))
     .filter((part) => part.text !== '')
