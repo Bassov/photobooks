@@ -140,10 +140,9 @@ function clamp(n: number, max: number): number {
 /**
  * The kit's `Sheet` for spread `spreadId` (Spec rd-prod-w2 §10 P15c, rd-prod-w2-2 P15c): `All` is every built-in
  * layout of the engine's picker (near-duplicates merged): a spread's in the kit's catalogue order, a page's by photo
- * count upward, drawn in the spread's or the page's
- * shape; `My templates` the saved layouts of that page count. A tile and the contact sheet take their layout through
- * `takeLayout` (one undo step, the tray's words); Spacing is the spread's grid, Background its colour. Null when the
- * spread is gone.
+ * count upward, drawn in the spread's or the page's shape; `My templates` the saved layouts of that page count. A tile
+ * and the contact sheet take their layout through `takeLayout` (one undo step, the tray's words); Spacing is the
+ * spread's grid, Background its colour. Null when the spread is gone.
  */
 export function useSheet(spreadId: string): Sheet | null {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
