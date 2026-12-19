@@ -156,20 +156,109 @@ describe('coverOf', () => {
     expect(turn).toBe(0)
   })
 
-  it('gives a photo moved at 100 % as a kit crop, and one as placed as none', () => {
+  it('draws an old photo moved at 100 % as placed: the kit has no reach there (M332)', () => {
     const b = book()
-    // 3:2 on 4:3: 8/9 of the width shows; the middle can go 1/18 either way
-    const moved = setCoverCrop(b, {
+    // 3:2 on 4:3: 8/9 of the width shows, the engine would let the middle go 1/18 either way
+    for (const x of [0.25, 0.75]) {
+      const moved = setCoverCrop(b, {
+        ...scaled(b, 1),
+        center: { x, y: 0.5 },
+      })
+      expect(coverOf(moved, SHOWN).crop).toBeUndefined()
+    }
+    expect(coverOf(b, SHOWN).crop).toBeUndefined()
+    // turned at 100 %, moved: the turn is kept, the move is +0 (no -0)
+    const turned = setCoverCrop(b, {
       ...scaled(b, 1),
       center: { x: 0.25, y: 0.5 },
+      quarterTurns: 2,
     })
-    const [zoom, x, y] = Object.values(coverOf(moved, SHOWN).crop ?? {})
-    expect(zoom).toBe(100)
-    expect(x).toBeCloseTo((0.5 - 4 / 9) / (8 / 9), 12)
-    expect(y).toBe(0)
-    expect(coverOf(b, SHOWN).crop).toBeUndefined()
+    expect(Object.values(coverOf(turned, SHOWN).crop ?? {})).toEqual([
+      100, 0, 0, 2,
+    ])
   })
 
+  it('draws an old crop past the kit’s reach at its edge: (zoom − 100) / 200 of the place (M332)', () => {
+    const b = book()
+    for (const [cx, cy, sign] of [
+      [0, 1, 1],
+      [1, 0, -1],
+    ] as const) {
+      const far = setCoverCrop(b, {
+        ...scaled(b, 1.5),
+        center: { x: cx, y: cy },
+      })
+      const [zoom, x, y] = Object.values(coverOf(far, SHOWN).crop ?? {})
+      expect(zoom).toBe(150)
+      expect(x).toBeCloseTo(sign * 0.25, 12)
+      expect(y).toBeCloseTo(-sign * 0.25, 12)
+    }
+  })
+})
+
+/** A crop `times` as close about (`x`, `y`) of the photo. */
+function cropAt(times: number, x: number, y: number) {
+  const zoom = times
+  return { zoom, center: { x, y } }
+}
+
+/** `value`, or a failed test. */
+function need<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('no value')
+  return value
+}
+
+describe('kitRange', () => {
+  const TRIM = { x: 0, y: 0, width: 280, height: 210 }
+  /** The kit's move [x, y] of a crop held to its range on the 280 × 210 trim, as `kitCrop` reads it. */
+  const kitOf = (crop: ReturnType<typeof cropAt>, ratio: number) => {
+    const kit = model.kitCrop(TRIM, model.kitRange(TRIM, crop, ratio), ratio)
+    const { x, y } = need(kit.crop)
+    return [x, y] as const
+  }
+
+  it('keeps a photo at 100 % in the middle of its place, along its slack too', () => {
+    for (const ratio of [1.5, 2 / 3]) {
+      const held = model.kitRange(TRIM, cropAt(1, 0.1, 0.9), ratio)
+      expect(held).toEqual(cropAt(1, 0.5, 0.5))
+    }
+  })
+
+  it('stops a far move at 150 % at 25 % of the place, either way, on both axes', () => {
+    for (const ratio of [1.5, 2 / 3]) {
+      const [x, y] = kitOf(cropAt(1.5, 0, 0), ratio)
+      expect(x).toBeCloseTo(0.25, 12)
+      expect(y).toBeCloseTo(0.25, 12)
+      const [endX, endY] = kitOf(cropAt(1.5, 1, 1), ratio)
+      expect(endX).toBeCloseTo(-0.25, 12)
+      expect(endY).toBeCloseTo(-0.25, 12)
+    }
+  })
+
+  it('saves a far move at 150 % at the edge of its reach: a quarter of the window from the middle', () => {
+    // 3:2 on 4:3 at 150 %: the window is 16/27 × 2/3 of the photo
+    const { center } = model.kitRange(TRIM, cropAt(1.5, 0, 1), 1.5)
+    expect(center.x).toBeCloseTo(0.5 - 4 / 27, 12)
+    expect(center.y).toBeCloseTo(0.5 + 1 / 6, 12)
+    // 2:3 on 4:3 at 150 %: the window is 2/3 × 1/3 of the photo
+    const tall = model.kitRange(TRIM, cropAt(1.5, 1, 0), 2 / 3).center
+    expect(tall.x).toBeCloseTo(0.5 + 1 / 6, 12)
+    expect(tall.y).toBeCloseTo(0.5 - 1 / 12, 12)
+  })
+
+  it('leaves a move within reach as it is, and the zoom and turn to the engine’s clamp', () => {
+    const near = { ...cropAt(2, 0.45, 0.55), quarterTurns: 1 }
+    expect(model.kitRange(TRIM, near, 1.5)).toEqual(near)
+    expect(model.kitRange(TRIM, cropAt(0.5, 0.2, 0.5), 1.5)).toEqual(
+      cropAt(1, 0.5, 0.5),
+    )
+    expect(model.kitRange(TRIM, cropAt(20, 0.5, 0.5), 1.5)).toEqual(
+      cropAt(8, 0.5, 0.5),
+    )
+  })
+})
+
+describe('trimOf', () => {
   it('reads the front box as the trim', () => {
     expect(model.trimOf(book())).toEqual({
       x: 0,

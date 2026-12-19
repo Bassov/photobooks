@@ -1,6 +1,7 @@
 import {
   BARE_PLATE_RATIO,
   bookCoverGeometry,
+  clampCrop,
   designOf,
   shownCropRect,
   stampOn,
@@ -103,10 +104,39 @@ export function kitCrop(
   const turn = source.quarterTurns ?? 0
   const win = shownCropRect(trim, source, ratio)
   const zoom = zoomOf(source) * 100
-  const x = (0.5 - (win.x + win.width / 2)) / win.width
-  const y = (0.5 - (win.y + win.height / 2)) / win.height
+  // an old crop out of the kit's range draws at its edge (M332)
+  const reach = (zoom - 100) / 200
+  const x = within((0.5 - (win.x + win.width / 2)) / win.width, reach)
+  const y = within((0.5 - (win.y + win.height / 2)) / win.height, reach)
   if (zoom <= 100 && turn === 0 && x === 0 && y === 0) return {}
   return { crop: { zoom, x, y, turn } }
+}
+
+/** `value` held to ±`reach` (a zero reach gives +0, never -0). */
+function within(value: number, reach: number): number {
+  return Math.min(reach, Math.max(-reach, value)) || 0
+}
+
+/**
+ * A crop the place can draw (M332, the kit's range): the engine's clamp (zoom 1–8, the window in the photo), then the
+ * window's middle held within (zoom − 1) / 2 of its size from the photo's middle on each axis, so the kit's photo,
+ * laid about the middle of its place and scaled by the zoom, never leaves bare ground. At zoom 1 it does not move.
+ */
+export function kitRange(
+  place: RectMm,
+  crop: PhotoCrop,
+  ratio: number,
+): PhotoCrop {
+  const held = clampCrop(place, crop, ratio)
+  const win = shownCropRect(place, held, ratio)
+  const reach = (zoomOf(held) - 1) / 2
+  return {
+    ...held,
+    center: {
+      x: 0.5 - within(0.5 - held.center.x, reach * win.width),
+      y: 0.5 - within(0.5 - held.center.y, reach * win.height),
+    },
+  }
 }
 
 /** A crop's zoom, destructured (T3 reads a dotted zoom as the interface's size). */
