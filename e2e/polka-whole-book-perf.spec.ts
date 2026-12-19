@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { openProduct } from './fixtures/polkaBookSettings'
 import { expect, test } from './fixtures/coverage'
+import { measureFrames } from './perf/frames'
 
 // Designer Spec rd-prod-w2 §7 P11c, Must B6: a 120-page book (61 spreads) in the new editor's whole book, Arrange.
 // While the list is scrolled top to bottom in 3 s, no frame is longer than 16.7 ms for more than 5 % of frames and
@@ -21,17 +22,12 @@ const plan = (page: Page) => page.locator('section.pk-flatplan')
 const spreads = (page: Page) =>
   page.locator('.pk-fp-grid > .pk-fp-cell[data-kind="spread"]')
 
-interface Run {
-  /** rAF to rAF, ms. */
-  drawn: number[]
-  /** Per frame: the main thread's work, from its rAF to the first task after the frame. */
-  work: number[]
-  /** Per sample: the rows that draw papers outside the scrollport, and in it. */
+/** Per sample: the rows that draw papers outside the scrollport, and in it. */
+interface Rows {
   outside: number[]
   inside: number[]
-  /** Long animation frames: duration and blockingDuration, ms. */
-  loaf: { duration: number; blocking: number }[]
 }
+type Sampled = Element & { rowsSeen?: Rows }
 
 async function open(page: Page) {
   await openProduct(page, { widthMm: 280, heightMm: 210, pages: 120 })
@@ -52,35 +48,17 @@ async function open(page: Page) {
 }
 
 /** Top to bottom in 3 s, each frame timed; the rows drawing papers read every 10 frames. */
-function scrollRun(page: Page): Promise<Run> {
-  return plan(page).evaluate(
-    (el) =>
-      new Promise<Run>((resolve) => {
-        const out: Run = {
-          drawn: [],
-          work: [],
-          outside: [],
-          inside: [],
-          loaf: [],
-        }
-        const keep = (entries: PerformanceEntry[]) => {
-          for (const e of entries) {
-            const blocking =
-              (e as PerformanceEntry & { blockingDuration?: number })
-                .blockingDuration ?? 0
-            out.loaf.push({ duration: e.duration, blocking })
-          }
-        }
-        const seen = new PerformanceObserver((list) => {
-          keep(list.getEntries())
-        })
-        seen.observe({ type: 'long-animation-frame' })
-        const after = new MessageChannel()
-        let frameAt = 0
-        after.port1.onmessage = () => {
-          out.work.push(performance.now() - frameAt)
-        }
-        const rows = () => {
+async function scrollRun(page: Page) {
+  const run = await measureFrames(
+    page,
+    (el: Sampled) => {
+      const seen: Rows = { outside: [], inside: [] }
+      el.rowsSeen = seen
+      const end = el.scrollHeight - el.clientHeight
+      let n = 0
+      return (since) => {
+        n += 1
+        if (n % 10 === 0) {
           const view = el.getBoundingClientRect()
           const outside = new Set<number>()
           const inside = new Set<number>()
@@ -91,37 +69,18 @@ function scrollRun(page: Page): Promise<Run> {
             if (away) outside.add(Math.round(r.top))
             else inside.add(Math.round(r.top))
           }
-          out.outside.push(outside.size)
-          out.inside.push(inside.size)
+          seen.outside.push(outside.size)
+          seen.inside.push(inside.size)
         }
-        const end = el.scrollHeight - el.clientHeight
-        const t0 = performance.now()
-        let last = t0
-        let n = 0
-        const step = (now: number) => {
-          frameAt = performance.now()
-          after.port2.postMessage(0)
-          out.drawn.push(now - last)
-          last = now
-          n += 1
-          if (n % 10 === 0) rows()
-          const k = Math.min(1, (now - t0) / 3000)
-          el.scrollTop = end * k
-          if (k < 1) {
-            requestAnimationFrame(step)
-            return
-          }
-          // the last frame's work and long frames come in after it
-          setTimeout(() => {
-            keep(seen.takeRecords())
-            seen.disconnect()
-            out.drawn = out.drawn.slice(1)
-            resolve(out)
-          }, 100)
-        }
-        requestAnimationFrame(step)
-      }),
+        el.scrollTop = end * Math.min(1, since / 3000)
+      }
+    },
+    { count: 'raw', label: 'B6 scroll run', root: plan(page), settleMs: 100 },
   )
+  const rows = await plan(page).evaluate(
+    (el: Sampled) => el.rowsSeen ?? { outside: [], inside: [] },
+  )
+  return { ...run, ...rows }
 }
 
 const median = (xs: number[]) => {
@@ -154,19 +113,15 @@ test.describe('polka whole book B6 frame-budget gates', () => {
     await open(page)
     const run = await scrollRun(page)
     const long = run.work.filter((w) => w > 16.7).length
-    const worst = Math.max(0, ...run.loaf.map((l) => l.blocking))
     const note =
       `${String(run.work.length)} frames; main-thread work: median ${median(run.work).toFixed(1)} ms, ` +
-      `max ${Math.max(...run.work).toFixed(1)} ms, ${String(long)} over 16.7 ms; drawn: median ` +
-      `${median(run.drawn).toFixed(1)} ms; ${String(run.loaf.length)} long animation frames, worst ` +
-      `blockingDuration ${worst.toFixed(0)}ms`
-    test.info().annotations.push({ type: 'B6 scroll run', description: note })
+      `max ${Math.max(...run.work).toFixed(1)} ms, ${String(long)} over 16.7 ms — ${run.note}`
     expect(run.work.length, `the run drew frames — ${note}`).toBeGreaterThan(20)
     expect(long / run.work.length, `long frames — ${note}`).toBeLessThanOrEqual(
       0.05,
     )
     expect(
-      run.loaf.filter((l) => l.duration > 50),
+      run.loafs.filter((l) => l.duration > 50),
       `frames over 50 ms — ${note}`,
     ).toEqual([])
   })
