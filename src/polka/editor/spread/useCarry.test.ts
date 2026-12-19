@@ -355,20 +355,21 @@ describe('a tray carry on the spread', () => {
     expect(getHistorySnapshot().undoLabel).toBe('Replace photo')
   })
 
-  it('a release off the spread sends the photos back to their tile, and the carry ends there', () => {
+  it('a release off the spread sends the photos back to their tile, and the carry ends at the release', () => {
     start({ kind: 'photos', assetIds: ['b'] })
     under = document.body
     pointer('pointerup', { x: 5, y: 5 })
     expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
     expect(photos()).toEqual(['a', null, null])
-    // the tray's own release ends the store's carry: the way back stays
+    // M335: the store's carry ends at the release (its line fades now); the tray's own end changes nothing
+    expect(getCarry().what).toBeNull()
     end()
     expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
     hand.settle()
     expect(hand.get()).toBeNull()
   })
 
-  it('Esc sends the photos back before anything else hears it, and the settled carry ends', () => {
+  it('Esc sends the photos back before anything else hears it, and the carry ends at the key', () => {
     start({ kind: 'photos', assetIds: ['c'] })
     const heard = vi.fn()
     document.body.addEventListener('keydown', heard)
@@ -376,6 +377,8 @@ describe('a tray carry on the spread', () => {
     expect(e.defaultPrevented).toBe(true)
     expect(heard).not.toHaveBeenCalled()
     expect(hand.get()?.back).toEqual({ x: 10, y: 700, width: 80, height: 60 })
+    // M335: the line fades from the key, not after the way back
+    expect(getCarry().what).toBeNull()
     // a second Esc, a move or a release on the way back changes nothing
     expect(esc().defaultPrevented).toBe(false)
     under = document.querySelector('.pk-spread')
@@ -546,9 +549,24 @@ describe('a frame carry', () => {
     pointer('pointermove', { x: at.x, y: at.y + 10 })
     pointer('pointerup', { x: at.x, y: at.y + 10 })
     expect(hand.get()?.back).toEqual({ x: 120, y: 120, width: 50, height: 50 })
-    hand.settle()
+    // M335: the carry ends at the release; the photo still flies back
     expect(getCarry().what).toBeNull()
+    expect(hand.get()?.back).toEqual({ x: 120, y: 120, width: 50, height: 50 })
+    hand.settle()
+    expect(hand.get()).toBeNull()
     expect(photos()).toEqual(['a', null, null])
+  })
+
+  it('Esc in hand sends it back to its frame and ends the carry at the key', () => {
+    const at = middleOf('f0')
+    pointer('pointerdown', at, paper)
+    pointer('pointermove', { x: at.x, y: at.y + 10 })
+    expect(esc().defaultPrevented).toBe(true)
+    expect(hand.get()?.back).toEqual({ x: 120, y: 120, width: 50, height: 50 })
+    expect(getCarry().what).toBeNull()
+    hand.settle()
+    expect(hand.get()).toBeNull()
+    expect(getCarry().what).toBeNull()
   })
 
   it('off the spread aims at nothing', () => {

@@ -563,9 +563,11 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
     const w = window as unknown as {
       __fade: { t: number; op: number | null }[]
       __out: { t: number; out: boolean } | null
+      __fadeDone: boolean
     }
     w.__fade = []
     w.__out = null
+    w.__fadeDone = false
     let t0 = 0
     // once the release has gone through the page (React's handler included): the line already fading?
     window.addEventListener(
@@ -591,7 +593,9 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
             t: frame - t0,
             op: el ? Number(getComputedStyle(el).opacity) : null,
           })
+          // stops on the wall clock; the last frame time may sit just under 600, so the wait reads this flag
           if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+          else w.__fadeDone = true
         }
         tick()
       },
@@ -603,12 +607,10 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
   await expect
     .poll(() =>
       page.evaluate(
-        () =>
-          (window as unknown as { __fade: { t: number }[] }).__fade.at(-1)?.t ??
-          0,
+        () => (window as unknown as { __fadeDone: boolean }).__fadeDone,
       ),
     )
-    .toBeGreaterThanOrEqual(600)
+    .toBe(true)
   const fade = await page.evaluate(
     () =>
       (window as unknown as { __fade: { t: number; op: number | null }[] })
@@ -638,3 +640,92 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
   for (const [i, op] of shown.entries())
     expect(op).toBeLessThanOrEqual(shown[i - 1] ?? 1)
 })
+
+/** From the next `pointerup` or `keydown`: the FROM_FRAME line's opacity on every frame for 600 ms (null: gone). */
+function sampleLineFrom(page: Page, event: 'pointerup' | 'keydown') {
+  return page.evaluate((type) => {
+    const w = window as unknown as {
+      __line: { t: number; op: number | null }[]
+      __lineDone: boolean
+    }
+    w.__line = []
+    w.__lineDone = false
+    window.addEventListener(
+      type,
+      () => {
+        const t0 = performance.now()
+        const tick = (frame = performance.now()) => {
+          const el = document.querySelector('p.pk-status.pk-table-status')
+          w.__line.push({
+            t: frame - t0,
+            op: el ? Number(getComputedStyle(el).opacity) : null,
+          })
+          // stops on the wall clock; the last frame time may sit just under 600, so the wait reads this flag
+          if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+          else w.__lineDone = true
+        }
+        tick()
+      },
+      { once: true, capture: true },
+    )
+  }, event)
+}
+
+async function lineSamples(page: Page) {
+  const done = () =>
+    page.evaluate(
+      () => (window as unknown as { __lineDone: boolean }).__lineDone,
+    )
+  await expect.poll(done).toBe(true)
+  return page.evaluate(
+    () =>
+      (window as unknown as { __line: { t: number; op: number | null }[] })
+        .__line,
+  )
+}
+
+test('M335: in Arrange a photo that goes back to its frame (released over the table, Esc) fades its line from the release or the key, not after the flight back', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  // the fade is motion: with reduced motion (the lane's default) the line goes at once
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await openSpread(page)
+  const first = (await frameNow(page, 'e2e-wide'))?.assetId
+  expect(first).toBeDefined()
+  const line = statusLine(page, FROM_FRAME)
+  const carried = page.locator('.pk-carried')
+
+  for (const how of ['release', 'Escape'] as const) {
+    const samples = await carryAndGoBack(page, how)
+    // the kit's fade (≈0.79 at +60 ms) runs while the photo flies back: dim by +120 ms, gone by ≈+260 ms (Prod
+    // before: the line stood until the flight ended, its last frame at +475–507 ms)
+    const dim = samples.find((s) => s.t >= 120)
+    expect(dim?.op ?? 0, `${how}: opacity at +120 ms`).toBeLessThan(1)
+    const lastShown = samples.filter((s) => s.op !== null).at(-1)?.t ?? 0
+    expect(lastShown, `${how}: last frame with the line`).toBeLessThanOrEqual(
+      300,
+    )
+    await expect(carried).toHaveCount(0)
+    await expect(line).toHaveCount(0)
+    // nothing changed: the photo is back in its frame
+    expect((await frameNow(page, 'e2e-wide'))?.assetId).toBe(first)
+  }
+})
+
+/** Carries the wide frame's photo under the paper, onto the table, then lets go there or presses Esc: the samples. */
+async function carryAndGoBack(page: Page, how: 'release' | 'Escape') {
+  const wide = await onPaper(page, 140, 100)
+  // under the paper, on the table: no frame, no tray
+  const table = await onPaper(page, 140, 235)
+  await page.mouse.move(wide.x, wide.y)
+  await page.mouse.down()
+  await carryTo(page, wide, table)
+  await painted(statusLine(page, FROM_FRAME))
+  await sampleLineFrom(page, how === 'release' ? 'pointerup' : 'keydown')
+  if (how === 'release') await page.mouse.up()
+  else await page.keyboard.press('Escape')
+  const samples = await lineSamples(page)
+  if (how === 'Escape') await page.mouse.up()
+  return samples
+}
