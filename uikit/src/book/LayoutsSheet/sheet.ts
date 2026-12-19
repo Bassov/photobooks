@@ -16,6 +16,12 @@ export const GRID_MAX = 6
 export const MARGIN_MAX = 30
 export const GAP_MAX = 20
 
+/** A tile to flash: `id`, the template; `n` grows with each flash, so the same tile flashes again. */
+export interface SheetFlash {
+  id: string
+  n: number
+}
+
 export interface Sheet {
   close: () => void
   tab: SheetTab
@@ -41,6 +47,8 @@ export interface Sheet {
   duplicate: (id: string) => void
   remove: (id: string) => void
   save: () => void
+  /** The template a second `Save as template` of its arrangement flashes (rd-prod-w2 P16b), or none. */
+  flash?: SheetFlash | null
   /** The pressed tile, or none. */
   pressed: string | null
   /** The spread's own arrangement (the line of `Save as template` starts with it), or null. */

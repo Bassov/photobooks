@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment } from "react"
+import { type CSSProperties, Fragment, useEffect, useRef } from "react"
 import { ToggleButton, ToggleButtonGroup } from "react-aria-components"
 import { Button } from "../../ui/Button/Button"
 import { Chip, ChipGroup } from "../../ui/Chip/Chip"
@@ -27,6 +27,22 @@ import "./LayoutsSheet.css"
 const pct = (v: number) => `${String(v * 100)}%`
 const chipWord = (c: SheetChip) => (c === "any" ? "Any" : c)
 const mm = (v: number) => `${String(v)} mm`
+
+/** How long a template's tile flashes after a second `Save as template` of its arrangement (rd-prod-w2 P16b, prod's
+ *  `FLASH_MS`). */
+const FLASH_MS = 1200
+
+/** The tile flashes as prod's `flashTile`: lifted 2 px with the hover edge from 15 % to 85 % of the time, then back;
+ *  reduced motion: the edge only. */
+function flashTile(tile: HTMLElement) {
+  tile.scrollIntoView({ block: "nearest" })
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const up = {
+    boxShadow: "0 0 0 1px var(--edge-hover), var(--shadow-contact)",
+    ...(!still && { transform: "translateY(-2px)" }),
+  }
+  tile.animate([{}, { ...up, offset: 0.15 }, { ...up, offset: 0.85 }, {}], { duration: FLASH_MS, easing: "ease-out" })
+}
 
 /** A layout as a small drawing (Studio kit.js `layThumb` with `.k-tile`): its frames on a page-white tile. */
 function TileButton({ layout, onHover }: { layout: Layout; onHover: (id: string, on: boolean) => void }) {
@@ -86,8 +102,20 @@ function OwnLine({ layout, page }: { layout: Layout; page: boolean }) {
 export function LayoutsSheet({ sheet }: { sheet: Sheet }) {
   const page = sheet.page === true
   const empty = noTemplates(page, sheet.noTemplates, sheet.photos)
+  const root = useRef<HTMLElement>(null)
+  // a second save of an arrangement: its tile, on My templates now, flashes once for each save (`n`)
+  const flash = sheet.flash ?? null
+  const flashed = useRef(0)
+  const tiles = sheet.tiles
+  useEffect(() => {
+    if (flash === null || flash.n === flashed.current) return
+    flashed.current = flash.n
+    const at = tiles.findIndex((l) => l.id === flash.id)
+    const tile = root.current?.querySelectorAll<HTMLElement>(".pk-lsheet-tiles .pk-lsheet-tile")[at]
+    if (tile) flashTile(tile)
+  }, [flash, tiles])
   return (
-    <aside className="pk-lsheet" aria-label="Layouts">
+    <aside ref={root} className="pk-lsheet" aria-label="Layouts">
       <div className="pk-lsheet-h">
         <h2>Layouts</h2>
         <IconButton icon="x" label="Close" onPress={sheet.close} />
