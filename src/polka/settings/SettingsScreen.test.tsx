@@ -20,6 +20,8 @@ vi.mock('./sections/Library', async () => {
 vi.mock('./sections/Hosting', () => ({ Hosting: null }))
 
 const { SettingsScreen } = await import('./SettingsScreen')
+const { clearToasts, editorToasts, say } =
+  await import('../editor/state/toasts')
 const store = await import('./settingsStore')
 
 afterEach(() => {
@@ -138,5 +140,19 @@ describe('SettingsScreen', () => {
     esc()
 
     expect(store.getSettings().open).toBe(true)
+  })
+
+  it('the editor’s toasts leave as it opens and stay away until it is gone (M341)', () => {
+    say({ key: 'spread-deleted', text: 'Spread deleted.', undo: vi.fn() })
+    const { unmount } = openOn()
+
+    expect(editorToasts.visible).toEqual([])
+    say({ key: 'making', text: '91 photos from Thailand, summer 2026' })
+    expect(editorToasts.visible).toEqual([])
+
+    unmount()
+    say({ key: 'making', text: 'Back' })
+    expect(editorToasts.visible.map((t) => t.text)).toEqual(['Back'])
+    clearToasts()
   })
 })

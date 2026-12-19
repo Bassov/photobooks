@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { ToastQueue, ToastRegion } from '../kit'
 import {
   BAR,
@@ -11,7 +11,11 @@ import {
   SettingsPage,
 } from '../kitSettings'
 import { listedSections, shownSection, SLOTS } from './sections'
-import { type SettingsHost, SettingsHostContext } from './settingsHost'
+import {
+  hushUnder,
+  type SettingsHost,
+  SettingsHostContext,
+} from './settingsHost'
 import { close, pick, type SettingsBack } from './settingsStore'
 import './settings.css'
 
@@ -48,6 +52,9 @@ export function SettingsScreen({ section, back }: SettingsScreenProps) {
   const [toasts] = useState(() => new ToastQueue())
   const [ask, setAsk] = useState<HTMLElement | null>(null)
   const host = useMemo<SettingsHost>(() => ({ toasts, ask }), [toasts, ask])
+
+  // M341: the toasts of the screen under leave before Settings' first paint and stay away while it is open
+  useLayoutEffect(() => hushUnder(), [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
