@@ -381,6 +381,76 @@ test.describe('Design guides and rulers (rd-prod-w3 P24b) at 1440 × 900', () =>
     await noPageScroll(page)
   })
 
+  test("M333 rulers on the single first page count from the page's left edge; a pair and the last page from theirs", async ({
+    page,
+  }) => {
+    await openDesign(page)
+    await designTable(page).focus()
+    await page.keyboard.press('Shift+R')
+    /** The centre x of the top ruler's tick under figure `f`. */
+    const tickX = async (f: string) => {
+      const b = await rect(
+        ruler(page, 'h')
+          .locator('g')
+          .filter({
+            has: page.locator('text', { hasText: new RegExp(`^${f}$`) }),
+          })
+          .locator('line'),
+      )
+      return b.x + b.width / 2
+    }
+    const goTo = async (index: number) => {
+      await page.evaluate((i) => {
+        ;(window as unknown as TestWindow).__polkaFrame?.open(i)
+      }, index)
+      await expect(page.locator('.po-guides')).toHaveAttribute(
+        'data-spread',
+        await page.evaluate(
+          (i) =>
+            (
+              window as unknown as TestWindow
+            ).__photobooksProject?.getBookStoreSnapshot().book.spreads[i]?.id ??
+            '',
+          index,
+        ),
+      )
+    }
+    const last = await page.evaluate(
+      () =>
+        ((
+          window as unknown as TestWindow
+        ).__photobooksProject?.getBookStoreSnapshot().book.spreads.length ??
+          0) - 1,
+    )
+
+    // page 1 alone: the nought's tick on the page's left edge, 50 mm 159.4 px in at 1440 × 900, the spine's mark
+    // on the page's left edge too (the pair's middle)
+    await goTo(0)
+    await expect(ruler(page, 'h')).toBeVisible()
+    const one = await rect(paper(page))
+    const px = one.width / 280
+    await expect
+      .poll(async () => Math.abs((await tickX('0')) - one.x))
+      .toBeLessThanOrEqual(0.5)
+    expect(Math.abs((await tickX('50')) - one.x - 50 * px)).toBeLessThanOrEqual(
+      1,
+    )
+    expect(
+      Math.abs((await tickX('100')) - one.x - 100 * px),
+    ).toBeLessThanOrEqual(1)
+    const spine = await rect(page.locator('.pk-ruler-spine'))
+    expect(Math.abs(spine.x + spine.width / 2 - one.x)).toBeLessThanOrEqual(1)
+
+    // the last page alone and a pair: the nought on their own left edge, as before
+    for (const index of [last, 1]) {
+      await goTo(index)
+      const p = await rect(paper(page))
+      await expect
+        .poll(async () => Math.abs((await tickX('0')) - p.x))
+        .toBeLessThanOrEqual(0.5)
+    }
+  })
+
   test('G3 a guide pulled out, moved and taken away: `Add guide`, `Move guide`, `Delete guide`, undone in order', async ({
     page,
   }) => {

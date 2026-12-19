@@ -8,7 +8,7 @@ import { useTableCamera } from '../../../kitFrame'
 import { GuideLine, Rulers } from '../../../kitDesign'
 import { spreadBox } from '../../frame/place'
 import { useViews } from '../designView'
-import { guideList } from './guideList'
+import { guideList, spreadFrame } from './guideList'
 import './guides.css'
 import { useGuides } from './useGuides'
 
@@ -33,7 +33,8 @@ function findHosts(anchor: HTMLElement | null): Hosts | null {
  * The guides and the rulers of the spread in Design (Spec rd-prod-w3 §8 P24b): the kit's `GuideLine` for each guide
  * the spread shows while the bar's Guides is on (a master's and a locked one take no move), drawn in the kit's
  * `Layers` over-layer, so a line is one screen pixel at any zoom; with Rulers on, the kit's `Rulers` over the kit's
- * table, so they stand still while the view moves, millimetres from the pair's top left. Both are portals: a press
+ * table, so they stand still while the view moves, millimetres from the page's top left (a pair's left page; the
+ * single first page's own edge in the pair's right half, M333). Both are portals: a press
  * on a strip or a ruler comes back to this anchor and is `useGuides`'s.
  */
 export function GuidesLayer({ spreadId }: { spreadId: string }) {
@@ -52,6 +53,9 @@ export function GuidesLayer({ spreadId }: { spreadId: string }) {
   )
   const trim = book.settings.trim
   const guides = views.has('guides') ? guideList(book, spreadId) : []
+  // the single first page stands in the pair's right half: its rulers count from its own left edge (M333)
+  const page = spreadFrame(book, spreadId)?.page
+  const firstAlone = page?.pages === 1 && page.side === 'right'
   return (
     <div
       ref={anchor}
@@ -80,6 +84,7 @@ export function GuidesLayer({ spreadId }: { spreadId: string }) {
             <Rulers
               spreadW={spreadBox(trim).width}
               spreadMm={{ w: trim.widthMm * 2, h: trim.heightMm }}
+              originMm={firstAlone ? trim.widthMm : 0}
             />,
             hosts.table,
           )
