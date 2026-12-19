@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r125-kit-back-pointer-ring
+Status: done
 
 Round 125 (Designer parity rd-prod-w7 p5 NOT PASS, M344): after a pointer press on Settings' Back (`‹ Back to the
 book`, `‹ Books`) the kit demo paints the focus ring on the opener's "…"; prod focuses it without a ring. The kit's
