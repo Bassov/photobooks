@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { decoded, SHARP_EDGE, useSharpUrl } from './useSharpUrl'
+import { decodedImage, SHARP_EDGE, useSharpUrl } from './useSharpUrl'
 
 // the tier cache (by asset id and edge), the photo's file, and the decode of an address, each under the test's hand
 const world = vi.hoisted(() => ({
@@ -199,14 +199,16 @@ describe('useSharpUrl', () => {
   })
 })
 
-describe('decoded', () => {
-  it('loads the address and says whether it decodes', async () => {
-    const good = decoded('blob:good')
-    const bad = decoded('blob:bad')
+describe('decodedImage', () => {
+  it('loads the address and hands out the decoded image to hold, else nothing', async () => {
+    const good = decodedImage('blob:good')
+    const bad = decodedImage('blob:bad')
     expect(world.srcs).toEqual(['blob:good', 'blob:bad'])
     need(world.settleDecode.get('blob:good'), 'good')(true)
     need(world.settleDecode.get('blob:bad'), 'bad')(false)
-    await expect(good).resolves.toBe(true)
-    await expect(bad).resolves.toBe(false)
+    const img = await good
+    expect(img).toBeInstanceOf(FakeImage)
+    expect(img?.src).toBe('blob:good')
+    await expect(bad).resolves.toBeUndefined()
   })
 })
