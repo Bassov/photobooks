@@ -29,9 +29,12 @@ function turned(turn: number): CSSProperties | undefined {
 export function SheetImage({
   src,
   crop,
+  onLoad,
 }: {
   src: string | undefined
   crop: CoverCrop
+  /** The picture's file arrived (the Whole book's cell reads its thumb's size here, M346). */
+  onLoad?: (img: HTMLImageElement) => void
 }) {
   const { x, y, zoom, turn } = crop
   return (
@@ -48,6 +51,9 @@ export function SheetImage({
           alt=""
           draggable={false}
           decoding="async"
+          onLoad={(e) => {
+            onLoad?.(e.currentTarget)
+          }}
           style={{ objectPosition: '50% 50%', ...turned(turn) }}
         />
       )}
