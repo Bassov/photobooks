@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
-import { photoOf } from '../uikit/src/sample/photos'
+import { SAMPLE_FULL_WIDTH } from '../src/polka/sample/sampleSource'
+import { photoOf, photoSrc } from '../uikit/src/sample/photos'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import { SAMPLE_ORIGIN, standInFor } from './fixtures/samplePhotos'
@@ -235,13 +236,49 @@ async function watchImg(page: Page, selector: string) {
   }, selector)
 }
 
+/** Holds the sample's full file of `id` (the sharp tier's source, `SAMPLE_FULL_WIDTH`) until the returned release
+ *  runs: the sharp tier cannot be made before then. Without it, a full file read and decoded while the place's thumb
+ *  is still fading in makes the sharp picture the first one drawn at opacity 1, and the swap is not seen. */
+async function holdSharp(page: Page, id: string): Promise<() => void> {
+  let release: () => void = () => undefined
+  const open = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    photoSrc(id.replace(/^sample-/, ''), SAMPLE_FULL_WIDTH),
+    async (route) => {
+      await open
+      await route.fallback()
+    },
+  )
+  return release
+}
+
 /**
  * M321: within `SHARP_MS` the `img` in `box` is drawn from a file at least as wide as its box in device pixels, and
  * from the first frame it showed a picture until then it never stepped back (no frame without the `img`, below
  * opacity 1 or not `there`), so the thumb was swapped in place.
  */
-async function expectSharpNoBlink(page: Page, box: Locator) {
+async function expectSharpNoBlink(
+  page: Page,
+  box: Locator,
+  releaseSharp: () => void,
+) {
   const img = box.locator('img')
+  // the thumb first: drawn there at opacity 1, its fade over; only then may the sharp tier be made
+  await expect
+    .poll(() =>
+      img.evaluateAll((all) =>
+        all.some(
+          (el) =>
+            !el.classList.contains('pk-pic-under') &&
+            el.getAttribute('data-pic') === 'there' &&
+            getComputedStyle(el).opacity === '1',
+        ),
+      ),
+    )
+    .toBe(true)
+  releaseSharp()
   const fit = () =>
     img.evaluate((el) => {
       const i = el as HTMLImageElement
@@ -290,6 +327,7 @@ test('M309 a photo dropped on the front: the front, the bar’s design thumbs an
   await expect(page.locator('.pk-coverset')).toBeVisible()
   await expect(page.locator('.pk-cover-drop')).toHaveText('Drop a photo')
   const { tile, id } = await tileInView(page)
+  const releaseSharp = await holdSharp(page, id)
   await watchImg(page, '.pk-coverset-face[data-face="front"]')
   await carry(page, tile, front(page))
   await expect.poll(async () => (await book(page)).front).toBe(id)
@@ -302,7 +340,7 @@ test('M309 a photo dropped on the front: the front, the bar’s design thumbs an
   await expect(front(page).locator('.pk-cover-picture')).toHaveCount(0)
   await expectPaint(front(page).locator('img'), id)
   // M321: the thumb gives way to a file as wide as the front, with no blink
-  await expectSharpNoBlink(page, front(page))
+  await expectSharpNoBlink(page, front(page), releaseSharp)
   await expectPaint(front(page).locator('img'), id)
 
   // the bar's design thumbs: every one drawn, at opacity 1, none waiting
@@ -337,6 +375,7 @@ test('M309 a photo dropped on an endpaper: the sheet draws it across', async ({
   await page.locator('.pk-fp-endpaper').first().click()
   await expect(paper(page)).toBeVisible()
   const { tile, id } = await tileInView(page)
+  const releaseSharp = await holdSharp(page, id)
   await watchImg(page, '.pk-endphoto')
   await carry(page, tile, paper(page))
   await expect
@@ -346,6 +385,67 @@ test('M309 a photo dropped on an endpaper: the sheet draws it across', async ({
   await expectImg(page.locator('.pk-endphoto'), 1384, 519)
   await expectPaint(page.locator('.pk-endphoto img'), id)
   // M321: the thumb (640 wide) gives way to a file as wide as the sheet, with no blink
-  await expectSharpNoBlink(page, page.locator('.pk-endphoto'))
+  await expectSharpNoBlink(page, page.locator('.pk-endphoto'), releaseSharp)
   await expectPaint(page.locator('.pk-endphoto img'), id)
+})
+
+// M336 (item design-r119-endpaper-cell-crop, parity rd-prod-w5 p5): a whole book's endpaper cell is its sheet drawn
+// small, so the photo's box over the cell is the sheet's over the sheet, to 0.001 (the kit's `EndpaperImage`:
+// [0,0,1.5,1.5], [−0.5,−0.5,1.5,1.5], [−3,−3,4,4]).
+
+const endCell = (page: Page, side: 'front' | 'back') => {
+  const cells = page.locator('.pk-fp-cell[data-kind="endpaper"] .pk-fp-paper')
+  return side === 'front' ? cells.first() : cells.last()
+}
+
+/** The photo's box over `place` as fractions of it, once it paints there (its stand-in's colour). */
+async function photoBox(place: Locator, id: string) {
+  await expectPaint(place, id)
+  return place.evaluate((p) => {
+    const at = p.getBoundingClientRect()
+    const pic = p.querySelector('.pk-endphoto > img.pk-pic:not(.pk-pic-under)')
+    if (pic === null) throw new Error('no photo')
+    const box = pic.getBoundingClientRect()
+    return [
+      (box.left - at.left) / at.width,
+      (box.top - at.top) / at.height,
+      box.width / at.width,
+      box.height / at.height,
+    ]
+  })
+}
+
+test('M336 both endpaper cells show their sheet’s crop: 150 % moved and 400 %', async ({
+  page,
+}) => {
+  await openSample(page)
+  const { id } = await tileInView(page)
+  for (const side of ['front', 'back'] as const) {
+    await dispatch(page, { type: 'setEndpaperPhoto', side, assetId: id })
+  }
+  for (const crop of [
+    { zoom: 1.5, center: { x: 0.9, y: 0.9 } },
+    { zoom: 4, center: { x: 0.95, y: 0.95 } },
+  ]) {
+    for (const side of ['front', 'back'] as const) {
+      await dispatch(page, { type: 'setEndpaperCrop', side, crop })
+    }
+    for (const side of ['front', 'back'] as const) {
+      await expect(async () => {
+        await page.keyboard.press('Escape')
+        await expect(coverCell(page)).toBeVisible({ timeout: 1000 })
+      }).toPass()
+      const cell = await photoBox(endCell(page, side), id)
+      await endCell(page, side).click()
+      await expect(paper(page)).toHaveAttribute('data-side', side)
+      await page.mouse.move(2, 2)
+      const sheet = await photoBox(paper(page), id)
+      // zoomed and moved up-left on the sheet, and so in the cell
+      expect(sheet[2]).toBeCloseTo(crop.zoom, 3)
+      expect(sheet[0]).toBeLessThan(0)
+      cell.forEach((v, i) => {
+        expect(Math.abs(v - need(sheet[i], 'ratio'))).toBeLessThanOrEqual(0.001)
+      })
+    }
+  }
 })

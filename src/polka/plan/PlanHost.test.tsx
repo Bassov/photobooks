@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Endpaper } from '../../core'
 import { makeBook, makeSpread } from '../../core/testing/fixtures'
 import {
   getBookStoreSnapshot,
@@ -19,10 +20,14 @@ import { resetMode, setMode } from '../editor/state/mode'
 import { getView, resetView } from '../editor/state/view'
 import { PlanHost } from './PlanHost'
 
-function seed(endpaperAsset?: string): void {
+function seed(
+  endpaperAsset?: string,
+  crop?: NonNullable<Endpaper['crop']>,
+  same = false,
+): void {
   const book = makeBook({
     spreads: ['a', 'b', 'c'].map((id) => makeSpread({ id, frames: [] })),
-    settings: { endpapers: { enabled: true, same: false } },
+    settings: { endpapers: { enabled: true, same } },
   })
   resetBookStore({
     book: {
@@ -32,7 +37,13 @@ function seed(endpaperAsset?: string): void {
         style: { ...book.cover.style, backFill: '#123456' },
       },
       endpapers: {
-        front: endpaperAsset === undefined ? {} : { assetId: endpaperAsset },
+        front:
+          endpaperAsset === undefined
+            ? {}
+            : {
+                assetId: endpaperAsset,
+                ...(crop === undefined ? {} : { crop }),
+              },
         back: {},
       },
     },
@@ -374,9 +385,32 @@ describe('PlanHost', () => {
     })
     const photo = front()
     expect(photo?.getAttribute('draggable')).toBe('false')
-    expect(photo?.style.position).toBe('absolute')
-    expect(photo?.style.objectFit).toBe('cover')
+    // the sheet's own picture, as laid: no zoom, no move
+    expect(photo?.parentElement?.className).toBe('pk-endphoto')
+    expect(photo?.parentElement?.style.transform).toBe(
+      'translate(0.000%, 0.000%) scale(1)',
+    )
     expect(cellsOf(container)[5]?.querySelector('img')).toBeFalsy()
+  })
+
+  it('an endpaper cell shows its sheet’s crop; with one paper the back shows the front’s (M336)', async () => {
+    // zooms by shorthand (the polka tree's T3 reads a written zoom key as the interface's size)
+    const zoom = 1.5
+    seed('ph', { zoom, center: { x: 0.5, y: 0.5 } }, true)
+    const { container } = render(<PlanHost />)
+    act(() => {
+      setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
+    })
+    const boxOf = (at: number) =>
+      cellsOf(container)[at]?.querySelector<HTMLElement>('.pk-endphoto')
+    await waitFor(() => {
+      expect(boxOf(5)?.querySelector('img')).toBeTruthy()
+    })
+    for (const at of [1, 5]) {
+      expect(boxOf(at)?.style.transform).toBe(
+        'translate(0.000%, 0.000%) scale(1.5)',
+      )
+    }
   })
 })
 

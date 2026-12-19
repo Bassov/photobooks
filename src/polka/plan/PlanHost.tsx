@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type RefObject,
   useLayoutEffect,
   useMemo,
@@ -21,7 +20,9 @@ import { TakeProvider } from '../editor/masters/TakeProvider'
 import { MastersAbove } from '../editor/slots/Masters'
 import { useMode } from '../editor/state/mode'
 import { open, openCover, openEndpaper } from '../editor/state/view'
-import { Picture } from '../kit'
+import { asLaid, sheetOf } from '../cover/endpaperModel'
+import { SheetImage } from '../cover/SheetImage'
+import type { CoverCrop } from '../kitCover'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
 import {
   columnCount,
@@ -55,17 +56,15 @@ function CellPaper({
   return <Paper spreadId={spreadId} width={place.width} parts={PARTS} thumb />
 }
 
-/** Across the whole cell, under the fold (the kit's `.pk-endphoto` box; its sheet lives with the cover's parts). */
-const ENDPAPER_PHOTO: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  width: '100%',
-  height: '100%',
-  objectFit: 'cover',
-}
-
-/** An endpaper's photo across its cell, from the thumbs. */
-function EndpaperPhoto({ assetId }: { assetId: string }) {
+/** An endpaper's photo across its cell, from the thumbs, under its sheet's crop: the cell is the sheet drawn small,
+ *  so the picture's box over the cell is the sheet's over the sheet (the kit's `EndpaperImage`, M336). */
+function EndpaperPhoto({
+  assetId,
+  crop,
+}: {
+  assetId: string
+  crop: CoverCrop | undefined
+}) {
   const url = useSyncExternalStore(
     (fn) => subscribeThumb(assetId, fn),
     () => getThumbUrl(assetId),
@@ -73,15 +72,7 @@ function EndpaperPhoto({ assetId }: { assetId: string }) {
   if (url === undefined) {
     return null
   }
-  return (
-    <Picture
-      src={url}
-      alt=""
-      draggable={false}
-      decoding="async"
-      style={ENDPAPER_PHOTO}
-    />
-  )
+  return <SheetImage src={url} crop={crop ?? asLaid()} />
 }
 
 /** Measures the grid: a pair's width that fits the cell's paper (the book's spread aspect in the kit's box) and the
@@ -197,12 +188,12 @@ export function PlanHost() {
           }}
           cover={<CoverFaceHost onOpen={openCover} />}
           endpaper={(side) => {
-            const assetId = book.endpapers[side].assetId
+            const sheet = sheetOf(book, side)
             return (
               <>
                 <EndpaperPaper colour={cloth} opens />
-                {assetId === undefined ? null : (
-                  <EndpaperPhoto assetId={assetId} />
+                {sheet.assetId === undefined ? null : (
+                  <EndpaperPhoto assetId={sheet.assetId} crop={sheet.crop} />
                 )}
               </>
             )

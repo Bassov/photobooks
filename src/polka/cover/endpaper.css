@@ -59,22 +59,7 @@
   z-index: 6;
   display: flex;
 }
-/* the photo fills its sheet; the crop's box is a size container for a quarter turn */
-.pk-endphoto {
-  display: block;
-  position: absolute;
-  inset: 0;
-  container-type: size;
-}
-.pk-endphoto > img {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-}
+/* the photo across the sheet: `SheetImage` (sheetImage.css) */
 /* selected: 2 px ink around the whole sheet, no handles; the open hand, the closed hand while the photo moves */
 .pk-endphoto-sel {
   position: absolute;

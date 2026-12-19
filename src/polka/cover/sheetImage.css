@@ -1,0 +1,16 @@
+/* the photo fills its sheet (or its Whole book cell); the crop's box is a size container for a quarter turn */
+.pk-endphoto {
+  display: block;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+.pk-endphoto > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
