@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { discardStep, dispatchBookOp } from '../../../../editor/bookStore'
-import { setEditorStatus } from '../../../../editor/editorStatus'
+import {
+  releaseEditorStatus,
+  setEditorStatus,
+} from '../../../../editor/editorStatus'
 import { getEditorTool } from '../../../../editor/editorToolStore'
 import {
   angleWords,
@@ -145,24 +148,27 @@ export function startTurn(start: TurnStart): AbortController | null {
     )
     setEditorStatus(angleStatus(last))
   }
-  const finish = () => {
+  /** `clear` the angle's sentence: at once when given back, with the kit's fade when let go (M345). */
+  const finish = (clear: () => void) => {
     ac.abort()
     // one turn runs at a time: no place shows while it does
     running = null
     root.classList.remove(TURNING_CLASS)
     root.style.removeProperty(CURSOR_VAR)
     if (started) {
-      setEditorStatus('')
+      clear()
       letGo()
     }
   }
   const giveBack = () => {
-    finish()
+    finish(() => {
+      setEditorStatus('')
+    })
     // only this turn's own step goes: an earlier one under another key stays
     discardStep(stepKey)
   }
   const up = () => {
-    finish()
+    finish(releaseEditorStatus)
     if (!started) start.onClick()
   }
   const move = (e: PointerEvent) => {

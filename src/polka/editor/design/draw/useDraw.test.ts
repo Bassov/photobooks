@@ -7,7 +7,10 @@ import {
   resetBookStore,
   undoBook,
 } from '../../../../editor/bookStore'
-import { getEditorStatus } from '../../../../editor/editorStatus'
+import {
+  getEditorStatus,
+  getEditorStatusLine,
+} from '../../../../editor/editorStatus'
 import {
   getEditorTool,
   resetEditorToolForTests,
@@ -120,6 +123,11 @@ describe('startDraw', () => {
     expect(result.current).toBeNull()
     expect(getHeld().kind).toBe('none')
     expect(getEditorStatus()).toBe('')
+    // the size's sentence leaves with the kit's fade (M345)
+    expect(getEditorStatusLine()).toMatchObject({
+      text: 'New frame 30 × 20 mm',
+      out: true,
+    })
     const [made] = framesOf()
     expect(made?.rect).toEqual({ x: 10, y: 10, width: 30, height: 20 })
     expect(getFrameSelection()).toEqual({
@@ -176,6 +184,8 @@ describe('startDraw', () => {
     draw.cancel()
     expect(getHeld().kind).toBe('none')
     expect(getEditorStatus()).toBe('')
+    // dropped, the line is empty at once (the kit's `setStatus(null)`)
+    expect(getEditorStatusLine()).toMatchObject({ text: '', out: false })
     expect(framesOf()).toHaveLength(0)
     expect(getEditorTool()).toBe('frame')
   })

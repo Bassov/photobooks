@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import { turnPoint, type TurnCorner } from '../uikit/src/design/turn'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 
@@ -29,6 +30,7 @@ interface BookFrame {
   id: string
   rect: Box
   z: number
+  rotationDeg?: number
   locked?: boolean
   assetId?: string
 }
@@ -58,6 +60,162 @@ interface FadeProbe {
 
 interface FadeWindow {
   __fade?: FadeProbe
+}
+
+/** The M345 case's page probe: the status line each frame for 400 ms after the next pointerup (ms from it). */
+interface ReleaseSample {
+  t: number
+  lines: number
+  text: string
+  out: boolean
+  opacity: number
+  /** Laid out and shown (`checkVisibility`; the line takes no pointer, so no hit test reaches it). */
+  shown: boolean
+}
+
+interface ReleaseProbe {
+  samples: ReleaseSample[]
+  /** No line 300 ms after the release. */
+  gone300?: boolean
+  done: boolean
+}
+
+interface ReleaseWindow {
+  __release?: ReleaseProbe
+}
+
+/** Once the held line has come in (its 120 ms `pk-status-in` over: a hand holds a gesture longer; Chrome starts
+ *  no fade over a running animation), sample the status line every frame for 400 ms from the next pointerup. */
+async function watchRelease(page: Page) {
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.pk-table-status')?.getAnimations().length === 0,
+    undefined,
+    { timeout: 2000 },
+  )
+  await page.evaluate(() => {
+    const w = window as unknown as ReleaseWindow
+    delete w.__release
+    window.addEventListener(
+      'pointerup',
+      () => {
+        const t0 = performance.now()
+        const probe: ReleaseProbe = { samples: [], done: false }
+        w.__release = probe
+        const sample = () => {
+          const t = performance.now() - t0
+          const lines = document.querySelectorAll('.pk-table-status')
+          const el = lines[0]
+          probe.samples.push({
+            t,
+            lines: lines.length,
+            text: el?.textContent ?? '',
+            out: el?.classList.contains('is-out') ?? false,
+            opacity:
+              el === undefined ? 0 : Number(getComputedStyle(el).opacity),
+            shown: el?.checkVisibility() ?? false,
+          })
+          if (t < 400) requestAnimationFrame(sample)
+          else probe.done = true
+        }
+        requestAnimationFrame(sample)
+        setTimeout(() => {
+          probe.gone300 =
+            document.querySelectorAll('.pk-table-status').length === 0
+        }, 300)
+      },
+      { capture: true, once: true },
+    )
+  })
+}
+
+async function releaseProbe(page: Page): Promise<ReleaseProbe> {
+  await page.waitForFunction(
+    () => (window as unknown as ReleaseWindow).__release?.done === true,
+    undefined,
+    { timeout: 5000 },
+  )
+  const probe = await page.evaluate(
+    () => (window as unknown as ReleaseWindow).__release,
+  )
+  if (probe === undefined) throw new Error('no release probe')
+  return probe
+}
+
+/** M345: the held sentence stays painted `is-out` right after the release, ~half faded at ~110 ms, gone by 300. */
+function expectFade(probe: ReleaseProbe, sentence: RegExp, what: string) {
+  const { samples } = probe
+  const seen = JSON.stringify(samples.slice(0, 12))
+  expect(samples[0]?.lines, `${what}: still a line at release, ${seen}`).toBe(1)
+  for (const s of samples.filter((x) => x.lines > 0)) {
+    expect(s.lines, what).toBe(1)
+    expect(s.out, `${what}: is-out at ${String(s.t)} ms`).toBe(true)
+    expect(s.text, what).toMatch(sentence)
+  }
+  const mid = samples.filter((s) => s.t >= 50 && s.t <= 170 && s.lines > 0)
+  expect(mid.length, `${what}: a frame 50–170 ms on, ${seen}`).toBeGreaterThan(
+    0,
+  )
+  for (const s of mid) {
+    expect(s.shown, what).toBe(true)
+    expect(
+      s.opacity,
+      `${what}: opacity at ${String(s.t)} ms ${seen}`,
+    ).toBeGreaterThan(0.3)
+    expect(s.opacity, `${what}: opacity at ${String(s.t)} ms`).toBeLessThan(0.9)
+  }
+  expect(probe.gone300, `${what}: gone by 300 ms`).toBe(true)
+}
+
+/** The screen point 12 px out along both of frame `id`'s own sides at its `corner` (the kit's `turnPoint`). */
+async function turnPlace(page: Page, id: string, corner: TurnCorner) {
+  const f = await frameOf(page, id)
+  const paper = await rect(paperOf(page))
+  const px = paper.width / SPREAD_MM
+  const frame = {
+    cx: paper.x + (f.rect.x + f.rect.width / 2) * px,
+    cy: paper.y + (f.rect.y + f.rect.height / 2) * px,
+    w: f.rect.width * px,
+    h: f.rect.height * px,
+  }
+  return { at: turnPoint(frame, f.rotationDeg ?? 0, corner, 12), frame }
+}
+
+const topRuler = (page: Page) => page.locator('.pk-ruler[data-ruler="h"]')
+const GUIDE_WORDS = /^Horizontal guide at /
+
+/** Pull a guide out of the top ruler 40 mm onto the page (and, `back`, onto its ruler again), let go: the probe. */
+async function letGoGuide(page: Page, back: boolean): Promise<ReleaseProbe> {
+  const top = await rect(topRuler(page))
+  const paper = await rect(paperOf(page))
+  const from = { x: paper.x + paper.width * 0.1, y: top.y + top.height / 2 }
+  await drag(page, from, 0, paper.y + 40 * (await pxPerMm(page)) - from.y)
+  await expect(status(page)).toHaveText(GUIDE_WORDS)
+  if (back) await page.mouse.move(from.x, from.y)
+  await watchRelease(page)
+  await page.mouse.up()
+  return releaseProbe(page)
+}
+
+/** Turn frame `id` from its `corner` by `deg` about its middle; the button stays down. */
+async function holdTurn(
+  page: Page,
+  id: string,
+  corner: TurnCorner,
+  deg: number,
+) {
+  const { at, frame } = await turnPlace(page, id, corner)
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  const r = Math.hypot(at.x - frame.cx, at.y - frame.cy)
+  const a0 = Math.atan2(at.y - frame.cy, at.x - frame.cx)
+  for (const t of [0.25, 0.5, 0.75, 1]) {
+    const a = a0 + (deg * t * Math.PI) / 180
+    await page.mouse.move(
+      frame.cx + r * Math.cos(a),
+      frame.cy + r * Math.sin(a),
+    )
+  }
 }
 
 async function dispatch(page: Page, op: Record<string, unknown>) {
@@ -686,6 +844,91 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     await page.keyboard.press('Control+c')
     await expect(status(page)).toHaveText('2 frames copied')
     await expect(status(page).locator('b')).toHaveText('2 frames')
+  })
+
+  test("M345 a gesture's sentence let go leaves with the kit's fade: guide on the page, guide back on its ruler, turn, Frame tool; a new sentence during the fade stands at once; reduced motion: gone at once", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openDesign(page)
+    await designTable(page).focus()
+    await page.keyboard.press('Shift+R')
+    await expect(topRuler(page)).toBeVisible()
+    expectFade(await letGoGuide(page, false), GUIDE_WORDS, 'guide on the page')
+    expectFade(
+      await letGoGuide(page, true),
+      GUIDE_WORDS,
+      'guide back on its ruler',
+    )
+
+    // the turn of a picked frame
+    await clickFrame(page, 'C')
+    await holdTurn(page, 'C', 'se', 6.3)
+    await expect(status(page)).toHaveText('Angle 6°')
+    await watchRelease(page)
+    await page.mouse.up()
+    expectFade(await releaseProbe(page), /^Angle 6°$/, 'turn')
+
+    // the Frame tool
+    await page.keyboard.press('f')
+    const a = await atMm(page, 40, 140)
+    const b = await atMm(page, 100, 185)
+    await drag(page, a, b.x - a.x, b.y - a.y)
+    const drawWords = /^New frame \d+(\.\d)? × \d+(\.\d)? mm$/
+    await expect(status(page)).toHaveText(drawWords)
+    await watchRelease(page)
+    await page.mouse.up()
+    expectFade(await releaseProbe(page), drawWords, 'Frame tool')
+
+    // a new sentence during the fade (Ctrl C on the turned frame): the old line goes, the new one stands whole
+    await clickFrame(page, 'C')
+    await holdTurn(page, 'C', 'se', 6.3)
+    await expect(status(page)).toHaveText('Angle 12°')
+    await watchRelease(page)
+    await page.mouse.up()
+    await page.waitForFunction(
+      () => document.querySelector('.pk-table-status.is-out') !== null,
+      undefined,
+      { timeout: 2000 },
+    )
+    await page.keyboard.press('Control+c')
+    const swap = (await releaseProbe(page)).samples
+    const first = swap.findIndex((s) => s.text === '1 frame copied')
+    expect(first, JSON.stringify(swap.slice(0, 12))).toBeGreaterThan(0)
+    expect(swap[first - 1]).toMatchObject({ text: 'Angle 12°', out: true })
+    for (const s of swap.slice(first)) {
+      expect(s).toMatchObject({ lines: 1, text: '1 frame copied', out: false })
+    }
+    expect(Math.max(...swap.map((s) => s.lines))).toBe(1)
+    // painted whole (once its coming-in ends): dark ink across its middle row
+    const line = await rect(status(page))
+    const row = Array.from({ length: Math.floor(line.width) - 24 }, (_, i) => ({
+      x: 12 + i,
+      y: line.height / 2,
+    }))
+    await expect(async () => {
+      const ink = await pixelsAt(status(page), row)
+      expect(Math.min(...ink.map((c) => c[0] ?? 255))).toBeLessThan(160)
+    }).toPass({ timeout: 2000 })
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+
+    // 880 × 768: a guide's sentence fades the same
+    await page.setViewportSize({ width: 880, height: 768 })
+    await expect(topRuler(page)).toBeVisible()
+    expectFade(
+      await letGoGuide(page, false),
+      GUIDE_WORDS,
+      'guide on the page at 880 × 768',
+    )
+
+    // reduced motion: gone in the release's first frame, no `is-out`
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const still = await letGoGuide(page, false)
+    expect(
+      still.samples.filter((s) => s.lines > 0),
+      'no line after the release under reduced motion',
+    ).toEqual([])
   })
 
   test('the order keys: Ctrl ] Ctrl [ step a frame, Shift Ctrl ] [ send it to the front and the back', async ({

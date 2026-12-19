@@ -12,6 +12,7 @@ import {
 } from '../../../../editor/bookStore'
 import {
   flashEditorStatus,
+  releaseEditorStatus,
   setEditorStatus,
 } from '../../../../editor/editorStatus'
 import { guideDropOutcome, guideOffsetMm } from '../../../../editor/guidesMath'
@@ -203,7 +204,8 @@ function drag(press: GuidePress, frame: SpreadFrame, held: Held): void {
     ac.abort()
     if (running === ac) running = null
     handCursor(press, null)
-    if (started) setEditorStatus('')
+    // the kit's `leave(0)`: let go or given back, the guide's sentence fades (M345)
+    if (started) releaseEditorStatus()
   }
   const giveBack = () => {
     if (stepped) discardStep(key)

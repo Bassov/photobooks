@@ -9,6 +9,7 @@ import {
 } from '../../../../editor/bookStore'
 import {
   getEditorStatus,
+  getEditorStatusLine,
   setEditorStatus,
 } from '../../../../editor/editorStatus'
 import {
@@ -146,6 +147,11 @@ describe('a guide pulled out of a ruler', () => {
     expect(undoWord()).toBe('Add guide')
     expect(dom.design.dataset.guideHand).toBeUndefined()
     expect(getEditorStatus()).toBe('')
+    // the sentence leaves with the kit's fade (M345)
+    expect(getEditorStatusLine()).toMatchObject({
+      text: 'Horizontal guide at 60 mm',
+      out: true,
+    })
     undoBook()
     expect(guides()).toHaveLength(2)
   })
@@ -258,6 +264,11 @@ describe('a placed guide', () => {
     )
     expect(below).not.toHaveBeenCalled()
     expect(guides()[0]?.offsetMm).toBe(60)
+    // given back, the sentence fades as on a let go (the kit's `leave(0)`)
+    expect(getEditorStatusLine()).toMatchObject({
+      text: 'Horizontal guide at 100 mm',
+      out: true,
+    })
     document.body.removeEventListener('keydown', below)
   })
 

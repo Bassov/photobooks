@@ -14,6 +14,7 @@ import {
 } from '../../../../editor/bookStore'
 import {
   getEditorStatus,
+  getEditorStatusLine,
   setEditorStatus,
 } from '../../../../editor/editorStatus'
 import { setEditorTool } from '../../../../editor/editorToolStore'
@@ -199,6 +200,11 @@ describe('startTurn', () => {
     expect(root.classList.contains('pk-turning')).toBe(false)
     expect(cursorVar()).toBe('')
     expect(getEditorStatus()).toBe('')
+    // let go, the angle's sentence leaves with the kit's fade (M345)
+    expect(getEditorStatusLine()).toMatchObject({
+      text: 'Angle 10°',
+      out: true,
+    })
     expect(undo()).toBe(TURN_WORD)
     undoBook()
     expect(angle()).toBe(0)
@@ -260,6 +266,8 @@ describe('startTurn', () => {
     window.dispatchEvent(esc)
     expect(esc.defaultPrevented).toBe(true)
     expect(angle()).toBe(0)
+    // given back, the line is empty at once (the kit's `setStatus(null)`)
+    expect(getEditorStatusLine()).toMatchObject({ text: '', out: false })
     expect(undo()).toBeNull()
     expect(root.classList.contains('pk-turning')).toBe(false)
     // later moves turn nothing
