@@ -118,24 +118,43 @@ export function flashEditorStatus(next: string, ms: number): void {
   clearTimeout(flashTimer)
   flashTimer = setTimeout(() => {
     flashed = null
-    if (text !== next) {
-      return
+    if (text === next) {
+      fadeOut()
     }
-    if (reducedMotion()) {
-      setEditorStatus('')
-      return
-    }
-    text = ''
-    const fading = { text: next, out: true, id: line.id }
-    line = fading
-    notify()
-    flashTimer = setTimeout(() => {
-      if (line === fading) {
-        line = { text: '', out: false, id: line.id + 1 }
-        notify()
-      }
-    }, STATUS_OUT_MS)
   }, ms)
+}
+
+/** The status reads empty at once; the line paints the sentence `out` for {@link STATUS_OUT_MS}, then nothing
+ *  (gone at once under reduced motion). */
+function fadeOut(): void {
+  if (reducedMotion()) {
+    setEditorStatus('')
+    return
+  }
+  const fading = { text, out: true, id: line.id }
+  text = ''
+  line = fading
+  notify()
+  flashTimer = setTimeout(() => {
+    if (line === fading) {
+      line = { text: '', out: false, id: line.id + 1 }
+      notify()
+    }
+  }, STATUS_OUT_MS)
+}
+
+/**
+ * Let go of the sentence a gesture held (the guide in hand, the turn's angle, the Frame tool's size; M345): it
+ * leaves with the flashed sentence's fade (the kit's `useGuides` / `useTurn` / `useDraw` `is-out`, `OUT_MS`),
+ * and a new sentence during the fade replaces it at once. Nothing standing: nothing happens.
+ */
+export function releaseEditorStatus(): void {
+  if (text === '') {
+    return
+  }
+  clearTimeout(flashTimer)
+  flashed = null
+  fadeOut()
 }
 
 /** The page a guide sits on: a two-page spread's page width, or a single page's side. */

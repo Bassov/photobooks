@@ -9,6 +9,7 @@ import {
   getEditorStatusLine,
   guideStatus,
   isStatusPillVisible,
+  releaseEditorStatus,
   STATUS_FRAME_DRAG,
   STATUS_OUT_MS,
   setEditorStatus,
@@ -277,6 +278,75 @@ describe('editorStatus', () => {
       setEditorStatus('Photo moved')
       expect(statusOutlastsSave()).toBe(false)
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a gesture's sentence let go leaves with the fade; a new one replaces it at once; nothing standing, nothing happens", () => {
+    vi.useFakeTimers()
+    try {
+      const notified = vi.fn()
+      const stop = subscribeEditorStatus(notified)
+      releaseEditorStatus()
+      expect(notified).not.toHaveBeenCalled()
+      setEditorStatus('Angle 6°')
+      const { id } = getEditorStatusLine()
+      releaseEditorStatus()
+      expect(getEditorStatus()).toBe('')
+      expect(getEditorStatusLine()).toEqual({ text: 'Angle 6°', out: true, id })
+      expect(statusOutlastsSave()).toBe(false)
+      vi.advanceTimersByTime(STATUS_OUT_MS - 1)
+      expect(getEditorStatusLine().out).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(getEditorStatusLine()).toEqual({
+        text: '',
+        out: false,
+        id: id + 1,
+      })
+
+      // a new gesture's sentence during the fade: whole at once, a new line; the old fade's end leaves it
+      setEditorStatus('Angle 7°')
+      releaseEditorStatus()
+      setEditorStatus('New frame 30 × 20 mm')
+      expect(getEditorStatusLine()).toEqual({
+        text: 'New frame 30 × 20 mm',
+        out: false,
+        id: id + 2,
+      })
+      vi.advanceTimersByTime(STATUS_OUT_MS)
+      expect(getEditorStatus()).toBe('New frame 30 × 20 mm')
+
+      // a flashed sentence let go early fades now, and its own time no longer clears what comes next
+      flashEditorStatus('Guide locked', 1000)
+      releaseEditorStatus()
+      expect(getEditorStatusLine()).toMatchObject({
+        text: 'Guide locked',
+        out: true,
+      })
+      vi.advanceTimersByTime(STATUS_OUT_MS)
+      setEditorStatus('Angle 8°')
+      vi.advanceTimersByTime(1000)
+      expect(getEditorStatusLine()).toMatchObject({
+        text: 'Angle 8°',
+        out: false,
+      })
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('under reduced motion a sentence let go goes at once, no fade', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    try {
+      setEditorStatus('Angle 6°')
+      releaseEditorStatus()
+      expect(getEditorStatusLine()).toMatchObject({ text: '', out: false })
+    } finally {
+      vi.unstubAllGlobals()
       vi.useRealTimers()
     }
   })

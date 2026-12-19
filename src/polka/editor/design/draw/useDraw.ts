@@ -3,7 +3,10 @@ import {
   dispatchBookOp,
   getSpreadPaintSnapshot,
 } from '../../../../editor/bookStore'
-import { setEditorStatus } from '../../../../editor/editorStatus'
+import {
+  releaseEditorStatus,
+  setEditorStatus,
+} from '../../../../editor/editorStatus'
 import { setEditorTool } from '../../../../editor/editorToolStore'
 import { createFlagStore } from '../../../../editor/flagStore'
 import { setFrameSelection } from '../../../../editor/frameSelection'
@@ -98,9 +101,10 @@ export function startDraw(start: DrawStart): DrawSession {
   })
   const a = at(start.x, start.y)
   let rect: ReturnType<typeof drawnBox> | null = null
-  const drop = () => {
+  /** `clear` the size's sentence: with the kit's fade when let go (M345), at once when Esc drops it. */
+  const drop = (clear: () => void) => {
     drawn.set(null)
-    setEditorStatus('')
+    clear()
     letGo()
   }
   return {
@@ -120,7 +124,7 @@ export function startDraw(start: DrawStart): DrawSession {
     },
     end: () => {
       const box = rect
-      drop()
+      drop(releaseEditorStatus)
       if (box === null) return false
       if (box.width < MIN_DRAW_MM || box.height < MIN_DRAW_MM) return true
       made += 1
@@ -136,6 +140,10 @@ export function startDraw(start: DrawStart): DrawSession {
       setEditorTool('select')
       return true
     },
-    cancel: drop,
+    cancel: () => {
+      drop(() => {
+        setEditorStatus('')
+      })
+    },
   }
 }
