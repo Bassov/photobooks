@@ -10,6 +10,7 @@ import { resetFrameSelection } from '../../../../editor/frameSelection'
 import { partChar } from '../../../kitDesign'
 import { open, resetView } from '../../state/view'
 import { getTyping, stopTyping, typeIn } from '../state/typing'
+import { putOf } from './textModel'
 import {
   copyPick,
   isLive,
@@ -438,6 +439,7 @@ function fieldOf(value: string, start: number, end: number) {
 
 describe('the clipboard (copy, cut, paste in the field)', () => {
   const DATE = partChar('Date')
+  const TITLE = partChar('Title')
 
   it('copies the pick with a live part as its tag, the field kept', () => {
     const { field, inputs } = fieldOf(`${DATE} x y`, 0, 3)
@@ -451,7 +453,6 @@ describe('the clipboard (copy, cut, paste in the field)', () => {
   })
 
   it('copies each `Title` chip picked as its own tag of the field’s (M349)', () => {
-    const TITLE = partChar('Title')
     const { field } = fieldOf(`${TITLE} a ${TITLE} b`, 2, 5)
     const tags = ['{bookTitle}', '{title}'] as const
     expect(pickedText(field, tags)).toBe('a {title}')
@@ -521,6 +522,61 @@ describe('the clipboard (copy, cut, paste in the field)', () => {
     pasteParts(field, none as unknown as ClipboardEvent, true)
     expect(none.preventDefault).not.toHaveBeenCalled()
     expect(field.value).toBe(`a${DATE}!d`)
+  })
+
+  it('pastes parts by the browser’s own insert when it has one, so the field’s undo holds the paste (M358)', () => {
+    const { field, inputs } = fieldOf('ab cd', 1, 4)
+    const heard: unknown[] = []
+    const execCommand = vi.fn(() => {
+      // the browser's insert says its input meanwhile: what it put in, as `putIn`'s does
+      heard.push(putOf(new Event('input')))
+      return true
+    })
+    Object.defineProperty(document, 'execCommand', {
+      value: execCommand,
+      configurable: true,
+    })
+    const select = vi.spyOn(field, 'setSelectionRange')
+    try {
+      const c = clip('{title}!')
+      pasteParts(field, c.e, true)
+      expect(c.prevented).toHaveBeenCalledOnce()
+      // the pick set again first: the browser's open typing (a cut before it) ends, the paste is its own step
+      expect(select).toHaveBeenCalledExactlyOnceWith(
+        1,
+        4,
+        field.selectionDirection,
+      )
+      expect(select.mock.invocationCallOrder[0]).toBeLessThan(
+        execCommand.mock.invocationCallOrder[0] ?? 0,
+      )
+      expect(execCommand).toHaveBeenCalledExactlyOnceWith(
+        'insertText',
+        false,
+        `${TITLE}!`,
+      )
+      expect(heard).toEqual([{ titles: ['{title}'], from: 1, to: 3 }])
+      // nothing is written beside it; an input after it is the browser's own again
+      expect(field.value).toBe('ab cd')
+      expect(inputs).not.toHaveBeenCalled()
+      expect(putOf(new Event('input'))).toBeUndefined()
+      // a browser that refuses the insert: the paste lands all the same
+      execCommand.mockReturnValue(false)
+      pasteParts(field, clip('{date}').e, true)
+      expect(field.value).toBe(`a${DATE}d`)
+      expect(inputs).toHaveBeenCalledOnce()
+      expect(putOf(new Event('input'))).toBeUndefined()
+      // a browser whose insert throws: nothing it heard is left over
+      execCommand.mockImplementation(() => {
+        throw new Error('no')
+      })
+      expect(() => {
+        pasteParts(field, clip('{date}').e, true)
+      }).toThrow('no')
+      expect(putOf(new Event('input'))).toBeUndefined()
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
   })
 
   it('in a frame that is not live a tag is pasted as words, the browser’s way', () => {

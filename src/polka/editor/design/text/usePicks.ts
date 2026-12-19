@@ -14,6 +14,7 @@ import { getTyping, typeIn } from '../state/typing'
 import {
   bookText,
   fieldText,
+  insertIn,
   partValues,
   putIn,
   textFrameOf,
@@ -284,5 +285,6 @@ export function pasteParts(
   const parts = fieldText(pasted)
   if (parts === said) return
   e.preventDefault()
-  putIn(field, parts, titleTags(pasted))
+  // the browser's own edit: the field's Ctrl Z takes the paste out, the cut before it comes back after (M358)
+  insertIn(field, parts, titleTags(pasted))
 }

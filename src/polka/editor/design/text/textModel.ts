@@ -158,9 +158,45 @@ export function putIn(
   field.dispatchEvent(new CustomEvent<Put>('input', { detail: put }))
 }
 
-/** What an `input` put in (none for the browser's own). */
+/** What `insertIn`'s browser edit is putting in while its `input` comes (none between edits). */
+let inserting: Put | undefined
+
+/** `document.execCommand('insertText')`: deprecated, yet the only edit a script makes that lands on the field's own
+ *  undo (absent in happy-dom). */
+interface InsertCommand {
+  execCommand?: (command: 'insertText', ui: boolean, value: string) => boolean
+}
+
+/** The focused field's pick (or caret) replaced by `s` (a paste), whose `Title` chips are `titles`, by the browser's
+ *  own edit, so the field's Ctrl Z takes it out and the edits before it stay undoable (M358); its `input` says what
+ *  it put in, as `putIn`'s does. A browser without that edit: `putIn`, unseen by its undo. */
+export function insertIn(
+  field: HTMLTextAreaElement,
+  s: string,
+  titles: readonly TitleTag[],
+): void {
+  const { selectionStart: from, selectionEnd, selectionDirection } = field
+  // the selection set again ends the browser's open typing (a cut just before it), so the paste is its own step
+  field.setSelectionRange(from, selectionEnd, selectionDirection)
+  if (!browserInserts(s, { titles, from, to: from + s.length }))
+    putIn(field, s, titles)
+}
+
+/** Whether the browser's own edit put `s` in (its `input` hearing `put` meanwhile). */
+function browserInserts(s: string, put: Put): boolean {
+  inserting = put
+  try {
+    return (
+      (document as InsertCommand).execCommand?.('insertText', false, s) === true
+    )
+  } finally {
+    inserting = undefined
+  }
+}
+
+/** What an `input` put in (none for the browser's own, `insertIn`'s while its edit comes). */
 export function putOf(e: Event): Put | undefined {
-  return e instanceof CustomEvent ? (e.detail as Put) : undefined
+  return e instanceof CustomEvent ? (e.detail as Put) : inserting
 }
 
 /** What each live part of a template frame says on its spread (the engine's resolver, one tag at a time); none for
