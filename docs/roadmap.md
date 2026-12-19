@@ -649,6 +649,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r122-settings-toasts](roadmap/P5/design-r122-settings-toasts.md) — Bug: /next-roadmap-item design-r122-settings-toasts
 - [ ] [lite] [design-r123-kit-settings-esc](roadmap/P5/design-r123-kit-settings-esc.md) — Bug: /next-roadmap-item design-r123-kit-settings-esc
 - [ ] [lite] [design-r125-kit-back-pointer-ring](roadmap/P5/design-r125-kit-back-pointer-ring.md) — Bug: /next-roadmap-item design-r125-kit-back-pointer-ring
+- [ ] [lite] [flaky-kit-parent-overrides](roadmap/P5/flaky-kit-parent-overrides.md) — Bug: /next-roadmap-item flaky-kit-parent-overrides
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [feature] [design-r97-cover-status](roadmap/P5/design-r97-cover-status.md) — Bug: /next-roadmap-item design-r97-cover-status
 - [ ] [lite] [design-r101-arrange-carry](roadmap/P5/design-r101-arrange-carry.md) — Bug: /next-roadmap-item design-r101-arrange-carry

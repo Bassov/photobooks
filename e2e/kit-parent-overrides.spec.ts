@@ -38,8 +38,14 @@ async function openSpread(page: Page) {
 }
 
 /** The copy's badge against the PO3 fit rule on the measured frame: `want` from the rule, `shown` from the DOM,
- *  `inside` = not clipped by the frame, `sized` = 66.42 (full) / 18 (icon) px wide ±1.5 and 16.84 px tall; `sc` = px per mm (7 mm line). */
+ *  `inside` = not clipped by the frame, `sized` = 66.42 (full) / 18 (icon) px wide ±1.5 and 16.84 px tall; `sc` = px per mm (7 mm line).
+ *  Reads once the frame box has reached its committed size: under reduced motion the kit's `* { transition-duration:
+ *  0.01ms }` (default `transition-property: all`) turns a zoom or Width commit into a CSSTransition on `width` that
+ *  keeps the old box until the next animation frame, while `data-fit` is already the new one. */
 async function badgeState(page: Page) {
+  await expect
+    .poll(() => copy(page).evaluate((el) => el.getAnimations().length))
+    .toBe(0)
   return copy(page).evaluate((el) => {
     const f = el.getBoundingClientRect()
     const node = el.querySelector('[data-testid="override-badge"]')
