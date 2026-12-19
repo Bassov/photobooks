@@ -9,7 +9,7 @@ import {
 import { PaperBox, Slot } from '../../kitBook'
 import { DesignTable } from '../../kitDesign'
 import type { Insets } from '../../kitFrame'
-import { designInsets, spreadBox } from '../frame/place'
+import { designTable, spreadBox } from '../frame/place'
 import { TableArea } from '../frame/TableArea'
 import { Paper } from '../paper/Paper'
 import { sideOf } from '../paper/usePaper'
@@ -117,7 +117,7 @@ export function DesignHost({
         {band}
         <TableArea
           spread
-          insets={insets ?? designInsets(views.has('rulers'))}
+          {...designTable(insets, views.has('rulers'))}
           over={
             <>
               {over}

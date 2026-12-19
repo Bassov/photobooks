@@ -451,6 +451,91 @@ test.describe('Design guides and rulers (rd-prod-w3 P24b) at 1440 × 900', () =>
     }
   })
 
+  test("M338 M339 with Rulers on the line stands 12 px under the top ruler's foot; over a ruler it says how to make a guide, gone on leave and on a press, under any other sentence", async ({
+    page,
+  }) => {
+    await openDesign(page)
+    const hint = 'Drag from a ruler to make a guide'
+    const clickC = async () => {
+      const c = await rect(frameBox(page, 'C'))
+      await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2)
+      await expect(frameBox(page, 'C')).toHaveAttribute('data-selected')
+    }
+    const had = (await guides(page)).length
+    /** The line's top under the table's, and under the top ruler's foot (null: rulers off). */
+    const tops = () =>
+      status(page).evaluate((line) => {
+        const top = line.getBoundingClientRect().top
+        const table = line.closest('.pk-table')?.getBoundingClientRect().top
+        const foot = document
+          .querySelector('.pk-ruler[data-ruler="h"]')
+          ?.getBoundingClientRect().bottom
+        return {
+          table: top - (table ?? NaN),
+          ruler: foot === undefined ? null : top - foot,
+        }
+      })
+
+    // Rulers off: a sentence stands 12 px under the table's top, as before
+    await clickC()
+    await page.keyboard.press('Control+c')
+    await expect(status(page)).toHaveText('1 frame copied')
+    expect(await tops()).toEqual({ table: 12, ruler: null })
+    await page.mouse.click(2, 450)
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+
+    await designTable(page).focus()
+    await page.keyboard.press('Shift+R')
+    await expect(ruler(page, 'h')).toBeVisible()
+    await expect(status(page)).toHaveCount(0)
+
+    // M339: the pointer resting on the top ruler, no button down
+    const top = await rect(ruler(page, 'h'))
+    const left = await rect(ruler(page, 'v'))
+    await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2)
+    await expect(status(page)).toHaveText(hint)
+    // M338: 34 px under the table's top, 12 under the ruler's foot, clear of its numbers (the line's box below the
+    // ruler's; the ruler on top over the line's width, its figures' row first under the pointer)
+    expect(await tops()).toEqual({ table: 34, ruler: 12 })
+    const line = await rect(status(page))
+    expect(line.y).toBeGreaterThanOrEqual(top.y + top.height)
+    const rulerOnTop = await page.evaluate(
+      ({ line: l, top: t }) =>
+        [l.x + 2, l.x + l.width / 2, l.x + l.width - 2].every(
+          (x) =>
+            document
+              .elementsFromPoint(x, t.y + t.height / 2)[0]
+              ?.closest('.pk-ruler[data-ruler="h"]') != null,
+        ),
+      { line, top },
+    )
+    expect(rulerOnTop).toBe(true)
+
+    // leaving the ruler for the table: gone
+    await page.mouse.move(top.x + top.width / 2, top.y + 120)
+    await expect(status(page)).toHaveCount(0)
+    // the left ruler says it too; a press ends it
+    await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2)
+    await expect(status(page)).toHaveText(hint)
+    await page.mouse.down()
+    // the press is the guide's: its own sentence, the hint gone
+    await expect(status(page)).toHaveText(/^Vertical guide at /)
+    await expect(status(page)).toHaveCount(1)
+    await page.mouse.up()
+    expect(await guides(page)).toHaveLength(had)
+
+    // any other sentence wins: a copy said while the pointer rests on the ruler, one line only
+    await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2 + 4)
+    await expect(status(page)).toHaveText(hint)
+    await clickC()
+    await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2)
+    await expect(status(page)).toHaveText(hint)
+    await page.keyboard.press('Control+c')
+    await expect(status(page)).toHaveText('1 frame copied')
+    await expect(status(page)).toHaveCount(1)
+    expect(await tops()).toEqual({ table: 34, ruler: 12 })
+  })
+
   test('G3 a guide pulled out, moved and taken away: `Add guide`, `Move guide`, `Delete guide`, undone in order', async ({
     page,
   }) => {

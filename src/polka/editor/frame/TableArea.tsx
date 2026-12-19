@@ -19,6 +19,7 @@ export function TableArea({
   over,
   spread = false,
   insets = TABLE_INSETS,
+  statusTop,
 }: {
   children: ReactNode
   over?: ReactNode
@@ -26,6 +27,8 @@ export function TableArea({
   spread?: boolean
   /** Room the fit keeps clear (wave 4: the kit's `MASTER_INSETS`). */
   insets?: Insets
+  /** The status line's top (the kit's `statusTop`: 34 under Design's rulers, M338); the kit's 12 by default. */
+  statusTop?: number
 }) {
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
@@ -48,7 +51,12 @@ export function TableArea({
     )
   }
   return (
-    <Table insets={insets} bars={over} status={status}>
+    <Table
+      insets={insets}
+      bars={over}
+      status={status}
+      {...(statusTop === undefined ? {} : { statusTop })}
+    >
       <div className="po-table-spread" style={spreadBox(trim)}>
         {children}
       </div>

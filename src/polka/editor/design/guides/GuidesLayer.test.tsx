@@ -12,6 +12,19 @@ import {
 import { spreadBox } from '../../frame/place'
 import { setViews } from '../designView'
 import { GuidesLayer } from './GuidesLayer'
+import { useOverRuler } from './rulerHint'
+
+/** The table's camera as the layer reads it: none, or one with the hand out. */
+const camera = vi.hoisted(() => ({ hand: false }))
+vi.mock('../../../kitFrame', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../kitFrame')>()),
+  useTableCamera: () => (camera.hand ? { hand: 'open' } : null),
+}))
+
+/** The ruler hover's flag, as the status line reads it. */
+function Over() {
+  return <i data-over>{useOverRuler() ? 'yes' : 'no'}</i>
+}
 import { dropGuide } from './useGuides'
 
 beforeEach(() => {
@@ -117,7 +130,8 @@ describe('GuidesLayer', () => {
     const c = draw(['rulers'])
     expect(c.querySelectorAll('.pk-guide')).toHaveLength(0)
     const rulers = c.querySelector('.pk-rulers')
-    expect(rulers?.parentElement?.className).toBe('pk-table')
+    expect(rulers?.parentElement?.className).toBe('po-rulers')
+    expect(rulers?.parentElement?.parentElement?.className).toBe('pk-table')
     expect(c.querySelector('.po-guides .pk-rulers')).toBeNull()
   })
 
@@ -223,6 +237,68 @@ describe('GuidesLayer', () => {
       orientation: 'horizontal',
       offsetMm: 30,
     })
+  })
+
+  it('says how to make a guide over either ruler with no button down; leaving or a press ends it (M339)', () => {
+    const c = draw(['rulers'])
+    render(<Over />)
+    const over = () => document.querySelector('[data-over]')?.textContent
+    const top = need(c.querySelector('[data-ruler="h"]'))
+    const left = need(c.querySelector('[data-ruler="v"]'))
+    fireEvent.pointerMove(top, { buttons: 0 })
+    expect(over()).toBe('yes')
+    fireEvent.pointerDown(top, { button: 2 })
+    expect(over()).toBe('no')
+    fireEvent.pointerMove(left, { buttons: 0 })
+    expect(over()).toBe('yes')
+    fireEvent.pointerMove(left, { buttons: 1 })
+    expect(over()).toBe('no')
+    fireEvent.pointerMove(left, { buttons: 0 })
+    fireEvent.pointerLeave(need(c.querySelector('.po-rulers')))
+    expect(over()).toBe('no')
+    fireEvent.pointerMove(need(top.querySelector('svg')), { buttons: 0 })
+    expect(over()).toBe('yes')
+    // the rulers' box between the two strips (the corner) is no ruler
+    fireEvent.pointerMove(need(c.querySelector('.pk-rulers')), { buttons: 0 })
+    expect(over()).toBe('no')
+  })
+
+  it('says nothing on rulers that make no guide (another tool), and stops when they go', () => {
+    const c = draw(['rulers'])
+    render(<Over />)
+    const over = () => document.querySelector('[data-over]')?.textContent
+    const top = need(c.querySelector('[data-ruler="h"]'))
+    fireEvent.pointerMove(top, { buttons: 0 })
+    expect(over()).toBe('yes')
+    act(() => {
+      setEditorTool('frame')
+    })
+    expect(over()).toBe('no')
+    fireEvent.pointerMove(top, { buttons: 0 })
+    expect(over()).toBe('no')
+    act(() => {
+      setEditorTool('select')
+    })
+    fireEvent.pointerMove(top, { buttons: 0 })
+    expect(over()).toBe('yes')
+    act(() => {
+      setViews(new Set())
+    })
+    expect(over()).toBe('no')
+  })
+
+  it('says nothing while the hand is out (a press pans)', () => {
+    camera.hand = true
+    try {
+      const c = draw(['rulers'])
+      render(<Over />)
+      fireEvent.pointerMove(need(c.querySelector('[data-ruler="h"]')), {
+        buttons: 0,
+      })
+      expect(document.querySelector('[data-over]')?.textContent).toBe('no')
+    } finally {
+      camera.hand = false
+    }
   })
 
   it('leaves the press to others: another button, another tool, a turn place, the bare layer', () => {

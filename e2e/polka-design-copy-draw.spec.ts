@@ -637,6 +637,57 @@ test.describe('Design copy, draw, lock, delete (rd-prod-w3 P23c) at 1440 × 900'
     expect((await frameOf(page, 'C')).rect).toEqual(OWN.C)
   })
 
+  test("M340 Ctrl C says the kit's `<b>1 frame</b> copied` / `<b>2 frames</b> copied`, whole for 2.5 s, then the fade", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await openDesign(page)
+    await clickFrame(page, 'A')
+    // when the line came and when it was last seen (the fade's end)
+    await page.evaluate(() => {
+      const w = window as unknown as FadeWindow
+      const fade: FadeProbe = { most: 0 }
+      w.__fade = fade
+      new MutationObserver(() => {
+        const lines = document.querySelectorAll('.pk-table-status')
+        const t = performance.now()
+        fade.most = Math.max(fade.most, lines.length)
+        if (lines.length > 0) fade.on ??= t
+        if (document.querySelector('.pk-table-status.is-out') !== null)
+          fade.out ??= t
+        if (lines.length === 0 && fade.on !== undefined) fade.off ??= t
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class'],
+      })
+    })
+    await page.keyboard.press('Control+c')
+    await expect(status(page)).toHaveText('1 frame copied')
+    await expect(status(page).locator('b')).toHaveText('1 frame')
+    await expect(status(page)).toHaveCount(0, { timeout: 6000 })
+    const fade = await page.evaluate(
+      () => (window as unknown as FadeWindow).__fade,
+    )
+    const { on = NaN, out = NaN, off = NaN } = fade ?? {}
+    expect(out - on, `whole for ${String(out - on)} ms`).toBeGreaterThanOrEqual(
+      2450,
+    )
+    expect(off - on, `last seen at ${String(off - on)} ms`).toBeGreaterThan(
+      2500,
+    )
+    expect(off - on).toBeLessThanOrEqual(2950)
+    expect(fade?.most).toBe(1)
+
+    await clickFrame(page, 'B', true)
+    await expect(frameBox(page, 'B')).toHaveAttribute('data-selected')
+    await expect(frameBox(page, 'A')).toHaveAttribute('data-selected')
+    await page.keyboard.press('Control+c')
+    await expect(status(page)).toHaveText('2 frames copied')
+    await expect(status(page).locator('b')).toHaveText('2 frames')
+  })
+
   test('the order keys: Ctrl ] Ctrl [ step a frame, Shift Ctrl ] [ send it to the front and the back', async ({
     page,
   }) => {

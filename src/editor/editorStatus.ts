@@ -37,6 +37,12 @@ export function copiedFramesStatus(count: number): string {
   return count > 1 ? `Copied ${String(count)} frames` : 'Copied frame'
 }
 
+/** Polka's frame copy (Designer parity rd-prod-w3 M340, the kit's `DesignDemo` copy): `1 frame copied`, the count
+ *  the live part its line sets in bold. */
+export function framesCopiedStatus(count: number): string {
+  return `${String(count)} frame${count === 1 ? '' : 's'} copied`
+}
+
 /** D7: photos a paste could not find in this book. */
 export function emptyPastedFramesStatus(count: number): string {
   return count > 1
@@ -75,6 +81,8 @@ export function isStatusPillVisible(status: string): boolean {
     status === STATUS_FRAME_DRAG ||
     GUIDE_STATUS.test(status) ||
     CLIPBOARD_STATUS.test(status) ||
+    // Polka's frame copy (M340): `2 frames copied`
+    /^\d+ frames? copied$/.test(status) ||
     PLACED_CYCLE_STATUS.test(status) ||
     // Fill book (F11): `Placed 12 photos · added 4 spreads`.
     /^Placed \d+ photos?(?: · |$)/.test(status)

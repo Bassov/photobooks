@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   copiedFramesStatus,
+  framesCopiedStatus,
   emptyPastedFramesStatus,
   fillBookStatus,
   flashEditorStatus,
@@ -147,6 +148,22 @@ describe('editorStatus', () => {
   it('words the frame clipboard statuses as the kit', () => {
     expect(copiedFramesStatus(1)).toBe('Copied frame')
     expect(copiedFramesStatus(2)).toBe('Copied 2 frames')
+    // Polka's words (M340) beside the old editor's, on the line too
+    expect(framesCopiedStatus(1)).toBe('1 frame copied')
+    expect(framesCopiedStatus(2)).toBe('2 frames copied')
+    for (const shown of [
+      '1 frame copied',
+      '2 frames copied',
+      '12 frames copied',
+    ])
+      expect(isStatusPillVisible(shown)).toBe(true)
+    for (const not of [
+      '2 frames copied ',
+      'x 2 frames copied',
+      'a frames copied',
+      '2 frame copied!',
+    ])
+      expect(isStatusPillVisible(not)).toBe(false)
     expect(emptyPastedFramesStatus(1)).toBe(
       "1 photo isn't in this book, so its frame is empty",
     )
