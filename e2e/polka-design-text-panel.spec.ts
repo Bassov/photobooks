@@ -735,6 +735,49 @@ test.describe('live-captions behaviours with a place', () => {
     await expect(chips(page)).toHaveText(['Title'])
   })
 
+  test('a paste of parts on the page goes by the field’s Ctrl Z, then the cut comes back with its tag; never doubled (M358)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const spreadId = await openPainter(page)
+    const at = { spreadId, frameId: 'T' }
+    const start = 'Sea {spread} abc'
+    await dispatch(page, { type: 'editText', ...at, text: start })
+    await dispatch(page, { type: 'setTextLive', ...at, live: true })
+    const said = async () => (await frameNow(page, 'T')).content
+    const live = (template: string) => ({ type: 'template', template })
+    await page.locator('.pk-design-frame[data-frame="T"]').dblclick()
+    const typed = page.locator('textarea.pk-typing-field')
+    await expect(typed).toBeFocused()
+    // Ctrl A, Ctrl X, Ctrl V: the words with their chip are back by the paste
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+x')
+    await expect.poll(said).toEqual(live(''))
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect.poll(said).toEqual(live(start))
+    // Ctrl Z takes the paste out, the next brings the cut back; never a doubled text
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live(''))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live(start))
+    // two pastes: each Ctrl Z takes one out
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+x')
+    await page.keyboard.press('ControlOrMeta+v')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect.poll(said).toEqual(live(start + start))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live(start))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live(''))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live(start))
+    await page.keyboard.press('Escape')
+    await expect(typed).toHaveCount(0)
+    expect(await said()).toEqual(live(start))
+    await expect(chips(page)).toHaveText(['Spread'])
+  })
+
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
     page,
   }) => {

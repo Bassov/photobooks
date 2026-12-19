@@ -526,6 +526,111 @@ describe('TypingField', () => {
     }
   })
 
+  it('a paste of parts is the browser’s own edit: Ctrl Z takes the paste out, the next brings the cut back with its tags; never more copies than pasted (M358)', () => {
+    act(() => {
+      dispatchBookOp({
+        type: 'addFrame',
+        spreadId: 's1',
+        rect: { x: 100, y: 10, width: 50, height: 50 },
+        id: 'p',
+      })
+      dispatchBookOp({
+        type: 'editText',
+        spreadId: 's1',
+        frameId: 't',
+        text: 'Sea {title} abc',
+      })
+      dispatchBookOp({
+        type: 'setTextLive',
+        spreadId: 's1',
+        frameId: 't',
+        live: true,
+      })
+    })
+    const { field } = mount({ text: `Sea ${T} abc` })
+    const said = () => {
+      const c = words()
+      return c?.type === 'template' ? c.template : c?.text
+    }
+    // the browser's field: its own edits (the delete, the insert) go on its undo stack, Ctrl Z puts the last one back
+    const stack: string[] = []
+    const ctrlZ = () => {
+      type(field, stack.pop() ?? field.value)
+    }
+    const commands: string[] = []
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: (command: string, _ui: boolean, s = '') => {
+        commands.push(command)
+        const { value, selectionStart, selectionEnd } = field
+        stack.push(value)
+        type(
+          field,
+          value.slice(0, selectionStart) + s + value.slice(selectionEnd),
+        )
+        // the browser's edit leaves the caret after what it put in
+        const caret = selectionStart + s.length
+        field.setSelectionRange(caret, caret)
+        return true
+      },
+    })
+    const board = new Map<string, string>()
+    const send = (kind: string) => {
+      const e = new Event(kind, { cancelable: true })
+      Object.defineProperty(e, 'clipboardData', {
+        value: {
+          setData: (t: string, v: string) => board.set(t, v),
+          getData: (t: string) => board.get(t) ?? '',
+        },
+      })
+      act(() => {
+        field.dispatchEvent(e)
+      })
+    }
+    const all = () => {
+      field.setSelectionRange(0, field.value.length)
+    }
+    try {
+      // Ctrl A, Ctrl X, Ctrl V, Ctrl Z: the paste goes out; Ctrl Z: the cut words are back, the chip as `{title}`
+      all()
+      send('cut')
+      expect(said()).toBe('')
+      send('paste')
+      expect(commands).toEqual(['delete', 'insertText'])
+      expect(said()).toBe('Sea {title} abc')
+      ctrlZ()
+      expect(said()).toBe('')
+      ctrlZ()
+      expect(said()).toBe('Sea {title} abc')
+      // cut, two pastes: Ctrl Z takes out one at a time, then the cut comes back
+      all()
+      send('cut')
+      send('paste')
+      send('paste')
+      expect(said()).toBe('Sea {title} abcSea {title} abc')
+      ctrlZ()
+      expect(said()).toBe('Sea {title} abc')
+      ctrlZ()
+      expect(said()).toBe('')
+      ctrlZ()
+      expect(said()).toBe('Sea {title} abc')
+      // a pasted chip takes the clipboard's tag, not the one the stay took out
+      field.setSelectionRange(4, 5)
+      send('cut')
+      board.set('text/plain', '{bookTitle}')
+      send('paste')
+      expect(said()).toBe('Sea {bookTitle} abc')
+      ctrlZ()
+      expect(said()).toBe('Sea  abc')
+      // plain words with no part are the browser's own paste
+      board.set('text/plain', 'plain')
+      send('paste')
+      expect(commands).toHaveLength(7)
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand')
+    }
+  })
+
   it('its frame gone mid-stay, an input lands nothing and breaks nothing', () => {
     const { field } = mount()
     act(() => {
