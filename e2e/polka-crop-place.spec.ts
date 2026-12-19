@@ -563,9 +563,11 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
     const w = window as unknown as {
       __fade: { t: number; op: number | null }[]
       __out: { t: number; out: boolean } | null
+      __fadeDone: boolean
     }
     w.__fade = []
     w.__out = null
+    w.__fadeDone = false
     let t0 = 0
     // once the release has gone through the page (React's handler included): the line already fading?
     window.addEventListener(
@@ -591,7 +593,9 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
             t: frame - t0,
             op: el ? Number(getComputedStyle(el).opacity) : null,
           })
+          // stops on the wall clock; the last frame time may sit just under 600, so the wait reads this flag
           if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+          else w.__fadeDone = true
         }
         tick()
       },
@@ -603,12 +607,10 @@ test('M325: in Arrange the MOVING line fades out over 240 ms when the photo is l
   await expect
     .poll(() =>
       page.evaluate(
-        () =>
-          (window as unknown as { __fade: { t: number }[] }).__fade.at(-1)?.t ??
-          0,
+        () => (window as unknown as { __fadeDone: boolean }).__fadeDone,
       ),
     )
-    .toBeGreaterThanOrEqual(600)
+    .toBe(true)
   const fade = await page.evaluate(
     () =>
       (window as unknown as { __fade: { t: number; op: number | null }[] })
@@ -644,8 +646,10 @@ function sampleLineFrom(page: Page, event: 'pointerup' | 'keydown') {
   return page.evaluate((type) => {
     const w = window as unknown as {
       __line: { t: number; op: number | null }[]
+      __lineDone: boolean
     }
     w.__line = []
+    w.__lineDone = false
     window.addEventListener(
       type,
       () => {
@@ -656,7 +660,9 @@ function sampleLineFrom(page: Page, event: 'pointerup' | 'keydown') {
             t: frame - t0,
             op: el ? Number(getComputedStyle(el).opacity) : null,
           })
+          // stops on the wall clock; the last frame time may sit just under 600, so the wait reads this flag
           if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+          else w.__lineDone = true
         }
         tick()
       },
@@ -666,13 +672,11 @@ function sampleLineFrom(page: Page, event: 'pointerup' | 'keydown') {
 }
 
 async function lineSamples(page: Page) {
-  const last = () =>
+  const done = () =>
     page.evaluate(
-      () =>
-        (window as unknown as { __line: { t: number }[] }).__line.at(-1)?.t ??
-        0,
+      () => (window as unknown as { __lineDone: boolean }).__lineDone,
     )
-  await expect.poll(last).toBeGreaterThanOrEqual(600)
+  await expect.poll(done).toBe(true)
   return page.evaluate(
     () =>
       (window as unknown as { __line: { t: number; op: number | null }[] })
