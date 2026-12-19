@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { createElement as h } from "react"
+import { createElement as h, useLayoutEffect } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { note, retry } from "../../core/arrival"
 import { Picture, PictureHold, groundOf, type PictureProps } from "./Picture"
@@ -87,6 +87,33 @@ describe("no fade", () => {
     natural.mockRestore()
     expect(main(container).dataset.pic).toBe("there")
     expect(main(container).hasAttribute("data-still")).toBe(true)
+  })
+
+  it("shows still every place given the same complete address in one commit (M346: no empty frame)", () => {
+    const at = host()
+    const thumb = `${at}05-640.webp`
+    note(thumb, "there")
+    // what the two places show at the end of the commit, before the store's re-render (the frame painted next)
+    const seen: (string | undefined)[][] = []
+    const Probe = () => {
+      useLayoutEffect(() => {
+        seen.push([...document.querySelectorAll<HTMLImageElement>("img.pk-pic:not(.pk-pic-under)")].map((i) => i.dataset.pic))
+      })
+      return null
+    }
+    const two = (src: string) =>
+      h("div", null, h(Picture, { src, alt: "" }), h(Picture, { src, alt: "" }), h(Probe))
+    const { container, rerender } = render(two(thumb))
+    // both places swap to a decoded file in one commit: the first one's ref notes it there before the second's runs
+    const proto = HTMLImageElement.prototype
+    const complete = vi.spyOn(proto, "complete", "get").mockReturnValue(true)
+    const natural = vi.spyOn(proto, "naturalWidth", "get").mockReturnValue(2560)
+    seen.length = 0
+    rerender(two(`${at}05-2560.webp`))
+    complete.mockRestore()
+    natural.mockRestore()
+    expect(seen[0]).toEqual(["there", "there"])
+    expect(imgs(container).every((i) => i.hasAttribute("data-still"))).toBe(true)
   })
 
   it("fades a waiting picture drawn again after its file is in but before its load", () => {
