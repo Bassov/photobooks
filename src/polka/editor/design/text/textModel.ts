@@ -128,10 +128,16 @@ export function titlesAfter(
   const first = titlesIn(old.slice(0, head))
   const last = had.length - titlesIn(old.slice(old.length - tail))
   const pool = [...kept, ...had.slice(first, last)]
-  const given = [...(put?.titles ?? [])]
+  const given = put?.titles ?? []
+  const count = titlesIn(field.slice(head, field.length - tail))
+  // the chips the edit brings back are the last ones taken, in the order they stood (M355): one edit taking out
+  // several and its undo bringing them back puts each tag in its own place
+  const back = pool.splice(
+    Math.max(0, pool.length - Math.max(0, count - given.length)),
+  )
   const middle = Array.from(
-    { length: titlesIn(field.slice(head, field.length - tail)) },
-    () => given.shift() ?? pool.pop() ?? BOOK_TITLE,
+    { length: count },
+    (_, i) => given[i] ?? back[i - given.length] ?? BOOK_TITLE,
   )
   return {
     tags: [...had.slice(0, first), ...middle, ...had.slice(last)],

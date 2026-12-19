@@ -672,6 +672,28 @@ test.describe('live-captions behaviours with a place', () => {
       .toEqual({ type: 'template', template: 'Sea {title}!' })
     await expect(chips(page)).toHaveText(['Title'])
     await expect.poll(() => pageWords(page, 'T')).toBe(`Sea ${photoTitle}!`)
+    // M355: both kinds taken out in one edit (Ctrl A + Delete), then the field's own Ctrl Z: each tag in its place
+    await field(page).blur()
+    const both = 'Sea {title}{spread}{bookTitle}'
+    await dispatch(page, { type: 'editText', ...at, text: both })
+    await expect(chips(page)).toHaveText(['Title', 'Spread', 'Title'])
+    await expect
+      .poll(() => pageWords(page, 'T'))
+      .toMatch(/^Sea .+Thailand, summer 2026$/)
+    const printed = await pageWords(page, 'T')
+    expect(printed.startsWith(`Sea ${photoTitle}`)).toBe(true)
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
+    await expect(chips(page)).toHaveCount(0)
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .not.toEqual({ type: 'template', template: both })
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect
+      .poll(async () => (await frameNow(page, 'T')).content)
+      .toEqual({ type: 'template', template: both })
+    await expect.poll(() => pageWords(page, 'T')).toBe(printed)
   })
 
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
