@@ -442,7 +442,7 @@ function labelOf(key: string): string {
   } // prettier-ignore
   const own = fixed[key] || fixed[R + "|" + L]
   if (own) return own
-  const words = [L, R].filter((m) => m !== "empty").map((m) => MODULE_WORD[String(m)])
+  const words = [L, R].filter((m) => m !== "empty").map((m) => MODULE_WORD[m ?? ""])
   const t = words.join(" and ")
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
@@ -961,7 +961,9 @@ interface Tune {
   lMax?: number
 }
 export function tune(hex: string, { s, l, sMax, sMin, lMin, lMax }: Tune = {}): string {
-  let [h, ss, ll] = rgbToHsl(...hexToRgb(hex))
+  const [h, s0, l0] = rgbToHsl(...hexToRgb(hex))
+  let ss = s0
+  let ll = l0
   if (s != null) ss = s
   if (l != null) ll = l
   if (sMax != null) ss = Math.min(ss, sMax)
@@ -992,7 +994,7 @@ function buildSpread(book: Plan, id: string, key: string, photoIds: (string | nu
   const ratios = ratiosOf(book, photoIds)
   let L = compute(key, ratios, g)
   if (!L) L = need(candidates(ratios, g, autoSpan(book, photoIds), photoIds.every(Boolean))[0])
-  const keep: Record<string, Slot> = Object.fromEntries(prevSlots.filter((s) => s.photoId).map((s) => [s.photoId, s]))
+  const keep: Record<string, Slot> = Object.fromEntries(prevSlots.flatMap((s) => (s.photoId ? [[s.photoId, s] as const] : [])))
   const slots = L.rects.map((q, i): Slot => {
     const pid = photoIds[i] ?? null
     const old = pid ? keep[pid] : undefined
@@ -1581,7 +1583,7 @@ export function renderCover(book: Book, { photosById, face = "front", res = 640 
   }
   const titleLen = c.title.length
   // a title that already says the year does not get it printed again underneath
-  const yearText = c.year && String(c.title).includes(String(c.year)) ? "" : String(c.year)
+  const yearText = c.year && c.title.includes(String(c.year)) ? "" : String(c.year)
 
   if (face === "front") {
     if (c.design === "A") frontA(root, c, photo, img, yearText)
@@ -1706,10 +1708,8 @@ export { geom as _geom, LABELS }
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 // "2026-06 Lofoten" → { title: "Lofoten, June 2026", year: 2026 }; "Lofoten" → { title: "Lofoten", year: null }
 export function guessTitle(folderName: string | null | undefined): { title: string; year: number | null } {
-  const name = String(folderName || "")
-    .replace(/[_]+/g, " ")
-    .trim()
-  const m = name.match(/^(\d{4})(?:[-.\s](\d{1,2}))?(?:[-.\s]\d{1,2})?[\s\-–—]*(.*)$/)
+  const name = (folderName || "").replace(/[_]+/g, " ").trim()
+  const m = /^(\d{4})(?:[-.\s](\d{1,2}))?(?:[-.\s]\d{1,2})?[\s\-–—]*(.*)$/.exec(name)
   if (!m) return { title: name || "Untitled", year: null }
   const year = Number(m[1])
   const month = m[2] ? MONTHS[+m[2] - 1] : null

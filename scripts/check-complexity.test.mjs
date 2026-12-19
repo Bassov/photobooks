@@ -272,7 +272,7 @@ describe('isKitSource', () => {
     ['uikit/src/a.d.ts', false],
     ['uikit/src/a.test.ts', false],
     ['uikit/src/x/__tests__/a.ts', false],
-    ['uikit/src/shelf/site/shelf.ts', false],
+    ['uikit/src/shelf/site/shelf.ts', true],
     ['uikit/scripts/a.ts', false],
     ['uikit/vite.config.ts', false],
     ['src/a.ts', false],
@@ -295,9 +295,10 @@ describe('tree report with the kit', () => {
   fs.writeFileSync(path.join(root, 'uikit/src/k.test.ts'), fn('t', big))
   fs.writeFileSync(path.join(root, 'uikit/src/shelf/s.ts'), fn('s', big))
 
-  it('measures kit source next to src, shelf and tests excluded', () => {
+  it('measures kit source next to src, shelf included, tests excluded', () => {
     expect(buildBaseline(measureTree(root), COMPLEXITY_LIMIT)).toEqual({
       'uikit/src/k.tsx': { "Function 'big'": [big] },
+      'uikit/src/shelf/s.ts': { "Function 's'": [big] },
     })
   })
 
@@ -311,10 +312,10 @@ describe('tree report with the kit', () => {
       '  > 12: 0 (0.00 %)',
       '  > 15: 0 (0.00 %)',
       '  > 20: 0 (0.00 %)',
-      'complexity: 1 functions in uikit/src/** (tests excluded)',
-      '  > 10: 1 (100.00 %)',
-      '  > 12: 1 (100.00 %)',
-      '  > 15: 1 (100.00 %)',
+      'complexity: 2 functions in uikit/src/** (tests excluded)',
+      '  > 10: 2 (100.00 %)',
+      '  > 12: 2 (100.00 %)',
+      '  > 15: 2 (100.00 %)',
       '  > 20: 0 (0.00 %)',
     ])
   })

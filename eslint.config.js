@@ -10,7 +10,6 @@ import {
   COMPLEXITY_LIMIT,
   KIT_FILES,
   KIT_IGNORES,
-  KIT_SHELF_IGNORE,
   PRODUCT_FILES,
   PRODUCT_IGNORES,
   complexityBaselinePlugin,
@@ -43,7 +42,7 @@ const KIT_RULES_OFF = [
 /**
  * Rules with few kit hits stay on for the kit; only the files that broke them
  * when the kit came under lint are exempt. Drop a file once it is fixed; never
- * add one. uikit/src/shelf/** is rewritten by fv2-kit-shelf-split.
+ * add one.
  * @type {Record<string, string[]>}
  */
 const KIT_RULE_DEBT = {
@@ -54,14 +53,11 @@ const KIT_RULE_DEBT = {
   '@typescript-eslint/no-meaningless-void-operator': [
     'uikit/src/settings/demo/HostingSection.tsx',
     'uikit/src/settings/demo/SetupWay.tsx',
-    KIT_SHELF_IGNORE,
   ],
-  '@typescript-eslint/no-misused-promises': [KIT_SHELF_IGNORE],
   '@typescript-eslint/no-misused-spread': [
     'uikit/src/design/Inspector/TextSection.tsx',
     'uikit/src/design/typing.ts',
     'uikit/src/masters/MastersRow/MastersRow.tsx',
-    KIT_SHELF_IGNORE,
   ],
   '@typescript-eslint/no-non-null-assertion': [
     'uikit/src/components-page/sections.ts',
@@ -78,19 +74,13 @@ const KIT_RULE_DEBT = {
   '@typescript-eslint/no-unnecessary-type-arguments': [
     'uikit/src/masters/demo/MasterText.tsx',
   ],
-  '@typescript-eslint/no-unnecessary-type-conversion': [KIT_SHELF_IGNORE],
   '@typescript-eslint/no-unnecessary-type-parameters': [
     'uikit/src/cover/BookSettings/parts.tsx',
-    KIT_SHELF_IGNORE,
   ],
-  '@typescript-eslint/no-unsafe-assignment': [KIT_SHELF_IGNORE],
-  '@typescript-eslint/prefer-regexp-exec': [KIT_SHELF_IGNORE],
   '@typescript-eslint/prefer-string-starts-ends-with': [
     'uikit/src/book/demo/custom.ts',
-    KIT_SHELF_IGNORE,
   ],
   'no-irregular-whitespace': ['uikit/src/design/Inspector/master.ts'],
-  'prefer-const': [KIT_SHELF_IGNORE],
   'react-hooks/immutability': [
     'uikit/src/book/Flatplan/Flatplan.tsx',
     'uikit/src/design/Inspector/TextSection.tsx',
@@ -240,8 +230,7 @@ export default tseslint.config(
   {
     // The same limit and baseline for the kit source.
     files: KIT_FILES,
-    // fv2-kit-shelf-split splits mountShelf; drop this ignore after it merges
-    ignores: [...KIT_IGNORES, KIT_SHELF_IGNORE],
+    ignores: KIT_IGNORES,
     plugins: { 'complexity-baseline': complexityBaselinePlugin },
     rules: {
       'complexity-baseline/baseline': [

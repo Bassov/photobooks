@@ -95,7 +95,7 @@ export interface ShelfCtx {
   readonly app: HTMLElement
   readonly root: SiteRoot
   readonly dom: ShelfDom
-  readonly q: <T extends HTMLElement = HTMLElement>(sel: string) => T
+  readonly q: (sel: string) => HTMLElement
   readonly REDUCED: boolean
   readonly coarse: boolean
   readonly timers: Set<Timer>
@@ -185,7 +185,7 @@ function makeDom(app: HTMLElement, q: ShelfCtx["q"], books: Book[]): ShelfDom {
     labelEl: q(".ps-label"),
     labelIn: q(".ps-label-in"),
     hintEl: q(".ps-hint"),
-    openBtn: q<HTMLButtonElement>(".ps-open"),
+    openBtn: app.querySelector<HTMLButtonElement>(".ps-open") as HTMLButtonElement,
     sheet: app.querySelector<HTMLElement>(".ps-sheet"),
     creditsBtn: app.querySelector<HTMLButtonElement>(".ps-credits-btn"),
     creditsX: app.querySelector<HTMLButtonElement>(".ps-credits-x"),
@@ -199,7 +199,7 @@ function makeDom(app: HTMLElement, q: ShelfCtx["q"], books: Book[]): ShelfDom {
 /** The shelf's state for a page that has books (`pageMarkup` already in `app`). */
 export function makeCtx(host: HTMLElement, app: HTMLElement, root: SiteRoot, opts: ShelfOptions): ShelfCtx {
   const { books } = opts
-  const q = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel) as T
+  const q = (sel: string) => app.querySelector<HTMLElement>(sel) as HTMLElement
   const dom = makeDom(app, q, books)
   return {
     opts,
