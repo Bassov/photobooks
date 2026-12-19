@@ -440,3 +440,71 @@ for (const size of SIZES) {
     await expect(toast).toHaveCount(0)
   })
 }
+
+const modeSide = (page: Page, name: 'Arrange' | 'Design') =>
+  page.locator('.pk-mode').getByRole('radio', { name, exact: true })
+
+/** Arrange: the row leads with `Custom, n frames`, pressed, then Hero + grid (the most frames of the ten), all painted. */
+async function expectPastedRow(page: Page, frames: number) {
+  await modeSide(page, 'Arrange').click()
+  await expect(rowTiles(page)).toHaveCount(2)
+  await expect(rowTiles(page).first()).toHaveAccessibleName(
+    `Custom, ${String(frames)} frames`,
+  )
+  await expect(rowTiles(page).first()).toHaveAttribute('aria-checked', 'true')
+  const grid = rowTiles(page).nth(1)
+  await expect(grid).toHaveAccessibleName('Hero + grid')
+  await expect(grid.locator('i')).toHaveCount(5)
+  for (const tile of await rowTiles(page).all()) {
+    const b = await box(tile)
+    expect(b.width).toBeGreaterThan(20)
+    expect(b.height).toBeGreaterThan(20)
+    expect(await onTop(tile)).toBe(true)
+  }
+}
+
+test('pasted frames: four or six photo frames give Custom and Hero + grid in the row; the tile arranges them, Undo takes it back', async ({
+  page,
+}) => {
+  await openBook(page, SIZES[0])
+  await turnTo(page, PAIR)
+  const pair = await photoFrames(page, PAIR)
+  await modeSide(page, 'Design').click()
+  const centreOf = async (id: string | undefined) => {
+    const at = await box(
+      page.locator(`.pk-design-frame[data-frame="${id ?? ''}"]`),
+    )
+    return { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+  }
+  const first = await centreOf(pair[0]?.id)
+  const second = await centreOf(pair[1]?.id)
+  await page.mouse.click(first.x, first.y)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(second.x, second.y)
+  await page.keyboard.up('Shift')
+  await page.keyboard.press('Control+c')
+  await page.keyboard.press('Control+v')
+  await expect.poll(async () => (await photoFrames(page, PAIR)).length).toBe(4)
+  const pasted = await spreadAt(page, PAIR)
+  expect(pasted.frames.filter((f) => f.assetId !== undefined)).toHaveLength(4)
+  await expectPastedRow(page, 4)
+
+  // the tile arranges the four pasted frames, every photo kept; Undo brings the paste back
+  // (Hero + grid alone suits four photos: the row of the layout in use alone is off, as for five on it)
+  await rowTiles(page).nth(1).click()
+  await expect
+    .poll(async () => (await spreadAt(page, PAIR)).templateId)
+    .toBe('hero-grid')
+  const laidOut = await spreadAt(page, PAIR)
+  expect(laidOut.frames.flatMap((f) => f.assetId ?? []).sort()).toEqual(
+    pasted.frames.flatMap((f) => f.assetId ?? []).sort(),
+  )
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => spreadAt(page, PAIR)).toEqual(pasted)
+
+  // six: the same pair pasted once more
+  await modeSide(page, 'Design').click()
+  await page.keyboard.press('Control+v')
+  await expect.poll(async () => (await photoFrames(page, PAIR)).length).toBe(6)
+  await expectPastedRow(page, 6)
+})
