@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures/coverage'
 import { assertFlingLoafBudget } from './perf/flingLoafGate'
+import { measureFrames } from './perf/frames'
 import {
   browserBeginLoafScenarioWindow,
   enablePerfScenario,
@@ -67,5 +68,30 @@ test.describe('frame-budget gates', () => {
     await expect(assertFlingLoafBudget(page)).rejects.toThrow(
       /^LoAF entries [1-3] exceed max [01] \(fling, /,
     )
+  })
+
+  test('measureFrames: an injected long script fails the `ours` worst-frame line and the note splits its frame', async ({
+    page,
+  }) => {
+    await page.setContent('<main>canary</main>')
+    const run = await measureFrames(
+      page,
+      () => {
+        let frozen = false
+        return (since) => {
+          if (frozen || since < 500) return
+          frozen = true
+          const end = performance.now() + 200
+          while (performance.now() < end) {
+            // deliberate freeze
+          }
+        }
+      },
+      { count: 'ours', label: 'canary', ms: 1500 },
+    )
+    expect(run.frames.some((f) => f.ours && f.scripts >= 150)).toBe(true)
+    expect(() => {
+      expect(run.worst, `worst under 58 ms — ${run.note}`).toBeLessThan(58)
+    }).toThrow(/#\d+ \d+ ms \(ours\): main thread \d+ ms \(scripts \d+, /)
   })
 })

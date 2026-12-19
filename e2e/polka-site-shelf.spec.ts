@@ -5,6 +5,7 @@ import { pixelsAt } from './fixtures/paintProbe'
 import { restingAll, restingIn, type Box } from './fixtures/restingBoxes'
 import { near, nearAll } from './fixtures/shelfMeasure'
 import { expect, test } from './fixtures/coverage'
+import { type FrameCount, measureFrames, wheelAlongRow } from './perf/frames'
 
 // Checks motion end states (hover / press / fade / flight): run with motion on.
 test.use({ reducedMotion: 'no-preference' })
@@ -818,55 +819,39 @@ test.describe('S4 shelf frame-budget gates', () => {
     const kit = await wheelRun(
       page,
       `/uikit/#/full/${PS}?scenario=${encodeURIComponent('100 books')}`,
+      'raw',
     )
-    const ours = await wheelRun(page, shelfOf(100))
-    const note = `ours: ${runNote(ours)}; kit: ${runNote(kit)}`
-    test.info().annotations.push({ type: 'S4 wheel run', description: note })
+    const ours = await wheelRun(page, shelfOf(100), 'ours')
+    const note = `${ours.note}; ${kit.note}`
     for (const r of [kit, ours])
-      expect(r.wheels, 'the run turned the wheel').toBeGreaterThan(10)
+      expect(r.ticks, 'the run turned the wheel').toBeGreaterThan(10)
     expect(
-      ours.scriptHeavy,
+      ours.loafs
+        .filter((l) => l.scripts > 50)
+        .map(
+          (l) =>
+            `${String(Math.round(l.duration))} ms frame: scripts ${String(Math.round(l.scripts))} ms ` +
+            `(forced style and layout ${String(Math.round(l.forced))} ms)`,
+        ),
       `(a) frames whose scripts ran over 50 ms — ${note}`,
     ).toEqual([])
-    const kitMedian = median(kit.frames)
     expect(
-      median(ours.frames),
+      ours.median,
       `(b) median frame within 1.25× the kit's or one 16.7 ms frame over it — ${note}`,
-    ).toBeLessThanOrEqual(Math.max(1.25 * kitMedian, kitMedian + 16.7))
+    ).toBeLessThanOrEqual(Math.max(1.25 * kit.median, kit.median + 16.7))
     expect(
-      Math.max(0, ...ours.scripted),
+      ours.worst,
       `(c) every frame our scripts make long under 58 ms — ${note}`,
     ).toBeLessThan(58)
     expect(
-      median(ours.frames),
+      ours.median,
       `(c) median frame at most 34 ms — ${note}`,
     ).toBeLessThanOrEqual(34)
   })
 })
 
-interface WheelRun {
-  /** Each rAF-to-rAF frame of the run, ms. */
-  frames: number[]
-  /** The frames a long animation frame's scripts ran over for more than one 16.7 ms step, ms. */
-  scripted: number[]
-  /** Long animation frames whose scripts (forced style and layout within) ran over 50 ms. */
-  scriptHeavy: string[]
-  /** The largest script time of any long animation frame, and the long frames seen. */
-  maxScript: number
-  long: number
-  wheels: number
-}
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b)
-  return s[Math.floor(s.length / 2)] ?? 0
-}
-const runNote = (r: WheelRun) =>
-  `median frame ${median(r.frames).toFixed(1)} ms, worst ${Math.max(...r.frames).toFixed(1)} ms, ` +
-  `worst with scripts over 16.7 ms ${Math.max(0, ...r.scripted).toFixed(1)} ms, ${String(r.long)} long frames, ` +
-  `max scripts ${r.maxScript.toFixed(1)} ms, ${String(r.wheels)} wheels`
-
 /** 100 books at `url`, warmed by one turn; then 3 s of the wheel on the row, 12 px a frame, along and back. */
-async function wheelRun(page: Page, url: string): Promise<WheelRun> {
+async function wheelRun(page: Page, url: string, count: FrameCount) {
   await page.goto(url)
   await formOf(page)
   await expect(site(page).locator('.ps-hit')).toHaveCount(100)
@@ -874,86 +859,11 @@ async function wheelRun(page: Page, url: string): Promise<WheelRun> {
   await page.mouse.move(700, 400)
   await page.mouse.wheel(0, 200)
   await frames(page, 30)
-  return site(page).evaluate(
-    (root) =>
-      new Promise<WheelRun>((done) => {
-        const room = root.querySelector('.ps-room')
-        if (!room) throw new Error('no room')
-        const run: WheelRun = {
-          frames: [],
-          scripted: [],
-          scriptHeavy: [],
-          maxScript: 0,
-          long: 0,
-          wheels: 0,
-        }
-        const obs = new PerformanceObserver((list) => {
-          for (const e of list.getEntries()) {
-            const scripts =
-              (
-                e as PerformanceEntry & {
-                  scripts?: {
-                    duration: number
-                    forcedStyleAndLayoutDuration: number
-                  }[]
-                }
-              ).scripts ?? []
-            const script = scripts.reduce((n, s) => n + s.duration, 0)
-            const forced = scripts.reduce(
-              (n, s) => n + s.forcedStyleAndLayoutDuration,
-              0,
-            )
-            run.long++
-            if (script > 16.7)
-              scripted.push({
-                start: e.startTime,
-                end: e.startTime + e.duration,
-              })
-            run.maxScript = Math.max(run.maxScript, script)
-            if (script > 50)
-              run.scriptHeavy.push(
-                `${String(Math.round(e.duration))} ms frame: scripts ${String(Math.round(script))} ms ` +
-                  `(forced style and layout ${String(Math.round(forced))} ms)`,
-              )
-          }
-        })
-        /** Long animation frames whose scripts ran over one 16.7 ms step: the frames they cover are ours. */
-        const scripted: { start: number; end: number }[] = []
-        obs.observe({ type: 'long-animation-frame' })
-        const stamps: number[] = []
-        const t0 = performance.now()
-        let prev = t0
-        const tick = (now: number) => {
-          if (now > t0) {
-            run.frames.push(now - prev)
-            stamps.push(now)
-          }
-          prev = now
-          // along the row and back, 12 px a frame: ~1.4 s each way
-          const dy = now - t0 < 1500 ? 12 : -12
-          room.dispatchEvent(
-            new WheelEvent('wheel', {
-              deltaY: dy,
-              bubbles: true,
-              cancelable: true,
-            }),
-          )
-          run.wheels++
-          if (now - t0 < 3000) requestAnimationFrame(tick)
-          else
-            setTimeout(() => {
-              obs.disconnect()
-              run.frames.forEach((f, i) => {
-                const end = stamps[i] ?? 0
-                if (scripted.some((x) => x.end > end - f && x.start < end))
-                  run.scripted.push(f)
-              })
-              done(run)
-            }, 500)
-        }
-        requestAnimationFrame(tick)
-      }),
-  )
+  return measureFrames(page, wheelAlongRow, {
+    count,
+    label: `S4 ${count === 'ours' ? 'ours' : 'kit'}`,
+    root: site(page),
+  })
 }
 
 test('S5 SH18 ?books=0: the line `No books on this shelf yet.` where the kit has it; no book, count or map', async ({

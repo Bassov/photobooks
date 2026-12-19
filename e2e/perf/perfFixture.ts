@@ -153,6 +153,17 @@ export interface LoafScriptRow {
     invoker: string
     duration: number
   }[]
+  /** Unrounded timings for per-frame attribution (`e2e/perf/frames.ts`). */
+  timing: {
+    start: number
+    duration: number
+    /** 0 when the frame had no rendering update. */
+    renderStart: number
+    styleAndLayoutStart: number
+    /** Sum of the scripts' durations (their forced style and layout within). */
+    scripts: number
+    forced: number
+  }
 }
 
 type LoafScriptWindow = Window & {
@@ -171,15 +182,30 @@ export function browserStartLoafScripts(): void {
     sourceCharPosition?: number
     invoker?: string
     duration: number
+    forcedStyleAndLayoutDuration?: number
   }
   interface LoafTiming extends PerformanceEntry {
     blockingDuration?: number
+    renderStart?: number
+    styleAndLayoutStart?: number
     scripts?: ScriptTiming[]
   }
   const rows: LoafScriptRow[] = []
   const ingest = (entries: PerformanceEntryList) => {
     for (const entry of entries as LoafTiming[]) {
+      const scripts = entry.scripts ?? []
       rows.push({
+        timing: {
+          start: entry.startTime,
+          duration: entry.duration,
+          renderStart: entry.renderStart ?? 0,
+          styleAndLayoutStart: entry.styleAndLayoutStart ?? 0,
+          scripts: scripts.reduce((n, s) => n + s.duration, 0),
+          forced: scripts.reduce(
+            (n, s) => n + (s.forcedStyleAndLayoutDuration ?? 0),
+            0,
+          ),
+        },
         start: Math.round(entry.startTime),
         blocking: Math.round(entry.blockingDuration ?? 0),
         scripts: (entry.scripts ?? []).map((script) => ({
