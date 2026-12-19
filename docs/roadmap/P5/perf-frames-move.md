@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item perf-frames-move
+Status: done
 
 Process P-20261219-1705-1 (part 2 of 2): the whole-book and master-tags frame gates still hand-roll their rAF/LoAF loop. Depends: perf-frames-helper (`e2e/perf/frames.ts` `measureFrames`).
 
