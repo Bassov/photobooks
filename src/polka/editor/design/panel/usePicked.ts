@@ -11,7 +11,7 @@ import {
 } from '../../../../editor/frameSelection'
 import { useTableSpreadId } from '../../masters/state/edit'
 import { useView } from '../../state/view'
-import { pickedFrame, pickedFrames } from './frameValues'
+import { pickedCopy, pickedFrame, pickedFrames } from './frameValues'
 
 /** The book, the open spread's id, the view's pick and the selection, as the panel's slots read them. */
 function usePicks(): {
@@ -48,6 +48,18 @@ export function usePickedFrame(): {
   const { book, spreadId, picked, selection } = usePicks()
   const found =
     spreadId === null ? null : pickedFrame(book, spreadId, picked, selection)
+  return found === null ? null : { book, ...found }
+}
+
+/** The one picked copy of a master's item on the open spread (as `panelOf`), with its book and spread; null
+ *  without one. */
+export function usePickedCopy(): {
+  book: Book
+  spread: Spread
+  frame: Frame
+} | null {
+  const { book, spreadId, picked, selection } = usePicks()
+  const found = pickedCopy(book, spreadId, picked, selection)
   return found === null ? null : { book, ...found }
 }
 

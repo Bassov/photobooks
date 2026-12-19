@@ -3,10 +3,12 @@ import type { FrameSelection } from '../../../editor/frameSelection'
 import { inspectorView } from '../../../editor/inspectorModel'
 import type { IconName } from '../../kit'
 import { masterPanelOf } from '../masters/edit/textPanel'
+import { pickedCopy } from './panel/frameValues'
 
 /** Which panel Design's inspector shows (Spec rd-prod-w3 §6 P22b): one photo or empty frame, several frames, one
- *  text frame, or the spread with nothing picked. */
-type PanelKind = 'frame' | 'several' | 'text' | 'spread'
+ *  text frame, one copy of a master's item changed on the spread (rd-prod-w4 M327), or the spread with nothing
+ *  picked. */
+type PanelKind = 'frame' | 'several' | 'text' | 'changed' | 'spread'
 
 /** The panel's header words, as the kit's `InspectorHeader` takes them. */
 export interface PanelHeader {
@@ -100,6 +102,36 @@ export function panelOf(
   const master = masterPanelOf(book, spreadId, selection, severalHeader)
   if (master !== undefined) return master
   const several = selection?.spreadId === spreadId ? selection : null
+  return (
+    changedPanel(book, spreadId, picked, several) ??
+    framePanel(book, spreadId, picked, several)
+  )
+}
+
+/** One picked copy of a master's item: its own panel, the kit's `ChangedPanel` (rd-prod-w4 M327); null with none. */
+function changedPanel(
+  book: Book,
+  spreadId: string,
+  picked: string | null,
+  several: FrameSelection | null,
+): Panel | null {
+  const changed = pickedCopy(book, spreadId, picked, several)
+  if (changed === null) return null
+  const at = book.spreads.indexOf(changed.spread)
+  const pages = pageLabel(at, book.spreads.length)
+  return {
+    kind: 'changed',
+    header: frameHeader(pages, changed.frame, book.settings.trim.widthMm),
+  }
+}
+
+/** The editor's `inspectorView` of the spread: several frames, one, or the spread itself. */
+function framePanel(
+  book: Book,
+  spreadId: string,
+  picked: string | null,
+  several: FrameSelection | null,
+): Panel | null {
   // the view's pick, else a selection of one (P23a picks through the selection store)
   const one =
     picked ?? (several?.frameIds.length === 1 ? several.frameIds[0] : null)

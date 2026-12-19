@@ -1,4 +1,5 @@
-import { nextParentLetter } from '../../../core'
+import { nextParentId, nextParentLetter } from '../../../core'
+import { bookPageNumberPosition } from '../../../core/pageNumbers'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -16,14 +17,33 @@ import {
 /** The toast of a deleted master: one at a time. */
 const MASTER_DELETED = 'master-deleted'
 
+/** The step's name (`addParent`'s own). */
+const NEW_MASTER = 'New master'
+
 function readBook() {
   return getBookStoreSnapshot().book
 }
 
-/** `New master` (Spec rd-prod-w4 §6 P31a): an `Untitled` master that stores its letter; the letter it takes. */
+/** `New master` (Spec rd-prod-w4 §6 P31a): an `Untitled` master that stores its letter, its page numbers on at the
+ *  book's place (rd-prod-w4 M330, the kit's `New master`), one step; the letter it takes. */
 export function newMaster(): string {
-  const letter = nextParentLetter(readBook())
-  dispatchBookOp({ type: 'addParent', name: 'Untitled', letter: true })
+  const book = readBook()
+  const letter = nextParentLetter(book)
+  const parentId = nextParentId(book)
+  const step = `new-master:${parentId}`
+  dispatchBookOp(
+    { type: 'addParent', id: parentId, name: 'Untitled', letter: true },
+    step,
+  )
+  dispatchBookOp(
+    {
+      type: 'setParentPageNumbers',
+      parentId,
+      position: bookPageNumberPosition(book),
+    },
+    step,
+    NEW_MASTER,
+  )
   return letter
 }
 
