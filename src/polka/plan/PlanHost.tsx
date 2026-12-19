@@ -12,7 +12,7 @@ import {
 } from '../../editor/bookStore'
 import { getProblemRevisionSnapshot } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
+import type { Book } from '../../core'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
 import { masterTag } from '../editor/masters/masterTag'
@@ -22,6 +22,7 @@ import { useMode } from '../editor/state/mode'
 import { open, openCover, openEndpaper } from '../editor/state/view'
 import { asLaid, sheetOf } from '../cover/endpaperModel'
 import { SheetImage } from '../cover/SheetImage'
+import { usePhotoUrl } from '../cover/usePhotoUrl'
 import type { CoverCrop } from '../kitCover'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
 import {
@@ -56,19 +57,20 @@ function CellPaper({
   return <Paper spreadId={spreadId} width={place.width} parts={PARTS} thumb />
 }
 
-/** An endpaper's photo across its cell, from the thumbs, under its sheet's crop: the cell is the sheet drawn small,
- *  so the picture's box over the cell is the sheet's over the sheet (the kit's `EndpaperImage`, M336). */
+/** An endpaper's photo across its cell under its sheet's crop: the cell is the sheet drawn small, so the picture's
+ *  box over the cell is the sheet's over the sheet (the kit's `EndpaperImage`, M336). It draws the file its sheet
+ *  draws (`usePhotoUrl`, M321): the thumb at once, the sharp file swapped in once decoded, so a zoomed crop is not
+ *  the thumb blown up (M346). */
 function EndpaperPhoto({
+  book,
   assetId,
   crop,
 }: {
+  book: Book
   assetId: string
   crop: CoverCrop | undefined
 }) {
-  const url = useSyncExternalStore(
-    (fn) => subscribeThumb(assetId, fn),
-    () => getThumbUrl(assetId),
-  )
+  const url = usePhotoUrl(book, assetId)
   if (url === undefined) {
     return null
   }
@@ -193,7 +195,11 @@ export function PlanHost() {
               <>
                 <EndpaperPaper colour={cloth} opens />
                 {sheet.assetId === undefined ? null : (
-                  <EndpaperPhoto assetId={sheet.assetId} crop={sheet.crop} />
+                  <EndpaperPhoto
+                    book={book}
+                    assetId={sheet.assetId}
+                    crop={sheet.crop}
+                  />
                 )}
               </>
             )
