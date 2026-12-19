@@ -28,6 +28,11 @@ const optionsHead = (page: Page) =>
     .locator('.pk-finish-opts')
     .getByRole('button', { name: /^Options/ })
 
+function need<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`no ${what}`)
+  return value
+}
+
 type Box = Partial<Record<'x' | 'y' | 'width' | 'height', number>>
 
 /** The frame's origin: a scenario's window, else the page. */
@@ -262,36 +267,103 @@ test('the window changes and the sheet follows: form, top edge, height', async (
   await expectBox(sheet(page), { x: 200, y: 140, width: 1040, height: 676.94 })
 })
 
+interface Opening {
+  frames: { t: number; h: number; overflow: string }[]
+  start: number | null
+}
+
 /** Opens Options in the page and samples the sheet's height and the right side's overflow on every frame for
- *  `ms` from the press. */
-const sampleOpening = (page: Page, ms: number) =>
-  page.evaluate(async (ms) => {
-    const el = document.querySelector<HTMLElement>('.pk-finish')
-    const body = document.querySelector<HTMLElement>('.pk-finish-body')
-    const head = document.querySelector<HTMLElement>(
-      '.pk-finish-opts .pk-disc button, .pk-finish-opts button',
-    )
-    if (!el || !body || !head) throw new Error('no sheet')
-    const out: { t: number; h: number; overflow: string }[] = []
-    const t0 = performance.now()
-    head.click()
-    // read after each frame's paint (a task queued from rAF runs after the frame's layout, observers and paint)
-    await new Promise<void>((done) => {
-      const read = () => {
-        const t = performance.now() - t0
-        out.push({
-          t,
-          h: el.getBoundingClientRect().height,
-          overflow: getComputedStyle(body).overflowY,
-        })
-        if (t < ms) requestAnimationFrame(tick)
-        else done()
+ *  `ms` from the press. `start`: the height transition's start time from the press (null when none ran): its
+ *  frame's time (the vsync the frame began at). From an idle page the first frame comes 30–95 ms after the press
+ *  (the browser restarts its frames); a press that lands after a vsync whose frame has not run yet starts the move
+ *  before the press (CI run 50469031496: the move ended 238.55 ms after the press). `performance.now()` and the
+ *  document timeline share one origin, so frame times and `start` compare directly. `late`: the press lands so by
+ *  construction: the main thread stays busy past the next vsync (a frame is 16.7 ms) before it. */
+const sampleOpening = (page: Page, ms: number, late = false) =>
+  page.evaluate(
+    async ({ ms, late }): Promise<Opening> => {
+      const el = document.querySelector<HTMLElement>('.pk-finish')
+      const body = document.querySelector<HTMLElement>('.pk-finish-body')
+      const head = document.querySelector<HTMLElement>(
+        '.pk-finish-opts .pk-disc button, .pk-finish-opts button',
+      )
+      if (!el || !body || !head) throw new Error('no sheet')
+      const frames: Opening['frames'] = []
+      let start: number | null = null
+      if (late) {
+        const vsync = await new Promise<number>((r) => requestAnimationFrame(r))
+        while (performance.now() < vsync + 20) {
+          // busy past the next vsync
+        }
       }
-      const tick = () => setTimeout(read, 0)
-      requestAnimationFrame(tick)
-    })
-    return out
-  }, ms)
+      const t0 = performance.now()
+      head.click()
+      // read after each frame's paint (a task queued from rAF runs after the frame's layout, observers and paint)
+      await new Promise<void>((done) => {
+        const read = () => {
+          const t = performance.now() - t0
+          const move = el
+            .getAnimations()
+            .find(
+              (a) =>
+                a instanceof CSSTransition && a.transitionProperty === 'height',
+            )
+          if (start === null && typeof move?.startTime === 'number')
+            start = move.startTime - t0
+          frames.push({
+            t,
+            h: el.getBoundingClientRect().height,
+            overflow: getComputedStyle(body).overflowY,
+          })
+          if (t < ms) requestAnimationFrame(tick)
+          else done()
+        }
+        const tick = () => setTimeout(read, 0)
+        requestAnimationFrame(tick)
+      })
+      return { frames, start }
+    },
+    { ms, late },
+  )
+
+/** The move from `13b`'s height to 620 (opening Options, pressed `late` or not): returns its start from the press
+ *  and how many frames caught the edge between the heights. */
+async function expectMove(page: Page, late: boolean) {
+  // from `13b` (Options open over four rows), closing: the sample's list at rest is two rows, so opening
+  // Options from it no longer grows the sheet (Designer Spec rd-demo-book 4, R2)
+  await open(page, 'finish-sheet', 'Grows down')
+  // the sheet's rise (420 ms) is over
+  await sheet(page).evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished)),
+  )
+  expect(
+    await sheet(page).evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return [cs.transitionProperty, cs.transitionDuration]
+    }),
+  ).toEqual(['height', '0.24s'])
+  await expect(optionsHead(page)).toBeVisible()
+  const opening = await sampleOpening(page, 600, late)
+  const { frames } = opening
+  const moving = frames.filter((f) => f.h > 620.5 && f.h < 676.44)
+  // the right side hidden while the edge passes through heights between
+  for (const f of moving) expect(f.overflow).toBe('hidden')
+  // the move ends (the transition's end: the right side scrolls again) 240 ms after the transition's start, give or
+  // take a few frames, at the new height
+  const still = frames.findIndex((f) => f.overflow === 'hidden')
+  const end = need(
+    frames.slice(still).find((f) => f.overflow === 'auto'),
+    'the move’s end',
+  )
+  const start = need(opening.start, 'the move’s start')
+  expect(still).toBeGreaterThanOrEqual(0)
+  expect(end.t - start).toBeGreaterThan(240)
+  expect(end.t - start).toBeLessThan(360)
+  expect(Math.abs(end.h - 620)).toBeLessThanOrEqual(0.5)
+  await expect(right(page)).toHaveCSS('overflow-y', 'auto')
+  await expect(sheet(page)).not.toHaveAttribute('data-moving')
+  return { start, moving: moving.length }
+}
 
 test.describe('with motion', () => {
   test.use({ reducedMotion: 'no-preference' })
@@ -299,35 +371,18 @@ test.describe('with motion', () => {
   test('the height moves in 240 ms; the right side is still while it moves, then scrolls', async ({
     page,
   }) => {
-    // from `13b` (Options open over four rows), closing: the sample's list at rest is two rows, so opening
-    // Options from it no longer grows the sheet (Designer Spec rd-demo-book 4, R2)
-    await open(page, 'finish-sheet', 'Grows down')
-    // the sheet's rise (420 ms) is over
-    await sheet(page).evaluate((el) =>
-      Promise.all(el.getAnimations().map((a) => a.finished)),
-    )
-    expect(
-      await sheet(page).evaluate((el) => {
-        const cs = getComputedStyle(el)
-        return [cs.transitionProperty, cs.transitionDuration]
-      }),
-    ).toEqual(['height', '0.24s'])
-    await expect(optionsHead(page)).toBeVisible()
-    const frames = await sampleOpening(page, 600)
-    const moving = frames.filter((f) => f.h > 620.5 && f.h < 676.44)
-    // the edge passes through heights between, the right side hidden meanwhile
-    expect(moving.length).toBeGreaterThan(2)
-    for (const f of moving) expect(f.overflow).toBe('hidden')
-    // the move ends (the transition's end: the right side scrolls again) 240 ms after the press, give or take a few
-    // frames, at the new height
-    const still = frames.findIndex((f) => f.overflow === 'hidden')
-    const end = frames.slice(still).find((f) => f.overflow === 'auto')
-    expect(still).toBeGreaterThanOrEqual(0)
-    expect(end?.t).toBeGreaterThan(240)
-    expect(end?.t).toBeLessThan(360)
-    expect(Math.abs((end?.h ?? 0) - 620)).toBeLessThanOrEqual(0.5)
-    await expect(right(page)).toHaveCSS('overflow-y', 'auto')
-    await expect(sheet(page)).not.toHaveAttribute('data-moving')
+    const { moving } = await expectMove(page, false)
+    // the edge passes through heights between
+    expect(moving).toBeGreaterThan(2)
+  })
+
+  test('pressed after a vsync the frame has not run yet: the move still takes its 240 ms from its start', async ({
+    page,
+  }) => {
+    // the transition starts at that vsync, before the press (CI run 50469031496); the busy main thread may eat the
+    // move's first frames, so the heights between are the test above's
+    const { start } = await expectMove(page, true)
+    expect(start).toBeLessThan(0)
   })
 })
 
@@ -335,7 +390,8 @@ test('reduced motion: the height changes at once', async ({ page }) => {
   // from `13b`, closing Options (as the test with motion)
   await open(page, 'finish-sheet', 'Grows down')
   await expect(sheet(page)).toHaveCSS('transition-duration', '0s')
-  const frames = await sampleOpening(page, 100)
+  const { frames, start } = await sampleOpening(page, 100)
+  expect(start).toBeNull()
   // the first frame after the press already has the new height
   expect(Math.abs((frames[0]?.h ?? 0) - 620)).toBeLessThanOrEqual(0.5)
   for (const f of frames) expect(f.overflow).toBe('auto')

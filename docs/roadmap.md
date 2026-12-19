@@ -273,7 +273,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 
 - [ ] [prep] [publisher-targets](roadmap/P5/publisher-targets.md) — generalize publishing
 - [ ] [lite] [design-r131-kit-template-dedupe](roadmap/P5/design-r131-kit-template-dedupe.md) — Bug: /next-roadmap-item design-r131-kit-template-dedupe
-- [ ] [feature] [flaky-finish-grow](roadmap/P5/flaky-finish-grow.md) — Bug: /next-roadmap-item flaky-finish-grow
+- [ ] [lite] [flaky-finish-grow](roadmap/P5/flaky-finish-grow.md) — Bug: /next-roadmap-item flaky-finish-grow
 - [ ] [feature] [design-r113-changed-panel](roadmap/P5/design-r113-changed-panel.md) — Bug: /next-roadmap-item design-r113-changed-panel
 - [ ] [lite] [design-r120-copy-typing](roadmap/P5/design-r120-copy-typing.md) — Bug: /next-roadmap-item design-r120-copy-typing
 - [ ] [lite] [tray-remove-timer](roadmap/P5/tray-remove-timer.md) — Bug: /next-roadmap-item tray-remove-timer
