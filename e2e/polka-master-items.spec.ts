@@ -452,6 +452,117 @@ test.describe('a master’s items on a spread (P33a)', () => {
     expect((await spreadOf(page, SIX_SEVEN)).hidden).toEqual([])
   })
 
+  test('M337: the copy takes on-page typing by double click, Enter and Edit text; typed words drawn, one Undo each, the master unchanged', async ({
+    page,
+  }) => {
+    const parent = await openItems(page)
+    await page.mouse.click(...(await middle(item(page, 'head'))), {
+      button: 'right',
+    })
+    await menu(page)
+      .getByRole('menuitem', { name: 'Override on this spread' })
+      .click()
+    await expect
+      .poll(async () => (await spreadOf(page, SIX_SEVEN)).copies.length)
+      .toBe(1)
+    const copy = need((await spreadOf(page, SIX_SEVEN)).copies[0])
+    const changed = item(page, copy.id)
+    const field = page.locator('textarea.pk-typing-field')
+    const caret = page.locator('.pk-text-caret[data-over]')
+    const drawn = page.locator(
+      `.po-paper .spread-frame[data-frame-id="${copy.id}"] .spread-frame-text`,
+    )
+    const panelText = inspector(page)
+      .locator('.pk-insp-body .pk-sec')
+      .first()
+      .getByRole('textbox')
+      .first()
+    const textOf = (spreadId: string, frameId: string) =>
+      page.evaluate(
+        ([s, f]) => {
+          const api = window.__photobooksProject as unknown as {
+            getBookStoreSnapshot: () => { book: unknown }
+          }
+          const book = api.getBookStoreSnapshot().book as {
+            spreads: {
+              id: string
+              parentOverrides?: { frames?: FrameText[] }
+            }[]
+            parents?: { id: string; frames: FrameText[] }[]
+          }
+          interface FrameText {
+            id: string
+            content?: { text?: string }
+          }
+          const where = [
+            ...book.spreads.map((x) => x.parentOverrides?.frames ?? []),
+            ...(book.parents ?? [])
+              .filter((x) => x.id === s)
+              .map((x) => x.frames),
+          ]
+          return where.flat().find((x) => x.id === f)?.content?.text
+        },
+        [spreadId, frameId] as const,
+      )
+    const spreadId = (await spreadOf(page, SIX_SEVEN)).id
+    const ways: [string, () => Promise<void>][] = [
+      [
+        'double click',
+        async () => {
+          await page.mouse.dblclick(...(await middle(changed)))
+        },
+      ],
+      [
+        'Enter',
+        async () => {
+          await page.mouse.click(...(await middle(changed)))
+          await expect(changed).toHaveAttribute('data-picked', '')
+          await page.keyboard.press('Enter')
+        },
+      ],
+      [
+        'Edit text',
+        async () => {
+          await page.mouse.click(...(await middle(changed)), {
+            button: 'right',
+          })
+          await menu(page)
+            .getByRole('menuitem', { name: /^Edit text/ })
+            .click()
+        },
+      ],
+    ]
+    for (const [i, [way, start]] of ways.entries()) {
+      // at rest: the master's words in the copy, nothing typed in
+      await page.mouse.click(2, 450)
+      await expect(field, way).toHaveCount(0)
+      await expect(drawn, way).toHaveText(WORDS)
+      const before = await drawn.screenshot()
+      await start()
+      await expect(field, way).toBeFocused()
+      await expect(caret, way).toHaveCount(1)
+      await expect(caret, way).toBeVisible()
+      const typed = ` ${String(i + 7)}${String(i + 7)}`
+      await page.keyboard.type(typed)
+      await expect
+        .poll(() => textOf(spreadId, copy.id), way)
+        .toBe(WORDS + typed)
+      // drawn on the page: the engine's words and their pixels change
+      await expect(drawn, way).toHaveText(WORDS + typed)
+      expect((await drawn.screenshot()).equals(before), way).toBe(false)
+      await expect(panelText, way).toHaveText(WORDS + typed)
+      expect(await textOf(parent, 'head'), way).toBe(WORDS)
+      // out of typing, one Ctrl Z takes the whole stay back
+      await page.keyboard.press('Escape')
+      await expect(field, way).toHaveCount(0)
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => textOf(spreadId, copy.id), way).toBe(WORDS)
+      await expect(drawn, way).toHaveText(WORDS)
+      expect(await textOf(parent, 'head'), way).toBe(WORDS)
+      expect((await spreadOf(page, SIX_SEVEN)).copies, way).toHaveLength(1)
+    }
+  })
+
   test('I8: a hidden page number is gone in the PDF; a moved one prints at its new place', async ({
     page,
   }) => {
