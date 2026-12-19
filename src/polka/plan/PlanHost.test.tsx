@@ -20,6 +20,32 @@ import { resetMode, setMode } from '../editor/state/mode'
 import { getView, resetView } from '../editor/state/view'
 import { PlanHost } from './PlanHost'
 
+/** The sharp tier (M321) a test hands out by hand: none until `setSharp`, as before it is encoded and decoded. */
+const sharp = vi.hoisted(() => {
+  const urls = new Map<string, string>()
+  const listeners = new Set<() => void>()
+  return {
+    urls,
+    subscribe: (fn: () => void) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    set: (id: string, url: string) => {
+      urls.set(id, url)
+      for (const fn of listeners) fn()
+    },
+  }
+})
+vi.mock('../cover/useSharpUrl', async () => {
+  const { useSyncExternalStore } = await import('react')
+  return {
+    useSharpUrl: (id: string | undefined) =>
+      useSyncExternalStore(sharp.subscribe, () =>
+        id === undefined ? undefined : sharp.urls.get(id),
+      ),
+  }
+})
+
 function seed(
   endpaperAsset?: string,
   crop?: NonNullable<Endpaper['crop']>,
@@ -141,6 +167,7 @@ describe('PlanHost', () => {
     clearToasts()
     resetView()
     resetThumbCache()
+    sharp.urls.clear()
     resetBookStore()
   })
 
@@ -391,6 +418,32 @@ describe('PlanHost', () => {
       'translate(0.000%, 0.000%) scale(1)',
     )
     expect(cellsOf(container)[5]?.querySelector('img')).toBeFalsy()
+  })
+
+  it('a zoomed endpaper cell swaps its thumb for the sheet’s sharp file in the same picture (M346)', async () => {
+    // zooms by shorthand (the polka tree's T3 reads a written zoom key as the interface's size)
+    const zoom = 4
+    seed('ph', { zoom, center: { x: 0.5, y: 0.5 } })
+    const { container } = render(<PlanHost />)
+    act(() => {
+      setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
+    })
+    const front = () => cellsOf(container)[1]?.querySelector('img')
+    await waitFor(() => {
+      expect(front()?.getAttribute('src')).toMatch(/^blob:/)
+    })
+    const thumb = front()
+    act(() => {
+      sharp.set('ph', 'blob:sharp-ph')
+    })
+    await waitFor(() => {
+      expect(front()?.getAttribute('src')).toBe('blob:sharp-ph')
+    })
+    // the same element: no empty frame between the two files
+    expect(front()).toBe(thumb)
+    expect(front()?.parentElement?.style.transform).toBe(
+      'translate(0.000%, 0.000%) scale(4)',
+    )
   })
 
   it('an endpaper cell shows its sheet’s crop; with one paper the back shows the front’s (M336)', async () => {

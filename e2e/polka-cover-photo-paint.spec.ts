@@ -449,3 +449,122 @@ test('M336 both endpaper cells show their sheet’s crop: 150 % moved and 400 %'
     }
   }
 })
+
+// M346 (item design-r127-endpaper-cell-sharp, parity rd-prod-w5 p6): a zoomed endpaper cell draws the file its sheet
+// draws (M321), not its 640 px thumb blown up (a landscape at 400 % was ×1.66, a portrait at 200 % ×1.25).
+
+/** The cell's photo box equals the sheet's to 0.001 (M336), opening the sheet from the cell and coming back. */
+async function expectCellIsSheet(
+  page: Page,
+  side: 'front' | 'back',
+  id: string,
+) {
+  const cell = await photoBox(endCell(page, side), id)
+  await endCell(page, side).click()
+  await expect(paper(page)).toHaveAttribute('data-side', side)
+  await page.mouse.move(2, 2)
+  const sheet = await photoBox(paper(page), id)
+  cell.forEach((v, i) => {
+    expect(Math.abs(v - need(sheet[i], 'ratio'))).toBeLessThanOrEqual(0.001)
+  })
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(coverCell(page)).toBeVisible({ timeout: 1000 })
+  }).toPass()
+}
+
+test('M346 zoomed endpaper cells draw the sheet’s sharp file, thumb first, with no empty frame', async ({
+  page,
+}) => {
+  await openSample(page)
+  await tileInView(page)
+  const { gallery } = await book(page)
+  const shape = (id: string) => photoOf(id.replace(/^sample-/, ''))
+  const landscape = need(
+    gallery.find((id) => shape(id).w > shape(id).h),
+    'landscape photo',
+  )
+  const portrait = need(
+    gallery.find((id) => shape(id).h > shape(id).w),
+    'portrait photo',
+  )
+  const cells = '.pk-fp-cell[data-kind="endpaper"]'
+  for (const { side, id, zoom } of [
+    { side: 'back', id: portrait, zoom: 2 },
+    { side: 'front', id: landscape, zoom: 4 },
+  ] as const) {
+    const releaseSharp = await holdSharp(page, id)
+    // the side's own cell: the front is the first endpaper cell, the back the second
+    await watchImg(
+      page,
+      `:nth-child(${side === 'front' ? '1' : '2'} of ${cells})`,
+    )
+    const crop = { zoom, center: { x: 0.5, y: 0.5 } }
+    await dispatch(page, { type: 'setEndpaperPhoto', side, assetId: id })
+    await dispatch(page, { type: 'setEndpaperCrop', side, crop })
+    await expectPaint(endCell(page, side), id)
+    // the thumb, then a file at least as wide as the drawn picture, swapped in the same place
+    await expectSharpNoBlink(page, endCell(page, side), releaseSharp)
+    await expectPaint(endCell(page, side), id)
+    await expectCellIsSheet(page, side, id)
+    // Rotate ×1: the cell still is its sheet
+    await dispatch(page, {
+      type: 'setEndpaperCrop',
+      side,
+      crop: { ...crop, quarterTurns: 1 },
+    })
+    await expectCellIsSheet(page, side, id)
+    await dispatch(page, { type: 'setEndpaperCrop', side, crop })
+  }
+
+  // opening the whole book again: from its first frame, both cells show a picture (the thumb at once, no empty one)
+  await endCell(page, 'front').click()
+  await expect(paper(page)).toBeVisible()
+  await page.evaluate((sel) => {
+    const seen: boolean[][] = []
+    ;(window as unknown as { __cellWatch: boolean[][] }).__cellWatch = seen
+    const tick = () => {
+      const all = [...document.querySelectorAll(sel)]
+      if (all.length > 0) {
+        seen.push(
+          all.map(
+            (c) => (c.querySelector('img')?.getAttribute('src') ?? '') !== '',
+          ),
+        )
+      }
+      if (seen.length < 30) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }, cells)
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(coverCell(page)).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __cellWatch: boolean[][] }).__cellWatch
+            .length,
+      ),
+    )
+    .toBeGreaterThanOrEqual(30)
+  const seen = await page.evaluate(
+    () => (window as unknown as { __cellWatch: boolean[][] }).__cellWatch,
+  )
+  expect(seen.filter((f) => f.length !== 2 || f.includes(false))).toEqual([])
+  for (const side of ['front', 'back'] as const) {
+    const fit = await endCell(page, side)
+      .locator('.pk-endphoto > img.pk-pic:not(.pk-pic-under)')
+      .evaluate((el) => {
+        const i = el as HTMLImageElement
+        return {
+          natural: i.naturalWidth,
+          drawn: Math.ceil(
+            i.getBoundingClientRect().width * window.devicePixelRatio,
+          ),
+        }
+      })
+    expect(fit.natural).toBeGreaterThanOrEqual(fit.drawn)
+  }
+})
