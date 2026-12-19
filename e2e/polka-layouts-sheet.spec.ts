@@ -248,20 +248,23 @@ async function openSheet(page: Page) {
   await expect(allLayouts(page)).toHaveAttribute('aria-pressed', 'true')
 }
 
-/** The step Undo names in its tooltip (React Aria shows it after a pointer move, nothing focused). */
+/** The step Undo names in its tooltip (React Aria shows it after a pointer move, nothing focused). An earlier
+ *  tooltip is gone first: React Aria closes one 500 ms after the pointer leaves, and a hover in the frame where
+ *  that close has fired but not rendered yet opens nothing (Y4's second call came ~550 ms after its first). */
 async function undoName(page: Page): Promise<string> {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   })
   await page.mouse.move(2, 400)
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toHaveCount(0)
   const undo = await box(
     page.locator('header.pk-topbar button[aria-label="Undo"]'),
   )
   await page.mouse.move(undo.x + undo.width / 2, undo.y + undo.height / 2, {
     steps: 2,
   })
-  const tip = page.getByRole('tooltip')
   await expect(tip).toBeVisible()
   const text = (await tip.textContent()) ?? ''
   await page.mouse.move(2, 400)
