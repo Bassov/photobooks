@@ -280,6 +280,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [design-r134-sheet-said-pager](roadmap/P5/design-r134-sheet-said-pager.md) — Bug: /next-roadmap-item design-r134-sheet-said-pager
 - [ ] [lite] [tray-remove-timer](roadmap/P5/tray-remove-timer.md) — Bug: /next-roadmap-item tray-remove-timer
 - [ ] [lite] [bookstore-yield-flake](roadmap/P5/bookstore-yield-flake.md) — Bug: /next-roadmap-item bookstore-yield-flake
+- [ ] [feature] [perf-frames-helper](roadmap/P5/perf-frames-helper.md) — Bug: /next-roadmap-item perf-frames-helper
 - [ ] [lite] [design-r133-title-chip-undo](roadmap/P5/design-r133-title-chip-undo.md) — Bug: /next-roadmap-item design-r133-title-chip-undo
 - [ ] [lite] [design-r117-status-fade](roadmap/P5/design-r117-status-fade.md) — Bug: /next-roadmap-item design-r117-status-fade
 - [ ] [lite] [design-r121-status-ruler-copy](roadmap/P5/design-r121-status-ruler-copy.md) — Bug: /next-roadmap-item design-r121-status-ruler-copy
