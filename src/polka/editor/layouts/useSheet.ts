@@ -20,8 +20,10 @@ import {
   duplicateSavedTemplate,
   getSavedTemplates,
   renameSavedTemplate,
+  restoreSavedTemplate,
   subscribeSavedTemplates,
 } from '../../../editor/savedTemplates'
+import { say } from '../state/toasts'
 import {
   BACKGROUNDS,
   type Sheet,
@@ -39,6 +41,14 @@ interface SheetStore {
   chip: SheetChip
   cols: number
   rows: number
+  /** The sheet's status line (the kit's `sheet.said`, M351): a Save that found its template saved already. */
+  said: SheetSaid | null
+}
+
+/** A sentence of the sheet on the table's status line; a new `id` brings it in afresh. */
+export interface SheetSaid {
+  text: string
+  id: number
 }
 
 /** The Studio's contact sheet starts at 3 × 2 (`83d`). */
@@ -48,7 +58,11 @@ const CLOSED: SheetStore = {
   chip: 'any',
   cols: 3,
   rows: 2,
+  said: null,
 }
+
+/** The toast of a template's Delete (M352): its words, `Undo` puts it back. */
+const TEMPLATE_DELETED = 'template-deleted'
 
 let store = CLOSED
 const listeners = new Set<() => void>()
@@ -75,16 +89,47 @@ function readBook(): Book {
 
 /** `All layouts` opens the sheet, a second press (or its close button) closes it. */
 export function toggleSheet(): void {
-  set({ open: !store.open })
+  set({ open: !store.open, said: null })
 }
 
 export function closeSheet(): void {
-  if (store.open) set({ open: false })
+  if (store.open) set({ open: false, said: null })
 }
 
 /** Whether the Layouts sheet is open. */
 export function useSheetOpen(): boolean {
   return useSyncExternalStore(subscribe, readStore, readStore).open
+}
+
+/** The sheet's sentence for the table's status line; null when it has none (it goes when the sheet closes). */
+export function useSheetSaid(): SheetSaid | null {
+  return useSyncExternalStore(subscribe, readStore, readStore).said
+}
+
+/** The kit's `alreadyWords`: the status line of a Save that found its template saved already. */
+function alreadyWords(name: string): string {
+  return `Already in My templates as “${name}”`
+}
+
+/** The kit's `deletedWords`: the toast of a template's Delete. */
+function templateDeletedWords(name: string): string {
+  return `“${name}” deleted`
+}
+
+/** A template's `Delete` (M352, the kit's `remove`): it goes; the toast's `Undo` puts it back at its index. */
+function removeTemplate(id: string): void {
+  const list = getSavedTemplates()
+  const at = list.findIndex((t) => t.id === id)
+  const template = list[at]
+  if (template === undefined) return
+  deleteSavedTemplate(id)
+  say({
+    key: TEMPLATE_DELETED,
+    text: templateDeletedWords(template.name),
+    undo: () => {
+      restoreSavedTemplate(template, at)
+    },
+  })
 }
 
 /** @public tests: back to a closed sheet on `All`, `Any`, 3 × 2. */
@@ -204,6 +249,11 @@ export function useSheet(spreadId: string): Sheet | null {
       tab: 'mine',
       ...(template !== undefined &&
         !fits(template.slots.length, chip) && { chip: 'any' }),
+      // the kit's `said`: stands until the sheet closes or a new template is saved
+      said:
+        'same' in done && template !== undefined
+          ? { text: alreadyWords(template.name), id: (store.said?.id ?? 0) + 1 }
+          : null,
     })
     if ('added' in done) setNaming(id)
     else if (template !== undefined) setFlash({ name: template.name })
@@ -239,7 +289,7 @@ export function useSheet(spreadId: string): Sheet | null {
     duplicate: (id) => {
       duplicateSavedTemplate(id)
     },
-    remove: deleteSavedTemplate,
+    remove: removeTemplate,
     save,
     pressed,
     custom,

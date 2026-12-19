@@ -4,6 +4,7 @@ import {
   subscribeBookStore,
 } from '../../../editor/bookStore'
 import { Table, type Insets } from '../../kitFrame'
+import { useSheetSaid } from '../layouts/useSheet'
 import { useView } from '../state/view'
 import { spreadBox, TABLE_INSETS } from './place'
 import { statusParts, useTableStatus } from './status'
@@ -33,9 +34,11 @@ export function TableArea({
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
   const line = useTableStatus()
+  const said = useSheetSaid()
+  // the kit's `firstStatus`: a gesture's line, else the Layouts sheet's (M351; its ids below zero, a line of its own)
   const status =
     line === null
-      ? null
+      ? said && { id: -said.id, text: said.text }
       : {
           id: line.id,
           out: line.out,

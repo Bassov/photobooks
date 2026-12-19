@@ -14,6 +14,7 @@ import {
   nextTemplateName,
   renameSavedTemplate,
   resetSavedTemplatesForTests,
+  restoreSavedTemplate,
   seedSavedTemplatesFromQuery,
   subscribeSavedTemplates,
   type SavedTemplate,
@@ -154,6 +155,32 @@ describe('saved templates store (kit My templates)', () => {
       'A copy 2',
       'A copy',
     ])
+  })
+})
+
+describe('restoreSavedTemplate (the toast’s Undo of a delete, M352)', () => {
+  it('puts a deleted template back at its index with its id and name; past the end it goes last', async () => {
+    const library = createMemoryLibraryStorage()
+    await bindSavedTemplatesLibrary(library)
+    const a = addSavedTemplate('A', SLOTS)
+    const b = addSavedTemplate('B', SLOTS)
+    const c = addSavedTemplate('C', SLOTS)
+    deleteSavedTemplate(b.id)
+    restoreSavedTemplate(b, 1)
+    expect(getSavedTemplates()).toEqual([a, b, c])
+    deleteSavedTemplate(c.id)
+    deleteSavedTemplate(a.id)
+    restoreSavedTemplate(c, 2)
+    expect(getSavedTemplates().map((t) => t.name)).toEqual(['B', 'C'])
+    expect((await reopen(library)).map((t) => t.name)).toEqual(['B', 'C'])
+  })
+
+  it('a template that is there already stays once', () => {
+    addSavedTemplate('A', SLOTS)
+    const b = addSavedTemplate('B', SLOTS)
+    const listed = getSavedTemplates()
+    restoreSavedTemplate(b, 0)
+    expect(getSavedTemplates()).toEqual(listed)
   })
 })
 

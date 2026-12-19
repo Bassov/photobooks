@@ -165,6 +165,19 @@ export function deleteSavedTemplate(id: string): void {
   setEditorStatus(`Deleted “${source.name}”`)
 }
 
+/** The toast's `Undo` of a delete (the kit's `restoreTemplate`): `template` back at index `at` (past the end: last);
+ *  nothing when a template with its id is there already. */
+export function restoreSavedTemplate(
+  template: SavedTemplate,
+  at: number,
+): void {
+  store.update((list) =>
+    list.some((t) => t.id === template.id)
+      ? list
+      : [...list.slice(0, at), template, ...list.slice(at)],
+  )
+}
+
 /** The kit #/demo "My templates" (uikit sandbox `templates.ts` seed). */
 export const KIT_TEMPLATES: readonly SavedTemplate[] = [
   {

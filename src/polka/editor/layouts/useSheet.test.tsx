@@ -38,6 +38,7 @@ import {
   toggleSheet,
   useSheet,
   useSheetOpen,
+  useSheetSaid,
 } from './useSheet'
 
 const PAGE_TEN = [
@@ -705,5 +706,94 @@ describe('useSheet: Custom and Save as template (P16b)', () => {
       empty().save()
     })
     expect(getSavedTemplates()).toBe(before)
+  })
+})
+
+describe('useSheet: the status line and Delete’s Undo (M351, M352)', () => {
+  it('Save again on the same arrangement says it on the status line until a new template or the sheet’s close', () => {
+    load(bookOf({ templateId: 'one-per-page' }))
+    shifted('s1', 0.6)
+    toggleSheet()
+    const sheet = sheetOf('s1')
+    const said = renderHook(() => useSheetSaid())
+    act(() => {
+      sheet().save()
+    })
+    expect(said.result.current).toBeNull()
+    act(() => {
+      sheet().save()
+    })
+    expect(said.result.current).toEqual({
+      text: 'Already in My templates as “Template 1”',
+      id: 1,
+    })
+    // a third press brings the line in afresh
+    act(() => {
+      sheet().save()
+    })
+    expect(said.result.current?.id).toBe(2)
+    act(() => {
+      shifted('s1', 20)
+    })
+    act(() => {
+      sheet().save()
+    })
+    expect(getSavedTemplates().map((t) => t.name)).toEqual([
+      'Template 1',
+      'Template 2',
+    ])
+    expect(said.result.current).toBeNull()
+    act(() => {
+      sheet().save()
+    })
+    expect(said.result.current?.text).toBe(
+      'Already in My templates as “Template 2”',
+    )
+    act(() => {
+      closeSheet()
+    })
+    expect(said.result.current).toBeNull()
+    act(() => {
+      toggleSheet()
+      sheet().save()
+    })
+    expect(said.result.current).not.toBeNull()
+    act(() => {
+      toggleSheet()
+    })
+    expect(said.result.current).toBeNull()
+  })
+
+  it('Delete: the toast “<name>” deleted with Undo, which puts the template back at its index', () => {
+    const slot = (x: number) => [{ x, y: 10, w: 30, h: 30 }]
+    const [a, b, c] = [
+      addSavedTemplate('Trip', slot(10), 2),
+      addSavedTemplate('Beach', slot(30), 2),
+      addSavedTemplate('Snow', slot(50), 2),
+    ]
+    const sheet = sheetOf('s1')
+    act(() => {
+      sheet().setTab('mine')
+    })
+    act(() => {
+      sheet().remove(need(b).id)
+    })
+    expect(sheet().tiles.map((t) => t.name)).toEqual(['Trip', 'Snow'])
+    const toast = need(editorToasts.visible[0])
+    expect(toast.text).toBe('“Beach” deleted')
+    expect(toast.action?.label).toBe('Undo')
+    act(() => {
+      need(need(toast.action).onAction)()
+    })
+    expect(getSavedTemplates()).toEqual([a, b, c])
+    expect(sheet().tiles.map((t) => t.name)).toEqual(['Trip', 'Beach', 'Snow'])
+    expect(sheet().counts.mine).toBe(3)
+    // an id that is gone already: nothing goes, no toast
+    clearToasts()
+    act(() => {
+      sheet().remove('user-gone')
+    })
+    expect(getSavedTemplates()).toHaveLength(3)
+    expect(editorToasts.visible).toEqual([])
   })
 })
