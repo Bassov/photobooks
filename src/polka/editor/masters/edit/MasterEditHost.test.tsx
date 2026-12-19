@@ -360,6 +360,41 @@ describe('MasterEditHost (Spec rd-prod-w4 §7 P32a)', () => {
     expect(picked()).toEqual(['Text'])
   })
 
+  it('the table is named for the master (M329); a spread keeps its pages', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => {
+      fn(0)
+      return 0
+    })
+    showMaster()
+    const table = () => screen.getByRole('application')
+    expect(table().getAttribute('aria-label')).toBe('Master A')
+    fireEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Spread' })).getByRole(
+        'button',
+        { name: 'Next spread' },
+      ),
+    )
+    expect(table().getAttribute('aria-label')).toBe('Master B')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(band()).toBeNull()
+    expect(table().getAttribute('aria-label')).toMatch(/^Spread, pages \d/)
+  })
+
+  it('Rulers on: the rulers stand on the table the band is in (M328)', () => {
+    showMaster()
+    const rulers = () =>
+      screen
+        .getByRole('toolbar', { name: 'Spread' })
+        .querySelector('button[aria-label="Rulers"]') ?? document.body
+    fireEvent.click(rulers())
+    const table = screen.getByRole('application')
+    expect(table.querySelector(':scope > .pk-band')).not.toBeNull()
+    expect(table.querySelector('.pk-ruler[data-ruler="h"]')).not.toBeNull()
+    expect(table.querySelector('.pk-ruler[data-ruler="v"]')).not.toBeNull()
+    fireEvent.click(rulers())
+    expect(table.querySelector('.pk-ruler')).toBeNull()
+  })
+
   it('the chips stand at the folio boxes in per cent of the pair', () => {
     showMaster()
     fireEvent.click(switchOf('Show on this master'))
