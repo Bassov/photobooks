@@ -640,6 +640,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext
 - [ ] [lite] [design-r101-layouts-row](roadmap/P5/design-r101-layouts-row.md) — Bug: /next-roadmap-item design-r101-layouts-row
 - [ ] [lite] [design-r105-kit-start-settings](roadmap/P5/design-r105-kit-start-settings.md) — Bug: /next-roadmap-item design-r105-kit-start-settings
+- [ ] [feature] [design-r122-settings-toasts](roadmap/P5/design-r122-settings-toasts.md) — Bug: /next-roadmap-item design-r122-settings-toasts
 - [ ] [feature] [polka-endpapers](roadmap/P5/polka-endpapers.md) — Bug: /next-roadmap-item polka-endpapers
 - [ ] [feature] [design-r97-cover-status](roadmap/P5/design-r97-cover-status.md) — Bug: /next-roadmap-item design-r97-cover-status
 - [ ] [lite] [design-r101-arrange-carry](roadmap/P5/design-r101-arrange-carry.md) — Bug: /next-roadmap-item design-r101-arrange-carry
