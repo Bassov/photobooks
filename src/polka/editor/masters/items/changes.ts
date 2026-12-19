@@ -19,6 +19,7 @@ import {
   type ItemKind,
   type ItemLook,
 } from '../../../kitMasters'
+import { isTitleAlone } from './itemsModel'
 
 /** A master's item as the list names it, and how it looks on its master (none for a copy whose item is gone). */
 interface Item extends ItemKind {
@@ -57,7 +58,7 @@ function sideOf(rect: RectMm, at: Placing): 'l' | 'r' {
 /** A master's text: a lone live `Title` is a running head (as `itemsModel`'s names). */
 function kindOf(frame: Frame): 'head' | 'text' {
   const content = frame.content
-  return content?.type === 'template' && content.template.trim() === '{title}'
+  return content?.type === 'template' && isTitleAlone(content.template)
     ? 'head'
     : 'text'
 }

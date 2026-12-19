@@ -131,9 +131,11 @@ function resolveTemplate(
   frame: Frame,
   template: string,
 ): string {
+  // `{bookTitle}` (Polka's `Title`) is the book's title wherever the frame points; `{title}` keeps the old meaning
   const where = {
     spread: spreadPages(book, spread),
     page: pageOfFrame(book, spread, frame),
+    bookTitle: book.title ?? '',
   }
   if (frame.anchorFrameId === undefined) {
     return fillTemplate(template, {

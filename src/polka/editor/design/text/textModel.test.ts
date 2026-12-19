@@ -62,14 +62,19 @@ describe('textModel', () => {
     expect(
       fieldText({
         type: 'template',
-        template: '{date}{title}{caption}{camera}{spread} {other}',
+        template: '{date}{bookTitle}{caption}{camera}{spread} {other}',
       }),
     ).toBe(`${D}${partChar('Title')}${C}${partChar('Camera')}${S} {other}`)
     expect(bookText(`${C}. ${D} at ${S}`)).toBe('{caption}. {date} at {spread}')
     expect(bookText('plain')).toBe('plain')
+    // M347: `Title` is the book's title; the old editor's `{title}` stays words and goes back as it was
+    expect(bookText(partChar('Title'))).toBe('{bookTitle}')
+    const old = fieldText({ type: 'template', template: '{title} x' })
+    expect(old).toBe('{title} x')
+    expect(bookText(old)).toBe('{title} x')
     expect(Object.values(PART_TAGS)).toEqual([
       '{date}',
-      '{title}',
+      '{bookTitle}',
       '{caption}',
       '{camera}',
       '{spread}',

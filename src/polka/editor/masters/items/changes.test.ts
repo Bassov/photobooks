@@ -103,6 +103,21 @@ describe('spreadChanges', () => {
     expect(rows(both)).toContain('Running head, right · moved, edited')
   })
 
+  it('names a lone Polka `Title` ({bookTitle}) a running head (M347)', () => {
+    const b = book(
+      {
+        type: 'editText',
+        spreadId: 'parent-1',
+        frameId: 'head',
+        text: '{bookTitle}',
+      },
+      override('head'),
+    )
+    expect(rows(patched(b, 'c-head', { align: 'center' }))).toEqual([
+      'Running head, right · edited',
+    ])
+  })
+
   it('tells size, angle, type and alignment apart', () => {
     const b = book(override('note'))
     const rect = { x: 20, y: 100, width: 51, height: 10 }
