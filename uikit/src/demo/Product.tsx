@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { setInteractionModality } from "react-aria"
 import { isStill } from "../start/demo/state"
 import { walkOf } from "./joins"
 import { takeMoreFocus } from "./joinsSettings"
@@ -41,12 +40,12 @@ function Part({ s }: { s: Session }) {
 /** The "…" of a part's bar (the book's top bar, Start's bar). */
 const MORE = 'header [aria-label="More"]'
 
-/** Back from Settings (M342, as prod): the part that came in gives the focus to its "…" with its ring, as a key
- *  would (the press on Back was the pointer's). Its bar may mount a frame late: a few frames are waited. */
+/** Back from Settings (M342, M344, as prod): the part that came in gives the focus to its "…". The ring follows the
+ *  real input (M298): after Esc or Enter on Back it shows, after a pointer press it does not. Its bar may mount a
+ *  frame late: a few frames are waited. */
 function focusMore(product: HTMLElement | null, frames = 8): void {
   const more = product?.querySelector<HTMLElement>(`.pk-demo-part:not([inert]) ${MORE}`)
   if (more) {
-    setInteractionModality("keyboard")
     more.focus()
   } else if (frames > 0) {
     requestAnimationFrame(() => {
