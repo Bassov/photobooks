@@ -696,6 +696,45 @@ test.describe('live-captions behaviours with a place', () => {
     await expect.poll(() => pageWords(page, 'T')).toBe(printed)
   })
 
+  test('a cut on the page comes back by the field’s Ctrl Z, its chip with its own tag; the typing before stays undoable (M357)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const spreadId = await openPainter(page)
+    const at = { spreadId, frameId: 'T' }
+    await dispatch(page, { type: 'editText', ...at, text: 'Sea {title}' })
+    await dispatch(page, { type: 'setTextLive', ...at, live: true })
+    const said = async () => (await frameNow(page, 'T')).content
+    const live = (template: string) => ({ type: 'template', template })
+    await page.locator('.pk-design-frame[data-frame="T"]').dblclick()
+    const typed = page.locator('textarea.pk-typing-field')
+    await expect(typed).toBeFocused()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type(' abc def')
+    await expect.poll(said).toEqual(live('Sea {title} abc def'))
+    // `def` picked and cut, then Ctrl Z: the words are back; again: the typing before is undone (the browser's steps)
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+x')
+    await expect.poll(said).toEqual(live('Sea {title} abc '))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(live('Sea {title} abc def'))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect
+      .poll(async () => JSON.stringify(await said()))
+      .toMatch(/"Sea \{title\}[ a-e]*"/)
+    const before = await said()
+    // Ctrl A + Ctrl X, Ctrl Z, Esc: the words stay, the chip as `{title}`
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+x')
+    await expect.poll(said).toEqual(live(''))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(said).toEqual(before)
+    await page.keyboard.press('Escape')
+    await expect(typed).toHaveCount(0)
+    expect(await said()).toEqual(before)
+    await expect(chips(page)).toHaveText(['Title'])
+  })
+
   test('no photo frame on the spread: a part puts nothing in, no From photo', async ({
     page,
   }) => {
