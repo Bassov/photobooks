@@ -336,18 +336,32 @@ export function createCarryHand(): CarryHand {
     show({ from, photos, ...pointer, ...box, aim, back: null })
   }
 
-  const settle = () => {
-    show(null)
+  /** The store's carry this hand took ends (once). */
+  const endTaken = () => {
     if (taken !== null && getCarry().what === taken) end()
     taken = null
   }
 
-  /** Back to its source (Esc, a drop on nothing, a full spread): it flies there, then `settle`. */
+  const settle = () => {
+    show(null)
+    endTaken()
+  }
+
+  /**
+   * Back to its source (Esc, a release on nothing or its own frame, a full spread, a lost pointer): it flies there,
+   * then `settle`. The store's carry ends now, as the kit's `statusOut` at the release or the key (M335): the carry
+   * line fades while the photo flies back, not after it.
+   */
   const goBack = (h: Hand) => {
     const src = sourceEl(h.from)
     tell(null)
-    if (src === null) settle()
-    else show({ ...h, aim: null, back: boxOf(src) })
+    if (src === null) {
+      settle()
+      return
+    }
+    // the way back first: the store's end lets only a held hand go
+    show({ ...h, aim: null, back: boxOf(src) })
+    endTaken()
   }
 
   const held = (): Hand | null => (hand?.back === null ? hand : null)
