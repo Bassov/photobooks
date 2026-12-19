@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { spreadBox, toastBottom } from './place'
+import { designInsets, designTable, spreadBox, toastBottom } from './place'
+
+describe('designTable', () => {
+  it("under the rulers the line stands 12 px under their foot (M338); a master's insets keep the kit's 12", () => {
+    expect(designTable(undefined, true)).toEqual({
+      insets: designInsets(true),
+      statusTop: 34,
+    })
+    expect(designTable(undefined, false)).toEqual({
+      insets: designInsets(false),
+    })
+    const band = { top: 60, right: 42, bottom: 94, left: 42 }
+    expect(designTable(band, true)).toEqual({ insets: band })
+  })
+})
 
 describe('spreadBox', () => {
   it('two pages of the trim at physical size (96 px an inch)', () => {

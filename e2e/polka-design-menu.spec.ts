@@ -445,7 +445,9 @@ test.describe('Design frame menu (rd-prod-w3 P26) at 1440 × 900', () => {
     await rightClick(page, 'A')
     await expect(row(page, 'Paste')).toHaveAttribute('aria-disabled', 'true')
     await choose(page, 'Copy')
-    await expect(status(page)).toHaveText('Copied frame')
+    // the kit's words (M340): the menu's Copy is Ctrl C's
+    await expect(status(page)).toHaveText('1 frame copied')
+    await expect(status(page).locator('b')).toHaveText('1 frame')
 
     const before = await idsNow(page)
     await dispatch(page, {
@@ -643,7 +645,7 @@ test.describe('Design frame menu (rd-prod-w3 P26) at 1440 × 900', () => {
     const spreadId = await openDesign(page)
     await rightClick(page, 'C')
     await choose(page, 'Copy')
-    await expect(status(page)).toHaveText('Copied frame')
+    await expect(status(page)).toHaveText('1 frame copied')
     await rightClick(page, 'C')
     await choose(page, 'Paste')
     await rightClick(page, 'B')

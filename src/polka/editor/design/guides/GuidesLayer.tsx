@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
   getBookStoreSnapshot,
@@ -7,12 +14,51 @@ import {
 import { useTableCamera } from '../../../kitFrame'
 import { GuideLine, Rulers } from '../../../kitDesign'
 import { spreadBox } from '../../frame/place'
-import { useViews } from '../designView'
+import { useBarTool, useViews } from '../designView'
 import { guideList, spreadFrame } from './guideList'
 import './guides.css'
+import { setOverRuler } from './rulerHint'
 import { useGuides } from './useGuides'
 
 const readBook = () => getBookStoreSnapshot().book
+
+/** The rulers' hover (the kit's `DesignDemo` wrapper, M339): the pointer resting on a ruler with no button down
+ *  says how to make a guide; leaving, a press, or rulers that make none (another tool, the hand) say nothing. */
+function RulerHover({
+  makes,
+  children,
+}: {
+  makes: boolean
+  children: ReactNode
+}) {
+  useEffect(() => {
+    if (!makes) setOverRuler(false)
+    return () => {
+      setOverRuler(false)
+    }
+  }, [makes])
+  return (
+    <div
+      className="po-rulers"
+      onPointerMove={(e) => {
+        setOverRuler(
+          makes &&
+            e.buttons === 0 &&
+            e.target instanceof Element &&
+            e.target.closest('[data-ruler]') !== null,
+        )
+      }}
+      onPointerLeave={() => {
+        setOverRuler(false)
+      }}
+      onPointerDown={() => {
+        setOverRuler(false)
+      }}
+    >
+      {children}
+    </div>
+  )
+}
 
 /** Where the layer draws: the kit's `Layers` over-layer beside it (the pair's box under the camera) and the kit's
  *  table (`.pk-table`) it stands in. */
@@ -40,6 +86,7 @@ function findHosts(anchor: HTMLElement | null): Hosts | null {
 export function GuidesLayer({ spreadId }: { spreadId: string }) {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const views = useViews()
+  const tool = useBarTool()
   const cam = useTableCamera()
   const anchor = useRef<HTMLDivElement>(null)
   const [hosts, setHosts] = useState<Hosts | null>(null)
@@ -81,11 +128,13 @@ export function GuidesLayer({ spreadId }: { spreadId: string }) {
         : null}
       {views.has('rulers') && hosts?.table != null
         ? createPortal(
-            <Rulers
-              spreadW={spreadBox(trim).width}
-              spreadMm={{ w: trim.widthMm * 2, h: trim.heightMm }}
-              originMm={firstAlone ? trim.widthMm : 0}
-            />,
+            <RulerHover makes={tool === 'select' && cam?.hand == null}>
+              <Rulers
+                spreadW={spreadBox(trim).width}
+                spreadMm={{ w: trim.widthMm * 2, h: trim.heightMm }}
+                originMm={firstAlone ? trim.widthMm : 0}
+              />
+            </RulerHover>,
             hosts.table,
           )
         : null}

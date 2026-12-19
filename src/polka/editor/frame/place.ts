@@ -26,6 +26,18 @@ export function designInsets(rulers: boolean): Insets {
     : { top: 20, right: 42, bottom: 94, left: 42 }
 }
 
+/** Design's table room and status line top: a master's own `insets` and the kit's 12 px line as they are; else
+ *  {@link designInsets}, and under the rulers the line 12 px under their foot, the kit's `statusTop` 34 (M338). */
+export function designTable(
+  insets: Insets | undefined,
+  rulers: boolean,
+): { insets: Insets; statusTop?: number } {
+  if (insets !== undefined) return { insets }
+  return rulers
+    ? { insets: designInsets(true), statusTop: 34 }
+    : { insets: designInsets(false) }
+}
+
 /** A spread at 100 %: two pages of the book's trim at physical size, in CSS px (today's camera basis). */
 export function spreadBox(trim: { widthMm: number; heightMm: number }): {
   width: number

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeBook,
   makeFrame,
@@ -201,6 +201,24 @@ describe('the clipboard', () => {
     expect(made?.rect).toMatchObject({ x: 15, y: 15 })
     expect(getView().pickedFrame).toBe(made?.id)
     expect(undo()).not.toBeNull()
+  })
+
+  it("Ctrl C says the kit's words, whole for 2.5 s (M340)", () => {
+    vi.useFakeTimers()
+    try {
+      pickFrame('a')
+      expect(copyKey()).toBe(true)
+      expect(getEditorStatus()).toBe('1 frame copied')
+      vi.advanceTimersByTime(2499)
+      expect(getEditorStatus()).toBe('1 frame copied')
+      vi.advanceTimersByTime(1)
+      expect(getEditorStatus()).toBe('')
+      choose('s1', ['a', 'b'])
+      expect(copyKey()).toBe(true)
+      expect(getEditorStatus()).toBe('2 frames copied')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('Ctrl Shift V pastes in place', () => {

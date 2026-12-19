@@ -37,6 +37,12 @@ export function copiedFramesStatus(count: number): string {
   return count > 1 ? `Copied ${String(count)} frames` : 'Copied frame'
 }
 
+/** Polka's frame copy (Designer parity rd-prod-w3 M340, the kit's `DesignDemo` copy): `1 frame copied`, the count
+ *  the live part its line sets in bold. */
+export function framesCopiedStatus(count: number): string {
+  return `${String(count)} frame${count === 1 ? '' : 's'} copied`
+}
+
 /** D7: photos a paste could not find in this book. */
 export function emptyPastedFramesStatus(count: number): string {
   return count > 1
@@ -45,7 +51,7 @@ export function emptyPastedFramesStatus(count: number): string {
 }
 
 const CLIPBOARD_STATUS =
-  /^(Copied (frame|\d+ frames)|\d+ photos? (aren't|isn't) in this book, so (their frames are|its frame is) empty)$/
+  /^(Copied (frame|\d+ frames)|\d+ frames? copied|\d+ photos? (aren't|isn't) in this book, so (their frames are|its frame is) empty)$/
 
 /** Placed badge cycle (Designer placed-badge B2): `Placed 1 of 2 · Pages 2–3`. */
 const PLACED_CYCLE_STATUS = /^Placed \d+ of \d+ · /

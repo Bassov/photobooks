@@ -1,5 +1,7 @@
 import { StatusLine } from '../../../kit'
+import { useTableStatus } from '../../frame/status'
 import { MOVING } from '../../state/photoMoving'
+import { RULER_HINT, useOverRuler } from '../guides/rulerHint'
 import { PLACING, REPLACING, useDesignSentence } from './designStatus'
 import { ONLY_ONE_LAYOUT, useLayoutNote } from './layoutNote'
 
@@ -12,9 +14,18 @@ import { ONLY_ONE_LAYOUT, useLayoutNote } from './layoutNote'
 export function DesignStatus() {
   const sentence = useDesignSentence()
   const note = useLayoutNote()
+  const overRuler = useOverRuler()
+  const table = useTableStatus()
   if (sentence === null) {
     // M319: a lasting sentence stands before the layout's note, as the kit's `pick.status ?? crop.status ?? lay…`
-    if (note === null) return null
+    if (note === null) {
+      // M339: the ruler's sentence is the chain's last, under any other the line says
+      return overRuler && table === null ? (
+        <StatusLine key="ruler" className="pk-table-status">
+          {RULER_HINT}
+        </StatusLine>
+      ) : null
+    }
     return (
       <StatusLine
         key={`layout-${String(note.id)}`}

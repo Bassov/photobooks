@@ -148,7 +148,7 @@ describe('the rows that act as their keys', () => {
   it('Copy, then Paste: a copy 5 mm down-right, picked', () => {
     choose('s1', ['a'])
     expect(runCommand('s1', 'copy')).toBe(true)
-    expect(getEditorStatus()).toBe('Copied frame')
+    expect(getEditorStatus()).toBe('1 frame copied')
     expect(runCommand('s1', 'paste')).toBe(true)
     const copy = framesOf().at(-1)
     expect(copy?.rect).toMatchObject({ x: 15, y: 15 })

@@ -31,6 +31,26 @@ describe('statusParts', () => {
       { text: 'Copied frame', live: false },
     ])
   })
+
+  it("sets the copy's count in bold, only before ` copied` at the line's end (M340)", () => {
+    expect(statusParts('1 frame copied')).toEqual([
+      { text: '1 frame', live: true },
+      { text: ' copied', live: false },
+    ])
+    expect(statusParts('12 frames copied')).toEqual([
+      { text: '12 frames', live: true },
+      { text: ' copied', live: false },
+    ])
+    expect(tableStatus('2 frames copied')).toBe('2 frames copied')
+    for (const plain of [
+      'Copied 2 frames',
+      'x 2 frames copied',
+      '2 frames copied!',
+      '2 framesx copied',
+    ]) {
+      expect(statusParts(plain).some((part) => part.live)).toBe(false)
+    }
+  })
 })
 
 describe('tableStatus', () => {

@@ -9,8 +9,10 @@ import {
   getBookStoreSnapshot,
   resetBookStore,
 } from '../../../../editor/bookStore'
+import { setEditorStatus } from '../../../../editor/editorStatus'
 import { cycleLayout, layoutCycleOf } from '../../../../editor/layoutCycle'
 import { cancelReplace, replaceIn } from '../../state/replace'
+import { setOverRuler } from '../guides/rulerHint'
 import { cropIn } from '../state/crop'
 import { DesignStatus } from './DesignStatus'
 import { designSentence } from './designStatus'
@@ -263,5 +265,46 @@ describe('the layout note', () => {
       vi.advanceTimersByTime(NOTE_MS + NOTE_OUT_MS)
     })
     expect(line()).toBeNull()
+  })
+})
+
+// Designer parity rd-prod-w3 M339: the kit's `RULER_HINT`, last in the line's chain.
+describe('the ruler sentence', () => {
+  afterEach(() => {
+    act(() => {
+      setOverRuler(false)
+      setEditorStatus('')
+    })
+  })
+
+  it('says how to make a guide while the pointer rests on a ruler, and nothing once it leaves', () => {
+    render(<DesignStatus />)
+    expect(line()).toBeNull()
+    act(() => {
+      setOverRuler(true)
+    })
+    expect(line()?.textContent).toBe('Drag from a ruler to make a guide')
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    act(() => {
+      setOverRuler(false)
+    })
+    expect(line()).toBeNull()
+  })
+
+  it('gives way to any other sentence: the table line, the crop', () => {
+    render(<DesignStatus />)
+    act(() => {
+      setOverRuler(true)
+      setEditorStatus('Vertical guide at 5 mm')
+    })
+    expect(line()).toBeNull()
+    act(() => {
+      setEditorStatus('')
+      cropIn('full')
+    })
+    expect(line()?.textContent).toBe(
+      'The photo moves inside its frame. Drag a corner to size it',
+    )
+    expect(document.querySelectorAll('p.pk-status')).toHaveLength(1)
   })
 })

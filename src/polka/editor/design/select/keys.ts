@@ -9,6 +9,10 @@ import {
   type KeyChord,
   type KeymapEntry,
 } from '../../../../editor/editorKeymap'
+import {
+  flashEditorStatus,
+  framesCopiedStatus,
+} from '../../../../editor/editorStatus'
 import { deleteFramesOp } from '../../../../editor/frameArrange'
 import {
   copySelectedFrames,
@@ -94,10 +98,17 @@ export function deleteKey(): boolean {
   return true
 }
 
+/** How long the copy's sentence stands whole (the kit's 2.5 s; the old editor keeps its 2 s). */
+const COPIED_MS = 2500
+
 /** `Ctrl C`: the picked frames to the clipboard. */
 export function copyKey(): boolean {
   if (picked().length === 0) return false
-  return copySelectedFrames() !== null
+  const payload = copySelectedFrames()
+  if (payload === null) return false
+  // the kit's words and time (M340), over the old editor's `Copied frame` the copy flashed
+  flashEditorStatus(framesCopiedStatus(payload.frames.length), COPIED_MS)
+  return true
 }
 
 /** `Ctrl X`: the picked unlocked frames to the clipboard and off the spread, one step; all locked: the sentence. */
