@@ -43,5 +43,25 @@ export function nextTemplateName(list: readonly Layout[]): string {
   return `Template ${String(n)}`
 }
 
+/** How far two frames' edges may be apart and still be the same arrangement: half a percent of the page, as prod's
+ *  `findSameSavedTemplate` (rd-prod-w2 P16b, `user-templates` UT2). */
+const SAME_FRAME = 0.005
+
+/** The template that already has these frames (each box in the same order, within `SAME_FRAME`), or null: a second
+ *  `Save as template` of it adds nothing (rd-prod-w2 P16b). */
+export function sameTemplate(list: readonly Layout[], frames: Layout["frames"]): Layout | null {
+  const flat = (fs: Layout["frames"]) => fs.flatMap((f) => [f.x, f.y, f.w, f.h])
+  const wanted = flat(frames)
+  return (
+    list.find((t) => {
+      const have = flat(t.frames)
+      return have.length === wanted.length && have.every((v, i) => Math.abs(v - (wanted[i] ?? Infinity)) <= SAME_FRAME)
+    }) ?? null
+  )
+}
+
+/** The status line after `Save as template` of an arrangement saved before (rd-prod-w2 P16b). */
+export const alreadyWords = (name: string) => `Already in My templates as “${name}”`
+
 /** The toast after `Delete` (hand-off 4.6). */
 export const deletedWords = (name: string) => `“${name}” deleted`

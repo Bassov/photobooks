@@ -35,7 +35,7 @@ import { pagerLabel, SAMPLE_BOOK } from "../../frame/demo/sampleBook"
 import { back, withMode, type FrameStart } from "../../frame/demo/state"
 import { useStatus } from "../../frame/demo/useStatus"
 import { SpreadBar } from "../../frame/SpreadBar/SpreadBar"
-import { Table } from "../../frame/Table/Table"
+import { Table, type TableStatus } from "../../frame/Table/Table"
 import { SPREAD_INSETS, viewTable } from "../../frame/demo/viewTable"
 import { BarStartContext } from "../../frame/TopBar/barDemo"
 import { TopBar } from "../../frame/TopBar/TopBar"
@@ -134,6 +134,9 @@ interface BookDemoFinish {
 /** The status line while a photo moves in its frame (hand-off 4.4). */
 export const MOVING = "The photo moves inside its frame. Drag a corner to size it"
 const MOVING_LINE = [MOVING] as const
+
+/** The table's status line: the first that stands (the pager's carried one, a gesture's, the Layouts sheet's). */
+const firstStatus = (...lines: readonly (TableStatus | null | undefined)[]) => lines.find((l) => l) ?? null
 
 /** The status line while Replace is on (rd-frame hand-off 4.1, Studio `03e`). */
 const REPLACING = {
@@ -783,7 +786,7 @@ function BookFrame({
             <Table
               insets={SPREAD_INSETS}
               camera={false}
-              status={on === "replace" ? REPLACING : (carry.status ?? line.status)}
+              status={on === "replace" ? REPLACING : firstStatus(carry.status, line.status, sheet.said)}
               bars={
                 <SpreadBar
                   mode={s.mode}

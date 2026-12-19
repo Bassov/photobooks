@@ -170,3 +170,44 @@ describe("LayoutsSheet: Save as template off on saveOff (rd-prod-w2-2 §3.1, §3
     expect(save).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("LayoutsSheet flashes a template saved again (rd-prod-w2 P16b)", () => {
+  const animate = vi.fn()
+  const need = <T>(x: T | undefined): T => {
+    if (x === undefined) throw new Error("missing")
+    return x
+  }
+  const flashed = (reduce: boolean) => {
+    vi.stubGlobal("matchMedia", (m: string) => ({ matches: reduce && m.includes("reduce"), media: m }))
+    animate.mockClear()
+    vi.spyOn(Element.prototype, "animate").mockImplementation(animate)
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(noop)
+    const mine = { tab: "mine" as const, tiles: [TWO, ONE], pressed: null, noTemplates: false }
+    const view = render(h(LayoutsSheet, { sheet: sheetOf(mine) }))
+    expect(animate).not.toHaveBeenCalled()
+    view.rerender(h(LayoutsSheet, { sheet: sheetOf({ ...mine, flash: { id: "one", n: 1 } }) }))
+    return view
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("lifts that tile 2 px with the hover edge from 15 % to 85 % of 1200 ms; each flash anew", () => {
+    const view = flashed(false)
+    expect(animate).toHaveBeenCalledTimes(1)
+    const [frames, timing] = need(animate.mock.calls[0]) as [Keyframe[], KeyframeAnimationOptions]
+    const up = { boxShadow: "0 0 0 1px var(--edge-hover), var(--shadow-contact)", transform: "translateY(-2px)" }
+    expect(frames).toEqual([{}, { ...up, offset: 0.15 }, { ...up, offset: 0.85 }, {}])
+    expect(timing).toEqual({ duration: 1200, easing: "ease-out" })
+    expect((need(animate.mock.contexts[0]) as HTMLElement).getAttribute("aria-label")).toBe("One per page")
+    view.rerender(h(LayoutsSheet, { sheet: sheetOf({ tab: "mine", tiles: [TWO, ONE], flash: { id: "one", n: 2 } }) }))
+    expect(animate).toHaveBeenCalledTimes(2)
+  })
+
+  it("with reduced motion shows the edge only", () => {
+    flashed(true)
+    const [frames] = need(animate.mock.calls[0]) as [Keyframe[]]
+    expect(frames[1]).toEqual({ boxShadow: "0 0 0 1px var(--edge-hover), var(--shadow-contact)", offset: 0.15 })
+  })
+})

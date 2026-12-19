@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { BACKGROUNDS, type SheetChip, type SheetTab } from "../LayoutsSheet/sheet"
+import { BACKGROUNDS, type SheetChip, type SheetFlash, type SheetTab } from "../LayoutsSheet/sheet"
 import { contactSheet, gridOf, LAYOUTS, type Layout, layoutsFor, TEMPLATES } from "./layouts"
 import { PAGE_TEMPLATES, pageContactSheet, pageLayouts, type PageSide } from "./pageLayouts"
 import { onPage, onSpread } from "./singleBook"
 import {
   deletedWords,
   duplicateTemplate,
+  alreadyWords,
   nextTemplateName,
   removeTemplate,
   renameTemplate,
   restoreTemplate,
+  sameTemplate,
 } from "./templates"
 
 /* The Layouts sheet's state (hand-off 4.6, Designer spec rd-book 3 `LayoutsSheet`, 4.6; rd-book B11): open or
@@ -143,6 +145,10 @@ export function useSheet(
   const [margin, setMargin] = useState(start.margin ?? 18)
   const [gap, setGap] = useState(start.gap ?? 5)
   const [background, setBackground] = useState<string>(BACKGROUNDS[0])
+  // a second `Save as template` of the same arrangement: the tile that flashes (`n`: each save flashes anew) and
+  // the status line it leaves
+  const [flash, setFlash] = useState<SheetFlash | null>(null)
+  const [said, setSaid] = useState<{ text: string; id: number } | null>(null)
 
   const photos = photosOf(chip)
   // held: `Contact sheet` kept stays on, its grid the one kept (Undo brings the steppers back with it)
@@ -193,13 +199,24 @@ export function useSheet(
   }
   /** `Save as template`: what the spread shows (its own arrangement's real boxes when it has one), as
    *  `Template N` on My templates, its name open for typing. Its own arrangement: the spread has the template now,
-   *  pressed, and nothing on the paper moves (rd-book-1 2.5). */
+   *  pressed, and nothing on the paper moves (rd-book-1 2.5). An arrangement My templates already has adds
+   *  nothing: that tile flashes and the status line says `Already in My templates as “<name>”` (rd-prod-w2 P16b). */
   const save = () => {
-    const t: Layout = { id: newId(), name: nextTemplateName(templates), frames: savedFrames(custom, onSheet(shown, side)) }
-    setTemplates((now) => [...now, t])
+    const frames = savedFrames(custom, onSheet(shown, side))
+    // the same arrangement saved before (rd-prod-w2 P16b): nothing added, My templates shows that tile, which
+    // flashes, and the status line names it; the spread's own arrangement is tied to it
+    const same = sameTemplate(templates, frames)
+    const t: Layout = same ?? { id: newId(), name: nextTemplateName(templates), frames }
     setTab("mine")
     if (layoutsFor(photos, [t]).length === 0) setChip("any")
-    setNaming(t.id)
+    if (same) {
+      setFlash((f) => ({ id: same.id, n: (f?.n ?? 0) + 1 }))
+      setSaid((s) => ({ text: alreadyWords(same.name), id: (s?.id ?? 0) + 1 }))
+    } else {
+      setTemplates((now) => [...now, t])
+      setNaming(t.id)
+      setSaid(null)
+    }
     if (custom) held?.own?.(t)
   }
 
@@ -209,10 +226,12 @@ export function useSheet(
     toggle: () => {
       setOpen((o) => !o)
       setHovered(null)
+      setSaid(null)
     },
     close: () => {
       setOpen(false)
       setHovered(null)
+      setSaid(null)
     },
     tab,
     setTab,
@@ -245,6 +264,10 @@ export function useSheet(
     duplicate: (id: string) => setTemplates((now) => duplicateTemplate(now, id, newId())),
     remove,
     save,
+    /** The template a second save of its arrangement flashes, or none yet. */
+    flash,
+    /** The status line a second save leaves (`Already in My templates as “…”`) until the sheet closes. */
+    said,
     /** The pressed tile: none while `Contact sheet` lays the spread out or the spread has its own arrangement;
      *  the template that arrangement was saved as while the spread has it. */
     pressed: custom || contactOn ? null : (tied?.id ?? kept),

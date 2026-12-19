@@ -152,6 +152,57 @@ describe("useSheet on a pair, as before", () => {
     expect(empty.result.current.saveOff).toBe(true)
   })
 
+  it("a second `Save as template` of the same arrangement adds nothing: that tile flashes, the status names it", () => {
+    const pair = need(LAYOUTS[0])
+    const { result } = renderHook(() => useSheet(pair, {}))
+    act(() => result.current.save())
+    const saved = need(result.current.templates[2])
+    expect(result.current.counts.mine).toBe(3)
+    expect(result.current.flash).toBeNull()
+    expect(result.current.said).toBeNull()
+    act(() => result.current.rename(saved.id, null))
+    act(() => result.current.setTab("all"))
+    act(() => result.current.save())
+    expect(result.current.counts.mine).toBe(3)
+    expect(result.current.tab).toBe("mine")
+    expect(result.current.naming).toBeNull()
+    expect(result.current.flash).toEqual({ id: saved.id, n: 1 })
+    expect(result.current.said?.text).toBe("Already in My templates as “Template 3”")
+    // each save flashes anew
+    act(() => result.current.save())
+    expect(result.current.flash).toEqual({ id: saved.id, n: 2 })
+    expect(result.current.counts.mine).toBe(3)
+    act(() => result.current.close())
+    expect(result.current.said).toBeNull()
+  })
+
+  it("a different arrangement still adds `Template N` and the status goes", () => {
+    const pair = need(LAYOUTS[0])
+    const { result } = renderHook(() => useSheet(pair, {}))
+    act(() => result.current.save())
+    act(() => result.current.save())
+    expect(result.current.said).not.toBeNull()
+    act(() => result.current.keep(need(LAYOUTS[1]).id))
+    act(() => result.current.save())
+    expect(result.current.counts.mine).toBe(4)
+    expect(need(result.current.templates[3]).name).toBe("Template 4")
+    expect(result.current.said).toBeNull()
+  })
+
+  it("the spread's own arrangement saved again ties the spread to the template it already is", () => {
+    const own: Layout = { id: "own", name: "Custom", frames: [{ x: 0.1, y: 0.1, w: 0.3, h: 0.8 }] }
+    const ownFn = vi.fn()
+    const { result } = renderHook(() =>
+      useSheet(own, {}, undefined, { layout: own, keep: vi.fn(), custom: own, own: ownFn }),
+    )
+    act(() => result.current.save())
+    const saved = need(result.current.templates[2])
+    act(() => result.current.save())
+    expect(result.current.counts.mine).toBe(3)
+    expect(ownFn).toHaveBeenCalledTimes(2)
+    expect(ownFn).toHaveBeenLastCalledWith(saved)
+  })
+
   it("seeds the pair's list from `start.templates`", () => {
     const pair = need(LAYOUTS[0])
     const { result } = renderHook(() => useSheet(pair, { templates: [] }))

@@ -251,6 +251,108 @@ test.describe('Custom arrangement', () => {
     await expect(page.locator('.pk-toast')).toHaveCount(0)
   })
 
+  // M350 (round 131; rd-prod-w2 P16b, prod `useSheet` FLASH_MS): the same arrangement saved again adds no tile;
+  // My templates shows, the tile it already is flashes (lifted 2 px, the hover edge, 15–85 % of 1200 ms; reduced
+  // motion: the edge only) and the status line names it. Another arrangement still adds `Template N`.
+  test('Save as template again on the same arrangement: no new tile, that tile flashes, the status names it', async ({
+    page,
+  }) => {
+    await open(page, 'Layouts sheet, custom')
+    const sheet = page.getByRole('complementary', { name: 'Layouts' })
+    const tab = (name: RegExp) =>
+      sheet
+        .getByRole('radiogroup', { name: 'Layouts or my templates' })
+        .getByRole('radio', { name })
+    const tiles = sheet.locator('.pk-lsheet-tile')
+    const save = sheet.getByRole('button', { name: 'Save as template' })
+    const status = page.locator('.pk-table-status')
+    const naming = sheet.getByRole('textbox', { name: 'Template name' })
+    const t3 = sheet.locator('.pk-tcell').nth(2).locator('.pk-lsheet-tile')
+
+    await save.click()
+    await expect(tab(/^My templates/)).toHaveText('My templates3')
+    await page.keyboard.press('Enter')
+    await expect(naming).toHaveCount(0)
+    await tab(/^All/).click()
+    await expect(status).toHaveCount(0)
+    // animations 20× slower: the 1200 ms flash still runs while the checks below read it
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Animation.enable')
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 })
+    // the e2e lane runs with reduced motion: the lift needs motion on
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+    // the same arrangement again: My templates, still three, Template 3 flashes
+    await save.click()
+    await expect(tab(/^My templates/)).toHaveAttribute('aria-checked', 'true')
+    await expect(tab(/^My templates/)).toHaveText('My templates3')
+    await expect(tiles).toHaveCount(3)
+    await expect(naming).toHaveCount(0)
+    await expect(status).toHaveText('Already in My templates as “Template 3”')
+    // the flash held at 600 ms (inside 15–85 %): lifted, the hover edge over the contact shadow
+    const flash = () =>
+      t3.evaluate((el) => {
+        // the flash: the tile's script animation (not a CSS transition of its pressed state)
+        const a = el
+          .getAnimations()
+          .filter((x) => !(x instanceof CSSTransition))
+          .at(-1)
+        if (!a) return null
+        const timing = a.effect?.getTiming()
+        const frames = (a.effect as KeyframeEffect).getKeyframes()
+        a.pause()
+        a.currentTime = 600
+        const cs = getComputedStyle(el)
+        const edge = getComputedStyle(document.documentElement)
+          .getPropertyValue('--edge-hover')
+          .trim()
+        const at600 = { transform: cs.transform, shadow: cs.boxShadow }
+        a.cancel()
+        return {
+          duration: timing?.duration,
+          offsets: frames.map((f) => f.computedOffset),
+          lifted: frames.map((f) => f.transform ?? null),
+          at600,
+          edge,
+        }
+      })
+    const f = await flash()
+    expect(f?.duration).toBe(1200)
+    expect(f?.offsets).toEqual([0, 0.15, 0.85, 1])
+    expect(f?.lifted).toEqual([
+      null,
+      'translateY(-2px)',
+      'translateY(-2px)',
+      null,
+    ])
+    expect(f?.at600.transform).toBe('matrix(1, 0, 0, 1, 0, -2)')
+    expect(f?.edge).toBe('rgba(18, 19, 17, 0.3)')
+    expect(f?.at600.shadow).toMatch(
+      /^rgba\(18, 19, 17, 0\.3\) 0px 0px 0px 1px, /,
+    )
+
+    // reduced motion: the edge only
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await save.click()
+    await expect(tiles).toHaveCount(3)
+    const r = await flash()
+    expect(r?.lifted).toEqual([null, null, null, null])
+    expect(r?.at600.transform).toBe('none')
+    expect(r?.at600.shadow).toMatch(
+      /^rgba\(18, 19, 17, 0\.3\) 0px 0px 0px 1px, /,
+    )
+
+    // another arrangement still adds Template 4
+    await tab(/^All/).click()
+    await tiles.nth(1).click()
+    await save.click()
+    await expect(tab(/^My templates/)).toHaveText('My templates4')
+    await expect(
+      sheet.getByRole('textbox', { name: 'Template name' }),
+    ).toHaveValue('Template 4')
+    await expect(status).toHaveCount(0)
+  })
+
   test('no layout suits: the Custom tile alone, Shuffle off', async ({
     page,
   }) => {
