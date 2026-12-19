@@ -31,6 +31,13 @@ test.afterEach(() => {
   expect(errors).toEqual([])
 })
 
+/** M311: Start's `Settings` is off until a library folder is chosen (e2e/kit-next-start-settings-off.spec.ts), so
+ *  the first run chooses one; Books has its folder. */
+async function chooseLibrary(page: Page, place: (typeof PLACES)[number]) {
+  if (place !== 'First run') return
+  await page.getByRole('button', { name: 'Choose the library folder…' }).click()
+}
+
 /** The "…" menu's `Shortcuts` row; the sheet's heading is painted on top at its centre. */
 async function openShortcuts(page: Page) {
   await more(page).click()
@@ -85,6 +92,7 @@ for (const place of PLACES) {
     page,
   }) => {
     await openDemo(page, place)
+    await chooseLibrary(page, place)
     await more(page).click()
     const rows = page.getByRole('menuitem')
     await expect(rows).toHaveCount(2)

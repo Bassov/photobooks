@@ -52,6 +52,13 @@ export const barMenuOf = (walk: Walk | null): ((a: MoreAction) => void) | undefi
       }
     : undefined
 
+const SETTINGS_OFF: readonly MoreAction[] = ["settings"]
+
+/** The bar's "…" rows drawn off (Designer decision M297, M311): `Settings` while no library folder is chosen; the
+ *  press opens nothing, the arrows skip it, no toast. Prod's twin is `startMenuOff` in `src/polka/start`. */
+export const startMenuOff = (library: LibraryFolder | null): readonly MoreAction[] | undefined =>
+  library === null ? SETTINGS_OFF : undefined
+
 interface Held {
   left: number
   startedAt: number
