@@ -758,6 +758,70 @@ for (const size of SIZES) {
       await expect(line).toHaveCount(0)
     })
 
+    test('Y13 the pager drops the `Already in My templates` line (M354): gone in the turn’s first frame, at +2 s and on the way back', async ({
+      page,
+    }) => {
+      await openBook(page, size)
+      await turnTo(page, 9)
+      await openSheet(page)
+      await save(page).click()
+      await expect(sheet(page).locator('input.pk-tcell-fld')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await save(page).click()
+      const line = page.locator('.pk-table-status')
+      await expect(line).toHaveText('Already in My templates as “Template 1”')
+      // the line's ink, probed on the page where it stood (it takes no pointer: pixels, not a hit test)
+      const at = await box(line)
+      const across = Array.from(
+        { length: Math.floor(at.width / 2) },
+        (_, i) => ({ x: at.x + i * 2, y: at.y + 14 }),
+      )
+      const inked = async () =>
+        (await pixelsAt(page.locator('body'), across)).filter(
+          (p) => (p[0] ?? 255) < 160,
+        ).length
+      await expect.poll(inked).toBeGreaterThan(5)
+      await bar(page).getByRole('button', { name: 'Next spread' }).click()
+      // the frame after the press: no line, no fade
+      const first = await page.evaluate(
+        () =>
+          new Promise<number>((done) =>
+            requestAnimationFrame(() => {
+              done(document.querySelectorAll('.pk-table-status').length)
+            }),
+          ),
+      )
+      expect(first).toBe(0)
+      await expect(bar(page).locator('.pk-pager-label')).toHaveText('20 / 20')
+      expect(await inked()).toBe(0)
+      // M351's line reads 1.5 s: none in any frame of the next 2 s
+      const seen = await page.evaluate(
+        () =>
+          new Promise<number>((done) => {
+            const end = performance.now() + 2000
+            let frames = 0
+            const look = () => {
+              if (document.querySelector('.pk-table-status') !== null) frames++
+              if (performance.now() < end) requestAnimationFrame(look)
+              else done(frames)
+            }
+            requestAnimationFrame(look)
+          }),
+      )
+      expect(seen).toBe(0)
+      expect(await inked()).toBe(0)
+      await bar(page).getByRole('button', { name: 'Previous spread' }).click()
+      await expect(bar(page).locator('.pk-pager-label')).toHaveText(
+        '18–19 / 20',
+      )
+      await expect(sheetTab(page, /^My templates/)).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      await expect(line).toHaveCount(0)
+      expect(await inked()).toBe(0)
+    })
+
     test('Y11 Contact sheet 3 × 2 on page 20: six frames 77 × 84.5 mm, the photo in the first, nothing pressed, one step', async ({
       page,
     }) => {

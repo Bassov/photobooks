@@ -24,6 +24,7 @@ import {
   subscribeSavedTemplates,
 } from '../../../editor/savedTemplates'
 import { say } from '../state/toasts'
+import { getView, subscribeView } from '../state/view'
 import {
   BACKGROUNDS,
   type Sheet,
@@ -34,7 +35,10 @@ import { thumbOf, type ThumbLayout } from './thumbs'
 import { customOf, saveAsTemplate } from './useCustom'
 import { takeLayout } from './useLayoutsBar'
 
-/** What the sheet keeps across the pager's turn (rd-prod-w2-2 §5): open, the tab, the chip, the contact grid. */
+/**
+ * What the sheet keeps across the pager's turn (rd-prod-w2-2 §5): open, the tab, the chip, the contact grid. Its
+ * `said` is the spread's own: any turn of the spread drops it (M354).
+ */
 interface SheetStore {
   open: boolean
   tab: SheetTab
@@ -67,8 +71,27 @@ const TEMPLATE_DELETED = 'template-deleted'
 let store = CLOSED
 const listeners = new Set<() => void>()
 
+/** The view's watch while a sentence stands (M354), else null. */
+let unwatch: (() => void) | null = null
+
+/**
+ * M354: a sentence stands on the spread it was said on. Any turn of the view's spread (the pager, its keys, the
+ * whole book's jump, a walk, an Undo that opens another spread) drops it in the same task as the turn, so the new
+ * spread's first frame has none and the way back brings none.
+ */
+function watchSpread(): void {
+  unwatch?.()
+  unwatch = null
+  if (store.said === null) return
+  const on = getView().spreadId
+  unwatch = subscribeView(() => {
+    if (getView().spreadId !== on) set({ said: null })
+  })
+}
+
 function set(patch: Partial<SheetStore>): void {
   store = { ...store, ...patch }
+  watchSpread()
   for (const fn of listeners) fn()
 }
 
@@ -134,7 +157,7 @@ function removeTemplate(id: string): void {
 
 /** @public tests: back to a closed sheet on `All`, `Any`, 3 × 2. */
 export function resetSheetForTests(): void {
-  store = CLOSED
+  set(CLOSED)
 }
 
 /** A chip's number of photos (`4+`: 4); null for `Any`. */

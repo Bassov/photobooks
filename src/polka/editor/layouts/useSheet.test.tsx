@@ -30,6 +30,7 @@ import {
 } from '../../../editor/savedTemplates'
 import { LayoutsSheet } from '../../kitBook'
 import { clearToasts, editorToasts } from '../state/toasts'
+import { open as openSpread, pickFrame, resetView } from '../state/view'
 import { LEFT_KEY } from './useLayoutsBar'
 import {
   FLASH_MS,
@@ -155,6 +156,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetSheetForTests()
+  resetView()
   resetSavedTemplatesForTests()
   clearToasts()
   resetBookStore()
@@ -762,6 +764,66 @@ describe('useSheet: the status line and Delete’s Undo (M351, M352)', () => {
       toggleSheet()
     })
     expect(said.result.current).toBeNull()
+  })
+
+  it('M354: a turn of the spread drops the sentence at once and the way back brings none; tab and chip stay', () => {
+    load(bookOf({ templateId: 'one-per-page' }))
+    shifted('s1', 0.6)
+    openSpread('s1')
+    toggleSheet()
+    const sheet = sheetOf('s1')
+    const said = renderHook(() => useSheetSaid())
+    act(() => {
+      sheet().save()
+      sheet().save()
+    })
+    expect(said.result.current?.text).toBe(
+      'Already in My templates as “Template 1”',
+    )
+    // a frame picked on the same spread is no turn
+    act(() => {
+      pickFrame('f1')
+    })
+    expect(said.result.current).not.toBeNull()
+    act(() => {
+      openSpread('s2')
+    })
+    expect(said.result.current).toBeNull()
+    expect(sheet().tab).toBe('mine')
+    act(() => {
+      openSpread('s1')
+    })
+    expect(said.result.current).toBeNull()
+    // said again on s1: it stands there and goes on the next turn
+    act(() => {
+      sheet().save()
+    })
+    expect(said.result.current?.id).toBe(1)
+    act(() => {
+      openSpread('s0')
+    })
+    expect(said.result.current).toBeNull()
+  })
+
+  it('M354: with no sentence standing a turn leaves the sheet’s store alone', () => {
+    openSpread('s1')
+    toggleSheet()
+    const sheet = sheetOf('s1')
+    let renders = 0
+    renderHook(() => {
+      renders++
+      return useSheetOpen()
+    })
+    act(() => {
+      sheet().setTab('mine')
+    })
+    const before = renders
+    act(() => {
+      openSpread('s2')
+      openSpread('s1')
+    })
+    expect(renders).toBe(before)
+    expect(sheet().tab).toBe('mine')
   })
 
   it('Delete: the toast “<name>” deleted with Undo, which puts the template back at its index', () => {
