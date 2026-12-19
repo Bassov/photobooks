@@ -3,7 +3,7 @@ import { GENERIC_COPY, LULU_SHOP, SHOPS_AT_REST } from "../settings/demo/shops"
 import { hostIn } from "../settings/OutLink/OutLink"
 import { ALBUMS } from "../start/demo/library"
 import { finish, libraryChosen, makeBook, toSettings, walkOf } from "./joins"
-import { backFromSettings, hostingKept, keepSettings, shopName } from "./joinsSettings"
+import { backFromSettings, hostingKept, keepSettings, shopName, takeMoreFocus } from "./joinsSettings"
 import { placeOf } from "./places"
 import { getSession, jump, startOver } from "./session"
 
@@ -35,6 +35,16 @@ describe("Settings' joins of the walk (rd-demo 4.5, X10)", () => {
     backFromSettings()
     expect(s().finish.open).toBe(false)
     expect(placeOf(s())).toBe("Spread")
+  })
+
+  it("owes the focus to the next part's \"…\" once per Back (M342)", () => {
+    jump("Spread")
+    takeMoreFocus()
+    toSettings("Library", "book")
+    expect(takeMoreFocus()).toBe(false)
+    backFromSettings()
+    expect(takeMoreFocus()).toBe(true)
+    expect(takeMoreFocus()).toBe(false)
   })
 
   it("goes to Start when the way back is the book but none is open", () => {

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { setInteractionModality } from "react-aria"
 import { isStill } from "../start/demo/state"
 import { walkOf } from "./joins"
+import { takeMoreFocus } from "./joinsSettings"
 import { BookPart } from "./parts/BookPart"
 import { SettingsPart } from "./parts/SettingsPart"
 import { SitePart } from "./parts/SitePart"
@@ -36,6 +38,23 @@ function Part({ s }: { s: Session }) {
   }
 }
 
+/** The "…" of a part's bar (the book's top bar, Start's bar). */
+const MORE = 'header [aria-label="More"]'
+
+/** Back from Settings (M342, as prod): the part that came in gives the focus to its "…" with its ring, as a key
+ *  would (the press on Back was the pointer's). Its bar may mount a frame late: a few frames are waited. */
+function focusMore(product: HTMLElement | null, frames = 8): void {
+  const more = product?.querySelector<HTMLElement>(`.pk-demo-part:not([inert]) ${MORE}`)
+  if (more) {
+    setInteractionModality("keyboard")
+    more.focus()
+  } else if (frames > 0) {
+    requestAnimationFrame(() => {
+      focusMore(product, frames - 1)
+    })
+  }
+}
+
 interface Shown {
   key: string
   s: Session
@@ -62,6 +81,10 @@ export function Product() {
       clearTimeout(t)
     }
   }, [leaving])
+  const product = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (takeMoreFocus()) focusMore(product.current)
+  }, [shown.key])
   const parts = leaving ? [leaving, shown] : [shown]
   // the stages' demos in the window call the walk's joins instead of their stubs (spec 4.5)
   const walk = useMemo(() => walkOf(s), [s])
@@ -70,7 +93,7 @@ export function Product() {
   return (
     <WalkContext.Provider value={walk}>
     <SizePopoverContext.Provider value={pop}>
-    <div className="pk-demo-product">
+    <div className="pk-demo-product" ref={product}>
       {parts.map((p) => {
         const old = p === leaving
         return (
