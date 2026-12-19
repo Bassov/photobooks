@@ -441,19 +441,28 @@ describe('the clipboard (copy, cut, paste in the field)', () => {
 
   it('copies the pick with a live part as its tag, the field kept', () => {
     const { field, inputs } = fieldOf(`${DATE} x y`, 0, 3)
-    expect(pickedText(field)).toBe('{date} x')
+    expect(pickedText(field, [])).toBe('{date} x')
     const c = clip()
-    copyPick(field, c.e, false)
+    copyPick(field, c.e, false, [])
     expect(c.data.get('text/plain')).toBe('{date} x')
     expect(c.prevented).toHaveBeenCalledOnce()
     expect(field.value).toBe(`${DATE} x y`)
     expect(inputs).not.toHaveBeenCalled()
   })
 
+  it('copies each `Title` chip picked as its own tag of the field’s (M349)', () => {
+    const TITLE = partChar('Title')
+    const { field } = fieldOf(`${TITLE} a ${TITLE} b`, 2, 5)
+    const tags = ['{bookTitle}', '{title}'] as const
+    expect(pickedText(field, tags)).toBe('a {title}')
+    field.setSelectionRange(0, 1)
+    expect(pickedText(field, tags)).toBe('{bookTitle}')
+  })
+
   it('cuts: the pick goes to the clipboard and out of the field, its input lands it', () => {
     const { field, inputs } = fieldOf(`a ${DATE} b`, 2, 5)
     const c = clip()
-    copyPick(field, c.e, true)
+    copyPick(field, c.e, true, [])
     expect(c.data.get('text/plain')).toBe('{date} b')
     expect(field.value).toBe('a ')
     expect(field.selectionStart).toBe(2)
@@ -463,12 +472,12 @@ describe('the clipboard (copy, cut, paste in the field)', () => {
   it('with nothing picked or no clipboard, copy and cut are the browser’s own', () => {
     const { field, inputs } = fieldOf('abc', 1, 1)
     const c = clip('old')
-    copyPick(field, c.e, true)
+    copyPick(field, c.e, true, [])
     expect(c.data.get('text/plain')).toBe('old')
     expect(c.prevented).not.toHaveBeenCalled()
     field.setSelectionRange(0, 2)
     const none = { clipboardData: null, preventDefault: vi.fn() }
-    copyPick(field, none as unknown as ClipboardEvent, true)
+    copyPick(field, none as unknown as ClipboardEvent, true, [])
     expect(none.preventDefault).not.toHaveBeenCalled()
     expect(field.value).toBe('abc')
     expect(inputs).not.toHaveBeenCalled()

@@ -5,9 +5,20 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import { dispatchBookOp } from '../../../../editor/bookStore'
+import {
+  dispatchBookOp,
+  getBookStoreSnapshot,
+} from '../../../../editor/bookStore'
 import { getTyping, typeIn, type Typing } from '../state/typing'
-import { bookText, caretOf } from './textModel'
+import {
+  bookText,
+  caretOf,
+  putOf,
+  textFrameOf,
+  titlesAfter,
+  titleTags,
+  type TitleTag,
+} from './textModel'
 import { copyPick, isLive, pasteParts } from './usePicks'
 
 /* The unseen field typing goes through (Spec rd-prod-w3 R6, §10 P27b): a real `<textarea>`, so IME, dictation, the
@@ -84,6 +95,8 @@ export function TypingField({
   // the stay's text is read once (the host keys the field by the stay): later renders of the frame's text never
   // reset the browser's undo
   const [start] = useState(text)
+  // the `Title` chips the stay took out: the browser's undo or a paste brings them back with their tags
+  const kept = useRef<TitleTag[]>([])
   const now = useRef(typing)
   useLayoutEffect(() => {
     now.current = typing
@@ -121,14 +134,21 @@ export function TypingField({
       const { at, from } = caretOf(field)
       if (at !== t.at || from !== t.from) typeIn({ ...t, at, from })
     }
-    const input = () => {
+    /** The frame's words in the book now (each input landed). */
+    const words = () =>
+      textFrameOf(getBookStoreSnapshot().book, spreadId, now.current.frameId)
+        ?.frame.content
+    const input = (e: Event) => {
       const t = now.current
+      // each `Title` chip keeps its own tag (M349)
+      const titles = titlesAfter(words(), field.value, kept.current, putOf(e))
+      kept.current = titles.kept
       dispatchBookOp(
         {
           type: 'editText',
           spreadId,
           frameId: t.frameId,
-          text: bookText(field.value),
+          text: bookText(field.value, titles.tags),
         },
         t.key,
       )
@@ -149,10 +169,10 @@ export function TypingField({
     }
     // the system clipboard: a live part goes out as its `{tag}` and comes back in as the part (P27c)
     const copy = (e: ClipboardEvent) => {
-      copyPick(field, e, false)
+      copyPick(field, e, false, titleTags(words()))
     }
     const cut = (e: ClipboardEvent) => {
-      copyPick(field, e, true)
+      copyPick(field, e, true, titleTags(words()))
     }
     const paste = (e: ClipboardEvent) => {
       pasteParts(field, e, isLive(spreadId, now.current.frameId))

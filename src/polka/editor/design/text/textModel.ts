@@ -18,22 +18,39 @@ import {
 /* A text frame's words between the book and the unseen field (Spec rd-prod-w3 §10 P27b): the book keeps a live text
    as a template (`{date}`, `{bookTitle}`, `{caption}`, `{camera}`, `{spread}`); the field and the kit's marks take
    each live part as one character (the kit's `partChar`), so the caret, Backspace and the arrows take it whole.
-   `Title` is the book's title (`{bookTitle}`, M347); the old editor's `{title}` (a named photo's title) stays plain
-   words in the field and is written back as it was. */
+   `Title` puts in the book's title (`{bookTitle}`, M347); the old editor's `{title}` (a named photo's title) is a
+   `Title` chip too, and each `Title` chip is written back as its own tag (M349): the field holds one character for
+   both, so a write lines the field up with the frame's words before it (`titlesAfter`). */
 
-/** Each live part's tag in a template. */
+/** A `Title` chip's tag: Polka's (the book's title) or the old editor's (a named photo's title). */
+export type TitleTag = '{bookTitle}' | '{title}'
+
+/** The tag `Insert` puts in for `Title` (M347). */
+export const BOOK_TITLE: TitleTag = '{bookTitle}'
+
+/** Each live part's tag in a template (the tag `Insert` puts in). */
 export const PART_TAGS: Readonly<Record<Part, string>> = {
   Date: '{date}',
-  Title: '{bookTitle}',
+  Title: BOOK_TITLE,
   Caption: '{caption}',
   Camera: '{camera}',
   Spread: '{spread}',
 }
 
-const TAGGED = /\{(date|bookTitle|caption|camera|spread)\}/g
+const TAGGED = /\{(date|title|bookTitle|caption|camera|spread)\}/g
 
-const partOfTag = (tag: string): Part | undefined =>
-  PARTS.find((p) => PART_TAGS[p] === tag)
+function isTitleTag(tag: string): tag is TitleTag {
+  return tag === BOOK_TITLE || tag === '{title}'
+}
+
+function partOfTag(tag: string): Part | undefined {
+  return isTitleTag(tag) ? 'Title' : PARTS.find((p) => PART_TAGS[p] === tag)
+}
+
+/** How many `Title` chips a field's text holds. */
+export function titlesIn(field: string): number {
+  return Array.from(field).filter((ch) => partOf(ch) === 'Title').length
+}
 
 /** The field's value for a frame's content: a template's tags as part characters, a static text as it is. */
 export function fieldText(content: Frame['content']): string {
@@ -45,14 +62,99 @@ export function fieldText(content: Frame['content']): string {
   })
 }
 
-/** The book's text for the field's value: each part character as its tag. */
-export function bookText(field: string): string {
+/** The tags of a frame's `Title` chips, in order (none for a static text). */
+export function titleTags(content: Frame['content']): TitleTag[] {
+  if (content?.type !== 'template') return []
+  return Array.from(content.template.matchAll(TAGGED), (m) => m[0]).filter(
+    isTitleTag,
+  )
+}
+
+/** The book's text for the field's value: each part character as its tag, the `Title` chips as `titles` in order
+ *  (`{bookTitle}` past their end). */
+export function bookText(
+  field: string,
+  titles: readonly TitleTag[] = [],
+): string {
   let out = ''
+  let t = 0
   for (const ch of field) {
     const part = partOf(ch)
-    out += part === null ? ch : PART_TAGS[part]
+    if (part === 'Title') out += titles[t++] ?? BOOK_TITLE
+    else out += part === null ? ch : PART_TAGS[part]
   }
   return out
+}
+
+/** The tags of a field's `Title` chips after an edit, and the chips taken out so far. */
+export interface Titles {
+  tags: TitleTag[]
+  kept: TitleTag[]
+}
+
+/** What an edit put into the field (`Insert`, Paste): the `Title` tags of its chips, where it stands in the field
+ *  after the edit. */
+export interface Put {
+  titles: readonly TitleTag[]
+  from: number
+  to: number
+}
+
+/** The tags of `field`'s `Title` chips after an edit of a frame whose words were `before`: a chip in the head or tail
+ *  the edit left alone keeps its own; a chip the edit put in (`put`, the edited middle when there is none) takes its
+ *  tag from `put`, else the last of `kept` with the chips this edit took out (the stay's Undo brings one back), else
+ *  `{bookTitle}`. `kept` comes back without the ones taken. */
+export function titlesAfter(
+  before: Frame['content'],
+  field: string,
+  kept: readonly TitleTag[],
+  put?: Put,
+): Titles {
+  const old = fieldText(before)
+  const had = titleTags(before)
+  // what the edit put in is never its head or tail, even when it put back what was there
+  const headEnd = Math.min(old.length, put?.from ?? old.length)
+  const tailEnd = put?.to ?? 0
+  let head = 0
+  // past the field's end its character is none, so the head stops there
+  while (head < headEnd && old[head] === field[head]) head++
+  let tail = 0
+  while (
+    tail < old.length - head &&
+    tail < field.length - Math.max(head, tailEnd) &&
+    old[old.length - 1 - tail] === field[field.length - 1 - tail]
+  )
+    tail++
+  const first = titlesIn(old.slice(0, head))
+  const last = had.length - titlesIn(old.slice(old.length - tail))
+  const pool = [...kept, ...had.slice(first, last)]
+  const given = [...(put?.titles ?? [])]
+  const middle = Array.from(
+    { length: titlesIn(field.slice(head, field.length - tail)) },
+    () => given.shift() ?? pool.pop() ?? BOOK_TITLE,
+  )
+  return {
+    tags: [...had.slice(0, first), ...middle, ...had.slice(last)],
+    kept: pool,
+  }
+}
+
+/** The page field's pick (or caret) replaced by `s`, whose `Title` chips are `titles`, the caret after it; its `input`
+ *  says what it put in (`Put`), so the field's `input` lands it in the book under the stay's key. */
+export function putIn(
+  field: HTMLTextAreaElement,
+  s: string,
+  titles: readonly TitleTag[],
+): void {
+  const from = field.selectionStart
+  field.setRangeText(s, from, field.selectionEnd, 'end')
+  const put: Put = { titles, from, to: from + s.length }
+  field.dispatchEvent(new CustomEvent<Put>('input', { detail: put }))
+}
+
+/** What an `input` put in (none for the browser's own). */
+export function putOf(e: Event): Put | undefined {
+  return e instanceof CustomEvent ? (e.detail as Put) : undefined
 }
 
 /** What each live part of a template frame says on its spread (the engine's resolver, one tag at a time); none for
@@ -64,10 +166,14 @@ export function partValues(
 ): PartValues {
   if (frame.content?.type !== 'template') return {}
   const values: Record<string, string> = {}
+  // the marks say one value per part: the old `{title}`'s when every `Title` chip of the frame is one
+  const titles = titleTags(frame.content)
+  const oldTitle = titles.length > 0 && titles.every((tag) => tag === '{title}')
   for (const part of PARTS) {
+    const tag = part === 'Title' && oldTitle ? '{title}' : PART_TAGS[part]
     const one: Frame = {
       ...frame,
-      content: { type: 'template', template: PART_TAGS[part] },
+      content: { type: 'template', template: tag },
     }
     values[part] = resolveTextContent(book, spread, one).text
   }

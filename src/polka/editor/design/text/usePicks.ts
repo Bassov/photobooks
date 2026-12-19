@@ -11,7 +11,16 @@ import {
   type PartValues,
 } from '../../../kitDesign'
 import { getTyping, typeIn } from '../state/typing'
-import { bookText, fieldText, partValues, textFrameOf } from './textModel'
+import {
+  bookText,
+  fieldText,
+  partValues,
+  putIn,
+  textFrameOf,
+  titlesIn,
+  titleTags,
+  type TitleTag,
+} from './textModel'
 
 /* Picks in the frame typed in (Spec rd-prod-w3 §10 P27c; addendum rd-design-2-1 1.5), as the kit demo's
    `useTyping.click`: a press puts the caret at the nearest gap (with Shift the pick runs from where it began), a drag
@@ -218,30 +227,31 @@ export function usePicks(spreadId: string, table: () => Element | null): void {
   }, [spreadId, table])
 }
 
-/** The field's pick as the book keeps it (each part character as its `{tag}`); empty with nothing picked. */
-export function pickedText(field: HTMLTextAreaElement): string {
-  return bookText(field.value.slice(field.selectionStart, field.selectionEnd))
-}
-
-/** The field's pick (or the caret) replaced by `s`, the caret after it; its `input` lands it in the book under the
- *  stay's key (the stay's one step holds it). */
-function put(field: HTMLTextAreaElement, s: string): void {
-  field.setRangeText(s, field.selectionStart, field.selectionEnd, 'end')
-  field.dispatchEvent(new Event('input'))
+/** The field's pick as the book keeps it (each part character as its `{tag}`, the `Title` chips as `titles`, the
+ *  tags of all the field's `Title` chips in order); empty with nothing picked. */
+export function pickedText(
+  field: HTMLTextAreaElement,
+  titles: readonly TitleTag[],
+): string {
+  const { value, selectionStart, selectionEnd } = field
+  const skip = titlesIn(value.slice(0, selectionStart))
+  return bookText(value.slice(selectionStart, selectionEnd), titles.slice(skip))
 }
 
 /** Copy (or with `cut` Cut) in the field: the pick goes to the system clipboard as plain text, a live part as its
- *  `{tag}`; Cut then takes it out. Nothing picked: the browser's own (it copies nothing). */
+ *  `{tag}` (a `Title` chip as its own, of `titles`); Cut then takes it out. Nothing picked: the browser's own (it
+ *  copies nothing). */
 export function copyPick(
   field: HTMLTextAreaElement,
   e: ClipboardEvent,
   cut: boolean,
+  titles: readonly TitleTag[],
 ): void {
-  const words = pickedText(field)
+  const words = pickedText(field, titles)
   if (words === '' || e.clipboardData === null) return
   e.clipboardData.setData('text/plain', words)
   e.preventDefault()
-  if (cut) put(field, '')
+  if (cut) putIn(field, '', [])
 }
 
 /** Whether the frame's words are live (a template: its `{tag}`s are parts); a static text keeps a tag as words. */
@@ -259,8 +269,9 @@ export function pasteParts(
 ): void {
   if (!live) return
   const said = e.clipboardData?.getData('text/plain') ?? ''
-  const parts = fieldText({ type: 'template', template: said })
+  const pasted = { type: 'template', template: said } as const
+  const parts = fieldText(pasted)
   if (parts === said) return
   e.preventDefault()
-  put(field, parts)
+  putIn(field, parts, titleTags(pasted))
 }
