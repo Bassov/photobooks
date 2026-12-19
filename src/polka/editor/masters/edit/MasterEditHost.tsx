@@ -1,4 +1,9 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { parentLetter, type Book, type ParentSpread } from '../../../../core'
 import {
   getLayoutBookSnapshot,
@@ -41,6 +46,19 @@ function Chips({ book, parent }: { book: Book; parent: ParentSpread }) {
       ))}
     </div>
   )
+}
+
+/**
+ * The table's name on a master's page (M329): `Master A`, as kit `MasterSurface` names it, where the kit's
+ * `DesignTable` names a spread (`Spread, pages …`). Set after each render, after React wrote the table's own name
+ * (it writes it only when its `pages` change: a spread's table takes its own name back).
+ */
+function TableName({ name }: { name: string }) {
+  useLayoutEffect(() => {
+    for (const table of document.querySelectorAll('.pk-design-table'))
+      table.setAttribute('aria-label', name)
+  })
+  return null
 }
 
 /**
@@ -89,11 +107,14 @@ export function MasterEditHost({
       spreadId={parentId}
       pages={`Master ${letter}`}
       band={
-        <EditBand
-          master={letter}
-          used={usedPages(book, parentId).length}
-          onDone={leaveMaster}
-        />
+        <>
+          <TableName name={`Master ${letter}`} />
+          <EditBand
+            master={letter}
+            used={usedPages(book, parentId).length}
+            onDone={leaveMaster}
+          />
+        </>
       }
       bar={<MasterBarHost parents={parents} at={at} letter={letter} />}
       over={over}

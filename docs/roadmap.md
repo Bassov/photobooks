@@ -627,10 +627,12 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [design-r106-making](roadmap/P5/design-r106-making.md) — Bug: /next-roadmap-item design-r106-making
 - [ ] [lite] [design-r107-master-back](roadmap/P5/design-r107-master-back.md) — Bug: /next-roadmap-item design-r107-master-back
 - [ ] [feature] [design-r112-design-single-page](roadmap/P5/design-r112-design-single-page.md) — Bug: /next-roadmap-item design-r112-design-single-page
+- [ ] [lite] [design-r113-master-page](roadmap/P5/design-r113-master-page.md) — Bug: /next-roadmap-item design-r113-master-page
 - [ ] [lite] [fill-book-gap-flake](roadmap/P5/fill-book-gap-flake.md) — Bug: /next-roadmap-item fill-book-gap-flake
 - [ ] [lite] [fv2-complexity-lint](roadmap/P5/fv2-complexity-lint.md) — Bug: /next-roadmap-item fv2-complexity-lint
 - [ ] [feature] [polka-cover-photo](roadmap/P5/polka-cover-photo.md) — Bug: /next-roadmap-item polka-cover-photo
 - [ ] [feature] [polka-cover-design-bar](roadmap/P5/polka-cover-design-bar.md) — Bug: /next-roadmap-item polka-cover-design-bar
+- [ ] [lite] [design-r115-cover-crop-range](roadmap/P5/design-r115-cover-crop-range.md) — Bug: /next-roadmap-item design-r115-cover-crop-range
 - [ ] [feature] [design-r99-site-reader](roadmap/P5/design-r99-site-reader.md) — Bug: /next-roadmap-item design-r99-site-reader
 - [ ] [lite] [design-r96-sample-photos](roadmap/P5/design-r96-sample-photos.md) — Bug: /next-roadmap-item design-r96-sample-photos
 - [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext

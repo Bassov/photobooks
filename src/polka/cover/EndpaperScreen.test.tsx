@@ -75,6 +75,28 @@ function seed(
 }
 
 const book = () => getBookStoreSnapshot().book
+
+/** The front sheet's photo at 200 % about its middle (its turns kept): at 100 % a drag has no reach (M332). */
+function zoomFront(): void {
+  const turns = book().endpapers.front.crop?.quarterTurns
+  const zoom = 2
+  act(() => {
+    resetBookStore({
+      book: applyBookOp(book(), {
+        type: 'setEndpaperCrop',
+        side: 'front',
+        crop: {
+          zoom,
+          center: { x: 0.5, y: 0.5 },
+          ...(turns === undefined ? {} : { quarterTurns: turns }),
+        },
+      }),
+      sessionMeta: new Map(),
+      importRunning: false,
+      importExpectedCount: 0,
+    })
+  })
+}
 const paper = () => document.querySelector<HTMLElement>('.pk-endsheet-paper')
 const words = () => document.querySelector('.pk-endsheet-words')
 const notes = () =>
@@ -246,6 +268,7 @@ describe('EndpaperScreen: the photo across the sheet (N2)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Rotate' }))
     })
     expect(book().endpapers.front.crop?.quarterTurns).toBe(1)
+    zoomFront()
     const r = need(document.querySelector<HTMLElement>('.pk-endphoto-ring'))
     r.setPointerCapture = () => undefined
     r.getBoundingClientRect = () => new DOMRect(0, 0, 560, 210)
@@ -445,6 +468,7 @@ describe('EndpaperScreen: the table, the picture, the gestures', () => {
   })
 
   it('a drag: the left button only, captured, after 4 px, its own pointer; each drag one step', () => {
+    zoomFront()
     render(<EndpaperScreen side="front" />)
     fireEvent.click(need(paper()))
     const r = ring()
