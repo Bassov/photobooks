@@ -27,6 +27,21 @@ const PAGE_TEN = [
   'Landscape + two portraits',
   'Hero + grid',
 ]
+/** The kit's spread layouts in its catalogue order (`uikit/src/book/demo/layouts.ts` `LAYOUTS`, board 04). */
+const KIT_LAYOUTS = [
+  'Full bleed',
+  'One per page',
+  'Hero + two',
+  'Hero + grid',
+  'Panorama',
+  'Three across',
+  'Framed single',
+  'Offset pair',
+  'Two portraits',
+  'Landscape + two portraits',
+  'Wave and two',
+  'Three tall',
+]
 /** Page 1's frames stand 3 mm right of page 20's (the inside margin), drawn on a 280 mm page 100 px wide; a full
  *  bleed does not move. */
 const SHIFT = PAGE_TEN.map((name) =>
@@ -353,6 +368,12 @@ for (const size of SIZES) {
           els.map((e) => e.getAttribute('aria-label')),
         ),
       )
+      // Q-54: a spread's tiles read in the kit's board 04 order (`LAYOUTS`), filtered to the ones the spread offers
+      const names = await sheet(page)
+        .locator('.pk-lsheet-name')
+        .allTextContents()
+      expect(names).toEqual(KIT_LAYOUTS.filter((name) => names.includes(name)))
+      expect(names.slice(0, 6)).toEqual(KIT_LAYOUTS.slice(0, 6))
       // (the kit Stepper's fields carry an empty `title`: no tooltip)
       await expect(sheet(page).locator('[title]:not([title=""])')).toHaveCount(
         0,
