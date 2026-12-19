@@ -487,11 +487,12 @@ test.describe('polka master tags', () => {
       },
       { count: 'raw', label: 'T9 scroll run', root: plan },
     )
-    const share =
-      run.frames.filter((f) => f.ms > 16.7 + 1).length / run.frames.length
+    // the first frame waits from the run's start to its first rAF: not counted
+    const frames = run.frames.slice(1).map((f) => f.ms)
+    const share = frames.filter((f) => f > 16.7 + 1).length / frames.length
     const note = `share ${share.toFixed(3)} — ${run.note}`
     expect(share, note).toBeLessThanOrEqual(0.05)
-    expect(run.worst, note).toBeLessThanOrEqual(50)
+    expect(Math.max(...frames), note).toBeLessThanOrEqual(50)
     // only the rows in view draw their papers
     const drawn = await spreads(page).locator('.po-paper').count()
     expect(drawn).toBeLessThan(61)
