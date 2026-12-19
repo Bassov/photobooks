@@ -18,6 +18,8 @@ import {
   fieldText,
   putIn,
   titlesAfter,
+  type Put,
+  type TitleTag,
 } from './textModel'
 
 /* A text frame's Text section in Design (Spec rd-prod-w3 §10 P27d): the kit's `TextSection` over the book. Style and
@@ -49,6 +51,8 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
   const hidden = useHidden(frame.id)
   // the field's stay: one history key from its focus to its blur
   const stay = useRef('')
+  // the `Title` chips the stay took out: the field's own undo brings them back with their tags
+  const kept = useRef<TitleTag[]>([])
   const spreadId = spread.id
   const frameId = frame.id
   const text = fieldText(frame.content)
@@ -65,12 +69,19 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
     return true
   }
 
-  const write = (next: string, key: string) => {
+  const write = (next: string, key: string, put?: Put) => {
     const words = goLive(next, key) ? next : wordsOnly(next)
-    // each `Title` chip keeps its own tag (M349); a new one (`Insert`, at the end) is the book's title
-    const titles = titlesAfter(frame.content, words, []).tags
+    // each `Title` chip keeps its own tag (M349): one the stay took out comes back with its tag through the field's
+    // own undo, as on the page (M353); a new one (`Insert`, at the end) is the book's title
+    const titles = titlesAfter(frame.content, words, kept.current, put)
+    kept.current = titles.kept
     dispatchBookOp(
-      { type: 'editText', spreadId, frameId, text: bookText(words, titles) },
+      {
+        type: 'editText',
+        spreadId,
+        frameId,
+        text: bookText(words, titles.tags),
+      },
       key,
     )
   }
@@ -79,7 +90,12 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
     const typing = getTyping()
     const field = document.querySelector<HTMLTextAreaElement>(PAGE_FIELD)
     if (typing?.frameId !== frameId || field === null) {
-      write(text + partChar(part), newKey())
+      const next = text + partChar(part)
+      write(next, newKey(), {
+        titles: [BOOK_TITLE],
+        from: text.length,
+        to: next.length,
+      })
       return
     }
     // typed in on the page: at its caret, in place of its pick, in the stay's one step (the field's `input` lands it)
@@ -88,7 +104,9 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
   }
 
   const onFocus = (e: FocusEvent) => {
-    if (e.target.getAttribute('role') === 'textbox') stay.current = newKey()
+    if (e.target.getAttribute('role') !== 'textbox') return
+    stay.current = newKey()
+    kept.current = []
   }
   const onBlur = (e: FocusEvent) => {
     if (e.target.getAttribute('role') === 'textbox') stay.current = ''
