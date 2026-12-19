@@ -29,12 +29,14 @@ export function TableArea({
 }) {
   const { view } = useView()
   const trim = useSyncExternalStore(subscribeBookStore, readTrim, readTrim)
-  const sentence = useTableStatus()
+  const line = useTableStatus()
   const status =
-    sentence === null
+    line === null
       ? null
       : {
-          text: statusParts(sentence).map((part, i) =>
+          id: line.id,
+          out: line.out,
+          text: statusParts(line.sentence).map((part, i) =>
             part.live ? <b key={i}>{part.text}</b> : part.text,
           ),
         }

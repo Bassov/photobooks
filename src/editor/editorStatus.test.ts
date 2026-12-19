@@ -5,10 +5,13 @@ import {
   fillBookStatus,
   flashEditorStatus,
   getEditorStatus,
+  getEditorStatusLine,
   guideStatus,
   isStatusPillVisible,
   STATUS_FRAME_DRAG,
+  STATUS_OUT_MS,
   setEditorStatus,
+  statusOutlastsSave,
   subscribeEditorStatus,
   unplacedFromSpreadStatus,
 } from './editorStatus'
@@ -152,19 +155,126 @@ describe('editorStatus', () => {
     )
   })
 
+  it('starts with an empty, standing line', async () => {
+    vi.resetModules()
+    const fresh = await import('./editorStatus')
+    expect(fresh.getEditorStatusLine()).toEqual({
+      text: '',
+      out: false,
+      id: 0,
+    })
+  })
+
   it('flashes a status and clears it only while it is still shown', () => {
     vi.useFakeTimers()
+    const notified = vi.fn()
+    const stop = subscribeEditorStatus(notified)
     try {
       flashEditorStatus('Copied frame', 100)
       vi.advanceTimersByTime(99)
       expect(getEditorStatus()).toBe('Copied frame')
+      const { id } = getEditorStatusLine()
+      expect(getEditorStatusLine().out).toBe(false)
       vi.advanceTimersByTime(1)
+      expect(getEditorStatusLine()).toEqual({
+        text: 'Copied frame',
+        out: true,
+        id,
+      })
+      // the status is gone on time; only the line still paints it, fading
       expect(getEditorStatus()).toBe('')
+      vi.advanceTimersByTime(STATUS_OUT_MS - 1)
+      expect(getEditorStatusLine().text).toBe('Copied frame')
+      expect(notified).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(1)
+      expect(notified).toHaveBeenCalledTimes(3)
+      expect(getEditorStatusLine()).toEqual({
+        text: '',
+        out: false,
+        id: id + 1,
+      })
       flashEditorStatus('Copied frame', 100)
       setEditorStatus('Photo moved')
-      vi.advanceTimersByTime(100)
+      vi.advanceTimersByTime(100 + STATUS_OUT_MS)
       expect(getEditorStatus()).toBe('Photo moved')
+      expect(getEditorStatusLine().out).toBe(false)
     } finally {
+      stop()
+      vi.useRealTimers()
+    }
+  })
+
+  it('a new sentence replaces a fading one at once, whole, under a new id', () => {
+    vi.useFakeTimers()
+    try {
+      const notified = vi.fn()
+      const stop = subscribeEditorStatus(notified)
+      flashEditorStatus('Guide locked', 100)
+      vi.advanceTimersByTime(100)
+      const fading = getEditorStatusLine()
+      expect(fading).toMatchObject({ text: 'Guide locked', out: true })
+      expect(notified).toHaveBeenCalledTimes(2)
+      // a status set to nothing during the fade lets it run
+      setEditorStatus('')
+      expect(getEditorStatusLine()).toBe(fading)
+      flashEditorStatus('Guide locked', 100)
+      expect(getEditorStatusLine()).toEqual({
+        text: 'Guide locked',
+        out: false,
+        id: fading.id + 1,
+      })
+      // the sentence said again stands its whole time again
+      vi.advanceTimersByTime(99)
+      expect(getEditorStatusLine().out).toBe(false)
+      vi.advanceTimersByTime(1)
+      expect(getEditorStatusLine().out).toBe(true)
+      setEditorStatus('Photo moved')
+      expect(getEditorStatusLine()).toEqual({
+        text: 'Photo moved',
+        out: false,
+        id: fading.id + 2,
+      })
+      vi.advanceTimersByTime(STATUS_OUT_MS)
+      expect(getEditorStatus()).toBe('Photo moved')
+      // a standing sentence changes in place (same id)
+      setEditorStatus('Photos swapped')
+      expect(getEditorStatusLine().id).toBe(fading.id + 2)
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a pill status or a flashed sentence in its time outlasts a background save', () => {
+    vi.useFakeTimers()
+    try {
+      setEditorStatus('Photo moved')
+      expect(statusOutlastsSave()).toBe(false)
+      setEditorStatus(STATUS_FRAME_DRAG)
+      expect(statusOutlastsSave()).toBe(true)
+      flashEditorStatus('Guide locked', 100)
+      expect(statusOutlastsSave()).toBe(true)
+      vi.advanceTimersByTime(100)
+      expect(statusOutlastsSave()).toBe(false)
+      flashEditorStatus('Guide locked', 100)
+      setEditorStatus('Photo moved')
+      expect(statusOutlastsSave()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('under reduced motion a flashed sentence goes at once, no fade', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    try {
+      flashEditorStatus('Guide locked', 100)
+      vi.advanceTimersByTime(100)
+      expect(getEditorStatusLine()).toMatchObject({ text: '', out: false })
+    } finally {
+      vi.unstubAllGlobals()
       vi.useRealTimers()
     }
   })
