@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { LAYOUTS, TEMPLATES, type Layout } from "./layouts"
 import { PAGE_OWN, PAGE_TEMPLATES, pageLayouts, type PageSide } from "./pageLayouts"
 import { onSpread } from "./singleBook"
-import { type SheetHeld, type SheetStart, useSheet } from "./useSheet"
+import { freshId, type SheetBook, type SheetHeld, type SheetStart, useSheet } from "./useSheet"
 
 afterEach(cleanup)
 
@@ -207,5 +207,53 @@ describe("useSheet on a pair, as before", () => {
     const pair = need(LAYOUTS[0])
     const { result } = renderHook(() => useSheet(pair, { templates: [] }))
     expect(result.current.carry().lists).toEqual({ pair: [], page: PAGE_TEMPLATES })
+  })
+})
+
+describe("the book's templates across the pager's turn (M356)", () => {
+  /** BookDemo's store, held above the frames: each set is seen on the next render. */
+  function bookStore(): SheetBook {
+    const b: SheetBook = {
+      lists: null,
+      setLists: (next) => {
+        b.lists = next(b.lists)
+      },
+      made: { current: 0 },
+    }
+    return b
+  }
+
+  it("gives an id no template of either list has, counting on", () => {
+    const pair: Layout = { id: "template-new-1", name: "Template 3", frames: [] }
+    const page: Layout = { id: "template-new-2", name: "Template 4", frames: [] }
+    const made = { current: 0 }
+    expect(freshId({ pair: [pair], page: [page] }, made)).toBe("template-new-3")
+    expect(freshId({ pair: [pair], page: [page] }, made)).toBe("template-new-4")
+  })
+
+  it("a save on the next pair is a new template; Delete there removes only it and Undo after another turn restores it", () => {
+    const book = bookStore()
+    const toasts: { text: string; undo?: () => void }[] = []
+    const notify = (t: { text: string; undo?: () => void }) => toasts.push(t)
+    const first = need(LAYOUTS[0])
+    const a = renderHook(() => useSheet(first, {}, notify, { layout: first, keep: vi.fn(), book }))
+    act(() => a.result.current.save())
+    a.rerender()
+    const carried = a.result.current.carry()
+    a.unmount()
+    const second = need(LAYOUTS[1])
+    const b = renderHook(() => useSheet(second, carried, notify, { layout: second, keep: vi.fn(), book }))
+    act(() => b.result.current.save())
+    b.rerender()
+    expect(b.result.current.templates.map((t) => t.name)).toEqual([...TEMPLATES.map((t) => t.name), "Template 3", "Template 4"])
+    const [, , saved, next] = b.result.current.templates
+    expect(need(next).id).not.toBe(need(saved).id)
+    expect(b.result.current.naming).toBe(need(next).id)
+    act(() => b.result.current.remove(need(next).id))
+    b.rerender()
+    expect(ids(b.result.current.templates)).toEqual([...ids(TEMPLATES), need(saved).id])
+    b.unmount()
+    act(() => need(toasts[0]?.undo)())
+    expect(ids(need(book.lists).pair)).toEqual([...ids(TEMPLATES), need(saved).id, need(next).id])
   })
 })

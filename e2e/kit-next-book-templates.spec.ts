@@ -398,3 +398,120 @@ test.describe('LS08 No templates', () => {
     await expect(title).toHaveText('No templates for 2 photos')
   })
 })
+
+// M356 (rd-prod-w2 p9, Round 136): the book demo's templates, toasts and sheet across the pager's turn and the
+// whole book, as prod keeps them. The Designer's repro: `spread-list-panel` Book, the fourth cell opened.
+test.describe('M356 the book demo across the pager’s turn', () => {
+  const spreadBar = (page: Page) =>
+    page.getByRole('toolbar', { name: 'Spread' })
+  const pagerLabel = (page: Page) => spreadBar(page).locator('.pk-pager-label')
+  const status = (page: Page) => page.getByText(/^Already in My templates/)
+
+  async function openPair(page: Page) {
+    await page.goto(`${NEXT}#/full/spread-list-panel?scenario=Book`)
+    await expect(page.locator('.pk-fp-cell').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await page
+      .locator('.pk-fp-cell')
+      .nth(3)
+      .locator('.pk-fp-paper')
+      .first()
+      .dblclick()
+    await expect(spreadBar(page)).toBeVisible()
+    await spreadBar(page).getByRole('button', { name: 'All layouts' }).click()
+    await expect(sheet(page)).toBeVisible()
+  }
+
+  async function saveNamed(page: Page, name: string) {
+    await sheet(page).getByRole('button', { name: 'Save as template' }).click()
+    await expect(field(page)).toBeFocused()
+    await expect(field(page)).toHaveValue(name)
+    await page.keyboard.press('Enter')
+    await expect(field(page)).toHaveCount(0)
+  }
+
+  async function turn(page: Page) {
+    const was = (await pagerLabel(page).textContent()) ?? ''
+    await spreadBar(page).locator('.pk-pager-btn').nth(1).click()
+    await expect(pagerLabel(page)).not.toHaveText(was)
+    await expect(sheet(page)).toBeVisible()
+  }
+
+  async function remove(page: Page, name: string) {
+    await more(page, name).click()
+    await menu(page).getByRole('menuitem', { name: 'Delete' }).click()
+  }
+
+  test('save, the next pair, another layout saved: Template 3 and Template 4, the name open; Delete removes only the second', async ({
+    page,
+  }) => {
+    await openPair(page)
+    await saveNamed(page, 'Template 3')
+    await turn(page)
+    await tab(page, /^All/).click()
+    await sheet(page)
+      .getByRole('radiogroup', { name: 'Layouts' })
+      .getByRole('radio', { name: 'Offset pair', exact: true })
+      .click()
+    await saveNamed(page, 'Template 4')
+    expect(await names(mine(page))).toEqual([
+      'Wave and two',
+      'Three tall',
+      'Template 3',
+      'Template 4',
+    ])
+    await expect(tab(page, /^My templates/)).toHaveText('My templates4')
+    await remove(page, 'Template 4')
+    expect(await names(mine(page))).toEqual([
+      'Wave and two',
+      'Three tall',
+      'Template 3',
+    ])
+    await expect(tab(page, /^My templates/)).toHaveText('My templates3')
+  })
+
+  test('the Delete toast stays through the turn and its Undo puts the template back on the next pair', async ({
+    page,
+  }) => {
+    await openPair(page)
+    await saveNamed(page, 'Template 3')
+    await remove(page, 'Template 3')
+    const deleted = toast(page).filter({ hasText: '“Template 3” deleted' })
+    await expect(deleted).toHaveCount(1)
+    await turn(page)
+    await expect(deleted).toHaveCount(1)
+    await expect(tab(page, /^My templates/)).toHaveText('My templates2')
+    await deleted.getByRole('button', { name: 'Undo' }).click()
+    expect(await names(mine(page))).toEqual([
+      'Wave and two',
+      'Three tall',
+      'Template 3',
+    ])
+    await expect(tab(page, /^My templates/)).toHaveText('My templates3')
+  })
+
+  test('Whole book with the status standing, then the same pair: the sheet closed, no status', async ({
+    page,
+  }) => {
+    await openPair(page)
+    await saveNamed(page, 'Template 3')
+    await sheet(page).getByRole('button', { name: 'Save as template' }).click()
+    await expect(status(page)).toHaveText(
+      'Already in My templates as “Template 3”',
+    )
+    await page.getByRole('button', { name: 'Whole book' }).first().click()
+    await expect(spreadBar(page)).toHaveCount(0)
+    await page
+      .locator('.pk-fp-cell')
+      .nth(3)
+      .locator('.pk-fp-paper')
+      .first()
+      .dblclick()
+    await expect(spreadBar(page)).toBeVisible()
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(status(page)).toHaveCount(0)
+    await expect(
+      spreadBar(page).getByRole('button', { name: 'All layouts' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+  })
+})
