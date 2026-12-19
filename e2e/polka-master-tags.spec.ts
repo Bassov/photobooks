@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures/coverage'
 import { pixelsAt } from './fixtures/paintProbe'
 import { dispatch, openProduct } from './fixtures/polkaBookSettings'
+import { measureFrames } from './perf/frames'
 
 /* Master tags on the whole book's spreads and the carried master (Designer Spec rd-prod-w4 §6 P31b, Musts T4,
    T6–T9; kit `#/full/master-tag`, `#/full/masters-row` "Master carried"): kit `TagMenu` on every spread in Design,
@@ -476,31 +477,21 @@ test.describe('polka master tags', () => {
       el.scrollTop = 200
       el.scrollTop = 0
     })
-    const frames = await plan.evaluate(
-      (el) =>
-        new Promise<number[]>((resolve) => {
-          const out: number[] = []
-          const end = el.scrollHeight - el.clientHeight
-          const t0 = performance.now()
-          let last = t0
-          const step = (now: number) => {
-            out.push(now - last)
-            last = now
-            const k = Math.min(1, (now - t0) / 3000)
-            el.scrollTop = end * k
-            if (k < 1) requestAnimationFrame(step)
-            else resolve(out.slice(1))
-          }
-          requestAnimationFrame(step)
-        }),
+    const run = await measureFrames(
+      page,
+      (el) => {
+        const end = el.scrollHeight - el.clientHeight
+        return (since) => {
+          el.scrollTop = end * Math.min(1, since / 3000)
+        }
+      },
+      { count: 'raw', label: 'T9 scroll run', root: plan },
     )
-    const long = frames.filter((f) => f > 16.7 + 1).length
-    test.info().annotations.push({
-      type: 'frame-budget',
-      description: `share=${(long / frames.length).toFixed(3)} max=${Math.max(...frames).toFixed(1)} frames=${String(frames.length)}`,
-    })
-    expect(long / frames.length).toBeLessThanOrEqual(0.05)
-    expect(Math.max(...frames)).toBeLessThanOrEqual(50)
+    const share =
+      run.frames.filter((f) => f.ms > 16.7 + 1).length / run.frames.length
+    const note = `share ${share.toFixed(3)} — ${run.note}`
+    expect(share, note).toBeLessThanOrEqual(0.05)
+    expect(run.worst, note).toBeLessThanOrEqual(50)
     // only the rows in view draw their papers
     const drawn = await spreads(page).locator('.po-paper').count()
     expect(drawn).toBeLessThan(61)

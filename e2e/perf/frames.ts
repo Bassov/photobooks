@@ -80,6 +80,8 @@ export interface FrameRun {
   loafs: Loaf[]
   /** Frames the step ran on (the last one included). */
   ticks: number
+  /** Per tick: the main thread's work for it, from its rAF to the first task after the frame, ms. */
+  work: number[]
   median: number
   /** The worst frame the `count` reads (0 when `ours` reads none). */
   worst: number
@@ -113,6 +115,7 @@ interface LoopResult {
   frames: number[]
   stamps: number[]
   ticks: number
+  work: number[]
 }
 
 /** Self-contained for `page.evaluate`: the rAF loop, one `step` per frame. */
@@ -127,9 +130,17 @@ function browserFrameLoop(args: {
       frames: [],
       stamps: [],
       ticks: 0,
+      work: [],
+    }
+    const after = new MessageChannel()
+    let frameAt = 0
+    after.port1.onmessage = () => {
+      out.work.push(performance.now() - frameAt)
     }
     let prev = out.t0
     const tick = (now: number) => {
+      frameAt = performance.now()
+      after.port2.postMessage(0)
       if (now > out.t0) {
         out.frames.push(now - prev)
         out.stamps.push(now)
@@ -140,6 +151,7 @@ function browserFrameLoop(args: {
       if (now - out.t0 < args.ms) requestAnimationFrame(tick)
       else
         setTimeout(() => {
+          after.port1.close()
           done(out)
         }, args.settleMs)
     }
@@ -205,6 +217,7 @@ export function summarizeFrames(
       top: x.top,
     })),
     ticks: loop.ticks,
+    work: loop.work,
     median: median(loop.frames),
     worst,
     worstRaw,
