@@ -132,17 +132,19 @@ export function Picture({ src, className, style, onLoad, onError, onTransitionEn
   /* A picture complete before the first paint (the memory cache) shows without the fade: the attributes are written
      on the element here, before the paint. Only at the element's first commit with this address: a later render can
      land after the file is in (`complete`) but before its `load` task, and that picture has been waiting on screen,
-     so it fades. */
+     so it fades. What the element was drawn with decides, not the store: two places given the same new address in
+     one commit both render `wait`; the first one's ref notes it there, and the second, already complete, would
+     otherwise keep `wait` (opacity 0) for a frame until the store's re-render reaches it. */
   const ref = (el: HTMLImageElement | null) => {
     main.current = el
     if (!el || !asked || checked.get(el) === src) return
     checked.set(el, src)
-    if (stateOf(src) === "there") return
+    if (el.dataset.pic === "there") return
     if (el.complete && el.naturalWidth > 0) {
       el.dataset.pic = "there"
       el.dataset.still = ""
       setShown((s) => (s.src === src && !s.still ? { ...s, still: true } : s))
-      note(src, "there")
+      if (stateOf(src) !== "there") note(src, "there")
     }
   }
 

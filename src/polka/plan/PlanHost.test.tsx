@@ -109,6 +109,24 @@ function endAt(container: HTMLElement, side: 'front' | 'back'): HTMLElement {
   return cell
 }
 
+/** The thumb `img` lands at its natural `width` × `height` (happy-dom decodes nothing). */
+function loadThumb(
+  img: HTMLImageElement | null | undefined,
+  width: number,
+  height: number,
+) {
+  if (img === null || img === undefined) throw new Error('no picture')
+  Object.defineProperty(img, 'naturalWidth', {
+    value: width,
+    configurable: true,
+  })
+  Object.defineProperty(img, 'naturalHeight', {
+    value: height,
+    configurable: true,
+  })
+  fireEvent.load(img)
+}
+
 /** The kit's front face in the Cover cell. */
 function frontAt(container: HTMLElement): Element {
   const front = paperAt(container, 0).querySelector('.pk-cover')
@@ -424,6 +442,7 @@ describe('PlanHost', () => {
     // zooms by shorthand (the polka tree's T3 reads a written zoom key as the interface's size)
     const zoom = 4
     seed('ph', { zoom, center: { x: 0.5, y: 0.5 } })
+    stubLayout()
     const { container } = render(<PlanHost />)
     act(() => {
       setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
@@ -433,6 +452,8 @@ describe('PlanHost', () => {
       expect(front()?.getAttribute('src')).toMatch(/^blob:/)
     })
     const thumb = front()
+    // a 640 × 427 thumb across a 266 × 99.75 cell at 400 % is drawn ×1.66 its own pixels
+    loadThumb(thumb, 640, 427)
     act(() => {
       sharp.set('ph', 'blob:sharp-ph')
     })
@@ -441,9 +462,55 @@ describe('PlanHost', () => {
     })
     // the same element: no empty frame between the two files
     expect(front()).toBe(thumb)
+    // the sharp file landing is not the thumb's size: it stays
+    loadThumb(front(), 2560, 1707)
+    expect(front()?.getAttribute('src')).toBe('blob:sharp-ph')
     expect(front()?.parentElement?.style.transform).toBe(
       'translate(0.000%, 0.000%) scale(4)',
     )
+  })
+
+  it('an endpaper cell its thumb covers keeps the thumb: no sharp file decoded into the whole book (INP)', async () => {
+    seed('ph')
+    stubLayout()
+    const { container } = render(<PlanHost />)
+    act(() => {
+      setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
+    })
+    const front = () => cellsOf(container)[1]?.querySelector('img')
+    await waitFor(() => {
+      expect(front()?.getAttribute('src')).toMatch(/^blob:/)
+    })
+    const thumbSrc = front()?.getAttribute('src')
+    // as laid, a 640 × 427 thumb across a 266 × 99.75 cell is drawn at 0.42 of its pixels
+    loadThumb(front(), 640, 427)
+    act(() => {
+      sharp.set('ph', 'blob:sharp-ph')
+    })
+    expect(front()?.getAttribute('src')).toBe(thumbSrc)
+  })
+
+  it('a wide thumb is stretched by the cell’s height: at 120 % a 640 × 100 strip swaps for the sharp file', async () => {
+    // zooms by shorthand, as the M346 case above
+    const zoom = 1.2
+    seed('ph', { zoom, center: { x: 0.5, y: 0.5 } })
+    stubLayout()
+    const { container } = render(<PlanHost />)
+    act(() => {
+      setThumbUrl('ph', new ArrayBuffer(4), 'image/jpeg')
+    })
+    const front = () => cellsOf(container)[1]?.querySelector('img')
+    await waitFor(() => {
+      expect(front()?.getAttribute('src')).toMatch(/^blob:/)
+    })
+    // the cell is ~100 px tall: the strip's 100 px rows drawn ×1.2
+    loadThumb(front(), 640, 100)
+    act(() => {
+      sharp.set('ph', 'blob:sharp-ph')
+    })
+    await waitFor(() => {
+      expect(front()?.getAttribute('src')).toBe('blob:sharp-ph')
+    })
   })
 
   it('an endpaper cell shows its sheet’s crop; with one paper the back shows the front’s (M336)', async () => {

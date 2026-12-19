@@ -12,6 +12,9 @@ import {
 } from '../../editor/bookStore'
 import { getProblemRevisionSnapshot } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
+import { getThumbUrl, subscribeThumb } from '../../editor/thumbCache'
+import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
+import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
 import type { Book } from '../../core'
 import { Paper, type PaperParts } from '../editor/paper/Paper'
 import { CoverFaceHost } from '../cover/CoverFaceHost'
@@ -22,7 +25,7 @@ import { useMode } from '../editor/state/mode'
 import { open, openCover, openEndpaper } from '../editor/state/view'
 import { asLaid, sheetOf } from '../cover/endpaperModel'
 import { SheetImage } from '../cover/SheetImage'
-import { usePhotoUrl } from '../cover/usePhotoUrl'
+import { useSharpUrl } from '../cover/useSharpUrl'
 import type { CoverCrop } from '../kitCover'
 import { EndpaperPaper, PaperBox, Plan, Slot } from '../kitBook'
 import {
@@ -34,6 +37,7 @@ import {
 } from './paperPlace'
 import { createKitCells } from './planCells'
 import { planWindow } from './planWindow'
+import { thumbBlownUp } from './thumbBlownUp'
 import { spreadActions } from './spreadActions'
 import { CarriedSpread } from './CarriedSpread'
 import { useSpreadCarry } from './useSpreadCarry'
@@ -59,22 +63,66 @@ function CellPaper({
 
 /** An endpaper's photo across its cell under its sheet's crop: the cell is the sheet drawn small, so the picture's
  *  box over the cell is the sheet's over the sheet (the kit's `EndpaperImage`, M336). It draws the file its sheet
- *  draws (`usePhotoUrl`, M321): the thumb at once, the sharp file swapped in once decoded, so a zoomed crop is not
- *  the thumb blown up (M346). */
+ *  draws (M321): the thumb at once (else the DerivedCache's sharpest image of the file), the sharp tier swapped in
+ *  once decoded, so a zoomed crop is not the thumb blown up (M346). The sharp tier is asked for only when the small
+ *  picture, once it is there, is drawn past its own pixels (`thumbBlownUp`): a picture it covers stays as it is, so
+ *  opening the whole book or editing a master under it does not encode, decode and raster a 2560 px file into a
+ *  cell a few hundred px wide (INP). */
 function EndpaperPhoto({
   book,
+  store,
   assetId,
   crop,
 }: {
   book: Book
+  store: PlaceStore
   assetId: string
   crop: CoverCrop | undefined
 }) {
-  const url = usePhotoUrl(book, assetId)
+  const laid = crop ?? asLaid()
+  const thumb = useSyncExternalStore(
+    (fn) => subscribeThumb(assetId, fn),
+    () => getThumbUrl(assetId),
+  )
+  const asset = book.assets[assetId]
+  // no thumb in this session: the sharpest image the DerivedCache holds for the file (as `usePhotoUrl`)
+  const cached = useCachedCoverUrl(
+    asset === undefined ? undefined : tryCacheKeyFromAsset(asset),
+  )
+  const small = thumb ?? cached
+  const place = useSyncExternalStore(store.subscribe, store.get, store.get)
+  // the small picture's own size, read when it lands (never the sharp file's)
+  const [natural, setNatural] = useState<{ width: number; height: number }>()
+  const { widthMm, heightMm } = book.settings.trim
+  const { zoom, turn } = laid
+  const blown =
+    natural !== undefined &&
+    thumbBlownUp({
+      boxWidth: place.width,
+      boxHeight: (place.width * heightMm) / (2 * widthMm),
+      naturalWidth: natural.width,
+      naturalHeight: natural.height,
+      percent: zoom,
+      turn,
+      dpr: window.devicePixelRatio,
+    })
+  const url = useSharpUrl(blown ? assetId : undefined) ?? small
   if (url === undefined) {
     return null
   }
-  return <SheetImage src={url} crop={crop ?? asLaid()} />
+  return (
+    <SheetImage
+      src={url}
+      crop={laid}
+      onLoad={(img) => {
+        if (img.getAttribute('src') !== small) return
+        setNatural({
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        })
+      }}
+    />
+  )
 }
 
 /** Measures the grid: a pair's width that fits the cell's paper (the book's spread aspect in the kit's box) and the
@@ -197,6 +245,7 @@ export function PlanHost() {
                 {sheet.assetId === undefined ? null : (
                   <EndpaperPhoto
                     book={book}
+                    store={store}
                     assetId={sheet.assetId}
                     crop={sheet.crop}
                   />
