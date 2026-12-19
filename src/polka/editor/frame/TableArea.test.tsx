@@ -8,9 +8,16 @@ import {
   STATUS_FRAME_DRAG,
   STATUS_OUT_MS,
 } from '../../../editor/editorStatus'
+import type { SheetSaid } from '../layouts/useSheet'
 import { open, resetView } from '../state/view'
 import { spreadBox } from './place'
 import { TableArea } from './TableArea'
+
+/** The Layouts sheet's line (M351): what `useSheetSaid` gives the table. */
+const sheet = vi.hoisted(() => ({ said: null as SheetSaid | null }))
+vi.mock('../layouts/useSheet', () => ({
+  useSheetSaid: () => sheet.said,
+}))
 
 const TRIM = { widthMm: 280, heightMm: 210 }
 const LOCKED = 'This frame is locked. Ctrl L unlocks it'
@@ -40,6 +47,7 @@ afterEach(() => {
   resetView()
   resetBookStore()
   setEditorStatus('')
+  sheet.said = null
   vi.unstubAllGlobals()
 })
 
@@ -54,6 +62,28 @@ function draw() {
 }
 
 describe('TableArea', () => {
+  it('the Layouts sheet’s sentence stands on the status line when no gesture speaks; a gesture’s line comes first', () => {
+    sheet.said = { text: 'Already in My templates as “Trip”', id: 1 }
+    const { rerender } = draw()
+    const line = screen.getByRole('status')
+    expect(line.textContent).toBe('Already in My templates as “Trip”')
+    expect(line.className).toBe('pk-status pk-table-status')
+    act(() => {
+      setEditorStatus(LOCKED)
+    })
+    expect(screen.getByRole('status').textContent).toBe(LOCKED)
+    act(() => {
+      setEditorStatus('')
+    })
+    sheet.said = null
+    rerender(
+      <TableArea over={<p>Over the table</p>}>
+        <p>On the table</p>
+      </TableArea>,
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it("puts the status line where it is asked (M338: 34 under Design's rulers), the kit's 12 by default", () => {
     const top = () =>
       document

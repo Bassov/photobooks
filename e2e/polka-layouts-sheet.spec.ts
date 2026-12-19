@@ -685,6 +685,24 @@ for (const size of SIZES) {
         'Closing photo',
       ])
       await expect(page.locator('.pk-menu-pop')).toHaveCount(0)
+      // M352: Delete leaves the kit's toast `“<name>” deleted` with Undo, which puts the tile back in its place
+      await menuRow('Delete')
+      await expect(cells.locator('.pk-tcell-name')).toHaveText(['Last page'])
+      await expect(sheetTab(page, /^My templates/)).toHaveText('My templates1')
+      const toast = page
+        .getByRole('status')
+        .filter({ hasText: '“Closing photo” deleted' })
+      await expect(toast).toBeVisible()
+      expect(await onTop(toast)).toBe(true)
+      const undo = toast.getByRole('button', { name: 'Undo' })
+      expect(await onTop(undo)).toBe(true)
+      await undo.click()
+      await expect(cells.locator('.pk-tcell-name')).toHaveText([
+        'Last page',
+        'Closing photo',
+      ])
+      await expect(sheetTab(page, /^My templates/)).toHaveText('My templates2')
+      await expect(toast).toHaveCount(0)
       await menuRow('Delete')
       await expect(cells.locator('.pk-tcell-name')).toHaveText(['Last page'])
       await expect(sheetTab(page, /^My templates/)).toHaveText('My templates1')
@@ -694,6 +712,50 @@ for (const size of SIZES) {
         'aria-checked',
         'true',
       )
+    })
+
+    test('Y12 Save as template again on page 20: the status line `Already in My templates as “Template 1”` (M351) until the sheet closes', async ({
+      page,
+    }) => {
+      await openBook(page, size)
+      await turnTo(page, 10)
+      await openSheet(page)
+      await save(page).click()
+      const field = sheet(page).locator('input.pk-tcell-fld')
+      await expect(field).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(sheetTab(page, /^My templates/)).toHaveText('My templates1')
+      const line = page.locator('.pk-table-status')
+      await expect(line).toHaveCount(0)
+      await save(page).click()
+      await expect(sheetTab(page, /^My templates/)).toHaveText('My templates1')
+      await expect(line).toHaveText('Already in My templates as “Template 1”')
+      await expect(line).toHaveAttribute('role', 'status')
+      // the kit's line: 28 high, 12.5px/500 ink-2 on the status paper, radius 8; painted (it takes no pointer, so
+      // the pixels of its box, not a hit test: its paper at the left edge, its ink in the words)
+      expect(Math.abs((await box(line)).height - 28)).toBeLessThanOrEqual(0.5)
+      expect(await css(line, 'font-size')).toBe('12.5px')
+      expect(await css(line, 'font-weight')).toBe('500')
+      expect(await css(line, 'color')).toBe('rgb(91, 95, 89)')
+      expect(await css(line, 'border-top-left-radius')).toBe('8px')
+      const words = await box(line)
+      const across = Array.from(
+        { length: Math.floor(words.width / 2) },
+        (_, i) => ({
+          x: i * 2,
+          y: 14,
+        }),
+      )
+      await expect
+        .poll(async () => {
+          const px = await pixelsAt(line, across)
+          const dark = px.filter((p) => (p[0] ?? 255) < 160).length
+          return [px[2]?.slice(0, 3), dark > 5]
+        })
+        .toEqual([[250, 251, 248], true])
+      await allLayouts(page).click()
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(line).toHaveCount(0)
     })
 
     test('Y11 Contact sheet 3 × 2 on page 20: six frames 77 × 84.5 mm, the photo in the first, nothing pressed, one step', async ({
