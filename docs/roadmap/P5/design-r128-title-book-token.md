@@ -7,7 +7,7 @@ Status: done
 
 ## Scope
 
-- [ ] **M347** Polka's live part `Title` prints the book's title, not the named photo's (Designer parity rd-prod-w3 p9). Designer decision: `{title}` (old editor's text) keeps what it prints; Polka's `Title` writes a new token `{bookTitle}` that always resolves to the book's title, with or without a named photo, on the page, in the PDF and on the site.
+- [x] **M347** Polka's live part `Title` prints the book's title, not the named photo's (Designer parity rd-prod-w3 p9). Designer decision: `{title}` (old editor's text) keeps what it prints; Polka's `Title` writes a new token `{bookTitle}` that always resolves to the book's title, with or without a named photo, on the page, in the PDF and on the site.
 - Files: `src/core/text/resolveText.ts` (+test), `src/polka/editor/design/text/textModel.ts` (+test), `src/polka/editor/masters/items/changes.ts` / `itemsModel.ts` (a lone `{bookTitle}` is a running head too, +tests), `src/core/schema.ts` comment; one check in `e2e/polka-design-text-panel.spec.ts`.
 - Out: `uikit/**` (kit is right); live lanes' files (`e2e/polka-master-texts.spec.ts`, `src/render/SpreadView.tsx`, …).
 - **Browser check:** Design mode, text frame with `From photo` = a photo with its own title, insert `Title` → the page shows the book's title; the field shows the `Title` chip.
