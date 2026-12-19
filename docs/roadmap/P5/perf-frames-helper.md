@@ -9,10 +9,10 @@ Process P-20261219-1705-1 (part 1 of 2): the new-tree frame gates hand-roll thei
 
 ## Scope
 
-- [ ] `e2e/perf/frames.ts`: `measureFrames(page, run, { count: 'raw' | 'ours' })` returns per-frame duration plus main-thread / scripts / style+layout / render ms (from LoAF), and median, worst and long-frame share; attaches `perf-frames.json` (the full array) through `testInfo.attach`; a failing expect message lists the 3 slowest frames with their split. Reuses `e2e/perf/perfFixture.ts` (LoAF observer, attach).
-- [ ] `e2e/kit-shelf-frames.spec.ts` (P1/P2) and `e2e/polka-site-shelf.spec.ts` (S4) move onto the helper; every number and what each line counts stays (kit-shelf P1/P2 and S4 (c) count `ours`, the rest `raw`).
-- [ ] `pnpm perf:ci-like <spec>`: runs one spec pinned (taskset) to the CI perf lane's core count with the same Chromium flags, 3 repeats.
-- [ ] `docs/agent-loop.md` reference line: on a perf red, read `perf-frames.json` from the run's artifacts or run `pnpm perf:ci-like`.
+- [x] `e2e/perf/frames.ts`: `measureFrames(page, run, { count: 'raw' | 'ours' })` returns per-frame duration plus main-thread / scripts / style+layout / render ms (from LoAF), and median, worst and long-frame share; attaches `perf-frames.json` (the full array) through `testInfo.attach`; a failing expect message lists the 3 slowest frames with their split. Reuses `e2e/perf/perfFixture.ts` (LoAF observer, attach).
+- [x] `e2e/kit-shelf-frames.spec.ts` (P1/P2) and `e2e/polka-site-shelf.spec.ts` (S4) move onto the helper; every number and what each line counts stays (kit-shelf P1/P2 and S4 (c) count `ours`, the rest `raw`).
+- [x] `pnpm perf:ci-like <spec>`: runs one spec pinned (taskset) to the CI perf lane's core count with the same Chromium flags, 3 repeats.
+- [x] `docs/agent-loop.md` reference line: on a perf red, read `perf-frames.json` from the run's artifacts or run `pnpm perf:ci-like`.
 - **Browser check:** none (e2e infrastructure only; no UI change).
 
 ## Done when
