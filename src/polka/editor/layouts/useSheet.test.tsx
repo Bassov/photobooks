@@ -53,6 +53,20 @@ const PAGE_TEN = [
   'hero-grid',
 ]
 
+/** The kit's `LAYOUTS` order (board 04) of the ten the engine offers: a spread's sheet keeps it (Q-54). */
+const SPREAD_TEN = [
+  'full-bleed',
+  'one-per-page',
+  'hero-two',
+  'hero-grid',
+  'panorama',
+  'three-across',
+  'framed-single',
+  'offset-pair',
+  'two-portraits',
+  'landscape-two-portraits',
+]
+
 const photo = (id: string, assetId: string, x: number): Frame =>
   makeFrame({ id, assetId, rect: { x, y: 20, width: 100, height: 80 } })
 
@@ -159,7 +173,7 @@ describe('useSheet: the tiles', () => {
     expect(sheet().custom).toBeNull()
   })
 
-  it('a pair: the engine’s merged list, by photo count upward; a merged layout presses its stand-in', () => {
+  it('a pair: the engine’s merged list in the kit’s catalogue order (Q-54); a merged layout presses its stand-in', () => {
     // an upright book: there Two portraits is One per page within its margins
     const upright = bookOf({ templateId: 'two-portraits' })
     load({
@@ -168,12 +182,21 @@ describe('useSheet: the tiles', () => {
     })
     const sheet = sheetOf('s1')
     expect(sheet().page).toBe(false)
-    const counts = sheet().tiles.map((t) => t.frames.length)
-    expect(counts).toEqual([...counts].sort((a, b) => a - b))
-    expect(ids(sheet().tiles)).not.toContain('two-portraits')
-    expect(sheet().tiles[0]?.id).toBe('full-bleed')
+    expect(ids(sheet().tiles)).toEqual(
+      SPREAD_TEN.filter((id) => id !== 'two-portraits'),
+    )
     expect(sheet().counts.all).toBe(sheet().tiles.length)
     expect(sheet().pressed).toBe('one-per-page')
+  })
+
+  it('a spread’s chip keeps the kit’s catalogue order of its subset (Q-54)', () => {
+    const sheet = sheetOf('s1')
+    act(() => {
+      sheet().setChip('2')
+    })
+    const shown = ids(sheet().tiles)
+    expect(shown).toEqual(SPREAD_TEN.filter((id) => shown.includes(id)))
+    expect(shown).toEqual(['one-per-page', 'offset-pair', 'two-portraits'])
   })
 
   it('the chips narrow the tiles by photos, `4+` four or more; the counts stay', () => {

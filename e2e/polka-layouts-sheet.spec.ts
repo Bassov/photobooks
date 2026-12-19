@@ -27,6 +27,21 @@ const PAGE_TEN = [
   'Landscape + two portraits',
   'Hero + grid',
 ]
+/** The kit's spread layouts in its catalogue order (`uikit/src/book/demo/layouts.ts` `LAYOUTS`, board 04). */
+const KIT_LAYOUTS = [
+  'Full bleed',
+  'One per page',
+  'Hero + two',
+  'Hero + grid',
+  'Panorama',
+  'Three across',
+  'Framed single',
+  'Offset pair',
+  'Two portraits',
+  'Landscape + two portraits',
+  'Wave and two',
+  'Three tall',
+]
 /** Page 1's frames stand 3 mm right of page 20's (the inside margin), drawn on a 280 mm page 100 px wide; a full
  *  bleed does not move. */
 const SHIFT = PAGE_TEN.map((name) =>
@@ -233,20 +248,23 @@ async function openSheet(page: Page) {
   await expect(allLayouts(page)).toHaveAttribute('aria-pressed', 'true')
 }
 
-/** The step Undo names in its tooltip (React Aria shows it after a pointer move, nothing focused). */
+/** The step Undo names in its tooltip (React Aria shows it after a pointer move, nothing focused). An earlier
+ *  tooltip is gone first: React Aria closes one 500 ms after the pointer leaves, and a hover in the frame where
+ *  that close has fired but not rendered yet opens nothing (Y4's second call came ~550 ms after its first). */
 async function undoName(page: Page): Promise<string> {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement)
       document.activeElement.blur()
   })
   await page.mouse.move(2, 400)
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toHaveCount(0)
   const undo = await box(
     page.locator('header.pk-topbar button[aria-label="Undo"]'),
   )
   await page.mouse.move(undo.x + undo.width / 2, undo.y + undo.height / 2, {
     steps: 2,
   })
-  const tip = page.getByRole('tooltip')
   await expect(tip).toBeVisible()
   const text = (await tip.textContent()) ?? ''
   await page.mouse.move(2, 400)
@@ -353,6 +371,12 @@ for (const size of SIZES) {
           els.map((e) => e.getAttribute('aria-label')),
         ),
       )
+      // Q-54: a spread's tiles read in the kit's board 04 order (`LAYOUTS`), filtered to the ones the spread offers
+      const names = await sheet(page)
+        .locator('.pk-lsheet-name')
+        .allTextContents()
+      expect(names).toEqual(KIT_LAYOUTS.filter((name) => names.includes(name)))
+      expect(names.slice(0, 6)).toEqual(KIT_LAYOUTS.slice(0, 6))
       // (the kit Stepper's fields carry an empty `title`: no tooltip)
       await expect(sheet(page).locator('[title]:not([title=""])')).toHaveCount(
         0,
