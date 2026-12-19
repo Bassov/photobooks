@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r121-status-ruler-copy
+Status: done
 
 ## Scope
 
