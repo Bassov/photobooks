@@ -349,3 +349,64 @@ test('M309 a photo dropped on an endpaper: the sheet draws it across', async ({
   await expectSharpNoBlink(page, page.locator('.pk-endphoto'))
   await expectPaint(page.locator('.pk-endphoto img'), id)
 })
+
+// M336 (item design-r119-endpaper-cell-crop, parity rd-prod-w5 p5): a whole book's endpaper cell is its sheet drawn
+// small, so the photo's box over the cell is the sheet's over the sheet, to 0.001 (the kit's `EndpaperImage`:
+// [0,0,1.5,1.5], [−0.5,−0.5,1.5,1.5], [−3,−3,4,4]).
+
+const endCell = (page: Page, side: 'front' | 'back') => {
+  const cells = page.locator('.pk-fp-cell[data-kind="endpaper"] .pk-fp-paper')
+  return side === 'front' ? cells.first() : cells.last()
+}
+
+/** The photo's box over `place` as fractions of it, once it paints there (its stand-in's colour). */
+async function photoBox(place: Locator, id: string) {
+  await expectPaint(place, id)
+  return place.evaluate((p) => {
+    const at = p.getBoundingClientRect()
+    const pic = p.querySelector('.pk-endphoto > img.pk-pic:not(.pk-pic-under)')
+    if (pic === null) throw new Error('no photo')
+    const box = pic.getBoundingClientRect()
+    return [
+      (box.left - at.left) / at.width,
+      (box.top - at.top) / at.height,
+      box.width / at.width,
+      box.height / at.height,
+    ]
+  })
+}
+
+test('M336 both endpaper cells show their sheet’s crop: 150 % moved and 400 %', async ({
+  page,
+}) => {
+  await openSample(page)
+  const { id } = await tileInView(page)
+  for (const side of ['front', 'back'] as const) {
+    await dispatch(page, { type: 'setEndpaperPhoto', side, assetId: id })
+  }
+  for (const crop of [
+    { zoom: 1.5, center: { x: 0.9, y: 0.9 } },
+    { zoom: 4, center: { x: 0.95, y: 0.95 } },
+  ]) {
+    for (const side of ['front', 'back'] as const) {
+      await dispatch(page, { type: 'setEndpaperCrop', side, crop })
+    }
+    for (const side of ['front', 'back'] as const) {
+      await expect(async () => {
+        await page.keyboard.press('Escape')
+        await expect(coverCell(page)).toBeVisible({ timeout: 1000 })
+      }).toPass()
+      const cell = await photoBox(endCell(page, side), id)
+      await endCell(page, side).click()
+      await expect(paper(page)).toHaveAttribute('data-side', side)
+      await page.mouse.move(2, 2)
+      const sheet = await photoBox(paper(page), id)
+      // zoomed and moved up-left on the sheet, and so in the cell
+      expect(sheet[2]).toBeCloseTo(crop.zoom, 3)
+      expect(sheet[0]).toBeLessThan(0)
+      cell.forEach((v, i) => {
+        expect(Math.abs(v - need(sheet[i], 'ratio'))).toBeLessThanOrEqual(0.001)
+      })
+    }
+  }
+})

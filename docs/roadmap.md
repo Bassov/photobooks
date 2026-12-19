@@ -632,7 +632,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [feature] [polka-cover-photo](roadmap/P5/polka-cover-photo.md) — Bug: /next-roadmap-item polka-cover-photo
 - [ ] [feature] [polka-cover-design-bar](roadmap/P5/polka-cover-design-bar.md) — Bug: /next-roadmap-item polka-cover-design-bar
 - [ ] [lite] [design-r115-cover-crop-range](roadmap/P5/design-r115-cover-crop-range.md) — Bug: /next-roadmap-item design-r115-cover-crop-range
-- [ ] [feature] [design-r119-endpaper-cell-crop](roadmap/P5/design-r119-endpaper-cell-crop.md) — Bug: /next-roadmap-item design-r119-endpaper-cell-crop
+- [ ] [lite] [design-r119-endpaper-cell-crop](roadmap/P5/design-r119-endpaper-cell-crop.md) — Bug: /next-roadmap-item design-r119-endpaper-cell-crop
 - [ ] [feature] [design-r99-site-reader](roadmap/P5/design-r99-site-reader.md) — Bug: /next-roadmap-item design-r99-site-reader
 - [ ] [lite] [design-r96-sample-photos](roadmap/P5/design-r96-sample-photos.md) — Bug: /next-roadmap-item design-r96-sample-photos
 - [ ] [lite] [main-red-complexity-ruletext](roadmap/P5/main-red-complexity-ruletext.md) — Bug: /next-roadmap-item main-red-complexity-ruletext

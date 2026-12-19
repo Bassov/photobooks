@@ -85,6 +85,12 @@ export function shownPaper(book: Book, side: EndpaperSide): Endpaper {
   return book.endpapers[book.settings.endpapers.same ? 'front' : side]
 }
 
+/** A photo as laid: whole, about the sheet's middle (the kit's `NO_CROP`). */
+export function asLaid(): CoverCrop {
+  const zoom = 100
+  return { zoom, x: 0, y: 0, turn: 0 }
+}
+
 /** An endpaper as its screen draws it. */
 export interface Sheet {
   side: EndpaperSide
