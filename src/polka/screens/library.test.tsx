@@ -19,6 +19,7 @@ vi.mock('../../editor/useCachedCoverUrl', () => ({
 
 const { LibraryScreen } = await import('./library')
 const { WelcomeScreen } = await import('./welcome')
+const { hushUnder } = await import('../settings/settingsHost')
 const { forgetListingForTests } = await import('../start/booksView')
 
 afterEach(() => {
@@ -77,6 +78,22 @@ describe('LibraryScreen', () => {
 
     expect((await screen.findByText(words)).textContent).toBe(words)
     expect(places()).toBe(5)
+  })
+
+  it('its toasts leave while Settings is open over it (M341)', async () => {
+    session.listLibraryBooks.mockResolvedValueOnce({
+      ok: false,
+      code: 'corrupted',
+    })
+    session.patch({ surface: 'library', libraryId: 'lib' })
+    render(<LibraryScreen />)
+    await screen.findByText('Could not list books.')
+
+    const stop = hushUnder()
+    await waitFor(() => {
+      expect(toastText()).toEqual([])
+    })
+    stop()
   })
 
   it('Try again reads the listing again', async () => {

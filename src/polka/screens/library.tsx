@@ -4,6 +4,7 @@ import {
   STORAGE_UNAVAILABLE_MESSAGE,
 } from '../../editor/projectSession'
 import { ToastQueue } from '../kit'
+import { useUnderToasts } from '../settings/settingsHost'
 import { BooksScreen } from '../start/BooksScreen'
 import {
   lastListing,
@@ -75,6 +76,7 @@ export function LibraryScreen() {
   const { accessPhase, libraryMissing, libraryId, recentsRevision } =
     useProjectSnapshot()
   const [toasts] = useState(() => new ToastQueue())
+  useUnderToasts(toasts)
   const away = accessPhase === 'permission-required' || libraryMissing
   const { listing, places, relist } = useLibraryListing(
     away ? null : libraryId,
