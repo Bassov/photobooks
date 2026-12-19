@@ -701,6 +701,7 @@ Finished items are deleted from the index (git history is the record); M3 and M4
 - [ ] [lite] [ci-e2e-coverage-kit](roadmap/P5/ci-e2e-coverage-kit.md) — Bug: /next-roadmap-item ci-e2e-coverage-kit
 - [ ] [lite] [main-red-cover-g2](roadmap/P5/main-red-cover-g2.md) — Bug: /next-roadmap-item main-red-cover-g2
 - [ ] [lite] [cover-band-drop-flake](roadmap/P5/cover-band-drop-flake.md) — Bug: /next-roadmap-item cover-band-drop-flake
+- [ ] [lite] [fv2-kit-lint](roadmap/P5/fv2-kit-lint.md) — Bug: /next-roadmap-item fv2-kit-lint
 - [ ] [feature] [polka-start-first-run](roadmap/P5/polka-start-first-run.md) — Bug: /next-roadmap-item polka-start-first-run
 - [ ] [lite] [prepush-unit-load](roadmap/P5/prepush-unit-load.md) — Bug: /next-roadmap-item prepush-unit-load
 - [ ] [lite] [fv2-rules-to-target](roadmap/P5/fv2-rules-to-target.md) — Bug: /next-roadmap-item fv2-rules-to-target
