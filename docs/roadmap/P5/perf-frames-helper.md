@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item perf-frames-helper
+Status: done
 
 Process P-20261219-1705-1 (part 1 of 2): the new-tree frame gates hand-roll their own rAF/LoAF loop, keep no frame array and do not say where a slow frame's time went. Part 2 (`perf-frames-move`) moves `e2e/polka-whole-book-perf.spec.ts` and `e2e/polka-master-tags.spec.ts` (T9).
 
