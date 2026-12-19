@@ -28,7 +28,7 @@ const link = (text: string, href?: string) => {
 
 const licences = (str: string) => {
   const f = document.createDocumentFragment()
-  String(str)
+  str
     .split(/\s*\/\s*/)
     .forEach((l, i) => {
       if (i) f.append(" and ")
@@ -72,7 +72,7 @@ function creditOf(b: Book, s: ShelfSeries | undefined) {
     li.append(lic)
   }
   const photos = s?.photos
-  if (s && !/^CC0/.test(s.licence || "CC0") && photos?.some((ph) => ph.pageUrl)) li.append(eachPhoto(photos, s.licence, c))
+  if (s && !(s.licence || "CC0").startsWith("CC0") && photos?.some((ph) => ph.pageUrl)) li.append(eachPhoto(photos, s.licence, c))
   return li
 }
 

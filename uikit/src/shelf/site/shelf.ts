@@ -95,7 +95,7 @@ export interface Shelf {
 
 /** A link is named after the book as its reader knows it: "Japan, in the rain" is `japan-in-the-rain`. */
 export const linkOf = (book: Book) =>
-  String(book.title)
+  book.title
     .toLowerCase()
     .normalize("NFKD")
     .replace(/\p{Mn}/gu, "")
@@ -153,7 +153,7 @@ function emptyShelf(app: HTMLElement, root: SiteRoot, opts: ShelfOptions): Shelf
   if (creditsBtn) creditsBtn.hidden = true
   app.append(Object.assign(document.createElement("p"), { className: "ps-empty", textContent: NO_BOOKS }))
   let dead = false
-  void (document.fonts?.ready || Promise.resolve()).then(() =>
+  void (document.fonts?.ready ?? Promise.resolve()).then(() =>
     requestAnimationFrame(() => {
       if (dead) return
       app.classList.add(opts.hold === "loading" ? "is-held" : "is-ready")
@@ -187,7 +187,7 @@ export function mountShelf(host: HTMLElement, opts: ShelfOptions): Shelf {
   hearKeys(c)
   hearCredits(c)
   const unwatch = watchBox(c)
-  void (document.fonts?.ready || Promise.resolve()).then(() => requestAnimationFrame(() => void start(c)))
+  void (document.fonts?.ready ?? Promise.resolve()).then(() => requestAnimationFrame(() => void start(c)))
 
   return {
     get sel() {

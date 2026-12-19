@@ -70,7 +70,7 @@ function sendOff(c: ShelfCtx, old: Item, dir: number) {
   old.setPose("facing")
   old.to({ x: old.p.x.t - dir * 30, y: old.p.y.t + 10, z: -280, ry: face(c) + 24 * dir, sc: 1 })
   outStage.classList.remove("is-leaving")
-  void outStage.offsetWidth
+  outStage.getBoundingClientRect() // a reflow, so `is-leaving` restarts its animation
   outStage.classList.add("is-leaving")
   c.outTimer = after(
     c,

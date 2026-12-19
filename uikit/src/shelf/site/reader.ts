@@ -33,7 +33,7 @@ const ICON = {
   next: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 }
 
-const hexOf = (hex: string) => parseInt(String(hex).replace("#", "").padEnd(6, "0").slice(0, 6), 16)
+const hexOf = (hex: string) => parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16)
 const lumOf = (hex: string) => {
   const n = hexOf(hex)
   const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
@@ -262,7 +262,7 @@ export function createReader(
     front.querySelector(".ps-rd-share")?.remove()
   }
   host.append(root, front)
-  const $ = <T extends HTMLElement = HTMLElement>(s: string) => front.querySelector<T>(s) as T
+  const $ = (s: string) => front.querySelector<HTMLElement>(s) as HTMLElement
   const backs = [...root.querySelectorAll<HTMLElement>(".ps-rd-back i")]
   const area = $(".ps-rd-area"),
     cam = $(".ps-rd-cam"),
@@ -275,7 +275,7 @@ export function createReader(
     dimB = $(".ps-rd-fb .ps-rd-dim")
   const turnEl = $(".ps-rd-turn"),
     nextC = $(".ps-rd-next-c"),
-    nextBtn = $<HTMLButtonElement>(".ps-rd-next")
+    nextBtn = front.querySelector<HTMLButtonElement>(".ps-rd-next") as HTMLButtonElement
   const strip = $(".ps-rd-strip"),
     num = $(".ps-rd-num"),
     endEl = $(".ps-rd-end"),
@@ -1222,7 +1222,7 @@ export function createReader(
     backIn?.classList.add("on")
     backOut?.classList.remove("on")
     if (fresh) {
-      void backs[0]?.offsetWidth
+      backs[0]?.getBoundingClientRect() // a reflow, so the cleared transition starts from here
       for (const l of backs) l.style.transition = ""
     }
     front.style.setProperty("--bk2", bk2)

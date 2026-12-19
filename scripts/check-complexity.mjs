@@ -37,8 +37,6 @@ export const PRODUCT_IGNORES = [
 /** ESLint globs of the kit source: the same limit and baseline, tests excluded as in src. */
 export const KIT_FILES = ['uikit/src/**/*.{ts,tsx}']
 export const KIT_IGNORES = PRODUCT_IGNORES.map((glob) => `uikit/${glob}`)
-/** fv2-kit-shelf-split splits mountShelf; drop this ignore after it merges. */
-export const KIT_SHELF_IGNORE = 'uikit/src/shelf/**'
 
 /**
  * Same set as PRODUCT_FILES minus PRODUCT_IGNORES, for the CLI walk.
@@ -53,13 +51,11 @@ export function isProductSource(rel) {
 }
 
 /**
- * Same set as KIT_FILES minus KIT_IGNORES and KIT_SHELF_IGNORE, for the CLI walk.
+ * Same set as KIT_FILES minus KIT_IGNORES, for the CLI walk.
  * @param {string} rel posix path relative to the repo root
  */
 export function isKitSource(rel) {
-  if (!rel.startsWith('uikit/src/') || rel.startsWith('uikit/src/shelf/')) {
-    return false
-  }
+  if (!rel.startsWith('uikit/src/')) return false
   return isProductSource(rel.slice('uikit/'.length))
 }
 

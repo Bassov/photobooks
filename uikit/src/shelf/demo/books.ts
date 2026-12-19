@@ -228,15 +228,14 @@ const SHELF_ORDER = [
 ]
 
 // A book's seed comes from its slug, so adding a series to the library never reshuffles the others.
-const seedOf = (slug: string) => [...slug].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 9973, 7) + 1
+const seedOf = (slug: string) => Array.from(slug).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 9973, 7) + 1
 
-function bookFor(series: ManifestSeries, index: number): Book {
-  const cfg = CONFIG[series.slug] || {}
+/** The planner's options for a series: its config first, then the folder name, the title ideas and the defaults. */
+function optsFor(series: ManifestSeries, cfg: SeriesConfig, index: number, coverPhotoId: string) {
   const id = (nn: string) => `${series.slug}/${nn}`
-  const coverPhotoId = cfg.cover ? id(cfg.cover) : series.coverCandidates[0] || series.photos[0].id
   const captions = Object.fromEntries(Object.entries(cfg.captions || {}).map(([nn, text]) => [id(nn), text]))
   const guess = cfg.folder ? guessTitle(cfg.folder) : null
-  const opts = {
+  return {
     slug: series.slug,
     title: cfg.title || (guess && guess.title) || series.titleIdeas[0] || series.slug,
     year: cfg.year || (guess && guess.year) || 2026 - (index % 6),
@@ -249,6 +248,13 @@ function bookFor(series: ManifestSeries, index: number): Book {
     note: cfg.note || "",
     captions,
   }
+}
+
+function bookFor(series: ManifestSeries, index: number): Book {
+  const cfg = CONFIG[series.slug] || {}
+  const id = (nn: string) => `${series.slug}/${nn}`
+  const coverPhotoId = cfg.cover ? id(cfg.cover) : series.coverCandidates[0] || series.photos[0].id
+  const opts = optsFor(series, cfg, index, coverPhotoId)
   let photos: ManifestPhoto[] = series.photos
   let book = planBook(photos, opts)
   // The cover photograph is not shown again on the first two spreads: inside, it comes later in the book.
@@ -312,7 +318,7 @@ const MORE: Record<number, [string, string][]> = {
   2009: [["The first one", "g"], ["Biscuit, puppy year", "r"], ["Venice in January", "d"]],
 } // prettier-ignore
 
-const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 9973, 7)
+const hash = (s: string) => Array.from(s).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 9973, 7)
 const slugOf = (t: string) =>
   t
     .toLowerCase()

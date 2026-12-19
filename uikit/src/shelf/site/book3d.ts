@@ -486,7 +486,7 @@ export class Book3D {
     const c = this.book.cover
     const em = c.design === "B" ? 0.47 : c.design === "C" ? 0.56 : 0.8
     const room = `min(${(this.H * (c.design === "D" ? 0.68 : 0.76)).toFixed(1)}px, ${(this.H * 0.895).toFixed(1)}px - var(--b3d-year, 9px) * 2.7 - 5px)`
-    st.setProperty("--b3d-spine-len", `calc(${room} / ${(Math.max(3, String(c.title).length) * em).toFixed(2)})`)
+    st.setProperty("--b3d-spine-len", `calc(${room} / ${(Math.max(3, c.title.length) * em).toFixed(2)})`)
     wake(this)
   }
 
