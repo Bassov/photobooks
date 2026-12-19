@@ -15,6 +15,8 @@ import {
   getFrameSelection,
   subscribeFrameSelection,
 } from '../../../../editor/frameSelection'
+import { editableSpread } from '../../../../core'
+import { useTableSpreadId } from '../../masters/state/edit'
 import { useView } from '../../state/view'
 import { pickedOn } from '../select/usePress'
 import { useTyping, type Typing as TypingState } from '../state/typing'
@@ -42,7 +44,8 @@ function typedIn(typing: TypingState | null, texts: readonly TextOnSpread[]) {
 
 export function Typing() {
   const view = useView()
-  const spreadId = view.spreadId ?? ''
+  // on a master's page the master's id (rd-prod-w4 P32b)
+  const spreadId = useTableSpreadId(view.spreadId) ?? ''
   const typing = useTyping()
   const book = useSyncExternalStore(
     subscribeBookStore,
@@ -95,12 +98,16 @@ export function Typing() {
   }, [table])
 
   // the one picked frame shows its handles (not locked): its `+` stands clear of them
-  const picks = pickedOn(spreadId, view.pickedFrame, selection)
+  const picks = pickedOn(
+    spreadId,
+    spreadId === view.spreadId ? view.pickedFrame : null,
+    selection,
+  )
   const picked =
     picks.length === 1
-      ? book.spreads
-          .find((s) => s.id === spreadId)
-          ?.frames.find((f) => f.id === picks[0])
+      ? editableSpread(book, spreadId)?.spread.frames.find(
+          (f) => f.id === picks[0],
+        )
       : undefined
   const handled =
     picked !== undefined && picked.locked !== true ? picked.id : null

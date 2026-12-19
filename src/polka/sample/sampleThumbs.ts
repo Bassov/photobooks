@@ -18,6 +18,8 @@ export interface WarmSampleThumbsOptions {
   assetIdOf: (id: string) => string
   /** False once the sample is no longer the open book: reads stop, nothing more lands. */
   isCurrent: () => boolean
+  /** One photo's read ended (landed or failed): the making's reading counts it. */
+  onRead?: () => void
 }
 
 /**
@@ -30,21 +32,21 @@ export interface WarmSampleThumbsOptions {
  */
 export async function warmSampleThumbs(
   source: Pick<SampleSource, 'readPhoto'>,
-  { ids, assetIdOf, isCurrent }: WarmSampleThumbsOptions,
+  { ids, assetIdOf, isCurrent, onRead }: WarmSampleThumbsOptions,
 ): Promise<void> {
   let next = 0
   const lane = async (): Promise<void> => {
     for (let id = ids[next]; id !== undefined && isCurrent(); id = ids[next]) {
       next += 1
       const read = await source.readPhoto(id, SAMPLE_THUMB_WIDTH)
-      if (!read.ok || !isCurrent()) {
-        continue
+      if (read.ok && isCurrent()) {
+        setThumbUrl(
+          assetIdOf(id),
+          await read.value.arrayBuffer(),
+          read.value.type,
+        )
       }
-      setThumbUrl(
-        assetIdOf(id),
-        await read.value.arrayBuffer(),
-        read.value.type,
-      )
+      onRead?.()
     }
   }
   await Promise.all(

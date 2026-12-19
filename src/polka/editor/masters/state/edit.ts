@@ -37,6 +37,17 @@ export function useMasterEdit(): MasterEdit | null {
   return useSyncExternalStore(subscribeMasterEdit, getMasterEdit, getMasterEdit)
 }
 
+/** The id on Design's table (Spec rd-prod-w4 §7 P32b, R7): the open master's, else the view's spread. Wave 3's
+ *  hosts that read the view (typing, the panel's pick, the keys) read this, so they act on the master's page. */
+export function tableSpreadId(viewSpreadId: string | null): string | null {
+  return state?.parentId ?? viewSpreadId
+}
+
+/** `tableSpreadId` in React: follows the master opened and left. */
+export function useTableSpreadId(viewSpreadId: string | null): string | null {
+  return useMasterEdit()?.parentId ?? viewSpreadId
+}
+
 /** Opens a master's page; `picked` for a master just made, `opener` for the whole book's part that opened it. */
 export function openMaster(
   parentId: string,

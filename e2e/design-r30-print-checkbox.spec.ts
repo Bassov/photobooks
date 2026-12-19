@@ -24,6 +24,15 @@ async function openPrint(page: Page, testInfo: TestInfo) {
     'data-step',
     'opts',
   )
+  // The dialog is centred and the Check rows land after it opens: since
+  // round 98 M294 (#1346) the painter fixture's photos get ppi rows, as many
+  // as the session has decoded, so the dialog grows and the box moves up to
+  // ~45 px. Probe only after the check has answered, or the clip reads the
+  // dialog paper (227) beside the box.
+  await expect(page.getByTestId('print-check')).not.toHaveAttribute(
+    'data-state',
+    'checking',
+  )
 }
 
 async function rect(locator: Locator) {

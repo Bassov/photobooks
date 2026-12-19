@@ -8,6 +8,7 @@ import { lifted } from '../../spread/useCarry'
 import { end, getCarry, over, subscribeCarry } from '../../state/carry'
 import { cancelReplace, replaceIn, useReplace } from '../../state/replace'
 import { photoRatio } from '../../tray/trayPhotos'
+import { dropLayoutNote, sayLayout } from './layoutNote'
 
 /** @public P26 (the menu's row), P28b (the Photo section): `Place photo…` on a frame. The tray's next chosen tile
  *  goes into it (`state/replace`: one step, an empty frame takes it as `place` does); Esc ends the choosing. */
@@ -171,24 +172,54 @@ export function createDesignCarry(): DesignCarry {
 }
 
 /**
+ * The tray while a frame waits for its photo (M308, the kit's `usePicking`): choosing a frame's photo shows the
+ * tray; if it was hidden then, it hides again when the choosing ends (a tile chosen or Esc). `shown`, `setShown`:
+ * the tray's own state.
+ */
+export function usePlaceTray(
+  shown: boolean,
+  setShown: (shown: boolean) => void,
+): void {
+  const on = useReplace().on
+  const choosing = on?.frameId !== undefined
+  const [was, setWas] = useState(choosing)
+  const [opened, setOpened] = useState(false)
+  if (choosing !== was) {
+    setWas(choosing)
+    if (choosing && !shown) {
+      setOpened(true)
+      setShown(true)
+    } else if (!choosing && opened) {
+      setOpened(false)
+      setShown(false)
+    }
+  }
+}
+
+/**
  * Photos placed in Design (Spec rd-prod-w3 §11 P28a): ⇧[ ⇧] step the open spread's layouts through P15b's hook
  * (called, not edited; Design has no layouts row, so its bar is not drawn); while a frame waits for its photo, Esc
  * ends the choosing; tray photos carried onto the open spread's frames (`createDesignCarry`). A placed tile's click
  * is `TrayHost`'s jump, which Design draws as the picked frame. Returns the hand and its `settle`.
  */
 export function usePlace(spreadId: string | null) {
-  useLayoutsBar(spreadId)
+  // M319: each step names its layout on Design's status line; the note goes with the spread
+  useLayoutsBar(spreadId, sayLayout)
+  useEffect(() => dropLayoutNote, [spreadId])
   const choosing = useReplace().on !== null
+  // Esc ends the choosing alone (M308): read first, in the capture phase, so Select's Esc (the keymap's, in the
+  // bubble phase) never lets the frame go
   useEffect(() => {
     if (!choosing) return
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
+      e.stopPropagation()
       cancelReplace()
     }
-    window.addEventListener('keydown', key)
+    window.addEventListener('keydown', key, { capture: true })
     return () => {
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('keydown', key, { capture: true })
     }
   }, [choosing])
   const [carry] = useState(createDesignCarry)

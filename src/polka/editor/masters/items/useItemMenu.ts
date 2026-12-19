@@ -166,6 +166,26 @@ function resetItem(spreadId: string, item: ItemBox): void {
   })
 }
 
+/** The changed item `copyId` on the spread (a copy of its master's item), if it is one. */
+export function changedItem(
+  spreadId: string,
+  copyId: string,
+): ItemBox | undefined {
+  const items = spreadItems(getBookStoreSnapshot().book, spreadId)
+  return items?.items.find((i) => i.own && i.id === copyId)
+}
+
+/** The changed item's panel's two ways back (the kit's `ChangedPanel` links): `Reset to master`, `Hide on this
+ *  spread`, each as its menu row does it. */
+export function backToMaster(
+  spreadId: string,
+  item: ItemBox,
+  command: 'reset' | 'hide',
+): void {
+  if (command === 'reset') resetItem(spreadId, item)
+  else hideItem(spreadId, item)
+}
+
 /** A row of the item's menu, then the menu closes. */
 export function actOnItem(open: OpenMenu, command: ItemCommand): void {
   closeItemMenu()

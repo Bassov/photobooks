@@ -1,5 +1,10 @@
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react'
-import { nextGuideId, type BookOp, type Spread } from '../../../../core'
+import {
+  editableSpread,
+  nextGuideId,
+  type BookOp,
+  type Spread,
+} from '../../../../core'
 import {
   discardStep,
   dispatchBookOp,
@@ -65,10 +70,10 @@ export function offsetAt(
   box: DOMRect,
   frame: SpreadFrame,
 ): number {
-  const pxPerMm = box.width / frame.pairMm.w
+  const pxPerMm = box.width / frame.spreadMm.w
   return orientation === 'horizontal'
     ? guideOffsetMm(y, box.top, pxPerMm)
-    : guideOffsetMm(x, box.left + frame.shiftMm * pxPerMm, pxPerMm)
+    : guideOffsetMm(x, box.left, pxPerMm)
 }
 
 const inside = (r: DOMRect, x: number, y: number) =>
@@ -228,10 +233,8 @@ function drag(press: GuidePress, frame: SpreadFrame, held: Held): void {
     })
     if (outcome !== 'commit' && stepped) discardStep(key)
     if (outcome === 'remove') {
-      const spread = getBookStoreSnapshot().book.spreads.find(
-        (s) => s.id === spreadId,
-      )
-      if (spread) dispatchBookOp(removeOp(spread, held.id))
+      const spread = editableSpread(getBookStoreSnapshot().book, spreadId)
+      if (spread) dispatchBookOp(removeOp(spread.spread, held.id))
     }
     end()
   }
@@ -258,7 +261,8 @@ export function grabGuide(press: GuidePress): void {
   dropGuide()
   const { book } = getBookStoreSnapshot()
   const frame = spreadFrame(book, press.spreadId)
-  const spread = book.spreads.find((s) => s.id === press.spreadId)
+  // a master on its own page too: its guide is the master's (rd-prod-w4 P32b)
+  const spread = editableSpread(book, press.spreadId)?.spread
   if (frame === null || spread === undefined) return
   const { what } = press
   if ('ruler' in what) {

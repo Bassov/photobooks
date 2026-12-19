@@ -1,4 +1,5 @@
 import {
+  editableSpread,
   getSinglePageSide,
   getSpreadSizeMm,
   viewGuides,
@@ -13,14 +14,10 @@ export interface ShownGuide extends DesignGuide {
   offsetMm: number
 }
 
-/** Where the spread stands in the pair's box (Spec rd-prod-w2 §5: a single page is half of it, on its own side). */
+/** The spread's own box in Design (M326: a single page's layer is the page alone, on its side of the pair). */
 export interface SpreadFrame {
-  /** The pair's box in millimetres: two trim widths across, the trim's height. */
-  pairMm: { w: number; h: number }
-  /** The spread's own size in millimetres (one page or two). */
+  /** The spread's own size in millimetres (one page or two): the box the guides are fractions of. */
   spreadMm: { w: number; h: number }
-  /** How far the spread's own left edge stands from the pair's (a single first page: the trim's width). */
-  shiftMm: number
   /** A two-page spread's page width, or a single page's side: the status line's words. */
   page:
     | { pages: 2; pageWidthMm: number }
@@ -29,15 +26,17 @@ export interface SpreadFrame {
 
 /** The spread's place in the pair's box, or null when the book has no such spread. */
 export function spreadFrame(book: Book, spreadId: string): SpreadFrame | null {
-  const index = book.spreads.findIndex((s) => s.id === spreadId)
-  if (index < 0) return null
+  // a master on its own page: two pages (rd-prod-w4 P32b)
+  const found = editableSpread(book, spreadId)
+  return found === undefined ? null : frameAt(book, found.index)
+}
+
+function frameAt(book: Book, index: number): SpreadFrame {
   const trim = book.settings.trim
   const size = getSpreadSizeMm(book, index)
   const side = getSinglePageSide(index, book.spreads.length)
   return {
-    pairMm: { w: trim.widthMm * 2, h: trim.heightMm },
     spreadMm: { w: size.widthMm, h: size.heightMm },
-    shiftMm: side === 'right' ? trim.widthMm : 0,
     page:
       size.pageCount === 2
         ? { pages: 2, pageWidthMm: trim.widthMm }
@@ -51,9 +50,10 @@ export function spreadFrame(book: Book, spreadId: string): SpreadFrame | null {
  * drawn locked. Each at its fraction of the pair's box.
  */
 export function guideList(book: Book, spreadId: string): ShownGuide[] {
-  const frame = spreadFrame(book, spreadId)
-  if (frame === null) return []
-  const index = book.spreads.findIndex((s) => s.id === spreadId)
+  const found = editableSpread(book, spreadId)
+  if (found === undefined) return []
+  const { index, spread } = found
+  const frame = frameAt(book, index)
   const shown = (
     guide: {
       id: string
@@ -67,8 +67,8 @@ export function guideList(book: Book, spreadId: string): ShownGuide[] {
       id: guide.id,
       axis: across ? 'h' : 'v',
       at: across
-        ? guide.offsetMm / frame.pairMm.h
-        : (guide.offsetMm + frame.shiftMm) / frame.pairMm.w,
+        ? guide.offsetMm / frame.spreadMm.h
+        : guide.offsetMm / frame.spreadMm.w,
       orientation: guide.orientation,
       offsetMm: guide.offsetMm,
       ...(locked ? { locked: true } : {}),
@@ -76,7 +76,7 @@ export function guideList(book: Book, spreadId: string): ShownGuide[] {
   }
   return [
     ...book.guides.map((g) => shown(g, true)),
-    ...viewGuides(book, index).map(({ guide, layer }) =>
+    ...viewGuides(book, index, spread).map(({ guide, layer }) =>
       shown(guide, layer === 'parent' || guide.locked === true),
     ),
   ]

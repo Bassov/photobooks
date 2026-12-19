@@ -44,17 +44,27 @@
   pointer-events: none;
 }
 
+/* Crop's lengths are `--po-crop-px`s (M307, the kit's `PhotoExtent`): a layout px here; Design's crop
+   (`CropInDesign`) sets it to one screen px at the camera's zoom (the kit stage's `--pk-px`). */
+.po-crop {
+  --po-crop-px: 1px;
+}
+
+.po-crop-design > .po-crop {
+  --po-crop-px: inherit;
+}
+
 .po-crop-line {
   position: absolute;
   pointer-events: none;
-  box-shadow: 0 0 0 1px var(--ink);
+  box-shadow: 0 0 0 var(--po-crop-px) var(--ink);
 }
 
 /* 2 px of ink around the frame; the open hand over it, the closed one while it moves */
 .po-crop-ring {
   position: absolute;
   z-index: 2;
-  box-shadow: 0 0 0 2px var(--ink);
+  box-shadow: 0 0 0 calc(2 * var(--po-crop-px)) var(--ink);
   cursor: grab;
   touch-action: none;
   pointer-events: auto;
@@ -92,10 +102,10 @@
 .po-crop-corner {
   position: absolute;
   pointer-events: none;
-  width: 9px;
-  height: 9px;
+  width: calc(9 * var(--po-crop-px));
+  height: calc(9 * var(--po-crop-px));
   translate: -50% -50%;
   background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--ink);
+  box-shadow: 0 0 0 calc(1.5 * var(--po-crop-px)) var(--ink);
   border-radius: 50%;
 }

@@ -1,0 +1,351 @@
+import type { Locator, Page } from '@playwright/test'
+import { photoOf } from '../uikit/src/sample/photos'
+import { expect, test } from './fixtures/coverage'
+import { pixelsAt } from './fixtures/paintProbe'
+import { SAMPLE_ORIGIN, standInFor } from './fixtures/samplePhotos'
+
+// M309 (item design-r103-cover-photo, Designer parity rd-prod-w5 p2): a photo dropped on the cover or an endpaper
+// is drawn everywhere it shows. The sample's assets have no file identity, so no DerivedCache key: the front, the
+// endpaper sheet, the bar's design thumbs and the whole book's cover cell draw the tray's thumb of it, as the tray
+// tiles and the whole book's endpaper cells do. The host is routed to the stand-ins (`samplePhotos.ts`: each file
+// the photo's `dominant`, `#111111` in the top-left eighth).
+// M321 (item design-r109-cover-photo-sharp, parity rd-prod-w5 p3): the 640 px thumb then gives way, in place, to a
+// sharp tier (2560) made from the sample's full file, at least as wide as the place in device pixels.
+
+const SIZE = { width: 1440, height: 900 }
+/** Screenshot colour vs the stand-in's palette colour, per channel. */
+const TOLERANCE = 8
+/** The Designer's bound: each place paints the photo within 2 s of the drop. */
+const PAINTED_MS = 2000
+
+interface TestWindow {
+  __polkaFrame?: { open: (index?: number) => void }
+  __photobooksProject?: {
+    getSnapshot: () => { surface: string }
+    getBookStoreSnapshot: () => {
+      book: {
+        gallery: string[]
+        cover: { front: { assetId?: string } }
+        endpapers: Record<'front' | 'back', { assetId?: string }>
+      }
+    }
+    dispatchBookOpForTests: (op: Record<string, unknown>) => void
+  }
+}
+
+const rgb = (hex: string): number[] =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+/** `assetId`'s stand-in colour (`sample-NN` → photo `NN`). */
+const dominantOf = (assetId: string): number[] =>
+  rgb(photoOf(assetId.replace(/^sample-/, '')).dominant)
+
+const near = (got: number[] | undefined, want: number[]): boolean =>
+  got !== undefined &&
+  want.every((v, i) => Math.abs((got[i] ?? -999) - v) <= TOLERANCE)
+
+/** `value`, or a failed run naming `what`. */
+function need<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`no ${what}`)
+  return value
+}
+
+async function boxOf(locator: Locator) {
+  return need(await locator.boundingBox(), 'box')
+}
+
+async function hostStandIns(page: Page) {
+  await page.route(`${SAMPLE_ORIGIN}/**`, async (route) => {
+    const png = standInFor(route.request().url())
+    if (png === null) {
+      await route.fulfill({ status: 404, body: '' })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+      body: png,
+    })
+  })
+}
+
+const book = (page: Page) =>
+  page.evaluate(() => {
+    const a = (window as unknown as TestWindow).__photobooksProject
+    if (!a) throw new Error('no test api')
+    const b = a.getBookStoreSnapshot().book
+    return {
+      gallery: b.gallery,
+      front: b.cover.front.assetId,
+      endpapers: b.endpapers,
+    }
+  })
+
+async function dispatch(page: Page, op: Record<string, unknown>) {
+  await page.evaluate((bookOp) => {
+    const a = (window as unknown as TestWindow).__photobooksProject
+    if (!a) throw new Error('no test api')
+    a.dispatchBookOpForTests(bookOp)
+  }, op)
+}
+
+const tray = (page: Page) => page.locator('.pk-frame-tray > .pk-tray')
+const front = (page: Page) =>
+  page.locator('.pk-coverset-face[data-face="front"]')
+const paper = (page: Page) => page.locator('.pk-endsheet-paper')
+const coverCell = (page: Page) =>
+  page.locator('.pk-fp-grid > .pk-fp-cell[data-kind="cover"]')
+
+/** The sample trip's book on the whole book, with endpapers and a photo front. */
+async function openSample(page: Page) {
+  await page.setViewportSize(SIZE)
+  await hostStandIns(page)
+  await page.goto('/?ui=polka')
+  await page.getByRole('link', { name: 'Try the sample trip' }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as unknown as TestWindow
+        return (
+          w.__photobooksProject?.getSnapshot().surface === 'editor' &&
+          w.__polkaFrame !== undefined
+        )
+      }),
+    )
+    .toBe(true)
+  // the sample's book is made after the editor opens: under load that takes longer than the default 5 s
+  await expect(coverCell(page)).toBeVisible({ timeout: 20_000 })
+  await dispatch(page, { type: 'setEndpapersEnabled', enabled: true })
+  await dispatch(page, { type: 'setCoverStyle', patch: { design: 'photo' } })
+  await dispatch(page, { type: 'removeCoverPhoto' })
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** The first tray tile wholly in the strip, and its photo's id, once the tile draws its thumb: the thumb cache then
+ *  holds it, so a place it is dropped on draws the thumb at once and the sharp tier (M321) can only follow it. Under
+ *  load the tray's thumbs are still on their way when the sample opens; a drop before then races the sharp tier
+ *  against the thumb's own decode and fade. */
+async function tileInView(page: Page): Promise<{ tile: Locator; id: string }> {
+  const found = await firstTileInView(page)
+  await expect(
+    found.tile.locator('img.pk-pic:not(.pk-pic-under)[data-pic="there"]'),
+  ).toHaveCount(1)
+  return found
+}
+
+async function firstTileInView(
+  page: Page,
+): Promise<{ tile: Locator; id: string }> {
+  const strip = await boxOf(tray(page).locator('.pk-tray-strip'))
+  for (const tile of await tray(page)
+    .locator('.pk-tray-strip [data-photo]')
+    .all()) {
+    const b = await tile.boundingBox()
+    if (
+      b !== null &&
+      b.width > 0 &&
+      b.x >= strip.x + 40 &&
+      b.x + b.width <= strip.x + strip.width - 40
+    ) {
+      return {
+        tile,
+        id: need(await tile.getAttribute('data-photo'), 'photo id'),
+      }
+    }
+  }
+  throw new Error('no tray tile in view')
+}
+
+/** Carries `tile` from the tray and drops it on `target` (a real drag, as the Designer's steps). */
+async function carry(page: Page, tile: Locator, target: Locator) {
+  const from = await boxOf(tile)
+  const to = await boxOf(target)
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  const at = { x: to.x + to.width * 0.4, y: to.y + to.height * 0.6 }
+  await page.mouse.move(at.x, from.y - 20, { steps: 4 })
+  await page.mouse.move(at.x, at.y, { steps: 6 })
+  await expect(target).toHaveAttribute('data-target', '')
+  await page.mouse.up()
+}
+
+/** Every `img` under `scope`: its box, whether it is decoded with pixels, its opacity and `data-pic`. */
+const imgsOf = (scope: Locator) =>
+  scope.locator('img').evaluateAll((all) =>
+    all.map((el) => {
+      const img = el as HTMLImageElement
+      const r = img.getBoundingClientRect()
+      return {
+        w: r.width,
+        h: r.height,
+        drawn: img.complete && img.naturalWidth > 0,
+        opacity: getComputedStyle(img).opacity,
+        pic: img.getAttribute('data-pic'),
+      }
+    }),
+  )
+
+/** Points well inside a box: off its centre and off the stand-in's dark top-left eighth. */
+const inside = (w: number, h: number) => [
+  { x: Math.floor(w * 0.62), y: Math.floor(h * 0.62) },
+  { x: Math.floor(w * 0.8), y: Math.floor(h * 0.45) },
+]
+
+/** The picture in `box` paints the photo `id` (its stand-in's colour), not the waiting ground. */
+async function expectPaint(box: Locator, id: string) {
+  const want = dominantOf(id)
+  await expect
+    .poll(
+      async () => {
+        const b = await boxOf(box)
+        const px = await pixelsAt(box, inside(b.width, b.height))
+        return px.every((p) => near(p, want))
+      },
+      { timeout: PAINTED_MS },
+    )
+    .toBe(true)
+}
+
+/** The Designer's bound for M321: the sharp picture replaces the thumb within a few seconds of the drop. */
+const SHARP_MS = 8000
+
+interface WatchWindow {
+  __imgWatch?: { frames: { src: string; opacity: string; pic: string }[] }
+}
+
+/** From now on, every frame notes the first `img` under `selector`: its address, opacity and `data-pic` (an absent
+ *  `img` is noted with an empty address). */
+async function watchImg(page: Page, selector: string) {
+  await page.evaluate((sel) => {
+    const watch = {
+      frames: [] as { src: string; opacity: string; pic: string }[],
+    }
+    ;(window as WatchWindow).__imgWatch = watch
+    const tick = () => {
+      const img = document.querySelector<HTMLImageElement>(`${sel} img`)
+      watch.frames.push({
+        src: img?.currentSrc ?? '',
+        opacity: img ? getComputedStyle(img).opacity : '',
+        pic: img?.getAttribute('data-pic') ?? '',
+      })
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }, selector)
+}
+
+/**
+ * M321: within `SHARP_MS` the `img` in `box` is drawn from a file at least as wide as its box in device pixels, and
+ * from the first frame it showed a picture until then it never stepped back (no frame without the `img`, below
+ * opacity 1 or not `there`), so the thumb was swapped in place.
+ */
+async function expectSharpNoBlink(page: Page, box: Locator) {
+  const img = box.locator('img')
+  const fit = () =>
+    img.evaluate((el) => {
+      const i = el as HTMLImageElement
+      const w = i.getBoundingClientRect().width * window.devicePixelRatio
+      return { natural: i.naturalWidth, need: Math.ceil(w) }
+    })
+  await expect
+    .poll(
+      async () => {
+        const f = await fit()
+        return f.natural >= f.need
+      },
+      { timeout: SHARP_MS },
+    )
+    .toBe(true)
+  const frames = await page.evaluate(
+    () => (window as WatchWindow).__imgWatch?.frames ?? [],
+  )
+  const first = frames.findIndex((f) => f.pic === 'there' && f.opacity === '1')
+  expect(first).toBeGreaterThanOrEqual(0)
+  const after = frames.slice(first)
+  // the picture changed address on the way (the thumb, then the sharp one)
+  expect(new Set(after.map((f) => f.src)).size).toBeGreaterThan(1)
+  expect(
+    after.filter((f) => f.src === '' || f.pic !== 'there' || f.opacity !== '1'),
+  ).toEqual([])
+}
+
+/** One drawn picture of the size `w` × `h` (±1 px) under `scope`. */
+async function expectImg(scope: Locator, w: number, h: number) {
+  await expect
+    .poll(async () => (await imgsOf(scope)).filter((i) => i.drawn).length, {
+      timeout: PAINTED_MS,
+    })
+    .toBe(1)
+  const [img] = await imgsOf(scope)
+  expect(Math.abs(need(img, 'img').w - w)).toBeLessThanOrEqual(1)
+  expect(Math.abs(need(img, 'img').h - h)).toBeLessThanOrEqual(1)
+}
+
+test('M309 a photo dropped on the front: the front, the bar’s design thumbs and the whole book’s cover cell draw it', async ({
+  page,
+}) => {
+  await openSample(page)
+  await coverCell(page).locator('.pk-fp-paper').click()
+  await expect(page.locator('.pk-coverset')).toBeVisible()
+  await expect(page.locator('.pk-cover-drop')).toHaveText('Drop a photo')
+  const { tile, id } = await tileInView(page)
+  await watchImg(page, '.pk-coverset-face[data-face="front"]')
+  await carry(page, tile, front(page))
+  await expect.poll(async () => (await book(page)).front).toBe(id)
+  await page.mouse.move(2, 2)
+
+  // the front: an `img.pk-pic` across the whole front (the kit's 647 × 485 is its front's size; this front stands
+  // 667 × 500 with or without a photo, a size parity outside M309), painting the photo
+  const face = await boxOf(front(page))
+  await expectImg(front(page), face.width, face.height)
+  await expect(front(page).locator('.pk-cover-picture')).toHaveCount(0)
+  await expectPaint(front(page).locator('img'), id)
+  // M321: the thumb gives way to a file as wide as the front, with no blink
+  await expectSharpNoBlink(page, front(page))
+  await expectPaint(front(page).locator('img'), id)
+
+  // the bar's design thumbs: every one drawn, at opacity 1, none waiting
+  const bar = page.locator('.pk-coverbar')
+  await expect(bar.locator('img.pk-pic').first()).toBeAttached()
+  await expect
+    .poll(async () => {
+      const all = await imgsOf(bar)
+      return (
+        all.length > 0 &&
+        all.every((i) => i.drawn && i.opacity === '1' && i.pic !== 'wait')
+      )
+    })
+    .toBe(true)
+  await expect(bar.locator('[data-pic="wait"]')).toHaveCount(0)
+  await expectPaint(bar.locator('img.pk-pic').first(), id)
+
+  // the whole book's cover cell
+  // Esc lets the dropped photo go, the next one goes back to the whole book
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(coverCell(page)).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await expectImg(coverCell(page), 133, 100)
+  await expectPaint(coverCell(page).locator('img'), id)
+})
+
+test('M309 a photo dropped on an endpaper: the sheet draws it across', async ({
+  page,
+}) => {
+  await openSample(page)
+  await page.locator('.pk-fp-endpaper').first().click()
+  await expect(paper(page)).toBeVisible()
+  const { tile, id } = await tileInView(page)
+  await watchImg(page, '.pk-endphoto')
+  await carry(page, tile, paper(page))
+  await expect
+    .poll(async () => (await book(page)).endpapers.front.assetId)
+    .toBe(id)
+  await page.mouse.move(2, 2)
+  await expectImg(page.locator('.pk-endphoto'), 1384, 519)
+  await expectPaint(page.locator('.pk-endphoto img'), id)
+  // M321: the thumb (640 wide) gives way to a file as wide as the sheet, with no blink
+  await expectSharpNoBlink(page, page.locator('.pk-endphoto'))
+  await expectPaint(page.locator('.pk-endphoto img'), id)
+})

@@ -205,7 +205,14 @@ export function Layers({
   const room = (x: number) => (cam?.x ?? 0) + x * size.w * zoom - (view.has("rulers") ? RULER_PX : 0)
   return (
     <div className="pk-design-stage" style={style} data-moving={moving ? "" : undefined}>
-      <div className="pk-spread pk-design-paper" role="group" aria-label={`Pages ${pages}`}>
+      {/* the paper takes the spread's own proportion (M322), not `.pk-spread`'s 560 / 210: the layer over it, its
+          guides and handles are fractions of the same box */}
+      <div
+        className="pk-spread pk-design-paper"
+        style={{ aspectRatio: `${size.w} / ${size.h}` }}
+        role="group"
+        aria-label={`${/^\d+$/.test(pages) ? "Page" : "Pages"} ${pages}`}
+      >
         {under}
         {masters}
         {paper}

@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  getBookStoreSnapshot,
   getSpreadIdsSnapshot,
   subscribeBookStore,
 } from '../../../editor/bookStore'
@@ -24,7 +25,7 @@ import { CropHost } from './CropHost'
 import { PhotoBarHost } from './PhotoBarHost'
 import { useQuiet } from './quiet'
 import { CarryStatus } from '../../cover/CarryStatus'
-import { FROM_TRAY } from '../../cover/carryStatus'
+import { useCarrySentence } from './useCarry'
 import { useEndKeys, useEnds, walk } from '../../cover/walk'
 import { usePick } from './usePick'
 import './spread.css'
@@ -35,6 +36,12 @@ if (import.meta.env.VITE_TEST_FIXTURES === '1') {
 }
 
 const PARTS: PaperParts = { Box: PaperBox, Slot }
+
+/** The book's spread proportion, width / height (two pages of its trim): the table's place fits it (M310). */
+const readAspect = () => {
+  const { widthMm, heightMm } = getBookStoreSnapshot().book.settings.trim
+  return (2 * widthMm) / heightMm
+}
 
 // the pager walks the sequence (P36b): Previous on the first spread and Next on the last go on past the spreads
 const previous = () => {
@@ -121,6 +128,11 @@ export function SpreadHost({
   const [caption, setCaption] = useState(false)
   const { pickedFrame } = useView()
   const ids = useSyncExternalStore(subscribeBookStore, getSpreadIdsSnapshot)
+  const aspect = useSyncExternalStore(
+    subscribeBookStore,
+    readAspect,
+    readAspect,
+  )
   const index = ids.indexOf(spreadId)
   const side = sideOf(index, ids.length)
   const [spread, setSpread] = useState<HTMLDivElement | null>(null)
@@ -139,6 +151,7 @@ export function SpreadHost({
   })
   const ends = useEnds({ kind: 'spread', spreadId })
   useEndKeys(spreadId, { caption, pickedFrame, cam })
+  const sentence = useCarrySentence()
 
   useLayoutEffect(() => {
     setTableView(anchor.current?.closest<HTMLElement>('.pk-table-view') ?? null)
@@ -154,8 +167,8 @@ export function SpreadHost({
         ? null
         : createPortal(
             <>
-              {/* a tray photo's carry over the spread: the kit's FROM_TRAY line at the table's top (M303) */}
-              <CarryStatus sentence={FROM_TRAY} />
+              {/* a photo's carry over the spread: the kit's FROM_TRAY (M303) or FROM_FRAME (M323) line at the table's top */}
+              <CarryStatus sentence={sentence} />
               <SpreadBar
                 mode="arrange"
                 pager={pagerWords(index, ids.length)}
@@ -194,6 +207,7 @@ export function SpreadHost({
               <OnTable
                 paper={<PaperInBox spreadId={spreadId} side={side} />}
                 side={side}
+                aspect={aspect}
                 frames={quiet}
                 onClick={pick.onClick}
               >

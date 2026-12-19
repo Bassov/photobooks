@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { COVER_CROP, clampCrop, type Book, type Frame } from '../../core'
+import { COVER_CROP, type Book, type Frame } from '../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -16,7 +16,7 @@ import {
 import { say } from '../editor/state/toasts'
 import type { Cover } from '../kitCover'
 import type { PhotoBarToggle } from '../kitFrame'
-import { trimOf } from './coverModel'
+import { kitRange, trimOf } from './coverModel'
 
 /** The engine's crop of the cover's photo. */
 export type CoverCrop = NonNullable<Frame['crop']>
@@ -92,7 +92,7 @@ export function useCoverPhoto(book: Book, cover: Cover): CoverPhoto {
   const setCrop = (next: CoverCrop, gesture: string) => {
     dispatchBookOp({
       type: 'setCoverCrop',
-      crop: clampCrop(trim, next, ratio),
+      crop: kitRange(trim, next, ratio),
       gesture,
     })
   }

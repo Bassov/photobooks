@@ -13,6 +13,7 @@ import { useLayoutsBar } from '../../layouts/useLayoutsBar'
 import { end, getCarry, start, subscribeCarry } from '../../state/carry'
 import { cancelReplace, getReplace, replaceIn } from '../../state/replace'
 import { clearToasts } from '../../state/toasts'
+import { sayLayout, useLayoutNote } from './layoutNote'
 import { createDesignCarry, placePhoto, usePlace } from './usePlace'
 
 vi.mock('../../layouts/useLayoutsBar', () => ({
@@ -348,9 +349,26 @@ describe('usePlace', () => {
       },
       { initialProps: OPEN },
     )
-    expect(useLayoutsBar).toHaveBeenLastCalledWith('s1')
+    // M319: each step names its layout on Design's status line
+    expect(useLayoutsBar).toHaveBeenLastCalledWith('s1', sayLayout)
     rerender({ id: null })
-    expect(useLayoutsBar).toHaveBeenLastCalledWith(null)
+    expect(useLayoutsBar).toHaveBeenLastCalledWith(null, sayLayout)
+  })
+
+  it('lets the layout note go with the open spread', () => {
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => {
+        usePlace(id)
+        return useLayoutNote()
+      },
+      { initialProps: OPEN },
+    )
+    act(() => {
+      sayLayout('s1')
+    })
+    expect(result.current).not.toBeNull()
+    rerender({ id: 's2' })
+    expect(result.current).toBeNull()
   })
 
   it("gives the open spread's hand, none with no spread", () => {
@@ -389,11 +407,45 @@ describe('usePlace', () => {
     expect(getReplace().on).toBeNull()
   })
 
+  // Designer parity rd-prod-w3 M308: Select's Esc (the keymap's, the window's bubble phase) never lets the frame go
+  it("takes the choosing's Esc before the window's own keys hear it", () => {
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    renderHook(() => {
+      usePlace('s1')
+    })
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'f2' })
+    })
+    const field = document.createElement('button')
+    document.body.append(field)
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    })
+    expect(getReplace().on).toBeNull()
+    expect(heard).not.toHaveBeenCalled()
+    // the choosing over, Esc goes on to the window's keys
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    expect(heard).toHaveBeenCalledTimes(1)
+    window.removeEventListener('keydown', heard)
+    field.remove()
+  })
+
   it('lets Esc go once it is unmounted', () => {
     const { unmount } = renderHook(() => {
       usePlace('s1')
     })
-    replaceIn({ spreadId: 's1', frameId: 'f2' })
+    act(() => {
+      replaceIn({ spreadId: 's1', frameId: 'f2' })
+    })
     unmount()
     expect(key('Escape').defaultPrevented).toBe(false)
     expect(getReplace().on).not.toBeNull()

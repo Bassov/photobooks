@@ -13,6 +13,12 @@ import {
   createImportFileError,
   type ImportFileError,
 } from '../../../photo/assetPool'
+import {
+  beginMaking,
+  clearMaking,
+  reportMakingRead,
+} from '../../../editor/session/makingStore'
+import { setShow } from '../making/makingModel'
 import { droppedErrors, leftOutOf, trayRunOf, useTrayRun } from './useTrayRun'
 
 const error = (name: string, reason: ImportFileError['reason']) =>
@@ -103,5 +109,39 @@ describe('useTrayRun', () => {
     })
     expect(getImportErrors()).toEqual([])
     expect(result.current.leftOut).toEqual([])
+  })
+
+  it("with no import running, reads the making's reading row (the sample, M313)", () => {
+    const { result } = renderHook(() => useTrayRun())
+    act(() => {
+      beginMaking(91)
+      reportMakingRead(23, 91)
+      setShow({
+        phase: 'read',
+        since: 0,
+        still: 0,
+        total: 91,
+        reduced: false,
+        flyT: 0,
+        flyAt: 0,
+        flight: null,
+        photos: null,
+      })
+    })
+    expect(result.current.run).toEqual({
+      kind: 'read',
+      done: 23,
+      all: 91,
+      step: 0,
+    })
+    // a folder's import counts its own
+    act(() => {
+      setImportProgress({ total: 4, completed: 1, errors: [], running: true })
+    })
+    expect(result.current.run).toMatchObject({ done: 1, all: 4 })
+    act(() => {
+      setShow(null)
+      clearMaking()
+    })
   })
 })

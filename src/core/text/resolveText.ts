@@ -2,6 +2,7 @@ import { getSpreadPageCount } from '../geometry/spreadSize'
 import { pageNumberText } from '../pageNumberFormat'
 import { pageLabel } from '../pages'
 import type { Asset, Book, Frame, Spread, TextStyleId } from '../schema'
+import { parentPages } from '../spreadParent'
 
 export interface ResolvedTextItem {
   frameId: string
@@ -96,11 +97,14 @@ function dropEmptyParts(text: string): string {
 
 /**
  * `{spread}`: the pages of the spread in the pager's words without `Pages`
- * (`1`, `6–7`, a single last page `8`); a spread not in the book → ''.
+ * (`1`, `6–7`, a single last page `8`); a master on its own page reads its
+ * first taking spread's (`parentPages`); a spread not in the book → ''.
  */
 function spreadPages(book: Book, spread: Spread): string {
   const index = book.spreads.findIndex((s) => s.id === spread.id)
-  return index < 0 ? '' : pageLabel(index, book.spreads.length)
+  if (index >= 0) return pageLabel(index, book.spreads.length)
+  const master = book.parents?.some((p) => p.id === spread.id) === true
+  return master ? parentPages(book, spread.id) : ''
 }
 
 /**

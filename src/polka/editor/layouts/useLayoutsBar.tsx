@@ -169,9 +169,12 @@ function tile(layout: ThumbLayout, page: boolean, own = false): ReactNode {
  * `LayoutPicker` of the sheet's layouts that suit the spread's photos (`rowLayouts`), the present one always in it
  * and pressed; a tile takes its layout, Shuffle the next that suits (`nextShuffle`). None (Shuffle off) with no photo
  * or a single tile. While a spread is open ⇧[ ⇧] step its layouts
- * (`installLayoutCycleKeys`, which acts on the active spread).
+ * (`installLayoutCycleKeys`, which acts on the active spread); `onStep` hears each step (Design's status line).
  */
-export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
+export function useLayoutsBar(
+  spreadId: string | null,
+  onStep?: (spreadId: string) => void,
+): LayoutsBar | null {
   const book = useSyncExternalStore(subscribeBookStore, readBook, readBook)
   const saved = useSyncExternalStore(
     subscribeSavedTemplates,
@@ -182,12 +185,13 @@ export function useLayoutsBar(spreadId: string | null): LayoutsBar | null {
   useEffect(() => {
     if (spreadId === null) return
     setActiveSpreadId(spreadId)
-    const off = installLayoutCycleKeys()
+    // M315: each ⇧] / ⇧[ is one undo step of its own, as a tile press is
+    const off = installLayoutCycleKeys('each', onStep)
     return () => {
       off()
       setActiveSpreadId(null)
     }
-  }, [spreadId])
+  }, [spreadId, onStep])
 
   const index = book.spreads.findIndex((s) => s.id === spreadId)
   const spread = book.spreads[index]

@@ -118,6 +118,14 @@ describe('choose', () => {
     expect(getFrameSelection()).toBeNull()
     expect(picks()).toEqual([])
   })
+
+  it('on a master’s page the store holds its frames; the view keeps no pick of them (rd-prod-w4 P32b)', () => {
+    choose('s1', ['a'])
+    expect(currentPicks('pa')).toEqual([])
+    choose('pa', ['m'])
+    expect(getView().pickedFrame).toBeNull()
+    expect(currentPicks('pa')).toEqual(['m'])
+  })
 })
 
 describe('usePress, P23c', () => {

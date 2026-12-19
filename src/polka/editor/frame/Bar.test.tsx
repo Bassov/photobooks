@@ -44,6 +44,10 @@ const { getBookStoreSnapshot, resetBookStore, undoBook } =
 const { Bar } = await import('./Bar')
 const { getView, open, resetView } = await import('../state/view')
 const { closePreview, getPreview } = await import('../../preview/previewStore')
+const { getShow, setShow } = await import('../making/makingModel')
+const { resetMode, setMode } = await import('../state/mode')
+const { closeMaster, getMasterEdit, openMaster, tagOpener } =
+  await import('../masters/state/edit')
 
 function seed(title: string) {
   resetBookStore({
@@ -64,6 +68,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetView()
+  closeMaster()
+  resetMode()
   resetBookStore()
   project.patch({
     libraryOpen: true,
@@ -220,5 +226,73 @@ describe('Bar', () => {
     expect(project.leaveEditorForLibrary).not.toHaveBeenCalled()
     fireEvent.click(btn('Books'))
     expect(project.leaveEditorForLibrary).toHaveBeenCalledOnce()
+  })
+
+  it('on a master’s page `‹ Whole book` leaves the master for the whole book, never the library (M317)', () => {
+    act(() => {
+      setMode('design')
+      openMaster('s1', { opener: tagOpener('2–3') })
+    })
+    render(<Bar onSize={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Books' })).toBeNull()
+    fireEvent.click(btn('Whole book'))
+    expect(getMasterEdit()).toBeNull()
+    expect(getView().view).toBe('book')
+    expect(project.leaveEditorForLibrary).not.toHaveBeenCalled()
+    // back on the whole book: Books again
+    expect(btn('Books')).toBeTruthy()
+    // opened from a spread: the press also leaves the spread
+    act(() => {
+      open('s2')
+      openMaster('s2')
+    })
+    fireEvent.click(btn('Whole book'))
+    expect(getMasterEdit()).toBeNull()
+    expect(getView().view).toBe('book')
+    // in Arrange the master is not on the table: the whole book's Books
+    act(() => {
+      openMaster('s1')
+      setMode('arrange')
+    })
+    fireEvent.click(btn('Books'))
+    expect(project.leaveEditorForLibrary).toHaveBeenCalledOnce()
+  })
+
+  it('while the book is made: Skip, the switch and Preview off, no saving word, no pages until planned (M312, M313)', () => {
+    const making = {
+      phase: 'read' as const,
+      since: 0,
+      still: 0,
+      total: 12,
+      reduced: false,
+      flyT: 0,
+      flyAt: 0,
+      flight: null,
+      photos: null,
+    }
+    act(() => {
+      setShow(making)
+    })
+    render(<Bar onSize={vi.fn()} />)
+    expect(btn('Skip')).toBeTruthy()
+    expect(btn('Preview')).toHaveProperty('disabled', true)
+    for (const side of document.querySelectorAll('.pk-seg-item'))
+      expect(side.getAttribute('data-disabled')).toBe('true')
+    expect(document.querySelector('.pk-saved')).toBeNull()
+    expect(document.querySelector('.pk-size')?.textContent).toBe('28 × 21 cm')
+    act(() => {
+      setShow({ ...making, phase: 'fly' })
+    })
+    expect(document.querySelector('.pk-size')?.textContent).toBe(
+      '28 × 21 cm1 page',
+    )
+    fireEvent.click(btn('Skip'))
+    expect(getShow()?.phase).toBe('book')
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    expect(btn('Preview')).toHaveProperty('disabled', false)
+    expect(document.querySelector('.pk-saved')?.textContent).toBe('Saved')
+    act(() => {
+      setShow(null)
+    })
   })
 })

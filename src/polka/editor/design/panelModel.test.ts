@@ -131,6 +131,20 @@ describe('panelOf', () => {
     expect(panelOf(book, 's1', 'text', null)?.kind).toBe('text')
   })
 
+  it('a master on the table: its picked frame’s panel, none with nothing picked (rd-prod-w4 P32b)', () => {
+    const masters = {
+      ...book,
+      parents: [{ id: 'pa', name: 'Master A', frames: [text], guides: [] }],
+    }
+    expect(
+      panelOf(masters, 'pa', 'photo', { spreadId: 'pa', frameIds: ['text'] }),
+    ).toEqual({
+      kind: 'text',
+      header: { icon: 'text', title: 'Text', sub: 'Master A, right page' },
+    })
+    expect(panelOf(masters, 'pa', 'photo', null)).toBeNull()
+  })
+
   it('several picked on the spread win over the view pick', () => {
     const selection = { spreadId: 's1', frameIds: ['photo', 'text'] }
     expect(panelOf(book, 's1', 'empty', selection)).toEqual({
@@ -153,6 +167,32 @@ describe('panelOf', () => {
     expect(
       panelOf(book, 's1', null, { spreadId: 's2', frameIds: ['photo'] })?.kind,
     ).toBe('spread')
+  })
+
+  it("a picked copy of a master's item: the changed panel, by the view's pick or a selection of one (M327)", () => {
+    const copy = { ...text, id: 'copy', overridesId: 'head' }
+    const changed = makeBook({
+      ...book,
+      spreads: book.spreads.map((s) =>
+        s.id === 's1' ? { ...s, parentOverrides: { frames: [copy] } } : s,
+      ),
+    })
+    const panel = {
+      kind: 'changed',
+      header: { icon: 'text', title: 'Text', sub: 'Page 3' },
+    }
+    expect(panelOf(changed, 's1', 'copy', null)).toEqual(panel)
+    expect(
+      panelOf(changed, 's1', null, { spreadId: 's1', frameIds: ['copy'] }),
+    ).toEqual(panel)
+    expect(
+      panelOf(changed, 's1', null, {
+        spreadId: 's1',
+        frameIds: ['copy', 'photo'],
+      })?.kind,
+    ).not.toBe('changed')
+    expect(panelOf(changed, 's1', 'photo', null)?.kind).toBe('frame')
+    expect(panelOf(changed, 's2', 'copy', null)?.kind).toBe('spread')
   })
 
   it('a picked frame the spread lacks falls back to the spread', () => {

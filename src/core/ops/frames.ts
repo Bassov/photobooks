@@ -1,11 +1,11 @@
-import { hideParentItem } from '../parentSpreads'
+import { hideParentItem, parentAsSpread } from '../parentSpreads'
 import {
   findSpreadFrame,
   updateFrame,
   updateSpread,
   withChangedCopies,
 } from '../update'
-import type { Book, Frame, Spread, TextStyleId } from '../schema'
+import type { Book, Frame, ParentSpread, Spread, TextStyleId } from '../schema'
 import { resolveTextContent } from '../text/resolveText'
 
 type Rect = Frame['rect']
@@ -242,8 +242,8 @@ function ownTextFrame(
 
 /**
  * Live on: the text becomes the template, anchored to `defaultAnchorFrame`
- * (no image frame → no-op). Off (Make static): the painted text is stored
- * and the anchor removed.
+ * (no image frame → no-op); on a master, with no anchor (a master holds no
+ * photo). Off (Make static): the painted text is stored and the anchor removed.
  */
 export function setTextLive(
   book: Book,
@@ -251,6 +251,10 @@ export function setTextLive(
   frameId: string,
   live: boolean,
 ): Book {
+  const master = book.parents?.find((p) => p.id === spreadId)
+  if (master !== undefined) {
+    return masterTextLive(book, master, frameId, live)
+  }
   const found = ownTextFrame(book, spreadId, frameId)
   if (found === undefined) {
     return book
@@ -277,6 +281,35 @@ export function setTextLive(
     ...current,
     content: { type: 'template', template },
     anchorFrameId: anchor.id,
+  }))
+}
+
+/** `setTextLive` on a master's text: the template with no anchor, or the painted text stored. */
+function masterTextLive(
+  book: Book,
+  master: ParentSpread,
+  frameId: string,
+  live: boolean,
+): Book {
+  const frame = master.frames.find((f) => f.id === frameId)
+  if (frame?.kind !== 'text') {
+    return book
+  }
+  if ((frame.content?.type === 'template') === live) {
+    return book
+  }
+  const content: Frame['content'] = live
+    ? {
+        type: 'template',
+        template: frame.content?.type === 'static' ? frame.content.text : '',
+      }
+    : {
+        type: 'static',
+        text: resolveTextContent(book, parentAsSpread(master), frame).text,
+      }
+  return updateFrame(book, master.id, frameId, (current) => ({
+    ...current,
+    content,
   }))
 }
 

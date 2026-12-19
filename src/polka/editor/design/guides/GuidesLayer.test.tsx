@@ -53,7 +53,7 @@ function need<T>(value: T | null | undefined): T {
 
 /** The layer beside the kit's `Layers` stage in the kit's table, as `DesignHost` holds it, in the Design table; the
  *  stage's over-layer 560 × 210 px at 0, 0 (a pixel a millimetre). */
-function draw(views: string[], stage = true) {
+function draw(views: string[], stage = true, spreadId = 's1') {
   act(() => {
     setViews(new Set(views))
   })
@@ -66,7 +66,7 @@ function draw(views: string[], stage = true) {
               <div className="pk-design-over" />
             </div>
           ) : null}
-          <GuidesLayer spreadId="s1" />
+          <GuidesLayer spreadId={spreadId} />
         </div>
       </div>
     </div>,
@@ -154,6 +154,34 @@ describe('GuidesLayer', () => {
       )
     const pxPerMm = spreadBox({ widthMm: 280, heightMm: 210 }).width / 560
     expect(figure('100') - figure('50')).toBeCloseTo(50 * pxPerMm, 0)
+  })
+
+  it('counts the single first page from its own left edge, one page into the pair; a pair and the last page from the left (M333)', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(4000)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    const pxPerMm = spreadBox({ widthMm: 280, heightMm: 210 }).width / 560
+    const read = (spreadId: string) => {
+      const c = draw(['rulers'], true, spreadId)
+      const fifty = need(
+        [...c.querySelectorAll('[data-ruler="h"] text')].find(
+          (t) => t.textContent === '50',
+        ),
+      ).getAttribute('x')
+      const spine = need(c.querySelector('.pk-ruler-spine')).getAttribute('d')
+      cleanup()
+      return { fifty: Number(fifty), spine }
+    }
+    const pair = read('s1')
+    const first = read('s0')
+    const last = read('s2')
+    // the pair's 50 mm: 50 mm from the box's left (the camera's origin, 22 px under the left ruler), 3 px right
+    // (the figures' x is written to 0.1 px)
+    expect(Math.abs(pair.fifty - (-22 + 50 * pxPerMm + 3))).toBeLessThan(0.1)
+    expect(Math.abs(first.fifty - pair.fifty - 280 * pxPerMm)).toBeLessThan(0.1)
+    expect(last.fifty).toBe(pair.fifty)
+    // the spine's mark stays in the middle of the pair
+    expect(first.spine).toBe(pair.spine)
+    expect(last.spine).toBe(pair.spine)
   })
 
   it('lets the held guide go when the layer moves to another spread', () => {

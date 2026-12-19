@@ -19,6 +19,7 @@ import {
 } from '../../../../editor/frameClipboard'
 import { getFrameSelection } from '../../../../editor/frameSelection'
 import { setActiveSpreadId } from '../../../../editor/photoRootSession'
+import { tableSpreadId } from '../../masters/state/edit'
 import { getView } from '../../state/view'
 import { say } from '../../state/toasts'
 import { movable, sayLocked } from '../move/useMove'
@@ -36,7 +37,8 @@ export function deletedWords(frames: readonly Frame[]): string | null {
 }
 
 function openSpread(): string {
-  return getView().spreadId ?? ''
+  // on a master's page the master's id (rd-prod-w4 P32b)
+  return tableSpreadId(getView().spreadId) ?? ''
 }
 
 /** The picked frames of the open spread while no gesture is held; the selection store holds them (the view's pick

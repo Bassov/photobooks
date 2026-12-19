@@ -95,10 +95,21 @@ function cycleHistoryKey(spreadId: string): string {
 }
 
 /**
+ * How presses land in history: `run` = a run of presses on one spread is one
+ * "Change layout" step (D5, the Pages-mode pill); `each` = every press is its
+ * own step named by the op (polka M315, like a row tile press).
+ */
+export type CycleSteps = 'run' | 'each'
+
+/**
  * Apply the previous / next layout of the set to a spread with the picker's
  * op; false when the spread has no cycle (unknown, no photo frame, set < 2).
  */
-export function cycleLayout(spreadId: string, dir: 1 | -1): boolean {
+export function cycleLayout(
+  spreadId: string,
+  dir: 1 | -1,
+  steps: CycleSteps,
+): boolean {
   const { book } = getBookStoreSnapshot()
   const spreadIndex = book.spreads.findIndex((spread) => spread.id === spreadId)
   const { set, index } = layoutCycleOf(book, spreadIndex, getSavedTemplates())
@@ -106,9 +117,12 @@ export function cycleLayout(spreadId: string, dir: 1 | -1): boolean {
   if (next === undefined) {
     return false
   }
-  applyLayout(spreadId, next.id, {
-    historyKey: cycleHistoryKey(spreadId),
-    label: CHANGE_LAYOUT_LABEL,
-  })
+  applyLayout(
+    spreadId,
+    next.id,
+    steps === 'run'
+      ? { historyKey: cycleHistoryKey(spreadId), label: CHANGE_LAYOUT_LABEL }
+      : {},
+  )
   return true
 }

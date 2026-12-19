@@ -343,6 +343,19 @@ describe('SpreadHost', () => {
     expect(paperWidth()).toBe('2000px')
   })
 
+  it('the place fits the book’s own proportion, and a new trim (M310)', () => {
+    // a table 1000 × 600 (524 above the bar's zone): 28 × 21 by the width (944), A5 portrait by the height
+    const placeWidth = () =>
+      document.querySelector<HTMLElement>('.pk-ontable-paper')?.style.width
+    draw()
+    expect(placeWidth()).toBe('944px')
+    act(() => {
+      dispatchBookOp({ type: 'setTrim', widthMm: 148, heightMm: 210 })
+    })
+    // floor(484 × 296 / 210)
+    expect(placeWidth()).toBe('682px')
+  })
+
   it('no spread open: no paper on the table', () => {
     render(
       <TableArea>

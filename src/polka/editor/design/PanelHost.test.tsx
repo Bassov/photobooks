@@ -19,6 +19,9 @@ vi.mock('./panel/slots/Several', () => ({
 }))
 vi.mock('./panel/slots/Text', () => ({ Text: () => <i>text slot</i> }))
 vi.mock('./panel/slots/Spread', () => ({ Spread: () => <i>spread slot</i> }))
+vi.mock('../masters/items/ChangedPanel', () => ({
+  ChangedPanel: () => <i>changed slot</i>,
+}))
 
 beforeEach(() => {
   resetBookStore({
@@ -43,7 +46,21 @@ beforeEach(() => {
             }),
           ],
         }),
-        makeSpread({ id: 's2' }),
+        makeSpread({
+          id: 's2',
+          parentOverrides: {
+            frames: [
+              {
+                ...makeFrame({
+                  id: 'copy',
+                  kind: 'text',
+                  rect: { x: 300, y: 0, width: 100, height: 20 },
+                }),
+                overridesId: 'head',
+              },
+            ],
+          },
+        }),
       ],
     }),
     sessionMeta: new Map(),
@@ -123,6 +140,19 @@ describe('PanelHost', () => {
     expect(title()).toBe('2 frames')
     expect(sub()).toBe('1 photo, 1 text')
     expect(screen.getByText('several slot')).toBeTruthy()
+  })
+
+  it("a picked copy of a master's item: its own Text header over the changed item's slot (M327)", () => {
+    act(() => {
+      open('s2')
+      setFrameSelection({ spreadId: 's2', frameIds: ['copy'] })
+    })
+    mount(<PanelHost spreadId="s2" />)
+    expect(title()).toBe('Text')
+    expect(sub()).toBe('Page 4')
+    expect(slot().querySelector('.pk-insp-body')?.textContent).toBe(
+      'changed slot',
+    )
   })
 
   it('follows the view: another spread, another header', () => {

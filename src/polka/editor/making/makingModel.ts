@@ -1,6 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { pagesOf, type Book } from '../../../core'
-import type { MakingState } from '../../../editor/session/makingStore'
+import {
+  getMakingSnapshot,
+  skipMaking,
+  subscribeMaking,
+  type MakingState,
+} from '../../../editor/session/makingStore'
 import {
   cellOrder,
   FLY,
@@ -12,8 +17,9 @@ import {
   sortGap,
   spreadCell,
 } from '../../kitBook'
-import { runToast } from '../../kitFrame'
+import { runToast, type TrayRun } from '../../kitFrame'
 import type { EditorToast } from '../state/toasts'
+import { resetView } from '../state/view'
 
 /** Where the show of a making stands (Spec rd-prod-w2 §11 P17b): the photos land as the folder is read, change
  *  places into date order, fly into the whole book; then the book. */
@@ -213,6 +219,66 @@ export function holdShow(phase: ShowPhase | null): void {
   }
   held = phase
   publish()
+}
+
+/** `Skip` (the bar's button, a key or a press): the show ends on the whole book; the making places what it has
+ *  read (the sample: all of it at once; a folder once its reading ends). */
+export function skipShow(): void {
+  skipMaking()
+  if (show !== null) setShow({ ...show, phase: 'book', flight: null })
+  resetView()
+}
+
+/** Whether the show is on the table (the bar's making state), and whether the pages are planned (the flight). */
+export function barMaking(now: Show | null): { on: boolean; planned: boolean } {
+  return {
+    on: now !== null && now.phase !== 'book',
+    planned: now?.phase === 'fly',
+  }
+}
+
+/** The photos read while the show reads: the making's count, never past the photos in the book. */
+export function readNow(making: MakingState | null, inBook: number): number {
+  return making?.phase === 'reading' ? Math.min(making.read, inBook) : inBook
+}
+
+/** The tray's reading row while the photos are read and sorted (the kit's run, hand-off 4.1): `done` of the
+ *  sheet's photos (all once the reading is over); none once they fly. */
+export function makingRun(
+  now: Show | null,
+  making: MakingState | null,
+): TrayRun | null {
+  if (now === null || making === null) return null
+  if (now.phase !== 'read' && now.phase !== 'sort') return null
+  return {
+    kind: 'read',
+    done: readNow(making, now.total),
+    all: now.total,
+    step: 0,
+  }
+}
+
+/** The bar's side of the making: on, planned, and `Skip`. */
+export function useBarMaking(): {
+  on: boolean
+  planned: boolean
+  onSkip: () => void
+} {
+  return {
+    ...barMaking(useSyncExternalStore(subscribeShow, getShow, getShow)),
+    onSkip: skipShow,
+  }
+}
+
+/** The tray's reading row from the show and the making. */
+export function useMakingRun(): TrayRun | null {
+  const now = useSyncExternalStore(subscribeShow, getShow, getShow)
+  const making = useSyncExternalStore(
+    subscribeMaking,
+    getMakingSnapshot,
+    getMakingSnapshot,
+  )
+  return makingRun(now, making)
 }
 
 /** Opens the tray's list of the files not added (the toast's `Show`). */

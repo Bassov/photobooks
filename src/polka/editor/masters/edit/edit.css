@@ -22,6 +22,20 @@
 .po-master-chip[data-align='center'] {
   translate: -50% -50%;
 }
+/* `Rulers` on a master (M328, kit MasterSurface.css `.pk-master-edit .pk-ruler…`, rule by rule): the rulers stand
+   under the band's 40 px, so a guide across is pulled from the top ruler, not pressed on the band. Their root keeps
+   the table's box, so the camera's numbers hold; the top ruler and the corner come down 40, the left ruler starts
+   under the corner and its marks go back up 40 to stay where they measure. */
+.pk-design-table:has(> .pk-band) .pk-ruler[data-ruler='h'],
+.pk-design-table:has(> .pk-band) .pk-ruler-corner {
+  top: 40px;
+}
+.pk-design-table:has(> .pk-band) .pk-ruler[data-ruler='v'] {
+  top: 62px;
+}
+.pk-design-table:has(> .pk-band) .pk-ruler[data-ruler='v'] svg {
+  top: -40px;
+}
 /* a master has no photos line (the kit's MasterSurface.css): the table runs to the window's foot */
 .pk-frame:has(.pk-band) > .pk-frame-tray {
   display: none;

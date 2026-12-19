@@ -104,7 +104,7 @@ export function EditorFrame({
     const offGrid = installEditorGridKeys()
     const offRotate = installEditorRotateKeys()
     const offArrange = installArrangeKeys()
-    const offCycle = installLayoutCycleKeys()
+    const offCycle = installLayoutCycleKeys('run')
     return () => {
       offChrome()
       offTool()

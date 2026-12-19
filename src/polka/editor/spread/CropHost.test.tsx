@@ -19,6 +19,8 @@ import {
   resetRelinkStore,
 } from '../../../editor/relink/statusStore'
 import { resetThumbCache, setThumbUrl } from '../../../editor/thumbCache'
+import { MOVING } from '../state/photoMoving'
+import { ArrangeStatus } from './ArrangeStatus'
 import { CropHost } from './CropHost'
 import { dragged, sized, type CropFrame, type EngineCrop } from './cropModel'
 
@@ -26,6 +28,14 @@ import { dragged, sized, type CropFrame, type EngineCrop } from './cropModel'
 const RECT = { x: 0, y: 0, left: 0, top: 0, width: 1120, height: 420 }
 /** The ring's middle on the screen (every box is the paper's: its middle). */
 const MID = { x: 560, y: 210 }
+/** 7.5 screen px (Design's `--pk-px`; a layout px elsewhere), out of the extent and in. */
+const REACH = 'calc(7.5 * var(--po-crop-px))'
+const OUT = 'calc(-7.5 * var(--po-crop-px))'
+/** A hit's reach in along a side `side` layout px long: 7.5 screen px, or a quarter of the side. */
+const reachIn = (side: number) => `calc(min(${REACH}, ${String(side / 4)}px))`
+/** The `wide` frame's extent in layout px (the first test's photo). */
+const WIDE_W = 420
+const WIDE_H = 210
 /** The frame `wide` on the screen: 280 × 210 px. */
 const WIDE_PX = { width: 280, height: 210 }
 
@@ -266,21 +276,23 @@ describe('CropHost: the picked photo in its frame', () => {
       'se',
       'sw',
     ])
-    // each hit reaches 7.5 px out and in; its circle on the corner
+    // each hit reaches 7.5 screen px out and in (M307: `--pk-px`, one screen px at Design's zoom); its circle on the
+    // corner
     const [nw, ne, se, sw] = [...hits]
-    expect(nw?.style.left).toBe('-7.5px')
-    expect(nw?.style.top).toBe('-7.5px')
-    expect(nw?.style.width).toBe('15px')
-    expect(ne?.style.right).toBe('-7.5px')
-    expect(se?.style.bottom).toBe('-7.5px')
-    expect(sw?.style.left).toBe('-7.5px')
-    expect(sw?.style.bottom).toBe('-7.5px')
+    expect(nw?.style.left).toBe(OUT)
+    expect(nw?.style.top).toBe(OUT)
+    expect(nw?.style.width).toBe(`calc(${REACH} + ${reachIn(WIDE_W)})`)
+    expect(nw?.style.height).toBe(`calc(${REACH} + ${reachIn(WIDE_H)})`)
+    expect(ne?.style.right).toBe(OUT)
+    expect(se?.style.bottom).toBe(OUT)
+    expect(sw?.style.left).toBe(OUT)
+    expect(sw?.style.bottom).toBe(OUT)
     const dot = need(se?.querySelector<HTMLElement>('.po-crop-corner'))
-    expect(dot.style.left).toBe('7.5px')
-    expect(dot.style.top).toBe('7.5px')
+    expect(dot.style.left).toBe(reachIn(WIDE_W))
+    expect(dot.style.top).toBe(reachIn(WIDE_H))
     expect(
       need(nw?.querySelector<HTMLElement>('.po-crop-corner')).style.left,
-    ).toBe('7.5px')
+    ).toBe(REACH)
   })
 
   it('keeps the hits a quarter of a side inside a small extent', () => {
@@ -294,8 +306,9 @@ describe('CropHost: the picked photo in its frame', () => {
     } as never)
     const { container } = draw()
     const [nw] = container.querySelectorAll<HTMLElement>('.po-crop-hit')
-    expect(nw?.style.width).toBe('12.5px')
-    expect(nw?.style.height).toBe('10px')
+    // 7.5 screen px out, at most a quarter of 20 and 10 px in
+    expect(nw?.style.width).toBe(`calc(${REACH} + ${reachIn(20)})`)
+    expect(nw?.style.height).toBe(`calc(${REACH} + ${reachIn(10)})`)
   })
 
   it('draws nothing for a spread or a frame it cannot find', () => {
@@ -629,6 +642,59 @@ describe('CropHost: gestures', () => {
     expect(onClick).not.toHaveBeenCalled()
     fireEvent.click(ring, { clientX: MID.x + 140, clientY: MID.y })
     expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  // Designer parity rd-prod-w2 M314: Arrange's table says MOVING from a gesture's first move to its let go
+  it("says MOVING on Arrange's status line while a drag or a held corner moves the photo", () => {
+    const status = render(<ArrangeStatus />)
+    const line = () =>
+      status.container.querySelector<HTMLElement>('p.pk-status')
+    const { q, unmount } = draw()
+    const ring = need(q('.po-crop-ring'))
+    expect(line()).toBeNull()
+    pointer(ring, 'pointerdown', MID.x, MID.y)
+    // a press that has not moved says nothing yet
+    pointer(ring, 'pointermove', MID.x, MID.y)
+    expect(line()).toBeNull()
+    pointer(ring, 'pointermove', MID.x + 10, MID.y)
+    expect(line()?.textContent).toBe(MOVING)
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    // let go, the line fades out (M325; ArrangeStatus.test times it), drawn so before the release's handler is done
+    let atRelease: string | undefined
+    act(() => {
+      ring.dispatchEvent(
+        new PointerEvent('pointerup', {
+          clientX: MID.x + 10,
+          clientY: MID.y,
+          pointerId: 1,
+          button: 0,
+          bubbles: true,
+        }),
+      )
+      atRelease = line()?.className
+    })
+    expect(atRelease).toBe('pk-status pk-table-status is-out')
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
+
+    // a corner held: the line stands until it is let go
+    const se = need(q('.po-crop-hit[data-photo-corner="se"]'))
+    pointer(se, 'pointerdown', 0, 0)
+    pointer(se, 'pointermove', 10, 5)
+    expect(line()?.textContent).toBe(MOVING)
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    pointer(se, 'pointermove', 20, 10)
+    expect(line()?.textContent).toBe(MOVING)
+    pointer(se, 'pointerup', 20, 10)
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
+
+    // the photo unpicked mid-drag: the line leaves with it
+    pointer(ring, 'pointerdown', MID.x, MID.y)
+    pointer(ring, 'pointermove', MID.x + 10, MID.y)
+    expect(line()?.className).toBe('pk-status pk-table-status')
+    act(() => {
+      unmount()
+    })
+    expect(line()?.className).toBe('pk-status pk-table-status is-out')
   })
 
   it('lets its watchers go when it goes', () => {

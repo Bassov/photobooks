@@ -91,6 +91,34 @@ test('#/demo Design: Rulers on, both bands paint their ticks and figures', async
   await expectPainted(page, 'v')
 })
 
+test("card Rulers (M333): page 1 alone, the nought's tick and the spine's mark on the page's left edge, 50 mm 50 px in", async ({
+  page,
+}) => {
+  await page.goto(`${NEXT}#/components/rulers`)
+  const card = page.locator('#card-rulers')
+  await card.scrollIntoViewIfNeeded()
+  await page.evaluate(() => document.fonts.ready)
+  const band = card.locator('.pk-ruler[data-ruler="h"]')
+  const pageBox = await box(card.locator('[data-page="1"]'))
+  const tickX = async (f: string) => {
+    const b = await box(
+      band
+        .locator('g')
+        .filter({
+          has: page.locator('text', { hasText: new RegExp(`^${f}$`) }),
+        })
+        .locator('line'),
+    )
+    return b.x + b.width / 2
+  }
+  expect(Math.abs((await tickX('0')) - pageBox.x)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs((await tickX('50')) - pageBox.x - 50)).toBeLessThanOrEqual(1)
+  expect(Math.abs((await tickX('-50')) - pageBox.x + 50)).toBeLessThanOrEqual(1)
+  const spine = await box(band.locator('.pk-ruler-spine'))
+  expect(Math.abs(spine.x + spine.width / 2 - pageBox.x)).toBeLessThanOrEqual(1)
+  await expectPainted(page, 'h')
+})
+
 test('feature page Grid on: the rulers paint their figures', async ({
   page,
 }) => {

@@ -18,6 +18,7 @@ import {
 import { handleAt, screenOf } from '../size/small'
 import { sizable, startSize, type SizeKeys } from '../size/useSize'
 import { useTurn, type TurnDeps } from '../turn/useTurn'
+import { tableSpreadId } from '../../masters/state/edit'
 import { getView, pickFrame } from '../../state/view'
 import {
   EDITOR_SHORTCUT,
@@ -43,7 +44,8 @@ const ARROWS = [
   ['arrowdown', 0, 1],
 ] as const
 
-const openSpread = () => getView().spreadId ?? ''
+// on a master's page the master's id (rd-prod-w4 P32b)
+const openSpread = () => tableSpreadId(getView().spreadId) ?? ''
 
 /** Esc: the picked frames go (a held press takes Esc first). */
 function letGoKey(): boolean {
@@ -102,13 +104,18 @@ export function pickedOn(
 
 /** The frames picked on the spread now (outside React). */
 export function currentPicks(spreadId: string): readonly string[] {
-  return pickedOn(spreadId, getView().pickedFrame, getFrameSelection())
+  const view = getView()
+  // a master's page: the view's pick is the spread's under it (rd-prod-w4 P32b)
+  const picked = view.spreadId === spreadId ? view.pickedFrame : null
+  return pickedOn(spreadId, picked, getFrameSelection())
 }
 
 /** Pick exactly `ids` on the spread: the selection store holds them, the view's pick mirrors a selection of one. */
 export function choose(spreadId: string, ids: readonly string[]): void {
   setFrameSelection(ids.length === 0 ? null : { spreadId, frameIds: ids })
-  pickFrame(ids.length === 1 ? (ids[0] ?? null) : null)
+  // a master's frames are not the view's spread's to mirror (rd-prod-w4 P32b)
+  const mirrored = getView().spreadId === spreadId && ids.length === 1
+  pickFrame(mirrored ? (ids[0] ?? null) : null)
 }
 
 /** Shift click: the frame joins the picked ones or leaves them. */

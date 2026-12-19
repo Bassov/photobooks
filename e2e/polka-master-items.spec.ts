@@ -388,6 +388,70 @@ test.describe('a master’s items on a spread (P33a)', () => {
       .toEqual(HEAD)
   })
 
+  test('M327: a click on a changed item shows its own panel, Text 267 with both ways back, Frame 185 (kit master-items "Changed on this spread")', async ({
+    page,
+  }) => {
+    await openItems(page)
+    await page.mouse.click(...(await middle(item(page, 'head'))), {
+      button: 'right',
+    })
+    await menu(page)
+      .getByRole('menuitem', { name: 'Override on this spread' })
+      .click()
+    await expect
+      .poll(async () => (await spreadOf(page, SIX_SEVEN)).copies.length)
+      .toBe(1)
+    const copy = need((await spreadOf(page, SIX_SEVEN)).copies[0])
+    // let go, then a click on the copy picks it
+    await page.mouse.click(2, 450)
+    await expect(inspector(page).locator('.pk-insp-title')).toHaveText('Spread')
+    const changed = item(page, copy.id)
+    await page.mouse.click(...(await middle(changed)))
+    await expect(changed).toHaveAttribute('data-picked', '')
+    const panel = inspector(page)
+    await expect(panel.locator('.pk-insp-title')).toHaveText('Text')
+    await expect(panel.locator('.pk-insp-sub')).toHaveText(
+      'Page 7, changed from master A',
+    )
+    const sections = panel.locator('.pk-insp-body .pk-sec')
+    await expect(sections.locator('h3')).toHaveText(['Text', 'Frame'])
+    const links = sections.first().locator('[data-changed-links] .pk-link')
+    await expect(links).toHaveText(['Reset to master', 'Hide on this spread'])
+    // the kit's step at 1440 × 900: Text 267, Frame 185 tall, 300 wide (±1 px)
+    const sizes = await sections.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { w: r.width, h: r.height }
+      }),
+    )
+    for (const [i, h] of [267, 185].entries()) {
+      expect(
+        Math.abs((sizes[i]?.h ?? 0) - h),
+        `section ${String(i)}`,
+      ).toBeLessThanOrEqual(1)
+      expect(Math.abs((sizes[i]?.w ?? 0) - 300)).toBeLessThanOrEqual(1)
+    }
+    // the two links paint: each one's middle is the link itself, nothing over it
+    for (const link of await links.all()) {
+      const [x, y] = await middle(link)
+      expect(
+        await page.evaluate(
+          ({ px, py }) =>
+            document.elementFromPoint(px, py)?.closest('.pk-link')?.textContent,
+          { px: x, py: y },
+        ),
+      ).toBe(await link.textContent())
+    }
+    // Hide on this spread: the copy goes, the item is hidden there, one step (Ctrl Z brings the copy back)
+    await links.nth(1).click()
+    await expect(changed).toHaveCount(0)
+    expect((await spreadOf(page, SIX_SEVEN)).hidden).toEqual(['head'])
+    await expect(panel.locator('.pk-insp-title')).toHaveText('Spread')
+    await page.keyboard.press('Control+z')
+    await expect(changed).toHaveCount(1)
+    expect((await spreadOf(page, SIX_SEVEN)).hidden).toEqual([])
+  })
+
   test('I8: a hidden page number is gone in the PDF; a moved one prints at its new place', async ({
     page,
   }) => {

@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { COVER_CROP, type ResolvedItem } from '../../../core'
 import {
   dispatchBookOp,
@@ -34,6 +35,7 @@ import {
   subscribeTierDisplay,
 } from '../../../editor/tierDisplay'
 import { PaperPhoto } from '../paper/PaperPhoto'
+import { setPhotoMoving } from '../state/photoMoving'
 import { photoZoom } from './photoActions'
 import type { PaperState } from '../paper/usePaper'
 import {
@@ -59,29 +61,41 @@ const PALE = 0.3
 
 /** A corner's hit reaches 7.5 screen px out of the extent and as far in, or a quarter of a side under 30 px. */
 const REACH = 7.5
-function px(n: number): string {
-  return `${String(n)}px`
+/** `n` screen px (the kit's `PhotoExtent`): Design's stage sets `--pk-px` to one screen px at the camera's zoom
+ *  (M307); elsewhere a layout px. */
+function screenPx(n: number): string {
+  return `calc(${String(n)} * var(--po-crop-px))`
 }
 function pct(f: number): string {
   return `${String(f * 100)}%`
 }
 
-/** The kit's `ExtentCorners` look: where a corner's hit stands in the extent's box, where its circle stands in it. */
+/** How far a corner's hit reaches in along a side `side` layout px long: 7.5 screen px, or a quarter of the side. */
+function reachIn(side: number): string {
+  return `calc(min(${screenPx(REACH)}, ${String(side / 4)}px))`
+}
+
+/** The kit's `ExtentCorners` look: where a corner's hit stands in the extent's box, where its circle stands in it.
+ *  `inX`, `inY`: the hit's reach in (CSS lengths, `reachIn`). */
 function cornerLook(
   c: PhotoCorner,
-  inX: number,
-  inY: number,
+  inX: string,
+  inY: string,
 ): { hit: CSSProperties; dot: CSSProperties } {
   const east = c.endsWith('e')
   const south = c.startsWith('s')
+  const out = screenPx(-REACH)
   return {
     hit: {
-      [east ? 'right' : 'left']: px(-REACH),
-      [south ? 'bottom' : 'top']: px(-REACH),
-      width: px(REACH + inX),
-      height: px(REACH + inY),
+      [east ? 'right' : 'left']: out,
+      [south ? 'bottom' : 'top']: out,
+      width: `calc(${screenPx(REACH)} + ${inX})`,
+      height: `calc(${screenPx(REACH)} + ${inY})`,
     },
-    dot: { left: px(east ? inX : REACH), top: px(south ? inY : REACH) },
+    dot: {
+      left: east ? inX : screenPx(REACH),
+      top: south ? inY : screenPx(REACH),
+    },
   }
 }
 
@@ -277,6 +291,15 @@ function Picked({
   const missing = picture.isMissingAsset(assetId)
   const shown = !missing && picture.previewUrlFor(assetId) !== undefined
 
+  // the table's status line says so while the gesture moves the photo (M314); let go or unpicked: it leaves
+  useEffect(() => {
+    if (!moving) return
+    setPhotoMoving(true)
+    return () => {
+      setPhotoMoving(false)
+    }
+  }, [moving])
+
   const frame = {
     x: item.rectMm.x / spreadMm.width,
     y: item.rectMm.y / spreadMm.height,
@@ -389,6 +412,10 @@ function Picked({
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (gesture.current?.id !== e.pointerId) return
     gesture.current = null
+    // the line starts fading in the let go's own frame (M325): not a render and an effect later
+    flushSync(() => {
+      setPhotoMoving(false)
+    })
     setMoving(false)
   }
   // a click on the pale photo past the frame is the ring's: it never reaches the paper (the photo stays picked)
@@ -449,11 +476,7 @@ function Picked({
         {sides === null ? null : (
           <div className="po-crop-at" style={extentPlace(sides.extent)}>
             {(['nw', 'ne', 'se', 'sw'] as const).map((c) => {
-              const look = cornerLook(
-                c,
-                Math.min(REACH, sides.w / 4),
-                Math.min(REACH, sides.h / 4),
-              )
+              const look = cornerLook(c, reachIn(sides.w), reachIn(sides.h))
               return (
                 <div
                   key={c}

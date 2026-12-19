@@ -11,6 +11,7 @@ import {
   subscribeFrameSelection,
 } from '../../../editor/frameSelection'
 import { Icon, NumRange } from '../../kit'
+import { ChangedPanel } from '../masters/items/ChangedPanel'
 import { subscribeMode } from '../state/mode'
 import { useView } from '../state/view'
 import './PanelHost.css'
@@ -87,6 +88,9 @@ function body(panel: Panel, rest: ReactNode): ReactNode {
           <Frame />
         </>
       )
+    case 'changed':
+      // a master's item changed on this spread: its Text section with the two ways back, X Y W H Angle Lock
+      return <ChangedPanel />
     case 'spread':
       return rest ?? <Spread />
   }

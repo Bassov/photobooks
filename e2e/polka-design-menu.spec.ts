@@ -216,9 +216,25 @@ async function clickFrame(page: Page, id: string, shift = false) {
   if (shift) await page.keyboard.up('Shift')
 }
 
-/** A right click in the middle of a frame (whole px); the point it was at. */
+/** The box once it stands still: the table's camera refits a frame after the table's size changes (the tray
+ *  shown for `Replace photo…` hides again on Esc), so a box read mid-refit is where the frame no longer is. */
+async function steadyRect(locator: Locator): Promise<Box> {
+  let last: Box | undefined
+  await expect
+    .poll(async () => {
+      const b = await rect(locator)
+      const same =
+        last !== undefined && JSON.stringify(b) === JSON.stringify(last)
+      last = b
+      return same
+    })
+    .toBe(true)
+  return need(last)
+}
+
+/** A right click in the middle of a frame (whole px), once its box stands still; the point it was at. */
 async function rightClick(page: Page, id: string) {
-  const m = middle(await rect(frameBox(page, id)))
+  const m = middle(await steadyRect(frameBox(page, id)))
   const at = { x: Math.round(m.x), y: Math.round(m.y) }
   await page.mouse.click(at.x, at.y, { button: 'right' })
   await expect(menu(page)).toBeVisible()

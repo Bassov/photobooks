@@ -1,4 +1,5 @@
 import {
+  editableSpread,
   frameStylePresets,
   type AlignEdge,
   type Book,
@@ -186,11 +187,35 @@ export function pickedFrame(
   picked: string | null,
   selection: FrameSelection | null,
 ): { spread: Spread; frame: Frame } | null {
-  const spread = book.spreads.find((s) => s.id === spreadId)
-  const own = selection?.spreadId === spreadId ? selection.frameIds : []
-  const id = picked ?? (own.length === 1 ? own[0] : undefined)
+  const spread = editableSpread(book, spreadId)?.spread
+  const id = pickedId(spreadId, picked, selection)
   const frame = spread?.frames.find((f) => f.id === id)
   return spread === undefined || frame === undefined ? null : { spread, frame }
+}
+
+/** The one pick on the spread: the view's, else a selection of one there. */
+function pickedId(
+  spreadId: string | null,
+  picked: string | null,
+  selection: FrameSelection | null,
+): string | undefined {
+  const own = selection?.spreadId === spreadId ? selection.frameIds : []
+  return picked ?? (own.length === 1 ? own[0] : undefined)
+}
+
+/** One picked copy of a master's item on the spread (the spread's own, changed from the master), picked as
+ *  `pickedFrame` picks; null when the pick is no copy or no spread is open. */
+export function pickedCopy(
+  book: Book,
+  spreadId: string | null,
+  picked: string | null,
+  selection: FrameSelection | null,
+): { spread: Spread; frame: Frame } | null {
+  const spread = book.spreads.find((s) => s.id === spreadId)
+  if (spread === undefined) return null
+  const id = pickedId(spreadId, picked, selection)
+  const frame = spread.parentOverrides?.frames?.find((f) => f.id === id)
+  return frame === undefined ? null : { spread, frame }
 }
 
 /** The several frames picked on the spread, in the spread's order; null under two. */
@@ -199,7 +224,7 @@ export function pickedFrames(
   spreadId: string,
   selection: FrameSelection | null,
 ): { spread: Spread; frames: Frame[] } | null {
-  const spread = book.spreads.find((s) => s.id === spreadId)
+  const spread = editableSpread(book, spreadId)?.spread
   if (spread === undefined || selection?.spreadId !== spreadId) return null
   const frames = spread.frames.filter((f) => selection.frameIds.includes(f.id))
   return frames.length < 2 ? null : { spread, frames }

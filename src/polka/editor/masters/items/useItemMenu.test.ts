@@ -14,6 +14,7 @@ import { spreadItems, type ItemBox } from './itemsModel'
 import { masterBook, run } from './testing/itemsBook'
 import {
   actOnItem,
+  changedItem,
   closeItemMenu,
   itemRows,
   openItemMenu,
@@ -228,5 +229,32 @@ describe('sayWhence', () => {
       sayWhence('nope')
     })
     expect(result.current).toBeNull()
+  })
+})
+
+describe('changedItem', () => {
+  it('finds the spread’s copy by its id; none for a master’s own item, another id or a spread with no master', () => {
+    seed(
+      run(
+        masterBook(),
+        {
+          type: 'overrideParentFrame',
+          spreadId: 's2',
+          parentFrameId: 'head',
+          id: 'c1',
+        },
+        {
+          type: 'overrideParentFrame',
+          spreadId: 's2',
+          parentFrameId: 'note',
+          id: 'c2',
+        },
+      ),
+    )
+    expect(changedItem('s2', 'c2')?.parentItemId).toBe('note')
+    expect(changedItem('s2', 'c1')?.parentItemId).toBe('head')
+    expect(changedItem('s2', 'parent-1-pn-l')).toBeUndefined()
+    expect(changedItem('s2', 'gone')).toBeUndefined()
+    expect(changedItem('nope', 'c2')).toBeUndefined()
   })
 })

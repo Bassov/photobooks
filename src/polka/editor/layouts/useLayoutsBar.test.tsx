@@ -404,6 +404,24 @@ describe('useLayoutsBar', () => {
       })
     })
     expect(templateOf('s1')).not.toBe(before)
+    // M315: a second press is a step of its own; one Undo goes back one press
+    const first = templateOf('s1')
+    act(() => {
+      fireEvent.keyDown(window, {
+        code: 'BracketRight',
+        key: '}',
+        shiftKey: true,
+      })
+    })
+    expect(templateOf('s1')).not.toBe(first)
+    act(() => {
+      undoBook()
+    })
+    expect(templateOf('s1')).toBe(first)
+    act(() => {
+      undoBook()
+    })
+    expect(templateOf('s1')).toBe(before)
     rerender(<Host spreadId={null} />)
     expect(getActiveSpreadId()).toBeNull()
     // closed: the keys are gone, even with a spread active again

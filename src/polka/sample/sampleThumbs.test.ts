@@ -89,6 +89,25 @@ describe('warmSampleThumbs', () => {
     expect(getThumbUrl('sample-03')).toBeDefined()
   })
 
+  it('counts every read that ended, landed or failed', async () => {
+    const host = heldHost()
+    const onRead = vi.fn()
+
+    const done = warmSampleThumbs(host, {
+      ids: IDS.slice(0, 3),
+      assetIdOf,
+      isCurrent: () => true,
+      onRead,
+    })
+    expect(onRead).not.toHaveBeenCalled()
+    await host.answer((id) =>
+      id === '02' ? { ok: false, code: 'sample-offline' } : file(id),
+    )
+    await done
+
+    expect(onRead).toHaveBeenCalledTimes(3)
+  })
+
   it('once the sample is not the open book, no more reads and nothing lands', async () => {
     const host = heldHost()
     let current = true

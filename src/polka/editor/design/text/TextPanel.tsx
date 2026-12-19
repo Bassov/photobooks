@@ -9,6 +9,7 @@ import {
   useHidden,
   type Part,
 } from '../../../kitDesign'
+import { livesWithoutPhoto, partsOn } from '../../masters/edit/textRules'
 import { getTyping } from '../state/typing'
 import { fromPhotos } from './fromPhoto'
 import { bookText, fieldText } from './textModel'
@@ -46,12 +47,14 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
   const frameId = frame.id
   const text = fieldText(frame.content)
   const photos = fromPhotos(book, spread)
+  const parts = partsOn(book, spreadId)
   const live = frame.content?.type === 'template'
 
   /** Makes the text live under `key` when `next` holds a part; false when it holds one and cannot be live. */
   const goLive = (next: string, key: string): boolean => {
     if (live || !hasPart(next)) return true
-    if (photos.length === 0) return false
+    // a master's text goes live with no photo (rd-prod-w4 P32b)
+    if (photos.length === 0 && !livesWithoutPhoto(book, spreadId)) return false
     dispatchBookOp({ type: 'setTextLive', spreadId, frameId, live: true }, key)
     return true
   }
@@ -123,6 +126,7 @@ export function TextPanel({ book, spread, frame }: TextPanelProps) {
         // the row's line on the page is SelectLayer's hover (P23a's file): a follow-up
         onFromHover={() => undefined}
         hidden={hidden}
+        {...(parts !== undefined && { parts })}
       />
     </div>
   )

@@ -166,6 +166,12 @@ export function sameOp(panel: SpreadGridPanel, on: boolean): BookOp | null {
   return valueOp(panel, 'top', panel.values.top, true)
 }
 
+/** `Same on all sides` as it reads, on the Spread panel and the master's: on when the four margins are one number,
+ *  unless switched off (kit `customOf` / `MasterInspector`). */
+export function sameShown(panel: SpreadGridPanel, heldOff: boolean): boolean {
+  return panel.equalMargins && !heldOff
+}
+
 /** A swatch picked: the spread's colour. */
 export function backgroundOp(spreadId: string, index: number): BookOp | null {
   const swatch = BACKGROUNDS[index]

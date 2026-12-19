@@ -5,8 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { tryCacheKeyFromAsset } from '../../assets/cacheKey'
-import { COVER_CROP, clampCrop, type Book } from '../../core'
+import { COVER_CROP, type Book } from '../../core'
 import {
   dispatchBookOp,
   getBookStoreSnapshot,
@@ -19,17 +18,17 @@ import {
   missingAssetChecker,
 } from '../../editor/relink/hatch'
 import { subscribeRelink } from '../../editor/relink/statusStore'
-import { useCachedCoverUrl } from '../../editor/useCachedCoverUrl'
 import { end, getCarry, subscribeCarry } from '../editor/state/carry'
 import { say } from '../editor/state/toasts'
 import type { PhotoBarToggle } from '../kitFrame'
+import { usePhotoUrl } from './usePhotoUrl'
 import {
   sheetRect,
   shownPaper,
   type EndpaperSide,
   type PaperCrop,
 } from './endpaperModel'
-import { ratioOf } from './coverModel'
+import { kitRange, ratioOf } from './coverModel'
 
 /** The kit's toast after Remove (`ENDPAPER_REMOVED`). */
 export const ENDPAPER_REMOVED = 'Photo removed from the endpaper'
@@ -100,10 +99,7 @@ function usePaperPicture(
     getProblemRevisionSnapshot,
     getProblemRevisionSnapshot,
   )
-  const asset = assetId === undefined ? undefined : book.assets[assetId]
-  const src = useCachedCoverUrl(
-    asset === undefined ? undefined : tryCacheKeyFromAsset(asset),
-  )
+  const src = usePhotoUrl(book, assetId)
   return {
     src,
     missing: assetId !== undefined && missingAssetChecker(revision)(assetId),
@@ -136,7 +132,7 @@ export function useEndpaperPhoto(
     dispatchBookOp({
       type: 'setEndpaperCrop',
       side,
-      crop: clampCrop(sheet, next, ratio),
+      crop: kitRange(sheet, next, ratio),
       gesture,
     })
   }
