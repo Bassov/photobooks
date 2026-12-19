@@ -3,6 +3,7 @@
 Tag: lite
 Milestone: P5
 Title: Bug: /next-roadmap-item design-r123-kit-settings-esc
+Status: done
 
 Round 123 (Designer parity rd-prod-w7 p4 NOT PASS, M342): the kit demo's Settings ignores Esc and drops the focus
 on `body` after Back. Prod is the reference: Esc closes like Back; after either the focus is on the opener's "…"
